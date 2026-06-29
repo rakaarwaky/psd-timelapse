@@ -7,12 +7,22 @@ from typing import Any, Dict, Optional
 
 from ..common.taxonomy_common_types import (
     LayerId, Timestamp, FrameNumber, FrameCount,
-    LayerCount, BlendCount, ErrorCode, ErrorMessage,
-    Coordinate2D, Dimensions2D, BlendModeName,
 )
 from ..common.taxonomy_base_event import (
     BaseDomainEvent,
     EventPayload,
+    EventCategory,
+    EventSource,
+    EventSeverity,
+    JobId,
+    DurationMs,
+    LayerCount,
+    BlendCount,
+    ErrorCode,
+    ErrorMessage,
+    Coordinate2D,
+    Dimensions2D,
+    BlendModeName,
     EventCategory,
     EventSource,
     EventSeverity,

@@ -16,7 +16,8 @@ from .taxonomy_animator_vo import (
 )
 
 # Cross-domain imports (from Animation domain)
-from ..common.taxonomy_common_types import AnimationProgress, WorldCoordinate, Opacity, DragState, BrushState, NarrativeMaskType, BrushRevealMask
+from ..common.taxonomy_common_types import AnimationProgress, WorldCoordinate, Opacity, DragState, BrushState, NarrativeMaskType
+from ..common.taxonomy_base_vo import BrushRevealMask
 
 
 # ── Reveal Mask Entity ──

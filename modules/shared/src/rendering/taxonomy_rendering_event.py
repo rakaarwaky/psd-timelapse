@@ -6,8 +6,31 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, Optional
 
 # Cross-domain imports
-from ..common.taxonomy_base_event import BaseDomainEvent
-from ..common.taxonomy_common_types import Timestamp, FrameNumber
+from ..common.taxonomy_base_event import (
+    BaseDomainEvent,
+    EventPayload,
+    EventCategory,
+    EventSource,
+    EventSeverity,
+    JobId,
+    DurationMs,
+    FrameIndex,
+    ErrorCode,
+    ErrorMessage,
+    FFmpegStderr,
+    Coordinate2D,
+    Dimensions2D,
+    Codec,
+    QualityPresetName,
+    Fps,
+    FrameCount,
+    FrameNumber,
+    ProgressPercent,
+    OutputPath,
+    FileSize,
+    DurationSeconds,
+)
+from ..common.taxonomy_common_types import Timestamp
 
 
 # ── Encoding Started Event ──

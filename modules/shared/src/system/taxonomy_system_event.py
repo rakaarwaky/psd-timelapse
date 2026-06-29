@@ -5,8 +5,21 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from ..common.taxonomy_common_types import Timestamp
-from ..common.taxonomy_base_event import BaseDomainEvent
-from ..animator.taxonomy_animator_vo import FrameNumber, FrameCount
+from ..common.taxonomy_base_event import (
+    BaseDomainEvent,
+    EventPayload,
+    EventCategory,
+    EventSource,
+    JobId,
+    DurationMs,
+    PhaseName,
+    FrameNumber,
+    FrameCount,
+    ProgressPercent,
+    EtaSeconds,
+    Fps,
+    RemainingFrames,
+)
 
 
 @dataclass(frozen=True)

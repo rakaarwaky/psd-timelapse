@@ -74,7 +74,7 @@ class CursorEntity(BaseEntity):
             self._record_trail_point()
 
     def _record_trail_point(self) -> None:
-        from src.domain.Animation.Animation_vo import FrameNumber
+        from .taxonomy_common_types import FrameNumber
 
         trail = object.__getattribute__(self, "trail")
         trail.append(

@@ -6,7 +6,16 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 # Cross-domain imports
-from ..common.taxonomy_base_event import BaseDomainEvent
+from ..common.taxonomy_base_event import (
+    BaseDomainEvent,
+    JobId,
+    FFmpegStderr,
+    ErrorCode,
+    ErrorMessage,
+    OutputPath,
+    ErrorCategory,
+    ErrorContext,
+)
 from ..common.taxonomy_common_types import Uuid
 from ..common.taxonomy_base_error import BaseDomainError, RecoverableError, FatalError
 
