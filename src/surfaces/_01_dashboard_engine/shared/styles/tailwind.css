@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+@theme {
+  --color-cosmos-bg: #0f172a;
+  --color-cosmos-panel: #1e293b;
+  --color-cosmos-border: #334155;
+  
+  --color-cosmos-text-main: #f1f5f9;
+  --color-cosmos-text-muted: #94a3b8;
+  --color-cosmos-text-faint: #475569;
+
+  --color-cosmos-accent: #38bdf8;
+  --color-cosmos-accentHover: #0ea5e9;
+
+  --spacing-panel: 1.5rem;
+
+  --font-sans: Inter, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", monospace;
+}
+
+@layer base {
+  html, body {
+    @apply h-full overflow-hidden bg-cosmos-bg text-cosmos-text-main font-sans antialiased;
+  }
+}

@@ -1,0 +1,17 @@
+
+> devcenter-dashboard@1.0.0 dev
+> vite --host 0.0.0.0
+
+
+  VITE v7.3.1  ready in 1529 ms
+
+  ➜  Local:   http://localhost:5173/
+  ➜  Network: http://172.17.0.1:5173/
+  ➜  Network: http://10.121.106.230:5173/
+  ➜  press h + enter to show help
+8:58:04 PM [vite] (client) ✨ new dependencies optimized: vue-sonner
+8:58:04 PM [vite] (client) ✨ optimized dependencies changed. reloading
+8:58:04 PM [vite] (client) hmr update /shared/styles/tailwind.css
+8:58:05 PM [vite] (client) ✨ new dependencies optimized: @vicons/ionicons5
+8:58:05 PM [vite] (client) ✨ optimized dependencies changed. reloading
+8:58:05 PM [vite] (client) hmr update /shared/styles/tailwind.css

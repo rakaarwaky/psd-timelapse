@@ -1,0 +1,139 @@
+# Plan: Refactor PSD Timelapse ke AES Architecture + Sesuai lint-arwaky
+
+Tujuan:
+  Menyelaraskan repo `Psd Timelapse` dengan arsitektur AES (Agent-Centric / Domain-Driven)
+  dan menerapkan aturan `lint-arwaky` pada domain Python yang relevan.
+
+Masalah:
+  - Struktur repo sudah mendekati AES, tetapi masih ada inkonsistensi path/import
+    dan beberapa domain masih menggunakan pola yang tidak ramai lint-arwaky.
+  - Aturan lint-arwaky yang bisa diterima untuk Python adalah nama file berbentuk
+    `prefix_concept_suffix`, penataan layer, dan deteksi orphan/import yang jelas.
+
+Solusi:
+  Lakukan refactoring bertahap berbasis plan, dengan prioritas:
+    1. Audit otomatis dengan lint-arwaky untuk mapping pelanggaran aktual.
+    2. Perbaiki naming/layer rules yang berdampak besar dan aman.
+    3. Rapikan import dan orphan code.
+    4. Validasi ulang dengan pytest + lint-arwaky.
+
+---
+
+## Tahap 1: Audit & Evidence
+
+Tujuan:
+  Dapatkan daftar pelanggaran aktual dari lint-arwaky sebelum ada perubahan.
+
+Aksi:
+  - Jalankan lint-arwaky pada direktori proyek ini dan simpan laporannya.
+  - Kategorikan temuan menjadi: naming, import, quality, role, orphan.
+
+Dokumentasi:
+  - Simpan laporan ke: `/home/raka/Project/Psd Timelapse/.agent/docs/evidence/lint-audit-baseline.md`
+  - Gunakan temuan tersebut sebagai acuan prioritas perbaikan.
+
+Catatan:
+  Jika lint-arwaky belum diinstal, lakukan setup terlebih dahulu.
+
+---
+
+## Tahap 2: Perbaikan Naming & Layer Rules
+
+Tujuan:
+  Menyamakan pola file dan layer agar lebih cocok dengan mekanisme lint-arwaky.
+
+Aksi:
+  - Audit file naming pada `src/capabilities`, `src/infrastructure`, `src/surfaces`, `src/contracts`.
+  - Identifikasi file yang jelas melanggar pola naming untuk diperbaiki.
+  - Hindari rename masal sebelum audit; lakukan batch kecil dan verifikasi.
+
+Prioritas:
+  - File dengan peran jelas, misal:
+      protocol -> contract
+      agent -> orchestrator
+      adapter -> infrastructure
+  - File berlebih di satu direktori yang sebaiknya digabung atau dipecah.
+
+Dokumentasi:
+  - Catat rename/mutasi di: `/home/raka/Project/Psd Timelapse/.agent/docs/plan/rename-mutation-log.md`
+
+---
+
+## Tahap 3: Perbaikan Import & Orphan Code
+
+Tujuan:
+  Menurunkan risiko circular import, unused import, dan orphan code.
+
+Aksi:
+  - Perbaiki import yang melanggar arah dependency AES.
+  - Identifikasi file capability/protocol yang tidak digunakan oleh agent/surface.
+  - Pindahkan atau hapus kode mati yang sudah terverifikasi tidak dipakai.
+
+Prioritas:
+  - Import lintas layer yang melanggar aturan lint-arwaky.
+  - Protocol/port yang didefinisikan tapi tidak pernah dipakai.
+
+Dokumentasi:
+  - Simpan graph import ringkas di: `/home/raka/Project/Psd Timelapse/.agent/docs/evidence/import-graph.md`
+
+---
+
+## Tahap 4: Penyetelan Tooling & Governance
+
+Tujuan:
+  Membuat repo bisa diperiksa berulang kali dengan cara yang konsisten.
+
+Aksi:
+  - Tambahkan workflow atau perintah yang menjalankan:
+      - pytest
+      - lint-arwaky
+    secara otomatis.
+  - Tambahkan threshold minimal agar CI gagal jika skor turun.
+
+Dokumentasi:
+  - Simpan config hasil akhir di: `/home/raka/Project/Psd Timelapse/.agent/docs/evidence/tooling-config.md`
+
+---
+
+## Tahap 5: Validasi Berulang
+
+Tujuan:
+  Pastikan setiap batch perubahan tidak memutus behavior sistem.
+
+Aksi:
+  - Jalankan `pytest` setelah setiap perubahan batch.
+  - Jalankan `lint-arwaky` dan bandingkan dengan baseline Tahap 1.
+  - Hentikan perubahan jika ada regresi behaviour atau peningkatan pelanggaran baru.
+
+Target:
+  - Zero errors pada static analysis
+  - Coverage tetap sesuai target di PRD
+  - Skor lint-arwaky lebih baik dari baseline
+
+---
+
+## Artefak Plan yang Akan Diciptakan
+
+| File | Kapan Dibuat |
+|------|--------------|
+| `.agent/docs/evidence/lint-audit-baseline.md` | Tahap 1 |
+| `.agent/docs/plan/rename-mutation-log.md` | Tahap 2 |
+| `.agent/docs/evidence/import-graph.md` | Tahap 3 |
+| `.agent/docs/evidence/tooling-config.md` | Tahap 4 |
+| `.agent/docs/report/refactor-validation.md` | Tahap 5 |
+
+---
+
+## Batasan & Aturan Kerja
+
+- Hanya ubah file yang memang melanggar arsitektur atau lint-arwaky.
+- Jangan ubah frontend/dashboard engine kecuali diminta eksplisit.
+- Setiap rename/mutasi harus didokumentasikan.
+- Gunakan atomic change dan verifikasi sebelum lanjut ke tahap berikutnya.
+- Jika menemui risiko regresi besar, hentikan dan laporkan sebelum melanjutkan.
+
+---
+
+*Plan ini ditulis untuk repo: `/home/raka/Project/Psd Timelapse`*
+*Referensi lint: `/home/raka/mcp-arwaky/lint-arwaky`*
+*Siap dieksekusi setelah persetujuan prioritas batch perubahan.*

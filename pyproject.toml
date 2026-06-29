@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "psd-timelapse"
+version = "0.1.0"
+description = "Agentic Engineering System for PSD Timelapse Rendering"
+authors = [
+  { name = "Agentic Engineer", email = "agent@example.com" },
+]
+dependencies = [
+    "rich",
+    "psd-tools",
+    "numpy",
+    "psutil",
+]
+requires-python = ">=3.9"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = "test_*.py"
+
+[tool.coverage.run]
+source = ["src"]
+omit = [
+    "src/surfaces/_01_dashboard_engine/*",
+    "src/surfaces/_02_dashboard_client/*",
+    "src/surfaces/_03_api/*",
+    "src/bootstrap/_01_development/_05_demos/*",
+    "*/__init__.py",
+]
+
+[tool.coverage.report]
+fail_under = 51
+show_missing = true
+exclude_lines = [
+    "pragma: no cover",
+    "if __name__ == .__main__.",
+    "raise NotImplementedError",
+    "pass",
+    "\\.\\.\\.",
+]
+
+[tool.ruff]
+# Ignore import-not-at-top-of-file in test bootstrap and config
+lint.per-file-ignores = { "src/bootstrap/_03_testing/test_bootstrap.py" = ["E402"], "tests/conftest.py" = ["E402"] }

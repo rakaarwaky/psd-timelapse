@@ -1,0 +1,51 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.eggs/
+*.egg
+dist/
+build/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+
+# Virtual environment
+venv/
+.env/
+ENV/
+
+# Node
+node_modules/
+package-lock.json
+
+# IDE
+.vscode/settings.json
+.idea/
+*.swp
+*.swo
+
+# Logs
+logs/
+*.log
+
+# Qwen
+.qwen/
+.kilo/
+
+# Storage/artifacts
+storage/
+artifacts/
+uploads/
+media/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+
+# Large binary files
+*.psd
