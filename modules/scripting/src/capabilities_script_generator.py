@@ -13,8 +13,6 @@ Solusi:
 
 from __future__ import annotations
 
-from .taxonomy_scripting_vo import PsdFilePathVO
-from .contract_scripting_protocol import ScriptingAggregate
 from ..scripting_protocol import (
     TimelineEntity,
 )

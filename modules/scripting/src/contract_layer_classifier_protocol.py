@@ -12,8 +12,6 @@ Solusi:
     Implement classify_layer replacing the stub definition.
 """
 
-from .taxonomy_scripting_vo import LayerNameVO, ClassificationReasonVO
-from .taxonomy_scripting_error import LayerClassificationError
 from ..scripting_protocol import (
     ClassificationResult,
     LayerEntity,
