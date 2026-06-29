@@ -1,5 +1,5 @@
 """
-Module: action_result_factory.py
+Module: taxonomy_action_result_vo.py
 
 Tujuan:
     Provide factory and formatting utilities for ActionResult.

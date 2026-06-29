@@ -1,5 +1,5 @@
 """
-Module: Adapter_SystemTime.py
+Module: infrastructure_system_time_adapter.py
 
 Tujuan:
     Implementasi TimePort menggunakan jam sistem lokal.
@@ -8,7 +8,7 @@ Masalah:
     Logika domain yang memerlukan data waktu (timestamp) harus teruji dan tidak terikat langsung pada time.time().
 
 Solusi:
-    Adapter_SystemTime menyediakan akses ke UTC now dan monotonic time melalui interface yang seragam.
+    infrastructure_system_time_adapter menyediakan akses ke UTC now dan monotonic time melalui interface yang seragam.
 """
 import time
 

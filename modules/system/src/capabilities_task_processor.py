@@ -1,5 +1,5 @@
 """
-Module: tasks.py
+Module: capabilities_task_processor.py
 
 Purpose:
     Definition of task functions (tasks) executed by asynchronous worker.
