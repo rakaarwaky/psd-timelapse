@@ -13,8 +13,9 @@ Solusi:
 
 from __future__ import annotations
 
-from src.core._02_capabilities._01_scripting._01_analysis.calculate_duration import calculate_duration
-from src.core._02_capabilities._01_scripting._01_analysis.get_orientation import get_orientation
+from .capabilities_duration_calculator import calculate_duration
+from .capabilities_orientation_detector import get_orientation
+from ..scripting_protocol import LayerAnalysis, LayerEntity, Orientation
 
 
 def analyze_layer(layer: LayerEntity, canvas_width: int, canvas_height: int) -> LayerAnalysis:
@@ -29,15 +30,6 @@ def analyze_layer(layer: LayerEntity, canvas_width: int, canvas_height: int) -> 
     Returns:
         LayerAnalysis with orientation, duration, and area ratio.
     """
-
-    from ..scripting_protocol import (
-    LayerAnalysis,
-    )
-    from ..scripting_protocol import LayerEntity
-    from ..scripting_protocol import (
-    Orientation,
-    )
-
     layer_area = layer.bounds.width * layer.bounds.height
     canvas_area = canvas_width * canvas_height
     area_ratio = layer_area / canvas_area if canvas_area > 0 else 0.0

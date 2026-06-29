@@ -1,9 +1,8 @@
 """
-mcp_server.py
+MCP Server — PSD Timelapse AES.
 
-Core entry point untuk PSD Timelapse MCP Server.
-Mengekspos seluruh 5 Capabilities sebagai MCP Tools, Resources, dan Prompts
-untuk integrasi dengan AI/LLM melalui protokol Model Context Protocol (MCP).
+Exposes all 5 capabilities as MCP Tools, Resources, and Prompts
+for AI/LLM integration via the Model Context Protocol (MCP).
 """
 
 import asyncio
@@ -13,24 +12,46 @@ from typing import Any, Dict
 
 from mcp.server.fastmcp import FastMCP
 
-# Suppress verbose INFO logs on stderr — MCP clients interpret stderr as errors.
-# Only WARNING+ level messages will be shown in the MCP panel.
-logging.basicConfig(stream=sys.stderr, level=logging.WARNING)
-for _logger_name in logging.Logger.manager.loggerDict:
-    logging.getLogger(_logger_name).setLevel(logging.WARNING)
+from ._compat import app_orchestrator  # noqa: F401 — needed for compat init
 
-from src.agent.app_orchestrator import app_orchestrator
-
-# Import tool implementations from all 5 capabilities
-from src.surfaces._03_mcp.prompts import creative_prompts
-from src.surfaces._03_mcp.resources import project_resources
-from src.surfaces._03_mcp.tools import (
-    animator_tools,
-    compositor_tools,
-    pipeline_tools,
-    rendering_tools,
-    scripting_tools,
-    system_tools,
+# Import tool implementations from local surface files
+from .surface_animator_tools import (
+    calculate_motion_path as animator_calculate_motion_path,
+    configure_easing as animator_configure_easing,
+    calculate_timeline as animator_calculate_timeline,
+)
+from .surface_compositor_tools import (
+    composite_frame as compositor_composite_frame,
+    configure_blend_mode as compositor_configure_blend_mode,
+    get_composition_pipeline as compositor_get_pipeline,
+)
+from .surface_pipeline_tools import run_full_pipeline as pipeline_run
+from .surface_rendering_tools import (
+    validate_render_environment as rendering_validate,
+    get_render_config as rendering_get_config,
+    get_render_progress as rendering_get_progress,
+    cancel_render as rendering_cancel,
+)
+from .surface_scripting_tools import (
+    analyze_psd as scripting_analyze_psd,
+    plan_timeline as scripting_plan_timeline,
+)
+from .surface_system_tools import (
+    get_system_health as system_get_health,
+    validate_system_health as system_validate_health,
+    get_system_config as system_get_config,
+    allocate_resource as system_allocate_resource,
+)
+from .surface_project_resources import (
+    get_psd_layers as resources_get_psd_layers,
+    get_timeline_actions as resources_get_timeline_actions,
+    get_render_status as resources_get_render_status,
+    get_default_config as resources_get_default_config,
+)
+from .surface_creative_prompts import (
+    prompt_plan_timelapse as prompts_plan_timelapse,
+    prompt_optimize_render as prompts_optimize_render,
+    prompt_creative_direction as prompts_creative_direction,
 )
 
 # Initialize FastMCP Server

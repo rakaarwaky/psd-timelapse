@@ -15,6 +15,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Dict
 
+from .taxonomy_scripting_vo import RevealStyleVO
+
 ScriptDirectorConfig = Dict[str, Any]
 
 if TYPE_CHECKING:
@@ -51,15 +53,13 @@ def create_timeline(
     Example:
         timeline = create_timeline(world.scene.layers, SequencingStrategy.STAGGERED)
     """
-    from src.core._02_capabilities._01_scripting._01_analysis.layer_classifier import (
-        classify_layer,
+    from .capabilities_layer_classifier import classify_layer
+    from ..scripting_protocol import (
+        SequencingStrategy as SeqStratImpl,
     )
-    from src.core._02_capabilities._01_scripting._02_planning.plan_timeline import (
-        plan_timeline,
-    )
+    from ..scripting_protocol import plan_timeline
 
     if strategy is None:
-        strategy = SeqStrat.STAGGERED  # type: ignore[assignment]
+        strategy = SeqStratImpl.STAGGERED
 
-    # ORCHESTRATION: Inject Staff (Classifier) into Planner
-    return plan_timeline(layers, classify_layer, strategy)  # type: ignore[arg-type]
+    return plan_timeline(layers, classify_layer, strategy)

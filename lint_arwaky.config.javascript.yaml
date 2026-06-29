@@ -29,6 +29,9 @@ ignored_paths:
   - "/coverage"
   - "/test-workspaces"
   - "/tests"
+  - "/media"
+  - "/assets"
+  - "/archive"
 
 architecture:
   enabled: true

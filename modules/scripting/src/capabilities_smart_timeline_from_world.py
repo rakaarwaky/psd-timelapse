@@ -15,10 +15,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from src.core._02_capabilities._01_scripting._02_planning.plan_smart_timeline import (
-    AnalyzeFn,
-    plan_smart_timeline,
-)
+from .capabilities_smart_timeline_planner import plan_smart_timeline
 
 from ..scripting_protocol import (
     Timeline as TimelineEntity,

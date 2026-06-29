@@ -1,9 +1,9 @@
 """CLI argument parsing logic — pure business logic."""
 
 from typing import List, Optional
-from modules.cli.src.contract_cli_protocol import CliParserProtocol
-from modules.cli.src.taxonomy_cli_vo import CommandVO, OptionVO, CliArgumentsVO, CliParsedOptionsVO, CliMessageVO, CliParsedArgsAndOptionsVO
-from modules.cli.src.taxonomy_cli_error import ArgumentValidationError
+from .contract_cli_protocol import CliParserProtocol
+from .taxonomy_cli_vo import CommandVO, OptionVO, CliArgumentsVO, CliParsedOptionsVO, CliMessageVO, CliParsedArgsAndOptionsVO
+from .taxonomy_cli_error import ArgumentValidationError
 
 
 class CliParser(CliParserProtocol):

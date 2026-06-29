@@ -15,26 +15,20 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from src.core._02_capabilities._01_scripting._02_planning.get_alternating_action_type import (
-    get_alternating_action_type,
-)
-from src.core._02_capabilities._01_scripting._02_planning.get_path_direction import (
-    get_path_direction,
-)
-from src.core._02_capabilities._01_scripting._02_planning.sort_layers_by_z_index import (
-    sort_layers_by_z_index,
-)
-from src.core._02_capabilities._01_scripting.scripting_protocol import (
+from .capabilities_action_type_resolver import get_alternating_action_type
+from .capabilities_path_direction import get_path_direction
+from ..scripting_protocol import (
     LayerAnalysis,
     LayerEntity,
     TimelineEntity,
+    sort_layers_by_z_index,
 )
 
 # Type alias for analyzer function signature
 AnalyzeFn = Callable[[LayerEntity, int, int], LayerAnalysis]
 
 
-def plan_smart_timeline(  # noqa: PLR0913
+def plan_smart_timeline(
     layers: list[LayerEntity],
     analyze_fn: AnalyzeFn,
     canvas_width: int,

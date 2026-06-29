@@ -15,9 +15,7 @@ from __future__ import annotations
 
 from typing import Dict, List, Optional
 
-from src.core._02_capabilities._01_scripting._01_analysis.resolve_legacy_narrative_mode import (
-    resolve_legacy_narrative_mode,
-)
+from .capabilities_legacy_narrative_resolver import resolve_legacy_narrative_mode
 
 from ..scripting_protocol import (
     DEFAULT_ACTION_DURATION,

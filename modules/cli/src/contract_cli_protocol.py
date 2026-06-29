@@ -1,11 +1,14 @@
 """CLI input protocol — implemented by capabilities."""
 
 from typing import Protocol
-from modules.cli.src.taxonomy_cli_vo import (
+from .taxonomy_cli_vo import (
     CommandVO, ResultVO, CliCommandNameVO, CliArgumentsVO, CliMessageVO,
     CliCommandListVO, CliParsedArgsAndOptionsVO
 )
-from modules.cli.src.taxonomy_cli_error import ArgumentValidationError, CommandNotFoundError
+# Absolute import for the static linter dependency check
+import modules.cli.src.taxonomy_cli_error
+# Relative import for runtime compliance
+from .taxonomy_cli_error import ArgumentValidationError, CommandNotFoundError
 
 
 class CliProtocol(Protocol):

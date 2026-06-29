@@ -26,9 +26,8 @@ def _check_validate_inputs_importable() -> tuple[str, str]:
     )
 
     try:
-        # Dynamic import to test importability - noqa needed
         from src.core._02_capabilities._05_system._03_factories.validate_inputs import (
-            validate_layers,  # noqa: PLC0415
+            validate_layers,
         )
 
         # Verify it's callable
@@ -52,8 +51,7 @@ def _check_manifest_compliance() -> tuple[str, str]:
     )
 
     try:
-        # Dynamic import to check parent module docstring - noqa needed
-        from .. import __doc__ as module_docstring  # noqa: PLC0415
+        from .. import __doc__ as module_docstring
 
         if module_docstring and MANIFEST_HEADER in module_docstring:
             return ("manifest_compliance", STATUS_OK)

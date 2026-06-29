@@ -1,10 +1,10 @@
 """CLI output port — implemented by infrastructure."""
 
 from typing import Optional, Protocol
-from modules.cli.src.taxonomy_cli_vo import CliMessageVO, CliTableHeadersVO, CliTableRowsVO, CliDefaultValueVO
+from .taxonomy_cli_vo import CliMessageVO, CliTableHeadersVO, CliTableRowsVO, CliDefaultValueVO
 
 
-class CliPort(Protocol):
+class ICliPort(Protocol):
     """Outbound port for CLI output operations."""
     
     def print(self, message: CliMessageVO) -> None:

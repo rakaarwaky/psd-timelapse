@@ -13,6 +13,19 @@ Solusi:
 
 from __future__ import annotations
 
+from .taxonomy_scripting_constants import (
+    BACKGROUND_COVERAGE_THRESHOLD,
+    HORIZONTAL_ASPECT_RATIO_THRESHOLD,
+    VERTICAL_ASPECT_RATIO_THRESHOLD,
+)
+from ..scripting_protocol import (
+    VIDEO_HEIGHT,
+    VIDEO_WIDTH,
+    ClassificationResult,
+    LayerClassification,
+    RevealStyle as ActionType,
+)
+
 
 def classify_layer(layer: "LayerEntity") -> "ClassificationResult":
     """
@@ -29,21 +42,6 @@ def classify_layer(layer: "LayerEntity") -> "ClassificationResult":
     Returns:
         ClassificationResult with animation type and reason
     """
-    from src.core._02_capabilities._01_scripting.scripting_protocol import (
-        BACKGROUND_COVERAGE_THRESHOLD,
-        HORIZONTAL_ASPECT_RATIO_THRESHOLD,
-        VERTICAL_ASPECT_RATIO_THRESHOLD,
-    )
-
-    from ..scripting_protocol import (
-        VIDEO_HEIGHT,
-        VIDEO_WIDTH,
-        ClassificationResult,
-        LayerClassification,
-    )
-    from ..scripting_protocol import (
-        RevealStyle as ActionType,
-    )
 
     category = LayerClassification.calculate_guess_from_name(layer.name)
 

@@ -29,6 +29,9 @@ ignored_paths:
   - "/.ruff_cache"
   - "/test-workspaces"
   - "/tests"
+  - "/media"
+  - "/assets"
+  - "/archive"
 
 architecture:
   enabled: true

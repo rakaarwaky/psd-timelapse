@@ -1,18 +1,18 @@
 """CLI orchestration — coordinates CLI operations."""
 
-from modules.cli.src.contract_cli_aggregate import CliAggregate
-from modules.cli.src.contract_cli_protocol import CliProtocol, CliParserProtocol, CliFormatterProtocol
-from modules.cli.src.contract_cli_port import CliPort
-from modules.cli.src.taxonomy_cli_vo import CliArgumentsVO, CliCommandNameVO, ResultVO, CliMessageVO, CliCommandListVO
+from .contract_cli_aggregate import ICliAggregate
+from .contract_cli_protocol import CliProtocol, CliParserProtocol, CliFormatterProtocol
+from .contract_cli_port import ICliPort
+from .taxonomy_cli_vo import CliArgumentsVO, CliCommandNameVO, ResultVO, CliMessageVO, CliCommandListVO
 
 
-class CliAggregateOrchestrator(CliAggregate):
+class CliOrchestrator(ICliAggregate):
     """Orchestrates CLI operations."""
     
     def __init__(
         self,
         protocol: CliProtocol,
-        port: CliPort,
+        port: ICliPort,
         parser: CliParserProtocol,
         formatter: CliFormatterProtocol,
     ):
