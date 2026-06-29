@@ -1,11 +1,16 @@
 """Scripting error types — domain errors for PSD parsing, classification, and timeline generation."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 
 from modules.shared.src.common.taxonomy_base_error import FatalError, RecoverableError
 from modules.shared.src.common.taxonomy_base_event import ErrorCategory, ErrorMessage, ErrorContext
 from modules.shared.src.common.taxonomy_common_types import Uuid
-from .taxonomy_scripting_vo import PsdFilePathVO, LayerNameVO, ProjectKeyVO
+from .taxonomy_scripting_vo import (
+    PsdFilePathVO,
+    LayerNameVO,
+    ProjectKeyVO,
+    ReasonVO,
+)
 
 
 @dataclass(frozen=True)
@@ -36,15 +41,15 @@ class PsdParseError(ScriptingError):
     """Raised when a PSD file cannot be parsed."""
 
     file_path: PsdFilePathVO
-    reason: str
+    reason: ReasonVO
 
     @staticmethod
-    def create(file_path: PsdFilePathVO, reason: str = "Unknown parse error") -> "PsdParseError":
+    def create(file_path: PsdFilePathVO, reason: ReasonVO = ReasonVO("Unknown parse error")) -> "PsdParseError":
         return PsdParseError(
             error_id=Uuid(),
             category=ErrorCategory("scripting.psd_parse_error"),
-            message=ErrorMessage(f"Failed to parse PSD: {reason}"),
-            context=ErrorContext(data={"file_path": file_path.value, "reason": reason}),
+            message=ErrorMessage(f"Failed to parse PSD: {reason.value}"),
+            context=ErrorContext(data={"file_path": file_path.value, "reason": reason.value}),
             file_path=file_path,
             reason=reason,
         )
@@ -55,15 +60,15 @@ class LayerClassificationError(ScriptingError):
     """Raised when layer classification fails."""
 
     layer_name: LayerNameVO
-    reason: str
+    reason: ReasonVO
 
     @staticmethod
-    def create(layer_name: LayerNameVO, reason: str = "Classification failed") -> "LayerClassificationError":
+    def create(layer_name: LayerNameVO, reason: ReasonVO = ReasonVO("Classification failed")) -> "LayerClassificationError":
         return LayerClassificationError(
             error_id=Uuid(),
             category=ErrorCategory("scripting.layer_classification_error"),
-            message=ErrorMessage(f"Failed to classify layer '{layer_name.value}': {reason}"),
-            context=ErrorContext(data={"layer_name": layer_name.value, "reason": reason}),
+            message=ErrorMessage(f"Failed to classify layer '{layer_name.value}': {reason.value}"),
+            context=ErrorContext(data={"layer_name": layer_name.value, "reason": reason.value}),
             layer_name=layer_name,
             reason=reason,
         )
@@ -73,15 +78,15 @@ class LayerClassificationError(ScriptingError):
 class TimelinePlanningError(ScriptingError):
     """Raised when timeline planning fails."""
 
-    reason: str
+    reason: ReasonVO
 
     @staticmethod
-    def create(reason: str = "Timeline planning failed") -> "TimelinePlanningError":
+    def create(reason: ReasonVO = ReasonVO("Timeline planning failed")) -> "TimelinePlanningError":
         return TimelinePlanningError(
             error_id=Uuid(),
             category=ErrorCategory("scripting.timeline_planning_error"),
-            message=ErrorMessage(f"Timeline planning error: {reason}"),
-            context=ErrorContext(data={"reason": reason}),
+            message=ErrorMessage(f"Timeline planning error: {reason.value}"),
+            context=ErrorContext(data={"reason": reason.value}),
             reason=reason,
         )
 
@@ -90,15 +95,15 @@ class TimelinePlanningError(ScriptingError):
 class ValidationError(ScriptingError):
     """Raised when PSD validation fails."""
 
-    reason: str
+    reason: ReasonVO
 
     @staticmethod
-    def create(reason: str = "Validation failed") -> "ValidationError":
+    def create(reason: ReasonVO = ReasonVO("Validation failed")) -> "ValidationError":
         return ValidationError(
             error_id=Uuid(),
             category=ErrorCategory("scripting.validation_error"),
-            message=ErrorMessage(f"Validation error: {reason}"),
-            context=ErrorContext(data={"reason": reason}),
+            message=ErrorMessage(f"Validation error: {reason.value}"),
+            context=ErrorContext(data={"reason": reason.value}),
             reason=reason,
         )
 
@@ -124,14 +129,14 @@ class ProjectKeyError(RecoverableError):
 class ManifestGenerationError(ScriptingError):
     """Raised when manifest generation fails."""
 
-    reason: str
+    reason: ReasonVO
 
     @staticmethod
-    def create(reason: str = "Manifest generation failed") -> "ManifestGenerationError":
+    def create(reason: ReasonVO = ReasonVO("Manifest generation failed")) -> "ManifestGenerationError":
         return ManifestGenerationError(
             error_id=Uuid(),
             category=ErrorCategory("scripting.manifest_generation_error"),
-            message=ErrorMessage(f"Manifest generation error: {reason}"),
-            context=ErrorContext(data={"reason": reason}),
+            message=ErrorMessage(f"Manifest generation error: {reason.value}"),
+            context=ErrorContext(data={"reason": reason.value}),
             reason=reason,
         )

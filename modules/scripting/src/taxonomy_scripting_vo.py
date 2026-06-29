@@ -1,7 +1,7 @@
 """Scripting value objects — immutable domain data for PSD analysis and timeline planning."""
 
-from dataclasses import dataclass, field
-from typing import List, Optional
+from dataclasses import dataclass
+from typing import List
 
 
 @dataclass(frozen=True)
@@ -135,3 +135,15 @@ class BackgroundLayerIdsVO:
     @classmethod
     def from_list(cls, ids: List[str]) -> "BackgroundLayerIdsVO":
         return cls(ids=tuple(ids))
+
+
+@dataclass(frozen=True)
+class ReasonVO:
+    """Reason for a scripting decision or error."""
+    value: str
+
+
+@dataclass(frozen=True)
+class ErrorMessageVO:
+    """Error message string value object."""
+    value: str

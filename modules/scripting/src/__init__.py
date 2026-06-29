@@ -1,20 +1,17 @@
-"""
-Module: scripting
+"""Scripting module — AES-compliant exports."""
 
-Tujuan:
-    Scripting capability: PSD analysis, narrative planning, timeline generation.
-
-Masalah:
-    Perlu entry point yang mengekspor fungsi utama dari scripting module.
-
-Solusi:
-    Mendefinisikan __init__.py yang mengekspor fungsi-fungsi utama.
-"""
-
-from .agent_render_loop_executor import execute_render_loop
-from .agent_render_orchestrator import run_orchestrated_render
+from .capabilities_timeline_generator import create_timeline
+from .capabilities_layer_classifier import classify_layer
+from .capabilities_layer_analyzer import analyze_layer
+from .capabilities_narrative_planner import plan_narrative_from_layers
+from .capabilities_manifest_generator import generate_manifest
+from .capabilities_psd_validator import validate_psd_input
 
 __all__ = [
-    "execute_render_loop",
-    "run_orchestrated_render",
+    "create_timeline",
+    "analyze_layer",
+    "classify_layer",
+    "plan_narrative_from_layers",
+    "generate_manifest",
+    "validate_psd_input",
 ]
