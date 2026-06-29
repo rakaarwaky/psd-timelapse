@@ -25,16 +25,16 @@ from .surface_compositor_tools import (
     configure_blend_mode as compositor_configure_blend_mode,
     get_composition_pipeline as compositor_get_pipeline,
 )
-from .surface_pipeline_tools import run_full_pipeline as pipeline_run
+from .surface_pipeline_tools import (
+    run_full_pipeline as pipeline_run,
+    analyze_psd as scripting_analyze_psd,
+    plan_timeline as scripting_plan_timeline,
+)
 from .surface_rendering_tools import (
     validate_render_environment as rendering_validate,
     get_render_config as rendering_get_config,
     get_render_progress as rendering_get_progress,
     cancel_render as rendering_cancel,
-)
-from .surface_scripting_tools import (
-    analyze_psd as scripting_analyze_psd,
-    plan_timeline as scripting_plan_timeline,
 )
 from .surface_system_tools import (
     get_system_health as system_get_health,

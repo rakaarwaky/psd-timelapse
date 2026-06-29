@@ -5,7 +5,6 @@ from .surface_animator_tools import *
 from .surface_compositor_tools import *
 from .surface_pipeline_tools import *
 from .surface_rendering_tools import *
-from .surface_scripting_tools import *
 from .surface_system_tools import *
 from .surface_project_resources import *
 from .surface_creative_prompts import *
@@ -19,7 +18,6 @@ __all__ = [
     "compositor_tools",
     "pipeline_tools",
     "rendering_tools",
-    "scripting_tools",
     "system_tools",
     # Resources
     "project_resources",
