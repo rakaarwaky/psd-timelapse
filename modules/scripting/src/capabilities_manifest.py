@@ -1,25 +1,28 @@
 """
-Module: generate_manifest.py
+Manifest Module
 
-Tujuan:
-    Timeline + Actions + Config → Project manifest dictionary
+Combines: manifest_generator, manifest_persister, manifest_writer
 
-Masalah:
-    Render metadata must be captured in a structured manifest for reproducibility
-
-Solusi:
-    Generates manifest dict with layer sequence, timing, action parameters, and config snapshot
+Responsibilities:
+- Generate compositor manifest from timeline
+- Persist manifest to disk
+- Atomic write with error handling
 """
 
 from __future__ import annotations
 
+import os
 from typing import Any
 
 from ..scripting_protocol import (
     CompositorManifest,
     LayerManifest,
     TimelineEntity,
+    write_text,
 )
+
+
+# --- Manifest Generator ---
 
 
 def generate_manifest(
@@ -83,3 +86,49 @@ def generate_manifest(
         duration_seconds=total_duration,
         layers=layers,
     )
+
+
+# --- Manifest Writer ---
+
+
+def save_manifest(manifest: CompositorManifest, output_path: str) -> str:
+    """
+    Save manifest to JSON file.
+
+    Args:
+        manifest: CompositorManifest to save.
+        output_path: Directory or full file path.
+
+    Returns:
+        Full path to saved manifest file.
+    """
+    if os.path.isdir(output_path):
+        file_path = os.path.join(output_path, "manifest.json")
+    else:
+        file_path = output_path
+
+    os.makedirs(os.path.dirname(file_path), exist_ok=True)
+
+    write_text(file_path, manifest.to_json())
+
+    return file_path
+
+
+# --- Manifest Persister ---
+
+
+def generate_and_save_manifest(
+    timeline: TimelineEntity,
+    output_path: str,
+    fps: int = 24,
+    layer_names: dict[str, Any] | None = None,
+) -> tuple[CompositorManifest, str]:
+    """
+    Generate and save manifest in one call.
+
+    Returns:
+        Tuple of (manifest, file_path).
+    """
+    manifest = generate_manifest(timeline, fps, layer_names)
+    file_path = save_manifest(manifest, output_path)
+    return manifest, file_path
