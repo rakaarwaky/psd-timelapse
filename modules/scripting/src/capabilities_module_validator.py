@@ -20,7 +20,7 @@ def _check_validate_inputs_importable() -> tuple[str, str]:
     Returns:
         Tuple of (check_name, status).
     """
-    from src.core._02_capabilities._01_scripting.scripting_protocol import (
+    from ..scripting_protocol import (
         STATUS_ERROR,
         STATUS_OK,
     )
@@ -44,7 +44,7 @@ def _check_manifest_compliance() -> tuple[str, str]:
     Returns:
         Tuple of (check_name, status).
     """
-    from src.core._02_capabilities._01_scripting.scripting_protocol import (
+    from ..scripting_protocol import (
         MANIFEST_HEADER,
         STATUS_ERROR,
         STATUS_OK,
@@ -70,7 +70,7 @@ def validate_module() -> "ModuleValidationReport":
     Returns:
         ModuleValidationReport with validation results.
     """
-    from src.core._02_capabilities._01_scripting.scripting_protocol import (
+    from ..scripting_protocol import (
         SCRIPTING_MODULE_NAME,
         STATUS_ERROR,
         ModuleValidationReport,

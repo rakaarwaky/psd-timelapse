@@ -1,25 +1,39 @@
 """
-Module: layers_analyzer.py
+Batch Operations Module
 
-Tujuan:
-    PSD layer collection → Batch-analyzed layer property set
+Combines: layers_classifier, layers_analyzer
 
-Masalah:
-    Analyzing layers individually misses relative metrics (position rank, relative size)
-
-Solusi:
-    Batch analyzer that computes per-layer metrics relative to the full collection (percentile rank, z-order)
+Responsibilities:
+- Layer collection → Batch-classified layer set
+- Layer collection → Batch-analyzed layer property set
 """
 
 from __future__ import annotations
 
 from .capabilities_layer_analyzer import analyze_layer
-
+from .capabilities_layer_classifier import classify_layer
 from ..scripting_protocol import (
     Classification,
     LayerAnalysis,
+    LayerClassification,
     LayerEntity,
 )
+
+
+# --- Batch Classifier ---
+
+
+def classify_all_layers(layers: list[LayerEntity]) -> dict[str, LayerClassification]:
+    """
+    Classify all layers in a list.
+
+    Returns:
+        Dict mapping layer ID to ClassificationResult.
+    """
+    return {layer.id: classify_layer(layer) for layer in layers}
+
+
+# --- Batch Analyzer ---
 
 
 def analyze_layers(

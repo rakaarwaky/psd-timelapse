@@ -16,7 +16,7 @@ from __future__ import annotations
 from typing import List
 from uuid import NAMESPACE_URL, uuid5
 
-from src.core._02_capabilities._01_scripting.scripting_protocol import (
+from ..scripting_protocol import (
     PROJECT_KEY_PATTERN,
     STATUS_MISSING,
     BaseAlgorithmicTemperament,
