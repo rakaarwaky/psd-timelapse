@@ -12,7 +12,7 @@ Solusi:
 import dataclasses
 import json
 
-from src.agent.app_orchestrator import app_orchestrator
+from ._compat import app_orchestrator
 
 
 def get_psd_layers(project_id: str) -> str:

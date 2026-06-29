@@ -1,9 +1,9 @@
 """DI container — wires all CLI-related dependencies."""
 
-from .infrastructure_cli_adapter import CliAdapter
-from .capabilities_cli_parser import CliParser
-from .capabilities_cli_formatter import CliFormatter
-from .agent_cli_orchestrator import CliOrchestrator
+from modules.cli.src.infrastructure_cli_adapter import CliAdapter
+from modules.cli.src.capabilities_cli_parser import CliParser
+from modules.cli.src.capabilities_cli_formatter import CliFormatter
+from modules.cli.src.agent_cli_orchestrator import CliOrchestrator
 
 
 class CliContainer:

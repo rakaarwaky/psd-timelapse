@@ -80,13 +80,13 @@ async def get_capabilities() -> Dict[str, Any]:
 @mcp.tool()
 async def analyze_psd(psd_id: str) -> Dict[str, Any]:
     """Analyze a PSD file's layer structure and metadata."""
-    return await scripting_tools.analyze_psd(psd_id)
+    return await scripting_analyze_psd(psd_id)
 
 
 @mcp.tool()
 async def plan_timeline(psd_id: str) -> Dict[str, Any]:
     """Generate an animation timeline plan from a PSD file."""
-    return await scripting_tools.plan_timeline(psd_id)
+    return await scripting_plan_timeline(psd_id)
 
 
 # ============================================================
@@ -99,7 +99,7 @@ async def calculate_motion_path(
     start_x: float, start_y: float, end_x: float, end_y: float, duration_frames: int
 ) -> Dict[str, Any]:
     """Generate a Bézier motion path between two points via AnimatorAgent."""
-    return await animator_tools.calculate_motion_path(
+    return await animator_calculate_motion_path(
         start_x, start_y, end_x, end_y, duration_frames
     )
 
@@ -107,13 +107,13 @@ async def calculate_motion_path(
 @mcp.tool()
 async def configure_easing(easing_type: str) -> Dict[str, Any]:
     """Validate and describe an easing curve type for animation."""
-    return await animator_tools.configure_easing(easing_type)
+    return await animator_configure_easing(easing_type)
 
 
 @mcp.tool()
 async def calculate_timeline(plan_id: str) -> Dict[str, Any]:
     """Calculate a full animation timeline from a plan."""
-    return await animator_tools.calculate_timeline(plan_id)
+    return await animator_calculate_timeline(plan_id)
 
 
 # ============================================================
@@ -124,19 +124,19 @@ async def calculate_timeline(plan_id: str) -> Dict[str, Any]:
 @mcp.tool()
 async def composite_frame(frame_index: int, layer_ids: list[str]) -> Dict[str, Any]:
     """Compose a single frame from the specified layers."""
-    return await compositor_tools.composite_frame(frame_index, layer_ids)
+    return await compositor_composite_frame(frame_index, layer_ids)
 
 
 @mcp.tool()
 async def configure_blend_mode(layer_id: str, blend_mode: str) -> Dict[str, Any]:
     """Set blend modes for layer compositing."""
-    return await compositor_tools.configure_blend_mode(layer_id, blend_mode)
+    return await compositor_configure_blend_mode(layer_id, blend_mode)
 
 
 @mcp.tool()
 async def get_composition_pipeline() -> Dict[str, Any]:
     """Get the current composition pipeline configuration."""
-    return await compositor_tools.get_composition_pipeline()
+    return await compositor_get_pipeline()
 
 
 # ============================================================
@@ -147,7 +147,7 @@ async def get_composition_pipeline() -> Dict[str, Any]:
 @mcp.tool()
 async def validate_render_environment() -> Dict[str, Any]:
     """Validate that the render environment is properly configured."""
-    return await rendering_tools.validate_render_environment()
+    return await rendering_validate()
 
 
 @mcp.tool()
@@ -155,19 +155,19 @@ async def get_render_config(
     width: int = 1080, height: int = 1920, fps: int = 30, quality: str = "high"
 ) -> Dict[str, Any]:
     """Build and return a render configuration."""
-    return await rendering_tools.get_render_config(width, height, fps, quality)
+    return await rendering_get_config(width, height, fps, quality)
 
 
 @mcp.tool()
 async def get_render_progress() -> Dict[str, Any]:
     """Get the current render progress status."""
-    return await rendering_tools.get_render_progress()
+    return await rendering_get_progress()
 
 
 @mcp.tool()
 async def cancel_render() -> Dict[str, Any]:
     """Cancel any running render process."""
-    return await rendering_tools.cancel_render()
+    return await rendering_cancel()
 
 
 # ============================================================
@@ -178,13 +178,13 @@ async def cancel_render() -> Dict[str, Any]:
 @mcp.tool()
 async def get_system_health() -> Dict[str, Any]:
     """Get comprehensive system health report."""
-    return await system_tools.get_system_health()
+    return await system_get_health()
 
 
 @mcp.tool()
 async def validate_system_health() -> Dict[str, Any]:
     """Run deep system health validation."""
-    return await system_tools.validate_system_health()
+    return await system_validate_health()
 
 
 @mcp.tool()
@@ -192,13 +192,13 @@ async def get_system_config(
     width: int = 1920, height: int = 1080, fps: int = 30
 ) -> Dict[str, Any]:
     """Build and return a system-wide configuration."""
-    return await system_tools.get_system_config(width, height, fps)
+    return await system_get_config(width, height, fps)
 
 
 @mcp.tool()
 async def allocate_resource(resource_type: str, amount: int) -> Dict[str, Any]:
     """Allocate system resources for rendering."""
-    return await system_tools.allocate_resource(resource_type, amount)
+    return await system_allocate_resource(resource_type, amount)
 
 
 # ============================================================
@@ -209,7 +209,7 @@ async def allocate_resource(resource_type: str, amount: int) -> Dict[str, Any]:
 @mcp.tool()
 async def run_full_pipeline(psd_id: str) -> Dict[str, Any]:
     """Execute the entire PSD to Video rendering pipeline automatically."""
-    return await pipeline_tools.run_full_pipeline(psd_id)
+    return await pipeline_run(psd_id)
 
 
 # ============================================================
@@ -220,25 +220,25 @@ async def run_full_pipeline(psd_id: str) -> Dict[str, Any]:
 @mcp.resource("psd://project/{project_id}/layers")
 def resource_psd_layers(project_id: str) -> str:
     """Read the layer tree for a specific project PSD."""
-    return project_resources.get_psd_layers(project_id)
+    return resources_get_psd_layers(project_id)
 
 
 @mcp.resource("timeline://project/{project_id}/actions")
 def resource_timeline_actions(project_id: str) -> str:
     """Read the current animation timeline config."""
-    return project_resources.get_timeline_actions(project_id)
+    return resources_get_timeline_actions(project_id)
 
 
 @mcp.resource("render://project/{project_id}/status")
 def resource_render_status(project_id: str) -> str:
     """Read live render status."""
-    return project_resources.get_render_status(project_id)
+    return resources_get_render_status(project_id)
 
 
 @mcp.resource("config://render/defaults")
 def resource_default_config() -> str:
     """Read default render engine configuration."""
-    return project_resources.get_default_config()
+    return resources_get_default_config()
 
 
 # ============================================================
@@ -249,19 +249,19 @@ def resource_default_config() -> str:
 @mcp.prompt()
 def prompt_plan_timelapse(project_id: str = "{project_id}") -> str:
     """Plan a timelapse animation from a PSD file."""
-    return creative_prompts.prompt_plan_timelapse(project_id)
+    return prompts_plan_timelapse(project_id)
 
 
 @mcp.prompt()
 def prompt_optimize_render() -> str:
     """Optimize render settings for best performance."""
-    return creative_prompts.prompt_optimize_render()
+    return prompts_optimize_render()
 
 
 @mcp.prompt()
 def prompt_creative_direction(theme: str = "dramatic") -> str:
     """Get creative animation direction suggestions."""
-    return creative_prompts.prompt_creative_direction(theme)
+    return prompts_creative_direction(theme)
 
 
 # ============================================================

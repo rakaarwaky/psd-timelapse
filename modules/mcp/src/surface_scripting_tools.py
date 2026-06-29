@@ -5,7 +5,7 @@ MCP Tools for Scripting Capability.
 import dataclasses
 from typing import Any, Dict
 
-from src.agent.app_orchestrator import app_orchestrator
+from ._compat import app_orchestrator
 
 
 async def analyze_psd(psd_id: str) -> Dict[str, Any]:

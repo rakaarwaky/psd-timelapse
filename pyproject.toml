@@ -12,12 +12,12 @@ authors = [
 requires-python = ">=3.9"
 
 [project.scripts]
-psd-timelapse = "src.root_cli_main_entry:main"
-psd-api = "src.root_api_main_entry:main"
-psd-mcp = "src.root_mcp_main_entry:main"
+psd-timelapse = "modules.root_cli_main_entry:main"
+psd-api = "modules.root_api_main_entry:main"
+psd-mcp = "modules.root_mcp_main_entry:main"
 
 [tool.setuptools]
-packages = ["src"]
+packages = []
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

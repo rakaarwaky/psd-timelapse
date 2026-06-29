@@ -12,7 +12,7 @@ Solusi:
 import dataclasses
 from typing import Any, Dict
 
-from src.agent.app_orchestrator import app_orchestrator
+from ._compat import app_orchestrator
 
 
 async def validate_render_environment() -> Dict[str, Any]:

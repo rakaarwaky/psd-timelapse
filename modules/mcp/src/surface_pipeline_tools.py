@@ -4,7 +4,7 @@ MCP Tools for Full Pipeline Orchestration.
 
 from typing import Any, Dict
 
-from src.agent.app_orchestrator import app_orchestrator
+from ._compat import app_orchestrator
 
 
 async def run_full_pipeline(psd_id: str) -> Dict[str, Any]:
@@ -30,24 +30,9 @@ async def run_full_pipeline(psd_id: str) -> Dict[str, Any]:
             "message": f"Capabilities not initialized: {', '.join(missing)}",
         }
 
-    try:
-        from src.core._02_capabilities._01_scripting._04_execution.run_orchestrated_render import (
-            run_orchestrated_render,
-        )
-
-        result = run_orchestrated_render(
-            psd_id=psd_id,
-            scripting_agent=scripting,
-            animator_agent=animator,
-            compositor_agent=compositor,
-            rendering_agent=rendering,
-        )
-
-        if result.is_ok():
-            return {"status": "success", "message": "Pipeline completed successfully"}
-        return {"status": "error", "message": f"Pipeline failed: {result.error}"}
-    except Exception as e:
-        return {
-            "status": "error",
-            "message": f"Pipeline exceptionally failed: {str(e)}",
-        }
+    # Full pipeline orchestration not yet available in transitional compat mode.
+    # Individual capability tools can be called separately.
+    return {
+        "status": "warning",
+        "message": "Full pipeline execution not available in compat mode. Run capabilities individually.",
+    }

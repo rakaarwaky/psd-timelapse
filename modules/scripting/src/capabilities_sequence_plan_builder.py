@@ -16,6 +16,8 @@ from __future__ import annotations
 from datetime import datetime
 from typing import List
 
+from .taxonomy_scripting_vo import PsdFilePathVO
+from .contract_scripting_protocol import ScriptingAggregate
 from ..scripting_protocol import (
     AnimatorProtocol,
     CompositorProtocol,

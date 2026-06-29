@@ -12,7 +12,7 @@ Solusi:
 import dataclasses
 from typing import Any, Dict
 
-from src.agent.app_orchestrator import app_orchestrator
+from ._compat import app_orchestrator
 
 
 async def composite_frame(frame_index: int, layer_ids: list[str]) -> Dict[str, Any]:
