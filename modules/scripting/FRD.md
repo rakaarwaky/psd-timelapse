@@ -2,9 +2,9 @@
 
 ## 1. Metadata
 *   **Feature Name:** PSD Timelapse Scripting Module
-*   **Document Version:** 1.0
+*   **Document Version:** 2.0
 *   **Author:** MiMoCode Agent
-*   **Status:** Draft
+*   **Status:** Approved
 *   **Related PRD:** PRD.md
 
 ---
@@ -95,36 +95,65 @@ Scripting module bertanggung jawab untuk **analisis PSD** dan **perencanaan time
 
 ---
 
-## 7. Current File Audit
+## 7. File Structure (Final)
 
-### Files yang BENAR (di scripting module):
+### Taxonomy Layer (4 files)
 | File | Responsibility |
 |------|----------------|
 | `taxonomy_scripting_vo.py` | Value objects |
 | `taxonomy_scripting_error.py` | Error types |
 | `taxonomy_scripting_event.py` | Events |
 | `taxonomy_scripting_constant.py` | Constants |
+
+### Contract Layer (2 files)
+| File | Responsibility |
+|------|----------------|
 | `contract_scripting_protocol.py` | Protocols |
-| `contract_layer_classifier_protocol.py` | Classifier protocol |
+| `contract_scripting_contracts.py` | Aggregate, Ports |
+
+### Capabilities Layer (16 files)
+| File | Responsibility |
+|------|----------------|
 | `capabilities_layer_classifier.py` | Layer classification |
 | `capabilities_layer_analyzer.py` | Layer analysis |
+| `capabilities_layer_analysis.py` | Layer properties |
+| `capabilities_batch_operations.py` | Batch operations |
 | `capabilities_timeline_generator.py` | Timeline generation |
+| `capabilities_timeline_planner.py` | Timeline planning |
+| `capabilities_smart_timeline.py` | Smart timeline |
+| `capabilities_smart_action_planner.py` | Smart action planning |
 | `capabilities_narrative_planner.py` | Narrative planning |
+| `capabilities_narrative_creator.py` | Narrative creation |
+| `capabilities_scripting_enrichment.py` | Script enrichment |
 | `capabilities_duration.py` | Duration calculation |
-| `capabilities_layer_analysis.py` | Layer properties analysis |
-| `infrastructure_psd_tools_adapter.py` | PSD file reader |
+| `capabilities_camera.py` | Camera planning |
+| `capabilities_manifest.py` | Manifest generation |
+| `capabilities_validation.py` | Validation |
+| `capabilities_misc.py` | Misc operations |
 
-### Files yang SALAH (tidak seharusnya di scripting):
-| File | Seharusnya di | Reason |
-|------|---------------|--------|
-| `agent_gpu_render_orchestrator.py` | rendering module | GPU rendering |
-| `agent_render_orchestrator.py` | rendering module | Render orchestration |
-| `agent_render_loop_orchestrator.py` | rendering module | Render loop |
-| `agent_infra_orchestrator.py` | rendering module | Infra validation |
-| `infrastructure_manifest_writer.py` | rendering module | File I/O untuk output |
-| `capabilities_script_generator.py` | ??? | Perlu audit |
-| `capabilities_scripting_enrichment.py` | ??? | Perlu audit |
+### Infrastructure Layer (2 files)
+| File | Responsibility |
+|------|----------------|
+| `infrastructure_psd_tools_adapter.py` | PSD reader (psd-tools) |
+| `infrastructure_psdtools_adapter.py` | PSD reader (legacy) |
+
+### Agent Layer (1 file)
+| File | Responsibility |
+|------|----------------|
+| `agent_scripting_orchestrator.py` | Main orchestrator |
+
+### Surface Layer (1 file)
+| File | Responsibility |
+|------|----------------|
+| `surface_scripting_command.py` | CLI command |
+
+### Root Layer (1 file)
+| File | Responsibility |
+|------|----------------|
+| `root_scripting_container.py` | DI container |
+
+**Total: 27 files** (setelah cleanup dari 57 files)
 
 ---
 
-*FRD v1.0 · PSD Timelapse Scripting Module · AES Architecture*
+*FRD v2.0 · PSD Timelapse Scripting Module · AES Architecture*
