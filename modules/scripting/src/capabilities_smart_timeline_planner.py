@@ -16,7 +16,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from .capabilities_action_type_resolver import get_alternating_action_type
-from .capabilities_path_direction import get_path_direction
+from .capabilities_layer_analysis import get_path_direction
 from ..scripting_protocol import (
     LayerAnalysis,
     LayerEntity,

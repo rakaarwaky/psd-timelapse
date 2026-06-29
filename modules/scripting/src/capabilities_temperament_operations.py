@@ -6,10 +6,7 @@ Solusi: Memindahkan mapper temperament ke capability scripting agar transformasi
 
 from __future__ import annotations
 
-from src.core._01_taxonomy._01_value_objects._08_mechanics.temperament_types import (
-    BaseTemperamentProfile,
-    TemperamentProfile,
-)
+from ..scripting_protocol import BaseTemperamentProfile
 
 
 def get_temperament_from_string(value: str) -> BaseTemperamentProfile:

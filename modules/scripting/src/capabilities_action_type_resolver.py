@@ -13,9 +13,7 @@ Solusi:
 
 from __future__ import annotations
 
-from src.core._02_capabilities._01_scripting.scripting_protocol import (
-    RevealStyle,
-)
+from ..scripting_protocol import RevealStyle
 
 
 def get_alternating_action_type(index: int) -> RevealStyle:

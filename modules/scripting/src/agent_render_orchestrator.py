@@ -11,33 +11,24 @@ Solusi:
     Implement run_orchestrated_render that takes an initial state, orchestrates the plan, and triggers the loop.
 """
 
-from src.core._01_taxonomy._01_value_objects._00_primitives.result_value import (
+from __future__ import annotations
+
+from typing import Any
+
+from ..scripting_protocol import (
     Err,
     Ok,
     ResultBox,
 )
-from src.core._02_capabilities._01_scripting.scripting_protocol import AssetId
-from src.core._02_capabilities._01_scripting.scripting_protocol import (
-    ScriptingProtocol as ScriptingDirectorProtocol,
-)
-from src.core._02_capabilities._02_animator.animator_protocol import (
-    Animator as AnimatorDirectorProtocol,
-)
-from src.core._02_capabilities._03_compositor.compositor_protocol import (
-    Compositor as CompositorDirectorProtocol,
-)
-from src.core._02_capabilities._04_rendering.rendering_protocol import (
-    Renderer as RenderingDirectorProtocol,
-)
 
 
 def run_orchestrated_render(
-    psd_id: AssetId,
-    scripting_director: ScriptingDirectorProtocol,
-    animator_director: AnimatorDirectorProtocol,
-    compositor_director: CompositorDirectorProtocol,
-    rendering_director: RenderingDirectorProtocol,
-) -> ResultBox[bool, str]:
+    psd_id: Any,
+    scripting_director: Any,
+    animator_director: Any,
+    compositor_director: Any,
+    rendering_director: Any,
+) -> ResultBox:
     """
     Orchestrates the entire rendering process from parsing to final output.
 
@@ -59,7 +50,7 @@ def run_orchestrated_render(
     plan = plan_result.value
 
     # 2. Execution Phase (Render Loop)
-    from .execute_render_loop import execute_render_loop
+    from .agent_render_loop_orchestrator import execute_render_loop
 
     loop_result = execute_render_loop(
         plan=plan,

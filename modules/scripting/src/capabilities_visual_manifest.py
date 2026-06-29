@@ -11,12 +11,11 @@ Solusi:
     Generates a visual manifest with per-layer thumbnails, timing bars, and action type indicators
 """
 
-from src.core._02_capabilities._01_scripting.scripting_protocol import (
-    RenderManifest,
-)
-
+from __future__ import annotations
 
 from typing import Any
+
+from ..scripting_protocol import RenderManifest
 
 def create_visual_manifest(timeline: Any) -> RenderManifest:
     """Converts a logical timeline into a visual manifest."""

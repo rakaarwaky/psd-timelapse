@@ -13,9 +13,7 @@ Solusi:
 
 from __future__ import annotations
 
-from src.core._02_capabilities._01_scripting._01_analysis.layer_analyzer import (
-    analyze_layer,
-)
+from .capabilities_layer_analyzer import analyze_layer
 
 from ..scripting_protocol import (
     Classification,

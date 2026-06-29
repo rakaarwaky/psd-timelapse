@@ -15,12 +15,12 @@ from __future__ import annotations
 
 from typing import Any
 
-from src.core._02_capabilities._01_scripting.scripting_protocol import (
+from ..scripting_protocol import (
     CompositorManifest,
     TimelineEntity,
 )
-from src.core._02_capabilities._01_scripting._03_generation.generate_manifest import generate_manifest
-from src.core._02_capabilities._01_scripting._03_generation.save_manifest import save_manifest
+from .capabilities_manifest_generator import generate_manifest
+from .infrastructure_manifest_writer import save_manifest
 
 
 def generate_and_save_manifest(

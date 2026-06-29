@@ -15,9 +15,7 @@ Solusi:
 
 from typing import Any, Dict
 
-from src.core._01_taxonomy._01_value_objects._00_primitives.identifiers import LayerId
-from src.core._01_taxonomy._01_value_objects._00_primitives.psd import LayerKind
-from src.core._01_taxonomy._02_entities._03_layer import LayerEntity
+from ..scripting_protocol import LayerId, LayerKind, LayerEntity
 
 # Note: Add more distinct Taxonomy imports here as needed to raise Utilization
 

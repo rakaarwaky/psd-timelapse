@@ -13,7 +13,7 @@ Solusi:
 
 from __future__ import annotations
 
-from src.core._02_capabilities._01_scripting._01_analysis.layer_classifier import classify_layer
+from .capabilities_layer_classifier import classify_layer
 
 
 def classify_all_layers(layers: list[LayerEntity]) -> dict[str, LayerClassification]:

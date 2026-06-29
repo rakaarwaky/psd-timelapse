@@ -13,8 +13,8 @@ Solusi:
 
 from __future__ import annotations
 
-from .capabilities_duration_calculator import calculate_duration
-from .capabilities_orientation_detector import get_orientation
+from .capabilities_duration import calculate_duration
+from .capabilities_layer_analysis import get_orientation
 from ..scripting_protocol import LayerAnalysis, LayerEntity, Orientation
 
 

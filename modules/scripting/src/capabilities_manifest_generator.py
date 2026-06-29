@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from src.core._02_capabilities._01_scripting.scripting_protocol import (
+from ..scripting_protocol import (
     CompositorManifest,
     LayerManifest,
     TimelineEntity,

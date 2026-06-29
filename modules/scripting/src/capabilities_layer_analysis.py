@@ -1,23 +1,49 @@
 """
-Module: get_path_direction.py
+Layer Analysis Module
 
-Tujuan:
-    Layer bounds + canvas center → Path direction for animation
+Combines: orientation_detector, path_direction, layer_sorter
 
-Masalah:
-    Animation paths should radiate from center or follow natural reading direction
-
-Solusi:
-    Computes optimal path direction from layer position relative to canvas center
+Responsibilities:
+- Layer bounds → Orientation classification
+- Orientation + action type → Path direction
+- Unordered layers → Z-index sorted layer list
 """
 
 from __future__ import annotations
 
 from ..scripting_protocol import (
+    LayerEntity,
     Orientation,
     PathDirection,
     RevealStyle as ActionType,
 )
+
+
+# --- Orientation Detector ---
+
+
+def get_orientation(layer: LayerEntity) -> Orientation:
+    """
+    Determine layer orientation from bounding box.
+
+    Args:
+        layer: LayerEntity to analyze.
+
+    Returns:
+        Orientation enum value.
+    """
+    width = layer.bounds.width
+    height = layer.bounds.height
+
+    if width > height:
+        return Orientation.HORIZONTAL
+    elif height > width:
+        return Orientation.VERTICAL
+    else:
+        return Orientation.SQUARE  # Treated as HORIZONTAL for animation
+
+
+# --- Path Direction ---
 
 
 def get_path_direction(orientation: Orientation, action_type: ActionType) -> PathDirection:
@@ -45,3 +71,11 @@ def get_path_direction(orientation: Orientation, action_type: ActionType) -> Pat
     else:
         # Brush reveals along orientation
         return PathDirection.HORIZONTAL if is_horizontal else PathDirection.VERTICAL
+
+
+# --- Layer Sorter ---
+
+
+def sort_layers_by_z_index(layers: list[LayerEntity]) -> list[LayerEntity]:
+    """Sort layers by z_index ascending (bottom layer first)."""
+    return sorted(layers, key=lambda layer: layer.z_index.value)

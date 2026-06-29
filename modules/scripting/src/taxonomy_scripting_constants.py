@@ -15,7 +15,7 @@ Solusi:
 
 from __future__ import annotations
 
-from src.core._02_capabilities._01_scripting.scripting_protocol import (
+from ..scripting_protocol import (
     BACKGROUND_COVERAGE_THRESHOLD,
     HORIZONTAL_ASPECT_RATIO_THRESHOLD,
     MAX_DURATION,

@@ -12,12 +12,9 @@ Solusi:
     Implement classify_layer replacing the stub definition.
 """
 
-from src.core._01_taxonomy._01_value_objects._06_narrative.classification_result import (
+from ..scripting_protocol import (
     ClassificationResult,
-)
-from src.core._01_taxonomy._02_entities._03_layer import LayerEntity
-from src.core._01_taxonomy._05_contracts._03_protocols.layer_classifier_protocol import (
-    LayerClassifierProtocol,
+    LayerEntity,
 )
 
 
@@ -52,6 +49,3 @@ def classify_layer(layer: LayerEntity) -> ClassificationResult:
 
     # Default to subject / active rendering item
     return ClassificationResult.SUBJECT
-
-
-_assert_classify_layer: LayerClassifierProtocol = classify_layer

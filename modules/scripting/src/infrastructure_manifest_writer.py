@@ -15,10 +15,8 @@ from __future__ import annotations
 
 import os
 
-from src.core._02_capabilities._01_scripting.scripting_protocol import (
-    CompositorManifest,
-)
-from src.core._02_capabilities._05_system import write_text
+from ..scripting_protocol import CompositorManifest
+from ..scripting_protocol import write_text
 
 
 def save_manifest(manifest: CompositorManifest, output_path: str) -> str:

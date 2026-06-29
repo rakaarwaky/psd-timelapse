@@ -13,13 +13,7 @@ Solusi:
 
 from __future__ import annotations
 
-# Type alias for classifier function signature
-from src.core._02_capabilities._01_scripting._02_planning.calculate_start_time import (
-    calculate_start_time,
-)
-from src.core._02_capabilities._01_scripting._02_planning.get_duration_for_action import (
-    get_duration_for_action,
-)
+from .capabilities_duration import calculate_start_time, get_duration_for_action
 
 
 def plan_timeline(

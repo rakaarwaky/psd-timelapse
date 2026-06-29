@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-from src.core._01_taxonomy._01_value_objects._06_narrative.pre_production import Timeline
+from ..scripting_protocol import Timeline
 
 
 def get_module_version() -> str:

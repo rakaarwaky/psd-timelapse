@@ -16,15 +16,7 @@ Solusi:
 
 from __future__ import annotations
 
-import warnings
-
 from ..scripting_protocol import SimulationMode
-
-with warnings.catch_warnings():
-    warnings.simplefilter("ignore", DeprecationWarning)
-    from src.core._02_capabilities._01_scripting.scripting_protocol import (
-        SimulationMode as LegacySimulationMode,
-    )
 
 
 _ALIASES: dict[str, SimulationMode] = {

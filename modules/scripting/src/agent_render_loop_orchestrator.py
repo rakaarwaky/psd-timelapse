@@ -11,29 +11,24 @@ Solusi:
     Implement execute_render_loop that delegates to AnimatorDirector, CompositorDirector, and RenderingDirector per-frame.
 """
 
-from src.core._01_taxonomy._01_value_objects._00_primitives.result_value import (
+from __future__ import annotations
+
+from typing import Any
+
+from ..scripting_protocol import (
+    AnimationPlan,
     Err,
     Ok,
     ResultBox,
-)
-from src.core._02_capabilities._01_scripting.scripting_protocol import AnimationPlan
-from src.core._02_capabilities._02_animator.animator_protocol import (
-    Animator as AnimatorDirectorProtocol,
-)
-from src.core._02_capabilities._03_compositor.compositor_protocol import (
-    Compositor as CompositorDirectorProtocol,
-)
-from src.core._02_capabilities._04_rendering.rendering_protocol import (
-    Renderer as RenderingDirectorProtocol,
 )
 
 
 def execute_render_loop(
     plan: AnimationPlan,
-    animator_director: "AnimatorDirectorProtocol",
-    compositor_director: "CompositorDirectorProtocol",
-    rendering_director: "RenderingDirectorProtocol",
-) -> ResultBox[int, str]:
+    animator_director: Any,
+    compositor_director: Any,
+    rendering_director: Any,
+) -> ResultBox:
     """
     Executes the rendering loop over the duration of the animation plan.
 

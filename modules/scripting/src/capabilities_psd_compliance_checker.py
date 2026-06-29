@@ -15,16 +15,14 @@ Solusi:
 
 from __future__ import annotations
 
+from ..scripting_protocol import PsdComplianceLevel
+
 
 def resolve_compliance_level(raw: str) -> "PsdComplianceLevel":
     """
     Normalisasi string ke PsdComplianceLevel enum.
     Fallback ke member pertama.
     """
-    from src.core._02_capabilities._01_scripting.scripting_protocol import (
-        PsdComplianceLevel,
-    )
-
     normalized = raw.strip().upper().replace("-", "_").replace(" ", "_")
     try:
         return PsdComplianceLevel(normalized.lower())

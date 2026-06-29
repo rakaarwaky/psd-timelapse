@@ -16,11 +16,7 @@ Solusi:
 
 from __future__ import annotations
 
-from src.core._02_capabilities._01_scripting.scripting_protocol import (
-    Err,
-    Ok,
-    ResultBox,
-)
+from ..scripting_protocol import Err, Ok, ResultBox, HierarchyResult
 
 
 def analyze_layer_hierarchy(
@@ -36,10 +32,6 @@ def analyze_layer_hierarchy(
 
     root_layers = [layer for layer in layers if layer.get("parent_id") is None]
     child_layers = [layer for layer in layers if layer.get("parent_id") is not None]
-
-    from src.core._02_capabilities._01_scripting.scripting_protocol import (
-        HierarchyResult,
-    )
 
     return Ok(
         HierarchyResult(

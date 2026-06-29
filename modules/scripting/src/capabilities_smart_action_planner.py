@@ -18,16 +18,7 @@ from __future__ import annotations
 import typing
 from typing import Any
 
-if typing.TYPE_CHECKING:
-    from src.core._02_capabilities._01_scripting.scripting_protocol import (
-        CameraAction,
-        LayerTransition,
-        SmartAction,
-        ViewportEntity,
-        WorldEntity,
-    )
-
-from src.core._02_capabilities._01_scripting.scripting_protocol import (
+from ..scripting_protocol import (
     EasingFunction,
     LayerTransition,
     ViewportEntity,
