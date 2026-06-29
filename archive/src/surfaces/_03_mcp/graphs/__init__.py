@@ -1,0 +1,3 @@
+"""
+MCP Graphs Package Initialization.
+"""

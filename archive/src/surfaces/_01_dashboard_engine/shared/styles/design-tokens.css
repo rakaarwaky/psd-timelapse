@@ -1,0 +1,84 @@
+/**
+ * Design Tokens - Neuro-DevOps Color System
+ * ==========================================
+ *
+ * Centralized CSS custom properties for visual consistency
+ * based on neuroscience principles:
+ *
+ * - Canvas: Consistent backgrounds prevent Amygdala triggers
+ * - Content: Low-contrast typography reduces eye strain
+ * - Status: Semantic colors for dopamine feedback loops
+ *
+ * Palette: Slate (blue-tinted gray) - more calming than pure black
+ */
+
+:root {
+  /* =========================================
+   * CANVAS: Background layers
+   * - Must remain identical across all pages
+   * - Prevents spatial anxiety from environment changes
+   * ========================================= */
+  --canvas-base: #0f172a;      /* Slate-900: Main background */
+  --canvas-surface: #1e293b;   /* Slate-800: Cards/Panels */
+  --canvas-elevated: #334155;  /* Slate-700: Hover/Focus states */
+
+  /* =========================================
+   * CONTENT: Typography hierarchy
+   * - Avoid pure white (#fff) to prevent halation
+   * - Low contrast for prolonged reading comfort
+   * ========================================= */
+  --content-primary: #f1f5f9;   /* Slate-100: Headings */
+  --content-secondary: #94a3b8; /* Slate-400: Body text */
+  --content-muted: #64748b;     /* Slate-500: Placeholders/Disabled */
+
+  /* =========================================
+   * STATUS: Semantic functional colors
+   * - Only these should change based on context
+   * - Provides instant visual feedback (dopamine hits)
+   * ========================================= */
+  --status-info: #3b82f6;       /* Blue-500: Normal state */
+  --status-success: #10b981;    /* Emerald-500: Success/Valid */
+  --status-warning: #f59e0b;    /* Amber-500: Attention needed */
+  --status-danger: #ef4444;     /* Red-500: Error/Critical */
+  --status-system: #8b5cf6;     /* Violet-500: System processes */
+
+  /* =========================================
+   * BORDER: Visual separators
+   * - Subtle variations for depth perception
+   * ========================================= */
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --border-default: #27272a;    /* Zinc-800 */
+  --border-emphasis: #52525b;   /* Zinc-600 */
+
+  /* =========================================
+   * TRANSITIONS: Smooth animations
+   * - Fast: micro-interactions (hover)
+   * - Normal: page transitions, modals
+   * - Slow: complex animations (optional)
+   * ========================================= */
+  --transition-fast: 150ms ease;
+  --transition-normal: 300ms ease;
+  --transition-slow: 500ms ease;
+}
+
+/* =========================================
+ * PAGE TRANSITION: Neuro-Fade
+ * - Prevents jarring instant switches
+ * - Subtle Y-axis movement gives directional context
+ * ========================================= */
+.neuro-fade-enter-active,
+.neuro-fade-leave-active {
+  transition:
+    opacity var(--transition-normal),
+    transform var(--transition-normal);
+}
+
+.neuro-fade-enter-from {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+.neuro-fade-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}

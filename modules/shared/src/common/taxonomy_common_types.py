@@ -1,0 +1,307 @@
+# PURPOSE: Common primitive types shared across all features
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from enum import Enum
+from typing import Any, Optional
+from uuid import UUID, uuid4
+
+
+# ── Primitives ──
+
+@dataclass(frozen=True)
+class Uuid:
+    value: UUID = field(default_factory=uuid4)
+    def __str__(self) -> str: return str(self.value)
+
+@dataclass(frozen=True)
+class Timestamp:
+    epoch_seconds: float = 0.0
+
+@dataclass(frozen=True)
+class LayerId:
+    value: str = ""
+
+@dataclass(frozen=True)
+class FilePath:
+    value: str = ""
+
+@dataclass(frozen=True)
+class ByteSize:
+    bytes: int = 0
+
+@dataclass(frozen=True)
+class IdentityStatus(Enum):
+    PENDING = "pending"
+    RESOLVED = "resolved"
+    FAILED = "failed"
+
+@dataclass(frozen=True)
+class ResultBox:
+    ok: bool = True
+    value: Any = None
+    error: Optional[str] = None
+
+    @classmethod
+    def success(cls, value: Any = None) -> ResultBox:
+        return cls(ok=True, value=value)
+
+    @classmethod
+    def failure(cls, error: str) -> ResultBox:
+        return cls(ok=False, error=error)
+
+# ── Visual ──
+
+class BlendMode(Enum):
+    NORMAL = "normal"
+    MULTIPLY = "multiply"
+    SCREEN = "screen"
+    OVERLAY = "overlay"
+    DARKEN = "darken"
+    LIGHTEN = "lighten"
+    COLOR_DODGE = "color_dodge"
+    COLOR_BURN = "color_burn"
+    HARD_LIGHT = "hard_light"
+    SOFT_LIGHT = "soft_light"
+    DIFFERENCE = "difference"
+    EXCLUSION = "exclusion"
+    Hue = "hue"
+    SATURATION = "saturation"
+    COLOR = "color"
+    LUMINOSITY = "luminosity"
+
+@dataclass(frozen=True)
+class Opacity:
+    value: float = 1.0
+
+@dataclass(frozen=True)
+class ColorTuple:
+    r: int = 0
+    g: int = 0
+    b: int = 0
+    a: int = 255
+
+class ColorMode(Enum):
+    RGB = "RGB"
+    RGBA = "RGBA"
+    Grayscale = "Grayscale"
+    CMYK = "CMYK"
+
+# ── Geometry ──
+
+@dataclass(frozen=True)
+class Vector2:
+    x: float = 0.0
+    y: float = 0.0
+
+@dataclass(frozen=True)
+class Size:
+    width: int = 0
+    height: int = 0
+
+@dataclass(frozen=True)
+class Rect2D:
+    x: float = 0.0
+    y: float = 0.0
+    width: float = 0.0
+    height: float = 0.0
+
+@dataclass(frozen=True)
+class Angle:
+    degrees: float = 0.0
+
+@dataclass(frozen=True)
+class Transform2D:
+    translate_x: float = 0.0
+    translate_y: float = 0.0
+    scale_x: float = 1.0
+    scale_y: float = 1.0
+    rotation: float = 0.0
+
+# ── Spatial ──
+
+@dataclass(frozen=True)
+class WorldCoordinate:
+    x: float = 0.0
+    y: float = 0.0
+
+@dataclass(frozen=True)
+class ViewportCoordinate:
+    x: float = 0.0
+    y: float = 0.0
+
+@dataclass(frozen=True)
+class Resolution:
+    width: int = 1920
+    height: int = 1080
+
+@dataclass(frozen=True)
+class DotsPerInch:
+    value: float = 72.0
+
+@dataclass(frozen=True)
+class ViewportDimensions:
+    width: int = 1920
+    height: int = 1080
+
+@dataclass(frozen=True)
+class PixelDimension:
+    width: int = 0
+    height: int = 0
+
+@dataclass(frozen=True)
+class Distance:
+    value: float = 0.0
+
+# ── Temporal ──
+
+@dataclass(frozen=True)
+class FrameNumber:
+    value: int = 0
+
+@dataclass(frozen=True)
+class FrameCount:
+    value: int = 0
+
+@dataclass(frozen=True)
+class Duration:
+    seconds: float = 0.0
+
+@dataclass(frozen=True)
+class FrameRate:
+    fps: float = 30.0
+
+class EasingType(Enum):
+    LINEAR = "linear"
+    EASE_IN = "ease_in"
+    EASE_OUT = "ease_out"
+    EASE_IN_OUT = "ease_in_out"
+    BOUNCE = "bounce"
+    ELASTIC = "elastic"
+
+@dataclass(frozen=True)
+class EasingCurve:
+    easing_type: EasingType = EasingType.LINEAR
+    control_points: tuple = ()
+
+class RevealStyle(Enum):
+    FADE = "fade"
+    WIPE = "wipe"
+    BRUSH = "brush"
+    ZOOM = "zoom"
+
+# ── Animation ──
+
+@dataclass(frozen=True)
+class AnimationProgress:
+    value: float = 0.0
+
+@dataclass(frozen=True)
+class AnimationPath:
+    points: tuple = ()
+
+# ── Layer ──
+
+@dataclass(frozen=True)
+class LayerCount:
+    value: int = 0
+
+@dataclass(frozen=True)
+class LayerKind:
+    PIXEL = "pixel"
+    TEXT = "text"
+    SHAPE = "shape"
+    ADJUSTMENT = "adjustment"
+    GROUP = "group"
+
+# ── PSD ──
+
+@dataclass(frozen=True)
+class AssetType:
+    PSD = "psd"
+    IMAGE = "image"
+    VIDEO = "video"
+
+@dataclass(frozen=True)
+class RenderableRequirements:
+    min_width: int = 1920
+    min_height: int = 1080
+    codec: str = "h264"
+
+@dataclass(frozen=True)
+class CameraType:
+    STATIC = "static"
+    PAN = "pan"
+    ZOOM = "zoom"
+
+class TimelineCapability(Enum):
+    LINEAR = "linear"
+    EASED = "eased"
+
+# ── Reporting ──
+
+@dataclass(frozen=True)
+class ValidationIssue:
+    code: str = ""
+    message: str = ""
+    severity: str = "error"
+
+@dataclass(frozen=True)
+class PsdValidationResult:
+    is_valid: bool = True
+    issues: tuple = ()
+
+# ── Persistent Identity ──
+
+@dataclass
+class PersistentIdentity:
+    id: UUID = field(default_factory=uuid4)
+    status: IdentityStatus = IdentityStatus.PENDING
+
+# ── Config ──
+
+@dataclass(frozen=True)
+class EngineState(Enum):
+    IDLE = "idle"
+    RUNNING = "running"
+    PAUSED = "paused"
+    ERROR = "error"
+
+@dataclass(frozen=True)
+class EngineProgress:
+    current_frame: int = 0
+    total_frames: int = 0
+    percent: float = 0.0
+
+@dataclass(frozen=True)
+class QualityPreset:
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    ULTRA = "ultra"
+
+
+# ── Animation-specific types (used by animator entities) ──
+
+@dataclass(frozen=True)
+class BrushConfig:
+    reveal_mask_dynamic: bool = True
+    reveal_mask_linked_to_actor: bool = False
+
+class BrushState(Enum):
+    IDLE = "idle"
+    HOVER = "hover"
+    PAINTING = "painting"
+    LIFTING = "lifting"
+
+class DragState(Enum):
+    IDLE = "idle"
+    HOVER = "hover"
+    GRABBING = "grabbing"
+    DROPPING = "dropping"
+
+class NarrativeMaskType(Enum):
+    GRAYSCALE_ALPHA = "grayscale_alpha"
+    BINARY = "binary"
+    SOFT = "soft"

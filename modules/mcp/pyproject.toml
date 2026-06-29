@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "psd-timelapse-mcp"
+version = "0.1.0"
+description = "MCP surface: Model Context Protocol server for AI agent integration"
+requires-python = ">=3.9"
+dependencies = [
+    "psd-timelapse-shared",
+    "psd-timelapse-scripting",
+    "psd-timelapse-animator",
+    "psd-timelapse-compositor",
+    "psd-timelapse-rendering",
+    "psd-timelapse-system",
+    "mcp",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]

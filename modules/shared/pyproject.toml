@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "psd-timelapse-shared"
+version = "0.1.0"
+description = "Shared taxonomy, contracts, and cross-cutting concerns for PSD Timelapse"
+requires-python = ">=3.9"
+dependencies = []
+
+[tool.setuptools.packages.find]
+where = ["src"]

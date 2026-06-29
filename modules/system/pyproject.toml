@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "psd-timelapse-system"
+version = "0.1.0"
+description = "System capability: infrastructure, persistence, messaging, filesystem, scheduling"
+requires-python = ">=3.9"
+dependencies = [
+    "psd-timelapse-shared",
+    "SQLAlchemy",
+    "redis",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
