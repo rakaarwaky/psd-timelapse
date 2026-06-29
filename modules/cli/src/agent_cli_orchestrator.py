@@ -6,7 +6,7 @@ from .contract_cli_port import CliPort
 from .taxonomy_cli_vo import CliArgumentsVO, CliCommandNameVO, ResultVO, CliMessageVO, CliCommandListVO
 
 
-class CliOrchestrator(CliAggregate):
+class CliAggregateOrchestrator(CliAggregate):
     """Orchestrates CLI operations."""
     
     def __init__(

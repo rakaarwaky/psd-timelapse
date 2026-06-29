@@ -1,9 +1,9 @@
 """DI container — wires all CLI-related dependencies."""
 
-from .infrastructure_cli_adapter import CliAdapter
+from .infrastructure_cli_adapter import CliPortAdapter
 from .capabilities_cli_parser import CliParser
 from .capabilities_cli_formatter import CliFormatter
-from .agent_cli_orchestrator import CliOrchestrator
+from .agent_cli_orchestrator import CliAggregateOrchestrator
 
 
 class CliContainer:
@@ -11,7 +11,7 @@ class CliContainer:
     
     def __init__(self):
         # Create infrastructure
-        self._port = CliAdapter()
+        self._port = CliPortAdapter()
         
         # Create capabilities
         self._parser = CliParser()
@@ -21,7 +21,7 @@ class CliContainer:
         self._protocol = None
         
         # Create agent
-        self._orchestrator = CliOrchestrator(
+        self._orchestrator = CliAggregateOrchestrator(
             protocol=self._protocol,
             port=self._port,
             parser=self._parser,
@@ -29,9 +29,9 @@ class CliContainer:
         )
     
     @property
-    def orchestrator(self) -> CliOrchestrator:
+    def orchestrator(self) -> CliAggregateOrchestrator:
         return self._orchestrator
     
     @property
-    def port(self) -> CliAdapter:
+    def port(self) -> CliPortAdapter:
         return self._port

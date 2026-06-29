@@ -7,7 +7,7 @@ from .contract_cli_port import CliPort
 from .taxonomy_cli_vo import CliMessageVO, CliTableHeadersVO, CliTableRowsVO, CliDefaultValueVO
 
 
-class CliAdapter(CliPort):
+class CliPortAdapter(CliPort):
     """Rich-based CLI adapter implementation."""
     
     def __init__(self):
