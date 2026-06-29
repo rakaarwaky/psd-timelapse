@@ -5,6 +5,7 @@ from modules.cli.src.taxonomy_cli_vo import (
     CommandVO, ResultVO, CliCommandNameVO, CliArgumentsVO, CliMessageVO,
     CliCommandListVO, CliParsedArgsAndOptionsVO
 )
+from modules.cli.src.taxonomy_cli_error import ArgumentValidationError, CommandNotFoundError
 
 
 class CliProtocol(Protocol):
