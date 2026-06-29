@@ -13,7 +13,7 @@ Solusi:
 
 from __future__ import annotations
 
-from .taxonomy_scripting_constants import (
+from .taxonomy_scripting_constant import (
     BACKGROUND_COVERAGE_THRESHOLD,
     HORIZONTAL_ASPECT_RATIO_THRESHOLD,
     VERTICAL_ASPECT_RATIO_THRESHOLD,
