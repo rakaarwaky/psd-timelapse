@@ -1,12 +1,12 @@
 """CLI argument parsing logic — pure business logic."""
 
 from typing import List, Optional
-from .contract_cli_protocol import ICliParserProtocol
+from .contract_cli_protocol import CliParserProtocol
 from .taxonomy_cli_vo import CommandVO, OptionVO, CliArgumentsVO, CliParsedOptionsVO, CliMessageVO, CliParsedArgsAndOptionsVO
 from .taxonomy_cli_error import ArgumentValidationError
 
 
-class CliParser(ICliParserProtocol):
+class CliParser(CliParserProtocol):
     """Parses CLI arguments and options."""
     
     def parse(self, command: CommandVO, args: CliArgumentsVO) -> CliParsedArgsAndOptionsVO:

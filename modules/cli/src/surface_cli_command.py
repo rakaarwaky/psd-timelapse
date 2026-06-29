@@ -1,13 +1,13 @@
 """CLI command handler — entry point for CLI operations."""
 
-from .contract_cli_aggregate import ICliAggregate
+from .contract_cli_aggregate import CliAggregate
 from .taxonomy_cli_vo import CliArgumentsVO, ResultVO
 
 
 class CliCommand:
     """Handles CLI command execution."""
     
-    def __init__(self, orchestrator: ICliAggregate):
+    def __init__(self, orchestrator: CliAggregate):
         self._orchestrator = orchestrator
     
     def run(self, args: CliArgumentsVO) -> ResultVO:

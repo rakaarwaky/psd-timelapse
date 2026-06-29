@@ -1,10 +1,10 @@
 """CLI output formatting logic — pure business logic."""
 
-from .contract_cli_protocol import ICliFormatterProtocol
+from .contract_cli_protocol import CliFormatterProtocol
 from .taxonomy_cli_vo import ResultVO, CommandVO, CliMessageVO, CliCommandListVO
 
 
-class CliFormatter(ICliFormatterProtocol):
+class CliFormatter(CliFormatterProtocol):
     """Formats CLI output for display."""
     
     def format_result(self, result: ResultVO) -> CliMessageVO:

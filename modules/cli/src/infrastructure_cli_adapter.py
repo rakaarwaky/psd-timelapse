@@ -1,13 +1,13 @@
-"""CLI infrastructure adapter — implements ICliPort using Rich."""
+"""CLI infrastructure adapter — implements CliPort using Rich."""
 
 from typing import Optional
 from rich.console import Console
 from rich.table import Table
-from modules.cli.src.contract_cli_port import ICliPort
-from modules.cli.src.taxonomy_cli_vo import CliMessageVO, CliTableHeadersVO, CliTableRowsVO, CliDefaultValueVO
+from .contract_cli_port import CliPort
+from .taxonomy_cli_vo import CliMessageVO, CliTableHeadersVO, CliTableRowsVO, CliDefaultValueVO
 
 
-class RichCliAdapter(ICliPort):
+class CliAdapter(CliPort):
     """Rich-based CLI adapter implementation."""
     
     def __init__(self):

@@ -1,13 +1,12 @@
 """CLI aggregate contract — implemented by agent orchestrator."""
 
-from abc import ABC, abstractmethod
+from typing import Protocol
 from .taxonomy_cli_vo import ResultVO, CliArgumentsVO
 
 
-class ICliAggregate(ABC):
+class CliAggregate(Protocol):
     """Aggregate facade combining CLI operations."""
     
-    @abstractmethod
     def execute(self, args: CliArgumentsVO) -> ResultVO:
         """Execute a CLI command."""
         ...
