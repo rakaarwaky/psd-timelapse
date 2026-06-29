@@ -19,6 +19,11 @@ class Uuid:
 class Timestamp:
     epoch_seconds: float = 0.0
 
+    @classmethod
+    def now(cls) -> Timestamp:
+        import time
+        return cls(epoch_seconds=time.time())
+
 @dataclass(frozen=True)
 class LayerId:
     value: str = ""
@@ -74,6 +79,10 @@ class BlendMode(Enum):
 @dataclass(frozen=True)
 class Opacity:
     value: float = 1.0
+
+    @classmethod
+    def full(cls) -> Opacity:
+        return cls(value=1.0)
 
 @dataclass(frozen=True)
 class ColorTuple:
@@ -140,6 +149,10 @@ class Resolution:
 class DotsPerInch:
     value: float = 72.0
 
+    @classmethod
+    def default_screen(cls) -> DotsPerInch:
+        return cls(value=72.0)
+
 @dataclass(frozen=True)
 class ViewportDimensions:
     width: int = 1920
@@ -149,6 +162,10 @@ class ViewportDimensions:
 class PixelDimension:
     width: int = 0
     height: int = 0
+
+    @classmethod
+    def zero(cls) -> PixelDimension:
+        return cls(width=0, height=0)
 
 @dataclass(frozen=True)
 class Distance:
@@ -239,6 +256,20 @@ class TimelineCapability(Enum):
     LINEAR = "linear"
     EASED = "eased"
 
+# ── Content ──
+
+class ContentType(Enum):
+    CONTENT = "content"
+    EFFECT = "effect"
+    ADJUSTMENT = "adjustment"
+    TEXT = "text"
+    SHAPE = "shape"
+    GROUP = "group"
+    PIXEL = "pixel"
+    VECTOR = "vector"
+    SMART_OBJECT = "smart_object"
+    BACKGROUND = "background"
+
 # ── Reporting ──
 
 @dataclass(frozen=True)
@@ -305,3 +336,17 @@ class NarrativeMaskType(Enum):
     GRAYSCALE_ALPHA = "grayscale_alpha"
     BINARY = "binary"
     SOFT = "soft"
+
+
+@dataclass(frozen=True)
+class Keyframe:
+    """A single keyframe with value and easing."""
+
+    frame: int
+    value: float
+    easing: EasingType = EasingType.LINEAR
+
+    def __post_init__(self):
+        if self.frame < 0:
+            raise ValueError("Frame number cannot be negative.")
+

@@ -1,7 +1,7 @@
 """CLI output port — implemented by infrastructure."""
 
 from typing import Optional, Protocol
-from .taxonomy_cli_vo import CliMessageVO, CliTableHeadersVO, CliTableRowsVO, CliDefaultValueVO
+from modules.cli.src.taxonomy_cli_vo import CliMessageVO, CliTableHeadersVO, CliTableRowsVO, CliDefaultValueVO
 
 
 class CliPort(Protocol):

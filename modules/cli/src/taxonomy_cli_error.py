@@ -4,16 +4,16 @@ from dataclasses import dataclass
 from modules.shared.src.common.taxonomy_base_error import FatalError
 from modules.shared.src.common.taxonomy_base_event import ErrorCategory, ErrorMessage, ErrorContext
 from modules.shared.src.common.taxonomy_common_types import Uuid
-from .taxonomy_cli_vo import CliCommandNameVO, CliMessageVO
+from modules.cli.src.taxonomy_cli_vo import CliCommandNameVO, CliMessageVO
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class CliError(FatalError):
     """Base CLI error."""
     pass
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class CommandNotFoundError(CliError):
     """Raised when a command is not found."""
 
@@ -30,7 +30,7 @@ class CommandNotFoundError(CliError):
         )
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class ArgumentValidationError(CliError):
     """Raised when argument validation fails."""
 

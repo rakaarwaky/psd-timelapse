@@ -5,8 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
-# Sibling imports (vertical slice - from UI_vo)
-from .UI_vo import (
+# Sibling imports (vertical slice - from taxonomy_ui_vo)
+from .taxonomy_ui_vo import (
     CursorStyle,
     CursorTrailPoint,
     OverlayType,

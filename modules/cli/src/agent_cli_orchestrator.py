@@ -1,9 +1,9 @@
 """CLI orchestration — coordinates CLI operations."""
 
-from .contract_cli_aggregate import CliAggregate
-from .contract_cli_protocol import CliProtocol, CliParserProtocol, CliFormatterProtocol
-from .contract_cli_port import CliPort
-from .taxonomy_cli_vo import CliArgumentsVO, CliCommandNameVO, ResultVO, CliMessageVO, CliCommandListVO
+from modules.cli.src.contract_cli_aggregate import CliAggregate
+from modules.cli.src.contract_cli_protocol import CliProtocol, CliParserProtocol, CliFormatterProtocol
+from modules.cli.src.contract_cli_port import CliPort
+from modules.cli.src.taxonomy_cli_vo import CliArgumentsVO, CliCommandNameVO, ResultVO, CliMessageVO, CliCommandListVO
 
 
 class CliAggregateOrchestrator(CliAggregate):

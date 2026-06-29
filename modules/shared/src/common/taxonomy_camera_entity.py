@@ -6,8 +6,8 @@ from dataclasses import dataclass, field
 from typing import List, Optional, Tuple
 import math
 
-# Sibling imports (vertical slice - from Camera_vo)
-from .Camera_vo import (
+# Sibling imports (vertical slice - from taxonomy_camera_vo)
+from .taxonomy_camera_vo import (
     WorldCoordinate,
     RotationAngle,
     ZoomLevel,
@@ -16,8 +16,10 @@ from .Camera_vo import (
 )
 
 # Cross-domain imports (from Animation domain)
-from .taxonomy_common_types import FrameCount, Duration, FrameRate
+from .taxonomy_common_types import (
+    FrameCount,
     Duration,
+    FrameRate,
     EasingType,
     Keyframe,
 )

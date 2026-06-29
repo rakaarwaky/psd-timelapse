@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from ..common.taxonomy_common_types import ContentType, LayerId, Timestamp, Uuid, ColorMode
+from ..common.taxonomy_common_types import LayerId, Timestamp, Uuid, ColorMode
+from ..common.taxonomy_base_vo import ContentType
 from ..common.taxonomy_base_event import BaseDomainEvent
     EventPayload,
     EventCategory,

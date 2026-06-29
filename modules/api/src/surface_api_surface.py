@@ -25,9 +25,9 @@ sys.path.insert(
     0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../"))
 )
 
-from .database import get_last_db_error, init_db
-from .lifecycle_manager import lifecycle_manager
-from .rate_limit import RateLimitMiddleware
+from .infrastructure_database import get_last_db_error, init_db
+from .agent_lifecycle_manager import lifecycle_manager
+from .surface_rate_limit import RateLimitMiddleware
 from .routers import (
     auth_router,
     engine_router,

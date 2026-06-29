@@ -1,7 +1,7 @@
 """CLI aggregate contract — implemented by agent orchestrator."""
 
 from typing import Protocol
-from .taxonomy_cli_vo import ResultVO, CliArgumentsVO
+from modules.cli.src.taxonomy_cli_vo import ResultVO, CliArgumentsVO
 
 
 class CliAggregate(Protocol):

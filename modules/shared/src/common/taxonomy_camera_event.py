@@ -4,11 +4,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-# Cross-domain imports
 from .taxonomy_common_types import (
-    Timestamp, Uuid, FrameNumber, EasingType, ZoomLevel,
+    Timestamp, Uuid, FrameNumber, EasingType,
 )
-from .taxonomy_camera_vo import ViewportCoordinate, WorldCoordinate, PixelDimension
+from .taxonomy_camera_vo import ViewportCoordinate, WorldCoordinate, PixelDimension, ZoomLevel
 
 
 # ── Camera Moved Event ──

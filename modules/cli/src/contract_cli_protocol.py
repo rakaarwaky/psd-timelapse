@@ -1,7 +1,7 @@
 """CLI input protocol — implemented by capabilities."""
 
 from typing import Protocol
-from .taxonomy_cli_vo import (
+from modules.cli.src.taxonomy_cli_vo import (
     CommandVO, ResultVO, CliCommandNameVO, CliArgumentsVO, CliMessageVO,
     CliCommandListVO, CliParsedArgsAndOptionsVO
 )

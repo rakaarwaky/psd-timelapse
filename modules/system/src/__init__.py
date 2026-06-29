@@ -1,16 +1,6 @@
-"""
-Module: _03_locks/__init__.py
+"""System module — AES-compliant exports."""
 
-Tujuan:
-    Entry point untuk sub-modul distributed locking.
-
-Masalah:
-    Inisialisasi manager kunci terdistribusi.
-
-Solusi:
-    Eksport DistributedLock dan LockManager.
-"""
-from .Lock_Distributed import DistributedLock, LockManager
+from .infrastructure_distributed_lock import DistributedLock, LockManager
 
 __all__ = [
     "DistributedLock",

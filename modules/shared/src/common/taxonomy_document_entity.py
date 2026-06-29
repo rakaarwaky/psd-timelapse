@@ -6,8 +6,8 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple, Type
 from uuid import UUID
 
-# Sibling imports (vertical slice - from Document_vo)
-from .Document_vo import (
+# Sibling imports (vertical slice - from taxonomy_document_vo)
+from .taxonomy_document_vo import (
     ByteSize,
     FilePath,
     Uuid,

@@ -3,8 +3,8 @@
 from typing import Optional
 from rich.console import Console
 from rich.table import Table
-from .contract_cli_port import CliPort
-from .taxonomy_cli_vo import CliMessageVO, CliTableHeadersVO, CliTableRowsVO, CliDefaultValueVO
+from modules.cli.src.contract_cli_port import CliPort
+from modules.cli.src.taxonomy_cli_vo import CliMessageVO, CliTableHeadersVO, CliTableRowsVO, CliDefaultValueVO
 
 
 class CliPortAdapter(CliPort):

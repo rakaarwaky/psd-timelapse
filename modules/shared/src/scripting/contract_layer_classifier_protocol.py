@@ -2,7 +2,7 @@
 
 from typing import Any, Protocol, runtime_checkable
 
-from ..common.taxonomy_common_types import ContentType
+from ..common.taxonomy_base_vo import ContentType
 from ..common.taxonomy_layer_entity import VisualLayer
 
 

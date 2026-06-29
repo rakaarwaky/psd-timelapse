@@ -1,7 +1,7 @@
 """CLI command handler — entry point for CLI operations."""
 
-from .contract_cli_aggregate import CliAggregate
-from .taxonomy_cli_vo import CliArgumentsVO, ResultVO
+from modules.cli.src.contract_cli_aggregate import CliAggregate
+from modules.cli.src.taxonomy_cli_vo import CliArgumentsVO, ResultVO
 
 
 class CliCommand:

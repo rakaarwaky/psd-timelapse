@@ -1,7 +1,7 @@
 """CLI output formatting logic — pure business logic."""
 
-from .contract_cli_protocol import CliFormatterProtocol
-from .taxonomy_cli_vo import ResultVO, CommandVO, CliMessageVO, CliCommandListVO
+from modules.cli.src.contract_cli_protocol import CliFormatterProtocol
+from modules.cli.src.taxonomy_cli_vo import ResultVO, CommandVO, CliMessageVO, CliCommandListVO
 
 
 class CliFormatter(CliFormatterProtocol):
