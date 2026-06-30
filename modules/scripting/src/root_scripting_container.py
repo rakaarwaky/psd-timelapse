@@ -33,6 +33,7 @@ class ScriptingContainer:
 
         # Agent orchestrator
         self._orchestrator = ScriptingAgent()
+        self._orchestrator.wire(psd_input_port=self._psd_adapter)
 
         # Surface
         self._command = ScriptingCommand(self._orchestrator)

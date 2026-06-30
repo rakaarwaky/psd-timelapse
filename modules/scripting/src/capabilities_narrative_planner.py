@@ -116,11 +116,13 @@ def plan_narrative_from_layers(
 
     segments: List[BaseRenderSegment] = []
     total_frames = 0
+    last_width = 1920
+    last_height = 1080
 
     perspective = (
-        NarrativePerspective.TECHNICAL
+        NarrativePerspective.OVERHEAD
         if "DEV" in project_key
-        else NarrativePerspective.CREATIVE
+        else NarrativePerspective.WIDE
     )
 
     temperament = AlgorithmicTemperament(style=TemperamentStyle.METHODICAL)
@@ -181,16 +183,57 @@ def plan_narrative_from_layers(
         frame_rate=FrameRate(fps=float(fps)),
     )
 
-    return SequencePlanValue(
-        timeline=timeline,
-        render_segments=segments,
-        validation_rules=[],
-        camera_plan=type(
-            "CameraPlan", (), {"keyframes": [], "transition_type": "smooth"}
-        )(),
-        temperament=temperament,
-        perspective=perspective,
-    )
+    last_width = 1920
+    last_height = 1080
+    for layer in layers:
+        last_width = max(1, int(getattr(layer, "width", 100) or 100))
+        last_height = max(1, int(getattr(layer, "height", 100) or 100))
+
+    camera_plan = type(
+        "CameraPlan",
+        (),
+        {
+            "keyframes": [
+                {
+                    "position": WorldCoordinate(x=last_width / 2, y=last_height / 2),
+                    "zoom": 1.0,
+                    "time": 0.0,
+                },
+                {
+                    "position": WorldCoordinate(x=last_width / 2, y=last_height / 2),
+                    "zoom": 1.0,
+                    "time": max(0.1, float(total_frames) / fps - 0.1),
+                },
+            ],
+            "transition_type": "smooth",
+        },
+    )()
+
+    return type(
+        "NarrativePlanResult",
+        (),
+        {
+            "timeline": timeline,
+            "render_segments": segments,
+            "validation_rules": [],
+            "camera_plan": camera_plan,
+            "temperament": temperament,
+            "perspective": perspective,
+        },
+    )()
+
+    return type(
+        "NarrativePlanResult",
+        (),
+        {
+            "timeline": timeline,
+            "render_segments": segments,
+            "validation_rules": [],
+            "camera_plan": camera_plan,
+            "temperament": temperament,
+            "perspective": perspective,
+        },
+    )()
 
 
 def validate_psd_for_narrative(
