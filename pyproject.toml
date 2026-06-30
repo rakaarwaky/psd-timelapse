@@ -15,6 +15,7 @@ requires-python = ">=3.9"
 psd-timelapse = "modules.root_cli_main_entry:main"
 psd-api = "modules.root_api_main_entry:main"
 psd-mcp = "modules.root_mcp_main_entry:main"
+lint-arwaky-cli = "lint_arwaky.cli:main"
 
 [tool.setuptools]
 packages = []
