@@ -4,11 +4,11 @@
     "type": "split",
     "children": [
       {
-        "id": "f162b0ddd86379b4",
+        "id": "9a94b9dd3db1ab9e",
         "type": "tabs",
         "children": [
           {
-            "id": "944d6c8481aa6447",
+            "id": "83e8e36b9a84bded",
             "type": "leaf",
             "state": {
               "type": "empty",
@@ -90,6 +90,7 @@
             "state": {
               "type": "backlink",
               "state": {
+                "file": "MIGRATION_TYPESCRIPT.md",
                 "collapseAll": false,
                 "extraContext": false,
                 "sortOrder": "alphabetical",
@@ -99,7 +100,7 @@
                 "unlinkedCollapsed": true
               },
               "icon": "links-coming-in",
-              "title": "Backlinks"
+              "title": "Backlinks for MIGRATION_TYPESCRIPT"
             }
           },
           {
@@ -108,11 +109,12 @@
             "state": {
               "type": "outgoing-link",
               "state": {
+                "file": "MIGRATION_TYPESCRIPT.md",
                 "linksCollapsed": false,
                 "unlinkedCollapsed": true
               },
               "icon": "links-going-out",
-              "title": "Outgoing links"
+              "title": "Outgoing links from MIGRATION_TYPESCRIPT"
             }
           },
           {
@@ -150,12 +152,13 @@
             "state": {
               "type": "outline",
               "state": {
+                "file": "MIGRATION_TYPESCRIPT.md",
                 "followCursor": false,
                 "showSearch": false,
                 "searchQuery": ""
               },
               "icon": "lucide-list",
-              "title": "Outline"
+              "title": "Outline of MIGRATION_TYPESCRIPT"
             }
           }
         ]
@@ -176,8 +179,20 @@
       "bases:Create new base": false
     }
   },
-  "active": "944d6c8481aa6447",
+  "active": "de795f16b2497c6b",
   "lastOpenFiles": [
+    "docs/compose/plans/2026-06-30-aes-migration-implementation.md",
+    "scripts/lint_arwaky/__pycache__/__init__.cpython-313.pyc",
+    "scripts/lint_arwaky/__pycache__",
+    "scripts/__pycache__/__init__.cpython-313.pyc",
+    "scripts/__pycache__",
+    "scripts/__init__.py",
+    "scripts/lint_arwaky/tests/test_aes101.py",
+    "scripts/lint_arwaky/tests/__init__.py",
+    "scripts/lint_arwaky/tests",
+    "scripts/lint_arwaky/rules/aes506_orphan_surface.py",
+    "scripts/lint_arwaky/rules/aes505_orphan_agent.py",
+    "MIMOCODE.md",
     "docs/compose/plans/2026-06-30-aes-migration-audit.md"
   ]
 }
