@@ -7,7 +7,7 @@ from datetime import datetime
 from enum import Enum
 from typing import Any, Dict, Optional
 
-from .taxonomy_common_types import Uuid, Timestamp, FrameCount, FrameNumber, RevealStyle, EasingType
+from .taxonomy_common_vo import Uuid, Timestamp, FrameCount, FrameNumber, RevealStyle, EasingType
 from .taxonomy_base_vo import ContentType
 from .taxonomy_camera_vo import ZoomLevel
 from .taxonomy_layer_vo import LayerCount

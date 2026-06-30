@@ -7,7 +7,7 @@ from enum import Enum
 from typing import Tuple
 
 # Cross-domain imports (from Document domain)
-from .taxonomy_common_types import ColorTuple, ColorMode
+from .taxonomy_common_vo import ColorTuple, ColorMode
 
 
 class BlendMode(Enum):

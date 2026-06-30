@@ -1,6 +1,6 @@
 # PURPOSE: Renderable requirements and spec definitions
 
-from .taxonomy_common_types import RenderableRequirements, CameraType, TimelineCapability
+from .taxonomy_common_vo import RenderableRequirements, CameraType, TimelineCapability
 
 SpecRenderable = RenderableRequirements
 

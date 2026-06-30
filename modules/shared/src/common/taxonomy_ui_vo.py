@@ -8,7 +8,7 @@ from typing import Any, Dict, Optional, Tuple
 
 # Cross-domain imports (will be reorganized later)
 from .taxonomy_camera_vo import ViewportCoordinate
-from .taxonomy_common_types import FrameNumber
+from .taxonomy_common_vo import FrameNumber
 
 
 # ── Cursor Style ──

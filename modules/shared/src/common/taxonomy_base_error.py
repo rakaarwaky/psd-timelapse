@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from .taxonomy_common_types import Uuid
+from .taxonomy_common_vo import Uuid
 from .taxonomy_base_event import ErrorCategory, ErrorMessage, ErrorContext
 
 

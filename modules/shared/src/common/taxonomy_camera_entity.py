@@ -16,7 +16,7 @@ from .taxonomy_camera_vo import (
 )
 
 # Cross-domain imports (from Animation domain)
-from .taxonomy_common_types import (
+from .taxonomy_common_vo import (
     FrameCount,
     Duration,
     FrameRate,

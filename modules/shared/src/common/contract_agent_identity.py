@@ -4,7 +4,7 @@ from typing import Protocol, runtime_checkable, Any, Optional, Dict
 from abc import abstractmethod
 from uuid import UUID
 
-from .taxonomy_common_types import PersistentIdentity, IdentityStatus
+from .taxonomy_common_vo import PersistentIdentity, IdentityStatus
 
 @runtime_checkable
 class IdentityManager(Protocol):

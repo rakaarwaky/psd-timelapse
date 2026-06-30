@@ -18,7 +18,7 @@ from .taxonomy_base_vo import *
 from .taxonomy_base_entity import *
 from .taxonomy_base_error import *
 from .taxonomy_base_event import *
-from .taxonomy_common_types import *
+from .taxonomy_common_vo import *
 
 # Taxonomy - Domain types
 from .taxonomy_camera_vo import *
@@ -41,7 +41,7 @@ from .taxonomy_jobs_error import *
 # Contract - Ports and protocols
 from .contract_ports import *
 from .contract_renderable import *
-from .contract_adapter_registry import *
+from .contract_adapter_registry_port import *
 from .contract_agent_asset_manager import *
 from .contract_agent_identity import *
 from .contract_animator_port_protocol import *
@@ -52,4 +52,3 @@ from .contract_media_adapter_protocol import *
 from .contract_telemetry_adapter_protocol import *
 
 # Infrastructure - Null implementations
-from .infrastructure_null_notifier import *

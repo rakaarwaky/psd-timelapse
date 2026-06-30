@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 # Cross-domain imports
-from .taxonomy_common_types import Uuid
+from .taxonomy_common_vo import Uuid
 from .taxonomy_base_error import BaseDomainError, RecoverableError, FatalError
 
 

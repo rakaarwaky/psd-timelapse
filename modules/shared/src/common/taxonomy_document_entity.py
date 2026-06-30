@@ -22,7 +22,7 @@ from .taxonomy_document_vo import (
 )
 
 # Cross-domain imports (from Camera - will be reorganized later)
-from .taxonomy_common_types import PixelDimension
+from .taxonomy_common_vo import PixelDimension
 from .taxonomy_base_entity import BaseEntity
 
 

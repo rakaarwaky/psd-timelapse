@@ -8,7 +8,7 @@ from uuid import UUID
 
 # Cross-domain imports
 from .taxonomy_camera_vo import WorldCoordinate, PixelDimension
-from .taxonomy_common_types import Uuid, Timestamp, LayerId, PersistentIdentity, DotsPerInch
+from .taxonomy_common_vo import Uuid, Timestamp, LayerId, PersistentIdentity, DotsPerInch
 from .taxonomy_base_entity import BaseEntity
 from .taxonomy_document_entity import DocumentEntity
 from .taxonomy_layer_entity import VisualLayer

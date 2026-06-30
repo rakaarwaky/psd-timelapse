@@ -19,7 +19,7 @@ from .taxonomy_ui_vo import (
 
 # Cross-domain imports
 from .taxonomy_camera_vo import WorldCoordinate, ViewportCoordinate
-from .taxonomy_common_types import Opacity
+from .taxonomy_common_vo import Opacity
 from .taxonomy_base_entity import BaseEntity
 
 
@@ -74,7 +74,7 @@ class CursorEntity(BaseEntity):
             self._record_trail_point()
 
     def _record_trail_point(self) -> None:
-        from .taxonomy_common_types import FrameNumber
+        from .taxonomy_common_vo import FrameNumber
 
         trail = object.__getattribute__(self, "trail")
         trail.append(

@@ -9,7 +9,7 @@ from typing import Any, Dict, List, Optional, Type
 from .taxonomy_layer_vo import LayerName, LayerOpacity, LayerVisibility, LayerConfig
 
 # Cross-domain imports (from Core/Domain/Visual - to be reorganized later)
-from .taxonomy_common_types import LayerId, BlendMode, Opacity
+from .taxonomy_common_vo import LayerId, BlendMode, Opacity
 from .taxonomy_base_vo import ContentType, ZLayer, CompositionOrder
 from .taxonomy_base_entity import BaseEntity
 
