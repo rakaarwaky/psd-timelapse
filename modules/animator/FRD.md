@@ -1,62 +1,149 @@
-# Animator Module - Feature Requirements Document (FRD)
+# Animator Module — Feature Requirements Document
 
-## 1. Metadata
-*   **Feature Name:** PSD Timelapse Animator Module
-*   **Document Version:** 1.0
-*   **Status:** Draft
+**Status:** Ready for Implementation
+**Architecture:** Agentic Engineering System (AES)
 
 ---
 
-## 2. Overview
+## 1. Overview
 
-### Context
-Animator module bertanggung jawab untuk **motion paths** dan **keyframe interpolation**. Module ini mengubah timeline actions menjadi animation states.
+### 1.1 Context
+The Animator module converts timeline actions into animation states. It handles motion paths, keyframe interpolation, and camera movement.
 
-### Goals
-- Generate motion paths (Bezier curves)
-- Interpolate keyframes
-- Handle brush stroke animation
-- Handle drag animation
-- Camera director (pan/zoom)
+### 1.2 Responsibilities
+*   Generate Bezier motion paths
+*   Interpolate keyframes (position, zoom, opacity)
+*   Handle brush stroke animation (pixel reveal)
+*   Handle drag animation (layer repositioning)
+*   Execute camera pan/zoom transitions
 
-### Non-Goals
-- PSD analysis (tugas scripting module)
-- Layer compositing (tugas compositor module)
-- Video encoding (tugas rendering module)
+### 1.3 Ownership Boundaries
 
----
-
-## 3. Functional Requirements
-
-### 3.1. Motion Generation
-*   **FR 1.1:** System shall generate cubic Bezier curves untuk motion paths
-*   **FR 1.2:** System shall support easing functions (ease-in, ease-out, ease-in-out, linear)
-*   **FR 1.3:** System shall calculate path direction berdasarkan layer orientation
-
-### 3.2. Animation Types
-*   **FR 2.1:** System shall handle brush stroke animation (pixel-by-pixel reveal)
-*   **FR 2.2:** System shall handle drag animation (layer repositioning)
-*   **FR 2.3:** System shall generate reveal masks
-
-### 3.3. Temporal Orchestration
-*   **FR 3.1:** System shall manage timeline state
-*   **FR 3.2:** System shall enforce temporal constraints
-*   **FR 3.3:** System shall handle frame-by-frame evaluation
-
-### 3.4. Camera
-*   **FR 4.1:** System shall handle camera pan/zoom with Bezier paths
-*   **FR 4.2:** System shall coordinate camera with layer animations
+| Action | Owner |
+| :--- | :--- |
+| PSD analysis & narrative | scripting |
+| **Motion paths & interpolation** | **animator** |
+| Layer compositing | compositor |
+| Video encoding | rendering |
+| File I/O | system |
 
 ---
 
-## 4. Module Boundaries
+## 2. Domain Model
 
-### Animator Module SHALL NOT:
-*   **FR 5.1:** Parse PSD files (tugas scripting module)
-*   **FR 5.2:** Classify layers (tugas scripting module)
-*   **FR 5.3:** Composite layers into frames (tugas compositor module)
-*   **FR 5.4:** Encode video (tugas rendering module)
+### 2.1 Shared Structures (Cross-Module)
+
+| Structure | Attributes | Used By |
+| :--- | :--- | :--- |
+| **Layer** | `id`, `name`, `bounds`, `opacity`, `visibility`, `z_index` | all |
+| **Timeline Action** | `layer_id`, `start_time`, `duration`, `reveal_style` | animator, compositor |
+| **Timeline** | `total_duration`, `fps`, `actions` | animator, rendering |
+
+### 2.2 Feature-Specific Structures (Animator Only)
+
+| Structure | Attributes | Purpose |
+| :--- | :--- | :--- |
+| **Motion Path** | `points`, `easing`, `duration` | Bezier curve definition |
+| **Keyframe** | `time`, `position`, `zoom`, `opacity` | Single animation state |
+| **Animation State** | `layer_id`, `keyframes`, `path` | Complete layer animation |
+| **Camera State** | `position`, `zoom`, `focus_point` | Camera at specific time |
+| **Brush Stroke** | `mask`, `pressure`, `speed` | Pixel reveal parameters |
+
+### 2.3 Constants
+
+**Shared:** `BRUSH`, `DRAG`, `FADE`, `INSTANT`
+
+**Feature-specific:** `EASE_IN`, `EASE_OUT`, `EASE_IN_OUT`, `LINEAR`, `DEFAULT_SPEED`
 
 ---
 
-*FRD v1.0 · PSD Timelapse Animator Module*
+## 3. Contracts
+
+### 3.1 Ports (Outbound)
+*   **Image Processing Port:** Apply transforms to pixel data. Implemented by infrastructure.
+
+### 3.2 Protocols (Inbound)
+*   **Motion Generator:** Action + Context → Motion Path
+*   **Keyframe Interpolator:** Path + Time → Animation State
+*   **Camera Director:** Focus Points + Timeline → Camera States
+
+### 3.3 Aggregate (Facade)
+*   **Animator Aggregate:** Timeline + Layers → Animation States
+
+---
+
+## 4. Functional Requirements
+
+### 4.1 Motion Generation
+*   FR 1.1: Generate cubic Bezier curves for motion paths
+*   FR 1.2: Support easing functions (ease-in, ease-out, linear)
+*   FR 1.3: Calculate path direction from layer orientation
+
+### 4.2 Brush Animation
+*   FR 2.1: Generate reveal mask from brush parameters
+*   FR 2.2: Animate pixel-by-pixel reveal with pressure simulation
+
+### 4.3 Drag Animation
+*   FR 2.3: Animate layer repositioning with smoothed paths
+
+### 4.4 Camera
+*   FR 3.1: Handle camera pan/zoom with Bezier paths
+*   FR 3.2: Coordinate camera with layer animations
+
+---
+
+## 5. Output Flow
+
+```
+Animator → AnimationStates → Compositor → FrameBuffer → Rendering
+```
+
+---
+
+## 6. AES Compliance
+
+### 6.1 Naming (AES101/AES102)
+*   Pattern: `[layer]_[concept]_[suffix]`
+*   Capabilities/Infrastructure: flexible suffix (avoid `_vo`, `_entity`, `_error`, `_event`, `_constant`, `_port`, `_protocol`, `_aggregate`)
+
+### 6.2 Imports (AES201)
+```
+taxonomy_*     → taxonomy_* only
+contract_*     → taxonomy_*, contract_*
+capabilities_* → taxonomy_*, contract_*
+infrastructure_* → taxonomy_*, contract_*
+agent_*        → taxonomy_*, contract_aggregate/port/protocol
+surface_*      → taxonomy_*, contract_aggregate_*
+root_*         → ALL layers
+```
+
+---
+
+## 7. Non-Functional Requirements
+
+| ID | Requirement |
+| :--- | :--- |
+| NFR-1 | Interpolate 100 keyframes < 100ms |
+| NFR-2 | Support 60 FPS output |
+| NFR-3 | Memory < 1GB during animation |
+
+---
+
+## 8. Error Handling
+
+| Scenario | Fallback |
+| :--- | :--- |
+| Invalid motion path | Use linear interpolation |
+| Missing keyframes | Interpolate from neighbors |
+| Camera bounds exceeded | Clamp to canvas bounds |
+
+---
+
+## 9. Acceptance Criteria
+
+*   AC-1: Each layer has at least one file with correct prefix
+*   AC-2: Zero forbidden suffixes in capabilities/infrastructure
+*   AC-3: Zero cross-layer import violations
+*   AC-4: 10 actions → AnimationStates with 10 entries
+*   AC-5: Brush animation produces valid reveal mask
+*   AC-6: Camera states have minimum 2 keyframes

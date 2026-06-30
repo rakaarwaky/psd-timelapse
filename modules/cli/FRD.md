@@ -1,55 +1,131 @@
-# CLI Module - Feature Requirements Document (FRD)
+# CLI Module — Feature Requirements Document
 
-## 1. Metadata
-*   **Feature Name:** PSD Timelapse CLI Module
-*   **Document Version:** 1.0
-*   **Status:** Draft
+**Status:** Ready for Implementation
+**Architecture:** Agentic Engineering System (AES)
 
 ---
 
-## 2. Overview
+## 1. Overview
 
-### Context
-CLI module adalah **user interface** untuk command-line interaction.
+### 1.1 Context
+The CLI module provides command-line interface for user interaction. It handles argument parsing and output formatting.
 
-### Goals
-- Provide CLI commands (render, analyze, validate)
-- Handle argument parsing
-- Format output (tables, colors)
-- Bootstrap application
+### 1.2 Responsibilities
+*   Parse command arguments
+*   Validate required options
+*   Format output (tables, colors)
+*   Display progress bars
+*   Bootstrap application
 
-### Non-Goals
-- Business logic (tugas capabilities modules)
-- Infrastructure (tugas infrastructure modules)
+### 1.3 Ownership Boundaries
 
----
-
-## 3. Functional Requirements
-
-### 3.1. Commands
-*   **FR 1.1:** System shall provide `render` command untuk render PSD ke video
-*   **FR 1.2:** System shall provide `analyze` command untuk analisis PSD
-*   **FR 1.3:** System shall provide `validate` command untuk validasi PSD
-
-### 3.2. Argument Handling
-*   **FR 2.1:** System shall parse command arguments
-*   **FR 2.2:** System shall validate required arguments
-*   **FR 2.3:** System shall support options (--output, --format, dll)
-
-### 3.3. Output
-*   **FR 3.1:** System shall format output dengan Rich library
-*   **FR 3.2:** System shall display progress bars
-*   **FR 3.3:** System shall display error messages dengan warna
+| Action | Owner |
+| :--- | :--- |
+| **CLI interface** | **cli** |
+| Business logic | delegated to capabilities modules |
+| Infrastructure | delegated to system module |
 
 ---
 
-## 4. Module Boundaries
+## 2. Domain Model
 
-### CLI Module SHALL NOT:
-*   **FR 4.1:** Analyze PSD files (delegated ke scripting module)
-*   **FR 4.2:** Render frames (delegated ke rendering module)
-*   **FR 4.3:** Handle infrastructure (delegated ke system module)
+### 2.1 Shared Structures (Cross-Module)
+
+| Structure | Attributes | Used By |
+| :--- | :--- | :--- |
+| **Job** | `id`, `status`, `progress`, `result` | api, cli |
+
+### 2.2 Feature-Specific Structures (CLI Only)
+
+| Structure | Attributes | Purpose |
+| :--- | :--- | :--- |
+| **Command** | `name`, `args`, `options` | CLI command definition |
+| **Argument** | `name`, `required`, `default` | Command argument |
+| **Option** | `short`, `long`, `description` | Command option |
+| **Result** | `success`, `message`, `data` | Command output |
+
+### 2.3 Constants
+
+**Feature-specific:** `EXIT_SUCCESS`, `EXIT_ERROR`, `VERSION`
 
 ---
 
-*FRD v1.0 · PSD Timelapse CLI Module*
+## 3. Contracts
+
+### 3.1 Ports (Outbound)
+*   **Output Port:** Display text to console. Implemented by infrastructure.
+
+### 3.2 Protocols (Inbound)
+*   **Command Handler:** Arguments → Result
+*   **Help Provider:** Command → Documentation
+
+### 3.3 Aggregate (Facade)
+*   **CLI Aggregate:** Raw args → Executed command
+
+---
+
+## 4. Functional Requirements
+
+### 4.1 Commands
+*   FR 1.1: `render` command for PSD to video
+*   FR 1.2: `analyze` command for PSD analysis
+*   FR 1.3: `validate` command for PSD validation
+
+### 4.2 Argument Handling
+*   FR 2.1: Parse command arguments
+*   FR 2.2: Validate required arguments
+*   FR 2.3: Support options (--output, --format)
+
+### 4.3 Output
+*   FR 3.1: Format output with colors
+*   FR 3.2: Display progress bars
+*   FR 3.3: Show error messages clearly
+
+---
+
+## 5. Output Flow
+
+```
+User → CLI → Orchestrator → Modules → CLI → User
+```
+
+---
+
+## 6. AES Compliance
+
+### 6.1 Naming (AES101/AES102)
+*   Pattern: `[layer]_[concept]_[suffix]`
+*   Surface: `_command` suffix
+
+### 6.2 Imports (AES201)
+```
+surface_*      → taxonomy_*, contract_aggregate_*
+root_*         → ALL layers
+```
+
+---
+
+## 7. Non-Functional Requirements
+
+| ID | Requirement |
+| :--- | :--- |
+| NFR-1 | Argument parse < 10ms |
+| NFR-2 | Help display < 100ms |
+
+---
+
+## 8. Error Handling
+
+| Scenario | Fallback |
+| :--- | :--- |
+| Invalid command | Show help |
+| Missing arguments | Show usage |
+| Internal error | Show error message |
+
+---
+
+## 9. Acceptance Criteria
+
+*   AC-1: `render --help` shows usage
+*   AC-2: Missing required args shows error
+*   AC-3: Progress bar updates during render
