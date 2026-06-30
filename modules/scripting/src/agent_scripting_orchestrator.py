@@ -4,11 +4,10 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from .capabilities_layer_classifier import classify_layer
-from .capabilities_layer_analyzer import analyze_layer
-from .capabilities_narrative_planner import plan_narrative_from_layers
-from .capabilities_timeline_generator import create_timeline
-from .capabilities_manifest import save_manifest
+from .capabilities_layer_pipeline import classify_layer, analyze_layer
+from .capabilities_narrative_pipeline import plan_narrative_from_layers
+from .capabilities_timeline_pipeline import create_timeline
+from .capabilities_output_pipeline import save_manifest
 from .contract_psd_reader_port import PsdInputPort
 from .contract_scripting_aggregate import ScriptingAggregate
 from .taxonomy_scripting_vo import PsdFilePathVO, TimelineConfigVO
