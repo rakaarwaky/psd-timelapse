@@ -129,3 +129,11 @@ root_*         → ALL layers
 *   AC-1: `render --help` shows usage
 *   AC-2: Missing required args shows error
 *   AC-3: Progress bar updates during render
+
+## See Also
+
+| Document | Role |
+|----------|------|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Surface layer — CLI entry points, smart/utility/passive surface roles |
+| [RULES_AES.md](RULES_AES.md) | Naming conventions, import boundaries, surface role rules (AES406) |
+| [AGENTS.md](AGENTS.md) | CLI entry commands, module paths |

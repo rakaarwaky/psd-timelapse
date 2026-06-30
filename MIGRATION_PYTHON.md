@@ -456,3 +456,12 @@ root_           → ALL layers
 | AES403     | Implement protocol class in capability            |
 | AES404     | Implement port class in infrastructure            |
 | AES501-506 | Wire in container or remove dead code             |
+
+## See Also
+
+| Document | Role |
+|----------|------|
+| [RULES_AES.md](RULES_AES.md) | AES101/AES102 naming rules, AES201 import boundaries, AES303/AES304 quality rules |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | 7-layer hierarchy, dependency direction, vertical slicing, DI wiring patterns |
+| [AGENTS.md](AGENTS.md) | Python toolchain — uv, pytest, ruff, mypy commands for migrated modules |
+| [MIGRATION_TYPESCRIPT.md](MIGRATION_TYPESCRIPT.md) | Equivalent TypeScript migration guide for packages/ |

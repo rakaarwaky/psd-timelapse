@@ -138,3 +138,12 @@ root_*         → ALL layers
 *   AC-2: Job submission returns job ID
 *   AC-3: WebSocket sends progress events
 *   AC-4: Auth rejects invalid tokens
+
+## See Also
+
+| Document | Role |
+|----------|------|
+| [PRD.md](PRD.md) | API surface endpoints, WebSocket protocol, authentication requirements |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Surface layer — API routes, smart surfaces, WebSocket handlers, dependency direction |
+| [RULES_AES.md](RULES_AES.md) | Surface role rules (AES406), import boundaries (AES201), orphan detection (AES506) |
+| [AGENTS.md](AGENTS.md) | API entry commands, module paths |

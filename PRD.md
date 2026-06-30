@@ -136,14 +136,12 @@ User → Surface (API) → Agent → Scripting → Animator → Compositor → R
 
 ## See Also
 
-These four documents form the project's single source of truth. Read them in priority order when context is needed.
-
-| Priority | Document | Role |
-|----------|----------|------|
-| 1 | [RULES_AES.md](RULES_AES.md) | Enforcement rules — 24 AES rules across 5 groups (Naming, Import, Quality, Role, Orphan) |
-| 2 | [AGENTS.md](AGENTS.md) | Operational contract — execution commands, paths, conventions |
-| 3 | [ARCHITECTURE.md](ARCHITECTURE.md) | Architecture spec — 7-layer hierarchy, DI wiring, naming philosophy, concrete examples |
-| 4 | [SKILL.md](SKILL.md) | Lint-arwaky skill catalog and CLI reference |
+| Document | Role |
+|----------|------|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | 7-layer hierarchy, capability pipeline, World-Camera-Viewport model, blend modes, output specifications |
+| [AGENTS.md](AGENTS.md) | Execution commands, test commands, module paths, Python/TypeScript toolchain |
+| [RULES_AES.md](RULES_AES.md) | Naming conventions, import boundaries, 24 AES rules, orphan detection |
+| [SKILL.md](SKILL.md) | lint-arwaky CLI — enforces RULES_AES.md across the codebase |
 
 ---
 

@@ -145,3 +145,11 @@ root_*         → ALL layers
 *   AC-4: Config load/save works
 *   AC-5: Event pub/sub works
 *   AC-6: Job scheduling works
+
+## See Also
+
+| Document | Role |
+|----------|------|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Root layer wiring, cross-cutting infrastructure, dependency direction |
+| [RULES_AES.md](RULES_AES.md) | Naming conventions, import boundaries, role rules (AES404/AES505/AES506) |
+| [AGENTS.md](AGENTS.md) | Module paths, I/O and persistence commands |

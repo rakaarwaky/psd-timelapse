@@ -307,11 +307,9 @@ crates/
 
 ## See Also
 
-These four documents form the project's single source of truth. Read them in priority order when context is needed.
-
-| Priority | Document | Role |
-|----------|----------|------|
-| 1 | [PRD.md](PRD.md) | Strategic contract — product vision, architecture, technology stack, feature matrix, design principles |
-| 2 | [RULES_AES.md](RULES_AES.md) | Enforcement rules — 24 AES rules across 5 groups (Naming, Import, Quality, Role, Orphan) |
-| 3 | [AGENTS.md](AGENTS.md) | Operational contract — execution commands, paths, conventions |
-| 4 | [SKILL.md](SKILL.md) | Lint-arwaky skill catalog and CLI reference |
+| Document | Role |
+|----------|------|
+| [PRD.md](PRD.md) | Strategic context — product vision, capability pipeline, output specifications |
+| [RULES_AES.md](RULES_AES.md) | Enforcement rules for naming, imports, and role boundaries defined here |
+| [AGENTS.md](AGENTS.md) | Operational conventions — paths, commands, module layout |
+| [SKILL.md](SKILL.md) | lint-arwaky tool that validates this architecture |

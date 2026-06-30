@@ -177,3 +177,11 @@ root_*         → ALL layers
 *   AC-5: Camera Plan has minimum 2 keyframes
 *   AC-6: Temperament never null (fallback ensures)
 *   AC-7: Root container resolves all dependencies (no orphans)
+
+## See Also
+
+| Document | Role |
+|----------|------|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Capability pipeline, World-Camera-Viewport model, output specifications |
+| [RULES_AES.md](RULES_AES.md) | Naming conventions, import boundaries, orphan detection (AES501-506) |
+| [AGENTS.md](AGENTS.md) | Module paths, testing commands |

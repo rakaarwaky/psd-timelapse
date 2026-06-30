@@ -120,3 +120,11 @@ root_*         → ALL layers
 *   AC-1: Tools are callable via MCP
 *   AC-2: Resources return valid data
 *   AC-3: Prompts generate helpful guidance
+
+## See Also
+
+| Document | Role |
+|----------|------|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Surface layer — MCP server entry, tool/resource/prompt roles |
+| [RULES_AES.md](RULES_AES.md) | Naming conventions, import boundaries, surface role rules (AES406) |
+| [AGENTS.md](AGENTS.md) | MCP entry commands, module paths |

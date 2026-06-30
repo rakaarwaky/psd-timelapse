@@ -144,3 +144,11 @@ root_*         → ALL layers
 *   AC-4: 100 frames → Valid MP4 output
 *   AC-5: Progress events fire during render
 *   AC-6: GPU/CPU strategy selection works
+
+## See Also
+
+| Document | Role |
+|----------|------|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Output specifications (H.264, 1920x1080, CRF 18), capability pipeline |
+| [RULES_AES.md](RULES_AES.md) | Naming conventions, import boundaries, role rules (AES403/AES404) |
+| [AGENTS.md](AGENTS.md) | Module paths, testing commands, FFmpeg toolchain |

@@ -98,22 +98,14 @@ ruff check modules/ && mypy modules/
 
 ---
 
-## Authority Stack
+## See Also
 
-These four documents form the project's single source of truth. Read them in priority order when context is needed.
-
-| Priority | Document | Role |
-|----------|----------|------|
-| 1 | [PRD.md](PRD.md) | Strategic contract — product vision, architecture, technology stack, feature matrix, design principles |
-| 2 | [RULES_AES.md](RULES_AES.md) | Enforcement rules — 24 AES rules across 5 groups (Naming, Import, Quality, Role, Orphan) |
-| 3 | [AGENTS.md](AGENTS.md) | Operational contract — execution commands, paths, conventions (this file) |
-| 4 | [ARCHITECTURE.md](ARCHITECTURE.md) | Architecture specification — 7-layer hierarchy, DI wiring, naming philosophy, concrete examples |
-
-**When to reference each:**
-- Design decisions, technology choices, feature scope → PRD.md
-- Naming rules, file patterns, role violations → RULES_AES.md
-- Import boundaries, layer hierarchy, dependency direction, concrete examples → ARCHITECTURE.md
-- Running tests, linting, starting services, file paths → AGENTS.md (this file)
+| Document | Role |
+|----------|------|
+| [PRD.md](PRD.md) | Strategic context — product vision, capability pipeline, output specifications |
+| [RULES_AES.md](RULES_AES.md) | Naming conventions, import boundaries, AES101-AES506 enforcement |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | 7-layer hierarchy, workspace structure, dependency direction, concrete examples |
+| [SKILL.md](SKILL.md) | lint-arwaky CLI — enforces the rules defined in RULES_AES.md |
 
 ---
 

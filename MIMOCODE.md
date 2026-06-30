@@ -2454,3 +2454,11 @@ Read the following file immediately as it's relevant to all workflows: @rules/ge
 ---
 
 _This documentation was scraped from https://mimo.xiaomi.com/mimocode/start on 2026-06-30._
+
+## See Also
+
+| Document | Role |
+|----------|------|
+| [SKILL.md](SKILL.md) | lint-arwaky skill — AES compliance enforcement referenced in this guide |
+| [.agents/README.md](../.agents/README.md) | Local agent/skill folder conventions |
+| [AGENTS.md](AGENTS.md) | Project-level instructions file created by `/init` |

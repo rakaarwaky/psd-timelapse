@@ -144,3 +144,11 @@ root_*         → ALL layers
 *   AC-4: 5 layers → Frame Buffer with correct z-ordering
 *   AC-5: Blend modes produce correct pixel output
 *   AC-6: Cursor overlay renders at correct position
+
+## See Also
+
+| Document | Role |
+|----------|------|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Compositing pipeline, blend modes, viewport transforms, output specs |
+| [RULES_AES.md](RULES_AES.md) | Naming conventions, import boundaries, role rules (AES403/AES404) |
+| [AGENTS.md](AGENTS.md) | Module paths, testing commands |

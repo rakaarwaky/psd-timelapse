@@ -178,3 +178,14 @@ Architecture migrated from monolithic `src/` to workspace-based `modules/` + `pa
 
 *PSD Timelapse v2.0.0 — Agentic Engineering System (AES)*
 *Raka Arwaky — Vision, Architecture, Authority.*
+
+## See Also
+
+| Document | Role |
+|----------|------|
+| [PRD.md](PRD.md) | Strategic context — product vision, capability pipeline, feature matrix, technology stack |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | 7-layer hierarchy, workspace structure, dependency direction, naming philosophy |
+| [AGENTS.md](AGENTS.md) | Execution commands, test commands, module paths |
+| [MIGRATION_PYTHON.md](MIGRATION_PYTHON.md) | Python module migration guide — structure, naming, import rules |
+| [MIGRATION_TYPESCRIPT.md](MIGRATION_TYPESCRIPT.md) | TypeScript package migration guide — structure, naming, import rules |
+| [SKILL.md](SKILL.md) | lint-arwaky CLI — AES compliance checking |

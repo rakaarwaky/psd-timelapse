@@ -63,7 +63,5 @@ Execute a command action (check, scan, fix, etc.) with arguments.
 
 | Document | Role |
 |----------|------|
-| [RULES_AES.md](RULES_AES.md) | Enforcement rules — 24 AES rules across 5 groups |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Architecture spec — 7-layer hierarchy, naming philosophy |
-| [PRD.md](PRD.md) | Strategic contract — product vision, feature matrix |
-| [AGENTS.md](AGENTS.md) | Operational contract — commands, paths, conventions |
+| [RULES_AES.md](RULES_AES.md) | The 24 AES rules this skill enforces (naming, imports, roles, orphans) |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Layer hierarchy, import direction, naming philosophy validated by this tool |

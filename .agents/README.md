@@ -10,3 +10,11 @@ See [README.md](../README.md) for project overview and [MIMOCODE.md](../MIMOCODE
 - `rules/` — behavior rules.
 - `plans/` — plan mode outputs.
 
+## See Also
+
+| Document | Role |
+|----------|------|
+| [MIMOCODE.md](MIMOCODE.md) | MiMoCode configuration reference |
+| [SKILL.md](SKILL.md) | Lint-arwaky skill catalog |
+| [README.md](../README.md) | Project overview |
+

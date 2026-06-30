@@ -446,3 +446,11 @@ root_           → ALL layers
 | AES403     | Implement protocol interface in capability        |
 | AES404     | Implement port interface in infrastructure        |
 | AES501-506 | Wire in container or remove dead code             |
+
+## See Also
+
+| Document | Role |
+|----------|------|
+| [RULES_AES.md](RULES_AES.md) | AES101/AES102 naming rules, AES201 import boundaries, AES303/AES304 quality rules |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | 7-layer hierarchy, dependency direction, vertical slicing, naming philosophy |
+| [MIGRATION_PYTHON.md](MIGRATION_PYTHON.md) | Equivalent Python migration guide for modules/ |

@@ -147,3 +147,11 @@ root_*         → ALL layers
 *   AC-4: 10 actions → AnimationStates with 10 entries
 *   AC-5: Brush animation produces valid reveal mask
 *   AC-6: Camera states have minimum 2 keyframes
+
+## See Also
+
+| Document | Role |
+|----------|------|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Motion system (Bezier curves), animation types, World-Camera-Viewport model |
+| [RULES_AES.md](RULES_AES.md) | Naming conventions, import boundaries, role rules (AES403/AES404) |
+| [AGENTS.md](AGENTS.md) | Module paths, testing commands |

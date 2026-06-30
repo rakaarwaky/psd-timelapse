@@ -162,3 +162,10 @@ modules/shared/src/{feature}/   → Feature-specific shared types
 *   AC-3: All contracts have no implementation
 *   AC-4: Feature types don't import from other features
 *   AC-5: Common types are used by 2+ modules
+
+## See Also
+
+| Document | Role |
+|----------|------|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | 7-layer hierarchy, shared types organization, dependency direction |
+| [RULES_AES.md](RULES_AES.md) | Naming conventions (AES101/AES102), import boundaries (AES201), role rules (AES401/AES402) |

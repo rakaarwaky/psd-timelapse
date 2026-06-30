@@ -350,3 +350,11 @@ Orphan detection per category:
 - **Smart** (`_command` / `_controller` / `_page` / `_entry`) — must be imported by entry or router
 - **Utility** (`_hook` / `_store` / `_action` / `_screen` / `_router`) — must be imported by smart surface
 - **Passive** (`_component` / `_view` / `_layout`) — must be imported by smart or utility surface
+
+## See Also
+
+| Document | Role |
+|----------|------|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Layer definitions, naming philosophy, dependency direction, surface roles |
+| [SKILL.md](SKILL.md) | lint-arwaky CLI — the tool that enforces these rules |
+| [PRD.md](PRD.md) | Project context — PSD Timelapse product vision and feature scope |
