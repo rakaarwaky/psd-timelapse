@@ -216,15 +216,15 @@ The module follows AES 7-layer architecture. Each layer has specific responsibil
 
 ### 9.1 Layer Responsibilities
 
-| Layer | Prefix | Count | Responsibility |
-| :--- | :--- | :--- | :--- |
-| **Taxonomy** | `taxonomy_` | 4-5 | Pure domain models: VOs, entities, errors, events, constants |
-| **Contract** | `contract_` | 3 | Interfaces: Port (outbound), Protocol (inbound), Aggregate (facade) |
-| **Capabilities** | `capabilities_` | N | Business logic implementing protocols. Flexible suffix policy. |
-| **Infrastructure** | `infrastructure_` | 1-2 | External tool wrappers implementing ports |
-| **Agent** | `agent_` | 1 | Orchestrator coordinating capabilities via contracts |
-| **Surface** | `surface_` | 1 | Entry point (CLI/API trigger) |
-| **Root** | `root_` | 1 | DI container wiring all dependencies |
+| Layer | Prefix | Responsibility |
+| :--- | :--- | :--- |
+| **Taxonomy** | `taxonomy_` | Pure domain models: VOs, entities, errors, events, constants |
+| **Contract** | `contract_` | Interfaces: Port (outbound), Protocol (inbound), Aggregate (facade) |
+| **Capabilities** | `capabilities_` | Business logic implementing protocols |
+| **Infrastructure** | `infrastructure_` | External tool wrappers implementing ports |
+| **Agent** | `agent_` | Orchestrator coordinating capabilities via contracts |
+| **Surface** | `surface_` | Entry point (CLI/API trigger) |
+| **Root** | `root_` | DI container wiring all dependencies |
 
 ### 9.2 Import Rules (AES201)
 
