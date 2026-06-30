@@ -1,4 +1,3 @@
-
 # ============================================================
 # SECTION: capabilities_brush_animator
 # ============================================================
@@ -95,7 +94,6 @@ def animate_brush(
     state.brush_position = interpolate_path(state.path, eased_progress)
 
 
-
 # ============================================================
 # SECTION: capabilities_brush_action_updater
 # ============================================================
@@ -150,7 +148,6 @@ def update_brush_action(
         state.reveal_direction = "horizontal"
 
 
-
 # ============================================================
 # SECTION: capabilities_brush_base_initializer
 # ============================================================
@@ -162,21 +159,26 @@ from src.core._02_capabilities._02_animator.animator_protocol import (
     BrushCursorEntityBase,
 )
 
+
 def get_brush_diameter(brush: BrushCursorEntityBase) -> float:
     """Ambil diameter brush saat ini."""
     return brush.diameter
+
 
 def get_effective_radius(brush: BrushCursorEntityBase) -> float:
     """Ambil radius efektif (setelah pressure modifier)."""
     return brush.effective_radius
 
+
 def get_effective_opacity(brush: BrushCursorEntityBase) -> float:
     """Ambil opacity efektif (setelah flow dan pressure)."""
     return brush.effective_opacity
 
+
 def is_brush_painting(brush: BrushCursorEntityBase) -> bool:
     """Cek apakah brush sedang aktif melukis."""
     return brush.is_active and brush.is_painting
+
 
 __all__ = [
     "get_brush_diameter",
@@ -184,7 +186,6 @@ __all__ = [
     "get_effective_opacity",
     "is_brush_painting",
 ]
-
 
 
 # ============================================================
@@ -235,7 +236,6 @@ def is_drag_type(entity: CursorEntity) -> bool:
 __all__ = ["brush_entity_to_summary", "is_brush_type", "is_drag_type"]
 
 
-
 # ============================================================
 # SECTION: capabilities_brush_path_generator
 # ============================================================
@@ -244,9 +244,15 @@ from src.core._02_capabilities._02_animator.animator_protocol import (
     AnimationPath,
     Rect2D,
 )
-from src.core._02_capabilities._02_animator._04_logic.calculate_brush_size import calculate_brush_size
-from src.core._02_capabilities._02_animator._04_logic.calculate_start_end_positions import calculate_start_end_positions
-from src.core._02_capabilities._02_animator._04_logic.generate_motion import generate_motion
+from src.core._02_capabilities._02_animator._04_logic.calculate_brush_size import (
+    calculate_brush_size,
+)
+from src.core._02_capabilities._02_animator._04_logic.calculate_start_end_positions import (
+    calculate_start_end_positions,
+)
+from src.core._02_capabilities._02_animator._04_logic.generate_motion import (
+    generate_motion,
+)
 
 
 def generate_brush_path(
@@ -271,7 +277,6 @@ def generate_brush_path(
     return generate_motion(start, end, duration)
 
 
-
 # ============================================================
 # SECTION: capabilities_brush_path_strategy_selector
 # ============================================================
@@ -282,6 +287,7 @@ from __future__ import annotations
 from src.core._02_capabilities._02_animator.animator_protocol import (
     BrushPathType,
 )
+
 
 def select_path_type(raw: str) -> BrushPathType:
     """
@@ -297,16 +303,18 @@ def select_path_type(raw: str) -> BrushPathType:
         except KeyError:
             return BrushPathType.STRAIGHT
 
+
 def needs_control_points(path_type: BrushPathType) -> bool:
     """Cek apakah path type memerlukan control points."""
     return path_type.requires_control_points
+
 
 def is_curve_path(path_type: BrushPathType) -> bool:
     """Cek apakah path type menggunakan kurva."""
     return path_type.is_curved
 
-__all__ = ["select_path_type", "needs_control_points", "is_curve_path"]
 
+__all__ = ["select_path_type", "needs_control_points", "is_curve_path"]
 
 
 # ============================================================
@@ -334,7 +342,6 @@ def calculate_brush_size(layer_bounds: Rect2D, override_size: float = 0.0) -> fl
     return min(w, h) * 1.2
 
 
-
 # ============================================================
 # SECTION: capabilities_brush_tool_creator
 # ============================================================
@@ -358,7 +365,6 @@ def create_brush_tool_for_layer(layer_bounds: Rect, hardness: float = 0.3) -> Br
     """
     size = max(layer_bounds.width, layer_bounds.height) * 1.1
     return BrushTool(size_px=size, hardness=hardness)
-
 
 
 # ============================================================
@@ -460,7 +466,6 @@ def generate_reveal_mask(  # noqa: PLR0913
     return mask
 
 
-
 # ============================================================
 # SECTION: capabilities_reveal_mask_generator_v2
 # ============================================================
@@ -472,7 +477,9 @@ from src.core._02_capabilities._02_animator.animator_protocol import (
     AnimationPath,
     Vector2D as Vector2,
 )
-from src.core._02_capabilities._02_animator._03_generators.generate_reveal_mask import generate_reveal_mask
+from src.core._02_capabilities._02_animator._03_generators.generate_reveal_mask import (
+    generate_reveal_mask,
+)
 
 
 def generate_reveal_mask_v2(  # noqa: PLR0913
@@ -509,7 +516,6 @@ def generate_reveal_mask_v2(  # noqa: PLR0913
         layer_origin=layer_origin,
         image_processor=image_processor,
     )
-
 
 
 # ============================================================
@@ -549,7 +555,6 @@ def apply_mask_to_layer(
     return image_processor.apply_mask(layer_image, mask)
 
 
-
 # ============================================================
 # SECTION: capabilities_pressure_interpolator
 # ============================================================
@@ -560,6 +565,7 @@ from __future__ import annotations
 from src.core._02_capabilities._02_animator.animator_protocol import (
     Pressure,
 )
+
 
 def interpolate_brush_size(
     pressure: Pressure,
@@ -572,6 +578,7 @@ def interpolate_brush_size(
     """
     return pressure.apply_linear(min_size, max_size)
 
+
 def apply_pressure_curve(
     pressure: Pressure,
     gamma: float = 1.5,
@@ -583,13 +590,14 @@ def apply_pressure_curve(
     """
     return pressure.apply_curve(gamma)
 
+
 def create_pressure_from_raw(raw: float) -> Pressure:
     """Bungkus float mentah ke Pressure taxonomy (auto-clamped 0-1)."""
     return Pressure(value=raw)
+
 
 __all__ = [
     "interpolate_brush_size",
     "apply_pressure_curve",
     "create_pressure_from_raw",
 ]
-

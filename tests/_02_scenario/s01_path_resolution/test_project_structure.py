@@ -16,6 +16,7 @@ from pathlib import Path
 
 from tests._00_foundation.domain_imports import MediaOutputPath
 
+
 class TestProjectStructure(unittest.TestCase):
     """Unit Test: MediaOutputPath project structure consistency."""
 
@@ -33,6 +34,7 @@ class TestProjectStructure(unittest.TestCase):
 
         # Cek manifest path
         self.assertTrue(str(media_path.manifest_path).endswith("_manifest.json"))
+
 
 if __name__ == "__main__":
     unittest.main()

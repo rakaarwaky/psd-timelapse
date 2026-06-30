@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Mengimplementasikan bagian spesifik dari proses startup atau operasional aplikasi.
 """
+
 import random
 from typing import Any
 from src.core._01_taxonomy._05_contracts._01_ports.system.random_port import RandomPort

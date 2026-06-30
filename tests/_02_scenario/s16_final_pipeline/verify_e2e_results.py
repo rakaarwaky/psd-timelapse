@@ -60,7 +60,9 @@ def _extract_video_metrics(probe: dict) -> tuple[int, int, float, int]:
     nb_frames_raw = video_stream.get("nb_frames")
     nb_frames = int(nb_frames_raw) if str(nb_frames_raw).isdigit() else 0
 
-    duration_raw = video_stream.get("duration") or probe.get("format", {}).get("duration")
+    duration_raw = video_stream.get("duration") or probe.get("format", {}).get(
+        "duration"
+    )
     duration = float(duration_raw) if duration_raw not in (None, "") else 0.0
 
     if nb_frames <= 0 and duration > 0:
@@ -92,7 +94,9 @@ def verify_execution_results(
     test_case.assertTrue(manifest_path.exists(), f"Manifest missing at {manifest_path}")
     print(f"    ✓ Manifest found: {manifest_path}")
 
-    test_case.assertTrue(director.media_path.project_root.exists(), "Project root missing")
+    test_case.assertTrue(
+        director.media_path.project_root.exists(), "Project root missing"
+    )
 
     video_path = Path(output_video_path)
     test_case.assertTrue(video_path.exists(), f"Video file missing at {video_path}")
@@ -117,11 +121,15 @@ def verify_execution_results(
     )
 
     png_folder = video_path.parent / f"{video_path.stem}_frames"
-    test_case.assertTrue(png_folder.exists(), f"PNG Sequence folder missing at {png_folder}")
+    test_case.assertTrue(
+        png_folder.exists(), f"PNG Sequence folder missing at {png_folder}"
+    )
     test_case.assertTrue(png_folder.is_dir(), "PNG path is not a directory")
 
     png_files = sorted(png_folder.glob("*.png"))
-    test_case.assertGreater(len(png_files), 0, "No PNG frames generated in sequence folder")
+    test_case.assertGreater(
+        len(png_files), 0, "No PNG frames generated in sequence folder"
+    )
     test_case.assertGreater(
         png_files[0].stat().st_size,
         0,

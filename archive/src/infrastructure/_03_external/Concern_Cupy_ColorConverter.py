@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Implementasi CupyColorConverter dengan RawKernel CUDA untuk konversi in-place yang sangat cepat di memori GPU.
 """
+
 import cupy as cp  # type: ignore[import-not-found]
 
 

@@ -20,11 +20,13 @@ from src.core._02_capabilities._03_compositor.compositor_protocol import (
     ZIndex,
 )
 
+
 def assign_z_index(layer_name: str, raw_index: int) -> ZIndex:
     """
     Bungkus raw int menjadi ZIndex taxonomy.
     """
     return ZIndex(value=raw_index)
+
 
 def sort_layers_by_depth(
     layers: list[tuple[str, ZIndex]],
@@ -37,8 +39,10 @@ def sort_layers_by_depth(
     """
     return sorted(layers, key=lambda item: item[1].value, reverse=reverse)
 
+
 def is_above(a: ZIndex, b: ZIndex) -> bool:
     """Cek apakah layer A di atas layer B."""
     return a.value > b.value
+
 
 __all__ = ["assign_z_index", "sort_layers_by_depth", "is_above"]

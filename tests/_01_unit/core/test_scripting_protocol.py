@@ -64,7 +64,8 @@ def _extract_all_symbols(tree: ast.AST) -> set[str]:
                         return {
                             elt.value
                             for elt in node.value.elts
-                            if isinstance(elt, ast.Constant) and isinstance(elt.value, str)
+                            if isinstance(elt, ast.Constant)
+                            and isinstance(elt.value, str)
                         }
     return set()
 

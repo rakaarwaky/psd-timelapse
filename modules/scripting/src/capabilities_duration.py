@@ -85,7 +85,11 @@ def estimate_duration(layer_count: int, strategy: SequencingStrategy) -> float:
     if strategy == SequencingStrategy.PARALLEL:
         return INTRO_DURATION + avg_duration + OUTRO_DURATION
     else:
-        return INTRO_DURATION + layer_count * (avg_duration + HOLD_DURATION) + OUTRO_DURATION
+        return (
+            INTRO_DURATION
+            + layer_count * (avg_duration + HOLD_DURATION)
+            + OUTRO_DURATION
+        )
 
 
 # --- Start Time Calculator ---

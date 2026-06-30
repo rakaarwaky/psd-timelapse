@@ -39,7 +39,13 @@ REQUIRED_EXPORTS = {
         "FrameBuffer",
         "LayerStack",
     },
-    "blend_utils": {"blend_to_dict", "get_blend_category", "get_blend_formula", "is_commutative", "BlendOperator"},
+    "blend_utils": {
+        "blend_to_dict",
+        "get_blend_category",
+        "get_blend_formula",
+        "is_commutative",
+        "BlendOperator",
+    },
     "spatial": {
         "CompositeFrame",
         "CompositeLayer",
@@ -50,10 +56,31 @@ REQUIRED_EXPORTS = {
         "Viewport",
         "BoundingBox",
     },
-    "geometry": {"Alignment", "Angle", "PixelDimension", "Rect2D", "Scale2D", "Size", "Transform2D", "Vector2D"},
+    "geometry": {
+        "Alignment",
+        "Angle",
+        "PixelDimension",
+        "Rect2D",
+        "Scale2D",
+        "Size",
+        "Transform2D",
+        "Vector2D",
+    },
     "mask": {"Mask", "MaskType", "MaskDefinition", "RevealMask", "ActiveRevealMask"},
-    "ports": {"ImageProcessingPort", "AssetProviderPort", "CompositorPort", "RendererPort", "VideoPort"},
-    "entities": {"AnimatorEntity", "CameraEntity", "LayerEntity", "ViewportEntity", "WorldEntity"},
+    "ports": {
+        "ImageProcessingPort",
+        "AssetProviderPort",
+        "CompositorPort",
+        "RendererPort",
+        "VideoPort",
+    },
+    "entities": {
+        "AnimatorEntity",
+        "CameraEntity",
+        "LayerEntity",
+        "ViewportEntity",
+        "WorldEntity",
+    },
 }
 
 
@@ -65,7 +92,11 @@ def _extract_all_symbols(tree: ast.AST) -> set[str]:
     for node in tree.body:  # type: ignore[attr-defined]
         if isinstance(node, ast.Assign):
             for target in node.targets:
-                if isinstance(target, ast.Name) and target.id == "__all__" and isinstance(node.value, ast.List):
+                if (
+                    isinstance(target, ast.Name)
+                    and target.id == "__all__"
+                    and isinstance(node.value, ast.List)
+                ):
                     return {
                         elt.value
                         for elt in node.value.elts

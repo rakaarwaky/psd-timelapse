@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Menganalisis posisi layer 'subjek' dan menghasilkan rencana pergerakan kamera (keyframes) yang estetik.
 """
+
 from __future__ import annotations
 
 from src.core._02_capabilities._01_scripting.scripting_protocol import (

@@ -24,6 +24,7 @@ from src.core._01_taxonomy._01_value_objects._00_primitives.identity_status impo
     IdentityRelationshipType,
 )
 
+
 @runtime_checkable
 class IdentityManager(Protocol):
     """

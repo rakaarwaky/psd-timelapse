@@ -29,6 +29,7 @@ EventHandler = Callable[[Event], None]
 # Module-level State (Lazy)
 # ============================================================
 
+
 def _state():
     if not hasattr(_state, "value"):
         _state.value = SimpleNamespace(
@@ -39,9 +40,11 @@ def _state():
         )
     return _state.value
 
+
 # ============================================================
 # Subscription Management
 # ============================================================
+
 
 def subscribe(event_type: EventType, handler: EventHandler) -> None:
     """
@@ -52,11 +55,13 @@ def subscribe(event_type: EventType, handler: EventHandler) -> None:
         state.handlers[event_type] = []
     state.handlers[event_type].append(handler)
 
+
 def subscribe_all(handler: EventHandler) -> None:
     """
     Subscribe to all events.
     """
     _state().global_handlers.append(handler)
+
 
 def unsubscribe(event_type: EventType, handler: EventHandler) -> bool:
     """
@@ -71,6 +76,7 @@ def unsubscribe(event_type: EventType, handler: EventHandler) -> bool:
             pass
     return False
 
+
 def unsubscribe_all(handler: EventHandler) -> bool:
     """
     Unsubscribe from all events.
@@ -81,9 +87,11 @@ def unsubscribe_all(handler: EventHandler) -> bool:
     except ValueError:
         return False
 
+
 # ============================================================
 # Publishing
 # ============================================================
+
 
 def publish(event: Event) -> int:
     """
@@ -115,6 +123,7 @@ def publish(event: Event) -> int:
 
     return handler_count
 
+
 def emit(
     event_type: EventType,
     data: Optional[Dict[str, Any]] = None,
@@ -133,9 +142,11 @@ def emit(
     publish(event)
     return event
 
+
 # ============================================================
 # History
 # ============================================================
+
 
 def _add_to_history(event: Event) -> None:
     """Add event to history with size limit."""
@@ -143,6 +154,7 @@ def _add_to_history(event: Event) -> None:
     state.event_history.append(event)
     if len(state.event_history) > state.max_history:
         state.event_history.pop(0)
+
 
 def get_history(
     event_type: Optional[EventType] = None,
@@ -158,13 +170,16 @@ def get_history(
 
     return events[-limit:]
 
+
 def clear_history() -> None:
     """Clear event history."""
     _state().event_history.clear()
 
+
 # ============================================================
 # Utility
 # ============================================================
+
 
 def get_subscriber_count(event_type: Optional[EventType] = None) -> int:
     """
@@ -178,6 +193,7 @@ def get_subscriber_count(event_type: Optional[EventType] = None) -> int:
     for handlers in state.handlers.values():
         total += len(handlers)
     return total
+
 
 def clear_all_subscriptions() -> None:
     """Remove all subscriptions."""

@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Script migrasi untuk membuat tabel system_audits dengan kolom event_id, actor, action, dan metadata.
 """
+
 from typing import Sequence, Union
 
 import sqlalchemy as sa
@@ -45,7 +46,7 @@ def upgrade() -> None:
         ),
         comment="System-level audit logs (Governance)",
     )
-    
+
     op.create_index("idx_system_audits_timestamp", "system_audits", ["timestamp"])
     op.create_index("idx_system_audits_action", "system_audits", ["action"])
     op.create_index("idx_system_audits_actor", "system_audits", ["actor"])

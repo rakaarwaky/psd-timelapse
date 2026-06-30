@@ -15,7 +15,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from src.core._02_capabilities._03_compositor._09_compose.compositor_module import FrameCompositor
+from src.core._02_capabilities._03_compositor._09_compose.compositor_module import (
+    FrameCompositor,
+)
 from src.core._02_capabilities._03_compositor.compositor_protocol import (
     CompositorDependencies,
     ImageProcessingPort,

@@ -110,12 +110,22 @@ def _LayerRenderPipeline__execute(
     # Initialize video recording if video_port supports it
     if self.video_port and hasattr(self.video_port, "start_recording"):
         try:
-            if self.media_output and hasattr(self.media_output, "calculate_test_output_path"):
-                output_path = str(self.media_output.calculate_test_output_path("s10_layer_render", "test_smart_render_execution"))
-                if not output_path.endswith(('.mp4', '.avi', '.mkv', '.webm')):
-                    output_path += '.mp4'
-            elif self.media_output and hasattr(self.media_output, "calculate_output_path"):
-                output_path = str(self.media_output.calculate_output_path(str(layer.id)))
+            if self.media_output and hasattr(
+                self.media_output, "calculate_test_output_path"
+            ):
+                output_path = str(
+                    self.media_output.calculate_test_output_path(
+                        "s10_layer_render", "test_smart_render_execution"
+                    )
+                )
+                if not output_path.endswith((".mp4", ".avi", ".mkv", ".webm")):
+                    output_path += ".mp4"
+            elif self.media_output and hasattr(
+                self.media_output, "calculate_output_path"
+            ):
+                output_path = str(
+                    self.media_output.calculate_output_path(str(layer.id))
+                )
             else:
                 output_path = os.path.join(folder_path, "output.mp4")
             self.video_port.start_recording(
@@ -125,6 +135,7 @@ def _LayerRenderPipeline__execute(
             )
         except Exception as e:
             import logging
+
             logging.getLogger(__name__).warning(f"Failed to start video recording: {e}")
 
     ctx = RenderLoopContext(

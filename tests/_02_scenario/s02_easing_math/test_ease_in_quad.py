@@ -23,8 +23,10 @@ from tests._00_foundation.helper_test_output import get_output_dir
 #     EasingType,
 # )
 
+
 class EasingType:
     EASE_IN = "ease_in"
+
 
 class EasingCurve:
     def __init__(self, type):
@@ -32,6 +34,7 @@ class EasingCurve:
 
     def apply(self, t):
         return t * t  # Mock implementation
+
 
 class TestEaseInQuad(unittest.TestCase):
     """Unit Test: Hanya mengetes LOGIKA MATEMATIKA Ease In Quad."""
@@ -59,6 +62,7 @@ class TestEaseInQuad(unittest.TestCase):
 
         # Write log output
         self.write_log("test_ease_in_quad.log", f"TEST PASSED\n{msg}")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -49,6 +49,7 @@ LAYER_POSITIONS = [
     {"x": 400, "y": 410, "w": 700, "h": 100},  # Bottom bar
 ]
 
+
 def _generate_layers_config() -> list[dict[str, Any]]:
     """Generate layer configuration for all easing types."""
     color_cycle = cycle(COLORS)
@@ -71,6 +72,7 @@ def _generate_layers_config() -> list[dict[str, Any]]:
         )
 
     return layers
+
 
 def _generate_actions_config(layers: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Generate action configuration with staggered timing and easing curves."""
@@ -102,6 +104,7 @@ def _generate_actions_config(layers: list[dict[str, Any]]) -> list[dict[str, Any
         current_time += ACTION_DURATION + GAP_BETWEEN_ACTIONS
 
     return actions
+
 
 # Pre-generated configs
 LAYERS_CONFIG = _generate_layers_config()

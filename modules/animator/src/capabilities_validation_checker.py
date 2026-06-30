@@ -1,4 +1,3 @@
-
 # ============================================================
 # SECTION: capabilities_module_validator
 # ============================================================
@@ -96,7 +95,9 @@ def validate_module() -> ModuleValidationReport:
     export_name, export_status = _check_export_importable()
     checks[export_name] = export_status
     if export_status != STATUS_OK:
-        errors.append(f"Cannot import '{ANIMATOR_REQUIRED_EXPORT}' from animator capability")
+        errors.append(
+            f"Cannot import '{ANIMATOR_REQUIRED_EXPORT}' from animator capability"
+        )
 
     # Check 2: Manifest compliance
     manifest_name, manifest_status = _check_manifest_compliance()
@@ -122,7 +123,6 @@ def validate_module() -> ModuleValidationReport:
         module_name=ANIMATOR_MODULE_NAME,
         checks=checks,
     )
-
 
 
 # ============================================================
@@ -203,7 +203,6 @@ def _is_valid_frame(frame: RenderFrame) -> bool:
             return False
 
     return True
-
 
 
 # ============================================================
@@ -386,7 +385,6 @@ def validate_animator_type(name: str, obj: Any) -> bool:
     return guard(obj)
 
 
-
 # ============================================================
 # SECTION: capabilities_scale_guard
 # ============================================================
@@ -401,6 +399,7 @@ from src.core._02_capabilities._02_animator.animator_protocol import (
 _MIN_SCALE = 0.01
 _MAX_SCALE = 100.0
 
+
 def guard_scale(scale: Scale2D) -> Scale2D:
     """
     Clamp Scale2D ke range aman [0.01, 100.0] per axis.
@@ -408,6 +407,7 @@ def guard_scale(scale: Scale2D) -> Scale2D:
     clamped_x = max(_MIN_SCALE, min(_MAX_SCALE, scale.x))
     clamped_y = max(_MIN_SCALE, min(_MAX_SCALE, scale.y))
     return Scale2D(x=clamped_x, y=clamped_y)
+
 
 def ensure_uniform(scale: Scale2D) -> Scale2D:
     """
@@ -419,12 +419,13 @@ def ensure_uniform(scale: Scale2D) -> Scale2D:
     avg = (scale.x + scale.y) / 2
     return Scale2D.uniform(avg)
 
+
 def is_safe_scale(scale: Scale2D) -> bool:
     """Cek apakah scale berada dalam range aman."""
     return _MIN_SCALE <= scale.x <= _MAX_SCALE and _MIN_SCALE <= scale.y <= _MAX_SCALE
 
-__all__ = ["guard_scale", "ensure_uniform", "is_safe_scale"]
 
+__all__ = ["guard_scale", "ensure_uniform", "is_safe_scale"]
 
 
 # ============================================================
@@ -437,6 +438,7 @@ from __future__ import annotations
 from src.core._02_capabilities._02_animator.animator_protocol import (
     ToolType,
 )
+
 
 def resolve_tool_type(raw: str) -> ToolType:
     """
@@ -452,17 +454,21 @@ def resolve_tool_type(raw: str) -> ToolType:
         except KeyError:
             return ToolType.DEFAULT_CURSOR
 
+
 def is_painting_tool(tool: ToolType) -> bool:
     """Cek apakah tool termasuk painting tools."""
     return tool.is_painting_tool
+
 
 def is_retouching_tool(tool: ToolType) -> bool:
     """Cek apakah tool termasuk retouching tools."""
     return tool.is_retouching_tool
 
+
 def get_default_brush_tool() -> ToolType:
     """Kembalikan tool brush default."""
     return ToolType.BRUSH
+
 
 __all__ = [
     "resolve_tool_type",
@@ -470,7 +476,6 @@ __all__ = [
     "is_retouching_tool",
     "get_default_brush_tool",
 ]
-
 
 
 # ============================================================
@@ -517,4 +522,3 @@ __all__ = [
     "module_name",
     "ANIMATOR_MODULE_NAME",
 ]
-

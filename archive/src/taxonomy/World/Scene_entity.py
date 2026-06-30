@@ -62,7 +62,11 @@ class SceneEntity(BaseEntity):
         return list(self._layer_map.values())
 
     def iterate_visible(self) -> List[VisualLayer]:
-        return [layer for layer in self._layer_map.values() if getattr(layer, "is_visible", True)]
+        return [
+            layer
+            for layer in self._layer_map.values()
+            if getattr(layer, "is_visible", True)
+        ]
 
     def calculate_register_layer(self, layer: VisualLayer) -> None:
         self._layer_map[str(layer.id)] = layer
@@ -74,7 +78,9 @@ class SceneEntity(BaseEntity):
     def remove_layer(self, layer_id: str) -> bool:
         if layer_id in self._layer_map:
             del self._layer_map[layer_id]
-            self.root_layers = [layer for layer in self.root_layers if str(layer.id) != layer_id]
+            self.root_layers = [
+                layer for layer in self.root_layers if str(layer.id) != layer_id
+            ]
             return True
         return False
 
@@ -124,7 +130,9 @@ class TimelineEntity:
     @property
     def total_frames(self) -> FrameCount:
         if self.total_duration and self.frame_rate:
-            return FrameCount(count=int(self.total_duration.seconds * self.frame_rate.fps))
+            return FrameCount(
+                count=int(self.total_duration.seconds * self.frame_rate.fps)
+            )
         return FrameCount(count=0)
 
     def add_action(self, action: TimelineAction) -> None:

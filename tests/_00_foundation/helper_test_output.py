@@ -31,6 +31,7 @@ from .base_setup import MEDIA_OUTPUT_DIR
 # Auto-extracted constants
 MAGIC_MAGIC_5 = MAGIC_5
 
+
 def _get_scenario_name_from_path(file_path: Path) -> str:
     """
     Extract scenario name from test file path.
@@ -38,6 +39,7 @@ def _get_scenario_name_from_path(file_path: Path) -> str:
     Example: .../tests/scenario/brush_easing/test_brush_easing.py → "brush_easing"
     """
     return file_path.parent.name
+
 
 def _get_test_name_from_class(test_instance) -> str:
     """
@@ -57,9 +59,11 @@ def _get_test_name_from_class(test_instance) -> str:
         result.append(char.lower())
     return "".join(result)
 
+
 # =============================================================================
 # Public API for Scenario Tests
 # =============================================================================
+
 
 def get_output_dir(test_instance) -> Path:
     """
@@ -98,7 +102,8 @@ def get_output_dir(test_instance) -> Path:
             [
                 d
                 for d in media_root.glob("*_*")
-                if d.name.split("_")[0].isdigit() and len(d.name.split("_")[0]) == MAGIC_5
+                if d.name.split("_")[0].isdigit()
+                and len(d.name.split("_")[0]) == MAGIC_5
             ]
         )
 
@@ -121,6 +126,7 @@ def get_output_dir(test_instance) -> Path:
 
     return output_dir
 
+
 def get_session_output_path() -> MediaOutputPath:
     """
     Get the current test session's MediaOutputPath.
@@ -135,6 +141,7 @@ def get_session_output_path() -> MediaOutputPath:
 
     return MediaOutputPath(base_path=str(MEDIA_OUTPUT_DIR), project_id=".")
 
+
 def create_session_service(base_path: Path | None = None) -> MediaOutputService:
     """
     Create a MediaOutputService for the current session.
@@ -145,6 +152,7 @@ def create_session_service(base_path: Path | None = None) -> MediaOutputService:
 
     config = MediaOutputConfig(base_path=base_path)
     return MediaOutputService(config)
+
 
 __all__ = [
     "create_session_service",

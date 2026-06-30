@@ -21,6 +21,7 @@ from src.core._02_capabilities._04_rendering.rendering_protocol import (
 
 from typing import Any
 
+
 def assemble_render_frame(
     frame_number: int,
     layer_id: str,
@@ -37,6 +38,7 @@ def assemble_render_frame(
         frame_type=frame_type,
     )
 
+
 def create_blank_frame(frame_number: int, layer_id: str) -> RenderFrame:
     """Buat frame kosong (blank) untuk gap di timeline."""
     return RenderFrame(
@@ -45,6 +47,7 @@ def create_blank_frame(frame_number: int, layer_id: str) -> RenderFrame:
         frame_type="blank",
     )
 
+
 def create_hold_frame(frame_number: int, layer_id: str) -> RenderFrame:
     """Buat frame hold (freeze dari frame sebelumnya)."""
     return RenderFrame(
@@ -52,5 +55,6 @@ def create_hold_frame(frame_number: int, layer_id: str) -> RenderFrame:
         layer_id=layer_id,
         frame_type="hold",
     )
+
 
 __all__ = ["assemble_render_frame", "create_blank_frame", "create_hold_frame"]

@@ -1,4 +1,3 @@
-
 # ============================================================
 # SECTION: capabilities_animation_curve_builder
 # ============================================================
@@ -194,8 +193,6 @@ def calculate_motion_blur_intensity(
     return intensity
 
 
-
-
 # ============================================================
 # SECTION: capabilities_bezier_curve_generator
 # ============================================================
@@ -227,8 +224,6 @@ def generate_bezier_curve(
     return points
 
 
-
-
 # ============================================================
 # SECTION: capabilities_easing
 # ============================================================
@@ -244,8 +239,6 @@ def ease_in_out(t: float) -> float:
     if t < CONSTANT_0_5:
         return 4 * t * t * t
     return 1 - pow(-2 * t + 2, 3) / 2
-
-
 
 
 # ============================================================
@@ -281,8 +274,6 @@ def interpolate_linear(start: Vector2, end: Vector2, t: float) -> Vector2:
     return Vector2(x, y)
 
 
-
-
 # ============================================================
 # SECTION: capabilities_path_interpolator
 # ============================================================
@@ -292,7 +283,9 @@ from src.core._02_capabilities._02_animator.animator_protocol import (
     AnimationPath,
     Vector2D as Vector2,
 )
-from src.core._02_capabilities._02_animator._04_logic.interpolate_linear import interpolate_linear
+from src.core._02_capabilities._02_animator._04_logic.interpolate_linear import (
+    interpolate_linear,
+)
 
 
 def interpolate_path(path: AnimationPath, progress: float) -> Vector2:
@@ -337,8 +330,6 @@ def interpolate_path(path: AnimationPath, progress: float) -> Vector2:
     return interpolate_linear(start_point, end_point, segment_progress)
 
 
-
-
 # ============================================================
 # SECTION: capabilities_path_direction_normalizer
 # ============================================================
@@ -349,6 +340,7 @@ from __future__ import annotations
 from src.core._02_capabilities._02_animator.animator_protocol import (
     PathDirection,
 )
+
 
 def normalize_path_direction(raw: str) -> PathDirection:
     """
@@ -365,6 +357,7 @@ def normalize_path_direction(raw: str) -> PathDirection:
         except KeyError:
             return PathDirection.RIGHT
 
+
 def get_direction_vector(
     direction: PathDirection,
     magnitude: float = 1.0,
@@ -372,17 +365,17 @@ def get_direction_vector(
     """Konversi PathDirection ke displacement vector."""
     return direction.get_vector(magnitude)
 
+
 def reverse_direction(direction: PathDirection) -> PathDirection:
     """Dapatkan arah sebaliknya."""
     return direction.get_opposite()
+
 
 __all__ = [
     "normalize_path_direction",
     "get_direction_vector",
     "reverse_direction",
 ]
-
-
 
 
 # ============================================================
@@ -454,8 +447,6 @@ def generate_quadratic_motion(
     )
 
 
-
-
 # ============================================================
 # SECTION: capabilities_angle_normalizer
 # ============================================================
@@ -467,11 +458,13 @@ from src.core._02_capabilities._02_animator.animator_protocol import (
     Angle,
 )
 
+
 def normalize_rotation(degrees: float) -> Angle:
     """
     Normalisasi sudut mentah ke Angle taxonomy yang di-wrap ke 0-360.
     """
     return Angle(degrees=degrees).normalized
+
 
 def shortest_rotation_delta(from_degrees: float, to_degrees: float) -> float:
     """
@@ -482,13 +475,13 @@ def shortest_rotation_delta(from_degrees: float, to_degrees: float) -> float:
     target = Angle(degrees=to_degrees)
     return source.distance_to(target)
 
+
 def angle_from_radians(radians: float) -> Angle:
     """Factory: buat Angle dari radian, normalisasi otomatis."""
     return Angle.from_radians(radians).normalized
 
+
 __all__ = ["normalize_rotation", "shortest_rotation_delta", "angle_from_radians"]
-
-
 
 
 # ============================================================
@@ -502,11 +495,13 @@ from src.core._02_capabilities._02_animator.animator_protocol import (
     Speed,
 )
 
+
 def resolve_speed(pixels_per_second: float) -> Speed:
     """Bungkus float mentah menjadi Speed taxonomy."""
     if pixels_per_second < 0:
         pixels_per_second = 0.0
     return Speed(pixels_per_second=pixels_per_second)
+
 
 def resolve_speed_preset(preset: str) -> Speed:
     """
@@ -523,13 +518,13 @@ def resolve_speed_preset(preset: str) -> Speed:
     factory = presets.get(preset.strip().lower(), Speed.normal)
     return factory()
 
+
 def calculate_travel_distance(speed: Speed, duration_seconds: float) -> float:
     """Hitung jarak tempuh dalam pixel berdasarkan speed dan durasi."""
     return speed.distance_in_time(duration_seconds)
 
+
 __all__ = ["resolve_speed", "resolve_speed_preset", "calculate_travel_distance"]
-
-
 
 
 # ============================================================
@@ -542,7 +537,9 @@ from src.core._02_capabilities._02_animator.animator_protocol import (
     AnimationPath,
     Vector2,
 )
-from src.core._02_capabilities._02_animator._02_motion.generate_drag_path import generate_drag_path
+from src.core._02_capabilities._02_animator._02_motion.generate_drag_path import (
+    generate_drag_path,
+)
 
 
 def create_animation_path(  # type: ignore[no-untyped-def]
@@ -564,5 +561,3 @@ def create_animation_path(  # type: ignore[no-untyped-def]
     else:
         # Pass viewport dims to generator
         return generate_drag_path(target, viewport_width, viewport_height, **kwargs)
-
-

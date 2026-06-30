@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     SendGridAdapter menyediakan integrasi dengan API SendGrid (untuk saat ini disimulasikan) dengan dukungan async.
 """
+
 import asyncio
 import logging
 

@@ -1,4 +1,3 @@
-
 # ============================================================
 # SECTION: capabilities_timeline_calculator
 # ============================================================
@@ -58,7 +57,6 @@ def calculate_timeline(
         layer_id="dummy", reveal_style=RevealStyle.DRAG, start_time=0.0, duration=0.0
     )
     return timeline
-
 
 
 # ============================================================
@@ -290,7 +288,6 @@ def _list_applicable_concerns(
     return concerns
 
 
-
 # ============================================================
 # SECTION: capabilities_timing_calculator
 # ============================================================
@@ -455,7 +452,6 @@ def compute_total_duration(
     return total_frames / max(fps, 1)
 
 
-
 # ============================================================
 # SECTION: capabilities_temporal_enforcer
 # ============================================================
@@ -579,7 +575,6 @@ def _log_violation(
     state.causality_violations.append(violation)
 
 
-
 # ============================================================
 # SECTION: capabilities_temporal_info_operations
 # ============================================================
@@ -605,7 +600,6 @@ def describe_module() -> str:
 
 
 __all__ = ["describe_module"]
-
 
 
 # ============================================================
@@ -636,7 +630,9 @@ def initialize_layer_state(layer: Any) -> LayerAnimState:
         return LayerAnimState(position=Vector2(0, 0), opacity=1.0, visible=True)
 
     # LayerEntity mode: use actual layer properties
-    opacity_val = layer.opacity.value if hasattr(layer.opacity, "value") else float(layer.opacity)
+    opacity_val = (
+        layer.opacity.value if hasattr(layer.opacity, "value") else float(layer.opacity)
+    )
 
     return LayerAnimState(
         position=layer.position,
@@ -644,7 +640,6 @@ def initialize_layer_state(layer: Any) -> LayerAnimState:
         visible=layer.visible,
         bounds=layer.bounds,
     )
-
 
 
 # ============================================================
@@ -729,7 +724,6 @@ def iterate_layer_states(
             )
 
 
-
 # ============================================================
 # SECTION: capabilities_animator_entity_driver
 # ============================================================
@@ -781,7 +775,6 @@ def count_active_layers(animator: AnimatorEntity) -> int:
 
 
 __all__ = ["animator_to_summary", "get_layer_state", "count_active_layers"]
-
 
 
 # ============================================================
@@ -849,4 +842,3 @@ def create_animator(
         world_id=WorldId("runtime-world"),
         viewport=ViewportDimension(width=width, height=height, depth=0, unit="px"),
     )
-

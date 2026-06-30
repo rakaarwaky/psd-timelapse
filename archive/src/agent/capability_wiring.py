@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Mentransformasikan adapter infrastruktur menjadi dependensi formal yang disuntikkan ke dalam director capability masing-masing.
 """
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any

@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     AdapterLocalAsset menyediakan metode pencarian dan pemuatan gambar/font dengan penanganan fallback jika aset tidak ditemukan.
 """
+
 import os
 from typing import Any
 

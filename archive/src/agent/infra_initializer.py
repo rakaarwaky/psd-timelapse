@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Menyediakan fungsi terpusat untuk memanggil orkestrator setiap modul infrastruktur dalam urutan yang benar.
 """
+
 from typing import Any, Dict, List, Optional
 
 from src.infrastructure._01_platform._01_config.Config_Loader import config
@@ -20,9 +21,15 @@ from src.infrastructure._01_platform._02_observability.Logger_Structured import 
 from src.infrastructure._01_platform.orchestrator import PlatformOrchestrator
 from src.infrastructure._02_persistence import PersistenceOrchestrator
 from src.infrastructure._03_external.external_orchestrator import ExternalOrchestrator
-from src.infrastructure._04_messaging.messaging_orchestrator import MessagingOrchestrator
-from src.infrastructure._05_filesystem.Filesystem_Orchestrator import FilesystemOrchestrator
-from src.infrastructure._06_scheduling.Scheduling_Orchestrator import SchedulingOrchestrator
+from src.infrastructure._04_messaging.messaging_orchestrator import (
+    MessagingOrchestrator,
+)
+from src.infrastructure._05_filesystem.Filesystem_Orchestrator import (
+    FilesystemOrchestrator,
+)
+from src.infrastructure._06_scheduling.Scheduling_Orchestrator import (
+    SchedulingOrchestrator,
+)
 from src.infrastructure.infrastructure_orchestrator import InfraOrchestrator
 
 
@@ -68,7 +75,10 @@ async def initialize_infrastructure() -> InfrastructureContainer:
         InfrastructureContainer: Ready-to-use infrastructure services.
     """
     container = InfrastructureContainer()
-    logger.info("Initializing Infrastructure via Orchestrators...", extra={"event": LogEvent.SYSTEM_STARTUP})
+    logger.info(
+        "Initializing Infrastructure via Orchestrators...",
+        extra={"event": LogEvent.SYSTEM_STARTUP},
+    )
 
     # Define Orchestration Order
     orchestrators: List[InfraOrchestrator] = [
@@ -86,12 +96,16 @@ async def initialize_infrastructure() -> InfrastructureContainer:
     try:
         for orchestrator in orchestrators:
             current_module = orchestrator.__class__.__name__
-            logger.info(f"▶️ Starting {current_module}...", extra={"event": LogEvent.SYSTEM_INFO})
+            logger.info(
+                f"▶️ Starting {current_module}...", extra={"event": LogEvent.SYSTEM_INFO}
+            )
 
             components = await orchestrator.initialize()
             container.services.update(components)
 
-            logger.info(f"✅ {current_module} Ready", extra={"event": LogEvent.SYSTEM_INFO})
+            logger.info(
+                f"✅ {current_module} Ready", extra={"event": LogEvent.SYSTEM_INFO}
+            )
 
         # Map generic services to container properties for backward compatibility
         container.db = container.services.get("db_manager")
@@ -117,37 +131,48 @@ async def initialize_infrastructure() -> InfrastructureContainer:
         # Map External Services
         container.email_service = container.services.get("email_service")
 
-        logger.info("🚀 Infrastructure fully initialized", extra={"event": LogEvent.SYSTEM_STARTUP})
+        logger.info(
+            "🚀 Infrastructure fully initialized",
+            extra={"event": LogEvent.SYSTEM_STARTUP},
+        )
         return container
 
     except Exception as e:
-        logger.error("❌ Infrastructure initialization failed", extra={"event": LogEvent.SYSTEM_ERROR}, exc_info=True)
-        
+        logger.error(
+            "❌ Infrastructure initialization failed",
+            extra={"event": LogEvent.SYSTEM_ERROR},
+            exc_info=True,
+        )
+
         # Superpower Error Messaging
         try:
             from rich.console import Console
             from rich.panel import Panel
             from rich.markdown import Markdown
             from rich.traceback import Traceback
-            
+
             console = Console()
             error_msg = f"# 🚨 Infrastructure Critical Failure\n\n**Module:** {current_module}\n**Error:** {str(e)}\n\nThe system cannot continue because a critical infrastructure component failed to initialize."
-            
-            console.print(Panel(
-                Markdown(error_msg),
-                title="[bold red]System Panic[/bold red]",
-                border_style="red"
-            ))
+
+            console.print(
+                Panel(
+                    Markdown(error_msg),
+                    title="[bold red]System Panic[/bold red]",
+                    border_style="red",
+                )
+            )
             # console.print(Traceback()) # Optional: Print rich traceback
         except ImportError:
-            pass # Fallback if rich is not available
-            
+            pass  # Fallback if rich is not available
+
         raise
 
 
 async def shutdown_infrastructure(container: InfrastructureContainer):
     """Gracefully shutdown infrastructure in reverse order."""
-    logger.info("Shutting down Infrastructure...", extra={"event": LogEvent.SYSTEM_SHUTDOWN})
+    logger.info(
+        "Shutting down Infrastructure...", extra={"event": LogEvent.SYSTEM_SHUTDOWN}
+    )
 
     # Shutdown in reverse order
     for orchestrator in reversed(container.orchestrators):
@@ -156,4 +181,6 @@ async def shutdown_infrastructure(container: InfrastructureContainer):
         except Exception as e:
             logger.error(f"Error shutting down {orchestrator.__class__.__name__}: {e}")
 
-    logger.info("👋 Infrastructure shutdown complete", extra={"event": LogEvent.SYSTEM_SHUTDOWN})
+    logger.info(
+        "👋 Infrastructure shutdown complete", extra={"event": LogEvent.SYSTEM_SHUTDOWN}
+    )

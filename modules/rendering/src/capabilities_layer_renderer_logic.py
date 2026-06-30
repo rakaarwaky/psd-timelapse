@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Core logic for rendering a single layer: decode PSD → apply transforms → output image
 """
+
 import os
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
@@ -55,7 +56,9 @@ def render_layer_logic(  # noqa: PLR0913
 
     # Iterate pure states
     for frame_data in service.generate_frames(layer, get_layer_image, timeline_info):
-        frame_path = os.path.join(folder_path, f"frame_{frame_data.frame_number:04d}.exr")
+        frame_path = os.path.join(
+            folder_path, f"frame_{frame_data.frame_number:04d}.exr"
+        )
 
         # Delegate I/O to ports
         if frame_data.frame_type == "blank":

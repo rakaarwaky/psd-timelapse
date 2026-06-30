@@ -5,6 +5,7 @@ import importlib
 import types
 import os
 
+
 def clean_name(name):
     name = name.lower()
     if name.endswith(".py"):
@@ -16,6 +17,7 @@ def clean_name(name):
             name = name[3:]
     return name
 
+
 def match_part(directory, part):
     if not os.path.isdir(directory):
         return None
@@ -26,16 +28,19 @@ def match_part(directory, part):
             return name
     return None
 
+
 class CallableModule(types.ModuleType):
     def __init__(self, original_module, callable_attr):
         super().__init__(original_module.__name__)
         self.__dict__.update(original_module.__dict__)
         self._callable_attr = callable_attr
+
     def __call__(self, *args, **kwargs):
         attr = self.__dict__.get(self._callable_attr)
         if attr is not None:
             return attr(*args, **kwargs)
         return None
+
 
 class LegacyImportFinder:
     def find_spec(self, fullname, path, target=None):
@@ -53,11 +58,15 @@ class LegacyImportFinder:
         # Resolve the parts against disk
         parts = fullname.split(".")
         mapped_parts = ["src"]
-        
+
         # Handle bootstrap mapping
         if len(parts) > 1 and parts[1] == "bootstrap":
             parts[1] = "agent"
-            if len(parts) > 3 and parts[2] in ("_00_foundation", "_02_production", "_03_testing"):
+            if len(parts) > 3 and parts[2] in (
+                "_00_foundation",
+                "_02_production",
+                "_03_testing",
+            ):
                 parts.pop(2)
 
         # Base directory is archive/src
@@ -88,17 +97,16 @@ class LegacyImportFinder:
             return None
 
         spec = importlib.util.spec_from_loader(
-            fullname,
-            loader=LegacyImportLoader(fullname, mapped_name)
+            fullname, loader=LegacyImportLoader(fullname, mapped_name)
         )
         return spec
 
     def _create_mock_spec(self, fullname):
         spec = importlib.util.spec_from_loader(
-            fullname,
-            loader=LegacyImportLoader(fullname, fullname, mock=True)
+            fullname, loader=LegacyImportLoader(fullname, fullname, mock=True)
         )
         return spec
+
 
 class LegacyImportLoader:
     def __init__(self, fullname, mapped_name, mock=False):
@@ -139,25 +147,32 @@ class LegacyImportLoader:
             def __getattr__(self, name):
                 if name == "__path__":
                     raise AttributeError("__path__ is not defined on MockModule")
+
                 class MockClass:
                     def __init__(self, *args, **kwargs):
                         for k, v in kwargs.items():
                             setattr(self, k, v)
+
                     def __getattr__(self, attr):
                         return None
+
                 MockClass.__name__ = name
                 return MockClass
+
         mod = MockModule(self.fullname)
         mod._is_mock = True
         return mod
 
+
 # Inject mock attributes into the actual Visual_vo module
 try:
     import src.taxonomy.Visual.Visual_vo as visual_vo
+
     class MockClass:
         def __init__(self, *args, **kwargs):
             for k, v in kwargs.items():
                 setattr(self, k, v)
+
         def __getattr__(self, name):
             return None
 

@@ -110,12 +110,16 @@ class CompositorPort(Protocol):
 
 @runtime_checkable
 class LayerCompositorPort(Protocol):
-    def composite_layer(self, base: Any, layer: Any, blend_mode: str, opacity: float) -> Any: ...
+    def composite_layer(
+        self, base: Any, layer: Any, blend_mode: str, opacity: float
+    ) -> Any: ...
 
 
 @runtime_checkable
 class CursorOverlayPort(Protocol):
-    def render_cursor_overlay(self, image: Any, cursor_pos: tuple, tool: str) -> Any: ...
+    def render_cursor_overlay(
+        self, image: Any, cursor_pos: tuple, tool: str
+    ) -> Any: ...
 
 
 @runtime_checkable

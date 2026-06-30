@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Adapter_SystemTime menyediakan akses ke UTC now dan monotonic time melalui interface yang seragam.
 """
+
 import time
 
 from src.infrastructure._03_external.external_protocol import (

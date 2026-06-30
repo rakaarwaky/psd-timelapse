@@ -10,4 +10,3 @@ Masalah:
 Solusi:
     Mendefinisikan `komponen taxonomy` sebagai sumber kebenaran tunggal untuk path `src/core/_01_taxonomy/_05_contracts/_01_ports/__init__.py`, dengan kontrak yang terisolasi dari modul lain.
 """
-

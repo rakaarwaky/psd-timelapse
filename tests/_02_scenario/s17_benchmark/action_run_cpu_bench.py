@@ -19,6 +19,7 @@ from .create_engine_for_cpu import create_engine_for_cpu
 from .data_constants import CPU_OUTPUT, PSD_PATH
 from .progress_callback import progress_callback
 
+
 def run_cpu_benchmark(results):
     """Execute CPU benchmark."""
     import os  # noqa: PLC0415

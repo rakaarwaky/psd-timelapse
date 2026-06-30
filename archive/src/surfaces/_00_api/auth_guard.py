@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Mengimplementasikan pemeriksaan token/kredensial pada setiap request yang masuk ke API orchestrator.
 """
+
 from typing import Optional
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
@@ -21,6 +22,7 @@ SECRET_KEY = config.get("JWT_SECRET")
 ALGORITHM = "HS256"
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="token")
+
 
 async def verify_token(token: str = Depends(oauth2_scheme)):
     credentials_exception = HTTPException(

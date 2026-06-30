@@ -24,24 +24,30 @@ from src.core._02_capabilities._05_system.system_protocol import (
 
 from src.core._02_capabilities._05_system.system_protocol import ModuleValidationReport
 
+
 # Validator stubs - must be defined before validate_module is potentially checked
 def validate_layout_manager_inputs(*args, **kwargs) -> str:
     """Stub for layout manager input validation."""
     return STATUS_OK
 
+
 def validate_layout_manager_outputs(*args, **kwargs) -> str:
     """Stub for layout manager output validation."""
     return STATUS_OK
+
 
 def validate_dependencies(*args, **kwargs) -> str:
     """Stub for dependency validation."""
     return STATUS_OK
 
+
 def validate_exports(obj: Any) -> None:
     """Validate that the object has all required exports."""
     pass
 
+
 from typing import Any
+
 
 def _check_export_importable() -> tuple[str, str]:
     """Check if SystemAgent is importable using dynamic discovery.
@@ -64,6 +70,7 @@ def _check_export_importable() -> tuple[str, str]:
     except (ImportError, ModuleNotFoundError):
         return (REQUIRED_EXPORT, STATUS_MISSING)
 
+
 def _check_manifest_compliance() -> tuple[str, str]:
     """Check if system __init__.py has Manifest section using dynamic discovery.
 
@@ -82,6 +89,7 @@ def _check_manifest_compliance() -> tuple[str, str]:
         return ("manifest_compliance", STATUS_MISSING)
     except (ImportError, ModuleNotFoundError):
         return ("manifest_compliance", STATUS_ERROR)
+
 
 def validate_module() -> ModuleValidationReport:
     """Validate the system module.

@@ -35,12 +35,7 @@ def verify_guardrail() -> bool:
         return False
 
     code, out, err = _run(
-        [
-            sys.executable,
-            str(GUARDRAIL_SCRIPT),
-            "--tests-root",
-            "tests"
-        ]
+        [sys.executable, str(GUARDRAIL_SCRIPT), "--tests-root", "tests"]
     )
 
     if out.strip():

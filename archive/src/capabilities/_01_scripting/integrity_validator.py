@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Melakukan pemeriksaan awal (sanity check) terhadap metadata dan struktur layer PSD berdasarkan aturan bisnis (constraints).
 """
+
 from __future__ import annotations
 
 from src.core._02_capabilities._01_scripting.scripting_protocol import (

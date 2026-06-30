@@ -33,27 +33,43 @@ if TYPE_CHECKING:
     )
 
 
-def _FullPipelineRenderer____init__(self, config: RenderOrchestratorConfig, ui_renderer: UIRendererPort | None):
+def _FullPipelineRenderer____init__(
+    self, config: RenderOrchestratorConfig, ui_renderer: UIRendererPort | None
+):
     self.config = config
     self.ui_renderer = ui_renderer
-def _FullPipelineRenderer__render(self, world: WorldEntity, timeline: Any, compositor: CompositorProtocol, find_layer_fn: Callable[..., Any], progress_callback: Callable[[int, int], None] | None=None) -> Iterator[tuple[int, Any]]:
+
+
+def _FullPipelineRenderer__render(
+    self,
+    world: WorldEntity,
+    timeline: Any,
+    compositor: CompositorProtocol,
+    find_layer_fn: Callable[..., Any],
+    progress_callback: Callable[[int, int], None] | None = None,
+) -> Iterator[tuple[int, Any]]:
     """
-        Full 4-pass render pipeline.
+    Full 4-pass render pipeline.
 
-        Pass 1: UI Render (static shell)
-        Pass 2: Layout Transform
-        Pass 3: Layer Animation States
-        Pass 4: Compositing
+    Pass 1: UI Render (static shell)
+    Pass 2: Layout Transform
+    Pass 3: Layer Animation States
+    Pass 4: Compositing
 
-        Yields:
-            (frame_number, composited_image)
-        """
+    Yields:
+        (frame_number, composited_image)
+    """
     total_frames = int(timeline.total_duration * self.config.fps)
     static_ui = None
     if self.ui_renderer:
-        layers_data = [{'name': layer.name, 'visible': layer.visible, 'id': layer.id} for layer in world.scene.calculate_iterate_all()]
+        layers_data = [
+            {"name": layer.name, "visible": layer.visible, "id": layer.id}
+            for layer in world.scene.calculate_iterate_all()
+        ]
         static_ui = self.ui_renderer.render_static_ui(layers_data)
-    pipeline_manager = PipelineManager(CompositeConfig(width=1080, height=1920, fps=self.config.fps))
+    pipeline_manager = PipelineManager(
+        CompositeConfig(width=1080, height=1920, fps=self.config.fps)
+    )
     for frame_num in range(total_frames):
         psd_content = compositor.compose_psd_content({}, find_layer_fn)
         if static_ui:
@@ -63,6 +79,7 @@ def _FullPipelineRenderer__render(self, world: WorldEntity, timeline: Any, compo
         if progress_callback and frame_num % 30 == 0:
             progress_callback(frame_num, total_frames)
         yield (frame_num, final_frame)
+
 
 def FullPipelineRenderer(*args, **kwargs):
     """Factory compatibility wrapper replacing class `FullPipelineRenderer`."""

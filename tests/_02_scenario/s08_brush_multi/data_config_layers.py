@@ -11,7 +11,10 @@ Solusi:
     Mendefinisikan list konfigurasi layer terpusat yang digunakan oleh semua test s11.
 """
 
-from tests._00_foundation.domain_imports import Vector2# (Name, Color, Width, Height, X, Y, Z-Index)
+from tests._00_foundation.domain_imports import (
+    Vector2,
+)  # (Name, Color, Width, Height, X, Y, Z-Index)
+
 LAYERS_CONFIG = [
     {
         "id": "GreenRect",

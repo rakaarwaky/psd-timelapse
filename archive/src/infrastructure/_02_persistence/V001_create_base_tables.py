@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Script migrations menggunakan Alembic untuk membuat tabel users, accounts, transaction_logs, dan audit_logs.
 """
+
 from typing import Sequence, Union
 
 import sqlalchemy as sa

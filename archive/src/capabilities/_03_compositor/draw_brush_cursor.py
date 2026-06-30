@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Renders a circular brush cursor with configurable size, opacity, and pressure-based scaling
 """
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
@@ -44,12 +45,12 @@ def draw_brush_cursor(
     top_left = (int(x - radius), int(y - radius))
     bottom_right = (int(x + radius), int(y + radius))
     outline_color = (200, 200, 200, 255)  # Light gray
-    
+
     return image_processor.draw_rectangle(
-        canvas, 
-        top_left, 
-        bottom_right, 
-        color=(0,0,0,0), # Transparent fill
-        outline=outline_color, 
-        width=2
+        canvas,
+        top_left,
+        bottom_right,
+        color=(0, 0, 0, 0),  # Transparent fill
+        outline=outline_color,
+        width=2,
     )

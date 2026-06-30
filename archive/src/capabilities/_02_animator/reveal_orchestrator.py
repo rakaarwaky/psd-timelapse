@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Mengatur urutan dan durasi transparansi/masking untuk menciptakan efek timelapse menggambar.
 """
+
 from ..animator_protocol import (
     BaseRevealMask,
     BrushTool,

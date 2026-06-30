@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     HeaderRenderer yang menggambar background gelap, item menu, dan logo dengan teknik alpha-fix.
 """
+
 import os
 from typing import Any
 
@@ -51,7 +52,9 @@ class HeaderRenderer(BaseRenderer):
         """Draw header background, logo, and menu."""
         # Background
         draw.rectangle([0, 0, VIDEO_WIDTH, HEADER_HEIGHT], fill=PSColors.DARK)  # type: ignore[arg-type]
-        draw.line([(0, HEADER_HEIGHT), (VIDEO_WIDTH, HEADER_HEIGHT)], fill=PSColors.BORDER)
+        draw.line(
+            [(0, HEADER_HEIGHT), (VIDEO_WIDTH, HEADER_HEIGHT)], fill=PSColors.BORDER
+        )
 
         # Ps Logo
         self._draw_logo(draw, frame)
@@ -79,7 +82,11 @@ class HeaderRenderer(BaseRenderer):
                 new_data = []
                 for item in pixel_data:
                     threshold = 60
-                    if item[0] < threshold and item[1] < threshold and item[2] < threshold:
+                    if (
+                        item[0] < threshold
+                        and item[1] < threshold
+                        and item[2] < threshold
+                    ):
                         new_data.append((item[0], item[1], item[2], 0))
                     else:
                         new_data.append(item)
@@ -96,7 +103,12 @@ class HeaderRenderer(BaseRenderer):
             fill=(0, 30, 54),
             outline=PSColors.ACCENT,
         )
-        draw.text((logo_x + 8, logo_y + 10), "Ps", fill=PSColors.ACCENT, font=self.fonts["bold"])
+        draw.text(
+            (logo_x + 8, logo_y + 10),
+            "Ps",
+            fill=PSColors.ACCENT,
+            font=self.fonts["bold"],
+        )
 
     def _draw_undo_redo(self, frame: Image.Image) -> None:
         """Draw undo/redo buttons."""
@@ -109,7 +121,11 @@ class HeaderRenderer(BaseRenderer):
             # We need draw object for rectangle, passed frame only here?
             # Ideally pas draw everywhere. But for icons we paste on frame.
             # Let's use mdi directly
-            self.draw_mdi_fallback(frame, "undo", undo_x + 5, 12, size=24, color=PSColors.MUTED)
-            self.draw_mdi_fallback(frame, "redo", undo_x + 40, 12, size=24, color=PSColors.MUTED)
+            self.draw_mdi_fallback(
+                frame, "undo", undo_x + 5, 12, size=24, color=PSColors.MUTED
+            )
+            self.draw_mdi_fallback(
+                frame, "redo", undo_x + 40, 12, size=24, color=PSColors.MUTED
+            )
         except Exception:
             pass

@@ -19,6 +19,7 @@ from tests._00_foundation.mock_layer_factory import MockGrid
 
 from .data_config_scene import SCENE_SETTINGS
 
+
 class MockPsdPort(PsdPort):
     """Mocks loading a PSD by creating a WorldEntity from config."""
 

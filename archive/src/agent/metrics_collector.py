@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Menediakan decorator dan fungsi pencatatan metrik yang terintegrasi dengan sistem monitoring eksternal.
 """
+
 import threading
 import time
 from dataclasses import dataclass, field

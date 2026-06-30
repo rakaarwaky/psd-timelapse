@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Implementasi AdapterExrOutput menggunakan library OpenEXR dan Imath untuk menulis frame RGBA 32-bit.
 """
+
 from __future__ import annotations
 
 import os

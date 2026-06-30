@@ -10,12 +10,15 @@ Masalah:
 Solusi:
     Menyediakan kode contoh yang menjalankan fitur utama modul tersebut dalam lingkungan mandiri.
 """
+
 import asyncio
 import os
 import sys
 
 # Ensure src is in python path
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../")))
+sys.path.append(
+    os.path.abspath(os.path.join(os.path.dirname(__file__), "../../../../"))
+)
 
 # Import Platform Modules
 from src.infrastructure._01_platform._01_config.Config_Loader import config
@@ -23,8 +26,12 @@ from src.infrastructure._01_platform._02_observability.Logger_Structured import 
     LogEvent,
     logger,
 )
-from src.infrastructure._01_platform._02_observability.Service_Telemetry import telemetry
-from src.infrastructure._01_platform._04_sanitation.Orphan_Scanner import run_orphan_scan
+from src.infrastructure._01_platform._02_observability.Service_Telemetry import (
+    telemetry,
+)
+from src.infrastructure._01_platform._04_sanitation.Orphan_Scanner import (
+    run_orphan_scan,
+)
 from src.infrastructure._01_platform._03_integrity.Promoter_Code import (
     PromotionRequest,
     promoter,

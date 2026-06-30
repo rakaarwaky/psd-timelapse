@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     MultipartUploader memecah file menjadi bagian-bagian kecil (parts) dan mengunggahnya secara paralel/sekuensial untuk keandalan yang lebih baik.
 """
+
 import math
 import os
 

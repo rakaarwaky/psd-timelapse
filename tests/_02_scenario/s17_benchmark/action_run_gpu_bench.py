@@ -19,6 +19,7 @@ from .create_engine_for_gpu import create_engine_for_gpu
 from .data_constants import GPU_OUTPUT, PSD_PATH
 from .progress_callback import progress_callback
 
+
 def run_gpu_benchmark(results):
     """Execute GPU benchmark."""
     import os  # noqa: PLC0415

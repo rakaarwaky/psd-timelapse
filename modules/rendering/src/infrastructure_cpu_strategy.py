@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Konkrit implementasi RenderStrategy yang menggunakan Pillow sebagai backend rendering default.
 """
+
 import time
 from typing import Any, Dict
 
@@ -46,10 +47,14 @@ class Strategy_Render_CPU(RenderStrategy):
 
         # Apply subtle blur if requested
         if data.get("apply_blur", False):
-            img = img.filter(ImageFilter.GaussianBlur(radius=data.get("blur_radius", 1)))
+            img = img.filter(
+                ImageFilter.GaussianBlur(radius=data.get("blur_radius", 1))
+            )
 
         elapsed = time.time() - start_time
-        print(f"[{self.name}] Rendering selesai dalam {elapsed:.2f} detik ({width}x{height})")
+        print(
+            f"[{self.name}] Rendering selesai dalam {elapsed:.2f} detik ({width}x{height})"
+        )
 
         return {
             "image": img,

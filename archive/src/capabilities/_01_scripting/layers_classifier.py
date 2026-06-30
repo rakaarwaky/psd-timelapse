@@ -13,7 +13,9 @@ Solusi:
 
 from __future__ import annotations
 
-from src.core._02_capabilities._01_scripting._01_analysis.layer_classifier import classify_layer
+from src.core._02_capabilities._01_scripting._01_analysis.layer_classifier import (
+    classify_layer,
+)
 
 
 def classify_all_layers(layers: list[LayerEntity]) -> dict[str, LayerClassification]:
@@ -25,7 +27,7 @@ def classify_all_layers(layers: list[LayerEntity]) -> dict[str, LayerClassificat
     """
 
     from ..scripting_protocol import (
-    LayerClassification,
+        LayerClassification,
     )
     from ..scripting_protocol import LayerEntity
 

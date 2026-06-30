@@ -19,6 +19,7 @@ from src.core._02_capabilities._04_rendering.rendering_protocol import (
     BrushCursorData,
 )
 
+
 def create_cursor_overlay(cursor: BrushCursorData) -> dict:
     """
     Konversi BrushCursorData taxonomy menjadi render-ready overlay dict.
@@ -32,8 +33,10 @@ def create_cursor_overlay(cursor: BrushCursorData) -> dict:
         "visible": True,
     }
 
+
 def is_cursor_visible(cursor: BrushCursorData) -> bool:
     """Periksa apakah cursor berada dalam area canvas yang valid."""
     return cursor.x >= 0 and cursor.y >= 0
+
 
 __all__ = ["create_cursor_overlay", "is_cursor_visible"]

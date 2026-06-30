@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Implementasi OpenTelemetryService yang mengonfigurasi Tracer dan Meter Provider dengan export ke endpoint OTLP.
 """
+
 from typing import Optional, Dict, Callable
 
 from opentelemetry import metrics, trace
@@ -47,13 +48,13 @@ class OpenTelemetryService:
     def initialize(self, service_name: Optional[str] = None):
         """
         Initialize OpenTelemetry SDK.
-        
+
         Args:
             service_name: Service name for resource attributes
         """
         if self._initialized:
             return
-            
+
         env = config.get("NODE_ENV", "development")
         service_name = service_name or config.get("SERVICE_NAME", "api-service")
 
@@ -62,7 +63,9 @@ class OpenTelemetryService:
             {
                 ResourceAttributes.SERVICE_NAME: service_name,
                 ResourceAttributes.DEPLOYMENT_ENVIRONMENT: env,
-                ResourceAttributes.SERVICE_VERSION: config.get("SERVICE_VERSION", "1.0.0"),
+                ResourceAttributes.SERVICE_VERSION: config.get(
+                    "SERVICE_VERSION", "1.0.0"
+                ),
             }
         )
 
@@ -72,8 +75,7 @@ class OpenTelemetryService:
         # Select exporter based on environment
         if env == "production":
             otlp_endpoint = config.get(
-                "OTLP_ENDPOINT", 
-                "http://localhost:4318/v1/traces"
+                "OTLP_ENDPOINT", "http://localhost:4318/v1/traces"
             )
             span_exporter = OTLPSpanExporter(endpoint=otlp_endpoint)
         else:
@@ -90,12 +92,11 @@ class OpenTelemetryService:
         # For non-production, use console exporter
         if env != "production":
             metric_reader = PeriodicExportingMetricReader(
-                ConsoleMetricExporter(), 
-                export_interval_millis=60000  # 1 minute
+                ConsoleMetricExporter(),
+                export_interval_millis=60000,  # 1 minute
             )
             self._meter_provider = MeterProvider(
-                resource=resource, 
-                metric_readers=[metric_reader]
+                resource=resource, metric_readers=[metric_reader]
             )
             metrics.set_meter_provider(self._meter_provider)
         else:
@@ -110,10 +111,10 @@ class OpenTelemetryService:
     def get_tracer(self, name: str = "app-tracer"):
         """
         Get a tracer instance.
-        
+
         Args:
             name: Tracer name
-            
+
         Returns:
             Tracer instance
         """
@@ -124,19 +125,19 @@ class OpenTelemetryService:
     def get_meter(self, name: str):
         """
         Get a meter instance.
-        
+
         Args:
             name: Meter name
-            
+
         Returns:
             Meter instance
-            
+
         Raises:
             RuntimeError: If meter provider is not initialized
         """
         if not self._initialized:
             self.initialize()
-            
+
         if not self._meter_provider:
             raise RuntimeError(
                 "MeterProvider not initialized. Call initialize() first."
@@ -146,7 +147,7 @@ class OpenTelemetryService:
     def create_business_metrics(self) -> Dict[str, Callable]:
         """
         Create generic business metrics that can be used across domains.
-        
+
         Returns:
             Dictionary of metric recording functions
         """
@@ -154,9 +155,7 @@ class OpenTelemetryService:
 
         # Generic counters
         operation_counter = meter.create_counter(
-            "operations.total", 
-            description="Total number of operations",
-            unit="1"
+            "operations.total", description="Total number of operations", unit="1"
         )
 
         # Generic histogram for operation duration
@@ -168,36 +167,32 @@ class OpenTelemetryService:
 
         # Generic error counter
         error_counter = meter.create_counter(
-            "errors.total", 
-            description="Total number of errors",
-            unit="1"
+            "errors.total", description="Total number of errors", unit="1"
         )
 
         # Generic success/failure counters
         success_counter = meter.create_counter(
-            "operations.success", 
+            "operations.success",
             description="Number of successful operations",
-            unit="1"
+            unit="1",
         )
 
         failure_counter = meter.create_counter(
-            "operations.failure", 
-            description="Number of failed operations",
-            unit="1"
+            "operations.failure", description="Number of failed operations", unit="1"
         )
 
         return {
             "record_operation": lambda operation_type, status: (
                 operation_counter.add(1, {"operation_type": operation_type}),
-                success_counter.add(1, {"operation_type": operation_type}) 
-                    if status == "success" 
-                    else failure_counter.add(1, {"operation_type": operation_type})
+                success_counter.add(1, {"operation_type": operation_type})
+                if status == "success"
+                else failure_counter.add(1, {"operation_type": operation_type}),
             ),
-            "record_operation_duration": lambda duration, operation_type, status: 
+            "record_operation_duration": lambda duration, operation_type, status: (
                 operation_duration.record(
-                    duration, 
-                    {"operation_type": operation_type, "status": status}
-                ),
+                    duration, {"operation_type": operation_type, "status": status}
+                )
+            ),
             "record_error": lambda error_type, component: error_counter.add(
                 1, {"error_type": error_type, "component": component}
             ),
@@ -208,7 +203,7 @@ class OpenTelemetryService:
         if self._tracer_provider:
             self._tracer_provider.shutdown()
             self._tracer_provider = None
-        
+
         self._meter_provider = None
         self._initialized = False
 
@@ -217,14 +212,15 @@ class OpenTelemetryService:
 def trace_span(operation_name: str, attributes: Optional[Dict] = None):
     """
     Decorator to trace function execution.
-    
+
     Args:
         operation_name: Name of the operation
         attributes: Additional span attributes
-    
+
     Returns:
         Decorator function
     """
+
     def decorator(func):
         def wrapper(*args, **kwargs):
             tracer = trace.get_tracer("app-tracer")
@@ -233,27 +229,27 @@ def trace_span(operation_name: str, attributes: Optional[Dict] = None):
                     # Set basic attributes
                     span.set_attribute("function.name", func.__name__)
                     span.set_attribute("function.module", func.__module__)
-                    
+
                     # Add custom attributes if provided
                     if attributes:
                         for key, value in attributes.items():
                             span.set_attribute(key, value)
-                    
+
                     # Execute function
                     result = func(*args, **kwargs)
-                    
+
                     # Mark as successful
                     span.set_status(trace.Status(trace.StatusCode.OK))
                     return result
-                    
+
                 except Exception as e:
                     # Mark as error and record exception
                     span.set_status(trace.Status(trace.StatusCode.ERROR, str(e)))
                     span.record_exception(e)
                     raise
-        
+
         return wrapper
-    
+
     return decorator
 
 

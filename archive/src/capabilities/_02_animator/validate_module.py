@@ -104,7 +104,9 @@ def validate_module() -> ModuleValidationReport:
     export_name, export_status = _check_export_importable()
     checks[export_name] = export_status
     if export_status != STATUS_OK:
-        errors.append(f"Cannot import '{ANIMATOR_REQUIRED_EXPORT}' from animator capability")
+        errors.append(
+            f"Cannot import '{ANIMATOR_REQUIRED_EXPORT}' from animator capability"
+        )
 
     # Check 2: Manifest compliance
     manifest_name, manifest_status = _check_manifest_compliance()

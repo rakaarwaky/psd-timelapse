@@ -10,17 +10,20 @@ Masalah:
 Solusi:
     PillowImageAdapter menyediakan interface standar untuk operasi gambar yang didukung oleh library Pillow.
 """
+
 from typing import Any, Tuple
 from PIL import Image
 import numpy as np
 
 try:
     import cv2
+
     CV2_AVAILABLE = True
 except ImportError:
     CV2_AVAILABLE = False
 
 from src.infrastructure._03_external.external_protocol import ImageLibraryPort
+
 
 class PillowImageAdapter(ImageLibraryPort):
     """
@@ -41,27 +44,57 @@ class PillowImageAdapter(ImageLibraryPort):
             resample = Image.LANCZOS
         return image.resize(size, resample=resample)
 
-    def paste(self, dest_image: Any, source_image: Any, box: Tuple[int, int] | None = None, mask: Any = None) -> None:
+    def paste(
+        self,
+        dest_image: Any,
+        source_image: Any,
+        box: Tuple[int, int] | None = None,
+        mask: Any = None,
+    ) -> None:
         dest_image.paste(source_image, box, mask)
 
-    def alpha_composite(self, dest_image: Any, source_image: Any, dest_pos: Tuple[int, int] = (0, 0), source_offset: Tuple[int, int] = (0, 0)) -> Any:
+    def alpha_composite(
+        self,
+        dest_image: Any,
+        source_image: Any,
+        dest_pos: Tuple[int, int] = (0, 0),
+        source_offset: Tuple[int, int] = (0, 0),
+    ) -> Any:
         """Alpha composite with offsets."""
         # For simplicity and correctness with varying sizes/offsets
-        if dest_pos == (0, 0) and source_offset == (0, 0) and dest_image.size == source_image.size:
+        if (
+            dest_pos == (0, 0)
+            and source_offset == (0, 0)
+            and dest_image.size == source_image.size
+        ):
             return Image.alpha_composite(dest_image, source_image)
-        
+
         # Fallback: paste source onto a blank canvas of dest size, then alpha composite
         temp = Image.new("RGBA", dest_image.size, (0, 0, 0, 0))
         temp.paste(source_image, dest_pos)
         return Image.alpha_composite(dest_image, temp)
 
-    def draw_rectangle(self, image: Any, box: Tuple[int, int, int, int], fill: Any = None, outline: Any = None) -> None:
+    def draw_rectangle(
+        self,
+        image: Any,
+        box: Tuple[int, int, int, int],
+        fill: Any = None,
+        outline: Any = None,
+    ) -> None:
         from PIL import ImageDraw
+
         draw = ImageDraw.Draw(image)
         draw.rectangle(box, fill=fill, outline=outline)
 
-    def draw_ellipse(self, image: Any, box: Tuple[int, int, int, int], fill: Any = None, outline: Any = None) -> None:
+    def draw_ellipse(
+        self,
+        image: Any,
+        box: Tuple[int, int, int, int],
+        fill: Any = None,
+        outline: Any = None,
+    ) -> None:
         from PIL import ImageDraw
+
         draw = ImageDraw.Draw(image)
         draw.ellipse(box, fill=fill, outline=outline)
 
@@ -73,7 +106,7 @@ class PillowImageAdapter(ImageLibraryPort):
 
     def get_size(self, image: Any) -> Tuple[int, int]:
         return image.size
-        
+
     def crop(self, image: Any, box: Tuple[int, int, int, int]) -> Any:
         return image.crop(box)
 
@@ -84,11 +117,7 @@ class PillowImageAdapter(ImageLibraryPort):
         return Image.fromarray(array)
 
     def apply_subpixel_shift(
-        self, 
-        image: Any, 
-        shift_x: float, 
-        shift_y: float, 
-        padding: int = 2
+        self, image: Any, shift_x: float, shift_y: float, padding: int = 2
     ) -> Tuple[Any, Tuple[int, int]]:
         """
         Apply sub-pixel shift.
@@ -128,7 +157,7 @@ class PillowImageAdapter(ImageLibraryPort):
         )
 
         return Image.fromarray(warped), (-padding, -padding)
-        
+
     def enhance_opacity(self, image: Any, opacity: float) -> Any:
         """
         Reduce opacity of an image.
@@ -136,7 +165,7 @@ class PillowImageAdapter(ImageLibraryPort):
         """
         if opacity >= 1.0:
             return image
-            
+
         img = image
         if img.mode != "RGBA":
             img = img.convert("RGBA")
@@ -144,24 +173,23 @@ class PillowImageAdapter(ImageLibraryPort):
         r, g, b, a = img.split()
         a = a.point(lambda x: int(x * opacity))
         return Image.merge("RGBA", (r, g, b, a))
-        
+
     def draw_circle(
-        self, 
-        image: Any, 
-        center: Tuple[float, float], 
-        radius: float, 
+        self,
+        image: Any,
+        center: Tuple[float, float],
+        radius: float,
         color: Any,
-        width: int = 1
+        width: int = 1,
     ) -> None:
         """
         Draw a circle on the image (in-place).
         """
         from PIL import ImageDraw
+
         draw = ImageDraw.Draw(image)
-        
+
         x, y = center
         draw.ellipse(
-            (x - radius, y - radius, x + radius, y + radius),
-            outline=color,
-            width=width
+            (x - radius, y - radius, x + radius, y + radius), outline=color, width=width
         )

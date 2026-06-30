@@ -19,6 +19,7 @@ from src.core._02_capabilities._02_animator.animator_protocol import (
     LayoutDirection,
 )
 
+
 def resolve_direction(raw: str) -> LayoutDirection:
     """
     Normalisasi string input menjadi LayoutDirection enum.
@@ -33,12 +34,14 @@ def resolve_direction(raw: str) -> LayoutDirection:
         except KeyError:
             return LayoutDirection.HORIZONTAL
 
+
 def is_primary_axis(direction: LayoutDirection) -> bool:
     """
     Cek apakah direction berada di primary axis (horizontal/vertical).
     Diagonal dianggap bukan primary.
     """
     return direction.is_horizontal or direction.is_vertical
+
 
 def get_motion_vector(direction: LayoutDirection) -> tuple[float, float]:
     """
@@ -51,5 +54,6 @@ def get_motion_vector(direction: LayoutDirection) -> tuple[float, float]:
         LayoutDirection.DIAGONAL_UP: (0.707, -0.707),
     }
     return vectors.get(direction, (1.0, 0.0))
+
 
 __all__ = ["resolve_direction", "is_primary_axis", "get_motion_vector"]

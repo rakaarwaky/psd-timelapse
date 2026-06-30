@@ -29,8 +29,21 @@ FORBIDDEN_IMPORTS = {
     "cupy",
 }
 REQUIRED_EXPORTS = {
-    "identifiers": {"ID", "AssetId", "LayerId", "TimelineId", "Uuid", "WorldId", "AbstractId"},
-    "actions": {"ActionType", "ActionTrigger", "ActionPriority", "describe_action_types"},
+    "identifiers": {
+        "ID",
+        "AssetId",
+        "LayerId",
+        "TimelineId",
+        "Uuid",
+        "WorldId",
+        "AbstractId",
+    },
+    "actions": {
+        "ActionType",
+        "ActionTrigger",
+        "ActionPriority",
+        "describe_action_types",
+    },
     "configs": {
         "EngineState",
         "RenderConfig",
@@ -100,7 +113,13 @@ REQUIRED_EXPORTS = {
         "PsdInputPort",
         "PsdReaderPort",
     },
-    "dto": {"PsdLayerDTO", "MetricType", "SystemMetrics", "TelemetryBatchDTO", "TelemetryMetric"},
+    "dto": {
+        "PsdLayerDTO",
+        "MetricType",
+        "SystemMetrics",
+        "TelemetryBatchDTO",
+        "TelemetryMetric",
+    },
     "entities": {
         "ActorState",
         "AssetState",
@@ -124,7 +143,11 @@ def _extract_all_symbols(tree: ast.AST) -> set[str]:
     for node in tree.body:  # type: ignore[attr-defined]
         if isinstance(node, ast.Assign):
             for target in node.targets:
-                if isinstance(target, ast.Name) and target.id == "__all__" and isinstance(node.value, ast.List):
+                if (
+                    isinstance(target, ast.Name)
+                    and target.id == "__all__"
+                    and isinstance(node.value, ast.List)
+                ):
                     return {
                         elt.value
                         for elt in node.value.elts

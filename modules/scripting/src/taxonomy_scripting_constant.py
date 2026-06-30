@@ -29,9 +29,11 @@ def clamp_duration(raw_duration: float) -> float:
     """Clamp durasi ke batas yang ditetapkan taxonomy."""
     return max(MIN_DURATION, min(MAX_DURATION, raw_duration))
 
+
 def is_background_layer(coverage_ratio: float) -> bool:
     """Cek apakah layer termasuk background berdasarkan threshold taxonomy."""
     return coverage_ratio >= BACKGROUND_COVERAGE_THRESHOLD
+
 
 def classify_aspect_ratio(width: float, height: float) -> str:
     """Klasifikasi aspect ratio berdasarkan threshold taxonomy."""
@@ -43,6 +45,7 @@ def classify_aspect_ratio(width: float, height: float) -> str:
     elif ratio <= VERTICAL_ASPECT_RATIO_THRESHOLD:
         return "vertical_strip"
     return "normal"
+
 
 __all__ = [
     "clamp_duration",
