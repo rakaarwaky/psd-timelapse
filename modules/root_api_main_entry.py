@@ -1,5 +1,6 @@
 """API main entry point."""
 
+import modules.root_legacy_helper
 import uvicorn
 from modules.api.src.surface_api_main import app
 

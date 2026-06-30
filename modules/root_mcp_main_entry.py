@@ -1,5 +1,6 @@
 """MCP main entry point."""
 
+import modules.root_legacy_helper
 import sys
 from modules.mcp.src.surface_mcp_server import McpServer
 

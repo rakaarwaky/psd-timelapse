@@ -20,8 +20,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
-# Base import moved inside functions to avoid circularity
-from src.infrastructure._01_platform._01_config.Config_Settings import settings
+from modules.system.src.infrastructure_config_settings import settings
 
 # Backward-compatible globals (initialized lazily)
 engine: Engine | None = None

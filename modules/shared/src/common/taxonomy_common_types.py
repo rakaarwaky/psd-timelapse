@@ -350,3 +350,27 @@ class Keyframe:
         if self.frame < 0:
             raise ValueError("Frame number cannot be negative.")
 
+
+@dataclass(frozen=True)
+class StaticHUD:
+    elements: list = field(default_factory=list)
+    visible: bool = True
+
+
+@dataclass(frozen=True)
+class HUDComponent:
+    overlay: Any
+    static_hud: Any
+    frame_index: int
+    progress_percent: float
+
+
+@dataclass(frozen=True)
+class VisualOverlay:
+    pass
+
+
+@dataclass(frozen=True)
+class ContextStaticHUD:
+    enabled: bool = False
+

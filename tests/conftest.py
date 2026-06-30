@@ -11,6 +11,7 @@ Solusi:
     `conftest.py` menginisialisasi sesi output media sekali di `pytest_sessionstart`, menyimpan path sesi ke ENV var, dan menyediakan fixture standar (`psd_path`, `media_output_dir`, dll.).
 """
 
+import modules.root_legacy_helper
 import os
 import sys
 from datetime import datetime

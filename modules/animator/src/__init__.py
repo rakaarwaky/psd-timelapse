@@ -1,97 +1,428 @@
 """
-Module: _02_animator/_06_services/__init__.py
+Module: modules/animator/src/__init__.py
 
 Tujuan:
-    Entry point untuk Animator: Logika pergerakan, waktu, dan interpolasi (Animator).
+    Entry point untuk Animator — logika pergerakan, waktu, dan interpolasi.
 
 Masalah:
-    Akses terstruktur ke modul-modul internal.
+    Akses terstruktur ke sub-modul internal.
 
 Solusi:
-    Mengekspor fungsi dan kelas utama dari sub-modul _06_services.
+    Mengekspor fungsi dan kelas utama dari modul-modul capabilities yang telah digabung.
 """
 
-from src.core._01_taxonomy._01_value_objects._00_primitives.reporting import (
+from .contract_animator_protocol import (
+    Action,
+    ActionCategory,
+    ActionHint,
+    Alignment,
+    AnchorPoint,
+    Angle,
+    AnimationConcern,
+    AnimationCurve,
+    AnimationPath,
+    AnimationPlan,
+    Animator,
+    AnimatorConfig,
+    AnimatorEntity,
+    AnimatorEntityBase,
+    AnimatorProtocol,
+    BaseAlignment,
+    BaseAnimationCurve,
+    BaseAnimationPlan,
+    BaseDuration,
+    BaseFlowType,
+    BaseFrameRate,
+    BaseKeyframe,
+    BaseMotionPath,
+    BaseRevealMask,
+    BaseSpatialDimension,
+    BaseTemporalState,
+    BaseTimeline,
+    BaseTimelineAggregate,
+    BaseVector2,
+    BaseViewport,
+    BaseVirtualActor,
+    BlendMode,
+    BrushCursorData,
+    BrushCursorEntity,
+    BrushCursorEntityBase,
+    BrushCursorState,
+    BrushPathType,
+    BrushTool,
+    BrushType,
+    CacheConcern,
+    CameraEntity,
+    CameraKeyframe,
+    CameraSequence,
+    Color,
+    ColorTuple,
+    CompositorPort,
+    CONSTANT_0_5,
+    CursorPath,
+    CursorStyle,
+    CursorType,
+    CursorWaypoint,
+    DeterministicBoundGuard,
+    DragCursorEntity,
+    DragCursorEntityBase,
+    DragCursorState,
+    DragState,
+    Duration,
+    EasingCategory,
+    EasingConcern,
+    EasingCurve,
+    EasingFunction,
+    EasingType,
+    EmotionalState,
+    EngineState,
+    FrameRate,
+    Frequency,
+    Keyframe,
+    LayerAnimState,
+    LayerEntity,
+    LayerRenderConfig,
+    LayerTiming,
+    LayoutDirection,
+    MaskData,
+    MAX_BRUSH_SIZE,
+    MAX_FRAMES_PER_LAYER,
+    MIN_BRUSH_SIZE,
+    MIN_FRAMES_PER_LAYER,
+    MotionBlurSystem,
+    MotionFrame,
+    MotionPath,
+    MotionPipelineConfig,
+    MotionPipelineResult,
+    ModuleValidationReport,
+    NavigationConcern,
+    Opacity,
+    PathDirection,
+    PathPoint,
+    PixelDimension,
+    PlaybackConcern,
+    Point2D,
+    PolicyCinematicMotionBlur,
+    PolicyDiscreteActionSequencing,
+    Policy_CursorMovement,
+    Pressure,
+    Rect2D,
+    RenderConfig,
+    RenderFrame,
+    RenderState,
+    RendererPort,
+    RevealMaskEntity,
+    RevealStyle,
+    Scale2D,
+    SemanticZoomIntent,
+    SerializeConcern,
+    SequencingStrategy,
+    Size,
+    SmartAction,
+    SpatialDimension,
+    Speed,
+    StateConcern,
     STATUS_ERROR,
     STATUS_MISSING,
     STATUS_OK,
+    TemporalState,
+    Timeline,
+    TimelineAction,
+    TimelineAggregate,
+    TimelineEntity,
+    TimelineId,
+    TimeLimitPolicy,
+    TimePort,
+    Timestamp,
+    ToolType,
+    Transform2D,
+    TransitionConcern,
+    Vector2,
+    Vector2D,
+    VideoPort,
+    ViewportEntity,
+    VirtualActorValue,
+    VisibilityState,
+    VisualRevealStyle,
+    WorldEntity,
+    WorldId,
+    apply_micro_jitter,
+    describe_jitter,
+    describe_module,
+    describe_temporal_module,
+    CursorEntity,
 )
-from src.core._01_taxonomy._01_value_objects._09_animation.animator_constants import (
-    ANIMATOR_MODULE_NAME,
-    MANIFEST_HEADER,
+
+from .agent_animator_orchestrator import (
+    AnimatorAgent,
+    MotionPipelineRunner,
+    align_to_container,
+    apply_easing_logic,
+    calculate_centroid,
+    calculate_segment_duration,
+    configure_reveal_mask,
+    create_base_vector,
+    create_color_trace,
+    create_cursor_entity,
+    initialize_mask_data,
+    initialize_temporal_state,
+    resolve_flow_conflict,
+    set_cursor_style,
+    update_cursor_state,
+    validate_brush_config,
+    validate_cursor_interaction,
+    validate_motion_path,
+    validate_timeline_aggregate,
 )
-from src.core._02_capabilities._02_animator._06_services.validate_outputs import (
+
+from .capabilities_animation_path_builder import (
+    build_animation_curves,
+    calculate_motion_blur_intensity,
+    calculate_travel_distance,
+    create_animation_path,
+    ease_in_out,
+    generate_bezier_curve,
+    generate_motion,
+    generate_quadratic_motion,
+    interpolate_linear,
+    interpolate_path,
+    normalize_path_direction,
+    normalize_rotation,
+    resolve_speed,
+    resolve_speed_preset,
+    shortest_rotation_delta,
+)
+
+from .capabilities_brush_generator import (
+    apply_mask_to_layer,
+    apply_pressure_curve,
+    brush_entity_to_summary,
+    calculate_brush_size,
+    create_brush_tool_for_layer,
+    create_pressure_from_raw,
+    generate_brush_path,
+    generate_reveal_mask,
+    generate_reveal_mask_v2,
+    get_brush_diameter,
+    get_effective_opacity,
+    get_effective_radius,
+    interpolate_brush_size,
+    is_brush_painting,
+    is_brush_type,
+    is_curve_path,
+    is_drag_type,
+    needs_control_points,
+    select_path_type,
+    update_brush_action,
+)
+
+from .capabilities_camera_processor import (
+    build_camera_entity,
+    build_timeline_for_sequence,
+    camera_to_summary,
+    compute_pan_speed,
+    create_motion_blur_config,
+    direct_camera_for_layers,
+    get_camera_module_description,
+    get_camera_zoom,
+    get_zoom_level,
+    is_camera_animating,
+    is_camera_locked,
+    plan_virtual_actor_emotion,
+    resolve_zoom_intent,
+)
+
+from .capabilities_drag_processor import (
+    generate_cursor_path,
+    generate_drag_path as _generate_drag_path_internal,
+    generate_layer_cursor_paths,
+    is_dragging,
+    is_idle,
+    resolve_drag_state,
+    update_drag_action,
+)
+
+from .capabilities_position_resolver import (
+    calculate_start_end_positions,
+    extract_action_hint,
+    flip_anchor_horizontal,
+    flip_anchor_vertical,
+    get_motion_vector,
+    has_hint,
+    is_primary_axis,
+    resolve_anchor_to_pixels,
+    resolve_direction,
+    should_force_brush,
+    should_force_drag,
+    extract_action_hint,
+    flip_anchor_horizontal,
+    flip_anchor_vertical,
+    get_motion_vector,
+    has_hint,
+    is_primary_axis,
+    resolve_anchor_to_pixels,
+    resolve_direction,
+    should_force_brush,
+    should_force_drag,
+)
+
+from .capabilities_timeline_processor import (
+    animator_to_summary,
+    calculate_layer_timings,
+    calculate_timeline,
+    compute_complexity_score,
+    compute_total_duration,
+    count_active_layers,
+    create_animator,
+    create_temporal_enforcer_state,
+    determine_action_category,
+    get_frame_dependencies,
+    get_layer_state,
+    initialize_layer_state,
+    iterate_layer_states,
+    prepare_timeline_actions,
+    record_event,
+)
+
+from .capabilities_validation_checker import (
+    ease_midpoint,
+    ensure_uniform,
+    get_default_brush_tool,
+    guard_scale,
+    is_painting_tool,
+    is_retouching_tool,
+    is_safe_scale,
+    module_name,
+    resolve_tool_type,
     validate_animator_outputs,
-)
-from src.core._02_capabilities._02_animator.animator_protocol import (
-    ModuleValidationReport,
-)
-from src.core._02_capabilities._05_system._03_factories.validate_inputs import (
-    validate_animator_inputs,
+    validate_animator_type,
+    validate_brush_size,
+    validate_frame_count,
+    validate_module,
 )
 
+from .contract_animation_protocol import (
+    animate_brush,
+    animate_drag,
+    generate_drag_path,
+)
 
-def validate_module() -> ModuleValidationReport:
-    """Validate the animator module against library guide standards.
-
-    Performs:
-    - Manifest compliance check (docstring format).
-    - Export verification (all __all__ items importable).
-
-    Returns:
-        ModuleValidationReport with validation results.
-    """
-    checks: dict[str, str] = {}
-    errors: list[str] = []
-
-    # Check 1: Manifest compliance
-    try:
-        from src.core._02_capabilities._02_animator import (
-            animator_agent as animator,  # noqa: PLC0415
-        )
-
-        docstring = animator.__doc__ or ""
-        if MANIFEST_HEADER in docstring:
-            checks["manifest_compliance"] = STATUS_OK
-        else:
-            checks["manifest_compliance"] = STATUS_MISSING
-            errors.append("Animator module missing 'Manifest:' section in docstring")
-    except ImportError as e:
-        checks["manifest_compliance"] = STATUS_ERROR
-        errors.append(f"Cannot import animator module: {e}")
-
-    # Check 2: Export verification
-    try:
-        from src.core._02_capabilities._02_animator import (
-            animator_agent as animator,  # noqa: PLC0415
-        )
-
-        all_exports = getattr(animator, "__all__", [])
-        failed_imports = []
-        for name in all_exports:
-            if not hasattr(animator, name):
-                failed_imports.append(name)
-
-        if failed_imports:
-            checks["export_verification"] = STATUS_ERROR
-            errors.append(f"Missing exports: {', '.join(failed_imports)}")
-        else:
-            checks["export_verification"] = STATUS_OK
-    except ImportError as e:
-        checks["export_verification"] = STATUS_ERROR
-        errors.append(f"Export verification failed: {e}")
-
-    # Check 3: Validator functions
-    checks["validate_animator_inputs"] = STATUS_OK
-    checks["validate_animator_outputs"] = STATUS_OK
-
-    if errors:
-        return ModuleValidationReport.failed(ANIMATOR_MODULE_NAME, errors, checks)
-    return ModuleValidationReport.passed(ANIMATOR_MODULE_NAME, checks)
-
+from .infrastructure_animator_base_reader import PSDAnimatorBaseReader
+from .infrastructure_cubic_bezier import cubic_bezier
 
 __all__ = [
-    "validate_animator_inputs",
+    # Agents
+    "AnimatorAgent",
+    "MotionPipelineRunner",
+    # Animation Path
+    "build_animation_curves",
+    "calculate_motion_blur_intensity",
+    "calculate_travel_distance",
+    "create_animation_path",
+    "ease_in_out",
+    "generate_bezier_curve",
+    "generate_motion",
+    "generate_quadratic_motion",
+    "interpolate_linear",
+    "interpolate_path",
+    "normalize_path_direction",
+    "normalize_rotation",
+    "resolve_speed",
+    "resolve_speed_preset",
+    "shortest_rotation_delta",
+    # Brush
+    "apply_mask_to_layer",
+    "apply_pressure_curve",
+    "brush_entity_to_summary",
+    "calculate_brush_size",
+    "create_brush_tool_for_layer",
+    "create_pressure_from_raw",
+    "generate_brush_path",
+    "generate_reveal_mask",
+    "generate_reveal_mask_v2",
+    "get_brush_diameter",
+    "get_effective_opacity",
+    "get_effective_radius",
+    "interpolate_brush_size",
+    "is_brush_painting",
+    "is_brush_type",
+    "is_curve_path",
+    "is_drag_type",
+    "needs_control_points",
+    "select_path_type",
+    "update_brush_action",
+    # Camera
+    "build_camera_entity",
+    "build_timeline_for_sequence",
+    "camera_to_summary",
+    "compute_pan_speed",
+    "create_motion_blur_config",
+    "direct_camera_for_layers",
+    "get_camera_module_description",
+    "get_camera_zoom",
+    "get_zoom_level",
+    "is_camera_animating",
+    "is_camera_locked",
+    "plan_virtual_actor_emotion",
+    "resolve_zoom_intent",
+    # Drag
+    "generate_cursor_path",
+    "generate_layer_cursor_paths",
+    "is_dragging",
+    "is_idle",
+    "resolve_drag_state",
+    "update_drag_action",
+    # Position
+    "calculate_start_end_positions",
+    "extract_action_hint",
+    "flip_anchor_horizontal",
+    "flip_anchor_vertical",
+    "get_motion_vector",
+    "has_hint",
+    "is_primary_axis",
+    "resolve_anchor_to_pixels",
+    "resolve_direction",
+    "should_force_brush",
+    "should_force_drag",
+    # Timeline
+    "animator_to_summary",
+    "calculate_layer_timings",
+    "calculate_timeline",
+    "compute_complexity_score",
+    "compute_total_duration",
+    "count_active_layers",
+    "create_animator",
+    "create_temporal_enforcer_state",
+    "determine_action_category",
+    "get_frame_dependencies",
+    "get_layer_state",
+    "initialize_layer_state",
+    "iterate_layer_states",
+    "prepare_timeline_actions",
+    "record_event",
+    # Validation
+    "ease_midpoint",
+    "ensure_uniform",
+    "get_default_brush_tool",
+    "guard_scale",
+    "is_painting_tool",
+    "is_retouching_tool",
+    "is_safe_scale",
+    "module_name",
+    "resolve_tool_type",
     "validate_animator_outputs",
+    "validate_animator_type",
+    "validate_brush_size",
+    "validate_frame_count",
     "validate_module",
+    # Contracts (public API)
+    "animate_brush",
+    "animate_drag",
+    "generate_drag_path",
+    # Infrastructure
+    "PSDAnimatorBaseReader",
+    "cubic_bezier",
+    # Jitter
+    "apply_micro_jitter",
+    "describe_jitter",
 ]

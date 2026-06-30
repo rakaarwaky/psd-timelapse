@@ -19,7 +19,7 @@ from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 
-from src.infrastructure._01_platform._01_config.Config_Settings import settings
+from modules.system.src.infrastructure_config_settings import settings
 
 # Password hashing context
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")

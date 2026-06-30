@@ -1,5 +1,6 @@
 """CLI main entry point."""
 
+import modules.root_legacy_helper
 import sys
 from modules.cli.src.root_cli_container import CliContainer
 from modules.cli.src.surface_cli_command import CliCommand
