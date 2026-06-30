@@ -1,4 +1,4 @@
-from modules.scripting.src.contract_scripting_protocol import (
+from modules.scripting.src.scripting_protocol import (
     ScriptingAggregate,
     PsdInputPort,
     PsdReaderPort,

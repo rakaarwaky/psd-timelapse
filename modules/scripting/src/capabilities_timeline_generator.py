@@ -13,31 +13,24 @@ Solusi:
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, Dict
+from typing import Dict, List, Optional
 
-from .taxonomy_scripting_vo import RevealStyleVO
-
-ScriptDirectorConfig = Dict[str, Any]
-
-if TYPE_CHECKING:
-    from .scripting_protocol import (
-        SequencingStrategy,
-    )
-    from .scripting_protocol import (
-        SequencingStrategy as SeqStrat,
-    )
-    from .scripting_protocol import (
-        Timeline as TimelineEntity,
-    )
-    from .scripting_protocol import (
-        VisualLayer as LayerEntity,
-    )
+from .scripting_protocol import (
+    LayerEntity,
+    RevealStyle,
+    SequencingStrategy,
+    TimelineAction,
+    TimelineEntity,
+    Duration,
+    FrameRate,
+)
+from .capabilities_layer_classifier import classify_layer
 
 
 def create_timeline(
-    layers: list[LayerEntity],
-    strategy: SequencingStrategy | None = None,
-    config: ScriptDirectorConfig | None = None,
+    layers: List[LayerEntity],
+    strategy: Optional[SequencingStrategy] = None,
+    config: Optional[Dict[str, float]] = None,
 ) -> TimelineEntity:
     """
     Factory: Generate timeline from layers with specified strategy.
@@ -49,17 +42,38 @@ def create_timeline(
 
     Returns:
         Populated Timeline with actions
-
-    Example:
-        timeline = create_timeline(world.scene.layers, SequencingStrategy.STAGGERED)
     """
-    from .capabilities_layer_classifier import classify_layer
-    from .scripting_protocol import (
-        SequencingStrategy as SeqStratImpl,
-    )
-    from .scripting_protocol import plan_timeline
-
     if strategy is None:
-        strategy = SeqStratImpl.STAGGERED
+        strategy = SequencingStrategy.STAGGERED
 
-    return plan_timeline(layers, classify_layer, strategy)
+    fps = 24.0
+    total_duration = 0.0
+    actions: List[TimelineAction] = []
+
+    for idx, layer in enumerate(layers):
+        classification = classify_layer(layer)
+        duration = max(
+            0.5,
+            (getattr(layer, "width", 100) * getattr(layer, "height", 100)) / 250_000,
+        )
+        start = total_duration if strategy == SequencingStrategy.STAGGERED else 0.0
+
+        actions.append(
+            TimelineAction(
+                layer_id=str(getattr(layer, "id", idx)),
+                start_time=start,
+                duration=duration,
+                reveal_style=classification.reveal_style,
+            )
+        )
+        total_duration = (
+            start + duration
+            if strategy == SequencingStrategy.STAGGERED
+            else max(total_duration, duration)
+        )
+
+    return TimelineEntity(
+        timeline_id=f"tl_{id(layers)}",
+        duration=Duration(seconds=total_duration),
+        frame_rate=FrameRate(fps=fps),
+    )
