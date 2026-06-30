@@ -4,7 +4,7 @@ from typing import Protocol, runtime_checkable, Any, List, Dict
 from abc import abstractmethod
 from dataclasses import dataclass, field
 
-from .taxonomy_common_vo import ResultBox, PsdValidationResult
+from .taxonomy_common_vo import ValidationIssue
 
 
 @dataclass(frozen=True)

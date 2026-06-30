@@ -1,23 +1,14 @@
 # PURPOSE: Protocol for deterministic bound constraints
 
-from dataclasses import dataclass
+from __future__ import annotations
+
+from typing import Protocol, runtime_checkable
+
+from modules.shared.src.common.taxonomy_common_vo import RenderLoopConfig
 
 
-@dataclass(frozen=True)
-class RenderLoopConfig:
-    """Configuration for deterministic render loop."""
+@runtime_checkable
+class DeterministicBoundGuard(Protocol):
+    def check(self, config: RenderLoopConfig) -> bool: ...
 
-    total_frames: int
-    frame_rate: float
-    timeout_seconds: int = 60
-    kill_switch_enabled: bool = True
-    deterministic: bool = True
-
-
-class DeterministicBoundGuard:
-    """
-    Contract for ensuring deterministic execution within resource bounds.
-    """
-
-    def __init__(self, config: RenderLoopConfig):
-        self.config = config
+    def enforce(self, config: RenderLoopConfig) -> None: ...
