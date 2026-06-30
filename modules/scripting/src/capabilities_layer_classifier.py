@@ -18,7 +18,7 @@ from .taxonomy_scripting_constant import (
     HORIZONTAL_ASPECT_RATIO_THRESHOLD,
     VERTICAL_ASPECT_RATIO_THRESHOLD,
 )
-from ..scripting_protocol import (
+from .scripting_protocol import (
     VIDEO_HEIGHT,
     VIDEO_WIDTH,
     ClassificationResult,

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from typing import List
 
-from ..scripting_protocol import (
+from .scripting_protocol import (
     STATUS_ERROR,
     STATUS_OK,
     LayerKind,

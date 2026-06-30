@@ -20,16 +20,16 @@ from .taxonomy_scripting_vo import RevealStyleVO
 ScriptDirectorConfig = Dict[str, Any]
 
 if TYPE_CHECKING:
-    from ..scripting_protocol import (
+    from .scripting_protocol import (
         SequencingStrategy,
     )
-    from ..scripting_protocol import (
+    from .scripting_protocol import (
         SequencingStrategy as SeqStrat,
     )
-    from ..scripting_protocol import (
+    from .scripting_protocol import (
         Timeline as TimelineEntity,
     )
-    from ..scripting_protocol import (
+    from .scripting_protocol import (
         VisualLayer as LayerEntity,
     )
 
@@ -54,10 +54,10 @@ def create_timeline(
         timeline = create_timeline(world.scene.layers, SequencingStrategy.STAGGERED)
     """
     from .capabilities_layer_classifier import classify_layer
-    from ..scripting_protocol import (
+    from .scripting_protocol import (
         SequencingStrategy as SeqStratImpl,
     )
-    from ..scripting_protocol import plan_timeline
+    from .scripting_protocol import plan_timeline
 
     if strategy is None:
         strategy = SeqStratImpl.STAGGERED

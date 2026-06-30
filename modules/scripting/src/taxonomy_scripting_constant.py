@@ -15,14 +15,22 @@ Solusi:
 
 from __future__ import annotations
 
-from .scripting_protocol import (
-    BACKGROUND_COVERAGE_THRESHOLD,
-    HORIZONTAL_ASPECT_RATIO_THRESHOLD,
-    MAX_DURATION,
-    MIN_DURATION,
-    SCRIPTING_MODULE_NAME,
-    VERTICAL_ASPECT_RATIO_THRESHOLD,
-)
+try:
+    from modules.shared.src.scripting.contract_scripting_protocol import (  # type: ignore[import]
+        BACKGROUND_COVERAGE_THRESHOLD,
+        HORIZONTAL_ASPECT_RATIO_THRESHOLD,
+        MAX_DURATION,
+        MIN_DURATION,
+        SCRIPTING_MODULE_NAME,
+        VERTICAL_ASPECT_RATIO_THRESHOLD,
+    )
+except Exception:  # pragma: no cover
+    BACKGROUND_COVERAGE_THRESHOLD = 0.8
+    HORIZONTAL_ASPECT_RATIO_THRESHOLD = 3.0
+    VERTICAL_ASPECT_RATIO_THRESHOLD = 1.0 / 3.0
+    MAX_DURATION = 6.0
+    MIN_DURATION = 2.0
+    SCRIPTING_MODULE_NAME = "scripting"
 
 
 def clamp_duration(raw_duration: float) -> float:

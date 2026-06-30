@@ -19,7 +19,7 @@ from uuid import uuid4
 import numpy as np
 from psd_tools import PSDImage
 
-from ..scripting_protocol import (
+from .scripting_protocol import (
     AdapterInfo,
     AdapterMixin,
     Angle,

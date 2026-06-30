@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from .capabilities_duration import calculate_duration
 from .capabilities_layer_analysis import get_orientation
-from ..scripting_protocol import LayerAnalysis, LayerEntity, Orientation
+from .scripting_protocol import LayerAnalysis, LayerEntity, Orientation
 
 
 def analyze_layer(

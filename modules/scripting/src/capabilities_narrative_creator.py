@@ -17,7 +17,7 @@ from typing import Dict, List, Optional
 
 from .capabilities_legacy_narrative_resolver import resolve_legacy_narrative_mode
 
-from ..scripting_protocol import (
+from .scripting_protocol import (
     DEFAULT_ACTION_DURATION,
     HOLD_DURATION,
     INTRO_DURATION,

@@ -13,10 +13,10 @@ Solusi:
 
 from __future__ import annotations
 
-from ..scripting_protocol import (
+from .scripting_protocol import (
     TimelineEntity,
 )
-from ..scripting_protocol import write_text
+from .scripting_protocol import write_text
 
 
 def generate_python_script(

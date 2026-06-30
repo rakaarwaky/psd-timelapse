@@ -16,7 +16,7 @@ Solusi:
 
 from __future__ import annotations
 
-from ..scripting_protocol import Err, Ok, ResultBox, HierarchyResult
+from .scripting_protocol import Err, Ok, ResultBox, HierarchyResult
 
 
 def analyze_layer_hierarchy(

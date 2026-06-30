@@ -27,7 +27,7 @@ def plan_timeline(
     Background layers (ActionType.NONE) start at time 0.
     Other layers start after intro with their animations.
     """
-    from ..scripting_protocol import (
+    from .scripting_protocol import (
         HOLD_DURATION,
         INTRO_DURATION,
         ActionHint,
@@ -35,10 +35,10 @@ def plan_timeline(
         SequencingStrategy,
         TimelineEntity,
     )
-    from ..scripting_protocol import (
+    from .scripting_protocol import (
         RevealStyle as ActionType,
     )
-    from ..scripting_protocol import (
+    from .scripting_protocol import (
         TimelineAction as Action,
     )
 

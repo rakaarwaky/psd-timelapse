@@ -16,7 +16,7 @@ from typing import TYPE_CHECKING
 
 from .capabilities_layer_analysis import get_path_direction
 from .capabilities_action_operations import get_alternating_action_type
-from ..scripting_protocol import (
+from .scripting_protocol import (
     LayerAnalysis,
     LayerEntity,
     TimelineEntity,
@@ -118,14 +118,14 @@ def plan_smart_timeline(
         TimelineEntity with intelligently planned actions.
     """
 
-    from ..scripting_protocol import (
+    from .scripting_protocol import (
         BrushPathType,
         Duration,
         SmartAction,
         TimelineEntity,
         WorldId,
     )
-    from ..scripting_protocol import (
+    from .scripting_protocol import (
         RevealStyle as ActionType,
     )
 

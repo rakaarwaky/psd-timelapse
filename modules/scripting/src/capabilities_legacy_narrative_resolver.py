@@ -16,7 +16,7 @@ Solusi:
 
 from __future__ import annotations
 
-from ..scripting_protocol import SimulationMode
+from .scripting_protocol import SimulationMode
 
 
 _ALIASES: dict[str, SimulationMode] = {

@@ -10,7 +10,7 @@ Responsibilities:
 
 from __future__ import annotations
 
-from ..scripting_protocol import BaseTemperamentProfile, RevealStyle
+from .scripting_protocol import BaseTemperamentProfile, RevealStyle
 
 
 # --- Action Type Resolver ---

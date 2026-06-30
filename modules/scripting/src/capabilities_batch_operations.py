@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from .capabilities_layer_analyzer import analyze_layer
 from .capabilities_layer_classifier import classify_layer
-from ..scripting_protocol import (
+from .scripting_protocol import (
     Classification,
     LayerAnalysis,
     LayerClassification,

@@ -16,7 +16,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import List
 
-from ..scripting_protocol import (
+from .scripting_protocol import (
     AnimatorProtocol,
     CompositorProtocol,
     DesignNarrative,

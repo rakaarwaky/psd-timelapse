@@ -18,7 +18,7 @@ from __future__ import annotations
 import typing
 from typing import Any
 
-from ..scripting_protocol import (
+from .scripting_protocol import (
     EasingFunction,
     LayerTransition,
     ViewportEntity,

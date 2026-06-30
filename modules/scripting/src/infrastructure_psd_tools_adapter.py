@@ -18,7 +18,7 @@ from uuid import uuid4
 
 from psd_tools import PSDImage
 
-from ..scripting_protocol import (
+from .scripting_protocol import (
     Angle,
     IdentityMetadata,
     IdentityStatus,

@@ -11,7 +11,7 @@ Responsibilities:
 
 from __future__ import annotations
 
-from ..scripting_protocol import (
+from .scripting_protocol import (
     LayerEntity,
     Orientation,
     PathDirection,

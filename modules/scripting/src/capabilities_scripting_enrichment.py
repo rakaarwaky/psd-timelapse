@@ -16,7 +16,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any, Dict, List, Optional
 
-from ..scripting_protocol import (
+from .scripting_protocol import (
     FPS,
     # Actor profiles
     ActorProfile,

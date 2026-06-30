@@ -11,7 +11,7 @@ Responsibilities:
 
 from __future__ import annotations
 
-from ..scripting_protocol import (
+from .scripting_protocol import (
     AssetType,
     Err,
     Ok,
@@ -96,7 +96,7 @@ def verify_plan_integrity(
 
 def _check_validate_inputs_importable() -> tuple[str, str]:
     """Check that validate_inputs function is importable."""
-    from ..scripting_protocol import (
+    from .scripting_protocol import (
         STATUS_ERROR,
         STATUS_OK,
     )
@@ -115,7 +115,7 @@ def _check_validate_inputs_importable() -> tuple[str, str]:
 
 def _check_manifest_compliance() -> tuple[str, str]:
     """Check that the module's __init__.py has Manifest section."""
-    from ..scripting_protocol import (
+    from .scripting_protocol import (
         MANIFEST_HEADER,
         STATUS_ERROR,
         STATUS_OK,
@@ -133,7 +133,7 @@ def _check_manifest_compliance() -> tuple[str, str]:
 
 def validate_module():
     """Validate the script_director module."""
-    from ..scripting_protocol import (
+    from .scripting_protocol import (
         SCRIPTING_MODULE_NAME,
         STATUS_ERROR,
         ModuleValidationReport,

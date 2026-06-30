@@ -14,7 +14,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ..scripting_protocol import (
+from .scripting_protocol import (
     BRUSH_DURATION,
     DRAG_DURATION,
     FADE_DURATION,
@@ -28,7 +28,7 @@ from ..scripting_protocol import (
 )
 
 if TYPE_CHECKING:
-    from ..scripting_protocol import LayerEntity
+    from .scripting_protocol import LayerEntity
 
 
 # --- Action Duration ---
