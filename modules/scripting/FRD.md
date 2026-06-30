@@ -41,91 +41,120 @@ The Scripting module acts as the "planning brain" of the PSD Timelapse pipeline.
 
 ## 3. Domain Model (Taxonomy First)
 
-*All data types are defined in the shared taxonomy space. To comply with AES402, no primitive types (e.g., raw strings, integers) are permitted in Contract interface signatures; they must be wrapped in Value Objects (VOs).*
+*All data types are defined in the taxonomy space. To comply with AES402, no primitive types (e.g., raw strings, integers) are permitted in Contract interface signatures; they must be wrapped in Value Objects.*
 
-**Location:** `modules/shared/src/scripting/` (Feature-specific) and `modules/shared/src/common/` (Cross-cutting)
+### 3.1 Core Data Structures
 
-### 3.1 Core Value Objects
-| Value Object | Core Attributes | Description |
-| :--- | :--- | :--- |
-| `LayerVO` | `id`, `name`, `bounds`, `opacity`, `visibility`, `z_index` | Pure representation of a single PSD layer. |
-| `BoundsVO` | `x`, `y`, `width`, `height` | Spatial coordinates and dimensions. |
-| `PsdDocumentVO` | `canvas_width`, `canvas_height`, `layers` | Pure representation of the entire PSD file. |
-| `ComplexityMetricsVO` | `pixel_count`, `bound_area`, `child_count`, `mask_entropy` | Raw metrics determining how complex a layer is. |
-| `ComplexityScoreVO` | `value`, `metrics` | Final calculated complexity weight. |
-| `ClassifiedLayerVO` | `layer`, `category`, `complexity` | A layer that has been analyzed and tagged. |
+**Layer Representation:**
+- Attributes: `id`, `name`, `bounds`, `opacity`, `visibility`, `z_index`
+- Purpose: Pure representation of a single PSD layer
 
-### 3.2 Narrative & Temperament Value Objects (Key Differentiators)
-| Value Object | Core Attributes | Description |
-| :--- | :--- | :--- |
-| `DesignNarrativeVO` | `arc`, `temperament`, `focus_points`, `beats` | The overarching story structure of the design. |
-| `AlgorithmicTemperamentVO` | `speed_multiplier`, `variance_tolerance` | Profile dictating human-like timing variations. |
-| `EmotionalBeatVO` | `timing_offset`, `intensity` | Pacing spikes mapped to the narrative arc. |
-| `CameraKeyframeVO` | `position`, `zoom`, `easing`, `time` | A specific point in the camera's motion path. |
-| `CameraPlanVO` | `keyframes`, `transition_type` | The complete camera movement strategy. |
+**Bounds/Spatial:**
+- Attributes: `x`, `y`, `width`, `height`
+- Purpose: Spatial coordinates and dimensions
 
-### 3.3 Timeline Output Value Object
-| Value Object | Core Attributes | Description |
-| :--- | :--- | :--- |
-| `TimelineActionVO` | `layer_id`, `start_time`, `duration`, `reveal_style` | Instructions for revealing a single layer. |
-| `TimelineVO` | `total_duration`, `fps`, `actions`, `camera_plan`, `narrative` | **The final output** of the Scripting module. |
+**Document:**
+- Attributes: `canvas_width`, `canvas_height`, `layers`
+- Purpose: Pure representation of the entire PSD file
+
+**Complexity Metrics:**
+- Attributes: `pixel_count`, `bound_area`, `child_count`, `mask_entropy`
+- Purpose: Raw metrics determining how complex a layer is
+
+**Complexity Score:**
+- Attributes: `value`, `metrics`
+- Purpose: Final calculated complexity weight
+
+**Classified Layer:**
+- Attributes: `layer`, `category`, `complexity`
+- Purpose: A layer that has been analyzed and tagged
+
+### 3.2 Narrative & Temperament (Key Differentiators)
+
+**Design Narrative:**
+- Attributes: `arc`, `temperament`, `focus_points`, `beats`
+- Purpose: The overarching story structure of the design
+
+**Algorithmic Temperament:**
+- Attributes: `speed_multiplier`, `variance_tolerance`
+- Purpose: Profile dictating human-like timing variations
+
+**Emotional Beat:**
+- Attributes: `timing_offset`, `intensity`
+- Purpose: Pacing spikes mapped to the narrative arc
+
+**Camera Keyframe:**
+- Attributes: `position`, `zoom`, `easing`, `time`
+- Purpose: A specific point in the camera's motion path
+
+**Camera Plan:**
+- Attributes: `keyframes`, `transition_type`
+- Purpose: The complete camera movement strategy
+
+### 3.3 Timeline Output
+
+**Timeline Action:**
+- Attributes: `layer_id`, `start_time`, `duration`, `reveal_style`
+- Purpose: Instructions for revealing a single layer
+
+**Timeline:**
+- Attributes: `total_duration`, `fps`, `actions`, `camera_plan`, `narrative`
+- Purpose: **The final output** of the Scripting module
 
 ### 3.4 Constants & Enumerations
 *Strictly literal values only (AES401).*
-*   **LayerCategory:** `BACKGROUND`, `SUBJECT`, `OVERLAY`, `TEXT`, `SKETCH`, `ADJUSTMENT`
-*   **NarrativeArc:** `BUILDUP`, `CLIMAX`, `RESOLUTION`, `DENOUEMENT`
-*   **TemperamentProfile:** `CAUTIOUS`, `DELIBERATE`, `CONFIDENT`, `RAPID`
-*   **RevealStyle:** `BRUSH`, `DRAG`, `FADE`, `INSTANT`
-*   **Default Bounds:** `DEFAULT_FPS`, `MIN_LAYER_DURATION`, `MAX_LAYER_DURATION`
+*   **Layer Category:** `BACKGROUND`, `SUBJECT`, `OVERLAY`, `TEXT`, `SKETCH`, `ADJUSTMENT`
+*   **Narrative Arc:** `BUILDUP`, `CLIMAX`, `RESOLUTION`, `DENOUEMENT`
+*   **Temperament Profile:** `CAUTIOUS`, `DELIBERATE`, `CONFIDENT`, `RAPID`
+*   **Reveal Style:** `BRUSH`, `DRAG`, `FADE`, `INSTANT`
+*   **Defaults:** `DEFAULT_FPS`, `MIN_LAYER_DURATION`, `MAX_LAYER_DURATION`
 
 ---
 
 ## 4. Contract Boundaries
 
-*Contracts define *what* can be done, completely abstracted from *how* it is done. All contracts reside in the shared space.*
-
-**Location:** `modules/shared/src/scripting/`
+*Contracts define what can be done, completely abstracted from how it is done.*
 
 ### 4.1 Ports (Outbound Interfaces)
-*   **PSD Reader Port:** Accepts a file path abstraction, returns a `PsdDocumentVO`. Handles the raw translation of binary PSD data into our Taxonomy.
-*   **Implementation Mapping:** Implemented by the `infrastructure_` layer.
+*   **PSD Reader Port:** Accepts a file path abstraction, returns a Document structure. Handles the raw translation of binary PSD data into our Taxonomy.
+*   **Implementation:** Implemented by the infrastructure layer.
 
 ### 4.2 Protocols (Inbound Interfaces)
-*   **Layer Analyzer Protocol:** Accepts a `LayerVO` and `PsdDocumentVO`, returns a `ComplexityScoreVO`.
-*   **Layer Classifier Protocol:** Accepts a `PsdDocumentVO`, returns a list of `ClassifiedLayerVO`.
-*   **Narrative Resolver Protocol:** Accepts a list of `ClassifiedLayerVO`, returns a `DesignNarrativeVO`.
-*   **Timeline Builder Protocol:** Accepts a `DesignNarrativeVO` and list of `ClassifiedLayerVO`, returns the final `TimelineVO`.
-*   **Implementation Mapping:** Implemented by the `capabilities_` layer.
+*   **Layer Analyzer:** Accepts Layer and Document structures, returns a Complexity Score.
+*   **Layer Classifier:** Accepts a Document structure, returns a list of Classified Layers.
+*   **Narrative Resolver:** Accepts Classified Layers, returns a Design Narrative.
+*   **Timeline Builder:** Accepts Design Narrative and Classified Layers, returns the final Timeline.
+*   **Implementation:** Implemented by the capabilities layer.
 
 ### 4.3 Aggregates (Facades)
-*   **Scripting Aggregate:** Exposes a single execution method (takes file path abstraction, returns `TimelineVO`), hiding the internal orchestration complexity from the outer system.
-*   **Implementation Mapping:** Implemented by the `agent_` layer.
+*   **Scripting Aggregate:** Exposes a single execution method (takes file path, returns Timeline), hiding the internal orchestration complexity from the outer system.
+*   **Implementation:** Implemented by the agent layer.
 
 ---
 
 ## 5. Functional Requirements
 
 ### 5.1 PSD Analysis
-*   **FR 1.1:** The system shall parse a PSD file via the PSD Reader Port and extract a complete `PsdDocumentVO`.
+*   **FR 1.1:** The system shall parse a PSD file via the PSD Reader Port and extract a complete Document structure.
 *   **FR 1.2:** The system shall validate PSD integrity (must contain >0 layers, valid format structure).
-*   **FR 1.3:** The system shall calculate `ComplexityMetricsVO` for each layer based on pixel density, bounds area, child count, and mask entropy.
-*   **FR 1.4:** The system shall classify each layer into a `LayerCategory` utilizing layer name heuristics, z-index positioning, and structural properties.
+*   **FR 1.3:** The system shall calculate Complexity Metrics for each layer based on pixel density, bounds area, child count, and mask entropy.
+*   **FR 1.4:** The system shall classify each layer into a Layer Category utilizing layer name heuristics, z-index positioning, and structural properties.
 
 ### 5.2 Narrative Intelligence
-*   **FR 2.1:** The system shall detect the `NarrativeArc` by mapping layer order (e.g., Sketch/Background → Buildup, High-complexity Subject → Climax, Detail layers → Resolution).
-*   **FR 2.2:** The system shall determine the `AlgorithmicTemperamentVO` based on the average complexity score and total layer count.
-*   **FR 2.3:** The system shall calculate `EmotionalBeatVO` pacing intensity mapped across the total timeline duration.
-*   **FR 2.4:** The system shall identify `focus_points` (spatial bounds) by clustering layers with high complexity scores to inform camera movement.
+*   **FR 2.1:** The system shall detect the Narrative Arc by mapping layer order (e.g., Sketch/Background → Buildup, High-complexity Subject → Climax, Detail layers → Resolution).
+*   **FR 2.2:** The system shall determine the Algorithmic Temperament based on the average complexity score and total layer count.
+*   **FR 2.3:** The system shall calculate Emotional Beat pacing intensity mapped across the total timeline duration.
+*   **FR 2.4:** The system shall identify focus points (spatial bounds) by clustering layers with high complexity scores to inform camera movement.
 
 ### 5.3 Timeline Generation
 *   **FR 3.1:** The system shall calculate duration per layer using the formula: *base_duration = complexity_score × temperament_speed_multiplier*.
-*   **FR 3.2:** The system shall assign a `RevealStyle` to each layer based on its `LayerCategory` (e.g., Sketch → BRUSH, Text → FADE).
-*   **FR 3.3:** The system shall generate a `CameraPlanVO` containing keyframes for position and zoom, derived directly from the narrative `focus_points`.
-*   **FR 3.4:** The system shall sequence all `TimelineActionVO` instances chronologically, allowing calculated overlaps for parallel layer reveals.
+*   **FR 3.2:** The system shall assign a Reveal Style to each layer based on its Layer Category (e.g., Sketch → BRUSH, Text → FADE).
+*   **FR 3.3:** The system shall generate a Camera Plan containing keyframes for position and zoom, derived directly from the narrative focus points.
+*   **FR 3.4:** The system shall sequence all Timeline Actions chronologically, allowing calculated overlaps for parallel layer reveals.
 
 ### 5.4 Agentic Behaviors
-*   **FR 4.1 (Self-Validation):** The orchestrator must verify that the generated `TimelineVO` contains no invalid temporal overlaps or negative durations before releasing the output.
-*   **FR 4.2 (Error Recovery):** If the Narrative Resolver fails to identify a clear pattern, the agent shall intercept the failure, fallback to the `DELIBERATE` temperament, and apply a simple sequential layer ordering.
+*   **FR 4.1 (Self-Validation):** The orchestrator must verify that the generated Timeline contains no invalid temporal overlaps or negative durations before releasing the output.
+*   **FR 4.2 (Error Recovery):** If the Narrative Resolver fails to identify a clear pattern, the agent shall intercept the failure, fallback to the DELIBERATE temperament, and apply a simple sequential layer ordering.
 
 ---
 
