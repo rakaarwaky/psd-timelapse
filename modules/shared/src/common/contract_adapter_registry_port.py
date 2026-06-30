@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Optional
 
-from .contract_ports import (
+from .contract_adapter_ports_protocol import (
     ImageLibraryPort,
     ArrayMathPort,
     PsdReaderPort,

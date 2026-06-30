@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 # Cross-domain imports
 from ..common.taxonomy_base_event import BaseDomainEvent
-from .taxonomy_scripting_temperament import VariationMode
+from .taxonomy_scripting_temperament_vo import VariationMode
 from ..common.taxonomy_common_types import Timestamp, LayerId
 
 
