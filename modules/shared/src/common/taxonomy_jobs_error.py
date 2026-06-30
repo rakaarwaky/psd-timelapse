@@ -6,7 +6,14 @@ from dataclasses import dataclass, field
 
 # Cross-domain imports
 from .taxonomy_common_vo import Uuid
-from .taxonomy_base_error import BaseDomainError, RecoverableError, FatalError
+from .taxonomy_base_event import (
+    ErrorCategory,
+    ErrorContext,
+    ErrorMessage,
+    JobId,
+    ReasonValue,
+)
+from .taxonomy_base_error import RecoverableError, FatalError
 
 
 # ── Job Error Category ──

@@ -11,13 +11,26 @@ from .taxonomy_camera_vo import WorldCoordinate, PixelDimension
 from .taxonomy_common_vo import (
     Uuid,
     Timestamp,
-    LayerId,
     PersistentIdentity,
     DotsPerInch,
 )
 from .taxonomy_base_entity import BaseEntity
 from .taxonomy_document_entity import DocumentEntity
 from .taxonomy_layer_entity import VisualLayer
+
+
+class SceneEntity:
+    """Placeholder scene aggregate for world composition."""
+
+    root_layers: list = []
+    _layer_map: dict = {}
+
+
+class TimelineEntity:
+    """Placeholder timeline aggregate for action sequencing."""
+
+    def get_actions(self): ...
+    def remove_actions_for_layer(self, layer_id: str) -> None: ...
 
 
 @dataclass
