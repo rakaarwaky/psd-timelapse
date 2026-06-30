@@ -41,25 +41,39 @@ The Scripting module acts as the "planning brain" of the PSD Timelapse pipeline.
 
 ## 3. Domain Model (Taxonomy First)
 
-*All data types are defined in the taxonomy space. To comply with AES402, no primitive types (e.g., raw strings, integers) are permitted in Contract interface signatures; they must be wrapped in Value Objects.*
+*All data types are defined in the taxonomy space. To comply with AES402, no primitive types are permitted in Contract interface signatures; they must be wrapped in Value Objects.*
 
-### 3.1 Core Data Structures
+### 3.1 Shared Data Structures (Cross-Module)
 
-**Layer Representation:**
+*These structures are used by multiple modules (animator, compositor, rendering). Define in `modules/shared/`.*
+
+**Layer:**
 - Attributes: `id`, `name`, `bounds`, `opacity`, `visibility`, `z_index`
-- Purpose: Pure representation of a single PSD layer
+- Used by: animator (motion), compositor (blending), scripting (analysis)
 
-**Bounds/Spatial:**
+**Bounds:**
 - Attributes: `x`, `y`, `width`, `height`
-- Purpose: Spatial coordinates and dimensions
+- Used by: animator (positioning), compositor (framing), system (coordinates)
 
 **Document:**
 - Attributes: `canvas_width`, `canvas_height`, `layers`
-- Purpose: Pure representation of the entire PSD file
+- Used by: all modules (input context)
+
+**Timeline Action:**
+- Attributes: `layer_id`, `start_time`, `duration`, `reveal_style`
+- Used by: animator (execution), compositor (sequencing)
+
+**Timeline:**
+- Attributes: `total_duration`, `fps`, `actions`
+- Used by: animator (pacing), rendering (frame count)
+
+### 3.2 Feature-Specific Structures (Scripting Only)
+
+*These structures are internal to scripting module. Define in `modules/scripting/src/`.*
 
 **Complexity Metrics:**
 - Attributes: `pixel_count`, `bound_area`, `child_count`, `mask_entropy`
-- Purpose: Raw metrics determining how complex a layer is
+- Purpose: Raw metrics for layer complexity calculation
 
 **Complexity Score:**
 - Attributes: `value`, `metrics`
@@ -67,47 +81,39 @@ The Scripting module acts as the "planning brain" of the PSD Timelapse pipeline.
 
 **Classified Layer:**
 - Attributes: `layer`, `category`, `complexity`
-- Purpose: A layer that has been analyzed and tagged
-
-### 3.2 Narrative & Temperament (Key Differentiators)
+- Purpose: Layer with analysis results attached
 
 **Design Narrative:**
 - Attributes: `arc`, `temperament`, `focus_points`, `beats`
-- Purpose: The overarching story structure of the design
+- Purpose: Story structure of the design
 
 **Algorithmic Temperament:**
 - Attributes: `speed_multiplier`, `variance_tolerance`
-- Purpose: Profile dictating human-like timing variations
+- Purpose: Human-like timing variations
 
 **Emotional Beat:**
 - Attributes: `timing_offset`, `intensity`
-- Purpose: Pacing spikes mapped to the narrative arc
+- Purpose: Pacing spikes in narrative
 
 **Camera Keyframe:**
 - Attributes: `position`, `zoom`, `easing`, `time`
-- Purpose: A specific point in the camera's motion path
+- Purpose: Single point in camera motion
 
 **Camera Plan:**
 - Attributes: `keyframes`, `transition_type`
-- Purpose: The complete camera movement strategy
+- Purpose: Complete camera strategy
 
-### 3.3 Timeline Output
-
-**Timeline Action:**
-- Attributes: `layer_id`, `start_time`, `duration`, `reveal_style`
-- Purpose: Instructions for revealing a single layer
-
-**Timeline:**
-- Attributes: `total_duration`, `fps`, `actions`, `camera_plan`, `narrative`
-- Purpose: **The final output** of the Scripting module
-
-### 3.4 Constants & Enumerations
+### 3.3 Constants & Enumerations
 *Strictly literal values only (AES401).*
+
+**Shared (cross-module):**
+*   **Reveal Style:** `BRUSH`, `DRAG`, `FADE`, `INSTANT`
+*   **Defaults:** `DEFAULT_FPS`, `MIN_LAYER_DURATION`, `MAX_LAYER_DURATION`
+
+**Feature-specific (scripting only):**
 *   **Layer Category:** `BACKGROUND`, `SUBJECT`, `OVERLAY`, `TEXT`, `SKETCH`, `ADJUSTMENT`
 *   **Narrative Arc:** `BUILDUP`, `CLIMAX`, `RESOLUTION`, `DENOUEMENT`
 *   **Temperament Profile:** `CAUTIOUS`, `DELIBERATE`, `CONFIDENT`, `RAPID`
-*   **Reveal Style:** `BRUSH`, `DRAG`, `FADE`, `INSTANT`
-*   **Defaults:** `DEFAULT_FPS`, `MIN_LAYER_DURATION`, `MAX_LAYER_DURATION`
 
 ---
 
