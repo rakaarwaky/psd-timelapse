@@ -19,6 +19,7 @@ from src.core._02_capabilities._02_animator.animator_protocol import (
     SemanticZoomIntent,
 )
 
+
 def resolve_zoom_intent(raw: str) -> SemanticZoomIntent:
     """
     Normalisasi string input ke SemanticZoomIntent enum.
@@ -34,6 +35,7 @@ def resolve_zoom_intent(raw: str) -> SemanticZoomIntent:
             # Fallback ke member pertama
             return next(iter(SemanticZoomIntent))
 
+
 def get_zoom_level(intent: SemanticZoomIntent) -> float:
     """
     Map SemanticZoomIntent ke zoom level numeric.
@@ -47,5 +49,6 @@ def get_zoom_level(intent: SemanticZoomIntent) -> float:
         else:
             zoom_map[member] = 1.0
     return zoom_map.get(intent, 1.0)
+
 
 __all__ = ["resolve_zoom_intent", "get_zoom_level"]

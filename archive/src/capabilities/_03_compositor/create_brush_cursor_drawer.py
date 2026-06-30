@@ -10,12 +10,15 @@ Masalah:
 Solusi:
     Factory that creates a cursor drawer function with pre-baked brush size, color, and shape
 """
+
 from __future__ import annotations
 
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
-from src.core._02_capabilities._03_compositor._06_cursor.draw_brush_cursor import draw_brush_cursor
+from src.core._02_capabilities._03_compositor._06_cursor.draw_brush_cursor import (
+    draw_brush_cursor,
+)
 
 if TYPE_CHECKING:
     from src.core._02_capabilities._03_compositor.compositor_protocol import (

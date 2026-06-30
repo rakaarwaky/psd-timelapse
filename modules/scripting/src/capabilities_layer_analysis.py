@@ -46,7 +46,9 @@ def get_orientation(layer: LayerEntity) -> Orientation:
 # --- Path Direction ---
 
 
-def get_path_direction(orientation: Orientation, action_type: ActionType) -> PathDirection:
+def get_path_direction(
+    orientation: Orientation, action_type: ActionType
+) -> PathDirection:
     """
     Determine path direction based on layer orientation and animation type.
 

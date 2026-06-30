@@ -14,6 +14,7 @@ Solusi:
 from tests._00_foundation.domain_imports import SceneEntity, WorldEntity
 from tests._00_foundation.mock_layer_factory import MockGrid
 
+
 def create_layers() -> list[MockGrid]:
     """Create the specific layers for the drag test."""
     return [
@@ -21,6 +22,7 @@ def create_layers() -> list[MockGrid]:
         MockGrid("YellowBox", (255, 255, 100, 255), 450, 100, 200, 200, 1),
         MockGrid("MagentaBox", (255, 100, 255, 255), 450, 350, 200, 150, 2),
     ]
+
 
 def create_world(
     layers: list[MockGrid], width: int = 800, height: int = 600

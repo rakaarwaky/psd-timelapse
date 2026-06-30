@@ -19,6 +19,7 @@ from src.core._02_capabilities._05_system.system_protocol import (
     AssetEntity,
 )
 
+
 def asset_to_summary(asset: AssetEntity) -> dict:
     """
     Konversi AssetEntity ke summary dict ringkas untuk reporting.
@@ -30,8 +31,10 @@ def asset_to_summary(asset: AssetEntity) -> dict:
         "is_loaded": asset.is_loaded,
     }
 
+
 def is_asset_ready(asset: AssetEntity) -> bool:
     """Cek apakah asset sudah terkonversi dan siap dipakai."""
     return asset.is_loaded and asset.exists
+
 
 __all__ = ["asset_to_summary", "is_asset_ready"]

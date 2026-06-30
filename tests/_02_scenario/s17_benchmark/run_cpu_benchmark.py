@@ -22,6 +22,7 @@ from tests._00_foundation.domain_imports import (
 
 from .progress_callback import progress_callback
 
+
 def run_cpu_benchmark(engine: DirectorEngine, config: RenderConfig) -> float:
     """Run CPU benchmark and return elapsed time in seconds."""
     print("\n=== CPU Benchmark (run_optimized) ===")

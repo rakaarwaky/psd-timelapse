@@ -27,7 +27,7 @@ from ..scripting_protocol import (
 )
 
 
-def classify_layer(layer: "LayerEntity") -> "ClassificationResult":
+def classify_layer(layer: "VisualLayer") -> "ClassificationResult":
     """
     Intelligent layer classification based on image heuristics.
 
@@ -37,64 +37,41 @@ def classify_layer(layer: "LayerEntity") -> "ClassificationResult":
     3. LOGO/ELEMENT: centered, square-ish → Drag from direction
 
     Args:
-        layer: LayerEntity to classify
+        layer: VisualLayer to classify
 
     Returns:
         ClassificationResult with animation type and reason
     """
-
-    category = LayerClassification.calculate_guess_from_name(layer.name)
-
-    # Check manual override from layer name
-    if layer.action_hint.value == "[D]":
-        return ClassificationResult(
-            category=category,
-            reveal_style=ActionType.DRAG,
-            reason="Manual [D] override",
-            direction="top",
-        )
-    if layer.action_hint.value == "[B]":
-        return ClassificationResult(
-            category=category,
-            reveal_style=ActionType.BRUSH,
-            reason="Manual [B] override",
-        )
-
-    # Rule 1: Background detection (bottom layer + large coverage)
     canvas_area = VIDEO_WIDTH * VIDEO_HEIGHT
-    # Use layer bounds for area as LayerEntity has no .area property
     layer_area = layer.bounds.width * layer.bounds.height
     layer_coverage = layer_area / canvas_area if canvas_area > 0 else 0
 
-    if layer.z_index.value == 0 and layer_coverage > BACKGROUND_COVERAGE_THRESHOLD:
+    if layer.z_layer.value == 0 and layer_coverage > BACKGROUND_COVERAGE_THRESHOLD:
         return ClassificationResult(
-            category=LayerClassification.BACKGROUND,
+            category="BACKGROUND",
             reveal_style=ActionType.NONE,
             reason="Background layer (z=0, >80% coverage)",
         )
 
-    # Rule 2: Texture detection (elongated aspect ratio)
     if layer.bounds.width > 0 and layer.bounds.height > 0:
         aspect_ratio = layer.bounds.width / layer.bounds.height
 
         if aspect_ratio > HORIZONTAL_ASPECT_RATIO_THRESHOLD:
             return ClassificationResult(
-                category=category,
+                category=layer.name.display_name,
                 reveal_style=ActionType.BRUSH,
                 reason=f"Horizontal texture (aspect {aspect_ratio:.1f}:1)",
             )
         if aspect_ratio < VERTICAL_ASPECT_RATIO_THRESHOLD:
             return ClassificationResult(
-                category=category,
+                category=layer.name.display_name,
                 reveal_style=ActionType.BRUSH,
                 reason=f"Vertical texture (aspect 1:{1 / aspect_ratio:.1f})",
             )
 
-    # Rule 3: Default to drag animation with direction based on position
-    direction = "top"  # Placeholder, better computed in planning phase
     return ClassificationResult(
-        category=category,
+        category=layer.name.display_name,
         reveal_style=ActionType.DRAG,
         reason="Standard element",
-        direction=direction,
+        direction="top",
     )

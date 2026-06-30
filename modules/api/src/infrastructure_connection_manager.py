@@ -10,14 +10,16 @@ Masalah:
 Solusi:
     Mengimplementasikan bagian spesifik dari proses startup atau operasional aplikasi.
 """
+
 from __future__ import annotations
 from datetime import datetime
 from typing import Dict, List
 from fastapi import WebSocket
 
+
 class ConnectionManager:
     """Manages WebSocket connections for both developer logs and client status updates."""
-    
+
     def __init__(self) -> None:
         self.dev_connections: Dict[str, List[WebSocket]] = {}
         self.client_connections: Dict[str, List[WebSocket]] = {}
@@ -54,10 +56,13 @@ class ConnectionManager:
             if not self.client_connections[process_id]:
                 del self.client_connections[process_id]
 
-    async def broadcast_status_to_clients(self, process_id: str, status_data: dict) -> None:
+    async def broadcast_status_to_clients(
+        self, process_id: str, status_data: dict
+    ) -> None:
         """Broadcast JSON status update to connected clients."""
         if process_id in self.client_connections:
             for connection in self.client_connections[process_id]:
                 await connection.send_json(status_data)
+
 
 manager = ConnectionManager()

@@ -15,20 +15,26 @@ from typing import Protocol, runtime_checkable, Any, List, Dict
 from abc import abstractmethod
 from dataclasses import dataclass, field
 
-from src.core._01_taxonomy._01_value_objects._00_primitives.result_value import ResultBox
+from src.core._01_taxonomy._01_value_objects._00_primitives.result_value import (
+    ResultBox,
+)
 from src.core._01_taxonomy._01_value_objects._05_psd.psd_validation_result import (
     ValidationIssue,
 )
 
+
 @dataclass(frozen=True)
 class AssetValidationResult:
     """Result of an asset validation operation."""
+
     is_valid: bool
     issues: List[ValidationIssue] = field(default_factory=list)
+
 
 @dataclass(frozen=True)
 class AssetMetadata:
     """Metadata for a media asset."""
+
     asset_id: str
     asset_type: str
     file_path: str
@@ -37,12 +43,15 @@ class AssetMetadata:
     modified_at: Any
     checksum: str = ""
 
+
 @dataclass(frozen=True)
 class AssetContext:
     """Operational context for an asset."""
+
     metadata: AssetMetadata
     structure: Dict[str, Any]
     dependencies: List[str] = field(default_factory=list)
+
 
 @runtime_checkable
 class AssetManager(Protocol):

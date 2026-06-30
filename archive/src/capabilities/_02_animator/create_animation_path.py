@@ -10,13 +10,16 @@ Masalah:
 Solusi:
     Creates complete path by combining Bézier spatial curve with easing function, outputs sampled positions
 """
+
 from typing import Any
 
 from src.core._02_capabilities._02_animator.animator_protocol import (
     AnimationPath,
     Vector2,
 )
-from src.core._02_capabilities._02_animator._02_motion.generate_drag_path import generate_drag_path
+from src.core._02_capabilities._02_animator._02_motion.generate_drag_path import (
+    generate_drag_path,
+)
 
 
 def create_animation_path(  # type: ignore[no-untyped-def]

@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Menyediakan titik tunggal (bridge) untuk semua tipe data, port, dan entity yang dibutuhkan oleh implementasi adapter di bawah folder _03_external.
 """
+
 # Ports
 from src.core._01_taxonomy._01_value_objects._00_primitives.identifiers import (
     LayerId,

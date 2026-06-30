@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     GpuBackendAdapter memindahkan data gambar ke memory GPU dan melakukan operasi manipulasi (resize, blend) secara paralel menggunakan CuPy.
 """
+
 from typing import Any
 import numpy as np
 import importlib.util
@@ -17,6 +18,7 @@ import importlib.util
 try:
     import cupy as cp
     import cupyx.scipy.ndimage
+
     HAS_GPU_BACKEND = True
 except ImportError:
     HAS_GPU_BACKEND = False
@@ -30,6 +32,7 @@ from src.infrastructure._03_external.external_protocol import (
     CompositingBackend,
     CompositorPort,
 )
+
 
 class GpuBackendAdapter(CompositingBackend):
     """
@@ -67,9 +70,11 @@ class GpuBackendAdapter(CompositingBackend):
     def is_rgba(self, image: Any) -> bool:
         return bool(image.shape[2] == self.RGBA_CHANNELS)
 
-    def create_blank(self, width: int, height: int, color: tuple[int, int, int, int] = (0, 0, 0, 0)) -> Any:
+    def create_blank(
+        self, width: int, height: int, color: tuple[int, int, int, int] = (0, 0, 0, 0)
+    ) -> Any:
         # normalized color (0.0 to 1.0)
-        norm_color = cp.array([c/255.0 for c in color], dtype=cp.float32)
+        norm_color = cp.array([c / 255.0 for c in color], dtype=cp.float32)
         # Create H, W, 4 array filled with color
         return cp.full((height, width, 4), norm_color, dtype=cp.float32)
 

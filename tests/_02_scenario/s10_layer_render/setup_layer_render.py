@@ -16,6 +16,7 @@ import shutil
 
 from tests._00_foundation.helper_test_output import get_output_dir
 
+
 def setup_layer_render_env(test_instance):
     """Initialize test output environment."""
     test_instance.output_dir = get_output_dir(test_instance)

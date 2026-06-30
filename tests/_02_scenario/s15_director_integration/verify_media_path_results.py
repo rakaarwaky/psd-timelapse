@@ -11,6 +11,7 @@ Solusi:
     Verifikasi multi-layer: file existence, MIME type, image dimensions, dan frame count sesuai spec.
 """
 
+
 def verify_media_path_integration(test_case, director, strategy_mock):
     """Verify media path integration logic."""
     # 1. Verify media path creation

@@ -10,6 +10,7 @@ Problem:
 Solution:
     WorkerService manages RQ worker lifecycle within the application environment.
 """
+
 from typing import List, Optional
 
 from redis import Redis

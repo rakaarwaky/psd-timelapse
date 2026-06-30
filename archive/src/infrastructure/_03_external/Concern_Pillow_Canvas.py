@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     CanvasRenderer yang menghitung rect kanvas dan melakukan scaling konten secara otomatis agar pas di viewport.
 """
+
 from PIL import Image, ImageDraw
 
 from .Concern_Pillow_Base import BaseRenderer

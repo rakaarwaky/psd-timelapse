@@ -1,4 +1,3 @@
-
 # ============================================================
 # SECTION: contract_animate_brush_protocol
 # ============================================================
@@ -42,7 +41,6 @@ def animate_brush(*args: Any, **kwargs: Any) -> list[TimelineAction]:
 _assert_animate_brush: AnimateBrushProtocol = animate_brush
 
 
-
 # ============================================================
 # SECTION: contract_animate_drag_protocol
 # ============================================================
@@ -84,7 +82,6 @@ def animate_drag(*args: Any, **kwargs: Any) -> list[TimelineAction]:
 
 
 _assert_animate_drag: AnimateDragProtocol = animate_drag
-
 
 
 # ============================================================
@@ -137,4 +134,3 @@ def generate_drag_path(
 
 
 _assert_generate_drag_path: GenerateDragPathProtocol = generate_drag_path
-

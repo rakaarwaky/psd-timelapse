@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     AdapterMoviePy yang mengumpulkan frame dalam memori dan menggunakan ImageSequenceClip untuk ekspor video akhir.
 """
+
 from __future__ import annotations
 
 import os

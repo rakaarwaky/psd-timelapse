@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Implementasi PillowCompositionAdapter yang mengelola iterasi layer, pembuatan mask, dan penempelan (paste) gambar berdasarkan state layer.
 """
+
 from typing import Any
 
 from PIL import Image

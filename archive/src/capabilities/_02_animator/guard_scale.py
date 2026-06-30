@@ -23,6 +23,7 @@ from src.core._02_capabilities._02_animator.animator_protocol import (
 _MIN_SCALE = 0.01
 _MAX_SCALE = 100.0
 
+
 def guard_scale(scale: Scale2D) -> Scale2D:
     """
     Clamp Scale2D ke range aman [0.01, 100.0] per axis.
@@ -30,6 +31,7 @@ def guard_scale(scale: Scale2D) -> Scale2D:
     clamped_x = max(_MIN_SCALE, min(_MAX_SCALE, scale.x))
     clamped_y = max(_MIN_SCALE, min(_MAX_SCALE, scale.y))
     return Scale2D(x=clamped_x, y=clamped_y)
+
 
 def ensure_uniform(scale: Scale2D) -> Scale2D:
     """
@@ -41,8 +43,10 @@ def ensure_uniform(scale: Scale2D) -> Scale2D:
     avg = (scale.x + scale.y) / 2
     return Scale2D.uniform(avg)
 
+
 def is_safe_scale(scale: Scale2D) -> bool:
     """Cek apakah scale berada dalam range aman."""
     return _MIN_SCALE <= scale.x <= _MAX_SCALE and _MIN_SCALE <= scale.y <= _MAX_SCALE
+
 
 __all__ = ["guard_scale", "ensure_uniform", "is_safe_scale"]

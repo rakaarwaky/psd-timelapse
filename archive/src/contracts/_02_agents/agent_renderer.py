@@ -14,8 +14,12 @@ Solusi:
 from typing import Protocol, runtime_checkable
 from abc import abstractmethod
 
-from src.core._01_taxonomy._01_value_objects._00_primitives.result_value import ResultBox
-from src.core._01_taxonomy._01_value_objects._02_visual.resolution_value import Resolution
+from src.core._01_taxonomy._01_value_objects._00_primitives.result_value import (
+    ResultBox,
+)
+from src.core._01_taxonomy._01_value_objects._02_visual.resolution_value import (
+    Resolution,
+)
 
 
 @runtime_checkable

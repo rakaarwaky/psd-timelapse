@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Eksport PersistenceOrchestrator.
 """
+
 from .Persistence_Orchestrator import PersistenceOrchestrator
 
-__all__ = ['PersistenceOrchestrator']
+__all__ = ["PersistenceOrchestrator"]

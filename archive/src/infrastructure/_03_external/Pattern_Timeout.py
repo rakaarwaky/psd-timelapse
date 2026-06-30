@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Menyediakan decorator dan context manager 'timeout' yang memicu asyncio.TimeoutError jika durasi eksekusi melebihi batas.
 """
+
 import asyncio
 from functools import wraps
 from typing import Any, Callable

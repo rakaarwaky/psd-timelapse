@@ -13,6 +13,7 @@ Solusi:
 
 from typing import Any
 
+
 def create_mock_timeline() -> Any:
     """Create a mock TimelineEntity."""
     try:
@@ -23,6 +24,7 @@ def create_mock_timeline() -> Any:
         return TimelineEntity(duration=10.0)
     except ImportError:
         return None
+
 
 def create_mock_actions(count: int = 3) -> list[Any]:
     """Create basic actions."""

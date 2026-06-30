@@ -1,4 +1,3 @@
-
 # ============================================================
 # SECTION: capabilities_position_calculator
 # ============================================================
@@ -10,7 +9,9 @@ from src.core._02_capabilities._02_animator.animator_protocol import (
 )
 
 
-def calculate_start_end_positions(layer_bounds: Rect, brush_size: float) -> tuple[Vector2, Vector2]:
+def calculate_start_end_positions(
+    layer_bounds: Rect, brush_size: float
+) -> tuple[Vector2, Vector2]:
     """
     Calculate start and end positions for the brush path.
 
@@ -59,7 +60,6 @@ def calculate_start_end_positions(layer_bounds: Rect, brush_size: float) -> tupl
     return start, end
 
 
-
 # ============================================================
 # SECTION: capabilities_direction_resolver
 # ============================================================
@@ -70,6 +70,7 @@ from __future__ import annotations
 from src.core._02_capabilities._02_animator.animator_protocol import (
     LayoutDirection,
 )
+
 
 def resolve_direction(raw: str) -> LayoutDirection:
     """
@@ -85,12 +86,14 @@ def resolve_direction(raw: str) -> LayoutDirection:
         except KeyError:
             return LayoutDirection.HORIZONTAL
 
+
 def is_primary_axis(direction: LayoutDirection) -> bool:
     """
     Cek apakah direction berada di primary axis (horizontal/vertical).
     Diagonal dianggap bukan primary.
     """
     return direction.is_horizontal or direction.is_vertical
+
 
 def get_motion_vector(direction: LayoutDirection) -> tuple[float, float]:
     """
@@ -104,8 +107,8 @@ def get_motion_vector(direction: LayoutDirection) -> tuple[float, float]:
     }
     return vectors.get(direction, (1.0, 0.0))
 
-__all__ = ["resolve_direction", "is_primary_axis", "get_motion_vector"]
 
+__all__ = ["resolve_direction", "is_primary_axis", "get_motion_vector"]
 
 
 # ============================================================
@@ -118,6 +121,7 @@ from __future__ import annotations
 from src.core._02_capabilities._02_animator.animator_protocol import (
     AnchorPoint,
 )
+
 
 def resolve_anchor_to_pixels(
     anchor: AnchorPoint,
@@ -134,20 +138,22 @@ def resolve_anchor_to_pixels(
     nx, ny = anchor.coordinates
     return (nx * layer_width, ny * layer_height)
 
+
 def flip_anchor_horizontal(anchor: AnchorPoint) -> AnchorPoint:
     """Flip anchor secara horizontal untuk mirror animation."""
     return anchor.flip_horizontal()
 
+
 def flip_anchor_vertical(anchor: AnchorPoint) -> AnchorPoint:
     """Flip anchor secara vertikal untuk flip animation."""
     return anchor.flip_vertical()
+
 
 __all__ = [
     "resolve_anchor_to_pixels",
     "flip_anchor_horizontal",
     "flip_anchor_vertical",
 ]
-
 
 
 # ============================================================
@@ -191,7 +197,6 @@ __all__ = [
     "should_force_brush",
     "has_hint",
 ]
-
 
 
 # ============================================================
@@ -250,4 +255,3 @@ def describe_jitter() -> str:
 
 
 __all__ = ["apply_micro_jitter", "describe_jitter"]
-

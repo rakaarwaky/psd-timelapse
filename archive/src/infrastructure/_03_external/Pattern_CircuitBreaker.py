@@ -10,13 +10,18 @@ Problem:
 Solution:
     Pattern_CircuitBreaker monitors execution failures and opens the circuit (OPEN) if threshold is reached, then tries again (HALF-OPEN) after a certain time interval.
 """
+
 import asyncio
 import time
 from enum import Enum
 from functools import wraps
 from typing import Any, Callable, Optional, Tuple, Type
 
-from src.infrastructure._01_platform._02_observability.Logger_Structured import logger, LogEvent
+from src.infrastructure._01_platform._02_observability.Logger_Structured import (
+    logger,
+    LogEvent,
+)
+
 
 class CircuitState(Enum):
     CLOSED = "CLOSED"  # Normal operation
@@ -26,6 +31,7 @@ class CircuitState(Enum):
 
 class CircuitBreakerError(Exception):
     """Exception raised when circuit breaker is open."""
+
     pass
 
 
@@ -55,7 +61,10 @@ class CircuitBreaker:
             if self.state == CircuitState.OPEN:
                 if self._should_try_recovery():
                     self.state = CircuitState.HALF_OPEN
-                    logger.warn("🔌 Circuit breaker moving to HALF_OPEN state", extra={"event": LogEvent.SYSTEM_WARNING})
+                    logger.warn(
+                        "🔌 Circuit breaker moving to HALF_OPEN state",
+                        extra={"event": LogEvent.SYSTEM_WARNING},
+                    )
                 else:
                     raise CircuitBreakerError("Circuit breaker is OPEN")
 
@@ -65,7 +74,10 @@ class CircuitBreaker:
             return result
         except self.expected_exceptions as e:
             await self._on_failure()
-            logger.error(f"🔌 Circuit breaker caught exception: {e}", extra={"event": LogEvent.SYSTEM_ERROR})
+            logger.error(
+                f"🔌 Circuit breaker caught exception: {e}",
+                extra={"event": LogEvent.SYSTEM_ERROR},
+            )
             raise CircuitBreakerError(f"Circuit breaker caught exception: {e}") from e
 
     def _should_try_recovery(self) -> bool:
@@ -82,7 +94,10 @@ class CircuitBreaker:
                 self.success_count += 1
                 if self.success_count >= self.success_threshold:
                     self._reset()
-                    logger.info("🔌 Circuit breaker reset to CLOSED state", extra={"event": LogEvent.SYSTEM_INFO})
+                    logger.info(
+                        "🔌 Circuit breaker reset to CLOSED state",
+                        extra={"event": LogEvent.SYSTEM_INFO},
+                    )
             else:
                 self.failure_count = 0
 
@@ -95,12 +110,15 @@ class CircuitBreaker:
             if self.state == CircuitState.HALF_OPEN:
                 self.state = CircuitState.OPEN
                 self.success_count = 0
-                logger.warn("🔌 Service still failing, circuit breaker back to OPEN", extra={"event": LogEvent.SYSTEM_WARNING})
+                logger.warn(
+                    "🔌 Service still failing, circuit breaker back to OPEN",
+                    extra={"event": LogEvent.SYSTEM_WARNING},
+                )
             elif self.failure_count >= self.failure_threshold:
                 self.state = CircuitState.OPEN
                 logger.error(
                     f"🔌 Circuit breaker TRIGGERED: {self.failure_count} failures",
-                    extra={"event": LogEvent.SYSTEM_ERROR}
+                    extra={"event": LogEvent.SYSTEM_ERROR},
                 )
 
     def _reset(self):

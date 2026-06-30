@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Adapter_StdLogger membungkus pemanggilan logger.log, info, warn, dan error ke handler standar.
 """
+
 import logging
 from typing import Any
 

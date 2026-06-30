@@ -2,11 +2,20 @@
 Null Object Pattern implementation for NotificationPort.
 Used when no actual notification service is required or configured.
 """
+
 from typing import Optional
-from src.core._01_taxonomy._05_contracts._01_ports.system.notification_port import NotificationPort, EventName, EventPayload, EventCallback
+from src.core._01_taxonomy._05_contracts._01_ports.system.notification_port import (
+    NotificationPort,
+    EventName,
+    EventPayload,
+    EventCallback,
+)
+
 
 class NullNotifier(NotificationPort):
-    def calculate_publish(self, event: EventName, data: Optional[EventPayload] = None) -> None:
+    def calculate_publish(
+        self, event: EventName, data: Optional[EventPayload] = None
+    ) -> None:
         pass
 
     def publish(self, event: EventName, data: Optional[EventPayload] = None) -> None:

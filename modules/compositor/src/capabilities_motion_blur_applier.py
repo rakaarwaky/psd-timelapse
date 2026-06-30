@@ -20,9 +20,7 @@ from src.core._02_capabilities._03_compositor.compositor_protocol import (
 
 
 def apply_motion_blur(
-    img: Any, 
-    velocity: Vector2,
-    image_processor: ImageProcessingPort
+    img: Any, velocity: Vector2, image_processor: ImageProcessingPort
 ) -> tuple[Any, tuple[int, int]]:
     """Apply motion blur via image_processor port."""
     return image_processor.apply_motion_blur(img, velocity)

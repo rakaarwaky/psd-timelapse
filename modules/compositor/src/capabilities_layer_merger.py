@@ -47,6 +47,8 @@ def merge_layer_images(
         # but here we just do the work.
 
         if image_processor:
-            current_frame = image_processor.paste_image(current_frame, layer_image, (0, 0), use_alpha=True)
+            current_frame = image_processor.paste_image(
+                current_frame, layer_image, (0, 0), use_alpha=True
+            )
 
     return current_frame

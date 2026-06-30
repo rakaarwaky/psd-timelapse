@@ -13,6 +13,7 @@ Solusi:
 
 from tests._00_foundation.domain_imports import ActionType, Vector2
 
+
 def update_animations_for_frame(timeline, anim_controller, current_time: float):
     """Update animation states for the current frame."""
     for action in timeline.actions:
@@ -24,8 +25,10 @@ def update_animations_for_frame(timeline, anim_controller, current_time: float):
             elif current_time > end_time:
                 _apply_action(anim_controller, action, 1.0)
 
+
 # Cache initial positions per layer to avoid re-reading after mutation
 _initial_positions: dict[str, tuple[float, float]] = {}
+
 
 def _apply_action(anim_controller, action, progress: float):
     layer_id = getattr(

@@ -20,6 +20,7 @@ from src.core._02_capabilities._04_rendering.rendering_protocol import (
     TimelineCapability,
 )
 
+
 def resolve_camera_type(raw: str) -> CameraType:
     """
     Normalisasi string ke CameraType enum.
@@ -34,6 +35,7 @@ def resolve_camera_type(raw: str) -> CameraType:
         except KeyError:
             return next(iter(CameraType))
 
+
 def resolve_timeline_capability(raw: str) -> TimelineCapability:
     """
     Normalisasi string ke TimelineCapability enum.
@@ -47,5 +49,6 @@ def resolve_timeline_capability(raw: str) -> TimelineCapability:
             return TimelineCapability[normalized]
         except KeyError:
             return next(iter(TimelineCapability))
+
 
 __all__ = ["resolve_camera_type", "resolve_timeline_capability"]

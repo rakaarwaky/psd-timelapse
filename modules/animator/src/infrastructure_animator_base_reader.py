@@ -19,23 +19,28 @@ from src.core._02_capabilities._02_animator.animator_protocol import (
     AnimatorEntityBase,
 )
 
+
 def get_current_frame(animator: AnimatorEntityBase) -> int:
     """Ambil frame saat ini dari animator entity."""
     return animator.current_frame
+
 
 def get_total_frames(animator: AnimatorEntityBase) -> int:
     """Ambil total frame dari animator entity."""
     return animator.total_frames
 
+
 def is_playing(animator: AnimatorEntityBase) -> bool:
     """Cek apakah animator sedang playing."""
     return animator.is_playing
+
 
 def get_playback_progress(animator: AnimatorEntityBase) -> float:
     """Hitung progress playback (0.0 - 1.0)."""
     if animator.total_frames <= 0:
         return 0.0
     return animator.current_frame / animator.total_frames
+
 
 __all__ = [
     "get_current_frame",

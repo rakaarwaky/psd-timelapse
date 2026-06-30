@@ -14,6 +14,7 @@ Solusi:
 from tests._00_foundation.base_setup import PSD_PATH
 from tests._00_foundation.helper_test_output import get_output_dir
 
+
 def setup_compositing_env(test_case):
     """Initialize environment for compositing tests."""
     if not hasattr(test_case, "output_dir") or not test_case.output_dir:

@@ -10,4 +10,5 @@ Masalah:
 Solusi:
     Mengekspor fungsi dan kelas utama dari sub-modul _02_capabilities.
 """
+
 __all__ = []

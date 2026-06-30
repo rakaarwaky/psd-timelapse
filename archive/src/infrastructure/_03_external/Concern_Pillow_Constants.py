@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Sentralisasi palet warna (PSColors), dimensi layout (VIDEO_WIDTH/HEIGHT), dan manajemen path aset.
 """
+
 import os
 
 try:
@@ -55,9 +56,7 @@ RIGHT_TOOLBAR_WIDTH = 50
 
 # Layers Panel (footer)
 LAYERS_PANEL_HEIGHT = 672  # ~35vh of 1920
-LAYERS_PANEL_WIDTH = (
-    280  # Width of the layers panel (if used as sidebar, but redundant for bottom layout)
-)
+LAYERS_PANEL_WIDTH = 280  # Width of the layers panel (if used as sidebar, but redundant for bottom layout)
 
 # =====================================================
 # ASSET PATHS

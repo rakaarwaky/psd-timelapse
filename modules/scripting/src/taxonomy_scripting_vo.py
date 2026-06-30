@@ -7,18 +7,21 @@ from typing import List
 @dataclass(frozen=True)
 class PsdFilePathVO:
     """Absolute path to a PSD file."""
+
     value: str
 
 
 @dataclass(frozen=True)
 class ScriptingModuleNameVO:
     """Scripting module identifier."""
+
     value: str = "scripting"
 
 
 @dataclass(frozen=True)
 class LayerCountVO:
     """Number of PSD layers."""
+
     value: int
 
     def __post_init__(self):
@@ -29,42 +32,49 @@ class LayerCountVO:
 @dataclass(frozen=True)
 class CanvasWidthVO:
     """Canvas width in pixels."""
+
     value: int = 1920
 
 
 @dataclass(frozen=True)
 class CanvasHeightVO:
     """Canvas height in pixels."""
+
     value: int = 1080
 
 
 @dataclass(frozen=True)
 class SequenceIndexVO:
     """Position index within a sequence plan."""
+
     value: int
 
 
 @dataclass(frozen=True)
 class SegmentIdVO:
     """Unique identifier for a render segment."""
+
     value: str
 
 
 @dataclass(frozen=True)
 class RevealStyleVO:
     """Reveal animation style."""
+
     value: str  # "fade", "brush", "drag", "none"
 
 
 @dataclass(frozen=True)
 class DirectionVO:
     """Spatial direction for drag/reveal animation."""
+
     value: str  # "top", "bottom", "left", "right"
 
 
 @dataclass(frozen=True)
 class CoverageRatioVO:
     """Layer coverage ratio of canvas (0.0-1.0)."""
+
     value: float
 
     def __post_init__(self):
@@ -75,6 +85,7 @@ class CoverageRatioVO:
 @dataclass(frozen=True)
 class AspectRatioVO:
     """Width-to-height aspect ratio."""
+
     value: float
 
     def __post_init__(self):
@@ -85,22 +96,26 @@ class AspectRatioVO:
 @dataclass(frozen=True)
 class LayerNameVO:
     """PSD layer name."""
+
     value: str
 
 
 @dataclass(frozen=True)
 class ClassificationReasonVO:
     """Explanation for a layer classification decision."""
+
     value: str
 
 
 @dataclass(frozen=True)
 class ProjectKeyVO:
     """Project identifier matching pattern [A-Z]{4,8}."""
+
     value: str
 
     def __post_init__(self):
         import re
+
         if not re.match(r"^[A-Z]{4,8}$", self.value):
             raise ValueError(f"ProjectKeyVO must match [A-Z]{{4,8}}, got: {self.value}")
 
@@ -108,6 +123,7 @@ class ProjectKeyVO:
 @dataclass(frozen=True)
 class TimelineConfigVO:
     """Configuration for timeline generation."""
+
     fps: float = 24.0
     sequencing: str = "STAGGERED"  # SEQUENTIAL, PARALLEL, STAGGERED
     max_duration_seconds: float = 60.0
@@ -118,18 +134,21 @@ class TimelineConfigVO:
 @dataclass(frozen=True)
 class NarratorVO:
     """Narrative style descriptor."""
+
     value: str  # "technical", "creative"
 
 
 @dataclass(frozen=True)
 class ManifestPathVO:
     """Output path for a render manifest."""
+
     value: str
 
 
 @dataclass(frozen=True)
 class BackgroundLayerIdsVO:
     """List of background layer identifiers."""
+
     ids: tuple = ()
 
     @classmethod
@@ -140,10 +159,12 @@ class BackgroundLayerIdsVO:
 @dataclass(frozen=True)
 class ReasonVO:
     """Reason for a scripting decision or error."""
+
     value: str
 
 
 @dataclass(frozen=True)
 class ErrorMessageVO:
     """Error message string value object."""
+
     value: str

@@ -18,8 +18,12 @@ from tests._00_foundation.mock_renderer_factory import MockRenderer
 
 
 def create_compositor(
-    world: WorldEntity, layers: list[MockGrid], width: int, height: int, fps: int,
-    cursor_drawer=None
+    world: WorldEntity,
+    layers: list[MockGrid],
+    width: int,
+    height: int,
+    fps: int,
+    cursor_drawer=None,
 ) -> FrameCompositor:
     """Initialize compositor and preload layer cache with optional cursor drawer."""
     viewport = ViewportEntity(output_width=width, output_height=height)
@@ -44,6 +48,7 @@ def create_compositor(
 def create_renderer() -> MockRenderer:
     """Create a mock renderer with cursor asset."""
     import os
+
     asset_dir = os.path.join(os.path.dirname(__file__), "..", "..", "..")
     return MockRenderer(asset_dir=asset_dir)
 
@@ -54,8 +59,10 @@ def create_cursor_drawer(renderer: MockRenderer):
     The compositor calls: draw_drag_cursor_ui_fn(frame, x, y)
     We delegate to MockRenderer.render_cursor which handles the actual asset rendering.
     """
+
     def _draw_cursor(frame, x, y):
         cursor_state = SimpleNamespace()
         cursor_state.position = SimpleNamespace(x=x, y=y)
         return renderer.render_cursor([], cursor_state, frame)
+
     return _draw_cursor

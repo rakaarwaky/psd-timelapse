@@ -22,6 +22,7 @@ from typing import Any, TYPE_CHECKING
 
 OutputValidationError = ValueError
 
+
 def validate_compositor_outputs(
     result: Any,
 ) -> bool:

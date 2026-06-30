@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Sentralisasi operasi matematika alpha composite (Porter-Duff) dan konversi format antar PIL dan Numpy.
 """
+
 from __future__ import annotations
 
 import typing
@@ -41,9 +42,13 @@ def alpha_composite(bg: np.ndarray, fg: np.ndarray) -> np.ndarray:
     """
     # Ensure both are RGBA
     if bg.shape[2] == RGB_CHANNELS:
-        bg = np.concatenate([bg, np.full((*bg.shape[:2], 1), 255, dtype=np.uint8)], axis=2)
+        bg = np.concatenate(
+            [bg, np.full((*bg.shape[:2], 1), 255, dtype=np.uint8)], axis=2
+        )
     if fg.shape[2] == RGB_CHANNELS:
-        fg = np.concatenate([fg, np.full((*fg.shape[:2], 1), 255, dtype=np.uint8)], axis=2)
+        fg = np.concatenate(
+            [fg, np.full((*fg.shape[:2], 1), 255, dtype=np.uint8)], axis=2
+        )
 
     # Resize fg to match bg if needed
     if fg.shape[:2] != bg.shape[:2]:
@@ -56,15 +61,16 @@ def alpha_composite(bg: np.ndarray, fg: np.ndarray) -> np.ndarray:
     bg_alpha = bg[:, :, 3:4].astype(float) / 255.0
 
     out_alpha = fg_alpha + bg_alpha * (1 - fg_alpha)
-    out_rgb = fg[:, :, :3].astype(float) * fg_alpha + bg[:, :, :3].astype(float) * bg_alpha * (
-        1 - fg_alpha
-    )
+    out_rgb = fg[:, :, :3].astype(float) * fg_alpha + bg[:, :, :3].astype(
+        float
+    ) * bg_alpha * (1 - fg_alpha)
 
     # Avoid division by zero
     out_rgb = np.where(out_alpha > 0, out_rgb / out_alpha, 0)
 
     result = np.concatenate(
-        [np.clip(out_rgb, 0, 255).astype(np.uint8), (out_alpha * 255).astype(np.uint8)], axis=2
+        [np.clip(out_rgb, 0, 255).astype(np.uint8), (out_alpha * 255).astype(np.uint8)],
+        axis=2,
     )
 
     # Convert to RGB for video

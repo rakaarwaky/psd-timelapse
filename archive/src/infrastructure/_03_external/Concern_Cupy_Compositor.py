@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Kernel CUDA kustom (blend_overlay) untuk melakukan alpha blending paralel antar CuPy arrays.
 """
+
 import cupy as cp  # type: ignore[import-not-found]
 
 from domain.ports.render.compositor_port import CompositorPort  # type: ignore[import-not-found]
@@ -103,7 +104,17 @@ class CupyCompositor(CompositorPort):  # type: ignore[misc]
         self.blend_kernel(
             grid,
             block,
-            (canvas_arr, overlay_arr, overlay_w, overlay_h, canvas_w, canvas_h, x, y, opacity),
+            (
+                canvas_arr,
+                overlay_arr,
+                overlay_w,
+                overlay_h,
+                canvas_w,
+                canvas_h,
+                x,
+                y,
+                opacity,
+            ),
         )
 
     def is_available(self) -> bool:

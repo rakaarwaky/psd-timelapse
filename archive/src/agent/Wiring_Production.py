@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Menghubungkan port domain ke adapter infrastruktur produksi yang sebenarnya.
 """
+
 from typing import Optional
 
 from src.bootstrap._00_foundation.capability_wiring import CapabilityDependencies

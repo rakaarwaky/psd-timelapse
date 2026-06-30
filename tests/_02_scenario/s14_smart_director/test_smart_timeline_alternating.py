@@ -24,6 +24,7 @@ from tests._00_foundation.domain_imports import (
 MIN_ACTIONS_FOR_ALTERNATION = 2
 ALTERNATION_THRESHOLD = 0.5
 
+
 def _mock_analyze_fn(layer, w, h):
     """Mock analysis function for testing."""
     from tests._00_foundation.domain_imports import LayerAnalysis, Orientation
@@ -34,6 +35,7 @@ def _mock_analyze_fn(layer, w, h):
         duration=2.0,
         area_ratio=0.5,
     )
+
 
 class TestSmartTimelineAlternating(unittest.TestCase):
     """Test for alternating animations in smart timeline."""
@@ -85,6 +87,7 @@ class TestSmartTimelineAlternating(unittest.TestCase):
                 print("⚠ Alternating animations low ratio")
         else:
             print("⚠ Not enough animatable layers to verify alternation")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

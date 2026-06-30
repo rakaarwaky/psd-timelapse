@@ -10,6 +10,7 @@ Problem:
 Solution:
     StructuredLoggerAdapter implementation that wraps Logger_Structured to fulfill LoggerPort contract.
 """
+
 from typing import Optional
 
 from src.infrastructure._01_platform.protocol import LoggerPort
@@ -23,7 +24,7 @@ from src.infrastructure._01_platform._02_observability.Logger_Structured import 
 class StructuredLoggerAdapter:
     """
     Adapter wrapping Logger_Structured to satisfy LoggerPort protocol.
-    
+
     Translates the domain's simple logging interface into
     the infrastructure's structured JSON logging with events.
     """

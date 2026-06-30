@@ -30,6 +30,7 @@ from ..rendering_protocol import (
     RenderQuality,
 )
 
+
 def configure_output(
     format: OutputFormat = OutputFormat.MP4,
     quality: RenderQuality = RenderQuality.MEDIUM,
@@ -90,6 +91,7 @@ def configure_output(
         estimated_file_size_mb=round(estimated_mb, 1),
     )
 
+
 def _resolve_codec(
     format: OutputFormat,
     quality: RenderQuality,
@@ -123,6 +125,7 @@ def _resolve_codec(
         bitrate="8M",
         bit_depth=8,
     )
+
 
 def build_render_config_dto(
     output: OutputConfig,

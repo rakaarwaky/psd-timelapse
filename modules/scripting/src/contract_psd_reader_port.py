@@ -13,7 +13,7 @@ from .taxonomy_scripting_vo import PsdFilePathVO
 class PsdInputPort(Protocol):
     """Port for reading PSD files into the scripting domain."""
 
-    def load_psd(self, file_path: PsdFilePathVO) -> Any:
+    def load_psd(self, file_path: PsdFilePathVO) -> List[Any]:
         """Load PSD layers from a file path."""
         ...
 

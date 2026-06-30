@@ -14,6 +14,7 @@ Solusi:
 from tests._00_foundation.helper_test_output import get_output_dir
 from tests._00_foundation.helper_video_output import VideoTestHelper
 
+
 def setup_drag_test(test_case):
     """Initialize output and video helper."""
     if not hasattr(test_case, "output_dir") or not test_case.output_dir:

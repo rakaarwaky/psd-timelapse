@@ -34,7 +34,9 @@ def initialize_layer_state(layer: Any) -> LayerAnimState:
         return LayerAnimState(position=Vector2(0, 0), opacity=1.0, visible=True)
 
     # LayerEntity mode: use actual layer properties
-    opacity_val = layer.opacity.value if hasattr(layer.opacity, "value") else float(layer.opacity)
+    opacity_val = (
+        layer.opacity.value if hasattr(layer.opacity, "value") else float(layer.opacity)
+    )
 
     return LayerAnimState(
         position=layer.position,

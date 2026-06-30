@@ -20,6 +20,7 @@ from . import (
     service_render_workflow,
 )
 
+
 def execute_drag_sequence(helper):
     """Execute the full drag and drop animation test sequence."""
     print("\n--- Starting Drag and Drop Test ---")

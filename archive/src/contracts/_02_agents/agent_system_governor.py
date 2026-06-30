@@ -15,7 +15,9 @@ from typing import Protocol, runtime_checkable
 from abc import abstractmethod
 from pathlib import Path
 
-from src.core._01_taxonomy._01_value_objects._00_primitives.result_value import ResultBox
+from src.core._01_taxonomy._01_value_objects._00_primitives.result_value import (
+    ResultBox,
+)
 
 
 @runtime_checkable

@@ -13,6 +13,7 @@ Solusi:
 
 from tests._00_foundation.domain_imports import EngineProgress
 
+
 def progress_callback(progress: EngineProgress) -> None:
     """Print progress updates."""
     # Reduced verbosity for test runner

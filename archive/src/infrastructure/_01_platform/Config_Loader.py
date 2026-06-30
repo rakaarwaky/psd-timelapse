@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Implementasi ConfigLoader yang menggunakan PlatformConfig untuk validasi dan menyediakan metode get/update yang aman.
 """
+
 import logging
 from typing import Any, Dict, Optional
 
@@ -55,26 +56,29 @@ class ConfigLoader:
         if self._validation_error:
             self._print_superpower_error(self._validation_error)
             import sys
+
             sys.exit(1)
-            
+
     def _print_superpower_error(self, e: ValidationError):
         """Print a beautiful, actionable error message."""
         from rich.console import Console
         from rich.panel import Panel
         from rich.markdown import Markdown
-        
+
         console = Console()
-        
+
         error_md = ""
         for err in e.errors():
-            loc = " -> ".join(str(l) for l in err['loc'])
-            msg = err['msg']
+            loc = " -> ".join(str(l) for l in err["loc"])
+            msg = err["msg"]
             error_md += f"* **{loc}**: {msg}\n"
-            
+
         panel = Panel(
-            Markdown(f"# 🛑 Configuration Error\n\nThe application cannot start because the configuration is invalid.\n\n{error_md}\n\n**Action Required:**\nCheck your `.env` file or environment variables."),
+            Markdown(
+                f"# 🛑 Configuration Error\n\nThe application cannot start because the configuration is invalid.\n\n{error_md}\n\n**Action Required:**\nCheck your `.env` file or environment variables."
+            ),
             title="[bold red]System Halt[/bold red]",
-            border_style="red"
+            border_style="red",
         )
         console.print(panel)
 

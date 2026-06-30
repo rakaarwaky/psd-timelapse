@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Mengecek ketersediaan adapter infrastruktur yang diperlukan oleh capability scripting.
 """
+
 from __future__ import annotations
 
 from typing import Any

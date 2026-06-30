@@ -19,6 +19,7 @@ from tests._00_foundation.mock_layer_factory import MockGrid
 
 from .data_easing_config import LAYERS_CONFIG, SCENE_HEIGHT, SCENE_WIDTH
 
+
 class EasingMockPsdPort(PsdPort):
     """Mocks loading a PSD by creating layers for each easing type."""
 
