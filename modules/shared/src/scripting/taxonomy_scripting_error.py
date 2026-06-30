@@ -1,4 +1,8 @@
-"""Scripting error types — domain errors for PSD parsing, classification, and timeline generation."""
+"""
+Shared scripting domain errors.
+"""
+
+from __future__ import annotations
 
 from dataclasses import dataclass
 
@@ -9,7 +13,7 @@ from modules.shared.src.common.taxonomy_base_event import (
     ErrorContext,
 )
 from modules.shared.src.common.taxonomy_common_types import Uuid
-from .taxonomy_scripting_vo import (
+from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
     PsdFilePathVO,
     LayerNameVO,
     ProjectKeyVO,

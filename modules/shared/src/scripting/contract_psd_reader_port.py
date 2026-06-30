@@ -1,19 +1,20 @@
 """
-PSD Reader Port — Outbound interface for PSD file operations.
+Shared PSD reader port.
 
-Implemented by: infrastructure_psd_tools_adapter.py
-Called by: agent_scripting_orchestrator.py
+Defines the outbound interface for reading PSD files into the scripting domain.
 """
+
+from __future__ import annotations
 
 from typing import Any, Dict, List, Protocol
 
-from .taxonomy_scripting_vo import PsdFilePathVO
+from modules.shared.src.scripting.taxonomy_scripting_psd_vo import PsdFilePathVO
 
 
 class PsdInputPort(Protocol):
     """Port for reading PSD files into the scripting domain."""
 
-    def load_psd(self, file_path: PsdFilePathVO) -> Any:
+    def load_psd(self, file_path: PsdFilePathVO) -> List[Any]:
         """Load PSD layers from a file path."""
         ...
 

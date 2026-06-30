@@ -6,25 +6,14 @@ from dataclasses import dataclass, field
 
 from .taxonomy_common_vo import (
     Timestamp,
+    Uuid,
     FrameNumber,
     EasingType,
 )
-from .taxonomy_base_event import (
-    CameraEventName,
-    Coordinate2D,
-    Dimensions2D,
-    DurationMs,
-    ErrorCode,
-    ErrorMessage,
-    EventCategory,
-    EventPayload,
-    EventSeverity,
-    EventSource,
-    JobId,
-    KeyframeCount,
-    PathType,
-)
 from .taxonomy_camera_vo import (
+    ViewportCoordinate,
+    WorldCoordinate,
+    PixelDimension,
     ZoomLevel,
 )
 

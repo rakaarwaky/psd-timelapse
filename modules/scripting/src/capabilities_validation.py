@@ -1,36 +1,39 @@
 """
 Validation Module
 
-Combines: psd_compliance_checker, integrity_checker, module_validator
-
 Responsibilities:
-- PSD compliance level resolution and issue counting
-- PSD integrity validation against constraints
+- PSD compliance level resolution
+- PSD integrity validation
+- Plan/renderable integrity verification
 - Module-level validation checks
 """
 
 from __future__ import annotations
 
-from ..scripting_protocol import (
-    AssetType,
-    Err,
-    Ok,
+from typing import List, Tuple
+
+from modules.shared.src.scripting.taxonomy_scripting_constant import (
+    SCRIPTING_MODULE_NAME,
+)
+from modules.shared.src.scripting.contract_scripting_protocol import (
+    STATUS_ERROR,
+    STATUS_OK,
+    ModuleValidationReport,
     PsdComplianceLevel,
     PsdIntegrityConstraints,
     PsdValidationResult,
     ResultBox,
+    Ok,
+    Err,
     SpecPsdIntegrity,
     SpecRenderable,
     ValidationRule,
     ValidationRuleValue,
+    AssetType,
 )
 
 
-# --- PSD Compliance Checker ---
-
-
-def resolve_compliance_level(raw: str) -> PsdComplianceLevel:
-    """Normalize string to PsdComplianceLevel enum. Fallback to first member."""
+def resolve_compliance_level(raw: str) -> "PsdComplianceLevel":
     normalized = raw.strip().upper().replace("-", "_").replace(" ", "_")
     try:
         return PsdComplianceLevel(normalized.lower())
@@ -41,8 +44,7 @@ def resolve_compliance_level(raw: str) -> PsdComplianceLevel:
             return next(iter(PsdComplianceLevel))
 
 
-def has_critical_issues(result: PsdValidationResult) -> bool:
-    """Check if validation result contains critical issues."""
+def has_critical_issues(result: "PsdValidationResult") -> bool:
     if not hasattr(result, "issues"):
         return False
     return any(
@@ -50,22 +52,17 @@ def has_critical_issues(result: PsdValidationResult) -> bool:
     )
 
 
-def count_issues(result: PsdValidationResult) -> int:
-    """Count total validation issues."""
+def count_issues(result: "PsdValidationResult") -> int:
     if not hasattr(result, "issues"):
         return 0
     return len(result.issues)
 
 
-# --- Integrity Checker ---
-
-
 def validate_psd_integrity(
-    constraints: PsdIntegrityConstraints, spec: SpecPsdIntegrity
-) -> PsdValidationResult:
-    """Validate a PSD file against specific integrity constraints and standards."""
+    constraints: "PsdIntegrityConstraints", spec: "SpecPsdIntegrity"
+) -> "PsdValidationResult":
     is_valid = True
-    issues = []
+    issues: List[str] = []
 
     if constraints.min_layers > 0 and not spec.has_minimum_layers:
         is_valid = False
@@ -81,9 +78,8 @@ def validate_psd_integrity(
 
 
 def verify_plan_integrity(
-    rules: list[ValidationRuleValue], plan_spec: SpecRenderable
-) -> ResultBox:
-    """Verify that an animation plan meets all renderable requirements."""
+    rules: List["ValidationRuleValue"], plan_spec: "SpecRenderable"
+) -> "ResultBox":
     for rule in rules:
         if isinstance(rule, ValidationRule) and not rule.validate(plan_spec):
             return ResultBox(Err(f"Validation rule failed: {rule.name}"))
@@ -91,56 +87,35 @@ def verify_plan_integrity(
     return ResultBox(Ok("Integrity verified"))
 
 
-# --- Module Validator ---
-
-
-def _check_validate_inputs_importable() -> tuple[str, str]:
-    """Check that validate_inputs function is importable."""
-    from ..scripting_protocol import (
-        STATUS_ERROR,
-        STATUS_OK,
-    )
-
+def _check_validate_inputs_importable() -> Tuple[str, str]:
     try:
-        from src.core._02_capabilities._05_system._03_factories.validate_inputs import (
-            validate_layers,
+        from modules.scripting.src.capabilities_layer_pipeline import (
+            validate_psd_layers,
         )
 
-        if callable(validate_layers):
+        if callable(validate_psd_layers):
             return ("validate_inputs", STATUS_OK)
-        return ("validate_inputs", STATUS_ERROR)
     except ImportError:
-        return ("validate_inputs", STATUS_ERROR)
+        pass
+
+    return ("validate_inputs", STATUS_ERROR)
 
 
-def _check_manifest_compliance() -> tuple[str, str]:
-    """Check that the module's __init__.py has Manifest section."""
-    from ..scripting_protocol import (
-        MANIFEST_HEADER,
-        STATUS_ERROR,
-        STATUS_OK,
-    )
-
+def _check_manifest_compliance() -> Tuple[str, str]:
     try:
-        from .. import __doc__ as module_docstring
+        from modules.scripting.src import __doc__ as module_docstring
 
-        if module_docstring and MANIFEST_HEADER in module_docstring:
+        if module_docstring and "Manifest" in module_docstring:
             return ("manifest_compliance", STATUS_OK)
-        return ("manifest_compliance", STATUS_ERROR)
     except (ImportError, AttributeError):
-        return ("manifest_compliance", STATUS_ERROR)
+        pass
+
+    return ("manifest_compliance", STATUS_ERROR)
 
 
-def validate_module():
-    """Validate the script_director module."""
-    from ..scripting_protocol import (
-        SCRIPTING_MODULE_NAME,
-        STATUS_ERROR,
-        ModuleValidationReport,
-    )
-
-    errors: list[str] = []
-    checks: dict[str, str] = {}
+def validate_module() -> "ModuleValidationReport":
+    errors: List[str] = []
+    checks: Dict[str, str] = {}
 
     check_name, status = _check_validate_inputs_importable()
     checks[check_name] = status

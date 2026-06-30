@@ -1,13 +1,17 @@
 """
-Scripting Aggregate — Facade for all scripting operations.
+Shared scripting aggregate protocol.
 
-Called by: surface_scripting_command.py
-Composes: agent_scripting_orchestrator.py
+Facade contract for all scripting operations.
 """
+
+from __future__ import annotations
 
 from typing import Any, Dict, Optional, Protocol
 
-from .taxonomy_scripting_vo import PsdFilePathVO, TimelineConfigVO
+from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
+    PsdFilePathVO,
+    TimelineConfigVO,
+)
 
 
 class ScriptingAggregate(Protocol):

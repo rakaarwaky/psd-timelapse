@@ -1,7 +1,14 @@
-"""Scripting value objects — immutable domain data for PSD analysis and timeline planning."""
+"""
+PSD-specific value objects shared across the scripting module.
 
-from dataclasses import dataclass
-from typing import List
+These types describe PSD paths, canvas settings, layer metadata,
+classification results, timeline config, and related primitives.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import List, Tuple
 
 
 @dataclass(frozen=True)
@@ -168,3 +175,27 @@ class ErrorMessageVO:
     """Error message string value object."""
 
     value: str
+
+
+__all__ = [
+    "PsdFilePathVO",
+    "ScriptingModuleNameVO",
+    "LayerCountVO",
+    "CanvasWidthVO",
+    "CanvasHeightVO",
+    "SequenceIndexVO",
+    "SegmentIdVO",
+    "RevealStyleVO",
+    "DirectionVO",
+    "CoverageRatioVO",
+    "AspectRatioVO",
+    "LayerNameVO",
+    "ClassificationReasonVO",
+    "ProjectKeyVO",
+    "TimelineConfigVO",
+    "NarratorVO",
+    "ManifestPathVO",
+    "BackgroundLayerIdsVO",
+    "ReasonVO",
+    "ErrorMessageVO",
+]
