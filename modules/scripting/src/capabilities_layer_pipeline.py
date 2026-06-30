@@ -13,18 +13,22 @@ from __future__ import annotations
 
 from typing import List
 
-from .scripting_protocol import (
+from modules.shared.src.scripting.taxonomy_scripting_constant import (
     BACKGROUND_COVERAGE_THRESHOLD,
     HORIZONTAL_ASPECT_RATIO_THRESHOLD,
     MAX_DURATION,
     MIN_DURATION,
     VERTICAL_ASPECT_RATIO_THRESHOLD,
-    ClassificationResult,
+)
+from modules.shared.src.scripting.taxonomy_scripting_psd_vo import RevealStyleVO
+from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
     LayerClassification,
-    RevealStyle as ActionType,
-    LayerEntity,
     Orientation,
     PathDirection,
+)
+from modules.shared.src.scripting.contract_scripting_protocol import (
+    ClassificationResult,
+    LayerEntity,
     ResultBox,
     Err,
     Ok,
@@ -32,6 +36,8 @@ from .scripting_protocol import (
     SequencingStrategy,
 )
 from modules.shared.src.common.taxonomy_layer_entity import VisualLayer
+
+ActionType = RevealStyleVO
 
 
 # --- Classifier ---

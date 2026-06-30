@@ -13,7 +13,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
-from .scripting_protocol import (
+from modules.shared.src.scripting.contract_scripting_protocol import (
     AnimatorProtocol,
     CompositorProtocol,
     DesignNarrative,
@@ -32,6 +32,10 @@ from .scripting_protocol import (
     TimelineAction,
     WorldId,
     sort_layers_by_z_index,
+)
+from modules.shared.src.scripting.taxonomy_scripting_constant import (
+    INTRO_DURATION,
+    HOLD_DURATION,
 )
 from .capabilities_layer_pipeline import (
     analyze_layer,

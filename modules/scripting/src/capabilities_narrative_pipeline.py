@@ -11,15 +11,16 @@ from __future__ import annotations
 
 from typing import Dict, List, Optional
 
-from .scripting_protocol import (
+from modules.shared.src.scripting.taxonomy_scripting_constant import (
     DEFAULT_ACTION_DURATION,
     HOLD_DURATION,
     INTRO_DURATION,
     OUTRO_DURATION,
+)
+from modules.shared.src.scripting.contract_scripting_protocol import (
     ClassificationResult,
     DesignNarrative,
     LayerEntity,
-    NarrativePerspective,
     ScriptDirectorConfig,
     SimulationMode,
     CameraType,
@@ -28,6 +29,7 @@ from .scripting_protocol import (
     WorldEntity,
     CameraAction,
     EasingFunction,
+    NarrativePerspective,
 )
 from modules.shared.src.scripting.taxonomy_scripting_temperament import (
     AlgorithmicTemperament,

@@ -1,0 +1,48 @@
+"""
+Shared scripting business constants.
+
+These values are used across scripting capabilities and may be referenced
+by other modules that need scripting-specific thresholds.
+"""
+
+from __future__ import annotations
+
+BRUSH_DURATION = 2.5
+DRAG_DURATION = 3.0
+FADE_DURATION = 2.0
+HOLD_DURATION = 1.0
+INTRO_DURATION = 1.0
+OUTRO_DURATION = 1.5
+DEFAULT_ACTION_DURATION = 2.0
+MIN_DURATION = 2.0
+MAX_DURATION = 6.0
+SCRIPTING_MODULE_NAME = "scripting"
+BACKGROUND_COVERAGE_THRESHOLD = 0.8
+HORIZONTAL_ASPECT_RATIO_THRESHOLD = 3.0
+VERTICAL_ASPECT_RATIO_THRESHOLD = 1.0 / 3.0
+VIDEO_WIDTH = 1920
+VIDEO_HEIGHT = 1080
+FPS = 24.0
+MANIFEST_HEADER = "manifest"
+PROJECT_KEY_PATTERN = r"^[A-Z]{4,8}$"
+
+__all__ = [
+    "BRUSH_DURATION",
+    "DRAG_DURATION",
+    "FADE_DURATION",
+    "HOLD_DURATION",
+    "INTRO_DURATION",
+    "OUTRO_DURATION",
+    "DEFAULT_ACTION_DURATION",
+    "MIN_DURATION",
+    "MAX_DURATION",
+    "SCRIPTING_MODULE_NAME",
+    "BACKGROUND_COVERAGE_THRESHOLD",
+    "HORIZONTAL_ASPECT_RATIO_THRESHOLD",
+    "VERTICAL_ASPECT_RATIO_THRESHOLD",
+    "VIDEO_WIDTH",
+    "VIDEO_HEIGHT",
+    "FPS",
+    "MANIFEST_HEADER",
+    "PROJECT_KEY_PATTERN",
+]

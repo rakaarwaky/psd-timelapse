@@ -14,7 +14,7 @@ import os
 from datetime import timedelta
 from typing import Any, Dict, List, Optional
 
-from .scripting_protocol import (
+from modules.shared.src.scripting.contract_scripting_protocol import (
     CompositorManifest,
     LayerManifest,
     TimelineEntity,
