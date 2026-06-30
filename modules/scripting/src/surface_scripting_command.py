@@ -2,7 +2,7 @@
 
 from typing import Any, Dict
 
-from .contract_scripting_contracts import ScriptingAggregate
+from .contract_scripting_aggregate import ScriptingAggregate
 from .taxonomy_scripting_vo import PsdFilePathVO
 
 
