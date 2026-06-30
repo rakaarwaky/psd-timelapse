@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     AdapterMemoryCache menggunakan dictionary Python sederhana untuk menyimpan pasangan key-value dengan statistik dasar hit/miss.
 """
+
 from typing import Any
 
 from src.infrastructure._03_external.external_protocol import (

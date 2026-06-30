@@ -20,7 +20,9 @@ from ..scripting_protocol import (
 )
 
 
-def get_path_direction(orientation: Orientation, action_type: ActionType) -> PathDirection:
+def get_path_direction(
+    orientation: Orientation, action_type: ActionType
+) -> PathDirection:
     """
     Determine path direction based on layer orientation and animation type.
 

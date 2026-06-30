@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Eksport protokol internal filesystem.
 """
+
 # Animator protocols
 from src.core._01_taxonomy._05_contracts._03_protocols.animator_protocol import (
     AnimatorProtocol,

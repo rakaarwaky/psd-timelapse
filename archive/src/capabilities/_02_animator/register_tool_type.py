@@ -19,6 +19,7 @@ from src.core._02_capabilities._02_animator.animator_protocol import (
     ToolType,
 )
 
+
 def resolve_tool_type(raw: str) -> ToolType:
     """
     Normalisasi string input ke ToolType enum.
@@ -33,17 +34,21 @@ def resolve_tool_type(raw: str) -> ToolType:
         except KeyError:
             return ToolType.DEFAULT_CURSOR
 
+
 def is_painting_tool(tool: ToolType) -> bool:
     """Cek apakah tool termasuk painting tools."""
     return tool.is_painting_tool
+
 
 def is_retouching_tool(tool: ToolType) -> bool:
     """Cek apakah tool termasuk retouching tools."""
     return tool.is_retouching_tool
 
+
 def get_default_brush_tool() -> ToolType:
     """Kembalikan tool brush default."""
     return ToolType.BRUSH
+
 
 __all__ = [
     "resolve_tool_type",

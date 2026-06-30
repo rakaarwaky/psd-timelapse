@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Strategi RenderStrategy yang mencoba menggunakan CuPy/NVENC, dengan fallback otomatis ke CPU jika GPU tidak ditemukan.
 """
+
 import time
 from typing import Any, Dict
 

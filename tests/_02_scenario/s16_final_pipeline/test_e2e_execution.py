@@ -27,6 +27,7 @@ from .data_e2e_constants import (
 )
 from .verify_e2e_results import verify_execution_results
 
+
 class TestE2EExecution(BaseScenarioTest, unittest.TestCase):
     """E2E Integration Test: Complete render pipeline using DirectorEngine."""
 
@@ -47,6 +48,7 @@ class TestE2EExecution(BaseScenarioTest, unittest.TestCase):
 
         # VERIFY
         verify_execution_results(self, director, output_path)
+
 
 if __name__ == "__main__":
     unittest.main()

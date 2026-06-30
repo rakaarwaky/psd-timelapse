@@ -49,7 +49,13 @@ REQUIRED_EXPORTS = {
         "OutputSpec",
         "RenderQualitySettings",
     },
-    "dto": {"CodecConfig", "RenderConfigDTO", "RenderQuality", "RenderContext", "RenderRequestDTO"},
+    "dto": {
+        "CodecConfig",
+        "RenderConfigDTO",
+        "RenderQuality",
+        "RenderContext",
+        "RenderRequestDTO",
+    },
     "graphics_ports": {
         "CompositingBackend",
         "GpuRendererPort",
@@ -61,10 +67,29 @@ REQUIRED_EXPORTS = {
         "RendererPort",
         "RenderStrategyProtocol",
     },
-    "media_ports": {"VideoPort", "ExrExportPort", "ExrCompression", "FrameOutputPort", "OutputFormat"},
-    "system_ports": {"LoggerPort", "NullLogger", "DomainEvent", "NotificationPort", "NullNotifier", "TimePort"},
+    "media_ports": {
+        "VideoPort",
+        "ExrExportPort",
+        "ExrCompression",
+        "FrameOutputPort",
+        "OutputFormat",
+    },
+    "system_ports": {
+        "LoggerPort",
+        "NullLogger",
+        "DomainEvent",
+        "NotificationPort",
+        "NullNotifier",
+        "TimePort",
+    },
     "visual": {"BlendMode", "Color", "Opacity", "RenderPass", "Resolution"},
-    "temporal": {"Duration", "FrameRate", "EasingCurve", "EasingType", "SequencingStrategy"},
+    "temporal": {
+        "Duration",
+        "FrameRate",
+        "EasingCurve",
+        "EasingType",
+        "SequencingStrategy",
+    },
 }
 
 
@@ -76,7 +101,11 @@ def _extract_all_symbols(tree: ast.AST) -> set[str]:
     for node in tree.body:  # type: ignore[attr-defined]
         if isinstance(node, ast.Assign):
             for target in node.targets:
-                if isinstance(target, ast.Name) and target.id == "__all__" and isinstance(node.value, ast.List):
+                if (
+                    isinstance(target, ast.Name)
+                    and target.id == "__all__"
+                    and isinstance(node.value, ast.List)
+                ):
                     return {
                         elt.value
                         for elt in node.value.elts

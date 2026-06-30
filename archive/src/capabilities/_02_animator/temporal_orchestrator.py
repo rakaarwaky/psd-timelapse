@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Menyediakan logika untuk kalkulasi durasi segment, inisialisasi state temporal, dan aplikasi kurva easing pada progress waktu.
 """
+
 from typing import Any
 
 from ..animator_protocol import (

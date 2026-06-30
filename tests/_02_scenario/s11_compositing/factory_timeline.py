@@ -18,6 +18,7 @@ from tests._00_foundation.domain_imports import (
     Vector2,
 )
 
+
 def build_compositing_timeline(layers) -> TimelineEntity:
     """Build animation timeline with DRAG and BRUSH actions.
 
@@ -35,7 +36,9 @@ def build_compositing_timeline(layers) -> TimelineEntity:
     # DRAG Hoodie
     start_pos = layer_hoodie.position
     target_pos = Vector2(start_pos.x + 100, start_pos.y)
-    timeline.calculate_add_action(Action(layer_hoodie.id, ActionType.DRAG, 0.5, 2.0, target_pos))
+    timeline.calculate_add_action(
+        Action(layer_hoodie.id, ActionType.DRAG, 0.5, 2.0, target_pos)
+    )
 
     # BRUSH Reveals
     for idx, layer in enumerate([layer_arm_right, layer_arm_left, layer_logo]):

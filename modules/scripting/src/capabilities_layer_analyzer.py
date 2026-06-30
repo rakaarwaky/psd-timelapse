@@ -18,7 +18,9 @@ from .capabilities_layer_analysis import get_orientation
 from ..scripting_protocol import LayerAnalysis, LayerEntity, Orientation
 
 
-def analyze_layer(layer: LayerEntity, canvas_width: int, canvas_height: int) -> LayerAnalysis:
+def analyze_layer(
+    layer: LayerEntity, canvas_width: int, canvas_height: int
+) -> LayerAnalysis:
     """
     Perform full analysis on a single layer.
 
@@ -35,8 +37,8 @@ def analyze_layer(layer: LayerEntity, canvas_width: int, canvas_height: int) -> 
     area_ratio = layer_area / canvas_area if canvas_area > 0 else 0.0
 
     return LayerAnalysis(
-    layer_id=layer.id,
-    orientation=get_orientation(layer),
-    duration=calculate_duration(layer, canvas_width, canvas_height),
-    area_ratio=round(area_ratio, 4),
+        layer_id=layer.id,
+        orientation=get_orientation(layer),
+        duration=calculate_duration(layer, canvas_width, canvas_height),
+        area_ratio=round(area_ratio, 4),
     )

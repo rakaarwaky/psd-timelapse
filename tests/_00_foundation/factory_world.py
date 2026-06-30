@@ -13,6 +13,7 @@ Solusi:
 
 from typing import Any
 
+
 def create_mock_world() -> Any:
     """Create a mock WorldEntity."""
     try:
@@ -34,6 +35,7 @@ def create_mock_world() -> Any:
         )
     except ImportError:
         return None
+
 
 def create_mock_scene() -> Any:
     """Create a mock SceneEntity."""

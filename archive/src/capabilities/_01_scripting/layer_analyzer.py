@@ -13,11 +13,17 @@ Solusi:
 
 from __future__ import annotations
 
-from src.core._02_capabilities._01_scripting._01_analysis.calculate_duration import calculate_duration
-from src.core._02_capabilities._01_scripting._01_analysis.get_orientation import get_orientation
+from src.core._02_capabilities._01_scripting._01_analysis.calculate_duration import (
+    calculate_duration,
+)
+from src.core._02_capabilities._01_scripting._01_analysis.get_orientation import (
+    get_orientation,
+)
 
 
-def analyze_layer(layer: LayerEntity, canvas_width: int, canvas_height: int) -> LayerAnalysis:
+def analyze_layer(
+    layer: LayerEntity, canvas_width: int, canvas_height: int
+) -> LayerAnalysis:
     """
     Perform full analysis on a single layer.
 
@@ -31,11 +37,11 @@ def analyze_layer(layer: LayerEntity, canvas_width: int, canvas_height: int) -> 
     """
 
     from ..scripting_protocol import (
-    LayerAnalysis,
+        LayerAnalysis,
     )
     from ..scripting_protocol import LayerEntity
     from ..scripting_protocol import (
-    Orientation,
+        Orientation,
     )
 
     layer_area = layer.bounds.width * layer.bounds.height
@@ -43,8 +49,8 @@ def analyze_layer(layer: LayerEntity, canvas_width: int, canvas_height: int) -> 
     area_ratio = layer_area / canvas_area if canvas_area > 0 else 0.0
 
     return LayerAnalysis(
-    layer_id=layer.id,
-    orientation=get_orientation(layer),
-    duration=calculate_duration(layer, canvas_width, canvas_height),
-    area_ratio=round(area_ratio, 4),
+        layer_id=layer.id,
+        orientation=get_orientation(layer),
+        duration=calculate_duration(layer, canvas_width, canvas_height),
+        area_ratio=round(area_ratio, 4),
     )

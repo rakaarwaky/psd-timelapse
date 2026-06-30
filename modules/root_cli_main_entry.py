@@ -11,10 +11,10 @@ def main():
     """Main CLI entry point."""
     container = CliContainer()
     command = CliCommand(container.orchestrator)
-    
+
     args = sys.argv[1:]
     result = command.run(CliArgumentsVO(args))
-    
+
     sys.exit(0 if result.success else 1)
 
 

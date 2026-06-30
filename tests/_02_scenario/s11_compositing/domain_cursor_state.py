@@ -11,6 +11,7 @@ Solusi:
     Dataclass sederhana dengan field frame_index dan timestamp, digunakan sebagai test fixture.
 """
 
+
 class SimpleCursorState:
     """Simple cursor state holder for dynamic cursor rendering."""
 

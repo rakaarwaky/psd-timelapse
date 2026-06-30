@@ -16,6 +16,7 @@ from tests._00_foundation.mock_layer_factory import MockGrid
 from tests._00_foundation.domain_imports import Action, ActionType, TimelineEntity
 from tests._00_foundation.domain_imports import Vector2
 
+
 def create_timeline(layers: list[MockGrid]) -> TimelineEntity:
     """Create and populate the timeline with drag actions."""
     timeline = TimelineEntity()

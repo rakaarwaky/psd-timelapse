@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Menginstansiasi ProducerEngine dengan menyertakan semua port dan factory pendukung yang diperlukan.
 """
+
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Dict
 

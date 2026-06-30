@@ -15,6 +15,7 @@ import unittest
 
 from tests._00_foundation.base_setup import load_psd_world
 
+
 class TestLoadPsd(unittest.TestCase):
     """Test for loading PSD file."""
 
@@ -32,6 +33,7 @@ class TestLoadPsd(unittest.TestCase):
         self.assertGreater(len(layers), 0, "PSD should have at least one layer")
 
         print(f"✓ Loaded PSD: {world.width}x{world.height}, {len(layers)} layers")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

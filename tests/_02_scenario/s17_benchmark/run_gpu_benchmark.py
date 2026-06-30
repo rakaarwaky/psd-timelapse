@@ -22,6 +22,7 @@ from tests._00_foundation.domain_imports import (
 
 from .progress_callback import progress_callback
 
+
 def run_gpu_benchmark(engine: DirectorEngine, config: RenderConfig) -> float:
     """Run GPU benchmark and return elapsed time in seconds."""
     print("\n=== GPU Benchmark (run_gpu) ===")

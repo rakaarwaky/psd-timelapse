@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Interpolates layer positions along drag path using cubic Bézier, outputs LayerAnimState per frame
 """
+
 from src.core._02_capabilities._02_animator.animator_protocol import (
     LayerAnimState,
     Vector2D as Vector2,
@@ -35,7 +36,9 @@ def animate_drag(  # noqa: PLR0913
     """
     # 1. Validate path is injected (Blind Logic)
     if not state.path:
-        raise ValueError("state.path must be set by Orchestrator before calling animate_drag")
+        raise ValueError(
+            "state.path must be set by Orchestrator before calling animate_drag"
+        )
 
     # Snap to start position on first frame
     if eased_progress == 0.0 and len(state.path.points) > 0:

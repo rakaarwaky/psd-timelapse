@@ -19,9 +19,11 @@ from src.core._02_capabilities._03_compositor.compositor_protocol import (
     CompositorConfig,
 )
 
+
 def get_default_compositor_config() -> CompositorConfig:
     """Kembalikan konfigurasi compositor default dari taxonomy."""
     return CompositorConfig()
+
 
 def validate_compositor_config(config: CompositorConfig) -> bool:
     """
@@ -29,5 +31,6 @@ def validate_compositor_config(config: CompositorConfig) -> bool:
     Pastikan semua field wajib terisi.
     """
     return config is not None
+
 
 __all__ = ["get_default_compositor_config", "validate_compositor_config"]

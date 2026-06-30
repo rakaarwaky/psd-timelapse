@@ -10,14 +10,15 @@ Masalah:
 Solusi:
     Renders a move cursor icon at the current drag position
 """
+
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
 
 from src.core._02_capabilities._03_compositor.compositor_protocol import (
-    DragCursorEntity, 
-    Vector2D as Vector2
+    DragCursorEntity,
+    Vector2D as Vector2,
 )
 
 if TYPE_CHECKING:

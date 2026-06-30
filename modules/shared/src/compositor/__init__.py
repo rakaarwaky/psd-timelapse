@@ -21,13 +21,10 @@ from .taxonomy_compositor_event import (
 )
 from .contract_compositor_protocol import *
 from .contract_ui_overlay_protocol import *
-from .contract_reveal_mask_fn import *
-from .contract_path_generator_protocol import *
-from .contract_mask_generator_protocol import *
-from .contract_brush_tool_factory_protocol import *
-from .contract_draw_cursor_ui_fn import *
-from .contract_draw_cursor_icon_fn import *
-from .contract_brush_cursor_pos_fn import *
+from .contract_reveal_mask_protocol import *
+from .contract_draw_cursor_ui_protocol import *
+from .contract_draw_cursor_icon_protocol import *
+from .contract_brush_cursor_pos_protocol import *
 
 __all__ = [
     "CompositingStartedEvent",

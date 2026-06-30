@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Memanfaatkan akselerasi hardware NVENC melalui FFmpeg untuk mempercepat proses pembuatan video timelapse secara signifikan.
 """
+
 from __future__ import annotations
 
 import os

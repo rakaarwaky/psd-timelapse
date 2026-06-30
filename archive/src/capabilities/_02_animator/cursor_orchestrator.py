@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Mengelola lifecycle dan transformasi koordinat untuk entitas kursor sesuai dengan timeline animasi.
 """
+
 from typing import Any
 
 from src.core._01_taxonomy._01_value_objects._00_primitives.identifiers import WorldId

@@ -19,6 +19,7 @@ from src.core._02_capabilities._04_rendering.rendering_protocol import (
     QualitySettings,
 )
 
+
 def create_quality_settings(
     preset: str = "medium",
     anti_aliasing: bool = True,
@@ -39,12 +40,15 @@ def create_quality_settings(
         motion_blur=motion_blur,
     )
 
+
 def has_motion_blur(settings: QualitySettings) -> bool:
     """Cek apakah motion blur diaktifkan."""
     return settings.motion_blur
 
+
 def get_render_passes(settings: QualitySettings) -> int:
     """Ambil jumlah render passes."""
     return settings.render_passes
+
 
 __all__ = ["create_quality_settings", "has_motion_blur", "get_render_passes"]

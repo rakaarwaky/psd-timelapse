@@ -22,7 +22,9 @@ from src.core._02_capabilities._03_compositor.compositor_protocol import (
     ViewportEntity,
     WorldEntity,
 )
-from src.core._02_capabilities._03_compositor._09_compose.frame_coordinator import CompositorOrchestrator
+from src.core._02_capabilities._03_compositor._09_compose.frame_coordinator import (
+    CompositorOrchestrator,
+)
 
 
 def create_compositor(  # type: ignore[no-untyped-def]

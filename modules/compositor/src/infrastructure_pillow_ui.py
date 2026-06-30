@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     AdapterPillowUI yang menggunakan koordinat tata letak tetap dan aset ikon untuk menggambar UI panel layer yang detail.
 """
+
 import os
 from typing import Any
 

@@ -20,6 +20,7 @@ from src.core._02_capabilities._03_compositor.compositor_protocol import (
     Alignment,
 )
 
+
 def resolve_alignment_offset(
     alignment: Alignment,
     container_width: float,
@@ -43,6 +44,7 @@ def resolve_alignment_offset(
 
     return (offset_x, offset_y)
 
+
 def resolve_alignment_from_string(raw: str) -> Alignment:
     """
     Normalisasi string input menjadi Alignment enum.
@@ -56,5 +58,6 @@ def resolve_alignment_from_string(raw: str) -> Alignment:
             return Alignment[normalized]
         except KeyError:
             return Alignment.CENTER
+
 
 __all__ = ["resolve_alignment_offset", "resolve_alignment_from_string"]

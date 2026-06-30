@@ -14,6 +14,7 @@ Solusi:
 import os
 from typing import Any
 
+
 class MockVideoAdapter:
     """Mock adapter for video output — no real encoding needed in tests."""
 

@@ -10,6 +10,7 @@ Problem:
 Solution:
     PubSub class manages subscriber lists per topic, supports pattern matching, and stores latest message history.
 """
+
 import asyncio
 import uuid
 from dataclasses import dataclass
@@ -65,17 +66,14 @@ class PubSub:
         self._topics: Dict[str, Set[Callable]] = {}
         self._pattern_subscriptions: Dict[str, Set[Callable]] = {}
         self._message_history: Dict[str, List[Message]] = {}
-        self._max_history = 1000 # Default safe value
+        self._max_history = 1000  # Default safe value
         self._lock = asyncio.Lock()
-        
+
     def initialize(self):
-        self._max_history = config.get('MESSAGING_PUBSUB_HISTORY', 1000)
+        self._max_history = config.get("MESSAGING_PUBSUB_HISTORY", 1000)
         logger.info(
             "Pub/Sub system initialized",
-            extra={
-                "max_history": self._max_history,
-                "system": "pubsub"
-            }
+            extra={"max_history": self._max_history, "system": "pubsub"},
         )
 
     async def publish(self, topic: str, data: Any) -> str:
@@ -103,8 +101,8 @@ class PubSub:
                     extra={
                         "topic": topic,
                         "removed_messages": removed_count,
-                        "remaining_messages": len(self._message_history[topic])
-                    }
+                        "remaining_messages": len(self._message_history[topic]),
+                    },
                 )
 
         # Get all subscribers for this topic
@@ -127,8 +125,8 @@ class PubSub:
                 "message_id": message_id,
                 "subscriber_count": len(subscribers),
                 "data_type": type(data).__name__,
-                "timestamp": message.timestamp.isoformat()
-            }
+                "timestamp": message.timestamp.isoformat(),
+            },
         )
         return message_id
 
@@ -150,8 +148,8 @@ class PubSub:
             extra={
                 "topic": topic,
                 "callback_type": callback.__class__.__name__,
-                "total_subscribers_for_topic": len(self._topics[topic])
-            }
+                "total_subscribers_for_topic": len(self._topics[topic]),
+            },
         )
         return Subscription(unsubscribe)
 
@@ -173,8 +171,8 @@ class PubSub:
             extra={
                 "pattern": pattern,
                 "callback_type": callback.__class__.__name__,
-                "total_pattern_subscribers": len(self._pattern_subscriptions[pattern])
-            }
+                "total_pattern_subscribers": len(self._pattern_subscriptions[pattern]),
+            },
         )
         return Subscription(unsubscribe)
 
@@ -224,8 +222,8 @@ class PubSub:
                     "topic": message.topic,
                     "callback_type": callback.__class__.__name__,
                     "error": str(e),
-                    "timestamp": message.timestamp.isoformat()
-                }
+                    "timestamp": message.timestamp.isoformat(),
+                },
             )
 
     def get_message_history(self, topic: str, limit: int = 10) -> List[Message]:
@@ -233,11 +231,7 @@ class PubSub:
         history = self._message_history.get(topic, [])[-limit:]
         logger.debug(
             f"Retrieved message history for topic '{topic}'",
-            extra={
-                "topic": topic,
-                "limit": limit,
-                "returned_count": len(history)
-            }
+            extra={"topic": topic, "limit": limit, "returned_count": len(history)},
         )
         return history
 
@@ -253,11 +247,8 @@ class PubSub:
             "total_messages": sum(
                 len(messages) for messages in self._message_history.values()
             ),
-            "max_history": self._max_history
+            "max_history": self._max_history,
         }
-        
-        logger.debug(
-            "Pub/Sub statistics retrieved",
-            extra={"stats": stats}
-        )
+
+        logger.debug("Pub/Sub statistics retrieved", extra={"stats": stats})
         return stats

@@ -61,7 +61,13 @@ REQUIRED_EXPORTS = {
         "RevealStyle",
         "SmartAction",
     },
-    "entities": {"AnimatorEntity", "CameraEntity", "LayerEntity", "ViewportEntity", "WorldEntity"},
+    "entities": {
+        "AnimatorEntity",
+        "CameraEntity",
+        "LayerEntity",
+        "ViewportEntity",
+        "WorldEntity",
+    },
     "ports": {"CompositorPort", "RendererPort", "VideoPort"},
 }
 
@@ -74,7 +80,11 @@ def _extract_all_symbols(tree: ast.AST) -> set[str]:
     for node in tree.body:  # type: ignore[attr-defined]
         if isinstance(node, ast.Assign):
             for target in node.targets:
-                if isinstance(target, ast.Name) and target.id == "__all__" and isinstance(node.value, ast.List):
+                if (
+                    isinstance(target, ast.Name)
+                    and target.id == "__all__"
+                    and isinstance(node.value, ast.List)
+                ):
                     return {
                         elt.value
                         for elt in node.value.elts

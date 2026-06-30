@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Creates a BrushTool configured from layer area, aspect ratio, and classification
 """
+
 from src.core._02_capabilities._02_animator.animator_protocol import (
     BrushTool,
     Rect2D as Rect,

@@ -27,26 +27,31 @@ class _CompatOrchestrator:
                 from modules.scripting.src.agent_scripting_orchestrator import (  # type: ignore
                     ScriptingAgent,
                 )
+
                 agent = ScriptingAgent()
             elif name == "animator":
                 from modules.animator.src.agent_animator_orchestrator import (  # type: ignore
                     AnimatorAgent,
                 )
+
                 agent = AnimatorAgent()
             elif name == "compositor":
                 from modules.compositor.src.agent_compositor_orchestrator import (  # type: ignore
                     CompositorAgent,
                 )
+
                 agent = CompositorAgent()
             elif name == "rendering":
                 from modules.rendering.src.agent_rendering_orchestrator import (  # type: ignore
                     RenderingAgent,
                 )
+
                 agent = RenderingAgent()
             elif name == "system":
                 from modules.system.src.agent_system_orchestrator import (  # type: ignore
                     SystemAgent,
                 )
+
                 agent = SystemAgent()
             else:
                 return None

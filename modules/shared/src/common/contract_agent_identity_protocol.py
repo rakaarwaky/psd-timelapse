@@ -6,6 +6,7 @@ from uuid import UUID
 
 from .taxonomy_common_vo import PersistentIdentity, IdentityStatus
 
+
 @runtime_checkable
 class IdentityManager(Protocol):
     """

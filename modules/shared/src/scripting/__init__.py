@@ -24,7 +24,7 @@ from .taxonomy_scripting_vo import (
     HistoryEntry,
     DesignNarrative,
 )
-from .taxonomy_scripting_temperament import (
+from .taxonomy_scripting_temperament_vo import (
     TemperamentStyle,
     SpeedProfile,
     HesitationProfile,

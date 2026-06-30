@@ -20,6 +20,7 @@ from src.core._02_capabilities._02_animator.animator_protocol import (
     AnchorPoint,
 )
 
+
 def resolve_anchor_to_pixels(
     anchor: AnchorPoint,
     layer_width: float,
@@ -35,13 +36,16 @@ def resolve_anchor_to_pixels(
     nx, ny = anchor.coordinates
     return (nx * layer_width, ny * layer_height)
 
+
 def flip_anchor_horizontal(anchor: AnchorPoint) -> AnchorPoint:
     """Flip anchor secara horizontal untuk mirror animation."""
     return anchor.flip_horizontal()
 
+
 def flip_anchor_vertical(anchor: AnchorPoint) -> AnchorPoint:
     """Flip anchor secara vertikal untuk flip animation."""
     return anchor.flip_vertical()
+
 
 __all__ = [
     "resolve_anchor_to_pixels",

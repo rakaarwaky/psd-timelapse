@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     ToolbarRenderer yang menangani tata letak ikon alat, separator, dan indikator pilihan (selected state).
 """
+
 import os
 
 from PIL import Image, ImageDraw
@@ -36,7 +37,10 @@ class ToolbarRenderer(BaseRenderer):
         bottom = VIDEO_HEIGHT - LAYERS_PANEL_HEIGHT
 
         draw.rectangle([0, top, LEFT_TOOLBAR_WIDTH, bottom], fill=PSColors.PANEL)  # type: ignore[arg-type]
-        draw.line([(LEFT_TOOLBAR_WIDTH, top), (LEFT_TOOLBAR_WIDTH, bottom)], fill=PSColors.BORDER)
+        draw.line(
+            [(LEFT_TOOLBAR_WIDTH, top), (LEFT_TOOLBAR_WIDTH, bottom)],
+            fill=PSColors.BORDER,
+        )
 
         toolbar_icons_path = os.path.join(ICONS_DIR, "toolbar")
 
@@ -107,7 +111,9 @@ class ToolbarRenderer(BaseRenderer):
 
         # Swatches
         swatch_y = bottom - 55
-        draw.rectangle([10, swatch_y, 30, swatch_y + 20], fill=(0, 0, 0), outline=PSColors.MUTED)  # type: ignore[arg-type]
+        draw.rectangle(
+            [10, swatch_y, 30, swatch_y + 20], fill=(0, 0, 0), outline=PSColors.MUTED
+        )  # type: ignore[arg-type]
         draw.rectangle(
             [18, swatch_y + 10, 38, swatch_y + 30],  # type: ignore[arg-type]
             fill=(255, 255, 255),

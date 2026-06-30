@@ -25,7 +25,9 @@ class ScriptingAggregate(Protocol):
         """Build a design narrative from layer information."""
         ...
 
-    def generate_timeline(self, layers: Any, config: Optional[TimelineConfigVO] = None) -> Any:
+    def generate_timeline(
+        self, layers: Any, config: Optional[TimelineConfigVO] = None
+    ) -> Any:
         """Generate a timeline from classified layers."""
         ...
 

@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Extends logging.Logger untuk menyisipkan metadata dan menggunakan jsonlogger untuk format output JSON.
 """
+
 import logging
 from datetime import datetime, timezone
 from enum import Enum

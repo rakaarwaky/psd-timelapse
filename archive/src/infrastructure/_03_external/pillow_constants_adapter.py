@@ -20,7 +20,8 @@ from .Concern_Pillow_Constants import (
     RIGHT_TOOLBAR_WIDTH,
     VIDEO_HEIGHT,
     VIDEO_WIDTH,
-    PSColors, ICONS_DIR,
+    PSColors,
+    ICONS_DIR,
 )
 
 __all__ = [
@@ -30,5 +31,6 @@ __all__ = [
     "RIGHT_TOOLBAR_WIDTH",
     "VIDEO_HEIGHT",
     "VIDEO_WIDTH",
-    "PSColors", "ICONS_DIR",
+    "PSColors",
+    "ICONS_DIR",
 ]

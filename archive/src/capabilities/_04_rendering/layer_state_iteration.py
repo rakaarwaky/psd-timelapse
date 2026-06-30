@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Iterates the timeline to extract LayerAnimState for each visible layer at the given frame
 """
+
 from __future__ import annotations
 from typing import Any, TYPE_CHECKING
 from collections.abc import Iterator, Callable
@@ -22,7 +23,7 @@ else:
 # Define a protocol for the iterate_layer_states function signature
 IterateLayerStatesFunction = Callable[
     [LayerEntity, dict[str, Any], Any],  # layer, timeline_info, controller
-    Iterator[Any]  # Returns frame data iterator
+    Iterator[Any],  # Returns frame data iterator
 ]
 
 

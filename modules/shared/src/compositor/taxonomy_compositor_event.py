@@ -6,7 +6,10 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, Optional
 
 from ..common.taxonomy_common_types import (
-    LayerId, Timestamp, FrameNumber, FrameCount,
+    LayerId,
+    Timestamp,
+    FrameNumber,
+    FrameCount,
 )
 from ..common.taxonomy_base_event import (
     BaseDomainEvent,

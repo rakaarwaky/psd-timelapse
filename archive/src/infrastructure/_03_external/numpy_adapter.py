@@ -10,10 +10,12 @@ Masalah:
 Solusi:
     NumpyMathAdapter membungkus fungsi-fungsi NumPy (zeros, eye, matmul, dll) agar sesuai dengan kontrak port yang didefinisikan Core.
 """
+
 from typing import Any, Tuple
 import numpy as np
 
 from src.infrastructure._03_external.external_protocol import ArrayMathPort
+
 
 class NumpyMathAdapter(ArrayMathPort):
     """
@@ -28,19 +30,19 @@ class NumpyMathAdapter(ArrayMathPort):
 
     def array(self, object: Any, dtype: str | None = None) -> Any:
         return np.array(object, dtype=dtype)
-        
+
     def as_type(self, array: Any, dtype: str) -> Any:
         return array.astype(dtype)
-        
+
     def shape(self, array: Any) -> Tuple[int, ...]:
         return array.shape
 
     def multiply(self, x1: Any, x2: Any) -> Any:
         return np.multiply(x1, x2)
-        
+
     def add(self, x1: Any, x2: Any) -> Any:
         return np.add(x1, x2)
-        
+
     def subtract(self, x1: Any, x2: Any) -> Any:
         return np.subtract(x1, x2)
 

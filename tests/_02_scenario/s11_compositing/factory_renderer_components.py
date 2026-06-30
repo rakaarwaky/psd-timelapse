@@ -25,6 +25,7 @@ from tests._00_foundation.mock_renderer_factory import (
 
 from .service_compositor_cache import initialize_compositor_cache
 
+
 def create_renderer_components(world, all_layers_list):
     """Initialize all renderer components."""
     viewport = ViewportEntity(world.width, world.height, 30)

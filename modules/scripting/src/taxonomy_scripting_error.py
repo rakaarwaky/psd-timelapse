@@ -3,7 +3,11 @@
 from dataclasses import dataclass
 
 from modules.shared.src.common.taxonomy_base_error import FatalError, RecoverableError
-from modules.shared.src.common.taxonomy_base_event import ErrorCategory, ErrorMessage, ErrorContext
+from modules.shared.src.common.taxonomy_base_event import (
+    ErrorCategory,
+    ErrorMessage,
+    ErrorContext,
+)
 from modules.shared.src.common.taxonomy_common_types import Uuid
 from .taxonomy_scripting_vo import (
     PsdFilePathVO,
@@ -16,6 +20,7 @@ from .taxonomy_scripting_vo import (
 @dataclass(frozen=True)
 class ScriptingError(FatalError):
     """Base scripting error."""
+
     pass
 
 
@@ -44,12 +49,16 @@ class PsdParseError(ScriptingError):
     reason: ReasonVO
 
     @staticmethod
-    def create(file_path: PsdFilePathVO, reason: ReasonVO = ReasonVO("Unknown parse error")) -> "PsdParseError":
+    def create(
+        file_path: PsdFilePathVO, reason: ReasonVO = ReasonVO("Unknown parse error")
+    ) -> "PsdParseError":
         return PsdParseError(
             error_id=Uuid(),
             category=ErrorCategory("scripting.psd_parse_error"),
             message=ErrorMessage(f"Failed to parse PSD: {reason.value}"),
-            context=ErrorContext(data={"file_path": file_path.value, "reason": reason.value}),
+            context=ErrorContext(
+                data={"file_path": file_path.value, "reason": reason.value}
+            ),
             file_path=file_path,
             reason=reason,
         )
@@ -63,12 +72,18 @@ class LayerClassificationError(ScriptingError):
     reason: ReasonVO
 
     @staticmethod
-    def create(layer_name: LayerNameVO, reason: ReasonVO = ReasonVO("Classification failed")) -> "LayerClassificationError":
+    def create(
+        layer_name: LayerNameVO, reason: ReasonVO = ReasonVO("Classification failed")
+    ) -> "LayerClassificationError":
         return LayerClassificationError(
             error_id=Uuid(),
             category=ErrorCategory("scripting.layer_classification_error"),
-            message=ErrorMessage(f"Failed to classify layer '{layer_name.value}': {reason.value}"),
-            context=ErrorContext(data={"layer_name": layer_name.value, "reason": reason.value}),
+            message=ErrorMessage(
+                f"Failed to classify layer '{layer_name.value}': {reason.value}"
+            ),
+            context=ErrorContext(
+                data={"layer_name": layer_name.value, "reason": reason.value}
+            ),
             layer_name=layer_name,
             reason=reason,
         )
@@ -81,7 +96,9 @@ class TimelinePlanningError(ScriptingError):
     reason: ReasonVO
 
     @staticmethod
-    def create(reason: ReasonVO = ReasonVO("Timeline planning failed")) -> "TimelinePlanningError":
+    def create(
+        reason: ReasonVO = ReasonVO("Timeline planning failed"),
+    ) -> "TimelinePlanningError":
         return TimelinePlanningError(
             error_id=Uuid(),
             category=ErrorCategory("scripting.timeline_planning_error"),
@@ -132,7 +149,9 @@ class ManifestGenerationError(ScriptingError):
     reason: ReasonVO
 
     @staticmethod
-    def create(reason: ReasonVO = ReasonVO("Manifest generation failed")) -> "ManifestGenerationError":
+    def create(
+        reason: ReasonVO = ReasonVO("Manifest generation failed"),
+    ) -> "ManifestGenerationError":
         return ManifestGenerationError(
             error_id=Uuid(),
             category=ErrorCategory("scripting.manifest_generation_error"),

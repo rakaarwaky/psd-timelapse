@@ -19,6 +19,7 @@ from src.core._02_capabilities._02_animator.animator_protocol import (
     Pressure,
 )
 
+
 def interpolate_brush_size(
     pressure: Pressure,
     min_size: float = 1.0,
@@ -29,6 +30,7 @@ def interpolate_brush_size(
     Linear interpolation antara min_size dan max_size.
     """
     return pressure.apply_linear(min_size, max_size)
+
 
 def apply_pressure_curve(
     pressure: Pressure,
@@ -41,9 +43,11 @@ def apply_pressure_curve(
     """
     return pressure.apply_curve(gamma)
 
+
 def create_pressure_from_raw(raw: float) -> Pressure:
     """Bungkus float mentah ke Pressure taxonomy (auto-clamped 0-1)."""
     return Pressure(value=raw)
+
 
 __all__ = [
     "interpolate_brush_size",

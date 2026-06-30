@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     BootstrapLifecycleManager bertindak sebagai jembatan antara event manager web server dan orkestrasi internal aplikasi.
 """
+
 import logging
 from typing import Optional
 from src.agent.app_orchestrator import AppOrchestrator
@@ -26,12 +27,13 @@ from src.infrastructure._03_external._02_compositor.Adapter_Pillow_Modeler impor
 
 logger = logging.getLogger(__name__)
 
+
 class BootstrapLifecycleManager:
     """
     Manages the lifecycle of the Application Bootstrap.
     Acts as the bridge between FastAPI and the AppOrchestrator.
     """
-    
+
     def __init__(self):
         self.orchestrator: Optional[AppOrchestrator] = None
         self.engine: Optional[ProducerEngine] = None
@@ -41,7 +43,7 @@ class BootstrapLifecycleManager:
         logger.info("🚀 Bootstrap Lifecycle: Startup Initiated")
         self.orchestrator = AppOrchestrator()
         await self.orchestrator.startup()
-        
+
         # Initialize ProducerEngine (Legacy compatibility layer)
         if self.orchestrator.infra:
             self.engine = ProducerEngine(
@@ -54,7 +56,7 @@ class BootstrapLifecycleManager:
                     world, viewport
                 ),
             )
-        
+
         logger.info("✅ Bootstrap Lifecycle: Startup Complete")
 
     async def shutdown(self):
@@ -63,6 +65,7 @@ class BootstrapLifecycleManager:
         if self.orchestrator:
             await self.orchestrator.shutdown()
         logger.info("👋 Bootstrap Lifecycle: Shutdown Complete")
+
 
 # Global Instance
 lifecycle_manager = BootstrapLifecycleManager()

@@ -10,12 +10,15 @@ Masalah:
 Solusi:
     Service that applies the full World→Camera→Viewport transformation to layer positions and bounds
 """
+
 from types import MethodType, SimpleNamespace
 
 from typing import Any
 
+
 def _TransformService____init__(self, *args, **kwargs):
     pass
+
 
 def TransformService(*args, **kwargs):
     """Factory compatibility wrapper replacing class `TransformService`."""

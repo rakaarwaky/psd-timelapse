@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Mengekspor fungsi dan kelas utama dari sub-modul _07_departments.
 """
+
 from .dept_analysis import Dept_Analysis
 
-__all__ = ['Dept_Analysis']
+__all__ = ["Dept_Analysis"]

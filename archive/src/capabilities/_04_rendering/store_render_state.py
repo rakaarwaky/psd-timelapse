@@ -20,6 +20,7 @@ from src.core._02_capabilities._04_rendering.rendering_protocol import (
     Vector2D,
 )
 
+
 def create_render_state(
     layer_id: str,
     x: float = 0.0,
@@ -37,9 +38,11 @@ def create_render_state(
         z_index=z_index,
     )
 
+
 def is_visible_state(state: RenderState) -> bool:
     """Cek apakah state ini menghasilkan output yang visible."""
     return state.visible and state.opacity > 0.01
+
 
 def interpolate_states(
     a: RenderState,
@@ -62,5 +65,6 @@ def interpolate_states(
         z_index=a.z_index,
         visible=a.visible,
     )
+
 
 __all__ = ["create_render_state", "is_visible_state", "interpolate_states"]

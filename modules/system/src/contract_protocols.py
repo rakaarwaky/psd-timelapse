@@ -11,6 +11,7 @@ Masalah:
 Solusi:
     Menggabungkan protocol definitions untuk filesystem, messaging, scheduling, dan persistence.
 """
+
 from typing import Protocol, Optional
 
 # From contract_filesystem_protocol.py - Facade for Filesystem module
@@ -26,9 +27,16 @@ from typing import Protocol, Optional
 from src.infrastructure._02_persistence._03_orm.models.base import Base
 
 
-class BrushToolFactoryProtocol: pass
-class CanvasStateProtocol: pass
-class ImageProcessorProtocol: pass
+class BrushToolFactoryProtocol:
+    pass
+
+
+class CanvasStateProtocol:
+    pass
+
+
+class ImageProcessorProtocol:
+    pass
 
 
 class IStorageProvider(Protocol):
