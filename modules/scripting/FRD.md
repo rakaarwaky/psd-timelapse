@@ -175,39 +175,45 @@ graph LR
 
 ---
 
-## 9. Architectural Wiring & File Inventory
+## 9. Architectural Wiring
 
-The module is strictly divided into **Shared Definitions** (interfaces and domain models) and **Feature Implementations** (execution logic).
+The module follows AES 7-layer architecture. Each layer has specific responsibilities and import rules.
 
-### 9.1 Shared Definitions 
-**Location:** `modules/shared/src/scripting/` (Feature) & `modules/shared/src/common/` (Cross-cutting)
+### 9.1 Layer Responsibilities
 
-| File | Layer | Role |
-| :--- | :--- | :--- |
-| `taxonomy_scripting_vo` | Taxonomy | Core data structures (LayerVO, TimelineVO, etc.) |
-| `taxonomy_scripting_entity` | Taxonomy | Reserved for stateful domain concepts |
-| `taxonomy_scripting_error` | Taxonomy | Domain-specific exception types |
-| `taxonomy_scripting_event` | Taxonomy | Domain facts (Started, Completed, Failed) |
-| `taxonomy_scripting_constant` | Taxonomy | Enumerations and literal defaults |
-| `contract_psd_reader_port` | Contract | Outbound interface for PSD reading |
-| `contract_scripting_protocol` | Contract | Inbound interfaces for capabilities |
-| `contract_scripting_aggregate` | Contract | Facade interface for surface interaction |
-
-### 9.2 Feature Implementations
-**Location:** `modules/scripting/src/` (Flat structure, no taxonomy/contract files allowed here)
-
-| File | Layer | Implements | Responsibility |
+| Layer | Prefix | Count | Responsibility |
 | :--- | :--- | :--- | :--- |
-| `capabilities_layer_inspector` | Capabilities | Layer Analyzer Protocol | Calculates complexity scores |
-| `capabilities_layer_classifier` | Capabilities | Layer Classifier Protocol | Tags layers with categories |
-| `capabilities_narrative_resolver` | Capabilities | Narrative Resolver Protocol | Detects story arc and temperament |
-| `capabilities_timeline_builder` | Capabilities | Timeline Builder Protocol | Assembles final TimelineVO |
-| `capabilities_duration_calculator` | Capabilities | *(Internal)* | Helper for duration math |
-| `capabilities_scripting_transformer` | Capabilities | *(Internal)* | Helper for data mapping |
-| `infrastructure_psd_tools_adapter` | Infrastructure | PSD Reader Port | Wraps external PSD parsing library |
-| `agent_scripting_orchestrator` | Agent | Scripting Aggregate | Pipeline coordination and error recovery |
-| `surface_scripting_command` | Surface | *(None - Smart)* | CLI/API entry trigger |
-| `root_scripting_container` | Root | *(None - DI)* | Dependency injection composition |
+| **Taxonomy** | `taxonomy_` | 4-5 | Pure domain models: VOs, entities, errors, events, constants |
+| **Contract** | `contract_` | 3 | Interfaces: Port (outbound), Protocol (inbound), Aggregate (facade) |
+| **Capabilities** | `capabilities_` | N | Business logic implementing protocols. Flexible suffix policy. |
+| **Infrastructure** | `infrastructure_` | 1-2 | External tool wrappers implementing ports |
+| **Agent** | `agent_` | 1 | Orchestrator coordinating capabilities via contracts |
+| **Surface** | `surface_` | 1 | Entry point (CLI/API trigger) |
+| **Root** | `root_` | 1 | DI container wiring all dependencies |
+
+### 9.2 Import Rules (AES201)
+
+```
+taxonomy_*     → taxonomy_* only
+contract_*     → taxonomy_*, contract_*
+capabilities_* → taxonomy_*, contract_*
+infrastructure_* → taxonomy_*, contract_*
+agent_*        → taxonomy_*, contract_aggregate_*, contract_port_*, contract_protocol_*
+surface_*      → taxonomy_*, contract_aggregate_*
+root_*         → ALL layers
+```
+
+### 9.3 Suffix Policy (AES102)
+
+| Layer | Policy | Notes |
+| :--- | :--- | :--- |
+| Taxonomy | Strict | `_vo`, `_entity`, `_error`, `_event`, `_constant`, `_utility`, `_helper` |
+| Contract | Strict | `_port`, `_protocol`, `_aggregate` |
+| Capabilities | **Flexible** | Any suffix except forbidden: `_vo`, `_entity`, `_error`, `_event`, `_constant`, `_port`, `_protocol`, `_aggregate` |
+| Infrastructure | **Flexible** | Same forbidden list as capabilities |
+| Agent | Strict | `_orchestrator` only |
+| Surface | Strict | `_command`, `_controller`, `_page`, etc. |
+| Root | Strict | `_container`, `_entry` |
 
 ---
 
@@ -234,10 +240,10 @@ The module is strictly divided into **Shared Definitions** (interfaces and domai
 
 ## 12. Acceptance Criteria
 
-*   **AC-1 (Structure):** Zero taxonomy or contract files exist in `modules/scripting/src/`. They reside strictly in `modules/shared/src/scripting/`.
-*   **AC-2 (AES102):** Zero files in the capabilities or infrastructure layers utilize forbidden suffixes (`_vo`, `_entity`, `_error`, `_event`, `_constant`, `_port`, `_protocol`, `_aggregate`). Flexible suffixes like `_generator`, `_planner`, `_analysis`, `_enrichment` are permitted per AES102 flexible policy.
-*   **AES201 (Imports):** Static analysis confirms zero cross-layer import violations within `modules/scripting/src/`.
-*   **AC-3 (Domain):** Submitting a PSD with 5 layers yields a `TimelineVO` containing exactly 5 `TimelineActionVO` instances.
-*   **AC-4 (Domain):** The `TimelineVO.camera_plan` contains a minimum of 2 `CameraKeyframeVO` instances (start and end states).
-*   **AC-5 (Domain):** The `DesignNarrativeVO.temperament` is never null; it always contains a valid profile (due to agent fallback logic).
-*   **AC-6 (Architecture):** The `root_scripting_container` successfully resolves all dependencies, proving no orphaned code exists (AES503/504).
+*   **AC-1 (Structure):** Each layer (taxonomy, contract, capabilities, infrastructure, agent, surface, root) has at least one file with the correct prefix.
+*   **AC-2 (AES102):** Zero files in capabilities or infrastructure layers utilize forbidden suffixes (`_vo`, `_entity`, `_error`, `_event`, `_constant`, `_port`, `_protocol`, `_aggregate`).
+*   **AC-3 (AES201):** Static analysis confirms zero cross-layer import violations.
+*   **AC-4 (Domain):** Submitting a PSD with 5 layers yields a `TimelineVO` containing exactly 5 `TimelineActionVO` instances.
+*   **AC-5 (Domain):** The `TimelineVO.camera_plan` contains a minimum of 2 `CameraKeyframeVO` instances (start and end states).
+*   **AC-6 (Domain):** The `DesignNarrativeVO.temperament` is never null; it always contains a valid profile (due to agent fallback logic).
+*   **AC-7 (Architecture):** The root container successfully resolves all dependencies, proving no orphaned code exists (AES503/504).
