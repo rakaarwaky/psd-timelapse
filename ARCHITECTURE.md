@@ -6,15 +6,14 @@ The **Agentic Engineering System (AES)** is a strictly layered, highly decoupled
 
 ## Terminology
 
-AES supported lsanguages (Rust, TypeScript, Python) to maintain a single unified vocabulary:
+AES uses a unified vocabulary across languages (Python, TypeScript) to maintain consistent structural boundaries:
 
 | Term          | Language        | Definition                                                                                                         |
 | ------------- | --------------- | ------------------------------------------------------------------------------------------------------------------ |
-| **Workspace** | All             | The entire project root directory (e.g.,`lint-arwaky/`) containing all configs and language-specific sub-projects. |
-| `crates/`     | Rust            | The directory containing all Rust crates (workspace members), conforming to Cargo workspace specifications.        |
-| `packages/`   | TypeScript / JS | The directory containing all TypeScript/JavaScript packages, following npm/pnpm workspace conventions.             |
+| **Workspace** | All             | The entire project root directory containing all configs and language-specific sub-projects.                       |
 | `modules/`    | Python          | The directory containing all Python sub-projects, organized as independent python modules.                         |
-| Member        | All             | A single, self-contained sub-project (crate, package, or module) inside the workspace.                             |
+| `packages/`   | TypeScript / JS | The directory containing all TypeScript/JavaScript packages, following npm workspace conventions.                   |
+| **Member**    | All             | A single, self-contained sub-project (module or package) inside the workspace.                                     |
 
 ## Core Pillars and Philosophy
 
@@ -305,3 +304,14 @@ crates/
 ├── root_tui_main_entry.rs    ← TUI entry point
 └── lib.rs                    ← workspace library root
 ```
+
+## See Also
+
+These four documents form the project's single source of truth. Read them in priority order when context is needed.
+
+| Priority | Document | Role |
+|----------|----------|------|
+| 1 | [PRD.md](PRD.md) | Strategic contract — product vision, architecture, technology stack, feature matrix, design principles |
+| 2 | [RULES_AES.md](RULES_AES.md) | Enforcement rules — 24 AES rules across 5 groups (Naming, Import, Quality, Role, Orphan) |
+| 3 | [AGENTS.md](AGENTS.md) | Operational contract — execution commands, paths, conventions |
+| 4 | [SKILL.md](SKILL.md) | Lint-arwaky skill catalog and CLI reference |
