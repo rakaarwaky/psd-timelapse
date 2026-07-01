@@ -1,4 +1,3 @@
-
 # ============================================================
 # SECTION: capabilities_camera_director
 # ============================================================
@@ -266,7 +265,6 @@ def get_camera_module_description() -> str:
     return f"Camera Director: {mod_desc} | {temp_desc}"
 
 
-
 # ============================================================
 # SECTION: capabilities_camera_entity_operator
 # ============================================================
@@ -308,7 +306,6 @@ __all__ = [
 ]
 
 
-
 # ============================================================
 # SECTION: capabilities_semantic_zoom_controller
 # ============================================================
@@ -319,6 +316,7 @@ from __future__ import annotations
 from src.core._02_capabilities._02_animator.animator_protocol import (
     SemanticZoomIntent,
 )
+
 
 def resolve_zoom_intent(raw: str) -> SemanticZoomIntent:
     """
@@ -335,6 +333,7 @@ def resolve_zoom_intent(raw: str) -> SemanticZoomIntent:
             # Fallback ke member pertama
             return next(iter(SemanticZoomIntent))
 
+
 def get_zoom_level(intent: SemanticZoomIntent) -> float:
     """
     Map SemanticZoomIntent ke zoom level numeric.
@@ -349,5 +348,5 @@ def get_zoom_level(intent: SemanticZoomIntent) -> float:
             zoom_map[member] = 1.0
     return zoom_map.get(intent, 1.0)
 
-__all__ = ["resolve_zoom_intent", "get_zoom_level"]
 
+__all__ = ["resolve_zoom_intent", "get_zoom_level"]

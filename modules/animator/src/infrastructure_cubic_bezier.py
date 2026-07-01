@@ -10,10 +10,13 @@ Masalah:
 Solusi:
     Reusable cubic Bézier implementation: evaluates B(t) for any t in [0,1], supports arbitrary control points
 """
+
 from src.core._02_capabilities._02_animator.animator_protocol import Vector2
 
 
-def cubic_bezier(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, t: float) -> Vector2:
+def cubic_bezier(
+    p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, t: float
+) -> Vector2:
     """Calculate point on cubic Bezier curve at t."""
     u = 1 - t  # type: ignore[unused-ignore]
     tt = t * t

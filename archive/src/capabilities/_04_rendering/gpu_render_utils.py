@@ -37,6 +37,7 @@ from src.core._02_capabilities._04_rendering.rendering_protocol import (
 # Type aliases
 ProgressCallback = Callable[[EngineState, int, int, str], None]
 
+
 def setup_viewport_and_video(
     config: RenderConfig, video_port: VideoPort, output_path: str
 ) -> ViewportEntity:
@@ -54,6 +55,7 @@ def setup_viewport_and_video(
     )
     video_port.start_recording(output_path, viewport)
     return viewport
+
 
 def execute_render_loop(  # noqa: PLR0913
     pipeline: PipelineManager,

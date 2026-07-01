@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Menyediakan kode contoh yang menjalankan fitur utama modul tersebut dalam lingkungan mandiri.
 """
+
 import os
 import sys
 
@@ -18,7 +19,9 @@ sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "../../.
 
 
 from src.infrastructure._05_filesystem.providers.s3 import S3StorageProvider
-from src.infrastructure._03_external._03_storage.Uploader_Multipart import MultipartUploader
+from src.infrastructure._03_external._03_storage.Uploader_Multipart import (
+    MultipartUploader,
+)
 
 # Constants for Demo
 USE_MINIO = True
@@ -45,7 +48,7 @@ def main():
         endpoint_url=ENDPOINT_URL,
         use_minio=USE_MINIO,
         access_key="minioadmin",
-        secret_key="minioadmin"
+        secret_key="minioadmin",
     )
 
     # Create bucket (try/catch handled internally)
@@ -64,7 +67,7 @@ def main():
 
     # 2. Presigned URL
     print("\n2. 🎫 Testing Presigned URL...")
-    
+
     # Generate GET URL
     try:
         url = storage.get_url("test_small.txt")

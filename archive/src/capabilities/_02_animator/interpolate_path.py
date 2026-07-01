@@ -15,7 +15,9 @@ from src.core._02_capabilities._02_animator.animator_protocol import (
     AnimationPath,
     Vector2D as Vector2,
 )
-from src.core._02_capabilities._02_animator._04_logic.interpolate_linear import interpolate_linear
+from src.core._02_capabilities._02_animator._04_logic.interpolate_linear import (
+    interpolate_linear,
+)
 
 
 def interpolate_path(path: AnimationPath, progress: float) -> Vector2:

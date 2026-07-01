@@ -20,11 +20,13 @@ from src.core._02_capabilities._04_rendering.rendering_protocol import (
     PixelDimension,
 )
 
+
 def adapt_dimension(width: int, height: int) -> PixelDimension:
     """
     Buat PixelDimension dari raw width/height.
     """
     return PixelDimension(width=width, height=height)
+
 
 def scale_dimension_to_fit(
     source: PixelDimension,
@@ -44,8 +46,10 @@ def scale_dimension_to_fit(
         height=int(source.height * ratio),
     )
 
+
 def is_hd(dim: PixelDimension) -> bool:
     """Cek apakah dimensi memenuhi standar HD (≥1280x720)."""
     return dim.width >= 1280 and dim.height >= 720
+
 
 __all__ = ["adapt_dimension", "scale_dimension_to_fit", "is_hd"]

@@ -20,6 +20,7 @@ from .action_run_gpu_bench import run_gpu_benchmark
 from .data_constants import OUTPUT_DIR, PSD_PATH
 from .service_benchmark_results import calculate_and_save_results
 
+
 class TestBenchmarkGpuVsCpu(unittest.TestCase):
     """Benchmark: GPU vs CPU Performance."""
 
@@ -48,6 +49,7 @@ class TestBenchmarkGpuVsCpu(unittest.TestCase):
 
         # VERIFY / SAVE
         calculate_and_save_results(self, results, cpu_time, gpu_time)
+
 
 if __name__ == "__main__":
     unittest.main()

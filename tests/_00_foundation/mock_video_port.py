@@ -16,6 +16,7 @@ from typing import Any
 
 from tests._00_foundation.domain_imports import VideoPort
 
+
 class MockVideoPort(VideoPort):
     """Mock video port that simulates video recording without actual encoding."""
 
@@ -57,7 +58,11 @@ class MockVideoPort(VideoPort):
         return {"frame_count": self._frame_count, "duration": self._duration}
 
     def save_with_layers(
-        self, static_layer: Any, dynamic_frames: list[Any], output_path: str, fps: int = 30
+        self,
+        static_layer: Any,
+        dynamic_frames: list[Any],
+        output_path: str,
+        fps: int = 30,
     ) -> str:
         # For optimized strategy, but we can implement it simply
         with open(output_path, "w") as f:

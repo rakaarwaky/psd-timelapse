@@ -19,6 +19,7 @@ from src.core._02_capabilities._02_animator.animator_protocol import (
     BrushPathType,
 )
 
+
 def select_path_type(raw: str) -> BrushPathType:
     """
     Normalisasi string ke BrushPathType enum.
@@ -33,12 +34,15 @@ def select_path_type(raw: str) -> BrushPathType:
         except KeyError:
             return BrushPathType.STRAIGHT
 
+
 def needs_control_points(path_type: BrushPathType) -> bool:
     """Cek apakah path type memerlukan control points."""
     return path_type.requires_control_points
 
+
 def is_curve_path(path_type: BrushPathType) -> bool:
     """Cek apakah path type menggunakan kurva."""
     return path_type.is_curved
+
 
 __all__ = ["select_path_type", "needs_control_points", "is_curve_path"]

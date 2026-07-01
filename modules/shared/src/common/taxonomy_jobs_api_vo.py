@@ -95,7 +95,11 @@ class PaginatedResponse:
 
     @property
     def total_pages(self) -> int:
-        return (self.total + self.per_page - 1) // self.per_page if self.per_page > 0 else 0
+        return (
+            (self.total + self.per_page - 1) // self.per_page
+            if self.per_page > 0
+            else 0
+        )
 
     @property
     def has_next(self) -> bool:
@@ -206,7 +210,9 @@ class WebSocketMessage:
         }
 
     @staticmethod
-    def progress(job_id: str, stage: str, progress: float, frame: int, total: int) -> "WebSocketMessage":
+    def progress(
+        job_id: str, stage: str, progress: float, frame: int, total: int
+    ) -> "WebSocketMessage":
         return WebSocketMessage(
             event_type=WebSocketEventType.PROGRESS,
             job_id=job_id,
@@ -224,7 +230,9 @@ class WebSocketMessage:
         )
 
     @staticmethod
-    def completed(job_id: str, output_url: str, duration_seconds: float) -> "WebSocketMessage":
+    def completed(
+        job_id: str, output_url: str, duration_seconds: float
+    ) -> "WebSocketMessage":
         return WebSocketMessage(
             event_type=WebSocketEventType.JOB_COMPLETED,
             job_id=job_id,

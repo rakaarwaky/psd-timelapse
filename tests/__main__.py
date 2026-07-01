@@ -21,6 +21,7 @@ SRC_DIR = ENGINE_DIR / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
+
 def main() -> int:
     """Run pytest with sensible defaults."""
     import pytest  # noqa: PLC0415
@@ -37,6 +38,7 @@ def main() -> int:
     args.extend(sys.argv[1:])
 
     return pytest.main(args)
+
 
 if __name__ == "__main__":
     sys.exit(main())

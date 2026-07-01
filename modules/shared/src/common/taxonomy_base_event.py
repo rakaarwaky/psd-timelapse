@@ -7,8 +7,25 @@ from datetime import datetime
 from enum import Enum
 from typing import Any, Dict, Optional
 
-from .taxonomy_common_vo import Uuid, Timestamp, FrameCount, FrameNumber, RevealStyle, EasingType
+from .taxonomy_common_vo import (
+    Uuid,
+    Timestamp,
+    FrameCount,
+    FrameNumber,
+    RevealStyle,
+    EasingType,
+)
 from .taxonomy_base_vo import ContentType
+
+try:
+    from .taxonomy_base_vo import LayerId
+except ImportError:
+
+    @dataclass(frozen=True)
+    class LayerId:
+        value: str = ""
+
+
 from .taxonomy_camera_vo import ZoomLevel
 from .taxonomy_layer_vo import LayerCount
 
@@ -189,6 +206,16 @@ class HealthEventName:
     SYSTEM_RECOVERED = "health.recovered"
     MEMORY_HIGH = "health.memory_high"
     DISK_SPACE_LOW = "health.disk_low"
+
+
+# ── Base Event ──
+
+
+@dataclass(frozen=True)
+class BaseDomainEvent:
+    """Minimal base domain event marker."""
+
+    event_type: str = ""
 
 
 # ── Event Payload ──

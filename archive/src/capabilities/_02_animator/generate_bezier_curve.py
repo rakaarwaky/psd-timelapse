@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Samples N equidistant points along a cubic Bézier curve, outputs list of (x,y) tuples
 """
+
 from src.core._02_capabilities._02_animator.animator_protocol import Vector2
 from src.core._02_capabilities._02_animator._02_motion.cubic_bezier import cubic_bezier
 

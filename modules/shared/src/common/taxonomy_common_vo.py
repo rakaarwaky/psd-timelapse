@@ -10,10 +10,14 @@ from uuid import UUID, uuid4
 
 # ── Primitives ──
 
+
 @dataclass(frozen=True)
 class Uuid:
     value: UUID = field(default_factory=uuid4)
-    def __str__(self) -> str: return str(self.value)
+
+    def __str__(self) -> str:
+        return str(self.value)
+
 
 @dataclass(frozen=True)
 class Timestamp:
@@ -22,25 +26,31 @@ class Timestamp:
     @classmethod
     def now(cls) -> Timestamp:
         import time
+
         return cls(epoch_seconds=time.time())
+
 
 @dataclass(frozen=True)
 class LayerId:
     value: str = ""
 
+
 @dataclass(frozen=True)
 class FilePath:
     value: str = ""
 
+
 @dataclass(frozen=True)
 class ByteSize:
     bytes: int = 0
+
 
 @dataclass(frozen=True)
 class IdentityStatus(Enum):
     PENDING = "pending"
     RESOLVED = "resolved"
     FAILED = "failed"
+
 
 @dataclass(frozen=True)
 class ResultBox:
@@ -56,7 +66,9 @@ class ResultBox:
     def failure(cls, error: str) -> ResultBox:
         return cls(ok=False, error=error)
 
+
 # ── Visual ──
+
 
 class BlendMode(Enum):
     NORMAL = "normal"
@@ -76,6 +88,7 @@ class BlendMode(Enum):
     COLOR = "color"
     LUMINOSITY = "luminosity"
 
+
 @dataclass(frozen=True)
 class Opacity:
     value: float = 1.0
@@ -84,6 +97,7 @@ class Opacity:
     def full(cls) -> Opacity:
         return cls(value=1.0)
 
+
 @dataclass(frozen=True)
 class ColorTuple:
     r: int = 0
@@ -91,23 +105,28 @@ class ColorTuple:
     b: int = 0
     a: int = 255
 
+
 class ColorMode(Enum):
     RGB = "RGB"
     RGBA = "RGBA"
     Grayscale = "Grayscale"
     CMYK = "CMYK"
 
+
 # ── Geometry ──
+
 
 @dataclass(frozen=True)
 class Vector2:
     x: float = 0.0
     y: float = 0.0
 
+
 @dataclass(frozen=True)
 class Size:
     width: int = 0
     height: int = 0
+
 
 @dataclass(frozen=True)
 class Rect2D:
@@ -116,9 +135,11 @@ class Rect2D:
     width: float = 0.0
     height: float = 0.0
 
+
 @dataclass(frozen=True)
 class Angle:
     degrees: float = 0.0
+
 
 @dataclass(frozen=True)
 class Transform2D:
@@ -128,22 +149,27 @@ class Transform2D:
     scale_y: float = 1.0
     rotation: float = 0.0
 
+
 # ── Spatial ──
+
 
 @dataclass(frozen=True)
 class WorldCoordinate:
     x: float = 0.0
     y: float = 0.0
 
+
 @dataclass(frozen=True)
 class ViewportCoordinate:
     x: float = 0.0
     y: float = 0.0
 
+
 @dataclass(frozen=True)
 class Resolution:
     width: int = 1920
     height: int = 1080
+
 
 @dataclass(frozen=True)
 class DotsPerInch:
@@ -153,10 +179,12 @@ class DotsPerInch:
     def default_screen(cls) -> DotsPerInch:
         return cls(value=72.0)
 
+
 @dataclass(frozen=True)
 class ViewportDimensions:
     width: int = 1920
     height: int = 1080
+
 
 @dataclass(frozen=True)
 class PixelDimension:
@@ -167,27 +195,34 @@ class PixelDimension:
     def zero(cls) -> PixelDimension:
         return cls(width=0, height=0)
 
+
 @dataclass(frozen=True)
 class Distance:
     value: float = 0.0
 
+
 # ── Temporal ──
+
 
 @dataclass(frozen=True)
 class FrameNumber:
     value: int = 0
 
+
 @dataclass(frozen=True)
 class FrameCount:
     value: int = 0
+
 
 @dataclass(frozen=True)
 class Duration:
     seconds: float = 0.0
 
+
 @dataclass(frozen=True)
 class FrameRate:
     fps: float = 30.0
+
 
 class EasingType(Enum):
     LINEAR = "linear"
@@ -197,10 +232,12 @@ class EasingType(Enum):
     BOUNCE = "bounce"
     ELASTIC = "elastic"
 
+
 @dataclass(frozen=True)
 class EasingCurve:
     easing_type: EasingType = EasingType.LINEAR
     control_points: tuple = ()
+
 
 class RevealStyle(Enum):
     FADE = "fade"
@@ -208,21 +245,27 @@ class RevealStyle(Enum):
     BRUSH = "brush"
     ZOOM = "zoom"
 
+
 # ── Animation ──
+
 
 @dataclass(frozen=True)
 class AnimationProgress:
     value: float = 0.0
 
+
 @dataclass(frozen=True)
 class AnimationPath:
     points: tuple = ()
 
+
 # ── Layer ──
+
 
 @dataclass(frozen=True)
 class LayerCount:
     value: int = 0
+
 
 @dataclass(frozen=True)
 class LayerKind:
@@ -232,7 +275,9 @@ class LayerKind:
     ADJUSTMENT = "adjustment"
     GROUP = "group"
 
+
 # ── PSD ──
+
 
 @dataclass(frozen=True)
 class AssetType:
@@ -240,11 +285,13 @@ class AssetType:
     IMAGE = "image"
     VIDEO = "video"
 
+
 @dataclass(frozen=True)
 class RenderableRequirements:
     min_width: int = 1920
     min_height: int = 1080
     codec: str = "h264"
+
 
 @dataclass(frozen=True)
 class CameraType:
@@ -252,11 +299,14 @@ class CameraType:
     PAN = "pan"
     ZOOM = "zoom"
 
+
 class TimelineCapability(Enum):
     LINEAR = "linear"
     EASED = "eased"
 
+
 # ── Content ──
+
 
 class ContentType(Enum):
     CONTENT = "content"
@@ -270,7 +320,17 @@ class ContentType(Enum):
     SMART_OBJECT = "smart_object"
     BACKGROUND = "background"
 
+
+@dataclass(frozen=True)
+class RenderLoopConfig:
+    """Configuration for deterministic render loop bounds."""
+
+    max_frames: int = 0
+    loop_mode: str = "linear"
+
+
 # ── Reporting ──
+
 
 @dataclass(frozen=True)
 class ValidationIssue:
@@ -278,26 +338,31 @@ class ValidationIssue:
     message: str = ""
     severity: str = "error"
 
+
 @dataclass(frozen=True)
 class PsdValidationResult:
     is_valid: bool = True
     issues: tuple = ()
 
+
 # ── Persistent Identity ──
+
 
 @dataclass
 class PersistentIdentity:
     id: UUID = field(default_factory=uuid4)
     status: IdentityStatus = IdentityStatus.PENDING
 
+
 # ── Config ──
 
-@dataclass(frozen=True)
+
 class EngineState(Enum):
     IDLE = "idle"
     RUNNING = "running"
     PAUSED = "paused"
     ERROR = "error"
+
 
 @dataclass(frozen=True)
 class EngineProgress:
@@ -305,7 +370,7 @@ class EngineProgress:
     total_frames: int = 0
     percent: float = 0.0
 
-@dataclass(frozen=True)
+
 class QualityPreset:
     LOW = "low"
     MEDIUM = "medium"
@@ -315,10 +380,12 @@ class QualityPreset:
 
 # ── Animation-specific types (used by animator entities) ──
 
+
 @dataclass(frozen=True)
 class BrushConfig:
     reveal_mask_dynamic: bool = True
     reveal_mask_linked_to_actor: bool = False
+
 
 class BrushState(Enum):
     IDLE = "idle"
@@ -326,11 +393,13 @@ class BrushState(Enum):
     PAINTING = "painting"
     LIFTING = "lifting"
 
+
 class DragState(Enum):
     IDLE = "idle"
     HOVER = "hover"
     GRABBING = "grabbing"
-    DROPPING = "dropping"
+    DROPPING = "dropped"
+
 
 class NarrativeMaskType(Enum):
     GRAYSCALE_ALPHA = "grayscale_alpha"
@@ -342,8 +411,8 @@ class NarrativeMaskType(Enum):
 class Keyframe:
     """A single keyframe with value and easing."""
 
-    frame: int
-    value: float
+    frame: int = 0
+    value: float = 0.0
     easing: EasingType = EasingType.LINEAR
 
     def __post_init__(self):
@@ -359,10 +428,10 @@ class StaticHUD:
 
 @dataclass(frozen=True)
 class HUDComponent:
-    overlay: Any
-    static_hud: Any
-    frame_index: int
-    progress_percent: float
+    overlay: Any = None
+    static_hud: Any = None
+    frame_index: int = 0
+    progress_percent: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -373,4 +442,3 @@ class VisualOverlay:
 @dataclass(frozen=True)
 class ContextStaticHUD:
     enabled: bool = False
-

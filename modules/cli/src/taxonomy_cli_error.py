@@ -2,7 +2,11 @@
 
 from dataclasses import dataclass
 from modules.shared.src.common.taxonomy_base_error import FatalError
-from modules.shared.src.common.taxonomy_base_event import ErrorCategory, ErrorMessage, ErrorContext
+from modules.shared.src.common.taxonomy_base_event import (
+    ErrorCategory,
+    ErrorMessage,
+    ErrorContext,
+)
 from modules.shared.src.common.taxonomy_common_types import Uuid
 from modules.cli.src.taxonomy_cli_vo import CliCommandNameVO, CliMessageVO
 
@@ -10,6 +14,7 @@ from modules.cli.src.taxonomy_cli_vo import CliCommandNameVO, CliMessageVO
 @dataclass(frozen=True, kw_only=True)
 class CliError(FatalError):
     """Base CLI error."""
+
     pass
 
 

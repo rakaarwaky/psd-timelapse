@@ -16,6 +16,7 @@ from collections.abc import Callable
 from .context_render import RenderContext
 from .service_animator_update import update_animation_state
 
+
 def run_render_loop(
     frames: int,
     fps: int,
@@ -31,7 +32,8 @@ def run_render_loop(
 
         # Compose
         layer_states = {
-            layer.id: context.animator.get_layer_state(layer.id) for layer in context.layers
+            layer.id: context.animator.get_layer_state(layer.id)
+            for layer in context.layers
         }
 
         # Helper lambda for layer lookup

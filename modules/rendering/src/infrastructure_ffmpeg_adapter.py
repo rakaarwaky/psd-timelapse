@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     AdapterFFmpeg yang membungkus logika pemanggilan FFmpeg dan manajemen siklus hidup proses encoding.
 """
+
 import os
 import subprocess
 from typing import Optional, Tuple

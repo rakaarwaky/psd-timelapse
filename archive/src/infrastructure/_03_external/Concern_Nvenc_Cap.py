@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Fungsi pengecekan runtime untuk memverifikasi ketersediaan encoder h264_nvenc melalui FFmpeg.
 """
+
 from __future__ import annotations
 
 import subprocess
@@ -23,7 +24,9 @@ def check_nvenc_available() -> bool:
         True if h264_nvenc encoder is available.
     """
     try:
-        result = subprocess.run(["ffmpeg", "-encoders"], capture_output=True, text=True, timeout=5)
+        result = subprocess.run(
+            ["ffmpeg", "-encoders"], capture_output=True, text=True, timeout=5
+        )
         return "h264_nvenc" in result.stdout
     except Exception:
         return False

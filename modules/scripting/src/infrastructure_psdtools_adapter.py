@@ -19,25 +19,111 @@ from uuid import uuid4
 import numpy as np
 from psd_tools import PSDImage
 
-from ..scripting_protocol import (
-    AdapterInfo,
-    AdapterMixin,
-    Angle,
-    BlendMode,
-    IdentityMetadata,
-    IdentityStatus,
-    LayerEntity,
-    LayerId,
-    LayerKind,
-    Opacity,
-    PersistentIdentity,
-    PsdInputPort,
-    PsdLayerDTO,
-    Resolution,
-    Transform,
-    Uuid,
-    Vector2,
-    WorldEntity,
+from modules.shared.src.scripting.contract_psd_reader_port import PsdInputPort
+from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
+    RevealStyleVO,
+    LayerNameVO,
+    ProjectKeyVO,
+    ReasonVO,
+    ErrorMessageVO,
+    CoverageRatioVO,
+    AspectRatioVO,
+    CanvasWidthVO,
+    CanvasHeightVO,
+    LayerCountVO,
+    NarratorVO,
+    ManifestPathVO,
+    BackgroundLayerIdsVO,
+    SequenceIndexVO,
+    SegmentIdVO,
+    DirectionVO,
+    ScriptingModuleNameVO,
+)
+from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
+    NarrativePerspective,
+    SimulationMode,
+    NarrativeDecision,
+    PlanningContext,
+    SequencePlan,
+    TimelineValue,
+    TransitionValue,
+    RenderSegmentValue,
+    HistoryEntry,
+    DesignNarrative,
+)
+from modules.shared.src.scripting.taxonomy_scripting_temperament_vo import (
+    TemperamentStyle,
+    SpeedProfile,
+    HesitationProfile,
+    VariationMode,
+    VariationProfile,
+    AlgorithmicTemperament,
+)
+from modules.shared.src.scripting.taxonomy_scripting_domain_event import (
+    PSDParsedEvent,
+    LayerAnalyzedEvent,
+    TimelineGeneratedEvent,
+    ScriptingFailedEvent,
+    LayerClassifiedEvent,
+    NarrativePlannedEvent,
+    TimelineOrderedEvent,
+    DecisionOverriddenEvent,
+    TemperamentAppliedEvent,
+    HesitationOccurredEvent,
+    VariationAddedEvent,
+    SpeedChangedEvent,
+)
+from modules.shared.src.scripting.taxonomy_scripting_error import (
+    ScriptingError,
+    PsdNotFoundError,
+    PsdParseError,
+    LayerClassificationError,
+    TimelinePlanningError,
+    ValidationError,
+    ProjectKeyError,
+    ManifestGenerationError,
+)
+from modules.shared.src.scripting.taxonomy_scripting_constant import (
+    BRUSH_DURATION,
+    DRAG_DURATION,
+    FADE_DURATION,
+    HOLD_DURATION,
+    INTRO_DURATION,
+    OUTRO_DURATION,
+    DEFAULT_ACTION_DURATION,
+    MIN_DURATION,
+    MAX_DURATION,
+    SCRIPTING_MODULE_NAME,
+    BACKGROUND_COVERAGE_THRESHOLD,
+    HORIZONTAL_ASPECT_RATIO_THRESHOLD,
+    VERTICAL_ASPECT_RATIO_THRESHOLD,
+    VIDEO_WIDTH,
+    VIDEO_HEIGHT,
+    FPS,
+    MANIFEST_HEADER,
+    PROJECT_KEY_PATTERN,
+)
+from modules.shared.src.scripting.contract_scripting_orchestrator_protocol import (
+    ScriptingAgent,
+)
+from modules.shared.src.scripting.contract_layer_classify_protocol import (
+    LayerClassifierProtocol,
+)
+from modules.shared.src.common.taxonomy_layer_entity import VisualLayer
+from modules.shared.src.common.taxonomy_camera_vo import WorldCoordinate
+from modules.shared.src.common.taxonomy_world_entity import WorldEntity
+from modules.shared.src.common.taxonomy_camera_entity import CameraEntity
+from modules.shared.src.common.taxonomy_base_event import (
+    EventPayload,
+    EventCategory,
+    EventSource,
+    EventSeverity,
+    ScriptingEventName,
+)
+from modules.shared.src.common.taxonomy_common_types import Uuid
+from modules.shared.src.common.taxonomy_base_vo import ContentType
+from modules.shared.src.common.contract_ports import (
+    PsdReaderPort as SharedPsdReaderPort,
 )
 
 # Mapping from PSD blend mode keys to our BlendMode enum

@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Adapter_Pillow_Render yang menangani komposit layer, transformasi viewport, penanganan opacity, dan rendering kursor secara CPU-bound.
 """
+
 from __future__ import annotations
 
 from typing import Any, Protocol

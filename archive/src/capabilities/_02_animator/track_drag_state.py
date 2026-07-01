@@ -19,6 +19,7 @@ from src.core._02_capabilities._02_animator.animator_protocol import (
     DragState,
 )
 
+
 def resolve_drag_state(raw: str) -> DragState:
     """
     Normalisasi string ke DragState enum.
@@ -33,12 +34,15 @@ def resolve_drag_state(raw: str) -> DragState:
         except KeyError:
             return next(iter(DragState))
 
+
 def is_dragging(state: DragState) -> bool:
     """Cek apakah sedang dalam state drag aktif."""
     return state.value in ("dragging", "active", "moving")
 
+
 def is_idle(state: DragState) -> bool:
     """Cek apakah drag state idle."""
     return state.value in ("idle", "none", "released")
+
 
 __all__ = ["resolve_drag_state", "is_dragging", "is_idle"]

@@ -21,6 +21,7 @@ from src.core._02_capabilities._04_rendering.rendering_protocol import (
 
 from typing import Union
 
+
 def normalize_color(
     value: Union[str, tuple, Color],
 ) -> Color:
@@ -46,12 +47,15 @@ def normalize_color(
 
     return Color.black()
 
+
 def lerp_color(start: Color, end: Color, t: float) -> Color:
     """Interpolasi linear antara dua warna."""
     return start.lerp(end, t)
 
+
 def color_to_css(color: Color) -> str:
     """Konversi Color ke CSS rgba() string."""
     return f"rgba({color.r}, {color.g}, {color.b}, {color.a / 255:.2f})"
+
 
 __all__ = ["normalize_color", "lerp_color", "color_to_css"]

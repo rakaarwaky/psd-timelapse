@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Implementasi logic promosi berdasarkan policy environment, atestasi, dan tanda tangan digital.
 """
+
 import hashlib
 import os
 import re

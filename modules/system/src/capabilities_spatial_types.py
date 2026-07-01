@@ -11,6 +11,7 @@ Masalah:
 Solusi:
     Menggabungkan type guards untuk CameraLike dan ViewportLike ke dalam satu file.
 """
+
 from src.core._02_capabilities._05_system.system_protocol import (
     CameraLike,
     ViewportLike,

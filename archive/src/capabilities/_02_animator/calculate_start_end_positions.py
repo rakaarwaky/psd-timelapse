@@ -17,7 +17,9 @@ from src.core._02_capabilities._02_animator.animator_protocol import (
 )
 
 
-def calculate_start_end_positions(layer_bounds: Rect, brush_size: float) -> tuple[Vector2, Vector2]:
+def calculate_start_end_positions(
+    layer_bounds: Rect, brush_size: float
+) -> tuple[Vector2, Vector2]:
     """
     Calculate start and end positions for the brush path.
 

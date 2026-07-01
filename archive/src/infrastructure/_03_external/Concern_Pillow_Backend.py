@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Menyediakan wrapper fungsional untuk operasi copy, resize, dan paste menggunakan PIL.
 """
+
 from typing import Any
 
 try:

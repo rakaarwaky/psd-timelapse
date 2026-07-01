@@ -19,7 +19,9 @@ from sqlalchemy import text
 from src.agent.metrics_collector import metrics_collector
 from src.surfaces._00_api.auth_guard import verify_token
 from src.surfaces._00_api.database import get_db_status
-from src.infrastructure._02_persistence._01_foundations.database_manager import db_manager
+from src.infrastructure._02_persistence._01_foundations.database_manager import (
+    db_manager,
+)
 
 router = APIRouter(prefix="/system", tags=["system"])
 

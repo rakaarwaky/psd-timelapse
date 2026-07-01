@@ -2,8 +2,8 @@
 
 from typing import Any, Dict
 
-from .contract_scripting_aggregate import ScriptingAggregate
-from .taxonomy_scripting_vo import PsdFilePathVO
+from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
+from modules.shared.src.scripting.taxonomy_scripting_psd_vo import PsdFilePathVO
 
 
 class ScriptingCommand:

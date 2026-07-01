@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Kelas Queue menyediakan penyimpanan pesan thread-safe, status tracking (Pending, Processing, Failed), dan limitasi ukuran antrian.
 """
+
 import asyncio
 import uuid
 from collections import deque
@@ -72,14 +73,10 @@ class Queue:
         self._failed: List[QueueMessage] = []
         self._lock = asyncio.Lock()
         self._stats = QueueStats()
-        
+
         logger.info(
             f"Queue '{name}' initialized",
-            extra={
-                "queue_name": name,
-                "max_size": max_size,
-                "system": "queue"
-            }
+            extra={"queue_name": name, "max_size": max_size, "system": "queue"},
         )
 
     async def enqueue(self, data: Any, **kwargs) -> str:
@@ -104,8 +101,8 @@ class Queue:
                         "queue_name": self.name,
                         "message_id": message_id,
                         "current_size": len(self._queue),
-                        "max_size": self.max_size
-                    }
+                        "max_size": self.max_size,
+                    },
                 )
                 raise Exception(error_msg)
 
@@ -122,8 +119,8 @@ class Queue:
                 "total_messages": self._stats.total_messages,
                 "max_retries": message.max_retries,
                 "data_type": type(data).__name__,
-                "timestamp": message.timestamp.isoformat()
-            }
+                "timestamp": message.timestamp.isoformat(),
+            },
         )
         return message_id
 
@@ -135,8 +132,8 @@ class Queue:
                     f"Queue '{self.name}' is empty",
                     extra={
                         "queue_name": self.name,
-                        "pending_messages": self._stats.pending_messages
-                    }
+                        "pending_messages": self._stats.pending_messages,
+                    },
                 )
                 return None
 
@@ -155,8 +152,8 @@ class Queue:
                 "message_id": message.id,
                 "attempt": message.attempt,
                 "pending_messages": self._stats.pending_messages,
-                "processing_messages": self._stats.processing_messages
-            }
+                "processing_messages": self._stats.processing_messages,
+            },
         )
         return message
 
@@ -169,25 +166,29 @@ class Queue:
                     extra={
                         "queue_name": self.name,
                         "message_id": message_id,
-                        "processing_count": len(self._processing)
-                    }
+                        "processing_count": len(self._processing),
+                    },
                 )
                 return False
 
             message = self._processing.pop(message_id)
             message.status = QueueStatus.COMPLETED
             message.processed_at = datetime.now()
-            
+
             processing_time = (message.processed_at - message.timestamp).total_seconds()
-            
+
             self._completed.append(message)
             self._stats.processing_messages -= 1
             self._stats.completed_messages += 1
-            
+
             # Update average processing time
             if self._stats.completed_messages > 0:
-                total_time = self._stats.average_processing_time * (self._stats.completed_messages - 1)
-                self._stats.average_processing_time = (total_time + processing_time) / self._stats.completed_messages
+                total_time = self._stats.average_processing_time * (
+                    self._stats.completed_messages - 1
+                )
+                self._stats.average_processing_time = (
+                    total_time + processing_time
+                ) / self._stats.completed_messages
 
         logger.info(
             f"Message acknowledged in '{self.name}'",
@@ -197,8 +198,8 @@ class Queue:
                 "attempt": message.attempt,
                 "processing_time_seconds": processing_time,
                 "completed_messages": self._stats.completed_messages,
-                "average_processing_time": self._stats.average_processing_time
-            }
+                "average_processing_time": self._stats.average_processing_time,
+            },
         )
         return True
 
@@ -208,16 +209,13 @@ class Queue:
             if message_id not in self._processing:
                 logger.warning(
                     f"Message not found in processing: {message_id}",
-                    extra={
-                        "queue_name": self.name,
-                        "message_id": message_id
-                    }
+                    extra={"queue_name": self.name, "message_id": message_id},
                 )
                 return False
 
             message = self._processing.pop(message_id)
             message.error = error
-            
+
             self._stats.processing_messages -= 1
 
             if retry and message.attempt < message.max_retries:
@@ -225,7 +223,7 @@ class Queue:
                 message.status = QueueStatus.PENDING
                 self._queue.append(message)
                 self._stats.pending_messages += 1
-                
+
                 logger.warning(
                     f"Message failed, scheduled for retry in '{self.name}'",
                     extra={
@@ -235,15 +233,15 @@ class Queue:
                         "max_retries": message.max_retries,
                         "retry_delay_ms": message.retry_delay,
                         "error": error,
-                        "next_attempt": message.attempt + 1
-                    }
+                        "next_attempt": message.attempt + 1,
+                    },
                 )
             else:
                 # Final failure
                 message.status = QueueStatus.FAILED
                 self._failed.append(message)
                 self._stats.failed_messages += 1
-                
+
                 logger.error(
                     f"Message failed permanently in '{self.name}'",
                     extra={
@@ -252,8 +250,8 @@ class Queue:
                         "attempt": message.attempt,
                         "max_retries": message.max_retries,
                         "error": error,
-                        "total_failed": self._stats.failed_messages
-                    }
+                        "total_failed": self._stats.failed_messages,
+                    },
                 )
 
         return True
@@ -270,9 +268,9 @@ class Queue:
                     "processing_messages": self._stats.processing_messages,
                     "completed_messages": self._stats.completed_messages,
                     "failed_messages": self._stats.failed_messages,
-                    "average_processing_time": self._stats.average_processing_time
-                }
-            }
+                    "average_processing_time": self._stats.average_processing_time,
+                },
+            },
         )
         return self._stats
 

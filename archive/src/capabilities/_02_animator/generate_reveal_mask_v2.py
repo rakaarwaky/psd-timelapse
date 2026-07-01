@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Enhanced mask generation: follows brush path, applies pressure falloff at edges, supports multiple pattern types
 """
+
 from typing import Any
 
 from src.core._02_capabilities._02_animator.animator_protocol import (
@@ -17,7 +18,9 @@ from src.core._02_capabilities._02_animator.animator_protocol import (
     AnimationPath,
     Vector2D as Vector2,
 )
-from src.core._02_capabilities._02_animator._03_generators.generate_reveal_mask import generate_reveal_mask
+from src.core._02_capabilities._02_animator._03_generators.generate_reveal_mask import (
+    generate_reveal_mask,
+)
 
 
 def generate_reveal_mask_v2(  # noqa: PLR0913

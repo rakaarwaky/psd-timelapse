@@ -2,15 +2,19 @@
 
 from typing import Optional
 
-from .agent_scripting_orchestrator import ScriptingAgent
-from .capabilities_layer_classifier import classify_layer
-from .capabilities_layer_analyzer import analyze_layer
-from .capabilities_narrative_planner import plan_narrative_from_layers
-from .capabilities_timeline_generator import create_timeline
-from .contract_psd_reader_port import PsdInputPort
-from .infrastructure_psdtools_adapter import AdapterPsdTools
-from .capabilities_manifest import save_manifest
-from .surface_scripting_command import ScriptingCommand
+from modules.scripting.src.agent_scripting_orchestrator import ScriptingAgent
+from modules.scripting.src.capabilities_layer_pipeline import (
+    classify_layer,
+    analyze_layer,
+)
+from modules.scripting.src.capabilities_narrative_pipeline import (
+    plan_narrative_from_layers,
+)
+from modules.scripting.src.capabilities_timeline_pipeline import create_timeline
+from modules.shared.src.scripting.contract_psd_reader_port import PsdInputPort
+from modules.scripting.src.infrastructure_psdtools_adapter import AdapterPsdTools
+from modules.scripting.src.capabilities_output_pipeline import save_manifest
+from modules.scripting.src.surface_scripting_command import ScriptingCommand
 
 
 class ScriptingContainer:
@@ -33,6 +37,7 @@ class ScriptingContainer:
 
         # Agent orchestrator
         self._orchestrator = ScriptingAgent()
+        self._orchestrator.wire(psd_input_port=self._psd_adapter)
 
         # Surface
         self._command = ScriptingCommand(self._orchestrator)

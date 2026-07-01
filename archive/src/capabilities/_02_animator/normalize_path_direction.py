@@ -19,6 +19,7 @@ from src.core._02_capabilities._02_animator.animator_protocol import (
     PathDirection,
 )
 
+
 def normalize_path_direction(raw: str) -> PathDirection:
     """
     Normalisasi string ke PathDirection enum.
@@ -34,6 +35,7 @@ def normalize_path_direction(raw: str) -> PathDirection:
         except KeyError:
             return PathDirection.RIGHT
 
+
 def get_direction_vector(
     direction: PathDirection,
     magnitude: float = 1.0,
@@ -41,9 +43,11 @@ def get_direction_vector(
     """Konversi PathDirection ke displacement vector."""
     return direction.get_vector(magnitude)
 
+
 def reverse_direction(direction: PathDirection) -> PathDirection:
     """Dapatkan arah sebaliknya."""
     return direction.get_opposite()
+
 
 __all__ = [
     "normalize_path_direction",

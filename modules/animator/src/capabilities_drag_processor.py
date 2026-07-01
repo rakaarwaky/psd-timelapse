@@ -1,4 +1,3 @@
-
 # ============================================================
 # SECTION: capabilities_drag_animator
 # ============================================================
@@ -28,7 +27,9 @@ def animate_drag(  # noqa: PLR0913
     """
     # 1. Validate path is injected (Blind Logic)
     if not state.path:
-        raise ValueError("state.path must be set by Orchestrator before calling animate_drag")
+        raise ValueError(
+            "state.path must be set by Orchestrator before calling animate_drag"
+        )
 
     # Snap to start position on first frame
     if eased_progress == 0.0 and len(state.path.points) > 0:
@@ -64,7 +65,6 @@ def animate_drag(  # noqa: PLR0913
 
     # 3. Opacity (Removed fade-in as per user request)
     # state.opacity = min(1.0, raw_progress * 3)
-
 
 
 # ============================================================
@@ -163,7 +163,6 @@ def _determine_drag_direction(state: LayerAnimState, action: Any) -> str:
     return direction
 
 
-
 # ============================================================
 # SECTION: capabilities_drag_path_generator
 # ============================================================
@@ -238,7 +237,6 @@ def generate_drag_path(
     )
 
 
-
 # ============================================================
 # SECTION: capabilities_drag_state_tracker
 # ============================================================
@@ -249,6 +247,7 @@ from __future__ import annotations
 from src.core._02_capabilities._02_animator.animator_protocol import (
     DragState,
 )
+
 
 def resolve_drag_state(raw: str) -> DragState:
     """
@@ -264,16 +263,18 @@ def resolve_drag_state(raw: str) -> DragState:
         except KeyError:
             return next(iter(DragState))
 
+
 def is_dragging(state: DragState) -> bool:
     """Cek apakah sedang dalam state drag aktif."""
     return state.value in ("dragging", "active", "moving")
+
 
 def is_idle(state: DragState) -> bool:
     """Cek apakah drag state idle."""
     return state.value in ("idle", "none", "released")
 
-__all__ = ["resolve_drag_state", "is_dragging", "is_idle"]
 
+__all__ = ["resolve_drag_state", "is_dragging", "is_idle"]
 
 
 # ============================================================
@@ -434,4 +435,3 @@ def generate_layer_cursor_paths(
         current_pos = target
 
     return paths
-

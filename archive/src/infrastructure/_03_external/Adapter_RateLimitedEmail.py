@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Adapter ini menggunakan semaphore atau token bucket untuk memastikan throughput email berada dalam batas aman.
 """
+
 import asyncio
 import time
 from collections import deque

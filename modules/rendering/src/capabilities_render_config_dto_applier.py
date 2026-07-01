@@ -20,6 +20,7 @@ from src.core._02_capabilities._04_rendering.rendering_protocol import (
     RenderQuality,
 )
 
+
 def resolve_render_quality(raw: str) -> RenderQuality:
     """
     Normalisasi string ke RenderQuality enum.
@@ -34,6 +35,7 @@ def resolve_render_quality(raw: str) -> RenderQuality:
         except KeyError:
             return RenderQuality.MEDIUM
 
+
 def config_dto_to_summary(config: RenderConfigDTO) -> dict:
     """Konversi RenderConfigDTO ke summary dict."""
     return {
@@ -41,5 +43,6 @@ def config_dto_to_summary(config: RenderConfigDTO) -> dict:
         if hasattr(config.quality, "value")
         else str(config.quality),
     }
+
 
 __all__ = ["resolve_render_quality", "config_dto_to_summary"]

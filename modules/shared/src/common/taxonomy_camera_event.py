@@ -5,9 +5,17 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from .taxonomy_common_vo import (
-    Timestamp, Uuid, FrameNumber, EasingType,
+    Timestamp,
+    Uuid,
+    FrameNumber,
+    EasingType,
 )
-from .taxonomy_camera_vo import ViewportCoordinate, WorldCoordinate, PixelDimension, ZoomLevel
+from .taxonomy_camera_vo import (
+    ViewportCoordinate,
+    WorldCoordinate,
+    PixelDimension,
+    ZoomLevel,
+)
 
 
 # ── Camera Moved Event ──

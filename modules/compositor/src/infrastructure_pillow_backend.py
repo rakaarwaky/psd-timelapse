@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     CpuBackendAdapter menyediakan operasi komposisi gambar (resize, paste, alpha_composite) berbasis CPU menggunakan library Pillow.
 """
+
 from typing import Any
 
 from PIL import Image

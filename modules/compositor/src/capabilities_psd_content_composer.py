@@ -222,8 +222,9 @@ def compose_psd_content(  # noqa: PLR0913
         if current_time and timeline_actions:
             for action in timeline_actions:
                 action_layer_id = getattr(
-                    action, "target_id",
-                    getattr(action, "layer_id", getattr(action, "entity_id", None))
+                    action,
+                    "target_id",
+                    getattr(action, "layer_id", getattr(action, "entity_id", None)),
                 )
                 if action_layer_id is None:
                     continue

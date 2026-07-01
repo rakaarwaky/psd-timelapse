@@ -20,11 +20,13 @@ from src.core._02_capabilities._02_animator.animator_protocol import (
     Speed,
 )
 
+
 def resolve_speed(pixels_per_second: float) -> Speed:
     """Bungkus float mentah menjadi Speed taxonomy."""
     if pixels_per_second < 0:
         pixels_per_second = 0.0
     return Speed(pixels_per_second=pixels_per_second)
+
 
 def resolve_speed_preset(preset: str) -> Speed:
     """
@@ -41,8 +43,10 @@ def resolve_speed_preset(preset: str) -> Speed:
     factory = presets.get(preset.strip().lower(), Speed.normal)
     return factory()
 
+
 def calculate_travel_distance(speed: Speed, duration_seconds: float) -> float:
     """Hitung jarak tempuh dalam pixel berdasarkan speed dan durasi."""
     return speed.distance_in_time(duration_seconds)
+
 
 __all__ = ["resolve_speed", "resolve_speed_preset", "calculate_travel_distance"]

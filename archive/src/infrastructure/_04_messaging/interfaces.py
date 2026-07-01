@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Mendefinisikan abstract base class EventBus dan dataclass EventPayload.
 """
+
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from datetime import datetime

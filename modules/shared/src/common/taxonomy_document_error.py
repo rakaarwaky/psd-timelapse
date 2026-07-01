@@ -7,7 +7,15 @@ from typing import Optional
 
 # Cross-domain imports
 from .taxonomy_common_vo import Uuid
-from .taxonomy_base_error import BaseDomainError, RecoverableError, FatalError
+from .taxonomy_base_event import (
+    ErrorCategory,
+    ErrorContext,
+    ErrorMessage,
+    Filename,
+    FileSize,
+    JobId,
+)
+from .taxonomy_base_error import RecoverableError, FatalError
 
 
 # ── PSD Parse Error Category ──

@@ -44,6 +44,7 @@ from ..system_protocol import (
 # Valid state transitions (taxonomy-sourced)
 _TRANSITIONS: Dict[JobState, List[JobState]] = JOB_STATE_TRANSITIONS
 
+
 def create_job(psd_path: str, total_frames: int) -> RenderJob:
     """
     Create a new render job for a PSD file.
@@ -61,6 +62,7 @@ def create_job(psd_path: str, total_frames: int) -> RenderJob:
         psd_path=psd_path,
         total_frames=total_frames,
     )
+
 
 def transition_job(
     job: RenderJob,
@@ -100,6 +102,7 @@ def transition_job(
 
     return True
 
+
 def update_progress(
     job: RenderJob,
     frames_rendered: int,
@@ -122,6 +125,7 @@ def update_progress(
         frame=job.frames_rendered,
         total=job.total_frames,
     )
+
 
 def check_policies(
     job: RenderJob,
@@ -163,17 +167,20 @@ def check_policies(
     status = STATUS_ERROR if issues else STATUS_OK
     return ValidationReport(status=status, issues=issues)
 
+
 def complete_job(job: RenderJob) -> RenderJobCompletedEvent:
     """Mark a job as complete and return completion event."""
     transition_job(job, JobState.COMPLETE)
     job.frames_rendered = job.total_frames
     return RenderJobCompletedEvent(job_id=job.job_id)
 
+
 def fail_job(job: RenderJob, error: str) -> RenderJobFailedEvent:
     """Mark a job as failed with an error message."""
     job.error_message = error
     transition_job(job, JobState.FAILED)
     return RenderJobFailedEvent(job_id=job.job_id, error=error)
+
 
 def get_job_statistics(job: RenderJob) -> PipelineStatistics:
     """Get pipeline statistics for the current job."""
@@ -182,6 +189,7 @@ def get_job_statistics(job: RenderJob) -> PipelineStatistics:
         total_frames=job.total_frames,
         elapsed_seconds=job.elapsed_seconds,
     )
+
 
 def get_job_progress(job: RenderJob) -> EngineProgress:
     """Get engine progress for the current job."""

@@ -54,7 +54,9 @@ def _FrameCompositor____init__(
 
 
 def _FrameCompositor__compose_psd_content(
-    self, layer_states: dict[str, Any], find_layer_func,
+    self,
+    layer_states: dict[str, Any],
+    find_layer_func,
     current_time: float | None = None,
     timeline_actions: list[Any] | None = None,
 ) -> Any:

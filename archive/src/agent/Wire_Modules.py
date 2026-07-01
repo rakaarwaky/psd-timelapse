@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Mengimplementasikan bagian spesifik dari proses startup atau operasional aplikasi.
 """
+
 from __future__ import annotations
 
 from typing import Any, Optional

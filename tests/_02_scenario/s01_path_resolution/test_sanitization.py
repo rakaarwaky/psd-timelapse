@@ -16,6 +16,7 @@ from pathlib import Path
 
 from tests._00_foundation.domain_imports import MediaOutputPath
 
+
 class TestSanitization(unittest.TestCase):
     """Unit Test: MediaOutputPath name sanitization."""
 
@@ -31,6 +32,7 @@ class TestSanitization(unittest.TestCase):
         # Minimal tidak crash
         self.assertTrue(media_path.project_root, "Should create valid path object")
         print(f"✓ Path resolved: {media_path.project_root}")
+
 
 if __name__ == "__main__":
     unittest.main()

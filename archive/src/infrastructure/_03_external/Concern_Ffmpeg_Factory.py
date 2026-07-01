@@ -10,12 +10,15 @@ Masalah:
 Solusi:
     Menyediakan fungsi factory untuk membangun list argumen FFmpeg baik untuk CPU (mpeg4) maupun GPU (NVENC).
 """
+
 from __future__ import annotations
 
 import os
 
 
-def build_nvenc_command_from_images(input_pattern: str, output_path: str, fps: int) -> list[str]:
+def build_nvenc_command_from_images(
+    input_pattern: str, output_path: str, fps: int
+) -> list[str]:
     """Build NVENC encoding command for image sequence input."""
     return [
         "ffmpeg",
@@ -42,7 +45,9 @@ def build_nvenc_command_from_images(input_pattern: str, output_path: str, fps: i
     ]
 
 
-def build_mpeg4_command_from_images(input_pattern: str, output_path: str, fps: int) -> list[str]:
+def build_mpeg4_command_from_images(
+    input_pattern: str, output_path: str, fps: int
+) -> list[str]:
     """Build mpeg4 (CPU) encoding command for image sequence input."""
     return [
         "ffmpeg",
@@ -63,7 +68,9 @@ def build_mpeg4_command_from_images(input_pattern: str, output_path: str, fps: i
     ]
 
 
-def build_nvenc_command_from_pipe(width: int, height: int, fps: int, output_path: str) -> list[str]:
+def build_nvenc_command_from_pipe(
+    width: int, height: int, fps: int, output_path: str
+) -> list[str]:
     """Build NVENC encoding command for raw pipe input."""
     return [
         "ffmpeg",

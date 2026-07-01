@@ -13,6 +13,7 @@ Solusi:
 
 from typing import Any
 
+
 def create_mock_layer(
     layer_id: str,
     name: str,
@@ -39,6 +40,7 @@ def create_mock_layer(
         )
     except ImportError:
         return None
+
 
 def create_mock_layers(count: int = 1) -> list[Any]:
     """Create a list of mock layers."""

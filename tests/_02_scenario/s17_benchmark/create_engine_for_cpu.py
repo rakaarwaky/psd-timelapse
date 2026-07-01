@@ -31,8 +31,10 @@ from tests._00_foundation.domain_imports import ProducerEngine as DirectorEngine
 
 # Legacy adapters stubbed for collection
 
+
 class PillowRenderer(MagicMock):
     pass
+
 
 def create_engine_for_cpu() -> DirectorEngine:
     """Factory to create a DirectorEngine configured for CPU rendering."""

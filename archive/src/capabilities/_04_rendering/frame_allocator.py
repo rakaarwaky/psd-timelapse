@@ -10,29 +10,42 @@ Masalah:
 Solusi:
     Pre-allocates and reuses frame buffers from a fixed pool, tracks usage and returns to pool after use
 """
+
 from types import MethodType, SimpleNamespace
 
 from typing import Any
+
 """
 Frame Allocator: Manages frame buffer allocation for rendering.
 """
 
 
-def _FrameAllocator____init__(self, width: int, height: int, image_processor: Any, pool_size: int=10):
+def _FrameAllocator____init__(
+    self, width: int, height: int, image_processor: Any, pool_size: int = 10
+):
     self.width = width
     self.height = height
     self.image_processor = image_processor
     self.pool_size = pool_size
     self._pool: list = []
+
+
 def _FrameAllocator__allocate(self) -> Any:
     """Allocate a new frame buffer."""
-    return self.image_processor.create_empty_image(self.width, self.height, color=(0, 0, 0, 0), mode='RGBA')
+    return self.image_processor.create_empty_image(
+        self.width, self.height, color=(0, 0, 0, 0), mode="RGBA"
+    )
+
+
 def _FrameAllocator__release(self, frame: Any) -> None:
     """Release a frame buffer back to the pool."""
     pass
+
+
 def _FrameAllocator__clear(self) -> None:
     """Clear all frames from the pool."""
     self._pool.clear()
+
 
 def FrameAllocator(*args, **kwargs):
     """Factory compatibility wrapper replacing class `FrameAllocator`."""

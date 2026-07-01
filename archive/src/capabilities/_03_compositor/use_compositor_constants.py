@@ -25,21 +25,26 @@ from src.core._02_capabilities._03_compositor.compositor_protocol import (
     SUBPIXEL_PRECISION_THRESHOLD,
 )
 
+
 def validate_image_dimensions(width: int, height: int) -> bool:
     """Validasi dimensi gambar menggunakan batas minimum taxonomy."""
     return width >= MIN_IMAGE_WIDTH and height >= MIN_IMAGE_HEIGHT
+
 
 def needs_subpixel_rounding(value: float) -> bool:
     """Cek apakah nilai memerlukan rounding sub-pixel."""
     return abs(value - round(value)) > SUBPIXEL_PRECISION_THRESHOLD
 
+
 def get_feather_radius() -> float:
     """Kembalikan default feather radius dari taxonomy."""
     return DEFAULT_FEATHER_RADIUS
 
+
 def is_cursor_visible(opacity: float) -> bool:
     """Cek apakah cursor cukup opaque untuk ditampilkan."""
     return opacity >= CURSOR_VISIBILITY_THRESHOLD
+
 
 __all__ = [
     "validate_image_dimensions",

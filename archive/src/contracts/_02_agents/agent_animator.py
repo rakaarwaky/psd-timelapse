@@ -49,6 +49,8 @@ class Animator(Protocol):
         ...
 
     @abstractmethod
-    def calculate_timeline(self, plan: Any, world_id: Any, validate_causality: bool = True) -> Any:
+    def calculate_timeline(
+        self, plan: Any, world_id: Any, validate_causality: bool = True
+    ) -> Any:
         """Transform an AnimationPlan into a TimelineAggregate."""
         ...

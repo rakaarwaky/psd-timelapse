@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Membungkus fungsi waktu standar dalam SystemTimeAdapter yang mengikuti TimePort.
 """
+
 import time
 
 from src.infrastructure._01_platform.protocol import TimePort

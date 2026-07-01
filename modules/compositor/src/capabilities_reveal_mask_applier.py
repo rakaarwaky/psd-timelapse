@@ -20,6 +20,7 @@ from src.core._02_capabilities._03_compositor.compositor_protocol import (
     VisualRevealStyle,
 )
 
+
 def resolve_reveal_style(raw: str) -> VisualRevealStyle:
     """
     Normalisasi string ke VisualRevealStyle enum.
@@ -34,13 +35,16 @@ def resolve_reveal_style(raw: str) -> VisualRevealStyle:
         except KeyError:
             return next(iter(VisualRevealStyle))
 
+
 def is_mask_complete(mask: RevealMask) -> bool:
     """Cek apakah reveal mask sudah 100% ter-reveal."""
     progress = getattr(mask, "progress", 0.0)
     return progress >= 1.0
 
+
 def get_mask_progress(mask: RevealMask) -> float:
     """Ambil progress reveal mask (0.0 - 1.0)."""
     return getattr(mask, "progress", 0.0)
+
 
 __all__ = ["resolve_reveal_style", "is_mask_complete", "get_mask_progress"]

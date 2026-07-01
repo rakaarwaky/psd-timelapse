@@ -10,13 +10,20 @@ Masalah:
 Solusi:
     Generates brush path from layer bounds with configurable BrushPathType (linear, radial, scatter)
 """
+
 from src.core._02_capabilities._02_animator.animator_protocol import (
     AnimationPath,
     Rect2D,
 )
-from src.core._02_capabilities._02_animator._04_logic.calculate_brush_size import calculate_brush_size
-from src.core._02_capabilities._02_animator._04_logic.calculate_start_end_positions import calculate_start_end_positions
-from src.core._02_capabilities._02_animator._04_logic.generate_motion import generate_motion
+from src.core._02_capabilities._02_animator._04_logic.calculate_brush_size import (
+    calculate_brush_size,
+)
+from src.core._02_capabilities._02_animator._04_logic.calculate_start_end_positions import (
+    calculate_start_end_positions,
+)
+from src.core._02_capabilities._02_animator._04_logic.generate_motion import (
+    generate_motion,
+)
 
 
 def generate_brush_path(

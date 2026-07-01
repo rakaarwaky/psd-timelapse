@@ -19,6 +19,7 @@ from tests._00_foundation.domain_imports import (
     SequencingStrategy,
 )
 
+
 def test_orchestrated_render_dispatch():
     """
     Verify that ProducerEngine dispatches to run_orchestrated_render
@@ -89,6 +90,7 @@ def test_orchestrated_render_dispatch():
     # (Because the orchestrator takes over)
 
     assert output == "test_output.mp4"
+
 
 def test_legacy_render_dispatch():
     """

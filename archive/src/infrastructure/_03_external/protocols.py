@@ -10,7 +10,9 @@ Masalah:
 Solusi:
     Menyediakan interface IEmailPort yang digunakan oleh SendGridAdapter dan service resilient lainnya.
 """
+
 from typing import Protocol
+
 
 class IEmailPort(Protocol):
     async def send_email(self, to: str, subject: str, body: str) -> bool: ...

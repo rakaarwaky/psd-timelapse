@@ -16,6 +16,7 @@ import os
 
 from .data_constants import RESULTS_FILE
 
+
 def calculate_and_save_results(test_case, results, cpu_time, gpu_time):
     """Calculate speedup and save results to file."""
     if cpu_time and gpu_time:

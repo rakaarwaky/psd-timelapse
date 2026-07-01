@@ -11,6 +11,7 @@ Masalah:
 Solusi:
     Menggabungkan semua visibility-related utilities ke dalam satu file.
 """
+
 from __future__ import annotations
 
 from typing import Any, TYPE_CHECKING

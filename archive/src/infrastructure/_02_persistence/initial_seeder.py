@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Implementasi InitialSeeder yang memasukkan data admin dan user contoh menggunakan transaksi atomik.
 """
+
 import asyncio
 import logging
 

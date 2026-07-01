@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Mengalihkan komposit frame dan konversi warna (RGBA ke NV12) ke GPU menggunakan kernel CUDA kustom, lalu mengirimkan hasilnya ke NVENC encoder.
 """
+
 from typing import Any
 
 import cupy as cp  # type: ignore[import-not-found]
@@ -160,7 +161,9 @@ class AdapterCupyRender(AdapterMixin):
                 if asset_key in dynamic_assets_gpu:
                     asset = dynamic_assets_gpu[asset_key]
                     # Apply opacity via compositor.calculate_blend(supports opacity parameter)
-                    self.compositor.calculate_blend(self.canvas, asset, int(x), int(y), opacity)  # type: ignore[union-attr]
+                    self.compositor.calculate_blend(
+                        self.canvas, asset, int(x), int(y), opacity
+                    )  # type: ignore[union-attr]
 
             # 3. Convert  # type: ignore[union-attr]
             self.converter.convert(  # type: ignore[attr-defined]

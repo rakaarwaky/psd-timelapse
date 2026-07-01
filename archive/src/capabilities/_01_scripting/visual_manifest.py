@@ -18,6 +18,7 @@ from src.core._02_capabilities._01_scripting.scripting_protocol import (
 
 from typing import Any
 
+
 def create_visual_manifest(timeline: Any) -> RenderManifest:
     """Converts a logical timeline into a visual manifest."""
     # Placeholder implementation

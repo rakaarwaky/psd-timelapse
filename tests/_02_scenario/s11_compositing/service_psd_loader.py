@@ -16,6 +16,7 @@ from tests._00_foundation.base_setup import load_psd_world
 # Constants
 MIN_EXPECTED_LAYERS = 4
 
+
 def load_psd_and_validate_layers(psd_path: str, fail_callback):
     """Load PSD and validate layer count.
 

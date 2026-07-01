@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     Implementasi AdapterPillowProcess yang menyediakan fitur pengolahan gambar lengkap dengan integrasi OpenCV jika tersedia.
 """
+
 from typing import Any
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter
@@ -36,8 +37,6 @@ except ImportError:
     HAS_NUMPY = False
 
 
-
-
 class AdapterPillowProcess(ImageProcessingPort, AdapterMixin):
     """
     PIL/Pillow-based implementation of ImageProcessingPort.
@@ -51,7 +50,11 @@ class AdapterPillowProcess(ImageProcessingPort, AdapterMixin):
             raise ImportError("Pillow is required: pip install Pillow")
 
     def create_empty_image(
-        self, width: int, height: int, color: tuple[int, int, int, int] | str | int = (0, 0, 0, 0), mode: str = "RGBA"
+        self,
+        width: int,
+        height: int,
+        color: tuple[int, int, int, int] | str | int = (0, 0, 0, 0),
+        mode: str = "RGBA",
     ) -> Image.Image:
         """Create a blank RGBA canvas."""
         return Image.new(mode, (width, height), color)
@@ -63,7 +66,10 @@ class AdapterPillowProcess(ImageProcessingPort, AdapterMixin):
         return self.create_empty_image(width, height, color)
 
     def resize(
-        self, image: Image.Image, size: tuple[int, int], resampling_method: str = "LANCZOS"
+        self,
+        image: Image.Image,
+        size: tuple[int, int],
+        resampling_method: str = "LANCZOS",
     ) -> Image.Image:
         """Resize image using specified resampling method."""
         resample_map = {
@@ -158,7 +164,9 @@ class AdapterPillowProcess(ImageProcessingPort, AdapterMixin):
         """Draw rectangle on image."""
         result = image.copy()
         draw = ImageDraw.Draw(result)
-        draw.rectangle([top_left, bottom_right], fill=color, outline=outline, width=width)
+        draw.rectangle(
+            [top_left, bottom_right], fill=color, outline=outline, width=width
+        )
         return result
 
     def get_size(self, image: Image.Image) -> tuple[int, int]:
@@ -198,7 +206,7 @@ class AdapterPillowProcess(ImageProcessingPort, AdapterMixin):
         buffer: Any,
         alpha_mask_image: Image.Image,
         position: tuple[int, int],
-        velocity_vector: tuple[float, float, float]
+        velocity_vector: tuple[float, float, float],
     ) -> Any:
         """
         Blend a layer's velocity into a velocity buffer using its alpha mask.
@@ -206,41 +214,44 @@ class AdapterPillowProcess(ImageProcessingPort, AdapterMixin):
         """
         if not HAS_NUMPY:
             raise ImportError("NumPy required for velocity blending")
-            
+
         pos_x, pos_y = position
         height, width = buffer.shape[:2]
-        
+
         # Convert Image to NumPy Alpha Mask
         layer_np = np.array(alpha_mask_image.convert("RGBA"), dtype=np.float32) / 255.0
         alpha_mask = layer_np[:, :, 3]
-        
+
         h_l, w_l = alpha_mask.shape
-        
+
         # Calculate intersection
         x1 = max(0, pos_x)
         y1 = max(0, pos_y)
         x2 = min(width, pos_x + w_l)
         y2 = min(height, pos_y + h_l)
-        
+
         if x2 <= x1 or y2 <= y1:
             return buffer
-            
+
         # Source bounds
         sx1 = x1 - pos_x
         sy1 = y1 - pos_y
         sx2 = sx1 + (x2 - x1)
         sy2 = sy1 + (y2 - y1)
-        
+
         # Slice destination and source
         dest_slice = buffer[y1:y2, x1:x2]
         alpha_slice = alpha_mask[sy1:sy2, sx1:sx2]
-        
+
         alpha_broadcast = alpha_slice[:, :, np.newaxis]
         vel_pixel = np.array(velocity_vector, dtype=np.float32)
-        
+
         # Alpha Blending
-        dest_slice[:] = (vel_pixel * alpha_broadcast) + (dest_slice * (1.0 - alpha_broadcast))
+        dest_slice[:] = (vel_pixel * alpha_broadcast) + (
+            dest_slice * (1.0 - alpha_broadcast)
+        )
         return buffer
+
     def apply_subpixel_shift(
         self, image: Any, shift_x: float, shift_y: float, padding: int = 2
     ) -> tuple[Any, tuple[int, int]]:
@@ -248,13 +259,14 @@ class AdapterPillowProcess(ImageProcessingPort, AdapterMixin):
         try:
             import cv2
             import numpy as np
+
             CV2_AVAILABLE = True
         except ImportError:
             CV2_AVAILABLE = False
-            
+
         if not CV2_AVAILABLE:
             return image, (0, 0)
-            
+
         img_np = np.array(image)
         if padding > 0:
             img_np = cv2.copyMakeBorder(
@@ -279,17 +291,25 @@ class AdapterPillowProcess(ImageProcessingPort, AdapterMixin):
         return Image.fromarray(warped), (-padding, -padding)
 
     def create_empty_image(
-        self, width: int, height: int, color: tuple[int, int, int, int] | str | int = (0, 0, 0, 0), mode: str = "RGBA"
+        self,
+        width: int,
+        height: int,
+        color: tuple[int, int, int, int] | str | int = (0, 0, 0, 0),
+        mode: str = "RGBA",
     ) -> Any:
         """Create an empty image of specified dimensions, color, and mode."""
         return Image.new(mode, (width, height), color)
-        
+
     def apply_opacity(self, image: Any, opacity: float) -> Any:
         """Apply opacity to image alpha channel."""
         return self.adjust_opacity(image, opacity)
-        
+
     def paste_image(
-        self, target: Any, source: Any, position: tuple[int, int], use_alpha: bool = True
+        self,
+        target: Any,
+        source: Any,
+        position: tuple[int, int],
+        use_alpha: bool = True,
     ) -> Any:
         """Paste source image onto target image."""
         result = target.copy()
@@ -298,38 +318,40 @@ class AdapterPillowProcess(ImageProcessingPort, AdapterMixin):
         else:
             result.paste(source, position)
         return result
-        
+
     def convert_mode(self, image: Any, mode: str = "RGBA") -> Any:
         """Convert image to the specified color mode."""
         return image.convert(mode)
 
-    def apply_motion_blur(self, image: Any, velocity: Any) -> tuple[Any, tuple[int, int]]:
+    def apply_motion_blur(
+        self, image: Any, velocity: Any
+    ) -> tuple[Any, tuple[int, int]]:
         """Apply motion blur effect."""
         EPSILON = 1e-6
         MIN_BLUR_SPEED = 5.0
-        
+
         if not velocity or (abs(velocity.x) < EPSILON and abs(velocity.y) < EPSILON):
             return image, (0, 0)
-            
+
         speed = (velocity.x**2 + velocity.y**2) ** 0.5
         if speed < MIN_BLUR_SPEED:
             return image, (0, 0)
-            
+
         try:
             import numpy as np
         except ImportError:
             return image, (0, 0)
-            
+
         num_samples = min(16, max(2, int(speed / 1.0)))
         img_rgba = np.array(image.convert("RGBA"), dtype=np.float32)
         h, w = img_rgba.shape[:2]
-        
+
         pad_x = int(abs(velocity.x)) + 1
         pad_y = int(abs(velocity.y)) + 1
         padded_h = h + pad_y * 2
         padded_w = w + pad_x * 2
         accumulator = np.zeros((padded_h, padded_w, 4), dtype=np.float32)
-        
+
         for i in range(num_samples):
             t = i / (num_samples - 1) if num_samples > 1 else 0
             offset_x = int(-velocity.x * t)
@@ -337,7 +359,7 @@ class AdapterPillowProcess(ImageProcessingPort, AdapterMixin):
             paste_x = pad_x + offset_x
             paste_y = pad_y + offset_y
             accumulator[paste_y : paste_y + h, paste_x : paste_x + w] += img_rgba
-            
+
         accumulator /= num_samples
         result_rgba = np.clip(accumulator, 0, 255).astype(np.uint8)
         return Image.fromarray(result_rgba, mode="RGBA"), (-pad_x, -pad_y)

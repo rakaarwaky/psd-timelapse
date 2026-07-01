@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     AdapterRichConsole menyediakan integrasi dengan Console rich, mendukung logging berwarna, pelaporan progress per job, dan tampilan tabel telemetry.
 """
+
 import logging
 import threading
 import time

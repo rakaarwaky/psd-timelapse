@@ -10,6 +10,7 @@ Masalah:
 Solusi:
     BaseRenderer yang menyediakan utilitas bersama untuk manajemen font Inter dan fungsi draw_icon.
 """
+
 try:
     from PIL import Image, ImageDraw
 

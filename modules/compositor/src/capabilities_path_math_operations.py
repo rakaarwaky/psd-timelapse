@@ -22,7 +22,9 @@ def calculate_path_length_approx(points: list[tuple[float, float]]) -> float:
     return total
 
 
-def calculate_bounds(points: list[tuple[float, float]]) -> tuple[float, float, float, float]:
+def calculate_bounds(
+    points: list[tuple[float, float]],
+) -> tuple[float, float, float, float]:
     """Calculate (x, y, width, height) of point cloud."""
     if not points:
         return (0.0, 0.0, 0.0, 0.0)

@@ -8,18 +8,18 @@ from modules.cli.src.agent_cli_orchestrator import CliOrchestrator
 
 class CliContainer:
     """DI container for CLI module."""
-    
+
     def __init__(self):
         # Create infrastructure
         self._port = CliAdapter()
-        
+
         # Create capabilities
         self._parser = CliParser()
         self._formatter = CliFormatter()
-        
+
         # Create protocol (placeholder - will be implemented per feature)
         self._protocol = None
-        
+
         # Create agent
         self._orchestrator = CliOrchestrator(
             protocol=self._protocol,
@@ -27,11 +27,11 @@ class CliContainer:
             parser=self._parser,
             formatter=self._formatter,
         )
-    
+
     @property
     def orchestrator(self) -> CliOrchestrator:
         return self._orchestrator
-    
+
     @property
     def port(self) -> CliAdapter:
         return self._port
