@@ -41,15 +41,15 @@ psd-timelapse/
 
 This project strictly follows the AES 7-layer architecture:
 
-| Layer | Prefix | Description |
-|-------|--------|-------------|
-| **root** | `root_` | DI wiring, entry points |
-| **surface** | `surface_` | CLI commands, API routes, MCP tools |
-| **agent** | `agent_` | Orchestrators, pipeline coordination |
-| **capabilities** | `capabilities_` | Business logic, use-case implementation |
-| **infrastructure** | `infrastructure_` | Adapters, external tool wrappers |
-| **contract** | `contract_` | Port/Protocol/Aggregate interfaces |
-| **taxonomy** | `taxonomy_` | Value objects, entities, errors, events |
+| Layer                    | Prefix              | Description                             |
+| ------------------------ | ------------------- | --------------------------------------- |
+| **root**           | `root_`           | DI wiring, entry points                 |
+| **surface**        | `surface_`        | CLI commands, API routes, MCP tools     |
+| **agent**          | `agent_`          | Orchestrators, pipeline coordination    |
+| **capabilities**   | `capabilities_`   | Business logic, use-case implementation |
+| **infrastructure** | `infrastructure_` | Adapters, external tool wrappers        |
+| **contract**       | `contract_`       | Port/Protocol/Aggregate interfaces      |
+| **taxonomy**       | `taxonomy_`       | Value objects, entities, errors, events |
 
 Import rule: `surface` → `agent` → `capabilities` / `infrastructure` → `contract` → `taxonomy`.
 
@@ -57,17 +57,17 @@ Import rule: `surface` → `agent` → `capabilities` / `infrastructure` → `co
 
 Each module is a Python package with `pyproject.toml`:
 
-| Module | Purpose | Key Components |
-|--------|---------|----------------|
-| **shared** | Cross-feature types | `taxonomy_*_vo.py`, `contract_*_port.py` |
-| **scripting** | PSD analysis | Layer classifier, narrative planner, timeline |
-| **animator** | Motion & animation | Bezier paths, keyframe interpolation, brush stroke |
-| **compositor** | Frame assembly | Blend modes, layer ordering, cursor overlay |
-| **rendering** | Video encoding | FFmpeg pipeline, GPU/CPU strategies |
-| **system** | Infrastructure | Config, persistence, messaging, filesystem |
-| **cli** | CLI interface | Command-line entry point |
-| **mcp** | MCP server | Model Context Protocol tools |
-| **api** | REST API | FastAPI routes, WebSocket |
+| Module               | Purpose             | Key Components                                     |
+| -------------------- | ------------------- | -------------------------------------------------- |
+| **shared**     | Cross-feature types | `taxonomy_*_vo.py`, `contract_*_port.py`       |
+| **scripting**  | PSD analysis        | Layer classifier, narrative planner, timeline      |
+| **animator**   | Motion & animation  | Bezier paths, keyframe interpolation, brush stroke |
+| **compositor** | Frame assembly      | Blend modes, layer ordering, cursor overlay        |
+| **rendering**  | Video encoding      | FFmpeg pipeline, GPU/CPU strategies                |
+| **system**     | Infrastructure      | Config, persistence, messaging, filesystem         |
+| **cli**        | CLI interface       | Command-line entry point                           |
+| **mcp**        | MCP server          | Model Context Protocol tools                       |
+| **api**        | REST API            | FastAPI routes, WebSocket                          |
 
 ## Pipeline
 
@@ -98,7 +98,7 @@ pytest modules/
 ### Lint (AES compliance)
 
 ```bash
-lint-arwaky-cli check modules/
+lint-arwaky-cli scan modules/
 ```
 
 ### Run API server
@@ -132,6 +132,7 @@ docker compose up --build
 ```
 
 Endpoints:
+
 - Frontend: `http://localhost:8080`
 - Backend API: `http://localhost:8000`
 - API Documentation: `http://localhost:8000/docs`
@@ -144,11 +145,11 @@ docker compose -f docker-compose.production.yml up -d
 curl https://your-domain.com/api/system/health
 ```
 
-| Service | Description |
-|---------|-------------|
-| Frontend | Vue 3 Dashboard |
-| Backend API | FastAPI Backend |
-| API Docs | Swagger Documentation |
+| Service     | Description           |
+| ----------- | --------------------- |
+| Frontend    | Vue 3 Dashboard       |
+| Backend API | FastAPI Backend       |
+| API Docs    | Swagger Documentation |
 
 ## Validation
 
@@ -181,11 +182,11 @@ Architecture migrated from monolithic `src/` to workspace-based `modules/` + `pa
 
 ## See Also
 
-| Document | Role |
-|----------|------|
-| [PRD.md](PRD.md) | Strategic context — product vision, capability pipeline, feature matrix, technology stack |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | 7-layer hierarchy, workspace structure, dependency direction, naming philosophy |
-| [AGENTS.md](AGENTS.md) | Execution commands, test commands, module paths |
-| [MIGRATION_PYTHON.md](MIGRATION_PYTHON.md) | Python module migration guide — structure, naming, import rules |
-| [MIGRATION_TYPESCRIPT.md](MIGRATION_TYPESCRIPT.md) | TypeScript package migration guide — structure, naming, import rules |
-| [SKILL.md](SKILL.md) | lint-arwaky CLI — AES compliance checking |
+| Document                                          | Role                                                                                       |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| [PRD.md](PRD.md)                                   | Strategic context — product vision, capability pipeline, feature matrix, technology stack |
+| [ARCHITECTURE.md](ARCHITECTURE.md)                 | 7-layer hierarchy, workspace structure, dependency direction, naming philosophy            |
+| [AGENTS.md](AGENTS.md)                             | Execution commands, test commands, module paths                                            |
+| [MIGRATION_PYTHON.md](MIGRATION_PYTHON.md)         | Python module migration guide — structure, naming, import rules                           |
+| [MIGRATION_TYPESCRIPT.md](MIGRATION_TYPESCRIPT.md) | TypeScript package migration guide — structure, naming, import rules                      |
+| [SKILL.md](SKILL.md)                               | lint-arwaky CLI — AES compliance checking                                                 |

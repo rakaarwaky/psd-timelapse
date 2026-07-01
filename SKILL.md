@@ -1,7 +1,6 @@
 ---
 version: 1.10.72
 ---
-
 # Lint Arwaky Skill
 
 Multi-language linting and AES (Agentic Engineering System) architecture enforcement.
@@ -28,7 +27,6 @@ Execute a command action (check, scan, fix, etc.) with arguments.
 
 ### Core
 
-- `check [path]`: Run full AES compliance analysis.
 - `scan [path]`: Deep directory scan (alias for check).
 - `fix [path] [--dry-run]`: Apply safe automatic fixes; `--dry-run` to preview.
 - `ci [path] [--threshold N]`: CI mode; exit 1 if score < threshold (default 80).
@@ -61,7 +59,7 @@ Execute a command action (check, scan, fix, etc.) with arguments.
 
 ## See Also
 
-| Document | Role |
-|----------|------|
-| [RULES_AES.md](RULES_AES.md) | The 24 AES rules this skill enforces (naming, imports, roles, orphans) |
+| Document                          | Role                                                                        |
+| --------------------------------- | --------------------------------------------------------------------------- |
+| [RULES_AES.md](RULES_AES.md)       | The 24 AES rules this skill enforces (naming, imports, roles, orphans)      |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Layer hierarchy, import direction, naming philosophy validated by this tool |
