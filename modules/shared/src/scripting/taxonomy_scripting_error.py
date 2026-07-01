@@ -4,14 +4,8 @@ Shared scripting domain errors.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from typing import Any, Dict
 
-from modules.shared.src.common.taxonomy_base_error import FatalError, RecoverableError
-from modules.shared.src.common.taxonomy_base_event import (
-    ErrorCategory,
-    ErrorMessage,
-    ErrorContext,
-)
 from modules.shared.src.common.taxonomy_common_types import Uuid
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
     PsdFilePathVO,
@@ -21,145 +15,115 @@ from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
 )
 
 
-@dataclass(frozen=True)
-class ScriptingError(FatalError):
+class ScriptingError(Exception):
     """Base scripting error."""
 
-    pass
+    def __init__(self, message: str, context: Dict[str, Any] | None = None) -> None:
+        super().__init__(message)
+        self.context = context or {}
+
+    def __str__(self) -> str:
+        if self.context:
+            return f"{super().__str__()} | context: {self.context}"
+        return super().__str__()
 
 
-@dataclass(frozen=True)
 class PsdNotFoundError(ScriptingError):
     """Raised when a PSD file cannot be found at the specified path."""
 
-    file_path: PsdFilePathVO
-
-    @staticmethod
-    def create(file_path: PsdFilePathVO) -> "PsdNotFoundError":
-        return PsdNotFoundError(
-            error_id=Uuid(),
-            category=ErrorCategory("scripting.psd_not_found"),
-            message=ErrorMessage(f"PSD file not found: {file_path.value}"),
-            context=ErrorContext(data={"file_path": file_path.value}),
-            file_path=file_path,
+    def __init__(self, file_path: PsdFilePathVO) -> None:
+        super().__init__(
+            f"PSD file not found: {file_path.value}",
+            context={"file_path": file_path.value},
         )
+        self.file_path = file_path
 
 
-@dataclass(frozen=True)
 class PsdParseError(ScriptingError):
     """Raised when a PSD file cannot be parsed."""
 
-    file_path: PsdFilePathVO
-    reason: ReasonVO
-
-    @staticmethod
-    def create(
-        file_path: PsdFilePathVO, reason: ReasonVO = ReasonVO("Unknown parse error")
-    ) -> "PsdParseError":
-        return PsdParseError(
-            error_id=Uuid(),
-            category=ErrorCategory("scripting.psd_parse_error"),
-            message=ErrorMessage(f"Failed to parse PSD: {reason.value}"),
-            context=ErrorContext(
-                data={"file_path": file_path.value, "reason": reason.value}
-            ),
-            file_path=file_path,
-            reason=reason,
+    def __init__(
+        self,
+        file_path: PsdFilePathVO,
+        reason: ReasonVO = ReasonVO("Unknown parse error"),
+    ) -> None:
+        super().__init__(
+            f"Failed to parse PSD: {reason.value}",
+            context={"file_path": file_path.value, "reason": reason.value},
         )
+        self.file_path = file_path
+        self.reason = reason
 
 
-@dataclass(frozen=True)
 class LayerClassificationError(ScriptingError):
     """Raised when layer classification fails."""
 
-    layer_name: LayerNameVO
-    reason: ReasonVO
-
-    @staticmethod
-    def create(
-        layer_name: LayerNameVO, reason: ReasonVO = ReasonVO("Classification failed")
-    ) -> "LayerClassificationError":
-        return LayerClassificationError(
-            error_id=Uuid(),
-            category=ErrorCategory("scripting.layer_classification_error"),
-            message=ErrorMessage(
-                f"Failed to classify layer '{layer_name.value}': {reason.value}"
-            ),
-            context=ErrorContext(
-                data={"layer_name": layer_name.value, "reason": reason.value}
-            ),
-            layer_name=layer_name,
-            reason=reason,
+    def __init__(
+        self,
+        layer_name: LayerNameVO,
+        reason: ReasonVO = ReasonVO("Classification failed"),
+    ) -> None:
+        super().__init__(
+            f"Failed to classify layer '{layer_name.value}': {reason.value}",
+            context={"layer_name": layer_name.value, "reason": reason.value},
         )
+        self.layer_name = layer_name
+        self.reason = reason
 
 
-@dataclass(frozen=True)
 class TimelinePlanningError(ScriptingError):
     """Raised when timeline planning fails."""
 
-    reason: ReasonVO
-
-    @staticmethod
-    def create(
-        reason: ReasonVO = ReasonVO("Timeline planning failed"),
-    ) -> "TimelinePlanningError":
-        return TimelinePlanningError(
-            error_id=Uuid(),
-            category=ErrorCategory("scripting.timeline_planning_error"),
-            message=ErrorMessage(f"Timeline planning error: {reason.value}"),
-            context=ErrorContext(data={"reason": reason.value}),
-            reason=reason,
+    def __init__(self, reason: ReasonVO = ReasonVO("Timeline planning failed")) -> None:
+        super().__init__(
+            f"Timeline planning error: {reason.value}",
+            context={"reason": reason.value},
         )
+        self.reason = reason
 
 
-@dataclass(frozen=True)
 class ValidationError(ScriptingError):
     """Raised when PSD validation fails."""
 
-    reason: ReasonVO
-
-    @staticmethod
-    def create(reason: ReasonVO = ReasonVO("Validation failed")) -> "ValidationError":
-        return ValidationError(
-            error_id=Uuid(),
-            category=ErrorCategory("scripting.validation_error"),
-            message=ErrorMessage(f"Validation error: {reason.value}"),
-            context=ErrorContext(data={"reason": reason.value}),
-            reason=reason,
+    def __init__(self, reason: ReasonVO = ReasonVO("Validation failed")) -> None:
+        super().__init__(
+            f"Validation error: {reason.value}",
+            context={"reason": reason.value},
         )
+        self.reason = reason
 
 
-@dataclass(frozen=True)
-class ProjectKeyError(RecoverableError):
+class ProjectKeyError(ScriptingError):
     """Raised when a project key is invalid (recoverable)."""
 
-    project_key: ProjectKeyVO
-
-    @staticmethod
-    def create(project_key: ProjectKeyVO) -> "ProjectKeyError":
-        return ProjectKeyError(
-            error_id=Uuid(),
-            category=ErrorCategory("scripting.invalid_project_key"),
-            message=ErrorMessage(f"Invalid project key: {project_key.value}"),
-            context=ErrorContext(data={"project_key": project_key.value}),
-            project_key=project_key,
+    def __init__(self, project_key: ProjectKeyVO) -> None:
+        super().__init__(
+            f"Invalid project key: {project_key.value}",
+            context={"project_key": project_key.value},
         )
+        self.project_key = project_key
 
 
-@dataclass(frozen=True)
 class ManifestGenerationError(ScriptingError):
     """Raised when manifest generation fails."""
 
-    reason: ReasonVO
-
-    @staticmethod
-    def create(
-        reason: ReasonVO = ReasonVO("Manifest generation failed"),
-    ) -> "ManifestGenerationError":
-        return ManifestGenerationError(
-            error_id=Uuid(),
-            category=ErrorCategory("scripting.manifest_generation_error"),
-            message=ErrorMessage(f"Manifest generation error: {reason.value}"),
-            context=ErrorContext(data={"reason": reason.value}),
-            reason=reason,
+    def __init__(
+        self, reason: ReasonVO = ReasonVO("Manifest generation failed")
+    ) -> None:
+        super().__init__(
+            f"Manifest generation error: {reason.value}",
+            context={"reason": reason.value},
         )
+        self.reason = reason
+
+
+__all__ = [
+    "ScriptingError",
+    "PsdNotFoundError",
+    "PsdParseError",
+    "LayerClassificationError",
+    "TimelinePlanningError",
+    "ValidationError",
+    "ProjectKeyError",
+    "ManifestGenerationError",
+]

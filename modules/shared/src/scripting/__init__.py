@@ -33,6 +33,12 @@ from .taxonomy_scripting_temperament_vo import (
     AlgorithmicTemperament,
 )
 from .taxonomy_scripting_event import (
+    PSDParsedEvent,
+    LayerAnalyzedEvent,
+    TimelineGeneratedEvent,
+    ScriptingFailedEvent,
+)
+from .taxonomy_scripting_decision_event import (
     LayerClassifiedEvent,
     NarrativePlannedEvent,
     TimelineOrderedEvent,
@@ -45,10 +51,28 @@ from .taxonomy_scripting_temperament_event import (
     SpeedChangedEvent,
 )
 from .contract_layer_classifier_protocol import LayerClassifierProtocol
-from .contract_scripting_protocol import ScriptingProtocol
+from .contract_scripting_protocol import ScriptingAgent
+from .contract_scripting_aggregate import ScriptingAggregate
+from .contract_layer_analyzer_protocol import LayerAnalyzerProtocol
+from .contract_narrative_resolver_protocol import NarrativeResolverProtocol
+from .contract_timeline_builder_protocol import TimelineBuilderProtocol
+from .taxonomy_scripting_shared_vo import (
+    Bounds,
+    Layer,
+    Document,
+    TimelineAction,
+    Timeline,
+)
+from .taxonomy_scripting_analysis_vo import (
+    ComplexityMetrics,
+    ComplexityScore,
+    ClassifiedLayer,
+    EmotionalBeat,
+    CameraKeyframe,
+    CameraPlan,
+)
 
 __all__ = [
-    # Narrative VOs
     "NarrativePerspective",
     "SimulationMode",
     "NarrativeDecision",
@@ -59,24 +83,39 @@ __all__ = [
     "RenderSegmentValue",
     "HistoryEntry",
     "DesignNarrative",
-    # Temperament
     "TemperamentStyle",
     "SpeedProfile",
     "HesitationProfile",
     "VariationMode",
     "VariationProfile",
     "AlgorithmicTemperament",
-    # Decision events
+    "PSDParsedEvent",
+    "LayerAnalyzedEvent",
+    "TimelineGeneratedEvent",
+    "ScriptingFailedEvent",
     "LayerClassifiedEvent",
     "NarrativePlannedEvent",
     "TimelineOrderedEvent",
     "DecisionOverriddenEvent",
-    # Temperament events
     "TemperamentAppliedEvent",
     "HesitationOccurredEvent",
     "VariationAddedEvent",
     "SpeedChangedEvent",
-    # Contracts
     "LayerClassifierProtocol",
-    "ScriptingProtocol",
+    "ScriptingAgent",
+    "ScriptingAggregate",
+    "LayerAnalyzerProtocol",
+    "NarrativeResolverProtocol",
+    "TimelineBuilderProtocol",
+    "Bounds",
+    "Layer",
+    "Document",
+    "TimelineAction",
+    "Timeline",
+    "ComplexityMetrics",
+    "ComplexityScore",
+    "ClassifiedLayer",
+    "EmotionalBeat",
+    "CameraKeyframe",
+    "CameraPlan",
 ]

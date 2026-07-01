@@ -1,13 +1,13 @@
-# PURPOSE: Protocol for classifying PSD layer types
+# PURPOSE: Protocol for classifying PSD layers
 
-from typing import Any, Protocol, runtime_checkable
+from typing import List, Protocol, runtime_checkable
 
-from ..common.taxonomy_base_vo import ContentType
-from ..common.taxonomy_layer_entity import VisualLayer
+from ..common.taxonomy_document_entity import DocumentEntity
+from .taxonomy_scripting_analysis_vo import ClassifiedLayer
 
 
 @runtime_checkable
 class LayerClassifierProtocol(Protocol):
     """Protocol for classifying layers."""
 
-    def __call__(self, layer: VisualLayer) -> Any: ...
+    def classify(self, document: DocumentEntity) -> List[ClassifiedLayer]: ...

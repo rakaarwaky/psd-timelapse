@@ -120,6 +120,14 @@ class AlgorithmicTemperament:
     speed: SpeedProfile = field(default_factory=SpeedProfile)
     hesitation: HesitationProfile = field(default_factory=HesitationProfile)
     variation: VariationProfile = field(default_factory=VariationProfile)
+    speed_multiplier: float = 1.0
+    variance_tolerance: float = 0.2
+
+    def __post_init__(self):
+        if self.speed_multiplier == 1.0 and self.speed.base_speed != 1.0:
+            object.__setattr__(self, "speed_multiplier", self.speed.base_speed)
+        if self.variance_tolerance == 0.2 and self.speed.variation != 0.2:
+            object.__setattr__(self, "variance_tolerance", self.speed.variation)
 
     @staticmethod
     def defaults() -> Dict[TemperamentStyle, "AlgorithmicTemperament"]:
@@ -131,6 +139,8 @@ class AlgorithmicTemperament:
                 ),
                 hesitation=HesitationProfile(frequency=0.15),
                 variation=VariationProfile(intensity=0.1),
+                speed_multiplier=0.7,
+                variance_tolerance=0.1,
             ),
             TemperamentStyle.SPONTANEOUS: AlgorithmicTemperament(
                 style=TemperamentStyle.SPONTANEOUS,
@@ -139,18 +149,24 @@ class AlgorithmicTemperament:
                 ),
                 hesitation=HesitationProfile(frequency=0.03, max_duration_frames=5),
                 variation=VariationProfile(intensity=0.5),
+                speed_multiplier=1.4,
+                variance_tolerance=0.4,
             ),
             TemperamentStyle.PRECISE: AlgorithmicTemperament(
                 style=TemperamentStyle.PRECISE,
                 speed=SpeedProfile(base_speed=0.8, variation=0.05, acceleration=0.9),
                 hesitation=HesitationProfile(frequency=0.05),
                 variation=VariationProfile(mode=VariationMode.STEP, intensity=0.05),
+                speed_multiplier=0.8,
+                variance_tolerance=0.05,
             ),
             TemperamentStyle.EXPRESSIVE: AlgorithmicTemperament(
                 style=TemperamentStyle.EXPRESSIVE,
                 speed=SpeedProfile(base_speed=1.1, variation=0.5, acceleration=0.6),
                 hesitation=HesitationProfile(frequency=0.1, min_duration_frames=3),
                 variation=VariationProfile(mode=VariationMode.PERLIN, intensity=0.4),
+                speed_multiplier=1.1,
+                variance_tolerance=0.5,
             ),
             TemperamentStyle.HESITANT: AlgorithmicTemperament(
                 style=TemperamentStyle.HESITANT,
@@ -159,12 +175,16 @@ class AlgorithmicTemperament:
                 ),
                 hesitation=HesitationProfile(frequency=0.3, max_duration_frames=20),
                 variation=VariationProfile(intensity=0.2),
+                speed_multiplier=0.5,
+                variance_tolerance=0.15,
             ),
             TemperamentStyle.CONFIDENT: AlgorithmicTemperament(
                 style=TemperamentStyle.CONFIDENT,
                 speed=SpeedProfile(base_speed=1.2, variation=0.15, acceleration=0.8),
                 hesitation=HesitationProfile(frequency=0.02),
                 variation=VariationProfile(intensity=0.15),
+                speed_multiplier=1.2,
+                variance_tolerance=0.15,
             ),
         }
 

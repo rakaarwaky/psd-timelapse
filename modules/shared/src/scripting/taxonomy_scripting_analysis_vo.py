@@ -1,0 +1,65 @@
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import List
+
+from modules.shared.src.scripting.taxonomy_scripting_shared_vo import Bounds, Layer
+from modules.shared.src.scripting.taxonomy_scripting_constant import (
+    MIN_LAYER_DURATION,
+    MAX_LAYER_DURATION,
+)
+
+
+@dataclass(frozen=True)
+class ComplexityMetrics:
+    pixel_count: int = 0
+    bound_area: float = 0.0
+    child_count: int = 0
+    mask_entropy: float = 0.0
+
+
+@dataclass(frozen=True)
+class ComplexityScore:
+    value: float = 0.0
+    metrics: ComplexityMetrics = field(default_factory=ComplexityMetrics)
+
+    def __post_init__(self):
+        object.__setattr__(self, "value", max(0.0, min(1.0, self.value)))
+
+
+@dataclass(frozen=True)
+class ClassifiedLayer:
+    layer: Layer
+    category: str = ""
+    complexity: ComplexityScore = field(default_factory=lambda: ComplexityScore())
+
+
+@dataclass(frozen=True)
+class EmotionalBeat:
+    timing_offset: float = 0.0
+    intensity: float = 0.5
+
+
+@dataclass(frozen=True)
+class CameraKeyframe:
+    frame: int = 0
+    x: float = 0.0
+    y: float = 0.0
+    zoom: float = 1.0
+    easing: str = "ease_in_out"
+
+
+@dataclass(frozen=True)
+class CameraPlan:
+    keyframes: List[CameraKeyframe] = field(default_factory=list)
+    transition_type: str = "smooth"
+
+
+__all__ = [
+    "ComplexityMetrics",
+    "ComplexityScore",
+    "ClassifiedLayer",
+    "EmotionalBeat",
+    "CameraKeyframe",
+    "CameraPlan",
+]

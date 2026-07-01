@@ -147,6 +147,23 @@ class DesignNarrative:
     layer_count: int = 0
     perspective: NarrativePerspective = NarrativePerspective.WIDE
     mode: SimulationMode = SimulationMode.BALANCED
+    arc: str = "BUILDUP"
+    temperament: "AlgorithmicTemperament" = field(default=None)
+    focus_points: List[Any] = field(default_factory=list)
+    beats: List[Any] = field(default_factory=list)
+
+    def __post_init__(self):
+        if self.temperament is None:
+            from modules.shared.src.scripting.taxonomy_scripting_temperament_vo import (
+                AlgorithmicTemperament,
+                TemperamentStyle,
+            )
+
+            object.__setattr__(
+                self,
+                "temperament",
+                AlgorithmicTemperament(style=TemperamentStyle.METHODICAL),
+            )
 
     @property
     def act_count(self) -> int:

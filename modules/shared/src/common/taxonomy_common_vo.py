@@ -321,6 +321,14 @@ class ContentType(Enum):
     BACKGROUND = "background"
 
 
+@dataclass(frozen=True)
+class RenderLoopConfig:
+    """Configuration for deterministic render loop bounds."""
+
+    max_frames: int = 0
+    loop_mode: str = "linear"
+
+
 # ── Reporting ──
 
 
@@ -349,7 +357,6 @@ class PersistentIdentity:
 # ── Config ──
 
 
-@dataclass(frozen=True)
 class EngineState(Enum):
     IDLE = "idle"
     RUNNING = "running"
@@ -364,7 +371,6 @@ class EngineProgress:
     percent: float = 0.0
 
 
-@dataclass(frozen=True)
 class QualityPreset:
     LOW = "low"
     MEDIUM = "medium"
@@ -392,7 +398,7 @@ class DragState(Enum):
     IDLE = "idle"
     HOVER = "hover"
     GRABBING = "grabbing"
-    DROPPING = "dropping"
+    DROPPING = "dropped"
 
 
 class NarrativeMaskType(Enum):
@@ -405,8 +411,8 @@ class NarrativeMaskType(Enum):
 class Keyframe:
     """A single keyframe with value and easing."""
 
-    frame: int
-    value: float
+    frame: int = 0
+    value: float = 0.0
     easing: EasingType = EasingType.LINEAR
 
     def __post_init__(self):
@@ -422,10 +428,10 @@ class StaticHUD:
 
 @dataclass(frozen=True)
 class HUDComponent:
-    overlay: Any
-    static_hud: Any
-    frame_index: int
-    progress_percent: float
+    overlay: Any = None
+    static_hud: Any = None
+    frame_index: int = 0
+    progress_percent: float = 0.0
 
 
 @dataclass(frozen=True)
