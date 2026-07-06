@@ -1,8 +1,11 @@
 # Agentic Engineering System (AES) — PRD
 
-> **PSD Timelapse Engine** v2.0.0 — Transform static Photoshop files into cinematic process videos. Automatically. Autonomously. At scale.
->
-> **Python** >= 3.9 · **Architecture**: Agent-Centric / Domain-Driven · **Input**: `.psd` · **Output**: MP4
+**PSD Timelapse Engine** v2.0.0 — Transform static Photoshop files into cinematic process videos. Automatically. Autonomously. At scale.
+
+**Python** >= 3.9 · 
+**Architecture**: Agent-Centric / Domain-Driven · 
+**Input**: `.psd`  
+**Output**: MP4
 
 ## 1. Product Vision
 
@@ -68,7 +71,7 @@ User → Surface (API) → Agent → Scripting → Animator → Compositor → R
 
 | Parameter | Default |
 |-----------|---------|
-| Resolution | 1920 x 1080 |
+| Resolution | 1080 x 1920 |
 | Frame Rate | 30 FPS |
 | Codec | H.264 |
 | Quality | CRF 18 |
@@ -97,42 +100,18 @@ User → Surface (API) → Agent → Scripting → Animator → Compositor → R
 
 ---
 
-## 5. API Surface
+## 5. System Interfaces & API Surface
 
-### HTTP API Endpoints
+The system exposes three primary interfaces to accommodate developers, end-users, and agentic workflows:
 
-| Method | Path | Description |
-|--------|------|-------------|
-| `POST` | `/api/v1/jobs` | Submit PSD file for processing |
-| `GET` | `/api/v1/jobs` | List all jobs |
-| `GET` | `/api/v1/jobs/{id}` | Get job status |
-| `GET` | `/api/v1/jobs/{id}/download` | Download completed video |
-| `DELETE` | `/api/v1/jobs/{id}` | Cancel job |
-| `GET` | `/api/v1/health` | Health check |
+### 1. Web Surface (HTTP API & Client Web)
+Provides a web-based dashboard and standard RESTful endpoints for remote processing, state management, and user interaction.
 
-### WebSocket Protocol
+### 2. Command Line Interface (CLI)
+Provides local terminal execution for batch processing, scripting, and pipeline integration without external network dependencies.
 
-- **Endpoint**: `ws://host:port/ws/progress/{job_id}`
-- **Messages**: Real-time progress updates during generation
-- **Events**: `job_started`, `progress`, `phase_change`, `job_completed`, `job_failed`
-
----
-
-## 6. The Architect
-
-> **"I do not know how to lay the bricks. I only know where the wall must stand, and why it must be unbreakable."**
-
-**Raka Arwaky** — Vision, Architecture, Authority.
-
-### Authority Model
-
-| Actor | Role | Power |
-|-------|------|-------|
-| **Architect** (Human) | Vision & Strategy | Defines what and why |
-| **Agent** (AES) | Execution & Orchestration | Implements and validates |
-| **Surface** (API/UI) | Verification | Exposes behavior for review |
-
----
+### 3. Model Context Protocol (MCP)
+Enables integration with LLM agents (e.g., Claude Desktop, Cursor) to autonomously analyze layer structures, command execution, and manage rendering.
 
 ## See Also
 

@@ -8,12 +8,12 @@ The **Agentic Engineering System (AES)** is a strictly layered, highly decoupled
 
 AES uses a unified vocabulary across languages (Python, TypeScript) to maintain consistent structural boundaries:
 
-| Term          | Language        | Definition                                                                                                         |
-| ------------- | --------------- | ------------------------------------------------------------------------------------------------------------------ |
-| **Workspace** | All             | The entire project root directory containing all configs and language-specific sub-projects.                       |
-| `modules/`    | Python          | The directory containing all Python sub-projects, organized as independent python modules.                         |
-| `packages/`   | TypeScript / JS | The directory containing all TypeScript/JavaScript packages, following npm workspace conventions.                   |
-| **Member**    | All             | A single, self-contained sub-project (module or package) inside the workspace.                                     |
+| Term                | Language        | Definition                                                                                        |
+| ------------------- | --------------- | ------------------------------------------------------------------------------------------------- |
+| **Workspace** | All             | The entire project root directory containing all configs and language-specific sub-projects.      |
+| `modules/`        | Python          | The directory containing all Python sub-projects, organized as independent python modules.        |
+| `packages/`       | TypeScript / JS | The directory containing all TypeScript/JavaScript packages, following npm workspace conventions. |
+| **Member**    | All             | A single, self-contained sub-project (module or package) inside the workspace.                    |
 
 ## Core Pillars and Philosophy
 
@@ -105,15 +105,15 @@ graph TD
 
 Files use the layer as a **file prefix** (not a directory): `[layer]_[concept]_[suffix].`or `[layer]_[concept1]_[concept2]_[suffix]` if needed All seven layers coexist in each feature crate, distinguished by their prefix.
 
-| Layer Prefix      | Allowed Suffixes                                                                                                                                                                                                                                                                                                                                                                                                                  | Allowed Imports                                                                                  | Semantic Role / Description                                                                       |
-| :---------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------ |
-| `taxonomy_`       | `_vo`, `_entity`, `_event`, `_error`, `_constant`, `_utility`, `_helper`                                                                                                                                                                                                                                                                                                                                                          | `taxonomy_` files only (outer imports trigger **AES201**).                                       | Pure domain models, value objects, domain events, errors, helpers, and compile-time constants.    |
-| `contract_`       | `_port`, `_protocol`, `_aggregate`                                                                                                                                                                                                                                                                                                                                                                                                | `taxonomy_`, `contract_`                                                                         | Abstract interfaces: Outbound interface ports, inbound protocols, and facade aggregates.          |
-| `capabilities_`   | `_analyzer`, `_checker`, `_processor`, `_evaluator`, `_resolver`, `_validator`, `_formatter`, `_executor`, `_transformer`, `_calculator`, `_builder`, `_compiler`, `_classifier`, `_extractor`, `_reporter`, `_mapper`, `_filter`, `_collector`, `_comparator`, `_scorer`, `_inspector`, `_reviewer`, `_assessor`, `_auditor`                                                                                                     | `taxonomy_`, `contract_`                                                                         | Domain use-cases, business logic, and computations. Pure and agnostic of infrastructure.          |
-| `infrastructure_` | `_adapter`, `_provider`, `_scanner`, `_client`,`_lifespan`, `_wrapper`, `_tracer`, `_tracker`, `_variants`, `_detector`, `_patterns`, `_system`, `_repository`, `_cache`, `_loader`, `_writer`, `_reader`, `_driver`, `_connector`, `_gateway`, `_serializer`, `_encoder`, `_decoder`, `_fetcher`, `_watcher`, `_indexer`, `_dispatcher`, `_recorder`, `_proxy`, `_publisher`, `_subscriber`, `_listener`, `_poller`, `_streamer` | `taxonomy_`, `contract_`                                                                         | Technical implementations, system adapters, library wraps, databases, CLI/network calls.          |
-| `agent_`          | `_orchestrator`                                                                                                                                                                                                                                                                                                                                                                                                                   | `taxonomy_`, `contract_`                                                                         | Coordinates multiple capabilities and infrastructure flows to execute pipelines/workflows.        |
-| `surface_`        | `_command`, `_controller`, `_page`, `_view`, `_component`, `_router`, `_layout`, `_hook`, `_store`, `_action`, `_screen`                                                                                                                                                                                                                                                                                                          | Varies by surface role (see Surface layer details below).                                        | Application entry points, UI components, CLI commands, controllers, and pages.                    |
-| `root_`           | `_container`, `_entry`                                                                                                                                                                                                                                                                                                                                                                                                            | All layers (`taxonomy_`, `contract_`, `capabilities_`, `infrastructure_`, `agent_`, `surface_`). | App bootstrap, inline composition, and Dependency Injection wiring. Absolutely no business logic. |
+| Layer Prefix        | Allowed Suffixes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Allowed Imports                                                                                              | Semantic Role / Description                                                                       |
+| :------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------ |
+| `taxonomy_`       | `_vo`, `_entity`, `_event`, `_error`, `_constant`, `_utility`, `_helper`                                                                                                                                                                                                                                                                                                                                                                                                                | `taxonomy_` files only (outer imports trigger **AES201**).                                           | Pure domain models, value objects, domain events, errors, helpers, and compile-time constants.    |
+| `contract_`       | `_port`, `_protocol`, `_aggregate`                                                                                                                                                                                                                                                                                                                                                                                                                                                              | `taxonomy_`, `contract_`                                                                                 | Abstract interfaces: Outbound interface ports, inbound protocols, and facade aggregates.          |
+| `capabilities_`   | `_analyzer`, `_checker`, `_processor`, `_evaluator`, `_resolver`, `_validator`, `_formatter`, `_executor`, `_transformer`, `_calculator`, `_builder`, `_compiler`, `_classifier`, `_extractor`, `_reporter`, `_mapper`, `_filter`, `_collector`, `_comparator`, `_scorer`, `_inspector`, `_reviewer`, `_assessor`, `_auditor`                                                                                                                         | `taxonomy_`, `contract_`                                                                                 | Domain use-cases, business logic, and computations. Pure and agnostic of infrastructure.          |
+| `infrastructure_` | `_adapter`, `_provider`, `_scanner`, `_client`,`_lifespan`, `_wrapper`, `_tracer`, `_tracker`, `_variants`, `_detector`, `_patterns`, `_system`, `_repository`, `_cache`, `_loader`, `_writer`, `_reader`, `_driver`, `_connector`, `_gateway`, `_serializer`, `_encoder`, `_decoder`, `_fetcher`, `_watcher`, `_indexer`, `_dispatcher`, `_recorder`, `_proxy`, `_publisher`, `_subscriber`, `_listener`, `_poller`, `_streamer` | `taxonomy_`, `contract_`                                                                                 | Technical implementations, system adapters, library wraps, databases, CLI/network calls.          |
+| `agent_`          | `_orchestrator`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `taxonomy_`, `contract_`                                                                                | Coordinates multiple capabilities and infrastructure flows to execute pipelines/workflows.        |
+| `surface_`        | `_command`, `_controller`, `_page`, `_view`, `_component`, `_router`, `_layout`, `_hook`, `_store`, `_action`, `_screen`                                                                                                                                                                                                                                                                                                                                                        | Varies by surface role (see Surface layer details below).                                                    | Application entry points, UI components, CLI commands, controllers, and pages.                    |
+| `root_`           | `_container`, `_entry`                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | All layers (`taxonomy_`, `contract_`, `capabilities_`, `infrastructure_`, `agent_`, `surface_`). | App bootstrap, inline composition, and Dependency Injection wiring. Absolutely no business logic. |
 
 ## Layer Specifications
 
@@ -170,89 +170,8 @@ Wiring layer. Responsible for Dependency Injection (DI) composition. No business
 - **Container (`_container`)**: Per-feature DI container. Instantiates `infrastructure_*` and `capabilities_*` implementations, wires them behind `contract_*` traits, and exposes typed factory methods. Each feature crate owns exactly one `root_*_container`
 - **Entry (`_entry`)**: Binary entry point. Bootstraps the application by creating the `CompositionRoot` (the top-level root container that composes all feature containers) and starts the main loop. _Ex: `root_cli_main_entry root_mcp_main_entry`_
 
----
 
-## Concrete Examples
-
-### Example 1: Container Wiring (DI)
-
-```rust
-// root_import_rules_container.rs
-// PURPOSE: DI container — instantiates and wires all import-rule dependencies.
-
-use import_rules::capabilities_import_mandatory_checker::ImportMandatoryChecker;
-use import_rules::capabilities_import_forbidden_checker::ImportForbiddenChecker;
-use import_rules::infrastructure_import_parser_adapter::ImportParserAdapter;
-use import_rules::agent_import_orchestrator::ImportOrchestrator;
-
-pub struct ImportContainer {
-    orchestrator: ImportOrchestrator,
-}
-
-impl ImportContainer {
-    pub fn new_default() -> Self {
-        // 1. Create infrastructure (adapters)
-        let parser = Box::new(ImportParserAdapter::new());
-
-        // 2. Create capabilities (checkers) — receive contract interfaces
-        let mandatory = ImportMandatoryChecker::new(parser.clone());
-        let forbidden = ImportForbiddenChecker::new(parser.clone());
-
-        // 3. Create agent (orchestrator) — coordinates capabilities
-        let orchestrator = ImportOrchestrator::new(mandatory, forbidden);
-
-        Self { orchestrator }
-    }
-
-    pub fn orchestrator(&self) -> &ImportOrchestrator {
-        &self.orchestrator
-    }
-}
-```
-
-### Example 2: Port → Adapter Pattern
-
-```rust
-// contract_file_port.rs — interface definition
-pub trait IFilePort {
-    fn read(&self, path: &str) -> Result<String, std::io::Error>;
-    fn write(&self, path: &str, content: &str) -> Result<(), std::io::Error>;
-    fn exists(&self, path: &str) -> bool;
-}
-
-// infrastructure_file_adapter.rs — implementation
-pub struct FileAdapter;
-
-impl IFilePort for FileAdapter {
-    fn read(&self, path: &str) -> Result<String, std::io::Error> {
-        std::fs::read_to_string(path)
-    }
-    fn write(&self, path: &str, content: &str) -> Result<(), std::io::Error> {
-        std::fs::write(path, content)
-    }
-    fn exists(&self, path: &str) -> bool {
-        std::path::Path::new(path).exists()
-    }
-}
-```
-
-### Example 3: Data Flow (Surface → Agent → Capability → Contract → Infrastructure)
-
-```
-User presses "c" (check) in TUI
-  ↓
-surface_tui_command.rs — maps key to TuiEvent::ActionCheck
-  ↓
-agent_tui_orchestrator.rs — receives event, delegates to lint executor
-  ↓
-capabilities_lint_executor.rs — runs check logic, calls code analysis
-  ↓
-contract_code_analysis_port.rs — interface for code analysis
-  ↓
-infrastructure_code_analysis_adapter.rs — actual file scanning
-```
-
-### Example 4: Before/After Migration
+### Example : Before/After Migration
 
 **BEFORE (flat, no layers):**
 
@@ -307,9 +226,9 @@ crates/
 
 ## See Also
 
-| Document | Role |
-|----------|------|
-| [PRD.md](PRD.md) | Strategic context — product vision, capability pipeline, output specifications |
-| [RULES_AES.md](RULES_AES.md) | Enforcement rules for naming, imports, and role boundaries defined here |
-| [AGENTS.md](AGENTS.md) | Operational conventions — paths, commands, module layout |
-| [SKILL.md](SKILL.md) | lint-arwaky tool that validates this architecture |
+| Document                    | Role                                                                            |
+| --------------------------- | ------------------------------------------------------------------------------- |
+| [PRD.md](PRD.md)             | Strategic context — product vision, capability pipeline, output specifications |
+| [RULES_AES.md](RULES_AES.md) | Enforcement rules for naming, imports, and role boundaries defined here         |
+| [AGENTS.md](AGENTS.md)       | Operational conventions — paths, commands, module layout                       |
+| [SKILL.md](SKILL.md)         | lint-arwaky tool that validates this architecture                               |
