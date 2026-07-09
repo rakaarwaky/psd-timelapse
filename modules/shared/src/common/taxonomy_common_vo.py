@@ -541,3 +541,10 @@ class IntegerVO:
     """A generic integer scalar (axis, ttl, index range bounds, ...)."""
 
     value: int = 0
+
+
+@dataclass(frozen=True)
+class BooleanVO:
+    """A boolean flag value object (exists, parents, enabled, ...)."""
+
+    value: bool = False
