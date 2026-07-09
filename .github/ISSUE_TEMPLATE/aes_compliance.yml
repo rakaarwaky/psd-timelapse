@@ -1,19 +1,18 @@
-name: 📐 Linter Bug / Crash
-description: Report an execution bug, crash, or parsing error in the lint-arwaky linter.
-title: "[Linter Bug]: "
-labels: ["aes-compliance", "linter"]
+name: 📐 Linter Violation / Non-Compliance
+description: Report and track an AES rule violation detected in the codebase by the linter.
+title: "[Violation]: "
+labels: ["aes-compliance", "refactor"]
 body:
   - type: markdown
     attributes:
       value: |
-        Use this template to report crashes, unexpected errors, or execution bugs in the `lint-arwaky-cli` tool.
+        Use this template to document and track an AES/linter rule violation in the codebase that needs to be refactored and resolved to restore compliance.
   - type: dropdown
-    id: affected-rule
+    id: violated-rule
     attributes:
-      label: Affected AES Rule Code
-      description: If this crash/error is related to a specific rule execution, select it below.
+      label: Violated AES Rule
+      description: Select the AES rule code that is currently being violated.
       options:
-        - "None / General Linter Issue"
         - "AES101 - Naming Convention"
         - "AES102 - Suffix Prefix Rules"
         - "AES201 - Forbidden Import"
@@ -41,26 +40,26 @@ body:
     validations:
       required: true
   - type: textarea
-    id: description
+    id: location
     attributes:
-      label: Description of the Bug
-      description: Explain the crash, error, or buggy behavior in detail.
-      placeholder: Describe the issue in detail...
+      label: File / Module Location
+      description: State the specific file(s) or module path where the violation occurs.
+      placeholder: e.g., modules/shared/src/common/taxonomy_common_vo.py
     validations:
       required: true
   - type: textarea
-    id: code-snippet
-    attributes:
-      label: Code Snippet / Config Example (if applicable)
-      description: Show the code or config file being parsed when the linter crashed.
-      render: python
-    validations:
-      required: false
-  - type: textarea
     id: linter-output
     attributes:
-      label: Linter Output / Traceback
-      description: Paste the traceback or command line output of the crash.
+      label: Linter Output Message
+      description: Copy and paste the specific error message printed by `lint-arwaky-cli`.
       render: shell
     validations:
-      required: false
+      required: true
+  - type: textarea
+    id: proposed-refactoring
+    attributes:
+      label: Proposed Refactoring / Fix
+      description: Describe the plan or steps needed to resolve this violation and make the code compliant.
+      placeholder: e.g., Extract the domain logic to a capabilities file and keep the surface passive.
+    validations:
+      required: true
