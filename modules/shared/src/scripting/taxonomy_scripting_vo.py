@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Dict, List, Optional
 
+from .taxonomy_scripting_temperament_vo import AlgorithmicTemperament
+
 
 # ── Narrative Perspective ──
 
@@ -153,7 +155,6 @@ class DesignNarrative:
     def __post_init__(self):
         if self.temperament is None:
             from modules.shared.src.scripting.taxonomy_scripting_temperament_vo import (
-                AlgorithmicTemperament,
                 TemperamentStyle,
             )
 
