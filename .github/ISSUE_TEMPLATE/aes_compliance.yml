@@ -1,0 +1,78 @@
+name: 📐 AES / Linter Issue
+description: Report a bug, false positive, or request an enhancement in the lint-arwaky linter or AES rules.
+title: "[AES]: "
+labels: ["aes-compliance", "linter"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this template to report issues with the `lint-arwaky-cli` linter, false positives in the AES rule enforcement, or requests for adjustments/exceptions to the Agentic Engineering System (AES) rules.
+  - type: dropdown
+    id: issue-type
+    attributes:
+      label: Issue Type
+      description: Select what kind of AES / Linter issue this is.
+      options:
+        - "Linter Bug / Error"
+        - "False Positive (Rule triggered incorrectly)"
+        - "Rule Proposal / Enhancement (e.g. suggesting a new AES rule or config option)"
+        - "Architecture Exemption Request"
+    validations:
+      required: true
+  - type: dropdown
+    id: affected-rule
+    attributes:
+      label: Affected AES Rule Code
+      description: If this relates to a specific rule, select it below.
+      options:
+        - "None / General Linter Issue"
+        - "AES101 - Naming Convention"
+        - "AES102 - Suffix Prefix Rules"
+        - "AES201 - Forbidden Import"
+        - "AES202 - Mandatory Import"
+        - "AES203 - Unused Import"
+        - "AES204 - Dummy Import"
+        - "AES205 - Circular Import"
+        - "AES301 - File Maximum Limit"
+        - "AES302 - File Minimum Limit"
+        - "AES303 - Mandatory Definition"
+        - "AES304 - Bypass Comment"
+        - "AES305 - Duplication Code"
+        - "AES401 - Taxonomy Role"
+        - "AES402 - Contract Role"
+        - "AES403 - Capabilities Role"
+        - "AES404 - Infrastructure Role"
+        - "AES405 - Agent Role"
+        - "AES406 - Surface Role"
+        - "AES501 - Taxonomy Orphan"
+        - "AES502 - Contract Orphan"
+        - "AES503 - Capabilities Orphan"
+        - "AES504 - Infrastructure Orphan"
+        - "AES505 - Agent Orphan"
+        - "AES506 - Surface Orphan"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Description of the Issue
+      description: Explain the problem, false positive, or proposed rule.
+      placeholder: Describe the issue in detail...
+    validations:
+      required: true
+  - type: textarea
+    id: code-snippet
+    attributes:
+      label: Code Snippet / Config Example
+      description: Show the code or config file that triggers the issue (if applicable).
+      render: python
+    validations:
+      required: false
+  - type: textarea
+    id: linter-output
+    attributes:
+      label: Linter Output / Traceback
+      description: Paste the output of running `lint-arwaky-cli check` showing the error or violation.
+      render: shell
+    validations:
+      required: false

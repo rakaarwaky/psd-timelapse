@@ -1,0 +1,96 @@
+name: 🐛 Bug Report
+description: Report a bug to help improve PSD Timelapse
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug! Please fill out the form as completely as possible to help us diagnose and fix the issue.
+  - type: textarea
+    id: description
+    attributes:
+      label: Bug Description
+      description: A clear and concise description of what the bug is.
+      placeholder: Describe what happened...
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected Component / Module
+      description: Select the module or package where the issue occurred.
+      options:
+        - "modules/scripting (Narrative planning & Sequencing)"
+        - "modules/animator (Motion & Interpolation)"
+        - "modules/compositor (Blending & Assembly)"
+        - "modules/rendering (FFmpeg encoding & video output)"
+        - "modules/system (I/O, events, configuration)"
+        - "modules/cli (Command Line Interface)"
+        - "modules/api (REST/Websockets API)"
+        - "modules/mcp (Model Context Protocol)"
+        - "modules/shared (Shared types & Taxonomy)"
+        - "packages/client-web (Web interface)"
+        - "packages/dev-web (Developer dashboard)"
+        - "Unknown / Multiple"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction-steps
+    attributes:
+      label: Steps to Reproduce
+      description: |
+        Provide a step-by-step list of instructions to reproduce the behavior.
+      placeholder: |
+        1. Run command '...'
+        2. Upload PSD file with '...'
+        3. See error '...'
+    validations:
+      required: true
+  - type: textarea
+    id: expected-behavior
+    attributes:
+      label: Expected Behavior
+      description: A clear and concise description of what you expected to happen.
+      placeholder: e.g., PSD should render an MP4 with H.264 CRF 18 quality at 30fps.
+    validations:
+      required: true
+  - type: textarea
+    id: psd-details
+    attributes:
+      label: PSD File Details (if applicable)
+      description: Describe the layers, structure, resolution, and features of the PSD that caused the error.
+      placeholder: e.g., 1920x1080 PSD with 15 layers using Multiply and Overlay blend modes.
+    validations:
+      required: false
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment Info
+      description: OS, Python, Node, FFmpeg version, etc.
+      placeholder: |
+        - OS: Ubuntu 22.04
+        - Python version: 3.10
+        - FFmpeg version: 5.1
+        - Client Browser (if applicable): Chrome 120
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs / Output / Tracebacks
+      description: Copy and paste any relevant logs, terminal output, or traceback messages.
+      render: shell
+    validations:
+      required: false
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Before submitting, please check the following:
+      options:
+        - label: I have searched existing issues to ensure this is not a duplicate.
+          required: true
+        - label: I have verified that the issue occurs on the latest `main` or `develop` branch.
+          required: true
+        - label: I agree to follow the project's Code of Conduct and developer rules in `AGENTS.md`.
+          required: true

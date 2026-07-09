@@ -1,0 +1,12 @@
+# .github/ISSUE_TEMPLATE/config.yml
+blank_issues_enabled: false
+contact_links:
+  - name: 📖 Project Documentation
+    url: https://github.com/rakaarwaky/psd-timelapse/blob/main/README.md
+    about: Read the README and project documentation before opening an issue.
+  - name: 📐 Architecture Reference
+    url: https://github.com/rakaarwaky/psd-timelapse/blob/main/ARCHITECTURE.md
+    about: Review the Agentic Engineering System (AES) architecture guidelines.
+  - name: 📝 Contribution Guidelines
+    url: https://github.com/rakaarwaky/psd-timelapse/blob/main/AGENTS.md
+    about: Guidelines for execution commands, tests, linting, and workspace structure.

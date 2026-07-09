@@ -1,0 +1,61 @@
+name: 💡 Feature Request
+description: Propose a new feature, enhancement, or capability for PSD Timelapse
+title: "[Feature]: "
+labels: ["enhancement", "feature"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Have an idea to make PSD Timelapse better? We'd love to hear about it! Please describe your request using this form.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Is your feature request related to a problem?
+      description: A clear and concise description of what the problem or limitation is (e.g., "I'm frustrated when I try to...").
+      placeholder: Describe the problem...
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution / Feature Description
+      description: Describe the solution or new feature you would like to see.
+      placeholder: Describe the feature and how it should work...
+    validations:
+      required: true
+  - type: dropdown
+    id: component
+    attributes:
+      label: Target Component / Module
+      description: Which part of the system will this feature primarily affect?
+      options:
+        - "modules/scripting (Narrative planning & Sequencing)"
+        - "modules/animator (Motion & Interpolation)"
+        - "modules/compositor (Blending & Assembly)"
+        - "modules/rendering (FFmpeg encoding & video output)"
+        - "modules/system (I/O, events, configuration)"
+        - "modules/cli (Command Line Interface)"
+        - "modules/api (REST/Websockets API)"
+        - "modules/mcp (Model Context Protocol)"
+        - "modules/shared (Shared types & Taxonomy)"
+        - "packages/client-web (Web interface)"
+        - "packages/dev-web (Developer dashboard)"
+        - "Multiple / Whole System"
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Describe any alternative solutions or workarounds you've considered.
+      placeholder: e.g., Doing it manually with script X, or using Y instead...
+    validations:
+      required: false
+  - type: textarea
+    id: additional-context
+    attributes:
+      label: Additional Context
+      description: Any other context, mockup images, links, or references that could help us understand your request.
+      placeholder: Add mockups, design details, or references...
+    validations:
+      required: false
