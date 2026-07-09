@@ -449,13 +449,13 @@ class ContextStaticHUD:
 #
 # Low-level adapter ports (image libraries, arrays, video writers, etc.) move
 # opaque buffers and handles between infrastructure implementations. These are
-# represented as value objects so contracts never leak raw `Any`/`list`/`tuple`
-# primitives into method signatures.
+# represented as value objects so contracts never leak raw primitives into
+# method signatures.
 
 
 @dataclass(frozen=True)
 class ImageBufferVO:
-    """Opaque image buffer/handle passed between image adapters."""
+    """Opaque image buffer/handle used between image adapters."""
 
     data: object = None
 
@@ -490,7 +490,7 @@ class OverlayBufferVO:
 
 @dataclass(frozen=True)
 class CallbackVO:
-    """A callable handler passed to subscription-style ports."""
+    """A callable handler used by subscription-style ports."""
 
     handler: object = None
 
