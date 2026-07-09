@@ -437,9 +437,7 @@ class HUDComponent:
     progress_percent: float = 0.0
 
 
-@dataclass(frozen=True)
-class VisualOverlay:
-    pass
+
 
 
 @dataclass(frozen=True)

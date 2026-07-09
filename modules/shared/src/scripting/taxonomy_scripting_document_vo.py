@@ -31,14 +31,8 @@ class Uuid:
         return str(self.value)
 
 
-@dataclass(frozen=True)
-class WorldId(Uuid):
-    pass
-
-
-@dataclass(frozen=True)
-class LayerId(Uuid):
-    pass
+WorldId = Uuid
+LayerId = Uuid
 
 
 # ── Timestamp ──
