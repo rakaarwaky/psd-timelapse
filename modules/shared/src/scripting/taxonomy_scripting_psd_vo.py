@@ -5,8 +5,6 @@ These types describe PSD paths, canvas settings, layer metadata,
 classification results, timeline config, and related primitives.
 """
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
 from typing import Any, List, Optional, Tuple
 

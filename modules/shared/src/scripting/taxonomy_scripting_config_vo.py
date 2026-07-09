@@ -1,7 +1,5 @@
 # PURPOSE: Scripting/PSD parse and render config value objects
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from enum import Enum
 from typing import Optional

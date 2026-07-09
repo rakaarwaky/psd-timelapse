@@ -1,7 +1,5 @@
 # PURPOSE: Base value objects: ActorState, ToolType, ContentType, ZLayer
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from enum import Enum
 
