@@ -190,3 +190,4 @@ Architecture migrated from monolithic `src/` to workspace-based `modules/` + `pa
 | [MIGRATION_PYTHON.md](MIGRATION_PYTHON.md)         | Python module migration guide — structure, naming, import rules                           |
 | [MIGRATION_TYPESCRIPT.md](MIGRATION_TYPESCRIPT.md) | TypeScript package migration guide — structure, naming, import rules                      |
 | [SKILL.md](SKILL.md)                               | lint-arwaky CLI — AES compliance checking                                                 |
+ 
