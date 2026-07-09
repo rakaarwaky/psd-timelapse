@@ -7,17 +7,17 @@ from typing import Any, Dict, List, Optional, Type
 from uuid import UUID
 
 # Cross-domain imports
-from .taxonomy_camera_vo import WorldCoordinate, PixelDimension
-from .taxonomy_common_vo import (
+from ..animator.taxonomy_animator_camera_vo import WorldCoordinate, PixelDimension
+from ..common.taxonomy_common_vo import (
     Uuid,
     Timestamp,
     LayerId,
     PersistentIdentity,
     DotsPerInch,
 )
-from .taxonomy_base_entity import BaseEntity
-from .taxonomy_document_entity import DocumentEntity
-from .taxonomy_layer_entity import VisualLayer
+from ..common.taxonomy_base_entity import BaseEntity
+from .taxonomy_scripting_document_entity import DocumentEntity
+from ..compositor.taxonomy_compositor_layer_entity import VisualLayer
 
 
 @dataclass
@@ -27,8 +27,8 @@ class WorldEntity(BaseEntity):
     resolution: PixelDimension
     identity: PersistentIdentity
     dpi: DotsPerInch = field(default_factory=DotsPerInch.default_screen)
-    scene: Optional[SceneEntity] = None
-    timeline: Optional[TimelineEntity] = None
+    scene: Any = None
+    timeline: Any = None
     document: Optional[DocumentEntity] = None
     created_at: Timestamp = field(default_factory=Timestamp.now)
     updated_at: Timestamp = field(default_factory=Timestamp.now)
