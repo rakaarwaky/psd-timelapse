@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Dict, Optional, Tuple
+from typing import Dict, Optional, Tuple
 
 # Cross-domain imports
 from ..animator.taxonomy_animator_camera_vo import ViewportCoordinate
@@ -150,7 +150,7 @@ class OverlayContent:
     font_size: int = 14
     color: ColorTuple = (255, 255, 255, 255)
     icon: Optional[str] = None
-    data: Dict[str, Any] = field(default_factory=dict)
+    data: Dict[str, object] = field(default_factory=dict)
 
     @property
     def is_empty(self) -> bool:

@@ -3,7 +3,7 @@
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 
 
 # ── System Config ──
@@ -13,9 +13,9 @@ from typing import Any, Dict, List, Optional
 class SystemConfig:
     """Complete system configuration combining all sub-configs."""
 
-    video: Any = None  # VideoOutputConfig — lazy to avoid circular
-    parsing: Any = None  # PSDParseConfig
-    rendering: Any = None  # RenderConfig
+    video: object = None  # VideoOutputConfig — lazy to avoid circular
+    parsing: object = None  # PSDParseConfig
+    rendering: object = None  # RenderConfig
     custom_metadata: Dict[str, str] = field(default_factory=dict)
 
 
@@ -215,7 +215,7 @@ class JobManifest:
         end = self.completed_at or datetime.now()
         return (end - self.started_at).total_seconds()
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> Dict[str, object]:
         return {
             "job_id": self.job_id,
             "source": self.source_path,

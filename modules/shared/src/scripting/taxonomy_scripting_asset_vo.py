@@ -1,7 +1,7 @@
 # PURPOSE: Asset management value objects
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List
+from typing import Dict, List
 
 from ..common.taxonomy_common_vo import ValidationIssue
 
@@ -22,8 +22,8 @@ class AssetMetadata:
     asset_type: str
     file_path: str
     size_bytes: int
-    created_at: Any
-    modified_at: Any
+    created_at: object
+    modified_at: object
     checksum: str = ""
 
 
@@ -32,7 +32,7 @@ class AssetContext:
     """Operational context for an asset."""
 
     metadata: AssetMetadata
-    structure: Dict[str, Any]
+    structure: Dict[str, object]
     dependencies: List[str] = field(default_factory=list)
 
 
