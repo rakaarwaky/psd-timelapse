@@ -1,11 +1,7 @@
 from dataclasses import dataclass, field
 from typing import List, Optional
 
-from modules.shared.src.common.taxonomy_common_vo import (
-    Uuid,
-    LayerId,
-    PixelDimension,
-)
+from modules.shared.src.common.taxonomy_common_vo import LayerId
 
 
 @dataclass(frozen=True)
