@@ -1,27 +1,17 @@
-name: 📐 Linter Bug / False Positive
-description: Report a bug or false positive in the lint-arwaky linter.
-title: "[Linter]: "
+name: 📐 Linter Bug / Crash
+description: Report an execution bug, crash, or parsing error in the lint-arwaky linter.
+title: "[Linter Bug]: "
 labels: ["aes-compliance", "linter"]
 body:
   - type: markdown
     attributes:
       value: |
-        Use this template to report actual bugs, crashes, or false positives (incorrect rule violations) in the `lint-arwaky-cli` tool.
-  - type: dropdown
-    id: issue-type
-    attributes:
-      label: Issue Type
-      description: Select what kind of linter issue this is.
-      options:
-        - "Linter Bug / Error (e.g. CLI crash, parsing error)"
-        - "False Positive (Rule triggered incorrectly on valid code)"
-    validations:
-      required: true
+        Use this template to report crashes, unexpected errors, or execution bugs in the `lint-arwaky-cli` tool.
   - type: dropdown
     id: affected-rule
     attributes:
       label: Affected AES Rule Code
-      description: If this relates to a specific rule, select it below.
+      description: If this crash/error is related to a specific rule execution, select it below.
       options:
         - "None / General Linter Issue"
         - "AES101 - Naming Convention"
@@ -53,16 +43,16 @@ body:
   - type: textarea
     id: description
     attributes:
-      label: Description of the Issue
-      description: Explain the problem, false positive, or proposed rule.
+      label: Description of the Bug
+      description: Explain the crash, error, or buggy behavior in detail.
       placeholder: Describe the issue in detail...
     validations:
       required: true
   - type: textarea
     id: code-snippet
     attributes:
-      label: Code Snippet / Config Example
-      description: Show the code or config file that triggers the issue (if applicable).
+      label: Code Snippet / Config Example (if applicable)
+      description: Show the code or config file being parsed when the linter crashed.
       render: python
     validations:
       required: false
@@ -70,7 +60,7 @@ body:
     id: linter-output
     attributes:
       label: Linter Output / Traceback
-      description: Paste the output of running `lint-arwaky-cli check` showing the error or violation.
+      description: Paste the traceback or command line output of the crash.
       render: shell
     validations:
       required: false
