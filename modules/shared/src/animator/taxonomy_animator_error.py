@@ -7,7 +7,7 @@ from typing import Optional
 
 # Cross-domain imports
 from ..common.taxonomy_base_event import BaseDomainEvent
-from ..common.taxonomy_common_types import Uuid, LayerId
+from ..common.taxonomy_common_constant import Uuid, LayerId
 from ..common.taxonomy_base_error import BaseDomainError, RecoverableError, FatalError
 
 

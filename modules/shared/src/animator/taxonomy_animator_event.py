@@ -7,7 +7,7 @@ from typing import Any, Dict, Optional
 
 # Cross-domain imports
 from ..common.taxonomy_base_event import BaseDomainEvent
-from ..common.taxonomy_common_types import Timestamp, LayerId, RevealStyle, EasingType
+from ..common.taxonomy_common_constant import Timestamp, LayerId, RevealStyle, EasingType
 
 
 # ── Animation Started Event ──

@@ -30,7 +30,7 @@ class ScriptingAggregate(Protocol):
         ...
 
     def plan_narrative(
-        self, _layers: List[VisualLayer], _project_key: ProjectKeyVO = ProjectKeyVO()
+        self, _layers: List[VisualLayer], _project_key: ProjectKeyVO = ProjectKeyVO("PSDTL")
     ) -> object:
         """Build a design narrative from layer information."""
         ...

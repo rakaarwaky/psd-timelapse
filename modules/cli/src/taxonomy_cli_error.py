@@ -7,7 +7,7 @@ from modules.shared.src.common.taxonomy_base_event import (
     ErrorMessage,
     ErrorContext,
 )
-from modules.shared.src.common.taxonomy_common_types import Uuid
+from modules.shared.src.common.taxonomy_common_constant import Uuid
 from modules.cli.src.taxonomy_cli_vo import CliCommandNameVO, CliMessageVO
 
 

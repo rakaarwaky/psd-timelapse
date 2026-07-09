@@ -127,7 +127,7 @@ from modules.shared.src.common.taxonomy_base_event import (
     EventSeverity,
     ScriptingEventName,
 )
-from modules.shared.src.common.taxonomy_common_types import Uuid
+from modules.shared.src.common.taxonomy_common_constant import Uuid
 from modules.shared.src.common.taxonomy_base_vo import ContentType
 from modules.shared.src.common.contract_ports import (
     PsdReaderPort as SharedPsdReaderPort,

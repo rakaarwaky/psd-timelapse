@@ -16,7 +16,7 @@ from .taxonomy_animator_vo import (
 )
 
 # Cross-domain imports (from Animation domain)
-from ..common.taxonomy_common_types import (
+from ..common.taxonomy_common_constant import (
     AnimationProgress,
     WorldCoordinate,
     Opacity,

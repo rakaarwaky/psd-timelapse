@@ -29,9 +29,6 @@ ignored_paths:
   - "/.ruff_cache"
   - "/test-workspaces"
   - "/tests"
-  - "/media"
-  - "/assets"
-  - "/archive"
 
 architecture:
   enabled: true
@@ -543,37 +540,31 @@ architecture:
       exceptions: ["__init__.py", "__main__.py", "main.py"]
 
     AES501:
-      enabled: false  # Disable sementara - akan diaktifkan saat wiring tahap akhir
-      check_orphan: true
+      enabled: true
       scope: ["taxonomy"]
       entry_points: []
 
     AES502:
-      enabled: false  # Disable sementara - akan diaktifkan saat wiring tahap akhir
-      check_orphan: true
+      enabled: true
       scope: ["contract"]
       entry_points: []
 
     AES503:
-      enabled: false  # Disable sementara - akan diaktifkan saat wiring tahap akhir
-      check_orphan: true
+      enabled: true
       scope: ["capabilities"]
       entry_points: []
 
     AES504:
-      enabled: false  # Disable sementara - akan diaktifkan saat wiring tahap akhir
-      check_orphan: true
+      enabled: true
       scope: ["infrastructure"]
       entry_points: []
 
     AES505:
-      enabled: false  # Disable sementara - akan diaktifkan saat wiring tahap akhir
-      check_orphan: true
+      enabled: true
       scope: ["agent"]
       entry_points: []
 
     AES506:
-      enabled: false  # Disable sementara - akan diaktifkan saat wiring tahap akhir
-      check_orphan: true
+      enabled: true
       scope: ["surfaces"]
       entry_points: []

@@ -16,7 +16,7 @@ from ..common.taxonomy_base_event import (
     ErrorCategory,
     ErrorContext,
 )
-from ..common.taxonomy_common_types import Uuid
+from ..common.taxonomy_common_constant import Uuid
 from ..common.taxonomy_base_error import BaseDomainError, RecoverableError, FatalError
 
 

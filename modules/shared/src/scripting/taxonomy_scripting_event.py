@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from ..common.taxonomy_common_types import LayerId, Timestamp, Uuid, ColorMode
+from ..common.taxonomy_common_constant import LayerId, Timestamp, Uuid, ColorMode
 from ..common.taxonomy_base_vo import ContentType
 from ..common.taxonomy_base_event import (
     BaseDomainEvent,
@@ -25,7 +25,7 @@ from ..common.taxonomy_base_event import (
     DecisionCount,
     Dimensions2D,
 )
-from ..common.taxonomy_common_types import ColorMode
+from ..common.taxonomy_common_constant import ColorMode
 
 
 @dataclass(frozen=True)

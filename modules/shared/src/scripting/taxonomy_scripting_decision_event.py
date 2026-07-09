@@ -14,7 +14,7 @@ from ..common.taxonomy_base_event import (
     JobId,
     LayerId,
 )
-from ..common.taxonomy_common_types import Timestamp
+from ..common.taxonomy_common_constant import Timestamp
 
 
 @dataclass(frozen=True)

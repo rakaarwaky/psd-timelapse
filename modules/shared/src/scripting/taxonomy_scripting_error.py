@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
-from modules.shared.src.common.taxonomy_common_types import Uuid
+from modules.shared.src.common.taxonomy_common_constant import Uuid
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
     PsdFilePathVO,
     LayerNameVO,

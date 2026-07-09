@@ -442,3 +442,102 @@ class VisualOverlay:
 @dataclass(frozen=True)
 class ContextStaticHUD:
     enabled: bool = False
+
+
+# ── Adapter Port Handle Value Objects ──
+#
+# Low-level adapter ports (image libraries, arrays, video writers, etc.) move
+# opaque buffers and handles between infrastructure implementations. These are
+# represented as value objects so contracts never leak raw `Any`/`list`/`tuple`
+# primitives into method signatures.
+
+
+@dataclass(frozen=True)
+class ImageBufferVO:
+    """Opaque image buffer/handle passed between image adapters."""
+
+    data: Any = None
+
+
+@dataclass(frozen=True)
+class ArrayBufferVO:
+    """Opaque numeric array buffer (e.g. numpy array) handle."""
+
+    data: Any = None
+
+
+@dataclass(frozen=True)
+class VideoWriterVO:
+    """Opaque video writer handle."""
+
+    handle: Any = None
+
+
+@dataclass(frozen=True)
+class FrameBufferVO:
+    """A single decoded/encoded video frame buffer."""
+
+    data: Any = None
+
+
+@dataclass(frozen=True)
+class OverlayBufferVO:
+    """Opaque UI/visual overlay buffer."""
+
+    data: Any = None
+
+
+@dataclass(frozen=True)
+class CallbackVO:
+    """A callable handler passed to subscription-style ports."""
+
+    handler: Any = None
+
+
+@dataclass(frozen=True)
+class ShapeTupleVO:
+    """Multi-dimensional array shape (e.g. (h, w, c))."""
+
+    dims: tuple = ()
+
+
+@dataclass(frozen=True)
+class LayerCollectionVO:
+    """Ordered collection of composited layers."""
+
+    items: tuple = ()
+
+
+@dataclass(frozen=True)
+class AssetIdVO:
+    """Stable identifier for a media asset."""
+
+    value: str = ""
+
+
+@dataclass(frozen=True)
+class MessageVO:
+    """A human-readable log/message string value object."""
+
+    value: str = ""
+
+
+@dataclass(frozen=True)
+class EventNameVO:
+    """An event/channel name string value object."""
+
+    value: str = ""
+
+
+@dataclass(frozen=True)
+class ScalarVO:
+    """A generic numeric scalar (width, height, coordinate, opacity, ...)."""
+
+    value: float = 0.0
+
+
+@dataclass(frozen=True)
+class IntegerVO:
+    """A generic integer scalar (axis, ttl, index range bounds, ...)."""
+
+    value: int = 0
