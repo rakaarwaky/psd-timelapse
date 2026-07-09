@@ -5,8 +5,6 @@ These values are used across scripting capabilities and may be referenced
 by other modules that need scripting-specific thresholds.
 """
 
-from __future__ import annotations
-
 BRUSH_DURATION = 2.5
 DRAG_DURATION = 3.0
 FADE_DURATION = 2.0

@@ -1,7 +1,5 @@
 # PURPOSE: Event name constants for the domain event bus
 
-from __future__ import annotations
-
 
 # ── LifecycleEventName ──
 

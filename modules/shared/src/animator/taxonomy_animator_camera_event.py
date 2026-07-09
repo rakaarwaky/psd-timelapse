@@ -1,12 +1,9 @@
 # PURPOSE: Camera-related domain events
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
 
 from ..common.taxonomy_common_vo import (
     Timestamp,
-    Uuid,
     FrameNumber,
     EasingType,
 )
@@ -26,9 +23,6 @@ from ..common.taxonomy_base_event import (
     ErrorMessage,
 )
 from .taxonomy_animator_camera_vo import (
-    ViewportCoordinate,
-    WorldCoordinate,
-    PixelDimension,
     ZoomLevel,
 )
 
@@ -53,13 +47,13 @@ class CameraMovedEvent:
             category=EventCategory.CAMERA,
             source=EventSource.CAMERA_ENTITY,
             data={
-                "job_id": str(self.job_id),
+                "job_id": self.job_id.value,
                 "frame": self.frame_number,
                 "from": {"x": self.from_pos.x, "y": self.from_pos.y},
                 "to": {"x": self.to_pos.x, "y": self.to_pos.y},
                 "duration_ms": self.duration.value,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 
@@ -83,13 +77,13 @@ class ZoomChangedEvent:
             category=EventCategory.CAMERA,
             source=EventSource.CAMERA_ENTITY,
             data={
-                "job_id": str(self.job_id),
+                "job_id": self.job_id.value,
                 "frame": self.frame_number,
                 "from_zoom": self.from_zoom.value,
                 "to_zoom": self.to_zoom.value,
                 "center": {"x": self.center.x, "y": self.center.y},
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 
@@ -112,12 +106,12 @@ class ViewportUpdatedEvent:
             category=EventCategory.CAMERA,
             source=EventSource.CAMERA_ENTITY,
             data={
-                "job_id": str(self.job_id),
+                "job_id": self.job_id.value,
                 "viewport": {"w": self.dimensions.width, "h": self.dimensions.height},
                 "camera": {"x": self.camera_pos.x, "y": self.camera_pos.y},
                 "zoom": self.zoom_level.value,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 
@@ -140,12 +134,12 @@ class CameraPathComputedEvent:
             category=EventCategory.CAMERA,
             source=EventSource.CAMERA_ENTITY,
             data={
-                "job_id": str(self.job_id),
+                "job_id": self.job_id.value,
                 "keyframes": self.keyframe_count,
                 "path_type": self.path_type.value,
                 "easing": self.easing.value,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 
@@ -168,11 +162,11 @@ class CameraFailedEvent:
             source=EventSource.CAMERA_ENTITY,
             severity=EventSeverity.ERROR,
             data={
-                "job_id": str(self.job_id),
+                "job_id": self.job_id.value,
                 "error_code": self.error_code.value,
                 "error_message": self.error_message.value,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 
