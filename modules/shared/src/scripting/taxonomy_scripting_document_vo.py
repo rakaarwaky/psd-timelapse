@@ -1,11 +1,9 @@
 # PURPOSE: Document value objects: Timestamp, Uuid
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any, Dict, Optional, Tuple, Type
+from typing import Dict, Optional, Tuple, Type
 from uuid import UUID, uuid4
 
 # Cross-domain imports (from Common domain)
@@ -21,7 +19,7 @@ class Uuid:
 
     value: UUID
 
-    def __init__(self, value: Any = None):
+    def __init__(self, value: object = None):
         if isinstance(value, UUID):
             object.__setattr__(self, "value", value)
         elif isinstance(value, str):
@@ -33,14 +31,8 @@ class Uuid:
         return str(self.value)
 
 
-@dataclass(frozen=True)
-class WorldId(Uuid):
-    pass
-
-
-@dataclass(frozen=True)
-class LayerId(Uuid):
-    pass
+WorldId = Uuid
+LayerId = Uuid
 
 
 # ── Timestamp ──
@@ -268,7 +260,7 @@ class Opacity:
 class BaseValueObject:
     """Base class for all value objects."""
 
-    def __eq__(self, other: Any) -> bool:
+    def __eq__(self, other: object) -> bool:
         if not isinstance(other, BaseValueObject):
             return False
         return self.__dict__ == other.__dict__

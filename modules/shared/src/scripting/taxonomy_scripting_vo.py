@@ -1,10 +1,10 @@
 # PURPOSE: Scripting value objects: NarrativeConfig
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
+
+from .taxonomy_scripting_temperament_vo import AlgorithmicTemperament
 
 
 # ── Narrative Perspective ──
@@ -127,7 +127,7 @@ class HistoryEntry:
 
     timestamp: float = 0.0
     action: str = ""
-    details: Dict[str, Any] = field(default_factory=dict)
+    details: Dict[str, object] = field(default_factory=dict)
 
 
 # ── Design Narrative ──
@@ -142,20 +142,19 @@ class DesignNarrative:
 
     title: str = "Untitled"
     temperament_style: str = "balanced"
-    acts: List[Dict[str, Any]] = field(default_factory=list)
+    acts: List[Dict[str, object]] = field(default_factory=list)
     total_duration: float = 0.0
     layer_count: int = 0
     perspective: NarrativePerspective = NarrativePerspective.WIDE
     mode: SimulationMode = SimulationMode.BALANCED
     arc: str = "BUILDUP"
     temperament: "AlgorithmicTemperament" = field(default=None)
-    focus_points: List[Any] = field(default_factory=list)
-    beats: List[Any] = field(default_factory=list)
+    focus_points: List[object] = field(default_factory=list)
+    beats: List[object] = field(default_factory=list)
 
     def __post_init__(self):
         if self.temperament is None:
             from modules.shared.src.scripting.taxonomy_scripting_temperament_vo import (
-                AlgorithmicTemperament,
                 TemperamentStyle,
             )
 

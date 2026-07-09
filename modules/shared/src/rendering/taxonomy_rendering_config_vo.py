@@ -1,7 +1,5 @@
 # PURPOSE: Rendering configuration value objects
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from enum import Enum
 

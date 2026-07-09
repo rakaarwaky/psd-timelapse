@@ -1,13 +1,7 @@
-from __future__ import annotations
-
 from dataclasses import dataclass, field
 from typing import List
 
-from modules.shared.src.scripting.taxonomy_scripting_shared_vo import Bounds, Layer
-from modules.shared.src.scripting.taxonomy_scripting_constant import (
-    MIN_LAYER_DURATION,
-    MAX_LAYER_DURATION,
-)
+from modules.shared.src.scripting.taxonomy_scripting_shared_vo import Layer
 
 
 @dataclass(frozen=True)

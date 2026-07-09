@@ -1,11 +1,9 @@
 # PURPOSE: Surface-related value objects
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 
 
 # ── API Error Code ──
@@ -88,7 +86,7 @@ class PaginationParams:
 class PaginatedResponse:
     """Paginated response wrapper."""
 
-    items: List[Dict[str, Any]]
+    items: List[Dict[str, object]]
     total: int
     page: int
     per_page: int
@@ -152,7 +150,7 @@ class JobResponse:
     created_at: str
     output_url: Optional[str] = None
     error_message: Optional[str] = None
-    metrics: Optional[Dict[str, Any]] = None
+    metrics: Optional[Dict[str, object]] = None
 
     @property
     def is_complete(self) -> bool:
@@ -195,13 +193,13 @@ class WebSocketMessage:
     event_type: WebSocketEventType
     job_id: str
     timestamp: str
-    data: Dict[str, Any] = field(default_factory=dict)
+    data: Dict[str, object] = field(default_factory=dict)
 
     @property
     def event(self) -> str:
         return self.event_type.value
 
-    def to_json(self) -> Dict[str, Any]:
+    def to_json(self) -> Dict[str, object]:
         return {
             "event": self.event,
             "job_id": self.job_id,

@@ -1,7 +1,5 @@
 # PURPOSE: Layer value objects: LayerName, LayerOpacity, LayerVisibility
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from typing import Type, Dict, Optional
 

@@ -1,7 +1,5 @@
 # PURPOSE: Animation value objects: EasingCurve, ActionType
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 
 

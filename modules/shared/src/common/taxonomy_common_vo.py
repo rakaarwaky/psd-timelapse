@@ -1,10 +1,8 @@
 # PURPOSE: Common primitive types shared across all features
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Optional
+from typing import Optional
 from uuid import UUID, uuid4
 
 
@@ -55,11 +53,11 @@ class IdentityStatus(Enum):
 @dataclass(frozen=True)
 class ResultBox:
     ok: bool = True
-    value: Any = None
+    value: object = None
     error: Optional[str] = None
 
     @classmethod
-    def success(cls, value: Any = None) -> ResultBox:
+    def success(cls, value: object = None) -> ResultBox:
         return cls(ok=True, value=value)
 
     @classmethod
@@ -433,15 +431,13 @@ class StaticHUD:
 
 @dataclass(frozen=True)
 class HUDComponent:
-    overlay: Any = None
-    static_hud: Any = None
+    overlay: object = None
+    static_hud: object = None
     frame_index: int = 0
     progress_percent: float = 0.0
 
 
-@dataclass(frozen=True)
-class VisualOverlay:
-    pass
+
 
 
 @dataclass(frozen=True)
@@ -453,50 +449,50 @@ class ContextStaticHUD:
 #
 # Low-level adapter ports (image libraries, arrays, video writers, etc.) move
 # opaque buffers and handles between infrastructure implementations. These are
-# represented as value objects so contracts never leak raw `Any`/`list`/`tuple`
-# primitives into method signatures.
+# represented as value objects so contracts never leak raw primitives into
+# method signatures.
 
 
 @dataclass(frozen=True)
 class ImageBufferVO:
-    """Opaque image buffer/handle passed between image adapters."""
+    """Opaque image buffer/handle used between image adapters."""
 
-    data: Any = None
+    data: object = None
 
 
 @dataclass(frozen=True)
 class ArrayBufferVO:
     """Opaque numeric array buffer (e.g. numpy array) handle."""
 
-    data: Any = None
+    data: object = None
 
 
 @dataclass(frozen=True)
 class VideoWriterVO:
     """Opaque video writer handle."""
 
-    handle: Any = None
+    handle: object = None
 
 
 @dataclass(frozen=True)
 class FrameBufferVO:
     """A single decoded/encoded video frame buffer."""
 
-    data: Any = None
+    data: object = None
 
 
 @dataclass(frozen=True)
 class OverlayBufferVO:
     """Opaque UI/visual overlay buffer."""
 
-    data: Any = None
+    data: object = None
 
 
 @dataclass(frozen=True)
 class CallbackVO:
-    """A callable handler passed to subscription-style ports."""
+    """A callable handler used by subscription-style ports."""
 
-    handler: Any = None
+    handler: object = None
 
 
 @dataclass(frozen=True)

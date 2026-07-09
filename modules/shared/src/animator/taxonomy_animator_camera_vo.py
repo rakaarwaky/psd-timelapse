@@ -1,7 +1,5 @@
 # PURPOSE: Camera value objects: WorldCoordinate, ZoomLevel, Resolution
 
-from __future__ import annotations
-
 from dataclasses import dataclass
 from typing import Type, Dict
 import math
