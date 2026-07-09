@@ -1,9 +1,9 @@
 """Scripting surface — CLI command entry point for scripting operations."""
 
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
-from modules.shared.src.scripting.taxonomy_scripting_psd_vo import PsdFilePathVO
+from modules.shared.src.scripting.taxonomy_scripting_psd_vo import PsdFilePathVO, TimelineConfigVO
 
 
 class ScriptingCommand:
@@ -59,5 +59,44 @@ class ScriptingCommand:
         try:
             result = self._orchestrator.validate_psd(PsdFilePathVO(file_path))
             return {"success": True, "validation": result}
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def run_pipeline(
+        self,
+        file_path: str,
+        timeline_config: Optional[TimelineConfigVO] = None,
+        **kwargs: Any,
+    ) -> Dict[str, Any]:
+        """Execute the full scripting pipeline: parse → classify → narrative → timeline → manifest.
+
+        Args:
+            file_path: Path to the PSD file.
+            timeline_config: Optional timeline configuration.
+            **kwargs: Additional options forwarded to parse_psd.
+
+        Returns:
+            Dict with status and all pipeline stage results.
+        """
+        try:
+            psd_path = PsdFilePathVO(file_path)
+            project_key = kwargs.pop("project_key", "PSDTL")
+
+            plan = self._orchestrator.parse_psd(psd_path, **kwargs)
+            layers = getattr(plan, "layers", plan)
+
+            classification = self._orchestrator.classify_layers(layers)
+            narrative = self._orchestrator.plan_narrative(layers, project_key=project_key)
+            timeline = self._orchestrator.generate_timeline(layers, config=timeline_config)
+            manifest = self._orchestrator.generate_manifest(timeline)
+
+            return {
+                "success": True,
+                "plan": plan,
+                "classification": classification,
+                "narrative": narrative,
+                "timeline": timeline,
+                "manifest": manifest,
+            }
         except Exception as e:
             return {"success": False, "error": str(e)}

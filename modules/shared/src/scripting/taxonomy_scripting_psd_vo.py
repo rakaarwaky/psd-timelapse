@@ -8,7 +8,7 @@ classification results, timeline config, and related primitives.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 
 @dataclass(frozen=True)
@@ -147,7 +147,7 @@ class NarratorVO:
 
 @dataclass(frozen=True)
 class ManifestPathVO:
-    """Output path for a render manifest."""
+    """Filesystem path where a render manifest is written."""
 
     value: str
 
@@ -177,6 +177,41 @@ class ErrorMessageVO:
     value: str
 
 
+@dataclass(frozen=True)
+class ParseOptionsVO:
+    """Options controlling PSD parsing behaviour."""
+
+    fps: int = 24
+    project_key: ProjectKeyVO = field(default_factory=lambda: ProjectKeyVO("PSDTL"))
+    include_images: bool = False
+
+
+@dataclass(frozen=True)
+class PsdInfoVO:
+    """Structured metadata about a PSD file."""
+
+    has_layers: bool = False
+    width: int = 0
+    height: int = 0
+
+
+@dataclass(frozen=True)
+class LayerClassificationVO:
+    """Classification result for a single layer."""
+
+    category: str = ""
+    reveal_style: RevealStyleVO = field(default_factory=lambda: RevealStyleVO("none"))
+    reason: str = ""
+    direction: str = "top"
+
+
+@dataclass(frozen=True)
+class ScriptingTimelineVO:
+    """Opaque timeline produced by the scripting pipeline."""
+
+    value: object
+
+
 __all__ = [
     "PsdFilePathVO",
     "ScriptingModuleNameVO",
@@ -198,4 +233,8 @@ __all__ = [
     "BackgroundLayerIdsVO",
     "ReasonVO",
     "ErrorMessageVO",
+    "ParseOptionsVO",
+    "PsdInfoVO",
+    "LayerClassificationVO",
+    "ScriptingTimelineVO",
 ]

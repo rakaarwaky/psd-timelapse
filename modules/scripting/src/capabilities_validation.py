@@ -10,7 +10,7 @@ Responsibilities:
 
 from __future__ import annotations
 
-from typing import List, Tuple
+from typing import Dict, List, Tuple
 
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     SCRIPTING_MODULE_NAME,
@@ -105,7 +105,7 @@ def _check_manifest_compliance() -> Tuple[str, str]:
     try:
         from modules.scripting.src import __doc__ as module_docstring
 
-        if module_docstring and "Manifest" in module_docstring:
+        if module_docstring and "Manifest" in (module_docstring or ""):
             return ("manifest_compliance", STATUS_OK)
     except (ImportError, AttributeError):
         pass

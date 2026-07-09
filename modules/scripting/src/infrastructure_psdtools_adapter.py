@@ -19,8 +19,12 @@ from uuid import uuid4
 import numpy as np
 from psd_tools import PSDImage
 
-from modules.shared.src.scripting.contract_psd_reader_port import PsdInputPort
+from modules.shared.src.scripting.contract_psd_reader_port import (
+    PsdInputPort,
+    PsdReaderPort,
+)
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
+    PsdFilePathVO,
     RevealStyleVO,
     LayerNameVO,
     ProjectKeyVO,
@@ -110,6 +114,9 @@ from modules.shared.src.scripting.contract_layer_classify_protocol import (
     LayerClassifierProtocol,
 )
 from modules.shared.src.common.taxonomy_layer_entity import VisualLayer
+from modules.shared.src.common.taxonomy_layer_vo import LayerName
+from modules.shared.src.common.taxonomy_base_vo import ZLayer
+from modules.shared.src.common.taxonomy_common_vo import LayerId
 from modules.shared.src.common.taxonomy_camera_vo import WorldCoordinate
 from modules.shared.src.common.taxonomy_world_entity import WorldEntity
 from modules.shared.src.common.taxonomy_camera_entity import CameraEntity
@@ -164,7 +171,7 @@ BLEND_MODE_MAP = {
 }
 
 
-class AdapterPsdTools(PsdInputPort, AdapterMixin):
+class AdapterPsdTools(PsdInputPort, AdapterMixin, PsdReaderPort):
     """
     Adapter for reading PSD files using the psd-tools library.
 
@@ -718,3 +725,18 @@ class AdapterPsdTools(PsdInputPort, AdapterMixin):
     def clear_cache(self) -> None:
         """Clear the internal PSD cache."""
         self._psd_cache.clear()
+
+    # --- PsdReaderPort implementation (open/get_layers; extract_layer_image
+    #     already defined above) ---
+
+    def open(self, _path: PsdFilePathVO) -> VisualLayer:
+        """Open a PSD file and return its root layer as a VisualLayer handle."""
+        return VisualLayer(
+            layer_id=LayerId(str(_path.value)),
+            name=LayerName(value=os.path.basename(str(_path.value))),
+            z_layer=ZLayer(0),
+        )
+
+    def get_layers(self, _handle: VisualLayer) -> List[VisualLayer]:
+        """Extract layer info from a PSD handle (returns the handle as a single layer)."""
+        return [_handle]

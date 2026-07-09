@@ -1,44 +1,52 @@
-"""
-Shared scripting aggregate protocol.
+# PURPOSE: Aggregate facade contract for all scripting operations.
 
-Facade contract for all scripting operations.
-"""
+from typing import List, Optional, Protocol
 
-from __future__ import annotations
-
-from typing import Any, Dict, Optional, Protocol
-
+from modules.shared.src.common.taxonomy_layer_entity import VisualLayer
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
+    LayerClassificationVO,
+    ManifestPathVO,
     PsdFilePathVO,
+    PsdInfoVO,
+    ProjectKeyVO,
     TimelineConfigVO,
 )
+from modules.shared.src.scripting.taxonomy_scripting_shared_vo import Timeline
 
 
 class ScriptingAggregate(Protocol):
     """Aggregate facade combining all scripting operations."""
 
-    def parse_psd(self, file_path: PsdFilePathVO, **kwargs: Any) -> Any:
-        """Parse a PSD file and produce an animation plan."""
+    def parse_psd(
+        self, _file_path: PsdFilePathVO, _options: Optional[TimelineConfigVO] = None
+    ) -> List[VisualLayer]:
+        """Parse a PSD file and produce a list of layers."""
         ...
 
-    def classify_layers(self, layers: Any) -> Any:
+    def classify_layers(
+        self, _layers: List[VisualLayer]
+    ) -> List[LayerClassificationVO]:
         """Classify PSD layers for animation potential."""
         ...
 
-    def plan_narrative(self, layers: Any, project_key: str = "PSDTL") -> Any:
+    def plan_narrative(
+        self, _layers: List[VisualLayer], _project_key: ProjectKeyVO = ProjectKeyVO()
+    ) -> object:
         """Build a design narrative from layer information."""
         ...
 
     def generate_timeline(
-        self, layers: Any, config: Optional[TimelineConfigVO] = None
-    ) -> Any:
+        self, _layers: List[VisualLayer], _config: Optional[TimelineConfigVO] = None
+    ) -> Timeline:
         """Generate a timeline from classified layers."""
         ...
 
-    def generate_manifest(self, timeline: Any, **kwargs: Any) -> Any:
+    def generate_manifest(
+        self, _timeline: Timeline, _output_path: ManifestPathVO
+    ) -> ManifestPathVO:
         """Generate a render manifest from a timeline."""
         ...
 
-    def validate_psd(self, file_path: PsdFilePathVO) -> Dict[str, Any]:
+    def validate_psd(self, _file_path: PsdFilePathVO) -> PsdInfoVO:
         """Validate PSD structure and return validation results."""
         ...

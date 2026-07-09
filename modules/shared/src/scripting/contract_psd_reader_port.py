@@ -1,24 +1,22 @@
-"""
-Shared PSD reader port.
+# PURPOSE: PSD reader port — outbound interface for reading PSD files.
 
-Defines the outbound interface for reading PSD files into the scripting domain.
-"""
+from typing import List, Protocol
 
-from __future__ import annotations
-
-from typing import Any, Dict, List, Protocol
-
-from modules.shared.src.scripting.taxonomy_scripting_psd_vo import PsdFilePathVO
+from modules.shared.src.common.taxonomy_layer_entity import VisualLayer
+from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
+    PsdFilePathVO,
+    PsdInfoVO,
+)
 
 
 class PsdInputPort(Protocol):
     """Port for reading PSD files into the scripting domain."""
 
-    def load_psd(self, file_path: PsdFilePathVO) -> List[Any]:
+    def load_psd(self, _file_path: PsdFilePathVO) -> List[VisualLayer]:
         """Load PSD layers from a file path."""
         ...
 
-    def get_psd_info(self, file_path: PsdFilePathVO) -> Dict[str, Any]:
+    def get_psd_info(self, _file_path: PsdFilePathVO) -> PsdInfoVO:
         """Get metadata about a PSD file without full parsing."""
         ...
 
@@ -26,14 +24,14 @@ class PsdInputPort(Protocol):
 class PsdReaderPort(Protocol):
     """Port for reading PSD file handles."""
 
-    def open(self, path: PsdFilePathVO) -> Any:
-        """Open a PSD file and return a handle."""
+    def open(self, _path: PsdFilePathVO) -> VisualLayer:
+        """Open a PSD file and return its root layer."""
         ...
 
-    def get_layers(self, handle: Any) -> List[Any]:
+    def get_layers(self, _handle: VisualLayer) -> List[VisualLayer]:
         """Extract layer info from a PSD handle."""
         ...
 
-    def extract_layer_image(self, layer_handle: Any) -> Any:
+    def extract_layer_image(self, _layer_handle: VisualLayer) -> PsdInfoVO:
         """Extract image data from a layer handle."""
         ...
