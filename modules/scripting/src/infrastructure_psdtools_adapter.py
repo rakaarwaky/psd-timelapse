@@ -113,13 +113,13 @@ from modules.shared.src.scripting.contract_scripting_orchestrator_protocol impor
 from modules.shared.src.scripting.contract_layer_classify_protocol import (
     LayerClassifierProtocol,
 )
-from modules.shared.src.common.taxonomy_layer_entity import VisualLayer
-from modules.shared.src.common.taxonomy_layer_vo import LayerName
+from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
+from modules.shared.src.compositor.taxonomy_compositor_layer_vo import LayerName
 from modules.shared.src.common.taxonomy_base_vo import ZLayer
 from modules.shared.src.common.taxonomy_common_vo import LayerId
-from modules.shared.src.common.taxonomy_camera_vo import WorldCoordinate
+from modules.shared.src.animator.taxonomy_animator_camera_vo import WorldCoordinate
 from modules.shared.src.common.taxonomy_world_entity import WorldEntity
-from modules.shared.src.common.taxonomy_camera_entity import CameraEntity
+from modules.shared.src.animator.taxonomy_animator_camera_entity import CameraEntity
 from modules.shared.src.common.taxonomy_base_event import (
     EventPayload,
     EventCategory,
@@ -129,7 +129,7 @@ from modules.shared.src.common.taxonomy_base_event import (
 )
 from modules.shared.src.common.taxonomy_common_vo import Uuid
 from modules.shared.src.common.taxonomy_base_vo import ContentType
-from modules.shared.src.common.contract_ports import (
+from modules.shared.src.scripting.contract_psd_reader_port import (
     PsdReaderPort as SharedPsdReaderPort,
 )
 

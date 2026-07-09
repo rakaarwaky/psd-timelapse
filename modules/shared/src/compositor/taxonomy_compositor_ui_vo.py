@@ -6,9 +6,9 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any, Dict, Optional, Tuple
 
-# Cross-domain imports (will be reorganized later)
-from .taxonomy_camera_vo import ViewportCoordinate
-from .taxonomy_common_vo import FrameNumber
+# Cross-domain imports
+from ..animator.taxonomy_animator_camera_vo import ViewportCoordinate
+from ..common.taxonomy_common_vo import FrameNumber
 
 
 # ── Cursor Style ──

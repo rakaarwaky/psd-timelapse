@@ -35,7 +35,7 @@ from modules.shared.src.scripting.contract_scripting_protocol import (
     HierarchyResult,
     SequencingStrategy,
 )
-from modules.shared.src.common.taxonomy_layer_entity import VisualLayer
+from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
 
 ActionType = RevealStyleVO
 

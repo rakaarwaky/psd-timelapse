@@ -35,7 +35,6 @@ class Compositor(Protocol):
         ...
 
 
-__all__ = ["Compositor", "CachedLayer", "CompositeFrame"]
+__all__ = ["Compositor", "CompositorAgent"]
 
 CompositorAgent = Compositor
-__all__.append("CompositorAgent")

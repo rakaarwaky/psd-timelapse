@@ -6,8 +6,8 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Tuple
 
-# Cross-domain imports (from Document domain)
-from .taxonomy_common_vo import ColorTuple, ColorMode
+# Cross-domain imports (from Common domain)
+from ..common.taxonomy_common_vo import ColorTuple, ColorMode
 
 
 class BlendMode(Enum):

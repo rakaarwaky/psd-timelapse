@@ -268,6 +268,11 @@ class LayerCount:
 
 
 @dataclass(frozen=True)
+class ZoomLevel:
+    multiplier: float = 1.0
+
+
+@dataclass(frozen=True)
 class LayerKind:
     PIXEL = "pixel"
     TEXT = "text"

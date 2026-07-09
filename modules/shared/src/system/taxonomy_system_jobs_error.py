@@ -4,16 +4,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-# Cross-domain imports
-from .taxonomy_common_vo import Uuid
-from .taxonomy_base_event import (
+# Cross-domain imports (from Common domain)
+from ..common.taxonomy_common_vo import Uuid
+from ..common.taxonomy_base_event import (
     ErrorCategory,
     ErrorContext,
     ErrorMessage,
     JobId,
     ReasonValue,
 )
-from .taxonomy_base_error import RecoverableError, FatalError
+from ..common.taxonomy_base_error import RecoverableError, FatalError
 
 
 # ── Job Error Category ──

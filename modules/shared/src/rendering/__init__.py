@@ -1,14 +1,8 @@
 """
 Module: shared.rendering
 
-Tujuan:
-    Menyediakan shared types untuk rendering feature (events, errors).
-
-Masalah:
-    Rendering types perlu diakses oleh module rendering dan module lain.
-
-Solusi:
-    Mendefinisikan shared types dengan naming convention AES di subfolder rendering.
+Purpose:
+    Shared types for the rendering feature (events, errors, config, protocols).
 """
 
 from .taxonomy_rendering_event import (
@@ -25,7 +19,15 @@ from .taxonomy_rendering_error import (
     OutputWriteFailedError,
     ResourceExhaustedError,
 )
+from .taxonomy_rendering_config_vo import (
+    VideoCodec,
+    PixelFormat,
+    QualityPreset,
+    VideoOutputConfig,
+)
 from .contract_rendering_protocol import *
+from .contract_media_adapter_protocol import *
+from .contract_deterministic_bound_protocol import *
 
 __all__ = [
     # Events
@@ -40,4 +42,9 @@ __all__ = [
     "InvalidCodecError",
     "OutputWriteFailedError",
     "ResourceExhaustedError",
+    # Config VOs
+    "VideoCodec",
+    "PixelFormat",
+    "QualityPreset",
+    "VideoOutputConfig",
 ]

@@ -2,7 +2,7 @@
 
 from typing import List, Optional, Protocol
 
-from modules.shared.src.common.taxonomy_layer_entity import VisualLayer
+from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
     LayerClassificationVO,
     ManifestPathVO,

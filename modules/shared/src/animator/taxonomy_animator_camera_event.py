@@ -4,13 +4,28 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from .taxonomy_common_vo import (
+from ..common.taxonomy_common_vo import (
     Timestamp,
     Uuid,
     FrameNumber,
     EasingType,
 )
-from .taxonomy_camera_vo import (
+from ..common.taxonomy_base_event import (
+    EventPayload,
+    EventCategory,
+    EventSource,
+    EventSeverity,
+    CameraEventName,
+    JobId,
+    Coordinate2D,
+    DurationMs,
+    Dimensions2D,
+    KeyframeCount,
+    PathType,
+    ErrorCode,
+    ErrorMessage,
+)
+from .taxonomy_animator_camera_vo import (
     ViewportCoordinate,
     WorldCoordinate,
     PixelDimension,

@@ -2,7 +2,7 @@
 
 from typing import List, Protocol, runtime_checkable
 
-from ..common.taxonomy_document_entity import DocumentEntity
+from .taxonomy_scripting_document_entity import DocumentEntity
 from .taxonomy_scripting_analysis_vo import ClassifiedLayer
 
 

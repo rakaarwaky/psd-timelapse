@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Protocol, runtime_checkable
 
-from modules.shared.src.common.taxonomy_common_vo import RenderLoopConfig
+from ..common.taxonomy_common_vo import RenderLoopConfig
 
 
 @runtime_checkable

@@ -8,8 +8,8 @@ from enum import Enum
 from typing import Any, Dict, Optional, Tuple, Type
 from uuid import UUID, uuid4
 
-# Cross-domain imports (Layer properties - will be reorganized later)
-from .taxonomy_common_vo import LayerCount
+# Cross-domain imports (from Common domain)
+from ..common.taxonomy_common_vo import LayerCount
 
 
 # ── Identifiers ──

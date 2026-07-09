@@ -5,8 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
 
-# Sibling imports (vertical slice - from taxonomy_ui_vo)
-from .taxonomy_ui_vo import (
+# Sibling imports (vertical slice - from taxonomy_compositor_ui_vo)
+from .taxonomy_compositor_ui_vo import (
     CursorStyle,
     CursorTrailPoint,
     OverlayType,
@@ -18,9 +18,9 @@ from .taxonomy_ui_vo import (
 )
 
 # Cross-domain imports
-from .taxonomy_camera_vo import WorldCoordinate, ViewportCoordinate
-from .taxonomy_common_vo import Opacity
-from .taxonomy_base_entity import BaseEntity
+from ..animator.taxonomy_animator_camera_vo import WorldCoordinate, ViewportCoordinate
+from ..common.taxonomy_common_vo import Opacity
+from ..common.taxonomy_base_entity import BaseEntity
 
 
 # ── Cursor Entity ──
@@ -74,7 +74,7 @@ class CursorEntity(BaseEntity):
             self._record_trail_point()
 
     def _record_trail_point(self) -> None:
-        from .taxonomy_common_vo import FrameNumber
+        from ..common.taxonomy_common_vo import FrameNumber
 
         trail = object.__getattribute__(self, "trail")
         trail.append(

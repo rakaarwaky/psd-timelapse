@@ -39,7 +39,7 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
     NarrativePerspective as SharedNarrativePerspective,
     SequencePlan as SequencePlanValue,
 )
-from modules.shared.src.common.taxonomy_camera_vo import WorldCoordinate
+from modules.shared.src.animator.taxonomy_animator_camera_vo import WorldCoordinate
 
 
 # --- Legacy resolver ---

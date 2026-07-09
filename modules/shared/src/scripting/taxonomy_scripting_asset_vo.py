@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Dict, List
 
-from .taxonomy_common_vo import ValidationIssue
+from ..common.taxonomy_common_vo import ValidationIssue
 
 
 @dataclass(frozen=True)

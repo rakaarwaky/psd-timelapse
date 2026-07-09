@@ -3,8 +3,8 @@
 from abc import abstractmethod
 from typing import Protocol, runtime_checkable
 
-from .taxonomy_common_vo import FilePath
-from .taxonomy_asset_vo import (
+from ..common.taxonomy_common_vo import FilePath
+from .taxonomy_scripting_asset_vo import (
     AssetValidationResult,
     AssetMetadata,
     AssetContext,

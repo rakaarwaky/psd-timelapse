@@ -5,13 +5,13 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Type
 
-# Sibling imports (vertical slice - from taxonomy_layer_vo)
-from .taxonomy_layer_vo import LayerName, LayerOpacity, LayerVisibility, LayerConfig
+# Sibling imports (vertical slice - from taxonomy_compositor_layer_vo)
+from .taxonomy_compositor_layer_vo import LayerName, LayerOpacity, LayerVisibility, LayerConfig
 
-# Cross-domain imports (from Core/Domain/Visual - to be reorganized later)
-from .taxonomy_common_vo import LayerId, BlendMode, Opacity
-from .taxonomy_base_vo import ContentType, ZLayer, CompositionOrder
-from .taxonomy_base_entity import BaseEntity
+# Cross-domain imports (from Common domain)
+from ..common.taxonomy_common_vo import LayerId, BlendMode, Opacity
+from ..common.taxonomy_base_vo import ContentType, ZLayer, CompositionOrder
+from ..common.taxonomy_base_entity import BaseEntity
 
 
 # ── Visual Layer ──

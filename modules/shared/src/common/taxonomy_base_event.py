@@ -14,6 +14,8 @@ from .taxonomy_common_vo import (
     FrameNumber,
     RevealStyle,
     EasingType,
+    ZoomLevel,
+    LayerCount,
 )
 from .taxonomy_base_vo import ContentType
 
@@ -24,10 +26,6 @@ except ImportError:
     @dataclass(frozen=True)
     class LayerId:
         value: str = ""
-
-
-from .taxonomy_camera_vo import ZoomLevel
-from .taxonomy_layer_vo import LayerCount
 
 
 # ── Event Category ──

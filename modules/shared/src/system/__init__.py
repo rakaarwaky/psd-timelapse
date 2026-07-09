@@ -1,14 +1,8 @@
 """
 Module: shared.system
 
-Tujuan:
-    Menyediakan shared types untuk system feature (events, protocols).
-
-Masalah:
-    System types perlu diakses oleh module system dan module lain.
-
-Solusi:
-    Mendefinisikan shared types dengan naming convention AES di subfolder system.
+Purpose:
+    Shared types for the system feature (events, config, job management, protocols).
 """
 
 from .taxonomy_system_event import (
@@ -17,11 +11,46 @@ from .taxonomy_system_event import (
     ProgressUpdatedEvent,
     ETAUpdatedEvent,
 )
+from .taxonomy_system_config_vo import (
+    SystemConfig,
+    PipelineStage,
+    JobPriority,
+    JobStatus,
+    JobMetadata,
+    PipelineMetrics,
+    JobManifest,
+)
+from .taxonomy_system_jobs_error import (
+    JobErrorCategory,
+    JobNotFoundError,
+    JobCancelledError,
+    InvalidJobStateError,
+    DuplicateJobError,
+    JobQueueFullError,
+)
 from .contract_system_protocol import *
+from .contract_io_adapter_protocol import *
+from .contract_telemetry_adapter_protocol import *
 
 __all__ = [
+    # Events
     "PhaseChangedEvent",
     "FrameCompletedEvent",
     "ProgressUpdatedEvent",
     "ETAUpdatedEvent",
+    # Config VOs
+    "SystemConfig",
+    "PipelineStage",
+    "JobPriority",
+    "JobStatus",
+    "JobMetadata",
+    "PipelineMetrics",
+    "JobManifest",
+    # Jobs Errors
+    "JobErrorCategory",
+    "JobNotFoundError",
+    "JobCancelledError",
+    "InvalidJobStateError",
+    "DuplicateJobError",
+    "JobQueueFullError",
 ]

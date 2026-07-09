@@ -1,15 +1,8 @@
 """
 Module: shared.animator
 
-Tujuan:
-    Menyediakan shared types untuk animator feature (brush, drag, animation entities/events).
-
-Masalah:
-    Animator types perlu diakses oleh module animator dan module lain yang membutuhkan
-    animation/brush/drag types.
-
-Solusi:
-    Mendefinisikan shared types dengan naming convention AES di subfolder animator.
+Purpose:
+    Shared types for the animator feature (brush, drag, animation, camera entities/events).
 """
 
 from .taxonomy_animator_vo import (
@@ -33,11 +26,31 @@ from .taxonomy_animator_event import (
     AnimationCompletedEvent,
     AnimationFailedEvent,
 )
+from .taxonomy_animator_camera_vo import (
+    WorldCoordinate,
+    RotationAngle,
+    ZoomLevel,
+    ViewportDimensions,
+    CameraConfig,
+)
+from .taxonomy_animator_camera_entity import (
+    CameraSequence,
+    CameraAction,
+    CameraEntity,
+)
+from .taxonomy_animator_camera_event import (
+    CameraMovedEvent,
+    ZoomChangedEvent,
+    ViewportUpdatedEvent,
+    CameraPathComputedEvent,
+    CameraFailedEvent,
+)
 from .taxonomy_animator_error import *
 from .contract_animator_protocol import *
 from .contract_animate_brush_protocol import *
 from .contract_animate_drag_protocol import *
 from .contract_generate_drag_path_protocol import *
+from .contract_animator_port_protocol import *
 
 __all__ = [
     # Value Objects
@@ -58,4 +71,20 @@ __all__ = [
     "KeyframeInterpolatedEvent",
     "AnimationCompletedEvent",
     "AnimationFailedEvent",
+    # Camera VOs
+    "WorldCoordinate",
+    "RotationAngle",
+    "ZoomLevel",
+    "ViewportDimensions",
+    "CameraConfig",
+    # Camera Entities
+    "CameraSequence",
+    "CameraAction",
+    "CameraEntity",
+    # Camera Events
+    "CameraMovedEvent",
+    "ZoomChangedEvent",
+    "ViewportUpdatedEvent",
+    "CameraPathComputedEvent",
+    "CameraFailedEvent",
 ]

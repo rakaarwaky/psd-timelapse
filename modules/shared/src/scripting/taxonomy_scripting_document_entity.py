@@ -6,8 +6,8 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple, Type
 from uuid import UUID
 
-# Sibling imports (vertical slice - from taxonomy_document_vo)
-from .taxonomy_document_vo import (
+# Sibling imports (vertical slice - from taxonomy_scripting_document_vo)
+from .taxonomy_scripting_document_vo import (
     ByteSize,
     FilePath,
     Uuid,
@@ -21,9 +21,9 @@ from .taxonomy_document_vo import (
     DocumentConfig,
 )
 
-# Cross-domain imports (from Camera - will be reorganized later)
-from .taxonomy_common_vo import PixelDimension
-from .taxonomy_base_entity import BaseEntity
+# Cross-domain imports (from Common domain)
+from ..common.taxonomy_common_vo import PixelDimension
+from ..common.taxonomy_base_entity import BaseEntity
 
 
 @dataclass
