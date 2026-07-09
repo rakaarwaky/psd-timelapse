@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Dict, Optional
 
-from ..common.taxonomy_common_constant import (
+from ..common.taxonomy_common_vo import (
     LayerId,
     Timestamp,
     FrameNumber,

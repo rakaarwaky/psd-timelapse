@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 # Cross-domain imports
 from ..common.taxonomy_base_event import BaseDomainEvent
 from .taxonomy_scripting_temperament_vo import VariationMode
-from ..common.taxonomy_common_constant import Timestamp, LayerId
+from ..common.taxonomy_common_vo import Timestamp, LayerId
 
 
 # ── Temperament Applied Event ──

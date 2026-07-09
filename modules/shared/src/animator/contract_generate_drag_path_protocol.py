@@ -2,7 +2,7 @@
 
 from typing import Any, Protocol, runtime_checkable
 
-from ..common.taxonomy_common_constant import Vector2, AnimationPath
+from ..common.taxonomy_common_vo import Vector2, AnimationPath
 
 
 @runtime_checkable

@@ -16,12 +16,13 @@ from .taxonomy_animator_vo import (
 )
 
 # Cross-domain imports (from Animation domain)
-from ..common.taxonomy_common_constant import (
+from ..common.taxonomy_common_vo import (
     AnimationProgress,
     WorldCoordinate,
     Opacity,
     DragState,
     BrushState,
+    BrushConfig,
     NarrativeMaskType,
 )
 from ..common.taxonomy_base_vo import BrushRevealMask

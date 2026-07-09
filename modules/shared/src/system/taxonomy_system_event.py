@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from ..common.taxonomy_common_constant import Timestamp
+from ..common.taxonomy_common_vo import Timestamp
 from ..common.taxonomy_base_event import (
     BaseDomainEvent,
     EventPayload,

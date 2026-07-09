@@ -4,7 +4,7 @@ from typing import Protocol, runtime_checkable
 from abc import abstractmethod
 from pathlib import Path
 
-from ..common.taxonomy_common_constant import ResultBox
+from ..common.taxonomy_common_vo import ResultBox
 
 
 @runtime_checkable

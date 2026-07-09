@@ -3,7 +3,7 @@
 from typing import Protocol, runtime_checkable
 from abc import abstractmethod
 
-from ..common.taxonomy_common_constant import ResultBox, Resolution
+from ..common.taxonomy_common_vo import ResultBox, Resolution
 
 
 @runtime_checkable

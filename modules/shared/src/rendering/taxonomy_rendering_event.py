@@ -30,7 +30,7 @@ from ..common.taxonomy_base_event import (
     FileSize,
     DurationSeconds,
 )
-from ..common.taxonomy_common_constant import Timestamp
+from ..common.taxonomy_common_vo import Timestamp
 
 
 # ── Encoding Started Event ──
