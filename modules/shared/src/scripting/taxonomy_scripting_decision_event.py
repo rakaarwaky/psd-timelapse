@@ -1,15 +1,11 @@
 # PURPOSE: Decision-related domain events
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
 
 from ..common.taxonomy_base_event import (
-    BaseDomainEvent,
     EventPayload,
     EventCategory,
     EventSource,
-    EventSeverity,
     ScriptingEventName,
     JobId,
     LayerId,
@@ -33,12 +29,12 @@ class LayerClassifiedEvent:
             category=EventCategory.SCRIPTING,
             source=EventSource.SCRIPTING_CAPABILITY,
             data={
-                "job_id": str(self.job_id),
-                "layer_id": str(self.layer_id),
+                "job_id": self.job_id.value,
+                "layer_id": self.layer_id.value,
                 "category": self.category,
                 "reason": self.reason,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 
@@ -58,12 +54,12 @@ class NarrativePlannedEvent:
             category=EventCategory.SCRIPTING,
             source=EventSource.SCRIPTING_CAPABILITY,
             data={
-                "job_id": str(self.job_id),
+                "job_id": self.job_id.value,
                 "narrative_arc": self.narrative_arc,
                 "temperament": self.temperament,
                 "layer_count": self.layer_count,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 
@@ -82,11 +78,11 @@ class TimelineOrderedEvent:
             category=EventCategory.SCRIPTING,
             source=EventSource.SCRIPTING_CAPABILITY,
             data={
-                "job_id": str(self.job_id),
+                "job_id": self.job_id.value,
                 "action_count": self.action_count,
                 "total_duration": self.total_duration,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 
@@ -105,11 +101,11 @@ class DecisionOverriddenEvent:
             category=EventCategory.SCRIPTING,
             source=EventSource.SCRIPTING_CAPABILITY,
             data={
-                "job_id": str(self.job_id),
+                "job_id": self.job_id.value,
                 "original_decision": self.original_decision,
                 "override_reason": self.override_reason,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 

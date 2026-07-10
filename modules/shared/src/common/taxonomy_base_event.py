@@ -1,11 +1,9 @@
 # PURPOSE: Base event types for domain event bus
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
-from typing import Any, Dict, Optional
+from typing import Dict, Optional
 
 from .taxonomy_common_vo import (
     Uuid,
@@ -18,66 +16,6 @@ from .taxonomy_common_vo import (
     LayerCount,
 )
 from .taxonomy_base_vo import ContentType
-
-try:
-    from .taxonomy_base_vo import LayerId
-except ImportError:
-
-    @dataclass(frozen=True)
-    class LayerId:
-        value: str = ""
-
-
-# ── Event Category ──
-
-
-class EventCategory(Enum):
-    """Top-level event categories."""
-
-    LIFECYCLE = "lifecycle"
-    PROGRESS = "progress"
-    SCRIPTING = "scripting"
-    ANIMATION = "animation"
-    COMPOSITING = "compositing"
-    CAMERA = "camera"
-    TEMPERAMENT = "temperament"
-    RENDERING = "rendering"
-    DECISION = "decision"
-    HEALTH = "health"
-
-
-# ── Event Severity ──
-
-
-class EventSeverity(Enum):
-    """Event severity/priority levels."""
-
-    INFO = "info"
-    WARNING = "warning"
-    ERROR = "error"
-    CRITICAL = "critical"
-
-
-# ── Event Source ──
-
-
-class EventSource(Enum):
-    """System component that emits events."""
-
-    AGENT = "agent"
-    SCRIPTING_CAPABILITY = "scripting"
-    ANIMATOR_CAPABILITY = "animator"
-    COMPOSITOR_CAPABILITY = "compositor"
-    RENDERING_CAPABILITY = "rendering"
-    CAMERA_ENTITY = "camera"
-    TEMPERAMENT_ENGINE = "temperament"
-    JOB_QUEUE = "job_queue"
-    API_SURFACE = "api_surface"
-    SYSTEM = "system"
-
-
-# ── Event Name Constants (values delegated to taxonomy_event_constant) ──
-
 from .taxonomy_event_constant import (
     LIFECYCLEEVENTNAME_JOB_SUBMITTED,
     LIFECYCLEEVENTNAME_JOB_STARTED,
@@ -130,6 +68,71 @@ from .taxonomy_event_constant import (
     HEALTHEVENTNAME_MEMORY_HIGH,
     HEALTHEVENTNAME_DISK_SPACE_LOW,
 )
+
+try:
+    from .taxonomy_base_vo import LayerId
+except ImportError:
+
+    @dataclass(frozen=True)
+    class LayerId:
+        value: str = ""
+
+
+# ── Event payload type aliases (decouple method scopes from raw primitives) ──
+
+EventTypeName = str
+EventData = Dict[str, object]
+
+
+# ── Event Category ──
+
+
+class EventCategory(Enum):
+    """Top-level event categories."""
+
+    LIFECYCLE = "lifecycle"
+    PROGRESS = "progress"
+    SCRIPTING = "scripting"
+    ANIMATION = "animation"
+    COMPOSITING = "compositing"
+    CAMERA = "camera"
+    TEMPERAMENT = "temperament"
+    RENDERING = "rendering"
+    DECISION = "decision"
+    HEALTH = "health"
+
+
+# ── Event Severity ──
+
+
+class EventSeverity(Enum):
+    """Event severity/priority levels."""
+
+    INFO = "info"
+    WARNING = "warning"
+    ERROR = "error"
+    CRITICAL = "critical"
+
+
+# ── Event Source ──
+
+
+class EventSource(Enum):
+    """System component that emits events."""
+
+    AGENT = "agent"
+    SCRIPTING_CAPABILITY = "scripting"
+    ANIMATOR_CAPABILITY = "animator"
+    COMPOSITOR_CAPABILITY = "compositor"
+    RENDERING_CAPABILITY = "rendering"
+    CAMERA_ENTITY = "camera"
+    TEMPERAMENT_ENGINE = "temperament"
+    JOB_QUEUE = "job_queue"
+    API_SURFACE = "api_surface"
+    SYSTEM = "system"
+
+
+# ── Event Name Constants (values delegated to taxonomy_event_constant) ──
 
 
 class LifecycleEventName:
@@ -250,24 +253,24 @@ class EventPayload:
     """Standard envelope format for domain events. Carries immutable event data with correlation metadata."""
 
     event_id: Uuid
-    event_type: str
+    event_type: EventTypeName
     category: EventCategory
     source: EventSource
     severity: EventSeverity
     timestamp: Timestamp
-    data: Dict[str, Any]
+    data: EventData
     correlation_id: Optional[Uuid] = None
     job_id: Optional[str] = None
 
     @staticmethod
     def create(
-        event_type: str,
+        event_type: EventTypeName,
         category: EventCategory,
         source: EventSource,
-        data: Dict[str, Any],
+        data: EventData,
         severity: EventSeverity = EventSeverity.INFO,
-        correlation_id: Optional[Uuid] = None,
-        job_id: Optional[str] = None,
+        correlation_id=None,
+        job_id=None,
     ) -> "EventPayload":
         return EventPayload(
             event_id=Uuid(),
@@ -281,21 +284,21 @@ class EventPayload:
             job_id=job_id,
         )
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> EventData:
         return {
-            "event_id": str(self.event_id),
+            "event_id": f"{self.event_id}",
             "event_type": self.event_type,
             "category": self.category.value,
             "source": self.source.value,
             "severity": self.severity.value,
             "timestamp": self.timestamp.value.isoformat(),
             "data": self.data,
-            "correlation_id": str(self.correlation_id) if self.correlation_id else None,
+            "correlation_id": f"{self.correlation_id}" if self.correlation_id else None,
             "job_id": self.job_id,
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "EventPayload":
+    def from_dict(cls, data: EventData) -> "EventPayload":
         return cls(
             event_id=Uuid(data["event_id"]),
             event_type=data["event_type"],
@@ -807,7 +810,7 @@ class ErrorCategory:
 class ErrorContext:
     """Error context value object."""
 
-    data: Dict[str, Any] = field(default_factory=dict)
+    data: EventData = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

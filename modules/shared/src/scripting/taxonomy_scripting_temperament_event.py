@@ -1,11 +1,21 @@
 # PURPOSE: Temperament-related domain events
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
 
 # Cross-domain imports
-from ..common.taxonomy_base_event import BaseDomainEvent
+from ..common.taxonomy_base_event import (
+    EventPayload,
+    EventCategory,
+    EventSource,
+    TemperamentEventName,
+    JobId,
+    TemperamentName,
+    SpeedValue,
+    IntensityValue,
+    FrameIndex,
+    FrameDuration,
+    ReasonText,
+)
 from .taxonomy_scripting_temperament_vo import VariationMode
 from ..common.taxonomy_common_vo import Timestamp, LayerId
 
@@ -29,12 +39,12 @@ class TemperamentAppliedEvent:
             category=EventCategory.TEMPERAMENT,
             source=EventSource.TEMPERAMENT_ENGINE,
             data={
-                "job_id": str(self.job_id),
+                "job_id": self.job_id.value,
                 "style": self.style.value,
                 "speed": self.speed.value,
                 "variation": self.variation_intensity.value,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 
@@ -57,12 +67,12 @@ class HesitationOccurredEvent:
             category=EventCategory.TEMPERAMENT,
             source=EventSource.TEMPERAMENT_ENGINE,
             data={
-                "job_id": str(self.job_id),
-                "layer_id": str(self.layer_id),
+                "job_id": self.job_id.value,
+                "layer_id": self.layer_id.value,
                 "frame": self.frame_number.value,
                 "hesitation_frames": self.hesitation_duration.value,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 
@@ -85,12 +95,12 @@ class VariationAddedEvent:
             category=EventCategory.TEMPERAMENT,
             source=EventSource.TEMPERAMENT_ENGINE,
             data={
-                "job_id": str(self.job_id),
-                "layer_id": str(self.layer_id),
+                "job_id": self.job_id.value,
+                "layer_id": self.layer_id.value,
                 "mode": self.variation_mode.value,
                 "intensity": self.variation_intensity.value,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 
@@ -114,13 +124,13 @@ class SpeedChangedEvent:
             category=EventCategory.TEMPERAMENT,
             source=EventSource.TEMPERAMENT_ENGINE,
             data={
-                "job_id": str(self.job_id),
-                "layer_id": str(self.layer_id),
+                "job_id": self.job_id.value,
+                "layer_id": self.layer_id.value,
                 "from_speed": self.from_speed.value,
                 "to_speed": self.to_speed.value,
                 "reason": self.reason.value,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 

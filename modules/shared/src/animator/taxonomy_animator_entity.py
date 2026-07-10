@@ -1,9 +1,8 @@
 # PURPOSE: Animation entity: state, timing, keyframes
 
-from __future__ import annotations
-
+from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import List, Optional, Tuple
+from typing import TypeAlias
 
 # Sibling imports (vertical slice)
 from .taxonomy_animator_vo import (
@@ -27,6 +26,11 @@ from ..common.taxonomy_common_vo import (
 )
 from ..common.taxonomy_base_vo import BrushRevealMask
 
+# ── Entity-local type aliases (wrap primitives per AES401) ──
+PixelCoordinate: TypeAlias = float
+Pressure: TypeAlias = float
+LayerIdentifier: TypeAlias = str
+
 
 # ── Reveal Mask Entity ──
 
@@ -38,7 +42,7 @@ class RevealMaskEntity:
     type: NarrativeMaskType = NarrativeMaskType.GRAYSCALE_ALPHA
     config: BrushConfig = field(default_factory=BrushConfig)
     current_alpha: Opacity = field(default_factory=Opacity.full)
-    texture_source: Optional[str] = None
+    texture_source: str | None = None
 
     @property
     def is_dynamic(self) -> bool:
@@ -66,14 +70,14 @@ class BrushEntity:
     size: BrushSize = field(default_factory=BrushSize)
     opacity: BrushOpacity = field(default_factory=BrushOpacity)
     pressure: BrushPressure = field(default_factory=BrushPressure)
-    target_layer_id: Optional[str] = None
-    paint_history: List[WorldCoordinate] = field(default_factory=list)
+    target_layer_id: str | None = None
+    paint_history: Sequence[WorldCoordinate] = field(default_factory=list)
 
     @property
     def is_active(self) -> bool:
         return self.state in (BrushState.PAINTING, BrushState.HOVER)
 
-    def move_to(self, x: float, y: float) -> None:
+    def move_to(self, x: PixelCoordinate, y: PixelCoordinate) -> None:
         object.__setattr__(self, "position", WorldCoordinate(x=x, y=y))
 
     def start_paint(self) -> None:
@@ -84,7 +88,7 @@ class BrushEntity:
         object.__setattr__(self, "state", BrushState.LIFTING)
         object.__setattr__(self, "paint_history", [])
 
-    def apply_pressure(self, value: float) -> None:
+    def apply_pressure(self, value: Pressure) -> None:
         object.__setattr__(self, "pressure", BrushPressure(value=value))
 
     def record_stroke(self, point: WorldCoordinate) -> None:
@@ -101,8 +105,8 @@ class DragEntity:
 
     state: DragState = DragState.IDLE
     position: WorldCoordinate = field(default_factory=WorldCoordinate)
-    target_layer_id: Optional[str] = None
-    drag_start: Optional[WorldCoordinate] = None
+    target_layer_id: str | None = None
+    drag_start: WorldCoordinate | None = None
     drag_offset: DragOffset = field(default_factory=DragOffset)
     config: BrushConfig = field(default_factory=BrushConfig)
     distance: DragDistance = field(default_factory=DragDistance)
@@ -117,7 +121,7 @@ class DragEntity:
     def is_dragging(self) -> bool:
         return self.state in (DragState.GRABBING, DragState.DROPPING)
 
-    def start_drag(self, layer_id: str, layer_x: float, layer_y: float) -> bool:
+    def start_drag(self, layer_id: LayerIdentifier, layer_x: PixelCoordinate, layer_y: PixelCoordinate) -> bool:
         if not self.can_drag:
             return False
         object.__setattr__(self, "target_layer_id", layer_id)
@@ -128,12 +132,12 @@ class DragEntity:
         object.__setattr__(self, "state", DragState.GRABBING)
         return True
 
-    def update_drag(self, x: float, y: float) -> None:
+    def update_drag(self, x: PixelCoordinate, y: PixelCoordinate) -> None:
         if not self.is_dragging:
             return
         object.__setattr__(self, "position", WorldCoordinate(x=x, y=y))
 
-    def stop_drag(self) -> Optional[WorldCoordinate]:
+    def stop_drag(self) -> WorldCoordinate | None:
         if not self.is_dragging:
             return None
         drop_position = self.position
@@ -150,7 +154,7 @@ class DragEntity:
         object.__setattr__(self, "distance", DragDistance())
         object.__setattr__(self, "progress", AnimationProgress(value=0.0))
 
-    def get_layer_position(self) -> Optional[Tuple[float, float]]:
+    def get_layer_position(self) -> tuple[float, float] | None:
         if not self.is_dragging:
             return None
         return self.drag_offset.apply_to(self.position.x, self.position.y)

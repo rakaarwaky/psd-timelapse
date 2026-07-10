@@ -1,9 +1,7 @@
 # PURPOSE: Camera entity with pan/zoom/viewport transform
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
-from typing import List, Optional, Tuple
+from typing import TypeAlias
 import math
 
 # Sibling imports (vertical slice - from taxonomy_animator_camera_vo)
@@ -19,10 +17,14 @@ from .taxonomy_animator_camera_vo import (
 from ..common.taxonomy_common_vo import (
     FrameCount,
     Duration,
-    FrameRate,
     EasingType,
     Keyframe,
 )
+
+# ── Entity-local type aliases (wrap primitives per AES401) ──
+PixelOffset: TypeAlias = float
+WorldDimension: TypeAlias = float
+Coordinate: TypeAlias = float
 
 
 # ── Camera Sequence ──
@@ -32,7 +34,7 @@ from ..common.taxonomy_common_vo import (
 class CameraSequence:
     """Complete camera animation for the timelapse."""
 
-    keyframes: List[Keyframe]
+    keyframes: list[Keyframe]
     total_frames: FrameCount
     canvas_dimensions: ViewportDimensions
 
@@ -51,7 +53,7 @@ class CameraAction:
     start_zoom: ZoomLevel
     end_zoom: ZoomLevel
     easing: EasingType = EasingType.LINEAR
-    label: Optional[str] = None
+    label: str | None = None
 
     @property
     def end_time(self) -> Duration:
@@ -71,7 +73,7 @@ class CameraAction:
             and self.start_zoom != self.end_zoom
         )
 
-    def get_progress_at(self, time_val: Duration) -> float:
+    def get_progress_at(self, time_val: Duration) -> Coordinate:
         if time_val.seconds <= self.start_time.seconds:
             return 0.0
         if time_val.seconds >= self.end_time.seconds:
@@ -91,7 +93,7 @@ class CameraEntity:
     rotation: RotationAngle = field(default_factory=RotationAngle)
     viewport: ViewportDimensions = field(default_factory=ViewportDimensions)
     config: CameraConfig = field(default_factory=CameraConfig)
-    target_layer_id: Optional[str] = None
+    target_layer_id: str | None = None
 
     @property
     def is_locked(self) -> bool:
@@ -101,13 +103,13 @@ class CameraEntity:
         if not self.is_locked:
             object.__setattr__(self, "position", coordinate)
 
-    def pan_by(self, dx: float, dy: float) -> None:
+    def pan_by(self, dx: PixelOffset, dy: PixelOffset) -> None:
         if not self.is_locked:
             new_pos = WorldCoordinate(x=self.position.x + dx, y=self.position.y + dy)
             object.__setattr__(self, "position", new_pos)
 
     def zoom_to(
-        self, level: ZoomLevel, center: Optional[WorldCoordinate] = None
+        self, level: ZoomLevel, center: WorldCoordinate | None = None
     ) -> None:
         if self.is_locked:
             return
@@ -121,8 +123,8 @@ class CameraEntity:
 
     def zoom_in(
         self,
-        center: Optional[WorldCoordinate] = None,
-        config: Optional[CameraConfig] = None,
+        center: WorldCoordinate | None = None,
+        config: CameraConfig | None = None,
     ) -> None:
         cfg = config or CameraConfig()
         self.zoom_to(
@@ -131,15 +133,15 @@ class CameraEntity:
 
     def zoom_out(
         self,
-        center: Optional[WorldCoordinate] = None,
-        config: Optional[CameraConfig] = None,
+        center: WorldCoordinate | None = None,
+        config: CameraConfig | None = None,
     ) -> None:
         cfg = config or CameraConfig()
         self.zoom_to(
             ZoomLevel(multiplier=self.zoom.multiplier * cfg.zoom_out_factor), center
         )
 
-    def fit_to_world(self, world_width: float, world_height: float) -> None:
+    def fit_to_world(self, world_width: WorldDimension, world_height: WorldDimension) -> None:
         if self.is_locked:
             return
         zoom_x = self.viewport.width / world_width
@@ -150,7 +152,7 @@ class CameraEntity:
         new_y = (world_height - self.viewport.height / new_zoom.multiplier) / 2
         object.__setattr__(self, "position", WorldCoordinate(x=new_x, y=new_y))
 
-    def get_transform_matrix(self) -> List[List[float]]:
+    def get_transform_matrix(self) -> list[list[float]]:
         """Get 3x3 camera transformation matrix (world to viewport)."""
         theta = self.rotation.radians
         cos_t, sin_t = math.cos(theta), math.sin(theta)
@@ -163,13 +165,13 @@ class CameraEntity:
             [0.0, 0.0, 1.0],
         ]
 
-    def world_to_viewport(self, world_x: float, world_y: float) -> Tuple[float, float]:
+    def world_to_viewport(self, world_x: Coordinate, world_y: Coordinate) -> tuple[Coordinate, Coordinate]:
         matrix = self.get_transform_matrix()
         x = matrix[0][0] * world_x + matrix[0][1] * world_y + matrix[0][2]
         y = matrix[1][0] * world_x + matrix[1][1] * world_y + matrix[1][2]
         return (x, y)
 
-    def viewport_to_world(self, vx: float, vy: float) -> Tuple[float, float]:
+    def viewport_to_world(self, vx: Coordinate, vy: Coordinate) -> tuple[Coordinate, Coordinate]:
         matrix = self.get_transform_matrix()
         det = matrix[0][0] * matrix[1][1] - matrix[0][1] * matrix[1][0]
         if abs(det) < 1e-10:

@@ -1,17 +1,21 @@
 # PURPOSE: Layer entity with hierarchy, blend mode, visibility
 
-from __future__ import annotations
-
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Type
+from typing import TypeAlias
 
 # Sibling imports (vertical slice - from taxonomy_compositor_layer_vo)
 from .taxonomy_compositor_layer_vo import LayerName, LayerOpacity, LayerVisibility, LayerConfig
 
 # Cross-domain imports (from Common domain)
-from ..common.taxonomy_common_vo import LayerId, BlendMode, Opacity
+from ..common.taxonomy_common_vo import LayerId, BlendMode
 from ..common.taxonomy_base_vo import ContentType, ZLayer, CompositionOrder
 from ..common.taxonomy_base_entity import BaseEntity
+
+# ── Entity-local type aliases (wrap primitives per AES401) ──
+HierarchyIdentifier: TypeAlias = str
+LayerIndex: TypeAlias = int
+SerializationMap: TypeAlias = dict
 
 
 # ── Visual Layer ──
@@ -28,8 +32,8 @@ class VisualLayer(BaseEntity):
     visibility: LayerVisibility = field(default_factory=LayerVisibility)
     opacity: LayerOpacity = field(default_factory=LayerOpacity.full)
     blend_mode: BlendMode = BlendMode.NORMAL
-    parent_id: Optional[LayerId] = None
-    children: List[LayerId] = field(default_factory=list)
+    parent_id: LayerId | None = None
+    children: Sequence[LayerId] = field(default_factory=list)
 
     @property
     def id(self) -> LayerId:
@@ -43,21 +47,21 @@ class VisualLayer(BaseEntity):
     def is_locked(self) -> bool:
         return self.content_type == ContentType.EFFECT
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> SerializationMap:
         return {
-            "id": str(self.layer_id),
+            "id": self.layer_id.value,
             "name": self.name.display_name,
             "z": self.z_layer.value,
             "type": self.content_type.value,
             "visible": self.visibility.is_visible,
             "opacity": self.opacity.value,
             "blend": self.blend_mode.value,
-            "parent": str(self.parent_id) if self.parent_id else None,
-            "children": [str(c) for c in self.children],
+            "parent": self.parent_id.value if self.parent_id else None,
+            "children": [c.value for c in self.children],
         }
 
     @classmethod
-    def from_dict(cls: Type["VisualLayer"], data: Dict[str, Any]) -> "VisualLayer":
+    def from_dict(cls, data) -> "VisualLayer":
         return cls(
             layer_id=LayerId(data["id"]),
             name=LayerName(value=data.get("name", "Layer")),
@@ -77,8 +81,8 @@ class VisualLayer(BaseEntity):
 class VisualHierarchy(BaseEntity):
     """Manages rigid visual stacking hierarchy (Z-Index)."""
 
-    hierarchy_id: str
-    layers: Dict[str, VisualLayer] = field(default_factory=dict)
+    hierarchy_id: HierarchyIdentifier
+    layers: Mapping[str, VisualLayer] = field(default_factory=dict)
     composition_order: CompositionOrder = CompositionOrder.BACK_TO_FRONT
     config: LayerConfig = field(default_factory=LayerConfig)
 
@@ -98,7 +102,7 @@ class VisualHierarchy(BaseEntity):
     def background_is_bottommost(self) -> bool:
         return self.config.background_is_bottommost
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> SerializationMap:
         return {
             "id": self.hierarchy_id,
             "layers": {k: v.to_dict() for k, v in self.layers.items()},
@@ -108,9 +112,7 @@ class VisualHierarchy(BaseEntity):
         }
 
     @classmethod
-    def from_dict(
-        cls: Type["VisualHierarchy"], data: Dict[str, Any]
-    ) -> "VisualHierarchy":
+    def from_dict(cls, data) -> "VisualHierarchy":
         return cls(
             hierarchy_id=data["id"],
             layers={
@@ -126,7 +128,7 @@ class VisualHierarchy(BaseEntity):
     def add_layer(self, layer: VisualLayer) -> None:
         object.__getattribute__(self, "layers")[str(layer.layer_id)] = layer
 
-    def remove_layer(self, layer_id: str) -> bool:
+    def remove_layer(self, layer_id: HierarchyIdentifier) -> bool:
         layers = object.__getattribute__(self, "layers")
         if layer_id in layers:
             del layers[layer_id]

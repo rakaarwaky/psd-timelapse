@@ -22,7 +22,7 @@ class Timestamp:
     epoch_seconds: float = 0.0
 
     @classmethod
-    def now(cls) -> Timestamp:
+    def now(cls) -> "Timestamp":
         import time
 
         return cls(epoch_seconds=time.time())
@@ -57,11 +57,11 @@ class ResultBox:
     error: Optional[str] = None
 
     @classmethod
-    def success(cls, value: object = None) -> ResultBox:
+    def success(cls, value: object = None) -> "ResultBox":
         return cls(ok=True, value=value)
 
     @classmethod
-    def failure(cls, error: str) -> ResultBox:
+    def failure(cls, error: str) -> "ResultBox":
         return cls(ok=False, error=error)
 
 
@@ -92,7 +92,7 @@ class Opacity:
     value: float = 1.0
 
     @classmethod
-    def full(cls) -> Opacity:
+    def full(cls) -> "Opacity":
         return cls(value=1.0)
 
 
@@ -174,7 +174,7 @@ class DotsPerInch:
     value: float = 72.0
 
     @classmethod
-    def default_screen(cls) -> DotsPerInch:
+    def default_screen(cls) -> "DotsPerInch":
         return cls(value=72.0)
 
 
@@ -190,7 +190,7 @@ class PixelDimension:
     height: int = 0
 
     @classmethod
-    def zero(cls) -> PixelDimension:
+    def zero(cls) -> "PixelDimension":
         return cls(width=0, height=0)
 
 

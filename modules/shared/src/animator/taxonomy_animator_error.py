@@ -1,14 +1,19 @@
 # PURPOSE: Animation-related error types
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
 from typing import Optional
 
 # Cross-domain imports
-from ..common.taxonomy_base_event import BaseDomainEvent
+from ..common.taxonomy_base_event import (
+    ErrorCategory,
+    ErrorContext,
+    ErrorMessage,
+    FrameIndex,
+    JobId,
+    LayerNameValue,
+)
 from ..common.taxonomy_common_vo import Uuid, LayerId
-from ..common.taxonomy_base_error import BaseDomainError, RecoverableError, FatalError
+from ..common.taxonomy_base_error import RecoverableError, FatalError
 
 
 # ── Animation Error Category ──

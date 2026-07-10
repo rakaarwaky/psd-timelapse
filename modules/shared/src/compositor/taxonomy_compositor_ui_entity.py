@@ -1,9 +1,8 @@
 # PURPOSE: UI entity for overlay and cursor rendering
 
-from __future__ import annotations
-
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional
+from typing import TypeAlias
 
 # Sibling imports (vertical slice - from taxonomy_compositor_ui_vo)
 from .taxonomy_compositor_ui_vo import (
@@ -22,6 +21,14 @@ from ..animator.taxonomy_animator_camera_vo import WorldCoordinate, ViewportCoor
 from ..common.taxonomy_common_vo import Opacity
 from ..common.taxonomy_base_entity import BaseEntity
 
+# ── Entity-local type aliases (wrap primitives per AES401) ──
+CursorIdentifier: TypeAlias = str
+OverlayIdentifier: TypeAlias = str
+ToolType: TypeAlias = str
+OverlayText: TypeAlias = str
+FrameIndex: TypeAlias = int
+ViewportPixel: TypeAlias = int
+
 
 # ── Cursor Entity ──
 
@@ -30,15 +37,15 @@ from ..common.taxonomy_base_entity import BaseEntity
 class CursorEntity(BaseEntity):
     """Runtime cursor entity managing position, visibility, style, and trail."""
 
-    cursor_id: str
+    cursor_id: CursorIdentifier
     position: WorldCoordinate = field(default_factory=WorldCoordinate)
     viewport_position: ViewportCoordinate = field(default_factory=ViewportCoordinate)
     style: CursorStyle = CursorStyle.DEFAULT
     opacity: Opacity = field(default_factory=Opacity.full)
     config: CursorConfig = field(default_factory=CursorConfig)
-    trail: List[CursorTrailPoint] = field(default_factory=list)
+    trail: Sequence[CursorTrailPoint] = field(default_factory=list)
     trail_config: TrailConfig = field(default_factory=TrailConfig)
-    linked_tool_id: Optional[str] = None
+    linked_tool_id: str | None = None
 
     @property
     def id(self) -> str:
@@ -104,7 +111,7 @@ class CursorEntity(BaseEntity):
     def set_style(self, style: CursorStyle) -> None:
         object.__setattr__(self, "style", style)
 
-    def set_tool_cursor(self, tool_type: str) -> None:
+    def set_tool_cursor(self, tool_type: ToolType) -> None:
         object.__setattr__(self, "style", CursorStyle.for_tool(tool_type))
 
     def show(self) -> None:
@@ -155,7 +162,7 @@ class CursorEntity(BaseEntity):
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> "CursorEntity":
+    def from_dict(cls, data) -> "CursorEntity":
         pos = data.get("pos", {})
         vp = data.get("vp", {})
         cursor_cfg = CursorConfig(
@@ -181,16 +188,16 @@ class CursorEntity(BaseEntity):
 class UIOverlayEntity(BaseEntity):
     """Runtime UI overlay entity managing position, content, and visibility."""
 
-    overlay_id: str
+    overlay_id: OverlayIdentifier
     overlay_type: OverlayType
     anchor: OverlayAnchor = OverlayAnchor.BOTTOM_CENTER
     position: ViewportCoordinate = field(default_factory=ViewportCoordinate)
     config: OverlayConfig = field(default_factory=OverlayConfig)
     content: OverlayContent = field(default_factory=OverlayContent)
     opacity: Opacity = field(default_factory=Opacity.full)
-    start_frame: int = 0
-    end_frame: int = 0
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    start_frame: FrameIndex = 0
+    end_frame: FrameIndex = 0
+    metadata: Mapping[str, object] = field(default_factory=dict)
 
     @property
     def id(self) -> str:
@@ -228,7 +235,7 @@ class UIOverlayEntity(BaseEntity):
     def is_timed(self) -> bool:
         return bool(self.start_frame > 0 or self.end_frame > 0)
 
-    def is_visible_at(self, frame: int) -> bool:
+    def is_visible_at(self, frame: FrameIndex) -> bool:
         if not self.is_visible:
             return False
         if self.is_timed:
@@ -238,7 +245,7 @@ class UIOverlayEntity(BaseEntity):
                 return False
         return True
 
-    def move_to_anchor(self, viewport_width: int, viewport_height: int) -> None:
+    def move_to_anchor(self, viewport_width: ViewportPixel, viewport_height: ViewportPixel) -> None:
         x, y = self.anchor.resolve_position(
             viewport_width,
             viewport_height,
@@ -282,7 +289,7 @@ class UIOverlayEntity(BaseEntity):
         )
         object.__setattr__(self, "config", new_cfg)
 
-    def set_text(self, text: str) -> None:
+    def set_text(self, text: OverlayText) -> None:
         object.__setattr__(
             self,
             "content",
@@ -295,7 +302,7 @@ class UIOverlayEntity(BaseEntity):
             ),
         )
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self):
         return {
             "id": self.overlay_id,
             "type": self.overlay_type.value,
@@ -312,7 +319,7 @@ class UIOverlayEntity(BaseEntity):
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "UIOverlayEntity":
+    def from_dict(cls, data) -> "UIOverlayEntity":
         pos = data.get("pos", {})
         timing = data.get("timing", {})
         cfg = OverlayConfig(
@@ -340,13 +347,13 @@ class UIOverlayEntity(BaseEntity):
 class OverlayStack:
     """Manages stacking order and visibility of UI overlays."""
 
-    overlays: List[UIOverlayEntity] = field(default_factory=list)
+    overlays: Sequence[UIOverlayEntity] = field(default_factory=list)
 
     def add(self, overlay: UIOverlayEntity) -> None:
         object.__getattribute__(self, "overlays").append(overlay)
         self._sort_by_order()
 
-    def remove(self, overlay_id: str) -> bool:
+    def remove(self, overlay_id: OverlayIdentifier) -> bool:
         overlays = object.__getattribute__(self, "overlays")
         before = len(overlays)
         object.__setattr__(
@@ -360,14 +367,14 @@ class OverlayStack:
             self, "overlays", sorted(overlays, key=lambda o: o.layer_order)
         )
 
-    def get_visible_at(self, frame: int) -> List[UIOverlayEntity]:
+    def get_visible_at(self, frame: FrameIndex) -> list[UIOverlayEntity]:
         return [
             o
             for o in object.__getattribute__(self, "overlays")
             if o.is_visible_at(frame)
         ]
 
-    def get_by_type(self, overlay_type: OverlayType) -> List[UIOverlayEntity]:
+    def get_by_type(self, overlay_type: OverlayType) -> list[UIOverlayEntity]:
         return [
             o
             for o in object.__getattribute__(self, "overlays")

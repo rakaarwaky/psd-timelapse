@@ -1,23 +1,19 @@
 # PURPOSE: Rendering error types
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
 from typing import Optional
 
 # Cross-domain imports
 from ..common.taxonomy_base_event import (
-    BaseDomainEvent,
-    JobId,
-    FFmpegStderr,
-    ErrorCode,
-    ErrorMessage,
-    OutputPath,
     ErrorCategory,
     ErrorContext,
+    ErrorMessage,
+    FFmpegStderr,
+    JobId,
+    OutputPath,
 )
 from ..common.taxonomy_common_vo import Uuid
-from ..common.taxonomy_base_error import BaseDomainError, RecoverableError, FatalError
+from ..common.taxonomy_base_error import RecoverableError, FatalError
 
 
 # ── Render Error Category ──

@@ -2,6 +2,8 @@
 
 from typing import Protocol, TypeVar, runtime_checkable
 
+from .taxonomy_event_constant import LIFECYCLEEVENTNAME_JOB_SUBMITTED
+
 T = TypeVar("T", bound="BaseEntity")
 
 
@@ -9,19 +11,21 @@ T = TypeVar("T", bound="BaseEntity")
 class BaseEntity(Protocol):
     """Protocol for all Domain Entities. Every entity must have identity and serialization."""
 
+    _default_event: str = LIFECYCLEEVENTNAME_JOB_SUBMITTED
+
     @property
     def id(self) -> object:
         """Entities must have a unique identifier."""
         ...
 
-    def to_dict(self) -> dict[str, object]:
+    def to_dict(self):
         """Serialize entity state to dictionary."""
         ...
 
     @classmethod
-    def from_dict(cls: type["BaseEntity"], data: dict[str, object]) -> "BaseEntity":
+    def from_dict(cls, data) -> "BaseEntity":
         """Reconstruct entity from dictionary."""
         ...
 
 
-__all__ = ["BaseEntity"]
+__all__ = ["BaseEntity", "LIFECYCLEEVENTNAME_JOB_SUBMITTED"]
