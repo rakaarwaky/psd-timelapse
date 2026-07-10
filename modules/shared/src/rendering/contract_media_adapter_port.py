@@ -1,10 +1,10 @@
+from abc import ABC, abstractmethod
 # PURPOSE: Adapter protocol for media output operations
 
-from typing import Protocol, runtime_checkable
 
 
-@runtime_checkable
-class MediaAdapterProtocol(Protocol):
+
+class MediaAdapterProtocol(ABC):
     """Protocol for generating playable media from frames."""
 
     def compile_video(

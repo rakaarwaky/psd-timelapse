@@ -1,14 +1,20 @@
-# PURPOSE: Adapter protocol for image processing backends
+# PURPOSE: Port for image processing adapter operations
 
-from typing import Any, Protocol, runtime_checkable
+from abc import ABC, abstractmethod
+
+from ..common.taxonomy_common_vo import ImageBufferVO
 
 
-@runtime_checkable
-class ImageProcessingAdapterProtocol(Protocol):
-    """Protocol for generic image processing operations."""
+class ImageProcessingAdapterProtocol(ABC):
+    """Outbound port for image processing adapter operations."""
 
-    def load_image(self, path: str) -> Any: ...
-    def save_image(self, image: Any, path: str) -> None: ...
+    @abstractmethod
+    def load_image(self, path: str) -> ImageBufferVO: ...
+
+    @abstractmethod
+    def save_image(self, image: ImageBufferVO, path: str) -> None: ...
+
+    @abstractmethod
     def composite_alpha(
-        self, base: Any, overlay: Any, position: tuple[int, int]
-    ) -> Any: ...
+        self, base: ImageBufferVO, overlay: ImageBufferVO, position: tuple[int, int]
+    ) -> ImageBufferVO: ...

@@ -1,11 +1,13 @@
-# PURPOSE: Adapter protocol for telemetry and monitoring
+# PURPOSE: Port for telemetry and monitoring adapter operations
 
-from typing import Any, Dict, Protocol, runtime_checkable
+from abc import ABC, abstractmethod
 
 
-@runtime_checkable
-class TelemetryAdapterProtocol(Protocol):
-    """Protocol for exporting telemetry and logs."""
+class TelemetryAdapterProtocol(ABC):
+    """Outbound port for telemetry and monitoring operations."""
 
-    def log_event(self, event_name: str, payload: Dict[str, Any]) -> None: ...
+    @abstractmethod
+    def log_event(self, event_name: str, payload: dict[str, object]) -> None: ...
+
+    @abstractmethod
     def record_metric(self, metric_name: str, value: float) -> None: ...

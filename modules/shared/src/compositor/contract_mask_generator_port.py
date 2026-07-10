@@ -1,18 +1,21 @@
-# PURPOSE: Protocol for generating reveal masks
+# PURPOSE: Port for generating reveal masks
 
-from typing import Any, Protocol
+from abc import ABC, abstractmethod
+
+from ..common.taxonomy_common_vo import ImageBufferVO
 
 
-class MaskGeneratorProtocol(Protocol):
-    """What the mask generator looks like to this module."""
+class MaskGeneratorProtocol(ABC):
+    """Outbound port for mask generation operations."""
 
+    @abstractmethod
     def __call__(  # noqa: PLR0913
         self,
-        layer_size: tuple[Any, ...],
-        path: Any,
+        layer_size: tuple[int, int],
+        path: list[tuple[float, float]],
         progress: float,
         brush_size: int,
         blur_radius: int,
-        layer_origin: Any,
-        image_processor: Any,
-    ) -> Any: ...
+        layer_origin: tuple[int, int],
+        image_processor: "ImageProcessorProtocol",
+    ) -> ImageBufferVO: ...

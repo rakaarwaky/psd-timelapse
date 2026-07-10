@@ -1,23 +1,13 @@
-# PURPOSE: Agent-level protocol for rendering orchestrator
+# PURPOSE: Inbound protocol for rendering orchestrator
 
-from typing import Protocol, runtime_checkable
+
 from abc import abstractmethod
 
 from ..common.taxonomy_common_vo import ResultBox, Resolution
 
 
-@runtime_checkable
-class Renderer(Protocol):
-    """
-    Role: The Image Generator
-    Responsibility: Converts scene descriptions into pixel data,
-    handles GPU/CPU rendering pipelines, and produces final frames.
-    """
-
-    @abstractmethod
-    def render_frame(self, frame_index: int, resolution: Resolution) -> ResultBox:
-        """Render a single frame at the specified resolution."""
-        ...
+class RendererProtocol(ABC):
+    """Inbound protocol: orchestrates multi-frame rendering operations."""
 
     @abstractmethod
     def render_sequence(

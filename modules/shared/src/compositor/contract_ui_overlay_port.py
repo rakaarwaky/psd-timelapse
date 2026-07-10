@@ -1,24 +1,28 @@
-# PURPOSE: Protocol for UI overlay rendering
+# PURPOSE: Port for UI overlay rendering
 
-from typing import Any, List, Protocol, runtime_checkable
+from abc import ABC, abstractmethod
+
+from ..common.taxonomy_common_vo import ImageBufferVO
 
 
-@runtime_checkable
-class UIOverlayProtocol(Protocol):
-    """Protocol for components that can render UI overlays."""
+class UIOverlayProtocol(ABC):
+    """Outbound port for UI overlay rendering operations."""
 
+    @abstractmethod
     def draw_toolbar(
-        self, frame: Any, image_processor: Any, active_tool: str = "move"
-    ) -> Any:
+        self, frame: ImageBufferVO, image_processor: ImageBufferVO, active_tool: str = "move"
+    ) -> ImageBufferVO:
         """Draw side toolbars on the frame."""
         ...
 
+    @abstractmethod
     def draw_layers_panel(
-        self, frame: Any, image_processor: Any, layers: List[Any], active_layer_idx: int
-    ) -> Any:
+        self, frame: ImageBufferVO, image_processor: ImageBufferVO, layers: list[ImageBufferVO], active_layer_idx: int
+    ) -> ImageBufferVO:
         """Draw the layers panel on the frame."""
         ...
 
-    def draw_header(self, frame: Any, image_processor: Any, project_name: str) -> Any:
+    @abstractmethod
+    def draw_header(self, frame: ImageBufferVO, image_processor: ImageBufferVO, project_name: str) -> ImageBufferVO:
         """Draw the application header/top bar."""
         ...

@@ -1,10 +1,13 @@
-# PURPOSE: Shared animator port protocol for cross-feature use
+# PURPOSE: Shared animator state protocol for cross-feature use
 
-from typing import Any, Protocol
+from abc import ABC, abstractmethod
 
 
-class AnimatorProtocol(Protocol):
-    """Protocol for Animation Controller."""
+class AnimatorProtocol(ABC):
+    """Outbound port for animation controller state operations."""
 
-    def update(self, action: Any | None, progress: float) -> None: ...
-    def get_layer_state(self, layer_id: str) -> Any: ...
+    @abstractmethod
+    def update(self, action: object | None, progress: float) -> None: ...
+
+    @abstractmethod
+    def get_layer_state(self, layer_id: str) -> object: ...

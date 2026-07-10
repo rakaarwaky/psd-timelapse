@@ -26,7 +26,9 @@ from .taxonomy_rendering_config_vo import (
     VideoOutputConfig,
 )
 from .contract_rendering_protocol import *
-from .contract_media_adapter_protocol import *
+from .contract_renderer_port import *
+from .contract_media_adapter_port import *
+from .contract_rendering_adapter_ports import *
 from .contract_deterministic_bound_protocol import *
 
 __all__ = [

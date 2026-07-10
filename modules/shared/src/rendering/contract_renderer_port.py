@@ -1,13 +1,12 @@
 # PURPOSE: Outbound port for single-frame rendering
 
-from typing import Protocol, runtime_checkable
+
 from abc import abstractmethod
 
 from ..common.taxonomy_common_vo import ResultBox, Resolution
 
 
-@runtime_checkable
-class RendererPort(Protocol):
+class RendererPort(ABC):
     """Outbound port: renders a single frame to pixel data."""
 
     @abstractmethod

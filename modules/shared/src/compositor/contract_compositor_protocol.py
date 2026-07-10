@@ -1,13 +1,12 @@
 # PURPOSE: Agent-level protocol for compositor orchestrator
 
-from typing import Protocol, runtime_checkable
+
 from abc import abstractmethod
 
 from ..common.taxonomy_common_vo import ResultBox, BlendMode
 
 
-@runtime_checkable
-class Compositor(Protocol):
+class Compositor(ABC):
     """
     Role: The Visual Assembler
     Responsibility: Combines layers, applies blend modes, manages

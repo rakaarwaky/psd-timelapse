@@ -1,10 +1,21 @@
-# PURPOSE: Protocol for executing drag animation logic
+# PURPOSE: Port for executing drag animation logic
 
-from typing import Any, Protocol, runtime_checkable
+from abc import ABC, abstractmethod
+
+from ..common.taxonomy_common_vo import ScalarVO, Vector2
 
 
-@runtime_checkable
-class AnimateDragProtocol(Protocol):
-    """Protocol for executing drag animation logic."""
+class AnimateDragProtocol(ABC):
+    """Outbound port for drag animation execution."""
 
-    def __call__(self, *args: Any, **kwargs: Any) -> None: ...
+    @abstractmethod
+    def __call__(
+        self,
+        state: object,
+        target_pos: Vector2,
+        eased_progress: ScalarVO,
+        raw_progress: ScalarVO,
+        viewport_width: int,
+        viewport_height: int,
+        direction: str = "auto",
+    ) -> None: ...

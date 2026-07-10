@@ -1,14 +1,12 @@
-# PURPOSE: Protocol for identity management operations
+# PURPOSE: Port for identity management operations
 
-from typing import Protocol, runtime_checkable, Any, Optional, Dict
-from abc import abstractmethod
+from abc import ABC, abstractmethod
 from uuid import UUID
 
 from .taxonomy_common_vo import PersistentIdentity, IdentityStatus
 
 
-@runtime_checkable
-class IdentityManager(Protocol):
+class IdentityManager(ABC):
     """
     Role: The Registrar
     Responsibility: Manages the unique, persistent identity of domain objects,
@@ -21,12 +19,12 @@ class IdentityManager(Protocol):
         ...
 
     @abstractmethod
-    def update_identity(self, uuid: UUID, **kwargs) -> PersistentIdentity:
+    def update_identity(self, uuid: UUID, name: str | None = None, category: str | None = None) -> PersistentIdentity:
         """Update an existing identity record."""
         ...
 
     @abstractmethod
-    def get_identity(self, uuid: UUID) -> Optional[PersistentIdentity]:
+    def get_identity(self, uuid: UUID) -> PersistentIdentity | None:
         """Retrieve identity record by UUID."""
         ...
 

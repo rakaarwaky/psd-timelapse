@@ -1,6 +1,7 @@
+from abc import ABC, abstractmethod
 # PURPOSE: PSD reader port — outbound interface for reading PSD files.
 
-from typing import List, Protocol
+from typing import List
 
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
@@ -9,7 +10,7 @@ from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
 )
 
 
-class PsdInputPort(Protocol):
+class PsdInputPort(ABC):
     """Port for reading PSD files into the scripting domain."""
 
     def load_psd(self, _file_path: PsdFilePathVO) -> List[VisualLayer]:
@@ -21,7 +22,7 @@ class PsdInputPort(Protocol):
         ...
 
 
-class PsdReaderPort(Protocol):
+class PsdReaderPort(ABC):
     """Port for reading PSD file handles."""
 
     def open(self, _path: PsdFilePathVO) -> VisualLayer:

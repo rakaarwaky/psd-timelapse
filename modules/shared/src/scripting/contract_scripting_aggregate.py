@@ -1,6 +1,7 @@
+from abc import ABC, abstractmethod
 # PURPOSE: Aggregate facade contract for all scripting operations.
 
-from typing import List, Optional, Protocol
+from typing import List, Optional
 
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
@@ -14,7 +15,7 @@ from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
 from modules.shared.src.scripting.taxonomy_scripting_shared_vo import Timeline
 
 
-class ScriptingAggregate(Protocol):
+class ScriptingAggregate(ABC):
     """Aggregate facade combining all scripting operations."""
 
     def parse_psd(

@@ -1,10 +1,10 @@
+from abc import ABC, abstractmethod
 # PURPOSE: Adapter protocol for IO operations (read/write/exists)
 
-from typing import Protocol, runtime_checkable
 
 
-@runtime_checkable
-class IOAdapterProtocol(Protocol):
+
+class IOAdapterProtocol(ABC):
     """Protocol for reading and writing payload data."""
 
     def read_bytes(self, path: str) -> bytes: ...

@@ -1,10 +1,12 @@
-# PURPOSE: Protocol for executing brush animation logic
+# PURPOSE: Port for executing brush animation logic
 
-from typing import Any, Protocol, runtime_checkable
+from abc import ABC, abstractmethod
+
+from ..common.taxonomy_common_vo import ScalarVO
 
 
-@runtime_checkable
-class AnimateBrushProtocol(Protocol):
-    """Protocol for executing brush animation logic."""
+class AnimateBrushProtocol(ABC):
+    """Outbound port for brush animation execution."""
 
-    def __call__(self, *args: Any, **kwargs: Any) -> None: ...
+    @abstractmethod
+    def __call__(self, state: object, progress: ScalarVO) -> None: ...

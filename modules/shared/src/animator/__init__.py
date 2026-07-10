@@ -47,10 +47,10 @@ from .taxonomy_animator_camera_event import (
 )
 from .taxonomy_animator_error import *
 from .contract_animator_protocol import *
-from .contract_animate_brush_protocol import *
-from .contract_animate_drag_protocol import *
-from .contract_generate_drag_path_protocol import *
-from .contract_animator_port_protocol import *
+from .contract_animate_brush_port import *
+from .contract_animate_drag_port import *
+from .contract_generate_drag_path_port import *
+from .contract_animator_state_protocol import *
 
 __all__ = [
     # Value Objects

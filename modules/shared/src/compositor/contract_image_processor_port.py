@@ -1,53 +1,64 @@
-# PURPOSE: Protocol for image processing operations
+# PURPOSE: Port for image processing operations
 
-from typing import Any, Protocol
+from abc import ABC, abstractmethod
+
+from ..common.taxonomy_common_vo import ImageBufferVO
 
 
-class ImageProcessorProtocol(Protocol):
-    """What the image processor looks like to this module."""
+class ImageProcessorProtocol(ABC):
+    """Outbound port for image processor operations."""
 
-    def apply_mask(self, image: Any, mask: Any) -> Any: ...
+    @abstractmethod
+    def apply_mask(self, image: ImageBufferVO, mask: ImageBufferVO) -> ImageBufferVO: ...
 
+    @abstractmethod
     def create_empty_image(
         self,
         width: int,
         height: int,
         color: tuple[int, int, int, int] | str | int = (0, 0, 0, 0),
         mode: str = "RGBA",
-    ) -> Any: ...
+    ) -> ImageBufferVO: ...
 
+    @abstractmethod
     def paste_image(
         self,
-        target: Any,
-        source: Any,
+        target: ImageBufferVO,
+        source: ImageBufferVO,
         position: tuple[int, int],
         use_alpha: bool = True,
-    ) -> Any: ...
+    ) -> ImageBufferVO: ...
 
+    @abstractmethod
     def draw_rectangle(
         self,
-        image: Any,
+        image: ImageBufferVO,
         top_left: tuple[int, int],
         bottom_right: tuple[int, int],
         color: tuple[int, int, int, int],
         outline: tuple[int, int, int, int] | None = None,
         width: int = 1,
-    ) -> Any: ...
+    ) -> ImageBufferVO: ...
 
+    @abstractmethod
     def draw_ellipse(
-        self, image: Any, bbox: tuple[float, float, float, float], fill: tuple[int, ...]
-    ) -> Any: ...
+        self, image: ImageBufferVO, bbox: tuple[float, float, float, float], fill: tuple[int, ...]
+    ) -> ImageBufferVO: ...
 
+    @abstractmethod
     def draw_ellipse_outline(
         self,
-        image: Any,
+        image: ImageBufferVO,
         bbox: tuple[float, float, float, float],
         color: tuple[int, ...],
         width: int = 1,
-    ) -> Any: ...
+    ) -> ImageBufferVO: ...
 
-    def composite(self, background: Any, foreground: Any) -> Any: ...
+    @abstractmethod
+    def composite(self, background: ImageBufferVO, foreground: ImageBufferVO) -> ImageBufferVO: ...
 
-    def get_size(self, image: Any) -> tuple[int, int]: ...
+    @abstractmethod
+    def get_size(self, image: ImageBufferVO) -> tuple[int, int]: ...
 
-    def copy_image(self, image: Any) -> Any: ...
+    @abstractmethod
+    def copy_image(self, image: ImageBufferVO) -> ImageBufferVO: ...

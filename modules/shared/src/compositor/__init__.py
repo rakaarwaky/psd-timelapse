@@ -51,13 +51,14 @@ from .taxonomy_compositor_visual_vo import (
     ZOrder,
 )
 from .contract_compositor_protocol import *
-from .contract_ui_overlay_protocol import *
-from .contract_reveal_mask_protocol import *
-from .contract_draw_cursor_ui_protocol import *
-from .contract_draw_cursor_icon_protocol import *
-from .contract_brush_cursor_pos_protocol import *
-from .contract_image_processor_protocol import *
-from .contract_image_processing_adapter_protocol import *
+from .contract_compositor_adapter_ports import *
+from .contract_ui_overlay_port import *
+from .contract_reveal_mask_port import *
+from .contract_draw_cursor_ui_port import *
+from .contract_draw_cursor_icon_port import *
+from .contract_brush_cursor_pos_port import *
+from .contract_image_processor_port import *
+from .contract_image_processing_adapter_port import *
 
 __all__ = [
     # Events

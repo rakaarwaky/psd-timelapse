@@ -1,9 +1,10 @@
 # PURPOSE: Function type for brush cursor position lookup
 
-from typing import Any, Protocol
+from abc import ABC, abstractmethod
 
 
-class BrushCursorPosFn(Protocol):
+class BrushCursorPosFn(ABC):
+    @abstractmethod
     def __call__(
         self, w: float, h: float, progress: float
     ) -> tuple[float, float, float]: ...

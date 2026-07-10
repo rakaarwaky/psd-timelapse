@@ -1,7 +1,10 @@
 # PURPOSE: Function type for drawing cursor UI overlays
 
-from typing import Any, Protocol
+from abc import ABC, abstractmethod
+
+from ..common.taxonomy_common_vo import ImageBufferVO
 
 
-class DrawCursorUIFn(Protocol):
-    def __call__(self, target: Any, x: float, y: float, r: float) -> None: ...
+class DrawCursorUIFn(ABC):
+    @abstractmethod
+    def __call__(self, target: ImageBufferVO, x: float, y: float, r: float) -> None: ...

@@ -1,14 +1,13 @@
 # PURPOSE: Agent-level protocol for system orchestrator
 
-from typing import Protocol, runtime_checkable
+
 from abc import abstractmethod
 from pathlib import Path
 
 from ..common.taxonomy_common_vo import ResultBox
 
 
-@runtime_checkable
-class SystemGovernor(Protocol):
+class SystemGovernor(ABC):
     """
     Role: The Resource Manager
     Responsibility: Handles file I/O, memory management, resource

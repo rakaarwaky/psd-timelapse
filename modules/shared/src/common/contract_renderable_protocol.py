@@ -1,6 +1,7 @@
+from abc import ABC, abstractmethod
 # PURPOSE: Renderable requirements and spec definitions
 
-from typing import Protocol, runtime_checkable
+
 
 from .taxonomy_common_vo import (
     RenderableRequirements,
@@ -9,8 +10,7 @@ from .taxonomy_common_vo import (
 )
 
 
-@runtime_checkable
-class Renderable(Protocol):
+class Renderable(ABC):
     """Protocol for objects that can be rendered into a video timeline.
 
     Any domain object that participates in the final render must be able to

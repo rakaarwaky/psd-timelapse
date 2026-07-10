@@ -1,7 +1,7 @@
 # PURPOSE: Protocol for asset management operations
 
 from abc import abstractmethod
-from typing import Protocol, runtime_checkable
+
 
 from ..common.taxonomy_common_vo import FilePath
 from .taxonomy_scripting_asset_vo import (
@@ -11,8 +11,7 @@ from .taxonomy_scripting_asset_vo import (
 )
 
 
-@runtime_checkable
-class AssetManager(Protocol):
+class AssetManager(ABC):
     """
     Role: The Librarian
     Responsibility: Manages the lifecycle of media assets, including

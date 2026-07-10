@@ -1,7 +1,10 @@
 # PURPOSE: Function type for drawing cursor icons
 
-from typing import Any, Protocol
+from abc import ABC, abstractmethod
+
+from ..common.taxonomy_common_vo import ImageBufferVO
 
 
-class DrawCursorIconFn(Protocol):
-    def __call__(self, target: Any, x: float, y: float, cursor_type: str) -> None: ...
+class DrawCursorIconFn(ABC):
+    @abstractmethod
+    def __call__(self, target: ImageBufferVO, x: float, y: float, cursor_type: str) -> None: ...

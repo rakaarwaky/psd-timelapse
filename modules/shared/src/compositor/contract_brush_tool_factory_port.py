@@ -1,9 +1,12 @@
-# PURPOSE: Protocol for creating brush tool instances
+# PURPOSE: Port for creating brush tool instances
 
-from typing import Any, Protocol
+from abc import ABC, abstractmethod
+
+from ..common.taxonomy_common_vo import ImageBufferVO
 
 
-class BrushToolFactoryProtocol(Protocol):
-    """What the brush tool factory looks like to this module."""
+class BrushToolFactoryProtocol(ABC):
+    """Outbound port for brush tool factory operations."""
 
-    def __call__(self, bounds: Any) -> Any: ...
+    @abstractmethod
+    def __call__(self, bounds: tuple[int, int, int, int]) -> ImageBufferVO: ...

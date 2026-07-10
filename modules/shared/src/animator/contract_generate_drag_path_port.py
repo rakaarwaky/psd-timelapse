@@ -1,14 +1,14 @@
-# PURPOSE: Protocol for generating drag path trajectories
+# PURPOSE: Port for generating drag path trajectories
 
-from typing import Any, Protocol, runtime_checkable
+from abc import ABC, abstractmethod
 
 from ..common.taxonomy_common_vo import Vector2, AnimationPath
 
 
-@runtime_checkable
-class GenerateDragPathProtocol(Protocol):
-    """Protocol for generating drag animation paths."""
+class GenerateDragPathProtocol(ABC):
+    """Outbound port for drag path generation."""
 
+    @abstractmethod
     def __call__(
         self,
         target_position: Vector2,
@@ -16,5 +16,4 @@ class GenerateDragPathProtocol(Protocol):
         viewport_height: int,
         direction: str = "auto",
         duration: float = 0.8,
-        **kwargs: Any,
     ) -> AnimationPath: ...

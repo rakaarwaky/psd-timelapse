@@ -1,9 +1,10 @@
-# PURPOSE: Protocol for generating brush/drag paths
+# PURPOSE: Port for generating brush/drag paths
 
-from typing import Any, Protocol
+from abc import ABC, abstractmethod
 
 
-class PathGeneratorProtocol(Protocol):
-    """What the path generator looks like to this module."""
+class PathGeneratorProtocol(ABC):
+    """Outbound port for path generation operations."""
 
-    def __call__(self, bounds: Any, duration: float, brush_size: int) -> list[Any]: ...
+    @abstractmethod
+    def __call__(self, bounds: tuple[int, int, int, int], duration: float, brush_size: int) -> list[tuple[float, float]]: ...

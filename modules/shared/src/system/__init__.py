@@ -29,8 +29,9 @@ from .taxonomy_system_jobs_error import (
     JobQueueFullError,
 )
 from .contract_system_protocol import *
-from .contract_io_adapter_protocol import *
-from .contract_telemetry_adapter_protocol import *
+from .contract_system_adapter_ports import *
+from .contract_io_adapter_port import *
+from .contract_telemetry_adapter_port import *
 
 __all__ = [
     # Events
