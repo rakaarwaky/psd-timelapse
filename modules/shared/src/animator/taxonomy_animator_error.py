@@ -12,6 +12,7 @@ from ..common.taxonomy_base_event import (
     FrameIndex,
     JobId,
     LayerNameValue,
+    ReasonValue,
 )
 from ..common.taxonomy_common_vo import Uuid, LayerId
 from ..common.taxonomy_base_error import RecoverableError, FatalError
@@ -64,7 +65,7 @@ class InvalidKeyframeError(RecoverableError):
 
     @staticmethod
     def create(
-        job_id: JobId, frame_index: FrameIndex, reason: str
+        job_id: JobId, frame_index: FrameIndex, reason: ReasonValue
     ) -> "InvalidKeyframeError":
         return InvalidKeyframeError(
             error_id=Uuid(),
@@ -76,7 +77,7 @@ class InvalidKeyframeError(RecoverableError):
                 data={
                     "job_id": job_id.value,
                     "frame_index": frame_index.value,
-                    "reason": reason,
+                    "reason": reason.value,
                 }
             ),
             job_id=job_id,
@@ -128,7 +129,7 @@ class BezierPathFailedError(RecoverableError):
     job_id: JobId = field(default_factory=lambda: JobId(""))
 
     @staticmethod
-    def create(job_id: JobId, reason: str) -> "BezierPathFailedError":
+    def create(job_id: JobId, reason: ReasonValue) -> "BezierPathFailedError":
         return BezierPathFailedError(
             error_id=Uuid(),
             category=ErrorCategory(AnimationErrorCategory.BEZIER_PATH_FAILED),
@@ -138,7 +139,7 @@ class BezierPathFailedError(RecoverableError):
             context=ErrorContext(
                 data={
                     "job_id": job_id.value,
-                    "reason": reason,
+                    "reason": reason.value,
                 }
             ),
             job_id=job_id,
@@ -157,7 +158,7 @@ class BrushRevealFailedError(RecoverableError):
 
     @staticmethod
     def create(
-        job_id: JobId, layer_id: LayerId, reason: str
+        job_id: JobId, layer_id: LayerId, reason: ReasonValue
     ) -> "BrushRevealFailedError":
         return BrushRevealFailedError(
             error_id=Uuid(),
@@ -169,7 +170,7 @@ class BrushRevealFailedError(RecoverableError):
                 data={
                     "job_id": job_id.value,
                     "layer_id": str(layer_id.value),
-                    "reason": reason,
+                    "reason": reason.value,
                 }
             ),
             job_id=job_id,

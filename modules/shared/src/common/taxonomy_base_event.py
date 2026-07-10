@@ -585,6 +585,13 @@ class Codec:
 
 
 @dataclass(frozen=True)
+class ResourceType:
+    """System resource type value object."""
+
+    value: str
+
+
+@dataclass(frozen=True)
 class QualityPresetName(StrEnum):
     """Quality preset name value object."""
 

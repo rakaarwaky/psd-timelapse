@@ -6,12 +6,14 @@ from typing import Optional
 
 # Cross-domain imports
 from ..common.taxonomy_base_event import (
+    Codec,
     ErrorCategory,
     ErrorContext,
     ErrorMessage,
     FFmpegStderr,
     JobId,
     OutputPath,
+    ResourceType,
 )
 from ..common.taxonomy_common_vo import Uuid
 from ..common.taxonomy_base_error import RecoverableError, FatalError
@@ -88,17 +90,17 @@ class FFmpegNotFoundError(FatalError):
 class InvalidCodecError(FatalError):
     """Specified codec is not supported by FFmpeg."""
 
-    requested_codec: str = ""
+    requested_codec: Codec = field(default_factory=lambda: Codec(""))
 
     @staticmethod
-    def create(requested_codec: str) -> "InvalidCodecError":
+    def create(requested_codec: Codec) -> "InvalidCodecError":
         return InvalidCodecError(
             error_id=Uuid(),
             category=ErrorCategory(RenderErrorCategory.INVALID_CODEC),
-            message=ErrorMessage(f"Unsupported codec: {requested_codec}"),
+            message=ErrorMessage(f"Unsupported codec: {requested_codec.value}"),
             context=ErrorContext(
                 data={
-                    "requested_codec": requested_codec,
+                    "requested_codec": requested_codec.value,
                     "supported": ["libx264", "libx265", "libvpx-vp9"],
                 }
             ),
@@ -143,23 +145,23 @@ class OutputWriteFailedError(FatalError):
 class ResourceExhaustedError(RecoverableError):
     """System resources (memory/disk) exhausted during rendering."""
 
-    resource_type: str = ""
+    resource_type: ResourceType = field(default_factory=lambda: ResourceType(""))
     job_id: JobId = field(default_factory=lambda: JobId(""))
 
     @staticmethod
     def create(
-        job_id: JobId, resource_type: str, available: float, required: float
+        job_id: JobId, resource_type: ResourceType, available: float, required: float
     ) -> "ResourceExhaustedError":
         return ResourceExhaustedError(
             error_id=Uuid(),
             category=ErrorCategory(RenderErrorCategory.RESOURCE_EXHAUSTED),
             message=ErrorMessage(
-                f"{resource_type} exhausted: available={available:.0f}, required={required:.0f}"
+                f"{resource_type.value} exhausted: available={available:.0f}, required={required:.0f}"
             ),
             context=ErrorContext(
                 data={
                     "job_id": job_id.value,
-                    "resource_type": resource_type,
+                    "resource_type": resource_type.value,
                     "available": available,
                     "required": required,
                 }
