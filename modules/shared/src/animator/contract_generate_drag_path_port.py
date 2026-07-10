@@ -1,6 +1,6 @@
 # PURPOSE: Port for generating drag path trajectories
 
-from abc import ABC, abstractmethod
+from abc import ABC, abstractmethod, abstractmethod
 
 from ..common.taxonomy_common_vo import Vector2, AnimationPath
 

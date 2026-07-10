@@ -1,7 +1,7 @@
 # PURPOSE: Outbound port for single-frame rendering
 
 
-from abc import abstractmethod
+from abc import ABC, abstractmethod, abstractmethod
 
 from ..common.taxonomy_common_vo import ResultBox, Resolution
 

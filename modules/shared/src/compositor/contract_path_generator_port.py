@@ -1,6 +1,6 @@
 # PURPOSE: Port for generating brush/drag paths
 
-from abc import ABC, abstractmethod
+from abc import ABC, abstractmethod, abstractmethod
 
 
 class PathGeneratorProtocol(ABC):

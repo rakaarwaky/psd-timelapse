@@ -1,4 +1,4 @@
-from abc import ABC, abstractmethod
+from abc import ABC, abstractmethod, abstractmethod
 # PURPOSE: Protocol for analyzing layer complexity
 
 
@@ -11,6 +11,7 @@ from .taxonomy_scripting_analysis_vo import ComplexityScore
 class LayerAnalyzerProtocol(ABC):
     """Protocol for analyzing layer complexity from layer and document."""
 
+    @abstractmethod
     def analyze(
         self, layer: VisualLayer, document: DocumentEntity
     ) -> ComplexityScore: ...

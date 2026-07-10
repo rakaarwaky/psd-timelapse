@@ -1,6 +1,6 @@
 # PURPOSE: Function type for drawing cursor UI overlays
 
-from abc import ABC, abstractmethod
+from abc import ABC, abstractmethod, abstractmethod
 
 from ..common.taxonomy_common_vo import ImageBufferVO
 

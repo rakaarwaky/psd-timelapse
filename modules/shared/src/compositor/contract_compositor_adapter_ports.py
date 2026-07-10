@@ -1,4 +1,4 @@
-from abc import ABC, abstractmethod
+from abc import ABC, abstractmethod, abstractmethod
 # PURPOSE: Compositor-specific infrastructure adapter ports
 
 
@@ -16,6 +16,7 @@ from ..common.taxonomy_base_vo import ToolType
 
 
 class LayerCompositorPort(ABC):
+    @abstractmethod
     def composite_layer(
         self,
         base: ImageBufferVO,
@@ -26,12 +27,14 @@ class LayerCompositorPort(ABC):
 
 
 class CursorOverlayPort(ABC):
+    @abstractmethod
     def render_cursor_overlay(
         self, image: ImageBufferVO, cursor_pos: Vector2, tool: ToolType
     ) -> ImageBufferVO: ...
 
 
 class UIRendererPort(ABC):
+    @abstractmethod
     def render_cursor(
         self, image: ImageBufferVO, pos: Vector2, tool: ToolType
     ) -> ImageBufferVO: ...

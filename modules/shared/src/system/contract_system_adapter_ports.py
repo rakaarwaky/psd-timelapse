@@ -1,4 +1,4 @@
-from abc import ABC, abstractmethod
+from abc import ABC, abstractmethod, abstractmethod
 # PURPOSE: System-specific infrastructure adapter ports
 
 
@@ -15,6 +15,7 @@ from ..common.taxonomy_common_vo import (
 class CachePort(ABC):
     @abstractmethod
     def get(self, key: AssetIdVO) -> ImageBufferVO: ...
+    @abstractmethod
     def set(
         self, key: AssetIdVO, value: ImageBufferVO, ttl: IntegerVO
     ) -> BooleanVO: ...

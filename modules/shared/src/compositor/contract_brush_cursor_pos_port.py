@@ -1,6 +1,6 @@
 # PURPOSE: Function type for brush cursor position lookup
 
-from abc import ABC, abstractmethod
+from abc import ABC, abstractmethod, abstractmethod
 
 
 class BrushCursorPosFn(ABC):

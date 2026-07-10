@@ -1,4 +1,4 @@
-from abc import ABC, abstractmethod
+from abc import ABC, abstractmethod, abstractmethod
 # PURPOSE: Adapter protocol for IO operations (read/write/exists)
 
 

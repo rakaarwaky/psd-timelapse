@@ -1,6 +1,6 @@
 # PURPOSE: Agent-level protocol for scripting orchestrator
 
-from abc import ABC, abstractmethod
+from abc import ABC, abstractmethod, abstractmethod
 
 
 class ScriptingAgent(ABC):

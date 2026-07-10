@@ -1,6 +1,6 @@
 # PURPOSE: Shared animator state protocol for cross-feature use
 
-from abc import ABC, abstractmethod
+from abc import ABC, abstractmethod, abstractmethod
 
 
 class AnimatorProtocol(ABC):

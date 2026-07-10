@@ -1,4 +1,4 @@
-from abc import ABC, abstractmethod
+from abc import ABC, abstractmethod, abstractmethod
 # PURPOSE: Adapter protocol for media output operations
 
 
@@ -7,6 +7,7 @@ from abc import ABC, abstractmethod
 class MediaAdapterProtocol(ABC):
     """Protocol for generating playable media from frames."""
 
+    @abstractmethod
     def compile_video(
         self, frame_directory: str, output_path: str, fps: int
     ) -> bool: ...

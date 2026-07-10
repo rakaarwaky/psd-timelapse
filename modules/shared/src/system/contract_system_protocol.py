@@ -1,7 +1,7 @@
 # PURPOSE: Agent-level protocol for system orchestrator
 
 
-from abc import abstractmethod
+from abc import ABC, abstractmethod, abstractmethod
 from pathlib import Path
 
 from ..common.taxonomy_common_vo import ResultBox

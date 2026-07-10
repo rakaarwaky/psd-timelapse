@@ -1,6 +1,6 @@
 # PURPOSE: Port for executing brush animation logic
 
-from abc import ABC, abstractmethod
+from abc import ABC, abstractmethod, abstractmethod
 
 from ..common.taxonomy_common_vo import ScalarVO
 

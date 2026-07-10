@@ -1,6 +1,6 @@
 # PURPOSE: Function type for drawing cursor icons
 
-from abc import ABC, abstractmethod
+from abc import ABC, abstractmethod, abstractmethod
 
 from ..common.taxonomy_common_vo import ImageBufferVO
 

@@ -1,4 +1,4 @@
-from abc import ABC, abstractmethod
+from abc import ABC, abstractmethod, abstractmethod
 # PURPOSE: PSD reader port — outbound interface for reading PSD files.
 
 from typing import List

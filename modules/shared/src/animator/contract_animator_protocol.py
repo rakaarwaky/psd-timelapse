@@ -1,6 +1,6 @@
 # PURPOSE: Agent-level protocol for animator orchestrator
 
-from abc import ABC, abstractmethod
+from abc import ABC, abstractmethod, abstractmethod
 
 
 class Animator(ABC):

@@ -1,4 +1,4 @@
-from abc import ABC, abstractmethod
+from abc import ABC, abstractmethod, abstractmethod
 # PURPOSE: Rendering-specific infrastructure adapter ports
 
 
@@ -16,14 +16,17 @@ from ..common.taxonomy_common_vo import (
 
 
 class ImageLibraryPort(ABC):
+    @abstractmethod
     def create_image(
         self, width: ScalarVO, height: ScalarVO, mode: str
     ) -> ImageBufferVO: ...
     @abstractmethod
     def open_image(self, path: FilePath) -> ImageBufferVO: ...
+    @abstractmethod
     def composite(
         self, base: ImageBufferVO, overlay: ImageBufferVO, x: ScalarVO, y: ScalarVO
     ) -> ImageBufferVO: ...
+    @abstractmethod
     def resize(
         self, image: ImageBufferVO, width: ScalarVO, height: ScalarVO
     ) -> ImageBufferVO: ...
@@ -36,6 +39,7 @@ class ArrayMathPort(ABC):
     def zeros(self, shape: ShapeTupleVO, dtype: ScalarVO) -> ArrayBufferVO: ...
     @abstractmethod
     def array(self, data: ArrayBufferVO, dtype: ScalarVO) -> ArrayBufferVO: ...
+    @abstractmethod
     def concatenate(
         self, arrays: LayerCollectionVO, axis: IntegerVO
     ) -> ArrayBufferVO: ...

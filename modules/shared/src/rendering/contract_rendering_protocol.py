@@ -1,7 +1,7 @@
 # PURPOSE: Inbound protocol for rendering orchestrator
 
 
-from abc import abstractmethod
+from abc import ABC, abstractmethod, abstractmethod
 
 from ..common.taxonomy_common_vo import ResultBox, Resolution
 

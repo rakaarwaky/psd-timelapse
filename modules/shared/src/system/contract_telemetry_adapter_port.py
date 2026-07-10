@@ -1,6 +1,6 @@
 # PURPOSE: Port for telemetry and monitoring adapter operations
 
-from abc import ABC, abstractmethod
+from abc import ABC, abstractmethod, abstractmethod
 
 
 class TelemetryAdapterProtocol(ABC):
