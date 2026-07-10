@@ -9,7 +9,10 @@ from ..common.taxonomy_base_event import (
     ErrorCategory,
     ErrorContext,
     ErrorMessage,
+    Filename,
     JobId,
+    JobState,
+    QueueSize,
     ReasonValue,
 )
 from ..common.taxonomy_base_error import RecoverableError, FatalError
@@ -59,7 +62,7 @@ class JobCancelledError(FatalError):
     reason: ReasonValue = field(default_factory=lambda: ReasonValue(""))
 
     @staticmethod
-    def create(job_id: JobId, reason: str) -> "JobCancelledError":
+    def create(job_id: JobId, reason: ReasonValue) -> "JobCancelledError":
         return JobCancelledError(
             error_id=Uuid(),
             category=ErrorCategory(JobErrorCategory.JOB_CANCELLED),
@@ -67,11 +70,11 @@ class JobCancelledError(FatalError):
             context=ErrorContext(
                 data={
                     "job_id": job_id.value,
-                    "reason": reason,
+                    "reason": reason.value,
                 }
             ),
             job_id=job_id,
-            reason=ReasonValue(reason),
+            reason=reason,
         )
 
 
@@ -83,24 +86,24 @@ class InvalidJobStateError(RecoverableError):
     """Job is in an invalid state for the requested operation."""
 
     job_id: JobId = field(default_factory=lambda: JobId(""))
-    current_state: str = ""
-    expected_state: str = ""
+    current_state: JobState = field(default_factory=lambda: JobState(""))
+    expected_state: JobState = field(default_factory=lambda: JobState(""))
 
     @staticmethod
     def create(
-        job_id: JobId, current_state: str, expected_state: str
+        job_id: JobId, current_state: JobState, expected_state: JobState
     ) -> "InvalidJobStateError":
         return InvalidJobStateError(
             error_id=Uuid(),
             category=ErrorCategory(JobErrorCategory.INVALID_STATE),
             message=ErrorMessage(
-                f"Job {job_id.value} is in state '{current_state}', expected '{expected_state}'"
+                f"Job {job_id.value} is in state '{current_state.value}', expected '{expected_state.value}'"
             ),
             context=ErrorContext(
                 data={
                     "job_id": job_id.value,
-                    "current_state": current_state,
-                    "expected_state": expected_state,
+                    "current_state": current_state.value,
+                    "expected_state": expected_state.value,
                 }
             ),
             job_id=job_id,
@@ -117,18 +120,18 @@ class DuplicateJobError(FatalError):
     """Job with same filename already exists."""
 
     job_id: JobId = field(default_factory=lambda: JobId(""))
-    filename: str = ""
+    filename: Filename = field(default_factory=lambda: Filename(""))
 
     @staticmethod
-    def create(job_id: JobId, filename: str) -> "DuplicateJobError":
+    def create(job_id: JobId, filename: Filename) -> "DuplicateJobError":
         return DuplicateJobError(
             error_id=Uuid(),
             category=ErrorCategory(JobErrorCategory.DUPLICATE_JOB),
-            message=ErrorMessage(f"Duplicate job for file: {filename}"),
+            message=ErrorMessage(f"Duplicate job for file: {filename.value}"),
             context=ErrorContext(
                 data={
                     "job_id": job_id.value,
-                    "filename": filename,
+                    "filename": filename.value,
                     "existing_job_id": job_id.value,
                 }
             ),
@@ -144,21 +147,21 @@ class DuplicateJobError(FatalError):
 class JobQueueFullError(RecoverableError):
     """Job queue is full, cannot accept new jobs."""
 
-    current_queue_size: int = 0
-    max_queue_size: int = 0
+    current_queue_size: QueueSize = field(default_factory=lambda: QueueSize(0))
+    max_queue_size: QueueSize = field(default_factory=lambda: QueueSize(0))
 
     @staticmethod
-    def create(current_queue_size: int, max_queue_size: int) -> "JobQueueFullError":
+    def create(current_queue_size: QueueSize, max_queue_size: QueueSize) -> "JobQueueFullError":
         return JobQueueFullError(
             error_id=Uuid(),
             category=ErrorCategory(JobErrorCategory.QUEUE_FULL),
             message=ErrorMessage(
-                f"Job queue full: {current_queue_size}/{max_queue_size}"
+                f"Job queue full: {current_queue_size.value}/{max_queue_size.value}"
             ),
             context=ErrorContext(
                 data={
-                    "current_queue_size": current_queue_size,
-                    "max_queue_size": max_queue_size,
+                    "current_queue_size": current_queue_size.value,
+                    "max_queue_size": max_queue_size.value,
                 }
             ),
             current_queue_size=current_queue_size,

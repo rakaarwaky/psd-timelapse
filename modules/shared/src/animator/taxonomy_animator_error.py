@@ -109,7 +109,7 @@ class AnimationLayerNotFoundError(RecoverableError):
             context=ErrorContext(
                 data={
                     "job_id": job_id.value,
-                    "layer_id": str(layer_id.value),
+                    "layer_id": layer_id.value,
                     "layer_name": layer_name.value,
                 }
             ),
@@ -164,12 +164,12 @@ class BrushRevealFailedError(RecoverableError):
             error_id=Uuid(),
             category=ErrorCategory(AnimationErrorCategory.BRUSH_REVEAL_FAILED),
             message=ErrorMessage(
-                f"Brush reveal failed for layer {str(layer_id.value)} in job {job_id.value}"
+                f"Brush reveal failed for layer {layer_id.value} in job {job_id.value}"
             ),
             context=ErrorContext(
                 data={
                     "job_id": job_id.value,
-                    "layer_id": str(layer_id.value),
+                    "layer_id": layer_id.value,
                     "reason": reason.value,
                 }
             ),

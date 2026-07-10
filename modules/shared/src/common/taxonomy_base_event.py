@@ -592,6 +592,20 @@ class ResourceType:
 
 
 @dataclass(frozen=True)
+class QueueSize:
+    """Queue size value object."""
+
+    value: int
+
+
+@dataclass(frozen=True)
+class JobState:
+    """Job state value object."""
+
+    value: str
+
+
+@dataclass(frozen=True)
 class QualityPresetName(StrEnum):
     """Quality preset name value object."""
 
