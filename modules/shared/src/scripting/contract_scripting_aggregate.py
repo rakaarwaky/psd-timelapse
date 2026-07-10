@@ -48,6 +48,7 @@ class ScriptingAggregate(ABC):
         """Generate a render manifest from a timeline."""
         ...
 
+    @abstractmethod
     def validate_psd(self, _file_path: PsdFilePathVO) -> PsdInfoVO:
         """Validate PSD structure and return validation results."""
         ...

@@ -35,12 +35,15 @@ class UIRendererPort(ABC):
     def render_cursor(
         self, image: ImageBufferVO, pos: Vector2, tool: ToolType
     ) -> ImageBufferVO: ...
+    @abstractmethod
     def render_overlay(self, image: ImageBufferVO, overlay: OverlayBufferVO) -> ImageBufferVO: ...
 
 
 class CompositorPort(ABC):
+    @abstractmethod
     def composite(self, layers: LayerCollectionVO, size: Resolution) -> ImageBufferVO: ...
 
 
 class ImageProcessingPort(ABC):
+    @abstractmethod
     def process(self, image: ImageBufferVO) -> ImageBufferVO: ...

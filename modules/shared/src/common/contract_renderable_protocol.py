@@ -18,14 +18,17 @@ class Renderable(ABC):
     (camera type), and the timeline capability it relies on.
     """
 
+    @abstractmethod
     def renderable_requirements(self) -> RenderableRequirements:
         """Return the resource requirements needed to render this object."""
         ...
 
+    @abstractmethod
     def camera_type(self) -> CameraType:
         """Return the camera movement type used when rendering."""
         ...
 
+    @abstractmethod
     def timeline_capability(self) -> TimelineCapability:
         """Return the timeline capability required for rendering."""
         ...
