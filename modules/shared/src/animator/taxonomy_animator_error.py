@@ -1,6 +1,7 @@
 # PURPOSE: Animation-related error types
 
 from dataclasses import dataclass, field
+from enum import StrEnum
 from typing import Optional
 
 # Cross-domain imports
@@ -19,7 +20,7 @@ from ..common.taxonomy_base_error import RecoverableError, FatalError
 # ── Animation Error Category ──
 
 
-class AnimationErrorCategory:
+class AnimationErrorCategory(StrEnum):
     """Animation error category constants."""
 
     TIMELINE_EMPTY = "animation.timeline_empty"

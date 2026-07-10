@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from enum import Enum
+from enum import Enum, StrEnum
 from typing import Dict, Optional
 
 from .taxonomy_common_vo import (
@@ -135,7 +135,7 @@ class EventSource(Enum):
 # ── Event Name Constants (values delegated to taxonomy_event_constant) ──
 
 
-class LifecycleEventName:
+class LifecycleEventName(StrEnum):
     """Lifecycle event name constants."""
 
     JOB_SUBMITTED = LIFECYCLEEVENTNAME_JOB_SUBMITTED
@@ -145,7 +145,7 @@ class LifecycleEventName:
     JOB_CANCELLED = LIFECYCLEEVENTNAME_JOB_CANCELLED
 
 
-class ProgressEventName:
+class ProgressEventName(StrEnum):
     """Progress event name constants."""
 
     PHASE_CHANGED = PROGRESSEVENTNAME_PHASE_CHANGED
@@ -154,7 +154,7 @@ class ProgressEventName:
     ETA_UPDATED = PROGRESSEVENTNAME_ETA_UPDATED
 
 
-class ScriptingEventName:
+class ScriptingEventName(StrEnum):
     """Scripting event name constants."""
 
     PSD_PARSED = SCRIPTINGEVENTNAME_PSD_PARSED
@@ -164,7 +164,7 @@ class ScriptingEventName:
     LAYER_CLASSIFIED = SCRIPTINGEVENTNAME_LAYER_CLASSIFIED
 
 
-class AnimationEventName:
+class AnimationEventName(StrEnum):
     """Animation event name constants."""
 
     ANIMATION_STARTED = ANIMATIONEVENTNAME_ANIMATION_STARTED
@@ -175,7 +175,7 @@ class AnimationEventName:
     ANIMATION_FAILED = ANIMATIONEVENTNAME_ANIMATION_FAILED
 
 
-class CompositingEventName:
+class CompositingEventName(StrEnum):
     """Compositing event name constants."""
 
     COMPOSITING_STARTED = COMPOSITINGEVENTNAME_COMPOSITING_STARTED
@@ -187,7 +187,7 @@ class CompositingEventName:
     COMPOSITING_FAILED = COMPOSITINGEVENTNAME_COMPOSITING_FAILED
 
 
-class CameraEventName:
+class CameraEventName(StrEnum):
     """Camera event name constants."""
 
     CAMERA_MOVED = CAMERAEVENTNAME_CAMERA_MOVED
@@ -197,7 +197,7 @@ class CameraEventName:
     CAMERA_FAILED = CAMERAEVENTNAME_CAMERA_FAILED
 
 
-class TemperamentEventName:
+class TemperamentEventName(StrEnum):
     """Temperament event name constants."""
 
     TEMPERAMENT_APPLIED = TEMPERAMENTEVENTNAME_TEMPERAMENT_APPLIED
@@ -206,7 +206,7 @@ class TemperamentEventName:
     SPEED_CHANGED = TEMPERAMENTEVENTNAME_SPEED_CHANGED
 
 
-class RenderingEventName:
+class RenderingEventName(StrEnum):
     """Rendering event name constants."""
 
     ENCODING_STARTED = RENDERINGEVENTNAME_ENCODING_STARTED
@@ -216,7 +216,7 @@ class RenderingEventName:
     OUTPUT_GENERATED = RENDERINGEVENTNAME_OUTPUT_GENERATED
 
 
-class DecisionEventName:
+class DecisionEventName(StrEnum):
     """Decision event name constants."""
 
     LAYER_CLASSIFIED = DECISIONEVENTNAME_LAYER_CLASSIFIED
@@ -225,7 +225,7 @@ class DecisionEventName:
     DECISION_OVERRIDDEN = DECISIONEVENTNAME_DECISION_OVERRIDDEN
 
 
-class HealthEventName:
+class HealthEventName(StrEnum):
     """Health event name constants."""
 
     WARNING_RAISED = HEALTHEVENTNAME_WARNING_RAISED
@@ -585,7 +585,7 @@ class Codec:
 
 
 @dataclass(frozen=True)
-class QualityPresetName:
+class QualityPresetName(StrEnum):
     """Quality preset name value object."""
 
     value: str
@@ -814,14 +814,14 @@ class ErrorContext:
 
 
 @dataclass(frozen=True)
-class BlendModeName:
+class BlendModeName(StrEnum):
     """Blend mode name value object."""
 
     value: str
 
 
 @dataclass(frozen=True)
-class CursorStyleName:
+class CursorStyleName(StrEnum):
     """Cursor style name value object."""
 
     value: str

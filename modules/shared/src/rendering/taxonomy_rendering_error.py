@@ -1,6 +1,7 @@
 # PURPOSE: Rendering error types
 
 from dataclasses import dataclass, field
+from enum import StrEnum
 from typing import Optional
 
 # Cross-domain imports
@@ -19,7 +20,7 @@ from ..common.taxonomy_base_error import RecoverableError, FatalError
 # ── Render Error Category ──
 
 
-class RenderErrorCategory:
+class RenderErrorCategory(StrEnum):
     """Rendering error category constants."""
 
     ENCODING_FAILED = "render.encoding_failed"

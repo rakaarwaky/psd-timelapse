@@ -1,60 +1,13 @@
 # PURPOSE: Rendering configuration value objects
 
 from dataclasses import dataclass
-from enum import Enum
 
-
-# ── Video Codec ──
-
-
-class VideoCodec(Enum):
-    """Supported video codecs for output."""
-
-    H264 = "libx264"
-    H265 = "libx265"
-    VP9 = "libvpx-vp9"
-    AV1 = "libaom-av1"
-
-    @property
-    def is_modern(self) -> bool:
-        return self in (VideoCodec.H265, VideoCodec.AV1)
-
-    @property
-    def file_extension(self) -> str:
-        return "mp4" if self in (VideoCodec.H264, VideoCodec.H265) else "webm"
-
-
-# ── Pixel Format ──
-
-
-class PixelFormat(Enum):
-    """FFmpeg pixel formats for output."""
-
-    YUV420P = "yuv420p"
-    YUV422P = "yuv422p"
-    YUV444P = "yuv444p"
-    RGB24 = "rgb24"
-    RGBA = "rgba"
-
-    @property
-    def is_chroma_subsampled(self) -> bool:
-        return self in (PixelFormat.YUV420P, PixelFormat.YUV422P)
-
-
-# ── Output Quality ──
-
-
-class QualityPreset(Enum):
-    """FFmpeg CRF quality presets."""
-
-    LOSSLESS = 0
-    HIGH = 18
-    MEDIUM = 23
-    LOW = 28
-
-    @property
-    def is_visually_lossless(self) -> bool:
-        return self.value <= 20
+from .taxonomy_rendering_constant import (
+    VIDEO_CODEC_H264,
+    VIDEO_CODEC_H265,
+    PIXEL_FORMAT_YUV420P,
+    QUALITY_PRESET_HIGH,
+)
 
 
 # ── Video Output Config ──
@@ -67,9 +20,9 @@ class VideoOutputConfig:
     width: int = 1920
     height: int = 1080
     frame_rate: int = 30
-    codec: VideoCodec = VideoCodec.H264
-    quality: QualityPreset = QualityPreset.HIGH
-    pixel_format: PixelFormat = PixelFormat.YUV420P
+    codec: str = VIDEO_CODEC_H264
+    quality: int = QUALITY_PRESET_HIGH
+    pixel_format: str = PIXEL_FORMAT_YUV420P
     audio_enabled: bool = False
 
     def __post_init__(self):
@@ -96,16 +49,16 @@ class VideoOutputConfig:
 
     @property
     def crf_value(self) -> int:
-        return self.quality.value
+        return self.quality
 
     def to_ffmpeg_args(self) -> list[str]:
         return [
             "-c:v",
-            self.codec.value,
+            self.codec,
             "-crf",
             str(self.crf_value),
             "-pix_fmt",
-            self.pixel_format.value,
+            self.pixel_format,
             "-r",
             str(self.frame_rate),
             "-s",
@@ -114,8 +67,5 @@ class VideoOutputConfig:
 
 
 __all__ = [
-    "VideoCodec",
-    "PixelFormat",
-    "QualityPreset",
     "VideoOutputConfig",
 ]

@@ -20,11 +20,9 @@ from .taxonomy_rendering_error import (
     ResourceExhaustedError,
 )
 from .taxonomy_rendering_config_vo import (
-    VideoCodec,
-    PixelFormat,
-    QualityPreset,
     VideoOutputConfig,
 )
+from .taxonomy_rendering_constant import *
 from .contract_rendering_protocol import *
 from .contract_renderer_port import *
 from .contract_media_adapter_port import *
@@ -45,8 +43,5 @@ __all__ = [
     "OutputWriteFailedError",
     "ResourceExhaustedError",
     # Config VOs
-    "VideoCodec",
-    "PixelFormat",
-    "QualityPreset",
     "VideoOutputConfig",
 ]

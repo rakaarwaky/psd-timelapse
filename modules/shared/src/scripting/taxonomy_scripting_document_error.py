@@ -1,6 +1,7 @@
 # PURPOSE: Document-related error types
 
 from dataclasses import dataclass, field
+from enum import StrEnum
 from typing import Optional
 
 # Cross-domain imports (from Common domain)
@@ -19,7 +20,7 @@ from ..common.taxonomy_base_error import RecoverableError, FatalError
 # ── PSD Parse Error Category ──
 
 
-class PSDParseErrorCategory:
+class PSDParseErrorCategory(StrEnum):
     """PSD parsing error category constants."""
 
     FILE_NOT_FOUND = "psd.file_not_found"

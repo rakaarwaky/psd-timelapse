@@ -1,7 +1,7 @@
 # PURPOSE: Common primitive types shared across all features
 
 from dataclasses import dataclass, field
-from enum import Enum
+from enum import Enum, StrEnum
 from typing import Optional
 from uuid import UUID, uuid4
 
@@ -374,7 +374,7 @@ class EngineProgress:
     percent: float = 0.0
 
 
-class QualityPreset:
+class QualityPreset(StrEnum):
     LOW = "low"
     MEDIUM = "medium"
     HIGH = "high"

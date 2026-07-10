@@ -76,7 +76,6 @@ from .taxonomy_scripting_asset_vo import (
 from .taxonomy_scripting_config_vo import (
     LayerFilterMode,
     PSDParseConfig,
-    RenderBackend,
     RenderConfig,
 )
 from .contract_layer_classifier_protocol import LayerClassifierProtocol
@@ -165,7 +164,6 @@ __all__ = [
     # Config VOs
     "LayerFilterMode",
     "PSDParseConfig",
-    "RenderBackend",
     "RenderConfig",
     # Protocols
     "LayerClassifierProtocol",

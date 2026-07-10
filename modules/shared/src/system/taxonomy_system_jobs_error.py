@@ -1,6 +1,7 @@
 # PURPOSE: Job-related error types
 
 from dataclasses import dataclass, field
+from enum import StrEnum
 
 # Cross-domain imports (from Common domain)
 from ..common.taxonomy_common_vo import Uuid
@@ -17,7 +18,7 @@ from ..common.taxonomy_base_error import RecoverableError, FatalError
 # ── Job Error Category ──
 
 
-class JobErrorCategory:
+class JobErrorCategory(StrEnum):
     """Job lifecycle error category constants."""
 
     JOB_NOT_FOUND = "job.not_found"

@@ -14,12 +14,12 @@ from .taxonomy_system_event import (
 from .taxonomy_system_config_vo import (
     SystemConfig,
     PipelineStage,
-    JobPriority,
     JobStatus,
     JobMetadata,
     PipelineMetrics,
     JobManifest,
 )
+from .taxonomy_system_constant import *
 from .taxonomy_system_jobs_error import (
     JobErrorCategory,
     JobNotFoundError,
@@ -42,7 +42,6 @@ __all__ = [
     # Config VOs
     "SystemConfig",
     "PipelineStage",
-    "JobPriority",
     "JobStatus",
     "JobMetadata",
     "PipelineMetrics",
