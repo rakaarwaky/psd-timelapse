@@ -1,4 +1,4 @@
-from abc import ABC, abstractmethod, abstractmethod
+from abc import ABC, abstractmethod
 # PURPOSE: Aggregate facade contract for all scripting operations.
 
 from typing import List, Optional

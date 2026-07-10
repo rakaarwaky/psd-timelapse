@@ -257,6 +257,36 @@ class AnimationPath:
     points: tuple = ()
 
 
+@dataclass(frozen=True)
+class AnimationConfig:
+    """Configuration for animation operations."""
+    duration: ScalarVO = field(default_factory=lambda: ScalarVO(0.0))
+    easing: str = "linear"
+
+
+@dataclass(frozen=True)
+class AnimationAction:
+    """Action to be performed during animation."""
+    action_type: str = "hold"
+    target_id: str = ""
+
+
+@dataclass(frozen=True)
+class LayerState:
+    """Current state of a layer."""
+    layer_id: str = ""
+    visible: bool = True
+    opacity: ScalarVO = field(default_factory=lambda: ScalarVO(1.0))
+
+
+@dataclass(frozen=True)
+class SystemHealthVO:
+    """System health metrics."""
+    cpu_percent: ScalarVO = field(default_factory=lambda: ScalarVO(0.0))
+    memory_percent: ScalarVO = field(default_factory=lambda: ScalarVO(0.0))
+    disk_percent: ScalarVO = field(default_factory=lambda: ScalarVO(0.0))
+
+
 # ── Layer ──
 
 

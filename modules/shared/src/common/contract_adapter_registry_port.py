@@ -3,7 +3,8 @@
 from dataclasses import dataclass
 from typing import Optional
 
-from .contract_adapter_ports import (
+from .taxonomy_common_vo import FilePath
+from .contract_adapter_port import (
     PsdReaderPort,
     VideoPort,
     LoggerPort,

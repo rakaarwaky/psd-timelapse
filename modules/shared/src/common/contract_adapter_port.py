@@ -1,6 +1,6 @@
 # PURPOSE: Port definitions for all infrastructure adapters
 
-from abc import ABC, abstractmethod, abstractmethod
+from abc import ABC, abstractmethod
 
 from .taxonomy_common_vo import (
     AssetIdVO,

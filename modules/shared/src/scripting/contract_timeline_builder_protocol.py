@@ -1,4 +1,4 @@
-from abc import ABC, abstractmethod, abstractmethod
+from abc import ABC, abstractmethod
 # PURPOSE: Protocol for building timeline from narrative and classified layers
 
 from typing import List

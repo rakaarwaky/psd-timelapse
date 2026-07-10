@@ -1,9 +1,9 @@
 # PURPOSE: Inbound protocol for rendering orchestrator
 
 
-from abc import ABC, abstractmethod, abstractmethod
+from abc import ABC, abstractmethod
 
-from ..common.taxonomy_common_vo import ResultBox, Resolution
+from ..common.taxonomy_common_vo import ResultBox, Resolution, ScalarVO
 
 
 class RendererProtocol(ABC):
@@ -25,6 +25,6 @@ class RendererProtocol(ABC):
         ...
 
     @abstractmethod
-    def get_render_progress(self) -> float:
+    def get_render_progress(self) -> ScalarVO:
         """Return current render progress as 0.0 to 1.0."""
         ...

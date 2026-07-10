@@ -1,6 +1,6 @@
 # PURPOSE: Protocol for asset management operations
 
-from abc import ABC, abstractmethod, abstractmethod
+from abc import ABC, abstractmethod
 
 
 from ..common.taxonomy_common_vo import FilePath

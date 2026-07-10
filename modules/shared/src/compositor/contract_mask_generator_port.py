@@ -1,6 +1,6 @@
 # PURPOSE: Port for generating reveal masks
 
-from abc import ABC, abstractmethod, abstractmethod
+from abc import ABC, abstractmethod
 
 from ..common.taxonomy_common_vo import ImageBufferVO
 

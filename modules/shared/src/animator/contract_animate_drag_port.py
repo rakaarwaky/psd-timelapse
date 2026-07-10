@@ -1,6 +1,6 @@
 # PURPOSE: Port for executing drag animation logic
 
-from abc import ABC, abstractmethod, abstractmethod
+from abc import ABC, abstractmethod
 
 from ..common.taxonomy_common_vo import ScalarVO, Vector2
 

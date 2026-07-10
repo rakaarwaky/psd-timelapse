@@ -1,6 +1,6 @@
 # PURPOSE: Port for image processing operations
 
-from abc import ABC, abstractmethod, abstractmethod
+from abc import ABC, abstractmethod
 
 from ..common.taxonomy_common_vo import ImageBufferVO
 
@@ -58,7 +58,7 @@ class ImageProcessorProtocol(ABC):
     def composite(self, background: ImageBufferVO, foreground: ImageBufferVO) -> ImageBufferVO: ...
 
     @abstractmethod
-    def get_size(self, image: ImageBufferVO) -> tuple[int, int]: ...
+    def get_size(self, image: ImageBufferVO) -> Resolution: ...
 
     @abstractmethod
     def copy_image(self, image: ImageBufferVO) -> ImageBufferVO: ...

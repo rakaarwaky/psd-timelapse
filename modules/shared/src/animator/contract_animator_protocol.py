@@ -1,6 +1,8 @@
 # PURPOSE: Agent-level protocol for animator orchestrator
 
-from abc import ABC, abstractmethod, abstractmethod
+from abc import ABC, abstractmethod
+
+from ..common.taxonomy_common_vo import ScalarVO, VisualLayer, AnimationConfig, AnimationAction, AnimationPath
 
 
 class Animator(ABC):
@@ -11,27 +13,27 @@ class Animator(ABC):
     """
 
     @abstractmethod
-    def create_animator(self, layer: object, config: object) -> object:
+    def create_animator(self, layer: VisualLayer, config: AnimationConfig) -> VisualLayer:
         """Factory: Create an animator entity."""
         ...
 
     @abstractmethod
-    def create_animation_path(self, target: object, config: object) -> object:
+    def create_animation_path(self, target: VisualLayer, config: AnimationConfig) -> AnimationPath:
         """Factory: Create an animation path."""
         ...
 
     @abstractmethod
-    def create_brush_tool_for_layer(self, layer_bounds: object, hardness: float) -> object:
+    def create_brush_tool_for_layer(self, layer_bounds: Rect2D, hardness: ScalarVO) -> object:
         """Factory: Create a brush tool for a specific layer."""
         ...
 
     @abstractmethod
-    def generate_reveal_mask(self, layer: object, path: object, progress: float) -> object:
+    def generate_reveal_mask(self, layer: VisualLayer, path: AnimationPath, progress: ScalarVO) -> VisualLayer:
         """Generate a reveal mask for an animation sequence."""
         ...
 
     @abstractmethod
-    def apply_animation(self, layer: object, action: object, progress: float) -> object:
+    def apply_animation(self, layer: VisualLayer, action: AnimationAction, progress: ScalarVO) -> VisualLayer:
         """Apply animation action to a layer to generate its RenderState at a given progress."""
         ...
 

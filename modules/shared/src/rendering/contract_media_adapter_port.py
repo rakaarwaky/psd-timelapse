@@ -1,4 +1,6 @@
-from abc import ABC, abstractmethod, abstractmethod
+from abc import ABC, abstractmethod
+
+from ..common.taxonomy_common_vo import FilePath
 # PURPOSE: Adapter protocol for media output operations
 
 
@@ -9,7 +11,7 @@ class MediaAdapterProtocol(ABC):
 
     @abstractmethod
     def compile_video(
-        self, frame_directory: str, output_path: str, fps: int
-    ) -> bool: ...
+        self, frame_directory: FilePath, output_path: FilePath, fps: ScalarVO
+    ) -> BooleanVO: ...
     @abstractmethod
-    def extract_frames(self, video_path: str, output_directory: str) -> int: ...
+    def extract_frames(self, video_path: FilePath, output_directory: FilePath) -> ScalarVO: ...

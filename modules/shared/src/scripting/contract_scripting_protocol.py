@@ -1,6 +1,8 @@
 # PURPOSE: Agent-level protocol for scripting orchestrator
 
-from abc import ABC, abstractmethod, abstractmethod
+from abc import ABC, abstractmethod
+
+from ..common.taxonomy_common_vo import VisualLayer, ScalarVO
 
 
 class ScriptingAgent(ABC):
@@ -11,12 +13,12 @@ class ScriptingAgent(ABC):
     """
 
     @abstractmethod
-    def analyze_layers(self, layers: list[object], config: object) -> list[object]:
+    def analyze_layers(self, layers: LayerCollectionVO, config: object) -> LayerCollectionVO:
         """Analyze layers for animation potential."""
         ...
 
     @abstractmethod
-    def plan_timeline(self, analysis: list[object], config: object) -> object:
+    def plan_timeline(self, analysis: LayerCollectionVO, config: object) -> object:
         """Plan a sequence of animation actions."""
         ...
 
