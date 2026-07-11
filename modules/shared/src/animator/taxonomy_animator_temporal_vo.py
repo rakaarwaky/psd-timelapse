@@ -2,8 +2,6 @@
 
 from dataclasses import dataclass, field
 
-from .taxonomy_animator_enums import TemporalViolationType
-
 
 class Action:
     """Base marker for animation actions."""

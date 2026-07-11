@@ -26,7 +26,7 @@ from modules.shared.src.common.taxonomy_base_vo import ToolType
 from modules.shared.src.animator.taxonomy_animator_state_protocol import (
     AnimatorProtocol,
 )
-from modules.shared.src.animator.taxonomy_animator_domain import (
+from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     ActionCategory,
     AnimationController,
     AnimationPlan,

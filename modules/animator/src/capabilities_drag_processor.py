@@ -7,7 +7,7 @@ from modules.shared.src.common.taxonomy_base_vo import (
     CursorType,
     DragState,
 )
-from modules.shared.src.animator.taxonomy_animator_domain import (
+from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     BrushType,
     CursorPath,
     CursorWaypoint,

@@ -4,8 +4,6 @@
 # layers. This module imports ONLY from the taxonomy layer (allowed) and
 # contains no contract/trait definitions.
 
-from dataclasses import dataclass, field
-
 from modules.shared.src.common.taxonomy_common_vo import Vector2
 
 

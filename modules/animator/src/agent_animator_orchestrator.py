@@ -16,19 +16,17 @@ from modules.shared.src.common.contract_adapter_port import (
     TimePort,
     VideoPort,
 )
-from modules.shared.src.common.taxonomy_base_vo import ToolType
 from modules.shared.src.scripting.taxonomy_scripting_document_vo import Color, Point2D
 from modules.shared.src.compositor.taxonomy_compositor_ui_vo import CursorStyle
 from modules.shared.src.rendering.contract_deterministic_bound_protocol import (
     DeterministicBoundGuard,
 )
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
-from modules.shared.src.animator.taxonomy_animator_enums import (
+from modules.shared.src.animator.taxonomy_animator_utility import (
     Alignment,
     BrushType,
-    EasingFunction,
 )
-from modules.shared.src.animator.taxonomy_animator_domain import (
+from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     ActionHint,
     AnimationConcern,
     BaseAlignment,

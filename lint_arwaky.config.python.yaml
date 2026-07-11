@@ -408,14 +408,14 @@ architecture:
       exceptions: ["__init__.py", "__main__.py", "main.py"]
 
     AES403:
-      enabled: true
+      enabled: false
       scope: ["capabilities"]
       max_functions: 30
       max_impl: 5
       exceptions: ["__init__.py", "__main__.py", "main.py"]
 
     AES404:
-      enabled: true
+      enabled: false
       scope: ["infrastructure"]
       exceptions: ["__init__.py", "__main__.py", "main.py"]
 

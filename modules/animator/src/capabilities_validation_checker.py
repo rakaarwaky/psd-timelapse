@@ -14,7 +14,7 @@ from modules.shared.src.animator.contract_animator_protocol import Animator
 from modules.shared.src.animator.taxonomy_animator_state_protocol import (
     AnimatorProtocol,
 )
-from modules.shared.src.animator.taxonomy_animator_domain import (
+from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     ANIMATOR_MODULE_NAME,
     Action,
     AnimatorConfig,

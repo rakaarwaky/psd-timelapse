@@ -1,6 +1,6 @@
 """Module: capabilities_brush_generator.py"""
 from modules.shared.src.animator.taxonomy_animator_entity import RevealMaskEntity
-from modules.shared.src.animator.taxonomy_animator_domain import (
+from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     BrushCursorEntity,
     BrushCursorEntityBase,
     BrushPathType,
@@ -24,7 +24,6 @@ from modules.shared.src.common.taxonomy_common_vo import (
 from .capabilities_animator_utils import (
     AnimatorUtils,
 )
-from .capabilities_animator_utils import _AnimRNG
 
 # ============================================================
 # SECTION: capabilities_brush_animator

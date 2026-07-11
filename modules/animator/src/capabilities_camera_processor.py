@@ -7,14 +7,13 @@ from modules.shared.src.common.taxonomy_base_event import TimelineId
 from modules.shared.src.common.taxonomy_base_vo import (
     CameraKeyframe,
     SemanticZoomIntent,
-    ToolType,
 )
 from modules.shared.src.animator.taxonomy_animator_camera_entity import (
     CameraEntity,
     CameraEntityBase,
     CameraSequence,
 )
-from modules.shared.src.animator.taxonomy_animator_domain import (
+from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     EmotionalState,
     LayerEntity,
     MotionBlurSystem,

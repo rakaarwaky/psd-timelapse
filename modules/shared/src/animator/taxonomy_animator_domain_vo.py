@@ -2,16 +2,9 @@
 
 from dataclasses import dataclass, field
 
-from .taxonomy_animator_enums import (
-    Alignment,
-    EmotionalState,
-    VisibilityState,
-)
-from ..common.taxonomy_base_event import TimelineId
 from ..common.taxonomy_common_vo import (
     Angle,
     Duration,
-    EngineState,
     Vector2,
 )
 

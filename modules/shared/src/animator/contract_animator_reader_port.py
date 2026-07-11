@@ -9,19 +9,20 @@ if TYPE_CHECKING:
 else:
     AnimatorEntityBase = object
 
-from ..common.taxonomy_common_vo import AnimationPath
+from ..common.taxonomy_common_vo import Duration, ScalarVO
+
 
 class AnimatorReaderPort(ABC):
     """Outbound port for querying an animator entity's playback state."""
 
     @abstractmethod
-    def get_current_frame(self, animator: AnimatorEntityBase) -> int: ...
+    def get_current_frame(self, animator: AnimatorEntityBase) -> ScalarVO: ...
 
     @abstractmethod
-    def get_total_frames(self, animator: AnimatorEntityBase) -> int: ...
+    def get_total_frames(self, animator: AnimatorEntityBase) -> ScalarVO: ...
 
     @abstractmethod
     def is_playing(self, animator: AnimatorEntityBase) -> bool: ...
 
     @abstractmethod
-    def get_playback_progress(self, animator: AnimatorEntityBase) -> float: ...
+    def get_playback_progress(self, animator: AnimatorEntityBase) -> Duration: ...

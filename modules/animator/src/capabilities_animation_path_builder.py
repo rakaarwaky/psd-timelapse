@@ -1,7 +1,7 @@
 """Module: capabilities_animation_path_builder.py"""
 from typing import List
 
-from modules.shared.src.animator.taxonomy_animator_domain import (
+from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     AnchorPoint,
     AnimationCurve,
     CONSTANT_0_5,
@@ -10,11 +10,10 @@ from modules.shared.src.animator.taxonomy_animator_domain import (
     Scale2D,
     TemporalState,
 )
-from modules.shared.src.animator.taxonomy_animator_enums import (
+from modules.shared.src.animator.taxonomy_animator_utility import (
     EasingFunction,
     Speed,
 )
-from modules.shared.src.animator.taxonomy_animator_entity import RevealMaskEntity
 from modules.shared.src.common.taxonomy_common_vo import (
     Angle,
     AnimationPath,

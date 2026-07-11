@@ -1,7 +1,8 @@
 """
 Module: contract_animation_protocol.py
 """
-from modules.shared.src.common.taxonomy_common_vo import AnimationPath
+from modules.shared.src.common.taxonomy_common_vo import AnimationPath, LayerId, CountVO, ScalarVO
+from modules.shared.src.scripting.taxonomy_scripting_psd_vo import DirectionVO
 
 from .contract_animator_protocol import ANIMATOR_MODULE_NAME, AnimateBrushProtocol, AnimateDragProtocol, GenerateDragPathProtocol, TimelineAction, Vector2
 
@@ -58,23 +59,26 @@ class AnimationProtocolImpl:
     @staticmethod
     def generate_drag_path(
         target_position: Vector2,
-        viewport_width: int,
-        viewport_height: int,
-        direction: str = "auto",
-        duration: float = 0.8,
+        viewport_width: CountVO,
+        viewport_height: CountVO,
+        direction: DirectionVO = DirectionVO(value="auto"),
+        duration: ScalarVO = ScalarVO(value=0.8),
         **kwargs: object,
     ) -> AnimationPath:
         """
         Generates an explicit AnimationPath towards the provided target position.
         """
         # Simulate a starting point (often center or edge depending on direction heuristics)
-        start_x = viewport_width / 2.0
-        start_y = viewport_height
+        vw = viewport_width.value if hasattr(viewport_width, "value") else viewport_width
+        vh = viewport_height.value if hasattr(viewport_height, "value") else viewport_height
+        direction_value = direction.value if hasattr(direction, "value") else direction
+        start_x = vw / 2.0
+        start_y = vh
 
-        if direction == "left":
-            start_x = viewport_width
+        if direction_value == "left":
+            start_x = vw
             start_y = target_position.y
-        elif direction == "right":
+        elif direction_value == "right":
             start_x = 0
             start_y = target_position.y
 

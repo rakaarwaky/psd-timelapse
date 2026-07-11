@@ -2,6 +2,8 @@
 
 from abc import ABC, abstractmethod
 
+from .taxonomy_animator_domain_vo import AnimatorEntityBase
+
 
 class AnimatorAggregate(ABC):
     """Root aggregate for the animator bounded context.
@@ -11,5 +13,5 @@ class AnimatorAggregate(ABC):
     """
 
     @abstractmethod
-    def orchestrate(self, *args, **kwargs):  # type: ignore[empty-body]
+    def orchestrate(self, animator: AnimatorEntityBase, *args, **kwargs):
         ...
