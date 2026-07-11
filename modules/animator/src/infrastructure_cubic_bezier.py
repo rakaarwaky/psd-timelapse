@@ -17,17 +17,6 @@ Solusi:
     Reusable cubic Bézier implementation: evaluates B(t) for any t in [0,1], supports arbitrary control points
 """
 
-def cubic_bezier(
-    p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, t: float
-) -> Vector2:
-    """Calculate point on cubic Bezier curve at t."""
-    u = 1 - t
-    tt = t * t
-    uu = u * u
-    x = (uu * p0.x) + (3 * uu * t * p1.x) + (3 * u * tt * p2.x) + (tt * t * p3.x)
-    y = (uu * p0.y) + (3 * uu * t * p1.y) + (3 * u * tt * p2.y) + (tt * t * p3.y)
-    return Vector2(x, y)
-
 
 class CubicBezierEvaluator(CubicBezierPort):
     """Port implementation that evaluates a cubic Bézier via ``cubic_bezier``."""
@@ -40,4 +29,23 @@ class CubicBezierEvaluator(CubicBezierPort):
         p3: Vector2,
         t: float,
     ) -> Vector2:
-        return cubic_bezier(p0, p1, p2, p3, t)
+        u = 1 - t
+        tt = t * t
+        uu = u * u
+        x = (uu * p0.x) + (3 * uu * t * p1.x) + (3 * u * tt * p2.x) + (tt * t * p3.x)
+        y = (uu * p0.y) + (3 * uu * t * p1.y) + (3 * u * tt * p2.y) + (tt * t * p3.y)
+        return Vector2(x, y)
+
+
+def cubic_bezier(
+    p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, t: float
+) -> Vector2:
+    """Calculate point on cubic Bezier curve at t."""
+    evaluator = CubicBezierEvaluator()
+    return evaluator.cubic_bezier(p0, p1, p2, p3, t)
+
+
+__all__ = [
+    "CubicBezierEvaluator",
+    "cubic_bezier",
+]

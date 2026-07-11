@@ -1,12 +1,33 @@
-"""
-Module: capabilities_animation_path_builder.py
-"""
-from modules.shared.src.common.taxonomy_common_vo import Vector2
-from modules.shared.src.animator.taxonomy_animator_camera_entity import (
-    Angle,
-)
+"""Module: capabilities_animation_path_builder.py"""
 from typing import List
-from .contract_animator_protocol import AnchorPoint, Angle, AnimationCurve, AnimationPath, CONSTANT_0_5, Duration, EasingFunction, Keyframe, MotionPath, PathDirection, Point2D, PolicyCinematicMotionBlur, Scale2D, Speed, TemporalState, Transform2D, apply_micro_jitter
+
+from modules.shared.src.animator.taxonomy_animator_domain import (
+    AnchorPoint,
+    AnimationCurve,
+    CONSTANT_0_5,
+    MotionPath,
+    PolicyCinematicMotionBlur,
+    Scale2D,
+    TemporalState,
+)
+from modules.shared.src.animator.taxonomy_animator_enums import (
+    EasingFunction,
+    Speed,
+)
+from modules.shared.src.animator.taxonomy_animator_entity import RevealMaskEntity
+from modules.shared.src.common.taxonomy_common_vo import (
+    Angle,
+    AnimationPath,
+    Duration,
+    Keyframe,
+    Transform2D,
+    Vector2,
+)
+from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
+    PathDirection,
+)
+from modules.shared.src.scripting.taxonomy_scripting_document_vo import Point2D
+from .capabilities_animator_utils import apply_micro_jitter, interpolate_linear
 # ============================================================
 # SECTION: capabilities_animation_curve_builder
 # ============================================================

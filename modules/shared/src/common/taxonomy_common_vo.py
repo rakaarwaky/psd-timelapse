@@ -376,6 +376,8 @@ class ValidationIssue:
 class PsdValidationResult:
     is_valid: bool = True
     issues: tuple = ()
+    compliance_level: object = None
+    details: dict = field(default_factory=dict)
 
 
 # ── Persistent Identity ──

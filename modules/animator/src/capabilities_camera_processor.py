@@ -1,27 +1,29 @@
-"""
-Module: capabilities_camera_processor.py
-"""
+"""Module: capabilities_camera_processor.py"""
 import math
 from typing import List
+
 from modules.shared.src.common.taxonomy_common_vo import Vector2
+from modules.shared.src.common.taxonomy_base_event import TimelineId
+from modules.shared.src.common.taxonomy_base_vo import (
+    CameraKeyframe,
+    SemanticZoomIntent,
+    ToolType,
+)
 from modules.shared.src.animator.taxonomy_animator_camera_entity import (
     CameraEntity,
-)
-
-from .contract_animator_protocol import (
-    CameraEntity,
     CameraEntityBase,
-    CameraKeyframe,
     CameraSequence,
+)
+from modules.shared.src.animator.taxonomy_animator_domain import (
     EmotionalState,
     LayerEntity,
     MotionBlurSystem,
-    SemanticZoomIntent,
     TimelineEntity,
-    TimelineId,
     ViewportEntity,
     WorldEntity,
     WorldId,
+)
+from .capabilities_animator_utils import (
     describe_module,
     describe_temporal_module,
     to_dto,

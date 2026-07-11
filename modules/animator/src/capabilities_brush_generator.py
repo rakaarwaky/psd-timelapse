@@ -1,26 +1,31 @@
-"""
-Module: capabilities_brush_generator.py
-"""
+"""Module: capabilities_brush_generator.py"""
 from modules.shared.src.animator.taxonomy_animator_entity import RevealMaskEntity
-from .contract_animator_protocol import (
-    AnimationPath,
+from modules.shared.src.animator.taxonomy_animator_domain import (
     BrushCursorEntity,
     BrushCursorEntityBase,
     BrushPathType,
     BrushTool,
-    CursorEntity,
     DragCursorEntity,
-    EasingCurve,
-    EasingType,
     LayerAnimState,
     LayerEntity,
     Pressure,
-    Random,
     Rect,
+    SerializeConcern,
+)
+from modules.shared.src.animator.taxonomy_animator_camera_entity import CursorEntity
+from modules.shared.src.common.taxonomy_common_vo import (
+    AnimationPath,
+    EasingCurve,
+    EasingType,
     Rect2D,
     RevealStyle,
-    SerializeConcern,
     Vector2,
+)
+from .capabilities_animator_utils import (
+    Random,
+    interpolate_path,
+    generate_motion,
+    calculate_start_end_positions,
 )
 # ============================================================
 # SECTION: capabilities_brush_animator
@@ -34,7 +39,6 @@ def animate_brush(
     """Execute Brush Animation Strategy.
     Target Size: < 30 lines.
     """
-    from .capabilities_animation_path_builder import interpolate_path
     # Trending 2024-2025 Easings (Social Media style)
     trending_easings = [
         EasingType.EASE_OUT_EXPO,  # SPEED_RAMP
@@ -182,8 +186,7 @@ def generate_brush_path(
     Delegates to granular logic modules.
     Pure Geometry: No Easing applied here.
     """
-    from .capabilities_animation_path_builder import generate_motion
-    from .capabilities_position_resolver import calculate_start_end_positions
+    from .capabilities_animator_utils import generate_motion, calculate_start_end_positions
     # 1. Calculate Size (if not provided)
     if brush_size <= 0:
         brush_size = calculate_brush_size(layer_bounds)

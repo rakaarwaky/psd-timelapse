@@ -1,7 +1,7 @@
 # PURPOSE: Scripting value objects: NarrativeConfig
 
 from dataclasses import dataclass, field
-from enum import Enum
+from enum import Enum, StrEnum
 from typing import Dict, List, Optional
 
 from .taxonomy_scripting_temperament_vo import AlgorithmicTemperament
@@ -23,11 +23,14 @@ class NarrativePerspective(Enum):
     TECHNICAL = "technical"
     BUSINESS = "business"
 
+    def describe(self) -> str:
+        return self.value
+
 
 # ── Simulation Mode ──
 
 
-class SimulationMode(Enum):
+class FidelitySimulationMode(Enum):
     """Modes for simulation fidelity."""
 
     FAST = "fast"
@@ -149,11 +152,19 @@ class DesignNarrative:
     total_duration: float = 0.0
     layer_count: int = 0
     perspective: NarrativePerspective = NarrativePerspective.WIDE
-    mode: SimulationMode = SimulationMode.BALANCED
+    mode: FidelitySimulationMode = FidelitySimulationMode.BALANCED
     arc: str = "BUILDUP"
     temperament: "AlgorithmicTemperament" = field(default=None)
     focus_points: List[object] = field(default_factory=list)
     beats: List[object] = field(default_factory=list)
+    
+    # Missing fields needed by capabilities_narrative_pipeline
+    simulation_mode: object = None
+    chapter_count: int = 0
+    total_duration_seconds: float = 0.0
+    tags: List[str] = field(default_factory=list)
+    description: str = ""
+    author: str = ""
 
     def __post_init__(self):
         if self.temperament is None:
@@ -178,9 +189,46 @@ class DesignNarrative:
         return self.total_duration / self.act_count
 
 
+class SimulationMode(StrEnum):
+    LINEAR_TIMELAPSE = "linear_timelapse"
+    METHODICAL_CONSTRUCTION = "methodical_construction"
+    CHAOTIC_EXPLORATION = "chaotic_exploration"
+    DRAMATIC_REVEAL = "dramatic_reveal"
+    ORGANIC_SESSION = "organic_session"
+
+    def describe(self) -> str:
+        return self.value.replace("_", " ")
+
+
+class RevealStyle(StrEnum):
+    BRUSH = "brush"
+    DRAG = "drag"
+    FADE = "fade"
+    NONE = "none"
+
+
+class EasingFunction(StrEnum):
+    EASE_IN_OUT = "ease_in_out"
+    LINEAR = "linear"
+    EASE_IN = "ease_in"
+    EASE_OUT = "ease_out"
+
+
+class SequencingStrategy(StrEnum):
+    SEQUENTIAL = "sequential"
+    PARALLEL = "parallel"
+    STAGGERED = "staggered"
+
+
+@dataclass
+class AnimationPlan:
+    motion_paths: dict = field(default_factory=dict)
+    duration: object = None
+
+
 __all__ = [
     "NarrativePerspective",
-    "SimulationMode",
+    "FidelitySimulationMode",
     "NarrativeDecision",
     "PlanningContext",
     "SequencePlan",
@@ -189,4 +237,9 @@ __all__ = [
     "RenderSegmentValue",
     "HistoryEntry",
     "DesignNarrative",
+    "SimulationMode",
+    "RevealStyle",
+    "EasingFunction",
+    "SequencingStrategy",
+    "AnimationPlan",
 ]

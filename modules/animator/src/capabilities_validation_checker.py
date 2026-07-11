@@ -1,22 +1,28 @@
-"""
-Module: capabilities_validation_checker.py
-"""
-from modules.shared.src.common.taxonomy_common_vo import Rect2D
+"""Module: capabilities_validation_checker.py"""
 from typing import TYPE_CHECKING
-from .contract_animator_protocol import (
+
+from modules.shared.src.common.taxonomy_common_vo import Rect2D
+from modules.shared.src.common.contract_adapter_port import (
+    CompositorPort,
+    RendererPort,
+    TimePort,
+    VideoPort,
+)
+from modules.shared.src.compositor.taxonomy_compositor_ui_entity import CursorEntity
+from modules.shared.src.compositor.taxonomy_compositor_ui_vo import CursorStyle
+from modules.shared.src.animator.contract_animator_protocol import Animator
+from modules.shared.src.animator.taxonomy_animator_state_protocol import (
+    AnimatorProtocol,
+)
+from modules.shared.src.animator.taxonomy_animator_domain import (
     ANIMATOR_MODULE_NAME,
     Action,
-    Animator,
     AnimatorConfig,
-    AnimatorProtocol,
     BaseRevealMask,
     BaseTimelineAggregate,
     BrushCursorEntityBase,
     BrushCursorState,
     CONSTANT_0_5,
-    CompositorPort,
-    CursorEntity,
-    CursorStyle,
     DragCursorEntityBase,
     DragCursorState,
     LayerEntity,
@@ -28,17 +34,13 @@ from .contract_animator_protocol import (
     MotionPipelineConfig,
     PolicyCinematicMotionBlur,
     PolicyDiscreteActionSequencing,
-    Rect2D,
     RenderFrame,
-    RendererPort,
     STATUS_ERROR,
     STATUS_MISSING,
     STATUS_OK,
     Scale2D,
     SpatialDimension,
-    TimePort,
     ToolType,
-    VideoPort,
     VisualRevealStyle,
 )
 # ============================================================

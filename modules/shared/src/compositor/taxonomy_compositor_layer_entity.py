@@ -41,6 +41,13 @@ class VisualLayer(BaseEntity):
         return self.layer_id
 
     @property
+    def center(self) -> object:
+        x = self.bounds.x + self.bounds.width / 2.0
+        y = self.bounds.y + self.bounds.height / 2.0
+        from modules.shared.src.scripting.taxonomy_scripting_document_vo import Point2D
+        return Point2D(x=x, y=y)
+
+    @property
     def is_visible(self) -> bool:
         return bool(self.visibility.is_visible)
 

@@ -4,17 +4,22 @@ from typing import Optional
 
 from modules.scripting.src.agent_scripting_orchestrator import ScriptingAgent
 from modules.scripting.src.capabilities_layer_pipeline import (
-    classify_layer,
-    analyze_layer,
+    LayerPipeline,
 )
 from modules.scripting.src.capabilities_narrative_pipeline import (
-    plan_narrative_from_layers,
+    NarrativePipeline,
 )
-from modules.scripting.src.capabilities_timeline_pipeline import create_timeline
+from modules.scripting.src.capabilities_timeline_pipeline import (
+    TimelinePipeline,
+)
 from modules.shared.src.scripting.contract_psd_reader_port import PsdInputPort
 from modules.scripting.src.infrastructure_psdtools_adapter import AdapterPsdTools
-from modules.scripting.src.capabilities_output_pipeline import save_manifest
-from modules.scripting.src.capabilities_validation import validate_module
+from modules.scripting.src.capabilities_output_pipeline import (
+    OutputPipeline,
+)
+from modules.scripting.src.capabilities_validation import (
+    ScriptingValidation,
+)
 from modules.scripting.src.surface_scripting_command import ScriptingCommand
 
 
@@ -30,12 +35,12 @@ class ScriptingContainer:
         self._psd_adapter = psd_adapter or AdapterPsdTools()
 
         # Capabilities (functions)
-        self._classify_layer = classify_layer
-        self._analyze_layer = analyze_layer
-        self._plan_narrative = plan_narrative_from_layers
-        self._create_timeline = create_timeline
-        self._save_manifest = save_manifest
-        self._validate_module = validate_module
+        self._classify_layer = LayerPipeline.classify_layer
+        self._analyze_layer = LayerPipeline.analyze_layer
+        self._plan_narrative = NarrativePipeline.plan_narrative_from_layers
+        self._create_timeline = TimelinePipeline.create_timeline
+        self._save_manifest = OutputPipeline.save_manifest
+        self._validate_module = ScriptingValidation.validate_module
 
         # Agent orchestrator (aggregate facade) — wire all capability fns
         self._orchestrator = ScriptingAgent()

@@ -143,6 +143,52 @@ class DocumentEntity(BaseEntity):
         )
 
 
+@dataclass
+class LayerEntity:
+    layer_id: object = None
+    name: object = None
+    layer_type: object = None
+    transform: object = None
+    visible: bool = True
+    blend_mode: object = None
+    is_group: bool = False
+    metadata: dict = field(default_factory=dict)
+
+    def __init__(
+        self,
+        layer_id: object = None,
+        name: object = None,
+        layer_type: object = None,
+        transform: object = None,
+        visible: bool = True,
+        blend_mode: object = None,
+        is_group: bool = False,
+        metadata: dict = None,
+        id: object = None,
+    ) -> None:
+        self.layer_id = layer_id or id
+        self.name = name
+        self.layer_type = layer_type
+        self.transform = transform
+        self.visible = visible
+        self.blend_mode = blend_mode
+        self.is_group = is_group
+        self.metadata = metadata if metadata is not None else {}
+
+    @property
+    def id(self) -> object:
+        return self.layer_id
+
+
+@dataclass
+class ChangeEntry:
+    entity_id: object
+    change_type: str = ""
+    details: dict = field(default_factory=dict)
+
+
 __all__ = [
     "DocumentEntity",
+    "LayerEntity",
+    "ChangeEntry",
 ]

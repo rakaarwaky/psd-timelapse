@@ -1,13 +1,35 @@
-"""
-Module: agent_animator_orchestrator.py
-"""
-from modules.shared.src.common.taxonomy_common_vo import Vector2
+"""Module: agent_animator_orchestrator.py"""
 from types import MethodType, SimpleNamespace
-from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
 from typing import TYPE_CHECKING, Dict, List, Optional
-from .contract_animator_protocol import (
-    ActionHint,
+
+from modules.shared.src.common.taxonomy_common_vo import (
+    ColorTuple,
+    EngineState,
+    Opacity,
+    Size,
+    Timestamp,
+    Vector2,
+)
+from modules.shared.src.common.contract_adapter_port import (
+    CompositorPort,
+    RendererPort,
+    TimePort,
+    VideoPort,
+)
+from modules.shared.src.common.taxonomy_base_vo import ToolType
+from modules.shared.src.scripting.taxonomy_scripting_document_vo import Color, Point2D
+from modules.shared.src.compositor.taxonomy_compositor_ui_vo import CursorStyle
+from modules.shared.src.rendering.contract_deterministic_bound_protocol import (
+    DeterministicBoundGuard,
+)
+from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
+from modules.shared.src.animator.taxonomy_animator_enums import (
     Alignment,
+    BrushType,
+    EasingFunction,
+)
+from modules.shared.src.animator.taxonomy_animator_domain import (
+    ActionHint,
     AnimationConcern,
     BaseAlignment,
     BaseAnimationPlan,
@@ -26,17 +48,10 @@ from .contract_animator_protocol import (
     BrushCursorEntityBase,
     BrushCursorState,
     BrushTool,
-    BrushType,
-    Color,
-    ColorTuple,
-    CompositorPort,
-    CursorStyle,
-    DeterministicBoundGuard,
     DragCursorEntityBase,
     DragCursorState,
     EasingCategory,
     EasingConcern,
-    EngineState,
     Frequency,
     LayerEntity,
     MaskData,
@@ -44,31 +59,21 @@ from .contract_animator_protocol import (
     MotionPipelineConfig,
     MotionPipelineResult,
     NavigationConcern,
-    Opacity,
-    PathPoint,
     PlaybackConcern,
-    Point2D,
     RenderState,
-    RendererPort,
     STATUS_ERROR,
     STATUS_MISSING,
     STATUS_OK,
-    Size,
     SpatialDimension,
     TemporalState,
     TimeLimitPolicy,
-    TimePort,
-    Timestamp,
-    Vector2,
-    Vector2D,
-    VideoPort,
     VirtualActorValue,
     VisualRevealStyle,
     WorldEntity,
     WorldId,
-    interpolate_linear,
-    notify_progress,
 )
+from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D
+from .capabilities_animator_utils import interpolate_linear, notify_progress
 # ============================================================
 # SECTION: agent_animator_orchestrator
 # ============================================================

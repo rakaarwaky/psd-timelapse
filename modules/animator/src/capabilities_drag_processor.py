@@ -1,23 +1,21 @@
-"""
-Module: capabilities_drag_processor.py
-"""
-from modules.shared.src.common.taxonomy_common_vo import Vector2
+"""Module: capabilities_drag_processor.py"""
 import math
 from typing import List, Tuple
-from .contract_animator_protocol import (
-    AnimationPath,
+
+from modules.shared.src.common.taxonomy_common_vo import AnimationPath, Vector2
+from modules.shared.src.common.taxonomy_base_vo import (
+    CursorType,
+    DragState,
+)
+from modules.shared.src.animator.taxonomy_animator_domain import (
     BrushType,
     CursorPath,
-    CursorType,
     CursorWaypoint,
-    DragState,
     LayerAnimState,
     LayerEntity,
-    Random,
     RevealStyle,
-    Vector2,
 )
-from .capabilities_animation_path_builder import generate_quadratic_motion
+from .capabilities_animator_utils import Random, generate_quadratic_motion
 # ============================================================
 # SECTION: capabilities_drag_animator
 # ============================================================

@@ -36,6 +36,10 @@ RENDER_BACKEND_PILLOW = "pillow"
 RENDER_BACKEND_NUMPY = "numpy"
 RENDER_BACKEND_OPENCV = "opencv"
 
+STATUS_OK = "ok"
+STATUS_ERROR = "error"
+STATUS_MISSING = "missing"
+
 __all__ = [
     "BRUSH_DURATION",
     "DRAG_DURATION",
@@ -65,4 +69,7 @@ __all__ = [
     "RENDER_BACKEND_PILLOW",
     "RENDER_BACKEND_NUMPY",
     "RENDER_BACKEND_OPENCV",
+    "STATUS_OK",
+    "STATUS_ERROR",
+    "STATUS_MISSING",
 ]

@@ -118,7 +118,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
             return False
         if not file_path.lower().endswith((".psd", ".psb", ".pdd")):
             return False
-        if not _psd_tools_available():
+        if not PsdToolsUtility.psd_tools_available():
             return False
         try:
             from psd_tools import PSDImage
@@ -197,7 +197,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
 
         metadata_dict = dto.metadata.copy() if dto.metadata else {}
         if dto.raw_reference and not dto.is_group:
-            pil_image = _safe_composite(dto.raw_reference)
+            pil_image = PsdToolsUtility.safe_composite(dto.raw_reference)
             if pil_image is not None:
                 metadata_dict["image_data"] = pil_image
 
@@ -449,7 +449,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
         return BLEND_MODE_MAP.get(blend_mode_key, BlendMode.NORMAL)
 
     def health_check(self) -> bool:
-        return _psd_tools_available()
+        return PsdToolsUtility.psd_tools_available()
 
     def clear_cache(self) -> None:
         self._psd_cache.clear()
@@ -485,13 +485,15 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
         return layers
 
 
-def _psd_tools_available() -> bool:
-    return importlib.util.find_spec("psd_tools") is not None
+class PsdToolsUtility:
+    @staticmethod
+    def psd_tools_available() -> bool:
+        return importlib.util.find_spec("psd_tools") is not None
 
-
-def _safe_composite(layer_ref: object) -> object:
-    try:
-        pil_image = layer_ref.composite()
-        return pil_image
-    except Exception:
-        return None
+    @staticmethod
+    def safe_composite(layer_ref: object) -> object:
+        try:
+            pil_image = layer_ref.composite()
+            return pil_image
+        except Exception:
+            return None

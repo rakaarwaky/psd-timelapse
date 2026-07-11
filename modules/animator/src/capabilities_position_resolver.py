@@ -7,7 +7,7 @@ from modules.shared.src.common.taxonomy_common_vo import (
 
 import math
 
-from .contract_animator_protocol import Random
+from .capabilities_animator_utils import Random
 
 # ============================================================
 # SECTION: capabilities_position_calculator

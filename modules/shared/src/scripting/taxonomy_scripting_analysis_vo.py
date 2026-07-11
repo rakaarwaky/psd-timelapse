@@ -49,6 +49,30 @@ class CameraPlan:
     transition_type: str = "smooth"
 
 
+@dataclass
+class LayerAnalysis:
+    layer_id: object
+    orientation: object
+    duration: float
+    area_ratio: float = 0.0
+
+
+@dataclass
+class ClassificationResult:
+    category: object
+    reveal_style: object
+    reason: str = ""
+    direction: str = "top"
+
+
+@dataclass
+class HierarchyResult:
+    total_layers: int = 0
+    root_layers: int = 0
+    child_layers: int = 0
+    max_depth: int = 0
+
+
 __all__ = [
     "ComplexityMetrics",
     "ComplexityScore",
@@ -56,4 +80,7 @@ __all__ = [
     "EmotionalBeat",
     "CameraKeyframe",
     "CameraPlan",
+    "LayerAnalysis",
+    "ClassificationResult",
+    "HierarchyResult",
 ]

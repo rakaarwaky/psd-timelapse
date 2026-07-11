@@ -1,51 +1,60 @@
-"""
-Module: capabilities_timeline_processor.py
-"""
+"""Module: capabilities_timeline_processor.py"""
 import math
 import time
 from typing import Iterator, List, Optional
-from modules.shared.src.common.taxonomy_common_vo import Duration
-from .contract_animator_protocol import (
+
+from modules.shared.src.common.taxonomy_common_vo import (
+    BlendMode,
+    Duration,
+    FrameRate,
+    RevealStyle,
+    Vector2,
+)
+from modules.shared.src.common.contract_adapter_port import (
+    CompositorPort,
+    RendererPort,
+    TimePort,
+)
+from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
+    PathDirection,
+)
+from modules.shared.src.scripting.taxonomy_scripting_shared_vo import (
+    Timeline,
+    TimelineAction,
+)
+from modules.shared.src.common.taxonomy_base_vo import ToolType
+from modules.shared.src.animator.taxonomy_animator_state_protocol import (
+    AnimatorProtocol,
+)
+from modules.shared.src.animator.taxonomy_animator_domain import (
     ActionCategory,
     AnimationController,
     AnimationPlan,
     AnimatorConfig,
     AnimatorEntity,
-    AnimatorProtocol,
-    BlendMode,
     BrushCursorData,
     BrushPathType,
     CacheConcern,
-    CompositorPort,
-    FrameRate,
     LayerAnimState,
     LayerEntity,
     LayerRenderConfig,
     LayerTiming,
-    PathDirection,
     PolicyDiscreteActionSequencing,
     Pressure,
     RenderFrame,
-    RendererPort,
-    RevealStyle,
     SmartAction,
     StateConcern,
     TemporalEnforcerState,
     TemporalEvent,
     TemporalViolationType,
-    TimePort,
-    Timeline,
-    TimelineAction,
     TimelineAggregate,
     TimelineEntity,
-    ToolType,
     TransitionConcern,
-    Vector2,
     ViewportDimension,
     VisibilityState,
     WorldId,
-    to_dto,
 )
+from .capabilities_animator_utils import to_dto
 # ============================================================
 # SECTION: capabilities_timeline_calculator
 # ============================================================
@@ -601,14 +610,9 @@ def create_animator(
     """
     Factory: Create AnimationController (alias for Orchestrator) with wired strategies.
     """
-    from .capabilities_brush_generator import animate_brush
-    from .capabilities_drag_processor import animate_drag, generate_drag_path
     # Classless capability rule:
     # return canonical taxonomy entity for runtime animation state.
     _ = (
-        animate_drag,
-        animate_brush,
-        generate_drag_path,
         config,
         compositor_port,
         renderer_port,
