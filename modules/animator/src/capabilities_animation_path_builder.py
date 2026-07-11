@@ -1,4 +1,3 @@
-from modules.shared.src.animator.taxonomy_animator_entity import RevealMaskEntity
 """
 Module: capabilities_animation_path_builder.py
 """
