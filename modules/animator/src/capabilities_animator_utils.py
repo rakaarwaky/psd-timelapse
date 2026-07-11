@@ -1,8 +1,8 @@
-# PURPOSE: Animator shared implementation helpers (capability-layer utilities).
+# PURPOSE: Shared animator utility implementations (capability layer).
 
-# Concrete implementations consumed by the capabilities/infrastructure/agent
-# layers. This module imports ONLY from the taxonomy layer (allowed) and
-# contains no contract/trait definitions.
+# Stateless helpers (RNG, interpolation, Bézier math, DTO helpers) used across
+# the animator capabilities and the orchestrator. Imports ONLY from the taxonomy
+# layer (allowed import direction for capabilities).
 
 from modules.shared.src.common.taxonomy_common_vo import Vector2
 
@@ -12,7 +12,7 @@ def cubic_bezier_point(
 ) -> Vector2:
     """Pure cubic Bézier evaluation at parameter ``t`` (taxonomy-layer math).
 
-    Shared by capabilities (curve generation) and the infrastructure port
+    Shared by the curve-generation capability and the infrastructure port
     implementation. No I/O.
     """
     u = 1 - t

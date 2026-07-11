@@ -15,6 +15,9 @@ from modules.shared.src.animator.taxonomy_animator_vo import (
 from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
     ActionHint,
 )
+from modules.shared.src.animator.contract_position_resolver_protocol import (
+    PositionResolverProtocol,
+)
 
 import math
 
@@ -24,7 +27,7 @@ from modules.shared.src.animator.capabilities_animator_utils import AnimatorUtil
 # SECTION: capabilities_position_calculator
 # ============================================================
 
-class PositionResolver:
+class PositionResolver(PositionResolverProtocol):
     @staticmethod
     def calculate_start_end_positions(
         layer_bounds: Rect, brush_size: float
