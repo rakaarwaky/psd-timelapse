@@ -4,10 +4,10 @@ from abc import ABC, abstractmethod
 
 
 from ..common.taxonomy_common_vo import (
-    BooleanVO,
+    ToggleVO,
     FilePath,
     ImageBufferVO,
-    IntegerVO,
+    CountVO,
     LayerCollectionVO,
     ScalarVO,
     ShapeTupleVO,
@@ -31,7 +31,7 @@ class ImageLibraryPort(ABC):
         self, image: ImageBufferVO, width: ScalarVO, height: ScalarVO
     ) -> ImageBufferVO: ...
     @abstractmethod
-    def save(self, image: ImageBufferVO, path: FilePath) -> BooleanVO: ...
+    def save(self, image: ImageBufferVO, path: FilePath) -> ToggleVO: ...
 
 
 class ArrayMathPort(ABC):
@@ -41,7 +41,7 @@ class ArrayMathPort(ABC):
     def array(self, data: ArrayBufferVO, dtype: ScalarVO) -> ArrayBufferVO: ...
     @abstractmethod
     def concatenate(
-        self, arrays: LayerCollectionVO, axis: IntegerVO
+        self, arrays: LayerCollectionVO, axis: CountVO
     ) -> ArrayBufferVO: ...
     @abstractmethod
     def reshape(self, array: ArrayBufferVO, shape: ShapeTupleVO) -> ArrayBufferVO: ...
@@ -51,7 +51,7 @@ class ArrayMathPort(ABC):
 
 class ExrExportPort(ABC):
     @abstractmethod
-    def export_exr(self, image: ImageBufferVO, path: FilePath) -> BooleanVO: ...
+    def export_exr(self, image: ImageBufferVO, path: FilePath) -> ToggleVO: ...
 
 
 class GpuRendererPort(ABC):

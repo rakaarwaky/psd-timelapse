@@ -1,0 +1,1154 @@
+diff --git a/modules/shared/src/animator/__init__.py b/modules/shared/src/animator/__init__.py
+index 2291c02..dd26efc 100644
+--- a/modules/shared/src/animator/__init__.py
++++ b/modules/shared/src/animator/__init__.py
+@@ -5,86 +5,57 @@ Purpose:
+     Shared types for the animator feature (brush, drag, animation, camera entities/events).
+ """
+ 
+-from .taxonomy_animator_vo import (
+-    BrushSize,
+-    BrushPressure,
+-    BrushOpacity,
+-    DragSpeed,
+-    DragDistance,
+-    DragOffset,
+-)
+-from .taxonomy_animator_entity import (
+-    RevealMaskEntity,
+-    BrushEntity,
+-    DragEntity,
+-)
+-from .taxonomy_animator_event import (
+-    AnimationStartedEvent,
+-    BrushStrokeAnimatedEvent,
+-    DragAnimatedEvent,
+-    KeyframeInterpolatedEvent,
+-    AnimationCompletedEvent,
+-    AnimationFailedEvent,
+-)
+-from .taxonomy_animator_camera_vo import (
+-    WorldCoordinate,
+-    RotationAngle,
+-    ZoomLevel,
+-    ViewportDimensions,
+-    CameraConfig,
+-)
+-from .taxonomy_animator_camera_entity import (
+-    CameraSequence,
+-    CameraAction,
+-    CameraEntity,
+-)
+-from .taxonomy_animator_camera_event import (
+-    CameraMovedEvent,
+-    ZoomChangedEvent,
+-    ViewportUpdatedEvent,
+-    CameraPathComputedEvent,
+-    CameraFailedEvent,
+-)
+-from .taxonomy_animator_error import *
+-from .contract_animator_protocol import *
+-from .contract_animate_brush_port import *
+-from .contract_animate_drag_port import *
+-from .contract_generate_drag_path_port import *
+-from .contract_animator_state_protocol import *
++from .taxonomy_animator_vo import BrushSize, BrushPressure, BrushOpacity, DragSpeed, DragDistance, DragOffset
++from .taxonomy_animator_entity import RevealMaskEntity, BrushEntity, DragEntity
++from .taxonomy_animator_event import AnimationStartedEvent, BrushStrokeAnimatedEvent, DragAnimatedEvent, KeyframeInterpolatedEvent, AnimationCompletedEvent, AnimationFailedEvent
++from .taxonomy_animator_camera_vo import WorldCoordinate, RotationAngle, ZoomLevel, ViewportDimensions, CameraConfig
++from .taxonomy_animator_camera_entity import CameraSequence, CameraAction, CameraEntity
++from .taxonomy_animator_camera_event import CameraMovedEvent, ZoomChangedEvent, ViewportUpdatedEvent, CameraPathComputedEvent, CameraFailedEvent
++from .taxonomy_animator_error import AnimationErrorCategory, TimelineEmptyError, InvalidKeyframeError, AnimationLayerNotFoundError, BezierPathFailedError, BrushRevealFailedError
++from .contract_animator_protocol import Animator
++from .contract_animate_brush_port import AnimateBrushProtocol
++from .contract_animate_drag_port import AnimateDragProtocol
++from .contract_generate_drag_path_port import GenerateDragPathProtocol
++from .contract_animator_state_protocol import AnimatorProtocol
+ 
+ __all__ = [
+-    # Value Objects
+     "BrushSize",
+     "BrushPressure",
+     "BrushOpacity",
+     "DragSpeed",
+     "DragDistance",
+     "DragOffset",
+-    # Entities
+     "RevealMaskEntity",
+     "BrushEntity",
+     "DragEntity",
+-    # Events
+     "AnimationStartedEvent",
+     "BrushStrokeAnimatedEvent",
+     "DragAnimatedEvent",
+     "KeyframeInterpolatedEvent",
+     "AnimationCompletedEvent",
+     "AnimationFailedEvent",
+-    # Camera VOs
+     "WorldCoordinate",
+     "RotationAngle",
+     "ZoomLevel",
+     "ViewportDimensions",
+     "CameraConfig",
+-    # Camera Entities
+     "CameraSequence",
+     "CameraAction",
+     "CameraEntity",
+-    # Camera Events
+     "CameraMovedEvent",
+     "ZoomChangedEvent",
+     "ViewportUpdatedEvent",
+     "CameraPathComputedEvent",
+     "CameraFailedEvent",
++    "AnimationErrorCategory",
++    "TimelineEmptyError",
++    "InvalidKeyframeError",
++    "AnimationLayerNotFoundError",
++    "BezierPathFailedError",
++    "BrushRevealFailedError",
++    "Animator",
++    "AnimateBrushProtocol",
++    "AnimateDragProtocol",
++    "GenerateDragPathProtocol",
++    "AnimatorProtocol",
+ ]
+diff --git a/modules/shared/src/common/__init__.py b/modules/shared/src/common/__init__.py
+index 3ccb152..75f49e6 100644
+--- a/modules/shared/src/common/__init__.py
++++ b/modules/shared/src/common/__init__.py
+@@ -10,24 +10,10 @@ Scope:
+     belong in their respective shared/src/<feature>/ directories.
+ """
+ 
+-# Taxonomy - Base types (explicit imports per AES203)
+ from .taxonomy_base_vo import CameraKeyframe, CompositionOrder, ZLayer
+-from .taxonomy_common_vo import (
+-    BlendMode,
+-    ContentType,
+-    Duration,
+-    EasingType,
+-    FrameRate,
+-    LayerKind,
+-    PixelDimension,
+-    RevealStyle,
+-    Resolution,
+-    Vector2,
+-    WorldCoordinate,
+-)
++from .taxonomy_common_vo import BlendMode, ContentType, Duration, EasingType, FrameRate, LayerKind, PixelDimension, RevealStyle, Resolution, Vector2, WorldCoordinate
+ 
+ __all__ = [
+-    # Base taxonomy
+     "BlendMode",
+     "ContentType",
+     "ZLayer",
+diff --git a/modules/shared/src/common/contract_adapter_registry_port.py b/modules/shared/src/common/contract_adapter_registry_port.py
+index 8c6156f..25cc6e8 100644
+--- a/modules/shared/src/common/contract_adapter_registry_port.py
++++ b/modules/shared/src/common/contract_adapter_registry_port.py
+@@ -3,7 +3,6 @@
+ from dataclasses import dataclass
+ from typing import Optional
+ 
+-from .taxonomy_common_vo import FilePath
+ from .contract_adapter_port import (
+     PsdReaderPort,
+     VideoPort,
+@@ -12,13 +11,13 @@ from .contract_adapter_port import (
+     TimePort,
+     FileSystemPort,
+ )
+-from ..rendering.contract_rendering_adapter_ports import (
++from ..rendering.contract_rendering_adapter_port import (
+     ImageLibraryPort,
+     ArrayMathPort,
+     ExrExportPort,
+     GpuRendererPort,
+ )
+-from ..system.contract_system_adapter_ports import SystemMonitorPort
++from ..system.contract_system_adapter_port import SystemMonitorPort
+ 
+ 
+ @dataclass
+@@ -54,3 +53,19 @@ class ExternalAdapters:
+         # Optional validation for typically required services
+         # if not self.logger:
+         #     raise ValueError("ExternalAdapters: Missing logger implementation")
++
++
++__all__ = [
++    "ExternalAdapters",
++    "ArrayMathPort",
++    "ExrExportPort",
++    "FileSystemPort",
++    "GpuRendererPort",
++    "ImageLibraryPort",
++    "LoggerPort",
++    "NotificationPort",
++    "PsdReaderPort",
++    "SystemMonitorPort",
++    "TimePort",
++    "VideoPort",
++]
+diff --git a/modules/shared/src/compositor/__init__.py b/modules/shared/src/compositor/__init__.py
+index 3296a06..4887532 100644
+--- a/modules/shared/src/compositor/__init__.py
++++ b/modules/shared/src/compositor/__init__.py
+@@ -5,80 +5,39 @@ Purpose:
+     Shared types for the compositor feature (events, layer, UI, visual types, contracts).
+ """
+ 
+-from .taxonomy_compositor_event import (
+-    CompositingStartedEvent,
+-    FrameCompositedEvent,
+-    BlendModeAppliedEvent,
+-    CursorOverlayAddedEvent,
+-    CompositingCompletedEvent,
+-    CompositingFailedEvent,
+-)
+-from .taxonomy_compositor_layer_vo import (
+-    LayerName,
+-    LayerCount,
+-    LayerPosition,
+-    LayerOpacity,
+-    LayerVisibility,
+-    LayerConfig,
+-)
++from .taxonomy_compositor_event import CompositingStartedEvent, FrameCompositedEvent, BlendModeAppliedEvent, CursorOverlayAddedEvent, CompositingCompletedEvent, CompositingFailedEvent
++from .taxonomy_compositor_layer_vo import LayerName, LayerCount, LayerPosition, LayerOpacity, LayerVisibility, LayerConfig
+ from .taxonomy_compositor_layer_entity import VisualHierarchy, VisualLayer
+-from .taxonomy_compositor_ui_vo import (
+-    CursorStyle,
+-    CursorTrailPoint,
+-    OverlayType,
+-    OverlayAnchor,
+-    ColorTuple,
+-    OverlayContent,
+-    CursorConfig,
+-    TrailConfig,
+-    OverlayConfig,
+-)
+-from .taxonomy_compositor_ui_entity import (
+-    CursorEntity,
+-    UIOverlayEntity,
+-    OverlayStack,
+-)
+-from .taxonomy_compositor_visual_vo import (
+-    BlendMode,
+-    BorderValue,
+-    ImageData,
+-    RenderPass,
+-    ResolutionManager,
+-    MotionBlur,
+-    StaticOverlay,
+-    UITheme,
+-    VisibilityStateValue,
+-    ZOrder,
+-)
+-from .contract_compositor_protocol import *
+-from .contract_compositor_adapter_ports import *
+-from .contract_ui_overlay_port import *
+-from .contract_reveal_mask_port import *
+-from .contract_draw_cursor_ui_port import *
+-from .contract_draw_cursor_icon_port import *
+-from .contract_brush_cursor_pos_port import *
+-from .contract_image_processor_port import *
+-from .contract_image_processing_adapter_port import *
++from .taxonomy_compositor_ui_vo import CursorStyle, CursorTrailPoint, OverlayType, OverlayAnchor, ColorTuple, OverlayContent, CursorConfig, TrailConfig, OverlayConfig
++from .taxonomy_compositor_ui_entity import CursorEntity, UIOverlayEntity, OverlayStack
++from .taxonomy_compositor_visual_vo import BlendMode, BorderValue, ImageData, RenderPass, ResolutionManager, MotionBlur, StaticOverlay, UITheme, VisibilityStateValue, ZOrder
++from .contract_compositor_protocol import Compositor, CompositorAgent
++from .contract_compositor_adapter_port import CompositorAdapterPort, CompositorPort, CursorOverlayPort, ImageProcessingPort, LayerCompositorPort, UIRendererPort
++from .contract_ui_overlay_port import UIOverlayProtocol
++from .contract_reveal_mask_port import RevealMaskFn
++from .contract_draw_cursor_ui_port import DrawCursorUIFn
++from .contract_draw_cursor_icon_port import DrawCursorIconFn
++from .contract_brush_cursor_pos_port import BrushCursorPosFn
++from .contract_image_processor_port import ImageProcessorProtocol
++from .contract_image_processing_adapter_port import ImageProcessingAdapterProtocol
++from .contract_mask_generator_port import MaskGeneratorProtocol
++from .contract_path_generator_port import PathGeneratorProtocol
+ 
+ __all__ = [
+-    # Events
+     "CompositingStartedEvent",
+     "FrameCompositedEvent",
+     "BlendModeAppliedEvent",
+     "CursorOverlayAddedEvent",
+     "CompositingCompletedEvent",
+     "CompositingFailedEvent",
+-    # Layer VOs
+     "LayerName",
+     "LayerCount",
+     "LayerPosition",
+     "LayerOpacity",
+     "LayerVisibility",
+     "LayerConfig",
+-    # Layer Entities
+     "VisualHierarchy",
+     "VisualLayer",
+-    # UI VOs
+     "CursorStyle",
+     "CursorTrailPoint",
+     "OverlayType",
+@@ -88,11 +47,9 @@ __all__ = [
+     "CursorConfig",
+     "TrailConfig",
+     "OverlayConfig",
+-    # UI Entities
+     "CursorEntity",
+     "UIOverlayEntity",
+     "OverlayStack",
+-    # Visual VOs
+     "BlendMode",
+     "BorderValue",
+     "ImageData",
+@@ -103,4 +60,21 @@ __all__ = [
+     "UITheme",
+     "VisibilityStateValue",
+     "ZOrder",
++    "Compositor",
++    "CompositorAgent",
++    "CompositorAdapterPort",
++    "CompositorPort",
++    "CursorOverlayPort",
++    "ImageProcessingPort",
++    "LayerCompositorPort",
++    "UIRendererPort",
++    "UIOverlayProtocol",
++    "RevealMaskFn",
++    "DrawCursorUIFn",
++    "DrawCursorIconFn",
++    "BrushCursorPosFn",
++    "ImageProcessorProtocol",
++    "ImageProcessingAdapterProtocol",
++    "MaskGeneratorProtocol",
++    "PathGeneratorProtocol",
+ ]
+diff --git a/modules/shared/src/compositor/contract_compositor_adapter_port.py b/modules/shared/src/compositor/contract_compositor_adapter_port.py
+new file mode 100644
+index 0000000..e7ebf07
+--- /dev/null
++++ b/modules/shared/src/compositor/contract_compositor_adapter_port.py
+@@ -0,0 +1,36 @@
++# PURPOSE: Compositor-specific infrastructure adapter ports
++
++from abc import ABC, abstractmethod
++
++from ..common.contract_adapter_port import (
++    CompositorPort,
++    CursorOverlayPort,
++    ImageProcessingPort,
++    LayerCompositorPort,
++    UIRendererPort,
++)
++
++
++class CompositorAdapterPort(ABC):
++    """Marker base class for compositor infrastructure adapters.
++
++    All compositor-side adapter ports are defined once in
++    ``common/contract_adapter_port.py`` and re-exported here to give
++    consumers a stable, feature-scoped import path. Implementations
++    should inherit from the specific port class they satisfy.
++    """
++
++    @abstractmethod
++    def adapter_layer(self) -> str:
++        """Return the adapter layer identifier (always 'compositor')."""
++        ...
++
++
++__all__ = [
++    "CompositorAdapterPort",
++    "CompositorPort",
++    "CursorOverlayPort",
++    "ImageProcessingPort",
++    "LayerCompositorPort",
++    "UIRendererPort",
++]
+diff --git a/modules/shared/src/compositor/contract_compositor_adapter_ports.py b/modules/shared/src/compositor/contract_compositor_adapter_ports.py
+deleted file mode 100644
+index 7e82b0f..0000000
+--- a/modules/shared/src/compositor/contract_compositor_adapter_ports.py
++++ /dev/null
+@@ -1,52 +0,0 @@
+-from abc import ABC, abstractmethod
+-# PURPOSE: Compositor-specific infrastructure adapter ports
+-
+-
+-
+-from ..common.taxonomy_common_vo import (
+-    BlendMode,
+-    ImageBufferVO,
+-    LayerCollectionVO,
+-    OverlayBufferVO,
+-    Resolution,
+-    ScalarVO,
+-    Vector2,
+-)
+-from ..common.taxonomy_base_vo import ToolType
+-
+-
+-class LayerCompositorPort(ABC):
+-    @abstractmethod
+-    def composite_layer(
+-        self,
+-        base: ImageBufferVO,
+-        layer: ImageBufferVO,
+-        blend_mode: BlendMode,
+-        opacity: ScalarVO,
+-    ) -> ImageBufferVO: ...
+-
+-
+-class CursorOverlayPort(ABC):
+-    @abstractmethod
+-    def render_cursor_overlay(
+-        self, image: ImageBufferVO, cursor_pos: Vector2, tool: ToolType
+-    ) -> ImageBufferVO: ...
+-
+-
+-class UIRendererPort(ABC):
+-    @abstractmethod
+-    def render_cursor(
+-        self, image: ImageBufferVO, pos: Vector2, tool: ToolType
+-    ) -> ImageBufferVO: ...
+-    @abstractmethod
+-    def render_overlay(self, image: ImageBufferVO, overlay: OverlayBufferVO) -> ImageBufferVO: ...
+-
+-
+-class CompositorPort(ABC):
+-    @abstractmethod
+-    def composite(self, layers: LayerCollectionVO, size: Resolution) -> ImageBufferVO: ...
+-
+-
+-class ImageProcessingPort(ABC):
+-    @abstractmethod
+-    def process(self, image: ImageBufferVO) -> ImageBufferVO: ...
+diff --git a/modules/shared/src/compositor/contract_mask_generator_port.py b/modules/shared/src/compositor/contract_mask_generator_port.py
+index 10d32e0..db06b83 100644
+--- a/modules/shared/src/compositor/contract_mask_generator_port.py
++++ b/modules/shared/src/compositor/contract_mask_generator_port.py
+@@ -9,7 +9,7 @@ class MaskGeneratorProtocol(ABC):
+     """Outbound port for mask generation operations."""
+ 
+     @abstractmethod
+-    def __call__(  # noqa: PLR0913
++    def __call__(
+         self,
+         layer_size: tuple[int, int],
+         path: list[tuple[float, float]],
+diff --git a/modules/shared/src/mcp/__init__.py b/modules/shared/src/mcp/__init__.py
+index 5e79ce2..6f9e421 100644
+--- a/modules/shared/src/mcp/__init__.py
++++ b/modules/shared/src/mcp/__init__.py
+@@ -5,24 +5,6 @@ Purpose:
+     Shared types for the MCP feature (surface API types, protocols).
+ """
+ 
+-from .taxonomy_mcp_surface_vo import (
+-    ApiErrorCode,
+-    SortOrder,
+-    PaginationParams,
+-    PaginatedResponse,
+-    JobCreateRequest,
+-    JobResponse,
+-    WebSocketEventType,
+-    WebSocketMessage,
+-)
++from .taxonomy_mcp_surface_vo import ApiErrorCode, SortOrder, PaginationParams, PaginatedResponse, JobCreateRequest, JobResponse, WebSocketEventType, WebSocketMessage
+ 
+-__all__ = [
+-    "ApiErrorCode",
+-    "SortOrder",
+-    "PaginationParams",
+-    "PaginatedResponse",
+-    "JobCreateRequest",
+-    "JobResponse",
+-    "WebSocketEventType",
+-    "WebSocketMessage",
+-]
++__all__ = ["ApiErrorCode", "SortOrder", "PaginationParams", "PaginatedResponse", "JobCreateRequest", "JobResponse", "WebSocketEventType", "WebSocketMessage"]
+diff --git a/modules/shared/src/mcp/contract_mcp_protocol.py b/modules/shared/src/mcp/contract_mcp_protocol.py
+index 0ba8843..7503e75 100644
+--- a/modules/shared/src/mcp/contract_mcp_protocol.py
++++ b/modules/shared/src/mcp/contract_mcp_protocol.py
+@@ -1,10 +1,6 @@
+-from __future__ import annotations
+-
+-from abc import ABC, abstractmethod
+-
+ # PURPOSE: Shared MCP contracts for tool, resource, and prompt surfaces
+ 
+-
++from abc import ABC
+ 
+ from modules.shared.src.mcp.taxonomy_mcp_vo import (
+     MCPPromptContextVO,
+diff --git a/modules/shared/src/rendering/__init__.py b/modules/shared/src/rendering/__init__.py
+index 44852a2..f1e4145 100644
+--- a/modules/shared/src/rendering/__init__.py
++++ b/modules/shared/src/rendering/__init__.py
+@@ -5,43 +5,48 @@ Purpose:
+     Shared types for the rendering feature (events, errors, config, protocols).
+ """
+ 
+-from .taxonomy_rendering_event import (
+-    EncodingStartedEvent,
+-    EncodingProgressEvent,
+-    EncodingCompletedEvent,
+-    EncodingFailedEvent,
+-)
+-from .taxonomy_rendering_error import (
+-    RenderErrorCategory,
+-    EncodingFailedError,
+-    FFmpegNotFoundError,
+-    InvalidCodecError,
+-    OutputWriteFailedError,
+-    ResourceExhaustedError,
+-)
+-from .taxonomy_rendering_config_vo import (
+-    VideoOutputConfig,
+-)
+-from .taxonomy_rendering_constant import *
+-from .contract_rendering_protocol import *
+-from .contract_renderer_port import *
+-from .contract_media_adapter_port import *
+-from .contract_rendering_adapter_ports import *
+-from .contract_deterministic_bound_protocol import *
++from .taxonomy_rendering_event import EncodingStartedEvent, EncodingProgressEvent, EncodingCompletedEvent, EncodingFailedEvent
++from .taxonomy_rendering_error import RenderErrorCategory, EncodingFailedError, FFmpegNotFoundError, InvalidCodecError, OutputWriteFailedError, ResourceExhaustedError
++from .taxonomy_rendering_config_vo import VideoOutputConfig
++from .taxonomy_rendering_constant import VIDEO_CODEC_H264, VIDEO_CODEC_H265, VIDEO_CODEC_VP9, VIDEO_CODEC_AV1, PIXEL_FORMAT_YUV420P, PIXEL_FORMAT_YUV422P, PIXEL_FORMAT_YUV444P, PIXEL_FORMAT_RGB24, PIXEL_FORMAT_RGBA, QUALITY_PRESET_LOSSLESS, QUALITY_PRESET_HIGH, QUALITY_PRESET_MEDIUM, QUALITY_PRESET_LOW
++from .contract_rendering_protocol import RendererProtocol
++from .contract_renderer_port import RendererPort
++from .contract_media_adapter_port import MediaAdapterProtocol
++from .contract_rendering_adapter_port import ArrayMathPort, ExrExportPort, GpuRendererPort, ImageLibraryPort, RenderingAdapterPort
++from .contract_deterministic_bound_protocol import DeterministicBoundGuard
+ 
+ __all__ = [
+-    # Events
+     "EncodingStartedEvent",
+     "EncodingProgressEvent",
+     "EncodingCompletedEvent",
+     "EncodingFailedEvent",
+-    # Errors
+     "RenderErrorCategory",
+     "EncodingFailedError",
+     "FFmpegNotFoundError",
+     "InvalidCodecError",
+     "OutputWriteFailedError",
+     "ResourceExhaustedError",
+-    # Config VOs
+     "VideoOutputConfig",
++    "VIDEO_CODEC_H264",
++    "VIDEO_CODEC_H265",
++    "VIDEO_CODEC_VP9",
++    "VIDEO_CODEC_AV1",
++    "PIXEL_FORMAT_YUV420P",
++    "PIXEL_FORMAT_YUV422P",
++    "PIXEL_FORMAT_YUV444P",
++    "PIXEL_FORMAT_RGB24",
++    "PIXEL_FORMAT_RGBA",
++    "QUALITY_PRESET_LOSSLESS",
++    "QUALITY_PRESET_HIGH",
++    "QUALITY_PRESET_MEDIUM",
++    "QUALITY_PRESET_LOW",
++    "RendererProtocol",
++    "RendererPort",
++    "MediaAdapterProtocol",
++    "ArrayMathPort",
++    "ExrExportPort",
++    "GpuRendererPort",
++    "ImageLibraryPort",
++    "RenderingAdapterPort",
++    "DeterministicBoundGuard",
+ ]
+diff --git a/modules/shared/src/rendering/contract_deterministic_bound_protocol.py b/modules/shared/src/rendering/contract_deterministic_bound_protocol.py
+index 3851dea..747861d 100644
+--- a/modules/shared/src/rendering/contract_deterministic_bound_protocol.py
++++ b/modules/shared/src/rendering/contract_deterministic_bound_protocol.py
+@@ -1,17 +1,13 @@
+-from __future__ import annotations
+-
+-from abc import ABC, abstractmethod
+-
+ # PURPOSE: Protocol for deterministic bound constraints
+ 
++from abc import ABC, abstractmethod
+ 
+-
+-from ..common.taxonomy_common_vo import RenderLoopConfig
++from ..common.taxonomy_common_vo import RenderLoopConfig, ScalarVO
+ 
+ 
+ class DeterministicBoundGuard(ABC):
+     @abstractmethod
+-    def check(self, config: RenderLoopConfig) -> ToggleVO: ...
++    def check(self, config: RenderLoopConfig) -> ScalarVO: ...
+ 
+     @abstractmethod
+     def enforce(self, config: RenderLoopConfig) -> None: ...
+diff --git a/modules/shared/src/rendering/contract_rendering_adapter_port.py b/modules/shared/src/rendering/contract_rendering_adapter_port.py
+new file mode 100644
+index 0000000..1f10e48
+--- /dev/null
++++ b/modules/shared/src/rendering/contract_rendering_adapter_port.py
+@@ -0,0 +1,34 @@
++# PURPOSE: Rendering-specific infrastructure adapter ports
++
++from abc import ABC, abstractmethod
++
++from ..common.contract_adapter_port import (
++    ArrayMathPort,
++    ExrExportPort,
++    GpuRendererPort,
++    ImageLibraryPort,
++)
++
++
++class RenderingAdapterPort(ABC):
++    """Marker base class for rendering infrastructure adapters.
++
++    All rendering-side adapter ports are defined once in
++    ``common/contract_adapter_port.py`` and re-exported here to give
++    consumers a stable, feature-scoped import path. Implementations
++    should inherit from the specific port class they satisfy.
++    """
++
++    @abstractmethod
++    def adapter_layer(self) -> str:
++        """Return the adapter layer identifier (always 'rendering')."""
++        ...
++
++
++__all__ = [
++    "ArrayMathPort",
++    "ExrExportPort",
++    "GpuRendererPort",
++    "ImageLibraryPort",
++    "RenderingAdapterPort",
++]
+diff --git a/modules/shared/src/rendering/contract_rendering_adapter_ports.py b/modules/shared/src/rendering/contract_rendering_adapter_ports.py
+deleted file mode 100644
+index 2abc1f4..0000000
+--- a/modules/shared/src/rendering/contract_rendering_adapter_ports.py
++++ /dev/null
+@@ -1,63 +0,0 @@
+-from abc import ABC, abstractmethod
+-# PURPOSE: Rendering-specific infrastructure adapter ports
+-
+-
+-
+-from ..common.taxonomy_common_vo import (
+-    ToggleVO,
+-    FilePath,
+-    ImageBufferVO,
+-    CountVO,
+-    LayerCollectionVO,
+-    ScalarVO,
+-    ShapeTupleVO,
+-    ArrayBufferVO,
+-)
+-
+-
+-class ImageLibraryPort(ABC):
+-    @abstractmethod
+-    def create_image(
+-        self, width: ScalarVO, height: ScalarVO, mode: str
+-    ) -> ImageBufferVO: ...
+-    @abstractmethod
+-    def open_image(self, path: FilePath) -> ImageBufferVO: ...
+-    @abstractmethod
+-    def composite(
+-        self, base: ImageBufferVO, overlay: ImageBufferVO, x: ScalarVO, y: ScalarVO
+-    ) -> ImageBufferVO: ...
+-    @abstractmethod
+-    def resize(
+-        self, image: ImageBufferVO, width: ScalarVO, height: ScalarVO
+-    ) -> ImageBufferVO: ...
+-    @abstractmethod
+-    def save(self, image: ImageBufferVO, path: FilePath) -> ToggleVO: ...
+-
+-
+-class ArrayMathPort(ABC):
+-    @abstractmethod
+-    def zeros(self, shape: ShapeTupleVO, dtype: ScalarVO) -> ArrayBufferVO: ...
+-    @abstractmethod
+-    def array(self, data: ArrayBufferVO, dtype: ScalarVO) -> ArrayBufferVO: ...
+-    @abstractmethod
+-    def concatenate(
+-        self, arrays: LayerCollectionVO, axis: CountVO
+-    ) -> ArrayBufferVO: ...
+-    @abstractmethod
+-    def reshape(self, array: ArrayBufferVO, shape: ShapeTupleVO) -> ArrayBufferVO: ...
+-    @abstractmethod
+-    def asarray(self, array: ArrayBufferVO, dtype: ScalarVO) -> ArrayBufferVO: ...
+-
+-
+-class ExrExportPort(ABC):
+-    @abstractmethod
+-    def export_exr(self, image: ImageBufferVO, path: FilePath) -> ToggleVO: ...
+-
+-
+-class GpuRendererPort(ABC):
+-    @abstractmethod
+-    def to_gpu(self, array: ArrayBufferVO) -> ArrayBufferVO: ...
+-    @abstractmethod
+-    def to_cpu(self, array: ArrayBufferVO) -> ArrayBufferVO: ...
+-    @abstractmethod
+-    def composite_gpu(self, layers: LayerCollectionVO) -> ImageBufferVO: ...
+diff --git a/modules/shared/src/rendering/taxonomy_rendering_config_vo.py b/modules/shared/src/rendering/taxonomy_rendering_config_vo.py
+index 838780c..ff8dc50 100644
+--- a/modules/shared/src/rendering/taxonomy_rendering_config_vo.py
++++ b/modules/shared/src/rendering/taxonomy_rendering_config_vo.py
+@@ -4,7 +4,6 @@ from dataclasses import dataclass
+ 
+ from .taxonomy_rendering_constant import (
+     VIDEO_CODEC_H264,
+-    VIDEO_CODEC_H265,
+     PIXEL_FORMAT_YUV420P,
+     QUALITY_PRESET_HIGH,
+ )
+diff --git a/modules/shared/src/scripting/__init__.py b/modules/shared/src/scripting/__init__.py
+index 30a1d87..585cbde 100644
+--- a/modules/shared/src/scripting/__init__.py
++++ b/modules/shared/src/scripting/__init__.py
+@@ -5,79 +5,16 @@ Purpose:
+     Shared types for the scripting feature (narrative, temperament, events, document, assets).
+ """
+ 
+-from .taxonomy_scripting_vo import (
+-    NarrativePerspective,
+-    SimulationMode,
+-    NarrativeDecision,
+-    PlanningContext,
+-    SequencePlan,
+-    TimelineValue,
+-    TransitionValue,
+-    RenderSegmentValue,
+-    HistoryEntry,
+-    DesignNarrative,
+-)
+-from .taxonomy_scripting_temperament_vo import (
+-    TemperamentStyle,
+-    SpeedProfile,
+-    HesitationProfile,
+-    VariationMode,
+-    VariationProfile,
+-    AlgorithmicTemperament,
+-)
+-from .taxonomy_scripting_event import (
+-    PSDParsedEvent,
+-    LayerAnalyzedEvent,
+-    TimelineGeneratedEvent,
+-    ScriptingFailedEvent,
+-)
+-from .taxonomy_scripting_decision_event import (
+-    LayerClassifiedEvent,
+-    NarrativePlannedEvent,
+-    TimelineOrderedEvent,
+-    DecisionOverriddenEvent,
+-)
+-from .taxonomy_scripting_temperament_event import (
+-    TemperamentAppliedEvent,
+-    HesitationOccurredEvent,
+-    VariationAddedEvent,
+-    SpeedChangedEvent,
+-)
+-from .taxonomy_scripting_document_vo import (
+-    BaseValueObject,
+-    ByteSize,
+-    Color,
+-    ColorMode,
+-    DocumentConfig,
+-    FilePath,
+-    IdentityMetadata,
+-    LayerId,
+-    Opacity,
+-    PersistentIdentity,
+-    Timestamp,
+-    Uuid,
+-    WorldId,
+-)
++from .taxonomy_scripting_vo import NarrativePerspective, SimulationMode, NarrativeDecision, PlanningContext, SequencePlan, TimelineValue, TransitionValue, RenderSegmentValue, HistoryEntry, DesignNarrative
++from .taxonomy_scripting_temperament_vo import TemperamentStyle, SpeedProfile, HesitationProfile, VariationMode, VariationProfile, AlgorithmicTemperament
++from .taxonomy_scripting_event import PSDParsedEvent, LayerAnalyzedEvent, TimelineGeneratedEvent, ScriptingFailedEvent
++from .taxonomy_scripting_decision_event import LayerClassifiedEvent, NarrativePlannedEvent, TimelineOrderedEvent, DecisionOverriddenEvent
++from .taxonomy_scripting_temperament_event import TemperamentAppliedEvent, HesitationOccurredEvent, VariationAddedEvent, SpeedChangedEvent
++from .taxonomy_scripting_document_vo import BaseValueObject, ByteSize, Color, ColorMode, DocumentConfig, FilePath, IdentityMetadata, LayerId, Opacity, PersistentIdentity, Timestamp, Uuid, WorldId
+ from .taxonomy_scripting_document_entity import DocumentEntity
+-from .taxonomy_scripting_document_error import (
+-    PSDParseErrorCategory,
+-    PSDFileNotFoundError,
+-    PSDFileTooLargeError,
+-    UnsupportedFormatError,
+-    PSDParseFailedError,
+-    LayerExtractionFailedError,
+-    PSDParseTimeoutError,
+-)
+-from .taxonomy_scripting_asset_vo import (
+-    AssetValidationResult,
+-    AssetMetadata,
+-    AssetContext,
+-)
+-from .taxonomy_scripting_config_vo import (
+-    LayerFilterMode,
+-    PSDParseConfig,
+-    RenderConfig,
+-)
++from .taxonomy_scripting_document_error import PSDParseErrorCategory, PSDFileNotFoundError, PSDFileTooLargeError, UnsupportedFormatError, PSDParseFailedError, LayerExtractionFailedError, PSDParseTimeoutError
++from .taxonomy_scripting_asset_vo import AssetValidationResult, AssetMetadata, AssetContext
++from .taxonomy_scripting_config_vo import LayerFilterMode, PSDParseConfig, RenderConfig
+ from .contract_layer_classifier_protocol import LayerClassifierProtocol
+ from .contract_scripting_protocol import ScriptingAgent
+ from .contract_scripting_aggregate import ScriptingAggregate
+@@ -85,24 +22,10 @@ from .contract_layer_analyzer_protocol import LayerAnalyzerProtocol
+ from .contract_narrative_resolver_protocol import NarrativeResolverProtocol
+ from .contract_timeline_builder_protocol import TimelineBuilderProtocol
+ from .contract_agent_asset_manager_protocol import AssetManager
+-from .taxonomy_scripting_shared_vo import (
+-    Bounds,
+-    Layer,
+-    Document,
+-    TimelineAction,
+-    Timeline,
+-)
+-from .taxonomy_scripting_analysis_vo import (
+-    ComplexityMetrics,
+-    ComplexityScore,
+-    ClassifiedLayer,
+-    EmotionalBeat,
+-    CameraKeyframe,
+-    CameraPlan,
+-)
++from .taxonomy_scripting_shared_vo import Bounds, Layer, Document, TimelineAction, Timeline
++from .taxonomy_scripting_analysis_vo import ComplexityMetrics, ComplexityScore, ClassifiedLayer, EmotionalBeat, CameraKeyframe, CameraPlan
+ 
+ __all__ = [
+-    # Narrative VOs
+     "NarrativePerspective",
+     "SimulationMode",
+     "NarrativeDecision",
+@@ -113,14 +36,12 @@ __all__ = [
+     "RenderSegmentValue",
+     "HistoryEntry",
+     "DesignNarrative",
+-    # Temperament VOs
+     "TemperamentStyle",
+     "SpeedProfile",
+     "HesitationProfile",
+     "VariationMode",
+     "VariationProfile",
+     "AlgorithmicTemperament",
+-    # Events
+     "PSDParsedEvent",
+     "LayerAnalyzedEvent",
+     "TimelineGeneratedEvent",
+@@ -133,7 +54,6 @@ __all__ = [
+     "HesitationOccurredEvent",
+     "VariationAddedEvent",
+     "SpeedChangedEvent",
+-    # Document VOs
+     "BaseValueObject",
+     "ByteSize",
+     "Color",
+@@ -147,9 +67,7 @@ __all__ = [
+     "Timestamp",
+     "Uuid",
+     "WorldId",
+-    # Document Entity
+     "DocumentEntity",
+-    # Document Errors
+     "PSDParseErrorCategory",
+     "PSDFileNotFoundError",
+     "PSDFileTooLargeError",
+@@ -157,15 +75,12 @@ __all__ = [
+     "PSDParseFailedError",
+     "LayerExtractionFailedError",
+     "PSDParseTimeoutError",
+-    # Asset VOs
+     "AssetValidationResult",
+     "AssetMetadata",
+     "AssetContext",
+-    # Config VOs
+     "LayerFilterMode",
+     "PSDParseConfig",
+     "RenderConfig",
+-    # Protocols
+     "LayerClassifierProtocol",
+     "ScriptingAgent",
+     "ScriptingAggregate",
+@@ -173,13 +88,11 @@ __all__ = [
+     "NarrativeResolverProtocol",
+     "TimelineBuilderProtocol",
+     "AssetManager",
+-    # Shared VOs
+     "Bounds",
+     "Layer",
+     "Document",
+     "TimelineAction",
+     "Timeline",
+-    # Analysis VOs
+     "ComplexityMetrics",
+     "ComplexityScore",
+     "ClassifiedLayer",
+diff --git a/modules/shared/src/scripting/contract_layer_classifier_protocol.py b/modules/shared/src/scripting/contract_layer_classifier_protocol.py
+index 75ed7dd..0601358 100644
+--- a/modules/shared/src/scripting/contract_layer_classifier_protocol.py
++++ b/modules/shared/src/scripting/contract_layer_classifier_protocol.py
+@@ -1,12 +1,9 @@
+-from abc import ABC, abstractmethod
+-
+-from ..common.taxonomy_common_vo import VisualLayer, ScalarVO, LayerCollectionVO
+ # PURPOSE: Protocol for classifying PSD layers
+ 
++from abc import ABC, abstractmethod
+ 
+-
++from ..common.taxonomy_common_vo import LayerCollectionVO
+ from .taxonomy_scripting_document_entity import DocumentEntity
+-from .taxonomy_scripting_analysis_vo import ClassifiedLayer
+ 
+ 
+ class LayerClassifierProtocol(ABC):
+diff --git a/modules/shared/src/scripting/contract_narrative_resolver_protocol.py b/modules/shared/src/scripting/contract_narrative_resolver_protocol.py
+index b7241f3..c7fff73 100644
+--- a/modules/shared/src/scripting/contract_narrative_resolver_protocol.py
++++ b/modules/shared/src/scripting/contract_narrative_resolver_protocol.py
+@@ -1,11 +1,8 @@
+-from abc import ABC, abstractmethod
+-
+-from ..common.taxonomy_common_vo import VisualLayer, LayerCollectionVO
+ # PURPOSE: Protocol for resolving narrative from classified layers
+ 
++from abc import ABC, abstractmethod
+ 
+-
+-from .taxonomy_scripting_analysis_vo import ClassifiedLayer
++from ..common.taxonomy_common_vo import LayerCollectionVO
+ from .taxonomy_scripting_vo import DesignNarrative
+ 
+ 
+diff --git a/modules/shared/src/scripting/contract_scripting_protocol.py b/modules/shared/src/scripting/contract_scripting_protocol.py
+index c72a19f..167a691 100644
+--- a/modules/shared/src/scripting/contract_scripting_protocol.py
++++ b/modules/shared/src/scripting/contract_scripting_protocol.py
+@@ -2,7 +2,7 @@
+ 
+ from abc import ABC, abstractmethod
+ 
+-from ..common.taxonomy_common_vo import VisualLayer, ScalarVO
++from ..common.taxonomy_common_vo import LayerCollectionVO
+ 
+ 
+ class ScriptingAgent(ABC):
+diff --git a/modules/shared/src/scripting/taxonomy_scripting_error.py b/modules/shared/src/scripting/taxonomy_scripting_error.py
+index 9839c8b..f179bee 100644
+--- a/modules/shared/src/scripting/taxonomy_scripting_error.py
++++ b/modules/shared/src/scripting/taxonomy_scripting_error.py
+@@ -2,7 +2,6 @@
+ Shared scripting domain errors.
+ """
+ 
+-from dataclasses import dataclass
+ from typing import Dict
+ 
+ from modules.shared.src.common.taxonomy_base_event import ErrorMessage
+diff --git a/modules/shared/src/system/__init__.py b/modules/shared/src/system/__init__.py
+index d3346a6..47d87cd 100644
+--- a/modules/shared/src/system/__init__.py
++++ b/modules/shared/src/system/__init__.py
+@@ -5,52 +5,41 @@ Purpose:
+     Shared types for the system feature (events, config, job management, protocols).
+ """
+ 
+-from .taxonomy_system_event import (
+-    PhaseChangedEvent,
+-    FrameCompletedEvent,
+-    ProgressUpdatedEvent,
+-    ETAUpdatedEvent,
+-)
+-from .taxonomy_system_config_vo import (
+-    SystemConfig,
+-    PipelineStage,
+-    JobStatus,
+-    JobMetadata,
+-    PipelineMetrics,
+-    JobManifest,
+-)
+-from .taxonomy_system_constant import *
+-from .taxonomy_system_jobs_error import (
+-    JobErrorCategory,
+-    JobNotFoundError,
+-    JobCancelledError,
+-    InvalidJobStateError,
+-    DuplicateJobError,
+-    JobQueueFullError,
+-)
+-from .contract_system_protocol import *
+-from .contract_system_adapter_ports import *
+-from .contract_io_adapter_port import *
+-from .contract_telemetry_adapter_port import *
++from .taxonomy_system_event import PhaseChangedEvent, FrameCompletedEvent, ProgressUpdatedEvent, ETAUpdatedEvent
++from .taxonomy_system_config_vo import SystemConfig, PipelineStage, JobPriority, JobStatus, JobMetadata, PipelineMetrics, JobManifest
++from .taxonomy_system_constant import JOB_PRIORITY_LOW, JOB_PRIORITY_NORMAL, JOB_PRIORITY_HIGH, JOB_PRIORITY_CRITICAL
++from .taxonomy_system_jobs_error import JobErrorCategory, JobNotFoundError, JobCancelledError, InvalidJobStateError, DuplicateJobError, JobQueueFullError
++from .contract_system_protocol import SystemGovernor
++from .contract_system_adapter_port import CachePort, SystemAdapterPort, SystemMonitorPort
++from .contract_io_adapter_port import IOAdapterProtocol
++from .contract_telemetry_adapter_port import TelemetryAdapterProtocol
+ 
+ __all__ = [
+-    # Events
+     "PhaseChangedEvent",
+     "FrameCompletedEvent",
+     "ProgressUpdatedEvent",
+     "ETAUpdatedEvent",
+-    # Config VOs
+     "SystemConfig",
+     "PipelineStage",
++    "JobPriority",
+     "JobStatus",
+     "JobMetadata",
+     "PipelineMetrics",
+     "JobManifest",
+-    # Jobs Errors
++    "JOB_PRIORITY_LOW",
++    "JOB_PRIORITY_NORMAL",
++    "JOB_PRIORITY_HIGH",
++    "JOB_PRIORITY_CRITICAL",
+     "JobErrorCategory",
+     "JobNotFoundError",
+     "JobCancelledError",
+     "InvalidJobStateError",
+     "DuplicateJobError",
+     "JobQueueFullError",
++    "SystemGovernor",
++    "CachePort",
++    "SystemAdapterPort",
++    "SystemMonitorPort",
++    "IOAdapterProtocol",
++    "TelemetryAdapterProtocol",
+ ]
+diff --git a/modules/shared/src/system/contract_system_adapter_port.py b/modules/shared/src/system/contract_system_adapter_port.py
+new file mode 100644
+index 0000000..46555cf
+--- /dev/null
++++ b/modules/shared/src/system/contract_system_adapter_port.py
+@@ -0,0 +1,30 @@
++# PURPOSE: System-specific infrastructure adapter ports
++
++from abc import ABC, abstractmethod
++
++from ..common.contract_adapter_port import (
++    CachePort,
++    SystemMonitorPort,
++)
++
++
++class SystemAdapterPort(ABC):
++    """Marker base class for system infrastructure adapters.
++
++    All system-side adapter ports are defined once in
++    ``common/contract_adapter_port.py`` and re-exported here to give
++    consumers a stable, feature-scoped import path. Implementations
++    should inherit from the specific port class they satisfy.
++    """
++
++    @abstractmethod
++    def adapter_layer(self) -> str:
++        """Return the adapter layer identifier (always 'system')."""
++        ...
++
++
++__all__ = [
++    "CachePort",
++    "SystemAdapterPort",
++    "SystemMonitorPort",
++]
+diff --git a/modules/shared/src/system/contract_system_adapter_ports.py b/modules/shared/src/system/contract_system_adapter_ports.py
+deleted file mode 100644
+index fc9d4f3..0000000
+--- a/modules/shared/src/system/contract_system_adapter_ports.py
++++ /dev/null
+@@ -1,32 +0,0 @@
+-from abc import ABC, abstractmethod
+-# PURPOSE: System-specific infrastructure adapter ports
+-
+-
+-
+-from ..common.taxonomy_common_vo import (
+-    AssetIdVO,
+-    ToggleVO,
+-    ImageBufferVO,
+-    CountVO,
+-    ScalarVO,
+-)
+-
+-
+-class CachePort(ABC):
+-    @abstractmethod
+-    def get(self, key: AssetIdVO) -> ImageBufferVO: ...
+-    @abstractmethod
+-    def set(
+-        self, key: AssetIdVO, value: ImageBufferVO, ttl: CountVO
+-    ) -> ToggleVO: ...
+-    @abstractmethod
+-    def delete(self, key: AssetIdVO) -> ToggleVO: ...
+-
+-
+-class SystemMonitorPort(ABC):
+-    @abstractmethod
+-    def get_cpu_percent(self) -> ScalarVO: ...
+-    @abstractmethod
+-    def get_memory_usage(self) -> ScalarVO: ...
+-    @abstractmethod
+-    def get_gpu_usage(self) -> ScalarVO: ...
+diff --git a/modules/shared/src/system/contract_system_protocol.py b/modules/shared/src/system/contract_system_protocol.py
+index 8c7e15a..edd82a1 100644
+--- a/modules/shared/src/system/contract_system_protocol.py
++++ b/modules/shared/src/system/contract_system_protocol.py
+@@ -4,7 +4,7 @@
+ from abc import ABC, abstractmethod
+ from pathlib import Path
+ 
+-from ..common.taxonomy_common_vo import ResultBox, ScalarVO, FilePath, ResourceType
++from ..common.taxonomy_common_vo import ResultBox, ScalarVO, ResourceType
+ 
+ 
+ class SystemGovernor(ABC):
+diff --git a/modules/shared/src/system/taxonomy_system_config_vo.py b/modules/shared/src/system/taxonomy_system_config_vo.py
+index fe25a19..1141de8 100644
+--- a/modules/shared/src/system/taxonomy_system_config_vo.py
++++ b/modules/shared/src/system/taxonomy_system_config_vo.py
+@@ -7,9 +7,29 @@ from typing import Dict, List, Optional
+ 
+ from .taxonomy_system_constant import (
+     JOB_PRIORITY_LOW,
++    JOB_PRIORITY_NORMAL,
++    JOB_PRIORITY_HIGH,
++    JOB_PRIORITY_CRITICAL,
+ )
+ 
+ 
++# ── Job Priority ──
++
++
++class JobPriority(Enum):
++    """Numeric priority for queued jobs.
++
++    Mirrors the ``JOB_PRIORITY_*`` constants in
++    ``taxonomy_system_constant.py`` so callers can use either the
++    integer constants or the enum.
++    """
++
++    LOW = JOB_PRIORITY_LOW
++    NORMAL = JOB_PRIORITY_NORMAL
++    HIGH = JOB_PRIORITY_HIGH
++    CRITICAL = JOB_PRIORITY_CRITICAL
++
++
+ # ── System Config ──
+ 
+ 

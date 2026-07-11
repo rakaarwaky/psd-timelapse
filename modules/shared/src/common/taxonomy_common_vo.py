@@ -568,14 +568,14 @@ class ScalarVO:
 
 
 @dataclass(frozen=True)
-class IntegerVO:
+class CountVO:
     """A generic integer scalar (axis, ttl, index range bounds, ...)."""
 
     value: int = 0
 
 
 @dataclass(frozen=True)
-class BooleanVO:
+class ToggleVO:
     """A boolean flag value object (exists, parents, enabled, ...)."""
 
     value: bool = False

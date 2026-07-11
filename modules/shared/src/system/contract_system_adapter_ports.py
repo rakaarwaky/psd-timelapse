@@ -5,9 +5,9 @@ from abc import ABC, abstractmethod
 
 from ..common.taxonomy_common_vo import (
     AssetIdVO,
-    BooleanVO,
+    ToggleVO,
     ImageBufferVO,
-    IntegerVO,
+    CountVO,
     ScalarVO,
 )
 
@@ -17,10 +17,10 @@ class CachePort(ABC):
     def get(self, key: AssetIdVO) -> ImageBufferVO: ...
     @abstractmethod
     def set(
-        self, key: AssetIdVO, value: ImageBufferVO, ttl: IntegerVO
-    ) -> BooleanVO: ...
+        self, key: AssetIdVO, value: ImageBufferVO, ttl: CountVO
+    ) -> ToggleVO: ...
     @abstractmethod
-    def delete(self, key: AssetIdVO) -> BooleanVO: ...
+    def delete(self, key: AssetIdVO) -> ToggleVO: ...
 
 
 class SystemMonitorPort(ABC):
