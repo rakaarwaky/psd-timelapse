@@ -9,15 +9,19 @@ Responsibilities:
 - Duration estimation
 """
 
-from __future__ import annotations
-
 from typing import List
 
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     BACKGROUND_COVERAGE_THRESHOLD,
+    BRUSH_DURATION,
+    DRAG_DURATION,
+    FADE_DURATION,
     HORIZONTAL_ASPECT_RATIO_THRESHOLD,
+    HOLD_DURATION,
+    INTRO_DURATION,
     MAX_DURATION,
     MIN_DURATION,
+    OUTRO_DURATION,
     VERTICAL_ASPECT_RATIO_THRESHOLD,
 )
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import RevealStyleVO
@@ -28,6 +32,7 @@ from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
 )
 from modules.shared.src.scripting.contract_scripting_protocol import (
     ClassificationResult,
+    LayerAnalysis,
     LayerEntity,
     ResultBox,
     Err,
@@ -43,7 +48,7 @@ ActionType = RevealStyleVO
 # --- Classifier ---
 
 
-def classify_layer(layer: "VisualLayer") -> "ClassificationResult":
+def classify_layer(layer: VisualLayer) -> ClassificationResult:
     canvas_area = 1920 * 1080
     layer_area = layer.bounds.width * layer.bounds.height
     layer_coverage = layer_area / canvas_area if canvas_area > 0 else 0
@@ -121,7 +126,7 @@ def calculate_complexity(layer: VisualLayer) -> float:
 
 def analyze_layer(
     layer: LayerEntity, canvas_width: int, canvas_height: int
-) -> "LayerAnalysis":
+) -> LayerAnalysis:
     layer_area = layer.bounds.width * layer.bounds.height
     canvas_area = canvas_width * canvas_height
     area_ratio = layer_area / canvas_area if canvas_area > 0 else 0.0
@@ -219,11 +224,17 @@ def calculate_start_time(
 # --- Batch helpers ---
 
 
-def classify_all_layers(layers: list[LayerEntity]) -> dict[str, "LayerClassification"]:
+def get_alternating_action_type(index: int) -> RevealStyleVO:
+    if index % 2 == 0:
+        return ActionType.BRUSH
+    return ActionType.DRAG
+
+
+def classify_all_layers(layers: list[LayerEntity]) -> dict[str, LayerClassification]:
     return {layer.id: classify_layer(layer) for layer in layers}
 
 
 def analyze_layers(
     layers: list[LayerEntity], canvas_width: int, canvas_height: int
-) -> list["LayerAnalysis"]:
+) -> list[LayerAnalysis]:
     return [analyze_layer(layer, canvas_width, canvas_height) for layer in layers]
