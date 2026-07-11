@@ -7,9 +7,9 @@ from .taxonomy_scripting_analysis_vo import ClassifiedLayer
 from .taxonomy_scripting_vo import DesignNarrative, SequencingStrategy, SequencePlan
 from .taxonomy_scripting_shared_vo import Timeline
 from .taxonomy_scripting_document_entity import LayerEntity
-from .taxonomy_scripting_timeline_vo import TimelineEntity, RenderSegment
-from .taxonomy_scripting_validation_vo import ValidationRule
-from modules.shared.src.common.taxonomy_common_vo import QualityPreset, Duration, FrameRate
+from .taxonomy_scripting_timeline_vo import TimelineEntity
+from modules.shared.src.common.taxonomy_common_vo import QualityPreset
+from .taxonomy_scripting_constant import DEFAULT_FPS
 
 
 class TimelineBuilderProtocol(ABC):
@@ -34,7 +34,7 @@ class TimelineBuilderProtocol(ABC):
     @abstractmethod
     def plan_timeline(
         layers: List[LayerEntity],
-        classify_fn: object,
+        classify_fn: callable,
         strategy: SequencingStrategy = None,
     ) -> TimelineEntity:
         """Plan a timeline using an injected classify function."""
@@ -44,7 +44,7 @@ class TimelineBuilderProtocol(ABC):
     @abstractmethod
     def plan_smart_timeline(
         layers: List[LayerEntity],
-        analyze_fn: object,
+        analyze_fn: callable,
         canvas_width: int,
         canvas_height: int,
         gap_seconds: float = 0.5,
@@ -59,7 +59,7 @@ class TimelineBuilderProtocol(ABC):
         narrative: DesignNarrative,
         timeline: TimelineEntity,
         layers: List[LayerEntity],
-        fps: int = 24,
+        fps: int = DEFAULT_FPS,
         quality: QualityPreset = None,
     ) -> SequencePlan:
         """Build a complete sequence plan from narrative and timeline."""

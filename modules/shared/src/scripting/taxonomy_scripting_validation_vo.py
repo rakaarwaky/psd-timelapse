@@ -2,7 +2,38 @@
 
 from dataclasses import dataclass, field
 from enum import StrEnum
+
 from modules.shared.src.scripting.taxonomy_scripting_constant import STATUS_OK
+
+
+@dataclass(frozen=True)
+class RuleIdVO:
+    """Unique identifier for a validation rule."""
+    value: str
+
+
+@dataclass(frozen=True)
+class ConditionVO:
+    """Validation condition expression."""
+    value: str
+
+
+@dataclass(frozen=True)
+class ErrorMessageVO:
+    """Error message value object."""
+    value: str
+
+
+@dataclass(frozen=True)
+class SeverityVO:
+    """Validation severity level."""
+    value: str = "ERROR"
+
+
+@dataclass(frozen=True)
+class StatusVO:
+    """Validation status value object."""
+    value: str = STATUS_OK
 
 class PsdComplianceLevel(StrEnum):
     STRICT = "strict"
@@ -26,17 +57,17 @@ class ResultBox:
 
 @dataclass
 class ValidationRule:
-    rule_id: str = ""
-    condition: str = ""
-    error_message: str = ""
-    severity: str = "ERROR"
+    rule_id: RuleIdVO = field(default_factory=lambda: RuleIdVO(""))
+    condition: ConditionVO = field(default_factory=lambda: ConditionVO(""))
+    error_message: ErrorMessageVO = field(default_factory=lambda: ErrorMessageVO(""))
+    severity: SeverityVO = field(default_factory=SeverityVO)
     context: dict = field(default_factory=dict)
     remediation_steps: list = field(default_factory=list)
 
 
 @dataclass
 class ModuleValidationReport:
-    status: str = "ok"
+    status: StatusVO = field(default_factory=StatusVO)
     issues: list = field(default_factory=list)
 
     @property
@@ -48,11 +79,11 @@ class ModuleValidationReport:
         return self.status != STATUS_OK
 
 
-SpecPsdIntegrity = object
-SpecRenderable = object
-PsdIntegrityConstraints = object
+SpecPsdIntegrity = dict
+SpecRenderable = dict
+PsdIntegrityConstraints = dict
 ValidationRuleValue = ValidationRule
-ScriptDirectorConfig = object
+ScriptDirectorConfig = dict
 
 
 __all__ = [

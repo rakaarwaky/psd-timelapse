@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from typing import List, Optional
 
 from modules.shared.src.common.taxonomy_common_vo import LayerId
+from .taxonomy_scripting_constant import DEFAULT_FPS, VIDEO_WIDTH, VIDEO_HEIGHT
 
 
 @dataclass(frozen=True)
@@ -28,8 +29,8 @@ class Layer:
 
 @dataclass(frozen=True)
 class Document:
-    canvas_width: int = 1920
-    canvas_height: int = 1080
+    canvas_width: int = VIDEO_WIDTH
+    canvas_height: int = VIDEO_HEIGHT
     layers: List[Layer] = field(default_factory=list)
 
     @property
@@ -47,7 +48,7 @@ class TimelineAction:
 
 @dataclass(frozen=True)
 class Timeline:
-    fps: float = 24.0
+    fps: float = DEFAULT_FPS
     actions: List[TimelineAction] = field(default_factory=list)
 
     @property

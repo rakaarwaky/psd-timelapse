@@ -2,19 +2,22 @@
 
 from dataclasses import dataclass, field
 
+from .taxonomy_scripting_constant import DEFAULT_FPS
+
+
 @dataclass
 class LayerManifest:
-    id: object
-    name: object
+    id: str
+    name: str
     sequence_folder: str = ""
-    animation_type: object = None
+    animation_type: str = ""
     visible_range: tuple = (0, 0)
 
 
 @dataclass
 class CompositorManifest:
     total_frames: int = 0
-    fps: float = 24.0
+    fps: float = DEFAULT_FPS
     duration_seconds: float = 0.0
     layers: list = field(default_factory=list)
 
@@ -26,9 +29,9 @@ class CompositorManifest:
 
 @dataclass
 class ProjectManifest:
-    project_id: object = None
-    created_at: object = None
-    updated_at: object = None
+    project_id: str = ""
+    created_at: str = ""
+    updated_at: str = ""
     layers: list = field(default_factory=list)
     metadata: dict = field(default_factory=dict)
 

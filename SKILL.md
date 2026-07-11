@@ -27,10 +27,10 @@ Execute a command action (check, scan, fix, etc.) with arguments.
 
 ### Core
 
-- `scan [path]`: Deep directory scan (alias for check).
-- `fix [path] [--dry-run]`: Apply safe automatic fixes; `--dry-run` to preview.
-- `ci [path] [--threshold N]`: CI mode; exit 1 if score < threshold (default 80).
-- `orphan <path>`: Check if a file is dead/unreachable code
+- `lint-arwaky-cli scan [path]`: Deep directory scan (alias for check).
+- `lint-arwaky-cli fix [path] [--dry-run]`: Apply safe automatic fixes; `--dry-run` to preview.
+- `lint-arwaky-cli [path] [--threshold N]`: CI mode; exit 1 if score < threshold (default 80).
+- `lint-arwaky-cli orphan <path>`: Check if a file is dead/unreachable code
 
 ### Git & Integration
 

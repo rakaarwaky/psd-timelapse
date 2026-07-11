@@ -51,16 +51,16 @@ class CameraPlan:
 
 @dataclass
 class LayerAnalysis:
-    layer_id: object
-    orientation: object
+    layer_id: str
+    orientation: str
     duration: float
     area_ratio: float = 0.0
 
 
 @dataclass
 class ClassificationResult:
-    category: object
-    reveal_style: object
+    category: str
+    reveal_style: str
     reason: str = ""
     direction: str = "top"
 

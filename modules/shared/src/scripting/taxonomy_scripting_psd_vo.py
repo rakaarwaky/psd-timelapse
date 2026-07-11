@@ -9,6 +9,13 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import List
 
+from .taxonomy_scripting_constant import (
+    DEFAULT_FPS,
+    DEFAULT_PROJECT_KEY,
+    VIDEO_WIDTH,
+    VIDEO_HEIGHT,
+)
+
 
 @dataclass(frozen=True)
 class PsdFilePathVO:
@@ -39,14 +46,14 @@ class LayerCountVO:
 class CanvasWidthVO:
     """Canvas width in pixels."""
 
-    value: int = 1920
+    value: int = VIDEO_WIDTH
 
 
 @dataclass(frozen=True)
 class CanvasHeightVO:
     """Canvas height in pixels."""
 
-    value: int = 1080
+    value: int = VIDEO_HEIGHT
 
 
 @dataclass(frozen=True)
@@ -133,11 +140,11 @@ class ProjectKeyVO:
 class TimelineConfigVO:
     """Configuration for timeline generation."""
 
-    fps: float = 24.0
+    fps: float = DEFAULT_FPS
     sequencing: str = "STAGGERED"  # SEQUENTIAL, PARALLEL, STAGGERED
     max_duration_seconds: float = 60.0
-    canvas_width: int = 1920
-    canvas_height: int = 1080
+    canvas_width: int = VIDEO_WIDTH
+    canvas_height: int = VIDEO_HEIGHT
 
 
 @dataclass(frozen=True)
@@ -183,8 +190,8 @@ class ErrorMessageVO:
 class ParseOptionsVO:
     """Options controlling PSD parsing behaviour."""
 
-    fps: int = 24
-    project_key: ProjectKeyVO = field(default_factory=lambda: ProjectKeyVO("PSDTL"))
+    fps: int = DEFAULT_FPS
+    project_key: ProjectKeyVO = field(default_factory=lambda: ProjectKeyVO(DEFAULT_PROJECT_KEY))
     include_images: bool = False
 
 
@@ -214,6 +221,20 @@ class ScriptingTimelineVO:
     value: object
 
 
+@dataclass(frozen=True)
+class BlendModeKeyVO:
+    """PSD blend mode key (e.g. 'normal', 'multiply')."""
+
+    value: str
+
+
+@dataclass(frozen=True)
+class FrameRatePresetVO:
+    """Named frame-rate preset identifier (e.g. '24fps', 'cinematic')."""
+
+    value: str
+
+
 __all__ = [
     "PsdFilePathVO",
     "ScriptingModuleNameVO",
@@ -239,4 +260,6 @@ __all__ = [
     "PsdInfoVO",
     "LayerClassificationVO",
     "ScriptingTimelineVO",
+    "BlendModeKeyVO",
+    "FrameRatePresetVO",
 ]

@@ -2,6 +2,10 @@
 
 from dataclasses import dataclass, field
 from enum import StrEnum
+from typing import Optional
+
+from .taxonomy_scripting_psd_vo import RevealStyleVO, SegmentIdVO, DirectionVO
+
 
 class BrushPathType(StrEnum):
     STRAIGHT = "straight"
@@ -17,10 +21,10 @@ class CameraType(StrEnum):
 
 @dataclass
 class TimelineEntity:
-    timeline_id: object = None
-    duration: object = None
-    frame_rate: object = None
-    world_id: object = None
+    timeline_id: str = ""
+    duration: float = 0.0
+    frame_rate: float = 24.0
+    world_id: str = ""
     actions: list = field(default_factory=list)
 
     @property
@@ -29,32 +33,32 @@ class TimelineEntity:
             return 0.0
         return max((a.start_time + a.duration for a in self.actions), default=0.0)
 
-    def calculate_add_action(self, action: object) -> None:
+    def calculate_add_action(self, action: "TimelineAction") -> None:
         self.actions.append(action)
 
 
 @dataclass
 class TimelineAction:
-    layer_id: object
+    layer_id: str
     start_time: float
     duration: float
-    reveal_style: object
-    target_position: object = None
+    reveal_style: RevealStyleVO
+    target_position: Optional[tuple] = None
 
 
 @dataclass
 class ViewportEntity:
-    id: object = None
+    id: str = ""
     width: int = 1920
     height: int = 1080
 
 
 @dataclass
 class CameraAction:
-    target_id: object
+    target_id: str
     action_type: str = "move"
     duration: float = 0.0
-    easing: object = None
+    easing: str = "ease_in_out"
     metadata: dict = field(default_factory=dict)
 
 
@@ -65,7 +69,7 @@ class MotionPath:
 
 @dataclass
 class RenderSegment:
-    segment_id: object
+    segment_id: SegmentIdVO
     start_frame: int
     end_frame: int
     active_layers: list = field(default_factory=list)
@@ -77,14 +81,14 @@ class RenderSegment:
 
 @dataclass
 class SmartAction:
-    layer_id: object
-    reveal_style: object
+    layer_id: str
+    reveal_style: RevealStyleVO
     start_time: float
     duration: float
-    target_position: object = None
-    path_direction: object = None
+    target_position: Optional[tuple] = None
+    path_direction: Optional[DirectionVO] = None
     analysis: dict = field(default_factory=dict)
-    brush_path_type: object = None
+    brush_path_type: Optional[BrushPathType] = None
 
 
 __all__ = [

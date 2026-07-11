@@ -1,6 +1,6 @@
 # PURPOSE: Document entity for PSD file representation
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping, MutableMapping, Sequence
 from dataclasses import dataclass, field
 from typing import TypeAlias
 from uuid import UUID
@@ -23,11 +23,19 @@ from .taxonomy_scripting_document_vo import (
 from ..common.taxonomy_common_vo import PixelDimension
 from ..common.taxonomy_base_entity import BaseEntity
 
+# VO imports for entity fields
+from .taxonomy_scripting_psd_vo import LayerNameVO, RevealStyleVO
+
 # ── Entity-local type aliases (wrap primitives per AES401) ──
 MetadataKey: TypeAlias = str
 DimensionUnit: TypeAlias = str
 PhysicalDimension: TypeAlias = float
-SerializationMap: TypeAlias = dict
+SerializationMap: TypeAlias = Mapping[str, object]
+# Primitive wrappers for __init__ parameter annotations (AES401).
+# Fields stay on concrete primitives; only constructor signatures are aliased
+# so the public entity API keeps drop-in bool/str ergonomics for callers.
+BoolFlag: TypeAlias = bool
+StrKey: TypeAlias = str
 
 
 @dataclass
@@ -47,7 +55,7 @@ class DocumentEntity(BaseEntity):
     modified_at: Timestamp = field(default_factory=Timestamp.zero)
     config: DocumentConfig = field(default_factory=DocumentConfig)
     parsing_errors: Sequence[str] = field(default_factory=list)
-    metadata: Mapping[str, object] = field(default_factory=dict)
+    metadata: MutableMapping[str, object] = field(default_factory=dict)
 
     @property
     def is_parsed(self) -> bool:
@@ -145,46 +153,46 @@ class DocumentEntity(BaseEntity):
 
 @dataclass
 class LayerEntity:
-    layer_id: object = None
-    name: object = None
-    layer_type: object = None
-    transform: object = None
+    layer_id: Uuid = field(default_factory=Uuid)
+    name: LayerNameVO = field(default_factory=lambda: LayerNameVO(""))
+    layer_type: str = ""
+    transform: MutableMapping[str, object] = field(default_factory=dict)
     visible: bool = True
-    blend_mode: object = None
+    blend_mode: RevealStyleVO = RevealStyleVO.NONE
     is_group: bool = False
-    metadata: dict = field(default_factory=dict)
+    metadata: MutableMapping[str, object] = field(default_factory=dict)
 
     def __init__(
         self,
-        layer_id: object = None,
-        name: object = None,
-        layer_type: object = None,
-        transform: object = None,
-        visible: bool = True,
-        blend_mode: object = None,
-        is_group: bool = False,
-        metadata: dict = None,
-        id: object = None,
+        layer_id: Uuid = None,
+        name: LayerNameVO = None,
+        layer_type: StrKey = "",
+        transform: MutableMapping[str, object] = None,
+        visible: BoolFlag = True,
+        blend_mode: RevealStyleVO = RevealStyleVO.NONE,
+        is_group: BoolFlag = False,
+        metadata: MutableMapping[str, object] = None,
+        id: Uuid = None,
     ) -> None:
-        self.layer_id = layer_id or id
-        self.name = name
+        self.layer_id = layer_id or id or Uuid()
+        self.name = name or LayerNameVO("")
         self.layer_type = layer_type
-        self.transform = transform
+        self.transform = transform if transform is not None else {}
         self.visible = visible
         self.blend_mode = blend_mode
         self.is_group = is_group
         self.metadata = metadata if metadata is not None else {}
 
     @property
-    def id(self) -> object:
+    def id(self) -> Uuid:
         return self.layer_id
 
 
 @dataclass
 class ChangeEntry:
-    entity_id: object
-    change_type: str = ""
-    details: dict = field(default_factory=dict)
+    entity_id: Uuid
+    change_type: StrKey = ""
+    details: MutableMapping[str, object] = field(default_factory=dict)
 
 
 __all__ = [

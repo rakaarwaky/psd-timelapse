@@ -1,15 +1,18 @@
 from abc import ABC, abstractmethod
 # PURPOSE: PSD reader port — outbound interface for reading PSD files.
 
-from typing import Dict, List, Optional
+from collections.abc import MutableMapping, Sequence
+from typing import Optional
 
 import numpy as np
 
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
-from ..common.taxonomy_common_vo import LayerCollectionVO, BlendMode
+from ..common.taxonomy_common_vo import LayerCollectionVO, BlendMode, ToggleVO
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
     PsdFilePathVO,
     PsdInfoVO,
+    BlendModeKeyVO,
+    LayerNameVO,
 )
 
 
@@ -27,27 +30,27 @@ class PsdInputPort(ABC):
         ...
 
     @abstractmethod
-    def validate_psd(self, file_path: str) -> bool:
+    def validate_psd(self, file_path: PsdFilePathVO) -> ToggleVO:
         """Validate that a PSD file exists and is readable."""
         ...
 
     @abstractmethod
-    def load(self, file_path: str) -> object:
+    def load(self, file_path: PsdFilePathVO) -> LayerCollectionVO:
         """Load a PSD file and return a world entity."""
         ...
 
     @abstractmethod
-    def get_blend_mode(self, blend_mode_key: str) -> BlendMode:
+    def get_blend_mode(self, blend_mode_key: BlendModeKeyVO) -> BlendMode:
         """Resolve a PSD blend mode key to a domain BlendMode enum."""
         ...
 
     @abstractmethod
-    def health_check(self) -> bool:
+    def health_check(self) -> ToggleVO:
         """Check if the PSD reader dependency is available."""
         ...
 
     @abstractmethod
-    def load_psd_for_input(self, file_path: str) -> List[VisualLayer]:
+    def load_psd_for_input(self, file_path: PsdFilePathVO) -> Sequence[VisualLayer]:
         """Load PSD and return layers as VisualLayer entities."""
         ...
 
@@ -67,14 +70,19 @@ class PsdReaderPort(ABC):
 
     @abstractmethod
     def extract_layer_image(
-        self, file_path: str, layer_id: str, apply_effects: bool = True
+        self,
+        file_path: PsdFilePathVO,
+        layer_id: LayerNameVO,
+        apply_effects: ToggleVO = ToggleVO(value=True),
     ) -> Optional[np.ndarray]:
         """Extract image data from a specific layer as a numpy array."""
         ...
 
     @abstractmethod
     def extract_all_layer_images(
-        self, file_path: str, apply_effects: bool = True
-    ) -> Dict[str, Optional[np.ndarray]]:
+        self,
+        file_path: PsdFilePathVO,
+        apply_effects: ToggleVO = ToggleVO(value=True),
+    ) -> MutableMapping[LayerNameVO, Optional[np.ndarray]]:
         """Extract image data from all layers as numpy arrays."""
         ...

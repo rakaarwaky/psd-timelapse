@@ -3,9 +3,9 @@
 # checks must implement this protocol.
 
 from abc import ABC, abstractmethod
-from typing import List
+from collections.abc import Sequence
 
-from modules.shared.src.common.taxonomy_common_vo import PsdValidationResult
+from modules.shared.src.common.taxonomy_common_vo import PsdValidationResult, MessageVO
 from modules.shared.src.scripting.taxonomy_scripting_validation_vo import (
     ModuleValidationReport,
     PsdComplianceLevel,
@@ -26,8 +26,8 @@ class PsdValidatorProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def resolve_compliance_level(raw: str) -> PsdComplianceLevel:
-        """Resolve a raw string into a PsdComplianceLevel enum value."""
+    def resolve_compliance_level(raw: MessageVO) -> PsdComplianceLevel:
+        """Resolve a raw message into a PsdComplianceLevel enum value."""
         ...
 
     @staticmethod
@@ -41,7 +41,7 @@ class PsdValidatorProtocol(ABC):
     @staticmethod
     @abstractmethod
     def verify_plan_integrity(
-        rules: List[ValidationRuleValue], plan_spec: SpecRenderable
+        rules: Sequence[ValidationRuleValue], plan_spec: SpecRenderable
     ) -> ResultBox:
         """Verify that a render plan satisfies all validation rules."""
         ...

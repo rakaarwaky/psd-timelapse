@@ -148,18 +148,18 @@ class DesignNarrative:
 
     title: str = "Untitled"
     temperament_style: str = "balanced"
-    acts: List[Dict[str, object]] = field(default_factory=list)
+    acts: List[Dict[str, str]] = field(default_factory=list)
     total_duration: float = 0.0
     layer_count: int = 0
     perspective: NarrativePerspective = NarrativePerspective.WIDE
     mode: FidelitySimulationMode = FidelitySimulationMode.BALANCED
     arc: str = "BUILDUP"
     temperament: "AlgorithmicTemperament" = field(default=None)
-    focus_points: List[object] = field(default_factory=list)
-    beats: List[object] = field(default_factory=list)
+    focus_points: List[str] = field(default_factory=list)
+    beats: List[str] = field(default_factory=list)
     
     # Missing fields needed by capabilities_narrative_pipeline
-    simulation_mode: object = None
+    simulation_mode: Optional[SimulationMode] = None
     chapter_count: int = 0
     total_duration_seconds: float = 0.0
     tags: List[str] = field(default_factory=list)

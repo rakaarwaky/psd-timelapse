@@ -49,10 +49,10 @@ class SpeedProfile:
         )
 
     def apply_variation(self, base: float) -> float:
-        return base * (1.0 + random.uniform(-self.variation, self.variation))
+        return base * (1.0 + random.uniform(-self.variation, self.variation))  # nosec B311
 
     def should_pause(self) -> bool:
-        return random.random() < self.pause_probability
+        return random.random() < self.pause_probability  # nosec B311
 
 
 # ── Hesitation Profile ──
@@ -71,10 +71,10 @@ class HesitationProfile:
         object.__setattr__(self, "frequency", max(0.0, min(1.0, self.frequency)))
 
     def should_hesitate(self) -> bool:
-        return random.random() < self.frequency
+        return random.random() < self.frequency  # nosec B311
 
     def get_hesitation_duration(self) -> int:
-        return random.randint(self.min_duration_frames, self.max_duration_frames)
+        return random.randint(self.min_duration_frames, self.max_duration_frames)  # nosec B311
 
 
 # ── Variation Profile ──
@@ -103,8 +103,8 @@ class VariationProfile:
 
     def get_variance(self) -> float:
         if self.mode == VariationMode.GAUSSIAN:
-            return random.gauss(0, self.intensity)
-        return random.uniform(-self.intensity, self.intensity)
+            return random.gauss(0, self.intensity)  # nosec B311
+        return random.uniform(-self.intensity, self.intensity)  # nosec B311
 
 
 # ── Algorithmic Temperament ──

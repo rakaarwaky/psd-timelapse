@@ -4,20 +4,26 @@
 # this protocol — NOT the concrete LayerPipeline implementation.
 
 from abc import ABC, abstractmethod
-from typing import Dict, List
+from collections.abc import MutableMapping, Sequence
 
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
+from modules.shared.src.common.taxonomy_common_vo import Duration, ScalarVO
 from modules.shared.src.scripting.taxonomy_scripting_analysis_vo import (
     ClassificationResult,
     LayerAnalysis,
-    HierarchyResult,
 )
 from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
     Orientation,
     PathDirection,
     LayerClassification,
 )
-from modules.shared.src.scripting.taxonomy_scripting_psd_vo import RevealStyleVO
+from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
+    RevealStyleVO,
+    CanvasWidthVO,
+    CanvasHeightVO,
+    LayerCountVO,
+    SequenceIndexVO,
+)
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
     SequencingStrategy,
     ResultBox,
@@ -42,13 +48,13 @@ class LayerPipelineProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def get_duration_for_action(action_type: RevealStyleVO) -> float:
+    def get_duration_for_action(action_type: RevealStyleVO) -> Duration:
         """Return the configured duration for a given reveal action type."""
         ...
 
     @staticmethod
     @abstractmethod
-    def get_alternating_action_type(index: int) -> RevealStyleVO:
+    def get_alternating_action_type(index: SequenceIndexVO) -> RevealStyleVO:
         """Return alternating BRUSH/DRAG based on layer index parity."""
         ...
 
@@ -63,8 +69,8 @@ class LayerPipelineProtocol(ABC):
     @staticmethod
     @abstractmethod
     def calculate_start_time(
-        strategy: SequencingStrategy, current_time: float, intro_duration: float
-    ) -> float:
+        strategy: SequencingStrategy, current_time: Duration, intro_duration: Duration
+    ) -> Duration:
         """Calculate animation start time based on sequencing strategy."""
         ...
 
@@ -76,62 +82,62 @@ class LayerPipelineProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def sort_layers_by_z_index(layers: List[LayerEntity]) -> List[LayerEntity]:
+    def sort_layers_by_z_index(layers: Sequence[LayerEntity]) -> Sequence[LayerEntity]:
         """Sort layers by their z-index value."""
         ...
 
     @staticmethod
     @abstractmethod
-    def validate_psd_layers(layers: List[VisualLayer]) -> List[VisualLayer]:
+    def validate_psd_layers(layers: Sequence[VisualLayer]) -> Sequence[VisualLayer]:
         """Validate and filter PSD layers, removing invalid entries."""
         ...
 
     @staticmethod
     @abstractmethod
-    def calculate_complexity(layer: VisualLayer) -> float:
+    def calculate_complexity(layer: VisualLayer) -> ScalarVO:
         """Calculate a complexity score for a layer."""
         ...
 
     @staticmethod
     @abstractmethod
     def analyze_layer(
-        layer: LayerEntity, canvas_width: int, canvas_height: int
+        layer: LayerEntity, canvas_width: CanvasWidthVO, canvas_height: CanvasHeightVO
     ) -> LayerAnalysis:
         """Analyze a layer and return detailed analysis results."""
         ...
 
     @staticmethod
     @abstractmethod
-    def analyze_layer_hierarchy(layers: List[dict]) -> ResultBox:
+    def analyze_layer_hierarchy(layers: Sequence[MutableMapping[str, object]]) -> ResultBox:
         """Analyze the hierarchy structure of layers."""
         ...
 
     @staticmethod
     @abstractmethod
     def calculate_duration(
-        layer: LayerEntity, canvas_width: int, canvas_height: int
-    ) -> float:
+        layer: LayerEntity, canvas_width: CanvasWidthVO, canvas_height: CanvasHeightVO
+    ) -> Duration:
         """Calculate the animation duration for a layer."""
         ...
 
     @staticmethod
     @abstractmethod
-    def estimate_duration(layer_count: int, strategy: SequencingStrategy) -> float:
+    def estimate_duration(layer_count: LayerCountVO, strategy: SequencingStrategy) -> Duration:
         """Estimate total duration for a given layer count and strategy."""
         ...
 
     @staticmethod
     @abstractmethod
     def classify_all_layers(
-        layers: List[LayerEntity],
-    ) -> Dict[str, LayerClassification]:
+        layers: Sequence[LayerEntity],
+    ) -> MutableMapping[str, LayerClassification]:
         """Classify all layers and return a dict mapping layer ID to classification."""
         ...
 
     @staticmethod
     @abstractmethod
     def analyze_layers(
-        layers: List[LayerEntity], canvas_width: int, canvas_height: int
-    ) -> List[LayerAnalysis]:
+        layers: Sequence[LayerEntity], canvas_width: CanvasWidthVO, canvas_height: CanvasHeightVO
+    ) -> Sequence[LayerAnalysis]:
         """Analyze multiple layers and return analysis results."""
         ...

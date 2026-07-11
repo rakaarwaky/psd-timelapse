@@ -8,8 +8,6 @@ infrastructure adapters consume and produce.
 
 from typing import Dict, List, Optional
 
-from modules.shared.src.scripting.taxonomy_scripting_psd_vo import LayerNameVO
-
 
 # ─── Value Objects ────────────────────────────────────────────────────────────
 

@@ -1,7 +1,8 @@
 # PURPOSE: Protocol for resolving narrative from classified layers
 
 from abc import ABC, abstractmethod
-from typing import Dict, List, Optional
+from collections.abc import MutableMapping, Sequence
+from typing import Optional
 
 from ..common.taxonomy_common_vo import FrameRate, LayerCollectionVO, Duration
 from .taxonomy_scripting_vo import DesignNarrative, SimulationMode, SequencePlan as SequencePlanValue
@@ -10,6 +11,8 @@ from .taxonomy_scripting_analysis_vo import ClassificationResult
 from .taxonomy_scripting_timeline_vo import ViewportEntity, CameraAction, CameraType
 from .taxonomy_scripting_world_entity import WorldEntity
 from .taxonomy_scripting_validation_vo import ScriptDirectorConfig
+from .taxonomy_scripting_psd_vo import LayerCountVO, ProjectKeyVO, FrameRatePresetVO
+from .taxonomy_scripting_constant import DEFAULT_FPS, DEFAULT_PROJECT_KEY
 
 
 class NarrativeResolverProtocol(ABC):
@@ -30,7 +33,7 @@ class NarrativeResolverProtocol(ABC):
         source: ViewportEntity,
         target: WorldEntity,
         camera_type: CameraType = CameraType.FREE,
-        duration: float = 2.0,
+        duration: Duration = Duration(seconds=2.0),
     ) -> CameraAction:
         """Plan a smooth camera move between two entities."""
         ...
@@ -43,34 +46,34 @@ class NarrativeResolverProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def resolve_frame_rate(fps: int) -> FrameRate:
-        """Resolve a frame rate integer to a FrameRate value object."""
+    def resolve_frame_rate(fps: FrameRate) -> FrameRate:
+        """Resolve a frame rate to a FrameRate value object."""
         ...
 
     @staticmethod
     @abstractmethod
-    def resolve_preset(preset: str) -> FrameRate:
+    def resolve_preset(preset: FrameRatePresetVO) -> FrameRate:
         """Resolve a named preset string to a FrameRate."""
         ...
 
     @staticmethod
     @abstractmethod
-    def calculate_to_seconds(frame_count: int, rate: FrameRate) -> float:
+    def calculate_to_seconds(frame_count: LayerCountVO, rate: FrameRate) -> Duration:
         """Convert frame count to seconds using the given frame rate."""
         ...
 
     @staticmethod
     @abstractmethod
-    def calculate_to_frames(duration: float, rate: FrameRate) -> int:
+    def calculate_to_frames(duration: Duration, rate: FrameRate) -> LayerCountVO:
         """Convert duration in seconds to frame count."""
         ...
 
     @staticmethod
     @abstractmethod
     def create_narrative(
-        layers: List[LayerEntity],
-        classifications: Dict[str, ClassificationResult],
-        simulation_mode: SimulationMode | str = SimulationMode.METHODICAL_CONSTRUCTION,
+        layers: Sequence[LayerEntity],
+        classifications: MutableMapping[str, ClassificationResult],
+        simulation_mode: SimulationMode = SimulationMode.METHODICAL_CONSTRUCTION,
         config: Optional[ScriptDirectorConfig] = None,
     ) -> DesignNarrative:
         """Create a design narrative from layers and classifications."""
@@ -79,9 +82,9 @@ class NarrativeResolverProtocol(ABC):
     @staticmethod
     @abstractmethod
     def plan_narrative_from_layers(
-        layers: List[LayerEntity],
-        fps: int = 24,
-        project_key: str = "PSDTL",
+        layers: Sequence[LayerEntity],
+        fps: FrameRate = FrameRate(fps=DEFAULT_FPS),
+        project_key: ProjectKeyVO = ProjectKeyVO(value=DEFAULT_PROJECT_KEY),
     ) -> SequencePlanValue:
         """Plan a narrative sequence from raw layers."""
         ...
