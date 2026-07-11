@@ -25,7 +25,7 @@ from .contract_animator_protocol import Random
 # SECTION: capabilities_drag_animator
 # ============================================================
 # NOTE: Path generation removed - injected via state.path by Orchestrator (Blind Logic)
-def animate_drag(  # noqa: PLR0913
+def animate_drag(
     state: LayerAnimState,
     target_pos: Vector2,
     eased_progress: float,
@@ -73,7 +73,7 @@ def animate_drag(  # noqa: PLR0913
 # ============================================================
 # SECTION: capabilities_drag_action_updater
 # ============================================================
-def update_drag_action(  # noqa: PLR0913
+def update_drag_action(
     state: LayerAnimState,
     action: object,
     eased: float,
@@ -144,7 +144,6 @@ def _determine_drag_direction(state: LayerAnimState, action: object) -> str:
 # ============================================================
 # SECTION: capabilities_drag_path_generator
 # ============================================================
-import random
 def generate_drag_path(
     target_position: Vector2,
     viewport_width: int,
@@ -172,7 +171,7 @@ def generate_drag_path(
     # Simulate picking from a vertical stack (Sidebar)
     if direction == "left":
         # Random vertical start to simulate different layers in a list
-        start_y = target_position.y + random.uniform(-200, 200)
+        start_y = target_position.y + Random().uniform(-200, 200)
         start = Vector2(-margin, start_y)
     elif direction == "right":
         start = Vector2(viewport_width + margin, target_position.y)
@@ -218,7 +217,6 @@ __all__ = ["resolve_drag_state", "is_dragging", "is_idle"]
 # SECTION: capabilities_cursor_path_generator
 # ============================================================
 import math
-import random
 from typing import List, Tuple
 def generate_cursor_path(
     start: Tuple[float, float],
@@ -243,7 +241,7 @@ def generate_cursor_path(
     Returns:
         CursorPath with interpolated waypoints.
     """
-    rng = random.Random(seed)
+    rng = Random(seed)
     # Calculate distance for control point offset
     dx = end[0] - start[0]
     dy = end[1] - start[1]

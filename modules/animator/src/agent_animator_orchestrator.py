@@ -77,7 +77,7 @@ from .contract_animator_protocol import (
 from types import MethodType, SimpleNamespace
 from typing import TYPE_CHECKING, Dict
 if TYPE_CHECKING:
-    pass
+    ...
 # === _02_motion ===
 # === _03_generators ===
 def _AnimatorAgent____init__(self, *args, **kwargs):
@@ -197,11 +197,11 @@ def validate_cursor_interaction(entity: object, action: object) -> bool:
 def update_brush_cursor(entity: BrushCursorEntityBase, state: BrushCursorState):
     """Update the state of a brush cursor entity."""
     # Functional usage of BrushCursorEntityBase and BrushCursorState
-    pass
+    ...
 def update_drag_cursor(entity: DragCursorEntityBase, state: DragCursorState):
     """Update the state of a drag cursor entity."""
     # Functional usage of DragCursorEntityBase and DragCursorState
-    pass
+    ...
 def set_cursor_style(style: CursorStyle):
     """Apply a visual style to the cursor."""
     # Functional usage of CursorStyle

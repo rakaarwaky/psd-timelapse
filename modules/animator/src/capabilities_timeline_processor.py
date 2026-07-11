@@ -54,7 +54,7 @@ import math
 # ============================================================
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
-    pass
+    ...
 def calculate_timeline(
     plan: AnimationPlan, world_id: WorldId, validate_causality: bool = True
 ) -> TimelineAggregate:
@@ -410,11 +410,11 @@ def record_event(state: TemporalEnforcerState, event: TemporalEvent) -> bool:
         return False
     # Check cause exists if specified
     if event.cause_event_id:
-        cause_exists = any(
-            e
-            for e in state.event_log
-            if e.effect_ids and event.cause_event_id in e.effect_ids
-        )
+        cause_exists = False
+        for e in state.event_log:
+            if e.effect_ids and event.cause_event_id in e.effect_ids:
+                cause_exists = True
+                break
         if not cause_exists:
             _log_violation(
                 state,
@@ -608,7 +608,7 @@ __all__ = ["animator_to_summary", "get_layer_state", "count_active_layers"]
 # ============================================================
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
-    pass
+    ...
 def create_animator(
     width: int = 1080,
     height: int = 1920,

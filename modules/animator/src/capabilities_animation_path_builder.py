@@ -361,7 +361,7 @@ __all__ = ["resolve_speed", "resolve_speed_preset", "calculate_travel_distance"]
 # ============================================================
 # SECTION: capabilities_animation_path_creator
 # ============================================================
-def create_animation_path(  # type: ignore[no-untyped-def]
+def create_animation_path(
     target: Vector2,
     viewport_width: int,
     viewport_height: int,

@@ -23,7 +23,7 @@ def cubic_bezier(
     p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, t: float
 ) -> Vector2:
     """Calculate point on cubic Bezier curve at t."""
-    u = 1 - t  # type: ignore[unused-ignore]
+    u = 1 - t
     tt = t * t
     uu = u * u
     x = (uu * p0.x) + (3 * uu * t * p1.x) + (3 * u * tt * p2.x) + (tt * t * p3.x)

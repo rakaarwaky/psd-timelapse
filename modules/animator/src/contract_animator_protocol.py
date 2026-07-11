@@ -230,7 +230,7 @@ class BaseAnimationPlan:
 
 
 class BaseDuration:
-    def __init__(self, seconds: float = 0.0) -> None:
+    def __init__(self, seconds: Duration = 0.0) -> None:
         self.seconds = seconds
 
 
@@ -280,7 +280,7 @@ class BaseTimelineAggregate:
 
 
 class BaseVector2:
-    def __init__(self, x: float = 0.0, y: float = 0.0) -> None:
+    def __init__(self, x: Vector2 = 0.0, y: Vector2 = 0.0) -> None:
         self.x = x
         self.y = y
 
@@ -329,7 +329,7 @@ class AnimatorEntityBase:
 
 
 class CameraEntityBase:
-    def __init__(self, zoom: float = 1.0) -> None:
+    def __init__(self, zoom: Angle = 1.0) -> None:
         self.zoom = zoom
 
 
@@ -746,11 +746,11 @@ class _AnimRNG:
         else:
             self._s = 1
 
-    def random(self) -> float:
+    def random(self) -> object:
         self._s = (self._s * 1103515245 + 12345) & 0x7FFFFFFF
         return self._s / 0x7FFFFFFF
 
-    def uniform(self, a: float, b: float) -> float:
+    def uniform(self, a: object, b: object) -> object:
         return a + (b - a) * self.random()
 
     def choice(self, seq: list):

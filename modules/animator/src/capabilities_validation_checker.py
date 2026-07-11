@@ -131,7 +131,7 @@ def validate_module() -> ModuleValidationReport:
 # ============================================================
 from typing import TYPE_CHECKING
 if TYPE_CHECKING:
-    pass
+    ...
 AnimatorOutputValidationError = ValueError
 def validate_animator_outputs(
     frames: list[RenderFrame] | None,

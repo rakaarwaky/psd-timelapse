@@ -30,7 +30,6 @@ from .contract_animator_protocol import Random
 # ============================================================
 # SECTION: capabilities_brush_animator
 # ============================================================
-import random
 def animate_brush(
     state: LayerAnimState,
     progress: float,
@@ -40,6 +39,7 @@ def animate_brush(
     """Execute Brush Animation Strategy.
     Target Size: < 30 lines.
     """
+    from .capabilities_animation_path_builder import interpolate_path
     # Trending 2024-2025 Easings (Social Media style)
     trending_easings = [
         EasingType.EASE_OUT_EXPO,  # SPEED_RAMP
@@ -187,6 +187,8 @@ def generate_brush_path(
     Delegates to granular logic modules.
     Pure Geometry: No Easing applied here.
     """
+    from .capabilities_animation_path_builder import generate_motion
+    from .capabilities_position_resolver import calculate_start_end_positions
     # 1. Calculate Size (if not provided)
     if brush_size <= 0:
         brush_size = calculate_brush_size(layer_bounds)
@@ -399,5 +401,3 @@ __all__ = [
     "apply_pressure_curve",
     "create_pressure_from_raw",
 ]
-from .capabilities_animation_path_builder import generate_motion, interpolate_path
-from .capabilities_position_resolver import calculate_start_end_positions
