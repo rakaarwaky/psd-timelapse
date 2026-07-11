@@ -10,90 +10,83 @@ from .contract_animator_protocol import ANIMATOR_MODULE_NAME, AnimateBrushProtoc
 # ============================================================
 
 
-def animate_brush(*args: object, **kwargs: object) -> list[TimelineAction]:
-    """
-    Translates a brush sequence intent into a series of frame-by-frame TimelineActions.
-    Returns a concrete list of actions to append to the project timeline.
-    """
-    # Placeholder implementation: Returns a single action representing a brush stroke
-    layer_id = kwargs.get("layer_id", "unknown_layer")
-    duration = kwargs.get("duration", 1.0)
+class AnimationProtocolImpl:
+    @staticmethod
+    def animate_brush(*args: object, **kwargs: object) -> list[TimelineAction]:
+        """
+        Translates a brush sequence intent into a series of frame-by-frame TimelineActions.
+        Returns a concrete list of actions to append to the project timeline.
+        """
+        # Placeholder implementation: Returns a single action representing a brush stroke
+        layer_id = kwargs.get("layer_id", "unknown_layer")
+        duration = kwargs.get("duration", 1.0)
 
-    action = TimelineAction(
-        id=f"brush_stroke_{layer_id}",
-        target_id=layer_id,
-        component_type="brush",
-        start_time=0.0,
-        end_time=duration,
-        properties={"opacity": 1.0},
-        actor=ANIMATOR_MODULE_NAME,
-    )
+        action = TimelineAction(
+            id=f"brush_stroke_{layer_id}",
+            target_id=layer_id,
+            component_type="brush",
+            start_time=0.0,
+            end_time=duration,
+            properties={"opacity": 1.0},
+            actor=ANIMATOR_MODULE_NAME,
+        )
 
-    return [action]
+        return [action]
 
-_assert_animate_brush: AnimateBrushProtocol = animate_brush
+    @staticmethod
+    def animate_drag(*args: object, **kwargs: object) -> list[TimelineAction]:
+        """
+        Translates a drag intent into a series of frame-by-frame TimelineActions.
+        Returns a concrete list of actions to append to the project timeline.
+        """
+        # Placeholder implementation: Returns a single action representing a drag movement
+        layer_id = kwargs.get("layer_id", "unknown_layer")
+        duration = kwargs.get("duration", 1.0)
 
-# ============================================================
-# SECTION: contract_animate_drag_protocol
-# ============================================================
+        action = TimelineAction(
+            id=f"drag_move_{layer_id}",
+            target_id=layer_id,
+            component_type="transform",
+            start_time=0.0,
+            end_time=duration,
+            properties={"position_x": 100, "position_y": 100},
+            actor=ANIMATOR_MODULE_NAME,
+        )
+
+        return [action]
+
+    @staticmethod
+    def generate_drag_path(
+        target_position: Vector2,
+        viewport_width: int,
+        viewport_height: int,
+        direction: str = "auto",
+        duration: float = 0.8,
+        **kwargs: object,
+    ) -> AnimationPath:
+        """
+        Generates an explicit AnimationPath towards the provided target position.
+        """
+        # Simulate a starting point (often center or edge depending on direction heuristics)
+        start_x = viewport_width / 2.0
+        start_y = viewport_height
+
+        if direction == "left":
+            start_x = viewport_width
+            start_y = target_position.y
+        elif direction == "right":
+            start_x = 0
+            start_y = target_position.y
+
+        start_pos = Vector2(start_x, start_y)
+        distance = start_pos.distance_to(target_position)
+
+        # Very straight path for simplicity
+        waypoints = [start_pos, target_position]
+
+        return AnimationPath(waypoints=waypoints, length=distance, is_closed=False)
 
 
-def animate_drag(*args: object, **kwargs: object) -> list[TimelineAction]:
-    """
-    Translates a drag intent into a series of frame-by-frame TimelineActions.
-    Returns a concrete list of actions to append to the project timeline.
-    """
-    # Placeholder implementation: Returns a single action representing a drag movement
-    layer_id = kwargs.get("layer_id", "unknown_layer")
-    duration = kwargs.get("duration", 1.0)
-
-    action = TimelineAction(
-        id=f"drag_move_{layer_id}",
-        target_id=layer_id,
-        component_type="transform",
-        start_time=0.0,
-        end_time=duration,
-        properties={"position_x": 100, "position_y": 100},
-        actor=ANIMATOR_MODULE_NAME,
-    )
-
-    return [action]
-
-_assert_animate_drag: AnimateDragProtocol = animate_drag
-
-# ============================================================
-# SECTION: contract_generate_drag_path_protocol
-# ============================================================
-
-
-def generate_drag_path(
-    target_position: Vector2,
-    viewport_width: int,
-    viewport_height: int,
-    direction: str = "auto",
-    duration: float = 0.8,
-    **kwargs: object,
-) -> AnimationPath:
-    """
-    Generates an explicit AnimationPath towards the provided target position.
-    """
-    # Simulate a starting point (often center or edge depending on direction heuristics)
-    start_x = viewport_width / 2.0
-    start_y = viewport_height
-
-    if direction == "left":
-        start_x = viewport_width
-        start_y = target_position.y
-    elif direction == "right":
-        start_x = 0
-        start_y = target_position.y
-
-    start_pos = Vector2(start_x, start_y)
-    distance = start_pos.distance_to(target_position)
-
-    # Very straight path for simplicity
-    waypoints = [start_pos, target_position]
-
-    return AnimationPath(waypoints=waypoints, length=distance, is_closed=False)
-
-_assert_generate_drag_path: GenerateDragPathProtocol = generate_drag_path
+_assert_animate_brush: AnimateBrushProtocol = AnimationProtocolImpl.animate_brush
+_assert_animate_drag: AnimateDragProtocol = AnimationProtocolImpl.animate_drag
+_assert_generate_drag_path: GenerateDragPathProtocol = AnimationProtocolImpl.generate_drag_path
