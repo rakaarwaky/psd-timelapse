@@ -25,7 +25,7 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     WorldEntity,
     WorldId,
 )
-from modules.shared.src.animator.taxonomy_animator_utility import AnimatorUtils
+from modules.shared.src.animator.capabilities_animator_utils import AnimatorUtils
 
 CameraPosition = Vector2
 

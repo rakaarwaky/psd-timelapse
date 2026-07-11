@@ -9,7 +9,7 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     AnchorPoint,
     PathPoint,
 )
-from modules.shared.src.animator.taxonomy_animator_utility import (
+from modules.shared.src.animator.taxonomy_animator_vo import (
     LayoutDirection,
 )
 from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
@@ -18,7 +18,7 @@ from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
 
 import math
 
-from modules.shared.src.animator.taxonomy_animator_utility import AnimatorUtils
+from modules.shared.src.animator.capabilities_animator_utils import AnimatorUtils
 
 # ============================================================
 # SECTION: capabilities_position_calculator

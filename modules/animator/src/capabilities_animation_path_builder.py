@@ -10,7 +10,7 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     Scale2D,
     TemporalState,
 )
-from modules.shared.src.animator.taxonomy_animator_utility import (
+from modules.shared.src.animator.taxonomy_animator_vo import (
     EasingFunction,
     Speed,
 )

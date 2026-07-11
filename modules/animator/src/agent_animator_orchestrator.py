@@ -22,7 +22,7 @@ from modules.shared.src.rendering.contract_deterministic_bound_protocol import (
     DeterministicBoundGuard,
 )
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
-from modules.shared.src.animator.taxonomy_animator_utility import (
+from modules.shared.src.animator.taxonomy_animator_vo import (
     Alignment,
     BrushType,
 )
@@ -72,7 +72,7 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
 from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import ActionHint
 from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
 from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D
-from modules.shared.src.animator.taxonomy_animator_utility import AnimatorUtils
+from modules.shared.src.animator.capabilities_animator_utils import AnimatorUtils
 
 # ============================================================
 # SECTION: agent_animator_orchestrator

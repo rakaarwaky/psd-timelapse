@@ -24,7 +24,7 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     LayerEntity,
     RevealStyle,
 )
-from modules.shared.src.animator.taxonomy_animator_utility import AnimatorUtils, _AnimRNG
+from modules.shared.src.animator.capabilities_animator_utils import AnimatorUtils, _AnimRNG
 
 # ============================================================
 # SECTION: capabilities_drag_animator
