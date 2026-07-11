@@ -1,13 +1,10 @@
 # PURPOSE: Scripting domain events: PSD parsed, layer analyzed
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
 
-from ..common.taxonomy_common_vo import LayerId, Timestamp, Uuid, ColorMode
+from ..common.taxonomy_common_vo import LayerId, Timestamp, ColorMode
 from ..common.taxonomy_base_vo import ContentType
 from ..common.taxonomy_base_event import (
-    BaseDomainEvent,
     EventPayload,
     EventCategory,
     EventSource,
@@ -25,7 +22,6 @@ from ..common.taxonomy_base_event import (
     DecisionCount,
     Dimensions2D,
 )
-from ..common.taxonomy_common_vo import ColorMode
 
 
 @dataclass(frozen=True)
@@ -46,14 +42,14 @@ class PSDParsedEvent:
             category=EventCategory.SCRIPTING,
             source=EventSource.SCRIPTING_CAPABILITY,
             data={
-                "job_id": str(self.job_id),
+                "job_id": self.job_id.value,
                 "filename": self.filename.value,
                 "dimensions": {"w": self.dimensions.width, "h": self.dimensions.height},
                 "layers": self.layer_count.count,
                 "color_mode": self.color_mode.value,
                 "duration_ms": self.duration.value,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 
@@ -74,13 +70,13 @@ class LayerAnalyzedEvent:
             category=EventCategory.SCRIPTING,
             source=EventSource.SCRIPTING_CAPABILITY,
             data={
-                "job_id": str(self.job_id),
-                "layer_id": str(self.layer_id),
+                "job_id": self.job_id.value,
+                "layer_id": self.layer_id.value,
                 "name": self.layer_name,
                 "type": self.content_type.value,
                 "has_mask": self.has_mask,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 
@@ -101,13 +97,13 @@ class TimelineGeneratedEvent:
             category=EventCategory.SCRIPTING,
             source=EventSource.SCRIPTING_CAPABILITY,
             data={
-                "job_id": str(self.job_id),
+                "job_id": self.job_id.value,
                 "actions": self.total_actions.count,
                 "duration_ms": self.duration.value,
                 "layers": self.layer_count.count,
                 "decisions": self.narrative_decisions.count,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 
@@ -128,12 +124,12 @@ class ScriptingFailedEvent:
             source=EventSource.SCRIPTING_CAPABILITY,
             severity=EventSeverity.ERROR,
             data={
-                "job_id": str(self.job_id),
+                "job_id": self.job_id.value,
                 "error_code": self.error_code.value,
                 "error_message": self.error_message.value,
                 "phase": self.phase.value,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 

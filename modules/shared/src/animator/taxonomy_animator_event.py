@@ -1,12 +1,25 @@
 # PURPOSE: Animation domain events
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
-from typing import Any, Dict, Optional
+from typing import Dict, Optional
 
 # Cross-domain imports
-from ..common.taxonomy_base_event import BaseDomainEvent
+from ..common.taxonomy_base_event import (
+    EventPayload,
+    EventCategory,
+    EventSource,
+    EventSeverity,
+    AnimationEventName,
+    JobId,
+    TimelineId,
+    ActionCount,
+    StrokeCount,
+    DurationMs,
+    Coordinate2D,
+    KeyframeCount,
+    ErrorCode,
+    ErrorMessage,
+)
 from ..common.taxonomy_common_vo import Timestamp, LayerId, RevealStyle, EasingType
 
 
@@ -28,11 +41,11 @@ class AnimationStartedEvent:
             category=EventCategory.ANIMATION,
             source=EventSource.ANIMATOR_CAPABILITY,
             data={
-                "job_id": str(self.job_id),
-                "timeline_id": str(self.timeline),
+                "job_id": self.job_id.value,
+                "timeline_id": self.timeline.value,
                 "actions": self.total_actions.value,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 
@@ -56,13 +69,13 @@ class BrushStrokeAnimatedEvent:
             category=EventCategory.ANIMATION,
             source=EventSource.ANIMATOR_CAPABILITY,
             data={
-                "job_id": str(self.job_id),
-                "layer_id": str(self.layer_id),
+                "job_id": self.job_id.value,
+                "layer_id": self.layer_id.value,
                 "strokes": self.stroke_count,
                 "duration_ms": self.duration.value,
                 "reveal_style": self.reveal_style.value,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 
@@ -86,13 +99,13 @@ class DragAnimatedEvent:
             category=EventCategory.ANIMATION,
             source=EventSource.ANIMATOR_CAPABILITY,
             data={
-                "job_id": str(self.job_id),
-                "layer_id": str(self.layer_id),
+                "job_id": self.job_id.value,
+                "layer_id": self.layer_id.value,
                 "start": {"x": self.start.x, "y": self.start.y},
                 "end": {"x": self.end.x, "y": self.end.y},
                 "duration_ms": self.duration.value,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 
@@ -115,12 +128,12 @@ class KeyframeInterpolatedEvent:
             category=EventCategory.ANIMATION,
             source=EventSource.ANIMATOR_CAPABILITY,
             data={
-                "job_id": str(self.job_id),
-                "layer_id": str(self.layer_id),
+                "job_id": self.job_id.value,
+                "layer_id": self.layer_id.value,
                 "keyframes": self.keyframe_count,
                 "easing": self.easing.value,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 
@@ -142,11 +155,11 @@ class AnimationCompletedEvent:
             category=EventCategory.ANIMATION,
             source=EventSource.ANIMATOR_CAPABILITY,
             data={
-                "job_id": str(self.job_id),
+                "job_id": self.job_id.value,
                 "actions": self.total_actions_applied.value,
                 "duration_ms": self.duration.value,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 
@@ -164,20 +177,20 @@ class AnimationFailedEvent:
     timestamp: Timestamp = field(default_factory=Timestamp.now)
 
     def to_payload(self) -> EventPayload:
-        data: Dict[str, Any] = {
-            "job_id": str(self.job_id),
+        data: Dict[str, object] = {
+            "job_id": self.job_id.value,
             "error_code": self.error_code.value,
             "error_message": self.error_message.value,
         }
         if self.failed_layer_id:
-            data["failed_layer_id"] = str(self.failed_layer_id)
+            data["failed_layer_id"] = self.failed_layer_id.value
         return EventPayload.create(
             event_type=AnimationEventName.ANIMATION_FAILED,
             category=EventCategory.ANIMATION,
             source=EventSource.ANIMATOR_CAPABILITY,
             severity=EventSeverity.ERROR,
             data=data,
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 

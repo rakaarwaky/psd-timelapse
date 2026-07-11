@@ -14,12 +14,12 @@ from .taxonomy_system_event import (
 from .taxonomy_system_config_vo import (
     SystemConfig,
     PipelineStage,
-    JobPriority,
     JobStatus,
     JobMetadata,
     PipelineMetrics,
     JobManifest,
 )
+from .taxonomy_system_constant import *
 from .taxonomy_system_jobs_error import (
     JobErrorCategory,
     JobNotFoundError,
@@ -29,8 +29,9 @@ from .taxonomy_system_jobs_error import (
     JobQueueFullError,
 )
 from .contract_system_protocol import *
-from .contract_io_adapter_protocol import *
-from .contract_telemetry_adapter_protocol import *
+from .contract_system_adapter_ports import *
+from .contract_io_adapter_port import *
+from .contract_telemetry_adapter_port import *
 
 __all__ = [
     # Events
@@ -41,7 +42,6 @@ __all__ = [
     # Config VOs
     "SystemConfig",
     "PipelineStage",
-    "JobPriority",
     "JobStatus",
     "JobMetadata",
     "PipelineMetrics",

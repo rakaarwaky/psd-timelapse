@@ -1,15 +1,13 @@
 # PURPOSE: System domain events: health, lifecycle, progress
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
 
 from ..common.taxonomy_common_vo import Timestamp
 from ..common.taxonomy_base_event import (
-    BaseDomainEvent,
     EventPayload,
     EventCategory,
     EventSource,
+    ProgressEventName,
     JobId,
     DurationMs,
     PhaseName,
@@ -37,11 +35,11 @@ class PhaseChangedEvent:
             category=EventCategory.PROGRESS,
             source=EventSource.AGENT,
             data={
-                "job_id": str(self.job_id),
+                "job_id": self.job_id.value,
                 "from_phase": self.from_phase.value,
                 "to_phase": self.to_phase.value,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 
@@ -61,12 +59,12 @@ class FrameCompletedEvent:
             category=EventCategory.PROGRESS,
             source=EventSource.COMPOSITOR_CAPABILITY,
             data={
-                "job_id": str(self.job_id),
+                "job_id": self.job_id.value,
                 "frame": self.frame_number.frame,
                 "total": self.total_frames.count,
                 "duration_ms": self.duration.value,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
     @property
@@ -94,14 +92,14 @@ class ProgressUpdatedEvent:
             category=EventCategory.PROGRESS,
             source=EventSource.AGENT,
             data={
-                "job_id": str(self.job_id),
+                "job_id": self.job_id.value,
                 "phase": self.phase.value,
                 "progress": self.progress.value,
                 "frame": self.current_frame.frame,
                 "total": self.total_frames.count,
                 "eta": self.eta.value,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 
@@ -121,12 +119,12 @@ class ETAUpdatedEvent:
             category=EventCategory.PROGRESS,
             source=EventSource.AGENT,
             data={
-                "job_id": str(self.job_id),
+                "job_id": self.job_id.value,
                 "eta_seconds": self.eta.value,
                 "fps": self.fps.value,
                 "remaining": self.remaining.value,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 

@@ -1,7 +1,7 @@
 # PURPOSE: Common primitive types shared across all features
 
 from dataclasses import dataclass, field
-from enum import Enum
+from enum import Enum, StrEnum
 from typing import Optional
 from uuid import UUID, uuid4
 
@@ -22,7 +22,7 @@ class Timestamp:
     epoch_seconds: float = 0.0
 
     @classmethod
-    def now(cls) -> Timestamp:
+    def now(cls) -> "Timestamp":
         import time
 
         return cls(epoch_seconds=time.time())
@@ -57,11 +57,11 @@ class ResultBox:
     error: Optional[str] = None
 
     @classmethod
-    def success(cls, value: object = None) -> ResultBox:
+    def success(cls, value: object = None) -> "ResultBox":
         return cls(ok=True, value=value)
 
     @classmethod
-    def failure(cls, error: str) -> ResultBox:
+    def failure(cls, error: str) -> "ResultBox":
         return cls(ok=False, error=error)
 
 
@@ -92,7 +92,7 @@ class Opacity:
     value: float = 1.0
 
     @classmethod
-    def full(cls) -> Opacity:
+    def full(cls) -> "Opacity":
         return cls(value=1.0)
 
 
@@ -174,7 +174,7 @@ class DotsPerInch:
     value: float = 72.0
 
     @classmethod
-    def default_screen(cls) -> DotsPerInch:
+    def default_screen(cls) -> "DotsPerInch":
         return cls(value=72.0)
 
 
@@ -190,7 +190,7 @@ class PixelDimension:
     height: int = 0
 
     @classmethod
-    def zero(cls) -> PixelDimension:
+    def zero(cls) -> "PixelDimension":
         return cls(width=0, height=0)
 
 
@@ -255,6 +255,36 @@ class AnimationProgress:
 @dataclass(frozen=True)
 class AnimationPath:
     points: tuple = ()
+
+
+@dataclass(frozen=True)
+class AnimationConfig:
+    """Configuration for animation operations."""
+    duration: ScalarVO = field(default_factory=lambda: ScalarVO(0.0))
+    easing: str = "linear"
+
+
+@dataclass(frozen=True)
+class AnimationAction:
+    """Action to be performed during animation."""
+    action_type: str = "hold"
+    target_id: str = ""
+
+
+@dataclass(frozen=True)
+class LayerState:
+    """Current state of a layer."""
+    layer_id: str = ""
+    visible: bool = True
+    opacity: ScalarVO = field(default_factory=lambda: ScalarVO(1.0))
+
+
+@dataclass(frozen=True)
+class SystemHealthVO:
+    """System health metrics."""
+    cpu_percent: ScalarVO = field(default_factory=lambda: ScalarVO(0.0))
+    memory_percent: ScalarVO = field(default_factory=lambda: ScalarVO(0.0))
+    disk_percent: ScalarVO = field(default_factory=lambda: ScalarVO(0.0))
 
 
 # ── Layer ──
@@ -374,7 +404,7 @@ class EngineProgress:
     percent: float = 0.0
 
 
-class QualityPreset:
+class QualityPreset(StrEnum):
     LOW = "low"
     MEDIUM = "medium"
     HIGH = "high"
@@ -538,14 +568,14 @@ class ScalarVO:
 
 
 @dataclass(frozen=True)
-class IntegerVO:
+class CountVO:
     """A generic integer scalar (axis, ttl, index range bounds, ...)."""
 
     value: int = 0
 
 
 @dataclass(frozen=True)
-class BooleanVO:
+class ToggleVO:
     """A boolean flag value object (exists, parents, enabled, ...)."""
 
     value: bool = False

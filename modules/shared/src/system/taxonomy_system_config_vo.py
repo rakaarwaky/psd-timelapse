@@ -5,6 +5,10 @@ from datetime import datetime
 from enum import Enum
 from typing import Dict, List, Optional
 
+from .taxonomy_system_constant import (
+    JOB_PRIORITY_LOW,
+)
+
 
 # ── System Config ──
 
@@ -51,18 +55,6 @@ class PipelineStage(Enum):
     @property
     def display_name(self) -> str:
         return self.value.capitalize()
-
-
-# ── Job Priority ──
-
-
-class JobPriority(Enum):
-    """Job scheduling priority."""
-
-    LOW = 0
-    NORMAL = 1
-    HIGH = 2
-    CRITICAL = 3
 
 
 # ── Job Status ──

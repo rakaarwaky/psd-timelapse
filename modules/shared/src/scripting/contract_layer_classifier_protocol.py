@@ -1,13 +1,16 @@
+from abc import ABC, abstractmethod
+
+from ..common.taxonomy_common_vo import VisualLayer, ScalarVO, LayerCollectionVO
 # PURPOSE: Protocol for classifying PSD layers
 
-from typing import List, Protocol, runtime_checkable
+
 
 from .taxonomy_scripting_document_entity import DocumentEntity
 from .taxonomy_scripting_analysis_vo import ClassifiedLayer
 
 
-@runtime_checkable
-class LayerClassifierProtocol(Protocol):
+class LayerClassifierProtocol(ABC):
     """Protocol for classifying layers."""
 
-    def classify(self, document: DocumentEntity) -> List[ClassifiedLayer]: ...
+    @abstractmethod
+    def classify(self, document: DocumentEntity) -> LayerCollectionVO: ...

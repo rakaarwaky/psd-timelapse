@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "psd-timelapse-compositor"
 version = "0.1.0"
 description = "Compositor capability: layer composition, blending, cursor overlay, viewport"
-requires-python = ">=3.9"
+requires-python = ">=3.14"
 dependencies = [
     "psd-timelapse-shared",
     "Pillow",

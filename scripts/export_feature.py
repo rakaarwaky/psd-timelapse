@@ -23,6 +23,16 @@ DECL_PATTERN = re.compile(r"^\s*(class|def)\s+(\w+)", re.MULTILINE)
 # Sanitize version strings to a safe filename fragment (CWE-22 mitigation).
 SAFE_VERSION_CHARS = re.compile(r"[^0-9A-Za-z.\-]")
 
+# Workspace-level documentation files to embed at the top of every export.
+WORKSPACE_DOCS = [
+    "MIGRATION_PYTHON.md",
+    "ARCHITECTURE.md",
+    "AGENTS.md",
+    "PRD.md",
+    "README.md",
+    "RULES_AES.md",
+]
+
 
 def resolve_workspace() -> tuple[Path, Path, Path]:
     """Return (workspace_root, modules_dir, docs_finding_dir). Exit on missing modules/."""
@@ -130,6 +140,8 @@ def index_shared_module(
 
     print("Indexing shared module for resolving dependencies...")
     for f in shared_src_dir.rglob("*.py"):
+        if "__pycache__" in f.parts:
+            continue
         if f.name == "__init__.py":
             mod_name = f.parent.name.replace("-", "_")
         else:
@@ -215,10 +227,20 @@ def collect_module_files(module_path: Path) -> set[Path]:
 
     if src_dir.exists():
         for f in src_dir.rglob("*"):
-            if f.is_file():
+            if f.is_file() and "__pycache__" not in f.parts:
                 files.add(f)
 
     return files
+
+
+def collect_workspace_docs(workspace_root: Path) -> list[Path]:
+    """Return workspace-level documentation files that exist."""
+    docs: list[Path] = []
+    for name in WORKSPACE_DOCS:
+        p = workspace_root / name
+        if p.is_file():
+            docs.append(p)
+    return docs
 
 
 def add_shared_feature_dir(
@@ -231,7 +253,7 @@ def add_shared_feature_dir(
         feature_dir = shared_src_dir / name
         if feature_dir.exists() and feature_dir.is_dir():
             for f in feature_dir.rglob("*.py"):
-                if f.is_file():
+                if f.is_file() and "__pycache__" not in f.parts:
                     files.add(f)
             break
 
@@ -289,7 +311,7 @@ def resolve_and_add_shared_imports(
             if components:
                 resolved = resolve_dependency_files(list(components), module_to_files, symbol_to_files)
                 for rf in resolved:
-                    if rf not in files:
+                    if rf not in files and "__pycache__" not in rf.parts:
                         new_files.add(rf)
         if not new_files:
             break
@@ -341,6 +363,7 @@ def write_markdown(
     selected_module: str,
     safe_version: str,
     lint_output: str,
+    workspace_docs: list[Path] | None = None,
 ) -> None:
     with open(output_path, "w", encoding="utf-8") as out:
         out.write(f"# Module: {selected_module} (v{safe_version})\n\n")
@@ -363,13 +386,31 @@ def write_markdown(
             out.write("```\n\n")
             out.write("---\n\n")
 
+        if workspace_docs:
+            out.write("## Workspace Documentation\n\n")
+            for doc in workspace_docs:
+                rel = doc.relative_to(workspace_root)
+                out.write(f"### {rel}\n\n")
+                try:
+                    content = doc.read_text(encoding="utf-8", errors="replace")
+                    out.write(content)
+                    if not content.endswith("\n"):
+                        out.write("\n")
+                except OSError as e:
+                    out.write(f"/* Error reading file: {e} */\n")
+                out.write("\n---\n\n")
+
         out.write("## File List\n\n")
         for f in sorted_files:
+            if "__pycache__" in f.parts:
+                continue
             rel = f.relative_to(workspace_root)
             out.write(f"- [{rel}]({f.as_uri()})\n")
         out.write("\n---\n\n")
 
         for f in sorted_files:
+            if "__pycache__" in f.parts:
+                continue
             rel = f.relative_to(workspace_root)
             out.write(f"## File: {rel}\n\n")
             lang = _language_for(f)
@@ -424,6 +465,10 @@ def main() -> None:
         add_shared_feature_dir(files_to_export, shared_src_dir, selected_module)
         resolve_and_add_shared_imports(files_to_export, module_to_files, symbol_to_files)
 
+        workspace_docs = collect_workspace_docs(workspace_root)
+        if workspace_docs:
+            print(f"Embedding {len(workspace_docs)} workspace doc(s).")
+
         print("Running lint-arwaky-cli scan...")
         lint_output = run_lint_scan(workspace_root, module_path)
         if lint_output:
@@ -444,6 +489,7 @@ def main() -> None:
             selected_module,
             safe_version,
             lint_output,
+            workspace_docs,
         )
 
         print(f"\nSuccess! Consolidated markdown file created: {output_path}")

@@ -5,8 +5,6 @@ These values are used across scripting capabilities and may be referenced
 by other modules that need scripting-specific thresholds.
 """
 
-from __future__ import annotations
-
 BRUSH_DURATION = 2.5
 DRAG_DURATION = 3.0
 FADE_DURATION = 2.0
@@ -29,6 +27,11 @@ DEFAULT_FPS = 24.0
 LAYER_CATEGORIES = ("BACKGROUND", "SUBJECT", "OVERLAY", "TEXT", "SKETCH")
 NARRATIVE_ARCS = ("BUILDUP", "CLIMAX", "RESOLUTION")
 TEMPERAMENT_STYLES = ("CAUTIOUS", "DELIBERATE", "CONFIDENT", "RAPID")
+
+# ── Render Backend (library-choice config) ──
+RENDER_BACKEND_PILLOW = "pillow"
+RENDER_BACKEND_NUMPY = "numpy"
+RENDER_BACKEND_OPENCV = "opencv"
 
 __all__ = [
     "BRUSH_DURATION",
@@ -53,4 +56,7 @@ __all__ = [
     "LAYER_CATEGORIES",
     "NARRATIVE_ARCS",
     "TEMPERAMENT_STYLES",
+    "RENDER_BACKEND_PILLOW",
+    "RENDER_BACKEND_NUMPY",
+    "RENDER_BACKEND_OPENCV",
 ]

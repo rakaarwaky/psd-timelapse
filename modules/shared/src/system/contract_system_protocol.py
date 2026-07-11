@@ -1,14 +1,13 @@
 # PURPOSE: Agent-level protocol for system orchestrator
 
-from typing import Protocol, runtime_checkable
-from abc import abstractmethod
+
+from abc import ABC, abstractmethod
 from pathlib import Path
 
-from ..common.taxonomy_common_vo import ResultBox
+from ..common.taxonomy_common_vo import ResultBox, ScalarVO, FilePath, ResourceType
 
 
-@runtime_checkable
-class SystemGovernor(Protocol):
+class SystemGovernor(ABC):
     """
     Role: The Resource Manager
     Responsibility: Handles file I/O, memory management, resource
@@ -26,16 +25,16 @@ class SystemGovernor(Protocol):
         ...
 
     @abstractmethod
-    def allocate_resource(self, resource_type: str, amount: int) -> ResultBox:
+    def allocate_resource(self, resource_type: ResourceType, amount: ScalarVO) -> ResultBox:
         """Request allocation of a system resource."""
         ...
 
     @abstractmethod
-    def release_resource(self, resource_id: str) -> ResultBox:
+    def release_resource(self, resource_id: ScalarVO) -> ResultBox:
         """Release a previously allocated resource."""
         ...
 
     @abstractmethod
-    def get_system_health(self) -> dict:
+    def get_system_health(self) -> SystemHealthVO:
         """Return current system health metrics (memory, CPU, etc.)."""
         ...

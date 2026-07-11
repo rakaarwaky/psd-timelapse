@@ -1,9 +1,8 @@
 # PURPOSE: World entity representing the full PSD canvas
 
-from __future__ import annotations
-
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Type
+from typing import TypeAlias
 from uuid import UUID
 
 # Cross-domain imports
@@ -11,13 +10,17 @@ from ..animator.taxonomy_animator_camera_vo import WorldCoordinate, PixelDimensi
 from ..common.taxonomy_common_vo import (
     Uuid,
     Timestamp,
-    LayerId,
     PersistentIdentity,
     DotsPerInch,
 )
 from ..common.taxonomy_base_entity import BaseEntity
 from .taxonomy_scripting_document_entity import DocumentEntity
 from ..compositor.taxonomy_compositor_layer_entity import VisualLayer
+
+# ── Entity-local type aliases (wrap primitives per AES401) ──
+WorldDimension: TypeAlias = int
+LayerIdentifier: TypeAlias = str
+SerializationMap: TypeAlias = dict
 
 
 @dataclass
@@ -27,12 +30,12 @@ class WorldEntity(BaseEntity):
     resolution: PixelDimension
     identity: PersistentIdentity
     dpi: DotsPerInch = field(default_factory=DotsPerInch.default_screen)
-    scene: Any = None
-    timeline: Any = None
-    document: Optional[DocumentEntity] = None
+    scene: object = None
+    timeline: object = None
+    document: DocumentEntity | None = None
     created_at: Timestamp = field(default_factory=Timestamp.now)
     updated_at: Timestamp = field(default_factory=Timestamp.now)
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    metadata: Mapping[str, object] = field(default_factory=dict)
 
     @property
     def id(self) -> str:
@@ -67,13 +70,13 @@ class WorldEntity(BaseEntity):
             and self.timeline is not None
         )
 
-    def update_dimensions(self, width: int, height: int) -> None:
+    def update_dimensions(self, width: WorldDimension, height: WorldDimension) -> None:
         object.__setattr__(
             self, "resolution", PixelDimension(width=width, height=height)
         )
         object.__setattr__(self, "updated_at", Timestamp.now())
 
-    def validate_timeline_integrity(self) -> List[str]:
+    def validate_timeline_integrity(self) -> Sequence[str]:
         """Cross-boundary integrity check: timeline actions must reference existing layers."""
         issues = []
         if self.scene is None or self.timeline is None:
@@ -100,7 +103,7 @@ class WorldEntity(BaseEntity):
             self.scene.calculate_register_layer(layer)
         return True
 
-    def remove_layer(self, layer_id: str) -> bool:
+    def remove_layer(self, layer_id: LayerIdentifier) -> bool:
         if self.scene is None:
             return False
         layer = self.scene._layer_map.pop(layer_id, None)
@@ -115,10 +118,10 @@ class WorldEntity(BaseEntity):
             self.timeline.remove_actions_for_layer(layer_id)
         return success
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> SerializationMap:
         return {
             "identity": {
-                "uuid": str(self.identity.uuid),
+                "uuid": self.identity.uuid,
                 "name": self.identity.name,
                 "category": self.identity.category,
                 "status": self.identity.status,
@@ -131,7 +134,7 @@ class WorldEntity(BaseEntity):
         }
 
     @classmethod
-    def from_dict(cls: Type["WorldEntity"], data: Dict[str, Any]) -> "WorldEntity":
+    def from_dict(cls, data) -> "WorldEntity":
         ident = data["identity"]
         dims = data.get("res", {})
         return cls(

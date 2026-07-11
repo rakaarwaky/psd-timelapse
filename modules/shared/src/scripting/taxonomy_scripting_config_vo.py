@@ -4,6 +4,10 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Optional
 
+from .taxonomy_scripting_constant import (
+    RENDER_BACKEND_PILLOW,
+)
+
 
 # ── PSD Parse Config ──
 
@@ -38,19 +42,11 @@ class PSDParseConfig:
 # ── Render Config ──
 
 
-class RenderBackend(Enum):
-    """Rendering backend engine."""
-
-    PILLOW = "pillow"
-    NUMPY = "numpy"
-    OPENCV = "opencv"
-
-
 @dataclass(frozen=True)
 class RenderConfig:
     """Configuration for the rendering pipeline."""
 
-    backend: RenderBackend = RenderBackend.PILLOW
+    backend: str = RENDER_BACKEND_PILLOW
     antialiasing: bool = True
     motion_blur: bool = False
     motion_blur_samples: int = 8
@@ -66,6 +62,5 @@ class RenderConfig:
 __all__ = [
     "LayerFilterMode",
     "PSDParseConfig",
-    "RenderBackend",
     "RenderConfig",
 ]

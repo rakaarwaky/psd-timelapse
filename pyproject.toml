@@ -9,7 +9,7 @@ description = "Agentic Engineering System for PSD Timelapse Rendering"
 authors = [
   { name = "Agentic Engineer", email = "agent@example.com" },
 ]
-requires-python = ">=3.9"
+requires-python = ">=3.14"
 
 [project.scripts]
 psd-timelapse = "modules.root_cli_main_entry:main"

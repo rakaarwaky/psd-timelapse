@@ -2,11 +2,10 @@
 Shared scripting domain errors.
 """
 
-from __future__ import annotations
+from dataclasses import dataclass
+from typing import Dict
 
-from typing import Any, Dict
-
-from modules.shared.src.common.taxonomy_common_vo import Uuid
+from modules.shared.src.common.taxonomy_base_event import ErrorMessage
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
     PsdFilePathVO,
     LayerNameVO,
@@ -18,8 +17,8 @@ from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
 class ScriptingError(Exception):
     """Base scripting error."""
 
-    def __init__(self, message: str, context: Dict[str, Any] | None = None) -> None:
-        super().__init__(message)
+    def __init__(self, message: ErrorMessage, context: Dict[str, object] | None = None) -> None:
+        super().__init__(message.value)
         self.context = context or {}
 
     def __str__(self) -> str:

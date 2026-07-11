@@ -1,8 +1,10 @@
-# PURPOSE: Shared MCP contracts for tool, resource, and prompt surfaces
-
 from __future__ import annotations
 
-from typing import Protocol
+from abc import ABC, abstractmethod
+
+# PURPOSE: Shared MCP contracts for tool, resource, and prompt surfaces
+
+
 
 from modules.shared.src.mcp.taxonomy_mcp_vo import (
     MCPPromptContextVO,
@@ -12,13 +14,13 @@ from modules.shared.src.mcp.taxonomy_mcp_vo import (
 )
 
 
-class MCPToolHandlerProtocol(Protocol):
+class MCPToolHandlerProtocol(ABC):
     async def handle(self, request: MCPToolRequestVO) -> MCPToolResponseVO: ...
 
 
-class MCPResourceProviderProtocol(Protocol):
+class MCPResourceProviderProtocol(ABC):
     async def provide(self, metadata: MCPResourceMetadataVO) -> str: ...
 
 
-class MCPPromptBuilderProtocol(Protocol):
+class MCPPromptBuilderProtocol(ABC):
     async def build(self, context: MCPPromptContextVO) -> str: ...

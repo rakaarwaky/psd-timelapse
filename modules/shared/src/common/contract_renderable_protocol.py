@@ -1,6 +1,7 @@
+from abc import ABC, abstractmethod
 # PURPOSE: Renderable requirements and spec definitions
 
-from typing import Protocol, runtime_checkable
+
 
 from .taxonomy_common_vo import (
     RenderableRequirements,
@@ -9,8 +10,7 @@ from .taxonomy_common_vo import (
 )
 
 
-@runtime_checkable
-class Renderable(Protocol):
+class Renderable(ABC):
     """Protocol for objects that can be rendered into a video timeline.
 
     Any domain object that participates in the final render must be able to
@@ -18,14 +18,17 @@ class Renderable(Protocol):
     (camera type), and the timeline capability it relies on.
     """
 
+    @abstractmethod
     def renderable_requirements(self) -> RenderableRequirements:
         """Return the resource requirements needed to render this object."""
         ...
 
+    @abstractmethod
     def camera_type(self) -> CameraType:
         """Return the camera movement type used when rendering."""
         ...
 
+    @abstractmethod
     def timeline_capability(self) -> TimelineCapability:
         """Return the timeline capability required for rendering."""
         ...

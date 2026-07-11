@@ -3,19 +3,22 @@
 from dataclasses import dataclass
 from typing import Optional
 
-from .contract_adapter_ports_protocol import (
-    ImageLibraryPort,
-    ArrayMathPort,
+from .taxonomy_common_vo import FilePath
+from .contract_adapter_port import (
     PsdReaderPort,
     VideoPort,
-    GpuRendererPort,
     LoggerPort,
     NotificationPort,
     TimePort,
     FileSystemPort,
-    ExrExportPort,
-    SystemMonitorPort,
 )
+from ..rendering.contract_rendering_adapter_ports import (
+    ImageLibraryPort,
+    ArrayMathPort,
+    ExrExportPort,
+    GpuRendererPort,
+)
+from ..system.contract_system_adapter_ports import SystemMonitorPort
 
 
 @dataclass

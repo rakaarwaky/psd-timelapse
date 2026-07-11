@@ -1,11 +1,9 @@
 # PURPOSE: Base event types for domain event bus
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
 from datetime import datetime
-from enum import Enum
-from typing import Any, Dict, Optional
+from enum import Enum, StrEnum
+from typing import Dict, Optional
 
 from .taxonomy_common_vo import (
     Uuid,
@@ -18,66 +16,6 @@ from .taxonomy_common_vo import (
     LayerCount,
 )
 from .taxonomy_base_vo import ContentType
-
-try:
-    from .taxonomy_base_vo import LayerId
-except ImportError:
-
-    @dataclass(frozen=True)
-    class LayerId:
-        value: str = ""
-
-
-# ── Event Category ──
-
-
-class EventCategory(Enum):
-    """Top-level event categories."""
-
-    LIFECYCLE = "lifecycle"
-    PROGRESS = "progress"
-    SCRIPTING = "scripting"
-    ANIMATION = "animation"
-    COMPOSITING = "compositing"
-    CAMERA = "camera"
-    TEMPERAMENT = "temperament"
-    RENDERING = "rendering"
-    DECISION = "decision"
-    HEALTH = "health"
-
-
-# ── Event Severity ──
-
-
-class EventSeverity(Enum):
-    """Event severity/priority levels."""
-
-    INFO = "info"
-    WARNING = "warning"
-    ERROR = "error"
-    CRITICAL = "critical"
-
-
-# ── Event Source ──
-
-
-class EventSource(Enum):
-    """System component that emits events."""
-
-    AGENT = "agent"
-    SCRIPTING_CAPABILITY = "scripting"
-    ANIMATOR_CAPABILITY = "animator"
-    COMPOSITOR_CAPABILITY = "compositor"
-    RENDERING_CAPABILITY = "rendering"
-    CAMERA_ENTITY = "camera"
-    TEMPERAMENT_ENGINE = "temperament"
-    JOB_QUEUE = "job_queue"
-    API_SURFACE = "api_surface"
-    SYSTEM = "system"
-
-
-# ── Event Name Constants (values delegated to taxonomy_event_constant) ──
-
 from .taxonomy_event_constant import (
     LIFECYCLEEVENTNAME_JOB_SUBMITTED,
     LIFECYCLEEVENTNAME_JOB_STARTED,
@@ -131,8 +69,73 @@ from .taxonomy_event_constant import (
     HEALTHEVENTNAME_DISK_SPACE_LOW,
 )
 
+try:
+    from .taxonomy_base_vo import LayerId
+except ImportError:
 
-class LifecycleEventName:
+    @dataclass(frozen=True)
+    class LayerId:
+        value: str = ""
+
+
+# ── Event payload type aliases (decouple method scopes from raw primitives) ──
+
+EventTypeName = str
+EventData = Dict[str, object]
+
+
+# ── Event Category ──
+
+
+class EventCategory(Enum):
+    """Top-level event categories."""
+
+    LIFECYCLE = "lifecycle"
+    PROGRESS = "progress"
+    SCRIPTING = "scripting"
+    ANIMATION = "animation"
+    COMPOSITING = "compositing"
+    CAMERA = "camera"
+    TEMPERAMENT = "temperament"
+    RENDERING = "rendering"
+    DECISION = "decision"
+    HEALTH = "health"
+
+
+# ── Event Severity ──
+
+
+class EventSeverity(Enum):
+    """Event severity/priority levels."""
+
+    INFO = "info"
+    WARNING = "warning"
+    ERROR = "error"
+    CRITICAL = "critical"
+
+
+# ── Event Source ──
+
+
+class EventSource(Enum):
+    """System component that emits events."""
+
+    AGENT = "agent"
+    SCRIPTING_CAPABILITY = "scripting"
+    ANIMATOR_CAPABILITY = "animator"
+    COMPOSITOR_CAPABILITY = "compositor"
+    RENDERING_CAPABILITY = "rendering"
+    CAMERA_ENTITY = "camera"
+    TEMPERAMENT_ENGINE = "temperament"
+    JOB_QUEUE = "job_queue"
+    API_SURFACE = "api_surface"
+    SYSTEM = "system"
+
+
+# ── Event Name Constants (values delegated to taxonomy_event_constant) ──
+
+
+class LifecycleEventName(StrEnum):
     """Lifecycle event name constants."""
 
     JOB_SUBMITTED = LIFECYCLEEVENTNAME_JOB_SUBMITTED
@@ -142,7 +145,7 @@ class LifecycleEventName:
     JOB_CANCELLED = LIFECYCLEEVENTNAME_JOB_CANCELLED
 
 
-class ProgressEventName:
+class ProgressEventName(StrEnum):
     """Progress event name constants."""
 
     PHASE_CHANGED = PROGRESSEVENTNAME_PHASE_CHANGED
@@ -151,7 +154,7 @@ class ProgressEventName:
     ETA_UPDATED = PROGRESSEVENTNAME_ETA_UPDATED
 
 
-class ScriptingEventName:
+class ScriptingEventName(StrEnum):
     """Scripting event name constants."""
 
     PSD_PARSED = SCRIPTINGEVENTNAME_PSD_PARSED
@@ -161,7 +164,7 @@ class ScriptingEventName:
     LAYER_CLASSIFIED = SCRIPTINGEVENTNAME_LAYER_CLASSIFIED
 
 
-class AnimationEventName:
+class AnimationEventName(StrEnum):
     """Animation event name constants."""
 
     ANIMATION_STARTED = ANIMATIONEVENTNAME_ANIMATION_STARTED
@@ -172,7 +175,7 @@ class AnimationEventName:
     ANIMATION_FAILED = ANIMATIONEVENTNAME_ANIMATION_FAILED
 
 
-class CompositingEventName:
+class CompositingEventName(StrEnum):
     """Compositing event name constants."""
 
     COMPOSITING_STARTED = COMPOSITINGEVENTNAME_COMPOSITING_STARTED
@@ -184,7 +187,7 @@ class CompositingEventName:
     COMPOSITING_FAILED = COMPOSITINGEVENTNAME_COMPOSITING_FAILED
 
 
-class CameraEventName:
+class CameraEventName(StrEnum):
     """Camera event name constants."""
 
     CAMERA_MOVED = CAMERAEVENTNAME_CAMERA_MOVED
@@ -194,7 +197,7 @@ class CameraEventName:
     CAMERA_FAILED = CAMERAEVENTNAME_CAMERA_FAILED
 
 
-class TemperamentEventName:
+class TemperamentEventName(StrEnum):
     """Temperament event name constants."""
 
     TEMPERAMENT_APPLIED = TEMPERAMENTEVENTNAME_TEMPERAMENT_APPLIED
@@ -203,7 +206,7 @@ class TemperamentEventName:
     SPEED_CHANGED = TEMPERAMENTEVENTNAME_SPEED_CHANGED
 
 
-class RenderingEventName:
+class RenderingEventName(StrEnum):
     """Rendering event name constants."""
 
     ENCODING_STARTED = RENDERINGEVENTNAME_ENCODING_STARTED
@@ -213,7 +216,7 @@ class RenderingEventName:
     OUTPUT_GENERATED = RENDERINGEVENTNAME_OUTPUT_GENERATED
 
 
-class DecisionEventName:
+class DecisionEventName(StrEnum):
     """Decision event name constants."""
 
     LAYER_CLASSIFIED = DECISIONEVENTNAME_LAYER_CLASSIFIED
@@ -222,7 +225,7 @@ class DecisionEventName:
     DECISION_OVERRIDDEN = DECISIONEVENTNAME_DECISION_OVERRIDDEN
 
 
-class HealthEventName:
+class HealthEventName(StrEnum):
     """Health event name constants."""
 
     WARNING_RAISED = HEALTHEVENTNAME_WARNING_RAISED
@@ -250,24 +253,24 @@ class EventPayload:
     """Standard envelope format for domain events. Carries immutable event data with correlation metadata."""
 
     event_id: Uuid
-    event_type: str
+    event_type: EventTypeName
     category: EventCategory
     source: EventSource
     severity: EventSeverity
     timestamp: Timestamp
-    data: Dict[str, Any]
+    data: EventData
     correlation_id: Optional[Uuid] = None
     job_id: Optional[str] = None
 
     @staticmethod
     def create(
-        event_type: str,
+        event_type: EventTypeName,
         category: EventCategory,
         source: EventSource,
-        data: Dict[str, Any],
+        data: EventData,
         severity: EventSeverity = EventSeverity.INFO,
-        correlation_id: Optional[Uuid] = None,
-        job_id: Optional[str] = None,
+        correlation_id=None,
+        job_id=None,
     ) -> "EventPayload":
         return EventPayload(
             event_id=Uuid(),
@@ -281,21 +284,21 @@ class EventPayload:
             job_id=job_id,
         )
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> EventData:
         return {
-            "event_id": str(self.event_id),
+            "event_id": f"{self.event_id}",
             "event_type": self.event_type,
             "category": self.category.value,
             "source": self.source.value,
             "severity": self.severity.value,
             "timestamp": self.timestamp.value.isoformat(),
             "data": self.data,
-            "correlation_id": str(self.correlation_id) if self.correlation_id else None,
+            "correlation_id": f"{self.correlation_id}" if self.correlation_id else None,
             "job_id": self.job_id,
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "EventPayload":
+    def from_dict(cls, data: EventData) -> "EventPayload":
         return cls(
             event_id=Uuid(data["event_id"]),
             event_type=data["event_type"],
@@ -582,7 +585,28 @@ class Codec:
 
 
 @dataclass(frozen=True)
-class QualityPresetName:
+class ResourceType:
+    """System resource type value object."""
+
+    value: str
+
+
+@dataclass(frozen=True)
+class QueueSize:
+    """Queue size value object."""
+
+    value: int
+
+
+@dataclass(frozen=True)
+class JobState:
+    """Job state value object."""
+
+    value: str
+
+
+@dataclass(frozen=True)
+class QualityPresetName(StrEnum):
     """Quality preset name value object."""
 
     value: str
@@ -807,18 +831,18 @@ class ErrorCategory:
 class ErrorContext:
     """Error context value object."""
 
-    data: Dict[str, Any] = field(default_factory=dict)
+    data: EventData = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
-class BlendModeName:
+class BlendModeName(StrEnum):
     """Blend mode name value object."""
 
     value: str
 
 
 @dataclass(frozen=True)
-class CursorStyleName:
+class CursorStyleName(StrEnum):
     """Cursor style name value object."""
 
     value: str

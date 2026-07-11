@@ -11,7 +11,7 @@ from src.core._01_taxonomy._01_value_objects._09_animation.animator_constants im
 from src.core._01_taxonomy._01_value_objects._09_animation.timeline_action import (
     TimelineAction,
 )
-from src.core._01_taxonomy._05_contracts._03_protocols.animate_brush_protocol import (
+from src.core._01_taxonomy._05_contracts._03_protocols.animate_brush_port import (
     AnimateBrushProtocol,
 )
 
@@ -54,7 +54,7 @@ from src.core._01_taxonomy._01_value_objects._09_animation.animator_constants im
 from src.core._01_taxonomy._01_value_objects._09_animation.timeline_action import (
     TimelineAction,
 )
-from src.core._01_taxonomy._05_contracts._03_protocols.animate_drag_protocol import (
+from src.core._01_taxonomy._05_contracts._03_protocols.animate_drag_port import (
     AnimateDragProtocol,
 )
 
@@ -97,7 +97,7 @@ from src.core._01_taxonomy._01_value_objects._00_primitives.vector_value import 
 from src.core._01_taxonomy._01_value_objects._03_spatial.animation_path_value import (
     AnimationPath,
 )
-from src.core._01_taxonomy._05_contracts._03_protocols.generate_drag_path_protocol import (
+from src.core._01_taxonomy._05_contracts._03_protocols.generate_drag_path_port import (
     GenerateDragPathProtocol,
 )
 

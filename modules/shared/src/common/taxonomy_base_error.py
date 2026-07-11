@@ -1,7 +1,5 @@
 # PURPOSE: Base error types for domain exceptions
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
 
 from .taxonomy_common_vo import Uuid
@@ -46,8 +44,6 @@ class RecoverableError(BaseDomainError):
 @dataclass(frozen=True)
 class FatalError(BaseDomainError):
     """Error that cannot be recovered from. Pipeline must abort."""
-
-    pass
 
 
 # ── Warning ──

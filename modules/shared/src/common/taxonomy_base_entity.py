@@ -1,8 +1,8 @@
 # PURPOSE: Base entity classes for domain objects
 
-from __future__ import annotations
+from typing import Protocol, TypeVar, runtime_checkable
 
-from typing import Any, Dict, Protocol, Type, TypeVar, runtime_checkable
+from .taxonomy_event_constant import LIFECYCLEEVENTNAME_JOB_SUBMITTED
 
 T = TypeVar("T", bound="BaseEntity")
 
@@ -11,19 +11,21 @@ T = TypeVar("T", bound="BaseEntity")
 class BaseEntity(Protocol):
     """Protocol for all Domain Entities. Every entity must have identity and serialization."""
 
+    _default_event: str = LIFECYCLEEVENTNAME_JOB_SUBMITTED
+
     @property
-    def id(self) -> Any:
+    def id(self) -> object:
         """Entities must have a unique identifier."""
         ...
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self):
         """Serialize entity state to dictionary."""
         ...
 
     @classmethod
-    def from_dict(cls: Type[T], data: Dict[str, Any]) -> T:
+    def from_dict(cls, data) -> "BaseEntity":
         """Reconstruct entity from dictionary."""
         ...
 
 
-__all__ = ["BaseEntity"]
+__all__ = ["BaseEntity", "LIFECYCLEEVENTNAME_JOB_SUBMITTED"]

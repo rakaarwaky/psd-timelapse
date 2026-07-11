@@ -1,24 +1,19 @@
 # PURPOSE: Rendering domain events: encoding progress
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
-from typing import Any, Dict, Optional
+from typing import Dict, Optional
 
 # Cross-domain imports
 from ..common.taxonomy_base_event import (
-    BaseDomainEvent,
     EventPayload,
     EventCategory,
     EventSource,
     EventSeverity,
+    RenderingEventName,
     JobId,
-    DurationMs,
-    FrameIndex,
     ErrorCode,
     ErrorMessage,
     FFmpegStderr,
-    Coordinate2D,
     Dimensions2D,
     Codec,
     QualityPresetName,
@@ -54,14 +49,14 @@ class EncodingStartedEvent:
             category=EventCategory.RENDERING,
             source=EventSource.RENDERING_CAPABILITY,
             data={
-                "job_id": str(self.job_id),
+                "job_id": self.job_id.value,
                 "codec": self.codec.value,
                 "quality": self.quality.value,
                 "dimensions": {"w": self.dimensions.width, "h": self.dimensions.height},
                 "frame_rate": self.frame_rate.value,
                 "total_frames": self.total_frames.count,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 
@@ -84,12 +79,12 @@ class EncodingProgressEvent:
             category=EventCategory.RENDERING,
             source=EventSource.RENDERING_CAPABILITY,
             data={
-                "job_id": str(self.job_id),
+                "job_id": self.job_id.value,
                 "encoded": self.frames_encoded.frame,
                 "total": self.total_frames.count,
                 "progress": self.progress.value,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 
@@ -114,14 +109,14 @@ class EncodingCompletedEvent:
             category=EventCategory.RENDERING,
             source=EventSource.RENDERING_CAPABILITY,
             data={
-                "job_id": str(self.job_id),
-                "output_path": str(self.output_path),
+                "job_id": self.job_id.value,
+                "output_path": self.output_path.value,
                 "file_size": self.file_size.value,
                 "duration_seconds": self.duration.value,
                 "codec": self.codec.value,
                 "frames": self.total_frames.count,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 
@@ -139,8 +134,8 @@ class EncodingFailedEvent:
     timestamp: Timestamp = field(default_factory=Timestamp.now)
 
     def to_payload(self) -> EventPayload:
-        data: Dict[str, Any] = {
-            "job_id": str(self.job_id),
+        data: Dict[str, object] = {
+            "job_id": self.job_id.value,
             "error_code": self.error_code.value,
             "error_message": self.error_message.value,
         }
@@ -152,7 +147,7 @@ class EncodingFailedEvent:
             source=EventSource.RENDERING_CAPABILITY,
             severity=EventSeverity.ERROR,
             data=data,
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 

@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "psd-timelapse-system"
 version = "0.1.0"
 description = "System capability: infrastructure, persistence, messaging, filesystem, scheduling"
-requires-python = ">=3.9"
+requires-python = ">=3.14"
 dependencies = [
     "psd-timelapse-shared",
     "SQLAlchemy",

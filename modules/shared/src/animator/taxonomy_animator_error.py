@@ -1,20 +1,27 @@
 # PURPOSE: Animation-related error types
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
+from enum import StrEnum
 from typing import Optional
 
 # Cross-domain imports
-from ..common.taxonomy_base_event import BaseDomainEvent
+from ..common.taxonomy_base_event import (
+    ErrorCategory,
+    ErrorContext,
+    ErrorMessage,
+    FrameIndex,
+    JobId,
+    LayerNameValue,
+    ReasonValue,
+)
 from ..common.taxonomy_common_vo import Uuid, LayerId
-from ..common.taxonomy_base_error import BaseDomainError, RecoverableError, FatalError
+from ..common.taxonomy_base_error import RecoverableError, FatalError
 
 
 # ── Animation Error Category ──
 
 
-class AnimationErrorCategory:
+class AnimationErrorCategory(StrEnum):
     """Animation error category constants."""
 
     TIMELINE_EMPTY = "animation.timeline_empty"
@@ -58,7 +65,7 @@ class InvalidKeyframeError(RecoverableError):
 
     @staticmethod
     def create(
-        job_id: JobId, frame_index: FrameIndex, reason: str
+        job_id: JobId, frame_index: FrameIndex, reason: ReasonValue
     ) -> "InvalidKeyframeError":
         return InvalidKeyframeError(
             error_id=Uuid(),
@@ -70,7 +77,7 @@ class InvalidKeyframeError(RecoverableError):
                 data={
                     "job_id": job_id.value,
                     "frame_index": frame_index.value,
-                    "reason": reason,
+                    "reason": reason.value,
                 }
             ),
             job_id=job_id,
@@ -102,7 +109,7 @@ class AnimationLayerNotFoundError(RecoverableError):
             context=ErrorContext(
                 data={
                     "job_id": job_id.value,
-                    "layer_id": str(layer_id.value),
+                    "layer_id": layer_id.value,
                     "layer_name": layer_name.value,
                 }
             ),
@@ -122,7 +129,7 @@ class BezierPathFailedError(RecoverableError):
     job_id: JobId = field(default_factory=lambda: JobId(""))
 
     @staticmethod
-    def create(job_id: JobId, reason: str) -> "BezierPathFailedError":
+    def create(job_id: JobId, reason: ReasonValue) -> "BezierPathFailedError":
         return BezierPathFailedError(
             error_id=Uuid(),
             category=ErrorCategory(AnimationErrorCategory.BEZIER_PATH_FAILED),
@@ -132,7 +139,7 @@ class BezierPathFailedError(RecoverableError):
             context=ErrorContext(
                 data={
                     "job_id": job_id.value,
-                    "reason": reason,
+                    "reason": reason.value,
                 }
             ),
             job_id=job_id,
@@ -151,19 +158,19 @@ class BrushRevealFailedError(RecoverableError):
 
     @staticmethod
     def create(
-        job_id: JobId, layer_id: LayerId, reason: str
+        job_id: JobId, layer_id: LayerId, reason: ReasonValue
     ) -> "BrushRevealFailedError":
         return BrushRevealFailedError(
             error_id=Uuid(),
             category=ErrorCategory(AnimationErrorCategory.BRUSH_REVEAL_FAILED),
             message=ErrorMessage(
-                f"Brush reveal failed for layer {str(layer_id.value)} in job {job_id.value}"
+                f"Brush reveal failed for layer {layer_id.value} in job {job_id.value}"
             ),
             context=ErrorContext(
                 data={
                     "job_id": job_id.value,
-                    "layer_id": str(layer_id.value),
-                    "reason": reason,
+                    "layer_id": layer_id.value,
+                    "reason": reason.value,
                 }
             ),
             job_id=job_id,

@@ -1,11 +1,11 @@
 # PURPOSE: Agent-level protocol for animator orchestrator
 
-from typing import Protocol, runtime_checkable, Any
-from abc import abstractmethod
+from abc import ABC, abstractmethod
+
+from ..common.taxonomy_common_vo import ScalarVO, VisualLayer, AnimationConfig, AnimationAction, AnimationPath
 
 
-@runtime_checkable
-class Animator(Protocol):
+class Animator(ABC):
     """
     Role: The Motion Director
     Responsibility: Orchestrates movement, easing, keyframes, and
@@ -13,33 +13,33 @@ class Animator(Protocol):
     """
 
     @abstractmethod
-    def create_animator(self, *args, **kwargs) -> Any:
+    def create_animator(self, layer: VisualLayer, config: AnimationConfig) -> VisualLayer:
         """Factory: Create an animator entity."""
         ...
 
     @abstractmethod
-    def create_animation_path(self, *args, **kwargs) -> Any:
+    def create_animation_path(self, target: VisualLayer, config: AnimationConfig) -> AnimationPath:
         """Factory: Create an animation path."""
         ...
 
     @abstractmethod
-    def create_brush_tool_for_layer(self, *args, **kwargs) -> Any:
+    def create_brush_tool_for_layer(self, layer_bounds: Rect2D, hardness: ScalarVO) -> object:
         """Factory: Create a brush tool for a specific layer."""
         ...
 
     @abstractmethod
-    def generate_reveal_mask(self, *args, **kwargs) -> Any:
+    def generate_reveal_mask(self, layer: VisualLayer, path: AnimationPath, progress: ScalarVO) -> VisualLayer:
         """Generate a reveal mask for an animation sequence."""
         ...
 
     @abstractmethod
-    def apply_animation(self, layer: Any, action: Any, progress: float) -> Any:
+    def apply_animation(self, layer: VisualLayer, action: AnimationAction, progress: ScalarVO) -> VisualLayer:
         """Apply animation action to a layer to generate its RenderState at a given progress."""
         ...
 
     @abstractmethod
     def calculate_timeline(
-        self, plan: Any, world_id: Any, validate_causality: bool = True
-    ) -> Any:
+        self, plan: object, world_id: object, validate_causality: bool = True
+    ) -> object:
         """Transform an AnimationPlan into a TimelineAggregate."""
         ...

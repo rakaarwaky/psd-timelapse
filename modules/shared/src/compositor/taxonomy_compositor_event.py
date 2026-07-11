@@ -1,9 +1,7 @@
 # PURPOSE: Compositing domain events
 
-from __future__ import annotations
-
 from dataclasses import dataclass, field
-from typing import Any, Dict, Optional
+from typing import Dict, Optional
 
 from ..common.taxonomy_common_vo import (
     LayerId,
@@ -12,11 +10,11 @@ from ..common.taxonomy_common_vo import (
     FrameCount,
 )
 from ..common.taxonomy_base_event import (
-    BaseDomainEvent,
     EventPayload,
     EventCategory,
     EventSource,
     EventSeverity,
+    CompositingEventName,
     JobId,
     DurationMs,
     LayerCount,
@@ -26,11 +24,8 @@ from ..common.taxonomy_base_event import (
     Coordinate2D,
     Dimensions2D,
     BlendModeName,
-    EventCategory,
-    EventSource,
-    EventSeverity,
-    JobId,
-    DurationMs,
+    CursorStyleName,
+    FrameIndex,
 )
 
 
@@ -49,11 +44,11 @@ class CompositingStartedEvent:
             category=EventCategory.COMPOSITING,
             source=EventSource.COMPOSITOR_CAPABILITY,
             data={
-                "job_id": str(self.job_id),
+                "job_id": self.job_id.value,
                 "frames": self.frame_count.value,
                 "blend_modes": self.blend_mode_count.value,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 
@@ -74,13 +69,13 @@ class FrameCompositedEvent:
             category=EventCategory.COMPOSITING,
             source=EventSource.COMPOSITOR_CAPABILITY,
             data={
-                "job_id": str(self.job_id),
+                "job_id": self.job_id.value,
                 "frame": self.frame_number.frame,
                 "layers": self.layer_count.count,
                 "blends": self.blend_count.count,
                 "dimensions": {"w": self.dimensions.width, "h": self.dimensions.height},
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 
@@ -100,12 +95,12 @@ class BlendModeAppliedEvent:
             category=EventCategory.COMPOSITING,
             source=EventSource.COMPOSITOR_CAPABILITY,
             data={
-                "job_id": str(self.job_id),
+                "job_id": self.job_id.value,
                 "frame": self.frame_number.frame,
-                "layer_id": str(self.layer_id),
+                "layer_id": self.layer_id.value,
                 "blend_mode": self.blend_mode.value,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 
@@ -125,12 +120,12 @@ class CursorOverlayAddedEvent:
             category=EventCategory.COMPOSITING,
             source=EventSource.COMPOSITOR_CAPABILITY,
             data={
-                "job_id": str(self.job_id),
+                "job_id": self.job_id.value,
                 "frame": self.frame_number.frame,
                 "cursor": {"x": self.cursor_pos.x, "y": self.cursor_pos.y},
                 "style": self.cursor_style.value,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 
@@ -149,11 +144,11 @@ class CompositingCompletedEvent:
             category=EventCategory.COMPOSITING,
             source=EventSource.COMPOSITOR_CAPABILITY,
             data={
-                "job_id": str(self.job_id),
+                "job_id": self.job_id.value,
                 "frames": self.total_frames.count,
                 "duration_ms": self.duration.value,
             },
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 
@@ -168,8 +163,8 @@ class CompositingFailedEvent:
     timestamp: Timestamp = field(default_factory=Timestamp.now)
 
     def to_payload(self) -> EventPayload:
-        data: Dict[str, Any] = {
-            "job_id": str(self.job_id),
+        data: Dict[str, object] = {
+            "job_id": self.job_id.value,
             "error_code": self.error_code.value,
             "error_message": self.error_message.value,
         }
@@ -181,7 +176,7 @@ class CompositingFailedEvent:
             source=EventSource.COMPOSITOR_CAPABILITY,
             severity=EventSeverity.ERROR,
             data=data,
-            job_id=str(self.job_id),
+            job_id=self.job_id.value,
         )
 
 

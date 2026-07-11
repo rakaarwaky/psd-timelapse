@@ -1,10 +1,8 @@
 # PURPOSE: Document entity for PSD file representation
 
-from __future__ import annotations
-
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple, Type
-from uuid import UUID
+from typing import TypeAlias
 
 # Sibling imports (vertical slice - from taxonomy_scripting_document_vo)
 from .taxonomy_scripting_document_vo import (
@@ -16,7 +14,6 @@ from .taxonomy_scripting_document_vo import (
     Color,
     ColorMode,
     DotsPerInch,
-    Opacity,
     LayerCount,
     DocumentConfig,
 )
@@ -24,6 +21,12 @@ from .taxonomy_scripting_document_vo import (
 # Cross-domain imports (from Common domain)
 from ..common.taxonomy_common_vo import PixelDimension
 from ..common.taxonomy_base_entity import BaseEntity
+
+# ── Entity-local type aliases (wrap primitives per AES401) ──
+MetadataKey: TypeAlias = str
+DimensionUnit: TypeAlias = str
+PhysicalDimension: TypeAlias = float
+SerializationMap: TypeAlias = dict
 
 
 @dataclass
@@ -42,8 +45,8 @@ class DocumentEntity(BaseEntity):
     created_at: Timestamp = field(default_factory=Timestamp.zero)
     modified_at: Timestamp = field(default_factory=Timestamp.zero)
     config: DocumentConfig = field(default_factory=DocumentConfig)
-    parsing_errors: List[str] = field(default_factory=list)
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    parsing_errors: Sequence[str] = field(default_factory=list)
+    metadata: Mapping[str, object] = field(default_factory=dict)
 
     @property
     def is_parsed(self) -> bool:
@@ -75,8 +78,8 @@ class DocumentEntity(BaseEntity):
         )
 
     def get_physical_dimensions(
-        self, units: Optional[str] = None
-    ) -> Tuple[float, float]:
+        self, units: DimensionUnit | None = None
+    ) -> tuple[PhysicalDimension, PhysicalDimension]:
         cfg = DocumentConfig()
         unit = units or cfg.default_units
         width_in = self.dpi.pixels_to_inches(self.width)
@@ -87,24 +90,24 @@ class DocumentEntity(BaseEntity):
             return (width_in * 25.4, height_in * 25.4)
         return (width_in, height_in)
 
-    def contains_point(self, x: float, y: float) -> bool:
+    def contains_point(self, x: PhysicalDimension, y: PhysicalDimension) -> bool:
         return 0 <= x <= self.width and 0 <= y <= self.height
 
-    def get_normalized_position(self, x: float, y: float) -> Tuple[float, float]:
+    def get_normalized_position(self, x: PhysicalDimension, y: PhysicalDimension) -> tuple[PhysicalDimension, PhysicalDimension]:
         if self.width <= 0 or self.height <= 0:
             return (0.0, 0.0)
         return (x / self.width, y / self.height)
 
-    def add_metadata(self, key: str, value: Any) -> None:
+    def add_metadata(self, key: MetadataKey, value: object) -> None:
         self.metadata[key] = value
 
-    def get_metadata(self, key: str, default: Any = None) -> Any:
+    def get_metadata(self, key: MetadataKey, default: object = None) -> object:
         return self.metadata.get(key, default)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> SerializationMap:
         return {
-            "id": str(self.document_id),
-            "world_id": str(self.world_id),
+            "id": self.document_id,
+            "world_id": self.world_id,
             "path": self.filepath.to_dict(),
             "dims": {"w": self.width, "h": self.height},
             "dpi": self.dpi.value,
@@ -117,9 +120,7 @@ class DocumentEntity(BaseEntity):
         }
 
     @classmethod
-    def from_dict(
-        cls: Type["DocumentEntity"], data: Dict[str, Any]
-    ) -> "DocumentEntity":
+    def from_dict(cls, data) -> "DocumentEntity":
         dims = data.get("dims", {})
         return cls(
             document_id=Uuid(UUID(str(data["id"]))),
