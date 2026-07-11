@@ -1,6 +1,7 @@
 """
 Module: capabilities_brush_generator.py
 """
+from modules.shared.src.animator.taxonomy_animator_entity import RevealMaskEntity
 from typing import Set
 from .contract_animator_protocol import (
     AnimationPath,

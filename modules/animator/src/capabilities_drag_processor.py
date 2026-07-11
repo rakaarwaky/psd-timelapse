@@ -1,6 +1,7 @@
 """
 Module: capabilities_drag_processor.py
 """
+from modules.shared.src.common.taxonomy_common_vo import Vector2
 from typing import Final, List, Set, Tuple
 from .contract_animator_protocol import (
     AnimationPath,

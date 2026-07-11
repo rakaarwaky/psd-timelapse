@@ -1,6 +1,7 @@
 """
 Module: capabilities_timeline_processor.py
 """
+from modules.shared.src.common.taxonomy_common_vo import Duration
 from typing import Dict, Iterator, List, Optional
 from .contract_animator_protocol import (
     ActionCategory,

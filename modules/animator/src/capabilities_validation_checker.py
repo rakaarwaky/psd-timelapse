@@ -1,6 +1,7 @@
 """
 Module: capabilities_validation_checker.py
 """
+from modules.shared.src.common.taxonomy_base_vo import DragState
 from typing import List, Optional, Protocol, Tuple, Type
 from .contract_animator_protocol import (
     ANIMATOR_MODULE_NAME,

@@ -1,6 +1,9 @@
 """
 Module: agent_animator_orchestrator.py
 """
+from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D
+from modules.shared.src.scripting.taxonomy_scripting_shared_vo import Timeline
+from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
 from typing import Dict, List, Optional
 from types import MethodType, SimpleNamespace
 from .contract_animator_protocol import (
@@ -101,7 +104,7 @@ async def _AnimatorAgent__orchestrate(
     """Async orchestration entry point."""
     self.wire(infra, capability_deps)
     return {"animator": self}
-def _AnimatorAgent__create_animator(self, *args, **kwargs) -> AnimatorEntity:
+def _AnimatorAgent__create_animator(self, *args, **kwargs) -> AnimatorAggregate:
     """Tujuan: Membuat instance AnimatorEntity baru."""
     return self._AnimatorAgent__dep("create_animator", *args, **kwargs)
 def _AnimatorAgent__create_animation_path(self, *args, **kwargs) -> object:

@@ -1,6 +1,8 @@
+from modules.shared.src.animator.taxonomy_animator_entity import RevealMaskEntity
 """
 Module: capabilities_animation_path_builder.py
 """
+from modules.shared.src.common.taxonomy_common_vo import Vector2
 from typing import List
 from .contract_animator_protocol import (
     AnchorPoint,

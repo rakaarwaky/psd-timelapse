@@ -1,6 +1,7 @@
 """
 Module: capabilities_camera_processor.py
 """
+from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D
 
 from typing import List
 
