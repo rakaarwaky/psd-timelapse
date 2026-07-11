@@ -1,14 +1,8 @@
 """
 Module: modules/animator/src/__init__.py
 
-Tujuan:
-    Entry point untuk Animator — logika pergerakan, waktu, dan interpolasi.
-
-Masalah:
-    Akses terstruktur ke sub-modul internal.
-
-Solusi:
-    Mengekspor fungsi dan kelas utama dari modul-modul capabilities yang telah digabung.
+Entry point for Animator — motion, timing, and interpolation logic.
+Exports public API from capabilities, contracts, and infrastructure.
 """
 
 from .contract_animator_protocol import (
@@ -60,6 +54,7 @@ from .contract_animator_protocol import (
     CompositorPort,
     CONSTANT_0_5,
     CursorPath,
+    CursorEntity,
     CursorStyle,
     CursorType,
     CursorWaypoint,
@@ -150,7 +145,6 @@ from .contract_animator_protocol import (
     describe_jitter,
     describe_module,
     describe_temporal_module,
-    CursorEntity,
 )
 
 from .agent_animator_orchestrator import (
@@ -234,7 +228,6 @@ from .capabilities_camera_processor import (
 
 from .capabilities_drag_processor import (
     generate_cursor_path,
-    generate_drag_path as _generate_drag_path_internal,
     generate_layer_cursor_paths,
     is_dragging,
     is_idle,
@@ -244,16 +237,6 @@ from .capabilities_drag_processor import (
 
 from .capabilities_position_resolver import (
     calculate_start_end_positions,
-    extract_action_hint,
-    flip_anchor_horizontal,
-    flip_anchor_vertical,
-    get_motion_vector,
-    has_hint,
-    is_primary_axis,
-    resolve_anchor_to_pixels,
-    resolve_direction,
-    should_force_brush,
-    should_force_drag,
     extract_action_hint,
     flip_anchor_horizontal,
     flip_anchor_vertical,
@@ -311,10 +294,8 @@ from .infrastructure_animator_base_reader import PSDAnimatorBaseReader
 from .infrastructure_cubic_bezier import cubic_bezier
 
 __all__ = [
-    # Agents
     "AnimatorAgent",
     "MotionPipelineRunner",
-    # Animation Path
     "build_animation_curves",
     "calculate_motion_blur_intensity",
     "calculate_travel_distance",
@@ -330,7 +311,6 @@ __all__ = [
     "resolve_speed",
     "resolve_speed_preset",
     "shortest_rotation_delta",
-    # Brush
     "apply_mask_to_layer",
     "apply_pressure_curve",
     "brush_entity_to_summary",
@@ -351,7 +331,6 @@ __all__ = [
     "needs_control_points",
     "select_path_type",
     "update_brush_action",
-    # Camera
     "build_camera_entity",
     "build_timeline_for_sequence",
     "camera_to_summary",
@@ -365,14 +344,12 @@ __all__ = [
     "is_camera_locked",
     "plan_virtual_actor_emotion",
     "resolve_zoom_intent",
-    # Drag
     "generate_cursor_path",
     "generate_layer_cursor_paths",
     "is_dragging",
     "is_idle",
     "resolve_drag_state",
     "update_drag_action",
-    # Position
     "calculate_start_end_positions",
     "extract_action_hint",
     "flip_anchor_horizontal",
@@ -384,7 +361,6 @@ __all__ = [
     "resolve_direction",
     "should_force_brush",
     "should_force_drag",
-    # Timeline
     "animator_to_summary",
     "calculate_layer_timings",
     "calculate_timeline",
@@ -400,7 +376,6 @@ __all__ = [
     "iterate_layer_states",
     "prepare_timeline_actions",
     "record_event",
-    # Validation
     "ease_midpoint",
     "ensure_uniform",
     "get_default_brush_tool",
@@ -415,14 +390,11 @@ __all__ = [
     "validate_brush_size",
     "validate_frame_count",
     "validate_module",
-    # Contracts (public API)
     "animate_brush",
     "animate_drag",
     "generate_drag_path",
-    # Infrastructure
     "PSDAnimatorBaseReader",
     "cubic_bezier",
-    # Jitter
     "apply_micro_jitter",
     "describe_jitter",
 ]

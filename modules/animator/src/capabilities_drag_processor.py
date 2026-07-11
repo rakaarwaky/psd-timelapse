@@ -1,11 +1,45 @@
+"""
+Module: capabilities_drag_processor.py
+"""
+
+from typing import Any, Final, List, Set, Tuple
+
+from .contract_animator_protocol import (
+    Action,
+    AnimationPath,
+    BrushType,
+    CursorPath,
+    CursorType,
+    CursorWaypoint,
+    DragState,
+    LayerAnimState,
+    LayerEntity,
+    Opacity,
+    Pressure,
+    RevealStyle,
+    SmartAction,
+    This,
+    Vector2,
+    Vector2D,
+    Viewport,
+    be,
+    might,
+)
+
+from .capabilities_animation_path_builder import generate_quadratic_motion
+
+from .contract_animation_protocol import animate_drag, generate_drag_path
+
+import math
+
+from .contract_animator_protocol import Random
+
 # ============================================================
 # SECTION: capabilities_drag_animator
 # ============================================================
 
-from src.core._02_capabilities._02_animator.animator_protocol import (
     LayerAnimState,
     Vector2D as Vector2,
-)
 
 # NOTE: Path generation removed - injected via state.path by Orchestrator (Blind Logic)
 
@@ -29,7 +63,6 @@ def animate_drag(  # noqa: PLR0913
     if not state.path:
         raise ValueError(
             "state.path must be set by Orchestrator before calling animate_drag"
-        )
 
     # Snap to start position on first frame
     if eased_progress == 0.0 and len(state.path.points) > 0:
@@ -72,13 +105,10 @@ def animate_drag(  # noqa: PLR0913
 # ============================================================
 
 
-from typing import Any
 
-from src.core._02_capabilities._02_animator.animator_protocol import (
     LayerAnimState,
     RevealStyle,
     Vector2,
-)
 
 
 def update_drag_action(  # noqa: PLR0913
@@ -125,7 +155,6 @@ def update_drag_action(  # noqa: PLR0913
             viewport_height,
             direction=direction,
             start_position=state.position,
-        )
 
     animate_drag_fn(
         state,
@@ -135,7 +164,6 @@ def update_drag_action(  # noqa: PLR0913
         viewport_width,
         viewport_height,
         direction=direction,
-    )
 
     # Update Cursor to match dragged item
     return state.position
@@ -168,13 +196,9 @@ def _determine_drag_direction(state: LayerAnimState, action: Any) -> str:
 # ============================================================
 
 
-import random
-from typing import Any
 
-from src.core._02_capabilities._02_animator.animator_protocol import (
     AnimationPath,
     Vector2,
-)
 
 
 def generate_drag_path(
@@ -228,13 +252,10 @@ def generate_drag_path(
     mid_y = (start.y + target_position.y) / 2 - 100  # Moderate upward arc
     control = Vector2(mid_x, mid_y)
 
-    from src.core._02_capabilities._02_animator._04_logic.generate_motion import (
         generate_quadratic_motion,  # noqa: PLC0415
-    )
 
     return generate_quadratic_motion(
         start, control, target_position, duration=duration, segments=100
-    )
 
 
 # ============================================================
@@ -242,11 +263,8 @@ def generate_drag_path(
 # ============================================================
 
 
-from __future__ import annotations
 
-from src.core._02_capabilities._02_animator.animator_protocol import (
     DragState,
-)
 
 
 def resolve_drag_state(raw: str) -> DragState:
@@ -282,19 +300,13 @@ __all__ = ["resolve_drag_state", "is_dragging", "is_idle"]
 # ============================================================
 
 
-from __future__ import annotations
 
-import math
-import random
-from typing import List, Tuple
 
-from ..animator_protocol import (
     BrushType,
     CursorPath,
     CursorType,
     CursorWaypoint,
     LayerEntity,
-)
 
 
 def generate_cursor_path(
@@ -380,15 +392,12 @@ def generate_cursor_path(
                 y=round(y, 1),
                 frame=i,
                 pressure=round(pressure, 3),
-            )
-        )
 
     return CursorPath(
         waypoints=waypoints,
         cursor_type=CursorType.BRUSH,
         brush_type=brush,
         total_frames=frames,
-    )
 
 
 def generate_layer_cursor_paths(
@@ -430,7 +439,6 @@ def generate_layer_cursor_paths(
             end=target,
             duration_frames=frames_per_move,
             seed=i,
-        )
         paths.append(path)
         current_pos = target
 

@@ -1,14 +1,49 @@
+"""
+Module: capabilities_camera_processor.py
+"""
+
+from typing import List
+
+from .contract_animator_protocol import (
+    AnimatorEntityBase,
+    BaseAlignment,
+    BaseAnimationCurve,
+    BaseAnimationPlan,
+    BaseDuration,
+    BaseKeyframe,
+    BaseMotionPath,
+    BaseTemporalState,
+    BaseTimeline,
+    BaseVector2,
+    BaseVirtualActor,
+    CameraEntity,
+    CameraEntityBase,
+    CameraKeyframe,
+    CameraSequence,
+    EmotionalState,
+    Keyframe,
+    LayerEntity,
+    MotionBlurSystem,
+    SemanticZoomIntent,
+    TimelineEntity,
+    TimelineId,
+    ViewportEntity,
+    WorldEntity,
+    WorldId,
+    describe_module,
+    describe_temporal_module,
+    entity,
+)
+
+import math
+
 # ============================================================
 # SECTION: capabilities_camera_director
 # ============================================================
 
 
-from __future__ import annotations
 
-import math
-from typing import List
 
-from ..animator_protocol import (
     AnimatorEntityBase,
     BaseAlignment,
     BaseAnimationCurve,
@@ -35,7 +70,6 @@ from ..animator_protocol import (
     WorldId,
     describe_module,
     describe_temporal_module,
-)
 
 
 def direct_camera_for_layers(
@@ -115,8 +149,6 @@ def direct_camera_for_layers(
                 center_y=center_y,
                 zoom=target_zoom,
                 action_hint=hint,
-            )
-        )
         current_frame += transition_frames
 
         # Keyframe 2: Hold during reveal
@@ -127,8 +159,6 @@ def direct_camera_for_layers(
                 center_y=center_y,
                 zoom=target_zoom,
                 action_hint="hold",
-            )
-        )
         current_frame += duration
 
         # Context zoom-out every 5 layers
@@ -140,8 +170,6 @@ def direct_camera_for_layers(
                     center_y=canvas_height / 2.0,
                     zoom=1.0,
                     action_hint="context_zoom_out",
-                )
-            )
             current_frame += transition_frames
 
     return CameraSequence(
@@ -149,7 +177,6 @@ def direct_camera_for_layers(
         total_frames=current_frame,
         canvas_width=canvas_width,
         canvas_height=canvas_height,
-    )
 
 
 def build_camera_entity(
@@ -164,7 +191,6 @@ def build_camera_entity(
         width=canvas_width,
         height=canvas_height,
         zoom=kf.zoom,
-    )
     base = CameraEntityBase(zoom=kf.zoom)
     world_id = WorldId("cam_world")
     world = WorldEntity(id=world_id, width=canvas_width, height=canvas_height)
@@ -176,7 +202,6 @@ def build_camera_entity(
         viewport=viewport,
         world=world,
         base=base,
-    )
 
 
 def create_motion_blur_config(
@@ -193,7 +218,6 @@ def create_motion_blur_config(
     return MotionBlurSystem(
         enabled=enabled,
         intensity=round(intensity, 2),
-    )
 
 
 def compute_pan_speed(
@@ -220,19 +244,16 @@ def plan_virtual_actor_emotion(
             EmotionalState.FOCUSED
             if hasattr(EmotionalState, "FOCUSED")
             else EmotionalState
-        )
     elif layer_complexity > 0.4:
         return (
             EmotionalState.NEUTRAL
             if hasattr(EmotionalState, "NEUTRAL")
             else EmotionalState
-        )
     else:
         return (
             EmotionalState.RELAXED
             if hasattr(EmotionalState, "RELAXED")
             else EmotionalState
-        )
 
 
 def build_timeline_for_sequence(
@@ -270,12 +291,8 @@ def get_camera_module_description() -> str:
 # ============================================================
 
 
-from __future__ import annotations
 
-from src.core._02_capabilities._02_animator.animator_protocol import (
     CameraEntity,
-)
-from src.core._02_capabilities._05_system.system_protocol import to_dto
 
 
 def camera_to_summary(camera: CameraEntity) -> dict:
@@ -311,11 +328,8 @@ __all__ = [
 # ============================================================
 
 
-from __future__ import annotations
 
-from src.core._02_capabilities._02_animator.animator_protocol import (
     SemanticZoomIntent,
-)
 
 
 def resolve_zoom_intent(raw: str) -> SemanticZoomIntent:

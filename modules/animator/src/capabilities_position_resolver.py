@@ -1,12 +1,33 @@
+"""
+Module: capabilities_position_resolver.py
+"""
+
+from typing import Tuple
+
+from .contract_animator_protocol import (
+    ActionHint,
+    AnchorPoint,
+    LayoutDirection,
+    PathPoint,
+    Rect2D,
+    Vector2,
+    Vector2D,
+    apply_micro_jitter,
+    describe_jitter,
+    frequency,
+)
+
+import math
+
+from .contract_animator_protocol import Random
+
 # ============================================================
 # SECTION: capabilities_position_calculator
 # ============================================================
 
 
-from src.core._02_capabilities._02_animator.animator_protocol import (
     Rect2D as Rect,
     Vector2D as Vector2,
-)
 
 
 def calculate_start_end_positions(
@@ -65,11 +86,8 @@ def calculate_start_end_positions(
 # ============================================================
 
 
-from __future__ import annotations
 
-from src.core._02_capabilities._02_animator.animator_protocol import (
     LayoutDirection,
-)
 
 
 def resolve_direction(raw: str) -> LayoutDirection:
@@ -116,11 +134,8 @@ __all__ = ["resolve_direction", "is_primary_axis", "get_motion_vector"]
 # ============================================================
 
 
-from __future__ import annotations
 
-from src.core._02_capabilities._02_animator.animator_protocol import (
     AnchorPoint,
-)
 
 
 def resolve_anchor_to_pixels(
@@ -161,11 +176,8 @@ __all__ = [
 # ============================================================
 
 
-from __future__ import annotations
 
-from src.core._02_capabilities._02_animator.animator_protocol import (
     ActionHint,
-)
 
 
 def extract_action_hint(layer_name: str) -> tuple[ActionHint, str]:
@@ -204,12 +216,8 @@ __all__ = [
 # ============================================================
 
 
-from __future__ import annotations
 
-import math
-import random
 
-from src.core._01_taxonomy._01_value_objects._00_primitives.motion_path import PathPoint
 
 
 def apply_micro_jitter(
@@ -227,13 +235,11 @@ def apply_micro_jitter(
         * math.cos(time * frequency * 1.5 * math.pi)
         * amplitude
         * 0.5
-    )
     jy = (
         math.cos(time * frequency * 2 * math.pi)
         * math.sin(time * frequency * 1.5 * math.pi)
         * amplitude
         * 0.5
-    )
 
     jx += random.uniform(-amplitude * 0.1, amplitude * 0.1)
     jy += random.uniform(-amplitude * 0.1, amplitude * 0.1)
@@ -243,7 +249,6 @@ def apply_micro_jitter(
         y=point.y + jy,
         time=point.time,
         is_precision_point=point.is_precision_point,
-    )
 
 
 def describe_jitter() -> str:
@@ -251,7 +256,6 @@ def describe_jitter() -> str:
     return (
         "Micro-jitter Engine: Simulates human hand variance via periodic and "
         "stochastic noise."
-    )
 
 
 __all__ = ["apply_micro_jitter", "describe_jitter"]

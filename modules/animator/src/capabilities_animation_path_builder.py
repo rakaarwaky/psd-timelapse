@@ -1,13 +1,49 @@
+"""
+Module: capabilities_animation_path_builder.py
+"""
+
+from typing import Any, List
+
+from .contract_animator_protocol import (
+    AnchorPoint,
+    Angle,
+    AnimationCurve,
+    AnimationPath,
+    BaseFlowType,
+    BaseFrameRate,
+    CONSTANT_0_5,
+    Duration,
+    EasingFunction,
+    Keyframe,
+    MotionPath,
+    PathDirection,
+    Point2D,
+    PolicyCinematicMotionBlur,
+    Scale2D,
+    SequencingStrategy,
+    Speed,
+    TemporalState,
+    This,
+    Transform2D,
+    Vector2,
+    Vector2D,
+    apply_micro_jitter,
+    describe_jitter,
+)
+
+from .capabilities_drag_processor import generate_drag_path
+
+from .infrastructure_animator_base_reader import is_playing
+
+from .infrastructure_cubic_bezier import cubic_bezier
+
 # ============================================================
 # SECTION: capabilities_animation_curve_builder
 # ============================================================
 
 
-from __future__ import annotations
 
-from typing import List
 
-from ..animator_protocol import (
     AnchorPoint,
     Angle,
     # Animation primitives
@@ -31,7 +67,6 @@ from ..animator_protocol import (
     # Config
     apply_micro_jitter,
     describe_jitter,
-)
 
 
 def build_animation_curves(
@@ -66,19 +101,16 @@ def build_animation_curves(
         keyframes = _extract_keyframes(path)
 
         if not keyframes:
-            continue
 
         # Calculate temporal state for this curve
         temporal = _compute_temporal_state(
             keyframes=keyframes,
             fps=target_fps,
-        )
 
         # Build the curve
         curve = AnimationCurve(
             easing_function=easing,
             keyframes=keyframes,
-        )
 
         # Apply micro-jitter for organic feel (if enabled)
         if enable_jitter and len(keyframes) > 2:
@@ -122,12 +154,10 @@ def _extract_keyframes(path: MotionPath) -> List[Keyframe]:
             anchor=AnchorPoint(x=0.5, y=0.5),  # Center anchor
             scale=Scale2D(x=1.0, y=1.0),
             rotation=Angle(degrees=0.0),
-        )
 
         keyframe = Keyframe(
             time=t,
             value=transform,
-        )
 
         keyframes.append(keyframe)
 
@@ -149,7 +179,6 @@ def _compute_temporal_state(
             current_time=0.0,
             total_duration=0.0,
             is_playing=False,
-        )
 
     first_time = getattr(keyframes[0], "time", 0.0)
     last_time = getattr(keyframes[-1], "time", 1.0)
@@ -161,7 +190,6 @@ def _compute_temporal_state(
         current_time=first_time,
         total_duration=duration.seconds,
         is_playing=True,
-    )
 
 
 def calculate_motion_blur_intensity(
@@ -197,8 +225,6 @@ def calculate_motion_blur_intensity(
 # SECTION: capabilities_bezier_curve_generator
 # ============================================================
 
-from src.core._02_capabilities._02_animator.animator_protocol import Vector2
-from src.core._02_capabilities._02_animator._02_motion.cubic_bezier import cubic_bezier
 
 
 def generate_bezier_curve(
@@ -229,9 +255,7 @@ def generate_bezier_curve(
 # ============================================================
 
 
-from src.core._02_capabilities._02_animator.animator_protocol import (
     CONSTANT_0_5,
-)
 
 
 def ease_in_out(t: float) -> float:
@@ -246,9 +270,7 @@ def ease_in_out(t: float) -> float:
 # ============================================================
 
 
-from src.core._02_capabilities._02_animator.animator_protocol import (
     Vector2D as Vector2,
-)
 
 
 def _lerp(a: float, b: float, t: float) -> float:
@@ -279,13 +301,9 @@ def interpolate_linear(start: Vector2, end: Vector2, t: float) -> Vector2:
 # ============================================================
 
 
-from src.core._02_capabilities._02_animator.animator_protocol import (
     AnimationPath,
     Vector2D as Vector2,
-)
-from src.core._02_capabilities._02_animator._04_logic.interpolate_linear import (
     interpolate_linear,
-)
 
 
 def interpolate_path(path: AnimationPath, progress: float) -> Vector2:
@@ -335,11 +353,8 @@ def interpolate_path(path: AnimationPath, progress: float) -> Vector2:
 # ============================================================
 
 
-from __future__ import annotations
 
-from src.core._02_capabilities._02_animator.animator_protocol import (
     PathDirection,
-)
 
 
 def normalize_path_direction(raw: str) -> PathDirection:
@@ -383,12 +398,8 @@ __all__ = [
 # ============================================================
 
 
-from src.core._02_capabilities._02_animator.animator_protocol import (
     AnimationPath,
-)
-from src.core._02_capabilities._02_animator.animator_protocol import (
     Vector2D as Vector2,
-)
 
 
 def _lerp(a: float, b: float, t: float) -> float:
@@ -417,7 +428,6 @@ def generate_motion(
 
     return AnimationPath(
         points=points, duration=duration, start_position=start, end_position=end
-    )
 
 
 def generate_quadratic_motion(
@@ -444,7 +454,6 @@ def generate_quadratic_motion(
 
     return AnimationPath(
         points=points, duration=duration, start_position=start, end_position=end
-    )
 
 
 # ============================================================
@@ -452,11 +461,8 @@ def generate_quadratic_motion(
 # ============================================================
 
 
-from __future__ import annotations
 
-from src.core._02_capabilities._02_animator.animator_protocol import (
     Angle,
-)
 
 
 def normalize_rotation(degrees: float) -> Angle:
@@ -489,11 +495,8 @@ __all__ = ["normalize_rotation", "shortest_rotation_delta", "angle_from_radians"
 # ============================================================
 
 
-from __future__ import annotations
 
-from src.core._02_capabilities._02_animator.animator_protocol import (
     Speed,
-)
 
 
 def resolve_speed(pixels_per_second: float) -> Speed:
@@ -531,15 +534,10 @@ __all__ = ["resolve_speed", "resolve_speed_preset", "calculate_travel_distance"]
 # SECTION: capabilities_animation_path_creator
 # ============================================================
 
-from typing import Any
 
-from src.core._02_capabilities._02_animator.animator_protocol import (
     AnimationPath,
     Vector2,
-)
-from src.core._02_capabilities._02_animator._02_motion.generate_drag_path import (
     generate_drag_path,
-)
 
 
 def create_animation_path(  # type: ignore[no-untyped-def]
@@ -557,7 +555,6 @@ def create_animation_path(  # type: ignore[no-untyped-def]
             duration=kwargs.get("duration", 1.0),
             start_position=start,
             end_position=target,
-        )
     else:
         # Pass viewport dims to generator
         return generate_drag_path(target, viewport_width, viewport_height, **kwargs)

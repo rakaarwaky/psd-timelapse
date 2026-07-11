@@ -1,19 +1,30 @@
+"""
+Module: contract_animation_protocol.py
+"""
+
+from typing import Any
+
+from .contract_animator_protocol import (
+    ANIMATOR_MODULE_NAME,
+    AnimationPath,
+    TimelineAction,
+    Vector2,
+    concrete,
+)
+
+from .capabilities_brush_generator import animate_brush
+
+from .capabilities_drag_processor import animate_drag, generate_drag_path
+
 # ============================================================
 # SECTION: contract_animate_brush_protocol
 # ============================================================
 
 
-from typing import Any
 
-from src.core._01_taxonomy._01_value_objects._09_animation.animator_constants import (
     ANIMATOR_MODULE_NAME,
-)
-from src.core._01_taxonomy._01_value_objects._09_animation.timeline_action import (
     TimelineAction,
-)
-from src.core._01_taxonomy._05_contracts._03_protocols.animate_brush_port import (
     AnimateBrushProtocol,
-)
 
 
 def animate_brush(*args: Any, **kwargs: Any) -> list[TimelineAction]:
@@ -33,7 +44,6 @@ def animate_brush(*args: Any, **kwargs: Any) -> list[TimelineAction]:
         end_time=duration,
         properties={"opacity": 1.0},
         actor=ANIMATOR_MODULE_NAME,
-    )
 
     return [action]
 
@@ -46,17 +56,10 @@ _assert_animate_brush: AnimateBrushProtocol = animate_brush
 # ============================================================
 
 
-from typing import Any
 
-from src.core._01_taxonomy._01_value_objects._09_animation.animator_constants import (
     ANIMATOR_MODULE_NAME,
-)
-from src.core._01_taxonomy._01_value_objects._09_animation.timeline_action import (
     TimelineAction,
-)
-from src.core._01_taxonomy._05_contracts._03_protocols.animate_drag_port import (
     AnimateDragProtocol,
-)
 
 
 def animate_drag(*args: Any, **kwargs: Any) -> list[TimelineAction]:
@@ -76,7 +79,6 @@ def animate_drag(*args: Any, **kwargs: Any) -> list[TimelineAction]:
         end_time=duration,
         properties={"position_x": 100, "position_y": 100},
         actor=ANIMATOR_MODULE_NAME,
-    )
 
     return [action]
 
@@ -89,17 +91,10 @@ _assert_animate_drag: AnimateDragProtocol = animate_drag
 # ============================================================
 
 
-from typing import Any
 
-from src.core._01_taxonomy._01_value_objects._00_primitives.vector_value import (
     Vector2,
-)
-from src.core._01_taxonomy._01_value_objects._03_spatial.animation_path_value import (
     AnimationPath,
-)
-from src.core._01_taxonomy._05_contracts._03_protocols.generate_drag_path_port import (
     GenerateDragPathProtocol,
-)
 
 
 def generate_drag_path(

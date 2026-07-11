@@ -1,22 +1,65 @@
+"""
+Module: capabilities_validation_checker.py
+"""
+
+from typing import Any, List, Optional, Protocol, Tuple, Type
+
+from .contract_animator_protocol import (
+    ANIMATOR_MODULE_NAME,
+    Action,
+    Animator,
+    AnimatorConfig,
+    AnimatorProtocol,
+    BaseRevealMask,
+    BaseTimelineAggregate,
+    BrushCursorEntityBase,
+    BrushCursorState,
+    CONSTANT_0_5,
+    CompositorPort,
+    CursorEntity,
+    CursorStyle,
+    DragCursorEntityBase,
+    DragCursorState,
+    LayerEntity,
+    MAX_BRUSH_SIZE,
+    MAX_FRAMES_PER_LAYER,
+    MIN_BRUSH_SIZE,
+    MIN_FRAMES_PER_LAYER,
+    ModuleValidationReport,
+    MotionPipelineConfig,
+    PolicyCinematicMotionBlur,
+    PolicyDiscreteActionSequencing,
+    Rect2D,
+    RenderFrame,
+    RendererPort,
+    STATUS_ERROR,
+    STATUS_MISSING,
+    STATUS_OK,
+    Scale2D,
+    SpatialDimension,
+    TimePort,
+    ToolType,
+    VideoPort,
+    VisualRevealStyle,
+    be,
+    core,
+    src,
+)
+
+from .agent_animator_orchestrator import AnimatorAgent
+
 # ============================================================
 # SECTION: capabilities_module_validator
 # ============================================================
 
 
-from __future__ import annotations
 
-import importlib
-from typing import Any
 
-from src.core._01_taxonomy._01_value_objects._00_primitives.reporting import (
     STATUS_ERROR,
     STATUS_MISSING,
     STATUS_OK,
     ModuleValidationReport,
-)
-from src.core._01_taxonomy._01_value_objects._09_animation.animator_constants import (
     ANIMATOR_MODULE_NAME,
-)
 
 # Required exports dari animator capability
 ANIMATOR_REQUIRED_EXPORT = "AnimatorAgent"
@@ -97,7 +140,6 @@ def validate_module() -> ModuleValidationReport:
     if export_status != STATUS_OK:
         errors.append(
             f"Cannot import '{ANIMATOR_REQUIRED_EXPORT}' from animator capability"
-        )
 
     # Check 2: Manifest compliance
     manifest_name, manifest_status = _check_manifest_compliance()
@@ -117,12 +159,10 @@ def validate_module() -> ModuleValidationReport:
             module_name=ANIMATOR_MODULE_NAME,
             errors=errors,
             checks=checks,
-        )
 
     return ModuleValidationReport.passed(
         module_name=ANIMATOR_MODULE_NAME,
         checks=checks,
-    )
 
 
 # ============================================================
@@ -130,14 +170,10 @@ def validate_module() -> ModuleValidationReport:
 # ============================================================
 
 
-from __future__ import annotations
 
-from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from src.core._02_capabilities._02_animator.animator_protocol import (
         RenderFrame,
-    )
 
 
 AnimatorOutputValidationError = ValueError
@@ -210,11 +246,8 @@ def _is_valid_frame(frame: RenderFrame) -> bool:
 # ============================================================
 
 
-from __future__ import annotations
 
-from typing import Any
 
-from src.core._02_capabilities._02_animator.animator_protocol import (
     Action,
     Animator,
     AnimatorConfig,
@@ -238,7 +271,6 @@ from src.core._02_capabilities._02_animator.animator_protocol import (
     TimePort,
     VideoPort,
     VisualRevealStyle,
-)
 
 
 def is_action(obj: Any) -> bool:
@@ -390,11 +422,8 @@ def validate_animator_type(name: str, obj: Any) -> bool:
 # ============================================================
 
 
-from __future__ import annotations
 
-from src.core._02_capabilities._02_animator.animator_protocol import (
     Scale2D,
-)
 
 _MIN_SCALE = 0.01
 _MAX_SCALE = 100.0
@@ -433,11 +462,8 @@ __all__ = ["guard_scale", "ensure_uniform", "is_safe_scale"]
 # ============================================================
 
 
-from __future__ import annotations
 
-from src.core._02_capabilities._02_animator.animator_protocol import (
     ToolType,
-)
 
 
 def resolve_tool_type(raw: str) -> ToolType:
@@ -483,16 +509,13 @@ __all__ = [
 # ============================================================
 
 
-from __future__ import annotations
 
-from src.core._02_capabilities._02_animator.animator_protocol import (
     ANIMATOR_MODULE_NAME,
     CONSTANT_0_5,
     MAX_BRUSH_SIZE,
     MAX_FRAMES_PER_LAYER,
     MIN_BRUSH_SIZE,
     MIN_FRAMES_PER_LAYER,
-)
 
 
 def validate_frame_count(frames: int) -> int:

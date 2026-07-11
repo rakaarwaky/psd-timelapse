@@ -1,4 +1,13 @@
 """
+Module: infrastructure_animator_base_reader.py
+"""
+
+from .contract_animator_protocol import (
+    AnimatorEntityBase,
+    entity,
+)
+
+"""
 Module: read_animator_base.py
 
 Tujuan:
@@ -13,11 +22,7 @@ Solusi:
     menyediakan query utility pada state animator.
 """
 
-from __future__ import annotations
 
-from src.core._02_capabilities._02_animator.animator_protocol import (
-    AnimatorEntityBase,
-)
 
 
 def get_current_frame(animator: AnimatorEntityBase) -> int:

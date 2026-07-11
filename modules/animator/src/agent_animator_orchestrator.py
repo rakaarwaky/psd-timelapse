@@ -1,30 +1,102 @@
+"""
+Module: agent_animator_orchestrator.py
+"""
+
+from typing import Any, Dict, List, Optional
+
+from types import MethodType, SimpleNamespace
+
+from .contract_animator_protocol import (
+    ActionHint,
+    Alignment,
+    AnimationConcern,
+    AnimatorEntity,
+    BaseAlignment,
+    BaseAnimationPlan,
+    BaseDuration,
+    BaseFlowType,
+    BaseFrameRate,
+    BaseKeyframe,
+    BaseMotionPath,
+    BaseRevealMask,
+    BaseTemporalState,
+    BaseTimeline,
+    BaseTimelineAggregate,
+    BaseVector2,
+    BaseVirtualActor,
+    BrushCursorEntity,
+    BrushCursorEntityBase,
+    BrushCursorState,
+    BrushTool,
+    BrushType,
+    Color,
+    ColorTuple,
+    CompositorPort,
+    CursorStyle,
+    DeterministicBoundGuard,
+    DragCursorEntityBase,
+    DragCursorState,
+    EasingCategory,
+    EasingConcern,
+    EngineState,
+    Frequency,
+    LayerEntity,
+    MaskData,
+    MotionFrame,
+    MotionPipelineConfig,
+    MotionPipelineResult,
+    NavigationConcern,
+    Opacity,
+    PathPoint,
+    PixelDimension,
+    PlaybackConcern,
+    Point2D,
+    RenderConfig,
+    RenderState,
+    RendererPort,
+    STATUS_ERROR,
+    STATUS_MISSING,
+    STATUS_OK,
+    Size,
+    SpatialDimension,
+    TemporalState,
+    TimeLimitPolicy,
+    TimePort,
+    Timeline,
+    Timestamp,
+    Vector2,
+    Vector2D,
+    VideoPort,
+    VirtualActorValue,
+    VisualRevealStyle,
+    WorldEntity,
+    WorldId,
+    entity,
+)
+
+from .capabilities_animation_path_builder import create_animation_path, interpolate_linear
+
+from .capabilities_brush_generator import create_brush_tool_for_layer, generate_reveal_mask
+
+from .capabilities_timeline_processor import calculate_timeline, create_animator
+
+from .infrastructure_animator_base_reader import is_playing
+
 # ============================================================
 # SECTION: agent_animator_orchestrator
 # ============================================================
 
 
-from __future__ import annotations
 
-from types import MethodType, SimpleNamespace
-from typing import TYPE_CHECKING, Any, Dict
 
-from src.core._01_taxonomy._01_value_objects._00_primitives.vector_value import Vector2D
-from src.core._01_taxonomy._01_value_objects._09_animation.render_state_value import (
     RenderState,
-)
-from src.core._01_taxonomy._02_entities._06_animator import AnimatorEntity
 
 if TYPE_CHECKING:
-    pass
 
 
 # === _02_motion ===
-from ._02_motion.create_animation_path import create_animation_path
 
 # === _03_generators ===
-from ._03_generators.create_animator import create_animator
-from ._03_generators.create_brush_tool_for_layer import create_brush_tool_for_layer
-from ._03_generators.generate_reveal_mask import generate_reveal_mask
 
 
 def _AnimatorAgent____init__(self, *args, **kwargs):
@@ -73,16 +145,12 @@ def _AnimatorAgent__apply_animation(
     Tujuan: Menghitung RenderState layer pada titik waktu (progress) tertentu.
     Solusi: Mengambil parameter aksi, menerapkan kurva easing, dan menghasilkan output transformasi.
     """
-    from src.core._02_capabilities._02_animator import _04_logic as logic
-    from src.core._02_capabilities._02_animator.animator_protocol import RenderState
 
     base_pos = Vector2D(
         layer.center.x if hasattr(layer, "center") and layer.center else 0.0,
         layer.center.y if hasattr(layer, "center") and layer.center else 0.0,
-    )
     target_pos = (
         action.target_position if getattr(action, "target_position", None) else base_pos
-    )
     target_op = getattr(action, "target_opacity", 1.0)
     if target_op is None:
         target_op = 1.0
@@ -96,7 +164,6 @@ def _AnimatorAgent__apply_animation(
         opacity=new_op,
         visible=getattr(layer, "visible", True),
         z_index=getattr(layer, "z_index", 0),
-    )
 
 
 def _AnimatorAgent__calculate_timeline(
@@ -107,10 +174,7 @@ def _AnimatorAgent__calculate_timeline(
     Masalah: Perlu sinkronisasi antara durasi antar layer dan urutan aksi.
     Solusi: Iterasi melalui aksi dalam plan dan memvalidasi kausalitas waktu jika diminta.
     """
-    from src.core._02_capabilities._02_animator._04_logic.calculate_timeline import (
         calculate_timeline as _calc,
-    )
-    from src.core._02_capabilities._05_system import notify_progress
 
     notify_progress("animator_agent", 0.0, "Calculating timeline for animation plan...")
     result = _calc(plan, world_id, validate_causality)
@@ -127,21 +191,17 @@ def AnimatorAgent(*args, **kwargs):
         _obj,
         "create_animation_path",
         MethodType(_AnimatorAgent__create_animation_path, _obj),
-    )
     setattr(
         _obj,
         "create_brush_tool_for_layer",
         MethodType(_AnimatorAgent__create_brush_tool_for_layer, _obj),
-    )
     setattr(
         _obj,
         "generate_reveal_mask",
         MethodType(_AnimatorAgent__generate_reveal_mask, _obj),
-    )
     setattr(_obj, "apply_animation", MethodType(_AnimatorAgent__apply_animation, _obj))
     setattr(
         _obj, "calculate_timeline", MethodType(_AnimatorAgent__calculate_timeline, _obj)
-    )
     setattr(_obj, "orchestrate", MethodType(_AnimatorAgent__orchestrate, _obj))
     _AnimatorAgent____init__(_obj, *args, **kwargs)
     return _obj
@@ -151,22 +211,17 @@ def AnimatorAgent(*args, **kwargs):
 # SECTION: agent_cursor_orchestrator
 # ============================================================
 
-from typing import Any
 
-from src.core._01_taxonomy._01_value_objects._00_primitives.identifiers import WorldId
 
-from ..animator_protocol import (
     BrushCursorEntityBase,
     BrushCursorState,
     CursorStyle,
     DragCursorEntityBase,
     DragCursorState,
-)
 
 
 def create_cursor_entity(world_id: WorldId, **kwargs) -> Any:
     """Factory: Create a cursor entity."""
-    from src.core._01_taxonomy._02_entities._05_brush.entity import BrushCursorEntity
 
     return BrushCursorEntity(world_id=world_id, **kwargs)
 
@@ -188,13 +243,11 @@ def validate_cursor_interaction(entity: Any, action: Any) -> bool:
 def update_brush_cursor(entity: BrushCursorEntityBase, state: BrushCursorState):
     """Update the state of a brush cursor entity."""
     # Functional usage of BrushCursorEntityBase and BrushCursorState
-    pass
 
 
 def update_drag_cursor(entity: DragCursorEntityBase, state: DragCursorState):
     """Update the state of a drag cursor entity."""
     # Functional usage of DragCursorEntityBase and DragCursorState
-    pass
 
 
 def set_cursor_style(style: CursorStyle):
@@ -208,9 +261,7 @@ def set_cursor_style(style: CursorStyle):
 # ============================================================
 
 
-from typing import List
 
-from ..animator_protocol import (
     Alignment,
     BaseAlignment,
     BaseMotionPath,
@@ -222,7 +273,6 @@ from ..animator_protocol import (
     Size,
     SpatialDimension,
     Vector2,
-)
 
 
 def calculate_centroid(points: List[Point2D]) -> Point2D:
@@ -276,12 +326,8 @@ def create_base_vector(x: float, y: float) -> BaseVector2:
 # ============================================================
 
 
-from __future__ import annotations
-from types import MethodType, SimpleNamespace
 
-from typing import Dict, List, Optional
 
-from ..animator_protocol import (
     STATUS_ERROR,
     STATUS_MISSING,
     STATUS_OK,
@@ -304,7 +350,6 @@ from ..animator_protocol import (
     Timestamp,
     VideoPort,
     VirtualActorValue,
-)
 
 
 def _MotionPipelineRunner____init__(
@@ -322,7 +367,6 @@ def _MotionPipelineRunner____init__(
     self._video_port = video_port
     self._engine_state = (
         EngineState.IDLE if hasattr(EngineState, "IDLE") else EngineState
-    )
     self._time_policy = TimeLimitPolicy(max_seconds=config.max_duration_seconds)
 
 
@@ -374,15 +418,12 @@ def _MotionPipelineRunner__compute_motion_frames(
     """
     self._engine_state = (
         EngineState.RUNNING if hasattr(EngineState, "RUNNING") else EngineState
-    )
     render_cfg = RenderConfig(
         fps=self._config.fps,
         width=self._config.viewport_width,
         height=self._config.viewport_height,
-    )
     viewport_dim = PixelDimension(
         width=self._config.viewport_width, height=self._config.viewport_height
-    )
     frames: List[MotionFrame] = []
     frame_counter = 0
     for i, layer in enumerate(layers):
@@ -393,7 +434,6 @@ def _MotionPipelineRunner__compute_motion_frames(
             actor_val = VirtualActorValue(
                 layer_id=str(layer.id) if hasattr(layer, "id") else str(i),
                 frame=frame_counter,
-            )
             bounds = getattr(layer, "bounds", None)
             if bounds:
                 area = getattr(bounds, "width", 0) * getattr(bounds, "height", 0)
@@ -404,48 +444,39 @@ def _MotionPipelineRunner__compute_motion_frames(
                         ActionHint.DETAIL
                         if hasattr(ActionHint, "DETAIL")
                         else ActionHint
-                    )
                 elif coverage > 0.5:
                     hint = (
                         ActionHint.BROAD if hasattr(ActionHint, "BROAD") else ActionHint
-                    )
                 else:
                     hint = (
                         ActionHint.STANDARD
                         if hasattr(ActionHint, "STANDARD")
                         else ActionHint
-                    )
             else:
                 hint = (
                     ActionHint.STANDARD
                     if hasattr(ActionHint, "STANDARD")
                     else ActionHint
-                )
             alignment = Alignment.CENTER if hasattr(Alignment, "CENTER") else Alignment
             ts = frame_counter / max(self._config.fps, 1)
             timestamp_val = (
                 Timestamp(seconds=ts) if hasattr(Timestamp, "__init__") else ts
-            )
             cursor_color = (
                 Color(r=255, g=255, b=255) if hasattr(Color, "__init__") else Color
-            )
             freq = (
                 Frequency(hz=self._config.fps)
                 if hasattr(Frequency, "__init__")
                 else Frequency
-            )
             if ts > self._time_policy.max_seconds:
                 self._engine_state = (
                     EngineState.TIMEOUT
                     if hasattr(EngineState, "TIMEOUT")
                     else EngineState
-                )
                 return MotionPipelineResult(
                     frames=frames,
                     total_frames=frame_counter,
                     status=STATUS_ERROR,
                     engine_state=self._engine_state,
-                )
             frames.append(
                 MotionFrame(
                     frame_number=frame_counter,
@@ -454,18 +485,14 @@ def _MotionPipelineRunner__compute_motion_frames(
                     action_hint=hint,
                     alignment=alignment,
                     timestamp=ts,
-                )
-            )
             frame_counter += 1
     self._engine_state = (
         EngineState.COMPLETE if hasattr(EngineState, "COMPLETE") else EngineState
-    )
     return MotionPipelineResult(
         frames=frames,
         total_frames=frame_counter,
         status=STATUS_OK,
         engine_state=self._engine_state,
-    )
 
 
 def MotionPipelineRunner(*args, **kwargs):
@@ -475,12 +502,10 @@ def MotionPipelineRunner(*args, **kwargs):
         _obj,
         "check_port_readiness",
         MethodType(_MotionPipelineRunner__check_port_readiness, _obj),
-    )
     setattr(
         _obj,
         "compute_motion_frames",
         MethodType(_MotionPipelineRunner__compute_motion_frames, _obj),
-    )
     _MotionPipelineRunner____init__(_obj, *args, **kwargs)
     return _obj
 
@@ -489,14 +514,12 @@ def MotionPipelineRunner(*args, **kwargs):
 # SECTION: agent_reveal_orchestrator
 # ============================================================
 
-from ..animator_protocol import (
     BaseRevealMask,
     BrushTool,
     BrushType,
     ColorTuple,
     MaskData,
     VisualRevealStyle,
-)
 
 
 def configure_reveal_mask(mask: BaseRevealMask, style: VisualRevealStyle) -> bool:
@@ -530,9 +553,7 @@ def initialize_mask_data() -> MaskData:
 # SECTION: agent_temporal_orchestrator
 # ============================================================
 
-from typing import Any
 
-from ..animator_protocol import (
     AnimationConcern,
     BaseAnimationPlan,
     BaseDuration,
@@ -548,7 +569,6 @@ from ..animator_protocol import (
     PlaybackConcern,
     TemporalState,
     WorldEntity,
-)
 
 
 def calculate_segment_duration(frames: int, frame_rate: BaseFrameRate) -> BaseDuration:
@@ -565,7 +585,6 @@ def initialize_temporal_state(plan: BaseAnimationPlan) -> BaseTemporalState:
         current_time=0.0,
         total_duration=plan.total_duration if hasattr(plan, "total_duration") else 0.0,
         is_playing=False,
-    )
     return state
 
 
