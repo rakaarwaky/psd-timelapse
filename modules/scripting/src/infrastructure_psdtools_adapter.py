@@ -11,10 +11,11 @@ Solusi:
     AdapterPsdTools membungkus psd-tools untuk menyediakan ekstraksi layer tree, pemetaan blend mode ke domain enum, dan rasterisasi layer ke numpy.
 """
 
+import importlib.util
 import os
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
-from uuid import uuid4
+from uuid import uuid4, UUID as Uuid
 
 import numpy as np
 
@@ -29,24 +30,18 @@ from modules.shared.src.common.taxonomy_base_vo import ZLayer
 from modules.shared.src.common.taxonomy_common_vo import LayerId, BlendMode
 
 
-# Mapping from PSD blend mode keys to our BlendMode enum
-# PSD uses specific 4-character codes internally
 BLEND_MODE_MAP = {
-    # Normal group
     "norm": BlendMode.NORMAL,
-    "pass": BlendMode.NORMAL,  # Pass Through (groups)
-    # Darken group
+    "pass": BlendMode.NORMAL,
     "dark": BlendMode.DARKEN,
     "mul ": BlendMode.MULTIPLY,
     "idiv": BlendMode.COLOR_BURN,
     "lbrn": BlendMode.LINEAR_BURN,
-    # Lighten group
     "lite": BlendMode.LIGHTEN,
     "scrn": BlendMode.SCREEN,
     "div ": BlendMode.COLOR_DODGE,
     "lddg": BlendMode.LINEAR_DODGE,
     "add ": BlendMode.ADD,
-    # Contrast group
     "over": BlendMode.OVERLAY,
     "sLit": BlendMode.SOFT_LIGHT,
     "hLit": BlendMode.HARD_LIGHT,
@@ -54,12 +49,10 @@ BLEND_MODE_MAP = {
     "lLit": BlendMode.LINEAR_LIGHT,
     "pLit": BlendMode.PIN_LIGHT,
     "hMix": BlendMode.HARD_MIX,
-    # Inversion group
     "diff": BlendMode.DIFFERENCE,
     "smud": BlendMode.EXCLUSION,
     "fsub": BlendMode.SUBTRACT,
     "fdiv": BlendMode.DIVIDE,
-    # Component group
     "hue ": BlendMode.HUE,
     "sat ": BlendMode.SATURATION,
     "colr": BlendMode.COLOR,
@@ -105,14 +98,7 @@ class PsdLayerDTO:
         self.raw_reference = raw_reference
 
 
-class AdapterMixin:
-    """Mixin providing adapter metadata utilities."""
-
-    def get_adapter_info(self) -> Any:
-        return None
-
-
-class AdapterPsdTools(PsdInputPort, AdapterMixin, PsdReaderPort):
+class AdapterPsdTools(PsdInputPort, PsdReaderPort):
     """
     Adapter for reading PSD files using the psd-tools library.
 
@@ -121,11 +107,9 @@ class AdapterPsdTools(PsdInputPort, AdapterMixin, PsdReaderPort):
     - Blend mode translation to domain enum
     - Image rasterization to numpy arrays
     - Metadata extraction (DPI, color mode, etc.)
-    - Edge case handling (clipping masks, text layers)
     """
 
     def __init__(self):
-        """Initialize the adapter with caching support."""
         self._psd_cache: Dict[str, Any] = {}
 
     def validate_psd(self, file_path: str) -> bool:
@@ -133,6 +117,8 @@ class AdapterPsdTools(PsdInputPort, AdapterMixin, PsdReaderPort):
         if not os.path.exists(file_path):
             return False
         if not file_path.lower().endswith((".psd", ".psb", ".pdd")):
+            return False
+        if not _psd_tools_available():
             return False
         try:
             from psd_tools import PSDImage
@@ -211,12 +197,9 @@ class AdapterPsdTools(PsdInputPort, AdapterMixin, PsdReaderPort):
 
         metadata_dict = dto.metadata.copy() if dto.metadata else {}
         if dto.raw_reference and not dto.is_group:
-            try:
-                pil_image = dto.raw_reference.composite()
-                if pil_image:
-                    metadata_dict["image_data"] = pil_image
-            except Exception:
-                pass
+            pil_image = _safe_composite(dto.raw_reference)
+            if pil_image is not None:
+                metadata_dict["image_data"] = pil_image
 
         from modules.shared.src.scripting.taxonomy_scripting_psd_vo import LayerEntity
         entity = LayerEntity(
@@ -238,14 +221,11 @@ class AdapterPsdTools(PsdInputPort, AdapterMixin, PsdReaderPort):
         if not os.path.exists(file_path):
             raise FileNotFoundError(f"PSD file not found: {file_path}")
 
-        try:
-            psd = PSDImage.open(file_path)
-            self._psd_cache[file_path] = psd
-            dtos: List[PsdLayerDTO] = []
-            self._process_layers(psd, dtos, parent_id=None, depth=0)
-            return dtos
-        except Exception as e:
-            raise ValueError(f"Failed to load PSD: {e}")
+        psd = PSDImage.open(file_path)
+        self._psd_cache[file_path] = psd
+        dtos: List[PsdLayerDTO] = []
+        self._process_layers(psd, dtos, parent_id=None, depth=0)
+        return dtos
 
     def _process_layers(
         self,
@@ -322,19 +302,16 @@ class AdapterPsdTools(PsdInputPort, AdapterMixin, PsdReaderPort):
         return (left, top, width, height)
 
     def _extract_blend_mode_key(self, layer: Any) -> str:
-        try:
-            if hasattr(layer, "blend_mode"):
-                mode = layer.blend_mode
-                if hasattr(mode, "name"):
-                    mode_name = mode.name.lower()
-                    for key, blend_mode in BLEND_MODE_MAP.items():
-                        if blend_mode.value == mode_name:
-                            return key
-                    return mode_name
-                return str(mode).lower()
-        except Exception:
-            pass
-        return "norm"
+        if not hasattr(layer, "blend_mode"):
+            return "norm"
+        mode = layer.blend_mode
+        if hasattr(mode, "name"):
+            mode_name = mode.name.lower()
+            for key, blend_mode in BLEND_MODE_MAP.items():
+                if blend_mode.value == mode_name:
+                    return key
+            return mode_name
+        return str(mode).lower()
 
     def _is_text_layer(self, layer: Any) -> bool:
         if hasattr(layer, "kind"):
@@ -363,8 +340,6 @@ class AdapterPsdTools(PsdInputPort, AdapterMixin, PsdReaderPort):
 
     def _extract_text_info(self, layer: Any) -> Dict[str, Any]:
         info: Dict[str, Any] = {}
-        if hasattr(layer, "resource_dict") and layer.resource_dict:
-            pass
         if hasattr(layer, "transform"):
             info["has_transform"] = True
         return info
@@ -376,50 +351,44 @@ class AdapterPsdTools(PsdInputPort, AdapterMixin, PsdReaderPort):
         if not os.path.exists(file_path):
             raise FileNotFoundError(f"PSD file not found: {file_path}")
 
-        try:
-            psd = PSDImage.open(file_path)
-            color_mode_map = {
-                0: "Bitmap",
-                1: "Grayscale",
-                2: "Indexed",
-                3: "RGB",
-                4: "CMYK",
-                7: "Multichannel",
-                8: "Duotone",
-                9: "Lab",
-            }
-            dpi_info = self._extract_dpi(psd)
-            return {
-                "width": psd.width,
-                "height": psd.height,
-                "layer_count": len(list(psd.descendants())),
-                "color_mode": color_mode_map.get(
-                    psd.color_mode, f"Unknown ({psd.color_mode})"
-                ),
-                "color_mode_code": psd.color_mode,
-                "channels": psd.channels,
-                "depth": psd.depth,
-                "dpi": dpi_info["dpi"],
-                "dpi_x": dpi_info["dpi_x"],
-                "dpi_y": dpi_info["dpi_y"],
-                "has_transparency": psd.channels > 3,
-                "is_large_document": file_path.lower().endswith(".psb"),
-            }
-        except Exception as e:
-            raise ValueError(f"Failed to get PSD info: {e}")
+        psd = PSDImage.open(file_path)
+        color_mode_map = {
+            0: "Bitmap",
+            1: "Grayscale",
+            2: "Indexed",
+            3: "RGB",
+            4: "CMYK",
+            7: "Multichannel",
+            8: "Duotone",
+            9: "Lab",
+        }
+        dpi_info = self._extract_dpi(psd)
+        return {
+            "width": psd.width,
+            "height": psd.height,
+            "layer_count": len(list(psd.descendants())),
+            "color_mode": color_mode_map.get(
+                psd.color_mode, f"Unknown ({psd.color_mode})"
+            ),
+            "color_mode_code": psd.color_mode,
+            "channels": psd.channels,
+            "depth": psd.depth,
+            "dpi": dpi_info["dpi"],
+            "dpi_x": dpi_info["dpi_x"],
+            "dpi_y": dpi_info["dpi_y"],
+            "has_transparency": psd.channels > 3,
+            "is_large_document": file_path.lower().endswith(".psb"),
+        }
 
     def _extract_dpi(self, psd: Any) -> Dict[str, Any]:
         result: Dict[str, Any] = {"dpi": 72, "dpi_x": 72, "dpi_y": 72}
-        try:
-            if hasattr(psd, "resolution_info") and psd.resolution_info:
-                res_info = psd.resolution_info
-                if hasattr(res_info, "horizontal"):
-                    result["dpi_x"] = float(res_info.horizontal)
-                if hasattr(res_info, "vertical"):
-                    result["dpi_y"] = float(res_info.vertical)
-                result["dpi"] = result["dpi_x"]
-        except Exception:
-            pass
+        if hasattr(psd, "resolution_info") and psd.resolution_info:
+            res_info = psd.resolution_info
+            if hasattr(res_info, "horizontal"):
+                result["dpi_x"] = float(res_info.horizontal)
+            if hasattr(res_info, "vertical"):
+                result["dpi_y"] = float(res_info.vertical)
+            result["dpi"] = result["dpi_x"]
         return result
 
     def extract_layer_image(
@@ -480,11 +449,7 @@ class AdapterPsdTools(PsdInputPort, AdapterMixin, PsdReaderPort):
         return BLEND_MODE_MAP.get(blend_mode_key, BlendMode.NORMAL)
 
     def health_check(self) -> bool:
-        try:
-            import psd_tools
-            return True
-        except ImportError:
-            return False
+        return _psd_tools_available()
 
     def clear_cache(self) -> None:
         self._psd_cache.clear()
@@ -511,3 +476,15 @@ class AdapterPsdTools(PsdInputPort, AdapterMixin, PsdReaderPort):
                 )
             )
         return layers
+
+
+def _psd_tools_available() -> bool:
+    return importlib.util.find_spec("psd_tools") is not None
+
+
+def _safe_composite(layer_ref: Any) -> Any:
+    try:
+        pil_image = layer_ref.composite()
+        return pil_image
+    except Exception:
+        return None
