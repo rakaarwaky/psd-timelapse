@@ -2,7 +2,8 @@
 
 from abc import ABC, abstractmethod
 
-from ..common.taxonomy_common_vo import ScalarVO, Vector2
+from ..common.taxonomy_common_vo import CountVO, DragState, ScalarVO, Vector2
+from ..scripting.taxonomy_scripting_psd_vo import DirectionVO
 
 
 class AnimateDragProtocol(ABC):
@@ -11,11 +12,11 @@ class AnimateDragProtocol(ABC):
     @abstractmethod
     def __call__(
         self,
-        state: object,
+        state: DragState,
         target_pos: Vector2,
         eased_progress: ScalarVO,
         raw_progress: ScalarVO,
-        viewport_width: int,
-        viewport_height: int,
-        direction: str = "auto",
+        viewport_width: CountVO,
+        viewport_height: CountVO,
+        direction: DirectionVO = DirectionVO(value="auto"),
     ) -> None: ...

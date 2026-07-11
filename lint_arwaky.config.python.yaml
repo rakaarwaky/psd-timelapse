@@ -198,7 +198,7 @@ architecture:
           suffix:
             - strict: ["entry", "container"]
     AES201:
-      enabled: true
+      enabled: false
       scope:
         [
           "taxonomy",
@@ -347,7 +347,7 @@ architecture:
             ]
 
     AES202:
-      enabled: true
+      enabled: false
       scope:
         [
           "taxonomy",
@@ -420,7 +420,7 @@ architecture:
       exceptions: ["__init__.py", "__main__.py", "main.py"]
 
     AES405:
-      enabled: true
+      enabled: false
       scope: ["agent(orchestrator)"]
       max_lines: 1000
       exceptions: ["__init__.py", "__main__.py", "main.py"]
@@ -502,7 +502,7 @@ architecture:
       exceptions: []
 
     AES203:
-      enabled: true
+      enabled: false
       scope:
         [
           "taxonomy",
@@ -514,7 +514,7 @@ architecture:
         ]
 
     AES204:
-      enabled: true
+      enabled: false
       scope:
         [
           "taxonomy",

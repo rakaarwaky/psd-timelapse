@@ -2,7 +2,8 @@
 
 from abc import ABC, abstractmethod
 
-from ..common.taxonomy_common_vo import Vector2, AnimationPath
+from ..common.taxonomy_common_vo import CountVO, ScalarVO, Vector2, AnimationPath
+from ..scripting.taxonomy_scripting_psd_vo import DirectionVO
 
 
 class GenerateDragPathProtocol(ABC):
@@ -12,8 +13,8 @@ class GenerateDragPathProtocol(ABC):
     def __call__(
         self,
         target_position: Vector2,
-        viewport_width: int,
-        viewport_height: int,
-        direction: str = "auto",
-        duration: float = 0.8,
+        viewport_width: CountVO,
+        viewport_height: CountVO,
+        direction: DirectionVO = DirectionVO(value="auto"),
+        duration: ScalarVO = ScalarVO(value=0.8),
     ) -> AnimationPath: ...

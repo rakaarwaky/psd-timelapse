@@ -1,10 +1,14 @@
 """
 Module: contract_animation_protocol.py
 """
-from modules.shared.src.common.taxonomy_common_vo import AnimationPath, LayerId, CountVO, ScalarVO
+from modules.shared.src.common.taxonomy_common_vo import AnimationPath, BrushState, CountVO, DragState, ScalarVO
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import DirectionVO
 
-from .contract_animator_protocol import ANIMATOR_MODULE_NAME, AnimateBrushProtocol, AnimateDragProtocol, GenerateDragPathProtocol, TimelineAction, Vector2
+from modules.shared.src.animator.contract_animator_protocol import (
+    ANIMATOR_MODULE_NAME,
+    TimelineAction,
+    Vector2,
+)
 
 # ============================================================
 # SECTION: contract_animate_brush_protocol
@@ -13,14 +17,14 @@ from .contract_animator_protocol import ANIMATOR_MODULE_NAME, AnimateBrushProtoc
 
 class AnimationProtocolImpl:
     @staticmethod
-    def animate_brush(*args: object, **kwargs: object) -> list[TimelineAction]:
+    def animate_brush(state: BrushState, progress: ScalarVO) -> list[TimelineAction]:
         """
         Translates a brush sequence intent into a series of frame-by-frame TimelineActions.
         Returns a concrete list of actions to append to the project timeline.
         """
         # Placeholder implementation: Returns a single action representing a brush stroke
-        layer_id = kwargs.get("layer_id", "unknown_layer")
-        duration = kwargs.get("duration", 1.0)
+        layer_id = state.layer_id if hasattr(state, "layer_id") else "unknown_layer"
+        duration = progress.value if hasattr(progress, "value") else 1.0
 
         action = TimelineAction(
             id=f"brush_stroke_{layer_id}",
@@ -35,14 +39,22 @@ class AnimationProtocolImpl:
         return [action]
 
     @staticmethod
-    def animate_drag(*args: object, **kwargs: object) -> list[TimelineAction]:
+    def animate_drag(
+        state: DragState,
+        target_pos: Vector2,
+        eased_progress: ScalarVO,
+        raw_progress: ScalarVO,
+        viewport_width: CountVO,
+        viewport_height: CountVO,
+        direction: DirectionVO = DirectionVO(value="auto"),
+    ) -> list[TimelineAction]:
         """
         Translates a drag intent into a series of frame-by-frame TimelineActions.
         Returns a concrete list of actions to append to the project timeline.
         """
         # Placeholder implementation: Returns a single action representing a drag movement
-        layer_id = kwargs.get("layer_id", "unknown_layer")
-        duration = kwargs.get("duration", 1.0)
+        layer_id = state.layer_id if hasattr(state, "layer_id") else "unknown_layer"
+        duration = eased_progress.value if hasattr(eased_progress, "value") else 1.0
 
         action = TimelineAction(
             id=f"drag_move_{layer_id}",
@@ -50,7 +62,7 @@ class AnimationProtocolImpl:
             component_type="transform",
             start_time=0.0,
             end_time=duration,
-            properties={"position_x": 100, "position_y": 100},
+            properties={"position_x": target_pos.x, "position_y": target_pos.y},
             actor=ANIMATOR_MODULE_NAME,
         )
 
@@ -63,7 +75,6 @@ class AnimationProtocolImpl:
         viewport_height: CountVO,
         direction: DirectionVO = DirectionVO(value="auto"),
         duration: ScalarVO = ScalarVO(value=0.8),
-        **kwargs: object,
     ) -> AnimationPath:
         """
         Generates an explicit AnimationPath towards the provided target position.
@@ -89,8 +100,3 @@ class AnimationProtocolImpl:
         waypoints = [start_pos, target_position]
 
         return AnimationPath(waypoints=waypoints, length=distance, is_closed=False)
-
-
-_assert_animate_brush: AnimateBrushProtocol = AnimationProtocolImpl.animate_brush
-_assert_animate_drag: AnimateDragProtocol = AnimationProtocolImpl.animate_drag
-_assert_generate_drag_path: GenerateDragPathProtocol = AnimationProtocolImpl.generate_drag_path

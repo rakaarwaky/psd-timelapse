@@ -4,6 +4,17 @@ Module: capabilities_position_resolver.py
 from modules.shared.src.common.taxonomy_common_vo import (
     Vector2,
 )
+from modules.shared.src.animator.taxonomy_animator_domain_vo import (
+    Rect,
+    AnchorPoint,
+    PathPoint,
+)
+from modules.shared.src.animator.taxonomy_animator_utility import (
+    LayoutDirection,
+)
+from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
+    ActionHint,
+)
 
 import math
 
