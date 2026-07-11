@@ -620,6 +620,8 @@ def create_animator(
     """
     Factory: Create AnimationController (alias for Orchestrator) with wired strategies.
     """
+    from .capabilities_brush_generator import animate_brush
+    from .capabilities_drag_processor import animate_drag, generate_drag_path
     # Classless capability rule:
     # return canonical taxonomy entity for runtime animation state.
     _ = (
@@ -635,5 +637,3 @@ def create_animator(
         world_id=WorldId("runtime-world"),
         viewport=ViewportDimension(width=width, height=height, depth=0, unit="px"),
     )
-from .capabilities_brush_generator import animate_brush
-from .capabilities_drag_processor import animate_drag, generate_drag_path

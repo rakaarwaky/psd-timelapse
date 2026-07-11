@@ -241,6 +241,7 @@ def generate_cursor_path(
     Returns:
         CursorPath with interpolated waypoints.
     """
+    from .capabilities_animation_path_builder import generate_quadratic_motion
     rng = Random(seed)
     # Calculate distance for control point offset
     dx = end[0] - start[0]
@@ -332,4 +333,3 @@ def generate_layer_cursor_paths(
         paths.append(path)
         current_pos = target
     return paths
-from .capabilities_animation_path_builder import generate_quadratic_motion
