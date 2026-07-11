@@ -1,41 +1,55 @@
 ---
 name: "fix_aes202_aes403_aes404_contract_creation"
-description: "Create missing shared contract protocols/ports from scratch when capability/infrastructure classes have no corresponding contract in shared."
+description: "Create and/or implement nominal interface contracts (ABC ports/protocols) for capability and infrastructure classes in shared, then wire concrete classes to inherit from them. Covers AES202 (missing mandatory protocol import), AES403 (no protocol/port implementation), and AES404 (infrastructure missing port)."
 ---
 
-# Contract Creation — Capabilities & Infrastructure Layer
+# Contract & Protocol Implementation — Capabilities & Infrastructure Layer
 
-This skill covers **AES202** (missing mandatory protocol import) and **AES403/AES404** (no protocol/port implementation) for capability and infrastructure files.
+This skill covers the full workflow for making concrete `capabilities_*` and `infrastructure_*` classes honor their abstract contracts in `modules/shared/src/`.
 
-Both violations almost always appear together: a capability that has no protocol to implement will also be missing the mandatory protocol import.
+It unifies two cases that almost always appear together:
+- **AES202** — missing mandatory protocol/port import in the concrete class.
+- **AES403** — capability has no protocol implementation (does not inherit / does not override abstract methods).
+- **AES404** — infrastructure class has no port implementation (does not inherit the port ABC, or carries business logic).
 
----
-
-## Two Distinct Scenarios
-
-### Scenario A — Protocol EXISTS, capability just doesn't implement it
-Use the `fix_aes403_aes404_protocol_implementation` skill.
-
-### Scenario B — Protocol does NOT exist yet (most common with AES202 + AES403 together)
-Follow the full workflow below to **create the protocol first**, then wire it.
+AES202 and AES403/AES404 nearly always co-occur: a class with no protocol to implement will also be missing the mandatory import.
 
 ---
 
-## Workflow — Create Protocol From Scratch (Scenario B)
+## Two Scenarios
 
-### Step 1 — Understand what the capability does
+### Scenario A — Protocol/Port ALREADY EXISTS, class just doesn't implement it
+Use the implementation steps below. (Equivalent to the old `fix_aes403_aes404_protocol_implementation` skill.)
 
-Read the capability file. Identify its **primary responsibility** — the core operation it exists to perform. Ignore helpers; focus on the top-level public methods.
+### Scenario B — Protocol/Port does NOT exist yet (most common with AES202 + AES403/AES404 together)
+Use the full creation workflow below, then the wiring steps.
 
-| Capability | Core Responsibility | Protocol Name |
-|---|---|---|
+---
+
+## Shared Steps — Implement an Existing Protocol (Scenario A)
+
+1. **Locate Shared Protocols**: Identify abstract base classes (`ABC` with `@abstractmethod`) in `modules/shared/src/` (e.g. `LayerClassifierProtocol`, `TimelineBuilderProtocol`). Note the suffix convention:
+   - Protocols for **capabilities** live in `contract_<concept>_protocol.py`.
+   - Ports for **infrastructure** live in `contract_<concept>_port.py`.
+2. **Inherit from the Protocol/Port**: Modify the class signature of the concrete class to inherit from the shared contract(s) (e.g., `class LayerPipeline(LayerClassifierProtocol, LayerAnalyzerProtocol):`).
+3. **Implement Abstract Methods**: Add the concrete method implementations in the subclass (e.g. implementing `classify(self, document: DocumentEntity) -> LayerCollectionVO` in `LayerPipeline`). Existing method bodies usually already contain the right logic — you are only formalizing the contract relationship.
+4. **Delete Concrete Contract Files**: Scan for local `contract_` files containing concrete code or helpers. Relocate their implementation logic to capability or shared taxonomy files, and delete the concrete contract file.
+
+---
+
+## Workflow — Create Protocol/Port From Scratch (Scenario B)
+
+### Step 1 — Understand what the class does
+Read the capability or infrastructure file. Identify its **primary responsibility** — the core operation it exists to perform. Ignore helpers; focus on the top-level public methods.
+
+| Class | Core Responsibility | Contract Name |
+|-------|---------------------|---------------|
 | `capabilities_validation.py` | PSD compliance + integrity checking | `PsdValidatorProtocol` |
 | `capabilities_output_pipeline.py` | Manifest generation and persistence | `ManifestGeneratorProtocol` |
 | `capabilities_layer_pipeline.py` | Layer classification and analysis | `LayerPipelineProtocol` |
 
-### Step 2 — Select the 2–4 most important public methods for the protocol
-
-Do **not** put every static method into the protocol. Pick the methods that represent the capability's **core contract** — the ones callers outside this file would depend on.
+### Step 2 — Select the 2–4 most important public methods
+Do **not** put every static method into the contract. Pick the methods that represent the class's **core contract** — the ones callers outside this file would depend on.
 
 ```python
 # capabilities_validation.py — 4 public methods, all are core:
@@ -45,11 +59,12 @@ verify_plan_integrity(rules, plan_spec) -> ResultBox
 validate_module() -> ModuleValidationReport
 ```
 
-### Step 3 — Create the protocol file in shared
+### Step 3 — Create the contract file in shared
+File path:
+- Capability → `modules/shared/src/<domain>/contract_<concept>_protocol.py`
+- Infrastructure → `modules/shared/src/<domain>/contract_<concept>_port.py`
 
-File path: `modules/shared/src/<domain>/contract_<concept>_protocol.py`
-
-**AES102 rule:** suffix must be `_protocol`. AES101: lowercase underscore, min 2 words.
+**AES102 rule:** suffix must be `_protocol` (capability) or `_port` (infrastructure). AES101: lowercase underscore, min 2 words.
 
 ```python
 # contract_psd_validator_protocol.py
@@ -61,7 +76,6 @@ from modules.shared.src.scripting.taxonomy_scripting_validation_vo import (
     ResultBox, SpecPsdIntegrity, SpecRenderable, ValidationRuleValue,
 )
 from modules.shared.src.common.taxonomy_common_vo import PsdValidationResult
-
 
 class PsdValidatorProtocol(ABC):
     """Protocol for PSD validation capabilities."""
@@ -87,15 +101,14 @@ class PsdValidatorProtocol(ABC):
     def validate_module() -> ModuleValidationReport: ...
 ```
 
-**Key rules for the protocol file:**
-- Only import from `taxonomy` and other `contract` files — never from `capabilities` or `infrastructure`
-- Abstract methods must mirror the concrete signatures exactly (same param types, same return types)
-- Use `@staticmethod @abstractmethod` for static capability methods
-- Use `@abstractmethod` (instance) for stateful methods
+**Key rules for the contract file:**
+- Only import from `taxonomy` and other `contract` files — never from `capabilities` or `infrastructure`.
+- Abstract methods must mirror the concrete signatures exactly (same param types, same return types).
+- Use `@staticmethod @abstractmethod` for static capability methods.
+- Use `@abstractmethod` (instance) for stateful methods.
 
-### Step 4 — Wire the capability to the protocol
-
-Add the import and the base class in the capability file:
+### Step 4 — Wire the class to the contract
+Add the import and the base class in the concrete file:
 
 ```python
 # capabilities_validation.py — BEFORE
@@ -111,7 +124,41 @@ class ScriptingValidation(PsdValidatorProtocol):
 
 The existing method bodies do **not** need to change — they already implement the correct logic. You are only formalizing the contract relationship.
 
-### Step 5 — Verify
+---
+
+## Infrastructure — AES404
+
+Same workflow, but for `infrastructure_*` files and `_port` contracts:
+
+1. Create `contract_<concept>_port.py` in shared — suffix `_port`, not `_protocol`.
+2. Infrastructure class inherits from the port ABC.
+3. **Infrastructure must contain ZERO business logic — only I/O adaptation.**
+
+```python
+# contract_psd_reader_port.py
+from abc import ABC, abstractmethod
+from typing import List
+
+from modules.shared.src.<domain>.taxonomy_xxx_vo import PsdFilePathVO, VisualLayer
+
+class PsdInputPort(ABC):
+    @abstractmethod
+    def load_psd(self, file_path: PsdFilePathVO) -> List[VisualLayer]: ...
+```
+
+```python
+# infrastructure_psd_reader.py
+from modules.shared.src.<domain>.contract_psd_reader_port import PsdInputPort
+
+class PsdReaderAdapter(PsdInputPort):
+    def load_psd(self, file_path: PsdFilePathVO) -> List[VisualLayer]:
+        # I/O adaptation only — no business logic
+        ...
+```
+
+---
+
+## Verify
 
 ```bash
 python -c "
@@ -137,27 +184,10 @@ lint-arwaky-cli scan modules/<module_name>
 
 ---
 
-## Infrastructure — AES404 (Scenario B variant)
-
-Same workflow, but for `infrastructure_*` files and `_port` contracts:
-
-1. Create `contract_<concept>_port.py` in shared — suffix `_port`, not `_protocol`
-2. Infrastructure class inherits from the port ABC
-3. Infrastructure must contain ZERO business logic — only I/O adaptation
-
-```python
-# contract_psd_reader_port.py
-class PsdInputPort(ABC):
-    @abstractmethod
-    def load_psd(self, file_path: PsdFilePathVO) -> List[VisualLayer]: ...
-```
-
----
-
 ## Real Examples from `modules/scripting`
 
-| Capability | Protocol Created | Violation Fixed |
-|---|---|---|
+| Class | Contract Created | Violation Fixed |
+|-------|------------------|-----------------|
 | `capabilities_validation.py` | `contract_psd_validator_protocol.py` | AES202 + AES403 |
 | `capabilities_output_pipeline.py` | `contract_manifest_generator_protocol.py` | AES202 + AES403 |
 | `capabilities_layer_pipeline.py` | `contract_layer_pipeline_protocol.py` | AES201 + AES403 |
