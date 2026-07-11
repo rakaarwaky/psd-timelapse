@@ -5,9 +5,9 @@ Module: capabilities_timeline_processor.py
 from typing import Any, Dict, Iterator, List, Optional
 
 from .contract_animator_protocol import (
-    Action,
     ActionCategory,
     AnimationConcern,
+    AnimationController,
     AnimationPlan,
     AnimatorConfig,
     AnimatorEntity,
@@ -34,10 +34,8 @@ from .contract_animator_protocol import (
     RevealStyle,
     SerializeConcern,
     SmartAction,
-    SpatialDimension,
     StateConcern,
     TemporalState,
-    This,
     TimePort,
     Timeline,
     TimelineAction,
@@ -46,19 +44,12 @@ from .contract_animator_protocol import (
     ToolType,
     TransitionConcern,
     Vector2,
+    ViewportDimension,
     VisibilityState,
     WorldId,
-    core,
     describe_module,
-    entity,
-    might,
+    to_dto,
 )
-
-from .capabilities_brush_generator import animate_brush
-
-from .capabilities_drag_processor import animate_drag, generate_drag_path
-
-from .infrastructure_animator_base_reader import is_playing
 
 import math
 
@@ -66,20 +57,9 @@ import math
 # SECTION: capabilities_timeline_calculator
 # ============================================================
 
-
-
-
+from typing import TYPE_CHECKING
 if TYPE_CHECKING:
-        AnimationPlan,
-        TimelineAggregate,
-        WorldId,
-
-    FrameRate,
-    RevealStyle,
-    SmartAction,
-    Timeline,
-    TimelineAction,
-    TimelineAggregate,
+    pass
 
 
 def calculate_timeline(
@@ -106,36 +86,21 @@ def calculate_timeline(
             target_position=path.keyframes[-1].values.get("position")
             if getattr(path, "keyframes", None)
             else None,
+        )
         timeline.actions.append(action)
 
     # Finalize timeline with narrative mapping
     _legacy_timeline = Timeline()
     _smart = SmartAction(
         layer_id="dummy", reveal_style=RevealStyle.DRAG, start_time=0.0, duration=0.0
+    )
     return timeline
-
 
 # ============================================================
 # SECTION: capabilities_timeline_action_preparer
 # ============================================================
 
-
-
-
-    ActionCategory,
-    # Visual
-    BlendMode,
-    BrushCursorData,
-    BrushPathType,
-    # Entities
-    LayerEntity,
-    PathDirection,
-    Policy_CursorMovement,
-    PolicyDiscreteActionSequencing,
-    Pressure,
-    ToolType,
-    VisibilityState,
-
+from typing import Any, Dict, List
 
 def prepare_timeline_actions(
     layers: List[LayerEntity],
@@ -168,6 +133,7 @@ def prepare_timeline_actions(
     for idx, layer in enumerate(layers):
         # Skip invisible layers
         if not layer.visible:
+            continue
 
         # Determine action category from layer properties
         category = _classify_action_category(layer, canvas_width, canvas_height)
@@ -204,7 +170,6 @@ def prepare_timeline_actions(
 
     return actions
 
-
 def _classify_action_category(
     layer: LayerEntity,
     canvas_width: int,
@@ -237,7 +202,6 @@ def _classify_action_category(
 
     return ActionCategory.MOTION
 
-
 def _determine_tool_type(
     layer: LayerEntity,
     category: ActionCategory,
@@ -251,7 +215,6 @@ def _determine_tool_type(
         return ToolType.ERASER  # Just appearing, no real tool
     else:
         return ToolType.MOVE
-
 
 def _build_brush_cursor_data(
     layer: LayerEntity,
@@ -286,7 +249,7 @@ def _build_brush_cursor_data(
         pressure=pressure,
         brush_path_type=path_type,
         path_direction=PathDirection.FORWARD,
-
+    )
 
 def _get_blend_mode(layer: LayerEntity) -> BlendMode:
     """
@@ -296,7 +259,6 @@ def _get_blend_mode(layer: LayerEntity) -> BlendMode:
     if blend is not None and isinstance(blend, BlendMode):
         return blend
     return BlendMode.NORMAL
-
 
 def _determine_path_direction(
     layer: LayerEntity,
@@ -318,7 +280,6 @@ def _determine_path_direction(
         return PathDirection.REVERSE
     return PathDirection.FORWARD
 
-
 def _list_applicable_concerns(
     layer: LayerEntity,
     category: ActionCategory,
@@ -337,18 +298,12 @@ def _list_applicable_concerns(
 
     return concerns
 
-
 # ============================================================
 # SECTION: capabilities_timing_calculator
 # ============================================================
 
-
-
-
-    ActionCategory,
-    LayerEntity,
-    LayerTiming,
-
+import math
+from typing import List
 
 def compute_complexity_score(
     layer: LayerEntity,
@@ -401,7 +356,6 @@ def compute_complexity_score(
     score = (coverage * 0.5) + (aspect_factor * 0.2) + (center_offset * 0.3)
     return max(0.05, min(score, 1.0))
 
-
 def determine_action_category(
     layer: LayerEntity,
     complexity: float,
@@ -425,7 +379,6 @@ def determine_action_category(
         return ActionCategory.DRAG
     else:
         return ActionCategory.TRANSFORM
-
 
 def calculate_layer_timings(
     layers: List[LayerEntity],
@@ -468,6 +421,7 @@ def calculate_layer_timings(
         # Core timing formula
         reveal_seconds = min_reveal_seconds + complexity * (
             max_reveal_seconds - min_reveal_seconds
+        )
         reveal_frames = max(1, int(reveal_seconds * fps))
 
         timings.append(
@@ -479,9 +433,10 @@ def calculate_layer_timings(
                 total_frames=reveal_frames + hold_frames,
                 complexity_score=round(complexity, 3),
                 action_category=category,
+            )
+        )
 
     return timings
-
 
 def compute_total_duration(
     timings: List[LayerTiming],
@@ -493,17 +448,12 @@ def compute_total_duration(
     total_frames = sum(t.total_frames for t in timings)
     return total_frames / max(fps, 1)
 
-
 # ============================================================
 # SECTION: capabilities_temporal_enforcer
 # ============================================================
 
-
-
-    TemporalEnforcerState,
-    TemporalEvent,
-    TemporalViolationType,
-
+import time
+from typing import List
 
 def create_temporal_enforcer_state() -> TemporalEnforcerState:
     """Create a new state for temporal causality enforcement"""
@@ -511,7 +461,7 @@ def create_temporal_enforcer_state() -> TemporalEnforcerState:
         event_log=[],
         current_frame=0,
         causality_violations=[],
-
+    )
 
 def record_event(state: TemporalEnforcerState, event: TemporalEvent) -> bool:
     """
@@ -530,6 +480,7 @@ def record_event(state: TemporalEnforcerState, event: TemporalEvent) -> bool:
             state,
             TemporalViolationType.FRAME_SKIP,
             f"Frame {event.frame_number} not sequential after {state.current_frame}",
+        )
         return False
 
     # Check cause exists if specified
@@ -538,11 +489,13 @@ def record_event(state: TemporalEnforcerState, event: TemporalEvent) -> bool:
             e
             for e in state.event_log
             if e.effect_ids and event.cause_event_id in e.effect_ids
+        )
         if not cause_exists:
             _log_violation(
                 state,
                 TemporalViolationType.EFFECT_BEFORE_CAUSE,
                 f"Effect references non-existent cause: {event.cause_event_id}",
+            )
             return False
 
     # Check for circular dependencies
@@ -551,13 +504,13 @@ def record_event(state: TemporalEnforcerState, event: TemporalEvent) -> bool:
             state,
             TemporalViolationType.CIRCULAR_DEPENDENCY,
             f"Circular dependency detected with event: {event.event_type}",
+        )
         return False
 
     # Event is valid
     state.event_log.append(event)
     state.current_frame = event.frame_number
     return True
-
 
 def get_frame_dependencies(
     state: TemporalEnforcerState, frame_num: int
@@ -573,7 +526,6 @@ def get_frame_dependencies(
             dependencies.append(event)
 
     return dependencies
-
 
 def _detect_circular_dependency(
     state: TemporalEnforcerState, new_event: TemporalEvent
@@ -594,7 +546,6 @@ def _detect_circular_dependency(
 
     return False
 
-
 def _log_violation(
     state: TemporalEnforcerState, violation_type: TemporalViolationType, message: str
 ):
@@ -607,13 +558,9 @@ def _log_violation(
     }
     state.causality_violations.append(violation)
 
-
 # ============================================================
 # SECTION: capabilities_temporal_info_operations
 # ============================================================
-
-
-
 
 def describe_module() -> str:
     """Return a description of temporal engine capabilities for compatibility flows."""
@@ -630,19 +577,13 @@ def describe_module() -> str:
     - TemporalState: Snapshot of the system at a specific time.
     """
 
-
 __all__ = ["describe_module"]
-
 
 # ============================================================
 # SECTION: capabilities_layer_state_initializer
 # ============================================================
 
-
-
-    LayerAnimState,
-    Vector2,
-
+from typing import Any
 
 def initialize_layer_state(layer: Any) -> LayerAnimState:
     """
@@ -661,25 +602,21 @@ def initialize_layer_state(layer: Any) -> LayerAnimState:
     # LayerEntity mode: use actual layer properties
     opacity_val = (
         layer.opacity.value if hasattr(layer.opacity, "value") else float(layer.opacity)
+    )
 
     return LayerAnimState(
         position=layer.position,
         opacity=opacity_val,
         visible=layer.visible,
         bounds=layer.bounds,
-
+    )
 
 # ============================================================
 # SECTION: capabilities_layer_state_iterator
 # ============================================================
 
-
-
-    AnimatorProtocol,
-    LayerAnimState,
-    LayerEntity,
-    RenderFrame,
-
+from collections.abc import Iterator
+from typing import Any
 
 def iterate_layer_states(
     layer: LayerEntity,
@@ -716,6 +653,8 @@ def iterate_layer_states(
                 state=None,
                 image=None,
                 frame_type="blank",
+            )
+            continue
 
         # Calculate animation progress
         progress = 0.0
@@ -733,6 +672,7 @@ def iterate_layer_states(
                 state=last_active_state or state,
                 image=None,
                 frame_type="hold",
+            )
         else:
             last_active_state = state
             yield RenderFrame(
@@ -741,22 +681,13 @@ def iterate_layer_states(
                 state=state,
                 image=None,
                 frame_type="active",
-
+            )
 
 # ============================================================
 # SECTION: capabilities_animator_entity_driver
 # ============================================================
 
-
-
-
-    AnimatorEntity,
-    CacheConcern,
-    LayerRenderConfig,
-    StateConcern,
-    TimelineEntity,
-    TransitionConcern,
-
+from typing import Optional
 
 def animator_to_summary(animator: AnimatorEntity) -> dict:
     """Konversi AnimatorEntity ke summary dict."""
@@ -769,14 +700,12 @@ def animator_to_summary(animator: AnimatorEntity) -> dict:
         "layer_count": len(animator.layer_states),
     }
 
-
 def get_layer_state(animator: AnimatorEntity, layer_id: str) -> Optional[dict]:
     """Ambil state animasi untuk layer tertentu."""
     state = animator.get_layer_state(layer_id)
     if state is None:
         return None
     return to_dto(state)
-
 
 def count_active_layers(animator: AnimatorEntity) -> int:
     """Hitung jumlah layer dengan state aktif."""
@@ -787,31 +716,15 @@ def count_active_layers(animator: AnimatorEntity) -> int:
     _config = LayerRenderConfig()
     return len(animator.layer_states)
 
-
 __all__ = ["animator_to_summary", "get_layer_state", "count_active_layers"]
-
 
 # ============================================================
 # SECTION: capabilities_animator_factory
 # ============================================================
 
-
-
-
-    CompositorPort,
-    RendererPort,
-    TimePort,
-    WorldId,
-    SpatialDimension as ViewportDimension,
-
+from typing import TYPE_CHECKING
 if TYPE_CHECKING:
-        AnimatorEntity as AnimationController,
-
-    generate_drag_path,
-    animate_brush,
-    animate_drag,
-    AnimatorConfig,
-    AnimatorEntity,
+    pass
 
 
 def create_animator(
@@ -835,6 +748,12 @@ def create_animator(
         compositor_port,
         renderer_port,
         time_port,
+    )
     return AnimatorEntity(
         world_id=WorldId("runtime-world"),
         viewport=ViewportDimension(width=width, height=height, depth=0, unit="px"),
+    )
+
+
+from .capabilities_brush_generator import animate_brush
+from .capabilities_drag_processor import animate_drag, generate_drag_path

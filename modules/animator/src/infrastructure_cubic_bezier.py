@@ -19,8 +19,6 @@ Solusi:
     Reusable cubic Bézier implementation: evaluates B(t) for any t in [0,1], supports arbitrary control points
 """
 
-
-
 def cubic_bezier(
     p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, t: float
 ) -> Vector2:

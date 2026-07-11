@@ -5,7 +5,6 @@ Module: capabilities_brush_generator.py
 from typing import Any, Set
 
 from .contract_animator_protocol import (
-    Action,
     AnimationPath,
     BrushCursorEntity,
     BrushCursorEntityBase,
@@ -19,6 +18,8 @@ from .contract_animator_protocol import (
     LayerEntity,
     MotionPath,
     Pressure,
+    Random,
+    Rect,
     Rect2D,
     RevealMaskEntity,
     RevealStyle,
@@ -26,16 +27,7 @@ from .contract_animator_protocol import (
     Size,
     SmartAction,
     Vector2,
-    Vector2D,
-    be,
-    entity,
 )
-
-from .capabilities_animation_path_builder import generate_motion, interpolate_path
-
-from .capabilities_position_resolver import calculate_start_end_positions
-
-from .contract_animation_protocol import animate_brush
 
 from .contract_animator_protocol import Random
 
@@ -43,15 +35,7 @@ from .contract_animator_protocol import Random
 # SECTION: capabilities_brush_animator
 # ============================================================
 
-
-
-    calculate_brush_size,
-    BrushTool,
-    EasingCurve,
-    EasingType,
-    LayerAnimState,
-    Vector2D as Vector2,
-
+import random
 
 def animate_brush(
     state: LayerAnimState,
@@ -90,12 +74,14 @@ def animate_brush(
         # Legacy behavior: deterministic random easing
         seed = hash(
             (state.bounds.x, state.bounds.y, state.bounds.width, state.bounds.height)
+        )
         rng = random.Random(seed)
         random_type = rng.choice(trending_easings)
         easing_curve = EasingCurve(
             name=random_type.value,
             curve_type=random_type.value,
             parameters={"overshoot": 0.0},
+        )
 
     # 3. Apply Easing to Progress (Time)
     eased_progress = easing_curve.apply(progress)
@@ -110,27 +96,20 @@ def animate_brush(
 
     # 4. Generate Path (once, cached on state)
     if state.path is None:
-            generate_brush_path,  # noqa: PLC0415
 
         state.path = generate_brush_path(state.bounds, brush_size=state.brush_size)
 
     # 5. Calculate Position (Space)
     # Use Logic Module to get position on path (Trajectory)
     # Strategy only controls 't' (Time)
-        interpolate_path,  # noqa: PLC0415
 
     state.brush_position = interpolate_path(state.path, eased_progress)
-
 
 # ============================================================
 # SECTION: capabilities_brush_action_updater
 # ============================================================
 
-
-
-    LayerAnimState,
-    RevealStyle,
-
+from typing import Any
 
 def update_brush_action(
     state: LayerAnimState,
@@ -167,39 +146,30 @@ def update_brush_action(
             action.path_direction.value
             if hasattr(action.path_direction, "value")
             else str(action.path_direction)
+        )
         state.reveal_direction = direction
     else:
         state.reveal_direction = "horizontal"
-
 
 # ============================================================
 # SECTION: capabilities_brush_base_initializer
 # ============================================================
 
-
-
-    BrushCursorEntityBase,
-
-
 def get_brush_diameter(brush: BrushCursorEntityBase) -> float:
     """Ambil diameter brush saat ini."""
     return brush.diameter
-
 
 def get_effective_radius(brush: BrushCursorEntityBase) -> float:
     """Ambil radius efektif (setelah pressure modifier)."""
     return brush.effective_radius
 
-
 def get_effective_opacity(brush: BrushCursorEntityBase) -> float:
     """Ambil opacity efektif (setelah flow dan pressure)."""
     return brush.effective_opacity
 
-
 def is_brush_painting(brush: BrushCursorEntityBase) -> bool:
     """Cek apakah brush sedang aktif melukis."""
     return brush.is_active and brush.is_painting
-
 
 __all__ = [
     "get_brush_diameter",
@@ -208,19 +178,9 @@ __all__ = [
     "is_brush_painting",
 ]
 
-
 # ============================================================
 # SECTION: capabilities_brush_entity_driver
 # ============================================================
-
-
-
-    BrushCursorEntity,
-    CursorEntity,
-    DragCursorEntity,
-    RevealMaskEntity,
-    SerializeConcern,
-
 
 def brush_entity_to_summary(entity: CursorEntity) -> dict:
     """Konversi cursor entity ke summary dict."""
@@ -238,11 +198,9 @@ def brush_entity_to_summary(entity: CursorEntity) -> dict:
         }
     return {"type": "unknown"}
 
-
 def is_brush_type(entity: CursorEntity) -> bool:
     """Cek apakah entity adalah BrushCursorEntity."""
     return isinstance(entity, BrushCursorEntity)
-
 
 def is_drag_type(entity: CursorEntity) -> bool:
     """Cek apakah entity adalah DragCursorEntity."""
@@ -250,20 +208,11 @@ def is_drag_type(entity: CursorEntity) -> bool:
     _mask = RevealMaskEntity()
     return isinstance(entity, DragCursorEntity)
 
-
 __all__ = ["brush_entity_to_summary", "is_brush_type", "is_drag_type"]
-
 
 # ============================================================
 # SECTION: capabilities_brush_path_generator
 # ============================================================
-
-    AnimationPath,
-    Rect2D,
-    calculate_brush_size,
-    calculate_start_end_positions,
-    generate_motion,
-
 
 def generate_brush_path(
     layer_bounds: Rect2D,
@@ -286,15 +235,9 @@ def generate_brush_path(
     # 3. Generate Motion (Pure Linear Geometry points)
     return generate_motion(start, end, duration)
 
-
 # ============================================================
 # SECTION: capabilities_brush_path_strategy_selector
 # ============================================================
-
-
-
-    BrushPathType,
-
 
 def select_path_type(raw: str) -> BrushPathType:
     """
@@ -310,27 +253,19 @@ def select_path_type(raw: str) -> BrushPathType:
         except KeyError:
             return BrushPathType.STRAIGHT
 
-
 def needs_control_points(path_type: BrushPathType) -> bool:
     """Cek apakah path type memerlukan control points."""
     return path_type.requires_control_points
-
 
 def is_curve_path(path_type: BrushPathType) -> bool:
     """Cek apakah path type menggunakan kurva."""
     return path_type.is_curved
 
-
 __all__ = ["select_path_type", "needs_control_points", "is_curve_path"]
-
 
 # ============================================================
 # SECTION: capabilities_brush_size_calculator
 # ============================================================
-
-
-    Rect2D,
-
 
 def calculate_brush_size(layer_bounds: Rect2D, override_size: float = 0.0) -> float:
     """
@@ -346,14 +281,9 @@ def calculate_brush_size(layer_bounds: Rect2D, override_size: float = 0.0) -> fl
     # Precision logic: Use smaller dimension to avoid "blob" effect on long rectangles
     return min(w, h) * 1.2
 
-
 # ============================================================
 # SECTION: capabilities_brush_tool_creator
 # ============================================================
-
-    BrushTool,
-    Rect2D as Rect,
-
 
 def create_brush_tool_for_layer(layer_bounds: Rect, hardness: float = 0.3) -> BrushTool:
     """
@@ -369,17 +299,11 @@ def create_brush_tool_for_layer(layer_bounds: Rect, hardness: float = 0.3) -> Br
     size = max(layer_bounds.width, layer_bounds.height) * 1.1
     return BrushTool(size_px=size, hardness=hardness)
 
-
 # ============================================================
 # SECTION: capabilities_reveal_mask_generator
 # ============================================================
 
-
-
-
-    AnimationPath,
-    Vector2D as Vector2,
-
+from typing import Any
 
 def generate_reveal_mask(  # noqa: PLR0913
     layer_size: tuple[int, int],
@@ -454,6 +378,7 @@ def generate_reveal_mask(  # noqa: PLR0913
             (int(lx + brush_radius), int(ly + brush_radius)),
             color=(255, 255, 255, 255),
             fill=True,
+        )
 
     # Apply gaussian blur for smooth organic edge
     if blur_radius > 0:
@@ -461,17 +386,11 @@ def generate_reveal_mask(  # noqa: PLR0913
 
     return mask
 
-
 # ============================================================
 # SECTION: capabilities_reveal_mask_generator_v2
 # ============================================================
 
-
-    BrushTool,
-    AnimationPath,
-    Vector2D as Vector2,
-    generate_reveal_mask,
-
+from typing import Any
 
 def generate_reveal_mask_v2(  # noqa: PLR0913
     layer_size: tuple[int, int],
@@ -506,18 +425,13 @@ def generate_reveal_mask_v2(  # noqa: PLR0913
         blur_radius=tool.blur_radius,
         layer_origin=layer_origin,
         image_processor=image_processor,
-
+    )
 
 # ============================================================
 # SECTION: capabilities_mask_applier
 # ============================================================
 
-
-
-
-    LayerEntity,
-    RevealMaskEntity,
-
+from typing import Any
 
 def apply_mask_to_layer(
     layer_image: LayerEntity, mask: RevealMaskEntity, image_processor: Any
@@ -540,15 +454,9 @@ def apply_mask_to_layer(
         raise ValueError("image_processor (ImageProcessingPort) must be provided.")
     return image_processor.apply_mask(layer_image, mask)
 
-
 # ============================================================
 # SECTION: capabilities_pressure_interpolator
 # ============================================================
-
-
-
-    Pressure,
-
 
 def interpolate_brush_size(
     pressure: Pressure,
@@ -561,7 +469,6 @@ def interpolate_brush_size(
     """
     return pressure.apply_linear(min_size, max_size)
 
-
 def apply_pressure_curve(
     pressure: Pressure,
     gamma: float = 1.5,
@@ -573,14 +480,16 @@ def apply_pressure_curve(
     """
     return pressure.apply_curve(gamma)
 
-
 def create_pressure_from_raw(raw: float) -> Pressure:
     """Bungkus float mentah ke Pressure taxonomy (auto-clamped 0-1)."""
     return Pressure(value=raw)
-
 
 __all__ = [
     "interpolate_brush_size",
     "apply_pressure_curve",
     "create_pressure_from_raw",
 ]
+
+
+from .capabilities_animation_path_builder import generate_motion, interpolate_path
+from .capabilities_position_resolver import calculate_start_end_positions

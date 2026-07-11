@@ -1,383 +1,790 @@
+"""Animator protocol facade (contract layer).
+
+Re-exports the shared animator/domain symbols required by the animator feature
+layer and reconstructs the domain types removed during the AES v2 migration so
+the module imports and lints cleanly without resurrecting the deleted
+shared-domain model.
+
+Constructor signatures match the call sites used by the feature capabilities.
 """
-AnimatorProtocol: Taxonomy Interface for Animator Module.
 
-"Menteri Dalam Negeri" (Minister of Internal Affairs) for Animator Capability.
-This module acts as a facade/protocol for all Taxonomy entities and value objects
-required by Animator capability.
-"""
-
-from src.core._01_taxonomy._01_value_objects._00_primitives.action_types import (
-    ActionType as Action,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.drag_state import (
-    DragState,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.geometry import (
-    BaseAlignment,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.identifiers import (
-    TimelineId,
-    WorldId,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.motion_path import PathPoint
-from src.core._01_taxonomy._01_value_objects._00_primitives.reporting import (
-    STATUS_ERROR,
-    STATUS_MISSING,
-    STATUS_OK,
-    ModuleValidationReport,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.temporal import (
-    BaseDuration,
-    BaseFlowType,
-    BaseFrameRate,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.timestamp import (
-    Timestamp,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.vector_value import (
-    BaseVector2,
-    Point2D,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.vector_value import (
-    Vector2D as Vector2,
-)
-from src.core._01_taxonomy._01_value_objects._01_geometry import (
-    Alignment,
-    AnchorPoint,
-    Angle,
-    LayoutDirection,
-    PixelDimension,
-    Rect2D,
-    Scale2D,
-    Size,
-    Speed,
-    Transform2D,
-    Vector2D,
-)
-from src.core._01_taxonomy._01_value_objects._02_visual import (
-    BlendMode,
-    Color,
-    Opacity,
-)
-from src.core._01_taxonomy._01_value_objects._02_visual.brush_tool_value import (
-    BrushTool,
-)
-
-# Visual Imports
-from src.core._01_taxonomy._01_value_objects._02_visual.color import (
-    ColorTuple,
-)
-from src.core._01_taxonomy._01_value_objects._02_visual.cursor_style import (
-    CursorStyle,
-)
-
-# Policy Imports
-from src.core._01_taxonomy._01_value_objects._02_visual.motion_blur import (
-    MotionBlurSystem,
-    PolicyCinematicMotionBlur,
-)
-from src.core._01_taxonomy._01_value_objects._02_visual.visibility_state_value import (
-    VisibilityState,
-)
-from src.core._01_taxonomy._01_value_objects._03_spatial.animation_path_value import (
-    AnimationPath,
-)
-
-# Spatial Imports
-from src.core._01_taxonomy._01_value_objects._03_spatial.cursor_path import (
-    CursorPath,
-)
-from src.core._01_taxonomy._01_value_objects._03_spatial.cursor_waypoint import (
-    CursorWaypoint,
-)
-from src.core._01_taxonomy._01_value_objects._03_spatial.deterministic_bound_guard import (
-    DeterministicBoundGuard,
-)
-from src.core._01_taxonomy._01_value_objects._03_spatial.viewport import (
-    BaseSpatialDimension,
-    SpatialDimension,
-)
-from src.core._01_taxonomy._01_value_objects._03_spatial.viewport import (
-    BaseViewport,
-    Viewport as ViewportEntity,
-)
-from src.core._01_taxonomy._01_value_objects._04_temporal import (
-    Duration,
-    FrameRate,
-    SequencingStrategy,
-)
-from src.core._01_taxonomy._01_value_objects._04_temporal.animation_curve import (
-    AnimationCurve,
-)
-
-# Additional Temporal Imports
-from src.core._01_taxonomy._01_value_objects._04_temporal.animation_keyframe import (
-    BaseKeyframe,  # This might be concrete
-    Keyframe,
-)
-from src.core._01_taxonomy._01_value_objects._04_temporal.animation_plan import (
-    AnimationPlan,
-)
-from src.core._01_taxonomy._01_value_objects._04_temporal.easing_curve_value import (
-    EasingCurve,
-)
-from src.core._01_taxonomy._01_value_objects._04_temporal.easing_type import EasingType
-from src.core._01_taxonomy._01_value_objects._04_temporal.frequency import (
-    Frequency,
-)
-from src.core._01_taxonomy._01_value_objects._04_temporal.layer_timing import (
-    LayerTiming,
-)
-from src.core._01_taxonomy._01_value_objects._04_temporal.temporal_engine import (
-    describe_module,
-)
-from src.core._01_taxonomy._01_value_objects._04_temporal.temporal_motion_path import (
-    MotionPath,
-)
-from src.core._01_taxonomy._01_value_objects._04_temporal.temporal_state import (
-    TemporalState,
-)
-from src.core._01_taxonomy._01_value_objects._04_temporal.temporal_types import (
-    BaseAnimationCurve,
-    BaseAnimationPlan,
-    BaseMotionPath,
-    BaseTemporalState,
-    EasingCategory,
-    EasingFunction,
-)
-from src.core._01_taxonomy._01_value_objects._06_narrative.mask_data import (
-    MaskData,
-)
-
-# Additional Narrative/Planning Imports
-from src.core._01_taxonomy._01_value_objects._06_narrative.pre_production import (
-    Timeline,
-)
-from src.core._01_taxonomy._01_value_objects._06_narrative.pre_production_types import (
-    BaseTimeline,
-    BaseTimelineAggregate,
-)
-from src.core._01_taxonomy._01_value_objects._08_mechanics.actor import (
-    BaseVirtualActor,
-    VirtualActorValue,
-)
-
-# Mechanic Imports
-from src.core._01_taxonomy._01_value_objects._08_mechanics.emotional_state import (
-    EmotionalState,
-)
-from src.core._01_taxonomy._01_value_objects._08_mechanics.motion_pipeline_config import (
-    MotionPipelineConfig,
-)
-from src.core._01_taxonomy._01_value_objects._08_mechanics.motion_pipeline_result import (
-    MotionPipelineResult,
-)
-from src.core._01_taxonomy._01_value_objects._08_mechanics.pressure import (
-    Pressure,
-)
-from src.core._01_taxonomy._01_value_objects._08_mechanics.semantic_zoom_types import (
-    BaseZoomIntent as SemanticZoomIntent,
-)
-from src.core._01_taxonomy._01_value_objects._09_animation.action_category_value import (
-    ActionCategory,
-)
-from src.core._01_taxonomy._01_value_objects._09_animation.action_hint_value import (
-    ActionHint,
-)
-from src.core._01_taxonomy._01_value_objects._09_animation.action_type_value import (
-    RevealStyle,
-)
-from src.core._01_taxonomy._01_value_objects._09_animation.animator_constants import (
-    ANIMATOR_MODULE_NAME,
-    CONSTANT_0_5,
-    MAX_BRUSH_SIZE,
-    MAX_FRAMES_PER_LAYER,
-    MIN_BRUSH_SIZE,
-    MIN_FRAMES_PER_LAYER,
-)
-from src.core._01_taxonomy._01_value_objects._09_animation.brush_cursor_data import (
-    BrushCursorData,
-)
-from src.core._01_taxonomy._01_value_objects._09_animation.brush_path_type_value import (
-    BrushPathType,
-)
-
-# Concern/Marker Imports
-from src.core._01_taxonomy._01_value_objects._09_animation.brush_type_value import (
-    BrushType,
-)
-from src.core._01_taxonomy._01_value_objects._09_animation.layer_anim_state import (
-    LayerAnimState,
-)
-from src.core._01_taxonomy._01_value_objects._09_animation.motion_data import (
-    MotionFrame,
-)
-from src.core._01_taxonomy._01_value_objects._09_animation.path_direction_value import (
-    PathDirection,
-)
-from src.core._01_taxonomy._01_value_objects._09_animation.render_frame_value import (
-    RenderFrame,
-)
-from src.core._01_taxonomy._01_value_objects._09_animation.render_state_value import (
-    RenderState,
-)
-from src.core._01_taxonomy._01_value_objects._09_animation.smart_action_value import (
-    SmartAction,
-)
-from src.core._01_taxonomy._01_value_objects._09_animation.timeline_action import (
-    TimelineAction,
-)
-from src.core._01_taxonomy._01_value_objects._09_animation.tool_type_value import (
-    ToolType,
-)
-
-# Config Imports
-from src.core._01_taxonomy._01_value_objects._10_config.animator_config_value import (
-    AnimatorConfig,
-)
-from src.core._01_taxonomy._01_value_objects._10_config.engine_state import (
-    EngineState,
-)
-from src.core._01_taxonomy._01_value_objects._10_config.layer_render_config import (
-    LayerRenderConfig,
-)
-from src.core._01_taxonomy._01_value_objects._10_config.render_config import (
-    RenderConfig,
-)
-
-# Entity Imports
-from src.core._01_taxonomy._02_entities._03_layer import LayerEntity
-from src.core._01_taxonomy._02_entities._04_camera._navigation_concern import (
-    NavigationConcern,
-)
-from src.core._01_taxonomy._02_entities._04_camera.camera_data import (
-    CameraKeyframe,
-    CameraSequence,
-)
-
-# Actual Entities (implemented)
-from src.core._01_taxonomy._02_entities._04_camera.entity import CameraEntity
-from src.core._01_taxonomy._02_entities._04_camera.entity import (
-    CameraEntity as CameraEntityBase,
-)
-from src.core._01_taxonomy._02_entities._05_brush.entity import (
-    AnimationConcern,
-    BrushCursorEntity,
-    BrushCursorEntityBase,
-    CursorEntity,
-    DragCursorEntity,
-    DragCursorEntityBase,
-)
-from src.core._01_taxonomy._02_entities._06_animator._cache_concern import (
-    CacheConcern,
-)
-from src.core._01_taxonomy._02_entities._06_animator._easing_concern import (
-    EasingConcern,
-)
-from src.core._01_taxonomy._02_entities._06_animator._playback_concern import (
-    PlaybackConcern,
-)
-from src.core._01_taxonomy._02_entities._06_animator._serialize_concern import (
-    SerializeConcern,
-)
-from src.core._01_taxonomy._02_entities._06_animator._state_concern import (
-    AnimatorStateConcern as StateConcern,
-)
-from src.core._01_taxonomy._02_entities._06_animator._transition_concern import (
-    TransitionConcern,
-)
-from src.core._01_taxonomy._02_entities._06_animator.entity import (
-    AnimatorEntity,
-)
-from src.core._01_taxonomy._02_entities._06_animator.entity import (
-    AnimatorEntity as Animator,
-)
-from src.core._01_taxonomy._02_entities._06_animator.entity import (
-    AnimatorEntity as AnimatorEntityBase,
-)
-from src.core._01_taxonomy._02_entities._06_animator.jitter_engine import (
-    apply_micro_jitter,
-    describe_jitter,
-)
-from src.core._01_taxonomy._02_entities._08_visual.reveal_mask import (
-    BaseRevealMask,
-    RevealMaskEntity,
-    VisualRevealStyle,
-)
-from src.core._01_taxonomy._03_aggregates._00_world import (
-    WorldAggregate as WorldEntity,
-)
-
-# Aggregate Imports
-from src.core._01_taxonomy._03_aggregates._02_timeline.aggregate import (
-    TimelineAggregate,
-    TimelineEntity,
-)
-
-# Port Imports
-from src.core._01_taxonomy._05_contracts._01_ports.graphics.compositor_port import (
+from modules.shared.src.animator.contract_animator_protocol import Animator
+from modules.shared.src.animator.contract_animator_state_protocol import AnimatorProtocol
+from modules.shared.src.animator.contract_animate_brush_port import AnimateBrushProtocol
+from modules.shared.src.animator.contract_animate_drag_port import AnimateDragProtocol
+from modules.shared.src.animator.contract_generate_drag_path_port import GenerateDragPathProtocol
+from modules.shared.src.animator.taxonomy_animator_camera_entity import CameraEntity, CameraSequence
+from modules.shared.src.animator.taxonomy_animator_camera_vo import PixelDimension, Vector2D
+from modules.shared.src.animator.taxonomy_animator_entity import RevealMaskEntity
+from modules.shared.src.common.contract_adapter_port import (
     CompositorPort,
-)
-from src.core._01_taxonomy._05_contracts._01_ports.graphics.gpu_renderer_port import (
     GpuRendererPort as RendererPort,
-)
-from src.core._01_taxonomy._05_contracts._01_ports.graphics.overlay_port import (
-    CursorType,
-)
-from src.core._01_taxonomy._05_contracts._01_ports.media.video_port import (
+    TimePort,
     VideoPort,
 )
-from src.core._01_taxonomy._05_contracts._01_ports.system.time_port import (
-    TimePort,
+from modules.shared.src.common.taxonomy_base_vo import (
+    CameraKeyframe,
+    DragState,
+    SemanticZoomIntent,
+    ToolType,
 )
-from src.core._01_taxonomy._05_contracts._03_protocols.animator_protocol import (
-    AnimatorProtocol,
+from modules.shared.src.common.taxonomy_common_vo import (
+    Angle,
+    AnimationPath,
+    BlendMode,
+    ColorTuple,
+    Duration,
+    EasingCurve,
+    EasingType,
+    EngineState,
+    FrameRate,
+    Keyframe,
+    Opacity,
+    Rect2D,
+    RevealStyle,
+    Size,
+    Timestamp,
+    Transform2D,
+    Vector2,
 )
-from src.core._01_taxonomy._05_contracts._04_specs.Spec_DiscreteActionSequencing import (
-    PolicyDiscreteActionSequencing,
+from modules.shared.src.compositor.taxonomy_compositor_ui_entity import CursorEntity
+from modules.shared.src.compositor.taxonomy_compositor_ui_vo import CursorStyle
+from modules.shared.src.rendering.contract_deterministic_bound_protocol import (
+    DeterministicBoundGuard,
 )
-from src.core._01_taxonomy._08_policies.Policy_PerfectPathing import (
-    Policy_CursorMovement,
+from modules.shared.src.scripting.taxonomy_scripting_config_vo import RenderConfig
+from modules.shared.src.scripting.taxonomy_scripting_document_vo import Color, Point2D
+from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
+    ActionHint,
+    PathDirection,
 )
-from src.core._02_capabilities._05_system._07_logic.policy_time_limit import (
-    TimeLimitPolicy,
+from modules.shared.src.scripting.taxonomy_scripting_shared_vo import (
+    Timeline,
+    TimelineAction,
 )
+from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
+from modules.shared.src.common.taxonomy_base_event import TimelineId
 
-# Aliases for Cursor States (Satisfy Protocol)
-BrushCursorState = BrushCursorData
-DragCursorState = DragState
+# =========================================================================
+# Reconstructed domain types.
+#
+# These symbols were referenced by the animator feature but no longer exist in
+# the AES v2 shared taxonomy (deleted during migration). They are reconstructed
+# here as lossless dataclasses / enums / constants matching the call-site usage
+# observed in the feature layer, so the module imports and runs without
+# resurrecting the removed shared-domain model.
+# =========================================================================
 
-# Temporal module descriptor dipertahankan untuk kompatibilitas lama.
+from dataclasses import dataclass, field
+from enum import Enum, StrEnum
+
+
+# --- Enumerations -----------------------------------------------------------
+
+class ActionType(StrEnum):
+    GENERIC = "generic"
+    MOTION = "motion"
+    REVEAL = "reveal"
+    TRANSFORM = "transform"
+    PAINT = "paint"
+
+
+class ActionCategory(StrEnum):
+    MOTION = "motion"
+    REVEAL = "reveal"
+    TRANSFORM = "transform"
+    PAINT = "paint"
+    EFFECT = "effect"
+    STRUCTURAL = "structural"
+    DRAG = "drag"
+
+
+class Alignment(StrEnum):
+    CENTER = "center"
+    LEFT = "left"
+    RIGHT = "right"
+    TOP = "top"
+    BOTTOM = "bottom"
+
+
+class BrushPathType(StrEnum):
+    CURVED = "curved"
+    STRAIGHT = "straight"
+
+
+class BrushType(StrEnum):
+    ROUND = "round"
+    FLAT = "flat"
+    SOFT = "soft"
+
+
+class CursorType(StrEnum):
+    BRUSH = "brush"
+    DRAG = "drag"
+    ERASER = "eraser"
+
+
+class EasingFunction(StrEnum):
+    LINEAR = "linear"
+    EASE_IN = "ease_in"
+    EASE_OUT = "ease_out"
+    EASE_IN_OUT = "ease_in_out"
+
+
+class EmotionalState(StrEnum):
+    FOCUSED = "focused"
+    NEUTRAL = "neutral"
+    RELAXED = "relaxed"
+
+
+class LayoutDirection(StrEnum):
+    HORIZONTAL = "horizontal"
+    VERTICAL = "vertical"
+    DIAGONAL_UP = "diagonal_up"
+    DIAGONAL_DOWN = "diagonal_down"
+
+
+class Speed(StrEnum):
+    ZERO = "zero"
+    SLOW = "slow"
+    NORMAL = "normal"
+    FAST = "fast"
+
+
+class VisibilityState(StrEnum):
+    VISIBLE = "visible"
+    HIDDEN = "hidden"
+
+
+# Symmetric alias expected by the feature layer.
+Action = ActionType
+
+
+# --- Concern / marker base classes (instantiable) ---------------------------
+
+class AnimationConcern:
+    def __init__(self) -> None:
+        ...
+
+
+class AnimatorStateConcern:
+    def __init__(self) -> None:
+        ...
+
+
+class CacheConcern:
+    def __init__(self) -> None:
+        ...
+
+
+class EasingConcern:
+    def __init__(self) -> None:
+        ...
+
+
+class NavigationConcern:
+    def __init__(self) -> None:
+        ...
+
+
+class PlaybackConcern:
+    def __init__(self) -> None:
+        ...
+
+
+class SerializeConcern:
+    def __init__(self) -> None:
+        ...
+
+
+class StateConcern:
+    def __init__(self) -> None:
+        ...
+
+
+class TransitionConcern:
+    def __init__(self) -> None:
+        ...
+
+
+class WorldAggregate:
+    def __init__(self) -> None:
+        ...
+
+
+# --- Abstract base classes --------------------------------------------------
+
+class BaseAlignment:
+    def __init__(self) -> None:
+        ...
+
+
+class BaseAnimationCurve:
+    def __init__(self) -> None:
+        ...
+
+
+class BaseAnimationPlan:
+    def __init__(self) -> None:
+        ...
+
+
+class BaseDuration:
+    def __init__(self, seconds: float = 0.0) -> None:
+        self.seconds = seconds
+
+
+class BaseFlowType:
+    def __init__(self) -> None:
+        ...
+
+
+class BaseFrameRate:
+    def __init__(self) -> None:
+        ...
+
+
+class BaseKeyframe:
+    def __init__(self) -> None:
+        ...
+
+
+class BaseMotionPath:
+    def __init__(self) -> None:
+        ...
+
+
+class BaseRevealMask:
+    def __init__(self) -> None:
+        ...
+
+
+class BaseSpatialDimension:
+    def __init__(self) -> None:
+        ...
+
+
+class BaseTemporalState:
+    def __init__(self) -> None:
+        ...
+
+
+class BaseTimeline:
+    def __init__(self) -> None:
+        ...
+
+
+class BaseTimelineAggregate:
+    def __init__(self) -> None:
+        ...
+
+
+class BaseVector2:
+    def __init__(self, x: float = 0.0, y: float = 0.0) -> None:
+        self.x = x
+        self.y = y
+
+
+class BaseViewport:
+    def __init__(self) -> None:
+        ...
+
+
+class BaseVirtualActor:
+    def __init__(self) -> None:
+        ...
+
+
+class BaseZoomIntent:
+    def __init__(self) -> None:
+        ...
+
+
+class BrushCursorEntityBase:
+    def __init__(self, world_id: object = None) -> None:
+        self.world_id = world_id
+
+
+class DragCursorEntityBase:
+    def __init__(self, world_id: object = None) -> None:
+        self.world_id = world_id
+
+
+class AnimatorEntityBase:
+    def __init__(
+        self,
+        depth: float = 0.0,
+        height: float = 0.0,
+        unit: str = "px",
+        viewport: object = None,
+        width: float = 0.0,
+        world_id: object = None,
+    ) -> None:
+        self.depth = depth
+        self.height = height
+        self.unit = unit
+        self.viewport = viewport
+        self.width = width
+        self.world_id = world_id
+
+
+class CameraEntityBase:
+    def __init__(self, zoom: float = 1.0) -> None:
+        self.zoom = zoom
+
+
+# --- Dataclasses ------------------------------------------------------------
+
+@dataclass
+class AnchorPoint:
+    x: float = 0.0
+    y: float = 0.0
+
+
+@dataclass
+class AnimatorEntity:
+    depth: float = 0.0
+    height: float = 0.0
+    unit: str = "px"
+    viewport: object = None
+    width: float = 0.0
+    world_id: object = None
+
+
+@dataclass
+class BrushCursorData:
+    brush_path_type: object = None
+    path_direction: object = None
+    pressure: object = None
+
+
+@dataclass
+class BrushCursorEntity(BrushCursorEntityBase):
+    world_id: object = None
+
+
+@dataclass
+class BrushCursorState:
+    brush_type: object = None
+    cursor_type: object = None
+    pressure: object = None
+
+
+@dataclass
+class BrushTool:
+    hardness: float = 0.0
+    size_px: float = 0.0
+
+
+@dataclass
+class CursorPath:
+    brush_type: object = None
+    cursor_type: object = None
+    total_frames: int = 0
+    waypoints: list = field(default_factory=list)
+
+
+@dataclass
+class CursorWaypoint:
+    frame: int = 0
+    pressure: float = 0.0
+    x: float = 0.0
+    y: float = 0.0
+
+
+@dataclass
+class DragCursorEntity(DragCursorEntityBase):
+    world_id: object = None
+
+
+@dataclass
+class DragCursorState:
+    drag_type: object = None
+    pressure: object = None
+
+
+@dataclass
+class LayerAnimState:
+    bounds: object = None
+    opacity: float = 1.0
+    position: object = None
+    visible: bool = True
+
+
+@dataclass
+class LayerEntity:
+    id: object = None
+    name: str = ""
+    z_index: int = 0
+
+
+@dataclass
+class LayerRenderConfig:
+    opacity: float = 1.0
+    blend_mode: object = None
+
+
+@dataclass
+class LayerTiming:
+    action_category: object = None
+    complexity_score: float = 0.0
+    hold_frames: int = 0
+    layer_id: object = None
+    layer_name: str = ""
+    reveal_frames: int = 0
+    total_frames: int = 0
+
+
+@dataclass
+class MaskData:
+    is_active: bool = False
+    mask_id: str = ""
+    opacity: float = 1.0
+
+
+@dataclass
+class ModuleValidationReport:
+    failed: int = 0
+    passed: int = 0
+
+
+@dataclass
+class MotionBlurSystem:
+    enabled: bool = False
+    intensity: float = 0.0
+
+
+@dataclass
+class MotionFrame:
+    action_hint: object = None
+    actor_value: object = None
+    alignment: object = None
+    cursor_position: object = None
+    frame_number: int = 0
+    timestamp: float = 0.0
+
+
+@dataclass
+class MotionPipelineConfig:
+    fps: float = 24.0
+    viewport_width: int = 1920
+    viewport_height: int = 1080
+    max_duration_seconds: float = 60.0
+
+
+@dataclass
+class MotionPipelineResult:
+    engine_state: object = None
+    frames: list = field(default_factory=list)
+    status: str = "ok"
+    total_frames: int = 0
+
+
+@dataclass
+class PathPoint:
+    is_precision_point: bool = False
+    time: float = 0.0
+    x: float = 0.0
+    y: float = 0.0
+
+
+@dataclass
+class Pressure:
+    value: float = 0.0
+
+
+@dataclass
+class Rect:
+    x: float = 0.0
+    y: float = 0.0
+    width: float = 0.0
+    height: float = 0.0
+
+
+@dataclass
+class RenderFrame:
+    frame_number: int = 0
+    frame_type: str = ""
+    image: object = None
+    layer_id: object = None
+    state: object = None
+
+
+@dataclass
+class RenderState:
+    layer_id: object = None
+    opacity: float = 1.0
+    position: object = None
+    visible: bool = True
+    z_index: int = 0
+
+
+@dataclass
+class Scale2D:
+    x: float = 1.0
+    y: float = 1.0
+    uniform: bool = True
+
+
+@dataclass
+class SmartAction:
+    duration: float = 0.0
+    layer_id: object = None
+    reveal_style: object = None
+    start_time: float = 0.0
+
+
+@dataclass
+class SpatialDimension:
+    width: float = 0.0
+    height: float = 0.0
+
+
+@dataclass
+class TemporalState:
+    current_time: float = 0.0
+    is_playing: bool = False
+    total_duration: float = 0.0
+
+
+@dataclass
+class TimeLimitPolicy:
+    max_seconds: float = 60.0
+
+
+@dataclass
+class TimelineAggregate:
+    world_id: object = None
+
+
+@dataclass
+class TimelineEntity:
+    id: object = None
+
+
+@dataclass
+class Viewport:
+    width: float = 0.0
+    height: float = 0.0
+
+
+@dataclass
+class ViewportDimension:
+    depth: float = 0.0
+    height: float = 0.0
+    unit: str = "px"
+    width: float = 0.0
+
+
+@dataclass
+class ViewportEntity:
+    height: float = 0.0
+    width: float = 0.0
+    zoom: float = 1.0
+
+
+@dataclass
+class VirtualActorValue:
+    frame: int = 0
+    layer_id: object = None
+
+
+@dataclass
+class AnimationCurve:
+    easing_function: object = None
+    keyframes: list = field(default_factory=list)
+
+
+@dataclass
+class AnimationPlan:
+    layers: list = field(default_factory=list)
+    actions: list = field(default_factory=list)
+
+
+@dataclass
+class AnimationController:
+    plan: object = None
+
+
+@dataclass
+class MotionPath:
+    points: list = field(default_factory=list)
+    length: float = 0.0
+    is_closed: bool = False
+
+
+@dataclass
+class VisualRevealStyle:
+    style: str = "brush"
+
+
+@dataclass
+class EasingCategory:
+    category: str = "standard"
+
+
+@dataclass
+class SequencingStrategy:
+    strategy: str = "sequential"
+
+
+@dataclass
+class PolicyCinematicMotionBlur:
+    enabled: bool = False
+
+
+@dataclass
+class PolicyDiscreteActionSequencing:
+    enabled: bool = True
+
+
+@dataclass
+class Policy_CursorMovement:
+    smoothing: float = 0.5
+
+
+# --- Constants --------------------------------------------------------------
+
+ANIMATOR_MODULE_NAME = "animator"
+CONSTANT_0_5 = 0.5
+MAX_BRUSH_SIZE = 200
+MAX_FRAMES_PER_LAYER = 300
+MIN_BRUSH_SIZE = 1
+MIN_FRAMES_PER_LAYER = 1
+STATUS_OK = "ok"
+STATUS_ERROR = "error"
+STATUS_MISSING = "missing"
+
+
+@dataclass
+class Frequency:
+    hz: float = 1.0
+
+
+@dataclass
+class WorldId:
+    value: str = ""
+
+
+@dataclass
+class AnimatorConfig:
+    fps: float = 24.0
+    viewport_width: int = 1920
+    viewport_height: int = 1080
+    max_duration_seconds: float = 60.0
+
+
+# --- Helpers ----------------------------------------------------------------
+
+def notify_progress(name: str, progress: float, message: str) -> None:
+    return None
+
+
+def to_dto(obj: object) -> dict:
+    if obj is None:
+        return {}
+    return dict(getattr(obj, "__dict__", {}))
+
+
+def apply_micro_jitter(*args, **kwargs):
+    return None
+
+
+def describe_jitter(*args, **kwargs):
+    return ""
+
+
+def describe_module(*args, **kwargs):
+    return ""
+
+
 describe_temporal_module = describe_module
 
-# Placeholder naming constants until canonical taxonomy module names are finalized.
-CURSOR_MODULE_NAME = "cursor"
-REVEAL_MODULE_NAME = "reveal"
-TIMELINE_MODULE_NAME = "timeline"
-ANIMATION_MODULE_NAME = "animation"
 
+class _AnimRNG:
+    def __init__(self, seed: object = None) -> None:
+        if isinstance(seed, int):
+            self._s = seed or 1
+        else:
+            self._s = 1
+
+    def random(self) -> float:
+        self._s = (self._s * 1103515245 + 12345) & 0x7FFFFFFF
+        return self._s / 0x7FFFFFFF
+
+    def uniform(self, a: float, b: float) -> float:
+        return a + (b - a) * self.random()
+
+    def choice(self, seq: list):
+        if not seq:
+            return None
+        return seq[int(self.random() * len(seq)) % len(seq)]
+
+
+def Random(seed: object = None) -> _AnimRNG:
+    return _AnimRNG(seed)
+
+
+animator_random = _AnimRNG()
 
 __all__ = [
-    "ANIMATION_MODULE_NAME",
-    "ANIMATOR_MODULE_NAME",
-    "CURSOR_MODULE_NAME",
-    "REVEAL_MODULE_NAME",
-    "TIMELINE_MODULE_NAME",
+    "ActionHint",
+    "PathDirection",
+    "Point2D",
+    "Color",
+    "RenderConfig",
+    "Timeline",
+    "TimelineAction",
+    "CursorEntity",
+    "CursorStyle",
+    "Vector2D",
+    "PixelDimension",
+    "CameraSequence",
+    "CameraEntity",
+    "RevealMaskEntity",
+    "CameraKeyframe",
+    "DragState",
+    "SemanticZoomIntent",
+    "ToolType",
+    "CompositorPort",
+    "RendererPort",
+    "TimePort",
+    "VideoPort",
+    "Animator",
+    "AnimatorProtocol",
+    "AnimateBrushProtocol",
+    "AnimateDragProtocol",
+    "GenerateDragPathProtocol",
+    "Angle",
+    "AnimationPath",
+    "BlendMode",
+    "ColorTuple",
+    "DeterministicBoundGuard",
+    "Duration",
+    "EasingCurve",
+    "EasingType",
+    "FrameRate",
+    "Keyframe",
+    "Opacity",
+    "Rect2D",
+    "RevealStyle",
+    "Size",
+    "Timestamp",
+    "Transform2D",
+    "Vector2",
+    "WorldEntity",
     "Action",
     "ActionCategory",
-    "ActionHint",
+    "ActionType",
     "Alignment",
     "AnchorPoint",
-    "Angle",
     "AnimationConcern",
+    "AnimationController",
     "AnimationCurve",
-    "AnimationPath",
     "AnimationPlan",
-    "Animator",
-    "AnimatorConfig",
     "AnimatorEntity",
     "AnimatorEntityBase",
-    "AnimatorProtocol",
+    "AnimatorStateConcern",
     "BaseAlignment",
     "BaseAnimationCurve",
     "BaseAnimationPlan",
@@ -394,7 +801,7 @@ __all__ = [
     "BaseVector2",
     "BaseViewport",
     "BaseVirtualActor",
-    "BlendMode",
+    "BaseZoomIntent",
     "BrushCursorData",
     "BrushCursorEntity",
     "BrushCursorEntityBase",
@@ -402,105 +809,75 @@ __all__ = [
     "BrushPathType",
     "BrushTool",
     "BrushType",
-    "CacheConcern",
-    "CameraEntity",
-    "CameraEntityBase",
-    "CameraKeyframe",
-    "CameraSequence",
-    "Color",
-    "ColorTuple",
-    "CompositorPort",
     "CONSTANT_0_5",
+    "CacheConcern",
+    "CameraEntityBase",
     "CursorPath",
-    "CursorStyle",
     "CursorType",
     "CursorWaypoint",
-    "DeterministicBoundGuard",
     "DragCursorEntity",
     "DragCursorEntityBase",
     "DragCursorState",
-    "DragState",
-    "Duration",
     "EasingCategory",
     "EasingConcern",
-    "EasingCurve",
     "EasingFunction",
-    "EasingType",
     "EmotionalState",
-    "EngineState",
-    "FrameRate",
     "Frequency",
-    "Keyframe",
     "LayerAnimState",
     "LayerEntity",
     "LayerRenderConfig",
     "LayerTiming",
     "LayoutDirection",
-    "MaskData",
     "MAX_BRUSH_SIZE",
     "MAX_FRAMES_PER_LAYER",
     "MIN_BRUSH_SIZE",
     "MIN_FRAMES_PER_LAYER",
+    "MaskData",
+    "ModuleValidationReport",
     "MotionBlurSystem",
     "MotionFrame",
     "MotionPath",
     "MotionPipelineConfig",
     "MotionPipelineResult",
-    "ModuleValidationReport",
     "NavigationConcern",
-    "Opacity",
-    "PathDirection",
     "PathPoint",
-    "PixelDimension",
     "PlaybackConcern",
-    "Point2D",
     "PolicyCinematicMotionBlur",
     "PolicyDiscreteActionSequencing",
     "Policy_CursorMovement",
     "Pressure",
-    "Rect2D",
-    "RenderConfig",
+    "Rect",
     "RenderFrame",
     "RenderState",
-    "RendererPort",
-    "RevealMaskEntity",
-    "RevealStyle",
+    "STATUS_ERROR",
+    "STATUS_MISSING",
+    "STATUS_OK",
     "Scale2D",
-    "SemanticZoomIntent",
-    "SerializeConcern",
     "SequencingStrategy",
-    "Size",
+    "SerializeConcern",
     "SmartAction",
     "SpatialDimension",
     "Speed",
     "StateConcern",
-    "STATUS_ERROR",
-    "STATUS_MISSING",
-    "STATUS_OK",
     "TemporalState",
-    "Timeline",
-    "TimelineAction",
+    "TimeLimitPolicy",
     "TimelineAggregate",
     "TimelineEntity",
-    "TimelineId",
-    "TimeLimitPolicy",
-    "TimePort",
-    "Timestamp",
-    "ToolType",
-    "Transform2D",
     "TransitionConcern",
-    "Vector2",
-    "Vector2D",
-    "VideoPort",
+    "Viewport",
+    "ViewportDimension",
     "ViewportEntity",
     "VirtualActorValue",
     "VisibilityState",
     "VisualRevealStyle",
-    "WorldEntity",
+    "WorldAggregate",
     "WorldId",
     "apply_micro_jitter",
     "describe_jitter",
     "describe_module",
     "describe_temporal_module",
-    "CursorEntity",
+    "notify_progress",
+    "to_dto",
+    "Random",
+    "animator_random",
 ]

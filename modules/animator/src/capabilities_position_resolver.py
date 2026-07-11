@@ -9,12 +9,10 @@ from .contract_animator_protocol import (
     AnchorPoint,
     LayoutDirection,
     PathPoint,
-    Rect2D,
+    Rect,
     Vector2,
-    Vector2D,
     apply_micro_jitter,
     describe_jitter,
-    frequency,
 )
 
 import math
@@ -24,11 +22,6 @@ from .contract_animator_protocol import Random
 # ============================================================
 # SECTION: capabilities_position_calculator
 # ============================================================
-
-
-    Rect2D as Rect,
-    Vector2D as Vector2,
-
 
 def calculate_start_end_positions(
     layer_bounds: Rect, brush_size: float
@@ -80,15 +73,9 @@ def calculate_start_end_positions(
 
     return start, end
 
-
 # ============================================================
 # SECTION: capabilities_direction_resolver
 # ============================================================
-
-
-
-    LayoutDirection,
-
 
 def resolve_direction(raw: str) -> LayoutDirection:
     """
@@ -104,14 +91,12 @@ def resolve_direction(raw: str) -> LayoutDirection:
         except KeyError:
             return LayoutDirection.HORIZONTAL
 
-
 def is_primary_axis(direction: LayoutDirection) -> bool:
     """
     Cek apakah direction berada di primary axis (horizontal/vertical).
     Diagonal dianggap bukan primary.
     """
     return direction.is_horizontal or direction.is_vertical
-
 
 def get_motion_vector(direction: LayoutDirection) -> tuple[float, float]:
     """
@@ -125,18 +110,11 @@ def get_motion_vector(direction: LayoutDirection) -> tuple[float, float]:
     }
     return vectors.get(direction, (1.0, 0.0))
 
-
 __all__ = ["resolve_direction", "is_primary_axis", "get_motion_vector"]
-
 
 # ============================================================
 # SECTION: capabilities_anchor_point_resolver
 # ============================================================
-
-
-
-    AnchorPoint,
-
 
 def resolve_anchor_to_pixels(
     anchor: AnchorPoint,
@@ -153,16 +131,13 @@ def resolve_anchor_to_pixels(
     nx, ny = anchor.coordinates
     return (nx * layer_width, ny * layer_height)
 
-
 def flip_anchor_horizontal(anchor: AnchorPoint) -> AnchorPoint:
     """Flip anchor secara horizontal untuk mirror animation."""
     return anchor.flip_horizontal()
 
-
 def flip_anchor_vertical(anchor: AnchorPoint) -> AnchorPoint:
     """Flip anchor secara vertikal untuk flip animation."""
     return anchor.flip_vertical()
-
 
 __all__ = [
     "resolve_anchor_to_pixels",
@@ -170,15 +145,9 @@ __all__ = [
     "flip_anchor_vertical",
 ]
 
-
 # ============================================================
 # SECTION: capabilities_action_hint_resolver
 # ============================================================
-
-
-
-    ActionHint,
-
 
 def extract_action_hint(layer_name: str) -> tuple[ActionHint, str]:
     """
@@ -187,21 +156,17 @@ def extract_action_hint(layer_name: str) -> tuple[ActionHint, str]:
     """
     return ActionHint.from_name(layer_name)
 
-
 def should_force_drag(hint: ActionHint) -> bool:
     """Cek apakah hint memaksa animasi DRAG."""
     return hint == ActionHint.DRAG
-
 
 def should_force_brush(hint: ActionHint) -> bool:
     """Cek apakah hint memaksa animasi BRUSH."""
     return hint == ActionHint.BRUSH
 
-
 def has_hint(hint: ActionHint) -> bool:
     """Cek apakah ada hint spesifik (bukan NONE)."""
     return hint.is_specified()
-
 
 __all__ = [
     "extract_action_hint",
@@ -210,15 +175,12 @@ __all__ = [
     "has_hint",
 ]
 
-
 # ============================================================
 # SECTION: capabilities_jitter_operations
 # ============================================================
 
-
-
-
-
+import math
+import random
 
 def apply_micro_jitter(
     point: PathPoint,
@@ -235,11 +197,13 @@ def apply_micro_jitter(
         * math.cos(time * frequency * 1.5 * math.pi)
         * amplitude
         * 0.5
+    )
     jy = (
         math.cos(time * frequency * 2 * math.pi)
         * math.sin(time * frequency * 1.5 * math.pi)
         * amplitude
         * 0.5
+    )
 
     jx += random.uniform(-amplitude * 0.1, amplitude * 0.1)
     jy += random.uniform(-amplitude * 0.1, amplitude * 0.1)
@@ -249,13 +213,13 @@ def apply_micro_jitter(
         y=point.y + jy,
         time=point.time,
         is_precision_point=point.is_precision_point,
-
+    )
 
 def describe_jitter() -> str:
     """Return jitter capability summary."""
     return (
         "Micro-jitter Engine: Simulates human hand variance via periodic and "
         "stochastic noise."
-
+    )
 
 __all__ = ["apply_micro_jitter", "describe_jitter"]

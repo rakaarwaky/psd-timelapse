@@ -31,8 +31,7 @@ from .contract_animator_protocol import (
     WorldEntity,
     WorldId,
     describe_module,
-    describe_temporal_module,
-    entity,
+    to_dto,
 )
 
 import math
@@ -41,36 +40,8 @@ import math
 # SECTION: capabilities_camera_director
 # ============================================================
 
-
-
-
-    AnimatorEntityBase,
-    BaseAlignment,
-    BaseAnimationCurve,
-    BaseAnimationPlan,
-    BaseDuration,
-    BaseKeyframe,
-    BaseMotionPath,
-    BaseTemporalState,
-    BaseTimeline,
-    BaseVector2,
-    BaseVirtualActor,
-    CameraEntity,
-    CameraEntityBase,
-    CameraKeyframe,
-    CameraSequence,
-    EmotionalState,
-    LayerEntity,
-    MotionBlurSystem,
-    SemanticZoomIntent,
-    TimelineEntity,
-    TimelineId,
-    ViewportEntity,
-    WorldEntity,
-    WorldId,
-    describe_module,
-    describe_temporal_module,
-
+import math
+from typing import List
 
 def direct_camera_for_layers(
     layers: List[LayerEntity],
@@ -149,6 +120,8 @@ def direct_camera_for_layers(
                 center_y=center_y,
                 zoom=target_zoom,
                 action_hint=hint,
+            )
+        )
         current_frame += transition_frames
 
         # Keyframe 2: Hold during reveal
@@ -159,6 +132,8 @@ def direct_camera_for_layers(
                 center_y=center_y,
                 zoom=target_zoom,
                 action_hint="hold",
+            )
+        )
         current_frame += duration
 
         # Context zoom-out every 5 layers
@@ -170,6 +145,8 @@ def direct_camera_for_layers(
                     center_y=canvas_height / 2.0,
                     zoom=1.0,
                     action_hint="context_zoom_out",
+                )
+            )
             current_frame += transition_frames
 
     return CameraSequence(
@@ -177,7 +154,7 @@ def direct_camera_for_layers(
         total_frames=current_frame,
         canvas_width=canvas_width,
         canvas_height=canvas_height,
-
+    )
 
 def build_camera_entity(
     kf: CameraKeyframe,
@@ -191,6 +168,7 @@ def build_camera_entity(
         width=canvas_width,
         height=canvas_height,
         zoom=kf.zoom,
+    )
     base = CameraEntityBase(zoom=kf.zoom)
     world_id = WorldId("cam_world")
     world = WorldEntity(id=world_id, width=canvas_width, height=canvas_height)
@@ -202,7 +180,7 @@ def build_camera_entity(
         viewport=viewport,
         world=world,
         base=base,
-
+    )
 
 def create_motion_blur_config(
     speed_px_per_frame: float,
@@ -218,7 +196,7 @@ def create_motion_blur_config(
     return MotionBlurSystem(
         enabled=enabled,
         intensity=round(intensity, 2),
-
+    )
 
 def compute_pan_speed(
     kf_from: CameraKeyframe,
@@ -230,7 +208,6 @@ def compute_pan_speed(
     distance = math.sqrt(dx * dx + dy * dy)
     frame_diff = max(kf_to.frame - kf_from.frame, 1)
     return distance / frame_diff
-
 
 def plan_virtual_actor_emotion(
     layer_complexity: float,
@@ -244,17 +221,19 @@ def plan_virtual_actor_emotion(
             EmotionalState.FOCUSED
             if hasattr(EmotionalState, "FOCUSED")
             else EmotionalState
+        )
     elif layer_complexity > 0.4:
         return (
             EmotionalState.NEUTRAL
             if hasattr(EmotionalState, "NEUTRAL")
             else EmotionalState
+        )
     else:
         return (
             EmotionalState.RELAXED
             if hasattr(EmotionalState, "RELAXED")
             else EmotionalState
-
+        )
 
 def build_timeline_for_sequence(
     sequence: CameraSequence,
@@ -278,42 +257,31 @@ def build_timeline_for_sequence(
 
     return entity
 
-
 def get_camera_module_description() -> str:
     """Get module description using protocol helpers."""
     mod_desc = describe_module()
     temp_desc = describe_temporal_module()
     return f"Camera Director: {mod_desc} | {temp_desc}"
 
-
 # ============================================================
 # SECTION: capabilities_camera_entity_operator
 # ============================================================
-
-
-
-    CameraEntity,
-
 
 def camera_to_summary(camera: CameraEntity) -> dict:
     """Konversi CameraEntity ke summary dict untuk debugging/logging."""
     return to_dto(camera)
 
-
 def get_camera_zoom(camera: CameraEntity) -> float:
     """Ambil zoom level kamera saat ini."""
     return camera.zoom_level
-
 
 def is_camera_locked(camera: CameraEntity) -> bool:
     """Cek apakah kamera terkunci (tidak bisa digerakkan)."""
     return camera.is_locked
 
-
 def is_camera_animating(camera: CameraEntity) -> bool:
     """Cek apakah kamera sedang dalam transisi animasi."""
     return camera.is_animating
-
 
 __all__ = [
     "camera_to_summary",
@@ -322,15 +290,9 @@ __all__ = [
     "is_camera_animating",
 ]
 
-
 # ============================================================
 # SECTION: capabilities_semantic_zoom_controller
 # ============================================================
-
-
-
-    SemanticZoomIntent,
-
 
 def resolve_zoom_intent(raw: str) -> SemanticZoomIntent:
     """
@@ -347,7 +309,6 @@ def resolve_zoom_intent(raw: str) -> SemanticZoomIntent:
             # Fallback ke member pertama
             return next(iter(SemanticZoomIntent))
 
-
 def get_zoom_level(intent: SemanticZoomIntent) -> float:
     """
     Map SemanticZoomIntent ke zoom level numeric.
@@ -361,6 +322,5 @@ def get_zoom_level(intent: SemanticZoomIntent) -> float:
         else:
             zoom_map[member] = 1.0
     return zoom_map.get(intent, 1.0)
-
 
 __all__ = ["resolve_zoom_intent", "get_zoom_level"]

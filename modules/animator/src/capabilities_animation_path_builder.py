@@ -23,51 +23,17 @@ from .contract_animator_protocol import (
     SequencingStrategy,
     Speed,
     TemporalState,
-    This,
     Transform2D,
     Vector2,
-    Vector2D,
     apply_micro_jitter,
     describe_jitter,
 )
-
-from .capabilities_drag_processor import generate_drag_path
-
-from .infrastructure_animator_base_reader import is_playing
-
-from .infrastructure_cubic_bezier import cubic_bezier
 
 # ============================================================
 # SECTION: capabilities_animation_curve_builder
 # ============================================================
 
-
-
-
-    AnchorPoint,
-    Angle,
-    # Animation primitives
-    AnimationCurve,
-    BaseFlowType,
-    BaseFrameRate,
-    Duration,
-    EasingFunction,
-    Keyframe,
-    MotionPath,
-    Point2D,
-    # Misc
-    PolicyCinematicMotionBlur,
-    Scale2D,
-    # Timing
-    SequencingStrategy,
-    Speed,
-    TemporalState,
-    # Geometry
-    Transform2D,
-    # Config
-    apply_micro_jitter,
-    describe_jitter,
-
+from typing import List
 
 def build_animation_curves(
     motion_paths: List[MotionPath],
@@ -101,16 +67,19 @@ def build_animation_curves(
         keyframes = _extract_keyframes(path)
 
         if not keyframes:
+            continue
 
         # Calculate temporal state for this curve
         temporal = _compute_temporal_state(
             keyframes=keyframes,
             fps=target_fps,
+        )
 
         # Build the curve
         curve = AnimationCurve(
             easing_function=easing,
             keyframes=keyframes,
+        )
 
         # Apply micro-jitter for organic feel (if enabled)
         if enable_jitter and len(keyframes) > 2:
@@ -120,7 +89,6 @@ def build_animation_curves(
         curves.append(curve)
 
     return curves
-
 
 def _extract_keyframes(path: MotionPath) -> List[Keyframe]:
     """
@@ -154,15 +122,16 @@ def _extract_keyframes(path: MotionPath) -> List[Keyframe]:
             anchor=AnchorPoint(x=0.5, y=0.5),  # Center anchor
             scale=Scale2D(x=1.0, y=1.0),
             rotation=Angle(degrees=0.0),
+        )
 
         keyframe = Keyframe(
             time=t,
             value=transform,
+        )
 
         keyframes.append(keyframe)
 
     return keyframes
-
 
 def _compute_temporal_state(
     keyframes: List[Keyframe],
@@ -179,6 +148,7 @@ def _compute_temporal_state(
             current_time=0.0,
             total_duration=0.0,
             is_playing=False,
+        )
 
     first_time = getattr(keyframes[0], "time", 0.0)
     last_time = getattr(keyframes[-1], "time", 1.0)
@@ -190,7 +160,7 @@ def _compute_temporal_state(
         current_time=first_time,
         total_duration=duration.seconds,
         is_playing=True,
-
+    )
 
 def calculate_motion_blur_intensity(
     speed: Speed,
@@ -220,12 +190,9 @@ def calculate_motion_blur_intensity(
 
     return intensity
 
-
 # ============================================================
 # SECTION: capabilities_bezier_curve_generator
 # ============================================================
-
-
 
 def generate_bezier_curve(
     p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, segments: int = 100
@@ -249,14 +216,9 @@ def generate_bezier_curve(
         points.append(cubic_bezier(p0, p1, p2, p3, t))
     return points
 
-
 # ============================================================
 # SECTION: capabilities_easing
 # ============================================================
-
-
-    CONSTANT_0_5,
-
 
 def ease_in_out(t: float) -> float:
     """Smooth ease-into-out (cubic)."""
@@ -264,20 +226,14 @@ def ease_in_out(t: float) -> float:
         return 4 * t * t * t
     return 1 - pow(-2 * t + 2, 3) / 2
 
-
 # ============================================================
 # SECTION: capabilities_linear_interpolator
 # ============================================================
-
-
-    Vector2D as Vector2,
-
 
 def _lerp(a: float, b: float, t: float) -> float:
     """Linear interpolation between two values."""
     t = max(0.0, min(1.0, t))
     return a + (b - a) * t
-
 
 def interpolate_linear(start: Vector2, end: Vector2, t: float) -> Vector2:
     """
@@ -295,16 +251,9 @@ def interpolate_linear(start: Vector2, end: Vector2, t: float) -> Vector2:
     y = _lerp(start.y, end.y, t)
     return Vector2(x, y)
 
-
 # ============================================================
 # SECTION: capabilities_path_interpolator
 # ============================================================
-
-
-    AnimationPath,
-    Vector2D as Vector2,
-    interpolate_linear,
-
 
 def interpolate_path(path: AnimationPath, progress: float) -> Vector2:
     """
@@ -347,15 +296,9 @@ def interpolate_path(path: AnimationPath, progress: float) -> Vector2:
 
     return interpolate_linear(start_point, end_point, segment_progress)
 
-
 # ============================================================
 # SECTION: capabilities_path_direction_normalizer
 # ============================================================
-
-
-
-    PathDirection,
-
 
 def normalize_path_direction(raw: str) -> PathDirection:
     """
@@ -372,7 +315,6 @@ def normalize_path_direction(raw: str) -> PathDirection:
         except KeyError:
             return PathDirection.RIGHT
 
-
 def get_direction_vector(
     direction: PathDirection,
     magnitude: float = 1.0,
@@ -380,11 +322,9 @@ def get_direction_vector(
     """Konversi PathDirection ke displacement vector."""
     return direction.get_vector(magnitude)
 
-
 def reverse_direction(direction: PathDirection) -> PathDirection:
     """Dapatkan arah sebaliknya."""
     return direction.get_opposite()
-
 
 __all__ = [
     "normalize_path_direction",
@@ -392,21 +332,14 @@ __all__ = [
     "reverse_direction",
 ]
 
-
 # ============================================================
 # SECTION: capabilities_motion_generator
 # ============================================================
-
-
-    AnimationPath,
-    Vector2D as Vector2,
-
 
 def _lerp(a: float, b: float, t: float) -> float:
     """Linear interpolation between two values."""
     t = max(0.0, min(1.0, t))
     return a + (b - a) * t
-
 
 def generate_motion(
     start: Vector2,
@@ -428,7 +361,7 @@ def generate_motion(
 
     return AnimationPath(
         points=points, duration=duration, start_position=start, end_position=end
-
+    )
 
 def generate_quadratic_motion(
     start: Vector2,
@@ -454,23 +387,17 @@ def generate_quadratic_motion(
 
     return AnimationPath(
         points=points, duration=duration, start_position=start, end_position=end
-
+    )
 
 # ============================================================
 # SECTION: capabilities_angle_normalizer
 # ============================================================
-
-
-
-    Angle,
-
 
 def normalize_rotation(degrees: float) -> Angle:
     """
     Normalisasi sudut mentah ke Angle taxonomy yang di-wrap ke 0-360.
     """
     return Angle(degrees=degrees).normalized
-
 
 def shortest_rotation_delta(from_degrees: float, to_degrees: float) -> float:
     """
@@ -481,30 +408,21 @@ def shortest_rotation_delta(from_degrees: float, to_degrees: float) -> float:
     target = Angle(degrees=to_degrees)
     return source.distance_to(target)
 
-
 def angle_from_radians(radians: float) -> Angle:
     """Factory: buat Angle dari radian, normalisasi otomatis."""
     return Angle.from_radians(radians).normalized
 
-
 __all__ = ["normalize_rotation", "shortest_rotation_delta", "angle_from_radians"]
-
 
 # ============================================================
 # SECTION: capabilities_speed_profile_resolver
 # ============================================================
-
-
-
-    Speed,
-
 
 def resolve_speed(pixels_per_second: float) -> Speed:
     """Bungkus float mentah menjadi Speed taxonomy."""
     if pixels_per_second < 0:
         pixels_per_second = 0.0
     return Speed(pixels_per_second=pixels_per_second)
-
 
 def resolve_speed_preset(preset: str) -> Speed:
     """
@@ -521,24 +439,17 @@ def resolve_speed_preset(preset: str) -> Speed:
     factory = presets.get(preset.strip().lower(), Speed.normal)
     return factory()
 
-
 def calculate_travel_distance(speed: Speed, duration_seconds: float) -> float:
     """Hitung jarak tempuh dalam pixel berdasarkan speed dan durasi."""
     return speed.distance_in_time(duration_seconds)
 
-
 __all__ = ["resolve_speed", "resolve_speed_preset", "calculate_travel_distance"]
-
 
 # ============================================================
 # SECTION: capabilities_animation_path_creator
 # ============================================================
 
-
-    AnimationPath,
-    Vector2,
-    generate_drag_path,
-
+from typing import Any
 
 def create_animation_path(  # type: ignore[no-untyped-def]
     target: Vector2,
@@ -555,6 +466,11 @@ def create_animation_path(  # type: ignore[no-untyped-def]
             duration=kwargs.get("duration", 1.0),
             start_position=start,
             end_position=target,
+        )
     else:
         # Pass viewport dims to generator
         return generate_drag_path(target, viewport_width, viewport_height, **kwargs)
+
+
+from .capabilities_drag_processor import generate_drag_path
+from .infrastructure_cubic_bezier import cubic_bezier

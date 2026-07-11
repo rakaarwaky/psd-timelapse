@@ -6,7 +6,6 @@ from typing import Any, List, Optional, Protocol, Tuple, Type
 
 from .contract_animator_protocol import (
     ANIMATOR_MODULE_NAME,
-    Action,
     Animator,
     AnimatorConfig,
     AnimatorProtocol,
@@ -41,29 +40,17 @@ from .contract_animator_protocol import (
     ToolType,
     VideoPort,
     VisualRevealStyle,
-    be,
-    core,
-    src,
 )
-
-from .agent_animator_orchestrator import AnimatorAgent
 
 # ============================================================
 # SECTION: capabilities_module_validator
 # ============================================================
 
-
-
-
-    STATUS_ERROR,
-    STATUS_MISSING,
-    STATUS_OK,
-    ModuleValidationReport,
-    ANIMATOR_MODULE_NAME,
+import importlib
+from typing import Any
 
 # Required exports dari animator capability
 ANIMATOR_REQUIRED_EXPORT = "AnimatorAgent"
-
 
 def _check_export_importable() -> tuple[str, str]:
     """Check if AnimatorAgent is importable using dynamic discovery.
@@ -83,7 +70,6 @@ def _check_export_importable() -> tuple[str, str]:
     except (ImportError, ModuleNotFoundError):
         return (ANIMATOR_REQUIRED_EXPORT, STATUS_MISSING)
 
-
 def _check_manifest_compliance() -> tuple[str, str]:
     """Check if animator __init__.py has Manifest section using dynamic discovery.
 
@@ -101,7 +87,6 @@ def _check_manifest_compliance() -> tuple[str, str]:
     except (ImportError, ModuleNotFoundError):
         return ("manifest_compliance", STATUS_ERROR)
 
-
 def _check_protocol_integrity() -> tuple[str, str]:
     """Check that animator protocol is properly defined.
 
@@ -118,7 +103,6 @@ def _check_protocol_integrity() -> tuple[str, str]:
         return ("animator_protocol", STATUS_MISSING)
     except (ImportError, ModuleNotFoundError):
         return ("animator_protocol", STATUS_ERROR)
-
 
 def validate_module() -> ModuleValidationReport:
     """Validate the animator module.
@@ -140,6 +124,7 @@ def validate_module() -> ModuleValidationReport:
     if export_status != STATUS_OK:
         errors.append(
             f"Cannot import '{ANIMATOR_REQUIRED_EXPORT}' from animator capability"
+        )
 
     # Check 2: Manifest compliance
     manifest_name, manifest_status = _check_manifest_compliance()
@@ -159,21 +144,20 @@ def validate_module() -> ModuleValidationReport:
             module_name=ANIMATOR_MODULE_NAME,
             errors=errors,
             checks=checks,
+        )
 
     return ModuleValidationReport.passed(
         module_name=ANIMATOR_MODULE_NAME,
         checks=checks,
-
+    )
 
 # ============================================================
 # SECTION: capabilities_output_validator
 # ============================================================
 
-
-
-
+from typing import TYPE_CHECKING
 if TYPE_CHECKING:
-        RenderFrame,
+    pass
 
 
 AnimatorOutputValidationError = ValueError
@@ -218,7 +202,6 @@ def validate_animator_outputs(
 
     return True
 
-
 def _is_valid_frame(frame: RenderFrame) -> bool:
     """
     Check if a single frame has valid structure.
@@ -240,158 +223,107 @@ def _is_valid_frame(frame: RenderFrame) -> bool:
 
     return True
 
-
 # ============================================================
 # SECTION: capabilities_type_guards
 # ============================================================
 
-
-
-
-    Action,
-    Animator,
-    AnimatorConfig,
-    AnimatorProtocol,
-    BaseRevealMask,
-    BaseTimelineAggregate,
-    BrushCursorEntityBase,
-    BrushCursorState,
-    CompositorPort,
-    CursorEntity,
-    CursorStyle,
-    DragCursorEntityBase,
-    DragCursorState,
-    LayerEntity,
-    MotionPipelineConfig,
-    PolicyCinematicMotionBlur,
-    PolicyDiscreteActionSequencing,
-    Rect2D,
-    RendererPort,
-    SpatialDimension,
-    TimePort,
-    VideoPort,
-    VisualRevealStyle,
-
+from typing import Any
 
 def is_action(obj: Any) -> bool:
     """Check if obj is an Action instance."""
     return isinstance(obj, Action)
 
-
 def is_animator(obj: Any) -> bool:
     """Check if obj is an Animator instance."""
     return isinstance(obj, Animator)
-
 
 def is_animator_config(obj: Any) -> bool:
     """Check if obj is an AnimatorConfig instance."""
     return isinstance(obj, AnimatorConfig)
 
-
 def is_animator_protocol(obj: Any) -> bool:
     """Check if obj implements AnimatorProtocol."""
     return isinstance(obj, AnimatorProtocol)
-
 
 def is_base_reveal_mask(obj: Any) -> bool:
     """Check if obj is a BaseRevealMask."""
     return isinstance(obj, BaseRevealMask)
 
-
 def is_base_spatial_dimension(obj: Any) -> bool:
     """Check if obj corresponds to a spatial dimension (Legacy wrapper)."""
     return isinstance(obj, SpatialDimension)
-
 
 def is_base_timeline_aggregate(obj: Any) -> bool:
     """Check if obj is a BaseTimelineAggregate."""
     return isinstance(obj, BaseTimelineAggregate)
 
-
 def is_brush_cursor_entity_base(obj: Any) -> bool:
     """Check if obj is a BrushCursorEntityBase."""
     return isinstance(obj, BrushCursorEntityBase)
-
 
 def is_brush_cursor_state(obj: Any) -> bool:
     """Check if obj is a BrushCursorState."""
     return isinstance(obj, BrushCursorState)
 
-
 def is_compositor_port(obj: Any) -> bool:
     """Check if obj implements CompositorPort."""
     return isinstance(obj, CompositorPort)
-
 
 def is_cursor_entity(obj: Any) -> bool:
     """Check if obj is a CursorEntity."""
     return isinstance(obj, CursorEntity)
 
-
 def is_cursor_style(obj: Any) -> bool:
     """Check if obj is a CursorStyle."""
     return isinstance(obj, CursorStyle)
-
 
 def is_drag_cursor_entity_base(obj: Any) -> bool:
     """Check if obj is a DragCursorEntityBase."""
     return isinstance(obj, DragCursorEntityBase)
 
-
 def is_drag_cursor_state(obj: Any) -> bool:
     """Check if obj is a DragCursorState."""
     return isinstance(obj, DragCursorState)
-
 
 def is_layer_entity(obj: Any) -> bool:
     """Check if obj is a LayerEntity."""
     return isinstance(obj, LayerEntity)
 
-
 def is_motion_pipeline_config(obj: Any) -> bool:
     """Check if obj is a MotionPipelineConfig."""
     return isinstance(obj, MotionPipelineConfig)
-
 
 def is_policy_cinematic_motion_blur(obj: Any) -> bool:
     """Check if obj is a PolicyCinematicMotionBlur."""
     return isinstance(obj, PolicyCinematicMotionBlur)
 
-
 def is_policy_discrete_action(obj: Any) -> bool:
     """Check if obj is a PolicyDiscreteActionSequencing."""
     return isinstance(obj, PolicyDiscreteActionSequencing)
-
 
 def is_rect2d(obj: Any) -> bool:
     """Check if obj is a Rect2D."""
     return isinstance(obj, Rect2D)
 
-
 def is_renderer_port(obj: Any) -> bool:
     """Check if obj implements RendererPort."""
     return isinstance(obj, RendererPort)
-
 
 def is_spatial_dimension(obj: Any) -> bool:
     """Check if obj is a SpatialDimension."""
     return isinstance(obj, SpatialDimension)
 
-
 def is_time_port(obj: Any) -> bool:
     """Check if obj implements TimePort."""
     return isinstance(obj, TimePort)
-
 
 def is_video_port(obj: Any) -> bool:
     """Check if obj implements VideoPort."""
     return isinstance(obj, VideoPort)
 
-
 def is_visual_reveal_style(obj: Any) -> bool:
     """Check if obj is a VisualRevealStyle."""
     return isinstance(obj, VisualRevealStyle)
-
 
 # Type guard catalog
 ANIMATOR_TYPE_GUARDS = {
@@ -408,7 +340,6 @@ ANIMATOR_TYPE_GUARDS = {
     "video_port": is_video_port,
 }
 
-
 def validate_animator_type(name: str, obj: Any) -> bool:
     """Validate an object against its expected animator type."""
     guard = ANIMATOR_TYPE_GUARDS.get(name)
@@ -416,18 +347,12 @@ def validate_animator_type(name: str, obj: Any) -> bool:
         return False
     return guard(obj)
 
-
 # ============================================================
 # SECTION: capabilities_scale_guard
 # ============================================================
 
-
-
-    Scale2D,
-
 _MIN_SCALE = 0.01
 _MAX_SCALE = 100.0
-
 
 def guard_scale(scale: Scale2D) -> Scale2D:
     """
@@ -436,7 +361,6 @@ def guard_scale(scale: Scale2D) -> Scale2D:
     clamped_x = max(_MIN_SCALE, min(_MAX_SCALE, scale.x))
     clamped_y = max(_MIN_SCALE, min(_MAX_SCALE, scale.y))
     return Scale2D(x=clamped_x, y=clamped_y)
-
 
 def ensure_uniform(scale: Scale2D) -> Scale2D:
     """
@@ -448,23 +372,15 @@ def ensure_uniform(scale: Scale2D) -> Scale2D:
     avg = (scale.x + scale.y) / 2
     return Scale2D.uniform(avg)
 
-
 def is_safe_scale(scale: Scale2D) -> bool:
     """Cek apakah scale berada dalam range aman."""
     return _MIN_SCALE <= scale.x <= _MAX_SCALE and _MIN_SCALE <= scale.y <= _MAX_SCALE
 
-
 __all__ = ["guard_scale", "ensure_uniform", "is_safe_scale"]
-
 
 # ============================================================
 # SECTION: capabilities_tool_type_registrar
 # ============================================================
-
-
-
-    ToolType,
-
 
 def resolve_tool_type(raw: str) -> ToolType:
     """
@@ -480,21 +396,17 @@ def resolve_tool_type(raw: str) -> ToolType:
         except KeyError:
             return ToolType.DEFAULT_CURSOR
 
-
 def is_painting_tool(tool: ToolType) -> bool:
     """Cek apakah tool termasuk painting tools."""
     return tool.is_painting_tool
-
 
 def is_retouching_tool(tool: ToolType) -> bool:
     """Cek apakah tool termasuk retouching tools."""
     return tool.is_retouching_tool
 
-
 def get_default_brush_tool() -> ToolType:
     """Kembalikan tool brush default."""
     return ToolType.BRUSH
-
 
 __all__ = [
     "resolve_tool_type",
@@ -503,40 +415,25 @@ __all__ = [
     "get_default_brush_tool",
 ]
 
-
 # ============================================================
 # SECTION: capabilities_animator_constants
 # ============================================================
-
-
-
-    ANIMATOR_MODULE_NAME,
-    CONSTANT_0_5,
-    MAX_BRUSH_SIZE,
-    MAX_FRAMES_PER_LAYER,
-    MIN_BRUSH_SIZE,
-    MIN_FRAMES_PER_LAYER,
-
 
 def validate_frame_count(frames: int) -> int:
     """Clamp jumlah frame ke batas taxonomy."""
     return max(MIN_FRAMES_PER_LAYER, min(MAX_FRAMES_PER_LAYER, frames))
 
-
 def validate_brush_size(size: int) -> int:
     """Clamp ukuran brush ke batas taxonomy."""
     return max(MIN_BRUSH_SIZE, min(MAX_BRUSH_SIZE, size))
-
 
 def ease_midpoint() -> float:
     """Kembalikan titik tengah easing dari taxonomy."""
     return CONSTANT_0_5
 
-
 def module_name() -> str:
     """Kembalikan nama modul animator untuk tagging telemetry/log."""
     return ANIMATOR_MODULE_NAME
-
 
 __all__ = [
     "validate_frame_count",

@@ -6,26 +6,19 @@ from typing import Any
 
 from .contract_animator_protocol import (
     ANIMATOR_MODULE_NAME,
+    AnimateBrushProtocol,
+    AnimateDragProtocol,
     AnimationPath,
+    GenerateDragPathProtocol,
     TimelineAction,
     Vector2,
-    concrete,
 )
-
-from .capabilities_brush_generator import animate_brush
-
-from .capabilities_drag_processor import animate_drag, generate_drag_path
 
 # ============================================================
 # SECTION: contract_animate_brush_protocol
 # ============================================================
 
-
-
-    ANIMATOR_MODULE_NAME,
-    TimelineAction,
-    AnimateBrushProtocol,
-
+from typing import Any
 
 def animate_brush(*args: Any, **kwargs: Any) -> list[TimelineAction]:
     """
@@ -44,23 +37,17 @@ def animate_brush(*args: Any, **kwargs: Any) -> list[TimelineAction]:
         end_time=duration,
         properties={"opacity": 1.0},
         actor=ANIMATOR_MODULE_NAME,
+    )
 
     return [action]
 
-
 _assert_animate_brush: AnimateBrushProtocol = animate_brush
-
 
 # ============================================================
 # SECTION: contract_animate_drag_protocol
 # ============================================================
 
-
-
-    ANIMATOR_MODULE_NAME,
-    TimelineAction,
-    AnimateDragProtocol,
-
+from typing import Any
 
 def animate_drag(*args: Any, **kwargs: Any) -> list[TimelineAction]:
     """
@@ -79,23 +66,17 @@ def animate_drag(*args: Any, **kwargs: Any) -> list[TimelineAction]:
         end_time=duration,
         properties={"position_x": 100, "position_y": 100},
         actor=ANIMATOR_MODULE_NAME,
+    )
 
     return [action]
 
-
 _assert_animate_drag: AnimateDragProtocol = animate_drag
-
 
 # ============================================================
 # SECTION: contract_generate_drag_path_protocol
 # ============================================================
 
-
-
-    Vector2,
-    AnimationPath,
-    GenerateDragPathProtocol,
-
+from typing import Any
 
 def generate_drag_path(
     target_position: Vector2,
@@ -126,6 +107,5 @@ def generate_drag_path(
     waypoints = [start_pos, target_position]
 
     return AnimationPath(waypoints=waypoints, length=distance, is_closed=False)
-
 
 _assert_generate_drag_path: GenerateDragPathProtocol = generate_drag_path
