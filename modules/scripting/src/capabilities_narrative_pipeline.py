@@ -33,7 +33,7 @@ from modules.scripting.src.contract_scripting_protocol import (
     Duration,
     RenderSegment,
 )
-from modules.shared.src.scripting.taxonomy_scripting_temperament import (
+from modules.shared.src.scripting.taxonomy_scripting_temperament_vo import (
     AlgorithmicTemperament,
     TemperamentStyle,
 )

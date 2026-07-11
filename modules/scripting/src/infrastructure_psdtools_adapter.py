@@ -21,7 +21,7 @@ import numpy as np
 
 from modules.shared.src.scripting.contract_psd_reader_port import (
     PsdInputPort,
-    PsdReaderPort,
+    PsdReaderPort as _port_reader,
 )
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import PsdFilePathVO
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
