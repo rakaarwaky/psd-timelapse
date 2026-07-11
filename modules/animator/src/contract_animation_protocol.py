@@ -2,7 +2,6 @@
 Module: contract_animation_protocol.py
 """
 
-from typing import Any
 
 from .contract_animator_protocol import (
     ANIMATOR_MODULE_NAME,
@@ -18,9 +17,8 @@ from .contract_animator_protocol import (
 # SECTION: contract_animate_brush_protocol
 # ============================================================
 
-from typing import Any
 
-def animate_brush(*args: Any, **kwargs: Any) -> list[TimelineAction]:
+def animate_brush(*args: object, **kwargs: object) -> list[TimelineAction]:
     """
     Translates a brush sequence intent into a series of frame-by-frame TimelineActions.
     Returns a concrete list of actions to append to the project timeline.
@@ -47,9 +45,8 @@ _assert_animate_brush: AnimateBrushProtocol = animate_brush
 # SECTION: contract_animate_drag_protocol
 # ============================================================
 
-from typing import Any
 
-def animate_drag(*args: Any, **kwargs: Any) -> list[TimelineAction]:
+def animate_drag(*args: object, **kwargs: object) -> list[TimelineAction]:
     """
     Translates a drag intent into a series of frame-by-frame TimelineActions.
     Returns a concrete list of actions to append to the project timeline.
@@ -76,7 +73,6 @@ _assert_animate_drag: AnimateDragProtocol = animate_drag
 # SECTION: contract_generate_drag_path_protocol
 # ============================================================
 
-from typing import Any
 
 def generate_drag_path(
     target_position: Vector2,
@@ -84,7 +80,7 @@ def generate_drag_path(
     viewport_height: int,
     direction: str = "auto",
     duration: float = 0.8,
-    **kwargs: Any,
+    **kwargs: object,
 ) -> AnimationPath:
     """
     Generates an explicit AnimationPath towards the provided target position.

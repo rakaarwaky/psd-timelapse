@@ -1,9 +1,7 @@
 """
 Module: capabilities_drag_processor.py
 """
-
-from typing import Any, Final, List, Set, Tuple
-
+from typing import Final, List, Set, Tuple
 from .contract_animator_protocol import (
     AnimationPath,
     BrushType,
@@ -21,17 +19,12 @@ from .contract_animator_protocol import (
     Vector2,
     Viewport,
 )
-
 import math
-
 from .contract_animator_protocol import Random
-
 # ============================================================
 # SECTION: capabilities_drag_animator
 # ============================================================
-
 # NOTE: Path generation removed - injected via state.path by Orchestrator (Blind Logic)
-
 def animate_drag(  # noqa: PLR0913
     state: LayerAnimState,
     target_pos: Vector2,
@@ -43,7 +36,6 @@ def animate_drag(  # noqa: PLR0913
 ) -> None:
     """
     Execute Drag Animation Strategy.
-
     REQUIRES: state.path must be pre-injected by Orchestrator.
     This function is "Blind" - it only processes, doesn't generate paths.
     """
@@ -52,61 +44,47 @@ def animate_drag(  # noqa: PLR0913
         raise ValueError(
             "state.path must be set by Orchestrator before calling animate_drag"
         )
-
     # Snap to start position on first frame
     if eased_progress == 0.0 and len(state.path.points) > 0:
         state.position = state.path.points[0]
-
     # 2. Position & Velocity
     if state.path:
         path_len = len(state.path.points)
         if path_len > 1:
             # Float index
             f_idx = eased_progress * (path_len - 1)
-
             # Base index and next index
             idx = int(f_idx)
             idx = max(0, min(idx, path_len - 1))
-
             next_idx = min(idx + 1, path_len - 1)
-
             # Fraction for interpolation
             t = f_idx - idx
-
             prev_pos = state.position  # Previous frame position
-
             # Lerp Position
             p1 = state.path.points[idx]
             p2 = state.path.points[next_idx]
             new_pos = p1.lerp(p2, t)
-
             # Calculate velocity before updating position
             # Note: Velocity might be very small, but continuous now.
             state.velocity = Vector2(new_pos.x - prev_pos.x, new_pos.y - prev_pos.y)
             state.position = new_pos
-
     # 3. Opacity (Removed fade-in as per user request)
     # state.opacity = min(1.0, raw_progress * 3)
-
 # ============================================================
 # SECTION: capabilities_drag_action_updater
 # ============================================================
-
-from typing import Any
-
 def update_drag_action(  # noqa: PLR0913
     state: LayerAnimState,
-    action: Any,
+    action: object,
     eased: float,
     progress: float,
     viewport_width: int,
     viewport_height: int,
-    animate_drag_fn: Any,
-    generate_drag_path_fn: Any | None,
+    animate_drag_fn: object,
+    generate_drag_path_fn: object | None,
 ) -> Vector2 | None:
     """
     Execute DRAG animation update on layer state.
-
     Args:
         state: Layer animation state to update
         action: Action with target_position
@@ -116,20 +94,16 @@ def update_drag_action(  # noqa: PLR0913
         viewport_height: Viewport height
         animate_drag_fn: Injected drag animation function
         generate_drag_path_fn: Injected path generation function
-
     Returns:
         Updated cursor position or None
     """
     # Set action type for compositor cursor selection
     state.active_action_type = RevealStyle.DRAG
-
     # Validate strategy is injected
     if animate_drag_fn is None:
         raise ValueError("animate_drag strategy must be injected via constructor")
-
     # Determine direction from SmartAction or Aspect Ratio
     direction = _determine_drag_direction(state, action)
-
     # Generate path if not already set (Orchestration: inject tools)
     if not state.path and generate_drag_path_fn:
         state.path = generate_drag_path_fn(
@@ -139,7 +113,6 @@ def update_drag_action(  # noqa: PLR0913
             direction=direction,
             start_position=state.position,
         )
-
     animate_drag_fn(
         state,
         action.target_position,
@@ -149,21 +122,17 @@ def update_drag_action(  # noqa: PLR0913
         viewport_height,
         direction=direction,
     )
-
     # Update Cursor to match dragged item
     return state.position
-
-def _determine_drag_direction(state: LayerAnimState, action: Any) -> str:
+def _determine_drag_direction(state: LayerAnimState, action: object) -> str:
     """Determine drag direction from action or aspect ratio."""
     direction = "auto"
-
     if hasattr(action, "path_direction"):
         p_dir = str(action.path_direction)
         if "vertical" in p_dir.lower():
             direction = "top"
         elif "horizontal" in p_dir.lower():
             direction = "left"
-
     # If still auto, use Inverted Aspect Ratio Logic
     if direction == "auto":
         is_horizontal_shape = state.bounds.width >= state.bounds.height
@@ -171,35 +140,27 @@ def _determine_drag_direction(state: LayerAnimState, action: Any) -> str:
             direction = "top"
         else:
             direction = "left"
-
     return direction
-
 # ============================================================
 # SECTION: capabilities_drag_path_generator
 # ============================================================
-
 import random
-from typing import Any
-
 def generate_drag_path(
     target_position: Vector2,
     viewport_width: int,
     viewport_height: int,
     direction: str = "auto",
     duration: float = 0.8,
-    **kwargs: Any,
+    **kwargs: object,
 ) -> AnimationPath:
     """
     Generate a drag-and-drop animation path.
-
     Element flies in from off-screen to target position.
-
     Args:
         target_position: Final position in world space.
         viewport_width/height: Viewport dimensions.
         direction: Entry direction (left, right, top, bottom, auto).
         duration: Animation duration in seconds.
-
     Returns:
         AnimationPath with control points.
     """
@@ -207,9 +168,7 @@ def generate_drag_path(
     # Default to "left" (common Layers Panel location)
     if direction == "auto":
         direction = "left"
-
     margin = 80  # Off-screen start
-
     # Simulate picking from a vertical stack (Sidebar)
     if direction == "left":
         # Random vertical start to simulate different layers in a list
@@ -221,25 +180,20 @@ def generate_drag_path(
         start = Vector2(target_position.x, -margin)
     else:  # bottom
         start = Vector2(target_position.x, viewport_height + margin)
-
     # Use provided start position if explicitly passed
     if "start_position" in kwargs and kwargs["start_position"] is not None:
         start = kwargs["start_position"]
-
     # 2. Generate path with a slight curve (not perfectly straight)
     # We use a simple quadratic bezier for natural hand arc
     mid_x = (start.x + target_position.x) / 2
     mid_y = (start.y + target_position.y) / 2 - 100  # Moderate upward arc
     control = Vector2(mid_x, mid_y)
-
     return generate_quadratic_motion(
         start, control, target_position, duration=duration, segments=100
     )
-
 # ============================================================
 # SECTION: capabilities_drag_state_tracker
 # ============================================================
-
 def resolve_drag_state(raw: str) -> DragState:
     """
     Normalisasi string ke DragState enum.
@@ -253,25 +207,19 @@ def resolve_drag_state(raw: str) -> DragState:
             return DragState[normalized]
         except KeyError:
             return next(iter(DragState))
-
 def is_dragging(state: DragState) -> bool:
     """Cek apakah sedang dalam state drag aktif."""
     return state.value in ("dragging", "active", "moving")
-
 def is_idle(state: DragState) -> bool:
     """Cek apakah drag state idle."""
     return state.value in ("idle", "none", "released")
-
 __all__ = ["resolve_drag_state", "is_dragging", "is_idle"]
-
 # ============================================================
 # SECTION: capabilities_cursor_path_generator
 # ============================================================
-
 import math
 import random
 from typing import List, Tuple
-
 def generate_cursor_path(
     start: Tuple[float, float],
     end: Tuple[float, float],
@@ -282,11 +230,9 @@ def generate_cursor_path(
 ) -> CursorPath:
     """
     Generate a smooth, humanlike cursor path between two points.
-
     The path uses a quadratic bezier curve with a randomized control
     point to simulate natural hand movement. The cursor accelerates
     at the start and decelerates at the end using ease-in-out timing.
-
     Args:
         start: (x, y) start position.
         end: (x, y) end position.
@@ -294,53 +240,42 @@ def generate_cursor_path(
         brush: Brush type being used.
         curve_intensity: How much the path curves (0 = straight).
         seed: Random seed for reproducibility.
-
     Returns:
         CursorPath with interpolated waypoints.
     """
     rng = random.Random(seed)
-
     # Calculate distance for control point offset
     dx = end[0] - start[0]
     dy = end[1] - start[1]
     distance = math.sqrt(dx * dx + dy * dy)
-
     # Randomized control point (perpendicular offset)
     mid_x = (start[0] + end[0]) / 2
     mid_y = (start[1] + end[1]) / 2
-
     # Perpendicular direction
     if distance > 0:
         perp_x = -dy / distance
         perp_y = dx / distance
     else:
         perp_x, perp_y = 0, 0
-
     offset = distance * curve_intensity * (rng.random() - 0.5) * 2
     ctrl_x = mid_x + perp_x * offset
     ctrl_y = mid_y + perp_y * offset
-
     # Generate waypoints along the bezier curve
     waypoints: List[CursorWaypoint] = []
     frames = max(duration_frames, 2)
-
     for i in range(frames):
         # Normalized time 0–1
         t_linear = i / (frames - 1)
-
         # Ease-in-out (smoothstep)
         t = t_linear * t_linear * (3 - 2 * t_linear)
-
         # Quadratic bezier: B(t) = (1-t)²P0 + 2(1-t)tP1 + t²P2
         inv_t = 1 - t
         x = inv_t * inv_t * start[0] + 2 * inv_t * t * ctrl_x + t * t * end[0]
         y = inv_t * inv_t * start[1] + 2 * inv_t * t * ctrl_y + t * t * end[1]
-
         # Add micro-jitter to simulate hand tremor
         jitter = max(0.5, distance * 0.002)
         x += rng.gauss(0, jitter)
         y += rng.gauss(0, jitter)
-
         # Pressure: ramp up at start, sustain, ramp down at end
         if t_linear < 0.1:
             pressure = t_linear / 0.1
@@ -348,7 +283,6 @@ def generate_cursor_path(
             pressure = (1 - t_linear) / 0.1
         else:
             pressure = 1.0
-
         waypoints.append(
             CursorWaypoint(
                 x=round(x, 1),
@@ -357,14 +291,12 @@ def generate_cursor_path(
                 pressure=round(pressure, 3),
             )
         )
-
     return CursorPath(
         waypoints=waypoints,
         cursor_type=CursorType.BRUSH,
         brush_type=brush,
         total_frames=frames,
     )
-
 def generate_layer_cursor_paths(
     layers: List[LayerEntity],
     canvas_width: int,
@@ -373,21 +305,17 @@ def generate_layer_cursor_paths(
 ) -> List[CursorPath]:
     """
     Generate cursor paths for an entire layer sequence.
-
     The cursor moves from canvas center to each layer center in order.
-
     Args:
         layers: Ordered list of layers (the reveal sequence).
         canvas_width: Canvas width.
         canvas_height: Canvas height.
         frames_per_move: Frames for each cursor movement.
-
     Returns:
         List of CursorPath objects, one per layer transition.
     """
     paths: List[CursorPath] = []
     current_pos = (canvas_width / 2.0, canvas_height / 2.0)
-
     for i, layer in enumerate(layers):
         bounds = getattr(layer, "bounds", None)
         if bounds:
@@ -396,9 +324,7 @@ def generate_layer_cursor_paths(
         else:
             target_x = canvas_width / 2.0
             target_y = canvas_height / 2.0
-
         target = (target_x, target_y)
-
         path = generate_cursor_path(
             start=current_pos,
             end=target,
@@ -407,8 +333,5 @@ def generate_layer_cursor_paths(
         )
         paths.append(path)
         current_pos = target
-
     return paths
-
-
 from .capabilities_animation_path_builder import generate_quadratic_motion

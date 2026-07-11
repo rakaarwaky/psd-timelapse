@@ -180,7 +180,6 @@ __all__ = [
 # ============================================================
 
 import math
-import random
 
 def apply_micro_jitter(
     point: PathPoint,
@@ -205,8 +204,8 @@ def apply_micro_jitter(
         * 0.5
     )
 
-    jx += random.uniform(-amplitude * 0.1, amplitude * 0.1)
-    jy += random.uniform(-amplitude * 0.1, amplitude * 0.1)
+    jx += Random().uniform(-amplitude * 0.1, amplitude * 0.1)
+    jy += Random().uniform(-amplitude * 0.1, amplitude * 0.1)
 
     return PathPoint(
         x=point.x + jx,

@@ -31,6 +31,7 @@ from .contract_animator_protocol import (
     WorldEntity,
     WorldId,
     describe_module,
+    describe_temporal_module,
     to_dto,
 )
 

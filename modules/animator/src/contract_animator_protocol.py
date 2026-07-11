@@ -701,6 +701,44 @@ def describe_module(*args, **kwargs):
 describe_temporal_module = describe_module
 
 
+# --- Reconstructed temporal-enforcement domain types -----------------------
+#
+# Referenced by the temporal-enforcer capability; reconstructed here to keep
+# the module self-contained after the AES v2 migration removed the originals.
+
+class Action:
+    """Base marker for animation actions."""
+
+
+class TemporalViolationType(StrEnum):
+    FRAME_SKIP = "FRAME_SKIP"
+    EFFECT_BEFORE_CAUSE = "EFFECT_BEFORE_CAUSE"
+    CIRCULAR_DEPENDENCY = "CIRCULAR_DEPENDENCY"
+
+
+@dataclass
+class TemporalEvent:
+    frame_number: int = 0
+    cause_event_id: object = None
+    effect_ids: list = field(default_factory=list)
+    event_type: str = ""
+
+
+@dataclass
+class TemporalEnforcerState:
+    event_log: list = field(default_factory=list)
+    current_frame: int = 0
+    causality_violations: list = field(default_factory=list)
+
+
+def interpolate_linear(start: Vector2, end: Vector2, t: float) -> Vector2:
+    """Linearly interpolate between two Vector2 points at parameter t in [0, 1]."""
+    return Vector2(
+        x=start.x + (end.x - start.x) * t,
+        y=start.y + (end.y - start.y) * t,
+    )
+
+
 class _AnimRNG:
     def __init__(self, seed: object = None) -> None:
         if isinstance(seed, int):
@@ -879,5 +917,10 @@ __all__ = [
     "notify_progress",
     "to_dto",
     "Random",
+    "TemporalEnforcerState",
+    "TemporalEvent",
+    "TemporalViolationType",
+    "Action",
+    "interpolate_linear",
     "animator_random",
 ]
