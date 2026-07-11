@@ -16,6 +16,7 @@ from modules.shared.src.animator.contract_generate_drag_path_port import Generat
 from modules.shared.src.animator.taxonomy_animator_camera_entity import CameraEntity, CameraSequence
 from modules.shared.src.animator.taxonomy_animator_camera_vo import PixelDimension, Vector2D
 from modules.shared.src.animator.taxonomy_animator_entity import RevealMaskEntity
+from modules.shared.src.common.taxonomy_base_event import TimelineId
 from modules.shared.src.common.contract_adapter_port import (
     CompositorPort,
     GpuRendererPort as RendererPort,
@@ -63,7 +64,6 @@ from modules.shared.src.scripting.taxonomy_scripting_shared_vo import (
     TimelineAction,
 )
 from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
-from modules.shared.src.common.taxonomy_base_event import TimelineId
 
 # =========================================================================
 # Reconstructed domain types.
@@ -76,7 +76,7 @@ from modules.shared.src.common.taxonomy_base_event import TimelineId
 # =========================================================================
 
 from dataclasses import dataclass, field
-from enum import Enum, StrEnum
+from enum import StrEnum
 
 
 # --- Enumerations -----------------------------------------------------------
@@ -909,7 +909,8 @@ __all__ = [
     "VisibilityState",
     "VisualRevealStyle",
     "WorldAggregate",
-    "WorldId",
+    TimelineId,
+    WorldId,
     "apply_micro_jitter",
     "describe_jitter",
     "describe_module",

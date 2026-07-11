@@ -1,3 +1,0 @@
-"""
-MCP Prompts Package Initialization.
-"""

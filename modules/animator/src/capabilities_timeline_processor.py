@@ -1,7 +1,7 @@
 """
 Module: capabilities_timeline_processor.py
 """
-from typing import Dict, Iterator, List, Optional
+from typing import Iterator, List, Optional
 from modules.shared.src.common.taxonomy_common_vo import Duration
 from .contract_animator_protocol import (
     ActionCategory,
@@ -110,7 +110,8 @@ def prepare_timeline_actions(
     Returns:
         List of action descriptor dicts, one per animatable layer.
     """
-    actions = []    for idx, layer in enumerate(layers):
+    actions = []
+    for idx, layer in enumerate(layers):
         # Skip invisible layers
         if not layer.visible:
             continue
@@ -286,7 +287,8 @@ def compute_complexity_score(
     aspect = max(w, h) / min(w, h)
     aspect_factor = min((aspect - 1.0) / 4.0, 1.0)  # Normalize: 5:1 → 1.0
     # Factor 3: Distance from canvas center (normalized)
-    cx = x + w / 2    dx = abs(cx - canvas_width / 2) / max(canvas_width / 2, 1)
+    cx = x + w / 2
+    dx = abs(cx - canvas_width / 2) / max(canvas_width / 2, 1)
     dy = abs(cy - canvas_height / 2) / max(canvas_height / 2, 1)
     center_offset = math.sqrt(dx * dx + dy * dy) / math.sqrt(2)
     # Weighted combination
@@ -364,12 +366,12 @@ def calculate_layer_timings(
 def compute_total_duration(
     timings: List[LayerTiming],
     fps: int = 24,
-) -> float:
+) -> Duration:
     """
     Compute total video duration in seconds from layer timings.
     """
     total_frames = sum(t.total_frames for t in timings)
-    return total_frames / max(fps, 1)
+    return Duration(seconds=total_frames / max(fps, 1))
 # ============================================================
 # SECTION: capabilities_temporal_enforcer
 # ============================================================
