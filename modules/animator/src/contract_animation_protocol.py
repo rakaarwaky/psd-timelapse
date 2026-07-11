@@ -1,6 +1,6 @@
-"""
-Module: contract_animation_protocol.py
-"""
+"""Module: contract_animation_protocol.py"""
+from collections.abc import Sequence
+
 from modules.shared.src.common.taxonomy_common_vo import AnimationPath, BrushState, CountVO, DragState, ScalarVO
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import DirectionVO
 
@@ -17,7 +17,7 @@ from modules.shared.src.animator.contract_animator_protocol import (
 
 class AnimationProtocolImpl:
     @staticmethod
-    def animate_brush(state: BrushState, progress: ScalarVO) -> list[TimelineAction]:
+    def animate_brush(state: BrushState, progress: ScalarVO) -> Sequence[TimelineAction]:
         """
         Translates a brush sequence intent into a series of frame-by-frame TimelineActions.
         Returns a concrete list of actions to append to the project timeline.
@@ -47,7 +47,7 @@ class AnimationProtocolImpl:
         viewport_width: CountVO,
         viewport_height: CountVO,
         direction: DirectionVO = DirectionVO(value="auto"),
-    ) -> list[TimelineAction]:
+    ) -> Sequence[TimelineAction]:
         """
         Translates a drag intent into a series of frame-by-frame TimelineActions.
         Returns a concrete list of actions to append to the project timeline.

@@ -18,7 +18,7 @@ from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
 
 import math
 
-from .capabilities_animator_utils import AnimatorUtils
+from modules.shared.src.animator.taxonomy_animator_utility import AnimatorUtils
 
 # ============================================================
 # SECTION: capabilities_position_calculator

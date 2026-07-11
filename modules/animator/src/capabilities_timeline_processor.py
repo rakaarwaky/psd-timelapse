@@ -54,7 +54,7 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     VisibilityState,
     WorldId,
 )
-from .capabilities_animator_utils import AnimatorUtils
+from modules.shared.src.animator.taxonomy_animator_utility import AnimatorUtils
 
 # ============================================================
 # SECTION: capabilities_timeline_calculator

@@ -27,7 +27,6 @@ from modules.shared.src.animator.taxonomy_animator_utility import (
     BrushType,
 )
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
-    ActionHint,
     AnimationConcern,
     BaseAlignment,
     BaseAnimationPlan,
@@ -67,11 +66,13 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     TimeLimitPolicy,
     VirtualActorValue,
     VisualRevealStyle,
-    WorldEntity,
     WorldId,
 )
+# ActionHint / WorldEntity are defined in the scripting domain, not animator.
+from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import ActionHint
+from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
 from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D
-from .capabilities_animator_utils import AnimatorUtils
+from modules.shared.src.animator.taxonomy_animator_utility import AnimatorUtils
 
 # ============================================================
 # SECTION: agent_animator_orchestrator

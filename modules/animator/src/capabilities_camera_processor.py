@@ -8,6 +8,9 @@ from modules.shared.src.common.taxonomy_base_vo import (
     CameraKeyframe,
     SemanticZoomIntent,
 )
+from modules.shared.src.animator.contract_camera_director_protocol import (
+    CameraDirectorProtocol,
+)
 from modules.shared.src.animator.taxonomy_animator_camera_entity import (
     CameraEntity,
     CameraEntityBase,
@@ -22,7 +25,7 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     WorldEntity,
     WorldId,
 )
-from .capabilities_animator_utils import AnimatorUtils
+from modules.shared.src.animator.taxonomy_animator_utility import AnimatorUtils
 
 CameraPosition = Vector2
 
@@ -31,9 +34,25 @@ CameraPosition = Vector2
 # ============================================================
 
 
-class CameraDirector:
-    @staticmethod
+class CameraDirector(CameraDirectorProtocol):
+    def __init__(self) -> None:
+        """Initialize camera director."""
+
     def direct_camera_for_layers(
+        self,
+        layers: List[LayerEntity],
+        layer_durations: List[int],
+        canvas_width: int,
+        canvas_height: int,
+        transition_frames: int = 12,
+    ) -> CameraSequence:
+        """Bridge: Call static method."""
+        return self._direct_camera_for_layers(
+            layers, layer_durations, canvas_width, canvas_height, transition_frames
+        )
+
+    @staticmethod
+    def _direct_camera_for_layers(
         layers: List[LayerEntity],
         layer_durations: List[int],
         canvas_width: int,
@@ -63,7 +82,7 @@ class CameraDirector:
         current_frame = 0
         canvas_area = canvas_width * canvas_height
 
-        # Initial state: full canvas view    world_id = WorldId("timelapse_world")
+        # Initial state: full canvas view
         for i, layer in enumerate(layers):
             duration = layer_durations[i] if i < len(layer_durations) else 24
 

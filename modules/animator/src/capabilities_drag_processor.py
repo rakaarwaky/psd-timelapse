@@ -7,6 +7,15 @@ from modules.shared.src.common.taxonomy_base_vo import (
     CursorType,
     DragState,
 )
+from modules.shared.src.animator.contract_animate_drag_port import (
+    AnimateDragProtocol,
+)
+from modules.shared.src.animator.contract_generate_drag_path_port import (
+    GenerateDragPathProtocol,
+)
+from modules.shared.src.animator.contract_drag_path_protocol import (
+    DragPathGeneratorProtocol,
+)
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     BrushType,
     CursorPath,
@@ -15,14 +24,30 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     LayerEntity,
     RevealStyle,
 )
-from .capabilities_animator_utils import AnimatorUtils, _AnimRNG
+from modules.shared.src.animator.taxonomy_animator_utility import AnimatorUtils, _AnimRNG
 
 # ============================================================
 # SECTION: capabilities_drag_animator
 # ============================================================
 # NOTE: Path generation removed - injected via state.path by Orchestrator (Blind Logic)
 
-class DragAnimator:
+class DragAnimator(AnimateDragProtocol):
+    def __call__(
+        self,
+        state: LayerAnimState,
+        target_pos: Vector2,
+        eased_progress: float,
+        raw_progress: float,
+        viewport_width: int,
+        viewport_height: int,
+        direction: str = "auto",
+    ) -> None:
+        """Bridge: Match protocol signature."""
+        self.animate_drag(
+            state, target_pos, eased_progress, raw_progress,
+            viewport_width, viewport_height, direction,
+        )
+
     @staticmethod
     def animate_drag(
         state: LayerAnimState,
@@ -151,7 +176,20 @@ class DragActionUpdater:
 # SECTION: capabilities_drag_path_generator
 # ============================================================
 
-class DragPathGenerator:
+class DragPathGenerator(GenerateDragPathProtocol, DragPathGeneratorProtocol):
+    def __call__(
+        self,
+        target_position: Vector2,
+        viewport_width: int,
+        viewport_height: int,
+        direction: str = "auto",
+        duration: float = 0.8,
+    ) -> AnimationPath:
+        """Bridge: Match protocol signature."""
+        return self.generate_drag_path(
+            target_position, viewport_width, viewport_height, direction, duration
+        )
+
     @staticmethod
     def generate_drag_path(
         target_position: Vector2,
