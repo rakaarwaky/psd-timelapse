@@ -8,14 +8,10 @@ Responsibilities:
 - Action/camera planning helpers
 """
 
-from __future__ import annotations
-
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from modules.shared.src.scripting.contract_scripting_protocol import (
-    AnimatorProtocol,
-    CompositorProtocol,
     DesignNarrative,
     LayerEntity,
     QualityPreset,
@@ -23,11 +19,12 @@ from modules.shared.src.scripting.contract_scripting_protocol import (
     SequencePlan,
     TimelineEntity,
     ValidationRule,
-    LayerAnalysis,
     BrushPathType,
     Duration,
+    FrameRate,
     RevealStyle,
     SequencingStrategy,
+    ClassificationResult,
     SmartAction,
     TimelineAction,
     WorldId,
@@ -36,15 +33,94 @@ from modules.shared.src.scripting.contract_scripting_protocol import (
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     INTRO_DURATION,
     HOLD_DURATION,
+    BRUSH_DURATION,
+    DRAG_DURATION,
+    FADE_DURATION,
+    BACKGROUND_COVERAGE_THRESHOLD,
+    HORIZONTAL_ASPECT_RATIO_THRESHOLD,
+    VERTICAL_ASPECT_RATIO_THRESHOLD,
 )
-from .capabilities_layer_pipeline import (
-    analyze_layer,
-    classify_layer,
-    get_duration_for_action,
-    get_alternating_action_type,
-    get_path_direction,
-    calculate_start_time,
+from modules.shared.src.scripting.taxonomy_scripting_psd_vo import RevealStyleVO
+from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
+    Orientation,
+    PathDirection,
+    ActionHint,
 )
+from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
+
+ActionType = RevealStyleVO
+
+
+# --- Inlined helpers from capabilities_layer_pipeline ---
+
+
+def classify_layer(layer: VisualLayer) -> ClassificationResult:
+    canvas_area = 1920 * 1080
+    layer_area = layer.bounds.width * layer.bounds.height
+    layer_coverage = layer_area / canvas_area if canvas_area > 0 else 0
+
+    if layer.z_layer.value == 0 and layer_coverage > BACKGROUND_COVERAGE_THRESHOLD:
+        return ClassificationResult(
+            category="BACKGROUND",
+            reveal_style=ActionType.NONE,
+            reason="Background layer (z=0, >80% coverage)",
+        )
+
+    if layer.bounds.width > 0 and layer.bounds.height > 0:
+        aspect_ratio = layer.bounds.width / layer.bounds.height
+
+        if aspect_ratio > HORIZONTAL_ASPECT_RATIO_THRESHOLD:
+            return ClassificationResult(
+                category=layer.name.display_name,
+                reveal_style=ActionType.BRUSH,
+                reason=f"Horizontal texture (aspect {aspect_ratio:.1f}:1)",
+            )
+        if aspect_ratio < VERTICAL_ASPECT_RATIO_THRESHOLD:
+            return ClassificationResult(
+                category=layer.name.display_name,
+                reveal_style=ActionType.BRUSH,
+                reason=f"Vertical texture (aspect 1:{1 / aspect_ratio:.1f})",
+            )
+
+    return ClassificationResult(
+        category=layer.name.display_name,
+        reveal_style=ActionType.DRAG,
+        reason="Standard element",
+        direction="top",
+    )
+
+
+def get_duration_for_action(action_type: ActionType) -> float:
+    if action_type == ActionType.DRAG:
+        return DRAG_DURATION
+    elif action_type == ActionType.BRUSH:
+        return BRUSH_DURATION
+    return FADE_DURATION
+
+
+def get_alternating_action_type(index: int) -> RevealStyleVO:
+    if index % 2 == 0:
+        return ActionType.BRUSH
+    return ActionType.DRAG
+
+
+def get_path_direction(
+    orientation: Orientation, action_type: ActionType
+) -> PathDirection:
+    is_horizontal = orientation in (Orientation.HORIZONTAL, Orientation.SQUARE)
+
+    if action_type == ActionType.DRAG:
+        return PathDirection.VERTICAL if is_horizontal else PathDirection.HORIZONTAL
+    else:
+        return PathDirection.HORIZONTAL if is_horizontal else PathDirection.VERTICAL
+
+
+def calculate_start_time(
+    strategy: SequencingStrategy, current_time: float, intro_duration: float
+) -> float:
+    if strategy == SequencingStrategy.PARALLEL:
+        return intro_duration
+    return current_time
 
 
 # --- Timeline generator ---

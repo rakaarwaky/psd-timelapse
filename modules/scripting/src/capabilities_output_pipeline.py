@@ -8,8 +8,6 @@ Responsibilities:
 - Miscellaneous helpers
 """
 
-from __future__ import annotations
-
 import os
 from datetime import timedelta
 from typing import Any, Dict, List, Optional
@@ -26,20 +24,20 @@ from modules.shared.src.scripting.contract_scripting_protocol import (
     RevealStyle,
     TimelineAction,
     FPS,
-    ClassificationResult,
     AnimationPlan,
     Keyframe,
     MotionPath,
     ChangeEntry,
 )
+from modules.shared.src.scripting.taxonomy_scripting_constant import DEFAULT_FPS
 
 
 # --- Manifest ---
 
 
 def generate_manifest(
-    timeline: TimelineEntity, fps: int = 24, layer_names: Dict[str, Any] | None = None
-) -> "CompositorManifest":
+    timeline: TimelineEntity, fps: int = DEFAULT_FPS, layer_names: Dict[str, Any] | None = None
+) -> CompositorManifest:
     total_duration = timeline.total_duration
     total_frames = int(total_duration * fps)
 
@@ -84,7 +82,7 @@ def generate_manifest(
     )
 
 
-def save_manifest(manifest: "CompositorManifest", output_path: str) -> str:
+def save_manifest(manifest: CompositorManifest, output_path: str) -> str:
     if os.path.isdir(output_path):
         file_path = os.path.join(output_path, "manifest.json")
     else:
@@ -99,9 +97,9 @@ def save_manifest(manifest: "CompositorManifest", output_path: str) -> str:
 def generate_and_save_manifest(
     timeline: TimelineEntity,
     output_path: str,
-    fps: int = 24,
+    fps: int = DEFAULT_FPS,
     layer_names: Dict[str, Any] | None = None,
-) -> tuple["CompositorManifest", str]:
+) -> tuple[CompositorManifest, str]:
     manifest = generate_manifest(timeline, fps, layer_names)
     file_path = save_manifest(manifest, output_path)
     return manifest, file_path
@@ -209,127 +207,6 @@ def build_project_manifest(
     )
 
 
-def select_reveal_strategy(
-    classification: ClassificationResult,
-    narrative: DesignNarrative,
-    planning_stage: Any = None,
-) -> Any:
-    reveal_style = classification.reveal_style
-
-    mask_type = NarrativeMaskType.FULL_REVEAL
-    if getattr(narrative, "is_complex", False):
-        mask_type = NarrativeMaskType.GRADUAL_REVEAL
-
-    _decision = NarrativeDecision(
-        reveal_type=NarrativeRevelation.PROGRESSIVE,
-        mask_type=mask_type,
-        planning_stage=planning_stage,
-    )
-
-    _policy = PolicyTangibleRevelation()
-    _planning_context = ContextPlanning(
-        stage=planning_stage,
-        narrative=narrative,
-    )
-
-    return RevealStrategy(
-        reveal_style=reveal_style,
-        mask_type=mask_type,
-        decision=_decision,
-    )
-
-
-def build_actor_profile(
-    role: Any = None,
-    temperament_name: str = "methodical",
-) -> Any:
-    temperament = get_temperament_from_string(temperament_name)
-    _temperament_dict = temperament_to_dict(temperament)
-
-    timing = PsychologicalTimingParams(
-        pause_probability=0.1,
-        hesitation_factor=0.05,
-    )
-
-    emotion = EmotionalState.FOCUSED
-
-    return ActorProfile(
-        role=role or ActorRole.DESIGNER,
-        temperament=temperament,
-        emotional_state=emotion,
-        timing=timing,
-    )
-
-
-def evaluate_zoom_intent(
-    layer: LayerEntity,
-    narrative: DesignNarrative,
-) -> Any:
-    intent = BaseZoomIntent(
-        purpose=ZoomNarrativePurpose.FOCUS,
-        importance=0.8,
-    )
-    purpose = ZoomNarrativePurpose.FOCUS
-
-    bounds = getattr(layer, "bounds", None)
-    if bounds:
-        area = getattr(bounds, "width", 0) * getattr(bounds, "height", 0)
-        if area < 50000:
-            purpose = ZoomNarrativePurpose.DETAIL
-
-    return ZoomExecutionResult(
-        intent=intent,
-        purpose=purpose,
-        should_zoom=purpose == ZoomNarrativePurpose.DETAIL,
-    )
-
-
-def describe_pipeline_info() -> Dict[str, Any]:
-    pre_production = describe_pre_production()
-    module_version = get_module_version()
-
-    empty_timeline = create_empty_timeline()
-
-    return {
-        "module_version": module_version,
-        "pre_production_info": pre_production,
-        "empty_timeline_id": str(getattr(empty_timeline, "id", "default")),
-        "content_types": [ct.value for ct in ContentType]
-        if hasattr(ContentType, "__iter__")
-        else [],
-        "classification_types": [ct.value for ct in ClassificationType]
-        if hasattr(ClassificationType, "__iter__")
-        else [],
-    }
-
-
-def evaluate_execution_substrate(
-    config: Optional[SystemConfig] = None,
-    animator_config: Optional[AnimatorConfig] = None,
-    target_fps: Optional[FPS] = None,
-) -> SubstrateCapabilities:
-    _substrate = ExecutionSubstrate(
-        config=config,
-        animator_config=animator_config,
-    )
-    _execution_substrate = ExecutionSubstrate.GPU
-    _substrate_caps = SubstrateCapabilities()
-
-    perf_spec = PerformanceLogicSpec(
-        fps=target_fps or FPS(24),
-    )
-
-    _guard_override = GuardIntentOverride(
-        allow_degraded=True,
-    )
-    _arbiter = IntentArbiter()
-
-    return SubstrateCapabilities(
-        substrate=_substrate,
-        performance_spec=perf_spec,
-    )
-
-
 def enrich_segment_animation(
     segment: Any,
     duration_frames: int,
@@ -399,25 +276,3 @@ def describe_pre_production() -> str:
         "layer transitions, and production planning. "
         "Enforces temporal integrity and resource budgeting."
     )
-
-
-def create_empty_timeline() -> Any:
-    return Timeline(duration=timedelta(0), frames_per_second=30.0, layer_transitions={})
-
-
-def hydrate_layer_entity(data: Dict[str, Any]) -> LayerEntity:
-    layer_id = LayerId(data.get("id", "L-UNKNOWN"))
-    layer_name = str(data.get("name", "Unknown Layer"))
-    is_visible = bool(data.get("visible", True))
-
-    kind_str = data.get("kind", "PIXEL")
-    try:
-        kind = LayerKind[kind_str]
-    except KeyError:
-        kind = LayerKind.PIXEL
-
-    return LayerEntity(id=layer_id, name=layer_name, kind=kind, visible=is_visible)
-
-
-def create_visual_manifest(timeline: Any) -> Any:
-    return RenderManifest(total_frames=100, fps=30, canvas_size=(1920, 1080), layers=[])

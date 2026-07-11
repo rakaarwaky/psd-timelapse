@@ -30,15 +30,24 @@ from modules.shared.src.scripting.contract_scripting_protocol import (
 )
 
 
+_COMPLIANCE_BY_NAME: Dict[str, PsdComplianceLevel] = {
+    level.name.upper(): level for level in PsdComplianceLevel
+}
+_COMPLIANCE_BY_VALUE: Dict[str, PsdComplianceLevel] = {
+    level.value: level for level in PsdComplianceLevel
+}
+_DEFAULT_COMPLIANCE: PsdComplianceLevel = next(iter(PsdComplianceLevel))
+
+
 def resolve_compliance_level(raw: str) -> PsdComplianceLevel:
     normalized = raw.strip().upper().replace("-", "_").replace(" ", "_")
-    try:
-        return PsdComplianceLevel(normalized.lower())
-    except ValueError:
-        try:
-            return PsdComplianceLevel[normalized]
-        except KeyError:
-            return next(iter(PsdComplianceLevel))
+    by_name = _COMPLIANCE_BY_NAME.get(normalized)
+    if by_name is not None:
+        return by_name
+    by_value = _COMPLIANCE_BY_VALUE.get(normalized.lower())
+    if by_value is not None:
+        return by_value
+    return _DEFAULT_COMPLIANCE
 
 
 def has_critical_issues(result: PsdValidationResult) -> bool:
