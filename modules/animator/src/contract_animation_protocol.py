@@ -100,3 +100,8 @@ class AnimationProtocolImpl:
         waypoints = [start_pos, target_position]
 
         return AnimationPath(waypoints=waypoints, length=distance, is_closed=False)
+
+
+animate_brush = AnimationProtocolImpl.animate_brush
+animate_drag = AnimationProtocolImpl.animate_drag
+generate_drag_path = AnimationProtocolImpl.generate_drag_path
