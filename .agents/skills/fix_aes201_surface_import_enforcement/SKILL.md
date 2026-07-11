@@ -1,9 +1,9 @@
 ---
-name: "fix_aes201_aes406_dependency_inversion_surfaces"
-description: "Enforce dependency inversion on surface entry points by ensuring they interact with domain logic strictly via aggregate contracts or DI containers."
+name: "fix_aes201_surface_import_enforcement"
+description: "Prevent smart surfaces from importing concrete infrastructure, capabilities, or agent classes directly — they must use aggregate contracts via DI."
 ---
 
-# Dependency Inversion - Surfaces Layer Skill
+# Surface Import Enforcement
 
 This skill outlines how to refactor smart surfaces (CLI commands, web controllers, pages) to prevent them from importing infrastructure, capabilities, or agent orchestrator classes directly (AES201 and AES406 compliance).
 

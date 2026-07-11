@@ -1,9 +1,9 @@
 ---
-name: "fix_aes202_aes403_aes404_dependency_inversion_capabilities_infra"
-description: "Enforce dependency inversion on capability and infrastructure layers by binding them strictly to contract protocols and ports."
+name: "fix_aes202_aes403_aes404_contract_creation"
+description: "Create missing shared contract protocols/ports from scratch when capability/infrastructure classes have no corresponding contract in shared."
 ---
 
-# Dependency Inversion — Capabilities & Infrastructure Layer
+# Contract Creation — Capabilities & Infrastructure Layer
 
 This skill covers **AES202** (missing mandatory protocol import) and **AES403/AES404** (no protocol/port implementation) for capability and infrastructure files.
 

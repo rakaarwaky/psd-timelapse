@@ -1,9 +1,9 @@
 ---
-name: "fix_aes201_aes403_aes405_dependency_inversion_completeness"
-description: "Ensure every capability, infrastructure, and agent layer has abstract methods defined in shared contract protocols, ports, and aggregates respectively."
+name: "fix_aes403_aes404_layer_missing_contracts"
+description: "Identify capability, infrastructure, and agent definitions missing their shared contract (protocol/port/aggregate) and create the missing abstract method files."
 ---
 
-# Dependency Inversion Completeness — All Layers
+# Missing Shared Contract Detection & Creation
 
 This skill enforces that **every** definition class in capabilities, infrastructure, and agents has corresponding abstract methods in shared contracts. It covers three violation patterns:
 
