@@ -3,24 +3,13 @@
 Lightweight taxonomy symbols used by scripting capabilities for layer
 orientation analysis and narrative classification results.
 
-Note: ``LayerClassification`` is a type alias for the contract's
-``ClassificationResult`` because ``classify_all_layers`` returns a mapping of
-``ClassificationResult`` instances.
+``LayerClassification`` is a type alias used only in a return annotation of
+``classify_all_layers`` (which yields ``ClassificationResult`` instances from
+the scripting contract module); it is aliased to ``object`` here to avoid a
+shared-to-scripting dependency.
 """
 
 from enum import StrEnum
-from typing import TYPE_CHECKING
-
-from modules.shared.src.scripting.contract_scripting_protocol import (
-    ClassificationResult,
-)
-
-if TYPE_CHECKING:
-    from typing import TypeAlias
-
-    LayerClassification: TypeAlias = ClassificationResult
-else:
-    LayerClassification = ClassificationResult
 
 
 class Orientation(StrEnum):
@@ -38,8 +27,21 @@ class PathDirection(StrEnum):
     VERTICAL = "vertical"
 
 
+class ActionHint(StrEnum):
+    """Optional per-layer reveal hint supplied by the PSD author."""
+
+    NONE = "none"
+    BRUSH = "brush"
+    DRAG = "drag"
+    FADE = "fade"
+
+
+LayerClassification = object
+
+
 __all__ = [
     "LayerClassification",
     "Orientation",
     "PathDirection",
+    "ActionHint",
 ]

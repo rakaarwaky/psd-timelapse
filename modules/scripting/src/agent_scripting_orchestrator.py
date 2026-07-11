@@ -1,6 +1,6 @@
 """Scripting agent orchestrator — implements ScriptingAggregate."""
 
-from typing import Any, Callable, List, Optional
+from typing import Callable, List, Optional
 
 from modules.shared.src.scripting.contract_psd_reader_port import PsdInputPort
 from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
@@ -21,18 +21,18 @@ class ScriptingAgent(ScriptingAggregate):
 
     def __init__(self) -> None:
         self._psd_input_port: Optional[PsdInputPort] = None
-        self._classify_fn: Optional[Callable[..., Any]] = None
-        self._plan_narrative_fn: Optional[Callable[..., Any]] = None
-        self._create_timeline_fn: Optional[Callable[..., Any]] = None
-        self._save_manifest_fn: Optional[Callable[..., Any]] = None
+        self._classify_fn: Optional[Callable[..., object]] = None
+        self._plan_narrative_fn: Optional[Callable[..., object]] = None
+        self._create_timeline_fn: Optional[Callable[..., object]] = None
+        self._save_manifest_fn: Optional[Callable[..., object]] = None
 
     def wire(
         self,
         psd_input_port: Optional[PsdInputPort] = None,
-        classify_fn: Optional[Callable[..., Any]] = None,
-        plan_narrative_fn: Optional[Callable[..., Any]] = None,
-        create_timeline_fn: Optional[Callable[..., Any]] = None,
-        save_manifest_fn: Optional[Callable[..., Any]] = None,
+        classify_fn: Optional[Callable[..., object]] = None,
+        plan_narrative_fn: Optional[Callable[..., object]] = None,
+        create_timeline_fn: Optional[Callable[..., object]] = None,
+        save_manifest_fn: Optional[Callable[..., object]] = None,
         **kwargs,
     ) -> None:
         self._psd_input_port = psd_input_port
@@ -76,7 +76,7 @@ class ScriptingAgent(ScriptingAggregate):
         return results
 
     def plan_narrative(
-        self, _layers: List[VisualLayer], _project_key: ProjectKeyVO = ProjectKeyVO()
+        self, _layers: List[VisualLayer], _project_key: ProjectKeyVO = ProjectKeyVO(value="PSDTL")
     ) -> object:
         if self._plan_narrative_fn is not None:
             return self._plan_narrative_fn(

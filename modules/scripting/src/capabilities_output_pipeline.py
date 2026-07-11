@@ -10,9 +10,9 @@ Responsibilities:
 
 import os
 from datetime import timedelta
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 
-from modules.shared.src.scripting.contract_scripting_protocol import (
+from modules.scripting.src.contract_scripting_protocol import (
     CompositorManifest,
     LayerManifest,
     TimelineEntity,
@@ -36,12 +36,12 @@ from modules.shared.src.scripting.taxonomy_scripting_constant import DEFAULT_FPS
 
 
 def generate_manifest(
-    timeline: TimelineEntity, fps: int = DEFAULT_FPS, layer_names: Dict[str, Any] | None = None
+    timeline: TimelineEntity, fps: int = DEFAULT_FPS, layer_names: Dict[str, str] | None = None
 ) -> CompositorManifest:
     total_duration = timeline.total_duration
     total_frames = int(total_duration * fps)
 
-    layer_actions: Dict[str, List[Any]] = {}
+    layer_actions: Dict[str, List[TimelineAction]] = {}
     for action in timeline.actions:
         lid = str(action.layer_id)
         if lid not in layer_actions:
@@ -98,7 +98,7 @@ def generate_and_save_manifest(
     timeline: TimelineEntity,
     output_path: str,
     fps: int = DEFAULT_FPS,
-    layer_names: Dict[str, Any] | None = None,
+    layer_names: Dict[str, str] | None = None,
 ) -> tuple[CompositorManifest, str]:
     manifest = generate_manifest(timeline, fps, layer_names)
     file_path = save_manifest(manifest, output_path)
@@ -208,7 +208,7 @@ def build_project_manifest(
 
 
 def enrich_segment_animation(
-    segment: Any,
+    segment: object,
     duration_frames: int,
 ) -> AnimationPlan:
     keyframes = [

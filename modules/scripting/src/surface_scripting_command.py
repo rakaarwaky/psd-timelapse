@@ -1,6 +1,6 @@
 """Scripting surface — CLI command entry point for scripting operations."""
 
-from typing import Any, Dict, Optional
+from typing import Dict, Optional
 
 from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import PsdFilePathVO, TimelineConfigVO
@@ -16,7 +16,7 @@ class ScriptingCommand:
     def __init__(self, orchestrator: ScriptingAggregate):
         self._orchestrator = orchestrator
 
-    def run_parse(self, file_path: str, **kwargs: Any) -> Dict[str, Any]:
+    def run_parse(self, file_path: str, **kwargs: object) -> Dict[str, object]:
         """Parse a PSD file into an animation plan.
 
         Args:
@@ -32,7 +32,7 @@ class ScriptingCommand:
         except Exception as e:
             return {"success": False, "error": str(e)}
 
-    def run_classify(self, file_path: str) -> Dict[str, Any]:
+    def run_classify(self, file_path: str) -> Dict[str, object]:
         """Classify layers in a PSD file.
 
         Args:
@@ -47,7 +47,7 @@ class ScriptingCommand:
         except Exception as e:
             return {"success": False, "error": str(e)}
 
-    def run_validate(self, file_path: str) -> Dict[str, Any]:
+    def run_validate(self, file_path: str) -> Dict[str, object]:
         """Validate PSD structure.
 
         Args:
@@ -66,8 +66,8 @@ class ScriptingCommand:
         self,
         file_path: str,
         timeline_config: Optional[TimelineConfigVO] = None,
-        **kwargs: Any,
-    ) -> Dict[str, Any]:
+        **kwargs: object,
+    ) -> Dict[str, object]:
         """Execute the full scripting pipeline: parse → classify → narrative → timeline → manifest.
 
         Args:

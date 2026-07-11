@@ -30,7 +30,7 @@ from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
     Orientation,
     PathDirection,
 )
-from modules.shared.src.scripting.contract_scripting_protocol import (
+from modules.scripting.src.contract_scripting_protocol import (
     ClassificationResult,
     LayerAnalysis,
     LayerEntity,

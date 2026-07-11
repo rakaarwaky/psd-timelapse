@@ -14,14 +14,14 @@ Solusi:
 import importlib.util
 import os
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
-from uuid import uuid4, UUID as Uuid
+from typing import Dict, List, Optional, Tuple
+from uuid import uuid4
 
 import numpy as np
 
 from modules.shared.src.scripting.contract_psd_reader_port import (
     PsdInputPort,
-    PsdReaderPort,
+    PsdReaderPort as _port_reader,
 )
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import PsdFilePathVO
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
@@ -36,24 +36,24 @@ BLEND_MODE_MAP = {
     "dark": BlendMode.DARKEN,
     "mul ": BlendMode.MULTIPLY,
     "idiv": BlendMode.COLOR_BURN,
-    "lbrn": BlendMode.LINEAR_BURN,
+    "lbrn": BlendMode.COLOR_BURN,
     "lite": BlendMode.LIGHTEN,
     "scrn": BlendMode.SCREEN,
     "div ": BlendMode.COLOR_DODGE,
-    "lddg": BlendMode.LINEAR_DODGE,
-    "add ": BlendMode.ADD,
+    "lddg": BlendMode.COLOR_DODGE,
+    "add ": BlendMode.SCREEN,
     "over": BlendMode.OVERLAY,
     "sLit": BlendMode.SOFT_LIGHT,
     "hLit": BlendMode.HARD_LIGHT,
-    "vLit": BlendMode.VIVID_LIGHT,
-    "lLit": BlendMode.LINEAR_LIGHT,
-    "pLit": BlendMode.PIN_LIGHT,
-    "hMix": BlendMode.HARD_MIX,
+    "vLit": BlendMode.SOFT_LIGHT,
+    "lLit": BlendMode.SOFT_LIGHT,
+    "pLit": BlendMode.HARD_LIGHT,
+    "hMix": BlendMode.HARD_LIGHT,
     "diff": BlendMode.DIFFERENCE,
     "smud": BlendMode.EXCLUSION,
-    "fsub": BlendMode.SUBTRACT,
-    "fdiv": BlendMode.DIVIDE,
-    "hue ": BlendMode.HUE,
+    "fsub": BlendMode.DIFFERENCE,
+    "fdiv": BlendMode.DIFFERENCE,
+    "hue ": BlendMode.Hue,
     "sat ": BlendMode.SATURATION,
     "colr": BlendMode.COLOR,
     "lum ": BlendMode.LUMINOSITY,
@@ -77,9 +77,9 @@ class PsdLayerDTO:
         parent_id: Optional[str] = None,
         is_group: bool = False,
         child_layers: Optional[List[str]] = None,
-        metadata: Optional[Dict[str, Any]] = None,
+        metadata: Optional[Dict[str, object]] = None,
         effects: Optional[List[str]] = None,
-        raw_reference: Any = None,
+        raw_reference: object = None,
     ):
         self.name = name
         self.layer_id = layer_id
@@ -98,7 +98,7 @@ class PsdLayerDTO:
         self.raw_reference = raw_reference
 
 
-class AdapterPsdTools(PsdInputPort, PsdReaderPort):
+class AdapterPsdTools(_port_reader, PsdInputPort):
     """
     Adapter for reading PSD files using the psd-tools library.
 
@@ -110,7 +110,7 @@ class AdapterPsdTools(PsdInputPort, PsdReaderPort):
     """
 
     def __init__(self):
-        self._psd_cache: Dict[str, Any] = {}
+        self._psd_cache: Dict[str, object] = {}
 
     def validate_psd(self, file_path: str) -> bool:
         file_path = str(file_path)
@@ -127,7 +127,7 @@ class AdapterPsdTools(PsdInputPort, PsdReaderPort):
         except Exception:
             return False
 
-    def load(self, file_path: str) -> Any:
+    def load(self, file_path: str) -> object:
         file_path = str(file_path)
         info = self.get_psd_info(file_path)
         dtos = self.load_psd(file_path)
@@ -143,7 +143,7 @@ class AdapterPsdTools(PsdInputPort, PsdReaderPort):
         )
 
         identity = PersistentIdentity(
-            uuid=Uuid(world_uuid),
+            uuid=world_uuid,
             name=psd_name,
             category="world",
             status=IdentityStatus.ACTIVE,
@@ -156,7 +156,7 @@ class AdapterPsdTools(PsdInputPort, PsdReaderPort):
         )
         world = WorldEntity(identity=identity, resolution=resolution)
 
-        layer_map: Dict[str, Any] = {}
+        layer_map: Dict[str, object] = {}
         for dto in dtos:
             entity = self._map_dto_to_entity(dto)
             layer_map[dto.layer_id] = entity
@@ -172,7 +172,7 @@ class AdapterPsdTools(PsdInputPort, PsdReaderPort):
 
         return world
 
-    def _map_dto_to_entity(self, dto: PsdLayerDTO) -> Any:
+    def _map_dto_to_entity(self, dto: PsdLayerDTO) -> object:
         from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
             Opacity,
             Transform,
@@ -229,7 +229,7 @@ class AdapterPsdTools(PsdInputPort, PsdReaderPort):
 
     def _process_layers(
         self,
-        parent_node: Any,
+        parent_node: object,
         dtos: List[PsdLayerDTO],
         parent_id: Optional[str] = None,
         depth: int = 0,
@@ -247,7 +247,7 @@ class AdapterPsdTools(PsdInputPort, PsdReaderPort):
             if has_effects:
                 effects = self._extract_layer_effects(layer)
 
-            metadata: Dict[str, Any] = {
+            metadata: Dict[str, object] = {
                 "depth": depth,
                 "is_text": is_text,
                 "is_clipping_mask": is_clipping_mask,
@@ -286,7 +286,7 @@ class AdapterPsdTools(PsdInputPort, PsdReaderPort):
             if layer.is_group():
                 self._process_layers(layer, dtos, parent_id=layer_id, depth=depth + 1)
 
-    def _generate_layer_id(self, layer: Any, idx: int, depth: int) -> str:
+    def _generate_layer_id(self, layer: object, idx: int, depth: int) -> str:
         if hasattr(layer, "layer_id") and layer.layer_id is not None:
             return f"layer_{layer.layer_id}"
         return f"layer_{depth}_{idx}_{id(layer)}"
@@ -301,7 +301,7 @@ class AdapterPsdTools(PsdInputPort, PsdReaderPort):
         height = max(0, bottom - top)
         return (left, top, width, height)
 
-    def _extract_blend_mode_key(self, layer: Any) -> str:
+    def _extract_blend_mode_key(self, layer: object) -> str:
         if not hasattr(layer, "blend_mode"):
             return "norm"
         mode = layer.blend_mode
@@ -313,22 +313,22 @@ class AdapterPsdTools(PsdInputPort, PsdReaderPort):
             return mode_name
         return str(mode).lower()
 
-    def _is_text_layer(self, layer: Any) -> bool:
+    def _is_text_layer(self, layer: object) -> bool:
         if hasattr(layer, "kind"):
             return layer.kind == "type"
         return False
 
-    def _has_clipping_mask(self, layer: Any) -> bool:
+    def _has_clipping_mask(self, layer: object) -> bool:
         if hasattr(layer, "clipping_mask"):
             return layer.clipping_mask is not None
         return False
 
-    def _has_layer_effects(self, layer: Any) -> bool:
+    def _has_layer_effects(self, layer: object) -> bool:
         if hasattr(layer, "effects"):
             return len(layer.effects) > 0 if layer.effects else False
         return False
 
-    def _extract_layer_effects(self, layer: Any) -> List[str]:
+    def _extract_layer_effects(self, layer: object) -> List[str]:
         effects: List[str] = []
         if hasattr(layer, "effects") and layer.effects:
             for effect in layer.effects:
@@ -338,13 +338,13 @@ class AdapterPsdTools(PsdInputPort, PsdReaderPort):
                     effects.append(str(effect))
         return effects
 
-    def _extract_text_info(self, layer: Any) -> Dict[str, Any]:
-        info: Dict[str, Any] = {}
+    def _extract_text_info(self, layer: object) -> Dict[str, object]:
+        info: Dict[str, object] = {}
         if hasattr(layer, "transform"):
             info["has_transform"] = True
         return info
 
-    def get_psd_info(self, file_path: str) -> Dict[str, Any]:
+    def get_psd_info(self, file_path: str) -> Dict[str, object]:
         from psd_tools import PSDImage
 
         file_path = str(file_path)
@@ -380,8 +380,8 @@ class AdapterPsdTools(PsdInputPort, PsdReaderPort):
             "is_large_document": file_path.lower().endswith(".psb"),
         }
 
-    def _extract_dpi(self, psd: Any) -> Dict[str, Any]:
-        result: Dict[str, Any] = {"dpi": 72, "dpi_x": 72, "dpi_y": 72}
+    def _extract_dpi(self, psd: object) -> Dict[str, object]:
+        result: Dict[str, object] = {"dpi": 72, "dpi_x": 72, "dpi_y": 72}
         if hasattr(psd, "resolution_info") and psd.resolution_info:
             res_info = psd.resolution_info
             if hasattr(res_info, "horizontal"):
@@ -407,14 +407,14 @@ class AdapterPsdTools(PsdInputPort, PsdReaderPort):
 
         return self._rasterize_layer(layer, apply_effects)
 
-    def _find_layer_by_id(self, psd: Any, layer_id: str) -> Optional[Any]:
+    def _find_layer_by_id(self, psd: object, layer_id: str) -> Optional[object]:
         for layer in psd.descendants():
             if hasattr(layer, "layer_id") and f"layer_{layer.layer_id}" == layer_id:
                 return layer
         return None
 
     def _rasterize_layer(
-        self, layer: Any, apply_effects: bool = True
+        self, layer: object, apply_effects: bool = True
     ) -> Optional[np.ndarray]:
         try:
             pil_image = layer.composite(apply_effects=apply_effects)
@@ -482,7 +482,7 @@ def _psd_tools_available() -> bool:
     return importlib.util.find_spec("psd_tools") is not None
 
 
-def _safe_composite(layer_ref: Any) -> Any:
+def _safe_composite(layer_ref: object) -> object:
     try:
         pil_image = layer_ref.composite()
         return pil_image

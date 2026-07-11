@@ -16,7 +16,7 @@ from modules.shared.src.scripting.taxonomy_scripting_constant import (
     OUTRO_DURATION,
     PROJECT_KEY_PATTERN,
 )
-from modules.shared.src.scripting.contract_scripting_protocol import (
+from modules.scripting.src.contract_scripting_protocol import (
     ClassificationResult,
     DesignNarrative,
     LayerEntity,

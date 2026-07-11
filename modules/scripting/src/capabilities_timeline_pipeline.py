@@ -9,9 +9,9 @@ Responsibilities:
 """
 
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Dict, List, Optional
 
-from modules.shared.src.scripting.contract_scripting_protocol import (
+from modules.scripting.src.contract_scripting_protocol import (
     DesignNarrative,
     LayerEntity,
     QualityPreset,
@@ -172,7 +172,7 @@ def create_timeline(
 
 def plan_timeline(
     layers: "list[LayerEntity]",
-    classify_fn: "Any",
+    classify_fn: "object",
     strategy: "SequencingStrategy" = None,
 ) -> "TimelineEntity":
     if strategy is None:
@@ -238,7 +238,7 @@ def plan_timeline(
 
 def plan_smart_timeline(
     layers: list[LayerEntity],
-    analyze_fn: Any,
+    analyze_fn: object,
     canvas_width: int,
     canvas_height: int,
     gap_seconds: float = 0.5,

@@ -13,7 +13,7 @@ from typing import Dict, List
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     SCRIPTING_MODULE_NAME,
 )
-from modules.shared.src.scripting.contract_scripting_protocol import (
+from modules.scripting.src.contract_scripting_protocol import (
     STATUS_OK,
     ModuleValidationReport,
     PsdComplianceLevel,
@@ -53,9 +53,10 @@ def resolve_compliance_level(raw: str) -> PsdComplianceLevel:
 def has_critical_issues(result: PsdValidationResult) -> bool:
     if not hasattr(result, "issues"):
         return False
-    return any(
-        getattr(issue, "severity", "").lower() == "critical" for issue in result.issues
-    )
+    for issue in result.issues:
+        if getattr(issue, "severity", "").lower() == "critical":
+            return True
+    return False
 
 
 def count_issues(result: PsdValidationResult) -> int:
