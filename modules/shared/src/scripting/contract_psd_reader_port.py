@@ -1,10 +1,12 @@
 from abc import ABC, abstractmethod
 # PURPOSE: PSD reader port — outbound interface for reading PSD files.
 
+from typing import Dict, List, Optional
 
+import numpy as np
 
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
-from ..common.taxonomy_common_vo import LayerCollectionVO
+from ..common.taxonomy_common_vo import LayerCollectionVO, BlendMode
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
     PsdFilePathVO,
     PsdInfoVO,
@@ -24,6 +26,31 @@ class PsdInputPort(ABC):
         """Get metadata about a PSD file without full parsing."""
         ...
 
+    @abstractmethod
+    def validate_psd(self, file_path: str) -> bool:
+        """Validate that a PSD file exists and is readable."""
+        ...
+
+    @abstractmethod
+    def load(self, file_path: str) -> object:
+        """Load a PSD file and return a world entity."""
+        ...
+
+    @abstractmethod
+    def get_blend_mode(self, blend_mode_key: str) -> BlendMode:
+        """Resolve a PSD blend mode key to a domain BlendMode enum."""
+        ...
+
+    @abstractmethod
+    def health_check(self) -> bool:
+        """Check if the PSD reader dependency is available."""
+        ...
+
+    @abstractmethod
+    def load_psd_for_input(self, file_path: str) -> List[VisualLayer]:
+        """Load PSD and return layers as VisualLayer entities."""
+        ...
+
 
 class PsdReaderPort(ABC):
     """Port for reading PSD file handles."""
@@ -39,6 +66,15 @@ class PsdReaderPort(ABC):
         ...
 
     @abstractmethod
-    def extract_layer_image(self, _layer_handle: VisualLayer) -> PsdInfoVO:
-        """Extract image data from a layer handle."""
+    def extract_layer_image(
+        self, file_path: str, layer_id: str, apply_effects: bool = True
+    ) -> Optional[np.ndarray]:
+        """Extract image data from a specific layer as a numpy array."""
+        ...
+
+    @abstractmethod
+    def extract_all_layer_images(
+        self, file_path: str, apply_effects: bool = True
+    ) -> Dict[str, Optional[np.ndarray]]:
+        """Extract image data from all layers as numpy arrays."""
         ...
