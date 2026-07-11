@@ -19,6 +19,9 @@ class NarrativePerspective(Enum):
     MEDIUM = "medium"
     DETAIL = "detail"
     FOLLOW = "follow"
+    CREATIVE = "creative"
+    TECHNICAL = "technical"
+    BUSINESS = "business"
 
 
 # ── Simulation Mode ──

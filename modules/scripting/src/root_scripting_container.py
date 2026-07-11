@@ -37,9 +37,15 @@ class ScriptingContainer:
         self._save_manifest = save_manifest
         self._validate_module = validate_module
 
-        # Agent orchestrator
+        # Agent orchestrator (aggregate facade) — wire all capability fns
         self._orchestrator = ScriptingAgent()
-        self._orchestrator.wire(psd_input_port=self._psd_adapter)
+        self._orchestrator.wire(
+            psd_input_port=self._psd_adapter,
+            classify_fn=self._classify_layer,
+            plan_narrative_fn=self._plan_narrative,
+            create_timeline_fn=self._create_timeline,
+            save_manifest_fn=self._save_manifest,
+        )
 
         # Surface
         self._command = ScriptingCommand(self._orchestrator)

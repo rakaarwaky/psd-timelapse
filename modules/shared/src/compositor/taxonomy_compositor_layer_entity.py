@@ -8,7 +8,7 @@ from typing import TypeAlias
 from .taxonomy_compositor_layer_vo import LayerName, LayerOpacity, LayerVisibility, LayerConfig
 
 # Cross-domain imports (from Common domain)
-from ..common.taxonomy_common_vo import LayerId, BlendMode
+from ..common.taxonomy_common_vo import LayerId, BlendMode, Bounds
 from ..common.taxonomy_base_vo import ContentType, ZLayer, CompositionOrder
 from ..common.taxonomy_base_entity import BaseEntity
 
@@ -32,6 +32,7 @@ class VisualLayer(BaseEntity):
     visibility: LayerVisibility = field(default_factory=LayerVisibility)
     opacity: LayerOpacity = field(default_factory=LayerOpacity.full)
     blend_mode: BlendMode = BlendMode.NORMAL
+    bounds: Bounds = field(default_factory=Bounds)
     parent_id: LayerId | None = None
     children: Sequence[LayerId] = field(default_factory=list)
 

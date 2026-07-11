@@ -579,3 +579,17 @@ class ToggleVO:
     """A boolean flag value object (exists, parents, enabled, ...)."""
 
     value: bool = False
+
+
+@dataclass(frozen=True)
+class Bounds:
+    """Spatial bounds of a layer or region within the canvas (FRD §2.1)."""
+
+    x: float = 0.0
+    y: float = 0.0
+    width: float = 0.0
+    height: float = 0.0
+
+    @property
+    def area(self) -> float:
+        return float(self.width * self.height)

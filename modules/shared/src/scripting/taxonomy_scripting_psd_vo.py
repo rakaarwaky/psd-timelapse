@@ -6,6 +6,7 @@ classification results, timeline config, and related primitives.
 """
 
 from dataclasses import dataclass, field
+from enum import StrEnum
 from typing import List
 
 
@@ -62,11 +63,14 @@ class SegmentIdVO:
     value: str
 
 
-@dataclass(frozen=True)
-class RevealStyleVO:
-    """Reveal animation style."""
+class RevealStyleVO(StrEnum):
+    """Reveal animation style (FRD §2.3 constants)."""
 
-    value: str  # "fade", "brush", "drag", "none"
+    NONE = "none"
+    BRUSH = "brush"
+    DRAG = "drag"
+    FADE = "fade"
+    INSTANT = "instant"
 
 
 @dataclass(frozen=True)

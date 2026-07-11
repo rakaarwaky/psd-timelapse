@@ -25,9 +25,9 @@ from modules.shared.src.scripting.contract_psd_reader_port import (
 )
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import PsdFilePathVO
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
+from modules.shared.src.common.taxonomy_common_vo import Bounds, BlendMode, LayerId
 from modules.shared.src.compositor.taxonomy_compositor_layer_vo import LayerName
 from modules.shared.src.common.taxonomy_base_vo import ZLayer
-from modules.shared.src.common.taxonomy_common_vo import LayerId, BlendMode
 
 
 BLEND_MODE_MAP = {
@@ -459,6 +459,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
             layer_id=LayerId(str(_path.value)),
             name=LayerName(value=os.path.basename(str(_path.value))),
             z_layer=ZLayer(0),
+            bounds=Bounds(),
         )
 
     def get_layers(self, _handle: VisualLayer) -> List[VisualLayer]:
@@ -473,6 +474,12 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
                     layer_id=LayerId(dto.layer_id),
                     name=LayerName(value=dto.name),
                     z_layer=ZLayer(0),
+                    bounds=Bounds(
+                        x=float(dto.left),
+                        y=float(dto.top),
+                        width=float(dto.width),
+                        height=float(dto.height),
+                    ),
                 )
             )
         return layers

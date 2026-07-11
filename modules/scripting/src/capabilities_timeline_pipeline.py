@@ -22,7 +22,6 @@ from modules.scripting.src.contract_scripting_protocol import (
     BrushPathType,
     Duration,
     FrameRate,
-    RevealStyle,
     SequencingStrategy,
     ClassificationResult,
     SmartAction,
@@ -164,6 +163,7 @@ def create_timeline(
         timeline_id=f"tl_{id(layers)}",
         duration=Duration(seconds=total_duration),
         frame_rate=FrameRate(fps=fps),
+        actions=actions,
     )
 
 
@@ -188,11 +188,11 @@ def plan_timeline(
         action_type = classification.reveal_style
         has_hint = getattr(layer, "action_hint", None) != ActionHint.NONE
 
-        if action_type == RevealStyle.NONE:
+        if action_type == ActionType.NONE:
             timeline.calculate_add_action(
                 TimelineAction(
                     layer_id=layer.id,
-                    reveal_style=RevealStyle.NONE,
+                    reveal_style=ActionType.NONE,
                     start_time=0.0,
                     duration=0.0,
                     target_position=layer.center,
@@ -202,10 +202,10 @@ def plan_timeline(
 
         if (
             not has_hint
-            and last_action_type == RevealStyle.BRUSH
-            and action_type == RevealStyle.BRUSH
+            and last_action_type == ActionType.BRUSH
+            and action_type == ActionType.BRUSH
         ):
-            action_type = RevealStyle.DRAG
+            action_type = ActionType.DRAG
 
         last_action_type = action_type
         duration = get_duration_for_action(action_type)
