@@ -2,7 +2,6 @@
 Module: infrastructure_cubic_bezier.py
 """
 from modules.shared.src.common.taxonomy_common_vo import Vector2
-from modules.shared.src.common.contract_adapter_port import CompositorPort
 
 from .contract_animator_protocol import (
     Vector2,

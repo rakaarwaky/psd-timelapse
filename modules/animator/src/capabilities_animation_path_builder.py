@@ -50,17 +50,11 @@ def build_animation_curves(
     Returns:
         List of AnimationCurve objects ready for the timeline.
     """
-    curves = []
-    frame_rate = BaseFrameRate()
-    flow_type = BaseFlowType.LINEAR
-    sequencing = SequencingStrategy.CONSECUTIVE
-    for path in motion_paths:
+    curves = []    for path in motion_paths:
         keyframes = _extract_keyframes(path)
         if not keyframes:
             continue
-        # Calculate temporal state for this curve
-        temporal = _compute_temporal_state(
-            keyframes=keyframes,
+        # Calculate temporal state for this curve            keyframes=keyframes,
             fps=target_fps,
         )
         # Build the curve
@@ -69,9 +63,7 @@ def build_animation_curves(
             keyframes=keyframes,
         )
         # Apply micro-jitter for organic feel (if enabled)
-        if enable_jitter and len(keyframes) > 2:
-            jitter_desc = describe_jitter()
-            apply_micro_jitter(keyframes)
+        if enable_jitter and len(keyframes) > 2:            apply_micro_jitter(keyframes)
         curves.append(curve)
     return curves
 def _extract_keyframes(path: MotionPath) -> List[Keyframe]:

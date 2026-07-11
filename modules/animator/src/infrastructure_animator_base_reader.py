@@ -1,8 +1,7 @@
 """
 Module: infrastructure_animator_base_reader.py
 """
-from modules.shared.src.animator.taxonomy_animator_entity import RevealMaskEntity
-from modules.shared.src.common.contract_adapter_port import CompositorPort
+from modules.shared.src.common.taxonomy_common_vo import Vector2
 
 from .contract_animator_protocol import (
     AnimatorEntityBase,

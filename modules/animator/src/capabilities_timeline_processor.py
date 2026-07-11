@@ -110,9 +110,7 @@ def prepare_timeline_actions(
     Returns:
         List of action descriptor dicts, one per animatable layer.
     """
-    actions = []
-    cursor_policy = Policy_CursorMovement()
-    for idx, layer in enumerate(layers):
+    actions = []    for idx, layer in enumerate(layers):
         # Skip invisible layers
         if not layer.visible:
             continue
@@ -233,9 +231,7 @@ def _determine_path_direction(
     center = getattr(layer, "center", None)
     if center is None:
         return PathDirection.FORWARD
-    cx = getattr(center, "x", canvas_width / 2)
-    cy = getattr(center, "y", canvas_height / 2)
-    # If layer is in the right half, animate from right (reverse)
+    cx = getattr(center, "x", canvas_width / 2)    # If layer is in the right half, animate from right (reverse)
     if cx > canvas_width / 2:
         return PathDirection.REVERSE
     return PathDirection.FORWARD
@@ -290,9 +286,7 @@ def compute_complexity_score(
     aspect = max(w, h) / min(w, h)
     aspect_factor = min((aspect - 1.0) / 4.0, 1.0)  # Normalize: 5:1 → 1.0
     # Factor 3: Distance from canvas center (normalized)
-    cx = x + w / 2
-    cy = y + h / 2
-    dx = abs(cx - canvas_width / 2) / max(canvas_width / 2, 1)
+    cx = x + w / 2    dx = abs(cx - canvas_width / 2) / max(canvas_width / 2, 1)
     dy = abs(cy - canvas_height / 2) / max(canvas_height / 2, 1)
     center_offset = math.sqrt(dx * dx + dy * dy) / math.sqrt(2)
     # Weighted combination

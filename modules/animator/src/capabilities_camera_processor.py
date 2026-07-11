@@ -1,7 +1,6 @@
 """
 Module: capabilities_camera_processor.py
 """
-from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D
 
 from typing import List
 
@@ -75,11 +74,7 @@ def direct_camera_for_layers(
     current_frame = 0
     canvas_area = canvas_width * canvas_height
 
-    # Initial state: full canvas view
-    cam_base = CameraEntityBase(zoom=1.0)
-    world_id = WorldId("timelapse_world")
-    world = WorldEntity(id=world_id, width=canvas_width, height=canvas_height)
-
+    # Initial state: full canvas view    world_id = WorldId("timelapse_world")
     for i, layer in enumerate(layers):
         duration = layer_durations[i] if i < len(layer_durations) else 24
 
@@ -100,7 +95,6 @@ def direct_camera_for_layers(
         coverage = layer_area / max(canvas_area, 1)
 
         # Compute zoom level
-        zoom_intent = SemanticZoomIntent(zoom_level=1.0)
         if coverage < 0.05:
             target_zoom = min(4.0, canvas_width / (lw * 1.3))
             hint = "zoom_in_detail"
@@ -173,8 +167,6 @@ def build_camera_entity(
     )
     base = CameraEntityBase(zoom=kf.zoom)
     world_id = WorldId("cam_world")
-    world = WorldEntity(id=world_id, width=canvas_width, height=canvas_height)
-
     return CameraEntity(
         x=kf.center_x,
         y=kf.center_y,
@@ -245,18 +237,6 @@ def build_timeline_for_sequence(
     entity = TimelineEntity(id=tl_id)
 
     # Temporal state tracking
-    base_state = BaseTemporalState()
-    base_timeline = BaseTimeline()
-    base_plan = BaseAnimationPlan()
-    base_curve = BaseAnimationCurve()
-    base_kf = BaseKeyframe()
-    base_dur = BaseDuration()
-    base_v2 = BaseVector2()
-    base_path = BaseMotionPath()
-    base_align = BaseAlignment()
-    base_actor = BaseVirtualActor()
-    anim_base = AnimatorEntityBase()
-
     return entity
 
 def get_camera_module_description() -> str:

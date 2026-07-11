@@ -2,7 +2,6 @@
 Module: capabilities_validation_checker.py
 """
 from typing import TYPE_CHECKING, List, Optional, Protocol, Tuple, Type
-from modules.shared.src.common.taxonomy_base_vo import DragState
 from .contract_animator_protocol import (
     ANIMATOR_MODULE_NAME,
     Animator,

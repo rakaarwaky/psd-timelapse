@@ -308,14 +308,9 @@ def _MotionPipelineRunner__compute_motion_frames(
     self._engine_state = (
         EngineState.RUNNING if hasattr(EngineState, "RUNNING") else EngineState
     )
-    render_cfg = RenderConfig(
-        fps=self._config.fps,
-        width=self._config.viewport_width,
-        height=self._config.viewport_height,
-    )
-    viewport_dim = PixelDimension(
-        width=self._config.viewport_width, height=self._config.viewport_height
-    )
+    fps = self._config.fps
+    width = self._config.viewport_width
+    height = self._config.viewport_height
     frames: List[MotionFrame] = []
     frame_counter = 0
     for i, layer in enumerate(layers):
@@ -356,17 +351,9 @@ def _MotionPipelineRunner__compute_motion_frames(
                 )
             alignment = Alignment.CENTER if hasattr(Alignment, "CENTER") else Alignment
             ts = frame_counter / max(self._config.fps, 1)
-            timestamp_val = (
-                Timestamp(seconds=ts) if hasattr(Timestamp, "__init__") else ts
-            )
-            cursor_color = (
-                Color(r=255, g=255, b=255) if hasattr(Color, "__init__") else Color
-            )
-            freq = (
-                Frequency(hz=self._config.fps)
-                if hasattr(Frequency, "__init__")
-                else Frequency
-            )
+            Timestamp(seconds=ts) if hasattr(Timestamp, "__init__") else ts
+            Color(r=255, g=255, b=255) if hasattr(Color, "__init__") else Color
+            Frequency(hz=self._config.fps) if hasattr(Frequency, "__init__") else Frequency
             if ts > self._time_policy.max_seconds:
                 self._engine_state = (
                     EngineState.TIMEOUT
