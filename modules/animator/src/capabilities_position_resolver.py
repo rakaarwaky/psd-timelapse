@@ -1,19 +1,8 @@
 """
 Module: capabilities_position_resolver.py
 """
-from typing import Tuple
-
-from modules.shared.src.common.taxonomy_common_vo import Vector2
-
-from .contract_animator_protocol import (
-    ActionHint,
-    AnchorPoint,
-    LayoutDirection,
-    PathPoint,
-    Rect,
+from modules.shared.src.common.taxonomy_common_vo import (
     Vector2,
-    apply_micro_jitter,
-    describe_jitter,
 )
 
 import math
@@ -180,7 +169,6 @@ __all__ = [
 # SECTION: capabilities_jitter_operations
 # ============================================================
 
-import math
 
 def apply_micro_jitter(
     point: PathPoint,

@@ -3,16 +3,7 @@ Module: contract_animation_protocol.py
 """
 from modules.shared.src.common.taxonomy_common_vo import AnimationPath
 
-
-from .contract_animator_protocol import (
-    ANIMATOR_MODULE_NAME,
-    AnimateBrushProtocol,
-    AnimateDragProtocol,
-    AnimationPath,
-    GenerateDragPathProtocol,
-    TimelineAction,
-    Vector2,
-)
+from .contract_animator_protocol import ANIMATOR_MODULE_NAME, AnimateBrushProtocol, AnimateDragProtocol, GenerateDragPathProtocol, TimelineAction, Vector2
 
 # ============================================================
 # SECTION: contract_animate_brush_protocol

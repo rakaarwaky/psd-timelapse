@@ -1,11 +1,12 @@
 """
 Module: capabilities_timeline_processor.py
 """
+import math
+import time
 from typing import Iterator, List, Optional
 from modules.shared.src.common.taxonomy_common_vo import Duration
 from .contract_animator_protocol import (
     ActionCategory,
-    AnimationConcern,
     AnimationController,
     AnimationPlan,
     AnimatorConfig,
@@ -16,25 +17,22 @@ from .contract_animator_protocol import (
     BrushPathType,
     CacheConcern,
     CompositorPort,
-    EasingConcern,
     FrameRate,
     LayerAnimState,
     LayerEntity,
     LayerRenderConfig,
     LayerTiming,
-    NavigationConcern,
     PathDirection,
-    PlaybackConcern,
     PolicyDiscreteActionSequencing,
-    Policy_CursorMovement,
     Pressure,
     RenderFrame,
     RendererPort,
     RevealStyle,
-    SerializeConcern,
     SmartAction,
     StateConcern,
-    TemporalState,
+    TemporalEnforcerState,
+    TemporalEvent,
+    TemporalViolationType,
     TimePort,
     Timeline,
     TimelineAction,
@@ -46,15 +44,11 @@ from .contract_animator_protocol import (
     ViewportDimension,
     VisibilityState,
     WorldId,
-    describe_module,
     to_dto,
 )
 # ============================================================
 # SECTION: capabilities_timeline_calculator
 # ============================================================
-from typing import TYPE_CHECKING
-if TYPE_CHECKING:
-    ...
 def calculate_timeline(
     plan: AnimationPlan, world_id: WorldId, validate_causality: bool = True
 ) -> TimelineAggregate:
@@ -288,6 +282,7 @@ def compute_complexity_score(
     aspect_factor = min((aspect - 1.0) / 4.0, 1.0)  # Normalize: 5:1 → 1.0
     # Factor 3: Distance from canvas center (normalized)
     cx = x + w / 2
+    cy = y + h / 2
     dx = abs(cx - canvas_width / 2) / max(canvas_width / 2, 1)
     dy = abs(cy - canvas_height / 2) / max(canvas_height / 2, 1)
     center_offset = math.sqrt(dx * dx + dy * dy) / math.sqrt(2)
@@ -508,7 +503,6 @@ def initialize_layer_state(layer: object) -> LayerAnimState:
 # ============================================================
 # SECTION: capabilities_layer_state_iterator
 # ============================================================
-from collections.abc import Iterator
 def iterate_layer_states(
     layer: LayerEntity,
     timeline_info: dict[str, object],
@@ -568,7 +562,6 @@ def iterate_layer_states(
 # ============================================================
 # SECTION: capabilities_animator_entity_driver
 # ============================================================
-from typing import Optional
 def animator_to_summary(animator: AnimatorEntity) -> dict:
     """Konversi AnimatorEntity ke summary dict."""
     return {
@@ -597,9 +590,6 @@ __all__ = ["animator_to_summary", "get_layer_state", "count_active_layers"]
 # ============================================================
 # SECTION: capabilities_animator_factory
 # ============================================================
-from typing import TYPE_CHECKING
-if TYPE_CHECKING:
-    ...
 def create_animator(
     width: int = 1080,
     height: int = 1920,

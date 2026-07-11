@@ -1,27 +1,19 @@
 """
 Module: capabilities_camera_processor.py
 """
-
+import math
 from typing import List
+from modules.shared.src.common.taxonomy_common_vo import Vector2
+from modules.shared.src.animator.taxonomy_animator_camera_entity import (
+    CameraEntity,
+)
 
 from .contract_animator_protocol import (
-    AnimatorEntityBase,
-    BaseAlignment,
-    BaseAnimationCurve,
-    BaseAnimationPlan,
-    BaseDuration,
-    BaseKeyframe,
-    BaseMotionPath,
-    BaseTemporalState,
-    BaseTimeline,
-    BaseVector2,
-    BaseVirtualActor,
     CameraEntity,
     CameraEntityBase,
     CameraKeyframe,
     CameraSequence,
     EmotionalState,
-    Keyframe,
     LayerEntity,
     MotionBlurSystem,
     SemanticZoomIntent,
@@ -35,14 +27,12 @@ from .contract_animator_protocol import (
     to_dto,
 )
 
-import math
+CameraPosition = Vector2
 
 # ============================================================
 # SECTION: capabilities_camera_director
 # ============================================================
 
-import math
-from typing import List
 
 def direct_camera_for_layers(
     layers: List[LayerEntity],
@@ -167,6 +157,7 @@ def build_camera_entity(
     )
     base = CameraEntityBase(zoom=kf.zoom)
     world_id = WorldId("cam_world")
+    world = WorldEntity(id=world_id, width=canvas_width, height=canvas_height)
     return CameraEntity(
         x=kf.center_x,
         y=kf.center_y,

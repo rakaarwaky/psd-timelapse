@@ -1,15 +1,14 @@
 """
 Module: agent_animator_orchestrator.py
 """
-from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D
-from modules.shared.src.scripting.taxonomy_scripting_shared_vo import Timeline
+from modules.shared.src.common.taxonomy_common_vo import Vector2
+from types import MethodType, SimpleNamespace
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
 from typing import TYPE_CHECKING, Dict, List, Optional
 from .contract_animator_protocol import (
     ActionHint,
     Alignment,
     AnimationConcern,
-    AnimatorEntity,
     BaseAlignment,
     BaseAnimationPlan,
     BaseDuration,
@@ -47,10 +46,8 @@ from .contract_animator_protocol import (
     NavigationConcern,
     Opacity,
     PathPoint,
-    PixelDimension,
     PlaybackConcern,
     Point2D,
-    RenderConfig,
     RenderState,
     RendererPort,
     STATUS_ERROR,
@@ -61,7 +58,6 @@ from .contract_animator_protocol import (
     TemporalState,
     TimeLimitPolicy,
     TimePort,
-    Timeline,
     Timestamp,
     Vector2,
     Vector2D,
@@ -247,7 +243,6 @@ def create_base_vector(x: float, y: float) -> BaseVector2:
 # ============================================================
 # SECTION: agent_motion_pipeline
 # ============================================================
-from types import MethodType, SimpleNamespace
 def _MotionPipelineRunner____init__(
     self,
     config: MotionPipelineConfig,
@@ -308,9 +303,7 @@ def _MotionPipelineRunner__compute_motion_frames(
     self._engine_state = (
         EngineState.RUNNING if hasattr(EngineState, "RUNNING") else EngineState
     )
-    fps = self._config.fps
-    width = self._config.viewport_width
-    height = self._config.viewport_height
+
     frames: List[MotionFrame] = []
     frame_counter = 0
     for i, layer in enumerate(layers):

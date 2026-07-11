@@ -2,35 +2,14 @@
 Module: capabilities_animation_path_builder.py
 """
 from modules.shared.src.common.taxonomy_common_vo import Vector2
-from typing import List
-from .contract_animator_protocol import (
-    AnchorPoint,
+from modules.shared.src.animator.taxonomy_animator_camera_entity import (
     Angle,
-    AnimationCurve,
-    AnimationPath,
-    BaseFlowType,
-    BaseFrameRate,
-    CONSTANT_0_5,
-    Duration,
-    EasingFunction,
-    Keyframe,
-    MotionPath,
-    PathDirection,
-    Point2D,
-    PolicyCinematicMotionBlur,
-    Scale2D,
-    SequencingStrategy,
-    Speed,
-    TemporalState,
-    Transform2D,
-    Vector2,
-    apply_micro_jitter,
-    describe_jitter,
 )
+from typing import List
+from .contract_animator_protocol import AnchorPoint, Angle, AnimationCurve, AnimationPath, CONSTANT_0_5, Duration, EasingFunction, Keyframe, MotionPath, PathDirection, Point2D, PolicyCinematicMotionBlur, Scale2D, Speed, TemporalState, Transform2D, apply_micro_jitter
 # ============================================================
 # SECTION: capabilities_animation_curve_builder
 # ============================================================
-from typing import List
 def build_animation_curves(
     motion_paths: List[MotionPath],
     easing: EasingFunction = EasingFunction.EASE_IN_OUT,
@@ -55,9 +34,7 @@ def build_animation_curves(
         keyframes = _extract_keyframes(path)
         if not keyframes:
             continue
-        # Calculate temporal state for this curve
-        keyframes=keyframes,
-        fps=target_fps,
+
         # Build the curve
         curve = AnimationCurve(
             easing_function=easing,

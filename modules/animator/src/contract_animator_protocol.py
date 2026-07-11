@@ -17,52 +17,17 @@ from modules.shared.src.animator.taxonomy_animator_camera_entity import CameraEn
 from modules.shared.src.animator.taxonomy_animator_camera_vo import PixelDimension, Vector2D
 from modules.shared.src.animator.taxonomy_animator_entity import RevealMaskEntity
 from modules.shared.src.common.taxonomy_base_event import TimelineId
-from modules.shared.src.common.contract_adapter_port import (
-    CompositorPort,
-    GpuRendererPort as RendererPort,
-    TimePort,
-    VideoPort,
-)
-from modules.shared.src.common.taxonomy_base_vo import (
-    CameraKeyframe,
-    DragState,
-    SemanticZoomIntent,
-    ToolType,
-)
-from modules.shared.src.common.taxonomy_common_vo import (
-    Angle,
-    AnimationPath,
-    BlendMode,
-    ColorTuple,
-    Duration,
-    EasingCurve,
-    EasingType,
-    EngineState,
-    FrameRate,
-    Keyframe,
-    Opacity,
-    Rect2D,
-    RevealStyle,
-    Size,
-    Timestamp,
-    Transform2D,
-    Vector2,
-)
+from modules.shared.src.common.contract_adapter_port import CompositorPort, GpuRendererPort as RendererPort, TimePort, VideoPort
+from modules.shared.src.common.taxonomy_base_vo import CameraKeyframe, DragState, SemanticZoomIntent, ToolType
+from modules.shared.src.common.taxonomy_common_vo import Angle, AnimationPath, BlendMode, ColorTuple, Duration, EasingCurve, EasingType, FrameRate, Keyframe, Opacity, Rect2D, RevealStyle, Size, Timestamp, Transform2D, Vector2
+from modules.shared.src.common.taxonomy_common_vo import EngineState as EngineState
 from modules.shared.src.compositor.taxonomy_compositor_ui_entity import CursorEntity
 from modules.shared.src.compositor.taxonomy_compositor_ui_vo import CursorStyle
-from modules.shared.src.rendering.contract_deterministic_bound_protocol import (
-    DeterministicBoundGuard,
-)
+from modules.shared.src.rendering.contract_deterministic_bound_protocol import DeterministicBoundGuard
 from modules.shared.src.scripting.taxonomy_scripting_config_vo import RenderConfig
 from modules.shared.src.scripting.taxonomy_scripting_document_vo import Color, Point2D
-from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
-    ActionHint,
-    PathDirection,
-)
-from modules.shared.src.scripting.taxonomy_scripting_shared_vo import (
-    Timeline,
-    TimelineAction,
-)
+from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import ActionHint, PathDirection
+from modules.shared.src.scripting.taxonomy_scripting_shared_vo import Timeline, TimelineAction
 from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
 
 # =========================================================================
@@ -156,8 +121,6 @@ class VisibilityState(StrEnum):
     HIDDEN = "hidden"
 
 
-# Symmetric alias expected by the feature layer.
-Action = ActionType
 
 
 # --- Concern / marker base classes (instantiable) ---------------------------
@@ -799,6 +762,7 @@ __all__ = [
     "ColorTuple",
     "DeterministicBoundGuard",
     "Duration",
+    "EngineState",
     "EasingCurve",
     "EasingType",
     "FrameRate",

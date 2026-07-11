@@ -14,6 +14,7 @@ Solusi:
 import base64
 import hashlib
 import json
+import secrets
 import time
 from typing import Dict, Optional, Union
 
@@ -77,8 +78,6 @@ class AuthManager:
         provided_hash = crypto.hash_password(api_key)[:64]
 
         # secrets.compare_digest for constant-time comparison
-        import secrets
-
         return secrets.compare_digest(stored_hash, provided_hash)
 
     def create_jwt(self, payload: Dict, expires_in: Optional[int] = None) -> str:
@@ -201,7 +200,6 @@ class AuthManager:
         Returns:
             str: Generated API key
         """
-        import secrets
         from .crypto import crypto
 
         # Generate a secure random key

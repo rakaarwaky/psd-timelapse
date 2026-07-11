@@ -2,9 +2,14 @@
 
 from abc import ABC, abstractmethod
 
-from ..common.taxonomy_common_vo import AnimationPath
-from .taxonomy_animator_entity import AnimatorEntityBase
+from typing import TYPE_CHECKING
 
+if TYPE_CHECKING:
+    from modules.animator.src.contract_animator_protocol import AnimatorEntityBase
+else:
+    AnimatorEntityBase = object
+
+from ..common.taxonomy_common_vo import AnimationPath
 
 class AnimatorReaderPort(ABC):
     """Outbound port for querying an animator entity's playback state."""

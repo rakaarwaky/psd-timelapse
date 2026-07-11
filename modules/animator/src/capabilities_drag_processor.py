@@ -1,8 +1,9 @@
 """
 Module: capabilities_drag_processor.py
 """
-from typing import Final, List, Set, Tuple
 from modules.shared.src.common.taxonomy_common_vo import Vector2
+import math
+from typing import List, Tuple
 from .contract_animator_protocol import (
     AnimationPath,
     BrushType,
@@ -12,15 +13,11 @@ from .contract_animator_protocol import (
     DragState,
     LayerAnimState,
     LayerEntity,
-    Opacity,
-    Pressure,
     Random,
     RevealStyle,
-    SmartAction,
     Vector2,
-    Viewport,
 )
-from .contract_animator_protocol import Random
+from .capabilities_animation_path_builder import generate_quadratic_motion
 # ============================================================
 # SECTION: capabilities_drag_animator
 # ============================================================
@@ -239,7 +236,6 @@ def generate_cursor_path(
     Returns:
         CursorPath with interpolated waypoints.
     """
-    from .capabilities_animation_path_builder import generate_quadratic_motion
     rng = Random(seed)
     # Calculate distance for control point offset
     dx = end[0] - start[0]

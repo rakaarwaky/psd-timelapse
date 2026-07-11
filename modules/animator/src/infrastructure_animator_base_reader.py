@@ -2,10 +2,8 @@
 Module: infrastructure_animator_base_reader.py
 """
 from modules.shared.src.common.taxonomy_common_vo import Vector2
-
-from .contract_animator_protocol import (
-    AnimatorEntityBase,
-)
+from modules.shared.src.animator.contract_animator_reader_port import AnimatorReaderPort
+from .contract_animator_protocol import AnimatorEntityBase
 
 """
 Module: read_animator_base.py
@@ -49,7 +47,7 @@ __all__ = [
 ]
 
 
-class AnimatorBaseReader:
+class AnimatorBaseReader(AnimatorReaderPort):
     """Read-only accessor over an animator entity's playback state.
 
     Wraps the module-level reader helpers so callers can use a stable

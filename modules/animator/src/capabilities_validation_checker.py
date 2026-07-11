@@ -1,9 +1,11 @@
 """
 Module: capabilities_validation_checker.py
 """
-from typing import TYPE_CHECKING, List, Optional, Protocol, Tuple, Type
+from modules.shared.src.common.taxonomy_common_vo import Rect2D
+from typing import TYPE_CHECKING
 from .contract_animator_protocol import (
     ANIMATOR_MODULE_NAME,
+    Action,
     Animator,
     AnimatorConfig,
     AnimatorProtocol,

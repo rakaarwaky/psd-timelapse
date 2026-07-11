@@ -27,7 +27,6 @@ from ..system_protocol import (
     MemoryLimit,
     MetricType,
     # Ports
-    NormalizedFloat,
     NullLogger,
     # Config
     OutputConfig,
@@ -173,7 +172,6 @@ def track_progress(
         PipelineProgress with current state.
     """
     percent = (current / max(total, 1)) * 100.0
-    normalized = NormalizedFloat(value=percent / 100.0)
 
     progress = PipelineProgress(
         step_name=step.name,

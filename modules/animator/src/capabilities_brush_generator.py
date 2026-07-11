@@ -2,7 +2,6 @@
 Module: capabilities_brush_generator.py
 """
 from modules.shared.src.animator.taxonomy_animator_entity import RevealMaskEntity
-from typing import Set
 from .contract_animator_protocol import (
     AnimationPath,
     BrushCursorEntity,
@@ -15,19 +14,14 @@ from .contract_animator_protocol import (
     EasingType,
     LayerAnimState,
     LayerEntity,
-    MotionPath,
     Pressure,
     Random,
     Rect,
     Rect2D,
-    RevealMaskEntity,
     RevealStyle,
     SerializeConcern,
-    Size,
-    SmartAction,
     Vector2,
 )
-from .contract_animator_protocol import Random
 # ============================================================
 # SECTION: capabilities_brush_animator
 # ============================================================
@@ -251,7 +245,7 @@ def create_brush_tool_for_layer(layer_bounds: Rect, hardness: float = 0.3) -> Br
 # ============================================================
 # SECTION: capabilities_reveal_mask_generator
 # ============================================================
-def generate_reveal_mask(  # noqa: PLR0913
+def generate_reveal_mask(
     layer_size: tuple[int, int],
     path: AnimationPath,
     progress: float,
@@ -319,7 +313,7 @@ def generate_reveal_mask(  # noqa: PLR0913
 # ============================================================
 # SECTION: capabilities_reveal_mask_generator_v2
 # ============================================================
-def generate_reveal_mask_v2(  # noqa: PLR0913
+def generate_reveal_mask_v2(
     layer_size: tuple[int, int],
     path: AnimationPath,
     progress: float,
