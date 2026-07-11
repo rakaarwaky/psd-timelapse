@@ -25,12 +25,14 @@ from ..system_protocol import (
     EventLevel,
     KeyframeType,
     PathType,
-    PsdLayerDTO,
     PsdLayerInfo,
     RenderEvent,
     RevelationType,
     ScriptingAgent,
     TimelineCapability,
+)
+from modules.shared.src.scripting.taxonomy_scripting_layer_vo import (
+    PsdLayerDataVO as PsdLayerDTO,
 )
 
 

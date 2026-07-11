@@ -23,6 +23,7 @@ from modules.shared.src.scripting.contract_psd_reader_port import (
     PsdInputPort,
     PsdReaderPort as _port_reader,
 )
+from modules.shared.src.scripting.taxonomy_scripting_layer_vo import PsdLayerDataVO
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import PsdFilePathVO
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
 from modules.shared.src.common.taxonomy_common_vo import Bounds, BlendMode, LayerId
@@ -58,44 +59,6 @@ BLEND_MODE_MAP = {
     "colr": BlendMode.COLOR,
     "lum ": BlendMode.LUMINOSITY,
 }
-
-
-class PsdLayerDTO:
-    """Data Transfer Object for PSD layer information."""
-
-    def __init__(
-        self,
-        name: str,
-        layer_id: str,
-        is_visible: bool,
-        left: int,
-        top: int,
-        width: int,
-        height: int,
-        opacity: int,
-        blend_mode_key: str,
-        parent_id: Optional[str] = None,
-        is_group: bool = False,
-        child_layers: Optional[List[str]] = None,
-        metadata: Optional[Dict[str, object]] = None,
-        effects: Optional[List[str]] = None,
-        raw_reference: object = None,
-    ):
-        self.name = name
-        self.layer_id = layer_id
-        self.is_visible = is_visible
-        self.left = left
-        self.top = top
-        self.width = width
-        self.height = height
-        self.opacity = opacity
-        self.blend_mode_key = blend_mode_key
-        self.parent_id = parent_id
-        self.is_group = is_group
-        self.child_layers = child_layers or []
-        self.metadata = metadata or {}
-        self.effects = effects or []
-        self.raw_reference = raw_reference
 
 
 class AdapterPsdTools(_port_reader, PsdInputPort):
@@ -172,7 +135,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
 
         return world
 
-    def _map_dto_to_entity(self, dto: PsdLayerDTO) -> object:
+    def _map_dto_to_entity(self, dto: PsdLayerDataVO) -> object:
         from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
             Opacity,
             Transform,
@@ -214,7 +177,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
         )
         return entity
 
-    def load_psd(self, file_path: str) -> List[PsdLayerDTO]:
+    def load_psd(self, file_path: str) -> List[PsdLayerDataVO]:
         from psd_tools import PSDImage
 
         file_path = str(file_path)
@@ -223,14 +186,14 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
 
         psd = PSDImage.open(file_path)
         self._psd_cache[file_path] = psd
-        dtos: List[PsdLayerDTO] = []
+        dtos: List[PsdLayerDataVO] = []
         self._process_layers(psd, dtos, parent_id=None, depth=0)
         return dtos
 
     def _process_layers(
         self,
         parent_node: object,
-        dtos: List[PsdLayerDTO],
+        dtos: List[PsdLayerDataVO],
         parent_id: Optional[str] = None,
         depth: int = 0,
     ) -> None:
@@ -258,7 +221,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
             if is_text:
                 metadata["text_info"] = self._extract_text_info(layer)
 
-            dto = PsdLayerDTO(
+            dto = PsdLayerDataVO(
                 name=layer.name or f"Layer_{layer_id}",
                 layer_id=layer_id,
                 is_visible=layer.visible,

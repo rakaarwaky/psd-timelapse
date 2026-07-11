@@ -2,12 +2,12 @@
 name: "fix_aes404_infrastructure_port"
 description: "Create and implement port contracts (ABC) for infrastructure_*.py classes. Covers AES404 (infrastructure missing/incomplete port implementation) and AES202 (missing mandatory port import). Infrastructure must subclass the port ABC and contain ZERO business logic — only I/O adaptation."
 ---
-
 # Infrastructure Port Implementation (AES404)
 
 Infrastructure classes (`modules/*/src/infrastructure_*.py`) adapt external I/O (filesystem, network, cloud, GPU, ffmpeg, etc.) to the engine's abstract ports. They MUST inherit from a shared `_port` ABC and contain NO business logic.
 
 Violations this skill fixes:
+
 - **AES404** — infrastructure class does not inherit a port ABC, or inherits but leaves abstract methods unimplemented.
 - **AES202** — infrastructure class is missing the mandatory import of the port contract.
 
@@ -25,9 +25,11 @@ Violations this skill fixes:
 ## Scenario B — Port does NOT exist yet
 
 ### Step1 — Identify the I/O responsibility
+
 Read the `infrastructure_*.py` file. Pick the 2–4 public methods that represent its core I/O contract — the operations callers depend on (e.g. `load_psd`, `upload`, `download`).
 
 ### Step2 — Create the port in shared
+
 Path: `modules/shared/src/<domain>/contract_<concept>_port.py`
 (AES102: suffix `_port`. AES101: lowercase underscore, min 2 words.)
 
@@ -46,6 +48,7 @@ class PsdInputPort(ABC):
 ```
 
 **Port file rules:**
+
 - Import ONLY from `taxonomy` and other `contract` files — never `capabilities` or `infrastructure`.
 - Abstract methods must mirror the concrete signatures exactly (same param types, same return types).
 - Use VO/constant types in signatures — no primitives (AES402).

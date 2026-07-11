@@ -1,0 +1,78 @@
+"""
+PSD layer data structure — shared Value Object used by infrastructure adapters.
+
+This type represents the data shape of a single PSD layer (hierarchy, geometry,
+visual properties). It is NOT infrastructure code — it is pure domain data that
+infrastructure adapters consume and produce.
+"""
+
+from typing import Dict, List, Optional
+
+from modules.shared.src.scripting.taxonomy_scripting_psd_vo import LayerNameVO
+
+
+# ─── Value Objects ────────────────────────────────────────────────────────────
+
+
+class PsdLayerDataVO:
+    """Immutable data container for a single PSD layer."""
+
+    __slots__ = (
+        "name",
+        "layer_id",
+        "is_visible",
+        "left",
+        "top",
+        "width",
+        "height",
+        "opacity",
+        "blend_mode_key",
+        "parent_id",
+        "is_group",
+        "child_layers",
+        "metadata",
+        "effects",
+    )
+
+    def __init__(
+        self,
+        name: str,
+        layer_id: str,
+        is_visible: bool,
+        left: int,
+        top: int,
+        width: int,
+        height: int,
+        opacity: int,
+        blend_mode_key: str,
+        parent_id: Optional[str] = None,
+        is_group: bool = False,
+        child_layers: Optional[List[str]] = None,
+        metadata: Optional[Dict[str, object]] = None,
+        effects: Optional[List[str]] = None,
+    ):
+        self.name = name
+        self.layer_id = layer_id
+        self.is_visible = is_visible
+        self.left = left
+        self.top = top
+        self.width = width
+        self.height = height
+        self.opacity = opacity
+        self.blend_mode_key = blend_mode_key
+        self.parent_id = parent_id
+        self.is_group = is_group
+        self.child_layers = list(child_layers) if child_layers else []
+        self.metadata = dict(metadata) if metadata else {}
+        self.effects = list(effects) if effects else []
+
+    def __repr__(self) -> str:
+        return (
+            f"PsdLayerDataVO({self.name}, id={self.layer_id}, "
+            f"visible={self.is_visible}, {self.width}x{self.height})"
+        )
+
+
+# ─── Public API ───────────────────────────────────────────────────────────────
+
+__all__ = ["PsdLayerDataVO"]

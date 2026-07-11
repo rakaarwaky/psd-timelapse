@@ -553,12 +553,14 @@ from src.core._01_taxonomy._06_contexts.Context_Execution import (
 from src.core._01_taxonomy._07_dtos import (
     JobStatus,
     MetricType,
-    PsdLayerDTO,
     RenderProgressDTO,
     RenderRequestDTO,
     SystemMetrics,
     TelemetryBatchDTO,
     TelemetryMetric,
+)
+from modules.shared.src.scripting.taxonomy_scripting_layer_vo import (
+    PsdLayerDataVO as PsdLayerDTO,
 )
 from src.core._01_taxonomy._08_policies.Policy_CleanupRetention import (
     CleanupPolicy,

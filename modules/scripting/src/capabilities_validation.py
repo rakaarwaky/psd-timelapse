@@ -8,11 +8,12 @@ Responsibilities:
 - Module-level validation checks
 """
 
+MODULE_NAME = "scripting_validation"
+
 from typing import Dict, List
 
 from modules.shared.src.scripting.contract_psd_validator_protocol import PsdValidatorProtocol
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
-    SCRIPTING_MODULE_NAME,
     STATUS_OK,
 )
 from modules.shared.src.common.taxonomy_common_vo import (
@@ -106,12 +107,12 @@ class ScriptingValidation(PsdValidatorProtocol):
 
         if errors:
             return ModuleValidationReport.failed(
-                module_name=SCRIPTING_MODULE_NAME,
+                module_name=MODULE_NAME,
                 errors=errors,
                 checks=checks,
             )
 
         return ModuleValidationReport.passed(
-            module_name=SCRIPTING_MODULE_NAME,
+            module_name=MODULE_NAME,
             checks=checks,
         )
