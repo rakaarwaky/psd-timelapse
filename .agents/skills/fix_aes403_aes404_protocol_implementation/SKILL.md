@@ -1,5 +1,5 @@
 ---
-name: "refactoring_protocol_implementation"
+name: "fix_aes403_aes404_protocol_implementation"
 description: "Implement nominal interface contracts in concrete capability, infrastructure, or agent classes by inheriting from shared ABCs/Protocols."
 ---
 

@@ -14,6 +14,10 @@ from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
 )
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
 from modules.shared.src.scripting.taxonomy_scripting_shared_vo import Timeline
+from modules.shared.src.scripting.taxonomy_scripting_constant import (
+    DEFAULT_FPS,
+    DEFAULT_PROJECT_KEY,
+)
 
 
 class ScriptingAgent(ScriptingAggregate):
@@ -53,7 +57,7 @@ class ScriptingAgent(ScriptingAggregate):
             except Exception:
                 layers = []
         if self._plan_narrative_fn is not None:
-            self._plan_narrative_fn(layers, fps=24, project_key="PSDTL")
+            self._plan_narrative_fn(layers, fps=int(DEFAULT_FPS), project_key=DEFAULT_PROJECT_KEY)
         if self._create_timeline_fn is not None:
             self._create_timeline_fn(layers)
         return [layer for layer in layers if isinstance(layer, VisualLayer)]
@@ -76,11 +80,11 @@ class ScriptingAgent(ScriptingAggregate):
         return results
 
     def plan_narrative(
-        self, _layers: List[VisualLayer], _project_key: ProjectKeyVO = ProjectKeyVO(value="PSDTL")
+        self, _layers: List[VisualLayer], _project_key: ProjectKeyVO = ProjectKeyVO(value=DEFAULT_PROJECT_KEY)
     ) -> object:
         if self._plan_narrative_fn is not None:
             return self._plan_narrative_fn(
-                list(_layers), fps=24, project_key=_project_key.value
+                list(_layers), fps=int(DEFAULT_FPS), project_key=_project_key.value
             )
         return None
 

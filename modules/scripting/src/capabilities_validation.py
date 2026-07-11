@@ -10,6 +10,7 @@ Responsibilities:
 
 from typing import Dict, List
 
+from modules.shared.src.scripting.contract_psd_validator_protocol import PsdValidatorProtocol
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     SCRIPTING_MODULE_NAME,
     STATUS_OK,
@@ -40,7 +41,7 @@ _COMPLIANCE_BY_VALUE: Dict[str, PsdComplianceLevel] = {
 _DEFAULT_COMPLIANCE: PsdComplianceLevel = next(iter(PsdComplianceLevel))
 
 
-class ScriptingValidation:
+class ScriptingValidation(PsdValidatorProtocol):
     @staticmethod
     def resolve_compliance_level(raw: str) -> PsdComplianceLevel:
         normalized = raw.strip().upper().replace("-", "_").replace(" ", "_")

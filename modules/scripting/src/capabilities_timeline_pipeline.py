@@ -11,7 +11,7 @@ Responsibilities:
 from datetime import datetime
 from typing import Dict, List, Optional
 
-from modules.scripting.src.capabilities_layer_pipeline import LayerPipeline
+from modules.shared.src.scripting.contract_layer_pipeline_protocol import LayerPipelineProtocol
 from modules.shared.src.common.taxonomy_common_vo import (
     QualityPreset,
     Duration,
@@ -40,102 +40,26 @@ from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import (
 )
 from modules.shared.src.scripting.contract_timeline_builder_protocol import TimelineBuilderProtocol
 from modules.shared.src.scripting.taxonomy_scripting_analysis_vo import (
-    ClassificationResult,
     ClassifiedLayer,
 )
 from modules.shared.src.scripting.taxonomy_scripting_shared_vo import Timeline
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     INTRO_DURATION,
     HOLD_DURATION,
-    BRUSH_DURATION,
-    DRAG_DURATION,
-    FADE_DURATION,
-    BACKGROUND_COVERAGE_THRESHOLD,
-    HORIZONTAL_ASPECT_RATIO_THRESHOLD,
-    VERTICAL_ASPECT_RATIO_THRESHOLD,
 )
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import RevealStyleVO
 from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
-    Orientation,
-    PathDirection,
     ActionHint,
 )
-from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
 
 ActionType = RevealStyleVO
 
 
-class TimelinePipeline(TimelineBuilderProtocol):
-    # --- Inlined helpers from capabilities_layer_pipeline ---
-
-    @staticmethod
-    def classify_layer(layer: VisualLayer) -> ClassificationResult:
-        canvas_area = 1920 * 1080
-        layer_area = layer.bounds.width * layer.bounds.height
-        layer_coverage = layer_area / canvas_area if canvas_area > 0 else 0
-
-        if layer.z_layer.value == 0 and layer_coverage > BACKGROUND_COVERAGE_THRESHOLD:
-            return ClassificationResult(
-                category="BACKGROUND",
-                reveal_style=ActionType.NONE,
-                reason="Background layer (z=0, >80% coverage)",
-            )
-
-        if layer.bounds.width > 0 and layer.bounds.height > 0:
-            aspect_ratio = layer.bounds.width / layer.bounds.height
-
-            if aspect_ratio > HORIZONTAL_ASPECT_RATIO_THRESHOLD:
-                return ClassificationResult(
-                    category=layer.name.display_name,
-                    reveal_style=ActionType.BRUSH,
-                    reason=f"Horizontal texture (aspect {aspect_ratio:.1f}:1)",
-                )
-            if aspect_ratio < VERTICAL_ASPECT_RATIO_THRESHOLD:
-                return ClassificationResult(
-                    category=layer.name.display_name,
-                    reveal_style=ActionType.BRUSH,
-                    reason=f"Vertical texture (aspect 1:{1 / aspect_ratio:.1f})",
-                )
-
-        return ClassificationResult(
-            category=layer.name.display_name,
-            reveal_style=ActionType.DRAG,
-            reason="Standard element",
-            direction="top",
-        )
-
-    @staticmethod
-    def get_duration_for_action(action_type: ActionType) -> float:
-        if action_type == ActionType.DRAG:
-            return DRAG_DURATION
-        elif action_type == ActionType.BRUSH:
-            return BRUSH_DURATION
-        return FADE_DURATION
-
-    @staticmethod
-    def get_alternating_action_type(index: int) -> RevealStyleVO:
-        if index % 2 == 0:
-            return ActionType.BRUSH
-        return ActionType.DRAG
-
-    @staticmethod
-    def get_path_direction(
-        orientation: Orientation, action_type: ActionType
-    ) -> PathDirection:
-        is_horizontal = orientation in (Orientation.HORIZONTAL, Orientation.SQUARE)
-
-        if action_type == ActionType.DRAG:
-            return PathDirection.VERTICAL if is_horizontal else PathDirection.HORIZONTAL
-        else:
-            return PathDirection.HORIZONTAL if is_horizontal else PathDirection.VERTICAL
-
-    @staticmethod
-    def calculate_start_time(
-        strategy: SequencingStrategy, current_time: float, intro_duration: float
-    ) -> float:
-        if strategy == SequencingStrategy.PARALLEL:
-            return intro_duration
-        return current_time
+class TimelinePipeline(TimelineBuilderProtocol, LayerPipelineProtocol):
+    # Helper methods are inherited from LayerPipelineProtocol.
+    # Concrete implementations live in LayerPipeline (capabilities_layer_pipeline.py).
+    # TimelinePipeline must NOT import LayerPipeline directly — inject via classify_fn
+    # or analyze_fn parameters (already supported by plan_timeline / plan_smart_timeline).
 
     # --- Timeline generator ---
 
@@ -259,7 +183,7 @@ class TimelinePipeline(TimelineBuilderProtocol):
     ) -> TimelineEntity:
         timeline = TimelineEntity(world_id=WorldId("mock_world"))
 
-        sorted_layers = LayerPipeline.sort_layers_by_z_index(layers)
+        sorted_layers = sorted(layers, key=lambda layer: layer.z_index.value)
         animatable_layers = [
             layer for layer in sorted_layers if not getattr(layer, "is_group", False)
         ]

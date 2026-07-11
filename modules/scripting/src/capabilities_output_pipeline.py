@@ -12,6 +12,7 @@ import os
 from datetime import timedelta
 from typing import Dict, List, Optional
 
+from modules.shared.src.scripting.contract_manifest_generator_protocol import ManifestGeneratorProtocol
 from modules.shared.src.common.taxonomy_common_vo import (
     Keyframe,
 )
@@ -41,7 +42,7 @@ from modules.shared.src.scripting.taxonomy_scripting_constant import (
 )
 
 
-class OutputPipeline:
+class OutputPipeline(ManifestGeneratorProtocol):
     # --- Manifest ---
 
     @staticmethod

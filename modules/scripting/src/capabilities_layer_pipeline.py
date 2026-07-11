@@ -49,12 +49,13 @@ from modules.shared.src.scripting.taxonomy_scripting_document_entity import (
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
 from modules.shared.src.scripting.contract_layer_classifier_protocol import LayerClassifierProtocol
 from modules.shared.src.scripting.contract_layer_analyzer_protocol import LayerAnalyzerProtocol
+from modules.shared.src.scripting.contract_layer_pipeline_protocol import LayerPipelineProtocol
 from modules.shared.src.common.taxonomy_common_vo import LayerCollectionVO
 
 ActionType = RevealStyle
 
 
-class LayerPipeline(LayerClassifierProtocol, LayerAnalyzerProtocol):
+class LayerPipeline(LayerClassifierProtocol, LayerAnalyzerProtocol, LayerPipelineProtocol):
     # --- Classifier ---
 
     @staticmethod
