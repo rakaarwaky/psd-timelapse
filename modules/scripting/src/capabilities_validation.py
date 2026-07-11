@@ -8,8 +8,6 @@ Responsibilities:
 - Module-level validation checks
 """
 
-MODULE_NAME = "scripting_validation"
-
 from typing import Dict, List
 
 from modules.shared.src.scripting.contract_psd_validator_protocol import PsdValidatorProtocol
@@ -32,6 +30,8 @@ from modules.shared.src.scripting.taxonomy_scripting_validation_vo import (
     ValidationRule,
     ValidationRuleValue,
 )
+
+MODULE_NAME = "scripting_validation"
 
 _COMPLIANCE_BY_NAME: Dict[str, PsdComplianceLevel] = {
     level.name.upper(): level for level in PsdComplianceLevel
