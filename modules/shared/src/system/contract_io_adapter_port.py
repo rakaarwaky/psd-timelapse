@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 
-from ..common.taxonomy_common_vo import FilePath, ByteSize
+from ..common.taxonomy_common_vo import ByteSize, FilePath, ToggleVO
 # PURPOSE: Adapter protocol for IO operations (read/write/exists)
 
 

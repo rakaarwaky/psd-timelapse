@@ -4,7 +4,8 @@
 from abc import ABC, abstractmethod
 from pathlib import Path
 
-from ..common.taxonomy_common_vo import ResultBox, ScalarVO, FilePath, ResourceType
+from ..common.taxonomy_common_vo import ResultBox, ScalarVO, SystemHealthVO
+from ..common.taxonomy_base_event import ResourceType
 
 
 class SystemGovernor(ABC):

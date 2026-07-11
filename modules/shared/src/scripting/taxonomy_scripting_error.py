@@ -2,7 +2,6 @@
 Shared scripting domain errors.
 """
 
-from dataclasses import dataclass
 from typing import Dict
 
 from modules.shared.src.common.taxonomy_base_event import ErrorMessage

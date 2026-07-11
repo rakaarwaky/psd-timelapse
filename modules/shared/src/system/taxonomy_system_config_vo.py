@@ -7,7 +7,27 @@ from typing import Dict, List, Optional
 
 from .taxonomy_system_constant import (
     JOB_PRIORITY_LOW,
+    JOB_PRIORITY_NORMAL,
+    JOB_PRIORITY_HIGH,
+    JOB_PRIORITY_CRITICAL,
 )
+
+
+# ── Job Priority ──
+
+
+class JobPriority(Enum):
+    """Numeric priority for queued jobs.
+
+    Mirrors the ``JOB_PRIORITY_*`` constants in
+    ``taxonomy_system_constant.py`` so callers can use either the
+    integer constants or the enum.
+    """
+
+    LOW = JOB_PRIORITY_LOW
+    NORMAL = JOB_PRIORITY_NORMAL
+    HIGH = JOB_PRIORITY_HIGH
+    CRITICAL = JOB_PRIORITY_CRITICAL
 
 
 # ── System Config ──

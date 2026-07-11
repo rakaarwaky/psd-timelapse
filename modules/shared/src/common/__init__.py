@@ -10,24 +10,10 @@ Scope:
     belong in their respective shared/src/<feature>/ directories.
 """
 
-# Taxonomy - Base types (explicit imports per AES203)
 from .taxonomy_base_vo import CameraKeyframe, CompositionOrder, ZLayer
-from .taxonomy_common_vo import (
-    BlendMode,
-    ContentType,
-    Duration,
-    EasingType,
-    FrameRate,
-    LayerKind,
-    PixelDimension,
-    RevealStyle,
-    Resolution,
-    Vector2,
-    WorldCoordinate,
-)
+from .taxonomy_common_vo import BlendMode, ContentType, Duration, EasingType, FrameRate, LayerKind, PixelDimension, RevealStyle, Resolution, Vector2, WorldCoordinate
 
 __all__ = [
-    # Base taxonomy
     "BlendMode",
     "ContentType",
     "ZLayer",

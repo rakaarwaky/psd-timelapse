@@ -2,7 +2,8 @@
 
 from abc import ABC, abstractmethod
 
-from ..common.taxonomy_common_vo import ScalarVO, VisualLayer, AnimationConfig, AnimationAction, AnimationPath
+from ..common.taxonomy_common_vo import AnimationAction, AnimationConfig, AnimationPath, Rect2D, ScalarVO
+from ..compositor.taxonomy_compositor_layer_entity import VisualLayer
 
 
 class Animator(ABC):

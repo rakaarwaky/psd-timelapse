@@ -3,6 +3,7 @@
 from abc import ABC, abstractmethod
 
 from ..common.taxonomy_common_vo import ScalarVO
+from ..common.taxonomy_base_event import EventPayload
 
 
 class TelemetryAdapterProtocol(ABC):

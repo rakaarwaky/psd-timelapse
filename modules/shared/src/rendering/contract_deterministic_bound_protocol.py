@@ -1,17 +1,13 @@
-from __future__ import annotations
+# PURPOSE: Protocol for deterministic bound constraints
 
 from abc import ABC, abstractmethod
 
-# PURPOSE: Protocol for deterministic bound constraints
-
-
-
-from ..common.taxonomy_common_vo import RenderLoopConfig
+from ..common.taxonomy_common_vo import RenderLoopConfig, ScalarVO
 
 
 class DeterministicBoundGuard(ABC):
     @abstractmethod
-    def check(self, config: RenderLoopConfig) -> ToggleVO: ...
+    def check(self, config: RenderLoopConfig) -> ScalarVO: ...
 
     @abstractmethod
     def enforce(self, config: RenderLoopConfig) -> None: ...

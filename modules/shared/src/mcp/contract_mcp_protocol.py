@@ -1,10 +1,6 @@
-from __future__ import annotations
-
-from abc import ABC, abstractmethod
-
 # PURPOSE: Shared MCP contracts for tool, resource, and prompt surfaces
 
-
+from abc import ABC
 
 from modules.shared.src.mcp.taxonomy_mcp_vo import (
     MCPPromptContextVO,

@@ -4,7 +4,6 @@ from dataclasses import dataclass
 
 from .taxonomy_rendering_constant import (
     VIDEO_CODEC_H264,
-    VIDEO_CODEC_H265,
     PIXEL_FORMAT_YUV420P,
     QUALITY_PRESET_HIGH,
 )

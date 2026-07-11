@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 
-from ..common.taxonomy_common_vo import ImageBufferVO
+from ..common.taxonomy_common_vo import ImageBufferVO, ScalarVO
 
 
 class DrawCursorUIFn(ABC):

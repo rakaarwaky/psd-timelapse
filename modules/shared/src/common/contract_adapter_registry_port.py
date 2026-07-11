@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from typing import Optional
 
-from .taxonomy_common_vo import FilePath
+from .taxonomy_common_vo import MessageVO
 from .contract_adapter_port import (
     PsdReaderPort,
     VideoPort,
@@ -12,13 +12,13 @@ from .contract_adapter_port import (
     TimePort,
     FileSystemPort,
 )
-from ..rendering.contract_rendering_adapter_ports import (
+from ..rendering.contract_rendering_adapter_port import (
     ImageLibraryPort,
     ArrayMathPort,
     ExrExportPort,
     GpuRendererPort,
 )
-from ..system.contract_system_adapter_ports import SystemMonitorPort
+from ..system.contract_system_adapter_port import SystemMonitorPort
 
 
 @dataclass
@@ -45,12 +45,28 @@ class ExternalAdapters:
     def validate(self) -> None:
         """Ensure all required adapters are present."""
         if not self.image_lib:
-            raise ValueError("ExternalAdapters: Missing image_lib implementation")
+            raise ValueError(MessageVO("ExternalAdapters: Missing image_lib implementation"))
         if not self.array_math:
-            raise ValueError("ExternalAdapters: Missing array_math implementation")
+            raise ValueError(MessageVO("ExternalAdapters: Missing array_math implementation"))
         if not self.psd_reader:
-            raise ValueError("ExternalAdapters: Missing psd_reader implementation")
+            raise ValueError(MessageVO("ExternalAdapters: Missing psd_reader implementation"))
 
         # Optional validation for typically required services
         # if not self.logger:
         #     raise ValueError("ExternalAdapters: Missing logger implementation")
+
+
+__all__ = [
+    "ExternalAdapters",
+    "ArrayMathPort",
+    "ExrExportPort",
+    "FileSystemPort",
+    "GpuRendererPort",
+    "ImageLibraryPort",
+    "LoggerPort",
+    "NotificationPort",
+    "PsdReaderPort",
+    "SystemMonitorPort",
+    "TimePort",
+    "VideoPort",
+]

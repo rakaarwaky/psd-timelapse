@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 
-from ..common.taxonomy_common_vo import VisualLayer, ScalarVO
+from ..common.taxonomy_common_vo import LayerCollectionVO
 
 
 class ScriptingAgent(ABC):

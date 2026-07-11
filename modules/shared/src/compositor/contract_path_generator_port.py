@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 
-from ..common.taxonomy_common_vo import ScalarVO
+from ..common.taxonomy_common_vo import LayerCollectionVO, Rect2D, ScalarVO
 
 
 class PathGeneratorProtocol(ABC):

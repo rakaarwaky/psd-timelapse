@@ -4,6 +4,7 @@ from abc import ABC, abstractmethod
 
 
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
+from ..common.taxonomy_common_vo import LayerCollectionVO
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
     PsdFilePathVO,
     PsdInfoVO,

@@ -3,6 +3,7 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TypeAlias
+from uuid import UUID
 
 # Sibling imports (vertical slice - from taxonomy_scripting_document_vo)
 from .taxonomy_scripting_document_vo import (

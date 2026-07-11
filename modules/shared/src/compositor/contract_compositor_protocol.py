@@ -3,7 +3,7 @@
 
 from abc import ABC, abstractmethod
 
-from ..common.taxonomy_common_vo import ResultBox, BlendMode, ScalarVO, LayerId
+from ..common.taxonomy_common_vo import BlendMode, LayerCollectionVO, LayerId, ResultBox, ScalarVO
 
 
 class Compositor(ABC):

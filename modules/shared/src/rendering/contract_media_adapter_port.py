@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 
-from ..common.taxonomy_common_vo import FilePath
+from ..common.taxonomy_common_vo import FilePath, ScalarVO, ToggleVO
 # PURPOSE: Adapter protocol for media output operations
 
 

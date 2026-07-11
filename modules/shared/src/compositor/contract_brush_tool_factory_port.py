@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 
-from ..common.taxonomy_common_vo import ImageBufferVO
+from ..common.taxonomy_common_vo import ImageBufferVO, Rect2D
 
 
 class BrushToolFactoryProtocol(ABC):

@@ -1,11 +1,8 @@
-from abc import ABC, abstractmethod
-
-from ..common.taxonomy_common_vo import VisualLayer, LayerCollectionVO
 # PURPOSE: Protocol for resolving narrative from classified layers
 
+from abc import ABC, abstractmethod
 
-
-from .taxonomy_scripting_analysis_vo import ClassifiedLayer
+from ..common.taxonomy_common_vo import LayerCollectionVO
 from .taxonomy_scripting_vo import DesignNarrative
 
 
