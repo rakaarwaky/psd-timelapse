@@ -4,8 +4,7 @@ Module: agent_animator_orchestrator.py
 from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D
 from modules.shared.src.scripting.taxonomy_scripting_shared_vo import Timeline
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
-from typing import Dict, List, Optional
-from types import MethodType, SimpleNamespace
+from typing import TYPE_CHECKING, Dict, List, Optional
 from .contract_animator_protocol import (
     ActionHint,
     Alignment,
@@ -77,8 +76,6 @@ from .contract_animator_protocol import (
 # ============================================================
 # SECTION: agent_animator_orchestrator
 # ============================================================
-from types import MethodType, SimpleNamespace
-from typing import TYPE_CHECKING, Dict
 if TYPE_CHECKING:
     ...
 # === _02_motion ===
@@ -212,7 +209,6 @@ def set_cursor_style(style: CursorStyle):
 # ============================================================
 # SECTION: agent_motion_orchestrator
 # ============================================================
-from typing import List
 def calculate_centroid(points: List[Point2D]) -> Point2D:
     """Calculate the centroid of a list of points."""
     _concern = NavigationConcern()
@@ -252,7 +248,6 @@ def create_base_vector(x: float, y: float) -> BaseVector2:
 # SECTION: agent_motion_pipeline
 # ============================================================
 from types import MethodType, SimpleNamespace
-from typing import Dict, List, Optional
 def _MotionPipelineRunner____init__(
     self,
     config: MotionPipelineConfig,

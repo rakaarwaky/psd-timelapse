@@ -1,8 +1,8 @@
 """
 Module: capabilities_timeline_processor.py
 """
-from modules.shared.src.common.taxonomy_common_vo import Duration
 from typing import Dict, Iterator, List, Optional
+from modules.shared.src.common.taxonomy_common_vo import Duration
 from .contract_animator_protocol import (
     ActionCategory,
     AnimationConcern,
@@ -49,7 +49,6 @@ from .contract_animator_protocol import (
     describe_module,
     to_dto,
 )
-import math
 # ============================================================
 # SECTION: capabilities_timeline_calculator
 # ============================================================
@@ -89,7 +88,6 @@ def calculate_timeline(
 # ============================================================
 # SECTION: capabilities_timeline_action_preparer
 # ============================================================
-from typing import Dict, List
 def prepare_timeline_actions(
     layers: List[LayerEntity],
     canvas_width: int,
@@ -259,8 +257,6 @@ def _list_applicable_concerns(
 # ============================================================
 # SECTION: capabilities_timing_calculator
 # ============================================================
-import math
-from typing import List
 def compute_complexity_score(
     layer: LayerEntity,
     canvas_width: int,
@@ -383,8 +379,6 @@ def compute_total_duration(
 # ============================================================
 # SECTION: capabilities_temporal_enforcer
 # ============================================================
-import time
-from typing import List
 def create_temporal_enforcer_state() -> TemporalEnforcerState:
     """Create a new state for temporal causality enforcement"""
     return TemporalEnforcerState(

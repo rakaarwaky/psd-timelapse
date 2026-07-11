@@ -1,9 +1,9 @@
 """
 Module: capabilities_position_resolver.py
 """
-from modules.shared.src.common.taxonomy_common_vo import Vector2
-
 from typing import Tuple
+
+from modules.shared.src.common.taxonomy_common_vo import Vector2
 
 from .contract_animator_protocol import (
     ActionHint,

@@ -1,8 +1,8 @@
 """
 Module: capabilities_validation_checker.py
 """
+from typing import TYPE_CHECKING, List, Optional, Protocol, Tuple, Type
 from modules.shared.src.common.taxonomy_base_vo import DragState
-from typing import List, Optional, Protocol, Tuple, Type
 from .contract_animator_protocol import (
     ANIMATOR_MODULE_NAME,
     Animator,
@@ -130,7 +130,6 @@ def validate_module() -> ModuleValidationReport:
 # ============================================================
 # SECTION: capabilities_output_validator
 # ============================================================
-from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     ...
 AnimatorOutputValidationError = ValueError

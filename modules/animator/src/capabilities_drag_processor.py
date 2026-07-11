@@ -1,8 +1,8 @@
 """
 Module: capabilities_drag_processor.py
 """
-from modules.shared.src.common.taxonomy_common_vo import Vector2
 from typing import Final, List, Set, Tuple
+from modules.shared.src.common.taxonomy_common_vo import Vector2
 from .contract_animator_protocol import (
     AnimationPath,
     BrushType,
@@ -20,7 +20,6 @@ from .contract_animator_protocol import (
     Vector2,
     Viewport,
 )
-import math
 from .contract_animator_protocol import Random
 # ============================================================
 # SECTION: capabilities_drag_animator
@@ -217,8 +216,6 @@ __all__ = ["resolve_drag_state", "is_dragging", "is_idle"]
 # ============================================================
 # SECTION: capabilities_cursor_path_generator
 # ============================================================
-import math
-from typing import List, Tuple
 def generate_cursor_path(
     start: Tuple[float, float],
     end: Tuple[float, float],
