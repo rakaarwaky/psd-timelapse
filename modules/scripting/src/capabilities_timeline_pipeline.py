@@ -59,6 +59,7 @@ from modules.shared.src.scripting.taxonomy_scripting_constant import (
     OUTRO_DURATION,
     VIDEO_WIDTH,
     VIDEO_HEIGHT,
+    DEFAULT_FPS,
 )
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
     RevealStyleVO,
@@ -464,12 +465,49 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
 
     # --- Build protocol ---
 
-    @staticmethod
     # [Public] Implements standard build protocol returning timeline.
     def build(
         self, narrative: DesignNarrative, classified_layers: List[ClassifiedLayer]
     ) -> Timeline:
-        return Timeline()
+        if not classified_layers:
+            return Timeline(fps=DEFAULT_FPS, actions=[])
+
+        fps = DEFAULT_FPS
+        if narrative and hasattr(narrative, "temperament") and narrative.temperament:
+            speed_mult = getattr(narrative.temperament, "speed_multiplier", 1.0)
+        else:
+            speed_mult = 1.0
+
+        actions: List[TimelineAction] = []
+        current_time = INTRO_DURATION
+
+        for classified_layer in classified_layers:
+            layer = classified_layer.layer
+            layer_id = str(layer.id) if hasattr(layer, "id") else "unknown"
+
+            reveal_style = classified_layer.category if classified_layer.category else "fade"
+
+            base_duration = TimelinePipeline.get_duration_for_action(
+                RevealStyleVO(reveal_style) if reveal_style in ("brush", "drag", "fade", "none") else RevealStyleVO.DRAG
+            )
+            duration = base_duration / speed_mult if speed_mult > 0 else base_duration
+
+            actions.append(
+                TimelineAction(
+                    layer_id=layer_id,
+                    start_time=current_time,
+                    duration=duration,
+                    reveal_style=reveal_style,
+                )
+            )
+            current_time += duration + HOLD_DURATION
+
+        total_duration = current_time + OUTRO_DURATION if actions else 0.0
+
+        return Timeline(
+            fps=fps,
+            actions=actions,
+        )
 
     # --- Local Helpers ---
 
