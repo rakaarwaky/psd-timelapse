@@ -156,8 +156,8 @@ class LayerPipeline(LayerPipelineProtocol):
 
     # --- Helper methods (support public methods) ---
 
-    @staticmethod
     # [Helper] Determines physical orientation (HORIZONTAL, VERTICAL, SQUARE) of a layer from its bounds.
+    @staticmethod
     def get_orientation(layer: LayerEntity) -> Orientation:
         width = layer.bounds.width
         height = layer.bounds.height
@@ -169,16 +169,16 @@ class LayerPipeline(LayerPipelineProtocol):
         else:
             return Orientation.SQUARE
 
-    @staticmethod
     # [Helper] Calculates a complexity scalar (0.0 to 1.0) based on bounds area ratio relative to canvas.
+    @staticmethod
     def calculate_complexity(layer: VisualLayer) -> ScalarVO:
         canvas_area = VIDEO_WIDTH * VIDEO_HEIGHT
         layer_area = layer.bounds.width * layer.bounds.height
         value = min(1.0, layer_area / canvas_area) if canvas_area > 0 else 0.0
         return ScalarVO(value=value)
 
-    @staticmethod
     # [Helper] Calculates the precise animation duration for a single layer based on size.
+    @staticmethod
     def calculate_duration(
         layer: LayerEntity, canvas_width: CanvasWidthVO, canvas_height: CanvasHeightVO
     ) -> float:
@@ -193,8 +193,8 @@ class LayerPipeline(LayerPipelineProtocol):
 
         return round(duration, 2)
 
-    @staticmethod
     # [Helper] Calculates the maximum depth of the nested parent-child tree.
+    @staticmethod
     def _calculate_max_depth(layers: list[dict]) -> int:
         if not layers:
             return 0
