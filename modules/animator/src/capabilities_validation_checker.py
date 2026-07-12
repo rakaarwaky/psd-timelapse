@@ -10,7 +10,7 @@ from modules.shared.src.common.contract_adapter_port import (
 )
 from modules.shared.src.compositor.taxonomy_compositor_ui_entity import CursorEntity
 from modules.shared.src.compositor.taxonomy_compositor_ui_vo import CursorStyle
-from modules.shared.src.animator.contract_animator_protocol import Animator
+from modules.shared.src.animator.contract_validation_checker_protocol import ValidationCheckerProtocol
 from modules.shared.src.animator.taxonomy_animator_state_protocol import (
     AnimatorProtocol,
 )
@@ -50,7 +50,7 @@ import importlib
 
 ANIMATOR_REQUIRED_EXPORT = "AnimatorAgent"
 
-class ModuleValidator:
+class ModuleValidator(ValidationCheckerProtocol):
     @staticmethod
     def _check_export_importable() -> tuple[str, str]:
         """Check if AnimatorAgent is importable using dynamic discovery.

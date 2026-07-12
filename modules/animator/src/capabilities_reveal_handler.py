@@ -1,8 +1,8 @@
-# PURPOSE: Reveal orchestrator (agent layer).
+# PURPOSE: Reveal handler (capabilities layer).
 #
 # Coordinates reveal mask configuration and validation.
 
-from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
+from modules.shared.src.animator.contract_reveal_handler_protocol import RevealHandlerProtocol
 from modules.shared.src.common.taxonomy_common_vo import ColorTuple
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     BaseRevealMask,
@@ -13,11 +13,7 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
 from modules.shared.src.animator.taxonomy_animator_vo import BrushType
 
 
-class RevealOrchestrator(AnimatorAggregate):
-
-    def orchestrate(self, animator, *args, **kwargs):
-        """Implement aggregate contract."""
-        ...
+class RevealHandler(RevealHandlerProtocol):
 
     @staticmethod
     def configure_reveal_mask(mask: BaseRevealMask, style: VisualRevealStyle) -> bool:
