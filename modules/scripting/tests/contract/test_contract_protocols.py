@@ -5,13 +5,11 @@ Test IDs: CT-01 to CT-04 from FRD §10.5.
 """
 
 import unittest
-from abc import ABC
 
 from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
 from modules.shared.src.scripting.contract_layer_pipeline_protocol import LayerPipelineProtocol
 from modules.shared.src.scripting.contract_timeline_builder_protocol import TimelineBuilderProtocol
 from modules.shared.src.scripting.contract_psd_validator_protocol import PsdValidatorProtocol
-from modules.shared.src.scripting.contract_psd_reader_port import PsdInputPort
 
 from modules.scripting.src.capabilities_layer_pipeline import LayerPipeline
 from modules.scripting.src.capabilities_timeline_pipeline import TimelinePipeline

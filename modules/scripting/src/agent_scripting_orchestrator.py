@@ -9,14 +9,10 @@ from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
     ManifestPathVO,
     PsdFilePathVO,
     PsdInfoVO,
-    ProjectKeyVO,
     TimelineConfigVO,
 )
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
 from modules.shared.src.scripting.taxonomy_scripting_shared_vo import Timeline
-from modules.shared.src.scripting.taxonomy_scripting_constant import (
-    DEFAULT_PROJECT_KEY,
-)
 
 
 class ScriptingAgent(ScriptingAggregate):

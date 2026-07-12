@@ -512,8 +512,6 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
             )
             current_time += duration + HOLD_DURATION
 
-        total_duration = current_time + OUTRO_DURATION if actions else 0.0
-
         return Timeline(
             fps=fps,
             actions=actions,

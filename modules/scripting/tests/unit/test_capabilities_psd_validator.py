@@ -7,11 +7,6 @@ import unittest
 from modules.scripting.src.capabilities_psd_validator import ScriptingValidation
 from modules.shared.src.scripting.taxonomy_scripting_validation_vo import (
     PsdComplianceLevel,
-    ValidationRule,
-    RuleIdVO,
-    ConditionVO,
-    ErrorMessageVO,
-    SeverityVO,
 )
 from modules.shared.src.common.taxonomy_common_vo import LayerId, Bounds
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer

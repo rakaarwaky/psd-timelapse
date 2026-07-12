@@ -4,7 +4,6 @@ Tests verify agent orchestration only - no business logic.
 """
 
 import unittest
-from modules.scripting.src.agent_scripting_orchestrator import ScriptingAgent
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
 from modules.shared.src.common.taxonomy_common_vo import LayerId, Bounds, BlendMode
 from modules.shared.src.compositor.taxonomy_compositor_layer_vo import LayerName, LayerOpacity, LayerVisibility

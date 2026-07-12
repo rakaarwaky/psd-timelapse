@@ -5,15 +5,14 @@ Import in test files: from conftest import *
 """
 
 import pytest
+import tempfile
+import os
 from typing import List
 
 from modules.shared.src.common.taxonomy_common_vo import (
     LayerId,
     Bounds,
     BlendMode,
-    FrameRate,
-    Duration,
-    ScalarVO,
 )
 from modules.shared.src.common.taxonomy_base_vo import ContentType, ZLayer
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
@@ -32,17 +31,13 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
     NarrativePerspective,
     FidelitySimulationMode,
     SimulationMode,
-    SequencingStrategy,
 )
 from modules.shared.src.scripting.taxonomy_scripting_analysis_vo import (
     ClassifiedLayer,
     ComplexityScore,
-    ComplexityMetrics,
-    LayerAnalysis,
     ClassificationResult,
 )
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
-    RevealStyleVO,
     PsdFilePathVO,
     ProjectKeyVO,
     TimelineConfigVO,
@@ -52,8 +47,6 @@ from modules.shared.src.scripting.taxonomy_scripting_temperament_vo import (
     TemperamentStyle,
 )
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
-    VIDEO_WIDTH,
-    VIDEO_HEIGHT,
     DEFAULT_FPS,
 )
 
@@ -386,7 +379,7 @@ def custom_config() -> TimelineConfigVO:
 
 @pytest.fixture
 def psd_file_path() -> PsdFilePathVO:
-    return PsdFilePathVO(value="/tmp/test.psd")
+    return PsdFilePathVO(value=os.path.join(tempfile.gettempdir(), "test.psd"))
 
 
 @pytest.fixture

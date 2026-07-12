@@ -4,11 +4,8 @@ Test IDs: IT-01 to IT-06 from FRD §10.4.
 """
 
 import unittest
-import uuid
-from modules.scripting.src.agent_scripting_orchestrator import ScriptingAgent
 from modules.scripting.src.capabilities_layer_pipeline import LayerPipeline
 from modules.scripting.src.capabilities_timeline_pipeline import TimelinePipeline
-from modules.scripting.src.capabilities_psd_validator import ScriptingValidation
 from modules.scripting.src.root_scripting_container import ScriptingContainer
 
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
@@ -17,11 +14,6 @@ from modules.shared.src.compositor.taxonomy_compositor_layer_vo import LayerName
 from modules.shared.src.common.taxonomy_base_vo import ContentType, ZLayer
 from modules.shared.src.scripting.taxonomy_scripting_analysis_vo import ClassifiedLayer, ComplexityScore
 from modules.shared.src.scripting.taxonomy_scripting_shared_vo import Layer
-from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
-    PsdFilePathVO,
-    ProjectKeyVO,
-    TimelineConfigVO,
-)
 
 
 def _make_visual_layer(
@@ -96,7 +88,6 @@ class TestIntegrationFullPipeline(unittest.TestCase):
 
     def test_it_04_full_pipeline_mock(self):
         """IT-04: Full pipeline with mock data → timeline with all layers processed."""
-        agent = ScriptingAgent()
         layers = [_make_visual_layer(f"l{i}", width=150 + i * 20, height=120 + i * 15) for i in range(5)]
 
         classifications = []
