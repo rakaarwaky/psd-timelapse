@@ -227,7 +227,8 @@ def classification_result_brush() -> ClassificationResult:
         category="BRUSH",
         reveal_style="brush",
         reason="Horizontal texture",
-        direction="left",
+        motion="horizontal",
+        source_direction="left",
     )
 
 
@@ -237,7 +238,8 @@ def classification_result_drag() -> ClassificationResult:
         category="DRAG",
         reveal_style="drag",
         reason="Standard element",
-        direction="top",
+        motion="vertical",
+        source_direction="top",
     )
 
 

@@ -49,31 +49,31 @@ class TestClassifyAxisFields(unittest.TestCase):
         result = LayerPipeline.classify_layer(layer)
         self.assertEqual(result.reveal_style, RevealStyleVO.BRUSH.value)
         self.assertEqual(result.motion, "horizontal")
-        self.assertEqual(result.direction, "")
+        self.assertEqual(result.source_direction, "left")
 
     def test_classify_vertical_texture_motion(self):
-        """Tall layer (<1:2) -> BRUSH + motion 'vertical', no direction."""
+        """Tall layer (<1:2) -> BRUSH + motion 'vertical', source 'top'."""
         layer = _make_visual_layer(width=100, height=600)
         result = LayerPipeline.classify_layer(layer)
         self.assertEqual(result.reveal_style, RevealStyleVO.BRUSH.value)
         self.assertEqual(result.motion, "vertical")
-        self.assertEqual(result.direction, "")
+        self.assertEqual(result.source_direction, "top")
 
     def test_classify_standard_drag_uses_direction(self):
-        """Square-ish element -> DRAG + direction 'top', no motion."""
+        """Square-ish element -> DRAG + motion 'vertical', source 'top'."""
         layer = _make_visual_layer(width=200, height=150)
         result = LayerPipeline.classify_layer(layer)
         self.assertEqual(result.reveal_style, RevealStyleVO.DRAG.value)
-        self.assertEqual(result.direction, "top")
-        self.assertEqual(result.motion, "")
+        self.assertEqual(result.source_direction, "top")
+        self.assertEqual(result.motion, "vertical")
 
     def test_classify_background_uses_direction(self):
-        """Background layer -> NONE + direction 'top', no motion."""
+        """Background layer -> NONE + motion 'vertical', source 'top'."""
         layer = _make_visual_layer(width=1920, height=1080, z_value=-1)
         result = LayerPipeline.classify_layer(layer)
         self.assertEqual(result.reveal_style, RevealStyleVO.NONE.value)
-        self.assertEqual(result.direction, "top")
-        self.assertEqual(result.motion, "")
+        self.assertEqual(result.source_direction, "top")
+        self.assertEqual(result.motion, "vertical")
 
 
 class TestManifestAxisEmission(unittest.TestCase):
@@ -89,15 +89,15 @@ class TestManifestAxisEmission(unittest.TestCase):
                     duration=2.0,
                     reveal_style=RevealStyleVO.BRUSH,
                     motion="horizontal",
-                    direction="",
+                    source_direction="left",
                 ),
                 TimelineAction(
                     layer_id="l2",
                     start_time=2.5,
                     duration=3.0,
                     reveal_style=RevealStyleVO.DRAG,
-                    motion="",
-                    direction="top",
+                    motion="vertical",
+                    source_direction="top",
                 ),
             ]
         )
@@ -107,9 +107,9 @@ class TestManifestAxisEmission(unittest.TestCase):
         payload = json.loads(manifest.to_json())
         by_id = {layer["id"]: layer for layer in payload["layers"]}
         self.assertEqual(by_id["l1"]["motion"], "horizontal")
-        self.assertEqual(by_id["l1"]["direction"], "")
-        self.assertEqual(by_id["l2"]["direction"], "top")
-        self.assertEqual(by_id["l2"]["motion"], "")
+        self.assertEqual(by_id["l1"]["source_direction"], "left")
+        self.assertEqual(by_id["l2"]["source_direction"], "top")
+        self.assertEqual(by_id["l2"]["motion"], "vertical")
 
 
 if __name__ == "__main__":

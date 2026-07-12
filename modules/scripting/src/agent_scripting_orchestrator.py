@@ -2,6 +2,8 @@
 
 from typing import Callable, List, Optional
 
+import random
+
 from modules.shared.src.scripting.contract_psd_reader_port import PsdInputPort
 from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
@@ -13,6 +15,22 @@ from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
 )
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
 from modules.shared.src.scripting.taxonomy_scripting_shared_vo import Timeline
+from modules.shared.src.common.taxonomy_base_vo import ZLayer
+
+
+_OPPOSITE = {
+    "left": "right",
+    "right": "left",
+    "top": "bottom",
+    "bottom": "top",
+}
+
+
+def _random_source(motion: str) -> str:
+    """Initial (first animated layer) source direction, random per axis."""
+    if motion == "horizontal":
+        return random.choice(["left", "right"])
+    return random.choice(["top", "bottom"])
 
 
 class ScriptingAgent(ScriptingAggregate):
@@ -83,20 +101,47 @@ class ScriptingAgent(ScriptingAggregate):
     def classify_layers(
         self, _layers: List[VisualLayer]
     ) -> List[LayerClassificationVO]:
-        """Step 3: Classify layers by geometry."""
+        """Step 3: Classify layers by geometry.
+
+        Processing order is bottom -> top (canvas stacking order). Background
+        layers (z=BOTTOM) are not animated. Source direction alternates per
+        motion axis: the first animated layer picks a random source; each
+        subsequent layer sharing the same axis takes the opposite source of the
+        previous same-axis layer (horizontal: left<->right, vertical: top<->bottom).
+        """
         results: List[LayerClassificationVO] = []
-        for layer in _layers:
-            if self._classify_fn is not None:
-                classification = self._classify_fn(layer)
-                results.append(
-                    LayerClassificationVO(
-                        category=classification.category,
-                        reveal_style=classification.reveal_style,
-                        reason=classification.reason,
-                        motion=getattr(classification, "motion", ""),
-                        source_direction=getattr(classification, "source_direction", ""),
-                    )
+
+        # Bottom -> top: adapter yields topmost-first, but ZLayer.value is
+        # BOTTOM(-1)..TOPMOST(2), so ascending sort = bottom -> top. Background
+        # (z=BOTTOM) is excluded from animation entirely.
+        ordered = sorted(
+            [lyr for lyr in _layers if lyr.z_layer != ZLayer.BOTTOM],
+            key=lambda l: l.z_layer.value,
+        )
+
+        last_source: dict[str, str] = {}  # motion axis -> previous source
+
+        for layer in ordered:
+            if self._classify_fn is None:
+                break
+            classification = self._classify_fn(layer)
+            motion = getattr(classification, "motion", "") or "vertical"
+            prev = last_source.get(motion)
+            if prev is None:
+                source = _random_source(motion)
+            else:
+                source = _OPPOSITE[prev]
+            last_source[motion] = source
+
+            results.append(
+                LayerClassificationVO(
+                    category=classification.category,
+                    reveal_style=classification.reveal_style,
+                    reason=classification.reason,
+                    motion=motion,
+                    source_direction=source,
                 )
+            )
         return results
 
     def generate_timeline(
