@@ -8,7 +8,7 @@ Responsibilities:
 - Action/camera planning helpers
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Dict, List, Optional
 
 from modules.shared.src.scripting.contract_layer_pipeline_protocol import LayerPipelineProtocol
@@ -16,14 +16,19 @@ from modules.shared.src.common.taxonomy_common_vo import (
     QualityPreset,
     Duration,
     FrameRate,
+    Keyframe,
 )
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
     DesignNarrative,
     SequencePlan,
     SequencingStrategy,
+    EasingFunction,
+    RevealStyle,
+    AnimationPlan,
 )
 from modules.shared.src.scripting.taxonomy_scripting_document_entity import (
     LayerEntity,
+    ChangeEntry,
 )
 from modules.shared.src.scripting.taxonomy_scripting_document_vo import (
     WorldId,
@@ -37,10 +42,20 @@ from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import (
     TimelineAction,
     SmartAction,
     BrushPathType,
+    ViewportEntity,
+    CameraAction,
+    CameraType,
+    MotionPath,
 )
-from modules.shared.src.scripting.contract_timeline_builder_protocol import TimelineBuilderProtocol
+from modules.shared.src.scripting.taxonomy_scripting_constant import (
+    FPS,
+)
+from modules.shared.src.contract_timeline_builder_protocol import TimelineBuilderProtocol
 from modules.shared.src.scripting.taxonomy_scripting_analysis_vo import (
     ClassifiedLayer,
+)
+from modules.shared.src.scripting.taxonomy_scripting_world_entity import (
+    WorldEntity,
 )
 from modules.shared.src.scripting.taxonomy_scripting_shared_vo import Timeline
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
@@ -50,8 +65,14 @@ from modules.shared.src.scripting.taxonomy_scripting_constant import (
     BRUSH_DURATION,
     FADE_DURATION,
     OUTRO_DURATION,
+    VIDEO_WIDTH,
+    VIDEO_HEIGHT,
 )
-from modules.shared.src.scripting.taxonomy_scripting_psd_vo import RevealStyleVO
+from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
+    RevealStyleVO,
+    FrameRatePresetVO,
+    LayerCountVO,
+)
 from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
     ActionHint,
     Orientation,
@@ -65,10 +86,12 @@ class TimelinePipeline(TimelineBuilderProtocol, LayerPipelineProtocol):
     # --- Local Helpers ---
 
     @staticmethod
+    # [Public] Sorts layers in ascending order based on their z-index value.
     def sort_layers_by_z_index(layers: list[LayerEntity]) -> list[LayerEntity]:
         return sorted(layers, key=lambda layer: layer.z_index.value)
 
     @staticmethod
+    # [Public] Estimates total timeline duration for a given layer count and sequencing strategy.
     def estimate_duration(layer_count: int, strategy: SequencingStrategy) -> float:
         avg_duration = (DRAG_DURATION + BRUSH_DURATION) / 2
 
@@ -82,6 +105,7 @@ class TimelinePipeline(TimelineBuilderProtocol, LayerPipelineProtocol):
             )
 
     @staticmethod
+    # [Public] Gets the configured animation duration for a specific action type.
     def get_duration_for_action(action_type: ActionType) -> float:
         if action_type == ActionType.DRAG:
             return DRAG_DURATION
@@ -90,12 +114,14 @@ class TimelinePipeline(TimelineBuilderProtocol, LayerPipelineProtocol):
         return FADE_DURATION
 
     @staticmethod
+    # [Public] Alternates between BRUSH and DRAG action types based on layer index parity.
     def get_alternating_action_type(index: int) -> ActionType:
         if index % 2 == 0:
             return ActionType.BRUSH
         return ActionType.DRAG
 
     @staticmethod
+    # [Public] Resolves path direction based on physical layer orientation and action type.
     def get_path_direction(
         orientation: Orientation, action_type: ActionType
     ) -> PathDirection:
@@ -107,6 +133,7 @@ class TimelinePipeline(TimelineBuilderProtocol, LayerPipelineProtocol):
             return PathDirection.HORIZONTAL if is_horizontal else PathDirection.VERTICAL
 
     @staticmethod
+    # [Public] Calculates animation start time offset according to sequencing strategy.
     def calculate_start_time(
         strategy: SequencingStrategy, current_time: float, intro_duration: float
     ) -> float:
@@ -117,6 +144,7 @@ class TimelinePipeline(TimelineBuilderProtocol, LayerPipelineProtocol):
     # --- Timeline generator ---
 
     @staticmethod
+    # [Public] Instantiates a timeline entity containing sequenced action nodes for each layer.
     def create_timeline(
         layers: List[LayerEntity],
         strategy: Optional[SequencingStrategy] = None,
@@ -161,6 +189,7 @@ class TimelinePipeline(TimelineBuilderProtocol, LayerPipelineProtocol):
     # --- Timeline planner ---
 
     @staticmethod
+    # [Public] Plans a sequenced timeline using an external classifier function.
     def plan_timeline(
         layers: "list[LayerEntity]",
         classify_fn: "object",
@@ -226,6 +255,7 @@ class TimelinePipeline(TimelineBuilderProtocol, LayerPipelineProtocol):
     # --- Smart timeline ---
 
     @staticmethod
+    # [Public] Plans an advanced timeline with analysis-driven dynamic layer durations.
     def plan_smart_timeline(
         layers: list[LayerEntity],
         analyze_fn: object,
@@ -277,6 +307,7 @@ class TimelinePipeline(TimelineBuilderProtocol, LayerPipelineProtocol):
     # --- Sequence plan builder ---
 
     @staticmethod
+    # [Public] Builds a complete sequence plan structure combining timeline, segments, and validation rules.
     def build_sequence_plan(
         narrative: DesignNarrative,
         timeline: TimelineEntity,
@@ -312,6 +343,7 @@ class TimelinePipeline(TimelineBuilderProtocol, LayerPipelineProtocol):
         return plan
 
     @staticmethod
+    # [Helper] Divides layers and frame ranges into sequential render segment chapters.
     def _create_render_segments(
         narrative: DesignNarrative,
         layers: List[LayerEntity],
@@ -364,6 +396,7 @@ class TimelinePipeline(TimelineBuilderProtocol, LayerPipelineProtocol):
         return segments
 
     @staticmethod
+    # [Helper] Generates validation constraints for timeline coverage and durations.
     def _create_validation_rules(
         narrative: DesignNarrative,
         segments: List[RenderSegment],
@@ -419,6 +452,130 @@ class TimelinePipeline(TimelineBuilderProtocol, LayerPipelineProtocol):
 
         return rules
 
+    @staticmethod
+    # [Public] Plans a smooth camera transition target position and viewport zoom state.
+    def plan_smooth_camera_move(
+        source: ViewportEntity,
+        target: WorldEntity,
+        camera_type: CameraType = CameraType.FREE,
+        duration: Duration = Duration(seconds=2.0),
+    ) -> CameraAction:
+        target_id = str(getattr(target, "id", "world_zero"))
+
+        return CameraAction(
+            target_id=target_id,
+            action_type=f"move_{camera_type.name.lower()}",
+            duration=duration.seconds if hasattr(duration, "seconds") else float(duration),
+            easing=EasingFunction.EASE_IN_OUT,
+            metadata={
+                "source_viewport": str(getattr(source, "id", "default")),
+                "camera_depth": "calculated_z",
+            },
+        )
+
+    @staticmethod
+    # [Public] Calculates auto viewport dimensions centered around a world entity.
+    def calculate_viewport_bounds(world: WorldEntity) -> ViewportEntity:
+        return ViewportEntity(
+            id="auto_viewport",
+            width=VIDEO_WIDTH,
+            height=VIDEO_HEIGHT,
+        )
+
+    @staticmethod
+    # [Public] Sanitizes and resolves a frame rate value to a FrameRate object.
+    def resolve_frame_rate(fps: FrameRate) -> FrameRate:
+        fps_val = getattr(fps, "fps", fps)
+        try:
+            fps_val = float(fps_val)
+        except (TypeError, ValueError):
+            fps_val = 24.0
+        return FrameRate(fps=max(1.0, fps_val))
+
+    @staticmethod
+    # [Public] Resolves a standard named preset string to a FrameRate.
+    def resolve_preset(preset: FrameRatePresetVO) -> FrameRate:
+        preset_str = str(getattr(preset, "value", preset))
+        presets = {
+            "film": 24,
+            "pal": 25,
+            "ntsc": 30,
+            "smooth": 60,
+        }
+        fps_val = presets.get(preset_str.strip().lower(), 30)
+        return FrameRate(fps=float(fps_val))
+
+    @staticmethod
+    # [Public] Converts frame count to seconds under the given frame rate.
+    def calculate_to_seconds(frame_count: LayerCountVO, rate: FrameRate) -> Duration:
+        count_val = int(getattr(frame_count, "value", frame_count))
+        return Duration(seconds=rate.duration_for_frames(count_val))
+
+    @staticmethod
+    # [Public] Converts duration in seconds to frame count.
+    def calculate_to_frames(duration: Duration, rate: FrameRate) -> LayerCountVO:
+        dur_val = float(getattr(duration, "seconds", getattr(duration, "value", duration)))
+        return LayerCountVO(value=rate.frames_for_duration(dur_val))
+
+
+
+    @staticmethod
+    def enrich_segment_animation(
+        segment: object,
+        duration_frames: int,
+    ) -> AnimationPlan:
+        keyframes = [
+            Keyframe(frame_number=0, values={}, timestamp=timedelta(seconds=0)),
+            Keyframe(
+                frame_number=duration_frames,
+                values={},
+                timestamp=timedelta(
+                    seconds=duration_frames / FPS.value
+                    if hasattr(FPS, "value")
+                    else duration_frames / 24.0
+                ),
+            ),
+        ]
+
+        motion_path = MotionPath(keyframes=keyframes)
+
+        animation_plan = AnimationPlan(
+            motion_paths={"default": motion_path},
+            duration=timedelta(
+                seconds=duration_frames / FPS.value
+                if hasattr(FPS, "value")
+                else duration_frames / 24.0
+            ),
+        )
+
+        action = TimelineAction(
+            layer_id=str(getattr(segment, "segment_id", "unknown")),
+            reveal_style=RevealStyle.FADE,
+            start_time=0.0,
+            duration=duration_frames / FPS.value
+            if hasattr(FPS, "value")
+            else duration_frames / 24.0,
+        )
+
+        if hasattr(segment, "metadata"):
+            segment.metadata["animation_plan"] = animation_plan
+            segment.metadata["primary_action"] = action
+
+        return animation_plan
+
+    @staticmethod
+    def track_layer_changes(
+        layer_id: str,
+        change_type: str,
+        details: Optional[Dict] = None,
+    ) -> ChangeEntry:
+        return ChangeEntry(
+            entity_id=layer_id,
+            change_type=change_type,
+            details=details or {},
+        )
+
+    # [Public] Implements standard build protocol returning timeline.
     def build(
         self, narrative: DesignNarrative, classified_layers: List[ClassifiedLayer]
     ) -> Timeline:

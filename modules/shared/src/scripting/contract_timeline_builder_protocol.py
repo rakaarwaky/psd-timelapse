@@ -7,8 +7,10 @@ from .taxonomy_scripting_analysis_vo import ClassifiedLayer
 from .taxonomy_scripting_vo import DesignNarrative, SequencingStrategy, SequencePlan
 from .taxonomy_scripting_shared_vo import Timeline
 from .taxonomy_scripting_document_entity import LayerEntity
-from .taxonomy_scripting_timeline_vo import TimelineEntity
-from modules.shared.src.common.taxonomy_common_vo import QualityPreset
+from .taxonomy_scripting_timeline_vo import TimelineEntity, ViewportEntity, CameraAction, CameraType
+from .taxonomy_scripting_world_entity import WorldEntity
+from .taxonomy_scripting_psd_vo import FrameRatePresetVO, LayerCountVO
+from modules.shared.src.common.taxonomy_common_vo import QualityPreset, Duration, FrameRate
 from .taxonomy_scripting_constant import DEFAULT_FPS
 
 
@@ -64,3 +66,45 @@ class TimelineBuilderProtocol(ABC):
     ) -> SequencePlan:
         """Build a complete sequence plan from narrative and timeline."""
         ...
+
+    @staticmethod
+    @abstractmethod
+    def plan_smooth_camera_move(
+        source: ViewportEntity,
+        target: WorldEntity,
+        camera_type: CameraType = CameraType.FREE,
+        duration: Duration = Duration(seconds=2.0),
+    ) -> CameraAction:
+        """Plan a smooth camera move between two entities."""
+        ...
+
+    @staticmethod
+    @abstractmethod
+    def calculate_viewport_bounds(world: WorldEntity) -> ViewportEntity:
+        """Calculate viewport bounds from a world entity."""
+        ...
+
+    @staticmethod
+    @abstractmethod
+    def resolve_frame_rate(fps: FrameRate) -> FrameRate:
+        """Resolve a frame rate to a FrameRate value object."""
+        ...
+
+    @staticmethod
+    @abstractmethod
+    def resolve_preset(preset: FrameRatePresetVO) -> FrameRate:
+        """Resolve a named preset string to a FrameRate."""
+        ...
+
+    @staticmethod
+    @abstractmethod
+    def calculate_to_seconds(frame_count: LayerCountVO, rate: FrameRate) -> Duration:
+        """Convert frame count to seconds using the given frame rate."""
+        ...
+
+    @staticmethod
+    @abstractmethod
+    def calculate_to_frames(duration: Duration, rate: FrameRate) -> LayerCountVO:
+        """Convert duration in seconds to frame count."""
+        ...
+

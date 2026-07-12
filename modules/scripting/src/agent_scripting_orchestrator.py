@@ -15,7 +15,6 @@ from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
 from modules.shared.src.scripting.taxonomy_scripting_shared_vo import Timeline
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
-    DEFAULT_FPS,
     DEFAULT_PROJECT_KEY,
 )
 
@@ -26,7 +25,6 @@ class ScriptingAgent(ScriptingAggregate):
     def __init__(self) -> None:
         self._psd_input_port: Optional[PsdInputPort] = None
         self._classify_fn: Optional[Callable[..., object]] = None
-        self._plan_narrative_fn: Optional[Callable[..., object]] = None
         self._create_timeline_fn: Optional[Callable[..., object]] = None
         self._save_manifest_fn: Optional[Callable[..., object]] = None
 
@@ -34,14 +32,12 @@ class ScriptingAgent(ScriptingAggregate):
         self,
         psd_input_port: Optional[PsdInputPort] = None,
         classify_fn: Optional[Callable[..., object]] = None,
-        plan_narrative_fn: Optional[Callable[..., object]] = None,
         create_timeline_fn: Optional[Callable[..., object]] = None,
         save_manifest_fn: Optional[Callable[..., object]] = None,
         **kwargs,
     ) -> None:
         self._psd_input_port = psd_input_port
         self._classify_fn = classify_fn
-        self._plan_narrative_fn = plan_narrative_fn
         self._create_timeline_fn = create_timeline_fn
         self._save_manifest_fn = save_manifest_fn
 
@@ -56,8 +52,6 @@ class ScriptingAgent(ScriptingAggregate):
                 layers = list(self._psd_input_port.load_psd(_file_path))
             except Exception:
                 layers = []
-        if self._plan_narrative_fn is not None:
-            self._plan_narrative_fn(layers, fps=int(DEFAULT_FPS), project_key=DEFAULT_PROJECT_KEY)
         if self._create_timeline_fn is not None:
             self._create_timeline_fn(layers)
         return [layer for layer in layers if isinstance(layer, VisualLayer)]
@@ -82,10 +76,6 @@ class ScriptingAgent(ScriptingAggregate):
     def plan_narrative(
         self, _layers: List[VisualLayer], _project_key: ProjectKeyVO = ProjectKeyVO(value=DEFAULT_PROJECT_KEY)
     ) -> object:
-        if self._plan_narrative_fn is not None:
-            return self._plan_narrative_fn(
-                list(_layers), fps=int(DEFAULT_FPS), project_key=_project_key.value
-            )
         return None
 
     def generate_timeline(
@@ -98,10 +88,11 @@ class ScriptingAgent(ScriptingAggregate):
         return Timeline()
 
     def generate_manifest(
-        self, _timeline: Timeline, _output_path: ManifestPathVO
+        self, _timeline: Timeline, _output_path: Optional[ManifestPathVO] = None
     ) -> ManifestPathVO:
+        path = _output_path.value if _output_path is not None else "manifest.json"
         if self._save_manifest_fn is not None:
-            written = self._save_manifest_fn(_timeline, _output_path.value)
+            written = self._save_manifest_fn(_timeline, path)
             return ManifestPathVO(value=written)
         return ManifestPathVO(value="")
 

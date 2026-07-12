@@ -6,16 +6,13 @@ from modules.scripting.src.agent_scripting_orchestrator import ScriptingAgent
 from modules.scripting.src.capabilities_layer_pipeline import (
     LayerPipeline,
 )
-from modules.scripting.src.capabilities_narrative_pipeline import (
-    NarrativePipeline,
-)
 from modules.scripting.src.capabilities_timeline_pipeline import (
     TimelinePipeline,
 )
 from modules.shared.src.scripting.contract_psd_reader_port import PsdInputPort
 from modules.scripting.src.infrastructure_psdtools_adapter import AdapterPsdTools
-from modules.scripting.src.capabilities_output_pipeline import (
-    OutputPipeline,
+from modules.scripting.src.infrastructure_scripting_manifest_writer import (
+    ScriptingManifestWriter,
 )
 from modules.scripting.src.capabilities_validation import (
     ScriptingValidation,
@@ -33,21 +30,26 @@ class ScriptingContainer:
     def __init__(self, psd_adapter: Optional[PsdInputPort] = None):
         # Infrastructure
         self._psd_adapter = psd_adapter or AdapterPsdTools()
+        self._manifest_writer = ScriptingManifestWriter()
 
         # Capabilities (functions)
         self._classify_layer = LayerPipeline.classify_layer
         self._analyze_layer = LayerPipeline.analyze_layer
-        self._plan_narrative = NarrativePipeline.plan_narrative_from_layers
         self._create_timeline = TimelinePipeline.create_timeline
-        self._save_manifest = OutputPipeline.save_manifest
         self._validate_module = ScriptingValidation.validate_module
+
+        # Coordinator callback for manifest saving (Infrastructure)
+        def save_manifest_callback(timeline, output_path: str) -> str:
+            manifest = self._manifest_writer.generate_manifest(timeline)
+            return self._manifest_writer.save_manifest(manifest, output_path)
+
+        self._save_manifest = save_manifest_callback
 
         # Agent orchestrator (aggregate facade) — wire all capability fns
         self._orchestrator = ScriptingAgent()
         self._orchestrator.wire(
             psd_input_port=self._psd_adapter,
             classify_fn=self._classify_layer,
-            plan_narrative_fn=self._plan_narrative,
             create_timeline_fn=self._create_timeline,
             save_manifest_fn=self._save_manifest,
         )
@@ -74,10 +76,6 @@ class ScriptingContainer:
     @property
     def analyze_layer(self):
         return self._analyze_layer
-
-    @property
-    def plan_narrative(self):
-        return self._plan_narrative
 
     @property
     def create_timeline(self):
