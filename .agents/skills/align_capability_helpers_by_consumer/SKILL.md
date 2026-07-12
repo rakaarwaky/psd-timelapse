@@ -42,13 +42,43 @@ To ensure clear traceability and accessibility boundaries, every method must inc
 * **`# [Helper] <description>`**: A context-aware static or private helper function used internally.
 * **`# [Utility] <description>`**: A domain-agnostic, stateless mathematical or formatting tool.
 
-Additionally, to maintain a clean reading flow, all `[Helper]` and `[Utility]` methods should be physically ordered **below** the `[Public]` methods within the class.
+**CRITICAL ORDERING RULE**: All `[Helper]` and `[Utility]` methods **MUST** be physically ordered **below** the `[Public]` methods within the class. This is non-negotiable. Any `[Helper]` or `[Utility]` method placed above a `[Public]` method is a violation.
 
-Example:
+Correct order:
 ```python
+class MyCapability:
     @staticmethod
-    # [Helper] Determines physical orientation of a layer from its width/height bounds.
-    def get_orientation(layer: LayerEntity) -> Orientation:
+    # [Public] Implements protocol contract
+    def public_method_a() -> Result:
+        ...
+
+    @staticmethod
+    # [Public] Implements protocol contract
+    def public_method_b() -> Result:
+        ...
+
+    @staticmethod
+    # [Helper] Internal helper used by public methods
+    def helper_method() -> Data:
+        ...
+
+    @staticmethod
+    # [Utility] Stateless formatting tool
+    def utility_method() -> str:
+        ...
+```
+
+**WRONG** (violation):
+```python
+class MyCapability:
+    @staticmethod
+    # [Helper] This is WRONG - helper above public!
+    def helper_method() -> Data:
+        ...
+
+    @staticmethod
+    # [Public] This comes after helper - VIOLATION
+    def public_method_a() -> Result:
         ...
 ```
 

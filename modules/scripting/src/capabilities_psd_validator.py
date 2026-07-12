@@ -8,7 +8,7 @@ Responsibilities:
 - Module-level validation checks
 """
 
-from typing import List
+from typing import Dict, List
 
 from modules.shared.src.scripting.contract_psd_validator_protocol import (
     PsdValidatorProtocol,
@@ -48,10 +48,12 @@ _DEFAULT_COMPLIANCE: PsdComplianceLevel = next(iter(PsdComplianceLevel))
 
 class ScriptingValidation(PsdValidatorProtocol):
     @staticmethod
+    # [Public] Filter out null layers from PSD layer list
     def validate_psd_layers(layers: List[VisualLayer]) -> List[VisualLayer]:
         return [layer for layer in layers if layer is not None]
 
     @staticmethod
+    # [Public] Resolve compliance level from raw string input
     def resolve_compliance_level(raw: str) -> PsdComplianceLevel:
         normalized = raw.strip().upper().replace("-", "_").replace(" ", "_")
         by_name = _COMPLIANCE_BY_NAME.get(normalized)
@@ -63,21 +65,7 @@ class ScriptingValidation(PsdValidatorProtocol):
         return _DEFAULT_COMPLIANCE
 
     @staticmethod
-    def has_critical_issues(result: PsdValidationResult) -> bool:
-        if not hasattr(result, "issues"):
-            return False
-        for issue in result.issues:
-            if getattr(issue, "severity", "").lower() == "critical":
-                return True
-        return False
-
-    @staticmethod
-    def count_issues(result: PsdValidationResult) -> int:
-        if not hasattr(result, "issues"):
-            return 0
-        return len(result.issues)
-
-    @staticmethod
+    # [Public] Validate PSD integrity against constraints and spec
     def validate_psd_integrity(
         constraints: PsdIntegrityConstraints, spec: SpecPsdIntegrity
     ) -> PsdValidationResult:
@@ -97,6 +85,7 @@ class ScriptingValidation(PsdValidatorProtocol):
         )
 
     @staticmethod
+    # [Public] Verify renderable plan against validation rules
     def verify_plan_integrity(
         rules: List[ValidationRuleValue], plan_spec: SpecRenderable
     ) -> ResultBox:
@@ -107,6 +96,7 @@ class ScriptingValidation(PsdValidatorProtocol):
         return ResultBox(Ok("Integrity verified"))
 
     @staticmethod
+    # [Public] Generate module health validation report
     def validate_module() -> ModuleValidationReport:
         errors: List[str] = []
         checks: Dict[str, str] = {}
@@ -124,3 +114,20 @@ class ScriptingValidation(PsdValidatorProtocol):
             module_name=MODULE_NAME,
             checks=checks,
         )
+
+    @staticmethod
+    # [Helper] Check if validation result contains critical severity issues
+    def has_critical_issues(result: PsdValidationResult) -> bool:
+        if not hasattr(result, "issues"):
+            return False
+        for issue in result.issues:
+            if getattr(issue, "severity", "").lower() == "critical":
+                return True
+        return False
+
+    @staticmethod
+    # [Helper] Count total issues in validation result
+    def count_issues(result: PsdValidationResult) -> int:
+        if not hasattr(result, "issues"):
+            return 0
+        return len(result.issues)

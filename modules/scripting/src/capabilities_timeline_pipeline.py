@@ -8,7 +8,7 @@ Responsibilities:
 - Action/camera planning helpers
 """
 
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Dict, List, Optional
 
 from modules.shared.src.scripting.contract_layer_pipeline_protocol import LayerPipelineProtocol
@@ -16,19 +16,15 @@ from modules.shared.src.common.taxonomy_common_vo import (
     QualityPreset,
     Duration,
     FrameRate,
-    Keyframe,
 )
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
     DesignNarrative,
     SequencePlan,
     SequencingStrategy,
     EasingFunction,
-    RevealStyle,
-    AnimationPlan,
 )
 from modules.shared.src.scripting.taxonomy_scripting_document_entity import (
     LayerEntity,
-    ChangeEntry,
 )
 from modules.shared.src.scripting.taxonomy_scripting_document_vo import (
     WorldId,
@@ -45,10 +41,6 @@ from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import (
     ViewportEntity,
     CameraAction,
     CameraType,
-    MotionPath,
-)
-from modules.shared.src.scripting.taxonomy_scripting_constant import (
-    FPS,
 )
 from modules.shared.src.scripting.contract_timeline_builder_protocol import TimelineBuilderProtocol
 from modules.shared.src.scripting.taxonomy_scripting_analysis_vo import (
@@ -83,64 +75,6 @@ ActionType = RevealStyleVO
 
 
 class TimelinePipeline(TimelineBuilderProtocol, LayerPipelineProtocol):
-    # --- Local Helpers ---
-
-    @staticmethod
-    # [Helper] Sorts layers in ascending order based on their z-index value.
-    def sort_layers_by_z_index(layers: list[LayerEntity]) -> list[LayerEntity]:
-        return sorted(layers, key=lambda layer: layer.z_index.value)
-
-    @staticmethod
-    # [Helper] Estimates total timeline duration for a given layer count and sequencing strategy.
-    def estimate_duration(layer_count: int, strategy: SequencingStrategy) -> float:
-        avg_duration = (DRAG_DURATION + BRUSH_DURATION) / 2
-
-        if strategy == SequencingStrategy.PARALLEL:
-            return INTRO_DURATION + avg_duration + OUTRO_DURATION
-        else:
-            return (
-                INTRO_DURATION
-                + layer_count * (avg_duration + HOLD_DURATION)
-                + OUTRO_DURATION
-            )
-
-    @staticmethod
-    # [Helper] Gets the configured animation duration for a specific action type.
-    def get_duration_for_action(action_type: ActionType) -> float:
-        if action_type == ActionType.DRAG:
-            return DRAG_DURATION
-        elif action_type == ActionType.BRUSH:
-            return BRUSH_DURATION
-        return FADE_DURATION
-
-    @staticmethod
-    # [Helper] Alternates between BRUSH and DRAG action types based on layer index parity.
-    def get_alternating_action_type(index: int) -> ActionType:
-        if index % 2 == 0:
-            return ActionType.BRUSH
-        return ActionType.DRAG
-
-    @staticmethod
-    # [Helper] Resolves path direction based on physical layer orientation and action type.
-    def get_path_direction(
-        orientation: Orientation, action_type: ActionType
-    ) -> PathDirection:
-        is_horizontal = orientation in (Orientation.HORIZONTAL, Orientation.SQUARE)
-
-        if action_type == ActionType.DRAG:
-            return PathDirection.VERTICAL if is_horizontal else PathDirection.HORIZONTAL
-        else:
-            return PathDirection.HORIZONTAL if is_horizontal else PathDirection.VERTICAL
-
-    @staticmethod
-    # [Helper] Calculates animation start time offset according to sequencing strategy.
-    def calculate_start_time(
-        strategy: SequencingStrategy, current_time: float, intro_duration: float
-    ) -> float:
-        if strategy == SequencingStrategy.PARALLEL:
-            return intro_duration
-        return current_time
-
     # --- Timeline generator ---
 
     @staticmethod
@@ -452,6 +386,8 @@ class TimelinePipeline(TimelineBuilderProtocol, LayerPipelineProtocol):
 
         return rules
 
+    # --- Camera helpers ---
+
     @staticmethod
     # [Public] Plans a smooth camera transition target position and viewport zoom state.
     def plan_smooth_camera_move(
@@ -481,6 +417,8 @@ class TimelinePipeline(TimelineBuilderProtocol, LayerPipelineProtocol):
             width=VIDEO_WIDTH,
             height=VIDEO_HEIGHT,
         )
+
+    # --- Frame rate helpers ---
 
     @staticmethod
     # [Public] Sanitizes and resolves a frame rate value to a FrameRate object.
@@ -523,68 +461,69 @@ class TimelinePipeline(TimelineBuilderProtocol, LayerPipelineProtocol):
         fps = getattr(rate, "fps", 24.0)
         return LayerCountVO(value=int(dur_val * fps))
 
-
-
-    @staticmethod
-    # [Helper] Enriches a render segment with default keyframe animation and timeline action.
-    def enrich_segment_animation(
-        segment: object,
-        duration_frames: int,
-    ) -> AnimationPlan:
-        keyframes = [
-            Keyframe(frame_number=0, values={}, timestamp=timedelta(seconds=0)),
-            Keyframe(
-                frame_number=duration_frames,
-                values={},
-                timestamp=timedelta(
-                    seconds=duration_frames / FPS.value
-                    if hasattr(FPS, "value")
-                    else duration_frames / 24.0
-                ),
-            ),
-        ]
-
-        motion_path = MotionPath(keyframes=keyframes)
-
-        animation_plan = AnimationPlan(
-            motion_paths={"default": motion_path},
-            duration=timedelta(
-                seconds=duration_frames / FPS.value
-                if hasattr(FPS, "value")
-                else duration_frames / 24.0
-            ),
-        )
-
-        action = TimelineAction(
-            layer_id=str(getattr(segment, "segment_id", "unknown")),
-            reveal_style=RevealStyle.FADE,
-            start_time=0.0,
-            duration=duration_frames / FPS.value
-            if hasattr(FPS, "value")
-            else duration_frames / 24.0,
-        )
-
-        if hasattr(segment, "metadata"):
-            segment.metadata["animation_plan"] = animation_plan
-            segment.metadata["primary_action"] = action
-
-        return animation_plan
+    # --- Build protocol ---
 
     @staticmethod
-    # [Helper] Tracks state modifications for a specific layer within a ChangeEntry container.
-    def track_layer_changes(
-        layer_id: str,
-        change_type: str,
-        details: Optional[Dict] = None,
-    ) -> ChangeEntry:
-        return ChangeEntry(
-            entity_id=layer_id,
-            change_type=change_type,
-            details=details or {},
-        )
-
     # [Public] Implements standard build protocol returning timeline.
     def build(
         self, narrative: DesignNarrative, classified_layers: List[ClassifiedLayer]
     ) -> Timeline:
         return Timeline()
+
+    # --- Local Helpers ---
+
+    @staticmethod
+    # [Helper] Sorts layers in ascending order based on their z-index value.
+    def sort_layers_by_z_index(layers: list[LayerEntity]) -> list[LayerEntity]:
+        return sorted(layers, key=lambda layer: layer.z_index.value)
+
+    @staticmethod
+    # [Helper] Estimates total timeline duration for a given layer count and sequencing strategy.
+    def estimate_duration(layer_count: int, strategy: SequencingStrategy) -> float:
+        avg_duration = (DRAG_DURATION + BRUSH_DURATION) / 2
+
+        if strategy == SequencingStrategy.PARALLEL:
+            return INTRO_DURATION + avg_duration + OUTRO_DURATION
+        else:
+            return (
+                INTRO_DURATION
+                + layer_count * (avg_duration + HOLD_DURATION)
+                + OUTRO_DURATION
+            )
+
+    @staticmethod
+    # [Helper] Gets the configured animation duration for a specific action type.
+    def get_duration_for_action(action_type: ActionType) -> float:
+        if action_type == ActionType.DRAG:
+            return DRAG_DURATION
+        elif action_type == ActionType.BRUSH:
+            return BRUSH_DURATION
+        return FADE_DURATION
+
+    @staticmethod
+    # [Helper] Alternates between BRUSH and DRAG action types based on layer index parity.
+    def get_alternating_action_type(index: int) -> ActionType:
+        if index % 2 == 0:
+            return ActionType.BRUSH
+        return ActionType.DRAG
+
+    @staticmethod
+    # [Helper] Resolves path direction based on physical layer orientation and action type.
+    def get_path_direction(
+        orientation: Orientation, action_type: ActionType
+    ) -> PathDirection:
+        is_horizontal = orientation in (Orientation.HORIZONTAL, Orientation.SQUARE)
+
+        if action_type == ActionType.DRAG:
+            return PathDirection.VERTICAL if is_horizontal else PathDirection.HORIZONTAL
+        else:
+            return PathDirection.HORIZONTAL if is_horizontal else PathDirection.VERTICAL
+
+    @staticmethod
+    # [Helper] Calculates animation start time offset according to sequencing strategy.
+    def calculate_start_time(
+        strategy: SequencingStrategy, current_time: float, intro_duration: float
+    ) -> float:
+        if strategy == SequencingStrategy.PARALLEL:
+            return intro_duration
+        return current_time
