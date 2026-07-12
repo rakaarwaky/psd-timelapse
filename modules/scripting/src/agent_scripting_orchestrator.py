@@ -58,7 +58,7 @@ class ScriptingAgent(ScriptingAggregate):
         layers: List[object] = []
         if self._psd_input_port is not None:
             try:
-                layers = list(self._psd_input_port.load_psd(_file_path))
+                layers = list(self._psd_input_port.load_psd_for_input(_file_path))
             except Exception:
                 layers = []
         visual_layers = [layer for layer in layers if isinstance(layer, VisualLayer)]

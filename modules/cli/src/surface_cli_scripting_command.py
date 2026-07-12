@@ -90,15 +90,13 @@ class ScriptingCommand:
             layers = getattr(plan, "layers", plan)
 
             classification = self._orchestrator.classify_layers(layers)
-            narrative = self._orchestrator.plan_narrative(layers, project_key=project_key)
-            timeline = self._orchestrator.generate_timeline(layers, config=timeline_config)
+            timeline = self._orchestrator.generate_timeline(layers, _config=timeline_config)
             manifest = self._orchestrator.generate_manifest(timeline)
 
             return {
                 "success": True,
                 "plan": plan,
                 "classification": classification,
-                "narrative": narrative,
                 "timeline": timeline,
                 "manifest": manifest,
             }

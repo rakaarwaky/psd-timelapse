@@ -41,7 +41,16 @@ class ScriptingContainer:
         self._classify_layer = LayerPipeline.classify_layer
         self._analyze_layer = LayerPipeline.analyze_layer
         self._calculate_duration = LayerPipeline.calculate_duration
-        self._create_timeline = TimelinePipeline.create_timeline
+        # Coordinator callback for timeline creation
+        def create_timeline_callback(layers, config=None):
+            return TimelinePipeline.create_timeline(
+                layers=layers,
+                classify_fn=self._classify_layer,
+                config=config,
+                calculate_duration_fn=self._calculate_duration,
+            )
+
+        self._create_timeline = create_timeline_callback
         self._validate_module = ScriptingValidation.validate_module
         self._validate_psd_layers = ScriptingValidation.validate_psd_layers
         self._validate_psd_integrity = ScriptingValidation.validate_psd_integrity

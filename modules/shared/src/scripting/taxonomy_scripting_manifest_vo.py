@@ -24,7 +24,7 @@ class CompositorManifest:
     def to_json(self) -> str:
         import json
         from dataclasses import asdict
-        return json.dumps(asdict(self))
+        return json.dumps(asdict(self), indent=2)
 
 
 @dataclass

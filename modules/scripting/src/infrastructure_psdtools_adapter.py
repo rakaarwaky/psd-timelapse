@@ -61,6 +61,12 @@ BLEND_MODE_MAP = {
 }
 
 
+def _resolve_path_str(file_path: object) -> str:
+    if hasattr(file_path, "value"):
+        return str(file_path.value)
+    return str(file_path)
+
+
 class AdapterPsdTools(_port_reader, PsdInputPort):
     """
     Adapter for reading PSD files using the psd-tools library.
@@ -76,7 +82,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
         self._psd_cache: Dict[str, object] = {}
 
     def validate_psd(self, file_path: str) -> bool:
-        file_path = str(file_path)
+        file_path = _resolve_path_str(file_path)
         if not os.path.exists(file_path):
             return False
         if not file_path.lower().endswith((".psd", ".psb", ".pdd")):
@@ -91,7 +97,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
             return False
 
     def load(self, file_path: str) -> object:
-        file_path = str(file_path)
+        file_path = _resolve_path_str(file_path)
         info = self.get_psd_info(file_path)
         dtos = self.load_psd(file_path)
         psd_name = os.path.basename(file_path)
@@ -180,7 +186,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
     def load_psd(self, file_path: str) -> List[PsdLayerDataVO]:
         from psd_tools import PSDImage
 
-        file_path = str(file_path)
+        file_path = _resolve_path_str(file_path)
         if not os.path.exists(file_path):
             raise FileNotFoundError(f"PSD file not found: {file_path}")
 
@@ -310,7 +316,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
     def get_psd_info(self, file_path: str) -> Dict[str, object]:
         from psd_tools import PSDImage
 
-        file_path = str(file_path)
+        file_path = _resolve_path_str(file_path)
         if not os.path.exists(file_path):
             raise FileNotFoundError(f"PSD file not found: {file_path}")
 
@@ -357,6 +363,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
     def extract_layer_image(
         self, file_path: str, layer_id: str, apply_effects: bool = True
     ) -> Optional[np.ndarray]:
+        file_path = _resolve_path_str(file_path)
         if not os.path.exists(file_path):
             raise FileNotFoundError(f"PSD file not found: {file_path}")
 
@@ -392,6 +399,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
     def extract_all_layer_images(
         self, file_path: str, apply_effects: bool = True
     ) -> Dict[str, Optional[np.ndarray]]:
+        file_path = _resolve_path_str(file_path)
         if file_path not in self._psd_cache:
             self.load_psd(file_path)
 
@@ -429,6 +437,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
         return [_handle]
 
     def load_psd_for_input(self, file_path: str) -> List[VisualLayer]:
+        file_path = _resolve_path_str(file_path)
         dtos = self.load_psd(file_path)
         layers: List[VisualLayer] = []
         for dto in dtos:

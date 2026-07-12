@@ -30,6 +30,7 @@ class PsdLayerDataVO:
         "child_layers",
         "metadata",
         "effects",
+        "raw_reference",
     )
 
     def __init__(
@@ -48,6 +49,7 @@ class PsdLayerDataVO:
         child_layers: Optional[List[str]] = None,
         metadata: Optional[Dict[str, object]] = None,
         effects: Optional[List[str]] = None,
+        raw_reference: Optional[object] = None,
     ):
         self.name = name
         self.layer_id = layer_id
@@ -63,6 +65,7 @@ class PsdLayerDataVO:
         self.child_layers = list(child_layers) if child_layers else []
         self.metadata = dict(metadata) if metadata else {}
         self.effects = list(effects) if effects else []
+        self.raw_reference = raw_reference
 
     def __repr__(self) -> str:
         return (
