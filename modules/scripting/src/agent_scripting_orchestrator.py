@@ -93,7 +93,8 @@ class ScriptingAgent(ScriptingAggregate):
                         category=classification.category,
                         reveal_style=classification.reveal_style,
                         reason=classification.reason,
-                        direction=classification.direction,
+                        motion=getattr(classification, "motion", ""),
+                        source_direction=getattr(classification, "source_direction", ""),
                     )
                 )
         return results

@@ -234,6 +234,13 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
                     width,
                     height,
                 )
+            oriented_major, oriented_minor, oriented_angle = (
+                self._oriented_extent(layer)
+            )
+            if oriented_major <= 0 or oriented_minor <= 0:
+                oriented_major = float(content_width)
+                oriented_minor = float(content_height)
+                oriented_angle = 0.0
             blend_mode_key = self._extract_blend_mode_key(layer)
             is_text = self._is_text_layer(layer)
             is_clipping_mask = self._has_clipping_mask(layer)
@@ -266,6 +273,9 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
                 content_top=content_top,
                 content_width=content_width,
                 content_height=content_height,
+                oriented_major=oriented_major,
+                oriented_minor=oriented_minor,
+                oriented_angle=oriented_angle,
                 opacity=layer.opacity,
                 blend_mode_key=blend_mode_key,
                 parent_id=parent_id,
@@ -334,6 +344,36 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
             )
         except Exception:
             return (0, 0, 0, 0)
+
+    def _oriented_extent(self, layer: object) -> Tuple[float, float, float]:
+        """Oriented (rotation-invariant) extent of the inked shape via PCA on
+        non-transparent pixels. Returns (major_len, minor_len, angle_deg) where
+        major_len >= minor_len. Unlike the AABB, this recovers the true
+        elongation and orientation of a rotated/m tilted object."""
+        try:
+            pil_image = layer.composite()
+            if pil_image is None:
+                return (0.0, 0.0, 0.0)
+            if pil_image.mode != "RGBA":
+                pil_image = pil_image.convert("RGBA")
+            arr = np.asarray(pil_image)
+            alpha = arr[:, :, 3]
+            ys, xs = np.where(alpha > 0)
+            if xs.size < 2:
+                return (0.0, 0.0, 0.0)
+            pts = np.column_stack([xs, ys]).astype(float)
+            cov = np.cov(pts.T)
+            w, v = np.linalg.eigh(cov)
+            # project onto eigenvectors to get the true extent along each axis
+            proj = pts @ v
+            major = float(proj[:, 1].max() - proj[:, 1].min())
+            minor = float(proj[:, 0].max() - proj[:, 0].min())
+            angle = float(np.degrees(np.arctan2(v[1, 1], v[0, 1])) % 180)
+            if minor > major:
+                major, minor = minor, major
+            return (major, minor, angle)
+        except Exception:
+            return (0.0, 0.0, 0.0)
 
     def _extract_blend_mode_key(self, layer: object) -> str:
         if not hasattr(layer, "blend_mode"):
@@ -517,8 +557,11 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
                     bounds=Bounds(
                         x=float(dto.content_left),
                         y=float(dto.content_top),
-                        width=float(dto.content_width),
-                        height=float(dto.content_height),
+                        # Use the rotation-invariant oriented extent so a
+                        # tilted/streak object is measured by its true
+                        # elongation, not the inflated AABB.
+                        width=float(dto.oriented_major),
+                        height=float(dto.oriented_minor),
                     ),
                 )
             )

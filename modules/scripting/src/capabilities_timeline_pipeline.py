@@ -118,6 +118,7 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
                     duration=duration,
                     reveal_style=classification.reveal_style,
                     motion=getattr(classification, "motion", "") or "",
+                    source_direction=getattr(classification, "source_direction", "") or "",
                 )
             )
             total_duration = (

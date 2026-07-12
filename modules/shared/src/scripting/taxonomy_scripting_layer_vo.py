@@ -27,6 +27,9 @@ class PsdLayerDataVO:
         "content_top",
         "content_width",
         "content_height",
+        "oriented_major",
+        "oriented_minor",
+        "oriented_angle",
         "opacity",
         "blend_mode_key",
         "parent_id",
@@ -58,6 +61,9 @@ class PsdLayerDataVO:
         content_top: int = 0,
         content_width: int = 0,
         content_height: int = 0,
+        oriented_major: float = 0.0,
+        oriented_minor: float = 0.0,
+        oriented_angle: float = 0.0,
     ):
         self.name = name
         self.layer_id = layer_id
@@ -70,6 +76,9 @@ class PsdLayerDataVO:
         self.content_top = content_top
         self.content_width = content_width
         self.content_height = content_height
+        self.oriented_major = oriented_major
+        self.oriented_minor = oriented_minor
+        self.oriented_angle = oriented_angle
         self.opacity = opacity
         self.blend_mode_key = blend_mode_key
         self.parent_id = parent_id

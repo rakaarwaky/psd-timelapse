@@ -44,7 +44,8 @@ class TimelineAction:
     duration: float
     reveal_style: RevealStyleVO
     target_position: Optional[tuple] = None
-    motion: str = ""  # "horizontal" | "vertical" — FR 1.4 Animation Motion
+    motion: str = ""  # "horizontal" | "vertical" — FR 1.4, BRUSH & DRAG
+    source_direction: str = ""  # "top"|"bottom"|"left"|"right" — BRUSH & DRAG
 
 
 @dataclass

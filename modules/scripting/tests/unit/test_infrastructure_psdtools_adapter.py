@@ -115,3 +115,40 @@ class TestPsdLayerDataVOContentFields(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestOrientedExtent(unittest.TestCase):
+    """Oriented (rotation-invariant) extent must recover elongation that the
+    axis-aligned bbox inflates away for a tilted streak."""
+
+    def _rotated_streak_layer(self, angle_deg, length=400, thick=40):
+        import math
+        pad = length
+        w = h = int(pad * 2)
+        img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        cx, cy = w // 2, h // 2
+        for y in range(cy - thick // 2, cy + thick // 2):
+            for x in range(cx - length // 2, cx + length // 2):
+                img.putpixel((x, y), (255, 255, 255, 255))
+        return img.rotate(angle_deg, expand=False, resample=Image.NEAREST)
+
+    def test_ut_pa_20_rotated_streak_oriented_ratio(self):
+        """UT-PA-20: a 10:1 streak rotated 45 deg -> AABB ~square, oriented ~10:1."""
+        fake = type("L", (), {})()
+        fake.bbox = (0, 0, 800, 800)
+        fake.composite = lambda *a, **k: self._rotated_streak_layer(45)
+        adapter = AdapterPsdTools.__new__(AdapterPsdTools)
+        major, minor, angle = adapter._oriented_extent(fake)
+        self.assertGreater(major, 0)
+        self.assertGreater(minor, 0)
+        self.assertGreater(major / max(minor, 1), 2.0)
+        self.assertTrue(min(abs(angle - 45), abs(angle - 135)) < 15)
+
+    def test_ut_pa_21_square_layer_oriented_roughly_1(self):
+        """UT-PA-21: fully-inked square -> oriented ratio ~1."""
+        fake = type("L", (), {})()
+        fake.bbox = (0, 0, 200, 200)
+        fake.composite = lambda *a, **k: Image.new("RGBA", (200, 200), (255, 255, 255, 255))
+        adapter = AdapterPsdTools.__new__(AdapterPsdTools)
+        major, minor, angle = adapter._oriented_extent(fake)
+        self.assertLess(major / max(minor, 1), 1.5)

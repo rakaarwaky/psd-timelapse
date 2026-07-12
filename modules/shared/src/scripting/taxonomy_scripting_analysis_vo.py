@@ -60,8 +60,8 @@ class ClassificationResult:
     category: str
     reveal_style: str
     reason: str = ""
-    direction: str = "top"
-    motion: str = ""  # "horizontal" | "vertical" — FR 1.4 Animation Motion
+    motion: str = ""  # "horizontal" | "vertical" — FR 1.4 Animation Motion (brush & drag)
+    source_direction: str = "top"  # "top"|"left"|"right"|"bottom" — BRUSH & DRAG
 
 
 @dataclass

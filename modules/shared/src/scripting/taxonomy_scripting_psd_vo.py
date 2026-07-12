@@ -211,7 +211,8 @@ class LayerClassificationVO:
     category: str = ""
     reveal_style: RevealStyleVO = field(default_factory=lambda: RevealStyleVO("none"))
     reason: str = ""
-    direction: str = "top"
+    motion: str = ""  # "horizontal" | "vertical" — FR 1.4, BRUSH & DRAG
+    source_direction: str = "top"  # "top"|"left"|"right"|"bottom" — BRUSH & DRAG
 
 
 @dataclass(frozen=True)

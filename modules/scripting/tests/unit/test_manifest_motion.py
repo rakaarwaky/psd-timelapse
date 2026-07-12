@@ -1,7 +1,8 @@
-"""Unit tests for LayerManifest motion emission (FR 1.4 Animation Motion).
+"""Unit tests for reveal/animation axis fields (FR 1.4).
 
-Verifies that the classified Horizontal/Vertical motion axis is carried from
-classify_layer through TimelineAction into the generated compositor manifest.
+Rule (per product decision):
+- DRAG  -> uses `direction` (top/bottom/left/right), `motion` is empty.
+- BRUSH -> uses `motion` (horizontal/vertical), `direction` is empty.
 """
 
 import unittest
@@ -39,45 +40,46 @@ def _make_visual_layer(layer_id="l1", width=100, height=100, z_value=0) -> Visua
     )
 
 
-class TestClassifyMotion(unittest.TestCase):
-    """Motion axis derivation from layer geometry."""
+class TestClassifyAxisFields(unittest.TestCase):
+    """Reveal axis: DRAG uses direction, BRUSH uses motion."""
 
     def test_classify_horizontal_texture_motion(self):
-        """Wide layer (>3:1) → BRUSH + motion 'horizontal'."""
+        """Wide layer (>2:1) -> BRUSH + motion 'horizontal', no direction."""
         layer = _make_visual_layer(width=600, height=100)
         result = LayerPipeline.classify_layer(layer)
         self.assertEqual(result.reveal_style, RevealStyleVO.BRUSH.value)
         self.assertEqual(result.motion, "horizontal")
+        self.assertEqual(result.direction, "")
 
     def test_classify_vertical_texture_motion(self):
-        """Tall layer (<1:3) → BRUSH + motion 'vertical'."""
+        """Tall layer (<1:2) -> BRUSH + motion 'vertical', no direction."""
         layer = _make_visual_layer(width=100, height=600)
         result = LayerPipeline.classify_layer(layer)
         self.assertEqual(result.reveal_style, RevealStyleVO.BRUSH.value)
         self.assertEqual(result.motion, "vertical")
+        self.assertEqual(result.direction, "")
 
-    def test_classify_standard_drag_motion_defaults_vertical(self):
-        """Square-ish element → DRAG + motion 'vertical' (default)."""
+    def test_classify_standard_drag_uses_direction(self):
+        """Square-ish element -> DRAG + direction 'top', no motion."""
         layer = _make_visual_layer(width=200, height=150)
         result = LayerPipeline.classify_layer(layer)
         self.assertEqual(result.reveal_style, RevealStyleVO.DRAG.value)
-        self.assertEqual(result.motion, "vertical")
+        self.assertEqual(result.direction, "top")
+        self.assertEqual(result.motion, "")
 
-    def test_classify_background_motion_is_vertical(self):
-        """Background layer → NONE + motion 'vertical'."""
-        layer = _make_visual_layer(
-            width=1920, height=1080, z_value=-1
-        )
+    def test_classify_background_uses_direction(self):
+        """Background layer -> NONE + direction 'top', no motion."""
+        layer = _make_visual_layer(width=1920, height=1080, z_value=-1)
         result = LayerPipeline.classify_layer(layer)
         self.assertEqual(result.reveal_style, RevealStyleVO.NONE.value)
-        self.assertEqual(result.motion, "vertical")
+        self.assertEqual(result.direction, "top")
+        self.assertEqual(result.motion, "")
 
 
-class TestManifestMotionEmission(unittest.TestCase):
-    """Manifest writer emits the motion field (FR 1.4)."""
+class TestManifestAxisEmission(unittest.TestCase):
+    """Manifest writer emits direction (DRAG) and motion (BRUSH) correctly."""
 
-    def test_manifest_contains_motion_field(self):
-        """TimelineAction.motion is serialized into LayerManifest.motion."""
+    def test_manifest_emits_direction_and_motion(self):
         writer = AdapterScriptingManifestWriter()
         timeline = TimelineEntity(
             actions=[
@@ -87,13 +89,15 @@ class TestManifestMotionEmission(unittest.TestCase):
                     duration=2.0,
                     reveal_style=RevealStyleVO.BRUSH,
                     motion="horizontal",
+                    direction="",
                 ),
                 TimelineAction(
                     layer_id="l2",
                     start_time=2.5,
                     duration=3.0,
                     reveal_style=RevealStyleVO.DRAG,
-                    motion="vertical",
+                    motion="",
+                    direction="top",
                 ),
             ]
         )
@@ -101,9 +105,11 @@ class TestManifestMotionEmission(unittest.TestCase):
         import json
 
         payload = json.loads(manifest.to_json())
-        motions = {layer["id"]: layer.get("motion") for layer in payload["layers"]}
-        self.assertEqual(motions["l1"], "horizontal")
-        self.assertEqual(motions["l2"], "vertical")
+        by_id = {layer["id"]: layer for layer in payload["layers"]}
+        self.assertEqual(by_id["l1"]["motion"], "horizontal")
+        self.assertEqual(by_id["l1"]["direction"], "")
+        self.assertEqual(by_id["l2"]["direction"], "top")
+        self.assertEqual(by_id["l2"]["motion"], "")
 
 
 if __name__ == "__main__":

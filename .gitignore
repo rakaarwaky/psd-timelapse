@@ -39,7 +39,7 @@ storage/
 artifacts/
 uploads/
 media/
-
+extracted_layers/   
 # OS
 .DS_Store
 Thumbs.db
@@ -52,3 +52,4 @@ Thumbs.db
 
 # Output (symlinked to XDG)
 manifest/
+
