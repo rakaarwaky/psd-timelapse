@@ -28,6 +28,7 @@ class ScriptingAgent(ScriptingAggregate):
     def __init__(self) -> None:
         self._psd_input_port: Optional[PsdInputPort] = None
         self._classify_fn: Optional[Callable[..., object]] = None
+        self._calculate_duration_fn: Optional[Callable[..., object]] = None
         self._create_timeline_fn: Optional[Callable[..., object]] = None
         self._save_manifest_fn: Optional[Callable[..., object]] = None
         self._validate_psd_layers_fn: Optional[Callable[..., object]] = None
@@ -38,6 +39,7 @@ class ScriptingAgent(ScriptingAggregate):
         self,
         psd_input_port: Optional[PsdInputPort] = None,
         classify_fn: Optional[Callable[..., object]] = None,
+        calculate_duration_fn: Optional[Callable[..., object]] = None,
         create_timeline_fn: Optional[Callable[..., object]] = None,
         save_manifest_fn: Optional[Callable[..., object]] = None,
         validate_psd_layers_fn: Optional[Callable[..., object]] = None,
@@ -47,6 +49,7 @@ class ScriptingAgent(ScriptingAggregate):
     ) -> None:
         self._psd_input_port = psd_input_port
         self._classify_fn = classify_fn
+        self._calculate_duration_fn = calculate_duration_fn
         self._create_timeline_fn = create_timeline_fn
         self._save_manifest_fn = save_manifest_fn
         self._validate_psd_layers_fn = validate_psd_layers_fn

@@ -68,12 +68,12 @@ from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
     CanvasWidthVO,
     CanvasHeightVO,
 )
-from modules.scripting.src.capabilities_layer_pipeline import LayerPipeline
 from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
     ActionHint,
     Orientation,
     PathDirection,
 )
+from typing import Callable
 
 ActionType = RevealStyleVO
 
@@ -88,6 +88,7 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
         classify_fn: "object",
         strategy: Optional[SequencingStrategy] = None,
         config: Optional[Dict[str, float]] = None,
+        calculate_duration_fn: Optional[Callable] = None,
     ) -> TimelineEntity:
         if strategy is None:
             strategy = SequencingStrategy.STAGGERED
@@ -98,9 +99,12 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
 
         for idx, layer in enumerate(layers):
             classification = classify_fn(layer)
-            duration = LayerPipeline.calculate_duration(
-                layer, CanvasWidthVO(value=VIDEO_WIDTH), CanvasHeightVO(value=VIDEO_HEIGHT)
-            )
+            if calculate_duration_fn is not None:
+                duration = calculate_duration_fn(
+                    layer, CanvasWidthVO(value=VIDEO_WIDTH), CanvasHeightVO(value=VIDEO_HEIGHT)
+                )
+            else:
+                duration = DRAG_DURATION
             start = total_duration if strategy == SequencingStrategy.STAGGERED else 0.0
 
             actions.append(
@@ -469,7 +473,8 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
 
     # [Public] Implements standard build protocol returning timeline.
     def build(
-        self, narrative: DesignNarrative, classified_layers: List[ClassifiedLayer]
+        self, narrative: DesignNarrative, classified_layers: List[ClassifiedLayer],
+        calculate_duration_fn: Optional[Callable] = None,
     ) -> Timeline:
         if not classified_layers:
             return Timeline(fps=DEFAULT_FPS, actions=[])
@@ -489,9 +494,12 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
 
             reveal_style = classified_layer.category if classified_layer.category else "fade"
 
-            base_duration = LayerPipeline.calculate_duration(
-                layer, CanvasWidthVO(value=VIDEO_WIDTH), CanvasHeightVO(value=VIDEO_HEIGHT)
-            )
+            if calculate_duration_fn is not None:
+                base_duration = calculate_duration_fn(
+                    layer, CanvasWidthVO(value=VIDEO_WIDTH), CanvasHeightVO(value=VIDEO_HEIGHT)
+                )
+            else:
+                base_duration = DRAG_DURATION
             duration = base_duration / speed_mult if speed_mult > 0 else base_duration
 
             actions.append(

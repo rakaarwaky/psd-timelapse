@@ -35,6 +35,7 @@ class ScriptingContainer:
         # Capabilities (functions)
         self._classify_layer = LayerPipeline.classify_layer
         self._analyze_layer = LayerPipeline.analyze_layer
+        self._calculate_duration = LayerPipeline.calculate_duration
         self._create_timeline = TimelinePipeline.create_timeline
         self._validate_module = ScriptingValidation.validate_module
         self._validate_psd_layers = ScriptingValidation.validate_psd_layers
@@ -53,6 +54,7 @@ class ScriptingContainer:
         self._orchestrator.wire(
             psd_input_port=self._psd_adapter,
             classify_fn=self._classify_layer,
+            calculate_duration_fn=self._calculate_duration,
             create_timeline_fn=self._create_timeline,
             save_manifest_fn=self._save_manifest,
             validate_psd_layers_fn=self._validate_psd_layers,
