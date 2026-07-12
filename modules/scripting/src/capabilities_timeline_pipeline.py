@@ -65,7 +65,10 @@ from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
     RevealStyleVO,
     FrameRatePresetVO,
     LayerCountVO,
+    CanvasWidthVO,
+    CanvasHeightVO,
 )
+from modules.scripting.src.capabilities_layer_pipeline import LayerPipeline
 from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
     ActionHint,
     Orientation,
@@ -95,9 +98,8 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
 
         for idx, layer in enumerate(layers):
             classification = classify_fn(layer)
-            duration = max(
-                0.5,
-                (getattr(layer, "width", 100) * getattr(layer, "height", 100)) / 250_000,
+            duration = LayerPipeline.calculate_duration(
+                layer, CanvasWidthVO(value=VIDEO_WIDTH), CanvasHeightVO(value=VIDEO_HEIGHT)
             )
             start = total_duration if strategy == SequencingStrategy.STAGGERED else 0.0
 
@@ -487,8 +489,8 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
 
             reveal_style = classified_layer.category if classified_layer.category else "fade"
 
-            base_duration = TimelinePipeline.get_duration_for_action(
-                RevealStyleVO(reveal_style) if reveal_style in ("brush", "drag", "fade", "none") else RevealStyleVO.DRAG
+            base_duration = LayerPipeline.calculate_duration(
+                layer, CanvasWidthVO(value=VIDEO_WIDTH), CanvasHeightVO(value=VIDEO_HEIGHT)
             )
             duration = base_duration / speed_mult if speed_mult > 0 else base_duration
 

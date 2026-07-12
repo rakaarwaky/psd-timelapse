@@ -205,18 +205,6 @@ Technical implementations and external tool wrappers.
 - ❌ Flow control for orchestration → **Agent**
 - ❌ Domain logic without I/O → **Taxonomy**
 
-#### Example:
-
-```rust
-// infrastructure_file_adapter.rs
-pub struct FileAdapter;
-
-impl IFilePort for FileAdapter {
-    fn read(&self, path: &str) -> Result<String, io::Error> {
-        std::fs::read_to_string(path)  // ← pure technical
-    }
-}
-```
 
 #### 5. Agent (`agent_` prefix)
 
@@ -240,41 +228,6 @@ Orchestration and pipeline execution.
 - ❌ Domain model definition → **Taxonomy**
 
 #### Agent Orchestrator Pattern:
-
-```rust
-pub struct ConceptOrchestrator {
-    protocol_a: Arc<dyn IProtocolA>,  // ← via Contract
-    protocol_b: Arc<dyn IProtocolB>,  // ← via Contract
-}
-
-impl ConceptOrchestrator {
-    pub fn new(a: Arc<dyn IProtocolA>, b: Arc<dyn IProtocolB>) -> Self {
-        Self { protocol_a: a, protocol_b: b }
-    }
-}
-
-impl IAggregate for ConceptOrchestrator {
-    fn execute(&self, config: Config) -> Result<Output, Error> {
-        // 1. Sequential
-        let data = self.protocol_a.fetch(&config)?;
-
-        // 2. Branching
-        if data.is_empty() {
-            return Err(Error::NoData);
-        }
-
-        // 3. Looping + Error Handling
-        for item in &data {
-            match self.protocol_b.process(item) {
-                Ok(result) => println!("Success: {}", result),
-                Err(e) => eprintln!("Failed: {}", e),
-            }
-        }
-
-        Ok(Output::Success)
-    }
-}
-```
 
 #### 6. Surfaces (`surface_` prefix)
 

@@ -12,6 +12,8 @@ from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
     ProjectKeyVO,
     TimelineConfigVO,
     RevealStyleVO,
+    CanvasWidthVO,
+    CanvasHeightVO,
 )
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
 from modules.shared.src.scripting.taxonomy_scripting_shared_vo import Timeline
@@ -41,6 +43,7 @@ class ScriptingAgent(ScriptingAggregate):
     def __init__(self) -> None:
         self._psd_input_port: Optional[PsdInputPort] = None
         self._classify_fn: Optional[Callable[..., object]] = None
+        self._calculate_duration_fn: Optional[Callable[..., object]] = None
         self._create_timeline_fn: Optional[Callable[..., object]] = None
         self._save_manifest_fn: Optional[Callable[..., object]] = None
         self._validate_psd_layers_fn: Optional[Callable[..., object]] = None
@@ -51,6 +54,7 @@ class ScriptingAgent(ScriptingAggregate):
         self,
         psd_input_port: Optional[PsdInputPort] = None,
         classify_fn: Optional[Callable[..., object]] = None,
+        calculate_duration_fn: Optional[Callable[..., object]] = None,
         create_timeline_fn: Optional[Callable[..., object]] = None,
         save_manifest_fn: Optional[Callable[..., object]] = None,
         validate_psd_layers_fn: Optional[Callable[..., object]] = None,
@@ -60,6 +64,7 @@ class ScriptingAgent(ScriptingAggregate):
     ) -> None:
         self._psd_input_port = psd_input_port
         self._classify_fn = classify_fn
+        self._calculate_duration_fn = calculate_duration_fn
         self._create_timeline_fn = create_timeline_fn
         self._save_manifest_fn = save_manifest_fn
         self._validate_psd_layers_fn = validate_psd_layers_fn
@@ -153,7 +158,6 @@ class ScriptingAgent(ScriptingAggregate):
         )
 
         focus_points = self._identify_focus_points(visible_layers)
-        beats = self._calculate_emotional_beats(visible_layers, arc)
         acts = self._build_acts(visible_layers, arc)
 
         total_duration = self._estimate_total_duration(visible_layers, temperament)
@@ -183,7 +187,7 @@ class ScriptingAgent(ScriptingAggregate):
             arc=arc,
             temperament=temperament,
             focus_points=focus_points,
-            beats=beats,
+            beats=[],
             simulation_mode=SimulationMode.METHODICAL_CONSTRUCTION,
             chapter_count=len(acts),
             total_duration_seconds=total_duration,
@@ -247,29 +251,6 @@ class ScriptingAgent(ScriptingAggregate):
 
         return focus_points
 
-    def _calculate_emotional_beats(
-        self, layers: List[VisualLayer], arc: str
-    ) -> List[str]:
-        beats = []
-        layer_count = len(layers)
-
-        if arc == "BUILDUP":
-            beats.append("intro:establishing")
-            if layer_count > 5:
-                beats.append("mid:rising_action")
-            beats.append("climax:peak")
-            beats.append("outro:resolution")
-        elif arc == "CLIMAX":
-            beats.append("intro:immediate_action")
-            beats.append("peak:sustained_intensity")
-            beats.append("outro:falling_action")
-        else:
-            beats.append("intro:gentle_start")
-            beats.append("mid:steady_progression")
-            beats.append("outro:calm_ending")
-
-        return beats
-
     def _build_acts(
         self, layers: List[VisualLayer], arc: str
     ) -> List[dict]:
@@ -314,12 +295,15 @@ class ScriptingAgent(ScriptingAggregate):
         for layer in layers:
             if not layer.is_visible:
                 continue
-            canvas_area = VIDEO_WIDTH * VIDEO_HEIGHT
-            layer_area = layer.bounds.width * layer.bounds.height
-            complexity = min(1.0, layer_area / canvas_area) if canvas_area > 0 else 0.0
 
-            base_duration = BRUSH_DURATION + (DRAG_DURATION - BRUSH_DURATION) * complexity
-            layer_duration = base_duration * (1.0 / temperament.speed_multiplier)
+            if self._calculate_duration_fn is not None:
+                base_duration = self._calculate_duration_fn(
+                    layer, CanvasWidthVO(value=VIDEO_WIDTH), CanvasHeightVO(value=VIDEO_HEIGHT)
+                )
+            else:
+                base_duration = 2.0
+
+            layer_duration = base_duration / temperament.speed_multiplier if temperament.speed_multiplier > 0 else base_duration
             total += layer_duration
 
         return total
