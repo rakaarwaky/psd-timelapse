@@ -46,20 +46,55 @@ from modules.shared.src.scripting.taxonomy_scripting_shared_vo import Timeline
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     INTRO_DURATION,
     HOLD_DURATION,
+    DRAG_DURATION,
+    BRUSH_DURATION,
+    FADE_DURATION,
 )
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import RevealStyleVO
 from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
     ActionHint,
+    Orientation,
+    PathDirection,
 )
 
 ActionType = RevealStyleVO
 
 
 class TimelinePipeline(TimelineBuilderProtocol, LayerPipelineProtocol):
-    # Helper methods are inherited from LayerPipelineProtocol.
-    # Concrete implementations live in LayerPipeline (capabilities_layer_pipeline.py).
-    # TimelinePipeline must NOT import LayerPipeline directly — inject via classify_fn
-    # or analyze_fn parameters (already supported by plan_timeline / plan_smart_timeline).
+    # --- Local Helpers ---
+
+    @staticmethod
+    def get_duration_for_action(action_type: ActionType) -> float:
+        if action_type == ActionType.DRAG:
+            return DRAG_DURATION
+        elif action_type == ActionType.BRUSH:
+            return BRUSH_DURATION
+        return FADE_DURATION
+
+    @staticmethod
+    def get_alternating_action_type(index: int) -> ActionType:
+        if index % 2 == 0:
+            return ActionType.BRUSH
+        return ActionType.DRAG
+
+    @staticmethod
+    def get_path_direction(
+        orientation: Orientation, action_type: ActionType
+    ) -> PathDirection:
+        is_horizontal = orientation in (Orientation.HORIZONTAL, Orientation.SQUARE)
+
+        if action_type == ActionType.DRAG:
+            return PathDirection.VERTICAL if is_horizontal else PathDirection.HORIZONTAL
+        else:
+            return PathDirection.HORIZONTAL if is_horizontal else PathDirection.VERTICAL
+
+    @staticmethod
+    def calculate_start_time(
+        strategy: SequencingStrategy, current_time: float, intro_duration: float
+    ) -> float:
+        if strategy == SequencingStrategy.PARALLEL:
+            return intro_duration
+        return current_time
 
     # --- Timeline generator ---
 

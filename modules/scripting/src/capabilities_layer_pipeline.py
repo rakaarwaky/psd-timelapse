@@ -15,7 +15,6 @@ from modules.shared.src.scripting.taxonomy_scripting_constant import (
     BACKGROUND_COVERAGE_THRESHOLD,
     BRUSH_DURATION,
     DRAG_DURATION,
-    FADE_DURATION,
     HORIZONTAL_ASPECT_RATIO_THRESHOLD,
     HOLD_DURATION,
     INTRO_DURATION,
@@ -29,7 +28,6 @@ from modules.shared.src.scripting.taxonomy_scripting_constant import (
 from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
     LayerClassification,
     Orientation,
-    PathDirection,
 )
 from modules.shared.src.scripting.taxonomy_scripting_analysis_vo import (
     ClassificationResult,
@@ -51,15 +49,52 @@ from modules.shared.src.scripting.taxonomy_scripting_document_entity import (
     DocumentEntity,
 )
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
-from modules.shared.src.scripting.contract_layer_classifier_protocol import LayerClassifierProtocol
-from modules.shared.src.scripting.contract_layer_analyzer_protocol import LayerAnalyzerProtocol
-from modules.shared.src.scripting.contract_layer_pipeline_protocol import LayerPipelineProtocol
+from modules.shared.src.scripting.contract_layer_classifier_protocol import (
+    LayerClassifierProtocol,
+)
+from modules.shared.src.scripting.contract_layer_analyzer_protocol import (
+    LayerAnalyzerProtocol,
+)
+from modules.shared.src.scripting.contract_layer_pipeline_protocol import (
+    LayerPipelineProtocol,
+)
 from modules.shared.src.common.taxonomy_common_vo import LayerCollectionVO
 
 ActionType = RevealStyle
 
 
-class LayerPipeline(LayerClassifierProtocol, LayerAnalyzerProtocol, LayerPipelineProtocol):
+class LayerPipeline(
+    LayerClassifierProtocol, LayerAnalyzerProtocol, LayerPipelineProtocol
+):
+    # --- Protocol implementation ---
+
+    def classify(self, document: DocumentEntity) -> LayerCollectionVO:
+        layers = document.metadata.get("layers", [])
+        classified_items = []
+        for layer in layers:
+            if isinstance(layer, VisualLayer):
+                classification = LayerPipeline.classify_layer(layer)
+                complexity_val = LayerPipeline.calculate_complexity(layer)
+                complexity = ComplexityScore(
+                    value=complexity_val,
+                    metrics=ComplexityMetrics(bound_area=complexity_val),
+                )
+                classified_items.append(
+                    ClassifiedLayer(
+                        layer=layer,
+                        category=classification.category,
+                        complexity=complexity,
+                    )
+                )
+        return LayerCollectionVO(items=tuple(classified_items))
+
+    def analyze(self, layer: VisualLayer, document: DocumentEntity) -> ComplexityScore:
+        complexity_value = LayerPipeline.calculate_complexity(layer)
+        return ComplexityScore(
+            value=complexity_value,
+            metrics=ComplexityMetrics(bound_area=complexity_value),
+        )
+
     # --- Classifier ---
 
     @staticmethod
@@ -112,16 +147,7 @@ class LayerPipeline(LayerClassifierProtocol, LayerAnalyzerProtocol, LayerPipelin
         else:
             return Orientation.SQUARE
 
-    @staticmethod
-    def get_path_direction(
-        orientation: Orientation, action_type: ActionType
-    ) -> PathDirection:
-        is_horizontal = orientation in (Orientation.HORIZONTAL, Orientation.SQUARE)
 
-        if action_type == ActionType.DRAG:
-            return PathDirection.VERTICAL if is_horizontal else PathDirection.HORIZONTAL
-        else:
-            return PathDirection.HORIZONTAL if is_horizontal else PathDirection.VERTICAL
 
     @staticmethod
     def sort_layers_by_z_index(layers: list[LayerEntity]) -> list[LayerEntity]:
@@ -148,7 +174,9 @@ class LayerPipeline(LayerClassifierProtocol, LayerAnalyzerProtocol, LayerPipelin
         return LayerAnalysis(
             layer_id=layer.id,
             orientation=LayerPipeline.get_orientation(layer),
-            duration=LayerPipeline.calculate_duration(layer, canvas_width, canvas_height),
+            duration=LayerPipeline.calculate_duration(
+                layer, canvas_width, canvas_height
+            ),
             area_ratio=round(area_ratio, 4),
         )
 
@@ -188,13 +216,7 @@ class LayerPipeline(LayerClassifierProtocol, LayerAnalyzerProtocol, LayerPipelin
 
     # --- Duration ---
 
-    @staticmethod
-    def get_duration_for_action(action_type: ActionType) -> float:
-        if action_type == ActionType.DRAG:
-            return DRAG_DURATION
-        elif action_type == ActionType.BRUSH:
-            return BRUSH_DURATION
-        return FADE_DURATION
+
 
     @staticmethod
     def calculate_duration(
@@ -224,57 +246,23 @@ class LayerPipeline(LayerClassifierProtocol, LayerAnalyzerProtocol, LayerPipelin
                 + OUTRO_DURATION
             )
 
-    @staticmethod
-    def calculate_start_time(
-        strategy: SequencingStrategy, current_time: float, intro_duration: float
-    ) -> float:
-        if strategy == SequencingStrategy.PARALLEL:
-            return intro_duration
-        return current_time
+
 
     # --- Batch helpers ---
 
-    @staticmethod
-    def get_alternating_action_type(index: int) -> RevealStyle:
-        if index % 2 == 0:
-            return ActionType.BRUSH
-        return ActionType.DRAG
+
 
     @staticmethod
-    def classify_all_layers(layers: list[LayerEntity]) -> dict[str, LayerClassification]:
+    def classify_all_layers(
+        layers: list[LayerEntity],
+    ) -> dict[str, LayerClassification]:
         return {layer.id: LayerPipeline.classify_layer(layer) for layer in layers}
 
     @staticmethod
     def analyze_layers(
         layers: list[LayerEntity], canvas_width: int, canvas_height: int
     ) -> list[LayerAnalysis]:
-        return [LayerPipeline.analyze_layer(layer, canvas_width, canvas_height) for layer in layers]
-
-    # --- Protocol implementation ---
-
-    def classify(self, document: DocumentEntity) -> LayerCollectionVO:
-        layers = document.metadata.get("layers", [])
-        classified_items = []
-        for layer in layers:
-            if isinstance(layer, VisualLayer):
-                classification = LayerPipeline.classify_layer(layer)
-                complexity_val = LayerPipeline.calculate_complexity(layer)
-                complexity = ComplexityScore(
-                    value=complexity_val,
-                    metrics=ComplexityMetrics(bound_area=complexity_val)
-                )
-                classified_items.append(
-                    ClassifiedLayer(
-                        layer=layer,
-                        category=classification.category,
-                        complexity=complexity,
-                    )
-                )
-        return LayerCollectionVO(items=tuple(classified_items))
-
-    def analyze(self, layer: VisualLayer, document: DocumentEntity) -> ComplexityScore:
-        complexity_value = LayerPipeline.calculate_complexity(layer)
-        return ComplexityScore(
-            value=complexity_value,
-            metrics=ComplexityMetrics(bound_area=complexity_value)
-        )
+        return [
+            LayerPipeline.analyze_layer(layer, canvas_width, canvas_height)
+            for layer in layers
+        ]
