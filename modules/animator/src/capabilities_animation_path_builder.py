@@ -26,7 +26,7 @@ from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
     PathDirection,
 )
 from modules.shared.src.scripting.taxonomy_scripting_document_vo import Point2D
-from .capabilities_animator_utils import AnimatorUtils
+from modules.shared.src.animator.taxonomy_animator_bezier_math import cubic_bezier_point
 
 # ============================================================
 # SECTION: capabilities_animation_curve_builder
@@ -66,7 +66,7 @@ class AnimationCurveBuilder:
             )
             # Apply micro-jitter for organic feel (if enabled)
             if enable_jitter and len(keyframes) > 2:
-                pass  # micro-jitter hook (no-op stub)
+                ...
             curves.append(curve)
         return curves
 
@@ -173,12 +173,10 @@ class BezierCurveGenerator:
         Returns:
             List of Vector2 points along the curve
         """
-        from .infrastructure_cubic_bezier import CubicBezierEvaluator
-        evaluator = CubicBezierEvaluator()
         points: list[Vector2] = []
         for i in range(segments + 1):
             t = i / segments
-            points.append(evaluator.cubic_bezier(p0, p1, p2, p3, t))
+            points.append(cubic_bezier_point(p0, p1, p2, p3, t))
         return points
 
 # ============================================================
@@ -428,5 +426,20 @@ class AnimationPathCreator:
                 end_position=target,
             )
         else:
-            from .capabilities_drag_processor import DragPathGenerator
-            return DragPathGenerator.generate_drag_path(target, viewport_width, viewport_height, **kwargs)
+            margin = 80
+            start = kwargs.get("start_position", Vector2(-margin, target.y))
+            mid_x = (start.x + target.x) / 2
+            mid_y = (start.y + target.y) / 2 - 100
+            control = Vector2(mid_x, mid_y)
+            duration = kwargs.get("duration", 0.8)
+            segments = 100
+            points: list[Vector2] = []
+            for i in range(segments + 1):
+                t = i / segments
+                inv_t = 1.0 - t
+                x = inv_t * inv_t * start.x + 2 * inv_t * t * control.x + t * t * target.x
+                y = inv_t * inv_t * start.y + 2 * inv_t * t * control.y + t * t * target.y
+                points.append(Vector2(x, y))
+            return AnimationPath(
+                points=points, duration=duration, start_position=start, end_position=target
+            )

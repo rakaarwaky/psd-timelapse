@@ -24,9 +24,7 @@ from modules.shared.src.common.taxonomy_common_vo import (
     RevealStyle,
     Vector2,
 )
-from modules.shared.src.animator.capabilities_animator_utils import (
-    AnimatorUtils,
-)
+from modules.shared.src.animator.taxonomy_animator_utils_impl import AnimatorUtils
 
 # ============================================================
 # SECTION: capabilities_brush_animator

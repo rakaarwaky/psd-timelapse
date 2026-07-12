@@ -2,7 +2,7 @@
 Module: infrastructure_animator_base_reader.py
 """
 from modules.shared.src.animator.contract_animator_reader_port import AnimatorReaderPort
-from .contract_animator_protocol import AnimatorEntityBase
+from modules.shared.src.animator.taxonomy_animator_domain_vo import AnimatorEntityBase
 
 """
 Module: read_animator_base.py

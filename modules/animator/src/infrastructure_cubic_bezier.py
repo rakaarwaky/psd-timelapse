@@ -3,7 +3,7 @@ Module: infrastructure_cubic_bezier.py
 """
 from modules.shared.src.common.taxonomy_common_vo import Vector2
 from modules.shared.src.animator.contract_cubic_bezier_port import CubicBezierPort
-from modules.shared.src.animator.capabilities_animator_utils import cubic_bezier_point
+from modules.shared.src.animator.taxonomy_animator_bezier_math import cubic_bezier_point
 
 """
 Module: cubic_bezier.py
