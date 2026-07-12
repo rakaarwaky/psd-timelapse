@@ -122,7 +122,6 @@ class TestOrientedExtent(unittest.TestCase):
     axis-aligned bbox inflates away for a tilted streak."""
 
     def _rotated_streak_layer(self, angle_deg, length=400, thick=40):
-        import math
         pad = length
         w = h = int(pad * 2)
         img = Image.new("RGBA", (w, h), (0, 0, 0, 0))

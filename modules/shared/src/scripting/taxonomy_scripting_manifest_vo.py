@@ -11,9 +11,10 @@ class LayerManifest:
     name: str
     sequence_folder: str = ""
     animation_type: str = ""
-    motion: str = ""  # "horizontal" | "vertical" — FR 1.4, BRUSH & DRAG
-    source_direction: str = ""  # "top"|"bottom"|"left"|"right" — BRUSH & DRAG
+    motion: str = ""  # "horizontal" | "vertical" | "diagonal" — FR 1.4, BRUSH & DRAG
+    source_direction: str = ""  # "top"|"bottom"|"left"|"right" | diagonal corners — BRUSH & DRAG
     visible_range: tuple = (0, 0)
+    duration: float = 0.0  # per-layer animation duration in seconds
 
 
 @dataclass

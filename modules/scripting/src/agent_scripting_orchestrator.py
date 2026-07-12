@@ -46,7 +46,7 @@ def _axis_key(motion: str) -> tuple:
 def _random_source(motion: str) -> str:
     """Initial (first animated layer) source direction, random per axis."""
     pool = _AXIS_POOL.get(motion, ("top", "bottom"))
-    return random.choice(pool)
+    return random.choice(pool)  # nosec B311
 
 
 def _motion_from_source(source: str) -> str:
@@ -141,7 +141,7 @@ class ScriptingAgent(ScriptingAggregate):
         # (z=BOTTOM) is kept in the output (as 'none') but is not animated.
         ordered = sorted(
             _layers,
-            key=lambda l: l.z_layer.value,
+            key=lambda lyr: lyr.z_layer.value,
         )
 
         last_source: dict = {}  # axis key -> previous source

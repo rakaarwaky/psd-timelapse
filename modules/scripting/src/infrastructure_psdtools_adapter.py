@@ -324,8 +324,8 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
                 pil_image = pil_image.convert("RGBA")
             arr = np.asarray(pil_image)
             alpha = arr[:, :, 3]
-            rows = np.where(alpha.any(axis=1))[0]
-            cols = np.where(alpha.any(axis=0))[0]
+            rows = np.where(np.count_nonzero(alpha, axis=1) > 0)[0]
+            cols = np.where(np.count_nonzero(alpha, axis=0) > 0)[0]
             if rows.size == 0 or cols.size == 0:
                 return (0, 0, 0, 0)
             layer_bbox = layer.bbox

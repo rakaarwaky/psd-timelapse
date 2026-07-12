@@ -71,11 +71,13 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
             if anim_type == "none":
                 # Static layer (e.g. background): visible for the whole timeline.
                 start_frame, end_frame = 0, total_frames
+                layer_duration = total_duration
             else:
                 min_start = min(a.start_time for a in actions)
                 max_end = max(a.start_time + a.duration for a in actions)
                 start_frame = int(min_start * fps_val)
                 end_frame = int(max_end * fps_val)
+                layer_duration = max_end - min_start
             layers.append(
                 LayerManifest(
                     id=layer_id,
@@ -85,6 +87,7 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
                     motion=motion_type,
                     source_direction=source_direction_type,
                     visible_range=(start_frame, end_frame),
+                    duration=round(layer_duration, 3),
                 )
             )
 
