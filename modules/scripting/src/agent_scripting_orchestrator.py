@@ -111,7 +111,7 @@ class ScriptingAgent(ScriptingAggregate):
         self, _timeline: Timeline, _output_path: Optional[ManifestPathVO] = None
     ) -> ManifestPathVO:
         """Step 5: Save manifest to file."""
-        path = _output_path.value if _output_path is not None else "manifest.json"
+        path = _output_path.value if _output_path is not None else None
         if self._save_manifest_fn is not None:
             written = self._save_manifest_fn(_timeline, path)
             return ManifestPathVO(value=written)

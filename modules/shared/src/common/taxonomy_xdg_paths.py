@@ -4,6 +4,8 @@
 
 import os
 from pathlib import Path
+from datetime import datetime
+from typing import Optional
 
 
 # App name for XDG
@@ -63,14 +65,11 @@ class OutputPaths:
     """Output paths inside XDG data directory."""
 
     @staticmethod
-    def manifest_path() -> Path:
-        """~/.local/share/psd-timelapse/manifest.json"""
-        return XDGPaths.data_dir() / "manifest.json"
+    def manifest_path(timestamp: Optional[str] = None) -> Path:
+        """~/.local/share/psd-timelapse/manifest/scripting-manifest-<timestamp>.json"""
+        ts = timestamp or datetime.now().strftime("%Y%m%d_%H%M%S")
+        return XDGPaths.data_dir() / "manifest" / f"scripting-manifest-{ts}.json"
 
-    @staticmethod
-    def timeline_path() -> Path:
-        """~/.local/share/psd-timelapse/timeline.json"""
-        return XDGPaths.data_dir() / "timeline.json"
 
     @staticmethod
     def output_dir() -> Path:

@@ -49,3 +49,6 @@ Thumbs.db
 
 # Large binary files
 *.psd
+
+# Output (symlinked to XDG)
+output/

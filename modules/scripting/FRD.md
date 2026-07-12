@@ -92,8 +92,7 @@ parse_psd → validate_psd → classify_layers → generate_timeline → generat
 
 | File | Path |
 |------|------|
-| Manifest | `~/.local/share/psd-timelapse/manifest.json` |
-| Timeline | `~/.local/share/psd-timelapse/timeline.json` |
+| Manifest | `~/.local/share/psd-timelapse/manifest/scripting-manifest-<timestamp>.json` |
 | Video | `~/.local/share/psd-timelapse/output/video.mp4` |
 
 ---

@@ -94,7 +94,7 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
         """Persist a compositor manifest to disk and return the written path.
         
         Uses XDG data directory as default if no output_path specified:
-        ~/.local/share/psd-timelapse/manifest.json
+        ~/.local/share/psd-timelapse/manifest/scripting-manifest-<timestamp>.json
         """
         if output_path is None:
             # Use XDG data directory as default
@@ -102,7 +102,8 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
         else:
             path_val = output_path.value
             if os.path.isdir(path_val):
-                file_path = os.path.join(path_val, "manifest.json")
+                timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+                file_path = os.path.join(path_val, f"scripting-manifest-{timestamp}.json")
             else:
                 file_path = path_val
 
