@@ -5,6 +5,10 @@
 # layer (allowed import direction for capabilities).
 
 from modules.shared.src.common.taxonomy_common_vo import Vector2
+from modules.shared.src.animator.contract_animator_utils_protocol import (
+    AnimRNGProtocol,
+    AnimatorUtilsProtocol,
+)
 
 
 def cubic_bezier_point(
@@ -23,7 +27,7 @@ def cubic_bezier_point(
     return Vector2(x, y)
 
 
-class _AnimRNG:
+class _AnimRNG(AnimRNGProtocol):
     def __init__(self, seed: object = None) -> None:
         if isinstance(seed, int):
             self._s = seed or 1
@@ -48,7 +52,7 @@ class _AnimRNG:
         return random.gauss(mu, sigma)
 
 
-class AnimatorUtils:
+class AnimatorUtils(AnimatorUtilsProtocol):
     @staticmethod
     def notify_progress(name: str, progress: float, message: str) -> None:
         return None
