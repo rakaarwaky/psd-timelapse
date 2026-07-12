@@ -19,16 +19,12 @@ from modules.shared.src.scripting.taxonomy_scripting_constant import (
     VIDEO_HEIGHT,
 )
 from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
-    LayerClassification,
     Orientation,
 )
 from modules.shared.src.scripting.taxonomy_scripting_analysis_vo import (
     ClassificationResult,
     LayerAnalysis,
     HierarchyResult,
-    ComplexityScore,
-    ClassifiedLayer,
-    ComplexityMetrics,
 )
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
     RevealStyle,
@@ -40,26 +36,21 @@ from modules.shared.src.scripting.taxonomy_scripting_validation_vo import (
 )
 from modules.shared.src.scripting.taxonomy_scripting_document_entity import (
     LayerEntity,
-    DocumentEntity,
 )
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
-from modules.shared.src.scripting.contract_layer_classifier_protocol import (
-    LayerClassifierProtocol,
-)
-from modules.shared.src.scripting.contract_layer_analyzer_protocol import (
-    LayerAnalyzerProtocol,
-)
 from modules.shared.src.scripting.contract_layer_pipeline_protocol import (
     LayerPipelineProtocol,
 )
-from modules.shared.src.common.taxonomy_common_vo import LayerCollectionVO
+from modules.shared.src.common.taxonomy_common_vo import ScalarVO
+from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
+    CanvasWidthVO,
+    CanvasHeightVO,
+)
 
 ActionType = RevealStyle
 
 
-class LayerPipeline(
-    LayerClassifierProtocol, LayerAnalyzerProtocol, LayerPipelineProtocol
-):
+class LayerPipeline(LayerPipelineProtocol):
     # --- Public methods (core workflow) ---
 
     # [Public] Classifies a single layer OR batch of layers.
@@ -130,10 +121,10 @@ class LayerPipeline(
                 layer_id=layer.id,
                 orientation=LayerPipeline.get_orientation(layer),
                 duration=LayerPipeline.calculate_duration(
-                    layer, canvas_width, canvas_height
+                    layer, CanvasWidthVO(value=canvas_width), CanvasHeightVO(value=canvas_height)
                 ),
                 area_ratio=round(area_ratio, 4),
-                complexity=LayerPipeline.calculate_complexity(layer),
+                complexity=LayerPipeline.calculate_complexity(layer).value,
             )
 
         # Batch layers
@@ -180,18 +171,19 @@ class LayerPipeline(
 
     @staticmethod
     # [Helper] Calculates a complexity scalar (0.0 to 1.0) based on bounds area ratio relative to canvas.
-    def calculate_complexity(layer: VisualLayer) -> float:
+    def calculate_complexity(layer: VisualLayer) -> ScalarVO:
         canvas_area = VIDEO_WIDTH * VIDEO_HEIGHT
         layer_area = layer.bounds.width * layer.bounds.height
-        return min(1.0, layer_area / canvas_area) if canvas_area > 0 else 0.0
+        value = min(1.0, layer_area / canvas_area) if canvas_area > 0 else 0.0
+        return ScalarVO(value=value)
 
     @staticmethod
     # [Helper] Calculates the precise animation duration for a single layer based on size.
     def calculate_duration(
-        layer: LayerEntity, canvas_width: int, canvas_height: int
+        layer: LayerEntity, canvas_width: CanvasWidthVO, canvas_height: CanvasHeightVO
     ) -> float:
         layer_area = layer.bounds.width * layer.bounds.height
-        canvas_area = canvas_width * canvas_height
+        canvas_area = canvas_width.value * canvas_height.value
 
         if canvas_area == 0:
             return MIN_DURATION
@@ -200,24 +192,6 @@ class LayerPipeline(
         duration = MIN_DURATION + (ratio * (MAX_DURATION - MIN_DURATION))
 
         return round(duration, 2)
-
-    @staticmethod
-    # [Helper] Analyzes root/child structure and hierarchy depth of layers.
-    def analyze_layer_hierarchy(layers: list[dict]) -> ResultBox:
-        if not layers:
-            return Err("No layers found in document")
-
-        root_layers = [layer for layer in layers if layer.get("parent_id") is None]
-        child_layers = [layer for layer in layers if layer.get("parent_id") is not None]
-
-        return Ok(
-            HierarchyResult(
-                total_layers=len(layers),
-                root_layers=len(root_layers),
-                child_layers=len(child_layers),
-                max_depth=LayerPipeline._calculate_max_depth(layers),
-            )
-        )
 
     @staticmethod
     # [Helper] Calculates the maximum depth of the nested parent-child tree.

@@ -33,8 +33,37 @@ Read the `capabilities_*.py` file. Focus on the top-level public methods — the
 | `capabilities_output_pipeline.py` | Manifest generation | `ManifestGeneratorProtocol` |
 | `capabilities_layer_pipeline.py` | Layer classification | `LayerPipelineProtocol` |
 
-### Step2 — Select the 2–4 most important public methods
-Do NOT put every static method into the protocol. Pick the core contract — methods callers outside this file depend on.
+### Step2 — Include ALL methods in the protocol
+
+**CRITICAL**: The protocol must define the COMPLETE interface for the capability class. Include ALL methods — both public AND helper methods.
+
+**Rule**: Every method in the capability class MUST have a corresponding abstract method in the protocol. No exceptions.
+
+```python
+# Example: ALL methods from capability must be in protocol
+class LayerPipelineProtocol(ABC):
+    # Public methods
+    @staticmethod
+    @abstractmethod
+    def classify_layer(layer: VisualLayer) -> ClassificationResult: ...
+
+    @staticmethod
+    @abstractmethod
+    def analyze_layer(layer: LayerEntity, width: int, height: int) -> LayerAnalysis: ...
+
+    # Helper methods - ALSO in protocol
+    @staticmethod
+    @abstractmethod
+    def get_orientation(layer: LayerEntity) -> Orientation: ...
+
+    @staticmethod
+    @abstractmethod
+    def calculate_complexity(layer: VisualLayer) -> float: ...
+
+    @staticmethod
+    @abstractmethod
+    def calculate_duration(layer: LayerEntity, width: int, height: int) -> float: ...
+```
 
 ### Step3 — Create the protocol in shared
 Path: `modules/shared/src/<domain>/contract_<concept>_protocol.py`
@@ -103,6 +132,7 @@ Existing method bodies do NOT need to change — only formalize the contract rel
 
 - **Subclass the protocol ABC.** `class X(PsdValidatorProtocol):` — never a bare class.
 - **Implement ALL abstract methods**, matching signatures exactly.
+- **ALL methods in capability → MUST be in protocol.** Public AND helper methods are part of the contract. No exceptions.
 - **NO I/O.** Domain logic only. Any filesystem/network/cloud call must go through a port (infrastructure) injected via an agent.
 - **Import the protocol** from shared. Missing import = AES202.
 

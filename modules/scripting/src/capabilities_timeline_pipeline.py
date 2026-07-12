@@ -11,7 +11,7 @@ Responsibilities:
 from datetime import datetime
 from typing import Dict, List, Optional
 
-from modules.shared.src.scripting.contract_layer_pipeline_protocol import LayerPipelineProtocol
+from modules.shared.src.scripting.contract_timeline_pipeline_protocol import TimelinePipelineProtocol
 from modules.shared.src.common.taxonomy_common_vo import (
     QualityPreset,
     Duration,
@@ -74,7 +74,7 @@ from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
 ActionType = RevealStyleVO
 
 
-class TimelinePipeline(TimelineBuilderProtocol, LayerPipelineProtocol):
+class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
     # --- Timeline generator ---
 
     @staticmethod
