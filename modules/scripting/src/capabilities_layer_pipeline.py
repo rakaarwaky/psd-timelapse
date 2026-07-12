@@ -78,8 +78,10 @@ class LayerPipeline(LayerPipelineProtocol):
                     category="BACKGROUND",
                     reveal_style=ActionType.NONE,
                     reason="Background layer (bottom layer, >80% coverage)",
+                    motion="vertical",
                 )
 
+            motion = "vertical"
             if layer.bounds.width > 0 and layer.bounds.height > 0:
                 aspect_ratio = layer.bounds.width / layer.bounds.height
 
@@ -88,12 +90,14 @@ class LayerPipeline(LayerPipelineProtocol):
                         category=layer.name.display_name,
                         reveal_style=ActionType.BRUSH,
                         reason=f"Horizontal texture (aspect {aspect_ratio:.1f}:1)",
+                        motion="horizontal",
                     )
                 if aspect_ratio < VERTICAL_ASPECT_RATIO_THRESHOLD:
                     return ClassificationResult(
                         category=layer.name.display_name,
                         reveal_style=ActionType.BRUSH,
                         reason=f"Vertical texture (aspect 1:{1 / aspect_ratio:.1f})",
+                        motion="vertical",
                     )
 
             return ClassificationResult(
@@ -101,6 +105,7 @@ class LayerPipeline(LayerPipelineProtocol):
                 reveal_style=ActionType.DRAG,
                 reason="Standard element",
                 direction="top",
+                motion=motion,
             )
 
         # Batch layers

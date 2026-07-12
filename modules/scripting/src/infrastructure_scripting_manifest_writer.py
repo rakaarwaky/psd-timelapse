@@ -69,6 +69,7 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
             end_frame = int(max_end * fps_val)
 
             anim_type = actions[0].reveal_style.value.lower() if actions else "drag"
+            motion_type = getattr(actions[0], "motion", "") if actions else ""
 
             folder_name = layer_id.replace(" ", "_").replace("/", "_").lower()
             layer_name = layer_names.get(layer_id, layer_id) if layer_names else layer_id
@@ -79,6 +80,7 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
                     name=layer_name,
                     sequence_folder=f"{folder_name}/",
                     animation_type=anim_type,
+                    motion=motion_type,
                     visible_range=(start_frame, end_frame),
                 )
             )

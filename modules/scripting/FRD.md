@@ -35,10 +35,9 @@ The Scripting module acts as the "planning brain" of the PSD Timelapse pipeline.
 * FR 1.2: Validate integrity (>0 layers, valid structure)
 * FR 1.3: Calculate Complexity Score per layer (area ratio)
 * FR 1.4: Classify layers by geometry:
-  * Background (z=0, >80% coverage) → NONE
-  * Horizontal (w/h > 3) → BRUSH
-  * Vertical (h/w > 3) → BRUSH
-  * Standard → DRAG
+  * Background (z=0) → NONE
+  * Animation Type → BRUSH or DRAG
+  * Animation Motion  → Horizontal / Vertical
 
 ### 2.2 Layer Duration
 
@@ -53,13 +52,6 @@ The Scripting module acts as the "planning brain" of the PSD Timelapse pipeline.
 * FR 3.3: Assign reveal style from classification result
 * FR 3.4: Calculate start time based on strategy
 
-### 2.4 Validation
-
-* FR 4.1: Resolve compliance level (STRICT, NON_COMPLIANT)
-* FR 4.2: Validate PSD integrity against constraints
-* FR 4.3: Verify plan integrity against validation rules
-* FR 4.4: Generate module health report
-
 ---
 
 ## 3. Output Flow
@@ -71,29 +63,31 @@ parse_psd → validate_psd → classify_layers → generate_timeline → generat
 ## 4. Non-Functional Requirements
 
 
-| ID    | Requirement                                |
-| :------ | :------------------------------------------- |
-| NFR-1 | 100MB PSD (50 layers) analysis < 5 seconds |
-| NFR-2 | Support up to 500 layers                   |
-| NFR-3 | Peak memory < 2GB                          |
-| NFR-4 | Capabilities layer: zero side-effects      |
+| ID    | Requirement                                 |
+| :------ | :-------------------------------------------- |
+| NFR-1 | 100MB PSD (50 layers) analysis < 5 seconds  |
+| NFR-2 | Support up to 500 layers                    |
+| NFR-3 | Peak memory < 2GB                           |
+| NFR-4 | Capabilities layer: zero side-effects       |
 | NFR-5 | XDG Base Directory Specification compliance |
 
 ### XDG Paths (Linux):
 
-| Type | Path | Purpose |
-|------|------|---------|
-| Config | `~/.config/psd-timelapse/` | Configuration files |
-| Data | `~/.local/share/psd-timelapse/` | Manifest, output files |
-| Cache | `~/.cache/psd-timelapse/` | Temporary cache |
-| State | `~/.local/state/psd-timelapse/` | Logs, state files |
+
+| Type   | Path                            | Purpose                |
+| -------- | --------------------------------- | ------------------------ |
+| Config | `~/.config/psd-timelapse/`      | Configuration files    |
+| Data   | `~/.local/share/psd-timelapse/` | Manifest, output files |
+| Cache  | `~/.cache/psd-timelapse/`       | Temporary cache        |
+| State  | `~/.local/state/psd-timelapse/` | Logs, state files      |
 
 ### Default Output Locations:
 
-| File | Path |
-|------|------|
+
+| File     | Path                                                                        |
+| ---------- | ----------------------------------------------------------------------------- |
 | Manifest | `~/.local/share/psd-timelapse/manifest/scripting-manifest-<timestamp>.json` |
-| Video | `~/.local/share/psd-timelapse/output/video.mp4` |
+| Video    | `~/.local/share/psd-timelapse/output/video.mp4`                             |
 
 ---
 

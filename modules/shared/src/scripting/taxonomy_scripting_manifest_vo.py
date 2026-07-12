@@ -11,6 +11,7 @@ class LayerManifest:
     name: str
     sequence_folder: str = ""
     animation_type: str = ""
+    motion: str = ""  # "horizontal" | "vertical" — FR 1.4 Animation Motion
     visible_range: tuple = (0, 0)
 
 

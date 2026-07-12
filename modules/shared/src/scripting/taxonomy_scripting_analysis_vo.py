@@ -61,6 +61,7 @@ class ClassificationResult:
     reveal_style: str
     reason: str = ""
     direction: str = "top"
+    motion: str = ""  # "horizontal" | "vertical" — FR 1.4 Animation Motion
 
 
 @dataclass

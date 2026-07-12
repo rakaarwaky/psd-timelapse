@@ -1,0 +1,110 @@
+"""Unit tests for LayerManifest motion emission (FR 1.4 Animation Motion).
+
+Verifies that the classified Horizontal/Vertical motion axis is carried from
+classify_layer through TimelineAction into the generated compositor manifest.
+"""
+
+import unittest
+
+from modules.scripting.src.capabilities_layer_pipeline import LayerPipeline
+from modules.scripting.src.infrastructure_scripting_manifest_writer import (
+    AdapterScriptingManifestWriter,
+)
+from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
+from modules.shared.src.common.taxonomy_common_vo import LayerId, Bounds, BlendMode
+from modules.shared.src.compositor.taxonomy_compositor_layer_vo import (
+    LayerName,
+    LayerOpacity,
+    LayerVisibility,
+)
+from modules.shared.src.common.taxonomy_base_vo import ContentType, ZLayer
+from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import (
+    TimelineEntity,
+    TimelineAction,
+)
+from modules.shared.src.scripting.taxonomy_scripting_psd_vo import RevealStyleVO
+
+
+def _make_visual_layer(layer_id="l1", width=100, height=100, z_value=0) -> VisualLayer:
+    z_map = {-1: ZLayer.BOTTOM, 0: ZLayer.MIDDLE, 1: ZLayer.TOP, 2: ZLayer.TOPMOST}
+    return VisualLayer(
+        layer_id=LayerId(layer_id),
+        name=LayerName(value=f"Layer {layer_id}"),
+        z_layer=z_map.get(z_value, ZLayer.MIDDLE),
+        bounds=Bounds(x=0, y=0, width=width, height=height),
+        opacity=LayerOpacity(1.0),
+        visibility=LayerVisibility(),
+        blend_mode=BlendMode.NORMAL,
+        content_type=ContentType.CONTENT,
+    )
+
+
+class TestClassifyMotion(unittest.TestCase):
+    """Motion axis derivation from layer geometry."""
+
+    def test_classify_horizontal_texture_motion(self):
+        """Wide layer (>3:1) → BRUSH + motion 'horizontal'."""
+        layer = _make_visual_layer(width=600, height=100)
+        result = LayerPipeline.classify_layer(layer)
+        self.assertEqual(result.reveal_style, RevealStyleVO.BRUSH.value)
+        self.assertEqual(result.motion, "horizontal")
+
+    def test_classify_vertical_texture_motion(self):
+        """Tall layer (<1:3) → BRUSH + motion 'vertical'."""
+        layer = _make_visual_layer(width=100, height=600)
+        result = LayerPipeline.classify_layer(layer)
+        self.assertEqual(result.reveal_style, RevealStyleVO.BRUSH.value)
+        self.assertEqual(result.motion, "vertical")
+
+    def test_classify_standard_drag_motion_defaults_vertical(self):
+        """Square-ish element → DRAG + motion 'vertical' (default)."""
+        layer = _make_visual_layer(width=200, height=150)
+        result = LayerPipeline.classify_layer(layer)
+        self.assertEqual(result.reveal_style, RevealStyleVO.DRAG.value)
+        self.assertEqual(result.motion, "vertical")
+
+    def test_classify_background_motion_is_vertical(self):
+        """Background layer → NONE + motion 'vertical'."""
+        layer = _make_visual_layer(
+            width=1920, height=1080, z_value=-1
+        )
+        result = LayerPipeline.classify_layer(layer)
+        self.assertEqual(result.reveal_style, RevealStyleVO.NONE.value)
+        self.assertEqual(result.motion, "vertical")
+
+
+class TestManifestMotionEmission(unittest.TestCase):
+    """Manifest writer emits the motion field (FR 1.4)."""
+
+    def test_manifest_contains_motion_field(self):
+        """TimelineAction.motion is serialized into LayerManifest.motion."""
+        writer = AdapterScriptingManifestWriter()
+        timeline = TimelineEntity(
+            actions=[
+                TimelineAction(
+                    layer_id="l1",
+                    start_time=0.0,
+                    duration=2.0,
+                    reveal_style=RevealStyleVO.BRUSH,
+                    motion="horizontal",
+                ),
+                TimelineAction(
+                    layer_id="l2",
+                    start_time=2.5,
+                    duration=3.0,
+                    reveal_style=RevealStyleVO.DRAG,
+                    motion="vertical",
+                ),
+            ]
+        )
+        manifest = writer.generate_manifest(timeline, fps=30)
+        import json
+
+        payload = json.loads(manifest.to_json())
+        motions = {layer["id"]: layer.get("motion") for layer in payload["layers"]}
+        self.assertEqual(motions["l1"], "horizontal")
+        self.assertEqual(motions["l2"], "vertical")
+
+
+if __name__ == "__main__":
+    unittest.main()
