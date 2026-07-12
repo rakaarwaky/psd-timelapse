@@ -42,6 +42,8 @@ To ensure clear traceability and accessibility boundaries, every method must inc
 * **`# [Helper] <description>`**: A context-aware static or private helper function used internally.
 * **`# [Utility] <description>`**: A domain-agnostic, stateless mathematical or formatting tool.
 
+Additionally, to maintain a clean reading flow, all `[Helper]` and `[Utility]` methods should be physically ordered **below** the `[Public]` methods within the class.
+
 Example:
 ```python
     @staticmethod

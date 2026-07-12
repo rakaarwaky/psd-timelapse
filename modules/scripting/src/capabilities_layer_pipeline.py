@@ -32,6 +32,8 @@ from modules.shared.src.scripting.taxonomy_scripting_analysis_vo import (
 )
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
     RevealStyle,
+)
+from modules.shared.src.scripting.taxonomy_scripting_validation_vo import (
     ResultBox,
     Err,
     Ok,

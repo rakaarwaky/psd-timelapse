@@ -26,6 +26,8 @@ from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
 )
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
     SequencingStrategy,
+)
+from modules.shared.src.scripting.taxonomy_scripting_validation_vo import (
     ResultBox,
 )
 from modules.shared.src.scripting.taxonomy_scripting_document_entity import (

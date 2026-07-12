@@ -50,7 +50,7 @@ from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import (
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     FPS,
 )
-from modules.shared.src.contract_timeline_builder_protocol import TimelineBuilderProtocol
+from modules.shared.src.scripting.contract_timeline_builder_protocol import TimelineBuilderProtocol
 from modules.shared.src.scripting.taxonomy_scripting_analysis_vo import (
     ClassifiedLayer,
 )
@@ -86,12 +86,12 @@ class TimelinePipeline(TimelineBuilderProtocol, LayerPipelineProtocol):
     # --- Local Helpers ---
 
     @staticmethod
-    # [Public] Sorts layers in ascending order based on their z-index value.
+    # [Helper] Sorts layers in ascending order based on their z-index value.
     def sort_layers_by_z_index(layers: list[LayerEntity]) -> list[LayerEntity]:
         return sorted(layers, key=lambda layer: layer.z_index.value)
 
     @staticmethod
-    # [Public] Estimates total timeline duration for a given layer count and sequencing strategy.
+    # [Helper] Estimates total timeline duration for a given layer count and sequencing strategy.
     def estimate_duration(layer_count: int, strategy: SequencingStrategy) -> float:
         avg_duration = (DRAG_DURATION + BRUSH_DURATION) / 2
 
@@ -105,7 +105,7 @@ class TimelinePipeline(TimelineBuilderProtocol, LayerPipelineProtocol):
             )
 
     @staticmethod
-    # [Public] Gets the configured animation duration for a specific action type.
+    # [Helper] Gets the configured animation duration for a specific action type.
     def get_duration_for_action(action_type: ActionType) -> float:
         if action_type == ActionType.DRAG:
             return DRAG_DURATION
@@ -114,14 +114,14 @@ class TimelinePipeline(TimelineBuilderProtocol, LayerPipelineProtocol):
         return FADE_DURATION
 
     @staticmethod
-    # [Public] Alternates between BRUSH and DRAG action types based on layer index parity.
+    # [Helper] Alternates between BRUSH and DRAG action types based on layer index parity.
     def get_alternating_action_type(index: int) -> ActionType:
         if index % 2 == 0:
             return ActionType.BRUSH
         return ActionType.DRAG
 
     @staticmethod
-    # [Public] Resolves path direction based on physical layer orientation and action type.
+    # [Helper] Resolves path direction based on physical layer orientation and action type.
     def get_path_direction(
         orientation: Orientation, action_type: ActionType
     ) -> PathDirection:
@@ -133,7 +133,7 @@ class TimelinePipeline(TimelineBuilderProtocol, LayerPipelineProtocol):
             return PathDirection.HORIZONTAL if is_horizontal else PathDirection.VERTICAL
 
     @staticmethod
-    # [Public] Calculates animation start time offset according to sequencing strategy.
+    # [Helper] Calculates animation start time offset according to sequencing strategy.
     def calculate_start_time(
         strategy: SequencingStrategy, current_time: float, intro_duration: float
     ) -> float:
@@ -266,7 +266,7 @@ class TimelinePipeline(TimelineBuilderProtocol, LayerPipelineProtocol):
     ) -> TimelineEntity:
         timeline = TimelineEntity(world_id=WorldId("mock_world"))
 
-        sorted_layers = sorted(layers, key=lambda layer: layer.z_index.value)
+        sorted_layers = TimelinePipeline.sort_layers_by_z_index(layers)
         animatable_layers = [
             layer for layer in sorted_layers if not getattr(layer, "is_group", False)
         ]
@@ -509,17 +509,24 @@ class TimelinePipeline(TimelineBuilderProtocol, LayerPipelineProtocol):
     # [Public] Converts frame count to seconds under the given frame rate.
     def calculate_to_seconds(frame_count: LayerCountVO, rate: FrameRate) -> Duration:
         count_val = int(getattr(frame_count, "value", frame_count))
-        return Duration(seconds=rate.duration_for_frames(count_val))
+        if hasattr(rate, "duration_for_frames"):
+            return Duration(seconds=rate.duration_for_frames(count_val))
+        fps = getattr(rate, "fps", 24.0)
+        return Duration(seconds=count_val / fps if fps > 0 else 0.0)
 
     @staticmethod
     # [Public] Converts duration in seconds to frame count.
     def calculate_to_frames(duration: Duration, rate: FrameRate) -> LayerCountVO:
         dur_val = float(getattr(duration, "seconds", getattr(duration, "value", duration)))
-        return LayerCountVO(value=rate.frames_for_duration(dur_val))
+        if hasattr(rate, "frames_for_duration"):
+            return LayerCountVO(value=rate.frames_for_duration(dur_val))
+        fps = getattr(rate, "fps", 24.0)
+        return LayerCountVO(value=int(dur_val * fps))
 
 
 
     @staticmethod
+    # [Helper] Enriches a render segment with default keyframe animation and timeline action.
     def enrich_segment_animation(
         segment: object,
         duration_frames: int,
@@ -564,6 +571,7 @@ class TimelinePipeline(TimelineBuilderProtocol, LayerPipelineProtocol):
         return animation_plan
 
     @staticmethod
+    # [Helper] Tracks state modifications for a specific layer within a ChangeEntry container.
     def track_layer_changes(
         layer_id: str,
         change_type: str,
