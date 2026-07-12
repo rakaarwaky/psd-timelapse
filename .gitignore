@@ -51,4 +51,4 @@ Thumbs.db
 *.psd
 
 # Output (symlinked to XDG)
-output/
+manifest/

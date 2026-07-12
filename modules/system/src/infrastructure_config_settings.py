@@ -18,6 +18,8 @@ from typing import Any, Dict, Literal, Optional
 from pydantic import ConfigDict, Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings
 
+from modules.shared.src.scripting.taxonomy_scripting_constant import DEFAULT_FPS
+
 logger = logging.getLogger(__name__)
 
 
@@ -93,7 +95,7 @@ class PlatformConfig(BaseSettings):
     CIRCUIT_RECOVERY_TIMEOUT: int = 300
 
     # Video Rendering
-    VIDEO_DEFAULT_FPS: int = 30
+    VIDEO_DEFAULT_FPS: int = int(DEFAULT_FPS)
     VIDEO_DEFAULT_CODEC: str = "mpeg4"
     VIDEO_DEFAULT_FORMAT: str = "mp4"
 

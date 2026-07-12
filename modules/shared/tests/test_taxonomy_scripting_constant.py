@@ -24,7 +24,7 @@ class TestScriptingConstants(unittest.TestCase):
         self.assertGreater(DRAG_DURATION, 0)
         self.assertGreater(FADE_DURATION, 0)
         self.assertGreaterEqual(INSTANT_DURATION, 0)
-        self.assertEqual(DEFAULT_FPS, 24.0)
+        self.assertEqual(DEFAULT_FPS, 30.0)
         self.assertGreater(MIN_LAYER_DURATION, 0)
         self.assertGreater(MAX_LAYER_DURATION, MIN_LAYER_DURATION)
 
