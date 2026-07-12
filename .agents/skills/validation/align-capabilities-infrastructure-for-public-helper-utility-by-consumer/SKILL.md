@@ -167,26 +167,28 @@ If a method is determined to be Public but not yet wired:
 
 **CRITICAL ORDERING RULE**: All `[Helper]` and `[Utility]` methods **MUST** be physically ordered **below** the `[Public]` methods within the class. This is non-negotiable. Any `[Helper]` or `[Utility]` method placed above a `[Public]` method is a violation.
 
+**CRITICAL COMMENT RULE**: Classification comment **MUST** be placed directly above `@staticmethod` decorator (if present), or directly above `def` if no decorator.
+
 Correct order:
 ```python
 class MyCapability:
-    @staticmethod
     # [Public] Called by agent
+    @staticmethod
     def public_method_a() -> Result:
         ...
 
-    @staticmethod
     # [Public] Called by agent
+    @staticmethod
     def public_method_b() -> Result:
         ...
 
-    @staticmethod
     # [Helper] Supports public methods
+    @staticmethod
     def helper_method() -> Data:
         ...
 
-    @staticmethod
     # [Utility] Stateless tool
+    @staticmethod
     def utility_method() -> str:
         ...
 ```
@@ -194,13 +196,13 @@ class MyCapability:
 **WRONG** (violation):
 ```python
 class MyCapability:
-    @staticmethod
     # [Helper] WRONG - helper above public!
+    @staticmethod
     def helper_method() -> Data:
         ...
 
-    @staticmethod
     # [Public] Comes after helper - VIOLATION
+    @staticmethod
     def public_method_a() -> Result:
         ...
 ```

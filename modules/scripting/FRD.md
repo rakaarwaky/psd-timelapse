@@ -65,7 +65,7 @@ The Scripting module acts as the "planning brain" of the PSD Timelapse pipeline.
 ## 3. Output Flow
 
 ```
-PSD File → Scripting → Timeline → Animator → Compositor → Rendering
+parse_psd → validate_psd → classify_layers → generate_timeline → generate_manifest
 ```
 
 ## 4. Non-Functional Requirements

@@ -59,13 +59,7 @@ The Animator module converts timeline actions into animation states. It handles 
 ## 3. Output Flow
 
 ```
-Timeline + Layers → MotionGenerator → [MotionPath]
-                                      ↓
-                     KeyframeInterpolator → [AnimationState]
-                                      ↓
-                     CameraDirector → [CameraState]
-                                      ↓
-                     AnimatorAggregate → AnimationStates → Compositor
+generate_motion_path → interpolate_keyframes → direct_camera → aggregate_states
 ```
 
 ---
