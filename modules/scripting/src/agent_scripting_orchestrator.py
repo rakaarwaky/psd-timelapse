@@ -54,22 +54,35 @@ class ScriptingAgent(ScriptingAggregate):
         _file_path: PsdFilePathVO,
         _options: Optional[TimelineConfigVO] = None,
     ) -> List[VisualLayer]:
+        """Step 1: Load PSD and return visual layers."""
         layers: List[object] = []
         if self._psd_input_port is not None:
             try:
                 layers = list(self._psd_input_port.load_psd(_file_path))
             except Exception:
                 layers = []
-        if self._create_timeline_fn is not None:
-            self._create_timeline_fn(layers)
         visual_layers = [layer for layer in layers if isinstance(layer, VisualLayer)]
-        if self._validate_psd_layers_fn is not None:
-            return self._validate_psd_layers_fn(visual_layers)
         return visual_layers
+
+    def validate_psd(self, _file_path: PsdFilePathVO) -> PsdInfoVO:
+        """Step 2: Validate PSD integrity."""
+        if self._psd_input_port is not None:
+            try:
+                return self._psd_input_port.get_psd_info(_file_path)
+            except Exception:
+                return PsdInfoVO()
+        return PsdInfoVO()
+
+    def validate_psd_layers(self, _layers: List[VisualLayer]) -> List[VisualLayer]:
+        """Step 2b: Validate PSD layers."""
+        if self._validate_psd_layers_fn is not None:
+            return self._validate_psd_layers_fn(_layers)
+        return _layers
 
     def classify_layers(
         self, _layers: List[VisualLayer]
     ) -> List[LayerClassificationVO]:
+        """Step 3: Classify layers by geometry."""
         results: List[LayerClassificationVO] = []
         for layer in _layers:
             if self._classify_fn is not None:
@@ -89,6 +102,7 @@ class ScriptingAgent(ScriptingAggregate):
         _layers: List[VisualLayer],
         _config: Optional[TimelineConfigVO] = None,
     ) -> Timeline:
+        """Step 4: Generate timeline from layers."""
         if self._create_timeline_fn is not None:
             return self._create_timeline_fn(list(_layers), config=_config)
         return Timeline()
@@ -96,16 +110,9 @@ class ScriptingAgent(ScriptingAggregate):
     def generate_manifest(
         self, _timeline: Timeline, _output_path: Optional[ManifestPathVO] = None
     ) -> ManifestPathVO:
+        """Step 5: Save manifest to file."""
         path = _output_path.value if _output_path is not None else "manifest.json"
         if self._save_manifest_fn is not None:
             written = self._save_manifest_fn(_timeline, path)
             return ManifestPathVO(value=written)
         return ManifestPathVO(value="")
-
-    def validate_psd(self, _file_path: PsdFilePathVO) -> PsdInfoVO:
-        if self._psd_input_port is not None:
-            try:
-                return self._psd_input_port.get_psd_info(_file_path)
-            except Exception:
-                return PsdInfoVO()
-        return PsdInfoVO()

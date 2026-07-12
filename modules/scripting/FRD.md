@@ -111,7 +111,6 @@ parse_psd → validate_psd → classify_layers → generate_timeline → generat
   * *Contract* — protocol/port compliance.
   * *Fixtures* — reusable test data in conftest.py.
 
-
 ---
 
 ## See Also
