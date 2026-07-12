@@ -442,12 +442,14 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
         layers: List[VisualLayer] = []
         num_layers = len(dtos)
         for idx, dto in enumerate(dtos):
+            # psd-tools yields layers in document order, which is the reverse of
+            # visual z-order: index 0 is the BOTTOM layer, the last index is TOPMOST.
             if num_layers == 1:
-                z = ZLayer.BOTTOM
+                z = ZLayer.MIDDLE
             elif idx == num_layers - 1:
-                z = ZLayer.BOTTOM
-            elif idx == 0:
                 z = ZLayer.TOPMOST
+            elif idx == 0:
+                z = ZLayer.BOTTOM
             else:
                 z = ZLayer.MIDDLE
 
