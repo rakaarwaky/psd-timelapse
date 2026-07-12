@@ -168,20 +168,6 @@ Use-case logic. Entirely agnostic of infrastructure.
 
 #### Example:
 
-```rust
-// capabilities_score_calculator.rs
-pub struct ScoreCalculator;
-
-impl ScoreCalculator {
-    pub fn calculate(results: &[LintResult]) -> f64 {
-        let errors = results.iter().filter(|r| r.severity == Severity::Error).count();
-        let warnings = results.iter().filter(|r| r.severity == Severity::Warning).count();
-        // Pure computation — no I/O
-        100.0 - (errors as f64 * 10.0) - (warnings as f64 * 2.0)
-    }
-}
-```
-
 ### 4. Infrastructure (`infrastructure_` prefix)
 
 Technical implementations and external tool wrappers.

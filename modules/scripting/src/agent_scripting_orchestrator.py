@@ -19,9 +19,6 @@ from modules.shared.src.compositor.taxonomy_compositor_layer_entity import Visua
 from modules.shared.src.scripting.taxonomy_scripting_shared_vo import Timeline
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     DEFAULT_PROJECT_KEY,
-    BRUSH_DURATION,
-    DRAG_DURATION,
-    FADE_DURATION,
     VIDEO_WIDTH,
     VIDEO_HEIGHT,
 )
