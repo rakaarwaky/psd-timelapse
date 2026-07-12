@@ -46,16 +46,18 @@ class TestLayerClassification(unittest.TestCase):
     """UT-LP-01 to UT-LP-04: Layer classification tests."""
 
     def test_ut_lp_01_background_layer(self):
-        """UT-LP-01: Large layer (z=0, >80% coverage) → NONE reveal style."""
+        """UT-LP-01: Lowest z-order layer → NONE reveal style (z-only, no coverage check)."""
+        # Small layer, but z=BOTTOM → still classified BACKGROUND by z-order alone.
         layer = _make_visual_layer(
             layer_id="bg",
-            width=VIDEO_WIDTH * 0.9,
-            height=VIDEO_HEIGHT * 0.9,
+            width=100,
+            height=100,
             z_value=-1,
         )
         result = LayerPipeline.classify_layer(layer)
         self.assertIsInstance(result, ClassificationResult)
-        self.assertIn(result.reveal_style, [RevealStyleVO.NONE.value, RevealStyleVO.DRAG.value])
+        self.assertEqual(result.reveal_style, RevealStyleVO.NONE.value)
+        self.assertEqual(result.category, "BACKGROUND")
 
     def test_ut_lp_02_horizontal_brush(self):
         """UT-LP-02: Horizontally dominant layer (w/h > 3) → BRUSH."""

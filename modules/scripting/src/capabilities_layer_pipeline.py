@@ -10,7 +10,6 @@ Responsibilities:
 """
 
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
-    BACKGROUND_COVERAGE_THRESHOLD,
     HORIZONTAL_ASPECT_RATIO_THRESHOLD,
     MAX_DURATION,
     MIN_DURATION,
@@ -66,18 +65,15 @@ class LayerPipeline(LayerPipelineProtocol):
         # Single layer
         if isinstance(layer_or_layers, VisualLayer):
             layer = layer_or_layers
-            if canvas_width > 0 and canvas_height > 0:
-                canvas_area = canvas_width * canvas_height
-            else:
-                canvas_area = VIDEO_WIDTH * VIDEO_HEIGHT
-            layer_area = layer.bounds.width * layer.bounds.height
-            layer_coverage = layer_area / canvas_area if canvas_area > 0 else 0
 
-            if layer.z_layer == ZLayer.BOTTOM and layer_coverage > BACKGROUND_COVERAGE_THRESHOLD:
+            # Background = visually lowest layer (z=BOTTOM). Determined by
+            # z-order alone: simpler and faster than coverage computation, and
+            # robust to transparent padding in the layer bbox.
+            if layer.z_layer == ZLayer.BOTTOM:
                 return ClassificationResult(
                     category="BACKGROUND",
                     reveal_style=ActionType.NONE,
-                    reason="Background layer (bottom layer, >80% coverage)",
+                    reason="Background layer (lowest z-order)",
                     motion="vertical",
                 )
 
