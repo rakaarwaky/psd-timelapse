@@ -2,13 +2,13 @@
 
 from .capabilities_layer_pipeline import LayerPipeline
 from .capabilities_timeline_pipeline import TimelinePipeline
-from .capabilities_output_pipeline import OutputPipeline
+from .infrastructure_scripting_manifest_writer import AdapterScriptingManifestWriter
 from .capabilities_validation import ScriptingValidation
 
 __all__ = [
     "LayerPipeline",
     "TimelinePipeline",
-    "OutputPipeline",
+    "AdapterScriptingManifestWriter",
     "ScriptingValidation",
 ]
 

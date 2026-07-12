@@ -12,7 +12,7 @@ from modules.scripting.src.capabilities_timeline_pipeline import (
 from modules.shared.src.scripting.contract_psd_reader_port import PsdInputPort
 from modules.scripting.src.infrastructure_psdtools_adapter import AdapterPsdTools
 from modules.scripting.src.infrastructure_scripting_manifest_writer import (
-    ScriptingManifestWriter,
+    AdapterScriptingManifestWriter,
 )
 from modules.scripting.src.capabilities_validation import (
     ScriptingValidation,
@@ -30,7 +30,7 @@ class ScriptingContainer:
     def __init__(self, psd_adapter: Optional[PsdInputPort] = None):
         # Infrastructure
         self._psd_adapter = psd_adapter or AdapterPsdTools()
-        self._manifest_writer = ScriptingManifestWriter()
+        self._manifest_writer = AdapterScriptingManifestWriter()
 
         # Capabilities (functions)
         self._classify_layer = LayerPipeline.classify_layer

@@ -2,9 +2,13 @@
 
 import os
 from datetime import datetime
+from collections.abc import MutableMapping
 from typing import Dict, List, Optional
 
-from modules.shared.src.scripting.contract_manifest_writer_port import ManifestWriterPort
+from modules.shared.src.common.taxonomy_common_vo import FrameRate, FilePath, MessageVO
+from modules.shared.src.scripting.contract_manifest_writer_port import (
+    ManifestWriterPort as _port_manifest_writer,
+)
 from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import (
     CompositorManifest,
     LayerManifest,
@@ -26,18 +30,19 @@ from modules.shared.src.scripting.taxonomy_scripting_constant import (
 )
 
 
-class ScriptingManifestWriter(ManifestWriterPort):
+class AdapterScriptingManifestWriter(_port_manifest_writer):
     """Infrastructure writer implementation for manifests and scripts.
 
     Handles low-level file write operations and directory creation.
     """
 
     def generate_manifest(
-        self, timeline: TimelineEntity, fps: int = DEFAULT_FPS, layer_names: Dict[str, str] | None = None
+        self, timeline: TimelineEntity, fps: Optional[FrameRate] = None, layer_names: Optional[MutableMapping[str, str]] = None
     ) -> CompositorManifest:
         """Generate a compositor manifest from a timeline."""
+        fps_val = int(getattr(fps, "fps", fps)) if fps is not None else DEFAULT_FPS
         total_duration = timeline.total_duration
-        total_frames = int(total_duration * fps)
+        total_frames = int(total_duration * fps_val)
 
         layer_actions: Dict[str, List[TimelineAction]] = {}
         for action in timeline.actions:
@@ -54,8 +59,8 @@ class ScriptingManifestWriter(ManifestWriterPort):
             min_start = min(a.start_time for a in actions)
             max_end = max(a.start_time + a.duration for a in actions)
 
-            start_frame = int(min_start * fps)
-            end_frame = int(max_end * fps)
+            start_frame = int(min_start * fps_val)
+            end_frame = int(max_end * fps_val)
 
             anim_type = actions[0].reveal_style.value.lower() if actions else "drag"
 
@@ -74,25 +79,26 @@ class ScriptingManifestWriter(ManifestWriterPort):
 
         return CompositorManifest(
             total_frames=total_frames,
-            fps=fps,
+            fps=fps_val,
             duration_seconds=total_duration,
             layers=layers,
         )
 
-    def save_manifest(self, manifest: CompositorManifest, output_path: str) -> str:
+    def save_manifest(self, manifest: CompositorManifest, output_path: FilePath) -> FilePath:
         """Persist a compositor manifest to disk and return the written path."""
-        if os.path.isdir(output_path):
-            file_path = os.path.join(output_path, "manifest.json")
+        path_val = output_path.value
+        if os.path.isdir(path_val):
+            file_path = os.path.join(path_val, "manifest.json")
         else:
-            file_path = output_path
+            file_path = path_val
 
         os.makedirs(os.path.dirname(file_path), exist_ok=True)
         with open(file_path, "w", encoding="utf-8") as fh:
             fh.write(manifest.to_json())
 
-        return file_path
+        return FilePath(value=file_path)
 
-    def generate_python_script(self, timeline: TimelineEntity) -> str:
+    def generate_python_script(self, timeline: TimelineEntity) -> MessageVO:
         """Generate Python script representing the timeline."""
         lines = []
 
@@ -111,7 +117,7 @@ class ScriptingManifestWriter(ManifestWriterPort):
         lines.append("    RevealStyle,")
         lines.append("    TimelineEntity,")
         lines.append("    Vector2,")
-        lines.append(")")
+        (lines.append(")"))
         lines.append("")
         lines.append("def load_script() -> TimelineEntity:")
         lines.append('    """Factory function to return the planned timeline."""')
@@ -150,15 +156,16 @@ class ScriptingManifestWriter(ManifestWriterPort):
         lines.append("    return timeline")
         lines.append("")
 
-        return "\n".join(lines)
+        return MessageVO(value="\n".join(lines))
 
-    def save_script(self, script_content: str, output_path: str) -> str:
+    def save_script(self, script_content: MessageVO, output_path: FilePath) -> FilePath:
         """Persist generated script content to disk and return the written path."""
-        os.makedirs(os.path.dirname(output_path), exist_ok=True)
-        with open(output_path, "w", encoding="utf-8") as fh:
-            fh.write(script_content)
+        path_val = output_path.value
+        os.makedirs(os.path.dirname(path_val), exist_ok=True)
+        with open(path_val, "w", encoding="utf-8") as fh:
+            fh.write(script_content.value)
 
-        return output_path
+        return FilePath(value=path_val)
 
     def build_project_manifest(
         self,

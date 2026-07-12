@@ -48,7 +48,7 @@ class ScriptingAggregate(ABC):
 
     @abstractmethod
     def generate_manifest(
-        self, _timeline: Timeline, _output_path: ManifestPathVO
+        self, _timeline: Timeline, _output_path: Optional[ManifestPathVO] = None
     ) -> ManifestPathVO:
         """Generate a render manifest from a timeline."""
         ...
