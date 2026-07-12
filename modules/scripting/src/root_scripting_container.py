@@ -10,6 +10,7 @@ from modules.scripting.src.capabilities_timeline_pipeline import (
     TimelinePipeline,
 )
 from modules.shared.src.scripting.contract_psd_reader_port import PsdInputPort
+from modules.shared.src.common.taxonomy_xdg_paths import XDGPaths
 from modules.scripting.src.infrastructure_psdtools_adapter import AdapterPsdTools
 from modules.scripting.src.infrastructure_scripting_manifest_writer import (
     AdapterScriptingManifestWriter,
@@ -25,9 +26,13 @@ class ScriptingContainer:
 
     Wires infrastructure adapters, capability functions, agent orchestrator,
     and surface command into a cohesive unit.
+    Uses XDG Base Directory Specification for Linux compliance.
     """
 
     def __init__(self, psd_adapter: Optional[PsdInputPort] = None):
+        # Ensure XDG directories exist
+        XDGPaths.ensure_dirs()
+
         # Infrastructure
         self._psd_adapter = psd_adapter or AdapterPsdTools()
         self._manifest_writer = AdapterScriptingManifestWriter()
@@ -43,9 +48,12 @@ class ScriptingContainer:
         self._verify_plan_integrity = ScriptingValidation.verify_plan_integrity
 
         # Coordinator callback for manifest saving (Infrastructure)
-        def save_manifest_callback(timeline, output_path: str) -> str:
+        # Uses XDG data directory as default: ~/.local/share/psd-timelapse/
+        def save_manifest_callback(timeline, output_path: Optional[str] = None) -> str:
+            from modules.shared.src.common.taxonomy_common_vo import FilePath
             manifest = self._manifest_writer.generate_manifest(timeline)
-            return self._manifest_writer.save_manifest(manifest, output_path)
+            path = FilePath(value=output_path) if output_path else None
+            return self._manifest_writer.save_manifest(manifest, path)
 
         self._save_manifest = save_manifest_callback
 

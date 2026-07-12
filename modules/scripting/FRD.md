@@ -77,6 +77,24 @@ parse_psd → validate_psd → classify_layers → generate_timeline → generat
 | NFR-2 | Support up to 500 layers                   |
 | NFR-3 | Peak memory < 2GB                          |
 | NFR-4 | Capabilities layer: zero side-effects      |
+| NFR-5 | XDG Base Directory Specification compliance |
+
+### XDG Paths (Linux):
+
+| Type | Path | Purpose |
+|------|------|---------|
+| Config | `~/.config/psd-timelapse/` | Configuration files |
+| Data | `~/.local/share/psd-timelapse/` | Manifest, output files |
+| Cache | `~/.cache/psd-timelapse/` | Temporary cache |
+| State | `~/.local/state/psd-timelapse/` | Logs, state files |
+
+### Default Output Locations:
+
+| File | Path |
+|------|------|
+| Manifest | `~/.local/share/psd-timelapse/manifest.json` |
+| Timeline | `~/.local/share/psd-timelapse/timeline.json` |
+| Video | `~/.local/share/psd-timelapse/output/video.mp4` |
 
 ---
 

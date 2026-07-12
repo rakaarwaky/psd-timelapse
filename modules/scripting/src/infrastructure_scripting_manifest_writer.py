@@ -6,6 +6,7 @@ from collections.abc import MutableMapping
 from typing import Dict, List, Optional
 
 from modules.shared.src.common.taxonomy_common_vo import FrameRate, FilePath, MessageVO
+from modules.shared.src.common.taxonomy_xdg_paths import XDGPaths, OutputPaths
 from modules.shared.src.scripting.contract_manifest_writer_port import (
     ManifestWriterPort as _port_manifest_writer,
 )
@@ -34,7 +35,12 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
     """Infrastructure writer implementation for manifests and scripts.
 
     Handles low-level file write operations and directory creation.
+    Uses XDG Base Directory Specification for Linux compliance.
     """
+
+    def __init__(self):
+        """Initialize with XDG directories."""
+        XDGPaths.ensure_dirs()
 
     def generate_manifest(
         self, timeline: TimelineEntity, fps: Optional[FrameRate] = None, layer_names: Optional[MutableMapping[str, str]] = None
@@ -84,13 +90,21 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
             layers=layers,
         )
 
-    def save_manifest(self, manifest: CompositorManifest, output_path: FilePath) -> FilePath:
-        """Persist a compositor manifest to disk and return the written path."""
-        path_val = output_path.value
-        if os.path.isdir(path_val):
-            file_path = os.path.join(path_val, "manifest.json")
+    def save_manifest(self, manifest: CompositorManifest, output_path: Optional[FilePath] = None) -> FilePath:
+        """Persist a compositor manifest to disk and return the written path.
+        
+        Uses XDG data directory as default if no output_path specified:
+        ~/.local/share/psd-timelapse/manifest.json
+        """
+        if output_path is None:
+            # Use XDG data directory as default
+            file_path = str(OutputPaths.manifest_path())
         else:
-            file_path = path_val
+            path_val = output_path.value
+            if os.path.isdir(path_val):
+                file_path = os.path.join(path_val, "manifest.json")
+            else:
+                file_path = path_val
 
         os.makedirs(os.path.dirname(file_path), exist_ok=True)
         with open(file_path, "w", encoding="utf-8") as fh:
@@ -158,14 +172,23 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
 
         return MessageVO(value="\n".join(lines))
 
-    def save_script(self, script_content: MessageVO, output_path: FilePath) -> FilePath:
-        """Persist generated script content to disk and return the written path."""
-        path_val = output_path.value
-        os.makedirs(os.path.dirname(path_val), exist_ok=True)
-        with open(path_val, "w", encoding="utf-8") as fh:
+    def save_script(self, script_content: MessageVO, output_path: Optional[FilePath] = None) -> FilePath:
+        """Persist generated script content to disk and return the written path.
+        
+        Uses XDG data directory as default if no output_path specified:
+        ~/.local/share/psd-timelapse/output/script.py
+        """
+        if output_path is None:
+            # Use XDG data directory as default
+            file_path = str(OutputPaths.output_dir() / "script.py")
+        else:
+            file_path = output_path.value
+
+        os.makedirs(os.path.dirname(file_path), exist_ok=True)
+        with open(file_path, "w", encoding="utf-8") as fh:
             fh.write(script_content.value)
 
-        return FilePath(value=path_val)
+        return FilePath(value=file_path)
 
     def build_project_manifest(
         self,
