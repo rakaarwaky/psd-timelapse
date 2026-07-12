@@ -1,5 +1,5 @@
 ---
-name: "create_module_test_suite"
+name: "create-module-test-suite"
 description: "Create comprehensive test suite for any module: contract tests, unit tests, and integration tests. Use when adding tests to a module."
 ---
 

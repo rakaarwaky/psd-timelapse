@@ -1,5 +1,5 @@
 ---
-name: "fix_aes405_agent_magic_constant"
+name: "fix-aes405-agent-magic-constant"
 description: "Fix AES405 agent role violations caused by magic literal constants (hardcoded int/str like fps=24 or project_key='PSDTL') inside agent orchestrators. Replace with named taxonomy constants from the shared constant file."
 ---
 

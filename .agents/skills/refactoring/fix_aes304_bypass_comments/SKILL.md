@@ -1,5 +1,5 @@
 ---
-name: "fix_aes304_bypass_comments"
+name: "fix-aes304-bypass-comments"
 description: "Locate and remove escape hatch comments (type: ignore, noqa, eslint-disable, unwrap) and replace them with robust types or proper error handling."
 ---
 

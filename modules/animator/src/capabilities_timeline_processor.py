@@ -54,10 +54,6 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     VisibilityState,
     WorldId,
 )
-from modules.shared.src.animator.taxonomy_animator_vo import (
-    EasingFunction,
-    Speed,
-)
 
 # ============================================================
 # SECTION: capabilities_timeline_calculator

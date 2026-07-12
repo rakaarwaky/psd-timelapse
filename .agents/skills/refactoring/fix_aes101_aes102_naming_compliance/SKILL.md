@@ -1,5 +1,5 @@
 ---
-name: "fix_aes101_aes102_naming_compliance"
+name: "fix-aes101-aes102-naming-compliance"
 description: "Enforce naming compliance by renaming module files and updating import namespaces to follow prefix_concept_suffix patterns."
 ---
 

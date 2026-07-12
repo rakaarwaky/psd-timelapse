@@ -1,5 +1,5 @@
 ---
-name: "fix_aes303_class_wrapping"
+name: "fix-aes303-class-wrapping"
 description: "Wrap all free-standing module-level functions into wrapper classes to ensure all definitions reside within a class scope."
 ---
 

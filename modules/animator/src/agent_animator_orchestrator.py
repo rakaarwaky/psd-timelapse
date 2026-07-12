@@ -72,6 +72,7 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
 from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import ActionHint
 from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
 from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D
+from modules.shared.src.animator.taxonomy_animator_utils_impl import AnimatorUtils
 
 # ============================================================
 # SECTION: agent_animator_orchestrator

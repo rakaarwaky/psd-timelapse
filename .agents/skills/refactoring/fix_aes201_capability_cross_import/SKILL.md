@@ -1,5 +1,5 @@
 ---
-name: "fix_aes201_capability_cross_import"
+name: "fix-aes201-capability-cross-import"
 description: "Fix AES201 forbidden cross-capability imports: when capability A imports concrete class from capability B, replace with a shared protocol abstraction in the contract layer so both capabilities depend only on the shared interface."
 ---
 

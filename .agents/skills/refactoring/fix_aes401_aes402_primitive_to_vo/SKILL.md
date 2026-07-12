@@ -1,5 +1,5 @@
 ---
-name: "fix_aes401_aes402_primitive_to_vo"
+name: "fix-aes401-aes402-primitive-to-vo"
 description: "Replace primitive types (str, int, float, bool) in entity fields, contract signatures, or business protocols with domain-specific Value Objects (VOs)."
 ---
 

@@ -1,5 +1,5 @@
 ---
-name: "fix_aes201_surface_import_enforcement"
+name: "fix-aes201-surface-import-enforcement"
 description: "Prevent smart surfaces from importing concrete infrastructure, capabilities, or agent classes directly — they must use aggregate contracts via DI."
 ---
 

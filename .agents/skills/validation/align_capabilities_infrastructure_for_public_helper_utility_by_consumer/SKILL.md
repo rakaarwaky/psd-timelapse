@@ -1,5 +1,5 @@
 ---
-name: align_capabilities_infrastructure_for_public_helper_utility_by_consumer
+name: align-capabilities-infrastructure-for-public-helper-utility-by-consumer
 description: "Reorganize and classify methods in capabilities and infrastructure modules as Public, Helper, or Utility based on whether they SHOULD be called by the agent orchestrator."
 ---
 

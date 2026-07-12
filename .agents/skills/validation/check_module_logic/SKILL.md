@@ -1,5 +1,5 @@
 ---
-name: check_module_logic
+name: check-module-logic
 version: 2.0.0
 category: validation
 tags: [aes, compliance, validation, agent, capabilities, infrastructure]

@@ -1,5 +1,5 @@
 ---
-name: "fix_aes403_capability_protocol"
+name: "fix-aes403-capability-protocol"
 description: "Create and implement protocol contracts (ABC) for capabilities_*.py classes. Covers AES403 (capability missing protocol implementation) and AES202 (missing mandatory protocol import). Capabilities inherit a shared _protocol ABC and implement domain logic — never I/O."
 ---
 

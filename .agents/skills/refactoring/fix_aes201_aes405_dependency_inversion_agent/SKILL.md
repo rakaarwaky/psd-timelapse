@@ -1,5 +1,5 @@
 ---
-name: "fix_aes201_aes405_dependency_inversion_agent"
+name: "fix-aes201-aes405-dependency-inversion-agent"
 description: "Enforce dependency inversion on agent orchestrators by ensuring they coordinate subsystems via constructor dependency injection instead of direct imports."
 ---
 # Dependency Inversion - Agent Layer Skill

@@ -21,8 +21,6 @@ from modules.shared.src.animator.contract_position_resolver_protocol import (
 
 import math
 
-from modules.shared.src.common.taxonomy_common_vo import Vector2
-
 
 # ============================================================
 # SECTION: capabilities_position_calculator

@@ -1,5 +1,5 @@
 ---
-name: "fix_aes404_capabilities_infrastructure_mismatch"
+name: "fix-aes404-capabilities-infrastructure-mismatch"
 description: "Check if a file belongs to Capabilities or Infrastructure, handle mixed layer violations, and implement proper Port and Protocol contracts to ensure AES404/AES403 compliance."
 ---
 

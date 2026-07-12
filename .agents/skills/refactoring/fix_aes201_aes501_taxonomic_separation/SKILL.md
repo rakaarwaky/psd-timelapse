@@ -1,5 +1,5 @@
 ---
-name: "fix_aes201_aes501_taxonomic_separation"
+name: "fix-aes201-aes501-taxonomic-separation"
 description: "Isolate shared value objects, constants, and entities into a central shared module and update consumer imports directly."
 ---
 # Taxonomic Separation Refactoring Skill

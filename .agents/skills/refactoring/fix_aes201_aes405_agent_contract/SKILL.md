@@ -1,5 +1,5 @@
 ---
-name: fix_aes201_aes405_agent_contract
+name: fix-aes201-aes405-agent-contract
 version: 2.0.0
 category: refactoring
 tags: [aes, agent, contract, dependency-injection, aes201, aes405]
