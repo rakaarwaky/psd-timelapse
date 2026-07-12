@@ -75,9 +75,25 @@ from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
 )
 from typing import Callable
 
+import random
+
+from modules.shared.src.common.taxonomy_base_vo import ZLayer
+
 ActionType = RevealStyleVO
 
+_OPPOSITE = {
+    "left": "right",
+    "right": "left",
+    "top": "bottom",
+    "bottom": "top",
+}
 
+
+def _random_source(motion: str) -> str:
+    """Initial (first animated layer) source direction, random per axis."""
+    if motion == "horizontal":
+        return random.choice(["left", "right"])
+    return random.choice(["top", "bottom"])
 class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
     # --- Timeline generator ---
 
@@ -97,7 +113,17 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
         total_duration = 0.0
         actions: List[TimelineAction] = []
 
-        for idx, layer in enumerate(layers):
+        # Bottom -> top processing: ZLayer.value is BOTTOM(-1)..TOPMOST(2), so
+        # ascending sort yields bottom -> top. Background (z=BOTTOM) is excluded
+        # from animation entirely.
+        ordered = sorted(
+            [layer for layer in layers if getattr(layer, "z_layer", None) != ZLayer.BOTTOM],
+            key=lambda l: getattr(l, "z_layer", ZLayer.MIDDLE).value,
+        )
+
+        last_source: Dict[str, str] = {}  # motion axis -> previous source
+
+        for idx, layer in enumerate(ordered):
             classification = classify_fn(layer)
             if calculate_duration_fn is not None:
                 duration = calculate_duration_fn(
@@ -106,6 +132,11 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
             else:
                 duration = DRAG_DURATION
             start = total_duration if strategy == SequencingStrategy.STAGGERED else 0.0
+
+            motion = getattr(classification, "motion", "") or "vertical"
+            prev = last_source.get(motion)
+            source = _random_source(motion) if prev is None else _OPPOSITE[prev]
+            last_source[motion] = source
 
             actions.append(
                 TimelineAction(
@@ -117,8 +148,8 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
                     start_time=start,
                     duration=duration,
                     reveal_style=classification.reveal_style,
-                    motion=getattr(classification, "motion", "") or "",
-                    source_direction=getattr(classification, "source_direction", "") or "",
+                    motion=motion,
+                    source_direction=source,
                 )
             )
             total_duration = (
