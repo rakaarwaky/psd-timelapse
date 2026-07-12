@@ -86,11 +86,7 @@ class LayerPipelineProtocol(ABC):
         """Sort layers by their z-index value."""
         ...
 
-    @staticmethod
-    @abstractmethod
-    def validate_psd_layers(layers: Sequence[VisualLayer]) -> Sequence[VisualLayer]:
-        """Validate and filter PSD layers, removing invalid entries."""
-        ...
+
 
     @staticmethod
     @abstractmethod

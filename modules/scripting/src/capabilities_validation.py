@@ -31,6 +31,8 @@ from modules.shared.src.scripting.taxonomy_scripting_validation_vo import (
     ValidationRuleValue,
 )
 
+from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
+
 MODULE_NAME = "scripting_validation"
 
 _COMPLIANCE_BY_NAME: Dict[str, PsdComplianceLevel] = {
@@ -43,6 +45,10 @@ _DEFAULT_COMPLIANCE: PsdComplianceLevel = next(iter(PsdComplianceLevel))
 
 
 class ScriptingValidation(PsdValidatorProtocol):
+    @staticmethod
+    def validate_psd_layers(layers: List[VisualLayer]) -> List[VisualLayer]:
+        return [layer for layer in layers if layer is not None]
+
     @staticmethod
     def resolve_compliance_level(raw: str) -> PsdComplianceLevel:
         normalized = raw.strip().upper().replace("-", "_").replace(" ", "_")

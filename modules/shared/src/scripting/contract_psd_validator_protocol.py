@@ -5,6 +5,7 @@
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 
+from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
 from modules.shared.src.common.taxonomy_common_vo import PsdValidationResult, MessageVO
 from modules.shared.src.scripting.taxonomy_scripting_validation_vo import (
     ModuleValidationReport,
@@ -23,6 +24,12 @@ class PsdValidatorProtocol(ABC):
     Defines the contract for compliance resolution, integrity checks,
     and module-level validation reporting.
     """
+
+    @staticmethod
+    @abstractmethod
+    def validate_psd_layers(layers: Sequence[VisualLayer]) -> Sequence[VisualLayer]:
+        """Sanitize and validate PSD visual layers."""
+        ...
 
     @staticmethod
     @abstractmethod

@@ -9,18 +9,11 @@ Responsibilities:
 - Duration estimation
 """
 
-from typing import List
-
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     BACKGROUND_COVERAGE_THRESHOLD,
-    BRUSH_DURATION,
-    DRAG_DURATION,
     HORIZONTAL_ASPECT_RATIO_THRESHOLD,
-    HOLD_DURATION,
-    INTRO_DURATION,
     MAX_DURATION,
     MIN_DURATION,
-    OUTRO_DURATION,
     VERTICAL_ASPECT_RATIO_THRESHOLD,
     VIDEO_WIDTH,
     VIDEO_HEIGHT,
@@ -39,7 +32,6 @@ from modules.shared.src.scripting.taxonomy_scripting_analysis_vo import (
 )
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
     RevealStyle,
-    SequencingStrategy,
     ResultBox,
     Err,
     Ok,
@@ -68,6 +60,7 @@ class LayerPipeline(
 ):
     # --- Protocol implementation ---
 
+    # [Public] Classifies all visual layers in the document and returns a LayerCollectionVO.
     def classify(self, document: DocumentEntity) -> LayerCollectionVO:
         layers = document.metadata.get("layers", [])
         classified_items = []
@@ -88,6 +81,7 @@ class LayerPipeline(
                 )
         return LayerCollectionVO(items=tuple(classified_items))
 
+    # [Public] Analyzes and returns the ComplexityScore of a single layer.
     def analyze(self, layer: VisualLayer, document: DocumentEntity) -> ComplexityScore:
         complexity_value = LayerPipeline.calculate_complexity(layer)
         return ComplexityScore(
@@ -98,6 +92,7 @@ class LayerPipeline(
     # --- Classifier ---
 
     @staticmethod
+    # [Helper] Classifies a VisualLayer into background, texture, or standard categories.
     def classify_layer(layer: VisualLayer) -> ClassificationResult:
         canvas_area = VIDEO_WIDTH * VIDEO_HEIGHT
         layer_area = layer.bounds.width * layer.bounds.height
@@ -136,6 +131,7 @@ class LayerPipeline(
     # --- Analysis ---
 
     @staticmethod
+    # [Helper] Determines physical orientation (HORIZONTAL, VERTICAL, SQUARE) of a layer from its bounds.
     def get_orientation(layer: LayerEntity) -> Orientation:
         width = layer.bounds.width
         height = layer.bounds.height
@@ -147,23 +143,15 @@ class LayerPipeline(
         else:
             return Orientation.SQUARE
 
-
-
     @staticmethod
-    def sort_layers_by_z_index(layers: list[LayerEntity]) -> list[LayerEntity]:
-        return sorted(layers, key=lambda layer: layer.z_index.value)
-
-    @staticmethod
-    def validate_psd_layers(layers: List[VisualLayer]) -> List[VisualLayer]:
-        return [layer for layer in layers if layer is not None]
-
-    @staticmethod
+    # [Helper] Calculates a complexity scalar (0.0 to 1.0) based on bounds area ratio relative to canvas.
     def calculate_complexity(layer: VisualLayer) -> float:
         canvas_area = VIDEO_WIDTH * VIDEO_HEIGHT
         layer_area = layer.bounds.width * layer.bounds.height
         return min(1.0, layer_area / canvas_area) if canvas_area > 0 else 0.0
 
     @staticmethod
+    # [Helper] Performs physical and temporal analysis of a single layer.
     def analyze_layer(
         layer: LayerEntity, canvas_width: int, canvas_height: int
     ) -> LayerAnalysis:
@@ -183,6 +171,7 @@ class LayerPipeline(
     # --- Hierarchy ---
 
     @staticmethod
+    # [Helper] Analyzes root/child structure and hierarchy depth of layers.
     def analyze_layer_hierarchy(layers: list[dict]) -> ResultBox:
         if not layers:
             return Err("No layers found in document")
@@ -200,6 +189,7 @@ class LayerPipeline(
         )
 
     @staticmethod
+    # [Helper] Calculates the maximum depth of the nested parent-child tree.
     def _calculate_max_depth(layers: list[dict]) -> int:
         if not layers:
             return 0
@@ -216,9 +206,8 @@ class LayerPipeline(
 
     # --- Duration ---
 
-
-
     @staticmethod
+    # [Helper] Calculates the precise animation duration for a single layer based on size.
     def calculate_duration(
         layer: LayerEntity, canvas_width: int, canvas_height: int
     ) -> float:
@@ -233,32 +222,17 @@ class LayerPipeline(
 
         return round(duration, 2)
 
-    @staticmethod
-    def estimate_duration(layer_count: int, strategy: SequencingStrategy) -> float:
-        avg_duration = (DRAG_DURATION + BRUSH_DURATION) / 2
-
-        if strategy == SequencingStrategy.PARALLEL:
-            return INTRO_DURATION + avg_duration + OUTRO_DURATION
-        else:
-            return (
-                INTRO_DURATION
-                + layer_count * (avg_duration + HOLD_DURATION)
-                + OUTRO_DURATION
-            )
-
-
-
     # --- Batch helpers ---
 
-
-
     @staticmethod
+    # [Helper] Classifies all layers in a sequence, returning ID-to-classification mapping.
     def classify_all_layers(
         layers: list[LayerEntity],
     ) -> dict[str, LayerClassification]:
         return {layer.id: LayerPipeline.classify_layer(layer) for layer in layers}
 
     @staticmethod
+    # [Helper] Analyzes physical properties of a sequence of layers.
     def analyze_layers(
         layers: list[LayerEntity], canvas_width: int, canvas_height: int
     ) -> list[LayerAnalysis]:

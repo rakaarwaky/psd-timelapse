@@ -49,6 +49,7 @@ from modules.shared.src.scripting.taxonomy_scripting_constant import (
     DRAG_DURATION,
     BRUSH_DURATION,
     FADE_DURATION,
+    OUTRO_DURATION,
 )
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import RevealStyleVO
 from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
@@ -62,6 +63,23 @@ ActionType = RevealStyleVO
 
 class TimelinePipeline(TimelineBuilderProtocol, LayerPipelineProtocol):
     # --- Local Helpers ---
+
+    @staticmethod
+    def sort_layers_by_z_index(layers: list[LayerEntity]) -> list[LayerEntity]:
+        return sorted(layers, key=lambda layer: layer.z_index.value)
+
+    @staticmethod
+    def estimate_duration(layer_count: int, strategy: SequencingStrategy) -> float:
+        avg_duration = (DRAG_DURATION + BRUSH_DURATION) / 2
+
+        if strategy == SequencingStrategy.PARALLEL:
+            return INTRO_DURATION + avg_duration + OUTRO_DURATION
+        else:
+            return (
+                INTRO_DURATION
+                + layer_count * (avg_duration + HOLD_DURATION)
+                + OUTRO_DURATION
+            )
 
     @staticmethod
     def get_duration_for_action(action_type: ActionType) -> float:
