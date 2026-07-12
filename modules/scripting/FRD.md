@@ -27,7 +27,7 @@ The Scripting module acts as the "planning brain" of the PSD Timelapse pipeline.
 | Bezier motion paths      | animator            |
 | Layer compositing        | compositor          |
 | Video encoding           | rendering           |
-| File I/O for manifests   | system              |
+| Manifest persistence     | system              |
 
 ---
 
@@ -178,208 +178,168 @@ root_*         → ALL layers
 
 ## 9. Acceptance Criteria
 
-* AC-1: Each layer has at least one file with correct prefix
+* AC-1: Every capability uses the correct naming prefix
 * AC-2: Zero forbidden suffixes in capabilities/infrastructure
 * AC-3: Zero cross-layer import violations
 * AC-4: 5-layer PSD → Timeline with 5 actions
 * AC-5: Camera Plan has minimum 2 keyframes
 * AC-6: Temperament never null (fallback ensures)
-* AC-7: Root container resolves all dependencies (no orphans)
+* AC-7: Root composition resolves all dependencies (no orphans)
 
 ---
 
 ## 10. Testing Strategy
 
+> This document specifies behavior in terms of enduring capabilities and
+> observable outcomes. It deliberately avoids naming source files or concrete
+> routines, so it remains valid as implementations evolve.
+
 ### 10.1 Test Architecture
 
-```
-modules/scripting/
-├── src/                    # Production code
-└── tests/                  # Test root
-    ├── unit/               # Isolated function tests
-    ├── integration/        # Cross-layer interaction tests
-    ├── contract/           # Protocol/port compliance tests
-    └── fixtures/           # Mock PSD files, test data
-```
+* **Production code:** capability implementations (pure logic, no I/O).
+* **Test suites:**
+  * *Unit* — isolated capability behavior.
+  * *Integration* — cross-capability interaction.
+  * *Contract* — protocol/port compliance.
+  * *Fixtures* — mock layer documents and classification results.
 
 ### 10.2 Test Pyramid
 
 | Layer | Scope | Count Target | Tools |
 |-------|-------|--------------|-------|
-| **Unit** | Single function/class | 70% of total | pytest |
-| **Integration** | 2-3 modules interaction | 20% of total | pytest + fixtures |
+| **Unit** | Single capability | 70% of total | pytest |
+| **Integration** | 2-3 capability interaction | 20% of total | pytest + fixtures |
 | **Contract** | Protocol compliance | 10% of total | pytest + ABC check |
 | **E2E** | Full pipeline (PSD→Timeline) | Critical paths only | pytest + real PSD |
 
 ### 10.3 Unit Tests
 
-#### 10.3.1 Capabilities Layer Pipeline
+Each row describes a capability-under-test, the input condition, the expected
+observable behavior, and its priority. Capabilities map to the protocols in
+section 3.
 
-| Test ID | Function | Input | Expected Output | Priority |
-|---------|----------|-------|-----------------|----------|
-| UT-LP-01 | `classify_layer()` | Layer z=0, coverage >80% | category="BACKGROUND", reveal_style=NONE | P0 |
-| UT-LP-02 | `classify_layer()` | Horizontal layer (w/h > 2) | reveal_style=BRUSH | P0 |
-| UT-LP-03 | `classify_layer()` | Vertical layer (h/w > 2) | reveal_style=BRUSH | P0 |
-| UT-LP-04 | `classify_layer()` | Standard layer | reveal_style=DRAG | P0 |
-| UT-LP-05 | `get_duration_for_action()` | DRAG | DRAG_DURATION | P1 |
-| UT-LP-06 | `get_duration_for_action()` | BRUSH | BRUSH_DURATION | P1 |
-| UT-LP-07 | `get_duration_for_action()` | FADE | FADE_DURATION | P1 |
-| UT-LP-08 | `get_alternating_action_type()` | idx=0 | BRUSH | P1 |
-| UT-LP-09 | `get_alternating_action_type()` | idx=1 | DRAG | P1 |
-| UT-LP-10 | `get_path_direction()` | HORIZONTAL + DRAG | VERTICAL | P1 |
-| UT-LP-11 | `calculate_start_time()` | PARALLEL | intro_duration | P1 |
-| UT-LP-12 | `calculate_start_time()` | STAGGERED | current_time | P1 |
+#### 10.3.1 Layer Classification & Analysis Capability
 
-#### 10.3.2 Capabilities Narrative Pipeline
+| Test ID | Capability Under Test | Input Condition | Expected Behavior | Priority |
+|---------|----------------------|-----------------|-------------------|----------|
+| UT-LP-01 | Layer classification | Background-positioned layer, dominant coverage | Category BACKGROUND, reveal NONE | P0 |
+| UT-LP-02 | Layer classification | Horizontally dominant layer (w/h > 2) | Reveal BRUSH | P0 |
+| UT-LP-03 | Layer classification | Vertically dominant layer (h/w > 2) | Reveal BRUSH | P0 |
+| UT-LP-04 | Layer classification | Standard layer | Reveal DRAG | P0 |
+| UT-LP-05 | Action duration resolution | DRAG action | Duration = DRAG constant | P1 |
+| UT-LP-06 | Action duration resolution | BRUSH action | Duration = BRUSH constant | P1 |
+| UT-LP-07 | Action duration resolution | FADE action | Duration = FADE constant | P1 |
+| UT-LP-08 | Alternating action selection | First index (0) | BRUSH | P1 |
+| UT-LP-09 | Alternating action selection | Second index (1) | DRAG | P1 |
+| UT-LP-10 | Path direction resolution | HORIZONTAL orientation + DRAG | VERTICAL path | P1 |
+| UT-LP-11 | Start-time resolution | PARALLEL strategy | Starts at intro duration | P1 |
+| UT-LP-12 | Start-time resolution | STAGGERED strategy | Starts at current time | P1 |
 
-| Test ID | Function | Input | Expected Output | Priority |
-|---------|----------|-------|-----------------|----------|
-| UT-NP-01 | `resolve_legacy_narrative_mode()` | SimulationMode.ORGANIC_SESSION | Same value | P0 |
-| UT-NP-02 | `resolve_legacy_narrative_mode()` | "organic" | ORGANIC_SESSION | P0 |
-| UT-NP-03 | `resolve_legacy_narrative_mode()` | "unknown" | METHODICAL_CONSTRUCTION | P0 |
-| UT-NP-04 | `resolve_legacy_narrative_mode()` | 123 | METHODICAL_CONSTRUCTION | P1 |
-| UT-NP-05 | `create_narrative()` | 5 layers | chapter_count=1 | P0 |
-| UT-NP-06 | `create_narrative()` | 25 layers, diversity>3 | perspective=TECHNICAL | P1 |
-| UT-NP-07 | `create_narrative()` | 3 layers | perspective=BUSINESS | P1 |
-| UT-NP-08 | `_estimate_raw_duration()` | 10 standard layers | total >= 10 × DEFAULT_ACTION_DURATION | P1 |
-| UT-NP-09 | `_generate_tags()` | 35 layers | "complexity:high" in tags | P1 |
-| UT-NP-10 | `_generate_tags()` | MODE=LINEAR_TIMELAPSE | "mode:linear_timelapse" in tags | P1 |
+#### 10.3.2 Narrative Resolution Capability
 
-#### 10.3.3 Capabilities Timeline Pipeline
+| Test ID | Capability Under Test | Input Condition | Expected Behavior | Priority |
+|---------|----------------------|-----------------|-------------------|----------|
+| UT-NP-01 | Legacy mode resolution | Organic session mode | Returns same mode | P0 |
+| UT-NP-02 | Legacy mode resolution | "organic" string | Maps to organic session | P0 |
+| UT-NP-03 | Legacy mode resolution | "unknown" string | Falls back to methodical construction | P0 |
+| UT-NP-04 | Legacy mode resolution | Numeric input | Falls back to methodical construction | P1 |
+| UT-NP-05 | Narrative creation | 5 layers | Single chapter | P0 |
+| UT-NP-06 | Narrative creation | 25 layers, high diversity | Technical perspective | P1 |
+| UT-NP-07 | Narrative creation | 3 layers | Business perspective | P1 |
+| UT-NP-08 | Raw duration estimation | 10 standard layers | Total ≥ 10 × default action duration | P1 |
+| UT-NP-09 | Tag generation | 35 layers | "complexity:high" tag present | P1 |
+| UT-NP-10 | Tag generation | Linear timelapse mode | "mode:linear_timelapse" tag present | P1 |
 
-| Test ID | Function | Input | Expected Output | Priority |
-|---------|----------|-------|-----------------|----------|
-| UT-TP-01 | `create_timeline()` | 3 layers, STAGGERED | 3 actions, non-overlapping | P0 |
-| UT-TP-02 | `create_timeline()` | 3 layers, PARALLEL | 3 actions, same start_time | P0 |
-| UT-TP-03 | `create_timeline()` | empty layers | TimelineEntity with 0 actions | P1 |
-| UT-TP-04 | `plan_smart_timeline()` | 5 layers | timeline with actions | P1 |
-| UT-TP-05 | `plan_smart_timeline()` | exclude_bottom_layer=True | 4 actions | P1 |
-| UT-TP-06 | `build_sequence_plan()` | valid narrative | plan with segments | P1 |
-| UT-TP-07 | `build_sequence_plan()` | 0 total_frames | total_frames = fps | P2 |
+#### 10.3.3 Timeline Construction Capability
 
-#### 10.3.4 Capabilities Validation
+| Test ID | Capability Under Test | Input Condition | Expected Behavior | Priority |
+|---------|----------------------|-----------------|-------------------|----------|
+| UT-TP-01 | Timeline creation | 3 layers, STAGGERED | 3 actions, non-overlapping | P0 |
+| UT-TP-02 | Timeline creation | 3 layers, PARALLEL | 3 actions, shared start time | P0 |
+| UT-TP-03 | Timeline creation | Empty layer set | Timeline with 0 actions | P1 |
+| UT-TP-04 | Smart timeline planning | 5 layers | Timeline with actions | P1 |
+| UT-TP-05 | Smart timeline planning | Bottom layer excluded | One fewer action | P1 |
+| UT-TP-06 | Sequence plan building | Valid narrative | Plan with render segments | P1 |
+| UT-TP-07 | Sequence plan building | Zero total frames | Total frames defaults to fps | P2 |
 
-| Test ID | Function | Input | Expected Output | Priority |
-|---------|----------|-------|-----------------|----------|
-| UT-VD-01 | `resolve_compliance_level()` | "strict" | PsdComplianceLevel.STRICT | P0 |
-| UT-VD-02 | `resolve_compliance_level()` | "invalid" | First enum value | P0 |
-| UT-VD-03 | `resolve_compliance_level()` | "NON-COMPLIANT" | NON_COMPLIANT | P1 |
-| UT-VD-04 | `validate_psd_integrity()` | valid constraints | is_valid=True | P0 |
-| UT-VD-05 | `validate_psd_integrity()` | min_layers > actual | is_valid=False | P0 |
-| UT-VD-06 | `verify_plan_integrity()` | passing rules | ResultBox(Ok) | P1 |
-| UT-VD-07 | `verify_plan_integrity()` | failing rule | ResultBox(Err) | P1 |
+#### 10.3.4 Validation Capability
 
-#### 10.3.5 Capabilities Output Pipeline
+| Test ID | Capability Under Test | Input Condition | Expected Behavior | Priority |
+|---------|----------------------|-----------------|-------------------|----------|
+| UT-VD-01 | Compliance level resolution | "strict" | Strict compliance level | P0 |
+| UT-VD-02 | Compliance level resolution | "invalid" | First enumerated level | P0 |
+| UT-VD-03 | Compliance level resolution | "non-compliant" | Non-compliant level | P1 |
+| UT-VD-04 | PSD integrity validation | Valid constraints | Valid result | P0 |
+| UT-VD-05 | PSD integrity validation | Minimum layers exceeded by fewer actual | Invalid result | P0 |
+| UT-VD-06 | Plan integrity verification | Passing rules | Success result box | P1 |
+| UT-VD-07 | Plan integrity verification | Failing rule | Error result box | P1 |
 
-| Test ID | Function | Input | Expected Output | Priority |
-|---------|----------|-------|-----------------|----------|
-| UT-OP-01 | `generate_manifest()` | 2 actions | CompositorManifest with layers | P0 |
-| UT-OP-02 | `generate_manifest()` | custom fps | fps applied to total_frames | P1 |
-| UT-OP-03 | `save_manifest()` | valid manifest | file created at path | P0 |
-| UT-OP-04 | `generate_python_script()` | 2 actions | script with 2 action blocks | P1 |
-| UT-OP-05 | `build_project_manifest()` | valid narrative | ProjectManifest with layers | P1 |
-| UT-OP-06 | `enrich_segment_animation()` | segment + frames | AnimationPlan returned | P1 |
-| UT-OP-07 | `track_layer_changes()` | change data | ChangeEntry with details | P2 |
+#### 10.3.5 Manifest Generation Capability
+
+| Test ID | Capability Under Test | Input Condition | Expected Behavior | Priority |
+|---------|----------------------|-----------------|-------------------|----------|
+| UT-OP-01 | Manifest generation | 2 actions | Compositor manifest containing layers | P0 |
+| UT-OP-02 | Manifest generation | Custom fps | Fps applied to total frames | P1 |
+| UT-OP-03 | Manifest persistence | Valid manifest | Artifact created at target path | P0 |
+| UT-OP-04 | Script generation | 2 actions | Script with 2 action blocks | P1 |
+| UT-OP-05 | Project manifest building | Valid narrative | Project manifest containing layers | P1 |
 
 ### 10.4 Integration Tests
 
-| Test ID | Components | Scenario | Expected | Priority |
-|---------|-----------|----------|----------|----------|
-| IT-01 | layer_pipeline + timeline_pipeline | classify → create_timeline | Timeline has correct action count | P0 |
-| IT-02 | narrative_pipeline + timeline_pipeline | create_narrative → build_sequence_plan | Plan has segments matching chapters | P0 |
-| IT-03 | validation + output_pipeline | validate → generate_manifest | Manifest created without errors | P1 |
-| IT-04 | all capabilities | Full pipeline mock | Timeline with all layers processed | P0 |
-| IT-05 | agent + capabilities (via DI) | wire + parse_psd | Layers classified and returned | P0 |
-| IT-06 | root_container | Full DI resolution | All dependencies resolved | P1 |
+| Test ID | Capabilities | Scenario | Expected | Priority |
+|---------|-------------|----------|----------|----------|
+| IT-01 | Classification → Timeline Construction | classify then build timeline | Timeline action count matches layer count | P0 |
+| IT-02 | Narrative → Sequence Planning | resolve narrative then build sequence plan | Plan segments match chapter count | P0 |
+| IT-03 | Validation → Manifest Generation | validate then generate manifest | Manifest produced without errors | P1 |
+| IT-04 | All capabilities | Full pipeline mock | Timeline with all layers processed | P0 |
+| IT-05 | Orchestrator → Capabilities (DI) | wire and parse PSD | Layers classified and returned | P0 |
+| IT-06 | Root composition | Full dependency resolution | All dependencies resolved | P1 |
 
 ### 10.5 Contract Tests
 
 | Test ID | Protocol | Verify | Priority |
 |---------|----------|--------|----------|
-| CT-01 | PsdInputPort | load_psd() returns List[PsdLayerDTO] | P0 |
-| CT-02 | PsdInputPort | get_psd_info() returns Dict | P0 |
-| CT-03 | PsdReaderPort | open() returns VisualLayer | P0 |
-| CT-04 | ScriptingAggregate | All 6 methods callable | P0 |
+| CT-01 | PSD Input Port | Returns a collection of layer DTOs | P0 |
+| CT-02 | PSD Input Port | Returns document metadata | P0 |
+| CT-03 | PSD Reader Port | Returns a visual layer | P0 |
+| CT-04 | Scripting Aggregate | All aggregate operations callable | P0 |
 
 ### 10.6 Test Fixtures
 
-#### Mock PSD Layer
-
-```python
-@pytest.fixture
-def mock_visual_layer():
-    return VisualLayer(
-        layer_id=LayerId("layer_test_001"),
-        name=LayerName(value="Test Layer"),
-        bounds=Bounds(x=0, y=0, width=800, height=600),
-        opacity=Opacity(255),
-        z_layer=ZLayer(1),
-    )
-```
-
-#### Mock Classification Result
-
-```python
-@pytest.fixture
-def mock_classification():
-    return ClassificationResult(
-        category="Test",
-        reveal_style=RevealStyle.DRAG,
-        reason="Test layer",
-    )
-```
-
-#### Mock PSD File
-
-```
-tests/fixtures/
-├── simple_5layers.psd       # Basic test case
-├── complex_50layers.psd     # Performance test
-├── background_only.psd      # Edge case: all background
-└── empty.psd                # Edge case: 0 layers
-```
+* **Mock Layer Fixture:** provides identifier, name, bounds, opacity, and z-order.
+* **Mock Classification Fixture:** provides category, reveal style, and rationale.
+* **Mock PSD Documents:** simple (5 layers), complex (50 layers), background-only, and empty variants.
 
 ### 10.7 Coverage Targets
 
-| Module | Minimum Coverage | Critical Paths |
-|--------|------------------|----------------|
-| capabilities_layer_pipeline | 90% | classify_layer, get_duration_for_action |
-| capabilities_narrative_pipeline | 85% | create_narrative, plan_narrative_from_layers |
-| capabilities_timeline_pipeline | 85% | create_timeline, build_sequence_plan |
-| capabilities_validation | 95% | resolve_compliance_level, validate_psd_integrity |
-| capabilities_output_pipeline | 80% | generate_manifest, save_manifest |
-| agent_scripting_orchestrator | 90% | All aggregate methods |
-| infrastructure_psdtools_adapter | 70% | load_psd, get_psd_info |
-| surface_scripting_command | 80% | All command methods |
+| Capability Area | Minimum Coverage | Critical Behaviors |
+|-----------------|------------------|--------------------|
+| Layer classification & analysis | 90% | classification, action duration resolution |
+| Narrative resolution | 85% | narrative creation, layer-based planning |
+| Timeline construction | 85% | timeline creation, sequence planning |
+| Validation | 95% | compliance resolution, integrity checks |
+| Manifest generation | 80% | manifest generation, persistence |
+| Orchestration | 90% | All aggregate operations |
+| PSD adapter | 70% | document load, metadata retrieval |
+| Surface command | 80% | All command operations |
 
 ### 10.8 Test Execution
 
-```bash
-# Run all scripting tests
-cd modules/scripting && pytest
-
-# Run with coverage
-cd modules/scripting && pytest --cov=src --cov-report=html
-
-# Run specific test file
-cd modules/scripting && pytest tests/unit/test_layer_pipeline.py
-
-# Run P0 tests only
-cd modules/scripting && pytest -m "p0"
-
-# Run integration tests
-cd modules/scripting && pytest tests/integration/
-```
+* Run the full scripting suite via the project test runner.
+* Run with a coverage report to produce an HTML summary.
+* Run a single suite by targeting its module.
+* Run P0-only tests by filtering on the priority marker.
+* Run integration suites separately from unit suites.
 
 ### 10.9 CI Integration
 
-| Stage | Command | Gate |
-|-------|---------|------|
-| Lint | `lint-arwaky-cli scan modules/scripting` | 0 violations |
-| Type Check | `mypy modules/scripting/src/` | 0 errors |
-| Unit Tests | `pytest tests/unit/ -m "p0"` | 100% pass |
-| Integration | `pytest tests/integration/` | 100% pass |
-| Coverage | `pytest --cov=src --cov-fail-under=80` | ≥ 80% |
+| Stage | Gate | Threshold |
+|-------|------|-----------|
+| Architecture lint | 0 AES violations | Must pass |
+| Type check | 0 type errors | Must pass |
+| Unit tests (P0) | 100% pass | Must pass |
+| Integration tests | 100% pass | Must pass |
+| Coverage | ≥ 80% | Must pass |
 
 ## See Also
 
