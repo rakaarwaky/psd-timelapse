@@ -6,10 +6,7 @@ from modules.shared.src.scripting.taxonomy_scripting_shared_vo import Layer
 
 @dataclass(frozen=True)
 class ComplexityMetrics:
-    pixel_count: int = 0
     bound_area: float = 0.0
-    child_count: int = 0
-    mask_entropy: float = 0.0
 
 
 @dataclass(frozen=True)

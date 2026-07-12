@@ -23,6 +23,8 @@ from modules.shared.src.scripting.taxonomy_scripting_constant import (
     MIN_DURATION,
     OUTRO_DURATION,
     VERTICAL_ASPECT_RATIO_THRESHOLD,
+    VIDEO_WIDTH,
+    VIDEO_HEIGHT,
 )
 from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
     LayerClassification,
@@ -34,6 +36,8 @@ from modules.shared.src.scripting.taxonomy_scripting_analysis_vo import (
     LayerAnalysis,
     HierarchyResult,
     ComplexityScore,
+    ClassifiedLayer,
+    ComplexityMetrics,
 )
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
     RevealStyle,
@@ -60,7 +64,7 @@ class LayerPipeline(LayerClassifierProtocol, LayerAnalyzerProtocol, LayerPipelin
 
     @staticmethod
     def classify_layer(layer: VisualLayer) -> ClassificationResult:
-        canvas_area = 1920 * 1080
+        canvas_area = VIDEO_WIDTH * VIDEO_HEIGHT
         layer_area = layer.bounds.width * layer.bounds.height
         layer_coverage = layer_area / canvas_area if canvas_area > 0 else 0
 
@@ -129,7 +133,7 @@ class LayerPipeline(LayerClassifierProtocol, LayerAnalyzerProtocol, LayerPipelin
 
     @staticmethod
     def calculate_complexity(layer: VisualLayer) -> float:
-        canvas_area = 1920 * 1080
+        canvas_area = VIDEO_WIDTH * VIDEO_HEIGHT
         layer_area = layer.bounds.width * layer.bounds.height
         return min(1.0, layer_area / canvas_area) if canvas_area > 0 else 0.0
 
@@ -249,7 +253,28 @@ class LayerPipeline(LayerClassifierProtocol, LayerAnalyzerProtocol, LayerPipelin
     # --- Protocol implementation ---
 
     def classify(self, document: DocumentEntity) -> LayerCollectionVO:
-        return LayerCollectionVO()
+        layers = document.metadata.get("layers", [])
+        classified_items = []
+        for layer in layers:
+            if isinstance(layer, VisualLayer):
+                classification = LayerPipeline.classify_layer(layer)
+                complexity_val = LayerPipeline.calculate_complexity(layer)
+                complexity = ComplexityScore(
+                    value=complexity_val,
+                    metrics=ComplexityMetrics(bound_area=complexity_val)
+                )
+                classified_items.append(
+                    ClassifiedLayer(
+                        layer=layer,
+                        category=classification.category,
+                        complexity=complexity,
+                    )
+                )
+        return LayerCollectionVO(items=tuple(classified_items))
 
     def analyze(self, layer: VisualLayer, document: DocumentEntity) -> ComplexityScore:
-        return ComplexityScore()
+        complexity_value = LayerPipeline.calculate_complexity(layer)
+        return ComplexityScore(
+            value=complexity_value,
+            metrics=ComplexityMetrics(bound_area=complexity_value)
+        )

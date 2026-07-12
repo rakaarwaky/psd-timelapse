@@ -114,6 +114,12 @@ class LayerPipelineProtocol(ABC):
 
     @staticmethod
     @abstractmethod
+    def _calculate_max_depth(layers: Sequence[MutableMapping[str, object]]) -> int:
+        """Calculate the maximum depth of the layer hierarchy."""
+        ...
+
+    @staticmethod
+    @abstractmethod
     def calculate_duration(
         layer: LayerEntity, canvas_width: CanvasWidthVO, canvas_height: CanvasHeightVO
     ) -> Duration:

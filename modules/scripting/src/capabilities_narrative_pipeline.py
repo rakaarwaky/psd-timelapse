@@ -15,6 +15,8 @@ from modules.shared.src.scripting.taxonomy_scripting_constant import (
     INTRO_DURATION,
     OUTRO_DURATION,
     PROJECT_KEY_PATTERN,
+    VIDEO_WIDTH,
+    VIDEO_HEIGHT,
 )
 from modules.shared.src.common.taxonomy_common_vo import (
     FrameRate,
@@ -117,8 +119,8 @@ class NarrativePipeline(NarrativeResolverProtocol):
     def calculate_viewport_bounds(world: WorldEntity) -> ViewportEntity:
         return ViewportEntity(
             id="auto_viewport",
-            width=1920,
-            height=1080,
+            width=VIDEO_WIDTH,
+            height=VIDEO_HEIGHT,
         )
 
     @staticmethod
@@ -354,7 +356,7 @@ class NarrativePipeline(NarrativeResolverProtocol):
             width = max(1, int(getattr(layer, "width", 100) or 100))
             height = max(1, int(getattr(layer, "height", 100) or 100))
 
-            complexity = min(1.0, (width * height) / (1920 * 1080))
+            complexity = min(1.0, (width * height) / (VIDEO_WIDTH * VIDEO_HEIGHT))
             duration = max(int(fps * 0.5), int(fps * complexity * 4))
 
             segments.append(
@@ -374,8 +376,8 @@ class NarrativePipeline(NarrativeResolverProtocol):
             frame_rate=FrameRate(fps=float(fps)),
         )
 
-        last_width = 1920
-        last_height = 1080
+        last_width = VIDEO_WIDTH
+        last_height = VIDEO_HEIGHT
         for layer in layers:
             last_width = max(1, int(getattr(layer, "width", 100) or 100))
             last_height = max(1, int(getattr(layer, "height", 100) or 100))
