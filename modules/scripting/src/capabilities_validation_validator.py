@@ -8,9 +8,11 @@ Responsibilities:
 - Module-level validation checks
 """
 
-from typing import Dict, List
+from typing import List
 
-from modules.shared.src.scripting.contract_psd_validator_protocol import PsdValidatorProtocol
+from modules.shared.src.scripting.contract_psd_validator_protocol import (
+    PsdValidatorProtocol,
+)
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     STATUS_OK,
 )
