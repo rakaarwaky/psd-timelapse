@@ -67,6 +67,22 @@ def _resolve_path_str(file_path: object) -> str:
     return str(file_path)
 
 
+def _z_layer_for_index(idx: int, num_layers: int) -> "ZLayer":
+    """Map a psd-tools document-order index to a visual ZLayer.
+
+    psd-tools yields layers top-to-bottom in document order: index 0 is the
+    BOTTOM layer visually, and the last index is the TOPMOST layer. This is the
+    reverse of the visual z-order, so the endpoints are reversed here.
+    """
+    if num_layers == 1:
+        return ZLayer.MIDDLE
+    if idx == num_layers - 1:
+        return ZLayer.TOPMOST
+    if idx == 0:
+        return ZLayer.BOTTOM
+    return ZLayer.MIDDLE
+
+
 class AdapterPsdTools(_port_reader, PsdInputPort):
     """
     Adapter for reading PSD files using the psd-tools library.
@@ -442,16 +458,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
         layers: List[VisualLayer] = []
         num_layers = len(dtos)
         for idx, dto in enumerate(dtos):
-            # psd-tools yields layers in document order, which is the reverse of
-            # visual z-order: index 0 is the BOTTOM layer, the last index is TOPMOST.
-            if num_layers == 1:
-                z = ZLayer.MIDDLE
-            elif idx == num_layers - 1:
-                z = ZLayer.TOPMOST
-            elif idx == 0:
-                z = ZLayer.BOTTOM
-            else:
-                z = ZLayer.MIDDLE
+            z = _z_layer_for_index(idx, num_layers)
 
             layers.append(
                 VisualLayer(
