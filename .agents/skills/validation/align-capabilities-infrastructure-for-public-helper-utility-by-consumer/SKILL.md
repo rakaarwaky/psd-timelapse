@@ -206,11 +206,20 @@ class MyCapability:
 ```
 
 ### 5. Add Classification Comments
-Every method must have a classification comment directly above the `def` statement:
+Every method must have a classification comment directly above the `@staticmethod` decorator (if present), or directly above `def` if no decorator:
+
+With `@staticmethod`:
 ```python
-@staticmethod
 # [Public] Description of what this method does
+@staticmethod
 def public_method() -> Result:
+    ...
+```
+
+Without decorator:
+```python
+# [Public] Description of what this method does
+def public_method(self) -> Result:
     ...
 ```
 
@@ -226,14 +235,14 @@ def public_method() -> Result:
 class LayerPipeline:
     # --- Public (core workflow) ---
 
-    @staticmethod
     # [Public] Classifies a VisualLayer into categories
+    @staticmethod
     def classify_layer(layer: VisualLayer) -> ClassificationResult:
         # ... classification logic
         ...
 
-    @staticmethod
     # [Public] Analyzes physical properties of a layer
+    @staticmethod
     def analyze_layer(layer: LayerEntity, width: int, height: int) -> LayerAnalysis:
         orientation = LayerPipeline.get_orientation(layer)
         duration = LayerPipeline.calculate_duration(layer, width, height)
@@ -242,13 +251,13 @@ class LayerPipeline:
 
     # --- Helpers (support Public methods) ---
 
-    @staticmethod
     # [Helper] Determines physical orientation from bounds
+    @staticmethod
     def get_orientation(layer: LayerEntity) -> Orientation:
         ...
 
-    @staticmethod
     # [Helper] Calculates animation duration based on size
+    @staticmethod
     def calculate_duration(layer: LayerEntity, width: int, height: int) -> float:
         ...
 ```

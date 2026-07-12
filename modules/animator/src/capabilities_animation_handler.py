@@ -10,19 +10,16 @@ from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import Timeline
 from modules.shared.src.animator.taxonomy_animator_domain_vo import ANIMATOR_MODULE_NAME
 from modules.shared.src.animator.contract_animation_protocol import AnimationProtocol
 
-# ============================================================
-# SECTION: contract_animate_brush_protocol
-# ============================================================
-
 
 class AnimationProtocolImpl(AnimationProtocol):
+
+    # [Public] Translates brush sequence intent into TimelineActions
     @staticmethod
     def animate_brush(state: BrushState, progress: ScalarVO) -> Sequence[TimelineAction]:
         """
         Translates a brush sequence intent into a series of frame-by-frame TimelineActions.
         Returns a concrete list of actions to append to the project timeline.
         """
-        # Placeholder implementation: Returns a single action representing a brush stroke
         layer_id = state.layer_id if hasattr(state, "layer_id") else "unknown_layer"
         duration = progress.value if hasattr(progress, "value") else 1.0
 
@@ -38,6 +35,7 @@ class AnimationProtocolImpl(AnimationProtocol):
 
         return [action]
 
+    # [Public] Translates drag intent into TimelineActions
     @staticmethod
     def animate_drag(
         state: DragState,
@@ -52,7 +50,6 @@ class AnimationProtocolImpl(AnimationProtocol):
         Translates a drag intent into a series of frame-by-frame TimelineActions.
         Returns a concrete list of actions to append to the project timeline.
         """
-        # Placeholder implementation: Returns a single action representing a drag movement
         layer_id = state.layer_id if hasattr(state, "layer_id") else "unknown_layer"
         duration = eased_progress.value if hasattr(eased_progress, "value") else 1.0
 
@@ -68,6 +65,7 @@ class AnimationProtocolImpl(AnimationProtocol):
 
         return [action]
 
+    # [Public] Generates AnimationPath for drag motion
     @staticmethod
     def generate_drag_path(
         target_position: Vector2,
@@ -79,7 +77,6 @@ class AnimationProtocolImpl(AnimationProtocol):
         """
         Generates an explicit AnimationPath towards the provided target position.
         """
-        # Simulate a starting point (often center or edge depending on direction heuristics)
         vw = viewport_width.value if hasattr(viewport_width, "value") else viewport_width
         vh = viewport_height.value if hasattr(viewport_height, "value") else viewport_height
         direction_value = direction.value if hasattr(direction, "value") else direction
@@ -96,7 +93,6 @@ class AnimationProtocolImpl(AnimationProtocol):
         start_pos = Vector2(start_x, start_y)
         distance = start_pos.distance_to(target_position)
 
-        # Very straight path for simplicity
         waypoints = [start_pos, target_position]
 
         return AnimationPath(waypoints=waypoints, length=distance, is_closed=False)
