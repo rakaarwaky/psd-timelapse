@@ -37,6 +37,9 @@ class ScriptingContainer:
         self._analyze_layer = LayerPipeline.analyze_layer
         self._create_timeline = TimelinePipeline.create_timeline
         self._validate_module = ScriptingValidation.validate_module
+        self._validate_psd_layers = ScriptingValidation.validate_psd_layers
+        self._validate_psd_integrity = ScriptingValidation.validate_psd_integrity
+        self._verify_plan_integrity = ScriptingValidation.verify_plan_integrity
 
         # Coordinator callback for manifest saving (Infrastructure)
         def save_manifest_callback(timeline, output_path: str) -> str:
@@ -52,6 +55,9 @@ class ScriptingContainer:
             classify_fn=self._classify_layer,
             create_timeline_fn=self._create_timeline,
             save_manifest_fn=self._save_manifest,
+            validate_psd_layers_fn=self._validate_psd_layers,
+            validate_psd_integrity_fn=self._validate_psd_integrity,
+            verify_plan_integrity_fn=self._verify_plan_integrity,
         )
 
         # Surface
@@ -88,3 +94,15 @@ class ScriptingContainer:
     @property
     def validate_module(self):
         return self._validate_module
+
+    @property
+    def validate_psd_layers(self):
+        return self._validate_psd_layers
+
+    @property
+    def validate_psd_integrity(self):
+        return self._validate_psd_integrity
+
+    @property
+    def verify_plan_integrity(self):
+        return self._verify_plan_integrity

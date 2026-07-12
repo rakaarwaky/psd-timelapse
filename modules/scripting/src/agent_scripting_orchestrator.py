@@ -27,6 +27,9 @@ class ScriptingAgent(ScriptingAggregate):
         self._classify_fn: Optional[Callable[..., object]] = None
         self._create_timeline_fn: Optional[Callable[..., object]] = None
         self._save_manifest_fn: Optional[Callable[..., object]] = None
+        self._validate_psd_layers_fn: Optional[Callable[..., object]] = None
+        self._validate_psd_integrity_fn: Optional[Callable[..., object]] = None
+        self._verify_plan_integrity_fn: Optional[Callable[..., object]] = None
 
     def wire(
         self,
@@ -34,12 +37,18 @@ class ScriptingAgent(ScriptingAggregate):
         classify_fn: Optional[Callable[..., object]] = None,
         create_timeline_fn: Optional[Callable[..., object]] = None,
         save_manifest_fn: Optional[Callable[..., object]] = None,
+        validate_psd_layers_fn: Optional[Callable[..., object]] = None,
+        validate_psd_integrity_fn: Optional[Callable[..., object]] = None,
+        verify_plan_integrity_fn: Optional[Callable[..., object]] = None,
         **kwargs,
     ) -> None:
         self._psd_input_port = psd_input_port
         self._classify_fn = classify_fn
         self._create_timeline_fn = create_timeline_fn
         self._save_manifest_fn = save_manifest_fn
+        self._validate_psd_layers_fn = validate_psd_layers_fn
+        self._validate_psd_integrity_fn = validate_psd_integrity_fn
+        self._verify_plan_integrity_fn = verify_plan_integrity_fn
 
     def parse_psd(
         self,
@@ -54,7 +63,10 @@ class ScriptingAgent(ScriptingAggregate):
                 layers = []
         if self._create_timeline_fn is not None:
             self._create_timeline_fn(layers)
-        return [layer for layer in layers if isinstance(layer, VisualLayer)]
+        visual_layers = [layer for layer in layers if isinstance(layer, VisualLayer)]
+        if self._validate_psd_layers_fn is not None:
+            return self._validate_psd_layers_fn(visual_layers)
+        return visual_layers
 
     def classify_layers(
         self, _layers: List[VisualLayer]
