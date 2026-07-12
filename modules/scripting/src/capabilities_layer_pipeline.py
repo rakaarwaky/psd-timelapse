@@ -60,7 +60,7 @@ ActionType = RevealStyle
 class LayerPipeline(
     LayerClassifierProtocol, LayerAnalyzerProtocol, LayerPipelineProtocol
 ):
-    # --- Protocol implementation (Public) ---
+    # --- Public methods (core workflow) ---
 
     # [Public] Classifies all visual layers in the document and returns a LayerCollectionVO.
     def classify(self, document: DocumentEntity) -> LayerCollectionVO:
@@ -90,8 +90,6 @@ class LayerPipeline(
             value=complexity_value,
             metrics=ComplexityMetrics(bound_area=complexity_value),
         )
-
-    # --- Classifier (Public) ---
 
     @staticmethod
     # [Public] Classifies a VisualLayer into background, texture, or standard categories.
@@ -130,7 +128,42 @@ class LayerPipeline(
             direction="top",
         )
 
-    # --- Analysis (Helper) ---
+    @staticmethod
+    # [Public] Performs physical and temporal analysis of a single layer.
+    def analyze_layer(
+        layer: LayerEntity, canvas_width: int, canvas_height: int
+    ) -> LayerAnalysis:
+        layer_area = layer.bounds.width * layer.bounds.height
+        canvas_area = canvas_width * canvas_height
+        area_ratio = layer_area / canvas_area if canvas_area > 0 else 0.0
+
+        return LayerAnalysis(
+            layer_id=layer.id,
+            orientation=LayerPipeline.get_orientation(layer),
+            duration=LayerPipeline.calculate_duration(
+                layer, canvas_width, canvas_height
+            ),
+            area_ratio=round(area_ratio, 4),
+        )
+
+    @staticmethod
+    # [Public] Classifies all layers in a sequence, returning ID-to-classification mapping.
+    def classify_all_layers(
+        layers: list[LayerEntity],
+    ) -> dict[str, LayerClassification]:
+        return {layer.id: LayerPipeline.classify_layer(layer) for layer in layers}
+
+    @staticmethod
+    # [Public] Analyzes physical properties of a sequence of layers.
+    def analyze_layers(
+        layers: list[LayerEntity], canvas_width: int, canvas_height: int
+    ) -> list[LayerAnalysis]:
+        return [
+            LayerPipeline.analyze_layer(layer, canvas_width, canvas_height)
+            for layer in layers
+        ]
+
+    # --- Helper methods (support public methods) ---
 
     @staticmethod
     # [Helper] Determines physical orientation (HORIZONTAL, VERTICAL, SQUARE) of a layer from its bounds.
@@ -153,24 +186,20 @@ class LayerPipeline(
         return min(1.0, layer_area / canvas_area) if canvas_area > 0 else 0.0
 
     @staticmethod
-    # [Helper] Performs physical and temporal analysis of a single layer.
-    def analyze_layer(
+    # [Helper] Calculates the precise animation duration for a single layer based on size.
+    def calculate_duration(
         layer: LayerEntity, canvas_width: int, canvas_height: int
-    ) -> LayerAnalysis:
+    ) -> float:
         layer_area = layer.bounds.width * layer.bounds.height
         canvas_area = canvas_width * canvas_height
-        area_ratio = layer_area / canvas_area if canvas_area > 0 else 0.0
 
-        return LayerAnalysis(
-            layer_id=layer.id,
-            orientation=LayerPipeline.get_orientation(layer),
-            duration=LayerPipeline.calculate_duration(
-                layer, canvas_width, canvas_height
-            ),
-            area_ratio=round(area_ratio, 4),
-        )
+        if canvas_area == 0:
+            return MIN_DURATION
 
-    # --- Hierarchy ---
+        ratio = min(1.0, layer_area / canvas_area)
+        duration = MIN_DURATION + (ratio * (MAX_DURATION - MIN_DURATION))
+
+        return round(duration, 2)
 
     @staticmethod
     # [Helper] Analyzes root/child structure and hierarchy depth of layers.
@@ -205,40 +234,3 @@ class LayerPipeline(
                 current = parents[current]
             max_depth = max(max_depth, depth)
         return max_depth + 1
-
-    # --- Duration ---
-
-    @staticmethod
-    # [Helper] Calculates the precise animation duration for a single layer based on size.
-    def calculate_duration(
-        layer: LayerEntity, canvas_width: int, canvas_height: int
-    ) -> float:
-        layer_area = layer.bounds.width * layer.bounds.height
-        canvas_area = canvas_width * canvas_height
-
-        if canvas_area == 0:
-            return MIN_DURATION
-
-        ratio = min(1.0, layer_area / canvas_area)
-        duration = MIN_DURATION + (ratio * (MAX_DURATION - MIN_DURATION))
-
-        return round(duration, 2)
-
-    # --- Batch helpers ---
-
-    @staticmethod
-    # [Helper] Classifies all layers in a sequence, returning ID-to-classification mapping.
-    def classify_all_layers(
-        layers: list[LayerEntity],
-    ) -> dict[str, LayerClassification]:
-        return {layer.id: LayerPipeline.classify_layer(layer) for layer in layers}
-
-    @staticmethod
-    # [Helper] Analyzes physical properties of a sequence of layers.
-    def analyze_layers(
-        layers: list[LayerEntity], canvas_width: int, canvas_height: int
-    ) -> list[LayerAnalysis]:
-        return [
-            LayerPipeline.analyze_layer(layer, canvas_width, canvas_height)
-            for layer in layers
-        ]

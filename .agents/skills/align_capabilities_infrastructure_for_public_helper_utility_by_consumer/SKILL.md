@@ -1,0 +1,208 @@
+---
+name: align_capabilities_infrastructure_for_public_helper_utility_by_consumer
+description: "Reorganize and classify methods in capabilities and infrastructure modules as Public, Helper, or Utility based on whether they SHOULD be called by the agent orchestrator."
+---
+
+# Aligning Capabilities & Infrastructure for Public/Helper/Utility by Consumer
+
+This skill guides the classification and refactoring of methods within capabilities (`capabilities_*.py`) and infrastructure (`infrastructure_*.py`) modules. Both are peer layers in AES architecture.
+
+---
+
+## CRITICAL: Public vs Helper vs Utility Determination
+
+**The question is NOT "is this method currently called by the agent?"**
+**The question IS "should this method be called by the agent?"**
+
+You MUST reason about whether each method SHOULD be part of the agent's workflow, not just whether it currently IS.
+
+### Classification Rules
+
+- **[Public]**: Method that SHOULD be called by the agent orchestrator as part of its core workflow.
+- **[Helper]**: Method that supports a Public method (called indirectly through a Public method).
+- **[Utility]**: Stateless, domain-agnostic mathematical or formatting tool.
+
+### Reasoning Process
+
+For each method, ask:
+
+1. **What does this method do?** (Understand its purpose)
+2. **Is it part of the agent's core workflow?** (Parse → Classify → Analyze → Plan → Timeline → Manifest)
+3. **Should the agent call this directly?** (Not "does it currently", but "should it")
+4. **If not directly, does it support a method that should be called?** (Helper)
+
+### 3 Possibilities When Method Not Currently Called by Agent
+
+1. **Should be wired**: Method SHOULD be part of agent workflow but hasn't been injected yet. → **Wire it to the agent.**
+2. **Actually a Helper**: Method supports another Public method. → **Classify as [Helper].**
+3. **Truly unused**: Method doesn't support any Public method and isn't needed. → **Remove it.**
+
+---
+
+## Naming Convention: Redundancy Check
+
+**CRITICAL**: When renaming files, check for **semantic redundancy** in the name.
+
+- `capabilities_validation_validator.py` = REDUNDANT ("validation" + "validator")
+- `capabilities_psd_validator.py` = CORRECT (no redundancy)
+
+Rule: The concept (middle name) and suffix must NOT have overlapping meaning.
+
+---
+
+## Workflow Steps
+
+### 1. Audit and Understand Each Method
+When analyzing a capability or infrastructure file:
+1. List all methods in the file.
+2. For each method, explain what it does (purpose, input, output).
+3. Reason about whether it SHOULD be called by the agent.
+
+### 2. Classify Based on Reasoning
+- **[Public]**: Method SHOULD be called by agent (core workflow).
+- **[Helper]**: Method supports a Public method.
+- **[Utility]**: Stateless, domain-agnostic tool.
+
+### 3. Check for Redundancy Based on Concerns
+
+**CRITICAL**: After classifying all methods, check if multiple [Public] methods in the same file have the **same concern**.
+
+**Rule**: If multiple [Public] methods solve the same problem (same concern), **consolidate them into one**. If they solve different problems (different concerns), **keep them separate**.
+
+#### How to Determine Concern
+
+Ask for each method: **"What problem does this method solve?"**
+
+- Same concern = same problem being solved
+- Different concern = different problem being solved
+
+#### Consolidation Example
+
+```python
+# BEFORE: 3 methods with SAME concern (classification)
+def classify_layer(layer) -> ClassificationResult: ...      # single
+def classify_all_layers(layers) -> dict: ...                 # batch
+def classify(document) -> LayerCollectionVO: ...             # batch with document
+
+# AFTER: 1 method (batch can be done by caller)
+def classify_layer(layer) -> ClassificationResult: ...       # keep this one
+```
+
+#### Keep Separate Example
+
+```python
+# DIFFERENT concerns - keep both
+def classify_layer(layer) -> ClassificationResult: ...    # concern: classification
+def analyze_layer(layer, w, h) -> LayerAnalysis: ...      # concern: analysis
+```
+
+#### Redundancy Check Questions
+
+For each pair of [Public] methods in the same file:
+1. Do they solve the same problem?
+2. Does one do what the other does, just with different input/output?
+3. Can the batch version be replaced by caller looping the single version?
+
+If YES to any → consolidate (keep the most useful one, remove others).
+
+### 3. Wire Public Methods to Agent
+If a method is determined to be Public but not yet wired:
+1. Add the method as a parameter in the agent's `wire()` method.
+2. Store it as an instance variable in the agent's `__init__()`.
+3. Call it in the appropriate agent method.
+4. Update the container to pass the method to the agent.
+
+### 4. Order Methods Correctly
+
+**CRITICAL ORDERING RULE**: All `[Helper]` and `[Utility]` methods **MUST** be physically ordered **below** the `[Public]` methods within the class. This is non-negotiable. Any `[Helper]` or `[Utility]` method placed above a `[Public]` method is a violation.
+
+Correct order:
+```python
+class MyCapability:
+    @staticmethod
+    # [Public] Called by agent
+    def public_method_a() -> Result:
+        ...
+
+    @staticmethod
+    # [Public] Called by agent
+    def public_method_b() -> Result:
+        ...
+
+    @staticmethod
+    # [Helper] Supports public methods
+    def helper_method() -> Data:
+        ...
+
+    @staticmethod
+    # [Utility] Stateless tool
+    def utility_method() -> str:
+        ...
+```
+
+**WRONG** (violation):
+```python
+class MyCapability:
+    @staticmethod
+    # [Helper] WRONG - helper above public!
+    def helper_method() -> Data:
+        ...
+
+    @staticmethod
+    # [Public] Comes after helper - VIOLATION
+    def public_method_a() -> Result:
+        ...
+```
+
+### 5. Add Classification Comments
+Every method must have a classification comment directly above the `def` statement:
+```python
+@staticmethod
+# [Public] Description of what this method does
+def public_method() -> Result:
+    ...
+```
+
+### 6. Verify
+1. Compile the modified Python files using `python -m py_compile`.
+2. Run the test suite (`pytest`) to confirm no regression.
+
+---
+
+## Example
+
+```python
+class LayerPipeline:
+    # --- Public (core workflow) ---
+
+    @staticmethod
+    # [Public] Classifies a VisualLayer into categories
+    def classify_layer(layer: VisualLayer) -> ClassificationResult:
+        # ... classification logic
+        ...
+
+    @staticmethod
+    # [Public] Analyzes physical properties of a layer
+    def analyze_layer(layer: LayerEntity, width: int, height: int) -> LayerAnalysis:
+        orientation = LayerPipeline.get_orientation(layer)
+        duration = LayerPipeline.calculate_duration(layer, width, height)
+        # ...
+        ...
+
+    # --- Helpers (support Public methods) ---
+
+    @staticmethod
+    # [Helper] Determines physical orientation from bounds
+    def get_orientation(layer: LayerEntity) -> Orientation:
+        ...
+
+    @staticmethod
+    # [Helper] Calculates animation duration based on size
+    def calculate_duration(layer: LayerEntity, width: int, height: int) -> float:
+        ...
+```
+
+**Key points:**
+- `classify_layer` and `analyze_layer` are [Public] because agent SHOULD call them.
+- `get_orientation` and `calculate_duration` are [Helper] because they support `analyze_layer`.
+- [Public] methods are above [Helper] methods.
