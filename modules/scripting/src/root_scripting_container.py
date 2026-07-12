@@ -14,7 +14,7 @@ from modules.scripting.src.infrastructure_psdtools_adapter import AdapterPsdTool
 from modules.scripting.src.infrastructure_scripting_manifest_writer import (
     AdapterScriptingManifestWriter,
 )
-from modules.scripting.src.capabilities_validation_validator import (
+from modules.scripting.src.capabilities_psd_validator import (
     ScriptingValidation,
 )
 from modules.scripting.src.surface_scripting_command import ScriptingCommand
