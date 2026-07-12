@@ -54,7 +54,10 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     VisibilityState,
     WorldId,
 )
-from modules.shared.src.animator.capabilities_animator_utils import AnimatorUtils
+from modules.shared.src.animator.taxonomy_animator_vo import (
+    EasingFunction,
+    Speed,
+)
 
 # ============================================================
 # SECTION: capabilities_timeline_calculator
@@ -646,7 +649,7 @@ class AnimatorEntityDriver:
         state = animator.get_layer_state(layer_id)
         if state is None:
             return None
-        return AnimatorUtils.to_dto(state)
+        return dict(getattr(state, "__dict__", {}))
 
     @staticmethod
     def count_active_layers(animator: AnimatorEntity) -> int:

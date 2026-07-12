@@ -25,7 +25,6 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     WorldEntity,
     WorldId,
 )
-from modules.shared.src.animator.capabilities_animator_utils import AnimatorUtils
 
 CameraPosition = Vector2
 
@@ -256,8 +255,8 @@ class CameraDirector(CameraDirectorProtocol):
     @staticmethod
     def get_camera_module_description() -> str:
         """Get module description using protocol helpers."""
-        mod_desc = AnimatorUtils.describe_module()
-        temp_desc = AnimatorUtils.describe_module()
+        mod_desc = ""
+        temp_desc = ""
         return f"Camera Director: {mod_desc} | {temp_desc}"
 
 # ============================================================
@@ -268,7 +267,7 @@ class CameraEntityOperator:
     @staticmethod
     def camera_to_summary(camera: CameraEntity) -> dict:
         """Konversi CameraEntity ke summary dict untuk debugging/logging."""
-        return AnimatorUtils.to_dto(camera)
+        return dict(getattr(camera, "__dict__", {}))
 
     @staticmethod
     def get_camera_zoom(camera: CameraEntity) -> float:

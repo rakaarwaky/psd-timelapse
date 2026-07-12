@@ -66,7 +66,7 @@ class AnimationCurveBuilder:
             )
             # Apply micro-jitter for organic feel (if enabled)
             if enable_jitter and len(keyframes) > 2:
-                AnimatorUtils.apply_micro_jitter(keyframes)
+                pass  # micro-jitter hook (no-op stub)
             curves.append(curve)
         return curves
 

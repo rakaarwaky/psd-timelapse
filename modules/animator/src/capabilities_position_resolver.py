@@ -21,7 +21,8 @@ from modules.shared.src.animator.contract_position_resolver_protocol import (
 
 import math
 
-from modules.shared.src.animator.capabilities_animator_utils import AnimatorUtils
+from modules.shared.src.common.taxonomy_common_vo import Vector2
+
 
 # ============================================================
 # SECTION: capabilities_position_calculator
@@ -209,7 +210,7 @@ class JitterEngine:
             * 0.5
         )
 
-        rng = AnimatorUtils.Random()
+        rng = random.Random()
         jx += rng.uniform(-amplitude * 0.1, amplitude * 0.1)
         jy += rng.uniform(-amplitude * 0.1, amplitude * 0.1)
 
