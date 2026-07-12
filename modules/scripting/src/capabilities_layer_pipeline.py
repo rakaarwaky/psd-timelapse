@@ -60,7 +60,7 @@ ActionType = RevealStyle
 class LayerPipeline(
     LayerClassifierProtocol, LayerAnalyzerProtocol, LayerPipelineProtocol
 ):
-    # --- Protocol implementation ---
+    # --- Protocol implementation (Public) ---
 
     # [Public] Classifies all visual layers in the document and returns a LayerCollectionVO.
     def classify(self, document: DocumentEntity) -> LayerCollectionVO:
@@ -91,10 +91,10 @@ class LayerPipeline(
             metrics=ComplexityMetrics(bound_area=complexity_value),
         )
 
-    # --- Classifier ---
+    # --- Classifier (Public) ---
 
     @staticmethod
-    # [Helper] Classifies a VisualLayer into background, texture, or standard categories.
+    # [Public] Classifies a VisualLayer into background, texture, or standard categories.
     def classify_layer(layer: VisualLayer) -> ClassificationResult:
         canvas_area = VIDEO_WIDTH * VIDEO_HEIGHT
         layer_area = layer.bounds.width * layer.bounds.height
@@ -130,7 +130,7 @@ class LayerPipeline(
             direction="top",
         )
 
-    # --- Analysis ---
+    # --- Analysis (Helper) ---
 
     @staticmethod
     # [Helper] Determines physical orientation (HORIZONTAL, VERTICAL, SQUARE) of a layer from its bounds.
