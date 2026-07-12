@@ -2,8 +2,7 @@
 #
 # Coordinates reveal mask configuration and validation.
 
-from typing import TYPE_CHECKING
-
+from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
 from modules.shared.src.common.taxonomy_common_vo import ColorTuple
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     BaseRevealMask,
@@ -13,12 +12,12 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
 )
 from modules.shared.src.animator.taxonomy_animator_vo import BrushType
 
-if TYPE_CHECKING:
-    from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
 
+class RevealOrchestrator(AnimatorAggregate):
 
-class RevealOrchestrator:
-    _aggregate: "AnimatorAggregate"
+    def orchestrate(self, animator, *args, **kwargs):
+        """Implement aggregate contract."""
+        ...
 
     @staticmethod
     def configure_reveal_mask(mask: BaseRevealMask, style: VisualRevealStyle) -> bool:

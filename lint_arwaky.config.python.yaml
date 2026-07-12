@@ -512,7 +512,7 @@ architecture:
         ]
 
     AES204:
-      enabled: false
+      enabled: true
       scope:
         [
           "taxonomy",

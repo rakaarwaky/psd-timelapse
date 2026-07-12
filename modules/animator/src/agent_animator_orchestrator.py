@@ -1,6 +1,6 @@
 """Module: agent_animator_orchestrator.py"""
 from types import MethodType, SimpleNamespace
-from typing import TYPE_CHECKING, Dict, List, Optional
+from typing import Dict, List, Optional
 
 from modules.shared.src.common.taxonomy_common_vo import (
     EngineState,
@@ -52,12 +52,15 @@ from modules.shared.src.animator.taxonomy_animator_motion_math import (
 # ============================================================
 # SECTION: agent_animator_orchestrator
 # ============================================================
-if TYPE_CHECKING:
-    ...
 # === _02_motion ===
 # === _03_generators ===
 
-class AnimatorAgentFactory:
+class AnimatorAgentFactory(AnimatorAggregate):
+
+    def orchestrate(self, animator, *args, **kwargs):
+        """Implement aggregate contract."""
+        ...
+
     @staticmethod
     def _init(self, *args, **kwargs):
         self.infra = None
