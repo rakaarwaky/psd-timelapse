@@ -110,10 +110,10 @@ class LayerPipeline(LayerPipelineProtocol):
 
         # Batch layers
         elif isinstance(layer_or_layers, list):
-            valid_layers = [l for l in layer_or_layers if isinstance(l, (VisualLayer, LayerEntity))]
+            valid_layers = [lyr for lyr in layer_or_layers if isinstance(lyr, (VisualLayer, LayerEntity))]
             print(f"DEBUG: valid_layers count = {len(valid_layers)}")
-            calculated_width = max((l.bounds.x + l.bounds.width for l in valid_layers), default=0)
-            calculated_height = max((l.bounds.y + l.bounds.height for l in valid_layers), default=0)
+            calculated_width = max((lyr.bounds.x + lyr.bounds.width for lyr in valid_layers), default=0)
+            calculated_height = max((lyr.bounds.y + lyr.bounds.height for lyr in valid_layers), default=0)
             w = max(calculated_width, VIDEO_WIDTH)
             h = max(calculated_height, VIDEO_HEIGHT)
             return {

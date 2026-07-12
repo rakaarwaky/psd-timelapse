@@ -105,10 +105,10 @@ class ScriptingAgent(ScriptingAggregate):
     ) -> Timeline:
         """Step 4: Generate timeline from layers."""
         self._layer_names = {
-            (l.id.value if hasattr(l.id, "value") else str(l.id)): (
-                l.name.value if hasattr(l.name, "value") else str(l.name)
+            (lyr.id.value if hasattr(lyr.id, "value") else str(lyr.id)): (
+                lyr.name.value if hasattr(lyr.name, "value") else str(lyr.name)
             )
-            for l in _layers
+            for lyr in _layers
         }
         if self._create_timeline_fn is not None:
             return self._create_timeline_fn(list(_layers), config=_config)
