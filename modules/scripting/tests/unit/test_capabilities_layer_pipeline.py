@@ -60,20 +60,32 @@ class TestLayerClassification(unittest.TestCase):
         self.assertEqual(result.category, "BACKGROUND")
 
     def test_ut_lp_02_horizontal_brush(self):
-        """UT-LP-02: Horizontally dominant layer (w/h > 3) → BRUSH."""
+        """UT-LP-02: Horizontally dominant layer (w/h > 2) → BRUSH."""
         layer = _make_visual_layer(width=600, height=100)
         result = LayerPipeline.classify_layer(layer)
         self.assertEqual(result.reveal_style, RevealStyleVO.BRUSH.value)
 
+    def test_ut_lp_02b_horizontal_boundary_2to1(self):
+        """UT-LP-02b: Exactly 2:1 (w/h=2.0) is the BRUSH threshold."""
+        layer = _make_visual_layer(width=200, height=100)
+        result = LayerPipeline.classify_layer(layer)
+        self.assertEqual(result.reveal_style, RevealStyleVO.BRUSH.value)
+
     def test_ut_lp_03_vertical_brush(self):
-        """UT-LP-03: Vertically dominant layer (h/w > 3) → BRUSH."""
+        """UT-LP-03: Vertically dominant layer (h/w > 2) → BRUSH."""
         layer = _make_visual_layer(width=100, height=600)
         result = LayerPipeline.classify_layer(layer)
         self.assertEqual(result.reveal_style, RevealStyleVO.BRUSH.value)
 
+    def test_ut_lp_03b_vertical_boundary_2to1(self):
+        """UT-LP-03b: Exactly 1:2 (h/w=2.0) is the BRUSH threshold."""
+        layer = _make_visual_layer(width=100, height=200)
+        result = LayerPipeline.classify_layer(layer)
+        self.assertEqual(result.reveal_style, RevealStyleVO.BRUSH.value)
+
     def test_ut_lp_04_standard_drag(self):
-        """UT-LP-04: Standard layer → DRAG."""
-        layer = _make_visual_layer(width=200, height=150)
+        """UT-LP-04: Standard layer (within 1:2..2:1) → DRAG."""
+        layer = _make_visual_layer(width=180, height=150)  # ratio 1.2
         result = LayerPipeline.classify_layer(layer)
         self.assertEqual(result.reveal_style, RevealStyleVO.DRAG.value)
 

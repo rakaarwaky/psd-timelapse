@@ -81,14 +81,14 @@ class LayerPipeline(LayerPipelineProtocol):
             if layer.bounds.width > 0 and layer.bounds.height > 0:
                 aspect_ratio = layer.bounds.width / layer.bounds.height
 
-                if aspect_ratio > HORIZONTAL_ASPECT_RATIO_THRESHOLD:
+                if aspect_ratio >= HORIZONTAL_ASPECT_RATIO_THRESHOLD:
                     return ClassificationResult(
                         category=layer.name.display_name,
                         reveal_style=ActionType.BRUSH,
                         reason=f"Horizontal texture (aspect {aspect_ratio:.1f}:1)",
                         motion="horizontal",
                     )
-                if aspect_ratio < VERTICAL_ASPECT_RATIO_THRESHOLD:
+                if aspect_ratio <= VERTICAL_ASPECT_RATIO_THRESHOLD:
                     return ClassificationResult(
                         category=layer.name.display_name,
                         reveal_style=ActionType.BRUSH,

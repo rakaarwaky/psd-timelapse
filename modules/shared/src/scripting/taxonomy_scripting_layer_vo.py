@@ -23,6 +23,10 @@ class PsdLayerDataVO:
         "top",
         "width",
         "height",
+        "content_left",
+        "content_top",
+        "content_width",
+        "content_height",
         "opacity",
         "blend_mode_key",
         "parent_id",
@@ -50,6 +54,10 @@ class PsdLayerDataVO:
         metadata: Optional[Dict[str, object]] = None,
         effects: Optional[List[str]] = None,
         raw_reference: Optional[object] = None,
+        content_left: int = 0,
+        content_top: int = 0,
+        content_width: int = 0,
+        content_height: int = 0,
     ):
         self.name = name
         self.layer_id = layer_id
@@ -58,6 +66,10 @@ class PsdLayerDataVO:
         self.top = top
         self.width = width
         self.height = height
+        self.content_left = content_left
+        self.content_top = content_top
+        self.content_width = content_width
+        self.content_height = content_height
         self.opacity = opacity
         self.blend_mode_key = blend_mode_key
         self.parent_id = parent_id

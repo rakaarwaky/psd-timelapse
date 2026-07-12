@@ -223,6 +223,17 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
             layer_id = self._generate_layer_id(layer, idx, depth)
             bbox = layer.bbox
             left, top, width, height = self._extract_bbox(bbox)
+            content_left, content_top, content_width, content_height = (
+                self._tight_content_bbox(layer)
+            )
+            # Fall back to full bbox if tight content detection yielded nothing.
+            if content_width == 0 or content_height == 0:
+                content_left, content_top, content_width, content_height = (
+                    left,
+                    top,
+                    width,
+                    height,
+                )
             blend_mode_key = self._extract_blend_mode_key(layer)
             is_text = self._is_text_layer(layer)
             is_clipping_mask = self._has_clipping_mask(layer)
@@ -251,6 +262,10 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
                 top=top,
                 width=width,
                 height=height,
+                content_left=content_left,
+                content_top=content_top,
+                content_width=content_width,
+                content_height=content_height,
                 opacity=layer.opacity,
                 blend_mode_key=blend_mode_key,
                 parent_id=parent_id,
@@ -285,6 +300,40 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
         width = max(0, right - left)
         height = max(0, bottom - top)
         return (left, top, width, height)
+
+    def _tight_content_bbox(self, layer: object) -> Tuple[int, int, int, int]:
+        """Content (inked) bounding box: min/max extent of non-transparent
+        pixels, in document coordinates. Disregards transparent padding so an
+        object's true aspect ratio is recovered even when its full bbox is
+        padded with empty space. Falls back to the full bbox on failure."""
+        try:
+            pil_image = layer.composite()
+            if pil_image is None:
+                return (0, 0, 0, 0)
+            if pil_image.mode != "RGBA":
+                pil_image = pil_image.convert("RGBA")
+            arr = np.asarray(pil_image)
+            alpha = arr[:, :, 3]
+            rows = np.where(alpha.any(axis=1))[0]
+            cols = np.where(alpha.any(axis=0))[0]
+            if rows.size == 0 or cols.size == 0:
+                return (0, 0, 0, 0)
+            layer_bbox = layer.bbox
+            if layer_bbox is None:
+                return (0, 0, 0, 0)
+            base_left, base_top = layer_bbox[0], layer_bbox[1]
+            c_left = int(cols.min())
+            c_top = int(rows.min())
+            c_right = int(cols.max()) + 1
+            c_bottom = int(rows.max()) + 1
+            return (
+                base_left + c_left,
+                base_top + c_top,
+                c_right - c_left,
+                c_bottom - c_top,
+            )
+        except Exception:
+            return (0, 0, 0, 0)
 
     def _extract_blend_mode_key(self, layer: object) -> str:
         if not hasattr(layer, "blend_mode"):
@@ -466,10 +515,10 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
                     name=LayerName(value=dto.name),
                     z_layer=z,
                     bounds=Bounds(
-                        x=float(dto.left),
-                        y=float(dto.top),
-                        width=float(dto.width),
-                        height=float(dto.height),
+                        x=float(dto.content_left),
+                        y=float(dto.content_top),
+                        width=float(dto.content_width),
+                        height=float(dto.content_height),
                     ),
                 )
             )
