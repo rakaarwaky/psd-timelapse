@@ -17,7 +17,7 @@ from modules.scripting.src.infrastructure_scripting_manifest_writer import (
 from modules.scripting.src.capabilities_psd_validator import (
     ScriptingValidation,
 )
-from modules.scripting.src.surface_scripting_command import ScriptingCommand
+from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
 
 
 class ScriptingContainer:

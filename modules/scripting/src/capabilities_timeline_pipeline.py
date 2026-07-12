@@ -81,6 +81,7 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
     # [Public] Instantiates a timeline entity containing sequenced action nodes for each layer.
     def create_timeline(
         layers: List[LayerEntity],
+        classify_fn: "object",
         strategy: Optional[SequencingStrategy] = None,
         config: Optional[Dict[str, float]] = None,
     ) -> TimelineEntity:
@@ -92,7 +93,7 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
         actions: List[TimelineAction] = []
 
         for idx, layer in enumerate(layers):
-            classification = TimelinePipeline.classify_layer(layer)
+            classification = classify_fn(layer)
             duration = max(
                 0.5,
                 (getattr(layer, "width", 100) * getattr(layer, "height", 100)) / 250_000,
