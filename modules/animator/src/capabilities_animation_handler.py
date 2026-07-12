@@ -1,17 +1,21 @@
-"""Module: contract_animation_protocol.py"""
+# PURPOSE: Animation protocol implementation (capabilities layer).
+#
+# Implements animation brush/drag/path generation logic.
+
 from collections.abc import Sequence
 
 from modules.shared.src.common.taxonomy_common_vo import AnimationPath, BrushState, CountVO, DragState, ScalarVO, Vector2
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import DirectionVO
 from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import TimelineAction
 from modules.shared.src.animator.taxonomy_animator_domain_vo import ANIMATOR_MODULE_NAME
+from modules.shared.src.animator.contract_animation_protocol import AnimationProtocol
 
 # ============================================================
 # SECTION: contract_animate_brush_protocol
 # ============================================================
 
 
-class AnimationProtocolImpl:
+class AnimationProtocolImpl(AnimationProtocol):
     @staticmethod
     def animate_brush(state: BrushState, progress: ScalarVO) -> Sequence[TimelineAction]:
         """

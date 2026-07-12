@@ -21,7 +21,7 @@ from .capabilities_timeline_processor import calculate_layer_timings, calculate_
 
 from .capabilities_validation_checker import ease_midpoint, ensure_uniform, get_default_brush_tool, guard_scale, is_painting_tool, is_retouching_tool, is_safe_scale, module_name, resolve_tool_type, validate_animator_outputs, validate_animator_type, validate_brush_size, validate_frame_count, validate_module
 
-from .contract_animation_protocol import animate_brush, animate_drag, generate_drag_path as generate_drag_path_proto
+from .capabilities_animation_protocol import animate_brush, animate_drag, generate_drag_path as generate_drag_path_proto
 
 from .infrastructure_animator_base_reader import AnimatorBaseReader
 from .infrastructure_cubic_bezier import cubic_bezier
