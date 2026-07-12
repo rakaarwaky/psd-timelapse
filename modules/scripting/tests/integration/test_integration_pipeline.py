@@ -99,10 +99,6 @@ class TestIntegrationFullPipeline(unittest.TestCase):
         agent = ScriptingAgent()
         layers = [_make_visual_layer(f"l{i}", width=150 + i * 20, height=120 + i * 15) for i in range(5)]
 
-        narrative = agent.plan_narrative(layers)
-        self.assertIsNotNone(narrative)
-        self.assertEqual(narrative.layer_count, 5)
-
         classifications = []
         for layer in layers:
             classification = LayerPipeline.classify_layer(layer)
@@ -118,6 +114,8 @@ class TestIntegrationFullPipeline(unittest.TestCase):
                 )
             )
 
+        from modules.shared.src.scripting.taxonomy_scripting_vo import DesignNarrative
+        narrative = DesignNarrative(title="Test", layer_count=5, total_duration=20.0)
         pipeline = TimelinePipeline()
         timeline = pipeline.build(narrative, classifications)
         self.assertIsNotNone(timeline)

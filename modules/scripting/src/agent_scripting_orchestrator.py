@@ -17,9 +17,6 @@ from modules.shared.src.scripting.taxonomy_scripting_shared_vo import Timeline
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     DEFAULT_PROJECT_KEY,
 )
-from modules.shared.src.scripting.taxonomy_scripting_vo import (
-    DesignNarrative,
-)
 
 
 class ScriptingAgent(ScriptingAggregate):
@@ -90,14 +87,6 @@ class ScriptingAgent(ScriptingAggregate):
                     )
                 )
         return results
-
-    def plan_narrative(
-        self, _layers: List[VisualLayer], _project_key: ProjectKeyVO = ProjectKeyVO(value=DEFAULT_PROJECT_KEY)
-    ) -> DesignNarrative:
-        return DesignNarrative(
-            title=f"Project {_project_key.value}",
-            layer_count=len(_layers),
-        )
 
     def generate_timeline(
         self,

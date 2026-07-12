@@ -96,7 +96,6 @@ class TestProtocolCompliance(unittest.TestCase):
         required_methods = [
             'parse_psd',
             'classify_layers',
-            'plan_narrative',
             'generate_timeline',
             'generate_manifest',
             'validate_psd',

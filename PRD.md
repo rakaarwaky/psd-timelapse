@@ -33,10 +33,8 @@ Creative professionals need to showcase their process but current solutions (scr
 
 ### Key Differentiators
 
-1. **Narrative Intelligence** — Uses `DesignNarrative` model with narrative decisions, not just layer replay
-2. **Temperament System** — `AlgorithmicTemperament` profiles add human-like variation in speed, hesitation
-3. **Camera Direction** — Automated camera with zoom, pan, frame composition
-4. **Brush Simulation** — Pixel-by-pixel revelation, not simple opacity fades
+1. **Camera Direction** — Automated camera with zoom, pan, frame composition
+2. **Brush Simulation** — Pixel-by-pixel revelation, not simple opacity fades
 
 ---
 

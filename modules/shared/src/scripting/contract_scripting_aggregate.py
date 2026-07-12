@@ -33,13 +33,6 @@ class ScriptingAggregate(ABC):
         ...
 
     @abstractmethod
-    def plan_narrative(
-        self, _layers: List[VisualLayer], _project_key: ProjectKeyVO = ProjectKeyVO("PSDTL")
-    ) -> object:
-        """Build a design narrative from layer information."""
-        ...
-
-    @abstractmethod
     def generate_timeline(
         self, _layers: List[VisualLayer], _config: Optional[TimelineConfigVO] = None
     ) -> Timeline:
