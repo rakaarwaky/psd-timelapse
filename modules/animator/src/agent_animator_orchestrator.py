@@ -46,6 +46,7 @@ from modules.shared.src.animator.taxonomy_animator_motion_math import (
     calculate_timestamp,
     get_points_for_layer,
     resolve_action_hint,
+    has_points,
 )
 
 # ============================================================
@@ -243,9 +244,7 @@ class MotionOrchestrator:
     @staticmethod
     def validate_motion_path(path: BaseMotionPath) -> bool:
         """Validate the integrity of a motion path."""
-        if not hasattr(path, "points"):
-            return False
-        return len(path.points) > 0
+        return has_points(path)
 
     @staticmethod
     def create_base_vector(x: float, y: float) -> BaseVector2:

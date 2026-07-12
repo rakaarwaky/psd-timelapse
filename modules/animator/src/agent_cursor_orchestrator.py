@@ -2,6 +2,8 @@
 #
 # Coordinates cursor entity creation and state updates.
 
+from typing import TYPE_CHECKING
+
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     BrushCursorEntity,
     BrushCursorEntityBase,
@@ -12,8 +14,13 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
 )
 from modules.shared.src.compositor.taxonomy_compositor_ui_vo import CursorStyle
 
+if TYPE_CHECKING:
+    from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
+
 
 class CursorOrchestrator:
+    _aggregate: "AnimatorAggregate"
+
     @staticmethod
     def create_cursor_entity(world_id: WorldId, **kwargs) -> object:
         """Factory: Create a cursor entity."""
