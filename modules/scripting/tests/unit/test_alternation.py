@@ -2,7 +2,7 @@
 
 Rule:
 - Layers processed bottom -> top.
-- Background (z=BOTTOM) excluded.
+- Background (z=BOTTOM) kept in output as 'none' (not animated).
 - First animated layer per axis: random source.
 - Next layer with same motion axis: opposite source (left<->right, top<->bottom).
 """
@@ -23,15 +23,16 @@ from modules.shared.src.compositor.taxonomy_compositor_layer_vo import (
     LayerVisibility,
 )
 from modules.shared.src.common.taxonomy_base_vo import ContentType, ZLayer
+from modules.scripting.src.capabilities_layer_pipeline import LayerPipeline
 
 
-def _make(layer_id, width, height, z_value):
+def _make(layer_id, width, height, z_value, angle_degrees=0.0):
     z_map = {-1: ZLayer.BOTTOM, 0: ZLayer.MIDDLE, 1: ZLayer.TOP, 2: ZLayer.TOPMOST}
     return VisualLayer(
         layer_id=LayerId(layer_id),
         name=LayerName(value=layer_id),
         z_layer=z_map[z_value],
-        bounds=Bounds(x=0, y=0, width=width, height=height),
+        bounds=Bounds(x=0, y=0, width=width, height=height, angle_degrees=angle_degrees),
         opacity=LayerOpacity(1.0),
         visibility=LayerVisibility(),
         blend_mode=BlendMode.NORMAL,
@@ -40,9 +41,6 @@ def _make(layer_id, width, height, z_value):
 
 
 def _fake_classify(layer):
-    # Mirror capabilities.classify_layer's geometry rule.
-    from modules.scripting.src.capabilities_layer_pipeline import LayerPipeline
-
     return LayerPipeline.classify_layer(layer)
 
 
@@ -85,6 +83,31 @@ class TestAlternation(unittest.TestCase):
         )
         # vertical layer (top) gets its own axis pool, independent
         self.assertIn(by_cat["top"].source_direction, ("top", "bottom"))
+
+    def test_diagonal_elongated_layer_is_brush_diagonal(self):
+        # Elongated (ratio 2.3) and tilted ~45/135 deg -> DIAGONAL BRUSH that
+        # follows the object's true elongation axis (per product decision:
+        # brush must follow the object, drag stays 4-direction only).
+        diag_45 = _make("d45", 600, 100, 1, angle_degrees=45.0)
+        diag_135 = _make("d135", 600, 100, 1, angle_degrees=135.0)
+        r45 = LayerPipeline.classify_layer(diag_45)
+        r135 = LayerPipeline.classify_layer(diag_135)
+        self.assertEqual(r45.reveal_style.value, "brush")
+        self.assertEqual(r135.reveal_style.value, "brush")
+        self.assertEqual(r45.motion, "diagonal")
+        self.assertEqual(r135.motion, "diagonal")
+        # ~45deg -> bottom-left; ~135deg -> bottom-right (corner mapping).
+        self.assertEqual(r45.source_direction, "bottom-left")
+        self.assertEqual(r135.source_direction, "bottom-right")
+
+    def test_cardinal_elongated_layer_is_brush(self):
+        # Elongated and axis-aligned -> BRUSH (horizontal/vertical).
+        horiz = _make("h", 600, 100, 1, angle_degrees=2.0)
+        vert = _make("v", 100, 600, 1, angle_degrees=88.0)
+        self.assertEqual(LayerPipeline.classify_layer(horiz).reveal_style.value, "brush")
+        self.assertEqual(LayerPipeline.classify_layer(vert).reveal_style.value, "brush")
+        self.assertEqual(LayerPipeline.classify_layer(horiz).motion, "horizontal")
+        self.assertEqual(LayerPipeline.classify_layer(vert).motion, "vertical")
 
 
 if __name__ == "__main__":

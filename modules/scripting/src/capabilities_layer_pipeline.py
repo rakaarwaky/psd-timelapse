@@ -14,6 +14,7 @@ from modules.shared.src.scripting.taxonomy_scripting_constant import (
     MAX_DURATION,
     MIN_DURATION,
     VERTICAL_ASPECT_RATIO_THRESHOLD,
+    DIAGONAL_ANGLE_TOLERANCE,
     VIDEO_WIDTH,
     VIDEO_HEIGHT,
 )
@@ -50,6 +51,16 @@ from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
 ActionType = RevealStyle
 
 
+def _diagonal_source(angle_deg: float) -> str:
+    """Map an oriented major-axis angle to a diagonal source corner.
+
+    angle near 45° -> bottom-left (object rises to the right)
+    angle near 135° -> bottom-right (object rises to the left)
+    """
+    a = angle_deg % 180.0
+    return "bottom-left" if abs(a - 45.0) <= abs(a - 135.0) else "bottom-right"
+
+
 class LayerPipeline(LayerPipelineProtocol):
     # --- Public methods (core workflow) ---
 
@@ -82,20 +93,36 @@ class LayerPipeline(LayerPipelineProtocol):
             source_direction = "top"
             if layer.bounds.width > 0 and layer.bounds.height > 0:
                 aspect_ratio = layer.bounds.width / layer.bounds.height
+                angle = layer.bounds.angle_degrees % 180.0
+                # Distance of the major axis from the nearest cardinal axis
+                # (0/180 = horizontal, 90 = vertical). Near 45/135 (dist ~45)
+                # => diagonal => BRUSH along the diagonal.
+                dist_from_cardinal = min(abs(angle - 0), abs(angle - 90), abs(angle - 180))
+                is_diagonal = dist_from_cardinal >= (45.0 - DIAGONAL_ANGLE_TOLERANCE)
 
-                if aspect_ratio >= HORIZONTAL_ASPECT_RATIO_THRESHOLD:
+                # Diagonal elongated layers -> BRUSH along the diagonal so the
+                # reveal follows the object's true elongation axis.
+                if aspect_ratio >= HORIZONTAL_ASPECT_RATIO_THRESHOLD and is_diagonal:
                     return ClassificationResult(
                         category=layer.name.display_name,
                         reveal_style=ActionType.BRUSH,
-                        reason=f"Horizontal texture (aspect {aspect_ratio:.1f}:1)",
+                        reason=f"Diagonal texture (aspect {aspect_ratio:.1f}:1, angle {angle:.0f}°)",
+                        motion="diagonal",
+                        source_direction=_diagonal_source(angle),
+                    )
+                if aspect_ratio >= HORIZONTAL_ASPECT_RATIO_THRESHOLD and not is_diagonal:
+                    return ClassificationResult(
+                        category=layer.name.display_name,
+                        reveal_style=ActionType.BRUSH,
+                        reason=f"Horizontal texture (aspect {aspect_ratio:.1f}:1, angle {angle:.0f}°)",
                         motion="horizontal",
                         source_direction="left",
                     )
-                if aspect_ratio <= VERTICAL_ASPECT_RATIO_THRESHOLD:
+                if aspect_ratio <= VERTICAL_ASPECT_RATIO_THRESHOLD and not is_diagonal:
                     return ClassificationResult(
                         category=layer.name.display_name,
                         reveal_style=ActionType.BRUSH,
-                        reason=f"Vertical texture (aspect 1:{1 / aspect_ratio:.1f})",
+                        reason=f"Vertical texture (aspect 1:{1 / aspect_ratio:.1f}, angle {angle:.0f}°)",
                         motion="vertical",
                         source_direction="top",
                     )

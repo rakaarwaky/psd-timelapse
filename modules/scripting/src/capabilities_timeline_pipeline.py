@@ -81,27 +81,50 @@ from modules.shared.src.common.taxonomy_base_vo import ZLayer
 
 ActionType = RevealStyleVO
 
+# Opposite corner/direction map, grouped by motion type.
 _OPPOSITE = {
     "left": "right",
     "right": "left",
     "top": "bottom",
     "bottom": "top",
+    "top-left": "bottom-right",
+    "bottom-right": "top-left",
+    "top-right": "bottom-left",
+    "bottom-left": "top-right",
 }
+
+# Maps a motion type to its source-value pool (for random init + alternation).
+_AXIS_POOL = {
+    "horizontal": ("left", "right"),
+    "vertical": ("top", "bottom"),
+    "diagonal": ("top-left", "top-right", "bottom-left", "bottom-right"),
+}
+
+
+def _axis_key(motion: str) -> tuple:
+    """Group key for alternation: diagonals all share one pool."""
+    if motion == "diagonal":
+        return ("diagonal",)
+    return (motion,)
 
 
 def _random_source(motion: str) -> str:
     """Initial (first animated layer) source direction, random per axis."""
-    if motion == "horizontal":
-        return random.choice(["left", "right"])
-    return random.choice(["top", "bottom"])
+    pool = _AXIS_POOL.get(motion, ("top", "bottom"))
+    return random.choice(pool)
 
 
 def _motion_from_source(source: str) -> str:
     """DRAG travels along the axis of its entry edge.
 
-    top/bottom entry -> vertical travel; left/right entry -> horizontal travel.
+    top/bottom entry -> vertical travel; left/right entry -> horizontal travel;
+    diagonal corners -> diagonal travel.
     """
-    return "vertical" if source in ("top", "bottom") else "horizontal"
+    if source in ("top", "bottom"):
+        return "vertical"
+    if source in ("left", "right"):
+        return "horizontal"
+    return "diagonal"
 class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
     # --- Timeline generator ---
 
@@ -129,7 +152,7 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
             key=lambda l: getattr(l, "z_layer", ZLayer.MIDDLE).value,
         )
 
-        last_source: Dict[str, str] = {}  # motion axis -> previous source
+        last_source: dict = {}  # axis key -> previous source
 
         for idx, layer in enumerate(ordered):
             if getattr(layer, "z_layer", None) == ZLayer.BOTTOM:
@@ -160,9 +183,10 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
             start = total_duration if strategy == SequencingStrategy.STAGGERED else 0.0
 
             motion = getattr(classification, "motion", "") or "vertical"
-            prev = last_source.get(motion)
+            axis = _axis_key(motion)
+            prev = last_source.get(axis)
             source = _random_source(motion) if prev is None else _OPPOSITE[prev]
-            last_source[motion] = source
+            last_source[axis] = source
 
             # DRAG travels along the axis of its entry edge; BRUSH follows the
             # object's elongation axis (already set on classification.motion).

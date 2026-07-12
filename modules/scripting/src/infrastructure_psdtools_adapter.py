@@ -562,6 +562,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
                         # elongation, not the inflated AABB.
                         width=float(dto.oriented_major),
                         height=float(dto.oriented_minor),
+                        angle_degrees=float(dto.oriented_angle),
                     ),
                 )
             )

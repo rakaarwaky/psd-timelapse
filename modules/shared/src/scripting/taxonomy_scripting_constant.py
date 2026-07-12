@@ -23,6 +23,9 @@ SCRIPTING_MODULE_NAME = "scripting"
 BACKGROUND_COVERAGE_THRESHOLD = 0.8
 HORIZONTAL_ASPECT_RATIO_THRESHOLD = 2.0
 VERTICAL_ASPECT_RATIO_THRESHOLD = 1.0 / 2.0
+# A layer is considered "diagonal" (and thus not a clean BRUSH axis) when its
+# oriented major-axis angle is within this many degrees of 45° or 135°.
+DIAGONAL_ANGLE_TOLERANCE = 22.5
 VIDEO_WIDTH = 1080
 VIDEO_HEIGHT = 1920
 MIN_LAYER_DURATION = 0.5

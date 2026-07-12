@@ -591,6 +591,7 @@ class Bounds:
     y: float = 0.0
     width: float = 0.0
     height: float = 0.0
+    angle_degrees: float = 0.0  # orientation of the major axis (oriented extent)
 
     @property
     def area(self) -> float:
