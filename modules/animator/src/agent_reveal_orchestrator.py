@@ -2,6 +2,7 @@
 #
 # Coordinates reveal mask configuration and validation.
 
+from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
 from modules.shared.src.common.taxonomy_common_vo import ColorTuple
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     BaseRevealMask,
