@@ -1,10 +1,7 @@
 # PURPOSE: Animator orchestrator contract (contract layer).
 #
-# Pure interface definition. A contract file MUST NOT import taxonomy symbols
-# or define/implement functions. It only declares the protocol that the
-# orchestrator (agent layer) is required to honor. Capabilities import the
-# domain types they need from modules.shared.src...taxonomy_*, and helper
-# functions from capabilities_animator_utils.
+# Pure interface definition. Capabilities import domain types from
+# taxonomy, and helper functions from capabilities_animator_utils.
 
 from typing import Protocol, runtime_checkable
 

@@ -27,12 +27,15 @@ from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
 )
 from modules.shared.src.scripting.taxonomy_scripting_document_vo import Point2D
 from modules.shared.src.animator.taxonomy_animator_bezier_math import cubic_bezier_point
+from modules.shared.src.animator.contract_animation_path_builder_protocol import (
+    AnimationPathBuilderProtocol,
+)
 
 # ============================================================
 # SECTION: capabilities_animation_curve_builder
 # ============================================================
 
-class AnimationCurveBuilder:
+class AnimationCurveBuilder(AnimationPathBuilderProtocol):
     @staticmethod
     def build_animation_curves(
         motion_paths: List[MotionPath],

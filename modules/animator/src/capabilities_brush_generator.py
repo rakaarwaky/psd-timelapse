@@ -2,6 +2,9 @@
 from modules.shared.src.animator.contract_animate_brush_port import (
     AnimateBrushProtocol,
 )
+from modules.shared.src.animator.contract_brush_generator_protocol import (
+    BrushGeneratorProtocol,
+)
 from modules.shared.src.animator.taxonomy_animator_entity import RevealMaskEntity
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     BrushCursorEntity,
@@ -30,7 +33,7 @@ from modules.shared.src.animator.taxonomy_animator_utils_impl import AnimatorUti
 # SECTION: capabilities_brush_animator
 # ============================================================
 
-class BrushAnimator(AnimateBrushProtocol):
+class BrushAnimator(AnimateBrushProtocol, BrushGeneratorProtocol):
     def __call__(self, state: LayerAnimState, progress: float) -> None:
         """Bridge: Wrap static method to match protocol signature."""
         self.animate_brush(state, progress)

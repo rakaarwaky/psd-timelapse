@@ -26,6 +26,9 @@ from modules.shared.src.common.taxonomy_base_vo import ToolType
 from modules.shared.src.animator.taxonomy_animator_state_protocol import (
     AnimatorProtocol,
 )
+from modules.shared.src.animator.contract_timeline_processor_protocol import (
+    TimelineProcessorProtocol,
+)
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     ActionCategory,
     AnimationController,
@@ -59,7 +62,7 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
 # SECTION: capabilities_timeline_calculator
 # ============================================================
 
-class TimelineCalculator:
+class TimelineCalculator(TimelineProcessorProtocol):
     @staticmethod
     def calculate_timeline(
         plan: AnimationPlan, world_id: WorldId, validate_causality: bool = True

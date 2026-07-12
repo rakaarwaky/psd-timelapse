@@ -1,7 +1,9 @@
 """
 Module: infrastructure_animator_base_reader.py
 """
-from modules.shared.src.animator.contract_animator_reader_port import AnimatorReaderPort
+from modules.shared.src.animator.contract_animator_reader_port import (
+    AnimatorReaderPort as _port_animator_reader,
+)
 from modules.shared.src.animator.taxonomy_animator_domain_vo import AnimatorEntityBase
 
 """
@@ -20,7 +22,7 @@ Solusi:
 """
 
 
-class AnimatorBaseReader(AnimatorReaderPort):
+class AnimatorBaseReader(_port_animator_reader):
     """Read-only accessor over an animator entity's playback state.
 
     Wraps the module-level reader helpers so callers can use a stable

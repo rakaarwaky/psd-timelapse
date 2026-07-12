@@ -2,7 +2,9 @@
 Module: infrastructure_cubic_bezier.py
 """
 from modules.shared.src.common.taxonomy_common_vo import Vector2
-from modules.shared.src.animator.contract_cubic_bezier_port import CubicBezierPort
+from modules.shared.src.animator.contract_cubic_bezier_port import (
+    CubicBezierPort as _port_cubic_bezier,
+)
 from modules.shared.src.animator.taxonomy_animator_bezier_math import cubic_bezier_point
 
 """
@@ -19,7 +21,7 @@ Solusi:
 """
 
 
-class CubicBezierEvaluator(CubicBezierPort):
+class CubicBezierEvaluator(_port_cubic_bezier):
     """Port implementation that evaluates a cubic Bezier via ``cubic_bezier``."""
 
     def cubic_bezier(
