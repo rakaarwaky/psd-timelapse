@@ -123,7 +123,3 @@ Enables integration with LLM agents (e.g., Claude Desktop, Cursor) to autonomous
 | [AGENTS.md](AGENTS.md)             | Execution commands, test commands, module paths, Python/TypeScript toolchain                            |
 | [RULES_AES.md](RULES_AES.md)       | Naming conventions, import boundaries, 24 AES rules, orphan detection                                   |
 | [SKILL.md](SKILL.md)               | lint-arwaky CLI — enforces RULES_AES.md across the codebase                                            |
-
----
-
-*PRD v2.0.0 · 2026-06-30 · Strategic contract · PSD Timelapse Engine · Agentic Engineering System (AES)*
