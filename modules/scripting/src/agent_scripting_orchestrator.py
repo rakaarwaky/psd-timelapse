@@ -33,6 +33,11 @@ def _random_source(motion: str) -> str:
     return random.choice(["top", "bottom"])
 
 
+def _motion_from_source(source: str) -> str:
+    """DRAG travels along the axis of its entry edge."""
+    return "vertical" if source in ("top", "bottom") else "horizontal"
+
+
 class ScriptingAgent(ScriptingAggregate):
     """Orchestrator for scripting workflows."""
 
@@ -113,9 +118,9 @@ class ScriptingAgent(ScriptingAggregate):
 
         # Bottom -> top: adapter yields topmost-first, but ZLayer.value is
         # BOTTOM(-1)..TOPMOST(2), so ascending sort = bottom -> top. Background
-        # (z=BOTTOM) is excluded from animation entirely.
+        # (z=BOTTOM) is kept in the output (as 'none') but is not animated.
         ordered = sorted(
-            [lyr for lyr in _layers if lyr.z_layer != ZLayer.BOTTOM],
+            _layers,
             key=lambda l: l.z_layer.value,
         )
 
@@ -125,13 +130,29 @@ class ScriptingAgent(ScriptingAggregate):
             if self._classify_fn is None:
                 break
             classification = self._classify_fn(layer)
+            if getattr(layer, "z_layer", None) == ZLayer.BOTTOM:
+                # Static background: present, not animated.
+                results.append(
+                    LayerClassificationVO(
+                        category=classification.category,
+                        reveal_style=classification.reveal_style,
+                        reason=classification.reason,
+                        motion="",
+                        source_direction="",
+                    )
+                )
+                continue
             motion = getattr(classification, "motion", "") or "vertical"
             prev = last_source.get(motion)
-            if prev is None:
-                source = _random_source(motion)
-            else:
-                source = _OPPOSITE[prev]
+            source = _random_source(motion) if prev is None else _OPPOSITE[prev]
             last_source[motion] = source
+
+            # DRAG travels along the axis of its entry edge; BRUSH follows the
+            # object's elongation axis (already on classification.motion).
+            reveal = getattr(classification, "reveal_style", "")
+            reveal_val = getattr(reveal, "value", reveal)
+            if reveal_val == "drag":
+                motion = _motion_from_source(source)
 
             results.append(
                 LayerClassificationVO(

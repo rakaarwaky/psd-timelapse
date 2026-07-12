@@ -64,12 +64,19 @@ class TestAlternation(unittest.TestCase):
             _make("top", 100, 600, 1),  # vertical (BRUSH), z=TOP
             _make("bottom", 600, 100, 0),  # horizontal, z=MIDDLE
             _make("topmost", 600, 100, 2),  # horizontal, z=TOPMOST
-            _make("bg", 1920, 1080, -1),  # BACKGROUND -> excluded
+            _make("bg", 1920, 1080, -1),  # BACKGROUND -> kept as 'none', not animated
         ]
         results = agent.classify_layers(layers)
-        # BG excluded -> 3 results, ordered bottom -> top = bottom, top, topmost
-        self.assertEqual([r.category for r in results], ["bottom", "top", "topmost"])
-        # First processed (bottom, horizontal) random; second horizontal (topmost) opposite
+        # BG kept at bottom (z=BOTTOM) as 'none'; animated layers bottom -> top.
+        self.assertEqual(
+            [r.category for r in results], ["BACKGROUND", "bottom", "top", "topmost"]
+        )
+        # BG is none, no motion/source.
+        bg = results[0]
+        self.assertEqual(bg.reveal_style.value, "none")
+        self.assertEqual(bg.motion, "")
+        self.assertEqual(bg.source_direction, "")
+        # First animated (bottom, horizontal) random; next horizontal (topmost) opposite
         by_cat = {r.category: r for r in results}
         self.assertIn(by_cat["bottom"].source_direction, ("left", "right"))
         self.assertEqual(

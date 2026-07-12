@@ -62,17 +62,20 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
             if not actions:
                 continue
 
-            min_start = min(a.start_time for a in actions)
-            max_end = max(a.start_time + a.duration for a in actions)
-
-            start_frame = int(min_start * fps_val)
-            end_frame = int(max_end * fps_val)
-
             anim_type = actions[0].reveal_style.value.lower() if actions else "drag"
             motion_type = getattr(actions[0], "motion", "") if actions else ""
             source_direction_type = getattr(actions[0], "source_direction", "") if actions else ""
             folder_name = layer_id.replace(" ", "_").replace("/", "_").lower()
             layer_name = layer_names.get(layer_id, layer_id) if layer_names else layer_id
+
+            if anim_type == "none":
+                # Static layer (e.g. background): visible for the whole timeline.
+                start_frame, end_frame = 0, total_frames
+            else:
+                min_start = min(a.start_time for a in actions)
+                max_end = max(a.start_time + a.duration for a in actions)
+                start_frame = int(min_start * fps_val)
+                end_frame = int(max_end * fps_val)
             layers.append(
                 LayerManifest(
                     id=layer_id,

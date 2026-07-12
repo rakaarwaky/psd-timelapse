@@ -94,6 +94,14 @@ def _random_source(motion: str) -> str:
     if motion == "horizontal":
         return random.choice(["left", "right"])
     return random.choice(["top", "bottom"])
+
+
+def _motion_from_source(source: str) -> str:
+    """DRAG travels along the axis of its entry edge.
+
+    top/bottom entry -> vertical travel; left/right entry -> horizontal travel.
+    """
+    return "vertical" if source in ("top", "bottom") else "horizontal"
 class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
     # --- Timeline generator ---
 
@@ -114,16 +122,34 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
         actions: List[TimelineAction] = []
 
         # Bottom -> top processing: ZLayer.value is BOTTOM(-1)..TOPMOST(2), so
-        # ascending sort yields bottom -> top. Background (z=BOTTOM) is excluded
-        # from animation entirely.
+        # ascending sort yields bottom -> top. Background (z=BOTTOM) stays in
+        # the manifest as a static layer but is not animated.
         ordered = sorted(
-            [layer for layer in layers if getattr(layer, "z_layer", None) != ZLayer.BOTTOM],
+            layers,
             key=lambda l: getattr(l, "z_layer", ZLayer.MIDDLE).value,
         )
 
         last_source: Dict[str, str] = {}  # motion axis -> previous source
 
         for idx, layer in enumerate(ordered):
+            if getattr(layer, "z_layer", None) == ZLayer.BOTTOM:
+                # Static background: present in manifest, no motion/animation.
+                actions.append(
+                    TimelineAction(
+                        layer_id=(
+                            layer.id.value
+                            if hasattr(layer, "id") and hasattr(layer.id, "value")
+                            else str(getattr(layer, "id", idx))
+                        ),
+                        start_time=0.0,
+                        duration=total_duration,
+                        reveal_style=ActionType.NONE,
+                        motion="",
+                        source_direction="",
+                    )
+                )
+                continue
+
             classification = classify_fn(layer)
             if calculate_duration_fn is not None:
                 duration = calculate_duration_fn(
@@ -137,6 +163,11 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
             prev = last_source.get(motion)
             source = _random_source(motion) if prev is None else _OPPOSITE[prev]
             last_source[motion] = source
+
+            # DRAG travels along the axis of its entry edge; BRUSH follows the
+            # object's elongation axis (already set on classification.motion).
+            if classification.reveal_style == ActionType.DRAG:
+                motion = _motion_from_source(source)
 
             actions.append(
                 TimelineAction(
