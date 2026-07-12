@@ -105,6 +105,57 @@ For each pair of [Public] methods in the same file:
 
 If YES to any → consolidate (keep the most useful one, remove others).
 
+---
+
+## Consolidation Pattern: Single + Batch in One Method
+
+**Rule**: When you have single and batch versions of the same operation, consolidate them into ONE method that handles both.
+
+### How to Implement
+
+Use type checking to detect single vs batch input:
+
+```python
+@staticmethod
+def process_item(item_or_items):
+    # Single item
+    if isinstance(item_or_items, SomeType):
+        return process_single(item_or_items)
+
+    # Batch items
+    elif isinstance(item_or_items, list):
+        return [process_single(item) for item in item_or_items]
+```
+
+### Example
+
+```python
+# BEFORE: 2 methods
+def classify_layer(layer) -> ClassificationResult: ...     # single
+def classify_all_layers(layers) -> list[ClassificationResult]: ...  # batch
+
+# AFTER: 1 method handles both
+@staticmethod
+def classify_layer(layer_or_layers):
+    # Single layer
+    if isinstance(layer_or_layers, VisualLayer):
+        return ClassificationResult(...)
+
+    # Batch layers
+    elif isinstance(layer_or_layers, list):
+        return [LayerPipeline.classify_layer(layer) for layer in layer_or_layers]
+```
+
+### Usage
+
+```python
+# Single
+result = LayerPipeline.classify_layer(layer)
+
+# Batch
+results = LayerPipeline.classify_layer([layer1, layer2, layer3])
+```
+
 ### 3. Wire Public Methods to Agent
 If a method is determined to be Public but not yet wired:
 1. Add the method as a parameter in the agent's `wire()` method.

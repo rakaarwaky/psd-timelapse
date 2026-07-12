@@ -62,106 +62,85 @@ class LayerPipeline(
 ):
     # --- Public methods (core workflow) ---
 
-    # [Public] Classifies all visual layers in the document and returns a LayerCollectionVO.
-    def classify(self, document: DocumentEntity) -> LayerCollectionVO:
-        layers = document.metadata.get("layers", [])
-        classified_items = []
-        for layer in layers:
-            if isinstance(layer, VisualLayer):
-                classification = LayerPipeline.classify_layer(layer)
-                complexity_val = LayerPipeline.calculate_complexity(layer)
-                complexity = ComplexityScore(
-                    value=complexity_val,
-                    metrics=ComplexityMetrics(bound_area=complexity_val),
-                )
-                classified_items.append(
-                    ClassifiedLayer(
-                        layer=layer,
-                        category=classification.category,
-                        complexity=complexity,
-                    )
-                )
-        return LayerCollectionVO(items=tuple(classified_items))
-
-    # [Public] Analyzes and returns the ComplexityScore of a single layer.
-    def analyze(self, layer: VisualLayer, document: DocumentEntity) -> ComplexityScore:
-        complexity_value = LayerPipeline.calculate_complexity(layer)
-        return ComplexityScore(
-            value=complexity_value,
-            metrics=ComplexityMetrics(bound_area=complexity_value),
-        )
-
+    # [Public] Classifies a single layer OR batch of layers.
+    # Input: VisualLayer (single) OR list[VisualLayer] (batch)
+    # Output: ClassificationResult (single) OR dict[str, ClassificationResult] (batch)
     @staticmethod
-    # [Public] Classifies a VisualLayer into background, texture, or standard categories.
-    def classify_layer(layer: VisualLayer) -> ClassificationResult:
-        canvas_area = VIDEO_WIDTH * VIDEO_HEIGHT
-        layer_area = layer.bounds.width * layer.bounds.height
-        layer_coverage = layer_area / canvas_area if canvas_area > 0 else 0
+    def classify_layer(
+        layer_or_layers,
+    ):
+        # Single layer
+        if isinstance(layer_or_layers, VisualLayer):
+            layer = layer_or_layers
+            canvas_area = VIDEO_WIDTH * VIDEO_HEIGHT
+            layer_area = layer.bounds.width * layer.bounds.height
+            layer_coverage = layer_area / canvas_area if canvas_area > 0 else 0
 
-        if layer.z_layer.value == 0 and layer_coverage > BACKGROUND_COVERAGE_THRESHOLD:
+            if layer.z_layer.value == 0 and layer_coverage > BACKGROUND_COVERAGE_THRESHOLD:
+                return ClassificationResult(
+                    category="BACKGROUND",
+                    reveal_style=ActionType.NONE,
+                    reason="Background layer (z=0, >80% coverage)",
+                )
+
+            if layer.bounds.width > 0 and layer.bounds.height > 0:
+                aspect_ratio = layer.bounds.width / layer.bounds.height
+
+                if aspect_ratio > HORIZONTAL_ASPECT_RATIO_THRESHOLD:
+                    return ClassificationResult(
+                        category=layer.name.display_name,
+                        reveal_style=ActionType.BRUSH,
+                        reason=f"Horizontal texture (aspect {aspect_ratio:.1f}:1)",
+                    )
+                if aspect_ratio < VERTICAL_ASPECT_RATIO_THRESHOLD:
+                    return ClassificationResult(
+                        category=layer.name.display_name,
+                        reveal_style=ActionType.BRUSH,
+                        reason=f"Vertical texture (aspect 1:{1 / aspect_ratio:.1f})",
+                    )
+
             return ClassificationResult(
-                category="BACKGROUND",
-                reveal_style=ActionType.NONE,
-                reason="Background layer (z=0, >80% coverage)",
+                category=layer.name.display_name,
+                reveal_style=ActionType.DRAG,
+                reason="Standard element",
+                direction="top",
             )
 
-        if layer.bounds.width > 0 and layer.bounds.height > 0:
-            aspect_ratio = layer.bounds.width / layer.bounds.height
+        # Batch layers
+        elif isinstance(layer_or_layers, list):
+            return {
+                layer.id: LayerPipeline.classify_layer(layer)
+                for layer in layer_or_layers
+                if isinstance(layer, (VisualLayer, LayerEntity))
+            }
 
-            if aspect_ratio > HORIZONTAL_ASPECT_RATIO_THRESHOLD:
-                return ClassificationResult(
-                    category=layer.name.display_name,
-                    reveal_style=ActionType.BRUSH,
-                    reason=f"Horizontal texture (aspect {aspect_ratio:.1f}:1)",
-                )
-            if aspect_ratio < VERTICAL_ASPECT_RATIO_THRESHOLD:
-                return ClassificationResult(
-                    category=layer.name.display_name,
-                    reveal_style=ActionType.BRUSH,
-                    reason=f"Vertical texture (aspect 1:{1 / aspect_ratio:.1f})",
-                )
-
-        return ClassificationResult(
-            category=layer.name.display_name,
-            reveal_style=ActionType.DRAG,
-            reason="Standard element",
-            direction="top",
-        )
-
+    # [Public] Analyzes a single layer OR batch of layers.
+    # Input: LayerEntity (single) OR list[LayerEntity] (batch)
+    # Output: LayerAnalysis (single) OR list[LayerAnalysis] (batch)
     @staticmethod
-    # [Public] Performs physical and temporal analysis of a single layer.
-    def analyze_layer(
-        layer: LayerEntity, canvas_width: int, canvas_height: int
-    ) -> LayerAnalysis:
-        layer_area = layer.bounds.width * layer.bounds.height
-        canvas_area = canvas_width * canvas_height
-        area_ratio = layer_area / canvas_area if canvas_area > 0 else 0.0
+    def analyze_layer(layer_or_layers, canvas_width: int = 0, canvas_height: int = 0):
+        # Single layer
+        if isinstance(layer_or_layers, (VisualLayer, LayerEntity)):
+            layer = layer_or_layers
+            layer_area = layer.bounds.width * layer.bounds.height
+            canvas_area = canvas_width * canvas_height
+            area_ratio = layer_area / canvas_area if canvas_area > 0 else 0.0
 
-        return LayerAnalysis(
-            layer_id=layer.id,
-            orientation=LayerPipeline.get_orientation(layer),
-            duration=LayerPipeline.calculate_duration(
-                layer, canvas_width, canvas_height
-            ),
-            area_ratio=round(area_ratio, 4),
-        )
+            return LayerAnalysis(
+                layer_id=layer.id,
+                orientation=LayerPipeline.get_orientation(layer),
+                duration=LayerPipeline.calculate_duration(
+                    layer, canvas_width, canvas_height
+                ),
+                area_ratio=round(area_ratio, 4),
+            )
 
-    @staticmethod
-    # [Public] Classifies all layers in a sequence, returning ID-to-classification mapping.
-    def classify_all_layers(
-        layers: list[LayerEntity],
-    ) -> dict[str, LayerClassification]:
-        return {layer.id: LayerPipeline.classify_layer(layer) for layer in layers}
-
-    @staticmethod
-    # [Public] Analyzes physical properties of a sequence of layers.
-    def analyze_layers(
-        layers: list[LayerEntity], canvas_width: int, canvas_height: int
-    ) -> list[LayerAnalysis]:
-        return [
-            LayerPipeline.analyze_layer(layer, canvas_width, canvas_height)
-            for layer in layers
-        ]
+        # Batch layers
+        elif isinstance(layer_or_layers, list):
+            return [
+                LayerPipeline.analyze_layer(layer, canvas_width, canvas_height)
+                for layer in layer_or_layers
+            ]
 
     # --- Helper methods (support public methods) ---
 
