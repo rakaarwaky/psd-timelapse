@@ -17,6 +17,7 @@ from modules.shared.src.animator.contract_animate_drag_port import (
 from modules.shared.src.animator.contract_generate_drag_path_port import (
     GenerateDragPathProtocol,
 )
+from modules.shared.src.animator.taxonomy_animator_domain_vo import AnimationPlan
 
 
 @runtime_checkable
@@ -27,7 +28,7 @@ class AnimatorOrchestratorProtocol(Protocol):
     produces a timeline. Implementations live in the agent layer.
     """
 
-    def build_plan(self, *args, **kwargs) -> object:
+    def build_plan(self, *args, **kwargs) -> AnimationPlan:
         """Build an animation plan from intent."""
         ...
 
