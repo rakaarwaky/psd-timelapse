@@ -27,6 +27,7 @@ class ScriptingAgent(ScriptingAggregate):
         self._validate_psd_layers_fn: Optional[Callable[..., object]] = None
         self._validate_psd_integrity_fn: Optional[Callable[..., object]] = None
         self._verify_plan_integrity_fn: Optional[Callable[..., object]] = None
+        self._layer_names: dict[str, str] = {}
 
     def wire(
         self,
@@ -103,6 +104,12 @@ class ScriptingAgent(ScriptingAggregate):
         _config: Optional[TimelineConfigVO] = None,
     ) -> Timeline:
         """Step 4: Generate timeline from layers."""
+        self._layer_names = {
+            (l.id.value if hasattr(l.id, "value") else str(l.id)): (
+                l.name.value if hasattr(l.name, "value") else str(l.name)
+            )
+            for l in _layers
+        }
         if self._create_timeline_fn is not None:
             return self._create_timeline_fn(list(_layers), config=_config)
         return Timeline()
@@ -113,6 +120,6 @@ class ScriptingAgent(ScriptingAggregate):
         """Step 5: Save manifest to file."""
         path = _output_path.value if _output_path is not None else None
         if self._save_manifest_fn is not None:
-            written = self._save_manifest_fn(_timeline, path)
+            written = self._save_manifest_fn(_timeline, path, self._layer_names)
             return ManifestPathVO(value=written)
         return ManifestPathVO(value="")

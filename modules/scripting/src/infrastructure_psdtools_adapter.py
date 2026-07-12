@@ -440,12 +440,22 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
         file_path = _resolve_path_str(file_path)
         dtos = self.load_psd(file_path)
         layers: List[VisualLayer] = []
-        for dto in dtos:
+        num_layers = len(dtos)
+        for idx, dto in enumerate(dtos):
+            if num_layers == 1:
+                z = ZLayer.BOTTOM
+            elif idx == num_layers - 1:
+                z = ZLayer.BOTTOM
+            elif idx == 0:
+                z = ZLayer.TOPMOST
+            else:
+                z = ZLayer.MIDDLE
+
             layers.append(
                 VisualLayer(
                     layer_id=LayerId(dto.layer_id),
                     name=LayerName(value=dto.name),
-                    z_layer=ZLayer(0),
+                    z_layer=z,
                     bounds=Bounds(
                         x=float(dto.left),
                         y=float(dto.top),

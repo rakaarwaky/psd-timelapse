@@ -58,9 +58,9 @@ class ScriptingContainer:
 
         # Coordinator callback for manifest saving (Infrastructure)
         # Uses XDG data directory as default: ~/.local/share/psd-timelapse/
-        def save_manifest_callback(timeline, output_path: Optional[str] = None) -> str:
+        def save_manifest_callback(timeline, output_path: Optional[str] = None, layer_names: Optional[dict] = None) -> str:
             from modules.shared.src.common.taxonomy_common_vo import FilePath
-            manifest = self._manifest_writer.generate_manifest(timeline)
+            manifest = self._manifest_writer.generate_manifest(timeline, layer_names=layer_names)
             path = FilePath(value=output_path) if output_path else None
             return self._manifest_writer.save_manifest(manifest, path)
 

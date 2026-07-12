@@ -109,7 +109,11 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
 
             actions.append(
                 TimelineAction(
-                    layer_id=str(getattr(layer, "id", idx)),
+                    layer_id=(
+                        layer.id.value
+                        if hasattr(layer, "id") and hasattr(layer.id, "value")
+                        else str(getattr(layer, "id", idx))
+                    ),
                     start_time=start,
                     duration=duration,
                     reveal_style=classification.reveal_style,

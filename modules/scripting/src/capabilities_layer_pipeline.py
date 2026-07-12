@@ -42,6 +42,7 @@ from modules.shared.src.scripting.contract_layer_pipeline_protocol import (
     LayerPipelineProtocol,
 )
 from modules.shared.src.common.taxonomy_common_vo import ScalarVO
+from modules.shared.src.common.taxonomy_base_vo import ZLayer
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
     CanvasWidthVO,
     CanvasHeightVO,
@@ -59,19 +60,24 @@ class LayerPipeline(LayerPipelineProtocol):
     @staticmethod
     def classify_layer(
         layer_or_layers,
+        canvas_width: int = 0,
+        canvas_height: int = 0,
     ):
         # Single layer
         if isinstance(layer_or_layers, VisualLayer):
             layer = layer_or_layers
-            canvas_area = VIDEO_WIDTH * VIDEO_HEIGHT
+            if canvas_width > 0 and canvas_height > 0:
+                canvas_area = canvas_width * canvas_height
+            else:
+                canvas_area = VIDEO_WIDTH * VIDEO_HEIGHT
             layer_area = layer.bounds.width * layer.bounds.height
             layer_coverage = layer_area / canvas_area if canvas_area > 0 else 0
 
-            if layer.z_layer.value == 0 and layer_coverage > BACKGROUND_COVERAGE_THRESHOLD:
+            if layer.z_layer == ZLayer.BOTTOM and layer_coverage > BACKGROUND_COVERAGE_THRESHOLD:
                 return ClassificationResult(
                     category="BACKGROUND",
                     reveal_style=ActionType.NONE,
-                    reason="Background layer (z=0, >80% coverage)",
+                    reason="Background layer (bottom layer, >80% coverage)",
                 )
 
             if layer.bounds.width > 0 and layer.bounds.height > 0:
@@ -99,10 +105,14 @@ class LayerPipeline(LayerPipelineProtocol):
 
         # Batch layers
         elif isinstance(layer_or_layers, list):
+            valid_layers = [l for l in layer_or_layers if isinstance(l, (VisualLayer, LayerEntity))]
+            calculated_width = max((l.bounds.x + l.bounds.width for l in valid_layers), default=0)
+            calculated_height = max((l.bounds.y + l.bounds.height for l in valid_layers), default=0)
+            w = max(calculated_width, VIDEO_WIDTH)
+            h = max(calculated_height, VIDEO_HEIGHT)
             return {
-                layer.id: LayerPipeline.classify_layer(layer)
-                for layer in layer_or_layers
-                if isinstance(layer, (VisualLayer, LayerEntity))
+                layer.id: LayerPipeline.classify_layer(layer, canvas_width=w, canvas_height=h)
+                for layer in valid_layers
             }
 
     # [Public] Analyzes a single layer OR batch of layers.
