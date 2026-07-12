@@ -133,6 +133,7 @@ class LayerPipeline(
                     layer, canvas_width, canvas_height
                 ),
                 area_ratio=round(area_ratio, 4),
+                complexity=LayerPipeline.calculate_complexity(layer),
             )
 
         # Batch layers
@@ -141,6 +142,26 @@ class LayerPipeline(
                 LayerPipeline.analyze_layer(layer, canvas_width, canvas_height)
                 for layer in layer_or_layers
             ]
+
+    # [Public] Analyzes hierarchy structure of layers.
+    # Input: list[dict] (layers with parent_id info)
+    # Output: ResultBox with HierarchyResult
+    @staticmethod
+    def analyze_layer_hierarchy(layers: list[dict]) -> ResultBox:
+        if not layers:
+            return Err("No layers found in document")
+
+        root_layers = [layer for layer in layers if layer.get("parent_id") is None]
+        child_layers = [layer for layer in layers if layer.get("parent_id") is not None]
+
+        return Ok(
+            HierarchyResult(
+                total_layers=len(layers),
+                root_layers=len(root_layers),
+                child_layers=len(child_layers),
+                max_depth=LayerPipeline._calculate_max_depth(layers),
+            )
+        )
 
     # --- Helper methods (support public methods) ---
 

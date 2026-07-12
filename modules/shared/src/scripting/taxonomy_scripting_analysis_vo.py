@@ -52,6 +52,7 @@ class LayerAnalysis:
     orientation: str
     duration: float
     area_ratio: float = 0.0
+    complexity: float = 0.0
 
 
 @dataclass
