@@ -1,7 +1,7 @@
 # Skills Index
 
 > AES (Agentic Engineering System) Skills Library
-> Version: 2.0.0 | Last Updated: 2026-07-12
+> Version: 3.0.0 | Last Updated: 2026-07-14
 
 ---
 
@@ -9,102 +9,87 @@
 
 | Category | Purpose | Skills |
 |----------|---------|--------|
-| [Validation](#validation) | Check compliance & detect violations | 2 |
-| [Refactoring](#refactoring) | Fix violations & improve code | 12 |
-| [Creation](#creation) | Create new modules & tests | 1 |
-| [Tools](#tools) | External tool integrations | 1 |
+| [Structure](#structure) | File & class structure | 3 |
+| [Imports](#imports) | Import rules & DI | 3 |
+| [Quality](#quality) | Code cleanup & best practices | 4 |
+| [Compliance](#compliance) | Validation & linting | 3 |
+| [Testing](#testing) | Test creation | 1 |
 
 ---
 
-## Validation
+## Structure
 
-Skills that scan, analyze, and report violations without modifying code.
+Skills for file organization and class structure.
 
-| Skill | Description | Triggers |
-|-------|-------------|----------|
-| [check_module_logic](validation/check_module_logic/SKILL.md) | Validate AES layer compliance for agent/capabilities/infrastructure | After modifying any `agent_*`, `capabilities_*`, or `infrastructure_*` file |
-| [align_capabilities_infrastructure](validation/align_capabilities_infrastructure_for_public_helper_utility_by_consumer/SKILL.md) | Classify methods as Public/Helper/Utility | When reorganizing capabilities or infrastructure methods |
-
-### Validation Workflow
-
-```
-User Request → check_module_logic → Report → (optional) Refactoring Skill
-```
+| Skill | Purpose | When to Use |
+|-------|---------|-------------|
+| [fix-capability-structure](structure/fix-capability-structure/SKILL.md) | Ensure 1 class = 1 protocol, no I/O | Adding new capability file |
+| [fix-class-wrapping](structure/fix-class-wrapping/SKILL.md) | Wrap functions in classes | File has module-level functions |
+| [fix-naming](structure/fix-naming/SKILL.md) | Fix file naming conventions | File name doesn't follow pattern |
 
 ---
 
-## Refactoring
+## Imports
 
-Skills that fix specific AES violations. Each skill targets a specific rule set.
+Skills for import rules and dependency injection.
 
-### Import & Dependency Rules
-
-| Skill | AES Rules | Description |
-|-------|-----------|-------------|
-| [fix_aes201_aes405_agent_contract](refactoring/fix_aes201_aes405_agent_contract/SKILL.md) | AES201, AES405 | Wire agents to aggregate contracts via DI |
-| [fix_aes201_aes405_dependency_inversion](refactoring/fix_aes201_aes405_dependency_inversion_agent/SKILL.md) | AES201, AES405 | Enforce dependency inversion on agents |
-| [fix_aes201_aes501_taxonomic_separation](refactoring/fix_aes201_aes501_taxonomic_separation/SKILL.md) | AES201, AES501 | Move shared types to taxonomy layer |
-| [fix_aes201_capability_cross_import](refactoring/fix_aes201_capability_cross_import/SKILL.md) | AES201 | Replace cross-capability imports with protocols |
-| [fix_aes201_surface_import_enforcement](refactoring/fix_aes201_surface_import_enforcement/SKILL.md) | AES201 | Prevent surfaces from importing concrete layers |
-
-### Naming & Structure Rules
-
-| Skill | AES Rules | Description |
-|-------|-----------|-------------|
-| [fix_aes101_aes102_naming_compliance](refactoring/fix_aes101_aes102_naming_compliance/SKILL.md) | AES101, AES102 | Enforce naming conventions |
-| [fix_aes303_class_wrapping](refactoring/fix_aes303_class_wrapping/SKILL.md) | AES303 | Wrap free functions into classes |
-| [fix_aes304_bypass_comments](refactoring/fix_aes304_bypass_comments/SKILL.md) | AES304 | Remove type: ignore, noqa comments |
-
-### Type & Protocol Rules
-
-| Skill | AES Rules | Description |
-|-------|-----------|-------------|
-| [fix_aes401_aes402_primitive_to_vo](refactoring/fix_aes401_aes402_primitive_to_vo/SKILL.md) | AES401, AES402 | Replace primitives with Value Objects |
-| [fix_aes403_capability_protocol](refactoring/fix_aes403_capability_protocol/SKILL.md) | AES403 | Implement protocol ABCs for capabilities |
-| [fix_aes404_capabilities_infrastructure_mismatch](refactoring/fix_aes404_capabilities_infrastructure_mismatch/SKILL.md) | AES404 | Classify mixed layer responsibilities |
-
-### Agent Rules
-
-| Skill | AES Rules | Description |
-|-------|-----------|-------------|
-| [fix_aes405_agent_magic_constant](refactoring/fix_aes405_agent_magic_constant/SKILL.md) | AES405 | Replace magic constants with taxonomy constants |
-
-### Refactoring Workflow
-
-```
-Violation Detected → Select Skill → Execute Steps → Verify with check_module_logic
-```
+| Skill | Purpose | When to Use |
+|-------|---------|-------------|
+| [fix-import-separation](imports/fix-import-separation/SKILL.md) | Move shared types to shared module | Multiple modules import same type |
+| [fix-agent-di](imports/fix-agent-di/SKILL.md) | Fix agent to use DI | Agent imports concrete classes |
+| [fix-surface-import](imports/fix-surface-import/SKILL.md) | Fix surface imports | Surface imports capabilities |
 
 ---
 
-## Creation
+## Quality
 
-Skills that create new modules, tests, or scaffolding.
+Skills for code cleanup and best practices.
 
-| Skill | Description | When to Use |
-|-------|-------------|-------------|
-| [create_module_test_suite](creation/create_module_test_suite/SKILL.md) | Create contract, unit, and integration tests | When adding tests to any module |
-
-### Creation Workflow
-
-```
-New Module → create_module_test_suite → Verify Tests Pass
-```
+| Skill | Purpose | When to Use |
+|-------|---------|-------------|
+| [clean-bloat](quality/clean-bloat/SKILL.md) | Remove stubs, thin wrappers, aliases | After refactoring |
+| [fix-bypass-comments](quality/fix-bypass-comments/SKILL.md) | Remove noqa, type: ignore | File has bypass comments |
+| [fix-magic-constant](quality/fix-magic-constant/SKILL.md) | Replace hardcoded values | Magic constants in code |
+| [fix-primitive-to-vo](quality/fix-primitive-to-vo/SKILL.md) | Replace primitives with VOs | Raw types in signatures |
 
 ---
 
-## Tools
+## Compliance
 
-Skills that wrap external CLI tools and provide usage guidance.
+Skills for validation and linting.
 
-| Skill | Description | Commands |
-|-------|-------------|----------|
-| [lint-arwaky-cli](tools/lint-arwaky-cli/SKILL.md) | Multi-language linting & AES enforcement | `scan`, `fix`, `orphan`, `install-hook` |
+| Skill | Purpose | When to Use |
+|-------|---------|-------------|
+| [module_logic_validator](compliance/module_logic_validator/SKILL.md) | Validate AES layer compliance | After modifying any file |
+| [method_classifier](compliance/method_classifier/SKILL.md) | Validate Public/Helper/Utility | After adding methods |
+| [lint-arwaky-cli](compliance/lint-arwaky-cli/SKILL.md) | Multi-language linting | Before committing |
 
-### Tool Workflow
+---
+
+## Testing
+
+Skills for test creation.
+
+| Skill | Purpose | When to Use |
+|-------|---------|-------------|
+| [create-module-test-suite](testing/create-module-test-suite/SKILL.md) | Create contract, unit, integration tests | Adding tests to module |
+
+---
+
+## Workflow
 
 ```
-Code Change → lint-arwaky-cli scan → Fix Violations → Commit
+1. Code Change
+   ↓
+2. compliance/module_logic_validator (check layer compliance)
+   ↓
+3. Any fix-* skill (fix violations)
+   ↓
+4. quality/clean-bloat (remove bloat)
+   ↓
+5. compliance/lint-arwaky-cli (final lint)
+   ↓
+6. Commit
 ```
 
 ---
@@ -125,35 +110,6 @@ Code Change → lint-arwaky-cli scan → Fix Violations → Commit
 | AES404 | Layer | Capabilities/Infrastructure mismatch |
 | AES405 | Agent | Agent role violations |
 | AES501 | Taxonomy | Domain model definition location |
-
----
-
-## Skill Selection Guide
-
-### "I need to..."
-
-| Task | Use This Skill |
-|------|----------------|
-| Check if my code follows AES rules | `check_module_logic` |
-| Fix agent import violations | `fix_aes201_aes405_agent_contract` |
-| Fix capability import violations | `fix_aes201_capability_cross_import` |
-| Rename files to match conventions | `fix_aes101_aes102_naming_compliance` |
-| Add tests to a module | `create_module_test_suite` |
-| Run linting | `lint-arwaky-cli scan` |
-| Replace primitives with VOs | `fix_aes401_aes402_primitive_to_vo` |
-| Fix magic constants in agents | `fix_aes405_agent_magic_constant` |
-
----
-
-## Dependencies
-
-```
-validation/check_module_logic
-    ↓ (triggers)
-refactoring/* (any fix skill)
-    ↓ (verifies)
-validation/check_module_logic
-```
 
 ---
 
