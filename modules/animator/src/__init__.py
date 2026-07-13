@@ -11,7 +11,7 @@ from .capabilities_animation_path_builder import create_animation_path, ease_in_
 
 from .capabilities_brush_animator import animate_brush, brush_entity_to_summary, update_brush_action
 
-from .capabilities_brush_generator import apply_mask_to_layer, apply_pressure_curve, calculate_brush_size, create_brush_tool_for_layer, create_pressure_from_raw, generate_brush_path, generate_reveal_mask, generate_reveal_mask_v2, interpolate_brush_size, is_curve_path, needs_control_points, select_path_type
+from .capabilities_brush_generator import apply_mask_to_layer, create_brush_tool_for_layer, generate_reveal_mask, generate_reveal_mask_v2, select_path_type
 
 from .capabilities_camera_processor import build_camera_entity, camera_to_summary, compute_pan_speed, create_motion_blur_config, direct_camera_for_layers, get_camera_module_description, get_camera_zoom, get_zoom_level, is_camera_animating, is_camera_locked, resolve_zoom_intent
 
@@ -35,10 +35,8 @@ __all__ = [
 
     "animate_brush",
     "apply_mask_to_layer",
-    "apply_pressure_curve",
     "build_camera_entity",
     "brush_entity_to_summary",
-    "calculate_brush_size",
     "calculate_layer_timings",
     "calculate_timeline",
     "camera_to_summary",
@@ -50,7 +48,6 @@ __all__ = [
     "create_animator",
     "create_brush_tool_for_layer",
     "create_motion_blur_config",
-    "create_pressure_from_raw",
     "create_temporal_enforcer_state",
     "determine_action_category",
     "direct_camera_for_layers",
@@ -58,7 +55,6 @@ __all__ = [
     "ease_midpoint",
     "ensure_uniform",
     "generate_bezier_curve",
-    "generate_brush_path",
     "generate_drag_path",
     "generate_quadratic_motion",
     "generate_reveal_mask",
@@ -70,12 +66,10 @@ __all__ = [
     "get_motion_vector",
     "get_zoom_level",
     "guard_scale",
-    "interpolate_brush_size",
     "interpolate_linear",
     "interpolate_path",
     "is_camera_animating",
     "is_camera_locked",
-    "is_curve_path",
     "is_dragging",
     "is_idle",
     "is_painting_tool",
@@ -83,7 +77,6 @@ __all__ = [
     "is_retouching_tool",
     "is_safe_scale",
     "module_name",
-    "needs_control_points",
     "normalize_path_direction",
     "prepare_timeline_actions",
     "record_event",
