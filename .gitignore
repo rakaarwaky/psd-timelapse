@@ -30,9 +30,10 @@ package-lock.json
 logs/
 *.log
 
-# Qwen
+# ai
 .qwen/
 .kilo/
+.mimocode/
 
 # Storage/artifacts
 storage/
