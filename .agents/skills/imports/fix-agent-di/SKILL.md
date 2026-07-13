@@ -39,6 +39,7 @@ If yes → **Use DI via wire() method**
 3. Remove forbidden imports
 4. Add `wire()` method for DI
 5. Update container to pass dependencies
+6. Run `fix_agent_di.py` to verify
 
 ## Rules
 

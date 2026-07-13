@@ -35,6 +35,7 @@ If yes → **Fix root cause and remove comment**
 1. Find bypass comments
 2. Fix underlying type/error
 3. Remove the bypass comment
+4. Run `fix_bypass_comments.py` to verify
 
 ## Rules
 

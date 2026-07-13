@@ -39,6 +39,7 @@ If used by one capability only → **keep in capability**
 2. Move to `modules/shared/src/<domain>/taxonomy_*_vo.py`
 3. For cross-capability imports → create protocol in shared
 4. Update all imports
+5. Run `fix_import_separation.py` to verify
 
 ## Rules
 

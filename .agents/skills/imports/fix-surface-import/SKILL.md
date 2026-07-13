@@ -34,6 +34,7 @@ If yes → **Use aggregate contract via DI**
 1. Find forbidden imports in surface files
 2. Replace with aggregate contract import
 3. Wire via DI container
+4. Run `fix_surface_import.py` to verify
 
 ## Rules
 

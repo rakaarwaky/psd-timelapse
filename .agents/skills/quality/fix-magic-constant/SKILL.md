@@ -37,6 +37,7 @@ If yes → **Replace with named constant**
 1. Find magic constants in code
 2. Create or find named constant in taxonomy
 3. Replace magic with named constant
+4. Run `fix_magic_constant.py` to verify
 
 ## Rules
 
