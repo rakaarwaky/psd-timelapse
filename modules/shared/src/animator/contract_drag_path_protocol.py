@@ -41,11 +41,3 @@ class DragPathGeneratorProtocol(ABC):
     @staticmethod
     @abstractmethod
     def resolve_drag_state(raw: str) -> DragState: ...
-
-    @staticmethod
-    @abstractmethod
-    def is_dragging(state: DragState) -> bool: ...
-
-    @staticmethod
-    @abstractmethod
-    def is_idle(state: DragState) -> bool: ...

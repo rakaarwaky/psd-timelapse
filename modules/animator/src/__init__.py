@@ -15,7 +15,7 @@ from .capabilities_brush_generator import apply_mask_to_layer, create_brush_tool
 
 from .capabilities_camera_processor import build_camera_entity, camera_to_summary, compute_pan_speed, create_motion_blur_config, direct_camera_for_layers, get_zoom_level, resolve_zoom_intent
 
-from .capabilities_drag_processor import generate_drag_path, is_dragging, is_idle, resolve_drag_state
+from .capabilities_drag_processor import generate_drag_path, resolve_drag_state
 
 from .capabilities_position_resolver import get_motion_vector, is_primary_axis, should_force_brush, should_force_drag
 
@@ -66,8 +66,6 @@ __all__ = [
     "guard_scale",
     "interpolate_linear",
     "interpolate_path",
-    "is_dragging",
-    "is_idle",
     "is_painting_tool",
     "is_primary_axis",
     "is_retouching_tool",

@@ -33,7 +33,6 @@ class _DragRNG:
 
 class DragProcessor(DragPathGeneratorProtocol):
 
-    # [Public] Execute Drag Animation Strategy
     @staticmethod
     def animate_drag(
         state: LayerAnimState,
@@ -70,7 +69,6 @@ class DragProcessor(DragPathGeneratorProtocol):
         state.visible = (eased_progress > 0.0)
         state.opacity = 1.0
 
-    # [Public] Generate a drag-and-drop animation path
     @staticmethod
     def generate_drag_path(
         target_position: Vector2,
@@ -108,7 +106,6 @@ class DragProcessor(DragPathGeneratorProtocol):
             points.append(Vector2(x, y))
         return AnimationPath(points=points, duration=duration, start_position=start, end_position=target_position)
 
-    # [Utility] Normalisasi string ke DragState enum
     @staticmethod
     def resolve_drag_state(raw: str) -> DragState:
         normalized = raw.strip().upper().replace("-", "_").replace(" ", "_")
@@ -119,19 +116,3 @@ class DragProcessor(DragPathGeneratorProtocol):
                 return DragState[normalized]
             except KeyError:
                 return next(iter(DragState))
-
-    # [Utility] Cek apakah sedang dalam state drag aktif
-    @staticmethod
-    def is_dragging(state: DragState) -> bool:
-        return state.value in ("dragging", "active", "moving")
-
-    # [Utility] Cek apakah drag state idle
-    @staticmethod
-    def is_idle(state: DragState) -> bool:
-        return state.value in ("idle", "none", "released")
-
-animate_drag = DragProcessor.animate_drag
-generate_drag_path = DragProcessor.generate_drag_path
-resolve_drag_state = DragProcessor.resolve_drag_state
-is_dragging = DragProcessor.is_dragging
-is_idle = DragProcessor.is_idle
