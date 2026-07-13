@@ -9,9 +9,9 @@ Manifest:
   - AdapterAnimatorManifestWriter: Serializes and writes animator manifests.
 """
 
-from .agent_animator_orchestrator import AnimatorAgent, MotionPipelineRunner, apply_easing_logic, configure_reveal_mask, create_base_vector, create_color_trace, create_cursor_entity, initialize_mask_data, initialize_temporal_state, resolve_flow_conflict, set_cursor_style, validate_brush_config, validate_cursor_interaction, validate_motion_path, validate_timeline_aggregate
+from .agent_animator_orchestrator import AnimatorAgent, MotionPipelineRunner, apply_easing_logic, configure_reveal_mask, create_base_vector, create_color_trace, initialize_mask_data, initialize_temporal_state, resolve_flow_conflict, validate_brush_config, validate_motion_path, validate_timeline_aggregate
 
-from .capabilities_animation_path_builder import build_animation_curves, calculate_motion_blur_intensity, calculate_travel_distance, create_animation_path, ease_in_out, generate_bezier_curve, generate_motion, generate_quadratic_motion, interpolate_linear, interpolate_path, normalize_path_direction, resolve_speed, resolve_speed_preset, shortest_rotation_delta
+from .capabilities_animation_path_builder import build_animation_curves, calculate_motion_blur_intensity, create_animation_path, ease_in_out, generate_bezier_curve, generate_motion, generate_quadratic_motion, interpolate_linear, interpolate_path, normalize_path_direction, resolve_speed, resolve_speed_preset, shortest_rotation_delta
 
 from .capabilities_brush_generator import apply_mask_to_layer, apply_pressure_curve, brush_entity_to_summary, calculate_brush_size, create_brush_tool_for_layer, create_pressure_from_raw, generate_brush_path, generate_reveal_mask, generate_reveal_mask_v2, get_brush_diameter, get_effective_opacity, get_effective_radius, interpolate_brush_size, is_brush_painting, is_brush_type, is_curve_path, is_drag_type, needs_control_points, select_path_type, update_brush_action
 
@@ -19,7 +19,7 @@ from .capabilities_camera_processor import build_camera_entity, camera_to_summar
 
 from .capabilities_drag_processor import generate_drag_path, is_dragging, is_idle, resolve_drag_state
 
-from .capabilities_position_resolver import extract_action_hint, flip_anchor_horizontal, flip_anchor_vertical, get_motion_vector, has_hint, is_primary_axis, should_force_brush, should_force_drag
+from .capabilities_position_resolver import get_motion_vector, is_primary_axis, should_force_brush, should_force_drag
 
 from .capabilities_timeline_processor import calculate_layer_timings, calculate_timeline, compute_complexity_score, compute_total_duration, create_animator, create_temporal_enforcer_state, determine_action_category, get_frame_dependencies, prepare_timeline_actions, record_event, count_active_layers
 
@@ -47,7 +47,7 @@ __all__ = [
     "calculate_motion_blur_intensity",
 
     "calculate_timeline",
-    "calculate_travel_distance",
+
     "camera_to_summary",
     "compute_complexity_score",
     "compute_pan_speed",
@@ -59,7 +59,7 @@ __all__ = [
     "create_base_vector",
     "create_brush_tool_for_layer",
     "create_color_trace",
-    "create_cursor_entity",
+
     "create_motion_blur_config",
     "create_pressure_from_raw",
     "create_temporal_enforcer_state",
@@ -68,9 +68,7 @@ __all__ = [
     "ease_in_out",
     "ease_midpoint",
     "ensure_uniform",
-    "extract_action_hint",
-    "flip_anchor_horizontal",
-    "flip_anchor_vertical",
+
     "generate_bezier_curve",
     "generate_brush_path",
     "generate_drag_path",
@@ -88,7 +86,7 @@ __all__ = [
     "get_motion_vector",
     "get_zoom_level",
     "guard_scale",
-    "has_hint",
+
     "initialize_mask_data",
     "initialize_temporal_state",
     "interpolate_brush_size",
@@ -118,7 +116,7 @@ __all__ = [
     "resolve_tool_type",
     "resolve_zoom_intent",
     "select_path_type",
-    "set_cursor_style",
+
     "should_force_brush",
     "should_force_drag",
     "shortest_rotation_delta",
@@ -126,7 +124,7 @@ __all__ = [
     "validate_animator_type",
     "validate_brush_config",
     "validate_brush_size",
-    "validate_cursor_interaction",
+
     "validate_frame_count",
     "validate_module",
     "validate_motion_path",

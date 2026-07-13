@@ -91,20 +91,9 @@ class PositionResolver(PositionResolverProtocol):
         nx, ny = anchor.coordinates
         return (nx * layer_width, ny * layer_height)
 
-    # [Utility] Flip anchor secara horizontal
-    @staticmethod
-    def flip_anchor_horizontal(anchor: AnchorPoint) -> AnchorPoint:
-        return anchor.flip_horizontal()
 
-    # [Utility] Flip anchor secara vertikal
-    @staticmethod
-    def flip_anchor_vertical(anchor: AnchorPoint) -> AnchorPoint:
-        return anchor.flip_vertical()
 
-    # [Utility] Ekstrak ActionHint dari nama layer
-    @staticmethod
-    def extract_action_hint(layer_name: str) -> tuple[ActionHint, str]:
-        return ActionHint.from_name(layer_name)
+
 
     # [Utility] Cek apakah hint memaksa animasi DRAG
     @staticmethod
@@ -116,19 +105,12 @@ class PositionResolver(PositionResolverProtocol):
     def should_force_brush(hint: ActionHint) -> bool:
         return hint == ActionHint.BRUSH
 
-    # [Utility] Cek apakah ada hint spesifik
-    @staticmethod
-    def has_hint(hint: ActionHint) -> bool:
-        return hint.is_specified()
+
 
 calculate_start_end_positions = PositionResolver.calculate_start_end_positions
 resolve_direction = PositionResolver.resolve_direction
 is_primary_axis = PositionResolver.is_primary_axis
 get_motion_vector = PositionResolver.get_motion_vector
 resolve_anchor_to_pixels = PositionResolver.resolve_anchor_to_pixels
-flip_anchor_horizontal = PositionResolver.flip_anchor_horizontal
-flip_anchor_vertical = PositionResolver.flip_anchor_vertical
-extract_action_hint = PositionResolver.extract_action_hint
 should_force_drag = PositionResolver.should_force_drag
 should_force_brush = PositionResolver.should_force_brush
-has_hint = PositionResolver.has_hint

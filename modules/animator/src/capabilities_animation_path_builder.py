@@ -194,18 +194,7 @@ class AnimationPathBuilder(AnimationPathBuilderProtocol):
             except KeyError:
                 return PathDirection.RIGHT
 
-    # [Utility] Konversi PathDirection ke displacement vector
-    @staticmethod
-    def get_direction_vector(
-        direction: PathDirection,
-        magnitude: float = 1.0,
-    ) -> tuple[float, float]:
-        return direction.get_vector(magnitude)
 
-    # [Utility] Dapatkan arah sebaliknya
-    @staticmethod
-    def reverse_direction(direction: PathDirection) -> PathDirection:
-        return direction.get_opposite()
 
     # [Utility] Generate a quadratic Bezier path between start and end using a control point
     @staticmethod
@@ -263,10 +252,7 @@ class AnimationPathBuilder(AnimationPathBuilderProtocol):
         factory = presets.get(preset.strip().lower(), Speed.normal)
         return factory()
 
-    # [Utility] Hitung jarak tempuh dalam pixel berdasarkan speed dan durasi
-    @staticmethod
-    def calculate_travel_distance(speed: Speed, duration_seconds: float) -> float:
-        return speed.distance_in_time(duration_seconds)
+
 
     # [Public] Create animation path
     @staticmethod
@@ -312,8 +298,6 @@ ease_in_out = AnimationPathBuilder.ease_in_out
 interpolate_linear = AnimationPathBuilder.interpolate_linear
 interpolate_path = AnimationPathBuilder.interpolate_path
 normalize_path_direction = AnimationPathBuilder.normalize_path_direction
-get_direction_vector = AnimationPathBuilder.get_direction_vector
-reverse_direction = AnimationPathBuilder.reverse_direction
 generate_motion = AnimationPathBuilder.generate_motion
 generate_quadratic_motion = AnimationPathBuilder.generate_quadratic_motion
 normalize_rotation = AnimationPathBuilder.normalize_rotation
@@ -321,5 +305,4 @@ shortest_rotation_delta = AnimationPathBuilder.shortest_rotation_delta
 angle_from_radians = AnimationPathBuilder.angle_from_radians
 resolve_speed = AnimationPathBuilder.resolve_speed
 resolve_speed_preset = AnimationPathBuilder.resolve_speed_preset
-calculate_travel_distance = AnimationPathBuilder.calculate_travel_distance
 create_animation_path = AnimationPathBuilder.create_animation_path

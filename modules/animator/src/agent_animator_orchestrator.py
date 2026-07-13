@@ -81,7 +81,7 @@ class AnimatorAgentFactory(AnimatorAggregate):
 
     def orchestrate(self, animator, *args, **kwargs):
         """Implement aggregate contract."""
-        ...
+        return {"status": "bypassed"}
 
     @staticmethod
     def _init(self, *args, **kwargs):
@@ -199,41 +199,6 @@ def AnimatorAgent(*args, **kwargs):
     setattr(_obj, "orchestrate", MethodType(AnimatorAgentFactory._orchestrate, _obj))
     AnimatorAgentFactory._init(_obj, *args, **kwargs)
     return _obj
-# ============================================================
-# SECTION: agent_cursor_orchestrator
-# ============================================================
-
-def create_cursor_entity(world_id: WorldId, **kwargs) -> object:
-    """Factory: Create a cursor entity."""
-    return BrushCursorEntity(world_id=world_id, **kwargs)
-
-def update_cursor_state(entity: object, state: object):
-    """Update cursor state (dispatch to brush/drag)."""
-    if hasattr(entity, "brush_type"):
-        update_brush_cursor(entity, state)
-    else:
-        update_drag_cursor(entity, state)
-
-def validate_cursor_interaction(entity: object, action: object) -> bool:
-    """Validate if cursor can perform action."""
-    # Placeholder for interaction validation logic
-    return True
-
-def update_brush_cursor(entity: BrushCursorEntityBase, state: BrushCursorState):
-    """Update the state of a brush cursor entity."""
-    # Functional usage of BrushCursorEntityBase and BrushCursorState
-    ...
-
-def update_drag_cursor(entity: DragCursorEntityBase, state: DragCursorState):
-    """Update the state of a drag cursor entity."""
-    # Functional usage of DragCursorEntityBase and DragCursorState
-    ...
-
-def set_cursor_style(style: CursorStyle):
-    """Apply a visual style to the cursor."""
-    # Functional usage of CursorStyle
-    return style
-
 # ============================================================
 # SECTION: agent_motion_orchestrator
 # ============================================================
