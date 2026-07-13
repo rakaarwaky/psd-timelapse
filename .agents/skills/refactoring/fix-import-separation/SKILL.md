@@ -12,7 +12,6 @@ related:
   - fix-capability-structure
   - module_logic_validator
 ---
-
 # fix-import-separation
 
 Fix import violations by moving shared types to shared module and using protocols.

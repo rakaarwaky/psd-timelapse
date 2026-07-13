@@ -23,8 +23,25 @@ Ensure all code lives within class scope (AES303).
 
 - File has module-level `def` outside any class
 
-## Steps
+## The Fundamental Question
+
+> **"Are there standalone functions?"**
+
+If yes → **Wrap into class**
+
+## Workflow
 
 1. Find module-level functions
 2. Wrap into class (static methods if needed)
 3. Verify no standalone functions remain
+
+## Rules
+
+- ALL functions must be inside a class
+- No module-level `def` statements
+
+## Verification
+
+```bash
+grep -n "^def " modules/*/src/*.py
+```

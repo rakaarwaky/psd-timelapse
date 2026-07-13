@@ -24,8 +24,26 @@ Remove hardcoded `fps=24`, `project_key="PSDTL"` from agents and replace with na
 - Agent file has hardcoded literals
 - Magic numbers or strings in business logic
 
-## Steps
+## The Fundamental Question
 
-1. Find magic constants
+> **"Is there a hardcoded literal?"**
+
+If yes → **Replace with named constant**
+
+## Workflow
+
+1. Find magic constants in code
 2. Create or find named constant in taxonomy
 3. Replace magic with named constant
+
+## Rules
+
+- NO hardcoded literals in agent files
+- All domain values MUST be named constants
+- Constants MUST live in taxonomy_*_constant.py
+
+## Verification
+
+```bash
+grep -n "= [0-9]\|\"[A-Z]\{4,\}\"" modules/*/src/agent_*.py
+```

@@ -24,15 +24,27 @@ Remove `type: ignore`, `noqa`, `unwrap()` and fix the underlying issue.
 
 - File has bypass comments
 
-## Patterns to Remove
+## The Fundamental Question
 
-- `# type: ignore`
-- `# noqa`
-- `unwrap()`
-- Empty `pass` blocks
+> **"Is there a bypass comment?"**
 
-## Steps
+If yes → **Fix root cause and remove comment**
+
+## Workflow
 
 1. Find bypass comments
 2. Fix underlying type/error
 3. Remove the bypass comment
+
+## Rules
+
+- NO `# type: ignore` allowed
+- NO `# noqa` allowed
+- NO `unwrap()` allowed
+- Fix the root cause instead
+
+## Verification
+
+```bash
+grep -rn "type: ignore\|noqa\|unwrap()" modules/*/src/*.py
+```

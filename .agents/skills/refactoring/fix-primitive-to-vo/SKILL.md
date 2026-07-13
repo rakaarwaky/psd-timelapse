@@ -24,8 +24,26 @@ Replace `str`, `int`, `float`, `bool` in entity fields and contract signatures w
 - Method signature has raw primitives
 - Entity field uses primitive type
 
-## Steps
+## The Fundamental Question
 
-1. Find primitives in signatures
-2. Create or use existing VO
+> **"Is this a raw primitive?"**
+
+If yes → **Replace with domain VO**
+
+## Workflow
+
+1. Find primitives in signatures/entity fields
+2. Create or find existing VO
 3. Replace primitive with VO
+
+## Rules
+
+- Entity fields MUST use VOs, not primitives
+- Contract signatures MUST use VOs
+- VOs MUST validate on construction
+
+## Verification
+
+```bash
+grep -n "def.*\(int\|str\|float\|bool\)" modules/*/src/capabilities_*.py
+```
