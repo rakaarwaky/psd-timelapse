@@ -51,54 +51,7 @@ import importlib
 ANIMATOR_REQUIRED_EXPORT = "AnimatorAgent"
 
 class ModuleValidator(ValidationCheckerProtocol):
-    @staticmethod
-    def _check_export_importable() -> tuple[str, str]:
-        """Check if AnimatorAgent is importable using dynamic discovery.
-        Returns:
-            Tuple of (check_name, status).
-        """
-        try:
-            module_path = "src.core._02_capabilities._02_animator.animator_agent"
-            module = importlib.import_module(module_path)
-            agent = getattr(module, ANIMATOR_REQUIRED_EXPORT, None)
-            if agent and callable(agent):
-                return (ANIMATOR_REQUIRED_EXPORT, STATUS_OK)
-            return (ANIMATOR_REQUIRED_EXPORT, STATUS_ERROR)
-        except (ImportError, ModuleNotFoundError):
-            return (ANIMATOR_REQUIRED_EXPORT, STATUS_MISSING)
-
-    @staticmethod
-    def _check_manifest_compliance() -> tuple[str, str]:
-        """Check if animator __init__.py has Manifest section using dynamic discovery.
-        Returns:
-            Tuple of (check_name, status).
-        """
-        try:
-            module_path = "src.core._02_capabilities._02_animator"
-            target_module = importlib.import_module(module_path)
-            docstring = target_module.__doc__ or ""
-            if "Manifest:" in docstring:
-                return ("manifest_compliance", STATUS_OK)
-            return ("manifest_compliance", STATUS_MISSING)
-        except (ImportError, ModuleNotFoundError):
-            return ("manifest_compliance", STATUS_ERROR)
-
-    @staticmethod
-    def _check_protocol_integrity() -> tuple[str, str]:
-        """Check that animator protocol is properly defined.
-        Returns:
-            Tuple of (check_name, status).
-        """
-        try:
-            module_path = "src.core._02_capabilities._02_animator.animator_protocol"
-            module = importlib.import_module(module_path)
-            protocol = getattr(module, "AnimatorProtocol", None)
-            if protocol is not None:
-                return ("animator_protocol", STATUS_OK)
-            return ("animator_protocol", STATUS_MISSING)
-        except (ImportError, ModuleNotFoundError):
-            return ("animator_protocol", STATUS_ERROR)
-
+    # [Public] Validate the animator module
     @staticmethod
     def validate_module() -> ModuleValidationReport:
         """Validate the animator module.
@@ -117,7 +70,7 @@ class ModuleValidator(ValidationCheckerProtocol):
         if export_status != STATUS_OK:
             errors.append(
                 f"Cannot import '{ANIMATOR_REQUIRED_EXPORT}' from animator capability"
-            )
+             )
         # Check 2: Manifest compliance
         manifest_name, manifest_status = ModuleValidator._check_manifest_compliance()
         checks[manifest_name] = manifest_status
@@ -140,6 +93,57 @@ class ModuleValidator(ValidationCheckerProtocol):
             checks=checks,
         )
 
+    # [Helper] Check if AnimatorAgent is importable using dynamic discovery
+    @staticmethod
+    def _check_export_importable() -> tuple[str, str]:
+        """Check if AnimatorAgent is importable using dynamic discovery.
+        Returns:
+            Tuple of (check_name, status).
+        """
+        try:
+            module_path = "src.core._02_capabilities._02_animator.animator_agent"
+            module = importlib.import_module(module_path)
+            agent = getattr(module, ANIMATOR_REQUIRED_EXPORT, None)
+            if agent and callable(agent):
+                return (ANIMATOR_REQUIRED_EXPORT, STATUS_OK)
+            return (ANIMATOR_REQUIRED_EXPORT, STATUS_ERROR)
+        except (ImportError, ModuleNotFoundError):
+            return (ANIMATOR_REQUIRED_EXPORT, STATUS_MISSING)
+
+    # [Helper] Check if animator __init__.py has Manifest section using dynamic discovery
+    @staticmethod
+    def _check_manifest_compliance() -> tuple[str, str]:
+        """Check if animator __init__.py has Manifest section using dynamic discovery.
+        Returns:
+            Tuple of (check_name, status).
+        """
+        try:
+            module_path = "src.core._02_capabilities._02_animator"
+            target_module = importlib.import_module(module_path)
+            docstring = target_module.__doc__ or ""
+            if "Manifest:" in docstring:
+                return ("manifest_compliance", STATUS_OK)
+            return ("manifest_compliance", STATUS_MISSING)
+        except (ImportError, ModuleNotFoundError):
+            return ("manifest_compliance", STATUS_ERROR)
+
+    # [Helper] Check that animator protocol is properly defined
+    @staticmethod
+    def _check_protocol_integrity() -> tuple[str, str]:
+        """Check that animator protocol is properly defined.
+        Returns:
+            Tuple of (check_name, status).
+        """
+        try:
+            module_path = "src.core._02_capabilities._02_animator.animator_protocol"
+            module = importlib.import_module(module_path)
+            protocol = getattr(module, "AnimatorProtocol", None)
+            if protocol is not None:
+                return ("animator_protocol", STATUS_OK)
+            return ("animator_protocol", STATUS_MISSING)
+        except (ImportError, ModuleNotFoundError):
+            return ("animator_protocol", STATUS_ERROR)
+
 # ============================================================
 # SECTION: capabilities_output_validator
 # ============================================================
@@ -149,6 +153,7 @@ if TYPE_CHECKING:
 AnimatorOutputValidationError = ValueError
 
 class OutputValidator:
+    # [Public] Validate generated animation frames
     @staticmethod
     def validate_animator_outputs(
         frames: list[RenderFrame] | None,
@@ -187,6 +192,7 @@ class OutputValidator:
 # ============================================================
 
 class TypeGuards:
+    # [Helper] Check if a single frame has valid structure
     @staticmethod
     def _is_valid_frame(frame: RenderFrame) -> bool:
         """
@@ -205,6 +211,7 @@ class TypeGuards:
                 return False
         return True
 
+    # [Utility] Check if obj is an Action instance
     @staticmethod
     def is_action(obj: object) -> bool:
         """Check if obj is an Action instance."""
@@ -356,6 +363,7 @@ _MIN_SCALE = 0.01
 _MAX_SCALE = 100.0
 
 class ScaleGuard:
+    # [Utility] Clamp Scale2D ke range aman [0.01, 100.0] per axis
     @staticmethod
     def guard_scale(scale: Scale2D) -> Scale2D:
         """
@@ -386,6 +394,7 @@ class ScaleGuard:
 # ============================================================
 
 class ToolTypeRegistrar:
+    # [Utility] Normalisasi string input ke ToolType enum
     @staticmethod
     def resolve_tool_type(raw: str) -> ToolType:
         """
@@ -421,6 +430,7 @@ class ToolTypeRegistrar:
 # ============================================================
 
 class AnimatorConstants:
+    # [Utility] Clamp jumlah frame ke batas taxonomy
     @staticmethod
     def validate_frame_count(frames: int) -> int:
         """Clamp jumlah frame ke batas taxonomy."""

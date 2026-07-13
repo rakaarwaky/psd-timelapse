@@ -25,8 +25,7 @@ from .capabilities_timeline_processor import calculate_layer_timings, calculate_
 
 from .capabilities_validation_checker import ease_midpoint, ensure_uniform, get_default_brush_tool, guard_scale, is_painting_tool, is_retouching_tool, is_safe_scale, module_name, resolve_tool_type, validate_animator_outputs, validate_animator_type, validate_brush_size, validate_frame_count, validate_module
 
-from .infrastructure_animator_base_reader import AnimatorBaseReader
-from .infrastructure_cubic_bezier import cubic_bezier
+from .capabilities_animator_base_reader import AnimatorBaseReader
 from .infrastructure_animator_manifest_reader import AdapterAnimatorManifestReader
 from .infrastructure_animator_manifest_writer import AdapterAnimatorManifestWriter
 
@@ -65,7 +64,6 @@ __all__ = [
     "create_motion_blur_config",
     "create_pressure_from_raw",
     "create_temporal_enforcer_state",
-    "cubic_bezier",
     "determine_action_category",
     "direct_camera_for_layers",
     "ease_in_out",

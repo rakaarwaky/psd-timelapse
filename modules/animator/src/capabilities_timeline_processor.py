@@ -64,6 +64,7 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
 # ============================================================
 
 class TimelineCalculator(TimelineProcessorProtocol):
+    # [Public] Transform an AnimationPlan (intents) into a TimelineAggregate (scheduled actions)
     @staticmethod
     def calculate_timeline(
         plan: AnimationPlan, world_id: WorldId, validate_causality: bool = True
@@ -101,6 +102,7 @@ class TimelineCalculator(TimelineProcessorProtocol):
 # ============================================================
 
 class TimelineActionPreparer:
+    # [Public] Analyze layers and prepare animation action descriptors
     @staticmethod
     def prepare_timeline_actions(
         layers: List[LayerEntity],
@@ -156,6 +158,7 @@ class TimelineActionPreparer:
             actions.append(action_desc)
         return actions
 
+    # [Helper] Classify what kind of animation action a layer needs
     @staticmethod
     def _classify_action_category(
         layer: LayerEntity,
@@ -284,6 +287,7 @@ class TimelineActionPreparer:
 # ============================================================
 
 class TimingCalculator:
+    # [Public] Compute a 0.0-1.0 complexity score for a layer
     @staticmethod
     def compute_complexity_score(
         layer: LayerEntity,
@@ -416,6 +420,7 @@ class TimingCalculator:
 # ============================================================
 
 class TemporalEnforcer:
+    # [Public] Create temporal enforcer state
     @staticmethod
     def create_temporal_enforcer_state() -> TemporalEnforcerState:
         """Create a new state for temporal causality enforcement"""
@@ -520,6 +525,7 @@ class TemporalEnforcer:
 # ============================================================
 
 class TemporalInfoOperations:
+    # [Utility] Describe module
     @staticmethod
     def describe_module() -> str:
         """Return a description of temporal engine capabilities for compatibility flows."""
@@ -540,6 +546,7 @@ class TemporalInfoOperations:
 # ============================================================
 
 class LayerStateInitializer:
+    # [Public] Initialize layer state
     @staticmethod
     def initialize_layer_state(layer: object) -> LayerAnimState:
         """
@@ -568,6 +575,7 @@ class LayerStateInitializer:
 # ============================================================
 
 class LayerStateIterator:
+    # [Public] Iterate layer states
     @staticmethod
     def iterate_layer_states(
         layer: LayerEntity,
@@ -631,6 +639,7 @@ class LayerStateIterator:
 # ============================================================
 
 class AnimatorEntityDriver:
+    # [Public] Convert animator to summary dict
     @staticmethod
     def animator_to_summary(animator: AnimatorEntity) -> dict:
         """Konversi AnimatorEntity ke summary dict."""
@@ -666,6 +675,7 @@ class AnimatorEntityDriver:
 # ============================================================
 
 class AnimatorFactory:
+    # [Public] Create animator
     @staticmethod
     def create_animator(
         width: int = 1080,
