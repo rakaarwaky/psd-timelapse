@@ -11,26 +11,24 @@ triggers:
 dependencies: []
 related: []
 ---
-
 # check_alias_pattern
 
-Find and validate module-level static method aliasing ("alias pattern") across the workspace and suggest cleaner Pythonic refactoring.
+Validate module-level static method aliasing ("alias pattern") across the workspace to ensure it correctly bridges the pythonic import requirements with the `AES303` linter rule.
 
 ## Purpose
 
-Detect cases where functions are defined inside a class as `@staticmethod` and then aliased at the module level (e.g., `foo = ClassName.foo`). Provide recommendations to convert these into clean, class-less, module-level functions.
+Detect cases where functions are defined inside a class as `@staticmethod` to  `AES303` (Mandatory Definition: at least one class/struct/enum per file), and ensure they are all **correctly and completely aliased** at the module level (e.g., `foo = ClassName.foo`). This allows other modules to import them directly, maintaining clean Pythonic aesthetics without violating strict architecture rules.
 
 ## When to Use
 
-- When reviewing a module's capability file for structural cleanliness.
-- Before refactoring module capabilities to match clean Pythonic standards.
+- When reviewing a module's capability file for structural completeness and export safety.
+- Before committing changes to verify that all static methods have matching module-level alias assignments.
 - During general architecture sanity checks.
 
 ## How It Works
 
-Runs a Python AST scanner (`check_alias_pattern.py`) over a target file or directory. The scanner identifies:
-1. Classes containing only `@staticmethod` methods.
-2. Module-scope assignments where the value is an attribute access on a class (e.g. `Alias = Class.method`).
-3. Matching aliases that link directly to these static methods.
+Runs a Python AST scanner (`check_alias_pattern.py`) over a target file or directory. The scanner:
 
-It then prints a clean report listing all occurrences and shows code diffs for refactoring them to pure module functions.
+1. Gathers all `@staticmethod` definitions inside classes.
+2. Checks that a module-level alias is assigned for every static method.
+3. Highlights any static methods that are missing their corresponding aliases, providing clean code recommendations.
