@@ -35,7 +35,6 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     PolicyCinematicMotionBlur,
     PolicyDiscreteActionSequencing,
     RenderFrame,
-    STATUS_ERROR,
     STATUS_MISSING,
     STATUS_OK,
     Scale2D,

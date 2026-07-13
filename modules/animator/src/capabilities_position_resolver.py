@@ -8,6 +8,8 @@ Responsibilities:
 - Apply micro-jitter to path points.
 """
 
+import math
+
 from modules.shared.src.common.taxonomy_common_vo import (
     Vector2,
 )
@@ -19,202 +21,160 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
 from modules.shared.src.animator.taxonomy_animator_vo import (
     LayoutDirection,
 )
-from modules.shared.src.animator.contract_position_resolver_protocol import (
-    PositionResolverProtocol as _protocol_position_resolver,
-)
 from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
     ActionHint,
 )
-
-import math
-
 from modules.shared.src.animator.taxonomy_animator_utils_impl import _AnimRNG
+from modules.shared.src.animator.contract_position_resolver_protocol import PositionResolverProtocol
 
+# ============================================================
+# SECTION: capabilities_position_resolver
+# ============================================================
 
-# [Utility] Calculate start and end positions for the brush path
-def calculate_start_end_positions(
-    layer_bounds: Rect, brush_size: float
-) -> tuple[Vector2, Vector2]:
-    """Calculate start and end positions for the brush path.
+class PositionResolver(PositionResolverProtocol):
 
-    Direction is fully determined by Aspect Ratio:
-    - Width >= Height: Horizontal Swipe (Left -> Right)
-    - Height > Width: Vertical Swipe (Top -> Bottom)
+    # [Public] Calculate start and end positions for the brush path
+    @staticmethod
+    def calculate_start_end_positions(
+        layer_bounds: Rect, brush_size: float
+    ) -> tuple[Vector2, Vector2]:
+        radius = brush_size / 2.0
+        overshoot = radius * 1.2
+        start_offset = radius * 1.2
+        is_vertical = layer_bounds.height > layer_bounds.width
+        center_x = layer_bounds.center().x
+        center_y = layer_bounds.center().y
+        if is_vertical:
+            start_y = layer_bounds.y - start_offset
+            start = Vector2(center_x, start_y)
+            end_y = layer_bounds.bottom + overshoot
+            end = Vector2(center_x, end_y)
+        else:
+            start_x = layer_bounds.x - start_offset
+            start = Vector2(start_x, center_y)
+            end_x = layer_bounds.right + overshoot
+            end = Vector2(end_x, center_y)
+        return start, end
 
-    Returns:
-        (start_position, end_position)
-    """
-    radius = brush_size / 2.0
-
-    # Overshoot ensures the brush completely clears the object at the end
-    overshoot = radius * 1.2
-
-    # Start Offset ensures the brush starts completely outside the object
-    # 1.2 * radius gives a safe margin
-    start_offset = radius * 1.2
-
-    # Determine Direction based on Aspect Ratio
-    is_vertical = layer_bounds.height > layer_bounds.width
-
-    # Common Center coordinates
-    center_x = layer_bounds.center().x
-    center_y = layer_bounds.center().y
-
-    if is_vertical:
-        # Vertical Swipe (Top -> Bottom)
-        # Start: Top (Outside)
-        start_y = layer_bounds.y - start_offset
-        start = Vector2(center_x, start_y)
-
-        # End: Bottom (Outside)
-        end_y = layer_bounds.bottom + overshoot
-        end = Vector2(center_x, end_y)
-    else:
-        # Horizontal Swipe (Left -> Right)
-        # Start: Left (Outside)
-        start_x = layer_bounds.x - start_offset
-        start = Vector2(start_x, center_y)
-
-        # End: Right (Outside)
-        end_x = layer_bounds.right + overshoot
-        end = Vector2(end_x, center_y)
-
-    return start, end
-
-
-# [Utility] Normalisasi string input menjadi LayoutDirection enum
-def resolve_direction(raw: str) -> LayoutDirection:
-    """Normalisasi string input menjadi LayoutDirection enum.
-
-    Fallback ke HORIZONTAL jika tidak dikenali.
-    """
-    normalized = raw.strip().lower().replace("-", "_").replace(" ", "_")
-    try:
-        return LayoutDirection(normalized)
-    except ValueError:
+    # [Public] Normalisasi string input menjadi LayoutDirection enum
+    @staticmethod
+    def resolve_direction(raw: str) -> LayoutDirection:
+        normalized = raw.strip().lower().replace("-", "_").replace(" ", "_")
         try:
-            return LayoutDirection[normalized.upper()]
-        except KeyError:
-            return LayoutDirection.HORIZONTAL
+            return LayoutDirection(normalized)
+        except ValueError:
+            try:
+                return LayoutDirection[normalized.upper()]
+            except KeyError:
+                return LayoutDirection.HORIZONTAL
+
+    # [Public] Cek apakah direction berada di primary axis
+    @staticmethod
+    def is_primary_axis(direction: LayoutDirection) -> bool:
+        return direction.is_horizontal or direction.is_vertical
+
+    # [Utility] Konversi LayoutDirection ke unit vector
+    @staticmethod
+    def get_motion_vector(direction: LayoutDirection) -> tuple[float, float]:
+        vectors = {
+            LayoutDirection.HORIZONTAL: (1.0, 0.0),
+            LayoutDirection.VERTICAL: (0.0, 1.0),
+            LayoutDirection.DIAGONAL_DOWN: (0.707, 0.707),
+            LayoutDirection.DIAGONAL_UP: (0.707, -0.707),
+        }
+        return vectors.get(direction, (1.0, 0.0))
+
+    # [Utility] Konversi AnchorPoint ke koordinat pixel absolut
+    @staticmethod
+    def resolve_anchor_to_pixels(
+        anchor: AnchorPoint,
+        layer_width: float,
+        layer_height: float,
+    ) -> tuple[float, float]:
+        nx, ny = anchor.coordinates
+        return (nx * layer_width, ny * layer_height)
+
+    # [Utility] Flip anchor secara horizontal
+    @staticmethod
+    def flip_anchor_horizontal(anchor: AnchorPoint) -> AnchorPoint:
+        return anchor.flip_horizontal()
+
+    # [Utility] Flip anchor secara vertikal
+    @staticmethod
+    def flip_anchor_vertical(anchor: AnchorPoint) -> AnchorPoint:
+        return anchor.flip_vertical()
+
+    # [Utility] Ekstrak ActionHint dari nama layer
+    @staticmethod
+    def extract_action_hint(layer_name: str) -> tuple[ActionHint, str]:
+        return ActionHint.from_name(layer_name)
+
+    # [Utility] Cek apakah hint memaksa animasi DRAG
+    @staticmethod
+    def should_force_drag(hint: ActionHint) -> bool:
+        return hint == ActionHint.DRAG
+
+    # [Utility] Cek apakah hint memaksa animasi BRUSH
+    @staticmethod
+    def should_force_brush(hint: ActionHint) -> bool:
+        return hint == ActionHint.BRUSH
+
+    # [Utility] Cek apakah ada hint spesifik
+    @staticmethod
+    def has_hint(hint: ActionHint) -> bool:
+        return hint.is_specified()
+
+    # [Utility] Apply human-like micro-jitter to a path point
+    @staticmethod
+    def apply_micro_jitter(
+        point: PathPoint,
+        time: float,
+        amplitude: float = 0.5,
+        frequency: float = 2.0,
+    ) -> PathPoint:
+        if point.is_precision_point:
+            return point
+        jx = (
+            math.sin(time * frequency * 2 * math.pi)
+            * math.cos(time * frequency * 1.5 * math.pi)
+            * amplitude
+            * 0.5
+        )
+        jy = (
+            math.cos(time * frequency * 2 * math.pi)
+            * math.sin(time * frequency * 1.5 * math.pi)
+            * amplitude
+            * 0.5
+        )
+        rng = _AnimRNG(int(time * 1000))
+        jx += rng.uniform(-amplitude * 0.1, amplitude * 0.1)
+        jy += rng.uniform(-amplitude * 0.1, amplitude * 0.1)
+        return PathPoint(
+            x=point.x + jx,
+            y=point.y + jy,
+            time=point.time,
+            is_precision_point=point.is_precision_point,
+        )
+
+    # [Utility] Return jitter capability summary
+    @staticmethod
+    def describe_jitter() -> str:
+        return (
+            "Micro-jitter Engine: Simulates human hand variance via periodic and "
+            "stochastic noise."
+        )
 
 
-# [Utility] Cek apakah direction berada di primary axis (horizontal/vertical)
-def is_primary_axis(direction: LayoutDirection) -> bool:
-    """Cek apakah direction berada di primary axis (horizontal/vertical).
-
-    Diagonal dianggap bukan primary.
-    """
-    return direction.is_horizontal or direction.is_vertical
-
-
-# [Utility] Konversi LayoutDirection ke unit vector (dx, dy) untuk motion path
-def get_motion_vector(direction: LayoutDirection) -> tuple[float, float]:
-    """Konversi LayoutDirection ke unit vector (dx, dy) untuk motion path."""
-    vectors = {
-        LayoutDirection.HORIZONTAL: (1.0, 0.0),
-        LayoutDirection.VERTICAL: (0.0, 1.0),
-        LayoutDirection.DIAGONAL_DOWN: (0.707, 0.707),
-        LayoutDirection.DIAGONAL_UP: (0.707, -0.707),
-    }
-    return vectors.get(direction, (1.0, 0.0))
-
-
-# [Utility] Konversi AnchorPoint enum ke koordinat pixel absolut berdasarkan dimensi layer
-def resolve_anchor_to_pixels(
-    anchor: AnchorPoint,
-    layer_width: float,
-    layer_height: float,
-) -> tuple[float, float]:
-    """Konversi AnchorPoint enum ke koordinat pixel absolut berdasarkan dimensi layer.
-
-    Returns:
-        Tuple (pixel_x, pixel_y).
-    """
-    nx, ny = anchor.coordinates
-    return (nx * layer_width, ny * layer_height)
-
-
-# [Utility] Flip anchor secara horizontal untuk mirror animation
-def flip_anchor_horizontal(anchor: AnchorPoint) -> AnchorPoint:
-    """Flip anchor secara horizontal untuk mirror animation."""
-    return anchor.flip_horizontal()
-
-
-# [Utility] Flip anchor secara vertikal untuk flip animation
-def flip_anchor_vertical(anchor: AnchorPoint) -> AnchorPoint:
-    """Flip anchor secara vertikal untuk flip animation."""
-    return anchor.flip_vertical()
-
-
-# [Utility] Ekstrak ActionHint dari nama layer
-def extract_action_hint(layer_name: str) -> tuple[ActionHint, str]:
-    """Ekstrak ActionHint dari nama layer.
-
-    Returns: (hint, clean_name tanpa prefix hint).
-    """
-    return ActionHint.from_name(layer_name)
-
-
-# [Utility] Cek apakah hint memaksa animasi DRAG
-def should_force_drag(hint: ActionHint) -> bool:
-    """Cek apakah hint memaksa animasi DRAG."""
-    return hint == ActionHint.DRAG
-
-
-# [Utility] Cek apakah hint memaksa animasi BRUSH
-def should_force_brush(hint: ActionHint) -> bool:
-    """Cek apakah hint memaksa animasi BRUSH."""
-    return hint == ActionHint.BRUSH
-
-
-# [Utility] Cek apakah ada hint spesifik (bukan NONE)
-def has_hint(hint: ActionHint) -> bool:
-    """Cek apakah ada hint spesifik (bukan NONE)."""
-    return hint.is_specified()
-
-
-# [Utility] Apply human-like micro-jitter to a path point unless it is precision locked
-def apply_micro_jitter(
-    point: PathPoint,
-    time: float,
-    amplitude: float = 0.5,
-    frequency: float = 2.0,
-) -> PathPoint:
-    """Apply human-like micro-jitter to a path point unless it is precision locked."""
-    if point.is_precision_point:
-        return point
-
-    jx = (
-        math.sin(time * frequency * 2 * math.pi)
-        * math.cos(time * frequency * 1.5 * math.pi)
-        * amplitude
-        * 0.5
-    )
-    jy = (
-        math.cos(time * frequency * 2 * math.pi)
-        * math.sin(time * frequency * 1.5 * math.pi)
-        * amplitude
-        * 0.5
-    )
-
-    rng = _AnimRNG(int(time * 1000))
-    jx += rng.uniform(-amplitude * 0.1, amplitude * 0.1)
-    jy += rng.uniform(-amplitude * 0.1, amplitude * 0.1)
-
-    return PathPoint(
-        x=point.x + jx,
-        y=point.y + jy,
-        time=point.time,
-        is_precision_point=point.is_precision_point,
-    )
-
-
-# [Utility] Return jitter capability summary
-def describe_jitter() -> str:
-    """Return jitter capability summary."""
-    return (
-        "Micro-jitter Engine: Simulates human hand variance via periodic and "
-        "stochastic noise."
-    )
-
-
+calculate_start_end_positions = PositionResolver.calculate_start_end_positions
+resolve_direction = PositionResolver.resolve_direction
+is_primary_axis = PositionResolver.is_primary_axis
+get_motion_vector = PositionResolver.get_motion_vector
+resolve_anchor_to_pixels = PositionResolver.resolve_anchor_to_pixels
+flip_anchor_horizontal = PositionResolver.flip_anchor_horizontal
+flip_anchor_vertical = PositionResolver.flip_anchor_vertical
+extract_action_hint = PositionResolver.extract_action_hint
+should_force_drag = PositionResolver.should_force_drag
+should_force_brush = PositionResolver.should_force_brush
+has_hint = PositionResolver.has_hint
+apply_micro_jitter = PositionResolver.apply_micro_jitter
+describe_jitter = PositionResolver.describe_jitter

@@ -1,7 +1,5 @@
 """Animator DI container — wires all animator module dependencies."""
 
-from typing import Any, Optional
-
 from modules.animator.src.agent_animator_orchestrator import AnimatorAgent
 from modules.animator.src.infrastructure_animator_manifest_reader import (
     AdapterAnimatorManifestReader,
@@ -31,21 +29,18 @@ class AnimatorContainer:
 
     def __init__(
         self,
-        manifest_reader: Optional[AdapterAnimatorManifestReader] = None,
-        manifest_writer: Optional[AdapterAnimatorManifestWriter] = None,
+        manifest_reader: AdapterAnimatorManifestReader | None = None,
+        manifest_writer: AdapterAnimatorManifestWriter | None = None,
     ):
-        # Infrastructure
         self._manifest_reader = manifest_reader or AdapterAnimatorManifestReader()
         self._manifest_writer = manifest_writer or AdapterAnimatorManifestWriter()
 
-        # Capabilities
         self._create_animator = create_animator
         self._create_animation_path = create_animation_path
         self._create_brush_tool_for_layer = create_brush_tool_for_layer
         self._generate_reveal_mask = generate_reveal_mask
         self._calculate_timeline = calculate_timeline
 
-        # Prepare capability dependencies dictionary for the orchestrator
         self._capability_deps = {
             "create_animator": self._create_animator,
             "create_animation_path": self._create_animation_path,
@@ -54,7 +49,6 @@ class AnimatorContainer:
             "calculate_timeline": self._calculate_timeline,
         }
 
-        # Agent Orchestrator
         self._orchestrator = AnimatorAgent()
         self._orchestrator.wire(
             infra=self,
@@ -62,7 +56,7 @@ class AnimatorContainer:
         )
 
     @property
-    def orchestrator(self) -> Any:
+    def orchestrator(self):
         return self._orchestrator
 
     @property

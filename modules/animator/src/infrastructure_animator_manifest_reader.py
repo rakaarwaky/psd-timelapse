@@ -43,7 +43,7 @@ class AdapterAnimatorManifestReader(_port_animator_manifest_reader):
         try:
             search_paths.append(os.path.join(str(XDGPaths.data_dir()), "manifest"))
         except Exception:
-            pass
+            search_paths = search_paths
 
         candidates = []
         for path in search_paths:
