@@ -1,32 +1,42 @@
-# PURPOSE: Protocol mirroring AnimationPathBuilder (all methods, public + helpers).
+# PURPOSE: Protocol for animation path builder capabilities.
 
 from abc import ABC, abstractmethod
-
-from modules.shared.src.animator.taxonomy_animator_domain_vo import (
-    AnimationCurve, MotionPath, PolicyCinematicMotionBlur, TemporalState
-)
-from modules.shared.src.animator.taxonomy_animator_vo import EasingFunction, Speed
-from modules.shared.src.common.taxonomy_common_vo import (
-    Angle, AnimationPath, Keyframe, Vector2
-)
-from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import PathDirection
 from typing import List
+
+from ..common.taxonomy_common_vo import AnimationPath, Angle, Vector2
+from ..animator.taxonomy_animator_domain_vo import (
+    AnimationCurve,
+    MotionPath,
+)
+from ..animator.taxonomy_animator_vo import EasingFunction, Speed
+from ..scripting.taxonomy_scripting_narrative_vo import PathDirection
 
 
 class AnimationPathBuilderProtocol(ABC):
-    """Contract protocol for AnimationPathBuilder; every capability method has a matching abstract method."""
+    """Protocol for animation path building capabilities."""
 
     @staticmethod
     @abstractmethod
-    def build_animation_curves(motion_paths: List[MotionPath], easing: EasingFunction, target_fps: int, enable_jitter: bool) -> List[AnimationCurve]: ...
+    def build_animation_curves(
+        motion_paths: List[MotionPath],
+        easing: EasingFunction = EasingFunction.EASE_IN_OUT,
+        target_fps: int = 24,
+        enable_jitter: bool = False,
+    ) -> List[AnimationCurve]: ...
 
     @staticmethod
     @abstractmethod
-    def calculate_motion_blur_intensity(speed: Speed, frame_rate: int, policy: PolicyCinematicMotionBlur) -> float: ...
+    def calculate_motion_blur_intensity(
+        speed: Speed,
+        frame_rate: int,
+        policy: object = None,
+    ) -> float: ...
 
     @staticmethod
     @abstractmethod
-    def generate_bezier_curve(p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, segments: int) -> list[Vector2]: ...
+    def generate_bezier_curve(
+        p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, segments: int = 100
+    ) -> list[Vector2]: ...
 
     @staticmethod
     @abstractmethod
@@ -34,15 +44,9 @@ class AnimationPathBuilderProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def generate_motion(start: Vector2, end: Vector2, duration: float, segments: int) -> AnimationPath: ...
-
-    @staticmethod
-    @abstractmethod
-    def _extract_keyframes(path: MotionPath) -> List[Keyframe]: ...
-
-    @staticmethod
-    @abstractmethod
-    def _compute_temporal_state(keyframes: List[Keyframe], fps: int) -> TemporalState: ...
+    def generate_motion(
+        start: Vector2, end: Vector2, duration: float, segments: int = 600
+    ) -> AnimationPath: ...
 
     @staticmethod
     @abstractmethod
@@ -58,7 +62,13 @@ class AnimationPathBuilderProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def generate_quadratic_motion(start: Vector2, control: Vector2, end: Vector2, duration: float, segments: int) -> AnimationPath: ...
+    def generate_quadratic_motion(
+        start: Vector2,
+        control: Vector2,
+        end: Vector2,
+        duration: float,
+        segments: int = 600,
+    ) -> AnimationPath: ...
 
     @staticmethod
     @abstractmethod
@@ -82,4 +92,10 @@ class AnimationPathBuilderProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def create_animation_path(target: Vector2, viewport_width: int, viewport_height: int, path_type: str, **kwargs: object) -> AnimationPath: ...
+    def create_animation_path(
+        target: Vector2,
+        viewport_width: int,
+        viewport_height: int,
+        path_type: str = "bezier",
+        **kwargs: object,
+    ) -> AnimationPath: ...

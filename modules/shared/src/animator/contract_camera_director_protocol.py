@@ -1,31 +1,51 @@
-# PURPOSE: Protocol mirroring CameraDirector (all methods, public + helpers).
+# PURPOSE: Protocol for camera direction
 
 from abc import ABC, abstractmethod
 
-from modules.shared.src.animator.taxonomy_animator_camera_entity import CameraEntity, CameraSequence
-from modules.shared.src.animator.taxonomy_animator_domain_vo import LayerEntity, MotionBlurSystem
-from modules.shared.src.common.taxonomy_base_vo import CameraKeyframe, SemanticZoomIntent
 from typing import List
+
+from ..common.taxonomy_base_vo import CameraKeyframe, SemanticZoomIntent
+from ..animator.taxonomy_animator_camera_entity import CameraEntity, CameraSequence
+from ..animator.taxonomy_animator_domain_vo import (
+    LayerEntity,
+    MotionBlurSystem,
+)
 
 
 class CameraDirectorProtocol(ABC):
-    """Contract protocol for CameraDirector; every capability method has a matching abstract method."""
+    """Outbound port for camera direction and sequencing."""
 
     @staticmethod
     @abstractmethod
-    def direct_camera_for_layers(layers: List[LayerEntity], layer_durations: List[int], canvas_width: int, canvas_height: int, transition_frames: int) -> CameraSequence: ...
+    def direct_camera_for_layers(
+        layers: List[LayerEntity],
+        layer_durations: List[int],
+        canvas_width: int,
+        canvas_height: int,
+        transition_frames: int = 12,
+    ) -> CameraSequence: ...
 
     @staticmethod
     @abstractmethod
-    def build_camera_entity(kf: CameraKeyframe, canvas_width: int, canvas_height: int) -> CameraEntity: ...
+    def build_camera_entity(
+        kf: CameraKeyframe,
+        canvas_width: int,
+        canvas_height: int,
+    ) -> CameraEntity: ...
 
     @staticmethod
     @abstractmethod
-    def create_motion_blur_config(speed_px_per_frame: float, threshold: float) -> MotionBlurSystem: ...
+    def create_motion_blur_config(
+        speed_px_per_frame: float,
+        threshold: float = 5.0,
+    ) -> MotionBlurSystem: ...
 
     @staticmethod
     @abstractmethod
-    def compute_pan_speed(kf_from: CameraKeyframe, kf_to: CameraKeyframe) -> float: ...
+    def compute_pan_speed(
+        kf_from: CameraKeyframe,
+        kf_to: CameraKeyframe,
+    ) -> float: ...
 
     @staticmethod
     @abstractmethod

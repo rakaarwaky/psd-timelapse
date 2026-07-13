@@ -1,20 +1,33 @@
-# PURPOSE: Protocol mirroring BrushGenerator (all methods, public + helpers).
+# PURPOSE: Protocol for brush generator capabilities.
 
 from abc import ABC, abstractmethod
 
-from modules.shared.src.animator.taxonomy_animator_domain_vo import (
-    BrushPathType, BrushTool, LayerEntity, Pressure, Rect
+from ..animator.taxonomy_animator_domain_vo import (
+    BrushPathType,
+    BrushTool,
+    LayerEntity,
+    Pressure,
+    Rect,
 )
-from modules.shared.src.animator.taxonomy_animator_entity import RevealMaskEntity
-from modules.shared.src.common.taxonomy_common_vo import AnimationPath, Rect2D, Vector2
+from ..animator.taxonomy_animator_entity import RevealMaskEntity
+from ..common.taxonomy_common_vo import (
+    AnimationPath,
+    Rect2D,
+    Vector2,
+)
 
 
 class BrushGeneratorProtocol(ABC):
-    """Contract protocol for BrushGenerator; every capability method has a matching abstract method."""
+    """Protocol for brush generator capabilities."""
 
     @staticmethod
     @abstractmethod
-    def generate_brush_path(layer_bounds: Rect2D, complexity: int, duration: float, brush_size: float) -> AnimationPath: ...
+    def generate_brush_path(
+        layer_bounds: Rect2D,
+        complexity: int = 3,
+        duration: float = 1.5,
+        brush_size: float = 0.0,
+    ) -> AnimationPath: ...
 
     @staticmethod
     @abstractmethod
@@ -30,31 +43,55 @@ class BrushGeneratorProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def calculate_brush_size(layer_bounds: Rect2D, override_size: float) -> float: ...
+    def calculate_brush_size(layer_bounds: Rect2D, override_size: float = 0.0) -> float: ...
 
     @staticmethod
     @abstractmethod
-    def create_brush_tool_for_layer(layer_bounds: Rect, hardness: float) -> BrushTool: ...
+    def create_brush_tool_for_layer(layer_bounds: Rect, hardness: float = 0.3) -> BrushTool: ...
 
     @staticmethod
     @abstractmethod
-    def generate_reveal_mask(layer_size: tuple[int, int], path: AnimationPath, progress: float, brush_size: float, blur_radius: float, layer_origin: Vector2 | None, image_processor: object) -> object: ...
+    def generate_reveal_mask(
+        layer_size: tuple[int, int],
+        path: AnimationPath,
+        progress: float,
+        brush_size: float,
+        blur_radius: float = 15.0,
+        layer_origin: Vector2 | None = None,
+        image_processor: object = None,
+    ) -> object: ...
 
     @staticmethod
     @abstractmethod
-    def generate_reveal_mask_v2(layer_size: tuple[int, int], path: AnimationPath, progress: float, tool: BrushTool, layer_origin: Vector2 | None, image_processor: object) -> object: ...
+    def generate_reveal_mask_v2(
+        layer_size: tuple[int, int],
+        path: AnimationPath,
+        progress: float,
+        tool: BrushTool,
+        layer_origin: Vector2 | None = None,
+        image_processor: object = None,
+    ) -> object: ...
 
     @staticmethod
     @abstractmethod
-    def apply_mask_to_layer(layer_image: LayerEntity, mask: RevealMaskEntity, image_processor: object) -> object: ...
+    def apply_mask_to_layer(
+        layer_image: LayerEntity, mask: RevealMaskEntity, image_processor: object
+    ) -> object: ...
 
     @staticmethod
     @abstractmethod
-    def interpolate_brush_size(pressure: Pressure, min_size: float, max_size: float) -> float: ...
+    def interpolate_brush_size(
+        pressure: Pressure,
+        min_size: float = 1.0,
+        max_size: float = 50.0,
+    ) -> float: ...
 
     @staticmethod
     @abstractmethod
-    def apply_pressure_curve(pressure: Pressure, gamma: float) -> float: ...
+    def apply_pressure_curve(
+        pressure: Pressure,
+        gamma: float = 1.5,
+    ) -> float: ...
 
     @staticmethod
     @abstractmethod

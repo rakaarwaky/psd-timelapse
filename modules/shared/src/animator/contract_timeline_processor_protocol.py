@@ -1,16 +1,12 @@
 # PURPOSE: Protocol for timeline processor capabilities.
 
 from abc import ABC, abstractmethod
-from typing import Iterator, List
+from typing import List
 
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
-    ActionCategory,
     AnimationPlan,
     LayerEntity,
     LayerTiming,
-    RenderFrame,
-    TemporalEnforcerState,
-    TemporalEvent,
     TimelineAggregate,
     WorldId,
 )
