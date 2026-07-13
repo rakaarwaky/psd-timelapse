@@ -25,7 +25,20 @@ from modules.shared.src.common.taxonomy_common_vo import (
     RevealStyle,
     Vector2,
 )
-from modules.shared.src.animator.taxonomy_animator_utils_impl import AnimatorUtils
+
+
+class _AnimRNG:
+    def __init__(self, seed: object = None) -> None:
+        self._s = seed if isinstance(seed, int) and seed else 1
+
+    def random(self) -> float:
+        self._s = (self._s * 1103515245 + 12345) & 0x7FFFFFFF
+        return self._s / 0x7FFFFFFF
+
+    def choice(self, seq: list):
+        if not seq:
+            return None
+        return seq[int(self.random() * len(seq)) % len(seq)]
 
 
 class BrushAnimator(AnimateBrushProtocol):
@@ -67,7 +80,7 @@ class BrushAnimator(AnimateBrushProtocol):
             seed = hash(
                 (state.bounds.x, state.bounds.y, state.bounds.width, state.bounds.height)
             )
-            rng = AnimatorUtils.Random(seed)
+            rng = _AnimRNG(seed)
             random_type = rng.choice(trending_easings)
             easing_curve = EasingCurve(
                 name=random_type.value,
@@ -83,7 +96,14 @@ class BrushAnimator(AnimateBrushProtocol):
         if state.path is None:
             state.path = BrushAnimator.generate_brush_path(state.bounds, brush_size=state.brush_size)
         # 5. Calculate Position
-        state.brush_position = AnimatorUtils.interpolate_path(state.path, eased_progress)
+        if state.path and state.path.points:
+            pts = state.path.points
+            if len(pts) == 1:
+                state.brush_position = pts[0]
+            else:
+                idx = int(eased_progress * (len(pts) - 1))
+                idx = max(0, min(idx, len(pts) - 1))
+                state.brush_position = pts[idx]
 
     # [Helper] Inlined brush-path helper (was borrowed from BrushGenerator)
     @staticmethod
@@ -95,8 +115,23 @@ class BrushAnimator(AnimateBrushProtocol):
     ) -> AnimationPath:
         if brush_size <= 0:
             brush_size = BrushAnimator.calculate_brush_size(layer_bounds)
-        start, end = AnimatorUtils.calculate_start_end_positions(layer_bounds, brush_size)
-        return AnimatorUtils.generate_motion(start, end, duration)
+        radius = brush_size / 2.0
+        overshoot = radius * 1.2
+        start_offset = radius * 1.2
+        is_vertical = layer_bounds.height > layer_bounds.width
+        cx = layer_bounds.x + layer_bounds.width / 2
+        cy = layer_bounds.y + layer_bounds.height / 2
+        if is_vertical:
+            start = Vector2(cx, layer_bounds.y - start_offset)
+            end = Vector2(cx, layer_bounds.y + layer_bounds.height + overshoot)
+        else:
+            start = Vector2(layer_bounds.x - start_offset, cy)
+            end = Vector2(layer_bounds.x + layer_bounds.width + overshoot, cy)
+        segments = 600
+        points = [Vector2(start.x + (end.x - start.x) * (i / segments),
+                          start.y + (end.y - start.y) * (i / segments))
+                  for i in range(segments + 1)]
+        return AnimationPath(points=points, duration=duration, start_position=start, end_position=end)
 
     # [Helper] Inlined brush-size helper (was borrowed from BrushGenerator)
     @staticmethod

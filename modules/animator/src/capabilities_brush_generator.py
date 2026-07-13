@@ -21,7 +21,6 @@ from modules.shared.src.common.taxonomy_common_vo import (
     Rect2D,
     Vector2,
 )
-from modules.shared.src.animator.taxonomy_animator_utils_impl import AnimatorUtils
 
 
 class BrushGenerator(BrushGeneratorProtocol):
@@ -36,8 +35,23 @@ class BrushGenerator(BrushGeneratorProtocol):
     ) -> AnimationPath:
         if brush_size <= 0:
             brush_size = BrushGenerator.calculate_brush_size(layer_bounds)
-        start, end = AnimatorUtils.calculate_start_end_positions(layer_bounds, brush_size)
-        return AnimatorUtils.generate_motion(start, end, duration)
+        radius = brush_size / 2.0
+        overshoot = radius * 1.2
+        start_offset = radius * 1.2
+        is_vertical = layer_bounds.height > layer_bounds.width
+        cx = layer_bounds.x + layer_bounds.width / 2
+        cy = layer_bounds.y + layer_bounds.height / 2
+        if is_vertical:
+            start = Vector2(cx, layer_bounds.y - start_offset)
+            end = Vector2(cx, layer_bounds.y + layer_bounds.height + overshoot)
+        else:
+            start = Vector2(layer_bounds.x - start_offset, cy)
+            end = Vector2(layer_bounds.x + layer_bounds.width + overshoot, cy)
+        segments = 600
+        points = [Vector2(start.x + (end.x - start.x) * (i / segments),
+                          start.y + (end.y - start.y) * (i / segments))
+                  for i in range(segments + 1)]
+        return AnimationPath(points=points, duration=duration, start_position=start, end_position=end)
 
     # [Utility] Normalisasi string ke BrushPathType enum
     @staticmethod

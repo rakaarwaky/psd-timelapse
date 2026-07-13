@@ -12,120 +12,10 @@ from .taxonomy_animator_vo import ActionCategory, BrushPathType, EmotionalState,
 from .taxonomy_animator_temporal_vo import Action, TemporalEnforcerState, TemporalEvent
 
 
-
-
-# --- Concern / marker base classes (instantiable) ---------------------------
-
-
-class AnimationConcern:
-    def __init__(self) -> None:
-        ...
-
-
-class AnimatorStateConcern:
-    def __init__(self) -> None:
-        ...
-
-
-class CacheConcern:
-    def __init__(self) -> None:
-        ...
-
-
-class EasingConcern:
-    def __init__(self) -> None:
-        ...
-
-
-class NavigationConcern:
-    def __init__(self) -> None:
-        ...
-
-
-class PlaybackConcern:
-    def __init__(self) -> None:
-        ...
-
-
-class SerializeConcern:
-    def __init__(self) -> None:
-        ...
-
-
-class StateConcern:
-    def __init__(self) -> None:
-        ...
-
-
-class TransitionConcern:
-    def __init__(self) -> None:
-        ...
-
-
-class WorldAggregate:
-    def __init__(self) -> None:
-        ...
-
-
-# --- Abstract base classes --------------------------------------------------
-
-
-class BaseAlignment:
-    def __init__(self) -> None:
-        ...
-
-
-class BaseAnimationCurve:
-    def __init__(self) -> None:
-        ...
-
-
-class BaseAnimationPlan:
-    def __init__(self) -> None:
-        ...
-
-
-class BaseDuration:
-    def __init__(self, seconds: Duration = 0.0) -> None:
-        self.seconds = seconds
-
-
-class BaseFlowType:
-    def __init__(self) -> None:
-        ...
-
-
-class BaseFrameRate:
-    def __init__(self) -> None:
-        ...
-
-
-class BaseKeyframe:
-    def __init__(self) -> None:
-        ...
-
-
-class BaseMotionPath:
-    def __init__(self) -> None:
-        ...
+# --- Base classes (used by validation/cross-layer) ---
 
 
 class BaseRevealMask:
-    def __init__(self) -> None:
-        ...
-
-
-class BaseSpatialDimension:
-    def __init__(self) -> None:
-        ...
-
-
-class BaseTemporalState:
-    def __init__(self) -> None:
-        ...
-
-
-class BaseTimeline:
     def __init__(self) -> None:
         ...
 
@@ -135,61 +25,7 @@ class BaseTimelineAggregate:
         ...
 
 
-class BaseVector2:
-    def __init__(self, x: Vector2 = 0.0, y: Vector2 = 0.0) -> None:
-        self.x = x
-        self.y = y
-
-
-class BaseViewport:
-    def __init__(self) -> None:
-        ...
-
-
-class BaseVirtualActor:
-    def __init__(self) -> None:
-        ...
-
-
-class BaseZoomIntent:
-    def __init__(self) -> None:
-        ...
-
-
-class BrushCursorEntityBase:
-    def __init__(self, world_id: object = None) -> None:
-        self.world_id = world_id
-
-
-class DragCursorEntityBase:
-    def __init__(self, world_id: object = None) -> None:
-        self.world_id = world_id
-
-
-class AnimatorEntityBase:
-    def __init__(
-        self,
-        depth: float = 0.0,
-        height: float = 0.0,
-        unit: str = "px",
-        viewport: object = None,
-        width: float = 0.0,
-        world_id: object = None,
-    ) -> None:
-        self.depth = depth
-        self.height = height
-        self.unit = unit
-        self.viewport = viewport
-        self.width = width
-        self.world_id = world_id
-
-
-class CameraEntityBase:
-    def __init__(self, zoom: Angle = 1.0) -> None:
-        self.zoom = zoom
-
-
-# --- Dataclasses ------------------------------------------------------------
+# --- Dataclasses ---
 
 
 @dataclass
@@ -207,6 +43,9 @@ class AnimatorEntity:
     width: float = 0.0
     world_id: object = None
 
+    def get_layer_state(self, layer_id: str) -> object | None:
+        return None
+
 
 @dataclass
 class BrushCursorData:
@@ -216,8 +55,14 @@ class BrushCursorData:
 
 
 @dataclass
-class BrushCursorEntity(BrushCursorEntityBase):
+class BrushCursorEntity:
     world_id: object = None
+    is_active: bool = False
+    is_painting: bool = False
+    diameter: float = 0.0
+    effective_radius: float = 0.0
+    effective_opacity: float = 1.0
+    position_tuple: tuple = (0, 0)
 
 
 @dataclass
@@ -250,8 +95,9 @@ class CursorWaypoint:
 
 
 @dataclass
-class DragCursorEntity(DragCursorEntityBase):
+class DragCursorEntity:
     world_id: object = None
+    is_active: bool = False
 
 
 @dataclass
@@ -266,6 +112,13 @@ class LayerAnimState:
     opacity: float = 1.0
     position: object = None
     visible: bool = True
+    brush_size: float = 0.0
+    path: object = None
+    brush_position: object = None
+    reveal_progress: float = 0.0
+    velocity: object = None
+    active_action_type: object = None
+    reveal_direction: str = "horizontal"
 
 
 @dataclass
@@ -273,6 +126,12 @@ class LayerEntity:
     id: object = None
     name: str = ""
     z_index: int = 0
+    visible: bool = True
+    bounds: object = None
+    center: object = None
+    opacity: object = None
+    action_hint: object = None
+    blend_mode: object = None
 
 
 @dataclass
@@ -301,8 +160,19 @@ class MaskData:
 
 @dataclass
 class ModuleValidationReport:
-    failed: int = 0
-    passed: int = 0
+    module_name: str = ""
+    passed_checks: int = 0
+    failed_checks: int = 0
+    errors: list = field(default_factory=list)
+    checks: dict = field(default_factory=dict)
+
+    @classmethod
+    def passed(cls, module_name: str, checks: dict = None) -> "ModuleValidationReport":
+        return cls(module_name=module_name, passed_checks=1, checks=checks or {})
+
+    @classmethod
+    def failed(cls, module_name: str, errors: list = None, checks: dict = None) -> "ModuleValidationReport":
+        return cls(module_name=module_name, failed_checks=1, errors=errors or [], checks=checks or {})
 
 
 @dataclass
@@ -357,6 +227,17 @@ class Rect:
     width: float = 0.0
     height: float = 0.0
 
+    def center(self) -> Vector2:
+        return Vector2(self.x + self.width / 2, self.y + self.height / 2)
+
+    @property
+    def bottom(self) -> float:
+        return self.y + self.height
+
+    @property
+    def right(self) -> float:
+        return self.x + self.width
+
 
 @dataclass
 class RenderFrame:
@@ -380,7 +261,14 @@ class RenderState:
 class Scale2D:
     x: float = 1.0
     y: float = 1.0
-    uniform: bool = True
+
+    @property
+    def is_uniform(self) -> bool:
+        return abs(self.x - self.y) < 0.001
+
+    @classmethod
+    def uniform(cls, value: float) -> "Scale2D":
+        return cls(x=value, y=value)
 
 
 @dataclass
@@ -412,6 +300,9 @@ class TimeLimitPolicy:
 @dataclass
 class TimelineAggregate:
     world_id: object = None
+    duration: object = None
+    frame_rate: object = None
+    actions: list = field(default_factory=list)
 
 
 @dataclass
@@ -456,6 +347,9 @@ class AnimationCurve:
 class AnimationPlan:
     layers: list = field(default_factory=list)
     actions: list = field(default_factory=list)
+    duration: object = None
+    frame_rate: int = 24
+    motion_paths: dict = field(default_factory=dict)
 
 
 @dataclass
@@ -468,6 +362,8 @@ class MotionPath:
     points: list = field(default_factory=list)
     length: float = 0.0
     is_closed: bool = False
+    duration: object = None
+    keyframes: list = field(default_factory=list)
 
 
 @dataclass
@@ -476,33 +372,14 @@ class VisualRevealStyle:
 
 
 @dataclass
-class EasingCategory:
-    category: str = "standard"
-
-
-@dataclass
-class SequencingStrategy:
-    strategy: str = "sequential"
-
-
-@dataclass
 class PolicyCinematicMotionBlur:
     enabled: bool = False
+    max_intensity: float = 1.0
 
 
 @dataclass
 class PolicyDiscreteActionSequencing:
     enabled: bool = True
-
-
-@dataclass
-class Policy_CursorMovement:
-    smoothing: float = 0.5
-
-
-@dataclass
-class Frequency:
-    hz: float = 1.0
 
 
 @dataclass
@@ -518,7 +395,7 @@ class AnimatorConfig:
     max_duration_seconds: float = 60.0
 
 
-# --- Constants --------------------------------------------------------------
+# --- Constants ---
 
 ANIMATOR_MODULE_NAME = "animator"
 CONSTANT_0_5 = 0.5

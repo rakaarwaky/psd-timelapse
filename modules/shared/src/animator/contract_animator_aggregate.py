@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 
-from .taxonomy_animator_domain_vo import AnimatorEntityBase
+from .taxonomy_animator_domain_vo import AnimatorEntity
 
 
 class AnimatorAggregate(ABC):
@@ -13,5 +13,5 @@ class AnimatorAggregate(ABC):
     """
 
     @abstractmethod
-    def orchestrate(self, animator: AnimatorEntityBase, *args, **kwargs):
+    def orchestrate(self, animator: AnimatorEntity, *args, **kwargs):
         ...

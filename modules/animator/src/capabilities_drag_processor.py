@@ -17,8 +17,19 @@ from modules.shared.src.common.taxonomy_base_vo import (
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     LayerAnimState,
 )
-from modules.shared.src.animator.taxonomy_animator_utils_impl import AnimatorUtils
 from modules.shared.src.animator.contract_drag_path_protocol import DragPathGeneratorProtocol
+
+
+class _DragRNG:
+    def __init__(self) -> None:
+        self._s = 1
+
+    def random(self) -> float:
+        self._s = (self._s * 1103515245 + 12345) & 0x7FFFFFFF
+        return self._s / 0x7FFFFFFF
+
+    def uniform(self, a: float, b: float) -> float:
+        return a + (b - a) * self.random()
 
 class DragProcessor(DragPathGeneratorProtocol):
 
@@ -72,7 +83,7 @@ class DragProcessor(DragPathGeneratorProtocol):
         if direction == "auto":
             direction = "left"
         margin = 80
-        rng = AnimatorUtils.Random()
+        rng = _DragRNG()
         if direction == "left":
             start_y = target_position.y + rng.uniform(-200, 200)
             start = Vector2(-margin, start_y)
@@ -87,9 +98,15 @@ class DragProcessor(DragPathGeneratorProtocol):
         mid_x = (start.x + target_position.x) / 2
         mid_y = (start.y + target_position.y) / 2 - 100
         control = Vector2(mid_x, mid_y)
-        return AnimatorUtils.generate_quadratic_motion(
-            start, control, target_position, duration=duration, segments=100
-        )
+        segments = 100
+        points = []
+        for i in range(segments + 1):
+            t = i / segments
+            inv_t = 1.0 - t
+            x = inv_t * inv_t * start.x + 2 * inv_t * t * control.x + t * t * target_position.x
+            y = inv_t * inv_t * start.y + 2 * inv_t * t * control.y + t * t * target_position.y
+            points.append(Vector2(x, y))
+        return AnimationPath(points=points, duration=duration, start_position=start, end_position=target_position)
 
     # [Utility] Normalisasi string ke DragState enum
     @staticmethod
