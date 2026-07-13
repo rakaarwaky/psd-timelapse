@@ -8,7 +8,6 @@ Responsibilities:
 - Apply micro-jitter to path points.
 """
 
-import math
 
 from modules.shared.src.common.taxonomy_common_vo import (
     Vector2,
@@ -16,7 +15,6 @@ from modules.shared.src.common.taxonomy_common_vo import (
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     Rect,
     AnchorPoint,
-    PathPoint,
 )
 from modules.shared.src.animator.taxonomy_animator_vo import (
     LayoutDirection,
@@ -24,7 +22,6 @@ from modules.shared.src.animator.taxonomy_animator_vo import (
 from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
     ActionHint,
 )
-from modules.shared.src.animator.taxonomy_animator_utils_impl import _AnimRNG
 from modules.shared.src.animator.contract_position_resolver_protocol import PositionResolverProtocol
 
 # ============================================================
@@ -124,47 +121,6 @@ class PositionResolver(PositionResolverProtocol):
     def has_hint(hint: ActionHint) -> bool:
         return hint.is_specified()
 
-    # [Utility] Apply human-like micro-jitter to a path point
-    @staticmethod
-    def apply_micro_jitter(
-        point: PathPoint,
-        time: float,
-        amplitude: float = 0.5,
-        frequency: float = 2.0,
-    ) -> PathPoint:
-        if point.is_precision_point:
-            return point
-        jx = (
-            math.sin(time * frequency * 2 * math.pi)
-            * math.cos(time * frequency * 1.5 * math.pi)
-            * amplitude
-            * 0.5
-        )
-        jy = (
-            math.cos(time * frequency * 2 * math.pi)
-            * math.sin(time * frequency * 1.5 * math.pi)
-            * amplitude
-            * 0.5
-        )
-        rng = _AnimRNG(int(time * 1000))
-        jx += rng.uniform(-amplitude * 0.1, amplitude * 0.1)
-        jy += rng.uniform(-amplitude * 0.1, amplitude * 0.1)
-        return PathPoint(
-            x=point.x + jx,
-            y=point.y + jy,
-            time=point.time,
-            is_precision_point=point.is_precision_point,
-        )
-
-    # [Utility] Return jitter capability summary
-    @staticmethod
-    def describe_jitter() -> str:
-        return (
-            "Micro-jitter Engine: Simulates human hand variance via periodic and "
-            "stochastic noise."
-        )
-
-
 calculate_start_end_positions = PositionResolver.calculate_start_end_positions
 resolve_direction = PositionResolver.resolve_direction
 is_primary_axis = PositionResolver.is_primary_axis
@@ -176,5 +132,3 @@ extract_action_hint = PositionResolver.extract_action_hint
 should_force_drag = PositionResolver.should_force_drag
 should_force_brush = PositionResolver.should_force_brush
 has_hint = PositionResolver.has_hint
-apply_micro_jitter = PositionResolver.apply_micro_jitter
-describe_jitter = PositionResolver.describe_jitter

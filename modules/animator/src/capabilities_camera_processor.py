@@ -3,7 +3,6 @@ import math
 from typing import List
 
 from modules.shared.src.common.taxonomy_common_vo import Vector2
-from modules.shared.src.common.taxonomy_base_event import TimelineId
 from modules.shared.src.common.taxonomy_base_vo import (
     CameraKeyframe,
     SemanticZoomIntent,
@@ -17,10 +16,8 @@ from modules.shared.src.animator.taxonomy_animator_camera_entity import (
 )
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     CameraEntityBase,
-    EmotionalState,
     LayerEntity,
     MotionBlurSystem,
-    TimelineEntity,
     ViewportEntity,
     WorldId,
 )
@@ -160,39 +157,6 @@ class CameraDirector(CameraDirectorProtocol):
         frame_diff = max(kf_to.frame - kf_from.frame, 1)
         return distance / frame_diff
 
-    # [Helper] Determine the virtual actor's emotional state from layer complexity
-    @staticmethod
-    def plan_virtual_actor_emotion(
-        layer_complexity: float,
-    ) -> EmotionalState:
-        if layer_complexity > 0.7:
-            return (
-                EmotionalState.FOCUSED
-                if hasattr(EmotionalState, "FOCUSED")
-                else EmotionalState
-            )
-        elif layer_complexity > 0.4:
-            return (
-                EmotionalState.NEUTRAL
-                if hasattr(EmotionalState, "NEUTRAL")
-                else EmotionalState
-            )
-        else:
-            return (
-                EmotionalState.RELAXED
-                if hasattr(EmotionalState, "RELAXED")
-                else EmotionalState
-            )
-
-    # [Helper] Build a timeline entity for the camera sequence
-    @staticmethod
-    def build_timeline_for_sequence(
-        sequence: CameraSequence,
-    ) -> TimelineEntity:
-        tl_id = TimelineId(f"cam_tl_{sequence.total_frames}")
-        entity = TimelineEntity(id=tl_id)
-        return entity
-
     # [Helper] Get module description
     @staticmethod
     def get_camera_module_description() -> str:
@@ -200,37 +164,45 @@ class CameraDirector(CameraDirectorProtocol):
         temp_desc = ""
         return f"Camera Director: {mod_desc} | {temp_desc}"
 
-    # [Utility] Konversi CameraEntity ke summary dict
+    # [Public] Convert camera state to summary dict
     @staticmethod
-    def camera_to_summary(camera: CameraEntity) -> dict:
-        return dict(getattr(camera, "__dict__", {}))
+    def camera_to_summary(state: CameraEntity) -> dict:
+        return {
+            "zoom": state.zoom,
+            "center": (state.x, state.y),
+            "is_animating": state.is_animating,
+            "is_locked": state.is_locked,
+        }
 
-    # [Utility] Ambil zoom level kamera saat ini
+    # [Public] Get camera zoom from state
     @staticmethod
-    def get_camera_zoom(camera: CameraEntity) -> float:
-        return camera.zoom_level
+    def get_camera_zoom(state: CameraEntity) -> float:
+        return state.zoom
 
-    # [Utility] Cek apakah kamera terkunci
+    # [Public] Check if camera is locked
     @staticmethod
-    def is_camera_locked(camera: CameraEntity) -> bool:
-        return camera.is_locked
+    def is_camera_locked(state: CameraEntity) -> bool:
+        return state.is_locked
 
-    # [Utility] Cek apakah kamera sedang dalam transisi animasi
+    # [Public] Check if camera is animating
     @staticmethod
-    def is_camera_animating(camera: CameraEntity) -> bool:
-        return camera.is_animating
+    def is_camera_animating(state: CameraEntity) -> bool:
+        return state.is_animating
 
-    # [Utility] Normalisasi string input ke SemanticZoomIntent enum
+    # [Utility] Map raw string ke SemanticZoomIntent
     @staticmethod
     def resolve_zoom_intent(raw: str) -> SemanticZoomIntent:
-        normalized = raw.strip().upper().replace("-", "_").replace(" ", "_")
+        normalized = raw.strip().upper().replace(" ", "_")
         try:
-            return SemanticZoomIntent(normalized.lower())
-        except ValueError:
+            return SemanticZoomIntent[normalized]
+        except KeyError:
             try:
-                return SemanticZoomIntent[normalized]
-            except KeyError:
-                return next(iter(SemanticZoomIntent))
+                return SemanticZoomIntent(raw.strip().lower())
+            except ValueError:
+                try:
+                    return SemanticZoomIntent[normalized]
+                except KeyError:
+                    return next(iter(SemanticZoomIntent))
 
     # [Utility] Map SemanticZoomIntent ke zoom level numeric
     @staticmethod
@@ -250,8 +222,6 @@ direct_camera_for_layers = CameraDirector.direct_camera_for_layers
 build_camera_entity = CameraDirector.build_camera_entity
 create_motion_blur_config = CameraDirector.create_motion_blur_config
 compute_pan_speed = CameraDirector.compute_pan_speed
-plan_virtual_actor_emotion = CameraDirector.plan_virtual_actor_emotion
-build_timeline_for_sequence = CameraDirector.build_timeline_for_sequence
 get_camera_module_description = CameraDirector.get_camera_module_description
 camera_to_summary = CameraDirector.camera_to_summary
 get_camera_zoom = CameraDirector.get_camera_zoom

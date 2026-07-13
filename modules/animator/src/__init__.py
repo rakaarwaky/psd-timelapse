@@ -15,7 +15,7 @@ from .capabilities_animation_path_builder import build_animation_curves, calcula
 
 from .capabilities_brush_generator import apply_mask_to_layer, apply_pressure_curve, brush_entity_to_summary, calculate_brush_size, create_brush_tool_for_layer, create_pressure_from_raw, generate_brush_path, generate_reveal_mask, generate_reveal_mask_v2, get_brush_diameter, get_effective_opacity, get_effective_radius, interpolate_brush_size, is_brush_painting, is_brush_type, is_curve_path, is_drag_type, needs_control_points, select_path_type, update_brush_action
 
-from .capabilities_camera_processor import build_camera_entity, build_timeline_for_sequence, camera_to_summary, compute_pan_speed, create_motion_blur_config, direct_camera_for_layers, get_camera_module_description, get_camera_zoom, get_zoom_level, is_camera_animating, is_camera_locked, plan_virtual_actor_emotion, resolve_zoom_intent
+from .capabilities_camera_processor import build_camera_entity, camera_to_summary, compute_pan_speed, create_motion_blur_config, direct_camera_for_layers, get_camera_module_description, get_camera_zoom, get_zoom_level, is_camera_animating, is_camera_locked, resolve_zoom_intent
 
 from .capabilities_drag_processor import generate_drag_path, is_dragging, is_idle, resolve_drag_state
 
@@ -40,7 +40,6 @@ __all__ = [
     "apply_pressure_curve",
     "build_animation_curves",
     "build_camera_entity",
-    "build_timeline_for_sequence",
     "brush_entity_to_summary",
     "calculate_brush_size",
 
@@ -110,7 +109,6 @@ __all__ = [
     "module_name",
     "needs_control_points",
     "normalize_path_direction",
-    "plan_virtual_actor_emotion",
     "prepare_timeline_actions",
     "record_event",
     "resolve_drag_state",

@@ -31,9 +31,6 @@ from modules.shared.src.animator.contract_animation_path_builder_protocol import
     AnimationPathBuilderProtocol,
 )
 
-# ============================================================
-# SECTION: capabilities_animation_path_builder
-# ============================================================
 
 class AnimationPathBuilder(AnimationPathBuilderProtocol):
 

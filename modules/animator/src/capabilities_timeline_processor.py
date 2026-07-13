@@ -56,9 +56,7 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     WorldId,
 )
 
-# ============================================================
-# SECTION: capabilities_timeline_calculator
-# ============================================================
+
 
 # [Public] Transform an AnimationPlan (intents) into a TimelineAggregate (scheduled actions)
 def calculate_timeline(
@@ -92,9 +90,6 @@ def calculate_timeline(
     )
     return timeline
 
-# ============================================================
-# SECTION: capabilities_timeline_action_preparer
-# ============================================================
 
 # [Public] Analyze layers and prepare animation action descriptors
 def prepare_timeline_actions(
@@ -269,10 +264,6 @@ def _list_applicable_concerns(
         concerns.extend(["PlaybackConcern", "SerializeConcern"])
     return concerns
 
-# ============================================================
-# SECTION: capabilities_timing_calculator
-# ============================================================
-
 # [Public] Compute a 0.0-1.0 complexity score for a layer
 def compute_complexity_score(
     layer: LayerEntity,
@@ -341,7 +332,7 @@ def calculate_layer_timings(
     layers: List[LayerEntity],
     canvas_width: int,
     canvas_height: int,
-    fps: int = 24,
+    fps: int = 30,
     min_reveal_seconds: float = 0.5,
     max_reveal_seconds: float = 8.0,
     hold_seconds: float = 0.2,
@@ -389,7 +380,7 @@ def calculate_layer_timings(
 
 def compute_total_duration(
     timings: List[LayerTiming],
-    fps: int = 24,
+    fps: int = 30,
 ) -> Duration:
     """
     Compute total video duration in seconds from layer timings.
@@ -397,9 +388,6 @@ def compute_total_duration(
     total_frames = sum(t.total_frames for t in timings)
     return Duration(seconds=total_frames / max(fps, 1))
 
-# ============================================================
-# SECTION: capabilities_temporal_enforcer
-# ============================================================
 
 # [Public] Create temporal enforcer state
 def create_temporal_enforcer_state() -> TemporalEnforcerState:
@@ -496,9 +484,6 @@ def _log_violation(
     }
     state.causality_violations.append(violation)
 
-# ============================================================
-# SECTION: capabilities_temporal_info_operations
-# ============================================================
 
 # [Utility] Describe module
 def describe_module() -> str:
@@ -515,9 +500,6 @@ def describe_module() -> str:
     - TemporalState: Snapshot of the system at a specific time.
     """
 
-# ============================================================
-# SECTION: capabilities_layer_state_initializer
-# ============================================================
 
 # [Public] Initialize layer state
 def initialize_layer_state(layer: object) -> LayerAnimState:
@@ -542,9 +524,6 @@ def initialize_layer_state(layer: object) -> LayerAnimState:
         bounds=layer.bounds,
     )
 
-# ============================================================
-# SECTION: capabilities_layer_state_iterator
-# ============================================================
 
 # [Public] Iterate layer states
 def iterate_layer_states(
@@ -604,9 +583,7 @@ def iterate_layer_states(
                 frame_type="active",
             )
 
-# ============================================================
-# SECTION: capabilities_animator_entity_driver
-# ============================================================
+
 
 # [Public] Convert animator to summary dict
 def animator_to_summary(animator: AnimatorEntity) -> dict:
@@ -636,9 +613,6 @@ def count_active_layers(animator: AnimatorEntity) -> int:
     _config = LayerRenderConfig()
     return len(animator.layer_states)
 
-# ============================================================
-# SECTION: capabilities_animator_factory
-# ============================================================
 
 # [Public] Create animator
 def create_animator(
