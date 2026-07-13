@@ -11,11 +11,11 @@ from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import (
     LayerManifest,
 )
 from modules.shared.src.animator.contract_animator_manifest_reader_port import (
-    AnimatorManifestReaderPort as _port_animator_manifest_reader,
+    AnimatorManifestReaderPort,
 )
 
 
-class AdapterAnimatorManifestReader(_port_animator_manifest_reader):
+class AdapterAnimatorManifestReader(AnimatorManifestReaderPort):
     """Infrastructure implementation of the animator manifest reader.
 
     Locates, reads, and parses the scripting compositor manifest.
@@ -41,9 +41,10 @@ class AdapterAnimatorManifestReader(_port_animator_manifest_reader):
 
         # XDG directory
         try:
-            search_paths.append(os.path.join(str(XDGPaths.data_dir()), "manifest"))
+            xdg_path = os.path.join(str(XDGPaths.data_dir()), "manifest")
+            search_paths.append(xdg_path)
         except Exception:
-            search_paths = search_paths
+            xdg_path = None
 
         candidates = []
         for path in search_paths:
