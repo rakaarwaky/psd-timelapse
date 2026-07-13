@@ -18,7 +18,6 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     LayerEntity,
     Pressure,
     Rect,
-    RevealMaskEntity as DomainRevealMaskEntity,
 )
 from modules.shared.src.common.taxonomy_common_vo import (
     AnimationPath,
