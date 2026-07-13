@@ -2,7 +2,6 @@
 import math
 from typing import List
 
-from modules.shared.src.common.taxonomy_common_vo import Vector2
 from modules.shared.src.common.taxonomy_base_vo import (
     CameraKeyframe,
     SemanticZoomIntent,
@@ -23,11 +22,9 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
 )
 from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
 
-CameraPosition = Vector2
 
 class CameraDirector(CameraDirectorProtocol):
 
-    # [Public] Generate camera keyframes for a layer reveal sequence
     @staticmethod
     def direct_camera_for_layers(
         layers: List[LayerEntity],
@@ -104,7 +101,6 @@ class CameraDirector(CameraDirectorProtocol):
             canvas_height=canvas_height,
         )
 
-    # [Public] Build a CameraEntity from a keyframe
     @staticmethod
     def build_camera_entity(
         kf: CameraKeyframe,
@@ -128,7 +124,6 @@ class CameraDirector(CameraDirectorProtocol):
             base=base,
         )
 
-    # [Public] Configure motion blur based on camera movement speed
     @staticmethod
     def create_motion_blur_config(
         speed_px_per_frame: float,
@@ -141,7 +136,6 @@ class CameraDirector(CameraDirectorProtocol):
             intensity=round(intensity, 2),
         )
 
-    # [Utility] Compute camera pan speed in pixels per frame
     @staticmethod
     def compute_pan_speed(
         kf_from: CameraKeyframe,
@@ -153,14 +147,6 @@ class CameraDirector(CameraDirectorProtocol):
         frame_diff = max(kf_to.frame - kf_from.frame, 1)
         return distance / frame_diff
 
-    # [Helper] Get module description
-    @staticmethod
-    def get_camera_module_description() -> str:
-        mod_desc = ""
-        temp_desc = ""
-        return f"Camera Director: {mod_desc} | {temp_desc}"
-
-    # [Public] Convert camera state to summary dict
     @staticmethod
     def camera_to_summary(state: CameraEntity) -> dict:
         return {
@@ -170,22 +156,6 @@ class CameraDirector(CameraDirectorProtocol):
             "is_locked": state.is_locked,
         }
 
-    # [Public] Get camera zoom from state
-    @staticmethod
-    def get_camera_zoom(state: CameraEntity) -> float:
-        return state.zoom
-
-    # [Public] Check if camera is locked
-    @staticmethod
-    def is_camera_locked(state: CameraEntity) -> bool:
-        return state.is_locked
-
-    # [Public] Check if camera is animating
-    @staticmethod
-    def is_camera_animating(state: CameraEntity) -> bool:
-        return state.is_animating
-
-    # [Utility] Map raw string ke SemanticZoomIntent
     @staticmethod
     def resolve_zoom_intent(raw: str) -> SemanticZoomIntent:
         normalized = raw.strip().upper().replace(" ", "_")
@@ -200,7 +170,6 @@ class CameraDirector(CameraDirectorProtocol):
                 except KeyError:
                     return next(iter(SemanticZoomIntent))
 
-    # [Utility] Map SemanticZoomIntent ke zoom level numeric
     @staticmethod
     def get_zoom_level(intent: SemanticZoomIntent) -> float:
         zoom_map = {}
@@ -212,15 +181,3 @@ class CameraDirector(CameraDirectorProtocol):
             else:
                 zoom_map[member] = 1.0
         return zoom_map.get(intent, 1.0)
-
-direct_camera_for_layers = CameraDirector.direct_camera_for_layers
-build_camera_entity = CameraDirector.build_camera_entity
-create_motion_blur_config = CameraDirector.create_motion_blur_config
-compute_pan_speed = CameraDirector.compute_pan_speed
-get_camera_module_description = CameraDirector.get_camera_module_description
-camera_to_summary = CameraDirector.camera_to_summary
-get_camera_zoom = CameraDirector.get_camera_zoom
-is_camera_locked = CameraDirector.is_camera_locked
-is_camera_animating = CameraDirector.is_camera_animating
-resolve_zoom_intent = CameraDirector.resolve_zoom_intent
-get_zoom_level = CameraDirector.get_zoom_level

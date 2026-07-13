@@ -13,7 +13,7 @@ from .capabilities_brush_animator import animate_brush, brush_entity_to_summary,
 
 from .capabilities_brush_generator import apply_mask_to_layer, create_brush_tool_for_layer, generate_reveal_mask, generate_reveal_mask_v2, select_path_type
 
-from .capabilities_camera_processor import build_camera_entity, camera_to_summary, compute_pan_speed, create_motion_blur_config, direct_camera_for_layers, get_camera_module_description, get_camera_zoom, get_zoom_level, is_camera_animating, is_camera_locked, resolve_zoom_intent
+from .capabilities_camera_processor import build_camera_entity, camera_to_summary, compute_pan_speed, create_motion_blur_config, direct_camera_for_layers, get_zoom_level, resolve_zoom_intent
 
 from .capabilities_drag_processor import generate_drag_path, is_dragging, is_idle, resolve_drag_state
 
@@ -59,8 +59,6 @@ __all__ = [
     "generate_quadratic_motion",
     "generate_reveal_mask",
     "generate_reveal_mask_v2",
-    "get_camera_module_description",
-    "get_camera_zoom",
     "get_default_brush_tool",
     "get_frame_dependencies",
     "get_motion_vector",
@@ -68,8 +66,6 @@ __all__ = [
     "guard_scale",
     "interpolate_linear",
     "interpolate_path",
-    "is_camera_animating",
-    "is_camera_locked",
     "is_dragging",
     "is_idle",
     "is_painting_tool",

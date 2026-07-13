@@ -49,23 +49,7 @@ class CameraDirectorProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def get_camera_module_description() -> str: ...
-
-    @staticmethod
-    @abstractmethod
     def camera_to_summary(state: CameraEntity) -> dict: ...
-
-    @staticmethod
-    @abstractmethod
-    def get_camera_zoom(state: CameraEntity) -> float: ...
-
-    @staticmethod
-    @abstractmethod
-    def is_camera_locked(state: CameraEntity) -> bool: ...
-
-    @staticmethod
-    @abstractmethod
-    def is_camera_animating(state: CameraEntity) -> bool: ...
 
     @staticmethod
     @abstractmethod
