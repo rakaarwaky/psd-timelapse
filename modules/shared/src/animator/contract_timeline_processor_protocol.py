@@ -92,10 +92,6 @@ class TimelineProcessorProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def describe_module() -> str: ...
-
-    @staticmethod
-    @abstractmethod
     def initialize_layer_state(layer: object) -> object: ...
 
     @staticmethod

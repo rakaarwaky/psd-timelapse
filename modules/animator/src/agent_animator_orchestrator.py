@@ -1,19 +1,10 @@
 """Module: agent_animator_orchestrator.py"""
 from types import MethodType, SimpleNamespace
-from typing import List, Optional
 
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
-from modules.shared.src.animator.taxonomy_animator_domain_vo import (
-    LayerEntity,
-    RenderState,
-)
-from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import ActionHint
+from modules.shared.src.animator.taxonomy_animator_domain_vo import RenderState
 from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D
-from modules.shared.src.animator.taxonomy_animator_motion_math import (
-    calculate_centroid,
-    interpolate_opacity,
-)
-from modules.shared.src.scripting.taxonomy_scripting_document_vo import Point2D
+from modules.shared.src.animator.taxonomy_animator_motion_math import interpolate_opacity
 
 
 class AnimatorAgentFactory(AnimatorAggregate):

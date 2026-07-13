@@ -3,16 +3,30 @@
 from dataclasses import dataclass, field
 
 from ..common.taxonomy_common_vo import (
-    Angle,
     Duration,
     Vector2,
 )
-from ..common.taxonomy_base_vo import ToolType
-from .taxonomy_animator_vo import ActionCategory, BrushPathType, EmotionalState, TemporalViolationType, VisibilityState
-from .taxonomy_animator_temporal_vo import Action, TemporalEnforcerState, TemporalEvent
+from ..common.taxonomy_base_vo import ToolType as ToolType  # noqa: F401 – re-export
+from .taxonomy_animator_vo import (  # noqa: F401 – re-export
+    ActionCategory,
+    BrushPathType,
+    EmotionalState,
+    TemporalViolationType,
+    VisibilityState,
+)
+from .taxonomy_animator_temporal_vo import (  # noqa: F401 – re-export
+    Action,
+    TemporalEnforcerState,
+    TemporalEvent,
+)
 
 
 # --- Base classes (used by validation/cross-layer) ---
+
+
+class BaseDuration:
+    def __init__(self, seconds: Duration = 0.0) -> None:
+        self.seconds = seconds
 
 
 class BaseRevealMask:
@@ -56,6 +70,11 @@ class AnimatorEntityBase:
         self.viewport = viewport
         self.width = width
         self.world_id = world_id
+
+
+class CameraEntityBase:
+    def __init__(self, zoom: float = 1.0) -> None:
+        self.zoom = zoom
 
 
 # --- Dataclasses ---

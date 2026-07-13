@@ -255,21 +255,6 @@ class TimelineProcessor(TimelineProcessorProtocol):
                 dependencies.append(event)
         return dependencies
 
-    # [Utility] Describe module
-    @staticmethod
-    def describe_module() -> str:
-        return """
-    Temporal Engine Module
-    ----------------------
-    Provides core value objects and logic for time-based animation.
-    Components:
-    - Keyframes: Discrete points in time with values.
-    - MotionPaths: Sequences of keyframes defining movement.
-    - AnimationCurves: Mathematical property interpolation.
-    - AnimationPlan: Orchestration of multiple paths.
-    - TemporalState: Snapshot of the system at a specific time.
-    """
-
     # [Public] Initialize layer state
     @staticmethod
     def initialize_layer_state(layer: object) -> LayerAnimState:
@@ -515,7 +500,6 @@ determine_action_category = TimelineProcessor.determine_action_category
 create_temporal_enforcer_state = TimelineProcessor.create_temporal_enforcer_state
 record_event = TimelineProcessor.record_event
 get_frame_dependencies = TimelineProcessor.get_frame_dependencies
-describe_module = TimelineProcessor.describe_module
 initialize_layer_state = TimelineProcessor.initialize_layer_state
 iterate_layer_states = TimelineProcessor.iterate_layer_states
 animator_to_summary = TimelineProcessor.animator_to_summary
