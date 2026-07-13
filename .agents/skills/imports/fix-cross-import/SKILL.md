@@ -14,7 +14,13 @@ related:
 ---
 # fix-cross-import
 
-Fix import violations where capabilities import from capabilities or infrastructure imports from infrastructure.
+## Rules
+
+- Capabilities MUST NOT import from capabilities (AES201 FORBIDDEN)
+- Infrastructure MUST NOT import from infrastructure (AES201 FORBIDDEN)
+- Use protocols/ports in contract layer for cross-peer dependencies
+- ALWAYS import from contract layer, NEVER from peer layer
+- DO NOT run validator script FIRST!
 
 ## Purpose
 
@@ -51,16 +57,16 @@ FORBIDDEN: surface*, capabilities*, agent*, infrastructure*, root
 
 ## Cross-Import Patterns
 
-### Pattern 1: Capabilities importing from Capabilities ❌
+### Pattern 1: Capabilities importing from Capabilities [FORBIDDEN]
 
 ```
 WRONG:
   capabilities_timeline_processor.py
-    from capabilities_frame_exporter import FrameExporter  # ❌ FORBIDDEN
-    from capabilities_keyframe_calculator import Calculator  # ❌ FORBIDDEN
+    from capabilities_frame_exporter import FrameExporter  # FORBIDDEN
+    from capabilities_keyframe_calculator import Calculator  # FORBIDDEN
     
 CORRECT:
-  # 1. Buat protocol di contract layer
+  # 1. Create protocol in contract layer
   contract_frame_exporter_protocol.py
     class FrameExporterProtocol(ABC):
       @abstractmethod
@@ -71,70 +77,60 @@ CORRECT:
       @abstractmethod
       def calculate(self, keyframes: List[Keyframe]) -> List[MotionPath]: ...
   
-  # 2. Capability import dari contract (ALLOWED)
+  # 2. Capability imports from contract (ALLOWED)
   capabilities_timeline_processor.py
-    from contract_frame_exporter_protocol import FrameExporterProtocol  # ✅ ALLOWED
-    from contract_keyframe_calculator_protocol import KeyframeCalculatorProtocol  # ✅ ALLOWED
+    from contract_frame_exporter_protocol import FrameExporterProtocol  # ALLOWED
+    from contract_keyframe_calculator_protocol import KeyframeCalculatorProtocol  # ALLOWED
 ```
 
-### Pattern 2: Infrastructure importing from Infrastructure ❌
+### Pattern 2: Infrastructure importing from Infrastructure [FORBIDDEN]
 
 ```
 WRONG:
   infrastructure_psd_reader.py
-    from infrastructure_psd_parser import PSDParser  # ❌ FORBIDDEN
+    from infrastructure_psd_parser import PSDParser  # FORBIDDEN
     
 CORRECT:
-  # 1. Buat port di contract layer
+  # 1. Create port in contract layer
   contract_psd_parser_port.py
     class PSDParserPort(ABC):
       @abstractmethod
       def parse(self, path: Path) -> PSDData: ...
   
-  # 2. Infrastructure import dari contract (ALLOWED)
+  # 2. Infrastructure imports from contract (ALLOWED)
   infrastructure_psd_reader.py
-    from contract_psd_parser_port import PSDParserPort  # ✅ ALLOWED
+    from contract_psd_parser_port import PSDParserPort  # ALLOWED
 ```
 
 ## Workflow
 
-### Step 1: Find Cross-Import Violations
+```
+MANUAL CHECK -> FIX -> VALIDATOR (only at the end)
+```
+
+### Step 1: Find Violations (MANUAL - read code)
+
+Read each file and ask:
+- Does `capabilities_*.py` import from `capabilities_*.py`? -> VIOLATION
+- Does `infrastructure_*.py` import from `infrastructure_*.py`? -> VIOLATION
+
+### Step 2: Create Protocol/Port (MANUAL - write new code)
+
+Create protocol/port in contract layer for needed functionality.
+
+### Step 3: Update Imports (MANUAL - edit code)
+
+Change imports to use contract layer.
+
+### Step 4: Verify (ONLY THEN run validator)
 
 ```bash
-# Find capabilities importing from capabilities
-grep -r "from capabilities_" modules/*/src | grep -v contract | grep -v shared
-
-# Find infrastructure importing from infrastructure
-grep -r "from infrastructure_" modules/*/src | grep -v contract | grep -v shared
+python .agents/skills/imports/fix-cross-import/fix_cross_import.py modules/animator
 ```
-
-### Step 2: Determine What Protocol/Port is Needed
-
-```
-Ask: "What functionality does this file need from the other file?"
-  → Create a protocol/port in contract layer for that functionality
-```
-
-### Step 3: Create Protocol/Port in contract层
-
-### Step 4: Update Imports to Use Contract Layer
-
-### Step 5: Verify
-
-```bash
-python .agents/skills/refactoring/fix-cross-import/fix_cross_import.py modules/
-```
-
-## Rules
-
-- Capabilities MUST NOT import from capabilities (AES201 FORBIDDEN)
-- Infrastructure MUST NOT import from infrastructure (AES201 FORBIDDEN)
-- Use protocols/ports in contract层 for cross-peer dependencies
-- ALWAYS import from contract layer, NEVER from peer layer
 
 ## Summary
 
 | Violation | Solution |
 |-----------|----------|
-| capabilities → capabilities | Buat protocol di contract层 |
-| infrastructure → infrastructure | Buat port di contract层 |
+| capabilities -> capabilities | Create protocol in contract layer |
+| infrastructure -> infrastructure | Create port in contract layer |

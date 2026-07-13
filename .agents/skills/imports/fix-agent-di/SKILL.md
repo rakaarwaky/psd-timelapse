@@ -14,7 +14,13 @@ related:
 
 # fix-agent-di
 
-Fix agent orchestrator to use dependency injection instead of direct imports.
+## Rules
+
+- Agent MUST inherit from aggregate contract
+- Agent MUST NOT import capabilities or infrastructure directly
+- Dependencies MUST be injected via `wire()` method
+- Container MUST wire all dependencies
+- DO NOT run validator script FIRST!
 
 ## Purpose
 
@@ -30,27 +36,36 @@ Fix violations where agents import capabilities/infrastructure directly (AES201)
 
 > **"Does this agent import concrete classes?"**
 
-If yes → **Use DI via wire() method**
+If yes -> **Use DI via wire() method**
 
 ## Workflow
 
-1. Find aggregate contract in `modules/shared/src/<domain>/contract_*_aggregate.py`
-2. Agent inherits aggregate: `class MyAgent(MyAggregate):`
-3. Remove forbidden imports
-4. Add `wire()` method for DI
-5. Update container to pass dependencies
-6. Run `fix_agent_di.py` to verify
+```
+MANUAL CHECK -> FIX -> VALIDATOR (only at the end)
+```
 
-## Rules
+### Step 1: Find Aggregate Contract (MANUAL)
 
-- Agent MUST inherit from aggregate contract
-- Agent MUST NOT import capabilities or infrastructure directly
-- Dependencies MUST be injected via `wire()` method
-- Container MUST wire all dependencies
+Read file in `modules/shared/src/<domain>/contract_*_aggregate.py`
 
-## Verification
+### Step 2: Check Agent Inheritance (MANUAL)
+
+Read agent file, ask: Does agent inherit aggregate?
+
+### Step 3: Remove Forbidden Imports (MANUAL - edit code)
+
+Remove imports from capabilities/infrastructure.
+
+### Step 4: Add wire() Method (MANUAL - write new code)
+
+Add method for dependency injection.
+
+### Step 5: Update Container (MANUAL - edit code)
+
+Update container to pass dependencies.
+
+### Step 6: Verify (ONLY THEN run validator)
 
 ```bash
-python .agents/skills/refactoring/fix-agent-di/fix_agent_di.py modules/
-python .agents/skills/validation/module_logic_validator/module_logic_validator.py modules/
+python .agents/skills/imports/fix-agent-di/fix_agent_di.py modules/animator
 ```

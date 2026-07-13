@@ -33,10 +33,29 @@ Pattern: `prefix_concept_suffix.py`
 
 ## Workflow
 
-1. Check current name against rules
-2. Rename via `git mv`
-3. Update all imports
-4. Run `fix_naming.py` to verify
+```
+MANUAL CHECK -> FIX -> VALIDATOR (only at the end)
+```
+
+### Step 1: Check Current Name (MANUAL)
+
+Compare file name against naming rules.
+
+### Step 2: Rename File (MANUAL)
+
+Use `git mv` to rename file.
+
+### Step 3: Update All Imports (MANUAL)
+
+Update all files that import from this file.
+
+### Step 4: Verify (ONLY THEN run validator)
+
+```bash
+python .agents/skills/structure/fix-naming/fix_naming.py modules/animator
+```
+
+**DO NOT run validator in Step 1-3!**
 
 ## Rules
 
@@ -51,5 +70,5 @@ Pattern: `prefix_concept_suffix.py`
 ## Verification
 
 ```bash
-python .agents/skills/refactoring/fix-naming/fix_naming.py modules/
+python .agents/skills/structure/fix-naming/fix_naming.py modules/
 ```

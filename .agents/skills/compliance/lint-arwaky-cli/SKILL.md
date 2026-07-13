@@ -15,7 +15,13 @@ related:
 
 # lint-arwaky-cli
 
-Multi-language linting and AES architecture enforcement.
+## Rules
+
+- All Python code must pass ruff
+- All Python code must pass mypy
+- No security issues (bandit)
+- Frontend code must pass eslint/prettier
+- DO NOT run linter FIRST!
 
 ## Purpose
 
@@ -32,7 +38,7 @@ Run linters (ruff, mypy, bandit, eslint, prettier) and enforce AES compliance ru
 
 > **"Does the code pass all linters?"**
 
-If no → **Fix violations**
+If no -> **Fix violations**
 
 ## Core Commands
 
@@ -92,20 +98,24 @@ lint-arwaky-cli version
 
 ## Workflow
 
-1. Review code manually
-2. Fix violations if found
-3. Run `lint-arwaky-cli scan modules/` to verify
-4. If still failing → fix and re-run
+```
+MANUAL CHECK -> FIX -> VALIDATOR (only at the end)
+```
 
-## Rules
+### Step 1: Review Code (MANUAL)
 
-- All Python code must pass ruff
-- All Python code must pass mypy
-- No security issues (bandit)
-- Frontend code must pass eslint/prettier
+Read code and identify violations.
 
-## Verification
+### Step 2: Fix Violations (MANUAL - edit code)
+
+Fix any violations found.
+
+### Step 3: Verify (ONLY THEN run linter)
 
 ```bash
 lint-arwaky-cli scan modules/ --threshold 80
 ```
+
+### Step 4: Re-fix if needed
+
+If still failing, go back to Step 2.

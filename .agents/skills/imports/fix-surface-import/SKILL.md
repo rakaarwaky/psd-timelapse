@@ -13,7 +13,11 @@ related:
 
 # fix-surface-import
 
-Fix surfaces importing concrete classes instead of using DI.
+## Rules
+
+- Surfaces MUST use aggregate contracts via DI
+- Surfaces MUST NOT import capabilities or infrastructure directly
+- DO NOT run validator script FIRST!
 
 ## Purpose
 
@@ -27,22 +31,28 @@ Prevent CLI/web controllers from importing capabilities/infrastructure directly.
 
 > **"Does this surface import concrete classes?"**
 
-If yes → **Use aggregate contract via DI**
+If yes -> **Use aggregate contract via DI**
 
 ## Workflow
 
-1. Find forbidden imports in surface files
-2. Replace with aggregate contract import
-3. Wire via DI container
-4. Run `fix_surface_import.py` to verify
+```
+MANUAL CHECK -> FIX -> VALIDATOR (only at the end)
+```
 
-## Rules
+### Step 1: Find Forbidden Imports (MANUAL)
 
-- Surfaces MUST use aggregate contracts via DI
-- Surfaces MUST NOT import capabilities or infrastructure directly
+Read surface file, ask: Does it import capabilities_ or infrastructure_?
 
-## Verification
+### Step 2: Replace with Aggregate Contract (MANUAL - edit code)
+
+Change import to aggregate contract.
+
+### Step 3: Wire via DI Container (MANUAL - edit code)
+
+Wire dependencies through container.
+
+### Step 4: Verify (ONLY THEN run validator)
 
 ```bash
-python .agents/skills/refactoring/fix-surface-import/fix_surface_import.py modules/
+python .agents/skills/imports/fix-surface-import/fix_surface_import.py modules/animator
 ```

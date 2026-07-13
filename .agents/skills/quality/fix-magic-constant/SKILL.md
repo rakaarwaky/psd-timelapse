@@ -49,21 +49,21 @@ If yes → **Replace with named constant**
 
 ### Agent
 ```python
-# ❌ BEFORE
+# [FORBIDDEN] BEFORE
 result = self.process(fps=24)
 
-# ✅ AFTER
+# [OK] AFTER
 from modules.shared.src.animator.taxonomy_animator_constant import FPS_DEFAULT
 result = self.process(fps=FPS_DEFAULT)
 ```
 
 ### Capabilities
 ```python
-# ❌ BEFORE
+# [FORBIDDEN] BEFORE
 def calculate_duration(self) -> float:
     return 0.5  # magic
 
-# ✅ AFTER
+# [OK] AFTER
 from modules.shared.src.animator.taxonomy_animator_constant import MIN_REVEAL_SECONDS
 def calculate_duration(self) -> float:
     return MIN_REVEAL_SECONDS
@@ -71,12 +71,12 @@ def calculate_duration(self) -> float:
 
 ### Infrastructure
 ```python
-# ❌ BEFORE
+# [FORBIDDEN] BEFORE
 def save(self):
     with open("manifest.json", "w") as f:  # magic path
         ...
 
-# ✅ AFTER
+# [OK] AFTER
 from modules.shared.src.animator.taxonomy_animator_constant import MANIFEST_FILENAME
 def save(self):
     with open(MANIFEST_FILENAME, "w") as f:

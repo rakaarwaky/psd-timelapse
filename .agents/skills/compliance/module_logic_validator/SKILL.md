@@ -99,22 +99,22 @@ If the answer is:
 ## Forbidden Import Patterns
 
 ```python
-# Agent → Capabilities ❌
+# Agent → Capabilities [FORBIDDEN]
 from modules.\w+.capabilities_\w+ import
 
-# Agent → Infrastructure ❌
+# Agent → Infrastructure [FORBIDDEN]
 from modules.\w+.infrastructure_\w+ import
 
-# Capabilities → Infrastructure ❌
+# Capabilities → Infrastructure [FORBIDDEN]
 from modules.\w+.infrastructure_\w+ import
 
-# Capabilities → Agent ❌
+# Capabilities → Agent [FORBIDDEN]
 from modules.\w+.agent_\w+ import
 
-# Infrastructure → Agent ❌
+# Infrastructure → Agent [FORBIDDEN]
 from modules.\w+.agent_\w+ import
 
-# Infrastructure → Capabilities ❌
+# Infrastructure → Capabilities [FORBIDDEN]
 from modules.\w+.capabilities_\w+ import
 ```
 
@@ -160,13 +160,13 @@ python .agents/skills/validation/module_logic_validator/module_logic_validator.p
 ### Success
 
 ```
-✅ modules/animator/src/capabilities_brush_animator.py [Capabilities]
+[OK] modules/animator/src/capabilities_brush_animator.py [Capabilities]
 ```
 
 ### Violations
 
 ```
-❌ modules/animator/src/agent_animator_orchestrator.py [Agent]
+[FORBIDDEN] modules/animator/src/agent_animator_orchestrator.py [Agent]
    Line 85:  AES501 - Domain model definition (class)
    Line 255: AES501 - Computation (sum())
    Line 5:   AES201 - Forbidden import (capabilities_*)
@@ -183,14 +183,14 @@ Total: 3 violations
   Project: modules/
 
 📁 Layer: agent
-   ✅ agent_scripting_orchestrator.py [Agent]
+   [OK] agent_scripting_orchestrator.py [Agent]
 
 📁 Layer: capabilities
-   ❌ capabilities_brush_animator.py [Capabilities] — 2 violations
+   [FORBIDDEN] capabilities_brush_animator.py [Capabilities] — 2 violations
 
 📁 Protocol Compliance:
-   ✅ capabilities_animation_path_builder.py | public=7 | abstract=7
-   ❌ capabilities_brush_animator.py | EXTRA PUBLIC METHODS | public=5 | abstract=6
+   [OK] capabilities_animation_path_builder.py | public=7 | abstract=7
+   [FORBIDDEN] capabilities_brush_animator.py | EXTRA PUBLIC METHODS | public=5 | abstract=6
 
 ============================================================
   Summary:
