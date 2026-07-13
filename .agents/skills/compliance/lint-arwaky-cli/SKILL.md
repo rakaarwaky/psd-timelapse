@@ -92,10 +92,10 @@ lint-arwaky-cli version
 
 ## Workflow
 
-1. Run `lint-arwaky-cli scan modules/`
-2. Review violations
-3. Fix manually or run `lint-arwaky-cli fix modules/`
-4. Re-scan to verify
+1. Review code manually
+2. Fix violations if found
+3. Run `lint-arwaky-cli scan modules/` to verify
+4. If still failing → fix and re-run
 
 ## Rules
 
