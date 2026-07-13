@@ -1,5 +1,6 @@
 """Module: capabilities_timeline_processor.py"""
 import math
+import time
 from typing import Iterator, List, Optional
 
 from modules.shared.src.common.taxonomy_common_vo import (

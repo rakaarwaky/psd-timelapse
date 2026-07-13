@@ -27,9 +27,6 @@ from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
 )
 from modules.shared.src.scripting.taxonomy_scripting_document_vo import Point2D
 from modules.shared.src.animator.taxonomy_animator_bezier_math import cubic_bezier_point
-from modules.shared.src.animator.contract_animation_path_builder_protocol import (
-    AnimationPathBuilderProtocol,
-)
 
 # ============================================================
 # SECTION: capabilities_animation_curve_builder
@@ -212,8 +209,8 @@ def interpolate_linear(start: Vector2, end: Vector2, t: float) -> Vector2:
     Returns:
         Interpolated Vector2 position.
     """
-    x = _lerp_linearinterpolator(start.x, end.x, t)
-    y = _lerp_linearinterpolator(start.y, end.y, t)
+    x = _lerp(start.x, end.x, t)
+    y = _lerp(start.y, end.y, t)
     return Vector2(x, y)
 
 # ============================================================
@@ -309,8 +306,8 @@ def generate_motion(
     points: list[Vector2] = []
     for i in range(segments + 1):
         t = i / segments
-        x = _lerp_motiongenerator(start.x, end.x, t)
-        y = _lerp_motiongenerator(start.y, end.y, t)
+        x = _lerp(start.x, end.x, t)
+        y = _lerp(start.y, end.y, t)
         points.append(Vector2(x, y))
     return AnimationPath(
         points=points, duration=duration, start_position=start, end_position=end

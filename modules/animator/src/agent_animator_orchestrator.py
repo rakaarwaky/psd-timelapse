@@ -15,27 +15,49 @@ from modules.shared.src.common.contract_adapter_port import (
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
 from modules.shared.src.animator.taxonomy_animator_vo import (
     Alignment,
+    BrushType,
 )
+from modules.shared.src.common.taxonomy_common_vo import (
+    ColorTuple,
+)
+from modules.shared.src.compositor.taxonomy_compositor_ui_vo import CursorStyle
+from modules.shared.src.scripting.taxonomy_scripting_document_vo import Point2D
+from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
+    AnimationConcern,
     BaseAlignment,
+    BaseAnimationPlan,
+    BaseKeyframe,
     BaseMotionPath,
+    BaseRevealMask,
+    BaseTimeline,
+    BaseTimelineAggregate,
+    BaseTemporalState,
     BaseVector2,
+    BaseVirtualActor,
     BrushCursorEntity,
     BrushCursorEntityBase,
     BrushCursorState,
+    BrushTool,
     DragCursorEntityBase,
     DragCursorState,
+    EasingCategory,
+    EasingConcern,
     LayerEntity,
+    MaskData,
     MotionFrame,
     MotionPipelineConfig,
     MotionPipelineResult,
+    PlaybackConcern,
     RenderState,
     STATUS_ERROR,
     STATUS_MISSING,
     STATUS_OK,
     SpatialDimension,
+    TemporalState,
     TimeLimitPolicy,
     VirtualActorValue,
+    VisualRevealStyle,
     WorldId,
 )
 from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import ActionHint

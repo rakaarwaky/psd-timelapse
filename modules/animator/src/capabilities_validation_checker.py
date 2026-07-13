@@ -18,6 +18,7 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     ANIMATOR_MODULE_NAME,
     Action,
     AnimatorConfig,
+    AnimatorEntity,
     BaseRevealMask,
     BaseTimelineAggregate,
     BrushCursorEntityBase,
