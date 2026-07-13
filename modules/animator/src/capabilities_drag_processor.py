@@ -38,6 +38,7 @@ from modules.shared.src.animator.taxonomy_animator_utils_impl import AnimatorUti
 # NOTE: Path generation removed - injected via state.path by Orchestrator (Blind Logic)
 
 class DragAnimator(AnimateDragProtocol):
+    # [Public] Wraps animate_drag instance call
     def __call__(
         self,
         state: LayerAnimState,
@@ -54,6 +55,7 @@ class DragAnimator(AnimateDragProtocol):
             viewport_width, viewport_height, direction,
         )
 
+    # [Public] Execute Drag Animation Strategy
     @staticmethod
     def animate_drag(
         state: LayerAnimState,
@@ -106,6 +108,7 @@ class DragAnimator(AnimateDragProtocol):
 # ============================================================
 
 class DragActionUpdater:
+    # [Public] Execute DRAG animation update on layer state
     @staticmethod
     def update_drag_action(
         state: LayerAnimState,
@@ -183,6 +186,7 @@ class DragActionUpdater:
 # ============================================================
 
 class DragPathGenerator(GenerateDragPathProtocol, DragPathGeneratorProtocol):
+    # [Public] Wraps generate_drag_path instance call
     def __call__(
         self,
         target_position: Vector2,
@@ -196,6 +200,7 @@ class DragPathGenerator(GenerateDragPathProtocol, DragPathGeneratorProtocol):
             target_position, viewport_width, viewport_height, direction, duration
         )
 
+    # [Public] Generate a drag-and-drop animation path
     @staticmethod
     def generate_drag_path(
         target_position: Vector2,
@@ -250,6 +255,7 @@ class DragPathGenerator(GenerateDragPathProtocol, DragPathGeneratorProtocol):
 # ============================================================
 
 class DragStateTracker:
+    # [Utility] Normalisasi string ke DragState enum
     @staticmethod
     def resolve_drag_state(raw: str) -> DragState:
         """
@@ -265,11 +271,13 @@ class DragStateTracker:
             except KeyError:
                 return next(iter(DragState))
 
+    # [Utility] Cek apakah sedang dalam state drag aktif
     @staticmethod
     def is_dragging(state: DragState) -> bool:
         """Cek apakah sedang dalam state drag aktif."""
         return state.value in ("dragging", "active", "moving")
 
+    # [Utility] Cek apakah drag state idle
     @staticmethod
     def is_idle(state: DragState) -> bool:
         """Cek apakah drag state idle."""
@@ -280,6 +288,7 @@ class DragStateTracker:
 # ============================================================
 
 class CursorPathGenerator:
+    # [Utility] Generate a smooth, humanlike cursor path between two points
     @staticmethod
     def generate_cursor_path(
         start: Tuple[float, float],
@@ -359,6 +368,7 @@ class CursorPathGenerator:
             total_frames=frames,
         )
 
+    # [Utility] Generate cursor paths for an entire layer sequence
     @staticmethod
     def generate_layer_cursor_paths(
         layers: List[LayerEntity],

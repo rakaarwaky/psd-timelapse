@@ -35,10 +35,12 @@ from modules.shared.src.animator.taxonomy_animator_utils_impl import AnimatorUti
 # ============================================================
 
 class BrushAnimator(AnimateBrushProtocol, BrushGeneratorProtocol):
+    # [Public] Wraps animate_brush instance call
     def __call__(self, state: LayerAnimState, progress: float) -> None:
         """Bridge: Wrap static method to match protocol signature."""
         self.animate_brush(state, progress)
 
+    # [Public] Execute Brush Animation Strategy
     @staticmethod
     def animate_brush(
         state: LayerAnimState,
@@ -103,6 +105,7 @@ class BrushAnimator(AnimateBrushProtocol, BrushGeneratorProtocol):
 # ============================================================
 
 class BrushActionUpdater:
+    # [Public] Execute BRUSH animation update on layer state
     @staticmethod
     def update_brush_action(
         state: LayerAnimState,
@@ -144,21 +147,25 @@ class BrushActionUpdater:
 # ============================================================
 
 class BrushBaseOps:
+    # [Helper] Ambil diameter brush saat ini
     @staticmethod
     def get_brush_diameter(brush: BrushCursorEntityBase) -> float:
         """Ambil diameter brush saat ini."""
         return brush.diameter
 
+    # [Helper] Ambil radius efektif (setelah pressure modifier)
     @staticmethod
     def get_effective_radius(brush: BrushCursorEntityBase) -> float:
         """Ambil radius efektif (setelah pressure modifier)."""
         return brush.effective_radius
 
+    # [Helper] Ambil opacity efektif (setelah flow dan pressure)
     @staticmethod
     def get_effective_opacity(brush: BrushCursorEntityBase) -> float:
         """Ambil opacity efektif (setelah flow dan pressure)."""
         return brush.effective_opacity
 
+    # [Helper] Cek apakah brush sedang aktif melukis
     @staticmethod
     def is_brush_painting(brush: BrushCursorEntityBase) -> bool:
         """Cek apakah brush sedang aktif melukis."""
@@ -169,6 +176,7 @@ class BrushBaseOps:
 # ============================================================
 
 class BrushEntityDriver:
+    # [Helper] Konversi cursor entity ke summary dict
     @staticmethod
     def brush_entity_to_summary(entity: CursorEntity) -> dict:
         """Konversi cursor entity ke summary dict."""
@@ -186,11 +194,13 @@ class BrushEntityDriver:
             }
         return {"type": "unknown"}
 
+    # [Helper] Cek apakah entity adalah BrushCursorEntity
     @staticmethod
     def is_brush_type(entity: CursorEntity) -> bool:
         """Cek apakah entity adalah BrushCursorEntity."""
         return isinstance(entity, BrushCursorEntity)
 
+    # [Helper] Cek apakah entity adalah DragCursorEntity
     @staticmethod
     def is_drag_type(entity: CursorEntity) -> bool:
         """Cek apakah entity adalah DragCursorEntity."""
@@ -203,6 +213,7 @@ class BrushEntityDriver:
 # ============================================================
 
 class BrushPathGenerator:
+    # [Public] Generate a linear brush reveal path over a layer's bounds
     @staticmethod
     def generate_brush_path(
         layer_bounds: Rect2D,
@@ -228,6 +239,7 @@ class BrushPathGenerator:
 # ============================================================
 
 class BrushPathSelector:
+    # [Utility] Normalisasi string ke BrushPathType enum
     @staticmethod
     def select_path_type(raw: str) -> BrushPathType:
         """
@@ -243,11 +255,13 @@ class BrushPathSelector:
             except KeyError:
                 return BrushPathType.STRAIGHT
 
+    # [Utility] Cek apakah path type memerlukan control points
     @staticmethod
     def needs_control_points(path_type: BrushPathType) -> bool:
         """Cek apakah path type memerlukan control points."""
         return path_type.requires_control_points
 
+    # [Utility] Cek apakah path type menggunakan kurva
     @staticmethod
     def is_curve_path(path_type: BrushPathType) -> bool:
         """Cek apakah path type menggunakan kurva."""
@@ -258,6 +272,7 @@ class BrushPathSelector:
 # ============================================================
 
 class BrushSizeCalculator:
+    # [Utility] Calculate brush size based on layer bounds
     @staticmethod
     def calculate_brush_size(layer_bounds: Rect2D, override_size: float = 0.0) -> float:
         """
@@ -276,6 +291,7 @@ class BrushSizeCalculator:
 # ============================================================
 
 class BrushToolCreator:
+    # [Public] Create a properly configured BrushTool for a given layer
     @staticmethod
     def create_brush_tool_for_layer(layer_bounds: Rect, hardness: float = 0.3) -> BrushTool:
         """
@@ -294,6 +310,7 @@ class BrushToolCreator:
 # ============================================================
 
 class RevealMaskGenerator:
+    # [Public] Generate organic brush reveal mask
     @staticmethod
     def generate_reveal_mask(
         layer_size: tuple[int, int],
@@ -361,6 +378,7 @@ class RevealMaskGenerator:
             mask = processor.gaussian_blur(mask, blur_radius)
         return mask
 
+    # [Public] Generate organic brush reveal mask using BrushTool configuration
     @staticmethod
     def generate_reveal_mask_v2(
         layer_size: tuple[int, int],
@@ -400,6 +418,7 @@ class RevealMaskGenerator:
 # ============================================================
 
 class MaskApplier:
+    # [Public] Apply reveal mask to layer image
     @staticmethod
     def apply_mask_to_layer(
         layer_image: LayerEntity, mask: RevealMaskEntity, image_processor: object
@@ -424,6 +443,7 @@ class MaskApplier:
 # ============================================================
 
 class PressureInterpolator:
+    # [Utility] Hitung ukuran brush berdasarkan tekanan stylus
     @staticmethod
     def interpolate_brush_size(
         pressure: Pressure,
@@ -436,6 +456,7 @@ class PressureInterpolator:
         """
         return pressure.apply_linear(min_size, max_size)
 
+    # [Utility] Terapkan kurva tekanan (gamma correction)
     @staticmethod
     def apply_pressure_curve(
         pressure: Pressure,
@@ -448,6 +469,7 @@ class PressureInterpolator:
         """
         return pressure.apply_curve(gamma)
 
+    # [Utility] Bungkus float mentah ke Pressure taxonomy (auto-clamped 0-1)
     @staticmethod
     def create_pressure_from_raw(raw: float) -> Pressure:
         """Bungkus float mentah ke Pressure taxonomy (auto-clamped 0-1)."""

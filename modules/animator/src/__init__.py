@@ -25,8 +25,6 @@ from .capabilities_timeline_processor import calculate_layer_timings, calculate_
 
 from .capabilities_validation_checker import ease_midpoint, ensure_uniform, get_default_brush_tool, guard_scale, is_painting_tool, is_retouching_tool, is_safe_scale, module_name, resolve_tool_type, validate_animator_outputs, validate_animator_type, validate_brush_size, validate_frame_count, validate_module
 
-from .capabilities_animation_handler import animate_brush, animate_drag, generate_drag_path as generate_drag_path_proto
-
 from .infrastructure_animator_base_reader import AnimatorBaseReader
 from .infrastructure_cubic_bezier import cubic_bezier
 from .infrastructure_animator_manifest_reader import AdapterAnimatorManifestReader
@@ -39,8 +37,6 @@ __all__ = [
     "AdapterAnimatorManifestWriter",
     "MotionPipelineRunner",
     "align_to_container",
-    "animate_brush",
-    "animate_drag",
     "apply_easing_logic",
     "apply_mask_to_layer",
     "apply_pressure_curve",
@@ -81,7 +77,6 @@ __all__ = [
     "generate_bezier_curve",
     "generate_brush_path",
     "generate_drag_path",
-    "generate_drag_path_proto",
     "generate_motion",
     "generate_quadratic_motion",
     "generate_reveal_mask",

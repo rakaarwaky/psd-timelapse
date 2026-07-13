@@ -39,6 +39,7 @@ class CameraDirector(CameraDirectorProtocol):
     def __init__(self) -> None:
         """Initialize camera director."""
 
+    # [Public] Generate camera keyframes for a layer reveal sequence via instance call
     def direct_camera_for_layers(
         self,
         layers: List[LayerEntity],
@@ -52,6 +53,7 @@ class CameraDirector(CameraDirectorProtocol):
             layers, layer_durations, canvas_width, canvas_height, transition_frames
         )
 
+    # [Helper] Generate camera keyframes for a layer reveal sequence
     @staticmethod
     def _direct_camera_for_layers(
         layers: List[LayerEntity],
@@ -161,6 +163,7 @@ class CameraDirector(CameraDirectorProtocol):
             canvas_height=canvas_height,
         )
 
+    # [Helper] Build a CameraEntity from a keyframe
     @staticmethod
     def build_camera_entity(
         kf: CameraKeyframe,
@@ -187,6 +190,7 @@ class CameraDirector(CameraDirectorProtocol):
             base=base,
         )
 
+    # [Utility] Configure motion blur based on camera movement speed
     @staticmethod
     def create_motion_blur_config(
         speed_px_per_frame: float,
@@ -204,6 +208,7 @@ class CameraDirector(CameraDirectorProtocol):
             intensity=round(intensity, 2),
         )
 
+    # [Utility] Compute camera pan speed in pixels per frame
     @staticmethod
     def compute_pan_speed(
         kf_from: CameraKeyframe,
@@ -216,6 +221,7 @@ class CameraDirector(CameraDirectorProtocol):
         frame_diff = max(kf_to.frame - kf_from.frame, 1)
         return distance / frame_diff
 
+    # [Helper] Determine the virtual actor's emotional state from layer complexity
     @staticmethod
     def plan_virtual_actor_emotion(
         layer_complexity: float,
@@ -243,6 +249,7 @@ class CameraDirector(CameraDirectorProtocol):
                 else EmotionalState
             )
 
+    # [Helper] Build a timeline entity for the camera sequence
     @staticmethod
     def build_timeline_for_sequence(
         sequence: CameraSequence,
@@ -254,6 +261,7 @@ class CameraDirector(CameraDirectorProtocol):
         # Temporal state tracking
         return entity
 
+    # [Helper] Get module description using protocol helpers
     @staticmethod
     def get_camera_module_description() -> str:
         """Get module description using protocol helpers."""
@@ -266,21 +274,25 @@ class CameraDirector(CameraDirectorProtocol):
 # ============================================================
 
 class CameraEntityOperator:
+    # [Utility] Konversi CameraEntity ke summary dict untuk debugging/logging
     @staticmethod
     def camera_to_summary(camera: CameraEntity) -> dict:
         """Konversi CameraEntity ke summary dict untuk debugging/logging."""
         return dict(getattr(camera, "__dict__", {}))
 
+    # [Utility] Ambil zoom level kamera saat ini
     @staticmethod
     def get_camera_zoom(camera: CameraEntity) -> float:
         """Ambil zoom level kamera saat ini."""
         return camera.zoom_level
 
+    # [Utility] Cek apakah kamera terkunci (tidak bisa digerakkan)
     @staticmethod
     def is_camera_locked(camera: CameraEntity) -> bool:
         """Cek apakah kamera terkunci (tidak bisa digerakkan)."""
         return camera.is_locked
 
+    # [Utility] Cek apakah kamera sedang dalam transisi animasi
     @staticmethod
     def is_camera_animating(camera: CameraEntity) -> bool:
         """Cek apakah kamera sedang dalam transisi animasi."""
@@ -291,6 +303,7 @@ class CameraEntityOperator:
 # ============================================================
 
 class SemanticZoomController:
+    # [Utility] Normalisasi string input ke SemanticZoomIntent enum
     @staticmethod
     def resolve_zoom_intent(raw: str) -> SemanticZoomIntent:
         """
@@ -307,6 +320,7 @@ class SemanticZoomController:
                 # Fallback ke member pertama
                 return next(iter(SemanticZoomIntent))
 
+    # [Utility] Map SemanticZoomIntent ke zoom level numeric
     @staticmethod
     def get_zoom_level(intent: SemanticZoomIntent) -> float:
         """

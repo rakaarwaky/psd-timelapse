@@ -36,6 +36,7 @@ from modules.shared.src.animator.contract_animation_path_builder_protocol import
 # ============================================================
 
 class AnimationCurveBuilder(AnimationPathBuilderProtocol):
+    # [Public] Generate animation curves from motion paths
     @staticmethod
     def build_animation_curves(
         motion_paths: List[MotionPath],
@@ -73,6 +74,7 @@ class AnimationCurveBuilder(AnimationPathBuilderProtocol):
             curves.append(curve)
         return curves
 
+    # [Helper] Extract keyframe data from a motion path
     @staticmethod
     def _extract_keyframes(path: MotionPath) -> List[Keyframe]:
         """
@@ -107,6 +109,7 @@ class AnimationCurveBuilder(AnimationPathBuilderProtocol):
             keyframes.append(keyframe)
         return keyframes
 
+    # [Helper] Compute the temporal state of an animation from its keyframes
     @staticmethod
     def _compute_temporal_state(
         keyframes: List[Keyframe],
@@ -133,6 +136,7 @@ class AnimationCurveBuilder(AnimationPathBuilderProtocol):
             is_playing=True,
         )
 
+    # [Utility] Calculate motion blur intensity based on speed and frame rate
     @staticmethod
     def calculate_motion_blur_intensity(
         speed: Speed,
@@ -161,6 +165,7 @@ class AnimationCurveBuilder(AnimationPathBuilderProtocol):
 # ============================================================
 
 class BezierCurveGenerator:
+    # [Utility] Generate curve points from cubic Bezier control points
     @staticmethod
     def generate_bezier_curve(
         p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, segments: int = 100
@@ -187,6 +192,7 @@ class BezierCurveGenerator:
 # ============================================================
 
 class EasingCalculator:
+    # [Utility] Smooth ease-into-out (cubic)
     @staticmethod
     def ease_in_out(t: float) -> float:
         """Smooth ease-into-out (cubic)."""
@@ -199,12 +205,14 @@ class EasingCalculator:
 # ============================================================
 
 class LinearInterpolator:
+    # [Helper] Linear interpolation between two values
     @staticmethod
     def _lerp(a: float, b: float, t: float) -> float:
         """Linear interpolation between two values."""
         t = max(0.0, min(1.0, t))
         return a + (b - a) * t
 
+    # [Utility] Pure Linear Interpolation (Lerp) between start and end
     @staticmethod
     def interpolate_linear(start: Vector2, end: Vector2, t: float) -> Vector2:
         """
@@ -225,6 +233,7 @@ class LinearInterpolator:
 # ============================================================
 
 class PathInterpolator:
+    # [Utility] Interpolate position along the path based on progress
     @staticmethod
     def interpolate_path(path: AnimationPath, progress: float) -> Vector2:
         """
@@ -262,6 +271,7 @@ class PathInterpolator:
 # ============================================================
 
 class PathDirectionNormalizer:
+    # [Utility] Normalisasi string ke PathDirection enum
     @staticmethod
     def normalize_path_direction(raw: str) -> PathDirection:
         """
@@ -278,6 +288,7 @@ class PathDirectionNormalizer:
             except KeyError:
                 return PathDirection.RIGHT
 
+    # [Utility] Konversi PathDirection ke displacement vector
     @staticmethod
     def get_direction_vector(
         direction: PathDirection,
@@ -286,6 +297,7 @@ class PathDirectionNormalizer:
         """Konversi PathDirection ke displacement vector."""
         return direction.get_vector(magnitude)
 
+    # [Utility] Dapatkan arah sebaliknya
     @staticmethod
     def reverse_direction(direction: PathDirection) -> PathDirection:
         """Dapatkan arah sebaliknya."""
@@ -296,12 +308,14 @@ class PathDirectionNormalizer:
 # ============================================================
 
 class MotionGenerator:
+    # [Helper] Linear interpolation between two values
     @staticmethod
     def _lerp(a: float, b: float, t: float) -> float:
         """Linear interpolation between two values."""
         t = max(0.0, min(1.0, t))
         return a + (b - a) * t
 
+    # [Utility] Generate a strictly linear interpolation path between start and end
     @staticmethod
     def generate_motion(
         start: Vector2,
@@ -323,6 +337,7 @@ class MotionGenerator:
             points=points, duration=duration, start_position=start, end_position=end
         )
 
+    # [Utility] Generate a quadratic Bezier path between start and end using a control point
     @staticmethod
     def generate_quadratic_motion(
         start: Vector2,
@@ -351,6 +366,7 @@ class MotionGenerator:
 # ============================================================
 
 class AngleNormalizer:
+    # [Utility] Normalisasi sudut mentah ke Angle taxonomy yang di-wrap ke 0-360
     @staticmethod
     def normalize_rotation(degrees: float) -> Angle:
         """
@@ -358,6 +374,7 @@ class AngleNormalizer:
         """
         return Angle(degrees=degrees).normalized
 
+    # [Utility] Hitung delta rotasi terpendek antara dua sudut (-180 to 180)
     @staticmethod
     def shortest_rotation_delta(from_degrees: float, to_degrees: float) -> float:
         """
@@ -368,6 +385,7 @@ class AngleNormalizer:
         target = Angle(degrees=to_degrees)
         return source.distance_to(target)
 
+    # [Utility] buat Angle dari radian, normalisasi otomatis
     @staticmethod
     def angle_from_radians(radians: float) -> Angle:
         """Factory: buat Angle dari radian, normalisasi otomatis."""
@@ -378,6 +396,7 @@ class AngleNormalizer:
 # ============================================================
 
 class SpeedProfileResolver:
+    # [Utility] Bungkus float mentah menjadi Speed taxonomy
     @staticmethod
     def resolve_speed(pixels_per_second: float) -> Speed:
         """Bungkus float mentah menjadi Speed taxonomy."""
@@ -385,6 +404,7 @@ class SpeedProfileResolver:
             pixels_per_second = 0.0
         return Speed(pixels_per_second=pixels_per_second)
 
+    # [Utility] Resolve preset string ke Speed taxonomy
     @staticmethod
     def resolve_speed_preset(preset: str) -> Speed:
         """
@@ -401,6 +421,7 @@ class SpeedProfileResolver:
         factory = presets.get(preset.strip().lower(), Speed.normal)
         return factory()
 
+    # [Utility] Hitung jarak tempuh dalam pixel berdasarkan speed dan durasi
     @staticmethod
     def calculate_travel_distance(speed: Speed, duration_seconds: float) -> float:
         """Hitung jarak tempuh dalam pixel berdasarkan speed dan durasi."""
@@ -411,6 +432,7 @@ class SpeedProfileResolver:
 # ============================================================
 
 class AnimationPathCreator:
+    # [Public] Create animation path
     @staticmethod
     def create_animation_path(
         target: Vector2,
