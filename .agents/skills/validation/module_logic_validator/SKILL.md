@@ -49,7 +49,7 @@ If the answer is:
 
 1. Modify the target file (agent_*, capabilities_*, or infrastructure_*)
 2. Ask "Is this code in the right layer?"
-3. Run `check_module_logic.py` to verify
+3. Run `module_logic_validator.py` to verify
 4. If violations found → fix and re-run
 5. If clean → commit
 
@@ -146,13 +146,13 @@ if.*compliance|if.*validation|if.*business|if.*rule
 
 ```bash
 # Check single file
-python .agents/skills/validation/check-module-logic/check_module_logic.py modules/animator/src/capabilities_brush_animator.py
+python .agents/skills/validation/module_logic_validator/module_logic_validator.py modules/animator/src/capabilities_brush_animator.py
 
 # Check entire module
-python .agents/skills/validation/check-module-logic/check_module_logic.py modules/animator/
+python .agents/skills/validation/module_logic_validator/module_logic_validator.py modules/animator/
 
 # Check all modules
-python .agents/skills/validation/check-module-logic/check_module_logic.py modules/
+python .agents/skills/validation/module_logic_validator/module_logic_validator.py modules/
 ```
 
 ## Output Format

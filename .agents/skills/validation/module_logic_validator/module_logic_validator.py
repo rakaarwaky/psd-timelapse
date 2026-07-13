@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """
-check_module_logic.py - AES Module Logic Compliance Checker
-Location: .agents/skills/validation/check-module-logic/
+module_logic_validator.py - AES Module Logic Compliance Validator
+Location: .agents/skills/validation/module_logic_validator/
 
 PURPOSE: Final verification for AES layer compliance.
 WHEN: Run AFTER modifying agent_*, capabilities_*, or infrastructure_* files.
 
 USAGE:
-    python .agents/skills/validation/check-module-logic/check_module_logic.py modules/animator/
-    python .agents/skills/validation/check-module-logic/check_module_logic.py modules/animator/src/capabilities_brush_animator.py
+    python .agents/skills/validation/module_logic_validator/module_logic_validator.py modules/animator/
+    python .agents/skills/validation/module_logic_validator/module_logic_validator.py modules/animator/src/capabilities_brush_animator.py
 """
 
 import ast
