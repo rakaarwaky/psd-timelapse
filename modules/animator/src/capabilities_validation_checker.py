@@ -42,10 +42,6 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     ToolType,
     VisualRevealStyle,
 )
-# ============================================================
-# SECTION: capabilities_module_validator
-# ============================================================
-
 # [Public] Validate the animator module
 def validate_module() -> ModuleValidationReport:
     """Validate the animator module.
@@ -83,9 +79,6 @@ def _check_protocol_integrity() -> tuple[str, str]:
         return ("animator_protocol", STATUS_OK)
     return ("animator_protocol", STATUS_MISSING)
 
-# ============================================================
-# SECTION: capabilities_output_validator
-# ============================================================
 if TYPE_CHECKING:
     ...
 
@@ -123,10 +116,6 @@ def validate_animator_outputs(
     if errors:
         raise AnimatorOutputValidationError("; ".join(errors))
     return True
-
-# ============================================================
-# SECTION: capabilities_type_guards
-# ============================================================
 
 # [Helper] Check if a single frame has valid structure
 def _is_valid_frame(frame: RenderFrame) -> bool:
@@ -265,10 +254,6 @@ ANIMATOR_TYPE_GUARDS = {
     "video_port": is_video_port,
 }
 
-# ============================================================
-# SECTION: capabilities_scale_guard
-# ============================================================
-
 _MIN_SCALE = 0.01
 _MAX_SCALE = 100.0
 
@@ -294,10 +279,6 @@ def ensure_uniform(scale: Scale2D) -> Scale2D:
 def is_safe_scale(scale: Scale2D) -> bool:
     """Cek apakah scale berada dalam range aman."""
     return _MIN_SCALE <= scale.x <= _MAX_SCALE and _MIN_SCALE <= scale.y <= _MAX_SCALE
-
-# ============================================================
-# SECTION: capabilities_tool_type_registrar
-# ============================================================
 
 # [Utility] Normalisasi string input ke ToolType enum
 def resolve_tool_type(raw: str) -> ToolType:
@@ -325,10 +306,6 @@ def is_retouching_tool(tool: ToolType) -> bool:
 def get_default_brush_tool() -> ToolType:
     """Kembalikan tool brush default."""
     return ToolType.BRUSH
-
-# ============================================================
-# SECTION: capabilities_animator_constants
-# ============================================================
 
 # [Utility] Clamp jumlah frame ke batas taxonomy
 def validate_frame_count(frames: int) -> int:

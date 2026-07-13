@@ -71,12 +71,6 @@ from modules.shared.src.animator.taxonomy_animator_motion_math import (
     calculate_layer_coverage,
 )
 
-# ============================================================
-# SECTION: agent_animator_orchestrator
-# ============================================================
-# === _02_motion ===
-# === _03_generators ===
-
 class AnimatorAgentFactory(AnimatorAggregate):
 
     def orchestrate(self, animator, *args, **kwargs):
@@ -199,15 +193,9 @@ def AnimatorAgent(*args, **kwargs):
     setattr(_obj, "orchestrate", MethodType(AnimatorAgentFactory._orchestrate, _obj))
     AnimatorAgentFactory._init(_obj, *args, **kwargs)
     return _obj
-# ============================================================
-# SECTION: agent_motion_orchestrator
-# ============================================================
-
 def compute_centroid(points: List[Point2D]) -> Point2D:
     """Compute the centroid of a list of points."""
     return calculate_centroid(points)
-
-
 
 def validate_motion_path(path: BaseMotionPath) -> bool:
     """Validate the integrity of a motion path."""
@@ -216,10 +204,6 @@ def validate_motion_path(path: BaseMotionPath) -> bool:
 def create_base_vector(x: float, y: float) -> BaseVector2:
     """Create a base vector for internal capability calculations."""
     return BaseVector2(x=x, y=y)
-
-# ============================================================
-# SECTION: agent_motion_pipeline
-# ============================================================
 
 class MotionPipelineRunner:
     def __init__(
@@ -337,10 +321,6 @@ class MotionPipelineRunner:
             engine_state=self._engine_state,
         )
 
-# ============================================================
-# SECTION: agent_reveal_orchestrator
-# ============================================================
-
 def configure_reveal_mask(mask: BaseRevealMask, style: VisualRevealStyle) -> bool:
     """Configure a reveal mask with a specific visual style."""
     # Functional usage of BaseRevealMask and VisualRevealStyle
@@ -363,12 +343,6 @@ def initialize_mask_data() -> MaskData:
     """Initialize default mask data."""
     # Functional usage of MaskData
     return MaskData(mask_id="default_mask", is_active=True, opacity=1.0)
-
-# ============================================================
-# SECTION: agent_temporal_orchestrator
-# ============================================================
-
-
 
 def initialize_temporal_state(plan: BaseAnimationPlan) -> BaseTemporalState:
     """Initialize a temporal state from an animation plan."""

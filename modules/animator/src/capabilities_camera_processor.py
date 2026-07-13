@@ -25,10 +25,6 @@ from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEn
 
 CameraPosition = Vector2
 
-# ============================================================
-# SECTION: capabilities_camera_director
-# ============================================================
-
 class CameraDirector(CameraDirectorProtocol):
 
     # [Public] Generate camera keyframes for a layer reveal sequence
@@ -216,7 +212,6 @@ class CameraDirector(CameraDirectorProtocol):
             else:
                 zoom_map[member] = 1.0
         return zoom_map.get(intent, 1.0)
-
 
 direct_camera_for_layers = CameraDirector.direct_camera_for_layers
 build_camera_entity = CameraDirector.build_camera_entity

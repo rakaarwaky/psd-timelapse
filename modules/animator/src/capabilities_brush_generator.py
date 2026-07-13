@@ -30,10 +30,6 @@ from modules.shared.src.common.taxonomy_common_vo import (
 )
 from modules.shared.src.animator.taxonomy_animator_utils_impl import AnimatorUtils
 
-# ============================================================
-# SECTION: capabilities_brush_animator
-# ============================================================
-
 class BrushAnimator(AnimateBrushProtocol, BrushGeneratorProtocol):
     # [Public] Wraps animate_brush instance call
     def __call__(self, state: LayerAnimState, progress: float) -> None:
@@ -100,10 +96,6 @@ class BrushAnimator(AnimateBrushProtocol, BrushGeneratorProtocol):
         # Strategy only controls 't' (Time)
         state.brush_position = AnimatorUtils.interpolate_path(state.path, eased_progress)
 
-# ============================================================
-# SECTION: capabilities_brush_action_updater
-# ============================================================
-
 # [Public] Execute BRUSH animation update on layer state
 def update_brush_action(
     state: LayerAnimState,
@@ -140,10 +132,6 @@ def update_brush_action(
     else:
         state.reveal_direction = "horizontal"
 
-# ============================================================
-# SECTION: capabilities_brush_base_initializer
-# ============================================================
-
 # [Helper] Ambil diameter brush saat ini
 def get_brush_diameter(brush: BrushCursorEntityBase) -> float:
     """Ambil diameter brush saat ini."""
@@ -163,10 +151,6 @@ def get_effective_opacity(brush: BrushCursorEntityBase) -> float:
 def is_brush_painting(brush: BrushCursorEntityBase) -> bool:
     """Cek apakah brush sedang aktif melukis."""
     return brush.is_active and brush.is_painting
-
-# ============================================================
-# SECTION: capabilities_brush_entity_driver
-# ============================================================
 
 # [Helper] Konversi cursor entity ke summary dict
 def brush_entity_to_summary(entity: CursorEntity) -> dict:
@@ -197,10 +181,6 @@ def is_drag_type(entity: CursorEntity) -> bool:
     _mask = RevealMaskEntity()
     return isinstance(entity, DragCursorEntity)
 
-# ============================================================
-# SECTION: capabilities_brush_path_generator
-# ============================================================
-
 # [Public] Generate a linear brush reveal path over a layer's bounds
 def generate_brush_path(
     layer_bounds: Rect2D,
@@ -220,10 +200,6 @@ def generate_brush_path(
     start, end = AnimatorUtils.calculate_start_end_positions(layer_bounds, brush_size)
     # 3. Generate Motion (Pure Linear Geometry points)
     return AnimatorUtils.generate_motion(start, end, duration)
-
-# ============================================================
-# SECTION: capabilities_brush_path_strategy_selector
-# ============================================================
 
 # [Utility] Normalisasi string ke BrushPathType enum
 def select_path_type(raw: str) -> BrushPathType:
@@ -250,10 +226,6 @@ def is_curve_path(path_type: BrushPathType) -> bool:
     """Cek apakah path type menggunakan kurva."""
     return path_type.is_curved
 
-# ============================================================
-# SECTION: capabilities_brush_size_calculator
-# ============================================================
-
 # [Utility] Calculate brush size based on layer bounds
 def calculate_brush_size(layer_bounds: Rect2D, override_size: float = 0.0) -> float:
     """
@@ -267,10 +239,6 @@ def calculate_brush_size(layer_bounds: Rect2D, override_size: float = 0.0) -> fl
     # Precision logic: Use smaller dimension to avoid "blob" effect on long rectangles
     return min(w, h) * 1.2
 
-# ============================================================
-# SECTION: capabilities_brush_tool_creator
-# ============================================================
-
 # [Public] Create a properly configured BrushTool for a given layer
 def create_brush_tool_for_layer(layer_bounds: Rect, hardness: float = 0.3) -> BrushTool:
     """
@@ -283,10 +251,6 @@ def create_brush_tool_for_layer(layer_bounds: Rect, hardness: float = 0.3) -> Br
     """
     size = max(layer_bounds.width, layer_bounds.height) * 1.1
     return BrushTool(size_px=size, hardness=hardness)
-
-# ============================================================
-# SECTION: capabilities_reveal_mask_generator
-# ============================================================
 
 # [Public] Generate organic brush reveal mask
 def generate_reveal_mask(
@@ -389,10 +353,6 @@ def generate_reveal_mask_v2(
         image_processor=image_processor,
     )
 
-# ============================================================
-# SECTION: capabilities_mask_applier
-# ============================================================
-
 # [Public] Apply reveal mask to layer image
 def apply_mask_to_layer(
     layer_image: LayerEntity, mask: RevealMaskEntity, image_processor: object
@@ -411,10 +371,6 @@ def apply_mask_to_layer(
     if image_processor is None:
         raise ValueError("image_processor (ImageProcessingPort) must be provided.")
     return image_processor.apply_mask(layer_image, mask)
-
-# ============================================================
-# SECTION: capabilities_pressure_interpolator
-# ============================================================
 
 # [Utility] Hitung ukuran brush berdasarkan tekanan stylus
 def interpolate_brush_size(

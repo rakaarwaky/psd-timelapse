@@ -31,7 +31,6 @@ from modules.shared.src.animator.contract_animation_path_builder_protocol import
     AnimationPathBuilderProtocol,
 )
 
-
 class AnimationPathBuilder(AnimationPathBuilderProtocol):
 
     # [Public] Generate animation curves from motion paths
@@ -194,8 +193,6 @@ class AnimationPathBuilder(AnimationPathBuilderProtocol):
             except KeyError:
                 return PathDirection.RIGHT
 
-
-
     # [Utility] Generate a quadratic Bezier path between start and end using a control point
     @staticmethod
     def generate_quadratic_motion(
@@ -252,8 +249,6 @@ class AnimationPathBuilder(AnimationPathBuilderProtocol):
         factory = presets.get(preset.strip().lower(), Speed.normal)
         return factory()
 
-
-
     # [Public] Create animation path
     @staticmethod
     def create_animation_path(
@@ -289,7 +284,6 @@ class AnimationPathBuilder(AnimationPathBuilderProtocol):
             return AnimationPath(
                 points=points, duration=duration, start_position=start, end_position=target
             )
-
 
 build_animation_curves = AnimationPathBuilder.build_animation_curves
 calculate_motion_blur_intensity = AnimationPathBuilder.calculate_motion_blur_intensity

@@ -8,7 +8,6 @@ Responsibilities:
 - Apply micro-jitter to path points.
 """
 
-
 from modules.shared.src.common.taxonomy_common_vo import (
     Vector2,
 )
@@ -23,10 +22,6 @@ from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
     ActionHint,
 )
 from modules.shared.src.animator.contract_position_resolver_protocol import PositionResolverProtocol
-
-# ============================================================
-# SECTION: capabilities_position_resolver
-# ============================================================
 
 class PositionResolver(PositionResolverProtocol):
 
@@ -91,10 +86,6 @@ class PositionResolver(PositionResolverProtocol):
         nx, ny = anchor.coordinates
         return (nx * layer_width, ny * layer_height)
 
-
-
-
-
     # [Utility] Cek apakah hint memaksa animasi DRAG
     @staticmethod
     def should_force_drag(hint: ActionHint) -> bool:
@@ -104,8 +95,6 @@ class PositionResolver(PositionResolverProtocol):
     @staticmethod
     def should_force_brush(hint: ActionHint) -> bool:
         return hint == ActionHint.BRUSH
-
-
 
 calculate_start_end_positions = PositionResolver.calculate_start_end_positions
 resolve_direction = PositionResolver.resolve_direction

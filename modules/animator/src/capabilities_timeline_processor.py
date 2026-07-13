@@ -56,8 +56,6 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     WorldId,
 )
 
-
-
 # [Public] Transform an AnimationPlan (intents) into a TimelineAggregate (scheduled actions)
 def calculate_timeline(
     plan: AnimationPlan, world_id: WorldId, validate_causality: bool = True
@@ -89,7 +87,6 @@ def calculate_timeline(
         layer_id="dummy", reveal_style=RevealStyle.DRAG, start_time=0.0, duration=0.0
     )
     return timeline
-
 
 # [Public] Analyze layers and prepare animation action descriptors
 def prepare_timeline_actions(
@@ -388,7 +385,6 @@ def compute_total_duration(
     total_frames = sum(t.total_frames for t in timings)
     return Duration(seconds=total_frames / max(fps, 1))
 
-
 # [Public] Create temporal enforcer state
 def create_temporal_enforcer_state() -> TemporalEnforcerState:
     """Create a new state for temporal causality enforcement"""
@@ -484,7 +480,6 @@ def _log_violation(
     }
     state.causality_violations.append(violation)
 
-
 # [Utility] Describe module
 def describe_module() -> str:
     """Return a description of temporal engine capabilities for compatibility flows."""
@@ -499,7 +494,6 @@ def describe_module() -> str:
     - AnimationPlan: Orchestration of multiple paths.
     - TemporalState: Snapshot of the system at a specific time.
     """
-
 
 # [Public] Initialize layer state
 def initialize_layer_state(layer: object) -> LayerAnimState:
@@ -523,7 +517,6 @@ def initialize_layer_state(layer: object) -> LayerAnimState:
         visible=layer.visible,
         bounds=layer.bounds,
     )
-
 
 # [Public] Iterate layer states
 def iterate_layer_states(
@@ -583,8 +576,6 @@ def iterate_layer_states(
                 frame_type="active",
             )
 
-
-
 # [Public] Convert animator to summary dict
 def animator_to_summary(animator: AnimatorEntity) -> dict:
     """Konversi AnimatorEntity ke summary dict."""
@@ -612,7 +603,6 @@ def count_active_layers(animator: AnimatorEntity) -> int:
     _timeline = TimelineEntity()
     _config = LayerRenderConfig()
     return len(animator.layer_states)
-
 
 # [Public] Create animator
 def create_animator(

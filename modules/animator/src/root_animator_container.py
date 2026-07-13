@@ -19,7 +19,6 @@ from modules.animator.src.capabilities_brush_generator import (
     generate_reveal_mask,
 )
 
-
 class AnimatorContainer:
     """DI container for the animator module.
 

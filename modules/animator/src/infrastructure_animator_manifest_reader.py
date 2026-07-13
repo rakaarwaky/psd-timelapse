@@ -14,7 +14,6 @@ from modules.shared.src.animator.contract_animator_manifest_reader_port import (
     AnimatorManifestReaderPort as _port_animator_manifest_reader,
 )
 
-
 class AdapterAnimatorManifestReader(_port_animator_manifest_reader):
     """Infrastructure implementation of the animator manifest reader.
 

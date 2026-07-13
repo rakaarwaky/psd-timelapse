@@ -11,9 +11,7 @@ from modules.shared.src.animator.contract_animator_manifest_writer_port import (
     AnimatorManifestWriterPort as _port_animator_manifest_writer,
 )
 
-
 from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import CompositorManifest
-
 
 class AdapterAnimatorManifestWriter(_port_animator_manifest_writer):
     """Infrastructure implementation of the animator manifest writer.

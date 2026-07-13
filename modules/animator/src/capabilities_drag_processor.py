@@ -20,10 +20,6 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
 from modules.shared.src.animator.taxonomy_animator_utils_impl import AnimatorUtils
 from modules.shared.src.animator.contract_drag_path_protocol import DragPathGeneratorProtocol
 
-# ============================================================
-# SECTION: capabilities_drag_processor
-# ============================================================
-
 class DragProcessor(DragPathGeneratorProtocol):
 
     # [Public] Execute Drag Animation Strategy
