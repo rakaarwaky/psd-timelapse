@@ -79,6 +79,18 @@ def analyze_file(filepath: str) -> None:
             if "Container" in class_name:
                 continue
 
+            # Skip classes implementing interface protocols or ports
+            is_contract = False
+            for base in node.bases:
+                if isinstance(base, ast.Name) and ("Protocol" in base.id or "Port" in base.id):
+                    is_contract = True
+                    break
+                elif isinstance(base, ast.Attribute) and ("Protocol" in base.attr or "Port" in base.attr):
+                    is_contract = True
+                    break
+            if is_contract:
+                continue
+
             total_methods = 0
             boilerplate_methods = []
 
