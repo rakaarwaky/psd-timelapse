@@ -46,10 +46,19 @@ def resolve_action_hint(coverage: float) -> object:
         return ActionHint.STANDARD if hasattr(ActionHint, "STANDARD") else ActionHint
 
 
+def has_points(path: object) -> bool:
+    """Check if path has points."""
+    if not hasattr(path, "points"):
+        return False
+    return len(path.points) > 0
+
+
 __all__ = [
     "calculate_centroid",
     "calculate_coverage",
     "calculate_timestamp",
     "get_points_for_layer",
     "resolve_action_hint",
+    "has_points",
 ]
+

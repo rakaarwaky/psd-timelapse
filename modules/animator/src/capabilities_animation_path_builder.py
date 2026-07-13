@@ -446,3 +446,20 @@ class AnimationPathCreator:
             return AnimationPath(
                 points=points, duration=duration, start_position=start, end_position=target
             )
+
+
+build_animation_curves = AnimationCurveBuilder.build_animation_curves
+calculate_motion_blur_intensity = AnimationCurveBuilder.calculate_motion_blur_intensity
+generate_bezier_curve = BezierCurveGenerator.generate_bezier_curve
+ease_in_out = EasingCalculator.ease_in_out
+interpolate_linear = LinearInterpolator.interpolate_linear
+interpolate_path = PathInterpolator.interpolate_path
+normalize_path_direction = PathDirectionNormalizer.normalize_path_direction
+generate_motion = MotionGenerator.generate_motion
+generate_quadratic_motion = MotionGenerator.generate_quadratic_motion
+shortest_rotation_delta = AngleNormalizer.shortest_rotation_delta
+resolve_speed = SpeedProfileResolver.resolve_speed
+resolve_speed_preset = SpeedProfileResolver.resolve_speed_preset
+calculate_travel_distance = SpeedProfileResolver.calculate_travel_distance
+create_animation_path = AnimationPathCreator.create_animation_path
+

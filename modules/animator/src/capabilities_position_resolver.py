@@ -228,3 +228,14 @@ class JitterEngine:
             "Micro-jitter Engine: Simulates human hand variance via periodic and "
             "stochastic noise."
         )
+
+
+extract_action_hint = ActionHintResolver.extract_action_hint
+flip_anchor_horizontal = AnchorResolver.flip_anchor_horizontal
+flip_anchor_vertical = AnchorResolver.flip_anchor_vertical
+get_motion_vector = DirectionResolver.get_motion_vector
+has_hint = ActionHintResolver.has_hint
+is_primary_axis = DirectionResolver.is_primary_axis
+should_force_brush = ActionHintResolver.should_force_brush
+should_force_drag = ActionHintResolver.should_force_drag
+

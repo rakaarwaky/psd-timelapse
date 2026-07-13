@@ -18,7 +18,8 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     Rect,
     SerializeConcern,
 )
-from modules.shared.src.animator.taxonomy_animator_camera_entity import CursorEntity
+from modules.shared.src.compositor.taxonomy_compositor_ui_entity import CursorEntity
+
 from modules.shared.src.common.taxonomy_common_vo import (
     AnimationPath,
     EasingCurve,
@@ -451,3 +452,27 @@ class PressureInterpolator:
     def create_pressure_from_raw(raw: float) -> Pressure:
         """Bungkus float mentah ke Pressure taxonomy (auto-clamped 0-1)."""
         return Pressure(value=raw)
+
+
+apply_mask_to_layer = MaskApplier.apply_mask_to_layer
+apply_pressure_curve = PressureInterpolator.apply_pressure_curve
+brush_entity_to_summary = BrushEntityDriver.brush_entity_to_summary
+calculate_brush_size = BrushSizeCalculator.calculate_brush_size
+create_brush_tool_for_layer = BrushToolCreator.create_brush_tool_for_layer
+create_pressure_from_raw = PressureInterpolator.create_pressure_from_raw
+generate_brush_path = BrushPathGenerator.generate_brush_path
+generate_reveal_mask = RevealMaskGenerator.generate_reveal_mask
+generate_reveal_mask_v2 = RevealMaskGenerator.generate_reveal_mask_v2
+get_brush_diameter = BrushBaseOps.get_brush_diameter
+get_effective_opacity = BrushBaseOps.get_effective_opacity
+get_effective_radius = BrushBaseOps.get_effective_radius
+interpolate_brush_size = PressureInterpolator.interpolate_brush_size
+is_brush_painting = BrushBaseOps.is_brush_painting
+
+is_brush_type = BrushEntityDriver.is_brush_type
+is_curve_path = BrushPathSelector.is_curve_path
+is_drag_type = BrushEntityDriver.is_drag_type
+needs_control_points = BrushPathSelector.needs_control_points
+select_path_type = BrushPathSelector.select_path_type
+update_brush_action = BrushActionUpdater.update_brush_action
+

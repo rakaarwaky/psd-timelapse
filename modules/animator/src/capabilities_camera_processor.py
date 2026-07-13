@@ -13,18 +13,20 @@ from modules.shared.src.animator.contract_camera_director_protocol import (
 )
 from modules.shared.src.animator.taxonomy_animator_camera_entity import (
     CameraEntity,
-    CameraEntityBase,
     CameraSequence,
 )
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
+    CameraEntityBase,
     EmotionalState,
     LayerEntity,
     MotionBlurSystem,
     TimelineEntity,
     ViewportEntity,
-    WorldEntity,
     WorldId,
 )
+from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
+
+
 
 CameraPosition = Vector2
 
@@ -319,3 +321,19 @@ class SemanticZoomController:
             else:
                 zoom_map[member] = 1.0
         return zoom_map.get(intent, 1.0)
+
+
+build_camera_entity = CameraDirector.build_camera_entity
+build_timeline_for_sequence = CameraDirector.build_timeline_for_sequence
+camera_to_summary = CameraEntityOperator.camera_to_summary
+compute_pan_speed = CameraDirector.compute_pan_speed
+create_motion_blur_config = CameraDirector.create_motion_blur_config
+direct_camera_for_layers = CameraDirector.direct_camera_for_layers
+get_camera_module_description = CameraDirector.get_camera_module_description
+get_camera_zoom = CameraEntityOperator.get_camera_zoom
+get_zoom_level = SemanticZoomController.get_zoom_level
+is_camera_animating = CameraEntityOperator.is_camera_animating
+is_camera_locked = CameraEntityOperator.is_camera_locked
+plan_virtual_actor_emotion = CameraDirector.plan_virtual_actor_emotion
+resolve_zoom_intent = SemanticZoomController.resolve_zoom_intent
+

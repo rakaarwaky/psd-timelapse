@@ -17,6 +17,15 @@ from .contract_animate_brush_port import AnimateBrushProtocol
 from .contract_animate_drag_port import AnimateDragProtocol
 from .contract_generate_drag_path_port import GenerateDragPathProtocol
 from .contract_animator_state_protocol import AnimatorProtocol
+from .taxonomy_animator_manifest_vo import (
+    MotionKeyframeVO,
+    BrushKeyframeVO,
+    DragKeyframeVO,
+    AnimatorLayerManifestVO,
+    AnimatorManifestVO,
+)
+from .contract_animator_manifest_reader_port import AnimatorManifestReaderPort
+from .contract_animator_manifest_writer_port import AnimatorManifestWriterPort
 
 __all__ = [
     "BrushSize",
@@ -58,4 +67,12 @@ __all__ = [
     "AnimateDragProtocol",
     "GenerateDragPathProtocol",
     "AnimatorProtocol",
+    "MotionKeyframeVO",
+    "BrushKeyframeVO",
+    "DragKeyframeVO",
+    "AnimatorLayerManifestVO",
+    "AnimatorManifestVO",
+    "AnimatorManifestReaderPort",
+    "AnimatorManifestWriterPort",
 ]
+

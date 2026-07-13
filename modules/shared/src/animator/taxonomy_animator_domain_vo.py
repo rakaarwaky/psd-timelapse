@@ -7,6 +7,9 @@ from ..common.taxonomy_common_vo import (
     Duration,
     Vector2,
 )
+from .taxonomy_animator_vo import BrushPathType, EmotionalState
+
+
 
 
 # --- Concern / marker base classes (instantiable) ---------------------------

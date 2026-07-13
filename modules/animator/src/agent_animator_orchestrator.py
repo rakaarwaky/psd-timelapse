@@ -455,3 +455,25 @@ class TemporalOrchestrator:
         _actor = BaseVirtualActor
         _world = WorldEntity
         return progress
+
+
+create_cursor_entity = CursorOrchestrator.create_cursor_entity
+validate_cursor_interaction = CursorOrchestrator.validate_cursor_interaction
+set_cursor_style = CursorOrchestrator.set_cursor_style
+
+calculate_centroid = MotionOrchestrator.calculate_centroid
+align_to_container = MotionOrchestrator.align_to_container
+validate_motion_path = MotionOrchestrator.validate_motion_path
+create_base_vector = MotionOrchestrator.create_base_vector
+
+configure_reveal_mask = RevealOrchestrator.configure_reveal_mask
+validate_brush_config = RevealOrchestrator.validate_brush_config
+create_color_trace = RevealOrchestrator.create_color_trace
+initialize_mask_data = RevealOrchestrator.initialize_mask_data
+
+calculate_segment_duration = TemporalOrchestrator.calculate_segment_duration
+initialize_temporal_state = TemporalOrchestrator.initialize_temporal_state
+validate_timeline_aggregate = TemporalOrchestrator.validate_timeline_aggregate
+resolve_flow_conflict = TemporalOrchestrator.resolve_flow_conflict
+apply_easing_logic = TemporalOrchestrator.apply_easing_logic
+

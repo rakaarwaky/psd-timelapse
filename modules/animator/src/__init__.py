@@ -3,6 +3,10 @@ Module: modules/animator/src/__init__.py
 
 Entry point for Animator - motion, timing, and interpolation logic.
 Exports public API from capabilities, contracts, and infrastructure.
+
+Manifest:
+  - AdapterAnimatorManifestReader: Reads and parses compositor manifests.
+  - AdapterAnimatorManifestWriter: Serializes and writes animator manifests.
 """
 
 from .agent_animator_orchestrator import AnimatorAgent, MotionPipelineRunner, align_to_container, apply_easing_logic, calculate_centroid, calculate_segment_duration, configure_reveal_mask, create_base_vector, create_color_trace, create_cursor_entity, initialize_mask_data, initialize_temporal_state, resolve_flow_conflict, set_cursor_style, validate_brush_config, validate_cursor_interaction, validate_motion_path, validate_timeline_aggregate
@@ -25,10 +29,14 @@ from .capabilities_animation_protocol import animate_brush, animate_drag, genera
 
 from .infrastructure_animator_base_reader import AnimatorBaseReader
 from .infrastructure_cubic_bezier import cubic_bezier
+from .infrastructure_animator_manifest_reader import AdapterAnimatorManifestReader
+from .infrastructure_animator_manifest_writer import AdapterAnimatorManifestWriter
 
 __all__ = [
     "AnimatorAgent",
     "AnimatorBaseReader",
+    "AdapterAnimatorManifestReader",
+    "AdapterAnimatorManifestWriter",
     "MotionPipelineRunner",
     "align_to_container",
     "animate_brush",

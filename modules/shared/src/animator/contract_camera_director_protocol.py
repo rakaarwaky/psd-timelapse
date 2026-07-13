@@ -5,10 +5,11 @@ from abc import ABC, abstractmethod
 from typing import List
 
 from ..animator.taxonomy_animator_domain_vo import (
-    CameraSequence,
     LayerEntity,
     MotionBlurSystem,
 )
+from ..animator.taxonomy_animator_camera_entity import CameraSequence
+
 
 
 class CameraDirectorProtocol(ABC):

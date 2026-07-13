@@ -6,11 +6,9 @@ from typing import TYPE_CHECKING
 
 from ..common.taxonomy_common_vo import AnimationPath, Vector2
 
-if TYPE_CHECKING:
-    from ..common.taxonomy_common_vo import CountVO, ScalarVO
-    from ..scripting.taxonomy_scripting_psd_vo import DirectionVO
-else:
-    CountVO = ScalarVO = DirectionVO = object
+from ..common.taxonomy_common_vo import CountVO, ScalarVO
+from ..scripting.taxonomy_scripting_psd_vo import DirectionVO
+
 
 
 class DragPathGeneratorProtocol(ABC):

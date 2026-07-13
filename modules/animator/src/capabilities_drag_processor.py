@@ -2,10 +2,17 @@
 import math
 from typing import List, Tuple
 
-from modules.shared.src.common.taxonomy_common_vo import AnimationPath, Vector2
+from modules.shared.src.common.taxonomy_common_vo import (
+    AnimationPath,
+    Vector2,
+    RevealStyle,
+)
 from modules.shared.src.common.taxonomy_base_vo import (
-    CursorType,
     DragState,
+)
+from modules.shared.src.animator.taxonomy_animator_vo import (
+    CursorType,
+    BrushType,
 )
 from modules.shared.src.animator.contract_animate_drag_port import (
     AnimateDragProtocol,
@@ -17,14 +24,13 @@ from modules.shared.src.animator.contract_drag_path_protocol import (
     DragPathGeneratorProtocol,
 )
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
-    BrushType,
     CursorPath,
     CursorWaypoint,
     LayerAnimState,
     LayerEntity,
-    RevealStyle,
 )
 from modules.shared.src.animator.taxonomy_animator_utils_impl import AnimatorUtils, _AnimRNG
+
 
 # ============================================================
 # SECTION: capabilities_drag_animator
@@ -391,3 +397,10 @@ class CursorPathGenerator:
             paths.append(path)
             current_pos = target
         return paths
+
+
+generate_drag_path = DragPathGenerator.generate_drag_path
+is_dragging = DragStateTracker.is_dragging
+is_idle = DragStateTracker.is_idle
+resolve_drag_state = DragStateTracker.resolve_drag_state
+

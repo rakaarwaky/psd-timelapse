@@ -23,9 +23,10 @@ from modules.shared.src.scripting.taxonomy_scripting_shared_vo import (
     TimelineAction,
 )
 from modules.shared.src.common.taxonomy_base_vo import ToolType
-from modules.shared.src.animator.taxonomy_animator_state_protocol import (
+from modules.shared.src.animator.contract_animator_state_protocol import (
     AnimatorProtocol,
 )
+
 from modules.shared.src.animator.contract_timeline_processor_protocol import (
     TimelineProcessorProtocol,
 )
