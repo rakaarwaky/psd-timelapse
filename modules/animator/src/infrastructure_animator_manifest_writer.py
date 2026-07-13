@@ -8,12 +8,12 @@ from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_xdg_paths import XDGPaths
 from modules.shared.src.animator.taxonomy_animator_manifest_vo import AnimatorManifestVO
 from modules.shared.src.animator.contract_animator_manifest_writer_port import (
-    AnimatorManifestWriterPort as _port_animator_manifest_writer,
+    AnimatorManifestWriterPort,
 )
 
 from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import CompositorManifest
 
-class AdapterAnimatorManifestWriter(_port_animator_manifest_writer):
+class AdapterAnimatorManifestWriter(AnimatorManifestWriterPort):
     """Infrastructure implementation of the animator manifest writer.
 
     Handles serializing and saving AnimatorManifestVO payloads to JSON files.

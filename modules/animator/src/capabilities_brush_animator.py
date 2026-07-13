@@ -11,7 +11,6 @@ from modules.shared.src.animator.contract_animate_brush_port import (
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     BrushCursorEntity,
     BrushCursorEntityBase,
-    BrushCursorState,
     BrushTool,
     DragCursorEntity,
     LayerAnimState,

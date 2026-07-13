@@ -5,9 +5,6 @@ Responsibilities:
 - Generate brush tool entities, path selectors, and organic reveal masks.
 """
 
-import math
-from typing import TYPE_CHECKING, List
-
 from modules.shared.src.animator.contract_brush_generator_protocol import (
     BrushGeneratorProtocol,
 )

@@ -6,10 +6,6 @@ import tempfile
 import pytest
 
 from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import (
-    CompositorManifest,
-    LayerManifest,
-)
 from modules.shared.src.animator.taxonomy_animator_manifest_vo import (
     MotionKeyframeVO,
     BrushKeyframeVO,
