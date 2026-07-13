@@ -7,21 +7,21 @@ Exports public API from capabilities, contracts, and infrastructure.
 
 from .agent_animator_orchestrator import AnimatorAgent, AnimatorAgentFactory
 
-from .capabilities_animation_path_builder import create_animation_path, ease_in_out, generate_bezier_curve, generate_quadratic_motion, interpolate_linear, interpolate_path, normalize_path_direction
+from .capabilities_animation_path_builder import AnimationPathBuilder
 
-from .capabilities_brush_animator import animate_brush, brush_entity_to_summary, update_brush_action
+from .capabilities_brush_animator import BrushAnimator
 
-from .capabilities_brush_generator import apply_mask_to_layer, create_brush_tool_for_layer, generate_reveal_mask, generate_reveal_mask_v2, select_path_type
+from .capabilities_brush_generator import BrushGenerator
 
-from .capabilities_camera_processor import build_camera_entity, camera_to_summary, compute_pan_speed, create_motion_blur_config, direct_camera_for_layers, get_zoom_level, resolve_zoom_intent
+from .capabilities_camera_processor import CameraDirector
 
-from .capabilities_drag_processor import generate_drag_path, resolve_drag_state
+from .capabilities_drag_processor import DragProcessor
 
-from .capabilities_position_resolver import get_motion_vector, resolve_anchor_to_pixels, resolve_direction
+from .capabilities_position_resolver import PositionResolver
 
-from .capabilities_timeline_processor import calculate_layer_timings, calculate_timeline, compute_complexity_score, compute_total_duration, create_animator, create_temporal_enforcer_state, determine_action_category, get_frame_dependencies, initialize_layer_state, iterate_layer_states, prepare_timeline_actions, record_event
+from .capabilities_timeline_processor import TimelineProcessor
 
-from .capabilities_validation_checker import ease_midpoint, ensure_uniform, guard_scale, is_safe_scale, module_name, resolve_tool_type, validate_animator_outputs, validate_animator_type, validate_brush_size, validate_frame_count, validate_module
+from .capabilities_validation_checker import ValidationChecker
 
 from .infrastructure_animator_manifest_reader import AdapterAnimatorManifestReader
 
@@ -32,55 +32,12 @@ __all__ = [
     "AnimatorAgentFactory",
     "AdapterAnimatorManifestReader",
     "AdapterAnimatorManifestWriter",
-
-    "animate_brush",
-    "apply_mask_to_layer",
-    "build_camera_entity",
-    "brush_entity_to_summary",
-    "calculate_layer_timings",
-    "calculate_timeline",
-    "camera_to_summary",
-    "compute_complexity_score",
-    "compute_pan_speed",
-    "compute_total_duration",
-    "create_animation_path",
-    "create_animator",
-    "create_brush_tool_for_layer",
-    "create_motion_blur_config",
-    "create_temporal_enforcer_state",
-    "determine_action_category",
-    "direct_camera_for_layers",
-    "ease_in_out",
-    "ease_midpoint",
-    "ensure_uniform",
-    "generate_bezier_curve",
-    "generate_drag_path",
-    "generate_quadratic_motion",
-    "generate_reveal_mask",
-    "generate_reveal_mask_v2",
-    "get_frame_dependencies",
-    "get_motion_vector",
-    "get_zoom_level",
-    "guard_scale",
-    "initialize_layer_state",
-    "interpolate_linear",
-    "interpolate_path",
-    "is_safe_scale",
-    "iterate_layer_states",
-    "module_name",
-    "normalize_path_direction",
-    "prepare_timeline_actions",
-    "record_event",
-    "resolve_anchor_to_pixels",
-    "resolve_direction",
-    "resolve_drag_state",
-    "resolve_tool_type",
-    "resolve_zoom_intent",
-    "select_path_type",
-    "validate_animator_outputs",
-    "validate_animator_type",
-    "validate_brush_size",
-    "validate_frame_count",
-    "validate_module",
-    "update_brush_action",
+    "AnimationPathBuilder",
+    "BrushAnimator",
+    "BrushGenerator",
+    "CameraDirector",
+    "DragProcessor",
+    "PositionResolver",
+    "TimelineProcessor",
+    "ValidationChecker",
 ]

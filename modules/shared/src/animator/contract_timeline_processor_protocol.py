@@ -10,8 +10,6 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     LayerEntity,
     LayerTiming,
     RenderFrame,
-    TemporalEnforcerState,
-    TemporalEvent,
     TimelineAggregate,
     WorldId,
 )
@@ -74,20 +72,6 @@ class TimelineProcessorProtocol(ABC):
         layer: LayerEntity,
         complexity: float,
     ) -> ActionCategory: ...
-
-    @staticmethod
-    @abstractmethod
-    def create_temporal_enforcer_state() -> TemporalEnforcerState: ...
-
-    @staticmethod
-    @abstractmethod
-    def record_event(state: TemporalEnforcerState, event: TemporalEvent) -> bool: ...
-
-    @staticmethod
-    @abstractmethod
-    def get_frame_dependencies(
-        state: TemporalEnforcerState, frame_num: int
-    ) -> List[TemporalEvent]: ...
 
     @staticmethod
     @abstractmethod

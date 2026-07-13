@@ -1,6 +1,5 @@
 """Module: capabilities_timeline_processor.py"""
 import math
-import time
 from typing import Iterator, List
 
 from modules.shared.src.common.taxonomy_common_vo import (
@@ -40,9 +39,6 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     PolicyDiscreteActionSequencing,
     Pressure,
     RenderFrame,
-    TemporalEnforcerState,
-    TemporalEvent,
-    TemporalViolationType,
     TimelineAggregate,
     ViewportDimension,
     VisibilityState,
@@ -186,59 +182,6 @@ class TimelineProcessor(TimelineProcessorProtocol):
             return ActionCategory.DRAG
         else:
             return ActionCategory.TRANSFORM
-
-    @staticmethod
-    def create_temporal_enforcer_state() -> TemporalEnforcerState:
-        return TemporalEnforcerState(
-            event_log=[],
-            current_frame=0,
-            causality_violations=[],
-        )
-
-    @staticmethod
-    def record_event(state: TemporalEnforcerState, event: TemporalEvent) -> bool:
-        if event.frame_number != state.current_frame + 1:
-            TimelineProcessor._log_violation(
-                state,
-                TemporalViolationType.FRAME_SKIP,
-                f"Frame {event.frame_number} not sequential after {state.current_frame}",
-            )
-            return False
-        if event.cause_event_id:
-            cause_exists = False
-            for e in state.event_log:
-                if e.effect_ids and event.cause_event_id in e.effect_ids:
-                    cause_exists = True
-                    break
-            if not cause_exists:
-                TimelineProcessor._log_violation(
-                    state,
-                    TemporalViolationType.EFFECT_BEFORE_CAUSE,
-                    f"Effect references non-existent cause: {event.cause_event_id}",
-                )
-                return False
-        if TimelineProcessor._detect_circular_dependency(state, event):
-            TimelineProcessor._log_violation(
-                state,
-                TemporalViolationType.CIRCULAR_DEPENDENCY,
-                f"Circular dependency detected with event: {event.event_type}",
-            )
-            return False
-        state.event_log.append(event)
-        state.current_frame = event.frame_number
-        return True
-
-    @staticmethod
-    def get_frame_dependencies(
-        state: TemporalEnforcerState, frame_num: int
-    ) -> List[TemporalEvent]:
-        if frame_num <= 0:
-            return []
-        dependencies = []
-        for event in state.event_log:
-            if event.frame_number < frame_num and event.effect_ids:
-                dependencies.append(event)
-        return dependencies
 
     @staticmethod
     def initialize_layer_state(layer: object) -> LayerAnimState:
@@ -418,30 +361,3 @@ class TimelineProcessor(TimelineProcessorProtocol):
         elif category == ActionCategory.EFFECT:
             concerns.extend(["PlaybackConcern", "SerializeConcern"])
         return concerns
-
-    @staticmethod
-    def _detect_circular_dependency(
-        state: TemporalEnforcerState, new_event: TemporalEvent
-    ) -> bool:
-        if not new_event.cause_event_id:
-            return False
-        for existing_event in state.event_log:
-            if existing_event.cause_event_id == str(id(new_event)) or (
-                new_event.effect_ids
-                and str(id(existing_event)) in new_event.effect_ids
-                and existing_event.cause_event_id == str(id(new_event))
-            ):
-                return True
-        return False
-
-    @staticmethod
-    def _log_violation(
-        state: TemporalEnforcerState, violation_type: TemporalViolationType, message: str
-    ):
-        violation = {
-            "type": violation_type.value,
-            "message": message,
-            "frame": state.current_frame,
-            "timestamp": time.time(),
-        }
-        state.causality_violations.append(violation)
