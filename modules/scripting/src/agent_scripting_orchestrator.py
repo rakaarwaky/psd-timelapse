@@ -36,30 +36,30 @@ _AXIS_POOL = {
 }
 
 
-def _axis_key(motion: str) -> tuple:
-    """Group key for alternation: diagonals all share one pool."""
-    if motion == "diagonal":
-        return ("diagonal",)
-    return (motion,)
-
-
-def _random_source(motion: str) -> str:
-    """Initial (first animated layer) source direction, random per axis."""
-    pool = _AXIS_POOL.get(motion, ("top", "bottom"))
-    return random.choice(pool)  # nosec B311
-
-
-def _motion_from_source(source: str) -> str:
-    """DRAG travels along the axis of its entry edge."""
-    if source in ("top", "bottom"):
-        return "vertical"
-    if source in ("left", "right"):
-        return "horizontal"
-    return "diagonal"
-
-
 class ScriptingAgent(ScriptingAggregate):
     """Orchestrator for scripting workflows."""
+
+    @staticmethod
+    def _axis_key(motion: str) -> tuple:
+        """Group key for alternation: diagonals all share one pool."""
+        if motion == "diagonal":
+            return ("diagonal",)
+        return (motion,)
+
+    @staticmethod
+    def _random_source(motion: str) -> str:
+        """Initial (first animated layer) source direction, random per axis."""
+        pool = _AXIS_POOL.get(motion, ("top", "bottom"))
+        return random.choice(pool)  # nosec B311
+
+    @staticmethod
+    def _motion_from_source(source: str) -> str:
+        """DRAG travels along the axis of its entry edge."""
+        if source in ("top", "bottom"):
+            return "vertical"
+        if source in ("left", "right"):
+            return "horizontal"
+        return "diagonal"
 
     def __init__(self) -> None:
         self._psd_input_port: Optional[PsdInputPort] = None
@@ -163,9 +163,9 @@ class ScriptingAgent(ScriptingAggregate):
                 )
                 continue
             motion = getattr(classification, "motion", "") or "vertical"
-            axis = _axis_key(motion)
+            axis = ScriptingAgent._axis_key(motion)
             prev = last_source.get(axis)
-            source = _random_source(motion) if prev is None else _OPPOSITE[prev]
+            source = ScriptingAgent._random_source(motion) if prev is None else _OPPOSITE[prev]
             last_source[axis] = source
 
             # DRAG travels along the axis of its entry edge; BRUSH follows the
@@ -173,7 +173,7 @@ class ScriptingAgent(ScriptingAggregate):
             reveal = getattr(classification, "reveal_style", "")
             reveal_val = getattr(reveal, "value", reveal)
             if reveal_val == "drag":
-                motion = _motion_from_source(source)
+                motion = ScriptingAgent._motion_from_source(source)
 
             results.append(
                 LayerClassificationVO(

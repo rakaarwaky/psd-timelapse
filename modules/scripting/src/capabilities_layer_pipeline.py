@@ -51,17 +51,19 @@ from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
 ActionType = RevealStyle
 
 
-def _diagonal_source(angle_deg: float) -> str:
-    """Map an oriented major-axis angle to a diagonal source corner.
-
-    angle near 45° -> bottom-left (object rises to the right)
-    angle near 135° -> bottom-right (object rises to the left)
-    """
-    a = angle_deg % 180.0
-    return "bottom-left" if abs(a - 45.0) <= abs(a - 135.0) else "bottom-right"
-
-
 class LayerPipeline(LayerPipelineProtocol):
+    # --- Private helpers ---
+
+    @staticmethod
+    def _diagonal_source(angle_deg: float) -> str:
+        """Map an oriented major-axis angle to a diagonal source corner.
+
+        angle near 45° -> bottom-left (object rises to the right)
+        angle near 135° -> bottom-right (object rises to the left)
+        """
+        a = angle_deg % 180.0
+        return "bottom-left" if abs(a - 45.0) <= abs(a - 135.0) else "bottom-right"
+
     # --- Public methods (core workflow) ---
 
     # [Public] Classifies a single layer OR batch of layers.
@@ -108,7 +110,7 @@ class LayerPipeline(LayerPipelineProtocol):
                         reveal_style=ActionType.BRUSH,
                         reason=f"Diagonal texture (aspect {aspect_ratio:.1f}:1, angle {angle:.0f}°)",
                         motion="diagonal",
-                        source_direction=_diagonal_source(angle),
+                        source_direction=LayerPipeline._diagonal_source(angle),
                     )
                 if aspect_ratio >= HORIZONTAL_ASPECT_RATIO_THRESHOLD and not is_diagonal:
                     return ClassificationResult(

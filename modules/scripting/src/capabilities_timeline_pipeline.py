@@ -101,31 +101,35 @@ _AXIS_POOL = {
 }
 
 
-def _axis_key(motion: str) -> tuple:
-    """Group key for alternation: diagonals all share one pool."""
-    if motion == "diagonal":
-        return ("diagonal",)
-    return (motion,)
-
-
-def _random_source(motion: str) -> str:
-    """Initial (first animated layer) source direction, random per axis."""
-    pool = _AXIS_POOL.get(motion, ("top", "bottom"))
-    return random.choice(pool)  # nosec B311
-
-
-def _motion_from_source(source: str) -> str:
-    """DRAG travels along the axis of its entry edge.
-
-    top/bottom entry -> vertical travel; left/right entry -> horizontal travel;
-    diagonal corners -> diagonal travel.
-    """
-    if source in ("top", "bottom"):
-        return "vertical"
-    if source in ("left", "right"):
-        return "horizontal"
-    return "diagonal"
 class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
+    # --- Private helpers ---
+
+    @staticmethod
+    def _axis_key(motion: str) -> tuple:
+        """Group key for alternation: diagonals all share one pool."""
+        if motion == "diagonal":
+            return ("diagonal",)
+        return (motion,)
+
+    @staticmethod
+    def _random_source(motion: str) -> str:
+        """Initial (first animated layer) source direction, random per axis."""
+        pool = _AXIS_POOL.get(motion, ("top", "bottom"))
+        return random.choice(pool)  # nosec B311
+
+    @staticmethod
+    def _motion_from_source(source: str) -> str:
+        """DRAG travels along the axis of its entry edge.
+
+        top/bottom entry -> vertical travel; left/right entry -> horizontal travel;
+        diagonal corners -> diagonal travel.
+        """
+        if source in ("top", "bottom"):
+            return "vertical"
+        if source in ("left", "right"):
+            return "horizontal"
+        return "diagonal"
+
     # --- Timeline generator ---
 
     @staticmethod
@@ -183,15 +187,15 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
             start = total_duration if strategy == SequencingStrategy.STAGGERED else 0.0
 
             motion = getattr(classification, "motion", "") or "vertical"
-            axis = _axis_key(motion)
+            axis = TimelinePipeline._axis_key(motion)
             prev = last_source.get(axis)
-            source = _random_source(motion) if prev is None else _OPPOSITE[prev]
+            source = TimelinePipeline._random_source(motion) if prev is None else _OPPOSITE[prev]
             last_source[axis] = source
 
             # DRAG travels along the axis of its entry edge; BRUSH follows the
             # object's elongation axis (already set on classification.motion).
             if classification.reveal_style == ActionType.DRAG:
-                motion = _motion_from_source(source)
+                motion = TimelinePipeline._motion_from_source(source)
 
             actions.append(
                 TimelineAction(

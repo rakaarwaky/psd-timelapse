@@ -213,3 +213,5 @@ def describe_jitter() -> str:
         "Micro-jitter Engine: Simulates human hand variance via periodic and "
         "stochastic noise."
     )
+
+

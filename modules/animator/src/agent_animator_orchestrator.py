@@ -42,11 +42,16 @@ from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import ActionH
 from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D
 from modules.shared.src.animator.taxonomy_animator_utils_impl import AnimatorUtils
 from modules.shared.src.animator.taxonomy_animator_motion_math import (
+    calculate_centroid,
     calculate_coverage,
     calculate_timestamp,
     get_points_for_layer,
     resolve_action_hint,
     has_points,
+    interpolate_opacity,
+    align_to_container,
+    calculate_layer_coverage,
+    calculate_segment_duration,
 )
 
 # ============================================================
@@ -127,7 +132,7 @@ class AnimatorAgentFactory(AnimatorAggregate):
         if target_op is None:
             target_op = 1.0
         new_pos = AnimatorUtils.interpolate_linear(base_pos, target_pos, progress)
-        new_op = 1.0 + (target_op - 1.0) * progress
+        new_op = interpolate_opacity(1.0, target_op, progress)
         return RenderState(
             layer_id=getattr(layer, "id", "unknown"),
             position=new_pos,
@@ -181,78 +186,54 @@ def AnimatorAgent(*args, **kwargs):
 # SECTION: agent_cursor_orchestrator
 # ============================================================
 
-class CursorOrchestrator:
-    @staticmethod
-    def create_cursor_entity(world_id: WorldId, **kwargs) -> object:
-        """Factory: Create a cursor entity."""
-        return BrushCursorEntity(world_id=world_id, **kwargs)
+def create_cursor_entity(world_id: WorldId, **kwargs) -> object:
+    """Factory: Create a cursor entity."""
+    return BrushCursorEntity(world_id=world_id, **kwargs)
 
-    @staticmethod
-    def update_cursor_state(entity: object, state: object):
-        """Update cursor state (dispatch to brush/drag)."""
-        if hasattr(entity, "brush_type"):
-            CursorOrchestrator.update_brush_cursor(entity, state)
-        else:
-            CursorOrchestrator.update_drag_cursor(entity, state)
+def update_cursor_state(entity: object, state: object):
+    """Update cursor state (dispatch to brush/drag)."""
+    if hasattr(entity, "brush_type"):
+        update_brush_cursor(entity, state)
+    else:
+        update_drag_cursor(entity, state)
 
-    @staticmethod
-    def validate_cursor_interaction(entity: object, action: object) -> bool:
-        """Validate if cursor can perform action."""
-        # Placeholder for interaction validation logic
-        return True
+def validate_cursor_interaction(entity: object, action: object) -> bool:
+    """Validate if cursor can perform action."""
+    # Placeholder for interaction validation logic
+    return True
 
-    @staticmethod
-    def update_brush_cursor(entity: BrushCursorEntityBase, state: BrushCursorState):
-        """Update the state of a brush cursor entity."""
-        # Functional usage of BrushCursorEntityBase and BrushCursorState
-        ...
+def update_brush_cursor(entity: BrushCursorEntityBase, state: BrushCursorState):
+    """Update the state of a brush cursor entity."""
+    # Functional usage of BrushCursorEntityBase and BrushCursorState
+    ...
 
-    @staticmethod
-    def update_drag_cursor(entity: DragCursorEntityBase, state: DragCursorState):
-        """Update the state of a drag cursor entity."""
-        # Functional usage of DragCursorEntityBase and DragCursorState
-        ...
+def update_drag_cursor(entity: DragCursorEntityBase, state: DragCursorState):
+    """Update the state of a drag cursor entity."""
+    # Functional usage of DragCursorEntityBase and DragCursorState
+    ...
 
-    @staticmethod
-    def set_cursor_style(style: CursorStyle):
-        """Apply a visual style to the cursor."""
-        # Functional usage of CursorStyle
-        return style
+def set_cursor_style(style: CursorStyle):
+    """Apply a visual style to the cursor."""
+    # Functional usage of CursorStyle
+    return style
 
 # ============================================================
 # SECTION: agent_motion_orchestrator
 # ============================================================
 
-class MotionOrchestrator:
-    @staticmethod
-    def calculate_centroid(points: List[Point2D]) -> Point2D:
-        """Calculate the centroid of a list of points."""
-        return calculate_centroid(points)
+def calculate_centroid(points: List[Point2D]) -> Point2D:
+    """Calculate the centroid of a list of points."""
+    return calculate_centroid(points)
 
-    @staticmethod
-    def align_to_container(
-        entity_pos: Vector2,
-        entity_size: SpatialDimension,
-        container_size: SpatialDimension,
-        alignment: BaseAlignment,
-    ) -> Vector2:
-        """Calculate aligned position based on container constraints."""
-        new_x = entity_pos.x
-        new_y = entity_pos.y
-        if alignment == Alignment.CENTER:
-            new_x = (container_size.width - entity_size.width) / 2
-            new_y = (container_size.height - entity_size.height) / 2
-        return Vector2(x=new_x, y=new_y)
 
-    @staticmethod
-    def validate_motion_path(path: BaseMotionPath) -> bool:
-        """Validate the integrity of a motion path."""
-        return has_points(path)
 
-    @staticmethod
-    def create_base_vector(x: float, y: float) -> BaseVector2:
-        """Create a base vector for internal capability calculations."""
-        return BaseVector2(x=x, y=y)
+def validate_motion_path(path: BaseMotionPath) -> bool:
+    """Validate the integrity of a motion path."""
+    return has_points(path)
+
+def create_base_vector(x: float, y: float) -> BaseVector2:
+    """Create a base vector for internal capability calculations."""
+    return BaseVector2(x=x, y=y)
 
 # ============================================================
 # SECTION: agent_motion_pipeline
@@ -335,9 +316,7 @@ class MotionPipelineRunner:
                 )
                 bounds = getattr(layer, "bounds", None)
                 if bounds:
-                    area = getattr(bounds, "width", 0) * getattr(bounds, "height", 0)
-                    canvas_area = self._config.viewport_width * self._config.viewport_height
-                    coverage = calculate_coverage(area, canvas_area)
+                    coverage = calculate_layer_coverage(layer, self._config.viewport_width, self._config.viewport_height)
                     hint = resolve_action_hint(coverage)
                 else:
                     hint = ActionHint.STANDARD if hasattr(ActionHint, "STANDARD") else ActionHint
@@ -380,100 +359,63 @@ class MotionPipelineRunner:
 # SECTION: agent_reveal_orchestrator
 # ============================================================
 
-class RevealOrchestrator:
-    @staticmethod
-    def configure_reveal_mask(mask: BaseRevealMask, style: VisualRevealStyle) -> bool:
-        """Configure a reveal mask with a specific visual style."""
-        # Functional usage of BaseRevealMask and VisualRevealStyle
-        if not mask:
-            return False
-        # logic placeholder
-        return True
+def configure_reveal_mask(mask: BaseRevealMask, style: VisualRevealStyle) -> bool:
+    """Configure a reveal mask with a specific visual style."""
+    # Functional usage of BaseRevealMask and VisualRevealStyle
+    if not mask:
+        return False
+    # logic placeholder
+    return True
 
-    @staticmethod
-    def validate_brush_config(tool: BrushTool, brush_type: BrushType) -> bool:
-        """Validate brush tool configuration."""
-        # Functional usage of BrushTool and BrushType
-        return tool.brush_type == brush_type if hasattr(tool, "brush_type") else False
+def validate_brush_config(tool: BrushTool, brush_type: BrushType) -> bool:
+    """Validate brush tool configuration."""
+    # Functional usage of BrushTool and BrushType
+    return tool.brush_type == brush_type if hasattr(tool, "brush_type") else False
 
-    @staticmethod
-    def create_color_trace(color: ColorTuple) -> str:
-        """Create a string representation of a color for tracing."""
-        # Functional usage of ColorTuple
-        return f"rgba{color}"
+def create_color_trace(color: ColorTuple) -> str:
+    """Create a string representation of a color for tracing."""
+    # Functional usage of ColorTuple
+    return f"rgba{color}"
 
-    @staticmethod
-    def initialize_mask_data() -> MaskData:
-        """Initialize default mask data."""
-        # Functional usage of MaskData
-        return MaskData(mask_id="default_mask", is_active=True, opacity=1.0)
+def initialize_mask_data() -> MaskData:
+    """Initialize default mask data."""
+    # Functional usage of MaskData
+    return MaskData(mask_id="default_mask", is_active=True, opacity=1.0)
 
 # ============================================================
 # SECTION: agent_temporal_orchestrator
 # ============================================================
 
-class TemporalOrchestrator:
-    @staticmethod
-    def calculate_segment_duration(frames: int, frame_rate: BaseFrameRate) -> BaseDuration:
-        """Calculate duration based on frame count and rate."""
-        # Functional usage of BaseFrameRate and BaseDuration
-        seconds = frames / frame_rate.value
-        return BaseDuration(seconds=seconds)
-
-    @staticmethod
-    def initialize_temporal_state(plan: BaseAnimationPlan) -> BaseTemporalState:
-        """Initialize a temporal state from an animation plan."""
-        # Functional usage of BaseAnimationPlan and BaseTemporalState
-        state = TemporalState(
-            current_time=0.0,
-            total_duration=plan.total_duration if hasattr(plan, "total_duration") else 0.0,
-            is_playing=False,
-        )
-        return state
-
-    @staticmethod
-    def validate_timeline_aggregate(aggregate: BaseTimelineAggregate) -> bool:
-        """Ensure the timeline aggregate is ready for processing."""
-        # Functional usage of BaseTimelineAggregate
-        return hasattr(aggregate, "timelines")
-
-    @staticmethod
-    def resolve_flow_conflict(flow_a: BaseFlowType, flow_b: BaseFlowType) -> BaseFlowType:
-        """Resolve conflicts between two temporal flows."""
-        _concern = AnimationConcern()
-        _playback = PlaybackConcern()
-        # Functional usage of BaseFlowType
-        return flow_a
-
-    @staticmethod
-    def apply_easing_logic(progress: float, curve: object) -> float:
-        """Apply easing curve to progress."""
-        _easing = EasingConcern()
-        _category = EasingCategory.EXPONENTIAL
-        _keyframe = BaseKeyframe
-        _timeline = BaseTimeline
-        _actor = BaseVirtualActor
-        _world = WorldEntity
-        return progress
 
 
-create_cursor_entity = CursorOrchestrator.create_cursor_entity
-validate_cursor_interaction = CursorOrchestrator.validate_cursor_interaction
-set_cursor_style = CursorOrchestrator.set_cursor_style
+def initialize_temporal_state(plan: BaseAnimationPlan) -> BaseTemporalState:
+    """Initialize a temporal state from an animation plan."""
+    # Functional usage of BaseAnimationPlan and BaseTemporalState
+    state = TemporalState(
+        current_time=0.0,
+        total_duration=plan.total_duration if hasattr(plan, "total_duration") else 0.0,
+        is_playing=False,
+    )
+    return state
 
-calculate_centroid = MotionOrchestrator.calculate_centroid
-align_to_container = MotionOrchestrator.align_to_container
-validate_motion_path = MotionOrchestrator.validate_motion_path
-create_base_vector = MotionOrchestrator.create_base_vector
+def validate_timeline_aggregate(aggregate: BaseTimelineAggregate) -> bool:
+    """Ensure the timeline aggregate is ready for processing."""
+    # Functional usage of BaseTimelineAggregate
+    return hasattr(aggregate, "timelines")
 
-configure_reveal_mask = RevealOrchestrator.configure_reveal_mask
-validate_brush_config = RevealOrchestrator.validate_brush_config
-create_color_trace = RevealOrchestrator.create_color_trace
-initialize_mask_data = RevealOrchestrator.initialize_mask_data
+def resolve_flow_conflict(flow_a: BaseFlowType, flow_b: BaseFlowType) -> BaseFlowType:
+    """Resolve conflicts between two temporal flows."""
+    _concern = AnimationConcern()
+    _playback = PlaybackConcern()
+    # Functional usage of BaseFlowType
+    return flow_a
 
-calculate_segment_duration = TemporalOrchestrator.calculate_segment_duration
-initialize_temporal_state = TemporalOrchestrator.initialize_temporal_state
-validate_timeline_aggregate = TemporalOrchestrator.validate_timeline_aggregate
-resolve_flow_conflict = TemporalOrchestrator.resolve_flow_conflict
-apply_easing_logic = TemporalOrchestrator.apply_easing_logic
-
+def apply_easing_logic(progress: float, curve: object) -> float:
+    """Apply easing curve to progress."""
+    _easing = EasingConcern()
+    _category = EasingCategory.EXPONENTIAL
+    _keyframe = BaseKeyframe
+    _timeline = BaseTimeline
+    _actor = BaseVirtualActor
+    _world = WorldEntity
+    return progress

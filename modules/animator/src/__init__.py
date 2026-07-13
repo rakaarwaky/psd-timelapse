@@ -9,7 +9,7 @@ Manifest:
   - AdapterAnimatorManifestWriter: Serializes and writes animator manifests.
 """
 
-from .agent_animator_orchestrator import AnimatorAgent, MotionPipelineRunner, align_to_container, apply_easing_logic, calculate_centroid, calculate_segment_duration, configure_reveal_mask, create_base_vector, create_color_trace, create_cursor_entity, initialize_mask_data, initialize_temporal_state, resolve_flow_conflict, set_cursor_style, validate_brush_config, validate_cursor_interaction, validate_motion_path, validate_timeline_aggregate
+from .agent_animator_orchestrator import AnimatorAgent, MotionPipelineRunner, apply_easing_logic, configure_reveal_mask, create_base_vector, create_color_trace, create_cursor_entity, initialize_mask_data, initialize_temporal_state, resolve_flow_conflict, set_cursor_style, validate_brush_config, validate_cursor_interaction, validate_motion_path, validate_timeline_aggregate
 
 from .capabilities_animation_path_builder import build_animation_curves, calculate_motion_blur_intensity, calculate_travel_distance, create_animation_path, ease_in_out, generate_bezier_curve, generate_motion, generate_quadratic_motion, interpolate_linear, interpolate_path, normalize_path_direction, resolve_speed, resolve_speed_preset, shortest_rotation_delta
 
@@ -26,6 +26,7 @@ from .capabilities_timeline_processor import calculate_layer_timings, calculate_
 from .capabilities_validation_checker import ease_midpoint, ensure_uniform, get_default_brush_tool, guard_scale, is_painting_tool, is_retouching_tool, is_safe_scale, module_name, resolve_tool_type, validate_animator_outputs, validate_animator_type, validate_brush_size, validate_frame_count, validate_module
 
 from .infrastructure_animator_manifest_reader import AdapterAnimatorManifestReader
+
 from .infrastructure_animator_manifest_writer import AdapterAnimatorManifestWriter
 
 __all__ = [
@@ -33,7 +34,7 @@ __all__ = [
     "AdapterAnimatorManifestReader",
     "AdapterAnimatorManifestWriter",
     "MotionPipelineRunner",
-    "align_to_container",
+
     "apply_easing_logic",
     "apply_mask_to_layer",
     "apply_pressure_curve",
@@ -42,10 +43,10 @@ __all__ = [
     "build_timeline_for_sequence",
     "brush_entity_to_summary",
     "calculate_brush_size",
-    "calculate_centroid",
+
     "calculate_layer_timings",
     "calculate_motion_blur_intensity",
-    "calculate_segment_duration",
+
     "calculate_timeline",
     "calculate_travel_distance",
     "camera_to_summary",

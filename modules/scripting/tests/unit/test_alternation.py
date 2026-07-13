@@ -12,7 +12,6 @@ import random
 
 from modules.scripting.src.agent_scripting_orchestrator import (
     ScriptingAgent,
-    _random_source,
     _OPPOSITE,
 )
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
@@ -48,7 +47,7 @@ class TestAlternation(unittest.TestCase):
     def test_random_source_alternates_per_axis(self):
         random.seed(1)
         # Two horizontal layers -> opposite sources; first random.
-        a = _random_source("horizontal")
+        a = ScriptingAgent._random_source("horizontal")
         b = _OPPOSITE[a]
         self.assertIn(a, ("left", "right"))
         self.assertEqual(_OPPOSITE[a], b)

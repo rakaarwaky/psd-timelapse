@@ -60,5 +60,48 @@ __all__ = [
     "get_points_for_layer",
     "resolve_action_hint",
     "has_points",
+    "interpolate_opacity",
+    "align_to_container",
+    "calculate_segment_duration",
+    "calculate_layer_coverage",
 ]
+
+
+def interpolate_opacity(start_op: float, target_op: float, progress: float) -> float:
+    """Linearly interpolate opacity."""
+    return start_op + (target_op - start_op) * progress
+
+
+def align_to_container(
+    entity_pos: Vector2,
+    entity_size: object,
+    container_size: object,
+    alignment: object,
+) -> Vector2:
+    """Calculate aligned position based on container constraints."""
+    new_x = entity_pos.x
+    new_y = entity_pos.y
+    from modules.shared.src.animator.taxonomy_animator_vo import Alignment
+    if alignment == Alignment.CENTER:
+        new_x = (container_size.width - entity_size.width) / 2
+        new_y = (container_size.height - entity_size.height) / 2
+    return Vector2(x=new_x, y=new_y)
+
+
+def calculate_segment_duration(frames: int, frame_rate: object) -> object:
+    """Calculate duration based on frame count and rate."""
+    from modules.shared.src.animator.taxonomy_animator_domain_vo import BaseDuration
+    seconds = frames / frame_rate.value
+    return BaseDuration(seconds=seconds)
+
+
+def calculate_layer_coverage(layer: object, viewport_width: int, viewport_height: int) -> float:
+    """Calculate coverage of a layer relative to the viewport area."""
+    bounds = getattr(layer, "bounds", None)
+    if not bounds:
+        return 0.0
+    area = getattr(bounds, "width", 0) * getattr(bounds, "height", 0)
+    canvas_area = viewport_width * viewport_height
+    return calculate_coverage(area, canvas_area)
+
 

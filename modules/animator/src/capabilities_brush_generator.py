@@ -68,7 +68,7 @@ class BrushAnimator(AnimateBrushProtocol, BrushGeneratorProtocol):
         if brush_tool:
             state.brush_size = brush_tool.size_px
         elif state.brush_size <= 0:
-            state.brush_size = BrushSizeCalculator.calculate_brush_size(state.bounds, override_size=0.0)
+            state.brush_size = calculate_brush_size(state.bounds, override_size=0.0)
         # 2. Select Easing: Use provided easing from Action, or fallback to random
         if easing:
             easing_curve = easing
@@ -94,7 +94,7 @@ class BrushAnimator(AnimateBrushProtocol, BrushGeneratorProtocol):
             state.reveal_progress = 1.0
         # 4. Generate Path (once, cached on state)
         if state.path is None:
-            state.path = BrushPathGenerator.generate_brush_path(state.bounds, brush_size=state.brush_size)
+            state.path = generate_brush_path(state.bounds, brush_size=state.brush_size)
         # 5. Calculate Position (Space)
         # Use Logic Module to get position on path (Trajectory)
         # Strategy only controls 't' (Time)
@@ -104,187 +104,168 @@ class BrushAnimator(AnimateBrushProtocol, BrushGeneratorProtocol):
 # SECTION: capabilities_brush_action_updater
 # ============================================================
 
-class BrushActionUpdater:
-    # [Public] Execute BRUSH animation update on layer state
-    @staticmethod
-    def update_brush_action(
-        state: LayerAnimState,
-        action: object,
-        progress: float,
-        animate_brush_fn: object,
-    ) -> None:
-        """
-        Execute BRUSH animation update on layer state.
-        Args:
-            state: Layer animation state to update
-            action: Action with optional brush_tool
-            progress: Raw progress value
-            animate_brush_fn: Injected brush animation function
-        """
-        # Set action type for compositor cursor selection
-        state.active_action_type = RevealStyle.BRUSH
-        # Validate strategy is injected
-        if animate_brush_fn is None:
-            raise ValueError("animate_brush strategy must be injected via constructor")
-        # Get BrushTool from Action or Config
-        brush_tool = None
-        if hasattr(action, "brush_tool") and action.brush_tool:
-            brush_tool = action.brush_tool
-        animate_brush_fn(state, progress, brush_tool=brush_tool, easing=action.easing)
-        # Set direction from SmartAction if available
-        if hasattr(action, "path_direction"):
-            direction = (
-                action.path_direction.value
-                if hasattr(action.path_direction, "value")
-                else str(action.path_direction)
-            )
-            state.reveal_direction = direction
-        else:
-            state.reveal_direction = "horizontal"
+# [Public] Execute BRUSH animation update on layer state
+def update_brush_action(
+    state: LayerAnimState,
+    action: object,
+    progress: float,
+    animate_brush_fn: object,
+) -> None:
+    """
+    Execute BRUSH animation update on layer state.
+    Args:
+        state: Layer animation state to update
+        action: Action with optional brush_tool
+        progress: Raw progress value
+        animate_brush_fn: Injected brush animation function
+    """
+    # Set action type for compositor cursor selection
+    state.active_action_type = RevealStyle.BRUSH
+    # Validate strategy is injected
+    if animate_brush_fn is None:
+        raise ValueError("animate_brush strategy must be injected via constructor")
+    # Get BrushTool from Action or Config
+    brush_tool = None
+    if hasattr(action, "brush_tool") and action.brush_tool:
+        brush_tool = action.brush_tool
+    animate_brush_fn(state, progress, brush_tool=brush_tool, easing=action.easing)
+    # Set direction from SmartAction if available
+    if hasattr(action, "path_direction"):
+        direction = (
+            action.path_direction.value
+            if hasattr(action.path_direction, "value")
+            else str(action.path_direction)
+        )
+        state.reveal_direction = direction
+    else:
+        state.reveal_direction = "horizontal"
 
 # ============================================================
 # SECTION: capabilities_brush_base_initializer
 # ============================================================
 
-class BrushBaseOps:
-    # [Helper] Ambil diameter brush saat ini
-    @staticmethod
-    def get_brush_diameter(brush: BrushCursorEntityBase) -> float:
-        """Ambil diameter brush saat ini."""
-        return brush.diameter
+# [Helper] Ambil diameter brush saat ini
+def get_brush_diameter(brush: BrushCursorEntityBase) -> float:
+    """Ambil diameter brush saat ini."""
+    return brush.diameter
 
-    # [Helper] Ambil radius efektif (setelah pressure modifier)
-    @staticmethod
-    def get_effective_radius(brush: BrushCursorEntityBase) -> float:
-        """Ambil radius efektif (setelah pressure modifier)."""
-        return brush.effective_radius
+# [Helper] Ambil radius efektif (setelah pressure modifier)
+def get_effective_radius(brush: BrushCursorEntityBase) -> float:
+    """Ambil radius efektif (setelah pressure modifier)."""
+    return brush.effective_radius
 
-    # [Helper] Ambil opacity efektif (setelah flow dan pressure)
-    @staticmethod
-    def get_effective_opacity(brush: BrushCursorEntityBase) -> float:
-        """Ambil opacity efektif (setelah flow dan pressure)."""
-        return brush.effective_opacity
+# [Helper] Ambil opacity efektif (setelah flow dan pressure)
+def get_effective_opacity(brush: BrushCursorEntityBase) -> float:
+    """Ambil opacity efektif (setelah flow dan pressure)."""
+    return brush.effective_opacity
 
-    # [Helper] Cek apakah brush sedang aktif melukis
-    @staticmethod
-    def is_brush_painting(brush: BrushCursorEntityBase) -> bool:
-        """Cek apakah brush sedang aktif melukis."""
-        return brush.is_active and brush.is_painting
+# [Helper] Cek apakah brush sedang aktif melukis
+def is_brush_painting(brush: BrushCursorEntityBase) -> bool:
+    """Cek apakah brush sedang aktif melukis."""
+    return brush.is_active and brush.is_painting
 
 # ============================================================
 # SECTION: capabilities_brush_entity_driver
 # ============================================================
 
-class BrushEntityDriver:
-    # [Helper] Konversi cursor entity ke summary dict
-    @staticmethod
-    def brush_entity_to_summary(entity: CursorEntity) -> dict:
-        """Konversi cursor entity ke summary dict."""
-        if isinstance(entity, BrushCursorEntity):
-            return {
-                "type": "brush",
-                "painting": entity.is_painting,
-                "active": entity.is_active,
-                "position": entity.position_tuple,
-            }
-        elif isinstance(entity, DragCursorEntity):
-            return {
-                "type": "drag",
-                "active": entity.is_active,
-            }
-        return {"type": "unknown"}
+# [Helper] Konversi cursor entity ke summary dict
+def brush_entity_to_summary(entity: CursorEntity) -> dict:
+    """Konversi cursor entity ke summary dict."""
+    if isinstance(entity, BrushCursorEntity):
+        return {
+            "type": "brush",
+            "painting": entity.is_painting,
+            "active": entity.is_active,
+            "position": entity.position_tuple,
+        }
+    elif isinstance(entity, DragCursorEntity):
+        return {
+            "type": "drag",
+            "active": entity.is_active,
+        }
+    return {"type": "unknown"}
 
-    # [Helper] Cek apakah entity adalah BrushCursorEntity
-    @staticmethod
-    def is_brush_type(entity: CursorEntity) -> bool:
-        """Cek apakah entity adalah BrushCursorEntity."""
-        return isinstance(entity, BrushCursorEntity)
+# [Helper] Cek apakah entity adalah BrushCursorEntity
+def is_brush_type(entity: CursorEntity) -> bool:
+    """Cek apakah entity adalah BrushCursorEntity."""
+    return isinstance(entity, BrushCursorEntity)
 
-    # [Helper] Cek apakah entity adalah DragCursorEntity
-    @staticmethod
-    def is_drag_type(entity: CursorEntity) -> bool:
-        """Cek apakah entity adalah DragCursorEntity."""
-        _serialize = SerializeConcern()
-        _mask = RevealMaskEntity()
-        return isinstance(entity, DragCursorEntity)
+# [Helper] Cek apakah entity adalah DragCursorEntity
+def is_drag_type(entity: CursorEntity) -> bool:
+    """Cek apakah entity adalah DragCursorEntity."""
+    _serialize = SerializeConcern()
+    _mask = RevealMaskEntity()
+    return isinstance(entity, DragCursorEntity)
 
 # ============================================================
 # SECTION: capabilities_brush_path_generator
 # ============================================================
 
-class BrushPathGenerator:
-    # [Public] Generate a linear brush reveal path over a layer's bounds
-    @staticmethod
-    def generate_brush_path(
-        layer_bounds: Rect2D,
-        complexity: int = 3,
-        duration: float = 1.5,
-        brush_size: float = 0.0,
-    ) -> AnimationPath:
-        """
-        Generate a linear brush reveal path over a layer's bounds.
-        Delegates to granular logic modules.
-        Pure Geometry: No Easing applied here.
-        """
-        # 1. Calculate Size (if not provided)
-        if brush_size <= 0:
-            brush_size = BrushSizeCalculator.calculate_brush_size(layer_bounds)
-        # 2. Calculate Positions
-        start, end = AnimatorUtils.calculate_start_end_positions(layer_bounds, brush_size)
-        # 3. Generate Motion (Pure Linear Geometry points)
-        return AnimatorUtils.generate_motion(start, end, duration)
+# [Public] Generate a linear brush reveal path over a layer's bounds
+def generate_brush_path(
+    layer_bounds: Rect2D,
+    complexity: int = 3,
+    duration: float = 1.5,
+    brush_size: float = 0.0,
+) -> AnimationPath:
+    """
+    Generate a linear brush reveal path over a layer's bounds.
+    Delegates to granular logic modules.
+    Pure Geometry: No Easing applied here.
+    """
+    # 1. Calculate Size (if not provided)
+    if brush_size <= 0:
+        brush_size = calculate_brush_size(layer_bounds)
+    # 2. Calculate Positions
+    start, end = AnimatorUtils.calculate_start_end_positions(layer_bounds, brush_size)
+    # 3. Generate Motion (Pure Linear Geometry points)
+    return AnimatorUtils.generate_motion(start, end, duration)
 
 # ============================================================
 # SECTION: capabilities_brush_path_strategy_selector
 # ============================================================
 
-class BrushPathSelector:
-    # [Utility] Normalisasi string ke BrushPathType enum
-    @staticmethod
-    def select_path_type(raw: str) -> BrushPathType:
-        """
-        Normalisasi string ke BrushPathType enum.
-        Fallback ke STRAIGHT.
-        """
-        normalized = raw.strip().lower().replace("-", "_").replace(" ", "_")
+# [Utility] Normalisasi string ke BrushPathType enum
+def select_path_type(raw: str) -> BrushPathType:
+    """
+    Normalisasi string ke BrushPathType enum.
+    Fallback ke STRAIGHT.
+    """
+    normalized = raw.strip().lower().replace("-", "_").replace(" ", "_")
+    try:
+        return BrushPathType(normalized)
+    except ValueError:
         try:
-            return BrushPathType(normalized)
-        except ValueError:
-            try:
-                return BrushPathType[normalized.upper()]
-            except KeyError:
-                return BrushPathType.STRAIGHT
+            return BrushPathType[normalized.upper()]
+        except KeyError:
+            return BrushPathType.STRAIGHT
 
-    # [Utility] Cek apakah path type memerlukan control points
-    @staticmethod
-    def needs_control_points(path_type: BrushPathType) -> bool:
-        """Cek apakah path type memerlukan control points."""
-        return path_type.requires_control_points
+# [Utility] Cek apakah path type memerlukan control points
+def needs_control_points(path_type: BrushPathType) -> bool:
+    """Cek apakah path type memerlukan control points."""
+    return path_type.requires_control_points
 
-    # [Utility] Cek apakah path type menggunakan kurva
-    @staticmethod
-    def is_curve_path(path_type: BrushPathType) -> bool:
-        """Cek apakah path type menggunakan kurva."""
-        return path_type.is_curved
+# [Utility] Cek apakah path type menggunakan kurva
+def is_curve_path(path_type: BrushPathType) -> bool:
+    """Cek apakah path type menggunakan kurva."""
+    return path_type.is_curved
 
 # ============================================================
 # SECTION: capabilities_brush_size_calculator
 # ============================================================
 
-class BrushSizeCalculator:
-    # [Utility] Calculate brush size based on layer bounds
-    @staticmethod
-    def calculate_brush_size(layer_bounds: Rect2D, override_size: float = 0.0) -> float:
-        """
-        Calculate brush size.
-        Rule: min(width, height) * 1.2 to ensure precision reveal without massive overshoot.
-        """
-        if override_size > 0:
-            return override_size
-        w = layer_bounds.width
-        h = layer_bounds.height
-        # Precision logic: Use smaller dimension to avoid "blob" effect on long rectangles
-        return min(w, h) * 1.2
+# [Utility] Calculate brush size based on layer bounds
+def calculate_brush_size(layer_bounds: Rect2D, override_size: float = 0.0) -> float:
+    """
+    Calculate brush size.
+    Rule: min(width, height) * 1.2 to ensure precision reveal without massive overshoot.
+    """
+    if override_size > 0:
+        return override_size
+    w = layer_bounds.width
+    h = layer_bounds.height
+    # Precision logic: Use smaller dimension to avoid "blob" effect on long rectangles
+    return min(w, h) * 1.2
 
 # ============================================================
 # SECTION: capabilities_brush_tool_creator
@@ -417,84 +398,59 @@ class RevealMaskGenerator:
 # SECTION: capabilities_mask_applier
 # ============================================================
 
-class MaskApplier:
-    # [Public] Apply reveal mask to layer image
-    @staticmethod
-    def apply_mask_to_layer(
-        layer_image: LayerEntity, mask: RevealMaskEntity, image_processor: object
-    ) -> object:
-        """
-        Apply reveal mask to layer image.
-        Args:
-            layer_image: Original layer image (RGBA)
-            mask: Reveal mask (grayscale)
-            image_processor: REQUIRED ImageProcessingPort implementation.
-        Returns:
-            Masked layer image with updated alpha channel
-        Raises:
-            ValueError: If image_processor is not provided.
-        """
-        if image_processor is None:
-            raise ValueError("image_processor (ImageProcessingPort) must be provided.")
-        return image_processor.apply_mask(layer_image, mask)
+# [Public] Apply reveal mask to layer image
+def apply_mask_to_layer(
+    layer_image: LayerEntity, mask: RevealMaskEntity, image_processor: object
+) -> object:
+    """
+    Apply reveal mask to layer image.
+    Args:
+        layer_image: Original layer image (RGBA)
+        mask: Reveal mask (grayscale)
+        image_processor: REQUIRED ImageProcessingPort implementation.
+    Returns:
+        Masked layer image with updated alpha channel
+    Raises:
+        ValueError: If image_processor is not provided.
+    """
+    if image_processor is None:
+        raise ValueError("image_processor (ImageProcessingPort) must be provided.")
+    return image_processor.apply_mask(layer_image, mask)
 
 # ============================================================
 # SECTION: capabilities_pressure_interpolator
 # ============================================================
 
-class PressureInterpolator:
-    # [Utility] Hitung ukuran brush berdasarkan tekanan stylus
-    @staticmethod
-    def interpolate_brush_size(
-        pressure: Pressure,
-        min_size: float = 1.0,
-        max_size: float = 50.0,
-    ) -> float:
-        """
-        Hitung ukuran brush berdasarkan tekanan stylus.
-        Linear interpolation antara min_size dan max_size.
-        """
-        return pressure.apply_linear(min_size, max_size)
+# [Utility] Hitung ukuran brush berdasarkan tekanan stylus
+def interpolate_brush_size(
+    pressure: Pressure,
+    min_size: float = 1.0,
+    max_size: float = 50.0,
+) -> float:
+    """
+    Hitung ukuran brush berdasarkan tekanan stylus.
+    Linear interpolation antara min_size dan max_size.
+    """
+    return pressure.apply_linear(min_size, max_size)
 
-    # [Utility] Terapkan kurva tekanan (gamma correction)
-    @staticmethod
-    def apply_pressure_curve(
-        pressure: Pressure,
-        gamma: float = 1.5,
-    ) -> float:
-        """
-        Terapkan kurva tekanan (gamma correction).
-        gamma > 1.0: lebih sensitif di tekanan tinggi.
-        gamma < 1.0: lebih sensitif di tekanan rendah.
-        """
-        return pressure.apply_curve(gamma)
+# [Utility] Terapkan kurva tekanan (gamma correction)
+def apply_pressure_curve(
+    pressure: Pressure,
+    gamma: float = 1.5,
+) -> float:
+    """
+    Terapkan kurva tekanan (gamma correction).
+    gamma > 1.0: lebih sensitif di tekanan tinggi.
+    gamma < 1.0: lebih sensitif di tekanan rendah.
+    """
+    return pressure.apply_curve(gamma)
 
-    # [Utility] Bungkus float mentah ke Pressure taxonomy (auto-clamped 0-1)
-    @staticmethod
-    def create_pressure_from_raw(raw: float) -> Pressure:
-        """Bungkus float mentah ke Pressure taxonomy (auto-clamped 0-1)."""
-        return Pressure(value=raw)
+# [Utility] Bungkus float mentah ke Pressure taxonomy (auto-clamped 0-1)
+def create_pressure_from_raw(raw: float) -> Pressure:
+    """Bungkus float mentah ke Pressure taxonomy (auto-clamped 0-1)."""
+    return Pressure(value=raw)
 
 
-apply_mask_to_layer = MaskApplier.apply_mask_to_layer
-apply_pressure_curve = PressureInterpolator.apply_pressure_curve
-brush_entity_to_summary = BrushEntityDriver.brush_entity_to_summary
-calculate_brush_size = BrushSizeCalculator.calculate_brush_size
 create_brush_tool_for_layer = BrushToolCreator.create_brush_tool_for_layer
-create_pressure_from_raw = PressureInterpolator.create_pressure_from_raw
-generate_brush_path = BrushPathGenerator.generate_brush_path
 generate_reveal_mask = RevealMaskGenerator.generate_reveal_mask
 generate_reveal_mask_v2 = RevealMaskGenerator.generate_reveal_mask_v2
-get_brush_diameter = BrushBaseOps.get_brush_diameter
-get_effective_opacity = BrushBaseOps.get_effective_opacity
-get_effective_radius = BrushBaseOps.get_effective_radius
-interpolate_brush_size = PressureInterpolator.interpolate_brush_size
-is_brush_painting = BrushBaseOps.is_brush_painting
-
-is_brush_type = BrushEntityDriver.is_brush_type
-is_curve_path = BrushPathSelector.is_curve_path
-is_drag_type = BrushEntityDriver.is_drag_type
-needs_control_points = BrushPathSelector.needs_control_points
-select_path_type = BrushPathSelector.select_path_type
-update_brush_action = BrushActionUpdater.update_brush_action
-

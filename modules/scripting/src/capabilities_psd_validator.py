@@ -8,7 +8,8 @@ Responsibilities:
 - Module-level validation checks
 """
 
-from typing import Dict, List
+import importlib.util
+from typing import Any, Dict, List
 
 from modules.shared.src.scripting.contract_psd_validator_protocol import (
     PsdValidatorProtocol,
@@ -131,3 +132,17 @@ class ScriptingValidation(PsdValidatorProtocol):
         if not hasattr(result, "issues"):
             return 0
         return len(result.issues)
+
+    @staticmethod
+    # [Helper] Check whether psd_tools is importable in this environment
+    def psd_tools_available() -> bool:
+        return importlib.util.find_spec("psd_tools") is not None
+
+    @staticmethod
+    # [Helper] Safely composite a PSD layer, returning None on failure
+    def safe_composite(layer_ref: Any) -> object:
+        try:
+            pil_image = layer_ref.composite()
+            return pil_image
+        except Exception:
+            return None

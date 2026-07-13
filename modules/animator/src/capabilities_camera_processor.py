@@ -273,81 +273,66 @@ class CameraDirector(CameraDirectorProtocol):
 # SECTION: capabilities_camera_entity_operator
 # ============================================================
 
-class CameraEntityOperator:
-    # [Utility] Konversi CameraEntity ke summary dict untuk debugging/logging
-    @staticmethod
-    def camera_to_summary(camera: CameraEntity) -> dict:
-        """Konversi CameraEntity ke summary dict untuk debugging/logging."""
-        return dict(getattr(camera, "__dict__", {}))
+# [Utility] Konversi CameraEntity ke summary dict untuk debugging/logging
+def camera_to_summary(camera: CameraEntity) -> dict:
+    """Konversi CameraEntity ke summary dict untuk debugging/logging."""
+    return dict(getattr(camera, "__dict__", {}))
 
-    # [Utility] Ambil zoom level kamera saat ini
-    @staticmethod
-    def get_camera_zoom(camera: CameraEntity) -> float:
-        """Ambil zoom level kamera saat ini."""
-        return camera.zoom_level
+# [Utility] Ambil zoom level kamera saat ini
+def get_camera_zoom(camera: CameraEntity) -> float:
+    """Ambil zoom level kamera saat ini."""
+    return camera.zoom_level
 
-    # [Utility] Cek apakah kamera terkunci (tidak bisa digerakkan)
-    @staticmethod
-    def is_camera_locked(camera: CameraEntity) -> bool:
-        """Cek apakah kamera terkunci (tidak bisa digerakkan)."""
-        return camera.is_locked
+# [Utility] Cek apakah kamera terkunci (tidak bisa digerakkan)
+def is_camera_locked(camera: CameraEntity) -> bool:
+    """Cek apakah kamera terkunci (tidak bisa digerakkan)."""
+    return camera.is_locked
 
-    # [Utility] Cek apakah kamera sedang dalam transisi animasi
-    @staticmethod
-    def is_camera_animating(camera: CameraEntity) -> bool:
-        """Cek apakah kamera sedang dalam transisi animasi."""
-        return camera.is_animating
+# [Utility] Cek apakah kamera sedang dalam transisi animasi
+def is_camera_animating(camera: CameraEntity) -> bool:
+    """Cek apakah kamera sedang dalam transisi animasi."""
+    return camera.is_animating
 
 # ============================================================
 # SECTION: capabilities_semantic_zoom_controller
 # ============================================================
 
-class SemanticZoomController:
-    # [Utility] Normalisasi string input ke SemanticZoomIntent enum
-    @staticmethod
-    def resolve_zoom_intent(raw: str) -> SemanticZoomIntent:
-        """
-        Normalisasi string input ke SemanticZoomIntent enum.
-        Fallback ke default jika tidak dikenali.
-        """
-        normalized = raw.strip().upper().replace("-", "_").replace(" ", "_")
+# [Utility] Normalisasi string input ke SemanticZoomIntent enum
+def resolve_zoom_intent(raw: str) -> SemanticZoomIntent:
+    """
+    Normalisasi string input ke SemanticZoomIntent enum.
+    Fallback ke default jika tidak dikenali.
+    """
+    normalized = raw.strip().upper().replace("-", "_").replace(" ", "_")
+    try:
+        return SemanticZoomIntent(normalized.lower())
+    except ValueError:
         try:
-            return SemanticZoomIntent(normalized.lower())
-        except ValueError:
-            try:
-                return SemanticZoomIntent[normalized]
-            except KeyError:
-                # Fallback ke member pertama
-                return next(iter(SemanticZoomIntent))
+            return SemanticZoomIntent[normalized]
+        except KeyError:
+            # Fallback ke member pertama
+            return next(iter(SemanticZoomIntent))
 
-    # [Utility] Map SemanticZoomIntent ke zoom level numeric
-    @staticmethod
-    def get_zoom_level(intent: SemanticZoomIntent) -> float:
-        """
-        Map SemanticZoomIntent ke zoom level numeric.
-        """
-        zoom_map = {}
-        for member in SemanticZoomIntent:
-            if "detail" in member.value:
-                zoom_map[member] = 2.0
-            elif "overview" in member.value:
-                zoom_map[member] = 0.5
-            else:
-                zoom_map[member] = 1.0
-        return zoom_map.get(intent, 1.0)
+# [Utility] Map SemanticZoomIntent ke zoom level numeric
+def get_zoom_level(intent: SemanticZoomIntent) -> float:
+    """
+    Map SemanticZoomIntent ke zoom level numeric.
+    """
+    zoom_map = {}
+    for member in SemanticZoomIntent:
+        if "detail" in member.value:
+            zoom_map[member] = 2.0
+        elif "overview" in member.value:
+            zoom_map[member] = 0.5
+        else:
+            zoom_map[member] = 1.0
+    return zoom_map.get(intent, 1.0)
 
 
 build_camera_entity = CameraDirector.build_camera_entity
 build_timeline_for_sequence = CameraDirector.build_timeline_for_sequence
-camera_to_summary = CameraEntityOperator.camera_to_summary
 compute_pan_speed = CameraDirector.compute_pan_speed
 create_motion_blur_config = CameraDirector.create_motion_blur_config
 direct_camera_for_layers = CameraDirector.direct_camera_for_layers
 get_camera_module_description = CameraDirector.get_camera_module_description
-get_camera_zoom = CameraEntityOperator.get_camera_zoom
-get_zoom_level = SemanticZoomController.get_zoom_level
-is_camera_animating = CameraEntityOperator.is_camera_animating
-is_camera_locked = CameraEntityOperator.is_camera_locked
 plan_virtual_actor_emotion = CameraDirector.plan_virtual_actor_emotion
-resolve_zoom_intent = SemanticZoomController.resolve_zoom_intent
-

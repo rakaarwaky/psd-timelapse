@@ -61,28 +61,6 @@ BLEND_MODE_MAP = {
 }
 
 
-def _resolve_path_str(file_path: object) -> str:
-    if hasattr(file_path, "value"):
-        return str(file_path.value)
-    return str(file_path)
-
-
-def _z_layer_for_index(idx: int, num_layers: int) -> "ZLayer":
-    """Map a psd-tools document-order index to a visual ZLayer.
-
-    psd-tools yields layers top-to-bottom in document order: index 0 is the
-    BOTTOM layer visually, and the last index is the TOPMOST layer. This is the
-    reverse of the visual z-order, so the endpoints are reversed here.
-    """
-    if num_layers == 1:
-        return ZLayer.MIDDLE
-    if idx == num_layers - 1:
-        return ZLayer.TOPMOST
-    if idx == 0:
-        return ZLayer.BOTTOM
-    return ZLayer.MIDDLE
-
-
 class AdapterPsdTools(_port_reader, PsdInputPort):
     """
     Adapter for reading PSD files using the psd-tools library.
@@ -94,11 +72,33 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
     - Metadata extraction (DPI, color mode, etc.)
     """
 
+    @staticmethod
+    def _resolve_path_str(file_path: object) -> str:
+        if hasattr(file_path, "value"):
+            return str(file_path.value)
+        return str(file_path)
+
+    @staticmethod
+    def _z_layer_for_index(idx: int, num_layers: int) -> "ZLayer":
+        """Map a psd-tools document-order index to a visual ZLayer.
+
+        psd-tools yields layers top-to-bottom in document order: index 0 is the
+        BOTTOM layer visually, and the last index is the TOPMOST layer. This is the
+        reverse of the visual z-order, so the endpoints are reversed here.
+        """
+        if num_layers == 1:
+            return ZLayer.MIDDLE
+        if idx == num_layers - 1:
+            return ZLayer.TOPMOST
+        if idx == 0:
+            return ZLayer.BOTTOM
+        return ZLayer.MIDDLE
+
     def __init__(self):
         self._psd_cache: Dict[str, object] = {}
 
     def validate_psd(self, file_path: str) -> bool:
-        file_path = _resolve_path_str(file_path)
+        file_path = AdapterPsdTools._resolve_path_str(file_path)
         if not os.path.exists(file_path):
             return False
         if not file_path.lower().endswith((".psd", ".psb", ".pdd")):
@@ -113,7 +113,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
             return False
 
     def load(self, file_path: str) -> object:
-        file_path = _resolve_path_str(file_path)
+        file_path = AdapterPsdTools._resolve_path_str(file_path)
         info = self.get_psd_info(file_path)
         dtos = self.load_psd(file_path)
         psd_name = os.path.basename(file_path)
@@ -202,7 +202,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
     def load_psd(self, file_path: str) -> List[PsdLayerDataVO]:
         from psd_tools import PSDImage
 
-        file_path = _resolve_path_str(file_path)
+        file_path = AdapterPsdTools._resolve_path_str(file_path)
         if not os.path.exists(file_path):
             raise FileNotFoundError(f"PSD file not found: {file_path}")
 
@@ -421,7 +421,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
     def get_psd_info(self, file_path: str) -> Dict[str, object]:
         from psd_tools import PSDImage
 
-        file_path = _resolve_path_str(file_path)
+        file_path = AdapterPsdTools._resolve_path_str(file_path)
         if not os.path.exists(file_path):
             raise FileNotFoundError(f"PSD file not found: {file_path}")
 
@@ -468,7 +468,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
     def extract_layer_image(
         self, file_path: str, layer_id: str, apply_effects: bool = True
     ) -> Optional[np.ndarray]:
-        file_path = _resolve_path_str(file_path)
+        file_path = AdapterPsdTools._resolve_path_str(file_path)
         if not os.path.exists(file_path):
             raise FileNotFoundError(f"PSD file not found: {file_path}")
 
@@ -504,7 +504,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
     def extract_all_layer_images(
         self, file_path: str, apply_effects: bool = True
     ) -> Dict[str, Optional[np.ndarray]]:
-        file_path = _resolve_path_str(file_path)
+        file_path = AdapterPsdTools._resolve_path_str(file_path)
         if file_path not in self._psd_cache:
             self.load_psd(file_path)
 
@@ -542,12 +542,12 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
         return [_handle]
 
     def load_psd_for_input(self, file_path: str) -> List[VisualLayer]:
-        file_path = _resolve_path_str(file_path)
+        file_path = AdapterPsdTools._resolve_path_str(file_path)
         dtos = self.load_psd(file_path)
         layers: List[VisualLayer] = []
         num_layers = len(dtos)
         for idx, dto in enumerate(dtos):
-            z = _z_layer_for_index(idx, num_layers)
+            z = AdapterPsdTools._z_layer_for_index(idx, num_layers)
 
             layers.append(
                 VisualLayer(
