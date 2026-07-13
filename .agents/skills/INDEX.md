@@ -35,7 +35,7 @@ Skills for import rules and dependency injection.
 
 | Skill | Purpose | When to Use |
 |-------|---------|-------------|
-| [fix-import-separation](imports/fix-import-separation/SKILL.md) | Move shared types to shared module | Multiple modules import same type |
+| [fix-cross-import](imports/fix-cross-import/SKILL.md) | Fix cross-import violations | Capabilities import from capabilities or infrastructure from infrastructure |
 | [fix-agent-di](imports/fix-agent-di/SKILL.md) | Fix agent to use DI | Agent imports concrete classes |
 | [fix-surface-import](imports/fix-surface-import/SKILL.md) | Fix surface imports | Surface imports capabilities |
 
