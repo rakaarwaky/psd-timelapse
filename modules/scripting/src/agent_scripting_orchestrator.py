@@ -71,6 +71,7 @@ class ScriptingAgent(ScriptingAggregate):
         self._validate_psd_integrity_fn: Optional[Callable[..., object]] = None
         self._verify_plan_integrity_fn: Optional[Callable[..., object]] = None
         self._layer_names: dict[str, str] = {}
+        self._psd_path: Optional[PsdFilePathVO] = None
 
     def wire(
         self,
@@ -99,6 +100,7 @@ class ScriptingAgent(ScriptingAggregate):
         _options: Optional[TimelineConfigVO] = None,
     ) -> List[VisualLayer]:
         """Step 1: Load PSD and return visual layers."""
+        self._psd_path = _file_path
         layers: List[object] = []
         if self._psd_input_port is not None:
             try:
@@ -208,6 +210,7 @@ class ScriptingAgent(ScriptingAggregate):
         """Step 5: Save manifest to file."""
         path = _output_path.value if _output_path is not None else None
         if self._save_manifest_fn is not None:
-            written = self._save_manifest_fn(_timeline, path, self._layer_names)
+            psd_path_str = self._psd_path.value if self._psd_path else None
+            written = self._save_manifest_fn(_timeline, path, self._layer_names, psd_path=psd_path_str)
             return ManifestPathVO(value=written)
         return ManifestPathVO(value="")

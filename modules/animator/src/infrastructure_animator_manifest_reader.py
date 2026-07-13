@@ -90,6 +90,7 @@ class AdapterAnimatorManifestReader(AnimatorManifestReaderPort):
             )
 
         return CompositorManifest(
+            psd_path=data.get("psd_path"),
             total_frames=int(data.get("total_frames", 0)),
             fps=float(data.get("fps", 30.0)),
             duration_seconds=float(data.get("duration_seconds", 0.0)),

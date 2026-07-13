@@ -1,6 +1,7 @@
 # PURPOSE: Scripting manifest value objects representing outputs.
 
 from dataclasses import dataclass, field
+from typing import Optional
 
 from .taxonomy_scripting_constant import DEFAULT_FPS
 
@@ -19,6 +20,7 @@ class LayerManifest:
 
 @dataclass
 class CompositorManifest:
+    psd_path: Optional[str] = None
     total_frames: int = 0
     fps: float = DEFAULT_FPS
     duration_seconds: float = 0.0

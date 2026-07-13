@@ -43,7 +43,11 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
         XDGPaths.ensure_dirs()
 
     def generate_manifest(
-        self, timeline: TimelineEntity, fps: Optional[FrameRate] = None, layer_names: Optional[MutableMapping[str, str]] = None
+        self,
+        timeline: TimelineEntity,
+        fps: Optional[FrameRate] = None,
+        layer_names: Optional[MutableMapping[str, str]] = None,
+        psd_path: Optional[str] = None,
     ) -> CompositorManifest:
         """Generate a compositor manifest from a timeline."""
         fps_val = int(getattr(fps, "fps", fps)) if fps is not None else DEFAULT_FPS
@@ -92,13 +96,19 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
             )
 
         return CompositorManifest(
+            psd_path=psd_path,
             total_frames=total_frames,
             fps=fps_val,
             duration_seconds=total_duration,
             layers=layers,
         )
 
-    def save_manifest(self, manifest: CompositorManifest, output_path: Optional[FilePath] = None) -> FilePath:
+    def save_manifest(
+        self,
+        manifest: CompositorManifest,
+        output_path: Optional[FilePath] = None,
+        psd_path: Optional[str] = None,
+    ) -> FilePath:
         """Persist a compositor manifest to disk and return the written path.
         
         Uses XDG data directory as default if no output_path specified:
@@ -106,12 +116,20 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
         """
         if output_path is None:
             # Use XDG data directory as default
-            file_path = str(OutputPaths.manifest_path())
+            if psd_path:
+                psd_filename = os.path.splitext(os.path.basename(psd_path))[0]
+                file_path = str(XDGPaths.data_dir() / "manifest" / f"scripting-manifest-{psd_filename}.json")
+            else:
+                file_path = str(OutputPaths.manifest_path())
         else:
             path_val = output_path.value
             if os.path.isdir(path_val):
-                timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-                file_path = os.path.join(path_val, f"scripting-manifest-{timestamp}.json")
+                if psd_path:
+                    psd_filename = os.path.splitext(os.path.basename(psd_path))[0]
+                    file_path = os.path.join(path_val, f"scripting-manifest-{psd_filename}.json")
+                else:
+                    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+                    file_path = os.path.join(path_val, f"scripting-manifest-{timestamp}.json")
             else:
                 file_path = path_val
 
