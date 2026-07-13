@@ -17,11 +17,11 @@ from .capabilities_camera_processor import build_camera_entity, camera_to_summar
 
 from .capabilities_drag_processor import generate_drag_path, resolve_drag_state
 
-from .capabilities_position_resolver import get_motion_vector, is_primary_axis, should_force_brush, should_force_drag
+from .capabilities_position_resolver import get_motion_vector, resolve_anchor_to_pixels, resolve_direction
 
-from .capabilities_timeline_processor import calculate_layer_timings, calculate_timeline, compute_complexity_score, compute_total_duration, create_animator, create_temporal_enforcer_state, determine_action_category, get_frame_dependencies, prepare_timeline_actions, record_event, count_active_layers
+from .capabilities_timeline_processor import calculate_layer_timings, calculate_timeline, compute_complexity_score, compute_total_duration, create_animator, create_temporal_enforcer_state, determine_action_category, get_frame_dependencies, initialize_layer_state, iterate_layer_states, prepare_timeline_actions, record_event
 
-from .capabilities_validation_checker import ease_midpoint, ensure_uniform, get_default_brush_tool, guard_scale, is_painting_tool, is_retouching_tool, is_safe_scale, module_name, resolve_tool_type, validate_animator_outputs, validate_animator_type, validate_brush_size, validate_frame_count, validate_module
+from .capabilities_validation_checker import ease_midpoint, ensure_uniform, guard_scale, is_safe_scale, module_name, resolve_tool_type, validate_animator_outputs, validate_animator_type, validate_brush_size, validate_frame_count, validate_module
 
 from .infrastructure_animator_manifest_reader import AdapterAnimatorManifestReader
 
@@ -43,7 +43,6 @@ __all__ = [
     "compute_complexity_score",
     "compute_pan_speed",
     "compute_total_duration",
-    "count_active_layers",
     "create_animation_path",
     "create_animator",
     "create_brush_tool_for_layer",
@@ -59,27 +58,25 @@ __all__ = [
     "generate_quadratic_motion",
     "generate_reveal_mask",
     "generate_reveal_mask_v2",
-    "get_default_brush_tool",
     "get_frame_dependencies",
     "get_motion_vector",
     "get_zoom_level",
     "guard_scale",
+    "initialize_layer_state",
     "interpolate_linear",
     "interpolate_path",
-    "is_painting_tool",
-    "is_primary_axis",
-    "is_retouching_tool",
     "is_safe_scale",
+    "iterate_layer_states",
     "module_name",
     "normalize_path_direction",
     "prepare_timeline_actions",
     "record_event",
+    "resolve_anchor_to_pixels",
+    "resolve_direction",
     "resolve_drag_state",
     "resolve_tool_type",
     "resolve_zoom_intent",
     "select_path_type",
-    "should_force_brush",
-    "should_force_drag",
     "validate_animator_outputs",
     "validate_animator_type",
     "validate_brush_size",

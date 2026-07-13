@@ -1,13 +1,12 @@
 # PURPOSE: Protocol for timeline processor capabilities.
 
 from abc import ABC, abstractmethod
-from typing import Iterator, List, Optional
+from typing import Iterator, List
 
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     ActionCategory,
     AnimationPlan,
     AnimatorConfig,
-    AnimatorEntity,
     LayerEntity,
     LayerTiming,
     RenderFrame,
@@ -101,18 +100,6 @@ class TimelineProcessorProtocol(ABC):
         timeline_info: dict[str, object],
         controller: object,
     ) -> Iterator[RenderFrame]: ...
-
-    @staticmethod
-    @abstractmethod
-    def animator_to_summary(animator: AnimatorEntity) -> dict: ...
-
-    @staticmethod
-    @abstractmethod
-    def get_layer_state(animator: AnimatorEntity, layer_id: str) -> Optional[dict]: ...
-
-    @staticmethod
-    @abstractmethod
-    def count_active_layers(animator: AnimatorEntity) -> int: ...
 
     @staticmethod
     @abstractmethod

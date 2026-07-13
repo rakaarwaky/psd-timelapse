@@ -1,7 +1,7 @@
 """Module: capabilities_timeline_processor.py"""
 import math
 import time
-from typing import Iterator, List, Optional
+from typing import Iterator, List
 
 from modules.shared.src.common.taxonomy_common_vo import (
     BlendMode,
@@ -19,7 +19,6 @@ from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
     PathDirection,
 )
 from modules.shared.src.scripting.taxonomy_scripting_shared_vo import (
-    Timeline,
     TimelineAction,
 )
 from modules.shared.src.common.taxonomy_base_vo import ToolType
@@ -41,7 +40,6 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     PolicyDiscreteActionSequencing,
     Pressure,
     RenderFrame,
-    SmartAction,
     TemporalEnforcerState,
     TemporalEvent,
     TemporalViolationType,
@@ -54,7 +52,6 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
 
 class TimelineProcessor(TimelineProcessorProtocol):
 
-    # [Public] Transform an AnimationPlan (intents) into a TimelineAggregate (scheduled actions)
     @staticmethod
     def calculate_timeline(
         plan: AnimationPlan, world_id: WorldId, validate_causality: bool = True
@@ -73,13 +70,8 @@ class TimelineProcessor(TimelineProcessorProtocol):
                 else None,
             )
             timeline.actions.append(action)
-        _legacy_timeline = Timeline()
-        _smart = SmartAction(
-            layer_id="dummy", reveal_style=RevealStyle.DRAG, start_time=0.0, duration=0.0
-        )
         return timeline
 
-    # [Public] Analyze layers and prepare animation action descriptors
     @staticmethod
     def prepare_timeline_actions(
         layers: List[LayerEntity],
@@ -112,7 +104,6 @@ class TimelineProcessor(TimelineProcessorProtocol):
             actions.append(action_desc)
         return actions
 
-    # [Public] Calculate timing for every layer in the PSD
     @staticmethod
     def calculate_layer_timings(
         layers: List[LayerEntity],
@@ -147,7 +138,6 @@ class TimelineProcessor(TimelineProcessorProtocol):
             )
         return timings
 
-    # [Public] Compute total video duration in seconds from layer timings
     @staticmethod
     def compute_total_duration(
         timings: List[LayerTiming],
@@ -156,7 +146,6 @@ class TimelineProcessor(TimelineProcessorProtocol):
         total_frames = sum(t.total_frames for t in timings)
         return Duration(seconds=total_frames / max(fps, 1))
 
-    # [Public] Compute a 0.0-1.0 complexity score for a layer
     @staticmethod
     def compute_complexity_score(
         layer: LayerEntity,
@@ -183,7 +172,6 @@ class TimelineProcessor(TimelineProcessorProtocol):
         score = (coverage * 0.5) + (aspect_factor * 0.2) + (center_offset * 0.3)
         return max(0.05, min(score, 1.0))
 
-    # [Public] Determine the action category for a layer
     @staticmethod
     def determine_action_category(
         layer: LayerEntity,
@@ -199,7 +187,6 @@ class TimelineProcessor(TimelineProcessorProtocol):
         else:
             return ActionCategory.TRANSFORM
 
-    # [Public] Create temporal enforcer state
     @staticmethod
     def create_temporal_enforcer_state() -> TemporalEnforcerState:
         return TemporalEnforcerState(
@@ -208,7 +195,6 @@ class TimelineProcessor(TimelineProcessorProtocol):
             causality_violations=[],
         )
 
-    # [Public] Record an event if it doesn't violate causality
     @staticmethod
     def record_event(state: TemporalEnforcerState, event: TemporalEvent) -> bool:
         if event.frame_number != state.current_frame + 1:
@@ -242,7 +228,6 @@ class TimelineProcessor(TimelineProcessorProtocol):
         state.current_frame = event.frame_number
         return True
 
-    # [Public] Get all events that frame depends on
     @staticmethod
     def get_frame_dependencies(
         state: TemporalEnforcerState, frame_num: int
@@ -255,7 +240,6 @@ class TimelineProcessor(TimelineProcessorProtocol):
                 dependencies.append(event)
         return dependencies
 
-    # [Public] Initialize layer state
     @staticmethod
     def initialize_layer_state(layer: object) -> LayerAnimState:
         if isinstance(layer, str):
@@ -270,7 +254,6 @@ class TimelineProcessor(TimelineProcessorProtocol):
             bounds=layer.bounds,
         )
 
-    # [Public] Iterate layer states
     @staticmethod
     def iterate_layer_states(
         layer: LayerEntity,
@@ -317,32 +300,6 @@ class TimelineProcessor(TimelineProcessorProtocol):
                     frame_type="active",
                 )
 
-    # [Public] Convert animator to summary dict
-    @staticmethod
-    def animator_to_summary(animator: AnimatorEntity) -> dict:
-        return {
-            "id": str(animator.animator_id),
-            "frame": animator.current_frame,
-            "total": animator.total_frames,
-            "playing": animator.is_playing,
-            "speed": animator.playback_speed,
-            "layer_count": len(animator.layer_states),
-        }
-
-    # [Public] Get layer state
-    @staticmethod
-    def get_layer_state(animator: AnimatorEntity, layer_id: str) -> Optional[dict]:
-        state = animator.get_layer_state(layer_id)
-        if state is None:
-            return None
-        return dict(getattr(state, "__dict__", {}))
-
-    # [Public] Count active layers
-    @staticmethod
-    def count_active_layers(animator: AnimatorEntity) -> int:
-        return len(animator.layer_states)
-
-    # [Public] Create animator
     @staticmethod
     def create_animator(
         width: int = 1080,
@@ -363,7 +320,6 @@ class TimelineProcessor(TimelineProcessorProtocol):
             viewport=ViewportDimension(width=width, height=height, depth=0, unit="px"),
         )
 
-    # [Helper] Classify what kind of animation action a layer needs
     @staticmethod
     def _classify_action_category(
         layer: LayerEntity,
@@ -489,20 +445,3 @@ class TimelineProcessor(TimelineProcessorProtocol):
             "timestamp": time.time(),
         }
         state.causality_violations.append(violation)
-
-
-calculate_timeline = TimelineProcessor.calculate_timeline
-prepare_timeline_actions = TimelineProcessor.prepare_timeline_actions
-calculate_layer_timings = TimelineProcessor.calculate_layer_timings
-compute_total_duration = TimelineProcessor.compute_total_duration
-compute_complexity_score = TimelineProcessor.compute_complexity_score
-determine_action_category = TimelineProcessor.determine_action_category
-create_temporal_enforcer_state = TimelineProcessor.create_temporal_enforcer_state
-record_event = TimelineProcessor.record_event
-get_frame_dependencies = TimelineProcessor.get_frame_dependencies
-initialize_layer_state = TimelineProcessor.initialize_layer_state
-iterate_layer_states = TimelineProcessor.iterate_layer_states
-animator_to_summary = TimelineProcessor.animator_to_summary
-get_layer_state = TimelineProcessor.get_layer_state
-count_active_layers = TimelineProcessor.count_active_layers
-create_animator = TimelineProcessor.create_animator

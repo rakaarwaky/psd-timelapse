@@ -4,8 +4,6 @@ Responsibilities:
 - Calculate start and end positions for brush/drag animations.
 - Normalize and resolve layout directions.
 - Resolve anchor points to pixel values and handle mirror/flip operations.
-- Extract action hints from layer names.
-- Apply micro-jitter to path points.
 """
 
 from modules.shared.src.common.taxonomy_common_vo import (
@@ -18,14 +16,10 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
 from modules.shared.src.animator.taxonomy_animator_vo import (
     LayoutDirection,
 )
-from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
-    ActionHint,
-)
 from modules.shared.src.animator.contract_position_resolver_protocol import PositionResolverProtocol
 
 class PositionResolver(PositionResolverProtocol):
 
-    # [Public] Calculate start and end positions for the brush path
     @staticmethod
     def calculate_start_end_positions(
         layer_bounds: Rect, brush_size: float
@@ -48,7 +42,6 @@ class PositionResolver(PositionResolverProtocol):
             end = Vector2(end_x, center_y)
         return start, end
 
-    # [Public] Normalisasi string input menjadi LayoutDirection enum
     @staticmethod
     def resolve_direction(raw: str) -> LayoutDirection:
         normalized = raw.strip().lower().replace("-", "_").replace(" ", "_")
@@ -60,12 +53,6 @@ class PositionResolver(PositionResolverProtocol):
             except KeyError:
                 return LayoutDirection.HORIZONTAL
 
-    # [Public] Cek apakah direction berada di primary axis
-    @staticmethod
-    def is_primary_axis(direction: LayoutDirection) -> bool:
-        return direction.is_horizontal or direction.is_vertical
-
-    # [Utility] Konversi LayoutDirection ke unit vector
     @staticmethod
     def get_motion_vector(direction: LayoutDirection) -> tuple[float, float]:
         vectors = {
@@ -76,7 +63,6 @@ class PositionResolver(PositionResolverProtocol):
         }
         return vectors.get(direction, (1.0, 0.0))
 
-    # [Utility] Konversi AnchorPoint ke koordinat pixel absolut
     @staticmethod
     def resolve_anchor_to_pixels(
         anchor: AnchorPoint,
@@ -85,21 +71,3 @@ class PositionResolver(PositionResolverProtocol):
     ) -> tuple[float, float]:
         nx, ny = anchor.coordinates
         return (nx * layer_width, ny * layer_height)
-
-    # [Utility] Cek apakah hint memaksa animasi DRAG
-    @staticmethod
-    def should_force_drag(hint: ActionHint) -> bool:
-        return hint == ActionHint.DRAG
-
-    # [Utility] Cek apakah hint memaksa animasi BRUSH
-    @staticmethod
-    def should_force_brush(hint: ActionHint) -> bool:
-        return hint == ActionHint.BRUSH
-
-calculate_start_end_positions = PositionResolver.calculate_start_end_positions
-resolve_direction = PositionResolver.resolve_direction
-is_primary_axis = PositionResolver.is_primary_axis
-get_motion_vector = PositionResolver.get_motion_vector
-resolve_anchor_to_pixels = PositionResolver.resolve_anchor_to_pixels
-should_force_drag = PositionResolver.should_force_drag
-should_force_brush = PositionResolver.should_force_brush

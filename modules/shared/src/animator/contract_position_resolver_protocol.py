@@ -4,8 +4,6 @@ from abc import ABC, abstractmethod
 
 from ..animator.taxonomy_animator_domain_vo import AnchorPoint, Rect
 from ..common.taxonomy_common_vo import Vector2
-from ..scripting.taxonomy_scripting_narrative_vo import ActionHint
-from ..scripting.taxonomy_scripting_psd_vo import DirectionVO
 
 
 class PositionResolverProtocol(ABC):
@@ -19,15 +17,11 @@ class PositionResolverProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def resolve_direction(raw: str) -> DirectionVO: ...
+    def resolve_direction(raw: str) -> object: ...
 
     @staticmethod
     @abstractmethod
-    def is_primary_axis(direction: DirectionVO) -> bool: ...
-
-    @staticmethod
-    @abstractmethod
-    def get_motion_vector(direction: DirectionVO) -> tuple[float, float]: ...
+    def get_motion_vector(direction: object) -> tuple[float, float]: ...
 
     @staticmethod
     @abstractmethod
@@ -36,11 +30,3 @@ class PositionResolverProtocol(ABC):
         layer_width: float,
         layer_height: float,
     ) -> tuple[float, float]: ...
-
-    @staticmethod
-    @abstractmethod
-    def should_force_drag(hint: ActionHint) -> bool: ...
-
-    @staticmethod
-    @abstractmethod
-    def should_force_brush(hint: ActionHint) -> bool: ...
