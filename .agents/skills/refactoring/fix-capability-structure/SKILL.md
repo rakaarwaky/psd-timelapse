@@ -50,5 +50,6 @@ If no (has I/O) → **split into infrastructure_*.py**
 ## Verification
 
 ```bash
+python .agents/skills/refactoring/fix-capability-structure/fix_capability_structure.py modules/
 python .agents/skills/validation/module_logic_validator/module_logic_validator.py modules/
 ```

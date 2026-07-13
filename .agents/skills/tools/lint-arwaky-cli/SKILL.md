@@ -1,13 +1,6 @@
-li
-
----
-version: 1.10.72
----
 # Lint Arwaky Skill
 
 Multi-language linting and AES (Agentic Engineering System) architecture enforcement.
-
-# CLI commands
 
 ### Core
 
@@ -35,34 +28,8 @@ Multi-language linting and AES (Agentic Engineering System) architecture enforce
 
 ### Maintenance
 
-- `lint-arwaky-cli maintenance doctor`: Diagnose environment health and toolchain.
+- `lint-arwaky-cli doctor`: Diagnose environment health and toolchain.
 
 ### Info
 
 - `lint-arwaky-cli version`: Show version.
-
-# MCP Tools
-
-### `health_check()`
-
-Server health and component status.
-
-## `read_skill (section)`
-
-read skilll md context
-
-### `list_commands(domain)`
-
-List available commands with descriptions and examples. Optional `domain` filter (e.g. `"setup"`, `"check"`).
-
-### `execute_command(action, args)`
-
-Execute a command action (check, scan, fix, etc.) with arguments.
-
-# See Also
-
-
-| Document                           | Role                                                                        |
-| ------------------------------------ | ----------------------------------------------------------------------------- |
-| [RULES_AES.md](RULES_AES.md)       | The 24 AES rules this skill enforces (naming, imports, roles, orphans)      |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Layer hierarchy, import direction, naming philosophy validated by this tool |

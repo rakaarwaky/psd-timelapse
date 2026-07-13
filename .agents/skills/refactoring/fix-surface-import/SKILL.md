@@ -43,6 +43,5 @@ If yes → **Use aggregate contract via DI**
 ## Verification
 
 ```bash
-grep -n "from modules.*capabilities_" modules/*/src/surfaces_*.py
-grep -n "from modules.*infrastructure_" modules/*/src/surfaces_*.py
+python .agents/skills/refactoring/fix-surface-import/fix_surface_import.py modules/
 ```

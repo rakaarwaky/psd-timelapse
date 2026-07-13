@@ -50,5 +50,5 @@ Pattern: `prefix_concept_suffix.py`
 ## Verification
 
 ```bash
-ls modules/*/src/*.py | grep -vE "_(vo|constant|protocol|port|container|command|page)\.py$"
+python .agents/skills/refactoring/fix-naming/fix_naming.py modules/
 ```

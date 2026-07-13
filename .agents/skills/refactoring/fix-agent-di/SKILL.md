@@ -50,7 +50,6 @@ If yes → **Use DI via wire() method**
 ## Verification
 
 ```bash
-grep -n "from modules.*capabilities_" modules/*/src/agent_*.py
-grep -n "from modules.*infrastructure_" modules/*/src/agent_*.py
+python .agents/skills/refactoring/fix-agent-di/fix_agent_di.py modules/
 python .agents/skills/validation/module_logic_validator/module_logic_validator.py modules/
 ```

@@ -85,8 +85,5 @@ def save(self):
 ## Verification
 
 ```bash
-# Check ALL layers
-grep -n "= [0-9]\|\"[A-Z]\{4,\}\"" modules/*/src/agent_*.py
-grep -n "= [0-9]\|\"[A-Z]\{4,\}\"" modules/*/src/capabilities_*.py
-grep -n "= [0-9]\|\"[A-Z]\{4,\}\"" modules/*/src/infrastructure_*.py
+python .agents/skills/refactoring/fix-magic-constant/fix_magic_constant.py modules/
 ```

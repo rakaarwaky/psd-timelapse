@@ -45,5 +45,5 @@ If yes → **Replace with domain VO**
 ## Verification
 
 ```bash
-grep -n "def.*\(int\|str\|float\|bool\)" modules/*/src/capabilities_*.py
+python .agents/skills/refactoring/fix-primitive-to-vo/fix_primitive_to_vo.py modules/
 ```

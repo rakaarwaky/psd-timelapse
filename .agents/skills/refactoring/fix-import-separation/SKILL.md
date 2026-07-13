@@ -49,5 +49,5 @@ If used by one capability only → **keep in capability**
 ## Verification
 
 ```bash
-grep -rn "from modules.*capabilities_" modules/*/src/capabilities_*.py
+python .agents/skills/refactoring/fix-import-separation/fix_import_separation.py modules/
 ```

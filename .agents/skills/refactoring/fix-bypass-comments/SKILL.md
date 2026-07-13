@@ -46,5 +46,5 @@ If yes → **Fix root cause and remove comment**
 ## Verification
 
 ```bash
-grep -rn "type: ignore\|noqa\|unwrap()" modules/*/src/*.py
+python .agents/skills/refactoring/fix-bypass-comments/fix_bypass_comments.py modules/
 ```

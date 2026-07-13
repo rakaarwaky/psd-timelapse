@@ -43,5 +43,5 @@ If yes → **Wrap into class**
 ## Verification
 
 ```bash
-grep -n "^def " modules/*/src/*.py
+python .agents/skills/refactoring/fix-class-wrapping/fix_class_wrapping.py modules/
 ```
