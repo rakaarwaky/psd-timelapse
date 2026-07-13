@@ -35,130 +35,125 @@ from modules.shared.src.animator.contract_animation_path_builder_protocol import
 # SECTION: capabilities_animation_curve_builder
 # ============================================================
 
-class AnimationCurveBuilder(AnimationPathBuilderProtocol):
-    # [Public] Generate animation curves from motion paths
-    @staticmethod
-    def build_animation_curves(
-        motion_paths: List[MotionPath],
-        easing: EasingFunction = EasingFunction.EASE_IN_OUT,
-        target_fps: int = 24,
-        enable_jitter: bool = False,
-    ) -> List[AnimationCurve]:
-        """
-        Generate animation curves from motion paths.
-        Each MotionPath describes the trajectory of a layer. This function
-        converts each path into an AnimationCurve with proper keyframe
-        interpolation and easing.
-        Args:
-            motion_paths: List of motion paths to convert.
-            easing: Default easing function for curves.
-            target_fps: Frame rate for temporal calculations.
-            enable_jitter: Whether to apply micro-jitter for organic feel.
-        Returns:
-            List of AnimationCurve objects ready for the timeline.
-        """
-        curves = []
-        for path in motion_paths:
-            keyframes = AnimationCurveBuilder._extract_keyframes(path)
-            if not keyframes:
-                continue
-
-            # Build the curve
-            curve = AnimationCurve(
-                easing_function=easing,
-                keyframes=keyframes,
-            )
-            # Apply micro-jitter for organic feel (if enabled)
-            if enable_jitter and len(keyframes) > 2:
-                ...
-            curves.append(curve)
-        return curves
-
-    # [Helper] Extract keyframe data from a motion path
-    @staticmethod
-    def _extract_keyframes(path: MotionPath) -> List[Keyframe]:
-        """
-        Extract keyframe data from a motion path.
-        Converts path control points into discrete Keyframe objects
-        with proper timing and transforms.
-        """
-        keyframes = []
-        # Get path points
-        points = getattr(path, "points", []) or []
-        total_points = len(points)
-        if total_points == 0:
-            return keyframes
-        for idx, point in enumerate(points):
-            # Calculate normalized time (0.0 to 1.0)
-            t = idx / max(total_points - 1, 1)
-            # Extract position from point
-            x = getattr(point, "x", 0.0)
-            y = getattr(point, "y", 0.0)
-            position = Point2D(x=x, y=y)
-            # Create transform at this keyframe
-            transform = Transform2D(
-                position=position,
-                anchor=AnchorPoint(x=0.5, y=0.5),  # Center anchor
-                scale=Scale2D(x=1.0, y=1.0),
-                rotation=Angle(degrees=0.0),
-            )
-            keyframe = Keyframe(
-                time=t,
-                value=transform,
-            )
-            keyframes.append(keyframe)
-        return keyframes
-
-    # [Helper] Compute the temporal state of an animation from its keyframes
-    @staticmethod
-    def _compute_temporal_state(
-        keyframes: List[Keyframe],
-        fps: int,
-    ) -> TemporalState:
-        """
-        Compute the temporal state of an animation from its keyframes.
-        Returns a TemporalState describing the animation's current
-        temporal position and properties.
-        """
+# [Public] Generate animation curves from motion paths
+def build_animation_curves(
+    motion_paths: List[MotionPath],
+    easing: EasingFunction = EasingFunction.EASE_IN_OUT,
+    target_fps: int = 24,
+    enable_jitter: bool = False,
+) -> List[AnimationCurve]:
+    """
+    Generate animation curves from motion paths.
+    Each MotionPath describes the trajectory of a layer. This function
+    converts each path into an AnimationCurve with proper keyframe
+    interpolation and easing.
+    Args:
+        motion_paths: List of motion paths to convert.
+        easing: Default easing function for curves.
+        target_fps: Frame rate for temporal calculations.
+        enable_jitter: Whether to apply micro-jitter for organic feel.
+    Returns:
+        List of AnimationCurve objects ready for the timeline.
+    """
+    curves = []
+    for path in motion_paths:
+        keyframes = _extract_keyframes(path)
         if not keyframes:
-            return TemporalState(
-                current_time=0.0,
-                total_duration=0.0,
-                is_playing=False,
-            )
-        first_time = getattr(keyframes[0], "time", 0.0)
-        last_time = getattr(keyframes[-1], "time", 1.0)
-        duration_seconds = (last_time - first_time) * (len(keyframes) / fps)
-        duration = Duration(seconds=max(duration_seconds, 0.1))
-        return TemporalState(
-            current_time=first_time,
-            total_duration=duration.seconds,
-            is_playing=True,
-        )
+            continue
 
-    # [Utility] Calculate motion blur intensity based on speed and frame rate
-    @staticmethod
-    def calculate_motion_blur_intensity(
-        speed: Speed,
-        frame_rate: int,
-        policy: PolicyCinematicMotionBlur = None,
-    ) -> float:
-        """
-        Calculate motion blur intensity based on speed and frame rate.
-        Higher speed + lower frame rate = more blur.
-        This uses the cinematic motion blur policy if provided.
-        """
-        speed_value = getattr(speed, "pixels_per_second", 0.0)
-        # Base intensity from speed
-        base_intensity = min(speed_value / 1000.0, 1.0)
-        # Frame rate factor (lower fps = more blur)
-        fps_factor = 1.0 - min(frame_rate / 60.0, 1.0)
-        intensity = base_intensity * (0.5 + fps_factor * 0.5)
-        # Apply policy limits if available
-        if policy is not None:
-            max_blur = getattr(policy, "max_intensity", 1.0)
-            intensity = min(intensity, max_blur)
-        return intensity
+        # Build the curve
+        curve = AnimationCurve(
+            easing_function=easing,
+            keyframes=keyframes,
+        )
+        # Apply micro-jitter for organic feel (if enabled)
+        if enable_jitter and len(keyframes) > 2:
+            ...
+        curves.append(curve)
+    return curves
+
+# [Helper] Extract keyframe data from a motion path
+def _extract_keyframes(path: MotionPath) -> List[Keyframe]:
+    """
+    Extract keyframe data from a motion path.
+    Converts path control points into discrete Keyframe objects
+    with proper timing and transforms.
+    """
+    keyframes = []
+    # Get path points
+    points = getattr(path, "points", []) or []
+    total_points = len(points)
+    if total_points == 0:
+        return keyframes
+    for idx, point in enumerate(points):
+        # Calculate normalized time (0.0 to 1.0)
+        t = idx / max(total_points - 1, 1)
+        # Extract position from point
+        x = getattr(point, "x", 0.0)
+        y = getattr(point, "y", 0.0)
+        position = Point2D(x=x, y=y)
+        # Create transform at this keyframe
+        transform = Transform2D(
+            position=position,
+            anchor=AnchorPoint(x=0.5, y=0.5),  # Center anchor
+            scale=Scale2D(x=1.0, y=1.0),
+            rotation=Angle(degrees=0.0),
+        )
+        keyframe = Keyframe(
+            time=t,
+            value=transform,
+        )
+        keyframes.append(keyframe)
+    return keyframes
+
+# [Helper] Compute the temporal state of an animation from its keyframes
+def _compute_temporal_state(
+    keyframes: List[Keyframe],
+    fps: int,
+) -> TemporalState:
+    """
+    Compute the temporal state of an animation from its keyframes.
+    Returns a TemporalState describing the animation's current
+    temporal position and properties.
+    """
+    if not keyframes:
+        return TemporalState(
+            current_time=0.0,
+            total_duration=0.0,
+            is_playing=False,
+        )
+    first_time = getattr(keyframes[0], "time", 0.0)
+    last_time = getattr(keyframes[-1], "time", 1.0)
+    duration_seconds = (last_time - first_time) * (len(keyframes) / fps)
+    duration = Duration(seconds=max(duration_seconds, 0.1))
+    return TemporalState(
+        current_time=first_time,
+        total_duration=duration.seconds,
+        is_playing=True,
+    )
+
+# [Utility] Calculate motion blur intensity based on speed and frame rate
+def calculate_motion_blur_intensity(
+    speed: Speed,
+    frame_rate: int,
+    policy: PolicyCinematicMotionBlur = None,
+) -> float:
+    """
+    Calculate motion blur intensity based on speed and frame rate.
+    Higher speed + lower frame rate = more blur.
+    This uses the cinematic motion blur policy if provided.
+    """
+    speed_value = getattr(speed, "pixels_per_second", 0.0)
+    # Base intensity from speed
+    base_intensity = min(speed_value / 1000.0, 1.0)
+    # Frame rate factor (lower fps = more blur)
+    fps_factor = 1.0 - min(frame_rate / 60.0, 1.0)
+    intensity = base_intensity * (0.5 + fps_factor * 0.5)
+    # Apply policy limits if available
+    if policy is not None:
+        max_blur = getattr(policy, "max_intensity", 1.0)
+        intensity = min(intensity, max_blur)
+    return intensity
 
 # ============================================================
 # SECTION: capabilities_bezier_curve_generator
@@ -406,45 +401,38 @@ def calculate_travel_distance(speed: Speed, duration_seconds: float) -> float:
 # SECTION: capabilities_animation_path_creator
 # ============================================================
 
-class AnimationPathCreator:
-    # [Public] Create animation path
-    @staticmethod
-    def create_animation_path(
-        target: Vector2,
-        viewport_width: int,
-        viewport_height: int,
-        path_type: str = "bezier",
-        **kwargs: object,
-    ) -> AnimationPath:
-        """Factory: Create animation path."""
-        if path_type == "linear":
-            start = kwargs.get("start_position", Vector2(0, 0))  # Fallback
-            return AnimationPath(
-                points=[start, target],
-                duration=kwargs.get("duration", 1.0),
-                start_position=start,
-                end_position=target,
-            )
-        else:
-            margin = 80
-            start = kwargs.get("start_position", Vector2(-margin, target.y))
-            mid_x = (start.x + target.x) / 2
-            mid_y = (start.y + target.y) / 2 - 100
-            control = Vector2(mid_x, mid_y)
-            duration = kwargs.get("duration", 0.8)
-            segments = 100
-            points: list[Vector2] = []
-            for i in range(segments + 1):
-                t = i / segments
-                inv_t = 1.0 - t
-                x = inv_t * inv_t * start.x + 2 * inv_t * t * control.x + t * t * target.x
-                y = inv_t * inv_t * start.y + 2 * inv_t * t * control.y + t * t * target.y
-                points.append(Vector2(x, y))
-            return AnimationPath(
-                points=points, duration=duration, start_position=start, end_position=target
-            )
-
-
-build_animation_curves = AnimationCurveBuilder.build_animation_curves
-calculate_motion_blur_intensity = AnimationCurveBuilder.calculate_motion_blur_intensity
-create_animation_path = AnimationPathCreator.create_animation_path
+# [Public] Create animation path
+def create_animation_path(
+    target: Vector2,
+    viewport_width: int,
+    viewport_height: int,
+    path_type: str = "bezier",
+    **kwargs: object,
+) -> AnimationPath:
+    """Factory: Create animation path."""
+    if path_type == "linear":
+        start = kwargs.get("start_position", Vector2(0, 0))  # Fallback
+        return AnimationPath(
+            points=[start, target],
+            duration=kwargs.get("duration", 1.0),
+            start_position=start,
+            end_position=target,
+        )
+    else:
+        margin = 80
+        start = kwargs.get("start_position", Vector2(-margin, target.y))
+        mid_x = (start.x + target.x) / 2
+        mid_y = (start.y + target.y) / 2 - 100
+        control = Vector2(mid_x, mid_y)
+        duration = kwargs.get("duration", 0.8)
+        segments = 100
+        points: list[Vector2] = []
+        for i in range(segments + 1):
+            t = i / segments
+            inv_t = 1.0 - t
+            x = inv_t * inv_t * start.x + 2 * inv_t * t * control.x + t * t * target.x
+            y = inv_t * inv_t * start.y + 2 * inv_t * t * control.y + t * t * target.y
+            points.append(Vector2(x, y))
+        return AnimationPath(
+            points=points, duration=duration, start_position=start, end_position=target
+        )

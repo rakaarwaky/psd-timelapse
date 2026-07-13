@@ -1,6 +1,5 @@
 """Module: capabilities_timeline_processor.py"""
 import math
-import time
 from typing import Iterator, List, Optional
 
 from modules.shared.src.common.taxonomy_common_vo import (
@@ -63,39 +62,37 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
 # SECTION: capabilities_timeline_calculator
 # ============================================================
 
-class TimelineCalculator(TimelineProcessorProtocol):
-    # [Public] Transform an AnimationPlan (intents) into a TimelineAggregate (scheduled actions)
-    @staticmethod
-    def calculate_timeline(
-        plan: AnimationPlan, world_id: WorldId, validate_causality: bool = True
-    ) -> TimelineAggregate:
-        """
-        Transform an AnimationPlan (intents) into a TimelineAggregate (scheduled actions).
-        """
-        timeline = TimelineAggregate(world_id=world_id)
-        # Map animation plan duration and frame rate
-        timeline.duration = plan.duration
-        timeline.frame_rate = FrameRate(fps=float(plan.frame_rate))
-        # Process motion paths into timeline actions
-        for layer_id, path in plan.motion_paths.items():
-            # Map path points to timeline actions if necessary
-            # For simplicity, we create a basic reveal action for each path
-            action = TimelineAction(
-                layer_id=layer_id,
-                reveal_style=RevealStyle.BRUSH,  # Default or derive from path metadata
-                start_time=0.0,  # Derivation logic here
-                duration=path.duration.total_seconds(),
-                target_position=path.keyframes[-1].values.get("position")
-                if getattr(path, "keyframes", None)
-                else None,
-            )
-            timeline.actions.append(action)
-        # Finalize timeline with narrative mapping
-        _legacy_timeline = Timeline()
-        _smart = SmartAction(
-            layer_id="dummy", reveal_style=RevealStyle.DRAG, start_time=0.0, duration=0.0
+# [Public] Transform an AnimationPlan (intents) into a TimelineAggregate (scheduled actions)
+def calculate_timeline(
+    plan: AnimationPlan, world_id: WorldId, validate_causality: bool = True
+) -> TimelineAggregate:
+    """
+    Transform an AnimationPlan (intents) into a TimelineAggregate (scheduled actions).
+    """
+    timeline = TimelineAggregate(world_id=world_id)
+    # Map animation plan duration and frame rate
+    timeline.duration = plan.duration
+    timeline.frame_rate = FrameRate(fps=float(plan.frame_rate))
+    # Process motion paths into timeline actions
+    for layer_id, path in plan.motion_paths.items():
+        # Map path points to timeline actions if necessary
+        # For simplicity, we create a basic reveal action for each path
+        action = TimelineAction(
+            layer_id=layer_id,
+            reveal_style=RevealStyle.BRUSH,  # Default or derive from path metadata
+            start_time=0.0,  # Derivation logic here
+            duration=path.duration.total_seconds(),
+            target_position=path.keyframes[-1].values.get("position")
+            if getattr(path, "keyframes", None)
+            else None,
         )
-        return timeline
+        timeline.actions.append(action)
+    # Finalize timeline with narrative mapping
+    _legacy_timeline = Timeline()
+    _smart = SmartAction(
+        layer_id="dummy", reveal_style=RevealStyle.DRAG, start_time=0.0, duration=0.0
+    )
+    return timeline
 
 # ============================================================
 # SECTION: capabilities_timeline_action_preparer
@@ -645,33 +642,27 @@ def count_active_layers(animator: AnimatorEntity) -> int:
 # SECTION: capabilities_animator_factory
 # ============================================================
 
-class AnimatorFactory:
-    # [Public] Create animator
-    @staticmethod
-    def create_animator(
-        width: int = 1080,
-        height: int = 1920,
-        config: AnimatorConfig | None = None,
-        compositor_port: CompositorPort | None = None,
-        renderer_port: RendererPort | None = None,
-        time_port: TimePort | None = None,
-    ) -> AnimationController:
-        """
-        Factory: Create AnimationController (alias for Orchestrator) with wired strategies.
-        """
-        # Classless capability rule:
-        # return canonical taxonomy entity for runtime animation state.
-        _ = (
-            config,
-            compositor_port,
-            renderer_port,
-            time_port,
-        )
-        return AnimatorEntity(
-            world_id=WorldId("runtime-world"),
-            viewport=ViewportDimension(width=width, height=height, depth=0, unit="px"),
-        )
-
-
-calculate_timeline = TimelineCalculator.calculate_timeline
-create_animator = AnimatorFactory.create_animator
+# [Public] Create animator
+def create_animator(
+    width: int = 1080,
+    height: int = 1920,
+    config: AnimatorConfig | None = None,
+    compositor_port: CompositorPort | None = None,
+    renderer_port: RendererPort | None = None,
+    time_port: TimePort | None = None,
+) -> AnimationController:
+    """
+    Factory: Create AnimationController (alias for Orchestrator) with wired strategies.
+    """
+    # Classless capability rule:
+    # return canonical taxonomy entity for runtime animation state.
+    _ = (
+        config,
+        compositor_port,
+        renderer_port,
+        time_port,
+    )
+    return AnimatorEntity(
+        world_id=WorldId("runtime-world"),
+        viewport=ViewportDimension(width=width, height=height, depth=0, unit="px"),
+    )

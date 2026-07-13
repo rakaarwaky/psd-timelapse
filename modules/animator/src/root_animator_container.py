@@ -10,15 +10,15 @@ from modules.animator.src.infrastructure_animator_manifest_writer import (
     AdapterAnimatorManifestWriter,
 )
 from modules.animator.src.capabilities_timeline_processor import (
-    AnimatorFactory,
-    TimelineCalculator,
+    calculate_timeline,
+    create_animator,
 )
 from modules.animator.src.capabilities_animation_path_builder import (
-    AnimationPathCreator,
+    create_animation_path,
 )
 from modules.animator.src.capabilities_brush_generator import (
-    BrushToolCreator,
-    RevealMaskGenerator,
+    create_brush_tool_for_layer,
+    generate_reveal_mask,
 )
 
 
@@ -39,11 +39,11 @@ class AnimatorContainer:
         self._manifest_writer = manifest_writer or AdapterAnimatorManifestWriter()
 
         # Capabilities
-        self._create_animator = AnimatorFactory.create_animator
-        self._create_animation_path = AnimationPathCreator.create_animation_path
-        self._create_brush_tool_for_layer = BrushToolCreator.create_brush_tool_for_layer
-        self._generate_reveal_mask = RevealMaskGenerator.generate_reveal_mask
-        self._calculate_timeline = TimelineCalculator.calculate_timeline
+        self._create_animator = create_animator
+        self._create_animation_path = create_animation_path
+        self._create_brush_tool_for_layer = create_brush_tool_for_layer
+        self._generate_reveal_mask = generate_reveal_mask
+        self._calculate_timeline = calculate_timeline
 
         # Prepare capability dependencies dictionary for the orchestrator
         self._capability_deps = {

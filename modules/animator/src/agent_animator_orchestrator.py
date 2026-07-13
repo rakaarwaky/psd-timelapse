@@ -221,8 +221,8 @@ def set_cursor_style(style: CursorStyle):
 # SECTION: agent_motion_orchestrator
 # ============================================================
 
-def calculate_centroid(points: List[Point2D]) -> Point2D:
-    """Calculate the centroid of a list of points."""
+def compute_centroid(points: List[Point2D]) -> Point2D:
+    """Compute the centroid of a list of points."""
     return calculate_centroid(points)
 
 

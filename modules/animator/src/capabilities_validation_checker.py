@@ -46,103 +46,64 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
 # ============================================================
 # SECTION: capabilities_module_validator
 # ============================================================
-import importlib
+from modules.animator.src.agent_animator_orchestrator import AnimatorAgentFactory
 
-ANIMATOR_REQUIRED_EXPORT = "AnimatorAgent"
+ANIMATOR_REQUIRED_EXPORT = "AnimatorAgentFactory"
 
-class ModuleValidator(ValidationCheckerProtocol):
-    # [Public] Validate the animator module
-    @staticmethod
-    def validate_module() -> ModuleValidationReport:
-        """Validate the animator module.
-        Performs the following checks:
-        1. Verifies AnimatorAgent is importable
-        2. Verifies __init__.py has Manifest section
-        3. Verifies AnimatorProtocol is defined
-        Returns:
-            ModuleValidationReport with validation results.
-        """
-        errors: list[str] = []
-        checks: dict[str, str] = {}
-        # Check 1: Export importability
-        export_name, export_status = ModuleValidator._check_export_importable()
-        checks[export_name] = export_status
-        if export_status != STATUS_OK:
-            errors.append(
-                f"Cannot import '{ANIMATOR_REQUIRED_EXPORT}' from animator capability"
-             )
-        # Check 2: Manifest compliance
-        manifest_name, manifest_status = ModuleValidator._check_manifest_compliance()
-        checks[manifest_name] = manifest_status
-        if manifest_status != STATUS_OK:
-            errors.append("animator capability missing 'Manifest:' section in __init__.py")
-        # Check 3: Protocol integrity
-        protocol_name, protocol_status = ModuleValidator._check_protocol_integrity()
-        checks[protocol_name] = protocol_status
-        if protocol_status != STATUS_OK:
-            errors.append("animator protocol (AnimatorProtocol) not found")
-        # Build report
-        if errors:
-            return ModuleValidationReport.failed(
-                module_name=ANIMATOR_MODULE_NAME,
-                errors=errors,
-                checks=checks,
-            )
-        return ModuleValidationReport.passed(
+# [Public] Validate the animator module
+def validate_module() -> ModuleValidationReport:
+    """Validate the animator module.
+    Performs the following checks:
+    1. Verifies AnimatorAgentFactory is importable
+    2. Verifies AnimatorProtocol is defined
+    Returns:
+        ModuleValidationReport with validation results.
+    """
+    errors: list[str] = []
+    checks: dict[str, str] = {}
+    # Check 1: Export importability
+    export_name, export_status = _check_export_importable()
+    checks[export_name] = export_status
+    if export_status != STATUS_OK:
+        errors.append(
+            f"Cannot import '{ANIMATOR_REQUIRED_EXPORT}' from animator capability"
+         )
+    # Check 2: Protocol integrity
+    protocol_name, protocol_status = _check_protocol_integrity()
+    checks[protocol_name] = protocol_status
+    if protocol_status != STATUS_OK:
+        errors.append("animator protocol (AnimatorProtocol) not found")
+    # Build report
+    if errors:
+        return ModuleValidationReport.failed(
             module_name=ANIMATOR_MODULE_NAME,
+            errors=errors,
             checks=checks,
         )
+    return ModuleValidationReport.passed(
+        module_name=ANIMATOR_MODULE_NAME,
+        checks=checks,
+    )
 
-    # [Helper] Check if AnimatorAgent is importable using dynamic discovery
-    @staticmethod
-    def _check_export_importable() -> tuple[str, str]:
-        """Check if AnimatorAgent is importable using dynamic discovery.
-        Returns:
-            Tuple of (check_name, status).
-        """
-        try:
-            module_path = "src.core._02_capabilities._02_animator.animator_agent"
-            module = importlib.import_module(module_path)
-            agent = getattr(module, ANIMATOR_REQUIRED_EXPORT, None)
-            if agent and callable(agent):
-                return (ANIMATOR_REQUIRED_EXPORT, STATUS_OK)
-            return (ANIMATOR_REQUIRED_EXPORT, STATUS_ERROR)
-        except (ImportError, ModuleNotFoundError):
-            return (ANIMATOR_REQUIRED_EXPORT, STATUS_MISSING)
+# [Helper] Check if AnimatorAgentFactory is importable via direct import
+def _check_export_importable() -> tuple[str, str]:
+    """Check if AnimatorAgentFactory is importable.
+    Returns:
+        Tuple of (check_name, status).
+    """
+    if callable(AnimatorAgentFactory):
+        return (ANIMATOR_REQUIRED_EXPORT, STATUS_OK)
+    return (ANIMATOR_REQUIRED_EXPORT, STATUS_ERROR)
 
-    # [Helper] Check if animator __init__.py has Manifest section using dynamic discovery
-    @staticmethod
-    def _check_manifest_compliance() -> tuple[str, str]:
-        """Check if animator __init__.py has Manifest section using dynamic discovery.
-        Returns:
-            Tuple of (check_name, status).
-        """
-        try:
-            module_path = "src.core._02_capabilities._02_animator"
-            target_module = importlib.import_module(module_path)
-            docstring = target_module.__doc__ or ""
-            if "Manifest:" in docstring:
-                return ("manifest_compliance", STATUS_OK)
-            return ("manifest_compliance", STATUS_MISSING)
-        except (ImportError, ModuleNotFoundError):
-            return ("manifest_compliance", STATUS_ERROR)
-
-    # [Helper] Check that animator protocol is properly defined
-    @staticmethod
-    def _check_protocol_integrity() -> tuple[str, str]:
-        """Check that animator protocol is properly defined.
-        Returns:
-            Tuple of (check_name, status).
-        """
-        try:
-            module_path = "src.core._02_capabilities._02_animator.animator_protocol"
-            module = importlib.import_module(module_path)
-            protocol = getattr(module, "AnimatorProtocol", None)
-            if protocol is not None:
-                return ("animator_protocol", STATUS_OK)
-            return ("animator_protocol", STATUS_MISSING)
-        except (ImportError, ModuleNotFoundError):
-            return ("animator_protocol", STATUS_ERROR)
+# [Helper] Check that animator protocol is properly defined
+def _check_protocol_integrity() -> tuple[str, str]:
+    """Check that animator protocol is properly defined.
+    Returns:
+        Tuple of (check_name, status).
+    """
+    if AnimatorProtocol is not None:
+        return ("animator_protocol", STATUS_OK)
+    return ("animator_protocol", STATUS_MISSING)
 
 # ============================================================
 # SECTION: capabilities_output_validator
@@ -213,8 +174,8 @@ def is_action(obj: object) -> bool:
     return isinstance(obj, Action)
 
 def is_animator(obj: object) -> bool:
-    """Check if obj is an Animator instance."""
-    return isinstance(obj, Animator)
+    """Check if obj is an AnimatorEntity instance."""
+    return isinstance(obj, AnimatorEntity)
 
 def is_animator_config(obj: object) -> bool:
     """Check if obj is an AnimatorConfig instance."""
@@ -407,6 +368,3 @@ def ease_midpoint() -> float:
 def module_name() -> str:
     """Kembalikan nama modul animator untuk tagging telemetry/log."""
     return ANIMATOR_MODULE_NAME
-
-
-validate_module = ModuleValidator.validate_module

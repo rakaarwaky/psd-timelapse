@@ -21,7 +21,7 @@ from .capabilities_drag_processor import generate_drag_path, is_dragging, is_idl
 
 from .capabilities_position_resolver import extract_action_hint, flip_anchor_horizontal, flip_anchor_vertical, get_motion_vector, has_hint, is_primary_axis, should_force_brush, should_force_drag
 
-from .capabilities_timeline_processor import calculate_layer_timings, calculate_timeline, compute_complexity_score, compute_total_duration, create_temporal_enforcer_state, determine_action_category, get_frame_dependencies, prepare_timeline_actions, record_event, count_active_layers
+from .capabilities_timeline_processor import calculate_layer_timings, calculate_timeline, compute_complexity_score, compute_total_duration, create_animator, create_temporal_enforcer_state, determine_action_category, get_frame_dependencies, prepare_timeline_actions, record_event, count_active_layers
 
 from .capabilities_validation_checker import ease_midpoint, ensure_uniform, get_default_brush_tool, guard_scale, is_painting_tool, is_retouching_tool, is_safe_scale, module_name, resolve_tool_type, validate_animator_outputs, validate_animator_type, validate_brush_size, validate_frame_count, validate_module
 
@@ -56,6 +56,7 @@ __all__ = [
     "configure_reveal_mask",
     "count_active_layers",
     "create_animation_path",
+    "create_animator",
     "create_base_vector",
     "create_brush_tool_for_layer",
     "create_color_trace",
