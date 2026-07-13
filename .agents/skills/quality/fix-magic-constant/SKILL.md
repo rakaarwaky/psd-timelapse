@@ -13,7 +13,12 @@ related:
 
 # fix-magic-constant
 
-Replace magic constants with named taxonomy constants.
+## Rules
+
+- NO hardcoded literals in ANY layer
+- All domain values MUST be named constants
+- Constants MUST live in taxonomy_*_constant.py
+- DO NOT run validator FIRST!
 
 ## Purpose
 
@@ -30,20 +35,31 @@ Remove hardcoded literals from ALL layers (agent, capabilities, infrastructure) 
 
 > **"Is there a hardcoded literal?"**
 
-If yes → **Replace with named constant**
+If yes -> **Replace with named constant**
 
 ## Workflow
 
-1. Find magic constants in code
-2. Create or find named constant in taxonomy
-3. Replace magic with named constant
-4. Run `fix_magic_constant.py` to verify
+```
+MANUAL CHECK -> FIX -> VALIDATOR (only at the end)
+```
 
-## Rules
+### Step 1: Find Magic Constants (MANUAL)
 
-- NO hardcoded literals in ANY layer
-- All domain values MUST be named constants
-- Constants MUST live in taxonomy_*_constant.py
+Read code and find hardcoded literals.
+
+### Step 2: Create/Find Constant (MANUAL)
+
+Create or find named constant in taxonomy.
+
+### Step 3: Replace (MANUAL - edit code)
+
+Replace magic with named constant.
+
+### Step 4: Verify (ONLY THEN run validator)
+
+```bash
+python .agents/skills/quality/fix-magic-constant/fix_magic_constant.py modules/animator
+```
 
 ## Layer-Specific Examples
 
@@ -81,10 +97,4 @@ from modules.shared.src.animator.taxonomy_animator_constant import MANIFEST_FILE
 def save(self):
     with open(MANIFEST_FILENAME, "w") as f:
         ...
-```
-
-## Verification
-
-```bash
-python .agents/skills/refactoring/fix-magic-constant/fix_magic_constant.py modules/
 ```

@@ -13,7 +13,12 @@ related:
 
 # fix-primitive-to-vo
 
-Replace primitives with domain Value Objects.
+## Rules
+
+- Entity fields MUST use VOs, not primitives
+- Contract signatures MUST use VOs
+- VOs MUST validate on construction
+- DO NOT run validator FIRST!
 
 ## Purpose
 
@@ -28,23 +33,28 @@ Replace `str`, `int`, `float`, `bool` in entity fields and contract signatures w
 
 > **"Is this a raw primitive?"**
 
-If yes → **Replace with domain VO**
+If yes -> **Replace with domain VO**
 
 ## Workflow
 
-1. Find primitives in signatures/entity fields
-2. Create or find existing VO
-3. Replace primitive with VO
-4. Run `fix_primitive_to_vo.py` to verify
+```
+MANUAL CHECK -> FIX -> VALIDATOR (only at the end)
+```
 
-## Rules
+### Step 1: Find Primitives (MANUAL)
 
-- Entity fields MUST use VOs, not primitives
-- Contract signatures MUST use VOs
-- VOs MUST validate on construction
+Read code and find primitives in signatures/entity fields.
 
-## Verification
+### Step 2: Create/Find VO (MANUAL)
+
+Create or find existing VO.
+
+### Step 3: Replace (MANUAL - edit code)
+
+Replace primitive with VO.
+
+### Step 4: Verify (ONLY THEN run validator)
 
 ```bash
-python .agents/skills/refactoring/fix-primitive-to-vo/fix_primitive_to_vo.py modules/
+python .agents/skills/quality/fix-primitive-to-vo/fix_primitive_to_vo.py modules/animator
 ```

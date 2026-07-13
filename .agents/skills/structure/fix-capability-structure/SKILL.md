@@ -15,7 +15,12 @@ related:
 
 # fix-capability-structure
 
-Ensure capability files follow proper structure: 1 class = 1 protocol = no I/O.
+## Rules
+
+- Capabilities: ZERO I/O, must inherit protocol, ALL methods in protocol
+- Infrastructure: ZERO business logic, must inherit port
+- One capability class = one protocol file
+- DO NOT run validator FIRST!
 
 ## Purpose
 
@@ -31,26 +36,33 @@ Fix violations where capability class doesn't inherit protocol ABC (AES403) or f
 
 > **"Is this file pure business logic?"**
 
-If yes → **capabilities_*.py + inherit protocol**
-If no (has I/O) → **split into infrastructure_*.py**
+If yes -> **capabilities_*.py + inherit protocol**
+If no (has I/O) -> **split into infrastructure_*.py**
 
 ## Workflow
 
-1. Analyze file for mixed responsibilities
-2. If pure business logic → create/find protocol, inherit it
-3. If mixed → split into capabilities + infrastructure
-4. Ensure ALL methods are in protocol
-5. Run `fix_capability_structure.py` to verify
+```
+MANUAL CHECK -> FIX -> VALIDATOR (only at the end)
+```
 
-## Rules
+### Step 1: Analyze File (MANUAL)
 
-- Capabilities: ZERO I/O, must inherit protocol, ALL methods in protocol
-- Infrastructure: ZERO business logic, must inherit port
-- One capability class = one protocol file
+Read file and check for mixed responsibilities.
 
-## Verification
+### Step 2: Create/Find Protocol (MANUAL)
+
+If pure business logic -> create/find protocol, inherit it.
+
+### Step 3: Split if Mixed (MANUAL - edit code)
+
+If mixed -> split into capabilities + infrastructure.
+
+### Step 4: Ensure All Methods in Protocol (MANUAL)
+
+Check that ALL methods are in protocol.
+
+### Step 5: Verify (ONLY THEN run validator)
 
 ```bash
-python .agents/skills/refactoring/fix-capability-structure/fix_capability_structure.py modules/
-python .agents/skills/validation/module_logic_validator/module_logic_validator.py modules/
+python .agents/skills/structure/fix-capability-structure/fix_capability_structure.py modules/animator
 ```

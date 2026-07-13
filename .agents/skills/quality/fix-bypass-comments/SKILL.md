@@ -14,7 +14,13 @@ related:
 
 # fix-bypass-comments
 
-Remove bypass comments and fix root cause.
+## Rules
+
+- NO `# type: ignore` allowed
+- NO `# noqa` allowed
+- NO `unwrap()` allowed
+- Fix the root cause instead
+- DO NOT run validator FIRST!
 
 ## Purpose
 
@@ -28,24 +34,28 @@ Remove `type: ignore`, `noqa`, `unwrap()` and fix the underlying issue.
 
 > **"Is there a bypass comment?"**
 
-If yes → **Fix root cause and remove comment**
+If yes -> **Fix root cause and remove comment**
 
 ## Workflow
 
-1. Find bypass comments
-2. Fix underlying type/error
-3. Remove the bypass comment
-4. Run `fix_bypass_comments.py` to verify
+```
+MANUAL CHECK -> FIX -> VALIDATOR (only at the end)
+```
 
-## Rules
+### Step 1: Find Bypass Comments (MANUAL)
 
-- NO `# type: ignore` allowed
-- NO `# noqa` allowed
-- NO `unwrap()` allowed
-- Fix the root cause instead
+Read code and find bypass comments.
 
-## Verification
+### Step 2: Fix Root Cause (MANUAL - edit code)
+
+Fix underlying type/error.
+
+### Step 3: Remove Comment (MANUAL - edit code)
+
+Remove the bypass comment.
+
+### Step 4: Verify (ONLY THEN run validator)
 
 ```bash
-python .agents/skills/refactoring/fix-bypass-comments/fix_bypass_comments.py modules/
+python .agents/skills/quality/fix-bypass-comments/fix_bypass_comments.py modules/animator
 ```

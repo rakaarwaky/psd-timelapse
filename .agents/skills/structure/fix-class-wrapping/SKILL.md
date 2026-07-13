@@ -13,7 +13,11 @@ related:
 
 # fix-class-wrapping
 
-Wrap module-level functions into classes.
+## Rules
+
+- ALL functions must be inside a class
+- No module-level `def` statements
+- DO NOT run validator FIRST!
 
 ## Purpose
 
@@ -27,22 +31,24 @@ Ensure all code lives within class scope (AES303).
 
 > **"Are there standalone functions?"**
 
-If yes → **Wrap into class**
+If yes -> **Wrap into class**
 
 ## Workflow
 
-1. Find module-level functions
-2. Wrap into class (static methods if needed)
-3. Verify no standalone functions remain
-4. Run `fix_class_wrapping.py` to verify
+```
+MANUAL CHECK -> FIX -> VALIDATOR (only at the end)
+```
 
-## Rules
+### Step 1: Find Module-Level Functions (MANUAL)
 
-- ALL functions must be inside a class
-- No module-level `def` statements
+Read code and find standalone functions.
 
-## Verification
+### Step 2: Wrap into Class (MANUAL - edit code)
+
+Wrap into class (static methods if needed).
+
+### Step 3: Verify (ONLY THEN run validator)
 
 ```bash
-python .agents/skills/refactoring/fix-class-wrapping/fix_class_wrapping.py modules/
+python .agents/skills/structure/fix-class-wrapping/fix_class_wrapping.py modules/animator
 ```

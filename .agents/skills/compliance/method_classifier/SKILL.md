@@ -16,7 +16,11 @@ related:
 
 # method_classifier
 
-Classify methods in capabilities/infrastructure as Public, Helper, or Utility.
+## Rules
+
+- Public methods MUST be above Helper methods
+- Helper methods MUST be above Utility methods
+- DO NOT run validator FIRST!
 
 ## Purpose
 
@@ -48,13 +52,31 @@ If the answer is:
 
 ## Workflow
 
-1. List all methods in the file
-2. For each method, ask "Should this be called by the agent?"
-3. Classify as Public/Helper/Utility
-4. Check ordering (Public above Helper above Utility)
-5. Add classification comments
-6. Run `method_classifier.py` to verify
-7. If violations found → fix and re-run
+```
+MANUAL CHECK -> FIX -> VALIDATOR (only at the end)
+```
+
+### Step 1: List All Methods (MANUAL)
+
+Read file and list all methods.
+
+### Step 2: Classify Each Method (MANUAL)
+
+For each method, ask "Should this be called by the agent?"
+
+### Step 3: Check Ordering (MANUAL)
+
+Verify Public above Helper above Utility.
+
+### Step 4: Add Comments (MANUAL - edit code)
+
+Add classification comments.
+
+### Step 5: Verify (ONLY THEN run validator)
+
+```bash
+python .agents/skills/compliance/method_classifier/method_classifier.py modules/animator/src/capabilities_brush_animator.py
+```
 
 ## Ordering Rule
 

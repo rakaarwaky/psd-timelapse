@@ -19,7 +19,13 @@ related:
 
 # clean-bloat
 
-Remove stubs, thin wrappers, duplicates, and overengineered code from capability modules.
+## Rules
+
+- Never remove real logic
+- Always update protocol (remove abstract methods)
+- Always update __init__ (remove exports)
+- Always run lint after changes
+- DO NOT run validator FIRST!
 
 ## Purpose
 
@@ -38,11 +44,11 @@ Before keeping any function, ask:
 > **"Why does this function need to exist?"**
 
 If the answer is:
-- "Because it was always there" → **REMOVE**
-- "Because it might be useful someday" → **REMOVE**
-- "Because it handles edge cases we don't have" → **REMOVE**
-- "Because it's required by FRD MVP" → **KEEP**
-- "Because it's called by a method that's required by FRD MVP" → **KEEP**
+- "Because it was always there" -> **REMOVE**
+- "Because it might be useful someday" -> **REMOVE**
+- "Because it handles edge cases we don't have" -> **REMOVE**
+- "Because it's required by FRD MVP" -> **KEEP**
+- "Because it's called by a method that's required by FRD MVP" -> **KEEP**
 
 ## Detection Patterns
 
@@ -82,7 +88,7 @@ def method() -> str: return ""
 
 ### Duplicate Methods (Remove)
 
-Same method in multiple capability files — keep in the file that owns the logic.
+Same method in multiple capability files -- keep in the file that owns the logic.
 WHY: Duplicates create maintenance burden. Single source of truth.
 
 ### Redundant Aliases (Remove)
@@ -96,7 +102,7 @@ method_name = ClassName.method_name  # REMOVE
 
 ```python
 # Temporal enforcer, circular dependency detection, etc.
-# if NOT in FRD MVP → REMOVE
+# if NOT in FRD MVP -> REMOVE
 # WHY: Complexity without clear MVP requirement is waste.
 ```
 
@@ -109,20 +115,40 @@ method_name = ClassName.method_name  # REMOVE
 
 ## Workflow
 
-1. Read the FRD to understand MVP scope
-2. List all capability/protocol files
-3. For each file, ask "Why does each function need to exist?"
-4. If answer is not "required by FRD MVP" → mark for removal
-5. Report per file — show what to keep/remove
-6. Get approval per file
-7. Execute cleanup — remove bloat, update protocol, update __init__
-8. Run `bloat_validator.py` to verify cleanup
-9. Run lint and import verification
-10. Move to next file
+```
+MANUAL CHECK -> FIX -> VALIDATOR (only at the end)
+```
 
-## Rules
+### Step 1: Read FRD (MANUAL)
 
-- Never remove real logic
-- Always update protocol (remove abstract methods)
-- Always update __init__ (remove exports)
-- Always run lint after changes
+Read the FRD to understand MVP scope.
+
+### Step 2: List Files (MANUAL)
+
+List all capability/protocol files.
+
+### Step 3: Analyze Each File (MANUAL)
+
+For each file, ask "Why does each function need to exist?"
+
+### Step 4: Mark for Removal (MANUAL)
+
+If answer is not "required by FRD MVP" -> mark for removal.
+
+### Step 5: Report (MANUAL)
+
+Report per file -- show what to keep/remove.
+
+### Step 6: Get Approval (MANUAL)
+
+Get approval per file.
+
+### Step 7: Execute Cleanup (MANUAL - edit code)
+
+Remove bloat, update protocol, update __init__.
+
+### Step 8: Verify (ONLY THEN run validator)
+
+```bash
+python .agents/skills/quality/clean-bloat/bloat_validator.py modules/animator
+```

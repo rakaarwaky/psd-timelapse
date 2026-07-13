@@ -19,9 +19,16 @@ related:
 
 # module_logic_validator
 
-Validate AES layer compliance for ALL module files.
+## Rules
+
+- Agent: NO computation, NO I/O, NO business logic
+- Capabilities: NO I/O, NO network calls
+- Infrastructure: NO business rules, NO domain logic
+- DO NOT run validator FIRST!
 
 ## Purpose
+
+Validate AES layer compliance for ALL module files.
 
 Validate AES layer compliance for ALL module files using AST-based analysis.
 
@@ -47,11 +54,27 @@ If the answer is:
 
 ## Workflow
 
-1. Modify the target file (agent_*, capabilities_*, or infrastructure_*)
-2. Ask "Is this code in the right layer?"
-3. Run `module_logic_validator.py` to verify
-4. If violations found → fix and re-run
-5. If clean → commit
+```
+MANUAL CHECK -> FIX -> VALIDATOR (only at the end)
+```
+
+### Step 1: Modify Target File (MANUAL - edit code)
+
+Modify the target file (agent_*, capabilities_*, or infrastructure_*).
+
+### Step 2: Ask Questions (MANUAL)
+
+Ask "Is this code in the right layer?"
+
+### Step 3: Verify (ONLY THEN run validator)
+
+```bash
+python .agents/skills/compliance/module_logic_validator/module_logic_validator.py modules/animator
+```
+
+### Step 4: Re-fix if needed
+
+If violations found, go back to Step 1.
 
 ## Layer Rules
 

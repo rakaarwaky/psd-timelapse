@@ -14,7 +14,17 @@ related:
 
 # fix-naming
 
-Fix file naming to follow AES101/AES102 conventions.
+## Rules
+
+| Layer | Pattern | Suffix |
+|-------|---------|--------|
+| root | `root_*_container.py` | `_container` |
+| taxonomy | `taxonomy_*_vo.py` | `_vo`, `_constant` |
+| contract | `contract_*_protocol.py` | `_protocol`, `_port` |
+| capabilities | `capabilities_*.py` | (no forbidden) |
+| infrastructure | `infrastructure_*.py` | adapter suffix |
+
+- DO NOT run validator FIRST!
 
 ## Purpose
 
@@ -53,22 +63,4 @@ Update all files that import from this file.
 
 ```bash
 python .agents/skills/structure/fix-naming/fix_naming.py modules/animator
-```
-
-**DO NOT run validator in Step 1-3!**
-
-## Rules
-
-| Layer | Pattern | Suffix |
-|-------|---------|--------|
-| root | `root_*_container.py` | `_container` |
-| taxonomy | `taxonomy_*_vo.py` | `_vo`, `_constant` |
-| contract | `contract_*_protocol.py` | `_protocol`, `_port` |
-| capabilities | `capabilities_*.py` | (no forbidden) |
-| infrastructure | `infrastructure_*.py` | adapter suffix |
-
-## Verification
-
-```bash
-python .agents/skills/structure/fix-naming/fix_naming.py modules/
 ```

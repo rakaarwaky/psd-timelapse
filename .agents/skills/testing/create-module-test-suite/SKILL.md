@@ -15,7 +15,20 @@ related:
 
 # create-module-test-suite
 
-Create comprehensive test suite for any module.
+## Rules
+
+- Contract tests MUST verify protocol inheritance
+- Unit tests MUST cover happy path, edge cases, errors
+- Integration tests MUST use real DI container
+- Test IDs MUST match FRD section 10
+
+## Coverage Targets
+
+| Layer | Minimum |
+|-------|---------|
+| Capabilities | 90% |
+| Infrastructure | 70% |
+| Agent | 80% |
 
 ## Purpose
 
@@ -31,74 +44,59 @@ Generate contract tests, unit tests, and integration tests for module capabiliti
 
 > **"Does this capability have tests?"**
 
-If no → **Create test suite**
+If no -> **Create test suite**
 
 ## Workflow
 
 ```
-ANALYZE → FIXTURES → CONTRACT → UNIT → INTEGRATION → VERIFY
+MANUAL CHECK -> FIX -> VALIDATOR (only at the end)
 ```
 
-### 1. Analyze Module
+### Step 1: Analyze Module (MANUAL)
+
 - List files in `modules/<name>/src/`
 - Identify layers (capabilities, infrastructure, agent)
 - Check existing tests
 
-### 2. Create Fixtures
+### Step 2: Create Fixtures (MANUAL - write code)
+
 - Create `tests/conftest.py`
 - Add sample data, empty data, invalid data fixtures
 
-### 3. Contract Tests
+### Step 3: Contract Tests (MANUAL - write code)
+
 - Create `tests/contract/test_contract_<name>.py`
 - Verify protocol compliance
 - Test all required methods exist
 
-### 4. Unit Tests
+### Step 4: Unit Tests (MANUAL - write code)
+
 - Create `tests/unit/test_capabilities_<name>.py`
 - Test happy path, edge cases, errors
 - Target: 90% coverage for capabilities
 
-### 5. Integration Tests
+### Step 5: Integration Tests (MANUAL - write code)
+
 - Create `tests/integration/test_integration_<name>.py`
 - Test cross-capability interaction
 - Test DI container wiring
 
-### 6. Verify
+### Step 6: Verify (ONLY THEN run tests)
+
 ```bash
 pytest modules/<name>/tests/ -v
 pytest modules/<name>/tests/ --cov=modules.<name>.src
 ```
 
-## Rules
-
-- Contract tests MUST verify protocol inheritance
-- Unit tests MUST cover happy path, edge cases, errors
-- Integration tests MUST use real DI container
-- Test IDs MUST match FRD §10
-
-## Coverage Targets
-
-| Layer | Minimum |
-|-------|---------|
-| Capabilities | 90% |
-| Infrastructure | 70% |
-| Agent | 80% |
-
 ## Directory Structure
 
 ```
 modules/<name>/tests/
-├── conftest.py
-├── contract/
-│   └── test_contract_<name>.py
-├── unit/
-│   └── test_capabilities_<name>.py
-└── integration/
-    └── test_integration_<name>.py
-```
-
-## Verification
-
-```bash
-pytest modules/<name>/tests/ -v --cov=modules.<name>.src
+  conftest.py
+  contract/
+    test_contract_<name>.py
+  unit/
+    test_capabilities_<name>.py
+  integration/
+    test_integration_<name>.py
 ```
