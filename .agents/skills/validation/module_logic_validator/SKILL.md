@@ -1,6 +1,6 @@
 ---
-name: check-module-logic
-version: 2.0.0
+name: module_logic_validator
+version: 3.0.0
 category: validation
 tags: [aes, compliance, validation, agent, capabilities, infrastructure]
 triggers:
@@ -9,6 +9,7 @@ triggers:
   - "check capabilities"
   - "verify infrastructure"
   - "aes compliance check"
+  - "validate module logic"
 dependencies: []
 related:
   - fix_aes201_aes405_agent_contract
@@ -16,23 +17,41 @@ related:
   - fix_aes404_capabilities_infrastructure_mismatch
 ---
 
-# check_module_logic
+# module_logic_validator
 
 Validate AES layer compliance for ALL module files.
 
 ## Purpose
 
-Scan and report violations across the three AES layers:
-- **Agent** (`agent_*.py`) — Flow control ONLY
-- **Capabilities** (`capabilities_*.py`) — Business logic, NO I/O
-- **Infrastructure** (`infrastructure_*.py`) — I/O ONLY, NO business logic
+Validate AES layer compliance for ALL module files using AST-based analysis.
 
 ## When to Use
 
-- After modifying any `agent_*`, `capabilities_*`, or `infrastructure_*` file
-- Before committing changes
-- When running CI/CD checks
+- **AFTER** modifying any `agent_*`, `capabilities_*`, or `infrastructure_*` file
+- **AFTER** refactoring capability modules
+- **BEFORE** committing changes
 - When user asks to verify compliance
+
+## The Fundamental Question
+
+Before keeping any code, ask:
+
+> **"Is this code in the right layer?"**
+
+If the answer is:
+- "Agent has business logic" → **MOVE to Capabilities**
+- "Capabilities has I/O" → **MOVE to Infrastructure**
+- "Infrastructure has business logic" → **MOVE to Capabilities**
+- "Agent imports capabilities" → **REMOVE import**
+- "Code is in correct layer" → **KEEP**
+
+## Workflow
+
+1. Modify the target file (agent_*, capabilities_*, or infrastructure_*)
+2. Ask "Is this code in the right layer?"
+3. Run `check_module_logic.py` to verify
+4. If violations found → fix and re-run
+5. If clean → commit
 
 ## Layer Rules
 
@@ -123,11 +142,17 @@ sqlite3\.|asyncpg\.|sqlalchemy\.|\.execute\(|\.fetchone\(|\.fetchall\(
 if.*compliance|if.*validation|if.*business|if.*rule
 ```
 
-## Scan Procedure
+## Usage (Validator)
 
 ```bash
-# Find all module files
-find modules/ -name "*.py" -type f | grep -E "(agent_|capabilities_|infrastructure_)"
+# Check single file
+python .agents/skills/validation/check-module-logic/check_module_logic.py modules/animator/src/capabilities_brush_animator.py
+
+# Check entire module
+python .agents/skills/validation/check-module-logic/check_module_logic.py modules/animator/
+
+# Check all modules
+python .agents/skills/validation/check-module-logic/check_module_logic.py modules/
 ```
 
 ## Output Format
@@ -135,11 +160,7 @@ find modules/ -name "*.py" -type f | grep -E "(agent_|capabilities_|infrastructu
 ### Success
 
 ```
-✅ modules/scripting/src/agent_scripting_orchestrator.py [Agent]
-   - Flow Control: for, while, if/else ✓
-   - No Computation ✓
-   - No I/O ✓
-   - No Forbidden Imports ✓
+✅ modules/animator/src/capabilities_brush_animator.py [Capabilities]
 ```
 
 ### Violations
@@ -161,60 +182,22 @@ Total: 3 violations
 ============================================================
   Project: modules/
 
-  📁 modules/scripting/
-     ✅ agent_scripting_orchestrator.py [Agent]
-     ✅ capabilities_layer_pipeline.py [Capabilities]
+📁 Layer: agent
+   ✅ agent_scripting_orchestrator.py [Agent]
 
-  📁 modules/animator/
-     ❌ agent_animator_orchestrator.py [Agent] — 13 violations
+📁 Layer: capabilities
+   ❌ capabilities_brush_animator.py [Capabilities] — 2 violations
+
+📁 Protocol Compliance:
+   ✅ capabilities_animation_path_builder.py | public=7 | abstract=7
+   ❌ capabilities_brush_animator.py | EXTRA PUBLIC METHODS | public=5 | abstract=6
 
 ============================================================
   Summary:
-  - Agent:       2 violations
-  - Capabilities: 2 violations
-  - Infrastructure: 0 violations
-  - Total: 4 violations
+  - Layer Violations: 2
+  - Protocol Violations: 1
+  - Total: 3 violations
 ============================================================
-```
-
-## Quick Script
-
-```bash
-#!/bin/bash
-# check_module_logic.sh
-
-for layer in agent capabilities infrastructure; do
-    find modules/ -name "${layer}_*.py" -type f | while read f; do
-        python3 -c "
-import re, sys
-
-def check(filepath, layer):
-    with open(filepath) as f:
-        lines = f.readlines()
-    v = []
-    for i, line in enumerate(lines, 1):
-        if re.search(r'from modules\.\w+\.capabilities_\w+ import', line):
-            if layer in ['agent', 'infrastructure']:
-                v.append(f'Line {i}: AES201 - Forbidden import')
-        if layer in ['agent', 'capabilities']:
-            for p in [r'\bopen\(', r'\bPath\(', r'\bos\.']:
-                if re.search(p, line):
-                    v.append(f'Line {i}: AES503 - I/O')
-        if layer == 'agent':
-            for p in [r'\bsum\(', r'\blen\(', r'\bmin\(', r'\bmax\(']:
-                if re.search(p, line):
-                    v.append(f'Line {i}: AES501 - Computation')
-    return v
-
-violations = check(sys.argv[1], '$layer')
-if violations:
-    print(f'❌ {sys.argv[1]}')
-    for v in violations: print(f'   {v}')
-else:
-    print(f'✅ {sys.argv[1]}')
-" "$f"
-    done
-done
 ```
 
 ## See Also
