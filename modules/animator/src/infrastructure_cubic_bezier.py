@@ -40,3 +40,7 @@ class CubicBezierEvaluator(_port_cubic_bezier):
     ) -> Vector2:
         """Calculate point on cubic Bezier curve at t."""
         return cubic_bezier_point(p0, p1, p2, p3, t)
+
+
+cubic_bezier = CubicBezierEvaluator.cubic_bezier_standalone
+

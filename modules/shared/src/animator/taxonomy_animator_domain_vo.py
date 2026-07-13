@@ -7,7 +7,9 @@ from ..common.taxonomy_common_vo import (
     Duration,
     Vector2,
 )
-from .taxonomy_animator_vo import BrushPathType, EmotionalState
+from ..common.taxonomy_base_vo import ToolType
+from .taxonomy_animator_vo import ActionCategory, BrushPathType, EmotionalState, TemporalViolationType, VisibilityState
+from .taxonomy_animator_temporal_vo import Action, TemporalEnforcerState, TemporalEvent
 
 
 

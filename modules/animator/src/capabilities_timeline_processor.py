@@ -690,3 +690,17 @@ class AnimatorFactory:
             world_id=WorldId("runtime-world"),
             viewport=ViewportDimension(width=width, height=height, depth=0, unit="px"),
         )
+
+
+calculate_timeline = TimelineCalculator.calculate_timeline
+prepare_timeline_actions = TimelineActionPreparer.prepare_timeline_actions
+compute_complexity_score = TimingCalculator.compute_complexity_score
+determine_action_category = TimingCalculator.determine_action_category
+calculate_layer_timings = TimingCalculator.calculate_layer_timings
+compute_total_duration = TimingCalculator.compute_total_duration
+create_temporal_enforcer_state = TemporalEnforcer.create_temporal_enforcer_state
+record_event = TemporalEnforcer.record_event
+get_frame_dependencies = TemporalEnforcer.get_frame_dependencies
+count_active_layers = AnimatorEntityDriver.count_active_layers
+create_animator = AnimatorFactory.create_animator
+

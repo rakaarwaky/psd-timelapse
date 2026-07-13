@@ -11,7 +11,7 @@ from modules.shared.src.common.contract_adapter_port import (
 from modules.shared.src.compositor.taxonomy_compositor_ui_entity import CursorEntity
 from modules.shared.src.compositor.taxonomy_compositor_ui_vo import CursorStyle
 from modules.shared.src.animator.contract_validation_checker_protocol import ValidationCheckerProtocol
-from modules.shared.src.animator.taxonomy_animator_state_protocol import (
+from modules.shared.src.animator.contract_animator_state_protocol import (
     AnimatorProtocol,
 )
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
@@ -440,3 +440,20 @@ class AnimatorConstants:
     def module_name() -> str:
         """Kembalikan nama modul animator untuk tagging telemetry/log."""
         return ANIMATOR_MODULE_NAME
+
+
+validate_module = ModuleValidator.validate_module
+validate_animator_outputs = OutputValidator.validate_animator_outputs
+validate_animator_type = TypeGuards.validate_animator_type
+guard_scale = ScaleGuard.guard_scale
+ensure_uniform = ScaleGuard.ensure_uniform
+is_safe_scale = ScaleGuard.is_safe_scale
+resolve_tool_type = ToolTypeRegistrar.resolve_tool_type
+is_painting_tool = ToolTypeRegistrar.is_painting_tool
+is_retouching_tool = ToolTypeRegistrar.is_retouching_tool
+get_default_brush_tool = ToolTypeRegistrar.get_default_brush_tool
+validate_frame_count = AnimatorConstants.validate_frame_count
+validate_brush_size = AnimatorConstants.validate_brush_size
+ease_midpoint = AnimatorConstants.ease_midpoint
+module_name = AnimatorConstants.module_name
+
