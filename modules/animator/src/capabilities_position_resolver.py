@@ -19,6 +19,9 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
 from modules.shared.src.animator.taxonomy_animator_vo import (
     LayoutDirection,
 )
+from modules.shared.src.animator.contract_position_resolver_protocol import (
+    PositionResolverProtocol as _protocol_position_resolver,
+)
 from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
     ActionHint,
 )

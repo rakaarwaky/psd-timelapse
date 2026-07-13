@@ -27,9 +27,6 @@ from modules.shared.src.animator.contract_animator_state_protocol import (
     AnimatorProtocol,
 )
 
-from modules.shared.src.animator.contract_timeline_processor_protocol import (
-    TimelineProcessorProtocol,
-)
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     ActionCategory,
     AnimationController,

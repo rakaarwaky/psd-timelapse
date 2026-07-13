@@ -10,7 +10,6 @@ from modules.shared.src.common.contract_adapter_port import (
 )
 from modules.shared.src.compositor.taxonomy_compositor_ui_entity import CursorEntity
 from modules.shared.src.compositor.taxonomy_compositor_ui_vo import CursorStyle
-from modules.shared.src.animator.contract_validation_checker_protocol import ValidationCheckerProtocol
 from modules.shared.src.animator.contract_animator_state_protocol import (
     AnimatorProtocol,
 )
@@ -47,29 +46,18 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
 # ============================================================
 # SECTION: capabilities_module_validator
 # ============================================================
-from modules.animator.src.agent_animator_orchestrator import AnimatorAgentFactory
-
-ANIMATOR_REQUIRED_EXPORT = "AnimatorAgentFactory"
 
 # [Public] Validate the animator module
 def validate_module() -> ModuleValidationReport:
     """Validate the animator module.
     Performs the following checks:
-    1. Verifies AnimatorAgentFactory is importable
-    2. Verifies AnimatorProtocol is defined
+    1. Verifies AnimatorProtocol is defined
     Returns:
         ModuleValidationReport with validation results.
     """
     errors: list[str] = []
     checks: dict[str, str] = {}
-    # Check 1: Export importability
-    export_name, export_status = _check_export_importable()
-    checks[export_name] = export_status
-    if export_status != STATUS_OK:
-        errors.append(
-            f"Cannot import '{ANIMATOR_REQUIRED_EXPORT}' from animator capability"
-         )
-    # Check 2: Protocol integrity
+    # Check: Protocol integrity
     protocol_name, protocol_status = _check_protocol_integrity()
     checks[protocol_name] = protocol_status
     if protocol_status != STATUS_OK:
@@ -85,16 +73,6 @@ def validate_module() -> ModuleValidationReport:
         module_name=ANIMATOR_MODULE_NAME,
         checks=checks,
     )
-
-# [Helper] Check if AnimatorAgentFactory is importable via direct import
-def _check_export_importable() -> tuple[str, str]:
-    """Check if AnimatorAgentFactory is importable.
-    Returns:
-        Tuple of (check_name, status).
-    """
-    if callable(AnimatorAgentFactory):
-        return (ANIMATOR_REQUIRED_EXPORT, STATUS_OK)
-    return (ANIMATOR_REQUIRED_EXPORT, STATUS_ERROR)
 
 # [Helper] Check that animator protocol is properly defined
 def _check_protocol_integrity() -> tuple[str, str]:

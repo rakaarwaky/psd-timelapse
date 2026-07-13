@@ -8,9 +8,6 @@ from modules.shared.src.common.taxonomy_base_vo import (
     CameraKeyframe,
     SemanticZoomIntent,
 )
-from modules.shared.src.animator.contract_camera_director_protocol import (
-    CameraDirectorProtocol,
-)
 from modules.shared.src.animator.taxonomy_animator_camera_entity import (
     CameraEntity,
     CameraSequence,

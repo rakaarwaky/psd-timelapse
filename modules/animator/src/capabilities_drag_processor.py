@@ -13,7 +13,6 @@ from typing import List, Tuple
 from modules.shared.src.common.taxonomy_common_vo import (
     AnimationPath,
     Vector2,
-    RevealStyle,
 )
 from modules.shared.src.common.taxonomy_base_vo import (
     DragState,

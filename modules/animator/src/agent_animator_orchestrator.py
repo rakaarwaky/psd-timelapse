@@ -4,7 +4,6 @@ from typing import Dict, List, Optional
 
 from modules.shared.src.common.taxonomy_common_vo import (
     EngineState,
-    Vector2,
 )
 from modules.shared.src.common.contract_adapter_port import (
     CompositorPort,
@@ -25,8 +24,8 @@ from modules.shared.src.scripting.taxonomy_scripting_document_vo import Point2D
 from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     AnimationConcern,
-    BaseAlignment,
     BaseAnimationPlan,
+    BaseFlowType,
     BaseKeyframe,
     BaseMotionPath,
     BaseRevealMask,
@@ -53,7 +52,6 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     STATUS_ERROR,
     STATUS_MISSING,
     STATUS_OK,
-    SpatialDimension,
     TemporalState,
     TimeLimitPolicy,
     VirtualActorValue,
@@ -65,15 +63,12 @@ from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D
 from modules.shared.src.animator.taxonomy_animator_utils_impl import AnimatorUtils
 from modules.shared.src.animator.taxonomy_animator_motion_math import (
     calculate_centroid,
-    calculate_coverage,
     calculate_timestamp,
     get_points_for_layer,
     resolve_action_hint,
     has_points,
     interpolate_opacity,
-    align_to_container,
     calculate_layer_coverage,
-    calculate_segment_duration,
 )
 
 # ============================================================

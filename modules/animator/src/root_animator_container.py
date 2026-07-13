@@ -1,6 +1,6 @@
 """Animator DI container — wires all animator module dependencies."""
 
-from typing import Any, Dict, Optional
+from typing import Any, Optional
 
 from modules.animator.src.agent_animator_orchestrator import AnimatorAgent
 from modules.animator.src.infrastructure_animator_manifest_reader import (
