@@ -50,8 +50,6 @@ class AnimationPathBuilder(AnimationPathBuilderProtocol):
                 easing_function=easing,
                 keyframes=keyframes,
             )
-            if enable_jitter and len(keyframes) > 2:
-                ...
             curves.append(curve)
         return curves
 

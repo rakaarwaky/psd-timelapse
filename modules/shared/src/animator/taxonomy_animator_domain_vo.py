@@ -25,6 +25,39 @@ class BaseTimelineAggregate:
         ...
 
 
+class BrushCursorEntityBase:
+    def __init__(self, world_id: object = None) -> None:
+        self.world_id = world_id
+        self.diameter: float = 0.0
+        self.effective_radius: float = 0.0
+        self.effective_opacity: float = 1.0
+        self.is_active: bool = False
+        self.is_painting: bool = False
+
+
+class DragCursorEntityBase:
+    def __init__(self, world_id: object = None) -> None:
+        self.world_id = world_id
+
+
+class AnimatorEntityBase:
+    def __init__(
+        self,
+        depth: float = 0.0,
+        height: float = 0.0,
+        unit: str = "px",
+        viewport: object = None,
+        width: float = 0.0,
+        world_id: object = None,
+    ) -> None:
+        self.depth = depth
+        self.height = height
+        self.unit = unit
+        self.viewport = viewport
+        self.width = width
+        self.world_id = world_id
+
+
 # --- Dataclasses ---
 
 
