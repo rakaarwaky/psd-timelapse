@@ -6,12 +6,8 @@ from modules.shared.src.animator.contract_validation_checker_protocol import (
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     ANIMATOR_MODULE_NAME,
     AnimatorConfig,
-    BaseRevealMask,
-    BaseTimelineAggregate,
-    BrushCursorEntityBase,
     BrushCursorState,
     CONSTANT_0_5,
-    DragCursorEntityBase,
     DragCursorState,
     LayerEntity,
     MAX_BRUSH_SIZE,
@@ -19,16 +15,11 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     MIN_BRUSH_SIZE,
     MIN_FRAMES_PER_LAYER,
     ModuleValidationReport,
-    MotionPipelineConfig,
-    PolicyCinematicMotionBlur,
-    PolicyDiscreteActionSequencing,
     RenderFrame,
     STATUS_MISSING,
     STATUS_OK,
     Scale2D,
-    SpatialDimension,
     ToolType,
-    VisualRevealStyle,
 )
 
 
