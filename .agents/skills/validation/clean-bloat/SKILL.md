@@ -116,8 +116,9 @@ method_name = ClassName.method_name  # REMOVE
 5. Report per file — show what to keep/remove
 6. Get approval per file
 7. Execute cleanup — remove bloat, update protocol, update __init__
-8. Run lint and import verification
-9. Move to next file
+8. Run `bloat_validator.py` to verify cleanup
+9. Run lint and import verification
+10. Move to next file
 
 ## Rules
 
