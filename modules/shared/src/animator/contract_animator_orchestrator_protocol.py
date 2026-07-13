@@ -11,7 +11,7 @@ from typing import Protocol, runtime_checkable
 from modules.shared.src.animator.contract_animator_state_protocol import (
     AnimatorProtocol,
 )
-from modules.shared.src.animator.contract_animate_brush_port import (
+from modules.shared.src.animator.contract_animate_brush_protocol import (
     AnimateBrushProtocol,
 )
 from modules.shared.src.animator.contract_animate_drag_port import (

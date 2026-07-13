@@ -13,7 +13,7 @@ from .taxonomy_animator_camera_entity import CameraSequence, CameraAction, Camer
 from .taxonomy_animator_camera_event import CameraMovedEvent, ZoomChangedEvent, ViewportUpdatedEvent, CameraPathComputedEvent, CameraFailedEvent
 from .taxonomy_animator_error import AnimationErrorCategory, TimelineEmptyError, InvalidKeyframeError, AnimationLayerNotFoundError, BezierPathFailedError, BrushRevealFailedError
 from .contract_animator_protocol import Animator
-from .contract_animate_brush_port import AnimateBrushProtocol
+from .contract_animate_brush_protocol import AnimateBrushProtocol
 from .contract_animate_drag_port import AnimateDragProtocol
 from .contract_generate_drag_path_port import GenerateDragPathProtocol
 from .contract_animator_state_protocol import AnimatorProtocol

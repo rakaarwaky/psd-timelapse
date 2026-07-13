@@ -5,7 +5,7 @@ Responsibilities:
 - Drive brush cursor entities and active stroke rendering.
 """
 
-from modules.shared.src.animator.contract_animate_brush_port import (
+from modules.shared.src.animator.contract_animate_brush_protocol import (
     AnimateBrushProtocol,
 )
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
@@ -18,13 +18,14 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
 from modules.shared.src.compositor.taxonomy_compositor_ui_entity import CursorEntity
 
 from modules.shared.src.common.taxonomy_common_vo import (
+    AnimationPath,
     EasingCurve,
     EasingType,
+    Rect2D,
     RevealStyle,
     Vector2,
 )
 from modules.shared.src.animator.taxonomy_animator_utils_impl import AnimatorUtils
-from .capabilities_brush_generator import calculate_brush_size, generate_brush_path
 
 
 class BrushAnimator(AnimateBrushProtocol):
@@ -58,7 +59,7 @@ class BrushAnimator(AnimateBrushProtocol):
         if brush_tool:
             state.brush_size = brush_tool.size_px
         elif state.brush_size <= 0:
-            state.brush_size = calculate_brush_size(state.bounds, override_size=0.0)
+            state.brush_size = BrushAnimator.calculate_brush_size(state.bounds, override_size=0.0)
         # 2. Select Easing
         if easing:
             easing_curve = easing
@@ -80,9 +81,31 @@ class BrushAnimator(AnimateBrushProtocol):
             state.reveal_progress = 1.0
         # 4. Generate Path
         if state.path is None:
-            state.path = generate_brush_path(state.bounds, brush_size=state.brush_size)
+            state.path = BrushAnimator.generate_brush_path(state.bounds, brush_size=state.brush_size)
         # 5. Calculate Position
         state.brush_position = AnimatorUtils.interpolate_path(state.path, eased_progress)
+
+    # [Helper] Inlined brush-path helper (was borrowed from BrushGenerator)
+    @staticmethod
+    def generate_brush_path(
+        layer_bounds: Rect2D,
+        complexity: int = 3,
+        duration: float = 1.5,
+        brush_size: float = 0.0,
+    ) -> AnimationPath:
+        if brush_size <= 0:
+            brush_size = BrushAnimator.calculate_brush_size(layer_bounds)
+        start, end = AnimatorUtils.calculate_start_end_positions(layer_bounds, brush_size)
+        return AnimatorUtils.generate_motion(start, end, duration)
+
+    # [Helper] Inlined brush-size helper (was borrowed from BrushGenerator)
+    @staticmethod
+    def calculate_brush_size(layer_bounds: Rect2D, override_size: float = 0.0) -> float:
+        if override_size > 0:
+            return override_size
+        w = layer_bounds.width
+        h = layer_bounds.height
+        return min(w, h) * 1.2
 
     # [Public] Execute BRUSH animation update on layer state
     @staticmethod
