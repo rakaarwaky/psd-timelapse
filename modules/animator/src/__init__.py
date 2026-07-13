@@ -9,7 +9,7 @@ from .agent_animator_orchestrator import AnimatorAgent, AnimatorAgentFactory
 
 from .capabilities_animation_path_builder import create_animation_path, ease_in_out, generate_bezier_curve, generate_quadratic_motion, interpolate_linear, interpolate_path, normalize_path_direction
 
-from .capabilities_brush_animator import animate_brush, brush_entity_to_summary, get_brush_diameter, get_effective_opacity, get_effective_radius, is_brush_painting, is_brush_type, is_drag_type, update_brush_action
+from .capabilities_brush_animator import animate_brush, brush_entity_to_summary, update_brush_action
 
 from .capabilities_brush_generator import apply_mask_to_layer, apply_pressure_curve, calculate_brush_size, create_brush_tool_for_layer, create_pressure_from_raw, generate_brush_path, generate_reveal_mask, generate_reveal_mask_v2, interpolate_brush_size, is_curve_path, needs_control_points, select_path_type
 
@@ -63,12 +63,9 @@ __all__ = [
     "generate_quadratic_motion",
     "generate_reveal_mask",
     "generate_reveal_mask_v2",
-    "get_brush_diameter",
     "get_camera_module_description",
     "get_camera_zoom",
     "get_default_brush_tool",
-    "get_effective_opacity",
-    "get_effective_radius",
     "get_frame_dependencies",
     "get_motion_vector",
     "get_zoom_level",
@@ -76,12 +73,9 @@ __all__ = [
     "interpolate_brush_size",
     "interpolate_linear",
     "interpolate_path",
-    "is_brush_painting",
-    "is_brush_type",
     "is_camera_animating",
     "is_camera_locked",
     "is_curve_path",
-    "is_drag_type",
     "is_dragging",
     "is_idle",
     "is_painting_tool",

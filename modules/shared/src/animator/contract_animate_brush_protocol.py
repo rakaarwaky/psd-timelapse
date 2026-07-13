@@ -3,11 +3,9 @@
 from abc import ABC, abstractmethod
 
 from ..animator.taxonomy_animator_domain_vo import (
-    BrushCursorEntityBase,
     BrushTool,
     LayerAnimState,
 )
-from ..compositor.taxonomy_compositor_ui_entity import CursorEntity
 from ..common.taxonomy_common_vo import AnimationPath, EasingCurve, Rect2D
 
 
@@ -50,28 +48,4 @@ class AnimateBrushProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def get_brush_diameter(brush: BrushCursorEntityBase) -> float: ...
-
-    @staticmethod
-    @abstractmethod
-    def get_effective_radius(brush: BrushCursorEntityBase) -> float: ...
-
-    @staticmethod
-    @abstractmethod
-    def get_effective_opacity(brush: BrushCursorEntityBase) -> float: ...
-
-    @staticmethod
-    @abstractmethod
-    def is_brush_painting(brush: BrushCursorEntityBase) -> bool: ...
-
-    @staticmethod
-    @abstractmethod
-    def brush_entity_to_summary(entity: CursorEntity) -> dict: ...
-
-    @staticmethod
-    @abstractmethod
-    def is_brush_type(entity: CursorEntity) -> bool: ...
-
-    @staticmethod
-    @abstractmethod
-    def is_drag_type(entity: CursorEntity) -> bool: ...
+    def brush_entity_to_summary(entity: object) -> dict: ...

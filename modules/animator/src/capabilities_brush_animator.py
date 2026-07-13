@@ -9,14 +9,9 @@ from modules.shared.src.animator.contract_animate_brush_protocol import (
     AnimateBrushProtocol,
 )
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
-    BrushCursorEntity,
-    BrushCursorEntityBase,
     BrushTool,
-    DragCursorEntity,
     LayerAnimState,
 )
-from modules.shared.src.compositor.taxonomy_compositor_ui_entity import CursorEntity
-
 from modules.shared.src.common.taxonomy_common_vo import (
     AnimationPath,
     EasingCurve,
@@ -42,12 +37,11 @@ class _AnimRNG:
 
 
 class BrushAnimator(AnimateBrushProtocol):
-    # [Public] Wraps animate_brush instance call
+
     def __call__(self, state: LayerAnimState, progress: float) -> None:
         """Bridge: Wrap static method to match protocol signature."""
         self.animate_brush(state, progress)
 
-    # [Public] Execute Brush Animation Strategy
     @staticmethod
     def animate_brush(
         state: LayerAnimState,
@@ -55,25 +49,21 @@ class BrushAnimator(AnimateBrushProtocol):
         brush_tool: BrushTool | None = None,
         easing: EasingCurve | None = None,
     ) -> None:
-        """Execute Brush Animation Strategy."""
-        # Trending 2024-2025 Easings (Social Media style)
         trending_easings = [
-            EasingType.EASE_OUT_EXPO,  # SPEED_RAMP
-            EasingType.EASE_OUT_SINE,  # WHIP_PAN
-            EasingType.EASE_IN_OUT_SINE,  # GRAVITY_FALL
-            EasingType.EASE_IN_OUT_CUBIC,  # EXPLO_BURST
-            EasingType.EASE_IN_QUART,  # CINEMATIC_RAMP
-            EasingType.EASE_OUT_CUBIC,  # REVERSE_RAMP
+            EasingType.EASE_OUT_EXPO,
+            EasingType.EASE_OUT_SINE,
+            EasingType.EASE_IN_OUT_SINE,
+            EasingType.EASE_IN_OUT_CUBIC,
+            EasingType.EASE_IN_QUART,
+            EasingType.EASE_OUT_CUBIC,
         ]
         state.reveal_progress = progress
         state.opacity = 1.0
         state.velocity = Vector2(0, 0)
-        # 1. Initialize Brush Size
         if brush_tool:
             state.brush_size = brush_tool.size_px
         elif state.brush_size <= 0:
             state.brush_size = BrushAnimator.calculate_brush_size(state.bounds, override_size=0.0)
-        # 2. Select Easing
         if easing:
             easing_curve = easing
         else:
@@ -87,15 +77,12 @@ class BrushAnimator(AnimateBrushProtocol):
                 curve_type=random_type.value,
                 parameters={"overshoot": 0.0},
             )
-        # 3. Apply Easing to Progress
         eased_progress = easing_curve.apply(progress)
         state.reveal_progress = max(0.0, min(1.0, eased_progress))
         if progress >= 1.0:
             state.reveal_progress = 1.0
-        # 4. Generate Path
         if state.path is None:
             state.path = BrushAnimator.generate_brush_path(state.bounds, brush_size=state.brush_size)
-        # 5. Calculate Position
         if state.path and state.path.points:
             pts = state.path.points
             if len(pts) == 1:
@@ -105,7 +92,6 @@ class BrushAnimator(AnimateBrushProtocol):
                 idx = max(0, min(idx, len(pts) - 1))
                 state.brush_position = pts[idx]
 
-    # [Helper] Inlined brush-path helper (was borrowed from BrushGenerator)
     @staticmethod
     def generate_brush_path(
         layer_bounds: Rect2D,
@@ -133,7 +119,6 @@ class BrushAnimator(AnimateBrushProtocol):
                   for i in range(segments + 1)]
         return AnimationPath(points=points, duration=duration, start_position=start, end_position=end)
 
-    # [Helper] Inlined brush-size helper (was borrowed from BrushGenerator)
     @staticmethod
     def calculate_brush_size(layer_bounds: Rect2D, override_size: float = 0.0) -> float:
         if override_size > 0:
@@ -142,7 +127,6 @@ class BrushAnimator(AnimateBrushProtocol):
         h = layer_bounds.height
         return min(w, h) * 1.2
 
-    # [Public] Execute BRUSH animation update on layer state
     @staticmethod
     def update_brush_action(
         state: LayerAnimState,
@@ -167,29 +151,12 @@ class BrushAnimator(AnimateBrushProtocol):
         else:
             state.reveal_direction = "horizontal"
 
-    # [Helper] Ambil diameter brush saat ini
     @staticmethod
-    def get_brush_diameter(brush: BrushCursorEntityBase) -> float:
-        return brush.diameter
-
-    # [Helper] Ambil radius efektif (setelah pressure modifier)
-    @staticmethod
-    def get_effective_radius(brush: BrushCursorEntityBase) -> float:
-        return brush.effective_radius
-
-    # [Helper] Ambil opacity efektif (setelah flow dan pressure)
-    @staticmethod
-    def get_effective_opacity(brush: BrushCursorEntityBase) -> float:
-        return brush.effective_opacity
-
-    # [Helper] Cek apakah brush sedang aktif melukis
-    @staticmethod
-    def is_brush_painting(brush: BrushCursorEntityBase) -> bool:
-        return brush.is_active and brush.is_painting
-
-    # [Helper] Konversi cursor entity ke summary dict
-    @staticmethod
-    def brush_entity_to_summary(entity: CursorEntity) -> dict:
+    def brush_entity_to_summary(entity: object) -> dict:
+        from modules.shared.src.animator.taxonomy_animator_domain_vo import (
+            BrushCursorEntity,
+            DragCursorEntity,
+        )
         if isinstance(entity, BrushCursorEntity):
             return {
                 "type": "brush",
@@ -203,24 +170,3 @@ class BrushAnimator(AnimateBrushProtocol):
                 "active": entity.is_active,
             }
         return {"type": "unknown"}
-
-    # [Helper] Cek apakah entity adalah BrushCursorEntity
-    @staticmethod
-    def is_brush_type(entity: CursorEntity) -> bool:
-        return isinstance(entity, BrushCursorEntity)
-
-    # [Helper] Cek apakah entity adalah DragCursorEntity
-    @staticmethod
-    def is_drag_type(entity: CursorEntity) -> bool:
-        return isinstance(entity, DragCursorEntity)
-
-
-animate_brush = BrushAnimator.animate_brush
-update_brush_action = BrushAnimator.update_brush_action
-get_brush_diameter = BrushAnimator.get_brush_diameter
-get_effective_radius = BrushAnimator.get_effective_radius
-get_effective_opacity = BrushAnimator.get_effective_opacity
-is_brush_painting = BrushAnimator.is_brush_painting
-brush_entity_to_summary = BrushAnimator.brush_entity_to_summary
-is_brush_type = BrushAnimator.is_brush_type
-is_drag_type = BrushAnimator.is_drag_type
