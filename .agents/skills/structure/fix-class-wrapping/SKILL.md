@@ -34,6 +34,7 @@ If yes → **Wrap into class**
 1. Find module-level functions
 2. Wrap into class (static methods if needed)
 3. Verify no standalone functions remain
+4. Run `fix_class_wrapping.py` to verify
 
 ## Rules
 

@@ -36,6 +36,7 @@ Pattern: `prefix_concept_suffix.py`
 1. Check current name against rules
 2. Rename via `git mv`
 3. Update all imports
+4. Run `fix_naming.py` to verify
 
 ## Rules
 

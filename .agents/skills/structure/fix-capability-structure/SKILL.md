@@ -40,6 +40,7 @@ If no (has I/O) → **split into infrastructure_*.py**
 2. If pure business logic → create/find protocol, inherit it
 3. If mixed → split into capabilities + infrastructure
 4. Ensure ALL methods are in protocol
+5. Run `fix_capability_structure.py` to verify
 
 ## Rules
 

@@ -35,6 +35,7 @@ If yes → **Replace with domain VO**
 1. Find primitives in signatures/entity fields
 2. Create or find existing VO
 3. Replace primitive with VO
+4. Run `fix_primitive_to_vo.py` to verify
 
 ## Rules
 
