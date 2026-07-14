@@ -14,6 +14,8 @@ Solusi:
 from typing import Any
 
 from src.infrastructure._03_external.external_protocol import (
+    AdapterInfo,
+    AdapterMixin,
     ImageProcessingPort,
 )
 
@@ -34,7 +36,7 @@ except ImportError:
     HAS_NUMPY = False
 
 
-class Adapter_Pillow_Image(ImageProcessingPort):
+class Adapter_Pillow_Image(ImageProcessingPort, AdapterMixin):
     """
     PIL/Pillow-based implementation of ImageProcessingPort.
 
@@ -442,3 +444,34 @@ class Adapter_Pillow_Image(ImageProcessingPort):
         # Multiply alpha by opacity
         a = a.point(lambda x: int(x * opacity))
         return Image.merge("RGBA", (r, g, b, a))
+
+    def apply_opacity(self, image: Any, opacity: float) -> Any:
+        """Apply opacity to image alpha channel (alias for adjust_opacity)."""
+        return self.adjust_opacity(image, opacity)
+
+    def draw_ellipse_outline(
+        self,
+        image: Any,
+        bbox: tuple[float, float, float, float],
+        color: tuple[int, ...],
+        width: int = 1,
+    ) -> Any:
+        """Draw ellipse outline on image."""
+        result = image.copy()
+        draw = ImageDraw.Draw(result)
+        draw.ellipse(bbox, outline=color, width=width)  # type: ignore[arg-type]
+        return result
+
+    def get_adapter_info(self) -> AdapterInfo:
+        """Return metadata about this adapter."""
+        return AdapterInfo(
+            name="Pillow Image Processor",
+            version="1.0.0",
+            library_name="Pillow",
+            library_version="N/A",
+            capabilities=("image_processing", "resizing", "compositing", "alpha_blend"),
+        )
+
+    def health_check(self) -> bool:
+        """Check if Pillow is available."""
+        return HAS_PILLOW

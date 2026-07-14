@@ -2,24 +2,65 @@
 Module: render_cursor_data.py
 
 Tujuan:
-    Frame state → Cursor rendering data (position, type, pressure)
+    Frame state → Cursor rendering (brush, drag, data-driven)
 
 Masalah:
     Cursor rendering needs pre-computed data from animation state
 
 Solusi:
-    Extracts cursor position, type, and pressure from frame animation state
+    Extracts cursor position, type, and pressure; draws brush/drag cursors
 """
 
-from typing import Any
+from __future__ import annotations
+
+from typing import TYPE_CHECKING, Any
 
 from src.core._02_capabilities._03_compositor.compositor_protocol import (
     BrushCursorEntity,
-    DragCursorEntity,
     BrushCursorData,
-    ImageProcessingPort,
+    DragCursorEntity,
+    Vector2D as Vector2,
 )
 
+if TYPE_CHECKING:
+    from ..compositor_protocol import ImageProcessingPort
+
+
+# ── Brush cursor (inlined from capabilities_brush_cursor_drawer) ─────
+
+def draw_brush_cursor(
+    canvas: Any,
+    x: float,
+    y: float,
+    radius: float,
+    image_processor: ImageProcessingPort,
+) -> Any:
+    """Draw brush cursor outline at position."""
+    top_left = (int(x - radius), int(y - radius))
+    bottom_right = (int(x + radius), int(y + radius))
+    return image_processor.draw_rectangle(
+        canvas, top_left, bottom_right,
+        color=(0, 0, 0, 0), outline=(200, 200, 200, 255), width=2,
+    )
+
+
+# ── Drag cursor (inlined from capabilities_drag_cursor_drawer) ───────
+
+def draw_drag_cursor(
+    canvas: Any,
+    x: float,
+    y: float,
+    image_processor: ImageProcessingPort,
+    cursor_image: Any = None,
+) -> Any:
+    """Draw drag/move cursor at position."""
+    cursor = DragCursorEntity(
+        position=Vector2(x, y), visible=True, cursor_image=cursor_image,
+    )
+    return cursor.render(canvas, image_processor)
+
+
+# ── Data-driven cursor renderer ──────────────────────────────────────
 
 def render_cursor_data(
     image: Any,
@@ -28,12 +69,7 @@ def render_cursor_data(
     brush_cursor: BrushCursorEntity | None = None,
     drag_cursor: DragCursorEntity | None = None,
 ) -> Any:
-    """
-    Render cursor UI based on the unified BrushCursorData.
-
-    Selects between Brush and Drag cursor entities based on action_type.
-    Procedural rendering (circles, outlines) using entities.
-    """
+    """Render cursor UI based on the unified BrushCursorData."""
     if not cursor_data.visible:
         return image
 
