@@ -30,8 +30,22 @@ from ..compositor_protocol import (
     Resolution,
     TimelineAction,
     ZOrderManager,
-    get_blend_category,
 )
+
+
+def _get_blend_category(mode: BlendMode) -> str:
+    """Group blend modes by their primary visual effect."""
+    if mode in (BlendMode.DARKEN, BlendMode.MULTIPLY, BlendMode.COLOR_BURN, BlendMode.LINEAR_BURN):
+        return "Darken"
+    if mode in (BlendMode.LIGHTEN, BlendMode.SCREEN, BlendMode.COLOR_DODGE, BlendMode.LINEAR_DODGE, BlendMode.ADD):
+        return "Lighten"
+    if mode in (BlendMode.OVERLAY, BlendMode.SOFT_LIGHT, BlendMode.HARD_LIGHT, BlendMode.VIVID_LIGHT, BlendMode.LINEAR_LIGHT, BlendMode.PIN_LIGHT, BlendMode.HARD_MIX):
+        return "Contrast"
+    if mode in (BlendMode.DIFFERENCE, BlendMode.EXCLUSION, BlendMode.SUBTRACT, BlendMode.DIVIDE):
+        return "Inversion"
+    if mode in (BlendMode.HUE, BlendMode.SATURATION, BlendMode.COLOR, BlendMode.LUMINOSITY):
+        return "Component"
+    return "Normal"
 
 
 def compose_frame(
@@ -281,7 +295,7 @@ def _classify_for_compositing(layer: LayerEntity) -> Dict[str, Any]:
 
     # Check blend mode
     blend = _get_layer_blend(layer)
-    blend_category = get_blend_category(blend)
+    blend_category = _get_blend_category(blend)
     if blend_category in ("overlay", "light"):
         result["animation_type"] = "brush"
 

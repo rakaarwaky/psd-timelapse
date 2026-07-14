@@ -673,7 +673,7 @@ __all__ = [
     "FrameBuffer",
     "LayerStack",
     "ImageData",
-    "get_blend_category",
+
     "BlendOperator",
     "HALF_LUMINOSITY",
     "Border",
@@ -723,7 +723,7 @@ __all__ = [
     "LayoutDirection",
     "TimelineAction",
     "TimelineAggregate",
-    "rect",
+
     "Scale2D",
     "Size",
     "Speed",
