@@ -19,12 +19,8 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from uuid import uuid4
 
-from src.core._02_capabilities._05_system.system_protocol import (
-    MetricType,
-    SystemMetrics,
-    TelemetryBatchDTO,
-    TelemetryMetric,
-)
+from modules.system.src.infrastructure_telemetry_batch import TelemetryBatchDTO
+from src.core._02_capabilities._05_system.system_protocol import MetricType, SystemMetrics, TelemetryMetric  # UNRESOLVED
 
 
 def create_telemetry_batch(job_id: str | None = None) -> TelemetryBatchDTO:

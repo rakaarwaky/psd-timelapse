@@ -13,16 +13,10 @@ Solusi:
 
 from __future__ import annotations
 
-from src.core._02_capabilities._05_system.system_protocol import (
-    MANIFEST_KEYWORD,
-    REQUIRED_EXPORT,
-    STATUS_ERROR,
-    STATUS_MISSING,
-    STATUS_OK,
-    SYSTEM_MODULE_NAME,
-)
+from modules.shared.src.animator.taxonomy_animator_domain_vo import STATUS_ERROR, STATUS_MISSING, STATUS_OK
+from src.core._02_capabilities._05_system.system_protocol import MANIFEST_KEYWORD, REQUIRED_EXPORT, SYSTEM_MODULE_NAME  # UNRESOLVED
 
-from src.core._02_capabilities._05_system.system_protocol import ModuleValidationReport
+from modules.shared.src.animator.taxonomy_animator_domain_vo import ModuleValidationReport
 
 
 # Validator stubs - must be defined before validate_module is potentially checked

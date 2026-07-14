@@ -12,9 +12,7 @@ Solution:
 """
 
 from typing import Optional, Dict, Any
-from src.infrastructure._01_platform._02_observability.Logger_Structured import (
-    Logger_Structured,
-)
+from modules.system.src.infrastructure_structured_logger import Logger_Structured
 
 logger = Logger_Structured(__name__)
 

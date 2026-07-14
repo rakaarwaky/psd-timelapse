@@ -14,20 +14,12 @@ Solusi:
 import asyncio
 from typing import Any, Dict
 
-from src.infrastructure._01_platform._02_observability.Logger_Structured import (
-    LogEvent,
-    logger,
-)
-from src.infrastructure._02_persistence._01_foundations.database_manager import (
-    db_manager,
-)
-from src.infrastructure._02_persistence._01_foundations.encryption_service import (
-    encryption_service,
-)
-from src.infrastructure._02_persistence._03_connections.transaction_manager import (
-    TransactionManager,
-)
-from src.infrastructure.infrastructure_orchestrator import InfraOrchestrator
+from modules.system.src.infrastructure_structured_logger import LogEvent
+from modules.system.src.capabilities_render_job import logger
+from modules.system.src.infrastructure_database_manager import db_manager
+from modules.system.src.infrastructure_encryption_service import encryption_service
+from modules.system.src.infrastructure_transaction_manager import TransactionManager
+from src.infrastructure.infrastructure_orchestrator import InfraOrchestrator  # UNRESOLVED
 
 MAX_RETRIES = 3
 RETRY_DELAY_SECONDS = 2

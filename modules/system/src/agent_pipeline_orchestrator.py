@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from ..system_protocol import (
+from modules.system.src.contract_system_protocol import (
     ColorSpaceType,
     CompositorConfig,
     CompressionType,

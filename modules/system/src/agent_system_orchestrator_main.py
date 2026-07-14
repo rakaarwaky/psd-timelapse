@@ -24,7 +24,7 @@ from .contract_system_protocol import (
 from .capabilities_entity_mapper import to_dto
 
 # Module-level wrappers for old-style method access patterns
-from .capabilities_manifest_service import create_manifest as _create_manifest
+from .capabilities_manifest import create_manifest as _create_manifest
 from .capabilities_system_validator import validate_all as _validate_all
 from .infrastructure_event_publisher import (
     emit as _emit,

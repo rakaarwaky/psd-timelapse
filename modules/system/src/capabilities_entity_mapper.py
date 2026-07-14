@@ -16,10 +16,8 @@ from __future__ import annotations
 from dataclasses import asdict, is_dataclass
 from typing import Any, Dict, List, Type, TypeVar
 
-from src.core._02_capabilities._05_system.system_protocol import (
-    LayerEntity,
-    RenderConfigEntity,
-)
+from modules.shared.src.animator.taxonomy_animator_domain_vo import LayerEntity
+from src.core._02_capabilities._05_system.system_protocol import RenderConfigEntity  # UNRESOLVED
 
 TEntity = TypeVar("TEntity")
 TDto = TypeVar("TDto")

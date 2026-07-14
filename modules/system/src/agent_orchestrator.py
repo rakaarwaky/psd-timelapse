@@ -12,13 +12,11 @@ Solution:
 """
 
 from typing import Dict, Any
-from src.infrastructure.infrastructure_orchestrator import InfraOrchestrator
-from src.infrastructure._01_platform._01_config.Config_Loader import config
-from src.infrastructure._01_platform._02_observability.Logger_Structured import (
-    logger,
-    LogEvent,
-)
-from src.infrastructure._01_platform._02_observability import telemetry
+from src.infrastructure.infrastructure_orchestrator import InfraOrchestrator  # UNRESOLVED
+from modules.system.src.infrastructure_env import config
+from modules.system.src.capabilities_render_job import logger
+from modules.system.src.infrastructure_structured_logger import LogEvent
+from src.infrastructure._01_platform._02_observability import telemetry  # UNRESOLVED
 
 
 class PlatformOrchestrator(InfraOrchestrator):
@@ -39,23 +37,17 @@ class PlatformOrchestrator(InfraOrchestrator):
         telemetry.initialize("psd-timelapse-service")
 
         # 3. Time Port
-        from src.infrastructure._01_platform._03_integrity.Adapter_Time_System import (
-            SystemTimeAdapter,
-        )
+        from modules.system.src.infrastructure_time_system_adapter import SystemTimeAdapter
 
         time_port = SystemTimeAdapter()
 
         # 4. System Monitor
-        from src.infrastructure._01_platform._03_integrity.Adapter_SystemMonitor import (
-            PsutilSystemMonitor,
-        )
+        from modules.system.src.infrastructure_system_monitor_adapter import PsutilSystemMonitor
 
         system_monitor = PsutilSystemMonitor()
 
         # 5. Logger Port (domain-facing wrapper)
-        from src.infrastructure._01_platform._02_observability.Adapter_Logger import (
-            StructuredLoggerAdapter,
-        )
+        from modules.system.src.infrastructure_logger_adapter import StructuredLoggerAdapter
 
         logger_port = StructuredLoggerAdapter(logger)
 

@@ -13,12 +13,11 @@ Solution:
 
 from typing import Any, Dict
 
-from src.infrastructure._01_platform._02_observability.Logger_Structured import (
-    LogEvent,
-    logger,
-)
-from src.infrastructure._04_messaging import default_queue, event_bus, pubsub
-from src.infrastructure.infrastructure_orchestrator import InfraOrchestrator
+from modules.system.src.infrastructure_structured_logger import LogEvent
+from modules.system.src.capabilities_render_job import logger
+from modules.system.src.infrastructure_pubsub import pubsub
+from src.infrastructure._04_messaging import default_queue, event_bus  # UNRESOLVED
+from src.infrastructure.infrastructure_orchestrator import InfraOrchestrator  # UNRESOLVED
 
 
 class MessagingOrchestrator(InfraOrchestrator):

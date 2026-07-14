@@ -21,10 +21,8 @@ from sqlalchemy.ext.asyncio import (
 )
 
 # Import from Platform
-from src.infrastructure._01_platform._01_config import config
-from src.infrastructure._01_platform._02_observability.Logger_Structured import (
-    Logger_Structured,
-)
+from modules.system.src.infrastructure_env import config
+from modules.system.src.infrastructure_structured_logger import Logger_Structured
 
 logger = Logger_Structured(__name__)
 

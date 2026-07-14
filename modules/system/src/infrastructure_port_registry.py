@@ -128,9 +128,7 @@ def create_default_registry() -> PortRegistry:
     registry = PortRegistry()
 
     # Wire defaults for optional ports
-    from src.core._02_capabilities._05_system._10_services.notification_service import (
-        get_notification_port,
-    )
+    from src.core._02_capabilities._05_system._10_services.notification_service import get_notification_port  # UNRESOLVED
 
     registry.register("notification", get_notification_port())
     time_port: TimePort = get_time_port()

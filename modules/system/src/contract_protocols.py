@@ -24,7 +24,7 @@ from typing import Protocol, Optional
 # (empty - placeholder for future scheduling contracts)
 
 # From contract_persistence_protocol.py - Facade for Persistence module
-from src.infrastructure._02_persistence._03_orm.models.base import Base
+from modules.api.src.taxonomy_api_models import Base
 
 
 class BrushToolFactoryProtocol:

@@ -27,10 +27,7 @@ from botocore.config import Config as BotoConfig
 from botocore.exceptions import ClientError
 
 # UNRESOLVED: AdapterInfo, AdapterMixin — no modules.* equivalent found (src.core only)
-from src.infrastructure._03_external.external_protocol import (
-    AdapterInfo,
-    AdapterMixin,
-)  # type: ignore
+from src.infrastructure._03_external.external_protocol import AdapterInfo, AdapterMixin  # UNRESOLVED
 
 logger = logging.getLogger(__name__)
 

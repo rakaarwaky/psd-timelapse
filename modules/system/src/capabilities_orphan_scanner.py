@@ -21,10 +21,8 @@ from typing import Dict, List, Optional, Set, Tuple
 
 # Platform imports
 try:
-    from src.infrastructure._01_platform._02_observability.Logger_Structured import (
-        logger,
-    )
-    from src.infrastructure._01_platform._01_config import config
+    from modules.system.src.capabilities_render_job import logger
+    from modules.system.src.infrastructure_env import config
 except ImportError:
     # Fallback for development/testing
     import logging

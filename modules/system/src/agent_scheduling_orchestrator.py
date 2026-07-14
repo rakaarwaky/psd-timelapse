@@ -12,14 +12,10 @@ Solusi:
 """
 
 from typing import Dict, Any, Optional
-from src.infrastructure.infrastructure_orchestrator import InfraOrchestrator
-from src.infrastructure._01_platform._02_observability.Logger_Structured import (
-    logger,
-    LogEvent,
-)
-from src.infrastructure._06_scheduling._01_cron.Scheduler_Service import (
-    SchedulerService,
-)
+from src.infrastructure.infrastructure_orchestrator import InfraOrchestrator  # UNRESOLVED
+from modules.system.src.capabilities_render_job import logger
+from modules.system.src.infrastructure_structured_logger import LogEvent
+from modules.system.src.infrastructure_scheduler_service import SchedulerService
 
 
 class SchedulingOrchestrator(InfraOrchestrator):

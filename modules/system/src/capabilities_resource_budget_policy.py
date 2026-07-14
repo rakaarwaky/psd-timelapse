@@ -15,15 +15,9 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import Dict, List, Optional, Tuple
 
-from src.core._01_taxonomy._05_contracts._01_ports.system.system_monitor_port import (
-    SystemMonitorPort,
-)
-from src.core._02_capabilities._05_system.system_protocol import (
-    MemoryLimit,
-)
-from src.core._02_capabilities._05_system.system_protocol import (
-    ResourceBudgetPolicy as TaxonomyResourceBudgetPolicy,
-)
+from modules.shared.src.common.contract_adapter_port import SystemMonitorPort
+from src.core._02_capabilities._05_system.system_protocol import MemoryLimit  # UNRESOLVED
+from modules.system.src.capabilities_resource_budget_policy import ResourceBudgetPolicy as TaxonomyResourceBudgetPolicy
 
 
 class ResourceType(Enum):

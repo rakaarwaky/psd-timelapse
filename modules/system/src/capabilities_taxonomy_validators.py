@@ -17,33 +17,56 @@ from __future__ import annotations
 
 from typing import Any
 
-from src.core._02_capabilities._05_system.system_protocol import (
+from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     AnimatorConfig,
     AnimatorEntity,
+    LayerEntity,
+    LayerRenderConfig,
+    TimelineEntity,
+    ViewportEntity,
+)
+from modules.shared.src.compositor.contract_camera_viewport_port import CameraLike
+from modules.shared.src.common.contract_adapter_port import (
+    CursorOverlayPort,
+    LoggerPort,
+    NotificationPort,
+    PsdReaderPort,
+    RandomPort,
+    TimePort,
+)
+from modules.shared.src.compositor.contract_image_processing_adapter_port import ImageProcessingAdapterProtocol
+from modules.shared.src.system.contract_io_adapter_port import IOAdapterProtocol
+from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import LayerManifest
+from modules.system.src.infrastructure_structured_logger import LogLevel
+from modules.shared.src.compositor.contract_media_adapter_port import MediaAdapterProtocol
+from modules.shared.src.scripting.taxonomy_scripting_config_vo import RenderConfig
+from modules.system.src.capabilities_resource_budget_policy import ResourceBudgetPolicy, ResourceRequirement
+from modules.shared.src.common.taxonomy_common_vo import ResultBox
+from modules.shared.src.scripting.taxonomy_scripting_validation_vo import SpecPsdIntegrity
+from modules.shared.src.common.contract_renderable_protocol import SpecRenderable
+from modules.system.src.contract_system_protocol import (
+    SystemConfig,
+    SystemProtocol,
+    Viewport,
+    WorldEntity,
+)
+from modules.shared.src.system.contract_system_protocol import SystemGovernor
+from modules.shared.src.system.contract_telemetry_adapter_port import TelemetryAdapterProtocol
+from modules.shared.src.animator.taxonomy_animator_temporal_vo import TemporalEnforcerState, TemporalEvent
+from src.core._02_capabilities._05_system.system_protocol import (
     BaseAggregate,
     BaseFloatValue,
     BaseIntValue,
     BaseStringValue,
-    CameraLike,
     CompositeLayerKind,
-    CursorOverlayPort,
     GuardBatchMemoryCycle,
     GuardIntegrity,
     GuardMemory,
     GuardResourceBoundedness,
-    ImageProcessingAdapterProtocol,
-    IOAdapterProtocol,
     IOLatency,
     KeyframeType,
-    LayerEntity,
-    LayerManifest,
-    LayerRenderConfig,
     LayoutConfig,
-    LoggerPort,
-    LogLevel,
-    MediaAdapterProtocol,
     MemoryLimit,
-    NotificationPort,
     OutputConfig,
     PipelineConfig,
     PolicyCleanupRetention,
@@ -54,37 +77,18 @@ from src.core._02_capabilities._05_system.system_protocol import (
     PsdLayerInfo,
     PsdLayerKind,
     PsdMandate,
-    PsdReaderPort,
-    RandomPort,
-    RenderConfig,
     RenderConfigEntity,
     RenderManifest,
     RenderRequestDTO,
     RenderThroughput,
-    ResourceBudgetPolicy,
-    ResourceRequirement,
     ResourceUsageSnapshot,
-    ResultBox,
     RevealMask,
     RevelationType,
     SceneAggregate,
-    SpecPsdIntegrity,
-    SpecRenderable,
-    SystemConfig,
-    SystemGovernor,
-    SystemProtocol,
     SystemValidationResult_VO,
-    TelemetryAdapterProtocol,
     TemperamentProfile,
-    TemporalEnforcerState,
-    TemporalEvent,
-    TimelineEntity,
-    TimePort,
-    Viewport,
-    ViewportEntity,
     VisualPassType,
-    WorldEntity,
-)
+)  # UNRESOLVED
 
 # --- Entity & Aggregate guards ---
 

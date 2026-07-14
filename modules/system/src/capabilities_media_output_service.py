@@ -18,21 +18,11 @@ from datetime import datetime
 from pathlib import Path
 from types import MethodType, SimpleNamespace
 
-from src.core._01_taxonomy._01_value_objects._13_system.media_output_constants import (
-    PROJECT_ID_DIGITS,
-    PROJECT_ID_PARTS_MIN,
-)
-from src.core._02_capabilities._05_system._04_io.io_service import (
-    read_json as read_json_io,
-)
-from src.core._02_capabilities._05_system._04_io.io_service import (
-    write_json as write_json_io,
-)
-from src.core._02_capabilities._05_system.system_protocol import (
-    MediaOutputConfig,
-    MediaOutputPath,
-    ProjectManifest,
-)
+from src.core._01_taxonomy._01_value_objects._13_system.media_output_constants import PROJECT_ID_DIGITS, PROJECT_ID_PARTS_MIN  # UNRESOLVED
+from modules.system.src.infrastructure_io_service import read_json as read_json_io
+from modules.system.src.infrastructure_io_service import write_json as write_json_io
+from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import ProjectManifest
+from src.core._02_capabilities._05_system.system_protocol import MediaOutputConfig, MediaOutputPath  # UNRESOLVED
 
 
 def _MediaOutputService____init__(self, config: MediaOutputConfig | None = None):

@@ -22,8 +22,6 @@ def create_system_config(data: Dict[str, Any]) -> Any:
     Delegates resolution logic to Taxonomy SystemConfigResolver.
     """
 
-    from src.core._02_capabilities._05_system.system_protocol import (
-        SystemConfigResolver,
-    )
+    from src.core._02_capabilities._05_system.system_protocol import SystemConfigResolver  # UNRESOLVED
 
     return SystemConfigResolver.resolve_config(data)

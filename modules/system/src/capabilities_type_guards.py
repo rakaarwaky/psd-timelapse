@@ -18,30 +18,32 @@ from __future__ import annotations
 
 from typing import Any
 
-from src.core._02_capabilities._05_system.system_protocol import (
-    AssetEntity,
-    AssetLoaderPort,
+from modules.shared.src.common.contract_adapter_port import (
     AssetProviderPort,
     CachePort,
-    CompositorConfig,
-    CompositorManifest,
     CompositorPort,
-    Direction,
-    DragState,
     FileSystemPort,
     GpuRendererPort,
     LayerCompositorPort,
-    LayerType,
-    MonitoringPort,
-    PipelineStatistics,
-    PsdInputPort,
     SystemMonitorPort,
     UIRendererPort,
     VideoPort,
-    ViewportLike,
+)
+from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import CompositorManifest
+from modules.shared.src.common.taxonomy_base_vo import DragState
+from modules.shared.src.scripting.contract_psd_reader_port import PsdInputPort
+from modules.shared.src.compositor.contract_camera_viewport_port import ViewportLike
+from src.core._02_capabilities._05_system.system_protocol import (
+    AssetEntity,
+    AssetLoaderPort,
+    CompositorConfig,
+    Direction,
+    LayerType,
+    MonitoringPort,
+    PipelineStatistics,
     VisualDebuggerPort,
     WorkerPort,
-)
+)  # UNRESOLVED
 
 
 def is_asset_entity(obj: Any) -> bool:

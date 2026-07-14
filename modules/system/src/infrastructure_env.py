@@ -28,8 +28,8 @@ sys.path.insert(
     ),
 )
 
-from src.infrastructure._01_platform._01_config import config as app_config
-from src.infrastructure._02_persistence.persistence_protocol import Base
+from modules.system.src.infrastructure_env import config as app_config
+from modules.api.src.taxonomy_api_models import Base
 
 config = context.config
 

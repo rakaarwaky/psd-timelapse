@@ -16,7 +16,7 @@ from types import MethodType, SimpleNamespace
 
 from typing import Dict, List, Optional
 
-from ..system_protocol import (
+from modules.system.src.contract_system_protocol import (
     Direction,
     DispatchedEvent,
     DocumentEntity,

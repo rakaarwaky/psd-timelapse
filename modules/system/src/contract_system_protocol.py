@@ -13,568 +13,151 @@ Solusi:
 
 from __future__ import annotations
 
-import src.core._01_taxonomy._02_entities._02_asset.entity as _asset_entity_stub  # noqa: F401 (empty stub, coverage)
-import src.core._01_taxonomy._05_contracts._04_specs.renderable as _renderable_stub  # noqa: F401 (empty stub, coverage)
-import src.core._01_taxonomy._07_dtos._01_psd.validation as _validation_stub  # noqa: F401 (empty stub, coverage)
-from src.core._01_taxonomy._01_value_objects._00_primitives.action_result import (
-    ActionResult,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.action_types import (
-    ActionPriority,
-    ActionTrigger,
-    ActionType,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.actor_state import (
-    ActorState,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.asset_state import (
-    AssetState,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.base import (
-    _BaseFloatValue as BaseFloatValue,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.base import (
-    _BaseIntValue as BaseIntValue,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.base import (
-    _BaseStringValue as BaseStringValue,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.byte_size import (
-    ByteSize,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.causality import (
-    TemporalEnforcerState,
-    TemporalEvent,
-    TemporalViolationType,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.direction import (
-    Direction,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.drag_state import (
-    DragState,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.file_path import (
-    FilePath,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.geometry import (
-    BaseCoordinateSpace,
-    BaseScale,
-    BaseZIndex,
-    CompositionOrder,
-    Rect,
-    Vector2,
-    ZIndex,
-    ZLayer,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.identifiers import (
-    ID,
-    AbstractId,
-    AssetId,
-    LayerId,
-    TimelineId,
-    Uuid,
-    WorldId,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.identity import (
-    IdentityRegistry,
-    PersistentIdentity,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.identity_status import (
-    IdentityRelationshipType,
-    IdentityStatus,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.mechanics import (
-    PsychologicalTiming,
-    TemperamentProfile,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.normalized_float import (
-    NormalizedFloat,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.path_type import (
-    PathType,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.psd import (
-    LayerKind,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.psd import (
-    LayerKind as PsdLayerKind,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.range import (
-    ValueRange,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.reporting import (
+from modules.system.src.taxonomy_action_result_vo import ActionResult
+from modules.shared.src.animator.taxonomy_animator_vo import ActionType
+from modules.shared.src.common.taxonomy_base_vo import ActorState
+from modules.system.src.capabilities_asset import AssetState
+from modules.shared.src.common.taxonomy_common_vo import ByteSize
+from modules.shared.src.animator.taxonomy_animator_temporal_vo import TemporalEnforcerState, TemporalEvent
+from modules.shared.src.animator.taxonomy_animator_vo import TemporalViolationType
+from modules.shared.src.animator.contract_animation_path_builder_protocol import Direction
+from modules.shared.src.common.taxonomy_base_vo import DragState
+from modules.shared.src.common.taxonomy_common_vo import FilePath
+from modules.shared.src.common.taxonomy_base_vo import CompositionOrder, ZLayer
+from modules.shared.src.animator.taxonomy_animator_domain_vo import Rect
+from modules.shared.src.common.taxonomy_common_vo import Vector2
+from modules.shared.src.common.taxonomy_common_vo import LayerId, Uuid
+from modules.shared.src.common.taxonomy_base_event import TimelineId
+from modules.shared.src.animator.taxonomy_animator_domain_vo import WorldId
+from modules.system.src.capabilities_asset import ID
+from modules.shared.src.common.taxonomy_common_vo import PersistentIdentity
+from modules.system.src.capabilities_system_validator import IdentityRegistry
+from modules.shared.src.common.taxonomy_common_vo import IdentityStatus
+from modules.shared.src.common.taxonomy_base_event import PathType
+from modules.shared.src.common.taxonomy_common_vo import LayerKind
+from modules.shared.src.common.taxonomy_common_vo import LayerKind as PsdLayerKind
+from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     STATUS_ERROR,
     STATUS_MISSING,
     STATUS_OK,
     ModuleValidationReport,
-    ValidationReport,
 )
-from src.core._01_taxonomy._01_value_objects._00_primitives.result_value import (
-    E,
-    Err,
-    Ok,
-    ResultBox,
-    Validation,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.timestamp import (
-    Timestamp,
-)
-from src.core._01_taxonomy._01_value_objects._00_primitives.visual import (
-    BaseBlendMode,
-    BaseColor,
-    BaseOpacity,
-    BaseResolution,
-    VisualPassType,
-)
-from src.core._01_taxonomy._01_value_objects._01_geometry import (
-    Alignment,
+from modules.system.src.capabilities_module_validator import ValidationReport
+from modules.shared.src.scripting.taxonomy_scripting_validation_vo import Err, Ok
+from modules.shared.src.common.taxonomy_common_vo import ResultBox
+from modules.system.src.capabilities_auth import E
+from modules.shared.src.common.taxonomy_common_vo import Timestamp
+from modules.shared.src.animator.taxonomy_animator_vo import Alignment, LayoutDirection, Speed
+from modules.shared.src.common.taxonomy_common_vo import (
     Angle,
-    LayoutDirection,
-    PixelDimension,
     Rect2D,
-    Scale2D,
     Size,
-    Speed,
     Transform2D,
-    Vector2D,
-    rect,
 )
-from src.core._01_taxonomy._01_value_objects._02_visual import (
-    BlendMode,
-    Color,
-    Opacity,
-    Resolution,
-)
-from src.core._01_taxonomy._01_value_objects._02_visual.resolution_value import (
-    MAGIC_5,
-)
-from src.core._01_taxonomy._01_value_objects._02_visual.reveal_mask import RevealMask
-from src.core._01_taxonomy._01_value_objects._02_visual.static_overlay import (
-    HUDOverlay,
-    StaticHUDManager,
-)
-from src.core._01_taxonomy._01_value_objects._03_spatial.compositor_value import (
-    CompositeLayerKind,
-    LayerType,
-)
-from src.core._01_taxonomy._01_value_objects._03_spatial.dpi import (
-    DotsPerInch,
-)
-from src.core._01_taxonomy._01_value_objects._03_spatial.viewport import (
-    Viewport as ViewportEntity,
-)
-from src.core._01_taxonomy._01_value_objects._04_temporal import (
-    Duration,
-    FrameRate,
-)
-from src.core._01_taxonomy._01_value_objects._04_temporal.keyframe import (
-    KeyframeType,
-)
-from src.core._01_taxonomy._01_value_objects._05_psd.asset_type import (
-    AssetType,
-)
-from src.core._01_taxonomy._01_value_objects._05_psd.integrity_constraints import (
-    PsdIntegrityConstraints,
-    SpecPsdIntegrity,
-)
-from src.core._01_taxonomy._01_value_objects._05_psd.psd_file import (
-    PsdFile,
-)
-from src.core._01_taxonomy._01_value_objects._05_psd.psd_mandate import (
-    BasePSDMandate,
-    PsdMandate,
-)
-from src.core._01_taxonomy._01_value_objects._05_psd.psd_validation_result import (
-    PsdComplianceLevel,
-    PsdValidationResult,
-    RoleValidationResult,
-)
-from src.core._01_taxonomy._01_value_objects._05_psd.renderable_requirements import (
-    CameraType,
-    RenderableRequirements,
-    SpecRenderable,
-    TimelineCapability,
-)
-from src.core._01_taxonomy._01_value_objects._06_narrative.layer_classification import (
-    LayerClassification,
-)
-from src.core._01_taxonomy._01_value_objects._06_narrative.narrative_perspective import (
-    NarrativePerspective,
-)
-from src.core._01_taxonomy._01_value_objects._06_narrative.revelation_type import (
-    NarrativeRevelation as RevelationType,
-)
-from src.core._01_taxonomy._01_value_objects._06_narrative.simulation_mode import (
-    SimulationMode,
-)
-from src.core._01_taxonomy._01_value_objects._07_manifest import (
-    LayerManifest,
-    RenderManifest,
-)
-from src.core._01_taxonomy._01_value_objects._07_manifest.compositor_manifest_value import (
-    CompositorManifest,
-)
-from src.core._01_taxonomy._01_value_objects._07_manifest.project_manifest import (
-    ManifestLayer,
-    ProjectManifest,
-    ProjectStatus,
-)
-from src.core._01_taxonomy._01_value_objects._10_config import (
-    AnimatorConfig,
-    EngineState,
-    MediaOutputConfig,
-    ProducerConfig,
-    RenderConfig,
-)
-from src.core._01_taxonomy._01_value_objects._10_config.compositor_config import (
-    CompositorConfig,
-)
-from src.core._01_taxonomy._01_value_objects._10_config.director_profile import (
-    DirectorProfile,
-    DirectorStyle,
-)
-from src.core._01_taxonomy._01_value_objects._10_config.engine_state import (
-    EngineProgress,
-)
-from src.core._01_taxonomy._01_value_objects._10_config.layer_render_config_value import (
-    LayerRenderConfig,
-)
-from src.core._01_taxonomy._01_value_objects._10_config.layout_config_value import (
-    LayoutConfig,
-)
-from src.core._01_taxonomy._01_value_objects._10_config.media_output_path import (
-    FINAL_VIDEO_FILENAME,
-    FRAME_PATTERN,
-    MANIFEST_FILENAME,
-    PREVIEW_FILENAME,
-    MediaOutputPath,
-)
-from src.core._01_taxonomy._01_value_objects._10_config.memory_limit_value import (
-    MemoryLimit,
-)
-from src.core._01_taxonomy._01_value_objects._10_config.output_config import (
-    ColorSpaceType,
-    CompressionType,
-    FormatType,
-    OutputConfig,
-)
-from src.core._01_taxonomy._01_value_objects._10_config.pipeline_config import (
-    PipelineConfig,
-)
-from src.core._01_taxonomy._01_value_objects._10_config.pipeline_config_value import (
-    RenderMode,
-)
-from src.core._01_taxonomy._01_value_objects._10_config.pipeline_state import (
-    PipelineProgress,
-    PipelineState,
-    ProgressCallback,
-)
-from src.core._01_taxonomy._01_value_objects._10_config.pipeline_step_value import (
-    PipelineStep,
-)
-from src.core._01_taxonomy._01_value_objects._10_config.viewport_config import (
-    ViewportConfig,
-)
-from src.core._01_taxonomy._01_value_objects._10_config.worker_count_value import (
-    WorkerCount,
-)
-from src.core._01_taxonomy._01_value_objects._11_statistics.io_latency import (
-    IOLatency,
-)
-from src.core._01_taxonomy._01_value_objects._11_statistics.pipeline_statistics import (
-    PipelineStatistics,
-)
-from src.core._01_taxonomy._01_value_objects._11_statistics.render_throughput import (
-    RenderThroughput,
-)
-from src.core._01_taxonomy._01_value_objects._11_statistics.resource_usage_snapshot import (
-    ResourceUsageSnapshot,
-)
-from src.core._01_taxonomy._01_value_objects._13_system.concern_data import (
-    ConcernResult,
-    Severity,
-)
-from src.core._01_taxonomy._01_value_objects._13_system.config_resolver import (
-    SystemConfigResolver,
-)
-from src.core._01_taxonomy._01_value_objects._13_system.event_data import (
-    DispatchedEvent,
-    EventDispatcherConfig,
-    EventLevel,
-)
-from src.core._01_taxonomy._01_value_objects._13_system.event_publisher_defaults import (
-    EVENT_HISTORY_MAX,
-)
-from src.core._01_taxonomy._01_value_objects._13_system.job_data import (
-    JobState,
-    RenderJob,
-)
-from src.core._01_taxonomy._01_value_objects._13_system.loader_data import (
-    LoadedDocument,
-    LoadedLayer,
-)
-from src.core._01_taxonomy._01_value_objects._13_system.media_output_constants import (
-    PROJECT_ID_DIGITS,
-    PROJECT_ID_PARTS_MIN,
-)
-from src.core._01_taxonomy._01_value_objects._13_system.orchestrator_data import (
-    SystemState,
-)
-from src.core._01_taxonomy._01_value_objects._13_system.port_definitions import (
-    PortDefinition,
-)
-from src.core._01_taxonomy._01_value_objects._13_system.port_registry_constants import (
-    PORT_TYPE_REGISTRY,
-)
-from src.core._01_taxonomy._01_value_objects._13_system.registry_data import (
-    PortStatus,
-    RegistryReport,
-)
-from src.core._01_taxonomy._01_value_objects._13_system.render_job_transitions import (
-    JOB_STATE_TRANSITIONS,
-)
-from src.core._01_taxonomy._01_value_objects._13_system.system_constants import (
-    DEFAULT_BASE_PATH,
-    DEFAULT_STORAGE_PATH,
-    MANIFEST_KEYWORD,
-    REQUIRED_EXPORT,
-    SYSTEM_MODULE_NAME,
-)
-from src.core._01_taxonomy._01_value_objects._13_system.validation_data import (
-    SystemValidationReport,
-)
-from src.core._01_taxonomy._01_value_objects._13_system.validation_data import (
-    ValidationResult as SystemValidationResult_VO,
-)
-from src.core._01_taxonomy._02_entities._02_asset.entity import AssetEntity
-from src.core._01_taxonomy._02_entities._03_layer import LayerEntity
-from src.core._01_taxonomy._02_entities._04_camera import CameraEntity
-from src.core._01_taxonomy._02_entities._05_brush import (
-    BrushCursorEntity,
-    DragCursorEntity,
-)
-from src.core._01_taxonomy._02_entities._05_brush.drag_entity import (
-    DragCursorEntityBase,
-)
-from src.core._01_taxonomy._02_entities._05_brush.reveal_mask import (
-    MaskData,
-)
-from src.core._01_taxonomy._02_entities._05_brush.reveal_mask_entity import (
-    RevealMaskEntity,
-)
-from src.core._01_taxonomy._02_entities._06_animator import AnimatorEntity
-from src.core._01_taxonomy._02_entities._07_render import RenderConfigEntity
-from src.core._01_taxonomy._02_entities.base import BaseEntity
-from src.core._01_taxonomy._03_aggregates._00_world._00_World_Base import (
-    WorldEntityBase,
-)
-from src.core._01_taxonomy._03_aggregates._00_world._01_World_Aggregate import (
-    WorldAggregate,
-)
-from src.core._01_taxonomy._03_aggregates._00_world._02_Integrity_Concern import (
-    IntegrityConcern,
-)
-from src.core._01_taxonomy._03_aggregates._00_world._03_Structure_Concern import (
-    StructureConcern,
-)
-from src.core._01_taxonomy._03_aggregates._00_world._04_Bridge_Concern import (
-    BridgeConcern,
-)
-from src.core._01_taxonomy._03_aggregates._01_document._geometry_concern import (
-    GeometryConcern,
-)
-from src.core._01_taxonomy._03_aggregates._01_document.aggregate import (
-    DocumentEntity,
-)
-from src.core._01_taxonomy._03_aggregates._02_timeline.aggregate import (
-    TimelineAggregate,
-)
-from src.core._01_taxonomy._03_aggregates._02_timeline.aggregate import (
-    TimelineAggregate as TimelineEntity,
-)
-from src.core._01_taxonomy._03_aggregates._03_scene.aggregate import (
-    SceneAggregate,
-)
-from src.core._01_taxonomy._03_aggregates.base import (
-    BaseAggregate,
-)
-from src.core._01_taxonomy._04_events._00_types.payload_structure import (
-    Event,
-    EventType,
-)
-from src.core._01_taxonomy._04_events._01_lifecycle.lifecycle_events import (
-    LifecycleEvent,
-)
-from src.core._01_taxonomy._04_events._02_health.health_events import (
-    HealthEvent,
-)
-from src.core._01_taxonomy._04_events._03_progress.progress_events import (
-    ProgressEvent,
-)
-from src.core._01_taxonomy._04_events._04_decision.decision_events import (
-    DecisionEvent,
-)
-from src.core._01_taxonomy._04_events._05_render.render_events import (
-    RenderEvent,
-    RenderJobCompletedEvent,
-    RenderJobFailedEvent,
-    RenderProgressEvent,
-)
-from src.core._01_taxonomy._05_contracts._01_ports.graphics.camera_like import (
-    CameraLike,
-)
-from src.core._01_taxonomy._05_contracts._01_ports.graphics.compositor_port import (
-    CompositorPort,
-)
-from src.core._01_taxonomy._05_contracts._01_ports.graphics.cursor_overlay_port import (
-    CursorOverlayPort,
-)
-from src.core._01_taxonomy._05_contracts._01_ports.graphics.gpu_renderer_port import (
-    GpuRendererPort,
-)
-from src.core._01_taxonomy._05_contracts._01_ports.graphics.layer_compositor_port import (
-    LayerCompositorPort,
-)
-from src.core._01_taxonomy._05_contracts._01_ports.graphics.viewport_like import (
-    ViewportLike,
-)
-from src.core._01_taxonomy._05_contracts._01_ports.media.asset_loader_port import (
-    AssetLoaderPort,
-)
-from src.core._01_taxonomy._05_contracts._01_ports.media.psd_reader_port import (
-    PsdLayerInfo,
-    PsdReaderPort,
-)
-from src.core._01_taxonomy._05_contracts._01_ports.media.video_port import (
-    VideoPort,
-)
-from src.core._01_taxonomy._05_contracts._01_ports.primary.psd_input_port import (
-    PsdInputPort,
-)
-from src.core._01_taxonomy._05_contracts._01_ports.secondary.Port_Monitoring import (
-    LogLevel,
-    MonitoringPort,
-)
-from src.core._01_taxonomy._05_contracts._01_ports.storage.asset_provider_port import (
-    AssetProviderPort,
-    FontLike,
-)
-from src.core._01_taxonomy._05_contracts._01_ports.storage.cache_port import (
-    CachePort,
-)
-from src.core._01_taxonomy._05_contracts._01_ports.storage.file_system_port import (
-    FileSystemPort,
-)
-from src.core._01_taxonomy._05_contracts._01_ports.system.domain_event import (
-    DomainEvent,
-)
-from src.core._01_taxonomy._05_contracts._01_ports.system.logger_port import (
-    LoggerPort,
-    NullLogger,
-)
-from src.core._01_taxonomy._05_contracts._01_ports.system.notification_port import (
-    EventCallback,
-    EventName,
-    EventPayload,
-    NotificationPort,
-)
-from src.core._01_taxonomy._05_contracts._01_ports.system.random_port import (
-    RandomPort,
-    T,
-)
-from src.core._01_taxonomy._05_contracts._01_ports.system.system_monitor_port import (
-    SystemMonitorPort,
-)
-from src.core._01_taxonomy._05_contracts._01_ports.system.time_port import (
-    TimePort,
-)
-from src.core._01_taxonomy._05_contracts._01_ports.system.visual_debug_port import (
-    ImageLike,
-    VisualDebuggerPort,
-)
-from src.core._01_taxonomy._05_contracts._01_ports.system.worker_port import (
-    WorkerPort,
-)
-from src.core._01_taxonomy._05_contracts._01_ports.ui.ui_renderer_port import (
-    UIRendererPort,
-)
-from src.core._01_taxonomy._05_contracts._02_agents.agent_asset_manager import (
-    AssetContext,
-    AssetManager,
-    AssetMetadata,
-    AssetValidationResult,
-    ValidationIssue,
-)
-from src.core._01_taxonomy._05_contracts._02_agents.agent_identity_manager import (
-    IdentityManager,
-)
-from src.core._01_taxonomy._05_contracts._02_agents.agent_scripting import (
-    ScriptingAgent,
-)
-from src.core._01_taxonomy._05_contracts._02_agents.agent_system_governor import (
-    SystemGovernor,
-)
-from src.core._01_taxonomy._05_contracts._03_adapters.adapter_registry import (
-    ExternalAdapters,
-)
-from src.core._01_taxonomy._05_contracts._03_adapters.image_processing_adapter_protocol import (
-    ImageProcessingAdapterProtocol,
-)
-from src.core._01_taxonomy._05_contracts._03_adapters.io_adapter_protocol import (
-    IOAdapterProtocol,
-)
-from src.core._01_taxonomy._05_contracts._03_adapters.media_adapter_protocol import (
-    MediaAdapterProtocol,
-)
-from src.core._01_taxonomy._05_contracts._03_adapters.telemetry_adapter_protocol import (
-    TelemetryAdapterProtocol,
-)
-from src.core._01_taxonomy._05_contracts._04_specs.Spec_FailSafe import (
-    PolicyFailSafe,
-)
-from src.core._01_taxonomy._05_contracts._04_specs.Spec_GuardBatchMemoryCycle import (
-    GuardBatchMemoryCycle,
-)
-from src.core._01_taxonomy._05_contracts._04_specs.Spec_GuardIntegrity import (
-    GuardIntegrity,
-)
-from src.core._01_taxonomy._05_contracts._04_specs.Spec_GuardMemory import (
-    GuardMemory,
-)
-from src.core._01_taxonomy._05_contracts._04_specs.Spec_GuardResourceBoundedness import (
-    GuardResourceBoundedness,
-)
-from src.core._01_taxonomy._05_contracts._04_specs.Spec_ResourceCap import (
-    PolicyResourceCap,
-)
-from src.core._01_taxonomy._06_contexts.Context_Execution import (
-    ContextExecution,
-)
-from src.core._01_taxonomy._07_dtos import (
-    JobStatus,
-    MetricType,
-    RenderProgressDTO,
-    RenderRequestDTO,
-    SystemMetrics,
-    TelemetryBatchDTO,
-    TelemetryMetric,
-)
+from modules.shared.src.animator.taxonomy_animator_camera_vo import PixelDimension, Vector2D
+from modules.shared.src.animator.taxonomy_animator_domain_vo import Scale2D, rect
+from modules.shared.src.common.taxonomy_common_vo import BlendMode, Opacity
+from modules.shared.src.scripting.taxonomy_scripting_document_vo import Color
+from modules.shared.src.animator.taxonomy_animator_camera_vo import Resolution
+from modules.shared.src.animator.taxonomy_animator_entity import RevealMask
+from modules.shared.src.common.taxonomy_common_vo import DotsPerInch
+from modules.system.src.contract_system_protocol import Viewport as ViewportEntity
+from modules.shared.src.common.taxonomy_common_vo import Duration, FrameRate
+from modules.shared.src.common.taxonomy_common_vo import AssetType
+from modules.shared.src.scripting.taxonomy_scripting_validation_vo import PsdIntegrityConstraints, SpecPsdIntegrity
+from modules.shared.src.scripting.taxonomy_scripting_validation_vo import PsdComplianceLevel
+from modules.shared.src.common.taxonomy_common_vo import PsdValidationResult
+from modules.shared.src.common.taxonomy_common_vo import CameraType, RenderableRequirements, TimelineCapability
+from modules.shared.src.common.contract_renderable_protocol import SpecRenderable
+from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import LayerClassification
+from modules.shared.src.scripting.taxonomy_scripting_vo import NarrativePerspective
+from modules.shared.src.scripting.taxonomy_scripting_vo import SimulationMode
+from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import LayerManifest
+from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import CompositorManifest
+from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import ProjectManifest
+from modules.shared.src.animator.taxonomy_animator_domain_vo import AnimatorConfig
+from modules.shared.src.common.taxonomy_common_vo import EngineState
+from modules.shared.src.scripting.taxonomy_scripting_config_vo import RenderConfig
+from modules.system.src.capabilities_media_output_service import MediaOutputConfig
+from modules.system.src.capabilities_asset import DirectorProfile
+from modules.shared.src.common.taxonomy_common_vo import EngineProgress
+from modules.shared.src.animator.taxonomy_animator_domain_vo import LayerRenderConfig
+from modules.system.src.capabilities_media_output_service import MediaOutputPath
+from modules.system.src.capabilities_media_output_service import OutputConfig
+from modules.shared.src.animator.taxonomy_animator_domain_vo import PipelineConfig
+from modules.compositor.src.agent_director_engine import ProgressCallback
+from modules.system.src.agent_pipeline_orchestrator import PipelineProgress
+from modules.compositor.src.capabilities_progress_emitter import PipelineState
+from modules.system.src.capabilities_render_job import PipelineStatistics
+from modules.system.src.infrastructure_event_dispatcher import DispatchedEvent
+from modules.shared.src.common.taxonomy_base_event import JobState
+from modules.api.src.taxonomy_api_models import RenderJob
+from modules.system.src.infrastructure_psd_document_loader import LoadedDocument
+from modules.system.src.agent_system_orchestrator_main import SystemState
+from modules.system.src.infrastructure_port_registry import PORT_TYPE_REGISTRY
+from modules.system.src.infrastructure_port_registry import RegistryReport
+from modules.system.src.capabilities_code_promoter import ValidationResult as SystemValidationResult_VO
+from modules.shared.src.animator.taxonomy_animator_domain_vo import LayerEntity
+from modules.shared.src.animator.taxonomy_animator_camera_entity import CameraEntity
+from modules.shared.src.animator.taxonomy_animator_domain_vo import BrushCursorEntity, DragCursorEntity
+from modules.shared.src.animator.taxonomy_animator_domain_vo import DragCursorEntityBase
+from modules.shared.src.animator.taxonomy_animator_domain_vo import MaskData
+from modules.shared.src.animator.taxonomy_animator_entity import RevealMaskEntity
+from modules.shared.src.animator.taxonomy_animator_domain_vo import AnimatorEntity
+from modules.shared.src.common.taxonomy_base_entity import BaseEntity
+from modules.compositor.src.contract_rendering_protocol import WorldAggregate
+from modules.shared.src.scripting.taxonomy_scripting_document_entity import DocumentEntity
+from modules.shared.src.animator.taxonomy_animator_domain_vo import TimelineAggregate
+from modules.shared.src.animator.taxonomy_animator_domain_vo import TimelineAggregate as TimelineEntity
+from modules.system.src.agent_system_orchestrator_main import EventType
+from modules.system.src.agent_pipeline_orchestrator import Event
+from modules.system.src.agent_pipeline_orchestrator import LifecycleEvent
+from modules.system.src.capabilities_concern_evaluator import HealthEvent
+from modules.system.src.capabilities_render_job import ProgressEvent
+from modules.system.src.capabilities_concern_evaluator import DecisionEvent
+from modules.system.src.capabilities_render_job import RenderJobCompletedEvent, RenderJobFailedEvent, RenderProgressEvent
+from modules.shared.src.compositor.contract_camera_viewport_port import CameraLike
+from modules.shared.src.common.contract_adapter_port import CompositorPort
+from modules.shared.src.common.contract_adapter_port import CursorOverlayPort
+from modules.shared.src.common.contract_adapter_port import GpuRendererPort
+from modules.shared.src.common.contract_adapter_port import LayerCompositorPort
+from modules.shared.src.compositor.contract_camera_viewport_port import ViewportLike
+from modules.shared.src.common.contract_adapter_port import PsdReaderPort
+from modules.shared.src.common.contract_adapter_port import VideoPort
+from modules.shared.src.scripting.contract_psd_reader_port import PsdInputPort
+from modules.system.src.infrastructure_structured_logger import LogLevel
+from modules.shared.src.common.contract_adapter_port import AssetProviderPort
+from modules.shared.src.common.contract_adapter_port import CachePort
+from modules.shared.src.common.contract_adapter_port import FileSystemPort
+from modules.shared.src.common.taxonomy_base_event import DomainEvent
+from modules.shared.src.common.contract_adapter_port import LoggerPort
+from modules.system.src.contract_interfaces import EventPayload
+from modules.shared.src.common.contract_adapter_port import NotificationPort
+from modules.shared.src.common.contract_adapter_port import RandomPort
+from modules.shared.src.common.taxonomy_base_entity import T
+from modules.shared.src.common.contract_adapter_port import SystemMonitorPort
+from modules.shared.src.common.contract_adapter_port import TimePort
+from modules.shared.src.common.contract_adapter_port import UIRendererPort
+from modules.shared.src.scripting.taxonomy_scripting_asset_vo import AssetContext, AssetMetadata, AssetValidationResult
+from modules.shared.src.scripting.contract_agent_asset_manager_protocol import AssetManager
+from modules.shared.src.common.taxonomy_common_vo import ValidationIssue
+from modules.shared.src.scripting.contract_scripting_protocol import ScriptingAgent
+from modules.shared.src.system.contract_system_protocol import SystemGovernor
+from modules.shared.src.common.contract_adapter_registry_port import ExternalAdapters
+from modules.shared.src.compositor.contract_image_processing_adapter_port import ImageProcessingAdapterProtocol
+from modules.shared.src.system.contract_io_adapter_port import IOAdapterProtocol
+from modules.shared.src.compositor.contract_media_adapter_port import MediaAdapterProtocol
+from modules.shared.src.system.contract_telemetry_adapter_port import TelemetryAdapterProtocol
+from modules.shared.src.system.taxonomy_system_config_vo import JobStatus
+from modules.system.src.infrastructure_telemetry_batch import TelemetryBatchDTO
 from modules.shared.src.scripting.taxonomy_scripting_layer_vo import (
     PsdLayerDataVO as PsdLayerDTO,
 )
-from src.core._01_taxonomy._08_policies.Policy_CleanupRetention import (
-    CleanupPolicy,
-    PolicyCleanupRetention,
-)
-from src.core._01_taxonomy._08_policies.Policy_RetryFallback import (
-    PolicyRetryFallback,
-    RetryPolicy,
-)
-from src.core._02_capabilities._05_system.null_notifier import NullNotifier
+from modules.system.src.capabilities_cleanup_policy import CleanupPolicy
+from modules.system.src.infrastructure_null_notifier import NullNotifier
 
 try:
-    from src.core._01_taxonomy._08_policies.Policy_ResourceBudget import (
-        PolicyResourceBudget,
+    from modules.system.src.capabilities_resource_budget_policy import (
         ResourceAvailability,
         ResourceBudgetPolicy,
         ResourceRequirement,
@@ -586,20 +169,7 @@ except Exception:  # pragma: no cover
     ResourceBudgetPolicy = object
     ResourceRequirement = dict
     ResourceType = str
-from src.core._01_taxonomy._01_value_objects._00_primitives.action_types import (
-    describe_action_types,
-)
-from src.core._01_taxonomy._01_value_objects._05_psd.psd_header_reader import (
-    read_psd_header,
-    validate_dimensions,
-)
-from src.core._01_taxonomy._01_value_objects._13_system.port_definitions import (
-    get_system_port_definitions,
-)
-from src.core._02_capabilities._05_system._07_logic.policy_time_limit import (
-    TimeLimitPolicy,
-    TimeoutException,
-)
+from modules.system.src.capabilities_time_limit_policy import TimeLimitPolicy, TimeoutException
 
 TAXONOMY_STATUS = {
     "AssetLoaderPort": "RESERVED",
@@ -806,9 +376,7 @@ def layer_to_dto(layer):
 
 from types import SimpleNamespace
 
-from src.core._01_taxonomy._05_contracts._02_agents.agent_system_governor import (
-    SystemGovernor as SystemProtocolContract,
-)
+from modules.shared.src.system.contract_system_protocol import SystemGovernor as SystemProtocolContract
 
 
 def SystemProtocol(*args, **kwargs):
