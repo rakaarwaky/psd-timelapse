@@ -29,7 +29,7 @@ def _FrameCompositor____init__(
     world: WorldEntity,
     viewport: ViewportEntity,
     image_processor: ImageProcessingPort | None = None,
-    dependencies: CompositorDependencies | None = None,
+    dependencies: Any = None,
     cursor_style=None,
 ) -> None:
     self.world = world
@@ -37,7 +37,11 @@ def _FrameCompositor____init__(
     self.image_processor = image_processor
     self.layer_service = LayerRetrievalService()
     self.cursor_style = cursor_style
-    self.dependencies = dependencies or CompositorDependencies()
+    self.dependencies = dependencies or SimpleNamespace(
+        mask_generator_fn=None, path_generator_fn=None, brush_tool_factory_fn=None,
+        draw_brush_cursor_ui_fn=None, draw_drag_cursor_ui_fn=None,
+        brush_cursor_entity=None, drag_cursor_entity=None, get_brush_cursor_pos_fn=None,
+    )
 
 
 def _FrameCompositor__compose_psd_content(

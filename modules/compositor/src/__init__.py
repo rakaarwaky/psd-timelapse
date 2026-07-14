@@ -11,12 +11,8 @@ Solusi:
     Mengekspor fungsi dan kelas utama dari sub-modul _08_services.
 """
 
-from src.core._02_capabilities._03_compositor._10_services.layer_service import (
-    LayerRetrievalService as LayerService,
-)
-from src.core._02_capabilities._03_compositor._10_services.render_cursor_data import (
-    render_cursor_data,
-)
+from .capabilities_layer_service import LayerRetrievalService as LayerService
+from .capabilities_cursor_data_renderer import render_cursor_data
 
 __all__ = [
     "LayerService",

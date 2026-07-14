@@ -15,15 +15,15 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from src.core._02_capabilities._03_compositor.compositor_protocol import (
+from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     BrushCursorEntity,
     BrushCursorData,
     DragCursorEntity,
-    Vector2D as Vector2,
 )
+from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D as Vector2
 
 if TYPE_CHECKING:
-    from ..compositor_protocol import ImageProcessingPort
+    from modules.shared.src.common.contract_adapter_port import ImageProcessingPort
 
 
 # ── Brush cursor (inlined from capabilities_brush_cursor_drawer) ─────

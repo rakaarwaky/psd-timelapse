@@ -16,32 +16,19 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any, Dict, List, Optional
 
-from src.core._01_taxonomy._05_contracts._03_protocols import (
-    BrushCursorPosFn,
-    DrawCursorUIFn,
-    RevealMaskFn,
-)
-from src.core._02_capabilities._03_compositor._09_compose.safe_paste import safe_paste
-from src.core._02_capabilities._03_compositor._10_services.layer_service import LayerRetrievalService
-
-from ..compositor_protocol import (
-    # Blend & Visual
-    BlendMode,
-    CompositingBackend,
-    CompositingLayer,
-    ImageProcessingPort,
-    RenderState,
-    # Core composition
-    CompositingPlan,
-    CompositorManifest,
-    FrameBuffer,
+from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     LayerEntity,
-    LayerManifest,
     LayerRenderConfig,
-    Resolution,
-    TimelineAction,
-    ZOrderManager,
+    RenderState,
 )
+from modules.shared.src.common.contract_adapter_port import ImageProcessingPort
+from modules.shared.src.common.taxonomy_common_vo import BlendMode, Resolution
+from modules.shared.src.compositor.taxonomy_compositor_visual_vo import FrameBuffer
+from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import CompositorManifest, LayerManifest
+from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import TimelineAction
+
+from .capabilities_safe_paste import safe_paste
+from .capabilities_layer_service import LayerRetrievalService
 
 
 def _get_blend_category(mode: BlendMode) -> str:
@@ -64,75 +51,9 @@ def compose_frame(
     frame_index: int,
     resolution: Resolution,
     timeline_actions: Optional[List[TimelineAction]] = None,
-    compositing_backend: Optional[CompositingBackend] = None,
 ) -> FrameBuffer:
-    """
-    Compose a single frame from layers.
-
-    Sorts layers by z-order, applies blend modes and transforms,
-    handles masking, and produces a FrameBuffer output.
-
-    Args:
-        layers: All layers in the scene.
-        frame_index: Current frame index.
-        resolution: Output resolution.
-        timeline_actions: Active animation actions at this frame.
-        compositing_backend: Backend for rendering operations.
-
-    Returns:
-        FrameBuffer with the composited frame data.
-    """
-    # 1. Build the z-sorted layer stack
-    z_manager = ZOrderManager()
-    sorted_layers = _sort_layers_by_z(layers, z_manager)
-
-    # 2. Build compositing plan
-    plan = _build_compositing_plan(
-        layers=sorted_layers,
-        frame_index=frame_index,
-        resolution=resolution,
-        timeline_actions=timeline_actions,
-    )
-
-    # 3. Execute composition (blend layers bottom-to-top)
-    frame_buffer = _execute_composition(
-        plan=plan,
-        resolution=resolution,
-    )
-
-    return frame_buffer
-
-
-def _sort_layers_by_z(
-    layers: List[LayerEntity],
-    z_manager: ZOrderManager,
-) -> List[LayerEntity]:
-    """
-    Sort layers by z-order for proper compositing (bottom to top).
-    """
-    # Extract z-index and sort
-    sortable = []
-    for layer in layers:
-        z_value = 0
-        z_index = getattr(layer, "z_index", None)
-        if z_index is not None:
-            z_value = getattr(z_index, "value", 0)
-        sortable.append((z_value, layer))
-
-    sortable.sort(key=lambda x: x[0])
-    return [layer for _, layer in sortable]
-
-
-def _build_compositing_plan(
-    layers: List[LayerEntity],
-    frame_index: int,
-    resolution: Resolution,
-    timeline_actions: Optional[List[TimelineAction]] = None,
-) -> CompositingPlan:
-    """
-    Build a compositing plan describing how to blend all layers.
-    """
-    compositing_layers = []
+    """Compose a single frame from layers."""
+    sorted_layers = _sort_layers_by_z(layers)
 
     # Build action lookup
     action_map: Dict[str, TimelineAction] = {}
@@ -142,29 +63,34 @@ def _build_compositing_plan(
             if layer_id:
                 action_map[str(layer_id)] = action
 
-    for layer in layers:
+    # Build visible layer descriptors
+    visible = []
+    for layer in sorted_layers:
         layer_id = str(layer.id) if hasattr(layer, "id") else str(id(layer))
-
-        # Determine blend mode
         blend = _get_layer_blend(layer)
-
-        # Determine opacity (may be animated)
         opacity = _get_layer_opacity(layer, action_map.get(layer_id), frame_index)
+        if layer.visible and opacity > 0:
+            visible.append({"id": layer_id, "blend_mode": blend, "opacity": opacity})
 
-        # Build compositing layer
-        comp_layer = CompositingLayer(
-            layer_id=layer_id,
-            blend_mode=blend,
-            opacity=opacity,
-            visible=layer.visible,
-        )
-        compositing_layers.append(comp_layer)
-
-    return CompositingPlan(
-        layers=compositing_layers,
-        resolution=resolution,
+    return FrameBuffer(
+        width=getattr(resolution, "width", 1920),
+        height=getattr(resolution, "height", 1080),
         frame_index=frame_index,
+        layer_count=len(visible),
     )
+
+
+def _sort_layers_by_z(layers: List[LayerEntity]) -> List[LayerEntity]:
+    """Sort layers by z-order (bottom to top)."""
+    sortable = []
+    for layer in layers:
+        z_value = 0
+        z_index = getattr(layer, "z_index", None)
+        if z_index is not None:
+            z_value = getattr(z_index, "value", 0)
+        sortable.append((z_value, layer))
+    sortable.sort(key=lambda x: x[0])
+    return [layer for _, layer in sortable]
 
 
 def _get_layer_blend(layer: LayerEntity) -> BlendMode:
@@ -226,18 +152,6 @@ def _execute_composition(
     Here we build the FrameBuffer with metadata about the composition.
     """
     visible_layers = [cl for cl in plan.layers if cl.visible]
-
-    # In production, this would be actual pixel compositing.
-    # Here we create a metadata-rich FrameBuffer.
-    frame_buffer = FrameBuffer(
-        width=getattr(resolution, "width", 1920),
-        height=getattr(resolution, "height", 1080),
-        frame_index=plan.frame_index,
-        layer_count=len(visible_layers),
-    )
-
-    return frame_buffer
-
 
 def build_compositing_manifest(
     layers: List[LayerEntity],

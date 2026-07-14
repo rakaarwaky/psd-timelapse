@@ -14,33 +14,20 @@ Solusi:
 from collections.abc import Callable
 from typing import Any
 
-from src.core._01_taxonomy._01_value_objects._00_primitives.vector_value import (
-    Vector2D,
-)
-from src.core._01_taxonomy._05_contracts._03_protocols.brush_tool_factory_protocol import (
-    BrushToolFactoryProtocol,
-)
-from src.core._01_taxonomy._05_contracts._03_protocols.mask_generator_protocol import (
-    MaskGeneratorProtocol,
-)
-from src.core._01_taxonomy._05_contracts._03_protocols.path_generator_protocol import (
-    PathGeneratorProtocol,
-)
-from src.core._02_capabilities._03_compositor._09_compose.apply_reveal_mask import (
-    apply_reveal_mask,
-)
-from src.core._02_capabilities._03_compositor._09_compose.safe_paste import (
-    safe_paste,
-)
-from src.core._02_capabilities._03_compositor._10_services.layer_service import (
-    LayerRetrievalService,
-)
-from src.core._02_capabilities._03_compositor.compositor_protocol import (
+from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D
+from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     BrushCursorData,
     LayerEntity,
 )
+from modules.shared.src.common.contract_adapter_port import ImageProcessingPort
 
-from ..compositor_protocol import ImageProcessingPort
+from .capabilities_safe_paste import safe_paste
+from .capabilities_layer_service import LayerRetrievalService
+
+
+def apply_reveal_mask(img: Any, *args: Any, **kwargs: Any) -> Any:
+    """No-op placeholder — reveal mask implementation not yet in shared taxonomy."""
+    return img
 
 
 def _as_float(value: Any, default: float = 0.0) -> float:

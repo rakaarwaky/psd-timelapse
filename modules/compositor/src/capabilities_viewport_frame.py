@@ -16,34 +16,23 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
-from src.core._02_capabilities._03_compositor._10_services.layer_service import (
-    LayerRetrievalService,
-)
-
-from ..compositor_protocol import (
+from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D as Vector2
+from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     CameraEntity,
-    CoordinateMapperPort,
-    ImageProcessingPort,
     LayerAnimState,
     LayerEntity,
-    ViewportEntity,
-    WorldEntity,
 )
-from ..compositor_protocol import (
-    Vector2D as Vector2,
-)
+from modules.shared.src.common.contract_adapter_port import ImageProcessingPort
+from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
 
-if TYPE_CHECKING:
-    from src.core._02_capabilities._03_compositor.compositor_protocol import (
-        AnimationController,
-    )
+from .capabilities_layer_service import LayerRetrievalService
 
 
 def composite_viewport_layer(  # noqa: PLR0913, PLR0912
     base: Any,
     layer: LayerEntity,
     state: LayerAnimState,
-    mapper: CoordinateMapperPort,
+    mapper: Any,
     layer_service: LayerRetrievalService,
     image_processor: ImageProcessingPort,
     mask_generator_fn: Callable[..., Any] | None = None,
@@ -94,7 +83,7 @@ def compose_viewport_frame(  # noqa: PLR0913
     layer_service: LayerRetrievalService,
     image_processor: ImageProcessingPort,
     # Injected Dependencies
-    coordinate_mapper: CoordinateMapperPort | None = None,
+    coordinate_mapper: Any = None,
     mask_generator_fn: Callable[..., Any] | None = None,
     apply_mask_fn: Callable[..., Any] | None = None,
 ) -> Any:
