@@ -7,7 +7,7 @@ from ..common.taxonomy_common_vo import AnimationPath, AnimationProgress, Durati
 from ..scripting.taxonomy_scripting_narrative_vo import PathDirection
 from ..scripting.taxonomy_scripting_psd_vo import CanvasHeightVO, CanvasWidthVO
 from ..animator.taxonomy_animator_domain_vo import LayerAnimState
-from ..animator.taxonomy_animator_vo import KwargsDictVO, RawStringVO
+from ..animator.taxonomy_animator_vo import RawStringVO
 
 
 class DragPathGeneratorProtocol(ABC):
@@ -38,7 +38,7 @@ class DragPathGeneratorProtocol(ABC):
         viewport_height: CanvasHeightVO,
         duration: Duration,
         direction: PathDirection = PathDirection.AUTO,
-        **kwargs: KwargsDictVO,
+        **kwargs: object,
     ) -> AnimationPath: ...
 
     @staticmethod

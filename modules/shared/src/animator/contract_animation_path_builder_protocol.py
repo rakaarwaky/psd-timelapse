@@ -11,7 +11,7 @@ from ..common.taxonomy_common_vo import (
 )
 from ..scripting.taxonomy_scripting_psd_vo import CanvasHeightVO, CanvasWidthVO
 from ..scripting.taxonomy_scripting_narrative_vo import PathDirection
-from .taxonomy_animator_vo import BrushPathType, KwargsDictVO, RawStringVO
+from .taxonomy_animator_vo import BrushPathType, RawStringVO
 
 
 class AnimationPathBuilderProtocol(ABC):
@@ -57,5 +57,5 @@ class AnimationPathBuilderProtocol(ABC):
         viewport_width: CanvasWidthVO,
         viewport_height: CanvasHeightVO,
         path_type: BrushPathType = BrushPathType.CURVED,
-        **kwargs: KwargsDictVO,
+        **kwargs: object,
     ) -> AnimationPath: ...
