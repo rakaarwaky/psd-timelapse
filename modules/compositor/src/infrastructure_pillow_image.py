@@ -475,3 +475,188 @@ class Adapter_Pillow_Image(ImageProcessingPort, AdapterMixin):
     def health_check(self) -> bool:
         """Check if Pillow is available."""
         return HAS_PILLOW
+
+
+# ── LayerCompositorPort (merged from infrastructure_pillow_composition) ──
+
+try:
+    from src.infrastructure._03_external.external_protocol import LayerCompositorPort
+
+    class PillowCompositionAdapter(Adapter_Pillow_Image, LayerCompositorPort):
+        """Pillow-based LayerCompositorPort: alpha blending, opacity, layer compositing."""
+
+        def create_empty_mask(self, width: int, height: int) -> Any:
+            return Image.new("L", (width, height), 0)
+
+        def alpha_composite(self, base: Image.Image, overlay: Image.Image) -> Image.Image:
+            if base.mode != "RGBA":
+                base = base.convert("RGBA")
+            if overlay.mode != "RGBA":
+                overlay = overlay.convert("RGBA")
+            return Image.alpha_composite(base, overlay)
+
+        def render_layer_to_image(
+            self, layer_img: Any, layer: Any, state: Any,
+            canvas_width: int, canvas_height: int, cumulative_masks: dict[str, Any],
+        ) -> Any:
+            output = Image.new("RGBA", (canvas_width, canvas_height), (0, 0, 0, 0))
+            if not getattr(state, "visible", True):
+                return output
+            if layer_img is None:
+                return output
+            if not isinstance(layer_img, Image.Image):
+                return output
+            if layer_img.mode != "RGBA":
+                layer_img = layer_img.convert("RGBA")
+            opacity = getattr(state, "opacity", 1.0)
+            if opacity < 1.0:
+                r, g, b, a = layer_img.split()
+                a = a.point(lambda x: int(x * opacity))
+                layer_img = Image.merge("RGBA", (r, g, b, a))
+            offset_x = getattr(state, "offset_x", 0)
+            offset_y = getattr(state, "offset_y", 0)
+            output.paste(layer_img, (offset_x, offset_y), layer_img)
+            return output
+
+        def composite_layers(self, layers: list, canvas_width: int, canvas_height: int, blend_mode: str = "normal") -> Any:
+            output = Image.new("RGBA", (canvas_width, canvas_height), (0, 0, 0, 0))
+            for layer_img in layers:
+                if layer_img and isinstance(layer_img, Image.Image):
+                    if layer_img.mode != "RGBA":
+                        layer_img = layer_img.convert("RGBA")
+                    output = Image.alpha_composite(output, layer_img)
+            return output
+
+        def apply_blend_mode(self, base: Any, overlay: Any, blend_mode: str, opacity: float = 1.0) -> Any:
+            if not isinstance(base, Image.Image) or not isinstance(overlay, Image.Image):
+                return base
+            if base.mode != "RGBA":
+                base = base.convert("RGBA")
+            if overlay.mode != "RGBA":
+                overlay = overlay.convert("RGBA")
+            if opacity < 1.0:
+                r, g, b, a = overlay.split()
+                a = a.point(lambda x: int(x * opacity))
+                overlay = Image.merge("RGBA", (r, g, b, a))
+            return Image.alpha_composite(base, overlay)
+
+except ImportError:
+    pass
+
+
+# ── RendererPort (merged from infrastructure_pillow_render) ──────────
+
+try:
+    from src.infrastructure._03_external.external_protocol import RendererPort
+
+    class Adapter_Pillow_Render(RendererPort):
+        """Pillow-based RendererPort: frame rendering, layer compositing, cursor drawing."""
+
+        def __init__(self) -> None:
+            if not HAS_PILLOW:
+                raise ImportError("Pillow not installed. Run: pip install Pillow")
+
+        def render_frame(self, world: Any, camera: Any, viewport: Any) -> Any:
+            frame = Image.new("RGBA", (viewport.output_width, viewport.output_height), getattr(viewport, "background_color", (0, 0, 0, 0)))
+            for layer in world.scene.calculate_iterate_visible():
+                frame = self.composite_layer(frame, layer, camera, viewport)
+            return frame
+
+        def composite_layer(self, base_image: Any, layer: Any, camera: Any, viewport: Any, opacity_override: float | None = None) -> Any:
+            if layer.image_data is None or not isinstance(layer.image_data, Image.Image):
+                return base_image
+            layer_img = layer.image_data
+            new_width = int(getattr(layer.bounds, "width", 0))
+            new_height = int(getattr(layer.bounds, "height", 0))
+            if new_width <= 0 or new_height <= 0:
+                return base_image
+            try:
+                scaled = layer_img.resize((new_width, new_height), Image.Resampling.LANCZOS)
+            except Exception:
+                return base_image
+            opacity = opacity_override if opacity_override is not None else getattr(layer, "opacity", 1.0)
+            if opacity < 1.0:
+                r, g, b, a = scaled.split()
+                a = a.point(lambda x: int(x * opacity))
+                scaled = Image.merge("RGBA", (r, g, b, a))
+            try:
+                if scaled.mode == "RGBA":
+                    base_image.paste(scaled, (int(getattr(layer.bounds, "x", 0)), int(getattr(layer.bounds, "y", 0))), scaled)
+                else:
+                    base_image.paste(scaled, (int(getattr(layer.bounds, "x", 0)), int(getattr(layer.bounds, "y", 0))))
+            except Exception:
+                pass
+            return base_image
+
+        def create_blank_frame(self, viewport: Any) -> Any:
+            return Image.new("RGBA", (viewport.output_width, viewport.output_height), getattr(viewport, "background_color", (0, 0, 0, 0)))
+
+        def save_frame(self, image: Any, file_path: str, format: str = "PNG") -> None:
+            image.save(file_path, format=format)
+
+        def draw_cursor(self, frame: Any, position: Any, size: int = 20, color: tuple = (0, 0, 0, 200)) -> Any:
+            draw = ImageDraw.Draw(frame)
+            x, y = int(position.x), int(position.y)
+            points = [(x, y), (x, y + size), (x + size * 0.3, y + size * 0.7), (x + size * 0.5, y + size * 0.7), (x + size * 0.7, y + size), (x + size * 0.5, y + size * 0.5), (x + size, y + size * 0.5)]
+            draw.polygon(points, fill=color)
+            return frame
+
+except ImportError:
+    pass
+
+
+# ── CompositingBackend (merged from infrastructure_pillow_backend) ───
+
+try:
+    from src.core._01_taxonomy._05_contracts._01_ports.graphics.compositing_backend import CompositingBackend
+
+    class CpuBackendAdapter(CompositingBackend):
+        """Pillow-based CompositingBackend: resize, paste, alpha composite."""
+
+        def copy(self, image: Any) -> Any:
+            return image.copy() if hasattr(image, "copy") else image
+
+        def resize(self, image: Any, size: tuple[int, int]) -> Any:
+            return image.resize(size, Image.Resampling.LANCZOS) if isinstance(image, Image.Image) else image
+
+        def paste(self, target: Any, source: Any, pos: tuple[int, int]) -> None:
+            if isinstance(target, Image.Image) and isinstance(source, Image.Image):
+                target.paste(source, pos, source if source.mode == "RGBA" else None)
+
+        def get_size(self, image: Any) -> tuple[int, int]:
+            if isinstance(image, Image.Image):
+                return image.size
+            if hasattr(image, "shape"):
+                return image.shape[1], image.shape[0]
+            return (0, 0)
+
+        def is_rgba(self, image: Any) -> bool:
+            return isinstance(image, Image.Image) and image.mode == "RGBA"
+
+        def create_blank(self, width: int, height: int, color: tuple[int, int, int, int] = (0, 0, 0, 0)) -> Any:
+            return Image.new("RGBA", (width, height), color)
+
+        def alpha_composite(self, base: Any, overlay: Any) -> Any:
+            if not isinstance(base, Image.Image):
+                return overlay
+            if not isinstance(overlay, Image.Image):
+                return base
+            if base.mode != "RGBA":
+                base = base.convert("RGBA")
+            if overlay.mode != "RGBA":
+                overlay = overlay.convert("RGBA")
+            return Image.alpha_composite(base, overlay)
+
+        def to_device(self, image: Any) -> Any:
+            if isinstance(image, Image.Image):
+                return image
+            try:
+                import numpy as np
+                if isinstance(image, np.ndarray):
+                    return Image.fromarray(image)
+            except ImportError:
+                pass
+            return image
+
+except ImportError:
+    pass
