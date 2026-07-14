@@ -17,25 +17,10 @@ from collections.abc import Callable
 from types import MethodType, SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
-from src.core._02_capabilities._04_rendering._03_engines.gpu_initializer import (
-    GpuInitializer,
-)
-from src.core._02_capabilities._04_rendering._03_engines.render_context_factory import (
-    RenderContextFactory,
-)
-from src.core._02_capabilities._04_rendering._06_strategies.cpu_strategy_module import (
-    CPURenderStrategy,
-)
-from src.core._02_capabilities._04_rendering._06_strategies.gpu_strategy_module import (
-    GPURenderStrategy,
-)
-from src.core._02_capabilities._04_rendering._06_strategies.optimized_strategy_module import (
-    OptimizedRenderStrategy,
-)
-from src.core._02_capabilities._04_rendering._07_services.validator import (
-    PipelineValidationError,
-    PreFlightValidator,
-)
+from .capabilities_render_context_factory import RenderContextFactory
+from .capabilities_cpu_strategy import CPURenderStrategy
+from .capabilities_gpu_strategy import GPURenderStrategy
+from .capabilities_optimized_strategy import OptimizedRenderStrategy
 
 from ..rendering_protocol import (
     CameraEntity,
@@ -87,7 +72,6 @@ def _DirectorEngine____init__(
     random_port: RandomPort | None = None,
     file_system_port: FileSystemPort | None = None,
     media_output_service: MediaOutputPort | None = None,
-    validator: PreFlightValidator | None = None,
     animator_factory: Callable[[int, int], Any] | None = None,
     compositor_factory: Callable[[Any, Any], Any] | None = None,
     create_timeline_fn: Callable | None = None,
@@ -111,7 +95,6 @@ def _DirectorEngine____init__(
     self.random_port = random_port
     self.file_system_port = file_system_port
     self.media_output_service = media_output_service
-    self.validator = validator if validator is not None else PreFlightValidator()
     self.animator_factory = animator_factory
     self.compositor_factory = compositor_factory
     self.create_timeline_fn = create_timeline_fn
@@ -182,16 +165,7 @@ def _DirectorEngine__generate_timeline(
     return self.timeline
 
 
-def _DirectorEngine___validate_preflight(self) -> None:
-    """Run pre-flight validation and raise error if invalid."""
-    report = self.validator.validate(self)
-    if not report.is_valid:
-        self.logger.error(report.summary())
-        raise PipelineValidationError(report.summary())
-
-
 def _DirectorEngine__run(self, config: RenderConfig) -> str:
-    self._validate_preflight()
     if config.use_gpu:
         return self.run_gpu(config)
     self._ensure_media_path()
