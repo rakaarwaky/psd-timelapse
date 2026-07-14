@@ -21,12 +21,10 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
-from src.core._01_taxonomy._05_contracts._04_specs.policy_cleanup import (
+from .contract_system_protocol import (
     CleanupPolicy as TaxonomyCleanupPolicy,
 )
-from src.core._02_capabilities._05_system.system_protocol import (
-    PolicyCleanupRetention,
-)
+from .contract_system_protocol import PolicyCleanupRetention
 
 # Runtime protocol binding
 _CLEANUP_RETENTION_TYPE: type = PolicyCleanupRetention

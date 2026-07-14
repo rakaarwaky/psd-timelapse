@@ -19,10 +19,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Union
 
-from src.core._02_capabilities._05_system.system_protocol import (
-    FileSystemPort,
-    ResultBox,
-)
+from modules.shared.src.common.contract_adapter_port import FileSystemPort
+from modules.system.src.contract_system_protocol import ResultBox
 
 # This module provides the concrete IO implementation
 # that satisfies the FileSystemPort contract.

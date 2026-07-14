@@ -7,12 +7,14 @@ Tujuan:
 
 from typing import Optional
 
+from modules.shared.src.common.contract_adapter_port import NotificationPort
+# UNRESOLVED: EventCallback, EventName, EventPayload — no modules.* equivalent found (src.core._01_taxonomy._05_contracts._01_ports.system.notification_port only)
 from src.core._01_taxonomy._05_contracts._01_ports.system.notification_port import (
     EventCallback,
     EventName,
     EventPayload,
     NotificationPort,
-)
+)  # type: ignore
 
 
 class NullNotifier(NotificationPort):

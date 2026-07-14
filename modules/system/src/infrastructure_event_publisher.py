@@ -18,7 +18,8 @@ from modules.system.src.contract_system_protocol import EVENT_HISTORY_MAX
 from types import SimpleNamespace
 from typing import Any, Callable, Dict, List, Optional
 
-from ..system_protocol import Event, EventType
+# UNRESOLVED: Event, EventType — no modules.* equivalent found (src.core only)
+from ..system_protocol import Event, EventType  # type: ignore
 
 # Type alias for event handlers
 EventHandler = Callable[[Event], None]

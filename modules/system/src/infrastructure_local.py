@@ -14,7 +14,7 @@ Solusi:
 import shutil
 from pathlib import Path
 
-from src.infrastructure._01_platform._02_observability import Logger_Structured
+from modules.system.src.infrastructure_structured_logger import Logger_Structured
 
 from .protocols import IStorageProvider
 

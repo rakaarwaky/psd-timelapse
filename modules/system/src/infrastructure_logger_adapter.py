@@ -13,8 +13,8 @@ Solution:
 
 from typing import Optional
 
-from src.infrastructure._01_platform.protocol import LoggerPort
-from src.infrastructure._01_platform._02_observability.Logger_Structured import (
+from modules.shared.src.common.contract_adapter_port import LoggerPort
+from modules.system.src.infrastructure_structured_logger import (
     Logger_Structured,
     LogEvent,
     logger as default_logger,
