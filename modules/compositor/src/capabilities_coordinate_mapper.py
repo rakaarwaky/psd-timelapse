@@ -16,10 +16,7 @@ from __future__ import annotations
 from src.core._01_taxonomy._05_contracts._01_ports.graphics.camera_like import CameraLike
 from src.core._01_taxonomy._05_contracts._01_ports.graphics.viewport_like import ViewportLike
 
-from .capabilities_visibility import (
-    get_visible_world_rect as _get_visible_world_rect_worker,
-)
-from .capabilities_visibility import is_visible as _is_visible_worker
+from .capabilities_visibility import VisibilityChecker
 from modules.shared.src.animator.taxonomy_animator_domain_vo import Rect
 from modules.shared.src.common.taxonomy_common_vo import Vector2
 
@@ -122,10 +119,10 @@ class CoordinateMapper:
         )
 
     def is_visible(self, world_rect: Rect) -> bool:
-        return _is_visible_worker(world_rect, self.get_visible_world_rect())
+        return VisibilityChecker.is_visible(world_rect, self.get_visible_world_rect())
 
     def get_visible_world_rect(self) -> Rect:
-        return _get_visible_world_rect_worker(
+        return VisibilityChecker.get_visible_world_rect(
             self.camera.get_visible_rect,
             float(self.viewport.dimensions.width), float(self.viewport.dimensions.height),
         )

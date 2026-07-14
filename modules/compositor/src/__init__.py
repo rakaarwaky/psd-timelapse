@@ -12,9 +12,9 @@ Solusi:
 """
 
 from .capabilities_layer_service import LayerRetrievalService as LayerService
-from .capabilities_cursor_data_renderer import render_cursor_data
+from .capabilities_cursor_data_renderer import CursorRenderer
 
 __all__ = [
     "LayerService",
-    "render_cursor_data",
+    "CursorRenderer",
 ]

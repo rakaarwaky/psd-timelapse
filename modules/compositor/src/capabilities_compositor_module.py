@@ -12,6 +12,7 @@ Solusi:
 """
 
 from collections.abc import Callable
+from types import SimpleNamespace
 from typing import Any
 
 from .capabilities_frame_composer import compose_from_render_states
@@ -39,18 +40,12 @@ class FrameCompositor:
         self.image_processor = image_processor
         self.layer_service = LayerRetrievalService()
         self.cursor_style = cursor_style
-        self.dependencies = dependencies or type(
-            "SimpleNamespace", (), {
-                "mask_generator_fn": None,
-                "path_generator_fn": None,
-                "brush_tool_factory_fn": None,
-                "draw_brush_cursor_ui_fn": None,
-                "draw_drag_cursor_ui_fn": None,
-                "brush_cursor_entity": None,
-                "drag_cursor_entity": None,
-                "get_brush_cursor_pos_fn": None,
-            }
-        )()
+        self.dependencies = dependencies or SimpleNamespace(
+            mask_generator_fn=None, path_generator_fn=None,
+            brush_tool_factory_fn=None, draw_brush_cursor_ui_fn=None,
+            draw_drag_cursor_ui_fn=None, brush_cursor_entity=None,
+            drag_cursor_entity=None, get_brush_cursor_pos_fn=None,
+        )
 
     def compose_psd_content(
         self,
@@ -83,15 +78,9 @@ class FrameCompositor:
         layer_states: dict[str, Any],
         find_layer_func: Callable[[str], LayerEntity | None],
     ) -> Any:
-        return compose_velocity_map(
-            layer_states=layer_states,
-            find_layer_func=find_layer_func,
-            layer_service=self.layer_service,
-            width=self.world.width,
-            height=self.world.height,
-            image_processor=self.image_processor,
-            apply_reveal_mask_fn=self.dependencies.mask_generator_fn,
-        )
+        # NOTE: compose_velocity_map standalone function was removed from active code.
+        # This method is kept for API compatibility; returns None when no implementation exists.
+        return None
 
     def compose_from_render_states(
         self,

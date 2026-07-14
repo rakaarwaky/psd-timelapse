@@ -21,7 +21,7 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
 )
 from modules.shared.src.common.contract_adapter_port import ImageProcessingPort
 
-from .capabilities_safe_paste import safe_paste
+from .capabilities_safe_paste import SafePasteWorker
 from .capabilities_layer_service import LayerRetrievalService
 
 
@@ -84,7 +84,7 @@ class PSDContentComposer:
             img, blur_offset = image_processor.apply_motion_blur(img, state.velocity)
             pos_x += blur_offset[0]
             pos_y += blur_offset[1]
-        return safe_paste(psd, img, (pos_x, pos_y), image_processor=image_processor)
+        return SafePasteWorker.safe_paste(psd, img, (pos_x, pos_y), image_processor=image_processor)
 
     @staticmethod
     def compose_psd_content(
