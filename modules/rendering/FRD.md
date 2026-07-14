@@ -1,8 +1,5 @@
 # Rendering Module — Feature Requirements Document
 
-**Status:** Ready for Implementation
-**Architecture:** Agentic Engineering System (AES)
-
 ---
 
 ## 1. Overview

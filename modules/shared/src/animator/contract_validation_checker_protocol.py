@@ -7,7 +7,7 @@ from ..animator.taxonomy_animator_domain_vo import (
     Scale2D,
     ToolType,
 )
-from ..animator.taxonomy_animator_vo import BrushSize, NameStringVO, RawStringVO
+from ..animator.taxonomy_animator_vo import BrushSize, EntityRefVO, NameStringVO, RawStringVO
 from ..common.taxonomy_common_vo import CountVO, FrameCount
 
 

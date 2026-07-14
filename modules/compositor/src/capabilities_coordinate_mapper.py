@@ -15,8 +15,8 @@ from __future__ import annotations
 
 from types import MethodType, SimpleNamespace
 
-from src.core._02_capabilities._05_system._06_mappers.camera_like import CameraLike
-from src.core._02_capabilities._05_system._06_mappers.viewport_like import ViewportLike
+from src.core._01_taxonomy._05_contracts._01_ports.graphics.camera_like import CameraLike
+from src.core._01_taxonomy._05_contracts._01_ports.graphics.viewport_like import ViewportLike
 
 from .capabilities_visibility import (
     get_visible_world_rect as get_visible_world_rect_worker,

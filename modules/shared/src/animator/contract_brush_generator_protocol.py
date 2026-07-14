@@ -9,7 +9,13 @@ from ..animator.taxonomy_animator_domain_vo import (
     Rect,
 )
 from ..animator.taxonomy_animator_entity import RevealMaskEntity
-from ..animator.taxonomy_animator_vo import BrushSize
+from ..animator.taxonomy_animator_vo import (
+    BrushSize,
+    EntityRefVO,
+    ProcessorRefVO,
+    RawStringVO,
+    SizeTupleVO,
+)
 from ..common.taxonomy_common_vo import (
     AnimationPath,
     AnimationProgress,
@@ -23,7 +29,7 @@ class BrushGeneratorProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def select_path_type(raw: str) -> BrushPathType: ...
+    def select_path_type(raw: RawStringVO) -> BrushPathType: ...
 
     @staticmethod
     @abstractmethod
