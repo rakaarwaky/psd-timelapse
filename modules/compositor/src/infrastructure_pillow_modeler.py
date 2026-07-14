@@ -36,12 +36,17 @@ Combines modular renderers to produce the final frame.
 """
 
 
+# ── Classification Summary ─────────────────────────────────────────────
+# AdapterPillowModeler: 5 Public, 0 Helper, 0 Utility
+
+
 class AdapterPillowModeler(UIRendererPort, AdapterMixin):
     """
     Main Orchestrator for UI Rendering.
     Facade that uses sub-renderers to build the UI.
     """
 
+    # [Helper]
     def __init__(self) -> None:
         if not HAS_PILLOW:
             raise ImportError("Pillow not installed")
@@ -51,6 +56,7 @@ class AdapterPillowModeler(UIRendererPort, AdapterMixin):
         self.canvas = CanvasRenderer()
         self.layers = AdapterPillowUI()
 
+    # [Public]
     def render_frame(
         self, canvas_content: Image.Image, layers: list[Any] = None
     ) -> Image.Image:  # type: ignore[assignment]
@@ -80,6 +86,7 @@ class AdapterPillowModeler(UIRendererPort, AdapterMixin):
 
         return frame
 
+    # [Public]
     def render_overlay(
         self,
         base_frame: Image.Image,
@@ -91,10 +98,12 @@ class AdapterPillowModeler(UIRendererPort, AdapterMixin):
         # For now, just return the base frame
         return base_frame
 
+    # [Public]
     def clear_overlays(self) -> None:
         """Clear all active overlays. MVP implementation."""
         pass
 
+    # [Public]
     def render_static_ui(self, layers: list[Any] = None) -> Image.Image:  # type: ignore[assignment]
         """
         Render only the static UI chrome (no canvas content).
@@ -127,6 +136,7 @@ class AdapterPillowModeler(UIRendererPort, AdapterMixin):
 
         return frame
 
+    # [Public]
     def get_adapter_info(self) -> AdapterInfo:
         """Return metadata about this adapter."""
         return AdapterInfo(
@@ -137,6 +147,7 @@ class AdapterPillowModeler(UIRendererPort, AdapterMixin):
             capabilities=("ui_orchestration", "frame_assembly"),
         )
 
+    # [Public]
     def health_check(self) -> bool:
         """Check if Pillow is available."""
         return HAS_PILLOW

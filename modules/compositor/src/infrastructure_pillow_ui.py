@@ -31,9 +31,14 @@ from .Concern_Pillow_Constants import (
 )
 
 
+# ── Classification Summary ─────────────────────────────────────────────
+# AdapterPillowUI: 3 Public, 4 Helper, 0 Utility
+
+
 class AdapterPillowUI(BaseRenderer, AdapterMixin):
     """Renders the layers panel at the bottom of the screen."""
 
+    # [Public]
     def draw(
         self,
         draw: ImageDraw.ImageDraw,
@@ -71,6 +76,7 @@ class AdapterPillowUI(BaseRenderer, AdapterMixin):
         # Footer Actions
         self._draw_footer(frame, panel_x, icons)
 
+    # [Helper]
     def _draw_tabs(self, draw: ImageDraw.ImageDraw, x: int, y: int, w: int) -> None:
         header_y = y
         tab_h = 36
@@ -102,6 +108,7 @@ class AdapterPillowUI(BaseRenderer, AdapterMixin):
             width=2,
         )
 
+    # [Helper]
     def _load_layer_icons(self):  # type: ignore[no-untyped-def]
         """Load specific icons for layers panel."""
         icons = {}
@@ -138,6 +145,7 @@ class AdapterPillowUI(BaseRenderer, AdapterMixin):
                     pass
         return icons
 
+    # [Helper]
     def _draw_lock_status(
         self,
         draw: ImageDraw.ImageDraw,
@@ -153,6 +161,7 @@ class AdapterPillowUI(BaseRenderer, AdapterMixin):
         if "unlock" in icons:
             self.draw_icon(frame, icons["unlock"], x + 50, lock_y + 2)
 
+    # [Helper]
     def _draw_layer_list(  # noqa: PLR0913
         self,
         draw: ImageDraw.ImageDraw,
@@ -221,6 +230,7 @@ class AdapterPillowUI(BaseRenderer, AdapterMixin):
                 fill=PSColors.DIVIDER,
             )
 
+    # [Helper]
     def _draw_footer(
         self, frame: Image.Image, panel_x: int, icons: dict[str, Any]
     ) -> None:
@@ -243,6 +253,7 @@ class AdapterPillowUI(BaseRenderer, AdapterMixin):
                 self.draw_icon(frame, icons[name], rx, action_y + 6)
             rx += 35
 
+    # [Public]
     def get_adapter_info(self) -> AdapterInfo:
         """Return metadata about this adapter."""
         return AdapterInfo(
@@ -253,6 +264,7 @@ class AdapterPillowUI(BaseRenderer, AdapterMixin):
             capabilities=("ui_rendering", "layers_panel"),
         )
 
+    # [Public]
     def health_check(self) -> bool:
         """Check if Pillow and assets are available."""
         try:

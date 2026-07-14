@@ -36,6 +36,14 @@ except ImportError:
     HAS_NUMPY = False
 
 
+# ── Classification Summary ─────────────────────────────────────────────
+# Adapter_Pillow_Image: 31 Public, 0 Helper, 6 Utility (blend_velocity_layer,
+#   apply_subpixel_shift, convert_mode, adjust_opacity, apply_opacity + __init__)
+# PillowCompositionAdapter: 5 Public
+# Adapter_Pillow_Render: 4 Public, 1 Helper
+# CpuBackendAdapter: 8 Public
+
+
 class Adapter_Pillow_Image(ImageProcessingPort, AdapterMixin):
     """
     PIL/Pillow-based implementation of ImageProcessingPort.
@@ -44,20 +52,24 @@ class Adapter_Pillow_Image(ImageProcessingPort, AdapterMixin):
     For GPU acceleration, use CupyImageAdapter instead.
     """
 
+    # [Helper]
     def __init__(self) -> None:
         if not HAS_PILLOW:
             raise ImportError("Pillow is required: pip install Pillow")
 
+    # [Public]
     def open_image(self, path: str) -> Any:
         """Open an image from file path."""
         if not HAS_PILLOW:
             raise ImportError("Pillow is not installed.")
         return Image.open(path)
 
+    # [Public]
     def save_image(self, image: Any, path: str) -> None:
         """Save an image to file path."""
         image.save(path)
 
+    # [Public]
     def create_empty_image(
         self,
         width: int,
@@ -68,12 +80,14 @@ class Adapter_Pillow_Image(ImageProcessingPort, AdapterMixin):
         """Create a blank RGBA canvas."""
         return Image.new(mode, (width, height), color)
 
+    # [Public]
     def create_canvas(
         self, width: int, height: int, color: tuple[int, int, int, int] = (0, 0, 0, 0)
     ) -> Any:
         """Deprecated: use create_empty_image."""
         return self.create_empty_image(width, height, color)
 
+    # [Public]
     def resize(
         self, image: Any, size: tuple[int, int], resampling_method: str = "LANCZOS"
     ) -> Any:
@@ -87,6 +101,7 @@ class Adapter_Pillow_Image(ImageProcessingPort, AdapterMixin):
         method = resample_map.get(resampling_method.lower(), Image.Resampling.LANCZOS)
         return image.resize(size, method)
 
+    # [Public]
     def paste_image(
         self,
         target: Any,
@@ -102,6 +117,7 @@ class Adapter_Pillow_Image(ImageProcessingPort, AdapterMixin):
             result.paste(source, position)
         return result
 
+    # [Public]
     def paste(
         self,
         target: Any,
@@ -114,6 +130,7 @@ class Adapter_Pillow_Image(ImageProcessingPort, AdapterMixin):
         result.paste(source, position, mask)
         return result
 
+    # [Public]
     def apply_mask(self, image: Any, mask: Any) -> Any:
         """Apply alpha mask to image."""
         if image.mode != "RGBA":
@@ -129,10 +146,12 @@ class Adapter_Pillow_Image(ImageProcessingPort, AdapterMixin):
         # Merge back
         return Image.merge("RGBA", (r, g, b, new_alpha))
 
+    # [Public]
     def gaussian_blur(self, image: Any, radius: float) -> Any:
         """Apply Gaussian blur to image."""
         return image.filter(ImageFilter.GaussianBlur(radius=radius))
 
+    # [Public]
     def draw_line(
         self,
         image: Any,
@@ -147,6 +166,7 @@ class Adapter_Pillow_Image(ImageProcessingPort, AdapterMixin):
         draw.line([start, end], fill=color, width=width)
         return result
 
+    # [Public]
     def draw_ellipse(
         self,
         image: Any,
@@ -165,6 +185,7 @@ class Adapter_Pillow_Image(ImageProcessingPort, AdapterMixin):
             draw.ellipse([top_left, bottom_right], outline=color, width=width)
         return result
 
+    # [Public]
     def draw_brush_cursor(
         self,
         image: Any,
@@ -178,6 +199,7 @@ class Adapter_Pillow_Image(ImageProcessingPort, AdapterMixin):
         bottom_right = (int(x + radius), int(y + radius))
         return self.draw_ellipse(image, top_left, bottom_right, color, width=2)
 
+    # [Public]
     def draw_rectangle(
         self,
         image: Any,
@@ -195,6 +217,7 @@ class Adapter_Pillow_Image(ImageProcessingPort, AdapterMixin):
         )
         return result
 
+    # [Public]
     def draw_text(
         self,
         image: Any,
@@ -222,6 +245,7 @@ class Adapter_Pillow_Image(ImageProcessingPort, AdapterMixin):
         draw.text(position, text, fill=color, font=font)
         return result
 
+    # [Public]
     def generate_placeholder(
         self,
         width: int,
@@ -245,36 +269,44 @@ class Adapter_Pillow_Image(ImageProcessingPort, AdapterMixin):
 
         return base
 
+    # [Public]
     def get_size(self, image: Any) -> tuple[int, int]:
         """Get image dimensions (width, height)."""
         return image.size
 
+    # [Public]
     def copy_image(self, image: Any) -> Any:
         """Create a copy of the image."""
         return image.copy()
 
+    # [Public]
     def copy(self, image: Any) -> Any:
         """Legacy copy."""
         return self.copy_image(image)
 
+    # [Public]
     def to_numpy(self, image: Any) -> Any:
         """Convert PIL Image to numpy array."""
         if not HAS_NUMPY:
             raise ImportError("NumPy is required for to_numpy: pip install numpy")
         return np.array(image)
 
+    # [Public]
     def from_numpy(self, data: Any, mode: str = "RGBA") -> Any:
         """Create PIL Image from numpy array."""
         return Image.fromarray(data, mode=mode)
 
+    # [Public]
     def split_channels(self, image: Any) -> tuple[Any, ...]:
         """Split image into individual channels."""
         return image.split()
 
+    # [Public]
     def merge_channels(self, channels: tuple[Any, ...], mode: str = "RGBA") -> Any:
         """Merge channels back into image."""
         return Image.merge(mode, channels)
 
+    # [Utility]
     def blend_velocity_layer(
         self,
         buffer: Any,
@@ -326,6 +358,7 @@ class Adapter_Pillow_Image(ImageProcessingPort, AdapterMixin):
         )
         return buffer
 
+    # [Utility]
     def apply_subpixel_shift(
         self, image: Any, shift_x: float, shift_y: float, padding: int = 2
     ) -> tuple[Any, tuple[int, int]]:
@@ -364,10 +397,12 @@ class Adapter_Pillow_Image(ImageProcessingPort, AdapterMixin):
         )
         return Image.fromarray(warped), (-padding, -padding)
 
+    # [Utility]
     def convert_mode(self, image: Any, mode: str = "RGBA") -> Any:
         """Convert image to the specified color mode."""
         return image.convert(mode)
 
+    # [Public]
     def apply_motion_blur(
         self, image: Any, velocity: Any
     ) -> tuple[Any, tuple[int, int]]:
@@ -411,6 +446,7 @@ class Adapter_Pillow_Image(ImageProcessingPort, AdapterMixin):
 
     # === Additional Convenience Methods ===
 
+    # [Public]
     def composite(self, background: Any, foreground: Any) -> Any:
         """Alpha composite foreground over background."""
         if background.mode != "RGBA":
@@ -419,22 +455,27 @@ class Adapter_Pillow_Image(ImageProcessingPort, AdapterMixin):
             foreground = foreground.convert("RGBA")
         return Image.alpha_composite(background, foreground)
 
+    # [Public]
     def crop(self, image: Any, box: tuple[int, int, int, int]) -> Any:
         """Crop image to specified box (left, top, right, bottom)."""
         return image.crop(box)
 
+    # [Public]
     def rotate(self, image: Any, angle: float, expand: bool = False) -> Any:
         """Rotate image by angle (degrees)."""
         return image.rotate(angle, expand=expand, resample=Image.Resampling.BILINEAR)
 
+    # [Public]
     def flip_horizontal(self, image: Any) -> Any:
         """Flip image horizontally."""
         return image.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
 
+    # [Public]
     def flip_vertical(self, image: Any) -> Any:
         """Flip image vertically."""
         return image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
 
+    # [Utility]
     def adjust_opacity(self, image: Any, opacity: float) -> Any:
         """Adjust image opacity (0.0 to 1.0)."""
         if image.mode != "RGBA":
@@ -445,10 +486,12 @@ class Adapter_Pillow_Image(ImageProcessingPort, AdapterMixin):
         a = a.point(lambda x: int(x * opacity))
         return Image.merge("RGBA", (r, g, b, a))
 
+    # [Utility]
     def apply_opacity(self, image: Any, opacity: float) -> Any:
         """Apply opacity to image alpha channel (alias for adjust_opacity)."""
         return self.adjust_opacity(image, opacity)
 
+    # [Public]
     def draw_ellipse_outline(
         self,
         image: Any,
@@ -462,6 +505,7 @@ class Adapter_Pillow_Image(ImageProcessingPort, AdapterMixin):
         draw.ellipse(bbox, outline=color, width=width)  # type: ignore[arg-type]
         return result
 
+    # [Public]
     def get_adapter_info(self) -> AdapterInfo:
         """Return metadata about this adapter."""
         return AdapterInfo(
@@ -472,6 +516,7 @@ class Adapter_Pillow_Image(ImageProcessingPort, AdapterMixin):
             capabilities=("image_processing", "resizing", "compositing", "alpha_blend"),
         )
 
+    # [Public]
     def health_check(self) -> bool:
         """Check if Pillow is available."""
         return HAS_PILLOW
@@ -485,9 +530,11 @@ try:
     class PillowCompositionAdapter(Adapter_Pillow_Image, LayerCompositorPort):
         """Pillow-based LayerCompositorPort: alpha blending, opacity, layer compositing."""
 
+        # [Public]
         def create_empty_mask(self, width: int, height: int) -> Any:
             return Image.new("L", (width, height), 0)
 
+        # [Public]
         def alpha_composite(self, base: Image.Image, overlay: Image.Image) -> Image.Image:
             if base.mode != "RGBA":
                 base = base.convert("RGBA")
@@ -495,6 +542,7 @@ try:
                 overlay = overlay.convert("RGBA")
             return Image.alpha_composite(base, overlay)
 
+        # [Public]
         def render_layer_to_image(
             self, layer_img: Any, layer: Any, state: Any,
             canvas_width: int, canvas_height: int, cumulative_masks: dict[str, Any],
@@ -518,6 +566,7 @@ try:
             output.paste(layer_img, (offset_x, offset_y), layer_img)
             return output
 
+        # [Public]
         def composite_layers(self, layers: list, canvas_width: int, canvas_height: int, blend_mode: str = "normal") -> Any:
             output = Image.new("RGBA", (canvas_width, canvas_height), (0, 0, 0, 0))
             for layer_img in layers:
@@ -527,6 +576,7 @@ try:
                     output = Image.alpha_composite(output, layer_img)
             return output
 
+        # [Public]
         def apply_blend_mode(self, base: Any, overlay: Any, blend_mode: str, opacity: float = 1.0) -> Any:
             if not isinstance(base, Image.Image) or not isinstance(overlay, Image.Image):
                 return base
@@ -552,16 +602,19 @@ try:
     class Adapter_Pillow_Render(RendererPort):
         """Pillow-based RendererPort: frame rendering, layer compositing, cursor drawing."""
 
+        # [Helper]
         def __init__(self) -> None:
             if not HAS_PILLOW:
                 raise ImportError("Pillow not installed. Run: pip install Pillow")
 
+        # [Public]
         def render_frame(self, world: Any, camera: Any, viewport: Any) -> Any:
             frame = Image.new("RGBA", (viewport.output_width, viewport.output_height), getattr(viewport, "background_color", (0, 0, 0, 0)))
             for layer in world.scene.calculate_iterate_visible():
                 frame = self.composite_layer(frame, layer, camera, viewport)
             return frame
 
+        # [Public]
         def composite_layer(self, base_image: Any, layer: Any, camera: Any, viewport: Any, opacity_override: float | None = None) -> Any:
             if layer.image_data is None or not isinstance(layer.image_data, Image.Image):
                 return base_image
@@ -588,12 +641,15 @@ try:
                 pass
             return base_image
 
+        # [Public]
         def create_blank_frame(self, viewport: Any) -> Any:
             return Image.new("RGBA", (viewport.output_width, viewport.output_height), getattr(viewport, "background_color", (0, 0, 0, 0)))
 
+        # [Public]
         def save_frame(self, image: Any, file_path: str, format: str = "PNG") -> None:
             image.save(file_path, format=format)
 
+        # [Public]
         def draw_cursor(self, frame: Any, position: Any, size: int = 20, color: tuple = (0, 0, 0, 200)) -> Any:
             draw = ImageDraw.Draw(frame)
             x, y = int(position.x), int(position.y)
@@ -613,49 +669,57 @@ from modules.shared.src.compositor.contract_compositing_backend_port import (
 
 
 class CpuBackendAdapter(CompositingBackend):
-        """Pillow-based CompositingBackend: resize, paste, alpha composite."""
+    """Pillow-based CompositingBackend: resize, paste, alpha composite."""
 
-        def copy(self, image: Any) -> Any:
-            return image.copy() if hasattr(image, "copy") else image
+    # [Public]
+    def copy(self, image: Any) -> Any:
+        return image.copy() if hasattr(image, "copy") else image
 
-        def resize(self, image: Any, size: tuple[int, int]) -> Any:
-            return image.resize(size, Image.Resampling.LANCZOS) if isinstance(image, Image.Image) else image
+    # [Public]
+    def resize(self, image: Any, size: tuple[int, int]) -> Any:
+        return image.resize(size, Image.Resampling.LANCZOS) if isinstance(image, Image.Image) else image
 
-        def paste(self, target: Any, source: Any, pos: tuple[int, int]) -> None:
-            if isinstance(target, Image.Image) and isinstance(source, Image.Image):
-                target.paste(source, pos, source if source.mode == "RGBA" else None)
+    # [Public]
+    def paste(self, target: Any, source: Any, pos: tuple[int, int]) -> None:
+        if isinstance(target, Image.Image) and isinstance(source, Image.Image):
+            target.paste(source, pos, source if source.mode == "RGBA" else None)
 
-        def get_size(self, image: Any) -> tuple[int, int]:
-            if isinstance(image, Image.Image):
-                return image.size
-            if hasattr(image, "shape"):
-                return image.shape[1], image.shape[0]
-            return (0, 0)
+    # [Public]
+    def get_size(self, image: Any) -> tuple[int, int]:
+        if isinstance(image, Image.Image):
+            return image.size
+        if hasattr(image, "shape"):
+            return image.shape[1], image.shape[0]
+        return (0, 0)
 
-        def is_rgba(self, image: Any) -> bool:
-            return isinstance(image, Image.Image) and image.mode == "RGBA"
+    # [Public]
+    def is_rgba(self, image: Any) -> bool:
+        return isinstance(image, Image.Image) and image.mode == "RGBA"
 
-        def create_blank(self, width: int, height: int, color: tuple[int, int, int, int] = (0, 0, 0, 0)) -> Any:
-            return Image.new("RGBA", (width, height), color)
+    # [Public]
+    def create_blank(self, width: int, height: int, color: tuple[int, int, int, int] = (0, 0, 0, 0)) -> Any:
+        return Image.new("RGBA", (width, height), color)
 
-        def alpha_composite(self, base: Any, overlay: Any) -> Any:
-            if not isinstance(base, Image.Image):
-                return overlay
-            if not isinstance(overlay, Image.Image):
-                return base
-            if base.mode != "RGBA":
-                base = base.convert("RGBA")
-            if overlay.mode != "RGBA":
-                overlay = overlay.convert("RGBA")
-            return Image.alpha_composite(base, overlay)
+    # [Public]
+    def alpha_composite(self, base: Any, overlay: Any) -> Any:
+        if not isinstance(base, Image.Image):
+            return overlay
+        if not isinstance(overlay, Image.Image):
+            return base
+        if base.mode != "RGBA":
+            base = base.convert("RGBA")
+        if overlay.mode != "RGBA":
+            overlay = overlay.convert("RGBA")
+        return Image.alpha_composite(base, overlay)
 
-        def to_device(self, image: Any) -> Any:
-            if isinstance(image, Image.Image):
-                return image
-            try:
-                import numpy as np
-                if isinstance(image, np.ndarray):
-                    return Image.fromarray(image)
-            except ImportError:
-                pass
+    # [Public]
+    def to_device(self, image: Any) -> Any:
+        if isinstance(image, Image.Image):
             return image
+        try:
+            import numpy as np
+            if isinstance(image, np.ndarray):
+                return Image.fromarray(image)
+        except ImportError:
+            pass
+        return image
