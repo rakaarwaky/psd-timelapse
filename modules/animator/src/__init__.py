@@ -5,7 +5,7 @@ Entry point for Animator - motion, timing, and interpolation logic.
 Exports public API from capabilities, contracts, and infrastructure.
 """
 
-from .agent_animator_orchestrator import AnimatorAgent, AnimatorAgentFactory
+from .agent_animator_orchestrator import AnimatorAgent
 
 from .capabilities_animation_path_builder import AnimationPathBuilder
 
@@ -29,7 +29,6 @@ from .infrastructure_animator_manifest_writer import AdapterAnimatorManifestWrit
 
 __all__ = [
     "AnimatorAgent",
-    "AnimatorAgentFactory",
     "AdapterAnimatorManifestReader",
     "AdapterAnimatorManifestWriter",
     "AnimationPathBuilder",

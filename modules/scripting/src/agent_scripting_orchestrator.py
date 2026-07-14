@@ -2,8 +2,6 @@
 
 from typing import Callable, List, Optional
 
-import random
-
 from modules.shared.src.scripting.contract_psd_reader_port import PsdInputPort
 from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
@@ -18,36 +16,8 @@ from modules.shared.src.scripting.taxonomy_scripting_shared_vo import Timeline
 from modules.shared.src.common.taxonomy_base_vo import ZLayer
 
 
-from modules.shared.src.scripting.taxonomy_scripting_constant import (
-    AXIS_POOL,
-    OPPOSITE,
-)
-
-
 class ScriptingAgent(ScriptingAggregate):
     """Orchestrator for scripting workflows."""
-
-    @staticmethod
-    def _axis_key(motion: str) -> tuple:
-        """Group key for alternation: diagonals all share one pool."""
-        if motion == "diagonal":
-            return ("diagonal",)
-        return (motion,)
-
-    @staticmethod
-    def _random_source(motion: str) -> str:
-        """Initial (first animated layer) source direction, random per axis."""
-        pool = AXIS_POOL.get(motion, ("top", "bottom"))
-        return random.choice(pool)  # nosec B311
-
-    @staticmethod
-    def _motion_from_source(source: str) -> str:
-        """DRAG travels along the axis of its entry edge."""
-        if source in ("top", "bottom"):
-            return "vertical"
-        if source in ("left", "right"):
-            return "horizontal"
-        return "diagonal"
 
     def __init__(self) -> None:
         self._psd_input_port: Optional[PsdInputPort] = None
@@ -118,30 +88,20 @@ class ScriptingAgent(ScriptingAggregate):
     ) -> List[LayerClassificationVO]:
         """Step 3: Classify layers by geometry.
 
-        Processing order is bottom -> top (canvas stacking order). Background
-        layers (z=BOTTOM) are not animated. Source direction alternates per
-        motion axis: the first animated layer picks a random source; each
-        subsequent layer sharing the same axis takes the opposite source of the
-        previous same-axis layer (horizontal: left<->right, vertical: top<->bottom).
+        Delegates alternation logic to capabilities_layer_pipeline.
         """
+        from modules.shared.src.scripting.taxonomy_scripting_constant import AXIS_POOL
+        from modules.scripting.src.capabilities_layer_pipeline import LayerPipeline
+
         results: List[LayerClassificationVO] = []
-
-        # Bottom -> top: adapter yields topmost-first, but ZLayer.value is
-        # BOTTOM(-1)..TOPMOST(2), so ascending sort = bottom -> top. Background
-        # (z=BOTTOM) is kept in the output (as 'none') but is not animated.
-        ordered = sorted(
-            _layers,
-            key=lambda lyr: lyr.z_layer.value,
-        )
-
-        last_source: dict = {}  # axis key -> previous source
+        ordered = sorted(_layers, key=lambda lyr: lyr.z_layer.value)
+        last_source: dict = {}
 
         for layer in ordered:
             if self._classify_fn is None:
                 break
             classification = self._classify_fn(layer)
             if getattr(layer, "z_layer", None) == ZLayer.BOTTOM:
-                # Static background: present, not animated.
                 results.append(
                     LayerClassificationVO(
                         category=classification.category,
@@ -152,18 +112,12 @@ class ScriptingAgent(ScriptingAggregate):
                     )
                 )
                 continue
-            motion = getattr(classification, "motion", "") or "vertical"
-            axis = ScriptingAgent._axis_key(motion)
-            prev = last_source.get(axis)
-            source = ScriptingAgent._random_source(motion) if prev is None else OPPOSITE[prev]
-            last_source[axis] = source
 
-            # DRAG travels along the axis of its entry edge; BRUSH follows the
-            # object's elongation axis (already on classification.motion).
-            reveal = getattr(classification, "reveal_style", "")
-            reveal_val = getattr(reveal, "value", reveal)
-            if reveal_val == "drag":
-                motion = ScriptingAgent._motion_from_source(source)
+            motion = getattr(classification, "motion", "") or "vertical"
+            motion, source = LayerPipeline.resolve_source_direction(motion, last_source)
+            motion = LayerPipeline.adjust_motion_for_reveal(
+                classification.reveal_style, source, motion
+            )
 
             results.append(
                 LayerClassificationVO(

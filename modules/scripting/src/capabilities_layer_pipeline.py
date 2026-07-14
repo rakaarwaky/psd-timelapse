@@ -17,6 +17,8 @@ from modules.shared.src.scripting.taxonomy_scripting_constant import (
     DIAGONAL_ANGLE_TOLERANCE,
     VIDEO_WIDTH,
     VIDEO_HEIGHT,
+    AXIS_POOL,
+    OPPOSITE,
 )
 from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
     Orientation,
@@ -64,12 +66,59 @@ class LayerPipeline(LayerPipelineProtocol):
         a = angle_deg % 180.0
         return "bottom-left" if abs(a - 45.0) <= abs(a - 135.0) else "bottom-right"
 
+    @staticmethod
+    def axis_key(motion: str) -> tuple:
+        """Group key for alternation: diagonals all share one pool."""
+        if motion == "diagonal":
+            return ("diagonal",)
+        return (motion,)
+
+    @staticmethod
+    def random_source(motion: str) -> str:
+        """Initial (first animated layer) source direction, random per axis."""
+        import random
+        pool = AXIS_POOL.get(motion, ("top", "bottom"))
+        return random.choice(pool)  # nosec B311
+
+    @staticmethod
+    def motion_from_source(source: str) -> str:
+        """DRAG travels along the axis of its entry edge."""
+        if source in ("top", "bottom"):
+            return "vertical"
+        if source in ("left", "right"):
+            return "horizontal"
+        return "diagonal"
+
+    @staticmethod
+    def resolve_source_direction(
+        motion: str,
+        last_source: dict,
+    ) -> tuple[str, str]:
+        """Resolve source direction with alternation logic.
+
+        Returns (motion, source_direction).
+        """
+        axis = LayerPipeline.axis_key(motion)
+        prev = last_source.get(axis)
+        source = LayerPipeline.random_source(motion) if prev is None else OPPOSITE[prev]
+        last_source[axis] = source
+        return motion, source
+
+    @staticmethod
+    def adjust_motion_for_reveal(
+        reveal_style: object,
+        source: str,
+        current_motion: str,
+    ) -> str:
+        """Adjust motion based on reveal style. DRAG follows entry axis."""
+        reveal_val = getattr(reveal_style, "value", reveal_style)
+        if reveal_val == "drag":
+            return LayerPipeline.motion_from_source(source)
+        return current_motion
+
     # --- Public methods (core workflow) ---
 
     # [Public] Classifies a single layer OR batch of layers.
-    # Input: VisualLayer (single) OR list[VisualLayer] (batch)
-    # Output: ClassificationResult (single) OR dict[str, ClassificationResult] (batch)
-    @staticmethod
     def classify_layer(
         layer_or_layers,
         canvas_width: int = 0,
@@ -151,8 +200,6 @@ class LayerPipeline(LayerPipelineProtocol):
             }
 
     # [Public] Analyzes a single layer OR batch of layers.
-    # Input: LayerEntity (single) OR list[LayerEntity] (batch)
-    # Output: LayerAnalysis (single) OR list[LayerAnalysis] (batch)
     @staticmethod
     def analyze_layer(layer_or_layers, canvas_width: int = 0, canvas_height: int = 0):
         # Single layer
@@ -180,8 +227,6 @@ class LayerPipeline(LayerPipelineProtocol):
             ]
 
     # [Public] Analyzes hierarchy structure of layers.
-    # Input: list[dict] (layers with parent_id info)
-    # Output: ResultBox with HierarchyResult
     @staticmethod
     def analyze_layer_hierarchy(layers: list[dict]) -> ResultBox:
         if not layers:
