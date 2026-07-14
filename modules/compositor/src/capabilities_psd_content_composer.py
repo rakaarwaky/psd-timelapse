@@ -21,12 +21,8 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
 )
 from modules.shared.src.common.contract_adapter_port import ImageProcessingPort
 
-from modules.shared.src.compositor.contract_safe_paste_protocol import (
-    SafePasteProtocol,
-)
-from modules.shared.src.compositor.contract_layer_service_protocol import (
-    LayerServiceProtocol,
-)
+from modules.shared.src.compositor.contract_safe_paste import SafePasteWorker
+from modules.shared.src.compositor.contract_layer_service import LayerRetrievalService
 
 
 class PSDContentComposer:

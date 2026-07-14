@@ -15,12 +15,8 @@ from collections.abc import Callable
 from types import SimpleNamespace
 from typing import Any
 
-from modules.shared.src.compositor.contract_composition_functions import (
-    CompositionFunctionsProtocol as _CompositionFunctionsProtocol,
-)
-from modules.shared.src.compositor.contract_layer_service_protocol import (
-    LayerServiceProtocol,
-)
+from modules.shared.src.compositor.contract_composition_functions import compose_from_render_states, compose_psd_content
+from modules.shared.src.compositor.contract_layer_service import LayerRetrievalService
 from modules.shared.src.animator.taxonomy_animator_domain_vo import RenderState, ViewportEntity
 from modules.shared.src.common.contract_adapter_port import ImageProcessingPort
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import LayerEntity
