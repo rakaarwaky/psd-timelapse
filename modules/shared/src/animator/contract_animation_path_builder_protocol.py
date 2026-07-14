@@ -2,7 +2,14 @@
 
 from abc import ABC, abstractmethod
 
-from ..common.taxonomy_common_vo import AnimationPath, Vector2
+from ..common.taxonomy_common_vo import (
+    AnimationPath,
+    CountVO,
+    Duration,
+    ScalarVO,
+    Vector2,
+)
+from ..scripting.taxonomy_scripting_psd_vo import CanvasHeightVO, CanvasWidthVO
 from ..scripting.taxonomy_scripting_narrative_vo import PathDirection
 
 
@@ -12,20 +19,20 @@ class AnimationPathBuilderProtocol(ABC):
     @staticmethod
     @abstractmethod
     def generate_bezier_curve(
-        p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, segments: int = 100
+        p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2,         segments: CountVO
     ) -> list[Vector2]: ...
 
     @staticmethod
     @abstractmethod
-    def interpolate_linear(start: Vector2, end: Vector2, t: float) -> Vector2: ...
+    def interpolate_linear(start: Vector2, end: Vector2, t: ScalarVO) -> Vector2: ...
 
     @staticmethod
     @abstractmethod
-    def ease_in_out(t: float) -> float: ...
+    def ease_in_out(t: ScalarVO) -> float: ...
 
     @staticmethod
     @abstractmethod
-    def interpolate_path(path: AnimationPath, progress: float) -> Vector2: ...
+    def interpolate_path(path: AnimationPath, progress: ScalarVO) -> Vector2: ...
 
     @staticmethod
     @abstractmethod
@@ -37,16 +44,16 @@ class AnimationPathBuilderProtocol(ABC):
         start: Vector2,
         control: Vector2,
         end: Vector2,
-        duration: float,
-        segments: int = 600,
+        duration: Duration,
+        segments: CountVO,
     ) -> AnimationPath: ...
 
     @staticmethod
     @abstractmethod
     def create_animation_path(
         target: Vector2,
-        viewport_width: int,
-        viewport_height: int,
+        viewport_width: CanvasWidthVO,
+        viewport_height: CanvasHeightVO,
         path_type: str = "bezier",
         **kwargs: object,
     ) -> AnimationPath: ...

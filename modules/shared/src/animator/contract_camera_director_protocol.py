@@ -2,14 +2,14 @@
 
 from abc import ABC, abstractmethod
 
-from typing import List
-
 from ..common.taxonomy_base_vo import CameraKeyframe, SemanticZoomIntent
 from ..animator.taxonomy_animator_camera_entity import CameraEntity, CameraSequence
 from ..animator.taxonomy_animator_domain_vo import (
     LayerEntity,
     MotionBlurSystem,
 )
+from ..common.taxonomy_common_vo import Duration, FrameCount, ScalarVO
+from ..scripting.taxonomy_scripting_psd_vo import CanvasHeightVO, CanvasWidthVO
 
 
 class CameraDirectorProtocol(ABC):
@@ -18,26 +18,26 @@ class CameraDirectorProtocol(ABC):
     @staticmethod
     @abstractmethod
     def direct_camera_for_layers(
-        layers: List[LayerEntity],
-        layer_durations: List[int],
-        canvas_width: int,
-        canvas_height: int,
-        transition_frames: int = 12,
+        layers: list[LayerEntity],
+        layer_durations: list[Duration],
+        canvas_width: CanvasWidthVO,
+        canvas_height: CanvasHeightVO,
+        transition_frames: FrameCount,
     ) -> CameraSequence: ...
 
     @staticmethod
     @abstractmethod
     def build_camera_entity(
         kf: CameraKeyframe,
-        canvas_width: int,
-        canvas_height: int,
+        canvas_width: CanvasWidthVO,
+        canvas_height: CanvasHeightVO,
     ) -> CameraEntity: ...
 
     @staticmethod
     @abstractmethod
     def create_motion_blur_config(
-        speed_px_per_frame: float,
-        threshold: float = 5.0,
+        speed_px_per_frame: ScalarVO,
+        threshold: ScalarVO,
     ) -> MotionBlurSystem: ...
 
     @staticmethod

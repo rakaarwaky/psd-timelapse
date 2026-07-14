@@ -3,7 +3,8 @@
 from abc import ABC, abstractmethod
 
 from ..animator.taxonomy_animator_domain_vo import AnchorPoint, Rect
-from ..common.taxonomy_common_vo import Vector2
+from ..animator.taxonomy_animator_vo import BrushSize
+from ..common.taxonomy_common_vo import ScalarVO, Vector2
 
 
 class PositionResolverProtocol(ABC):
@@ -12,7 +13,7 @@ class PositionResolverProtocol(ABC):
     @staticmethod
     @abstractmethod
     def calculate_start_end_positions(
-        layer_bounds: Rect, brush_size: float
+        layer_bounds: Rect,         brush_size: BrushSize
     ) -> tuple[Vector2, Vector2]: ...
 
     @staticmethod
@@ -27,6 +28,6 @@ class PositionResolverProtocol(ABC):
     @abstractmethod
     def resolve_anchor_to_pixels(
         anchor: AnchorPoint,
-        layer_width: float,
-        layer_height: float,
+        layer_width: ScalarVO,
+        layer_height: ScalarVO,
     ) -> tuple[float, float]: ...

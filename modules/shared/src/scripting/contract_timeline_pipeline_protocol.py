@@ -2,30 +2,20 @@
 # Abstracts the timeline planning and sequencing methods.
 
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 
-from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
-from modules.shared.src.common.taxonomy_common_vo import Duration, ScalarVO
-from modules.shared.src.scripting.taxonomy_scripting_analysis_vo import (
-    ClassificationResult,
-    LayerAnalysis,
-)
+from modules.shared.src.common.taxonomy_common_vo import Duration
 from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
     Orientation,
     PathDirection,
-    LayerClassification,
 )
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
     RevealStyleVO,
-    CanvasWidthVO,
-    CanvasHeightVO,
     LayerCountVO,
     SequenceIndexVO,
 )
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
     SequencingStrategy,
-)
-from modules.shared.src.scripting.taxonomy_scripting_validation_vo import (
-    ResultBox,
 )
 from modules.shared.src.scripting.taxonomy_scripting_document_entity import (
     LayerEntity,

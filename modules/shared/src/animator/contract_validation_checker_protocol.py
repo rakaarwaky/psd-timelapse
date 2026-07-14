@@ -7,6 +7,8 @@ from ..animator.taxonomy_animator_domain_vo import (
     Scale2D,
     ToolType,
 )
+from ..animator.taxonomy_animator_vo import BrushSize
+from ..common.taxonomy_common_vo import FrameCount
 
 
 class ValidationCheckerProtocol(ABC):
@@ -20,7 +22,7 @@ class ValidationCheckerProtocol(ABC):
     @abstractmethod
     def validate_animator_outputs(
         frames: list | None,
-        expected_count: int | None = None,
+        expected_count: FrameCount | None = None,
     ) -> bool: ...
 
     @staticmethod
@@ -45,10 +47,10 @@ class ValidationCheckerProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def validate_frame_count(frames: int) -> int: ...
+    def validate_frame_count(frames: FrameCount) -> int: ...
 
     @staticmethod
     @abstractmethod
-    def validate_brush_size(size: int) -> int: ...
+    def validate_brush_size(size: BrushSize) -> int: ...
 
 

@@ -7,7 +7,7 @@ from modules.shared.src.common.taxonomy_common_vo import (
 from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
     PathDirection,
 )
-from modules.shared.src.animator.taxonomy_animator_bezier_math import cubic_bezier_point
+from modules.shared.src.animator.taxonomy_animator_bezier_vo import cubic_bezier_point
 from modules.shared.src.animator.contract_animation_path_builder_protocol import (
     AnimationPathBuilderProtocol,
 )

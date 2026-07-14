@@ -9,8 +9,11 @@ from ..animator.taxonomy_animator_domain_vo import (
     Rect,
 )
 from ..animator.taxonomy_animator_entity import RevealMaskEntity
+from ..animator.taxonomy_animator_vo import BrushSize
 from ..common.taxonomy_common_vo import (
     AnimationPath,
+    AnimationProgress,
+    ScalarVO,
     Vector2,
 )
 
@@ -31,9 +34,9 @@ class BrushGeneratorProtocol(ABC):
     def generate_reveal_mask(
         layer_size: tuple[int, int],
         path: AnimationPath,
-        progress: float,
-        brush_size: float,
-        blur_radius: float = 15.0,
+        progress: AnimationProgress,
+        brush_size: BrushSize,
+        blur_radius: ScalarVO,
         layer_origin: Vector2 | None = None,
         image_processor: object = None,
     ) -> object: ...

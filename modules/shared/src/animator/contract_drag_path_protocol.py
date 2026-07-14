@@ -3,7 +3,8 @@
 from abc import ABC, abstractmethod
 
 from ..common.taxonomy_base_vo import DragState
-from ..common.taxonomy_common_vo import AnimationPath, Vector2
+from ..common.taxonomy_common_vo import AnimationPath, AnimationProgress, Duration, Vector2
+from ..scripting.taxonomy_scripting_psd_vo import CanvasHeightVO, CanvasWidthVO
 from ..animator.taxonomy_animator_domain_vo import LayerAnimState
 
 
@@ -20,10 +21,10 @@ class DragPathGeneratorProtocol(ABC):
     def animate_drag(
         state: LayerAnimState,
         target_pos: Vector2,
-        eased_progress: float,
-        raw_progress: float,
-        viewport_width: int,
-        viewport_height: int,
+        eased_progress: AnimationProgress,
+        raw_progress: AnimationProgress,
+        viewport_width: CanvasWidthVO,
+        viewport_height: CanvasHeightVO,
         direction: str = "auto",
     ) -> None: ...
 
@@ -31,10 +32,10 @@ class DragPathGeneratorProtocol(ABC):
     @abstractmethod
     def generate_drag_path(
         target_position: Vector2,
-        viewport_width: int,
-        viewport_height: int,
+        viewport_width: CanvasWidthVO,
+        viewport_height: CanvasHeightVO,
         direction: str = "auto",
-        duration: float = 0.8,
+        duration: Duration,
         **kwargs: object,
     ) -> AnimationPath: ...
 

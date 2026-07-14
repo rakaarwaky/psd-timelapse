@@ -6,15 +6,14 @@ from ..common.taxonomy_common_vo import (
     Duration,
     Vector2,
 )
-from ..common.taxonomy_base_vo import ToolType as ToolType  # noqa: F401 – re-export
-from .taxonomy_animator_vo import (  # noqa: F401 – re-export
+from .taxonomy_animator_vo import (
     ActionCategory,
     BrushPathType,
     EmotionalState,
     TemporalViolationType,
     VisibilityState,
 )
-from .taxonomy_animator_temporal_vo import (  # noqa: F401 – re-export
+from .taxonomy_animator_temporal_vo import (
     Action,
     TemporalEnforcerState,
     TemporalEvent,

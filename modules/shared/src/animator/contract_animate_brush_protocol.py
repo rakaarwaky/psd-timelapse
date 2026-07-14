@@ -6,20 +6,28 @@ from ..animator.taxonomy_animator_domain_vo import (
     BrushTool,
     LayerAnimState,
 )
-from ..common.taxonomy_common_vo import AnimationPath, EasingCurve, Rect2D
+from ..animator.taxonomy_animator_vo import BrushSize
+from ..common.taxonomy_common_vo import (
+    AnimationPath,
+    AnimationProgress,
+    CountVO,
+    Duration,
+    EasingCurve,
+    Rect2D,
+)
 
 
 class AnimateBrushProtocol(ABC):
     """Outbound port for brush animation execution."""
 
     @abstractmethod
-    def __call__(self, state: LayerAnimState, progress: float) -> None: ...
+    def __call__(self, state: LayerAnimState, progress: AnimationProgress) -> None: ...
 
     @staticmethod
     @abstractmethod
     def animate_brush(
         state: LayerAnimState,
-        progress: float,
+        progress: AnimationProgress,
         brush_tool: BrushTool | None = None,
         easing: EasingCurve | None = None,
     ) -> None: ...
@@ -28,21 +36,21 @@ class AnimateBrushProtocol(ABC):
     @abstractmethod
     def generate_brush_path(
         layer_bounds: Rect2D,
-        complexity: int = 3,
-        duration: float = 1.5,
-        brush_size: float = 0.0,
+        complexity: CountVO,
+        duration: Duration,
+        brush_size: BrushSize,
     ) -> AnimationPath: ...
 
     @staticmethod
     @abstractmethod
-    def calculate_brush_size(layer_bounds: Rect2D, override_size: float = 0.0) -> float: ...
+    def calculate_brush_size(layer_bounds: Rect2D, override_size: BrushSize) -> float: ...
 
     @staticmethod
     @abstractmethod
     def update_brush_action(
         state: LayerAnimState,
         action: object,
-        progress: float,
+        progress: AnimationProgress,
         animate_brush_fn: object,
     ) -> None: ...
 

@@ -6,7 +6,6 @@ from typing import Optional
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import CompositorManifest
 from .taxonomy_animator_domain_vo import AnimatorEntity
-from .taxonomy_animator_manifest_vo import AnimatorManifestVO
 
 
 class AnimatorAggregate(ABC):
