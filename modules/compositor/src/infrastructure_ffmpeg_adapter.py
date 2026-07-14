@@ -2,34 +2,447 @@
 Module: Adapter_FFmpeg.py
 
 Tujuan:
-    Implementasi FrameOutputPort menggunakan FFmpeg untuk output video.
+    Adapter FFmpeg terpadu untuk output video dan encoding.
 
 Masalah:
     Pemisahan antarmuka output frame dengan implementasi teknis FFmpeg agar sistem tetap fleksibel.
 
 Solusi:
-    AdapterFFmpeg yang membungkus logika pemanggilan FFmpeg dan manajemen siklus hidup proses encoding.
+    AdapterFFmpeg untuk pipe-based frame output, dan FFmpegVideoAdapter untuk
+    high-level video recording dengan codec/quality support.
 """
 
 import os
 import subprocess
-from typing import Optional, Tuple
+from dataclasses import dataclass
+from enum import Enum
+from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
-from typing import Any
+
+# ── Quality Presets & Codec Enums ────────────────────────────────────
+
+class QualityPreset(str, Enum):
+    """Video encoding quality presets."""
+
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    ULTRA = "ultra"
 
 
-class AdapterFFmpeg(FrameOutputPort, AdapterMixin):
+class VideoCodec(str, Enum):
+    """Supported video codecs."""
+
+    H264 = "mpeg4"
+    H264_OPEN = "mpeg4"
+    H265 = "libx265"
+    VP9 = "libvpx-vp9"
+    RAW = "rawvideo"
+
+
+@dataclass
+class EncodingConfig:
+    """Configuration for video encoding."""
+
+    codec: str = "mpeg4"
+    quality: QualityPreset = QualityPreset.MEDIUM
+    crf: int = 23
+    preset: str = "medium"
+    pixel_format: str = "yuv420p"
+
+    @classmethod
+    def from_quality(
+        cls, quality: QualityPreset, codec: str = "mpeg4"
+    ) -> "EncodingConfig":
+        """Create config from quality preset."""
+        presets = {
+            QualityPreset.LOW: ("ultrafast", 28),
+            QualityPreset.MEDIUM: ("medium", 23),
+            QualityPreset.HIGH: ("slow", 20),
+            QualityPreset.ULTRA: ("veryslow", 18),
+        }
+        preset, crf = presets[quality]
+        return cls(codec=codec, quality=quality, crf=crf, preset=preset)
+
+
+# ── FFmpegVideoAdapter (high-level recording API) ────────────────────
+
+class FFmpegVideoAdapter:
     """
-    Adapter that pipes frames to an FFmpeg subprocess.
+    Adapter implementing VideoPort via FFmpeg subprocess.
+
+    Pipes raw RGBA frames to FFmpeg stdin for encoding.
+    Supports H.264 (mpeg4), H.265/HEVC (libx265), and other codecs.
+
+    Usage:
+        adapter = FFmpegVideoAdapter()
+        adapter.start_recording("output.mp4", (1920, 1080), fps=30)
+        for frame in frames:
+            adapter.add_frame(frame)
+        path = adapter.save()
     """
 
     def __init__(self, ffmpeg_path: str = "ffmpeg"):
-        """
-        Initialize adapter.
+        self._ffmpeg_path = ffmpeg_path
+        self._process: Optional[subprocess.Popen] = None
+        self._output_path: str = ""
+        self._size: Tuple[int, int] = (0, 0)
+        self._fps: int = 30
+        self._codec: str = "mpeg4"
+        self._frame_count: int = 0
+        self._encoding_config: Optional[EncodingConfig] = None
+        self._progress_callback: Optional[Callable[[Dict], None]] = None
+        self._target_frame_count: Optional[int] = None
+        self._aspect_ratio: Optional[str] = None
 
-        Args:
-            ffmpeg_path: Path to ffmpeg executable
-        """
+    def start_recording(
+        self,
+        output_path: str,
+        size: Union[Tuple[int, int], Any],
+        fps: int = 30,
+        codec: str = "mpeg4",
+        quality: Union[QualityPreset, str] = QualityPreset.MEDIUM,
+        crf: Optional[int] = None,
+        progress_callback: Optional[Callable[[Dict], None]] = None,
+        target_frames: Optional[int] = None,
+        aspect_ratio: Optional[str] = None,
+    ) -> None:
+        """Initialize video recording session."""
+        if self._process is not None:
+            raise RuntimeError("Recording already in progress")
+
+        if isinstance(quality, str):
+            quality = QualityPreset(quality.lower())
+
+        self._encoding_config = EncodingConfig.from_quality(quality, codec)
+        if crf is not None:
+            self._encoding_config.crf = max(0, min(51, crf))
+
+        normalized_size = self._normalize_size(size)
+
+        self._output_path = output_path
+        self._size = normalized_size
+        self._fps = fps
+        self._codec = codec
+        self._frame_count = 0
+        self._progress_callback = progress_callback
+        self._target_frame_count = target_frames
+        self._aspect_ratio = aspect_ratio
+
+        output_dir = os.path.dirname(os.path.abspath(output_path))
+        if output_dir:
+            os.makedirs(output_dir, exist_ok=True)
+
+        cmd = self._build_ffmpeg_command(normalized_size, fps)
+
+        try:
+            self._process = subprocess.Popen(
+                cmd,
+                stdin=subprocess.PIPE,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+            )
+            self._notify_progress("started")
+        except FileNotFoundError:
+            raise RuntimeError(
+                f"FFmpeg not found at '{self._ffmpeg_path}'. "
+                "Install FFmpeg or provide the correct path."
+            )
+
+    def _normalize_size(self, size: Union[Tuple[int, int], Any]) -> Tuple[int, int]:
+        """Normalize size input to (width, height) tuple."""
+        if isinstance(size, tuple) and len(size) == 2:
+            return int(size[0]), int(size[1])
+
+        width = getattr(size, "width", None)
+        height = getattr(size, "height", None)
+        if width is not None and height is not None:
+            return int(width), int(height)
+
+        dimensions = getattr(size, "dimensions", None)
+        if dimensions is not None:
+            d_width = getattr(dimensions, "width", None)
+            d_height = getattr(dimensions, "height", None)
+            if d_width is not None and d_height is not None:
+                return int(d_width), int(d_height)
+
+        raise TypeError(f"Unsupported size type for video recording: {type(size)!r}")
+
+    def _build_ffmpeg_command(self, size: Tuple[int, int], fps: int) -> List[str]:
+        """Build the FFmpeg command based on encoding config."""
+        width, height = size
+        config = self._encoding_config
+
+        cmd = [
+            self._ffmpeg_path,
+            "-y",
+            "-loglevel",
+            "error",
+            "-f",
+            "rawvideo",
+            "-vcodec",
+            "rawvideo",
+            "-s",
+            f"{width}x{height}",
+            "-pix_fmt",
+            "rgba",
+            "-r",
+            str(fps),
+            "-i",
+            "-",
+        ]
+
+        if self._codec in ("libx265", "mpeg4"):
+            cmd.extend([
+                "-c:v",
+                self._codec,
+                "-preset",
+                config.preset,
+                "-crf",
+                str(config.crf),
+                "-pix_fmt",
+                config.pixel_format,
+            ])
+            if self._codec == "libx265":
+                cmd.extend(["-tag:v", "hvc1"])
+
+        elif self._codec == "libvpx-vp9":
+            cmd.extend([
+                "-c:v",
+                "libvpx-vp9",
+                "-crf",
+                str(config.crf),
+                "-b:v",
+                "0",
+                "-pix_fmt",
+                "yuv420p",
+            ])
+        else:
+            cmd.extend([
+                "-c:v",
+                self._codec,
+                "-pix_fmt",
+                config.pixel_format,
+            ])
+
+        if self._codec in ("mpeg4", "libx265", "mpeg4"):
+            cmd.extend(["-movflags", "+faststart"])
+
+        if self._aspect_ratio:
+            cmd.extend(["-aspect", self._aspect_ratio])
+
+        cmd.append(self._output_path)
+        return cmd
+
+    def add_frame(self, image: object) -> None:
+        """Add a single frame to the video stream."""
+        if self._process is None or self._process.stdin is None:
+            raise RuntimeError("Recording not started. Call start_recording() first.")
+
+        raw_bytes = self._image_to_bytes(image)
+
+        try:
+            self._process.stdin.write(raw_bytes)
+            self._frame_count += 1
+            if self._frame_count % 10 == 0:
+                self._notify_progress("encoding")
+        except BrokenPipeError:
+            _, stderr = self._process.communicate()
+            raise RuntimeError(
+                f"FFmpeg pipe broken: {stderr.decode('utf-8', errors='replace')}"
+            )
+
+    def add_frames(self, images: List[object]) -> None:
+        """Add multiple frames at once."""
+        for image in images:
+            self.add_frame(image)
+
+    def save(self) -> str:
+        """Finalize and save the video file."""
+        if self._process is None:
+            raise RuntimeError("No recording in progress.")
+
+        try:
+            self._notify_progress("finalizing")
+
+            proc = self._process
+            if proc.stdin:
+                try:
+                    proc.stdin.close()
+                except Exception:
+                    pass
+                proc.stdin = None
+
+            stderr = b""
+            try:
+                _, stderr = proc.communicate(timeout=300)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                _, stderr = proc.communicate(timeout=10)
+                raise RuntimeError("FFmpeg encoding timed out after 300 seconds.")
+
+            if proc.returncode != 0:
+                error_msg = stderr.decode("utf-8", errors="replace")
+                raise RuntimeError(f"FFmpeg encoding failed: {error_msg}")
+
+            self._notify_progress("completed")
+            return self._output_path
+        finally:
+            self._process = None
+
+    def cancel(self) -> None:
+        """Cancel recording and clean up resources."""
+        if self._process is not None:
+            try:
+                self._process.kill()
+                self._process.communicate(timeout=5)
+            except Exception:
+                pass
+            finally:
+                self._process = None
+
+        if self._output_path and os.path.exists(self._output_path):
+            try:
+                os.remove(self._output_path)
+            except OSError:
+                pass
+
+        self._frame_count = 0
+        self._notify_progress("cancelled")
+
+    def generate_black_video(
+        self, path: str, width: int, height: int, duration: int = 1
+    ) -> bool:
+        """Generate a black video placeholder using FFmpeg."""
+        cmd = [
+            self._ffmpeg_path,
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            f"color=c=black:s={width}x{height}:d={duration}",
+            "-vcodec",
+            "mpeg4",
+            "-pix_fmt",
+            "yuv420p",
+            "-b:v",
+            "2M",
+            "-t",
+            str(duration),
+            path,
+        ]
+        try:
+            subprocess.run(
+                cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+            )
+            return True
+        except (subprocess.CalledProcessError, FileNotFoundError):
+            return False
+
+    @property
+    def frame_count(self) -> int:
+        """Get current number of frames recorded."""
+        return self._frame_count
+
+    @property
+    def duration_seconds(self) -> float:
+        """Get current video duration in seconds."""
+        if self._fps <= 0:
+            return 0.0
+        return self._frame_count / self._fps
+
+    def get_progress(self) -> Dict[str, object]:
+        """Get recording progress info."""
+        progress = {
+            "frame_count": self._frame_count,
+            "duration": self.duration_seconds,
+            "fps": self._fps,
+            "size": self._size,
+            "codec": self._codec,
+            "output_path": self._output_path,
+            "is_recording": self._process is not None,
+        }
+        if self._target_frame_count and self._target_frame_count > 0:
+            progress["target_frames"] = self._target_frame_count
+            progress["progress_percent"] = min(
+                100.0, (self._frame_count / self._target_frame_count) * 100
+            )
+        return progress
+
+    def _notify_progress(self, status: str) -> None:
+        """Notify progress callback if set."""
+        if self._progress_callback:
+            try:
+                progress_info = self.get_progress()
+                progress_info["status"] = status
+                self._progress_callback(progress_info)
+            except Exception:
+                pass
+
+    def _image_to_bytes(self, image: object) -> bytes:
+        """Convert a PIL Image or numpy array to raw RGBA bytes."""
+        if hasattr(image, "mode") and hasattr(image, "tobytes"):
+            pil_image = image
+            if pil_image.mode != "RGBA":
+                pil_image = pil_image.convert("RGBA")
+            if pil_image.size != self._size:
+                raise ValueError(
+                    f"Frame size mismatch: expected {self._size[0]}x{self._size[1]}, "
+                    f"got {pil_image.size[0]}x{pil_image.size[1]}"
+                )
+            return pil_image.tobytes()
+
+        if hasattr(image, "tobytes") and hasattr(image, "shape"):
+            arr = image
+            if len(arr.shape) == 3:
+                h, w = arr.shape[0], arr.shape[1]
+            else:
+                raise ValueError(f"Expected 3D array (H, W, C), got shape {arr.shape}")
+            if (w, h) != self._size:
+                raise ValueError(
+                    f"Frame size mismatch: expected {self._size[0]}x{self._size[1]}, "
+                    f"got {w}x{h}"
+                )
+            return arr.tobytes()
+
+        raise TypeError(
+            f"Unsupported image type: {type(image).__name__}. "
+            "Expected PIL Image or numpy array."
+        )
+
+    # ── Factory Methods ───────────────────────────────────────────
+
+    @classmethod
+    def with_h264(cls, ffmpeg_path: str = "ffmpeg") -> "FFmpegVideoAdapter":
+        """Create adapter configured for H.264 encoding."""
+        adapter = cls(ffmpeg_path)
+        adapter._codec = "mpeg4"
+        return adapter
+
+    @classmethod
+    def with_h264_open(cls, ffmpeg_path: str = "ffmpeg") -> "FFmpegVideoAdapter":
+        """Create adapter configured for H.264 via OpenH264."""
+        adapter = cls(ffmpeg_path)
+        adapter._codec = "mpeg4"
+        return adapter
+
+    @classmethod
+    def with_h265(cls, ffmpeg_path: str = "ffmpeg") -> "FFmpegVideoAdapter":
+        """Create adapter configured for H.265/HEVC encoding."""
+        adapter = cls(ffmpeg_path)
+        adapter._codec = "libx265"
+        return adapter
+
+
+# ── AdapterFFmpeg (legacy pipe-based output) ─────────────────────────
+
+class AdapterFFmpeg:
+    """
+    Legacy adapter that pipes frames to an FFmpeg subprocess.
+    Kept for backward compatibility with archive/test code.
+    """
+
+    def __init__(self, ffmpeg_path: str = "ffmpeg"):
         self.ffmpeg_path = ffmpeg_path
         self.process: Optional[subprocess.Popen] = None
         self.width = 0
@@ -38,23 +451,18 @@ class AdapterFFmpeg(FrameOutputPort, AdapterMixin):
         self.frames_written = 0
 
     def initialize(
-        self, output_path: str, size: Tuple[int, int], fps: int, format: OutputFormat
+        self, output_path: str, size: Tuple[int, int], fps: int, format: str = "mpeg4"
     ) -> None:
-        """
-        Start the FFmpeg process.
-        """
+        """Start the FFmpeg process."""
         self.width = size[0]
         self.height = size[1]
         self.output_path = output_path
 
-        # Ensure output directory exists
         os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
 
-        # Build command: rawvideo (rgba) -> ffmpeg -> output
-        # Assuming input is RGBA for now, or match FrameData pixel format
         cmd = [
             self.ffmpeg_path,
-            "-y",  # Overwrite
+            "-y",
             "-f",
             "rawvideo",
             "-vcodec",
@@ -62,15 +470,15 @@ class AdapterFFmpeg(FrameOutputPort, AdapterMixin):
             "-s",
             f"{self.width}x{self.height}",
             "-pix_fmt",
-            "rgba",  # Assuming we send RGBA bytes
+            "rgba",
             "-r",
             str(fps),
             "-i",
-            "-",  # Input from pipe
+            "-",
             "-c:v",
-            "mpeg4",  # Default to H.264
+            "mpeg4",
             "-pix_fmt",
-            "yuv420p",  # For compatibility
+            "yuv420p",
             "-preset",
             "medium",
             "-crf",
@@ -79,7 +487,6 @@ class AdapterFFmpeg(FrameOutputPort, AdapterMixin):
         ]
 
         try:
-            # Open subprocess with stdin pipe
             self.process = subprocess.Popen(
                 cmd,
                 stdin=subprocess.PIPE,
@@ -91,53 +498,35 @@ class AdapterFFmpeg(FrameOutputPort, AdapterMixin):
         except Exception as e:
             raise RuntimeError(f"Failed to start FFmpeg: {e}")
 
-    def write_frame(self, frame: FrameData) -> None:
-        """
-        Write frame bytes to FFmpeg stdin.
-        """
+    def write_frame(self, frame: Any) -> None:
+        """Write frame bytes to FFmpeg stdin."""
         if not self.process:
             raise RuntimeError("FFmpeg process not initialized")
 
-        # Ensure frame size matches initialization
-        if frame.size[0] != self.width or frame.size[1] != self.height:
-            raise ValueError(
-                f"Frame size mismatch: expected {self.width}x{self.height}, got {frame.size[0]}x{frame.size[1]}"
-            )
-
-        try:
-            self.process.stdin.write(frame.data)
-            self.frames_written += 1
-        except BrokenPipeError:
-            # Capture inputs to debug why pipe broke
-            _, stderr = self.process.communicate()
-            raise RuntimeError(f"FFmpeg pipe broken: {stderr.decode('utf-8')}")
+        if hasattr(frame, "size") and hasattr(frame, "data"):
+            if frame.size[0] != self.width or frame.size[1] != self.height:
+                raise ValueError(
+                    f"Frame size mismatch: expected {self.width}x{self.height}, "
+                    f"got {frame.size[0]}x{frame.size[1]}"
+                )
+            try:
+                self.process.stdin.write(frame.data)
+                self.frames_written += 1
+            except BrokenPipeError:
+                _, stderr = self.process.communicate()
+                raise RuntimeError(f"FFmpeg pipe broken: {stderr.decode('utf-8')}")
 
     def finalize(self) -> str:
-        """
-        Close stdin and wait for FFmpeg to finish.
-        """
+        """Close stdin and wait for FFmpeg to finish."""
         if self.process:
             self.process.stdin.close()
             stdout, stderr = self.process.communicate()
-
             if self.process.returncode != 0:
                 raise RuntimeError(
                     f"FFmpeg failed with error: {stderr.decode('utf-8')}"
                 )
-
             self.process = None
-
         return self.output_path
-
-    def get_adapter_info(self) -> AdapterInfo:
-        """Return metadata about this adapter."""
-        return AdapterInfo(
-            name="FFmpeg Render Adapter",
-            version="1.0.0",
-            library_name="ffmpeg",
-            library_version="N/A",
-            capabilities=("video_encoding", "rawvideo_pipe"),
-        )
 
     def health_check(self) -> bool:
         """Check if ffmpeg is available in PATH."""
@@ -153,9 +542,5 @@ class AdapterFFmpeg(FrameOutputPort, AdapterMixin):
             return False
 
     def get_progress(self) -> float:
-        """
-        Get progress (simplified).
-        Real implementation would parse stderr for 'frame=...' lines.
-        """
-        # Placeholder
+        """Get progress (simplified)."""
         return 0.0

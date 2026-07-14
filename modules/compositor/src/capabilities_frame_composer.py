@@ -13,6 +13,7 @@ Solusi:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any, Dict, List, Optional
 
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
@@ -24,11 +25,107 @@ from modules.shared.src.compositor.taxonomy_compositor_visual_vo import FrameBuf
 from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import CompositorManifest, LayerManifest
 from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import TimelineAction
 
+try:
+    from ..contract_rendering_protocol import (
+        AnimatorProtocol as AnimationController,
+        RenderFrame,
+    )
+except ImportError:
+    AnimationController = Any
+    RenderFrame = Any
+
 
 class FrameComposer:
     """Per-frame layer composition: z-sort, blend, opacity, manifest building."""
 
-    # [Public] Core entry — called by capability layer to compose a single frame
+    # ── Frame Processing (merged from capabilities_frame_processor) ──
+
+    @staticmethod
+    def process_frame_action(
+        service: AnimationController, time: float, action: Any
+    ) -> None:
+        """Update service state based on action progress."""
+        if not action:
+            return
+
+        if time >= action.start_time and time <= (action.start_time + action.duration):
+            p = (time - action.start_time) / action.duration
+            service.update(action, p)
+        elif time > (action.start_time + action.duration):
+            service.update(action, 1.0)
+
+    @staticmethod
+    def render_frame(
+        f: int,
+        layer: LayerEntity,
+        get_layer_image: Callable[[LayerEntity], Any],
+        service: Any = None,
+    ) -> RenderFrame:
+        """Generate the RenderFrame object for a given frame index."""
+        base_image = get_layer_image(layer)
+        state = None
+        config = getattr(service, "config", None) if service else None
+
+        if service and hasattr(service, "get_layer_state"):
+            state = service.get_layer_state(str(layer.id))
+
+        if state and config:
+            from PIL import Image
+
+            if isinstance(base_image, Image.Image):
+                canvas = Image.new(
+                    "RGBA",
+                    (int(config.canvas_width), int(config.canvas_height)),
+                    (0, 0, 0, 0),
+                )
+
+                visible = state.get("visible", True)
+                if not visible:
+                    return RenderFrame(f, layer.id, canvas, "active")
+
+                opacity = state.get("opacity", 1.0)
+
+                layer_pos = layer.position
+                layer_x = getattr(
+                    layer_pos,
+                    "x",
+                    layer_pos[0]
+                    if isinstance(layer_pos, tuple)
+                    else config.canvas_width / 2,
+                )
+                layer_y = getattr(
+                    layer_pos,
+                    "y",
+                    layer_pos[1]
+                    if isinstance(layer_pos, tuple)
+                    else config.canvas_height / 2,
+                )
+
+                pos = state.get("position", (layer_x, layer_y))
+
+                layer_img = base_image.copy()
+                if layer_img.mode != "RGBA":
+                    layer_img = layer_img.convert("RGBA")
+
+                if opacity < 1.0:
+                    r, g, b, a = layer_img.split()
+                    a = a.point(lambda x: int(x * opacity))
+                    layer_img = Image.merge("RGBA", (r, g, b, a))
+
+                center_x = pos[0] if isinstance(pos, tuple) else getattr(pos, "x", layer_x)
+                center_y = pos[1] if isinstance(pos, tuple) else getattr(pos, "y", layer_y)
+
+                paste_x = int(center_x - layer_img.width / 2)
+                paste_y = int(center_y - layer_img.height / 2)
+
+                canvas.paste(layer_img, (paste_x, paste_y), layer_img)
+
+                return RenderFrame(f, layer.id, canvas, "active")
+
+        return RenderFrame(f, layer.id, base_image, "active")
+
+    # ── Compositing ─────────────────────────────────────────────────
+
     @staticmethod
     def compose_frame(
         layers: List[LayerEntity],
@@ -61,7 +158,6 @@ class FrameComposer:
             layer_count=len(visible),
         )
 
-    # [Helper] Build compositing manifest describing all layers
     @staticmethod
     def build_compositing_manifest(
         layers: List[LayerEntity],
@@ -92,7 +188,8 @@ class FrameComposer:
             duration_seconds=total_frames / max(fps, 1), layers=layer_manifests,
         )
 
-    # [Helper] Sort layers by z-order for compositing
+    # ── Helpers ─────────────────────────────────────────────────────
+
     @staticmethod
     def _sort_layers_by_z(layers: List[LayerEntity]) -> List[LayerEntity]:
         sortable = []
@@ -105,7 +202,6 @@ class FrameComposer:
         sortable.sort(key=lambda x: x[0])
         return [layer for _, layer in sortable]
 
-    # [Helper] Extract blend mode from layer entity
     @staticmethod
     def _get_layer_blend(layer: LayerEntity) -> BlendMode:
         blend = getattr(layer, "blend_mode", None)
@@ -118,7 +214,6 @@ class FrameComposer:
                 pass
         return BlendMode.NORMAL
 
-    # [Helper] Compute layer opacity with timeline action interpolation
     @staticmethod
     def _get_layer_opacity(layer: LayerEntity, action: Optional[TimelineAction], frame_index: int) -> float:
         base_opacity = 1.0
@@ -135,7 +230,6 @@ class FrameComposer:
         progress = min(max(frame_index / 24.0 - start_time, 0.0) / duration, 1.0)
         return base_opacity + (target_opacity - base_opacity) * progress
 
-    # [Helper] Classify layer for compositing needs
     @staticmethod
     def _classify_for_compositing(layer: LayerEntity) -> Dict[str, Any]:
         result = {"needs_mask": False, "animation_type": "drag"}
@@ -148,7 +242,6 @@ class FrameComposer:
             result["animation_type"] = "brush"
         return result
 
-    # [Utility] Stateless blend-mode classification (no state, domain-agnostic)
     @staticmethod
     def get_blend_category(mode: BlendMode) -> str:
         """Group blend modes by their primary visual effect."""

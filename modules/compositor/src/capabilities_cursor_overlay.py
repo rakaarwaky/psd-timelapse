@@ -2,20 +2,30 @@
 Module: capabilities_cursor_overlay.py
 
 Tujuan:
-    Cursor overlay creation and mapping for frame composition
+    Cursor overlay creation, mapping, and rendering for frame composition
 
 Masalah:
-    Cursor overlay needs factory (CursorOverlay VO) and mapper (BrushCursorData → dict)
+    Cursor overlay needs factory (CursorOverlay VO), mapper (BrushCursorData → dict),
+    and rendering (brush, drag, data-driven)
 
 Solusi:
-    Single module with both CursorOverlay factory and BrushCursorData mapper
+    Single module with CursorOverlay factory, BrushCursorData mapper, and CursorRenderer
 """
 
 from __future__ import annotations
 
-from typing import Tuple
+from typing import TYPE_CHECKING, Any, Tuple
 
 from ..contract_rendering_protocol import BrushCursorData, CursorOverlay, CursorType
+
+from modules.shared.src.animator.taxonomy_animator_domain_vo import (
+    BrushCursorEntity,
+    DragCursorEntity,
+)
+from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D as Vector2
+
+if TYPE_CHECKING:
+    from modules.shared.src.common.contract_adapter_port import ImageProcessingPort
 
 
 class CursorOverlayFactory:
@@ -52,3 +62,48 @@ class CursorOverlayFactory:
     def is_visible(cursor: BrushCursorData) -> bool:
         """Check if cursor is within valid canvas area."""
         return cursor.x >= 0 and cursor.y >= 0
+
+
+class CursorRenderer:
+    """Cursor rendering: brush, drag, and data-driven dispatch."""
+
+    @staticmethod
+    def draw_brush_cursor(
+        canvas: Any, x: float, y: float, radius: float, image_processor: ImageProcessingPort,
+    ) -> Any:
+        """Draw brush cursor outline at position."""
+        top_left = (int(x - radius), int(y - radius))
+        bottom_right = (int(x + radius), int(y + radius))
+        return image_processor.draw_rectangle(
+            canvas, top_left, bottom_right,
+            color=(0, 0, 0, 0), outline=(200, 200, 200, 255), width=2,
+        )
+
+    @staticmethod
+    def draw_drag_cursor(
+        canvas: Any, x: float, y: float, image_processor: ImageProcessingPort,
+        cursor_image: Any = None,
+    ) -> Any:
+        """Draw drag/move cursor at position."""
+        cursor = DragCursorEntity(position=Vector2(x, y), visible=True, cursor_image=cursor_image)
+        return cursor.render(canvas, image_processor)
+
+    @staticmethod
+    def render_cursor_data(
+        image: Any, cursor_data: BrushCursorData, image_processor: ImageProcessingPort,
+        brush_cursor: BrushCursorEntity | None = None,
+        drag_cursor: DragCursorEntity | None = None,
+    ) -> Any:
+        """Render cursor UI based on the unified BrushCursorData."""
+        if not cursor_data.visible:
+            return image
+        action_type = str(cursor_data.action_type) if cursor_data.action_type else ""
+        if "DRAG" in action_type:
+            if drag_cursor:
+                drag_cursor.position = cursor_data.position
+                return drag_cursor.render(image, image_processor)
+        elif brush_cursor:
+            brush_cursor.position = cursor_data.position
+            brush_cursor.radius = cursor_data.size / 2
+            return brush_cursor.render(image, image_processor)
+        return image
