@@ -307,6 +307,23 @@ class DocumentConfig:
     default_is_parsed: bool = False
 
 
+# ── Generic wrapper VOs (AES402 compliance) ──
+
+
+@dataclass(frozen=True)
+class ScriptContentVO:
+    """Generated script content string."""
+
+    value: str = ""
+
+
+@dataclass(frozen=True)
+class LayerNameMapVO:
+    """Mapping of layer IDs to layer names."""
+
+    data: dict = field(default_factory=dict)
+
+
 __all__ = [
     # Identifiers
     "Uuid",
@@ -333,4 +350,7 @@ __all__ = [
     "DocumentConfig",
     # Cross-domain
     "LayerCount",
+    # Generic wrappers
+    "ScriptContentVO",
+    "LayerNameMapVO",
 ]

@@ -3,7 +3,7 @@
 from abc import ABC, abstractmethod
 
 from modules.shared.src.common.taxonomy_common_vo import FrameRate
-from modules.shared.src.scripting.taxonomy_scripting_document_vo import FilePath
+from modules.shared.src.scripting.taxonomy_scripting_document_vo import FilePath, LayerNameMapVO, ScriptContentVO
 from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import CompositorManifest, ProjectManifest
 from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import TimelineEntity
 from modules.shared.src.scripting.taxonomy_scripting_vo import DesignNarrative, SequencePlan
@@ -15,7 +15,7 @@ class ManifestWriterPort(ABC):
 
     @abstractmethod
     def generate_manifest(
-        self, timeline: TimelineEntity, fps: FrameRate, layer_names: dict[str, str] | None = None
+        self, timeline: TimelineEntity, fps: FrameRate, layer_names: LayerNameMapVO | None = None
     ) -> CompositorManifest:
         """Generate a compositor manifest from a timeline."""
         ...
@@ -26,12 +26,12 @@ class ManifestWriterPort(ABC):
         ...
 
     @abstractmethod
-    def generate_python_script(self, timeline: TimelineEntity) -> str:
+    def generate_python_script(self, timeline: TimelineEntity) -> ScriptContentVO:
         """Generate Python script representing the timeline."""
         ...
 
     @abstractmethod
-    def save_script(self, script_content: str, output_path: FilePath) -> FilePath:
+    def save_script(self, script_content: ScriptContentVO, output_path: FilePath) -> FilePath:
         """Persist generated script content to disk and return the written path."""
         ...
 
