@@ -11,6 +11,12 @@ related:
   - fix-agent-di
 ---
 
+## ⛔ ENFORCEMENT
+
+- You MUST read code manually FIRST
+- You MUST show analysis output BEFORE any script
+- If you run script before manual check → TASK FAILED
+
 # fix-magic-constant
 
 ## Rules
@@ -18,7 +24,6 @@ related:
 - NO hardcoded literals in ANY layer
 - All domain values MUST be named constants
 - Constants MUST live in taxonomy_*_constant.py
-- DO NOT run validator FIRST!
 
 ## Purpose
 
@@ -38,10 +43,6 @@ Remove hardcoded literals from ALL layers (agent, capabilities, infrastructure) 
 If yes -> **Replace with named constant**
 
 ## Workflow
-
-```
-MANUAL CHECK -> FIX -> VALIDATOR (only at the end)
-```
 
 ### Step 1: Find Magic Constants (MANUAL)
 

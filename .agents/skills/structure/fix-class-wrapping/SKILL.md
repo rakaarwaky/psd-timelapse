@@ -1,15 +1,3 @@
----
-name: fix-class-wrapping
-version: 1.0.0
-category: refactoring
-tags: [aes, class, wrapping, aes303]
-triggers:
-  - "fix class wrapping"
-  - "wrap functions in class"
-dependencies: []
-related:
-  - module_logic_validator
----
 
 # fix-class-wrapping
 
@@ -17,7 +5,6 @@ related:
 
 - ALL functions must be inside a class
 - No module-level `def` statements
-- DO NOT run validator FIRST!
 
 ## Purpose
 
@@ -35,19 +22,13 @@ If yes -> **Wrap into class**
 
 ## Workflow
 
-```
-MANUAL CHECK -> FIX -> VALIDATOR (only at the end)
-```
-
-### Step 1: Find Module-Level Functions (MANUAL)
+### Step 1: Find Module-Level Functions 
 
 Read code and find standalone functions.
 
-### Step 2: Wrap into Class (MANUAL - edit code)
+### Step 2: Wrap into Class
 
 Wrap into class (static methods if needed).
-
-### Step 3: Verify (ONLY THEN run validator)
 
 ```bash
 python .agents/skills/structure/fix-class-wrapping/fix_class_wrapping.py modules/animator

@@ -17,6 +17,12 @@ related:
   - check-module-logic
 ---
 
+## ⛔ ENFORCEMENT
+
+- You MUST read code manually FIRST
+- You MUST show analysis output BEFORE any script
+- If you run script before manual check → TASK FAILED
+
 # clean-bloat
 
 ## Rules
@@ -25,7 +31,6 @@ related:
 - Always update protocol (remove abstract methods)
 - Always update __init__ (remove exports)
 - Always run lint after changes
-- DO NOT run validator FIRST!
 
 ## Purpose
 
@@ -114,10 +119,6 @@ method_name = ClassName.method_name  # REMOVE
 ```
 
 ## Workflow
-
-```
-MANUAL CHECK -> FIX -> VALIDATOR (only at the end)
-```
 
 ### Step 1: Read FRD (MANUAL)
 

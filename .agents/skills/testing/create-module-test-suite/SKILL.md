@@ -13,8 +13,6 @@ related:
   - module_logic_validator
 ---
 
-# create-module-test-suite
-
 ## Rules
 
 - Contract tests MUST verify protocol inheritance
@@ -24,11 +22,12 @@ related:
 
 ## Coverage Targets
 
-| Layer | Minimum |
-|-------|---------|
-| Capabilities | 90% |
-| Infrastructure | 70% |
-| Agent | 80% |
+
+| Layer          | Minimum |
+| ---------------- | --------- |
+| Capabilities   | 90%     |
+| Infrastructure | 70%     |
+| Agent          | 80%     |
 
 ## Purpose
 
@@ -45,12 +44,6 @@ Generate contract tests, unit tests, and integration tests for module capabiliti
 > **"Does this capability have tests?"**
 
 If no -> **Create test suite**
-
-## Workflow
-
-```
-MANUAL CHECK -> FIX -> VALIDATOR (only at the end)
-```
 
 ### Step 1: Analyze Module (MANUAL)
 
@@ -80,15 +73,6 @@ MANUAL CHECK -> FIX -> VALIDATOR (only at the end)
 - Create `tests/integration/test_integration_<name>.py`
 - Test cross-capability interaction
 - Test DI container wiring
-
-### Step 6: Verify (ONLY THEN run tests)
-
-```bash
-pytest modules/<name>/tests/ -v
-pytest modules/<name>/tests/ --cov=modules.<name>.src
-```
-
-## Directory Structure
 
 ```
 modules/<name>/tests/

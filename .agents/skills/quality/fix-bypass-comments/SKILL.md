@@ -12,6 +12,12 @@ related:
   - module_logic_validator
 ---
 
+## ⛔ ENFORCEMENT
+
+- You MUST read code manually FIRST
+- You MUST show analysis output BEFORE any script
+- If you run script before manual check → TASK FAILED
+
 # fix-bypass-comments
 
 ## Rules
@@ -20,7 +26,6 @@ related:
 - NO `# noqa` allowed
 - NO `unwrap()` allowed
 - Fix the root cause instead
-- DO NOT run validator FIRST!
 
 ## Purpose
 
@@ -37,10 +42,6 @@ Remove `type: ignore`, `noqa`, `unwrap()` and fix the underlying issue.
 If yes -> **Fix root cause and remove comment**
 
 ## Workflow
-
-```
-MANUAL CHECK -> FIX -> VALIDATOR (only at the end)
-```
 
 ### Step 1: Find Bypass Comments (MANUAL)
 

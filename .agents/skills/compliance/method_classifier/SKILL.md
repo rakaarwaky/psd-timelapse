@@ -14,13 +14,18 @@ related:
   - module_logic_validator
 ---
 
+## ⛔ ENFORCEMENT
+
+- You MUST read code manually FIRST
+- You MUST show analysis output BEFORE any script
+- If you run script before manual check → TASK FAILED
+
 # method_classifier
 
 ## Rules
 
 - Public methods MUST be above Helper methods
 - Helper methods MUST be above Utility methods
-- DO NOT run validator FIRST!
 
 ## Purpose
 
@@ -52,10 +57,6 @@ If the answer is:
 
 ## Workflow
 
-```
-MANUAL CHECK -> FIX -> VALIDATOR (only at the end)
-```
-
 ### Step 1: List All Methods (MANUAL)
 
 Read file and list all methods.
@@ -71,12 +72,6 @@ Verify Public above Helper above Utility.
 ### Step 4: Add Comments (MANUAL - edit code)
 
 Add classification comments.
-
-### Step 5: Verify (ONLY THEN run validator)
-
-```bash
-python .agents/skills/compliance/method_classifier/method_classifier.py modules/animator/src/capabilities_brush_animator.py
-```
 
 ## Ordering Rule
 
@@ -95,14 +90,4 @@ class MyCapability:
     # [Utility] Stateless tool
     @staticmethod
     def utility_method() -> str: ...
-```
-
-## Usage (Validator)
-
-```bash
-# Check single file
-python .agents/skills/validation/method_classifier/method_classifier.py modules/animator/src/capabilities_brush_animator.py
-
-# Check entire module
-python .agents/skills/validation/method_classifier/method_classifier.py modules/animator/
 ```

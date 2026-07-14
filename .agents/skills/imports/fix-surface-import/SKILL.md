@@ -11,13 +11,18 @@ related:
   - module_logic_validator
 ---
 
+## ⛔ ENFORCEMENT
+
+- You MUST read code manually FIRST
+- You MUST show analysis output BEFORE any script
+- If you run script before manual check → TASK FAILED
+
 # fix-surface-import
 
 ## Rules
 
 - Surfaces MUST use aggregate contracts via DI
 - Surfaces MUST NOT import capabilities or infrastructure directly
-- DO NOT run validator script FIRST!
 
 ## Purpose
 
@@ -35,10 +40,6 @@ If yes -> **Use aggregate contract via DI**
 
 ## Workflow
 
-```
-MANUAL CHECK -> FIX -> VALIDATOR (only at the end)
-```
-
 ### Step 1: Find Forbidden Imports (MANUAL)
 
 Read surface file, ask: Does it import capabilities_ or infrastructure_?
@@ -50,9 +51,3 @@ Change import to aggregate contract.
 ### Step 3: Wire via DI Container (MANUAL - edit code)
 
 Wire dependencies through container.
-
-### Step 4: Verify (ONLY THEN run validator)
-
-```bash
-python .agents/skills/imports/fix-surface-import/fix_surface_import.py modules/animator
-```

@@ -11,6 +11,12 @@ related:
   - fix-import-separation
 ---
 
+## ⛔ ENFORCEMENT
+
+- You MUST read code manually FIRST
+- You MUST show analysis output BEFORE any script
+- If you run script before manual check → TASK FAILED
+
 # fix-primitive-to-vo
 
 ## Rules
@@ -18,7 +24,6 @@ related:
 - Entity fields MUST use VOs, not primitives
 - Contract signatures MUST use VOs
 - VOs MUST validate on construction
-- DO NOT run validator FIRST!
 
 ## Purpose
 
@@ -36,10 +41,6 @@ Replace `str`, `int`, `float`, `bool` in entity fields and contract signatures w
 If yes -> **Replace with domain VO**
 
 ## Workflow
-
-```
-MANUAL CHECK -> FIX -> VALIDATOR (only at the end)
-```
 
 ### Step 1: Find Primitives (MANUAL)
 

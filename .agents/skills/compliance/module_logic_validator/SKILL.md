@@ -17,6 +17,12 @@ related:
   - fix_aes404_capabilities_infrastructure_mismatch
 ---
 
+## ⛔ ENFORCEMENT
+
+- You MUST read code manually FIRST
+- You MUST show analysis output BEFORE any script
+- If you run script before manual check → TASK FAILED
+
 # module_logic_validator
 
 ## Rules
@@ -24,7 +30,6 @@ related:
 - Agent: NO computation, NO I/O, NO business logic
 - Capabilities: NO I/O, NO network calls
 - Infrastructure: NO business rules, NO domain logic
-- DO NOT run validator FIRST!
 
 ## Purpose
 
@@ -54,10 +59,6 @@ If the answer is:
 
 ## Workflow
 
-```
-MANUAL CHECK -> FIX -> VALIDATOR (only at the end)
-```
-
 ### Step 1: Modify Target File (MANUAL - edit code)
 
 Modify the target file (agent_*, capabilities_*, or infrastructure_*).
@@ -66,13 +67,7 @@ Modify the target file (agent_*, capabilities_*, or infrastructure_*).
 
 Ask "Is this code in the right layer?"
 
-### Step 3: Verify (ONLY THEN run validator)
-
-```bash
-python .agents/skills/compliance/module_logic_validator/module_logic_validator.py modules/animator
-```
-
-### Step 4: Re-fix if needed
+### Step 3: Re-fix if needed
 
 If violations found, go back to Step 1.
 
@@ -163,19 +158,6 @@ sqlite3\.|asyncpg\.|sqlalchemy\.|\.execute\(|\.fetchone\(|\.fetchall\(
 
 ```python
 if.*compliance|if.*validation|if.*business|if.*rule
-```
-
-## Usage (Validator)
-
-```bash
-# Check single file
-python .agents/skills/validation/module_logic_validator/module_logic_validator.py modules/animator/src/capabilities_brush_animator.py
-
-# Check entire module
-python .agents/skills/validation/module_logic_validator/module_logic_validator.py modules/animator/
-
-# Check all modules
-python .agents/skills/validation/module_logic_validator/module_logic_validator.py modules/
 ```
 
 ## Output Format

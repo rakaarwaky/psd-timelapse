@@ -13,6 +13,12 @@ related:
   - clean-bloat
 ---
 
+## ⛔ ENFORCEMENT
+
+- You MUST read code manually FIRST
+- You MUST show analysis output BEFORE any script
+- If you run script before manual check → TASK FAILED
+
 # lint-arwaky-cli
 
 ## Rules
@@ -96,11 +102,7 @@ lint-arwaky-cli doctor
 lint-arwaky-cli version
 ```
 
-## Workflow
 
-```
-MANUAL CHECK -> FIX -> VALIDATOR (only at the end)
-```
 
 ### Step 1: Review Code (MANUAL)
 

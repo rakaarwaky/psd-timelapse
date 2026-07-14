@@ -12,6 +12,12 @@ related:
   - module_logic_validator
 ---
 
+## ⛔ ENFORCEMENT
+
+- You MUST read code manually FIRST
+- You MUST show analysis output BEFORE any script
+- If you run script before manual check → TASK FAILED
+
 # fix-agent-di
 
 ## Rules
@@ -20,7 +26,6 @@ related:
 - Agent MUST NOT import capabilities or infrastructure directly
 - Dependencies MUST be injected via `wire()` method
 - Container MUST wire all dependencies
-- DO NOT run validator script FIRST!
 
 ## Purpose
 
@@ -39,10 +44,6 @@ Fix violations where agents import capabilities/infrastructure directly (AES201)
 If yes -> **Use DI via wire() method**
 
 ## Workflow
-
-```
-MANUAL CHECK -> FIX -> VALIDATOR (only at the end)
-```
 
 ### Step 1: Find Aggregate Contract (MANUAL)
 

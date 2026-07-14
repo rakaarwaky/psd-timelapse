@@ -14,17 +14,23 @@ related:
 ---
 # fix-cross-import
 
+## ⛔ ENFORCEMENT
+
+- You MUST read code manually FIRST
+- You MUST show analysis output BEFORE any script
+- If you run script before manual check → TASK FAILED
+
 ## Rules
 
 - Capabilities MUST NOT import from capabilities (AES201 FORBIDDEN)
 - Infrastructure MUST NOT import from infrastructure (AES201 FORBIDDEN)
 - Use protocols/ports in contract layer for cross-peer dependencies
 - ALWAYS import from contract layer, NEVER from peer layer
-- DO NOT run validator script FIRST!
 
 ## Purpose
 
 Fix AES201 violations where:
+
 - Capability imports from another capability (FORBIDDEN)
 - Infrastructure imports from another infrastructure (FORBIDDEN)
 
@@ -64,7 +70,7 @@ WRONG:
   capabilities_timeline_processor.py
     from capabilities_frame_exporter import FrameExporter  # FORBIDDEN
     from capabilities_keyframe_calculator import Calculator  # FORBIDDEN
-    
+  
 CORRECT:
   # 1. Create protocol in contract layer
   contract_frame_exporter_protocol.py
@@ -89,7 +95,7 @@ CORRECT:
 WRONG:
   infrastructure_psd_reader.py
     from infrastructure_psd_parser import PSDParser  # FORBIDDEN
-    
+  
 CORRECT:
   # 1. Create port in contract layer
   contract_psd_parser_port.py
@@ -102,15 +108,10 @@ CORRECT:
     from contract_psd_parser_port import PSDParserPort  # ALLOWED
 ```
 
-## Workflow
-
-```
-MANUAL CHECK -> FIX -> VALIDATOR (only at the end)
-```
-
 ### Step 1: Find Violations (MANUAL - read code)
 
 Read each file and ask:
+
 - Does `capabilities_*.py` import from `capabilities_*.py`? -> VIOLATION
 - Does `infrastructure_*.py` import from `infrastructure_*.py`? -> VIOLATION
 
@@ -122,15 +123,10 @@ Create protocol/port in contract layer for needed functionality.
 
 Change imports to use contract layer.
 
-### Step 4: Verify (ONLY THEN run validator)
-
-```bash
-python .agents/skills/imports/fix-cross-import/fix_cross_import.py modules/animator
-```
-
 ## Summary
 
-| Violation | Solution |
-|-----------|----------|
-| capabilities -> capabilities | Create protocol in contract layer |
-| infrastructure -> infrastructure | Create port in contract layer |
+
+| Violation                        | Solution                          |
+| ---------------------------------- | ----------------------------------- |
+| capabilities -> capabilities     | Create protocol in contract layer |
+| infrastructure -> infrastructure | Create port in contract layer     |
