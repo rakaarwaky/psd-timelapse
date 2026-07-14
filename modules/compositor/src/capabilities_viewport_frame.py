@@ -25,7 +25,7 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
 from modules.shared.src.common.contract_adapter_port import ImageProcessingPort
 from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
 
-from modules.shared.src.compositor.contract_layer_service import LayerRetrievalService
+from modules.shared.src.compositor.contract_layer_service import LayerRetrievalProtocol
 
 
 class ViewportComposer:
@@ -34,7 +34,7 @@ class ViewportComposer:
     @staticmethod
     def composite_viewport_layer(
         base: Any, layer: LayerEntity, state: LayerAnimState,
-        mapper: Any, layer_service: LayerRetrievalService,
+        mapper: Any, layer_service: LayerRetrievalProtocol,
         image_processor: ImageProcessingPort,
         mask_generator_fn: Callable[..., Any] | None = None,
         apply_mask_fn: Callable[..., Any] | None = None,
@@ -78,7 +78,7 @@ class ViewportComposer:
     @staticmethod
     def compose_viewport_frame(
         world: WorldEntity, viewport: Any, camera: CameraEntity,
-        controller: Any, layer_service: LayerRetrievalService,
+        controller: Any, layer_service: LayerRetrievalProtocol,
         image_processor: ImageProcessingPort,
         coordinate_mapper: Any = None,
         mask_generator_fn: Callable[..., Any] | None = None,

@@ -21,8 +21,8 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
 )
 from modules.shared.src.common.contract_adapter_port import ImageProcessingPort
 
-from modules.shared.src.compositor.contract_safe_paste import SafePasteWorker
-from modules.shared.src.compositor.contract_layer_service import LayerRetrievalService
+from modules.shared.src.compositor.contract_safe_paste import SafePasteProtocol
+from modules.shared.src.compositor.contract_layer_service import LayerRetrievalProtocol
 
 
 class PSDContentComposer:
@@ -66,7 +66,7 @@ class PSDContentComposer:
 
     @staticmethod
     def compose_single_layer(
-        psd: Any, layer: LayerEntity, state: Any, layer_service: LayerRetrievalService,
+        psd: Any, layer: LayerEntity, state: Any, layer_service: LayerRetrievalProtocol,
         mask_generator_fn: Any, path_generator_fn: Any, brush_tool_factory_fn: Any,
         image_processor: ImageProcessingPort, brush_cursors: list[BrushCursorData],
     ) -> Any:
@@ -84,12 +84,12 @@ class PSDContentComposer:
             img, blur_offset = image_processor.apply_motion_blur(img, state.velocity)
             pos_x += blur_offset[0]
             pos_y += blur_offset[1]
-        return SafePasteWorker.safe_paste(psd, img, (pos_x, pos_y), image_processor=image_processor)
+        return SafePasteProtocol.safe_paste(psd, img, (pos_x, pos_y), image_processor=image_processor)
 
     @staticmethod
     def compose_psd_content(
         layer_states: dict[str, Any], find_layer_func: Callable[[str], LayerEntity | None],
-        layer_service: LayerRetrievalService, width: int, height: int,
+        layer_service: LayerRetrievalProtocol, width: int, height: int,
         image_processor: ImageProcessingPort, document: Any | None = None,
         mask_generator_fn: Any = None, path_generator_fn: Any = None,
         brush_tool_factory_fn: Any = None,
@@ -184,7 +184,7 @@ class PSDContentComposer:
     @staticmethod
     def compose_from_render_states(
         states: list[Any], find_layer_func: Callable[[str], LayerEntity | None],
-        layer_service: LayerRetrievalService, width: int, height: int,
+        layer_service: LayerRetrievalProtocol, width: int, height: int,
         image_processor: ImageProcessingPort, document: Any | None = None,
         apply_reveal_mask_fn: Any = None, get_brush_cursor_pos_fn: Any = None,
         draw_brush_cursor_ui_fn: Callable[[Any, float, float, float], None] | None = None,
