@@ -90,7 +90,6 @@ class ScriptingAgent(ScriptingAggregate):
 
         Delegates alternation logic to capabilities_layer_pipeline.
         """
-        from modules.shared.src.scripting.taxonomy_scripting_constant import AXIS_POOL
         from modules.scripting.src.capabilities_layer_pipeline import LayerPipeline
 
         results: List[LayerClassificationVO] = []
