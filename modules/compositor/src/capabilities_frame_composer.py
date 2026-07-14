@@ -28,21 +28,7 @@ from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import Timeline
 class FrameComposer:
     """Per-frame layer composition: z-sort, blend, opacity, manifest building."""
 
-    @staticmethod
-    def get_blend_category(mode: BlendMode) -> str:
-        """Group blend modes by their primary visual effect."""
-        if mode in (BlendMode.DARKEN, BlendMode.MULTIPLY, BlendMode.COLOR_BURN, BlendMode.LINEAR_BURN):
-            return "Darken"
-        if mode in (BlendMode.LIGHTEN, BlendMode.SCREEN, BlendMode.COLOR_DODGE, BlendMode.LINEAR_DODGE, BlendMode.ADD):
-            return "Lighten"
-        if mode in (BlendMode.OVERLAY, BlendMode.SOFT_LIGHT, BlendMode.HARD_LIGHT, BlendMode.VIVID_LIGHT, BlendMode.LINEAR_LIGHT, BlendMode.PIN_LIGHT, BlendMode.HARD_MIX):
-            return "Contrast"
-        if mode in (BlendMode.DIFFERENCE, BlendMode.EXCLUSION, BlendMode.SUBTRACT, BlendMode.DIVIDE):
-            return "Inversion"
-        if mode in (BlendMode.HUE, BlendMode.SATURATION, BlendMode.COLOR, BlendMode.LUMINOSITY):
-            return "Component"
-        return "Normal"
-
+    # [Public] Core entry — called by capability layer to compose a single frame
     @staticmethod
     def compose_frame(
         layers: List[LayerEntity],
@@ -75,6 +61,7 @@ class FrameComposer:
             layer_count=len(visible),
         )
 
+    # [Helper] Build compositing manifest describing all layers
     @staticmethod
     def build_compositing_manifest(
         layers: List[LayerEntity],
@@ -105,6 +92,7 @@ class FrameComposer:
             duration_seconds=total_frames / max(fps, 1), layers=layer_manifests,
         )
 
+    # [Helper] Sort layers by z-order for compositing
     @staticmethod
     def _sort_layers_by_z(layers: List[LayerEntity]) -> List[LayerEntity]:
         sortable = []
@@ -117,6 +105,7 @@ class FrameComposer:
         sortable.sort(key=lambda x: x[0])
         return [layer for _, layer in sortable]
 
+    # [Helper] Extract blend mode from layer entity
     @staticmethod
     def _get_layer_blend(layer: LayerEntity) -> BlendMode:
         blend = getattr(layer, "blend_mode", None)
@@ -129,6 +118,7 @@ class FrameComposer:
                 pass
         return BlendMode.NORMAL
 
+    # [Helper] Compute layer opacity with timeline action interpolation
     @staticmethod
     def _get_layer_opacity(layer: LayerEntity, action: Optional[TimelineAction], frame_index: int) -> float:
         base_opacity = 1.0
@@ -145,6 +135,7 @@ class FrameComposer:
         progress = min(max(frame_index / 24.0 - start_time, 0.0) / duration, 1.0)
         return base_opacity + (target_opacity - base_opacity) * progress
 
+    # [Helper] Classify layer for compositing needs
     @staticmethod
     def _classify_for_compositing(layer: LayerEntity) -> Dict[str, Any]:
         result = {"needs_mask": False, "animation_type": "drag"}
@@ -156,3 +147,19 @@ class FrameComposer:
         if blend_category in ("overlay", "light"):
             result["animation_type"] = "brush"
         return result
+
+    # [Utility] Stateless blend-mode classification (no state, domain-agnostic)
+    @staticmethod
+    def get_blend_category(mode: BlendMode) -> str:
+        """Group blend modes by their primary visual effect."""
+        if mode in (BlendMode.DARKEN, BlendMode.MULTIPLY, BlendMode.COLOR_BURN, BlendMode.LINEAR_BURN):
+            return "Darken"
+        if mode in (BlendMode.LIGHTEN, BlendMode.SCREEN, BlendMode.COLOR_DODGE, BlendMode.LINEAR_DODGE, BlendMode.ADD):
+            return "Lighten"
+        if mode in (BlendMode.OVERLAY, BlendMode.SOFT_LIGHT, BlendMode.HARD_LIGHT, BlendMode.VIVID_LIGHT, BlendMode.LINEAR_LIGHT, BlendMode.PIN_LIGHT, BlendMode.HARD_MIX):
+            return "Contrast"
+        if mode in (BlendMode.DIFFERENCE, BlendMode.EXCLUSION, BlendMode.SUBTRACT, BlendMode.DIVIDE):
+            return "Inversion"
+        if mode in (BlendMode.HUE, BlendMode.SATURATION, BlendMode.COLOR, BlendMode.LUMINOSITY):
+            return "Component"
+        return "Normal"

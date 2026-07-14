@@ -31,6 +31,32 @@ from modules.shared.src.compositor.contract_layer_service import LayerRetrievalP
 class ViewportComposer:
     """Viewport-aware frame composition with coordinate transformation."""
 
+    # [Public] Main orchestration entry — called directly by the agent to compose a viewport frame
+    @staticmethod
+    def compose_viewport_frame(
+        world: WorldEntity, viewport: Any, camera: CameraEntity,
+        controller: Any, layer_service: LayerRetrievalProtocol,
+        image_processor: ImageProcessingPort,
+        coordinate_mapper: Any = None,
+        mask_generator_fn: Callable[..., Any] | None = None,
+        apply_mask_fn: Callable[..., Any] | None = None,
+    ) -> Any:
+        """Compose a complete animation frame using Camera coordinates."""
+        frame = image_processor.create_empty_image(
+            viewport.output_width, viewport.output_height, viewport.background_color
+        )
+        mapper = coordinate_mapper
+        for layer in world.scene.calculate_iterate_visible():
+            state = controller.get_layer_state(layer.id)
+            if state and state.visible and state.opacity > 0:
+                frame = ViewportComposer.composite_viewport_layer(
+                    frame, layer, state, mapper, layer_service,
+                    mask_generator_fn=mask_generator_fn, apply_mask_fn=apply_mask_fn,
+                    image_processor=image_processor,
+                )
+        return frame
+
+    # [Helper] Composite a single viewport layer with animation state and camera transform
     @staticmethod
     def composite_viewport_layer(
         base: Any, layer: LayerEntity, state: LayerAnimState,
@@ -74,27 +100,3 @@ class ViewportComposer:
         except Exception:
             pass
         return base
-
-    @staticmethod
-    def compose_viewport_frame(
-        world: WorldEntity, viewport: Any, camera: CameraEntity,
-        controller: Any, layer_service: LayerRetrievalProtocol,
-        image_processor: ImageProcessingPort,
-        coordinate_mapper: Any = None,
-        mask_generator_fn: Callable[..., Any] | None = None,
-        apply_mask_fn: Callable[..., Any] | None = None,
-    ) -> Any:
-        """Compose a complete animation frame using Camera coordinates."""
-        frame = image_processor.create_empty_image(
-            viewport.output_width, viewport.output_height, viewport.background_color
-        )
-        mapper = coordinate_mapper
-        for layer in world.scene.calculate_iterate_visible():
-            state = controller.get_layer_state(layer.id)
-            if state and state.visible and state.opacity > 0:
-                frame = ViewportComposer.composite_viewport_layer(
-                    frame, layer, state, mapper, layer_service,
-                    mask_generator_fn=mask_generator_fn, apply_mask_fn=apply_mask_fn,
-                    image_processor=image_processor,
-                )
-        return frame

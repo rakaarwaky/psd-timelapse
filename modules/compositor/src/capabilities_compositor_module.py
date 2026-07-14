@@ -26,6 +26,7 @@ from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEn
 class FrameCompositor:
     """Configurable compositor that creates and configures composition with required adapters."""
 
+    # [Public] Constructor — entry point for creating a compositor instance
     def __init__(
         self,
         world: WorldEntity,
@@ -46,6 +47,21 @@ class FrameCompositor:
             drag_cursor_entity=None, get_brush_cursor_pos_fn=None,
         )
 
+    # [Public] Main orchestration entry — standard compose method expected by render engines
+    def compose(self, layer_states: dict[str, Any]) -> Any:
+        """Standard compose method expected by render engines."""
+
+        def find_layer(lid: str) -> LayerEntity | None:
+            if not hasattr(self.world, "scene") or not self.world.scene:
+                return None
+            for layer in self.world.scene.calculate_iterate_all():
+                if str(layer.id) == lid:
+                    return layer
+            return None
+
+        return self.compose_psd_content(layer_states, find_layer)
+
+    # [Helper] Delegates to PSDContentComposer for PSD layer composition
     def compose_psd_content(
         self,
         layer_states: dict[str, Any],
@@ -72,6 +88,7 @@ class FrameCompositor:
             timeline_actions=timeline_actions,
         )
 
+    # [Helper] Velocity map composition (API compat; returns None)
     def compose_velocity_map(
         self,
         layer_states: dict[str, Any],
@@ -81,6 +98,7 @@ class FrameCompositor:
         # This method is kept for API compatibility; returns None when no implementation exists.
         return None
 
+    # [Helper] Compose from pre-built render states
     def compose_from_render_states(
         self,
         states: list[RenderState],
@@ -98,16 +116,3 @@ class FrameCompositor:
             get_brush_cursor_pos_fn=self.dependencies.get_brush_cursor_pos_fn,
             draw_brush_cursor_ui_fn=self.dependencies.draw_brush_cursor_ui_fn,
         )
-
-    def compose(self, layer_states: dict[str, Any]) -> Any:
-        """Standard compose method expected by render engines."""
-
-        def find_layer(lid: str) -> LayerEntity | None:
-            if not hasattr(self.world, "scene") or not self.world.scene:
-                return None
-            for layer in self.world.scene.calculate_iterate_all():
-                if str(layer.id) == lid:
-                    return layer
-            return None
-
-        return self.compose_psd_content(layer_states, find_layer)

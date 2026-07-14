@@ -28,64 +28,7 @@ from modules.shared.src.compositor.contract_layer_service import LayerRetrievalP
 class PSDContentComposer:
     """PSD content composition: iterate layers, apply effects, render cursors."""
 
-    @staticmethod
-    def apply_reveal_mask(img: Any, *args: Any, **kwargs: Any) -> Any:
-        """No-op placeholder — reveal mask not yet in shared taxonomy."""
-        return img
-
-    @staticmethod
-    def as_float(value: Any, default: float = 0.0) -> float:
-        if hasattr(value, "value"):
-            try:
-                return float(value.value)
-            except (TypeError, ValueError):
-                return default
-        try:
-            return float(value)
-        except (TypeError, ValueError):
-            return default
-
-    @staticmethod
-    def shift_state_position(state: Any, shift_x: float, shift_y: float) -> Any:
-        if shift_x == 0 and shift_y == 0:
-            return state
-        shifted = state.copy() if hasattr(state, "copy") and callable(state.copy) else state
-        position = getattr(shifted, "position", None)
-        if position is not None:
-            shifted.position = Vector2D(
-                PSDContentComposer.as_float(getattr(position, "x", 0.0)) + shift_x,
-                PSDContentComposer.as_float(getattr(position, "y", 0.0)) + shift_y,
-            )
-        brush_position = getattr(shifted, "brush_position", None)
-        if brush_position is not None:
-            shifted.brush_position = Vector2D(
-                PSDContentComposer.as_float(getattr(brush_position, "x", 0.0)) + shift_x,
-                PSDContentComposer.as_float(getattr(brush_position, "y", 0.0)) + shift_y,
-            )
-        return shifted
-
-    @staticmethod
-    def compose_single_layer(
-        psd: Any, layer: LayerEntity, state: Any, layer_service: LayerRetrievalProtocol,
-        mask_generator_fn: Any, path_generator_fn: Any, brush_tool_factory_fn: Any,
-        image_processor: ImageProcessingPort, brush_cursors: list[BrushCursorData],
-    ) -> Any:
-        img = layer_service.get_layer_image(layer)
-        if not img:
-            return psd
-        raw_x = state.position.x - layer.bounds.width / 2
-        raw_y = state.position.y - layer.bounds.height / 2
-        pos_x, pos_y = int(raw_x), int(raw_y)
-        opacity = PSDContentComposer.as_float(getattr(state, "opacity", 1.0), default=1.0)
-        if opacity < 1.0:
-            img = image_processor.apply_opacity(img, opacity)
-        img = PSDContentComposer.apply_reveal_mask(img, state, layer, mask_generator_fn, path_generator_fn, brush_tool_factory_fn, image_processor, brush_cursors)
-        if hasattr(state, "velocity"):
-            img, blur_offset = image_processor.apply_motion_blur(img, state.velocity)
-            pos_x += blur_offset[0]
-            pos_y += blur_offset[1]
-        return SafePasteProtocol.safe_paste(psd, img, (pos_x, pos_y), image_processor=image_processor)
-
+    # [Public]
     @staticmethod
     def compose_psd_content(
         layer_states: dict[str, Any], find_layer_func: Callable[[str], LayerEntity | None],
@@ -181,6 +124,7 @@ class PSDContentComposer:
                         psd = draw_drag_cursor_ui_fn(psd, px, py)
         return psd
 
+    # [Public]
     @staticmethod
     def compose_from_render_states(
         states: list[Any], find_layer_func: Callable[[str], LayerEntity | None],
@@ -200,3 +144,65 @@ class PSDContentComposer:
             image_processor=image_processor, document=document,
             draw_brush_cursor_ui_fn=draw_brush_cursor_ui_fn,
         )
+
+    # [Helper]
+    @staticmethod
+    def compose_single_layer(
+        psd: Any, layer: LayerEntity, state: Any, layer_service: LayerRetrievalProtocol,
+        mask_generator_fn: Any, path_generator_fn: Any, brush_tool_factory_fn: Any,
+        image_processor: ImageProcessingPort, brush_cursors: list[BrushCursorData],
+    ) -> Any:
+        img = layer_service.get_layer_image(layer)
+        if not img:
+            return psd
+        raw_x = state.position.x - layer.bounds.width / 2
+        raw_y = state.position.y - layer.bounds.height / 2
+        pos_x, pos_y = int(raw_x), int(raw_y)
+        opacity = PSDContentComposer.as_float(getattr(state, "opacity", 1.0), default=1.0)
+        if opacity < 1.0:
+            img = image_processor.apply_opacity(img, opacity)
+        img = PSDContentComposer.apply_reveal_mask(img, state, layer, mask_generator_fn, path_generator_fn, brush_tool_factory_fn, image_processor, brush_cursors)
+        if hasattr(state, "velocity"):
+            img, blur_offset = image_processor.apply_motion_blur(img, state.velocity)
+            pos_x += blur_offset[0]
+            pos_y += blur_offset[1]
+        return SafePasteProtocol.safe_paste(psd, img, (pos_x, pos_y), image_processor=image_processor)
+
+    # [Utility]
+    @staticmethod
+    def apply_reveal_mask(img: Any, *args: Any, **kwargs: Any) -> Any:
+        """No-op placeholder — reveal mask not yet in shared taxonomy."""
+        return img
+
+    # [Utility]
+    @staticmethod
+    def as_float(value: Any, default: float = 0.0) -> float:
+        if hasattr(value, "value"):
+            try:
+                return float(value.value)
+            except (TypeError, ValueError):
+                return default
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return default
+
+    # [Utility]
+    @staticmethod
+    def shift_state_position(state: Any, shift_x: float, shift_y: float) -> Any:
+        if shift_x == 0 and shift_y == 0:
+            return state
+        shifted = state.copy() if hasattr(state, "copy") and callable(state.copy) else state
+        position = getattr(shifted, "position", None)
+        if position is not None:
+            shifted.position = Vector2D(
+                PSDContentComposer.as_float(getattr(position, "x", 0.0)) + shift_x,
+                PSDContentComposer.as_float(getattr(position, "y", 0.0)) + shift_y,
+            )
+        brush_position = getattr(shifted, "brush_position", None)
+        if brush_position is not None:
+            shifted.brush_position = Vector2D(
+                PSDContentComposer.as_float(getattr(brush_position, "x", 0.0)) + shift_x,
+                PSDContentComposer.as_float(getattr(brush_position, "y", 0.0)) + shift_y,
+            )
+        return shifted

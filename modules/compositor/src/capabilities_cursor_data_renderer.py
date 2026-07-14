@@ -29,6 +29,7 @@ if TYPE_CHECKING:
 class CursorRenderer:
     """Cursor rendering: brush, drag, and data-driven dispatch."""
 
+    # [Utility]
     @staticmethod
     def draw_brush_cursor(
         canvas: Any, x: float, y: float, radius: float, image_processor: ImageProcessingPort,
@@ -41,6 +42,7 @@ class CursorRenderer:
             color=(0, 0, 0, 0), outline=(200, 200, 200, 255), width=2,
         )
 
+    # [Utility]
     @staticmethod
     def draw_drag_cursor(
         canvas: Any, x: float, y: float, image_processor: ImageProcessingPort,
@@ -50,6 +52,7 @@ class CursorRenderer:
         cursor = DragCursorEntity(position=Vector2(x, y), visible=True, cursor_image=cursor_image)
         return cursor.render(canvas, image_processor)
 
+    # [Utility]
     @staticmethod
     def render_cursor_data(
         image: Any, cursor_data: BrushCursorData, image_processor: ImageProcessingPort,
