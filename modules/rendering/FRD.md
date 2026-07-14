@@ -1,12 +1,15 @@
 # Rendering Module — Feature Requirements Document
 
+**Status:** Deprecated (merging into compositor module)
+**Architecture:** Agentic Engineering System (AES)
+
 ---
 
 ## 1. Overview
 
 ### 1.1 Context
 
-The Rendering module converts frame buffers into video output. It handles render loop execution, GPU/CPU strategies, and FFmpeg encoding.
+The Rendering module converts frame buffers into video output. **NOTE: This module is being merged into the compositor module.** All rendering infrastructure (FFmpeg, GPU/CPU strategies, progress reporting) will become infrastructure layer inside compositor.
 
 ### 1.2 Responsibilities
 
@@ -14,17 +17,16 @@ The Rendering module converts frame buffers into video output. It handles render
 * Select GPU/CPU rendering strategy
 * Encode frames to video (H.264/H.265)
 * Manage render context and progress
-* Validate infrastructure readiness
+* Report progress during encoding
 
 ### 1.3 Ownership Boundaries
-
 
 | Action             | Owner         |
 | :------------------- | :-------------- |
 | PSD analysis       | scripting     |
 | Motion paths       | animator      |
-| Layer compositing  | compositor    |
-| **Video encoding** | **rendering** |
+| **Layer compositing** | **compositor** |
+| **Video encoding** | **compositor** |
 | File I/O           | system        |
 
 ---
@@ -65,7 +67,6 @@ FrameBuffers + Timeline → RenderLoop → [FrameIteration]
 
 ## 4. Non-Functional Requirements
 
-
 | ID    | Requirement                            |
 | :------ | :--------------------------------------- |
 | NFR-1 | Render 1000 frames (1080p) < 5 minutes |
@@ -75,7 +76,6 @@ FrameBuffers + Timeline → RenderLoop → [FrameIteration]
 ---
 
 ## 5. Error Handling
-
 
 | Scenario        | Fallback                 |
 | :---------------- | :------------------------- |
@@ -93,6 +93,7 @@ FrameBuffers + Timeline → RenderLoop → [FrameIteration]
 * AC-4: 100 frames → Valid MP4 output
 * AC-5: Progress events fire during render
 * AC-6: GPU/CPU strategy selection works
+* AC-7: All functions inside classes (AES303)
 
 ---
 
@@ -106,7 +107,6 @@ FrameBuffers + Timeline → RenderLoop → [FrameIteration]
 * *Fixtures* — reusable test data in conftest.py.
 
 ## See Also
-
 
 | Document                           | Role                                                                  |
 | ------------------------------------ | ----------------------------------------------------------------------- |

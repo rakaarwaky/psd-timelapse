@@ -1,6 +1,6 @@
 # Compositor Module — Feature Requirements Document
 
-**Status:** Cleaned (AES303 compliant, 14 files)
+**Status:** Ready for Implementation
 **Architecture:** Agentic Engineering System (AES)
 
 ---
@@ -9,41 +9,42 @@
 
 ### 1.1 Context
 
-The Compositor module assembles animation states into frame buffers. It handles layer blending, opacity, cursor overlays, and visual effects.
+The Compositor module transforms animation states into final video output. It handles coordinate mapping, layer composition, frame assembly, and video encoding.
 
 ### 1.2 Responsibilities
 
-* Coordinate mapping (world, camera, viewport)
-* Composite layers with blend modes
-* Apply opacity and visibility
-* Render cursor overlays (brush/drag)
-* Apply viewport transforms
-* Generate RGBA frame buffers (in-memory)
+* Map coordinates (world, canvas, camera, viewport)
+* Compose layers with blend modes, opacity, z-ordering
+* Assemble frames with cursor overlay and UI overlay
+* Encode frames to video (H.264/H.265)
 
 ### 1.3 Ownership Boundaries
 
-| Action                | Owner          |
-| :---------------------- | :--------------- |
-| PSD analysis          | scripting      |
-| Motion paths          | animator       |
-| **Layer compositing** | **compositor** |
-| Video encoding        | rendering      |
-| File I/O              | system         |
+
+| Action              | Owner          |
+| :-------------------- | :--------------- |
+| PSD analysis        | scripting      |
+| Motion paths        | animator       |
+| **All compositing** | **compositor** |
+| File I/O            | system         |
 
 ---
 
 ## 2. Functional Requirements
 
-### 2.1 Coordinate System
+### 2.1 Coordinate Mapping
 
-* FR 1.1: Map world coordinates to camera coordinates
-* FR 1.2: Map camera coordinates to viewport coordinates
+* FR 1.1: Map world coordinates to canvas coordinates
+* FR 1.2: Map canvas coordinates to camera coordinates
+* FR 1.3: Map camera coordinates to viewport coordinates
+* FR 1.4: Support zoom, pan, and multi-resolution output
 
-### 2.2 Layer Compositing
+### 2.2 Layer Composition
 
 * FR 2.1: Apply blend modes (Normal, Multiply, Screen, Overlay)
 * FR 2.2: Handle layer opacity
 * FR 2.3: Manage z-ordering
+* FR 2.4: Apply visibility and layer state
 
 ### 2.3 Frame Assembly
 
@@ -51,78 +52,60 @@ The Compositor module assembles animation states into frame buffers. It handles 
 * FR 3.2: Apply cursor overlay (brush/drag cursor)
 * FR 3.3: Apply UI overlay
 
-### 2.4 Viewport
+### 2.4 Encoding
 
-* FR 4.1: Handle camera-to-viewport transforms
-* FR 4.2: Support multi-resolution output
+* FR 4.1: Encode frames via FFmpeg
+* FR 4.2: Support H.264/H.265 codecs
+* FR 4.3: Report progress during encoding
+* FR 4.4: Select GPU/CPU rendering strategy
+* FR 4.5: Auto-select strategy based on availability
 
 ---
 
 ## 3. Output Flow
 
 ```
-animator-manifest → CompositorAgent → FrameBuffer[] (in-memory PIL Image / numpy array)
-                                       ↓
-                                   Rendering Module → .mp4
+read (scripting+animator)-manifest → CoordinateMapping → LayerComposition → FrameAssembly → Encoding → .mp4
 ```
 
 ---
 
 ## 4. Non-Functional Requirements
 
-| ID    | Requirement                       |
-| :------ | :---------------------------------- |
+
+| ID    | Requirement                      |
+| :------ | :--------------------------------- |
 | NFR-1 | Composite 1080x1920 frame < 50ms |
-| NFR-2 | Support 16 blend modes            |
-| NFR-3 | Memory < 2GB for 4K frames        |
+| NFR-2 | Support 16 blend modes           |
+| NFR-3 | Memory < 2GB for 4K frames       |
+| NFR-4 | Render 1000 frames < 5 minutes   |
 
 ---
 
 ## 5. Error Handling
+
 
 | Scenario           | Fallback             |
 | :------------------- | :--------------------- |
 | Invalid blend mode | Use NORMAL blend     |
 | Missing layer data | Skip layer, continue |
 | Memory overflow    | Downscale to fit     |
+| GPU unavailable    | Fallback to CPU      |
 
 ---
 
 ## 6. Acceptance Criteria
 
-* AC-1: Every capability uses the correct naming prefix
-* AC-2: Zero forbidden suffixes in capabilities/infrastructure
-* AC-3: Zero cross-layer import violations
-* AC-4: 5 layers → Frame Buffer with correct z-ordering
-* AC-5: Blend modes produce correct pixel output
-* AC-6: Cursor overlay renders at correct position
-* AC-7: All functions inside classes (AES303)
+* AC-1: Coordinate transforms produce correct pixel positions
+* AC-2: 5 layers → Frame Buffer with correct z-ordering
+* AC-3: Blend modes produce correct pixel output
+* AC-4: Cursor overlay renders at correct position
+* AC-5: 100 frames → Valid MP4 output
+* AC-6: Progress events fire during encoding
 
 ---
 
-## 7. File Structure (14 files)
-
-```
-compositor/src/
-├── agent_compositor_orchestrator.py      ← entry point (agent)
-├── capabilities_compositor_module.py     ← FrameCompositor factory
-├── capabilities_coordinate_mapper.py     ← FR 1.1/1.2 coordinate transforms
-├── capabilities_cursor_data_renderer.py  ← FR 3.2 cursor drawing
-├── capabilities_frame_composer.py        ← FR 2.1/2.2/2.3 frame composition
-├── capabilities_layer_service.py         ← layer retrieval/caching
-├── capabilities_psd_content_composer.py  ← FR 3.1 PSD content composition
-├── capabilities_safe_paste.py            ← safe image paste with clipping
-├── capabilities_viewport_frame.py        ← FR 4.1/4.2 viewport composition
-├── capabilities_visibility.py            ← visibility checks
-├── infrastructure_pillow_image.py        ← ImageProcessingPort (Pillow)
-├── infrastructure_pillow_modeler.py      ← UI frame orchestrator
-├── infrastructure_pillow_ui.py           ← layers panel renderer
-└── __init__.py                           ← module exports
-```
-
----
-
-## 8. Testing Strategy
+## 7. Testing Strategy
 
 **Test suites:**
 
@@ -132,6 +115,7 @@ compositor/src/
 * *Fixtures* — reusable test data in conftest.py.
 
 ## See Also
+
 
 | Document                           | Role                                                                 |
 | ------------------------------------ | ---------------------------------------------------------------------- |
