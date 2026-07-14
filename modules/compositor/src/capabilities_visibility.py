@@ -14,15 +14,9 @@ Solusi:
 
 from __future__ import annotations
 
-from typing import Any, TYPE_CHECKING
+from typing import Any
 
 from modules.shared.src.animator.taxonomy_animator_domain_vo import Rect
-
-if TYPE_CHECKING:
-    from src.core._01_taxonomy._01_value_objects._01_geometry.rect_value import Rect2D
-    from src.core._01_taxonomy._03_aggregates._00_world import (
-        WorldAggregate as WorldEntity,
-    )
 
 
 def get_visible_world_rect(
@@ -56,29 +50,3 @@ def is_visible(world_rect: Rect, visible_world_rect: Rect) -> bool:
         True if the rectangle intersects with the visible area.
     """
     return world_rect.intersects(visible_world_rect)
-
-
-def calculate_content_bounds(world: WorldEntity) -> Rect2D | None:
-    """
-    Calculate the union of all visible layer bounds in the world.
-
-    Args:
-        world: The WorldEntity to analyze.
-
-    Returns:
-        A Rect2D covering all visible layers, or None if no layers are visible.
-    """
-    layers = list(world.calculate_list_layers())
-    visible_layers = [L for L in layers if L.visible]
-
-    if not visible_layers:
-        return None
-
-    # Start with the first layer's bounds
-    total_bounds = visible_layers[0].bounds
-
-    # Union with all other layers
-    for layer in visible_layers[1:]:
-        total_bounds = total_bounds.union(layer.bounds)
-
-    return total_bounds
