@@ -24,10 +24,10 @@ except ImportError:
         pass
 
 
-from src.infrastructure._01_platform._01_config import config
-from src.infrastructure._01_platform._02_observability import Logger_Structured
+from modules.system.src.infrastructure_config_settings import config
+from modules.system.src.infrastructure_structured_logger import Logger_Structured
 
-from .protocols import IStorageProvider
+from modules.system.src.contract_protocols import IStorageProvider
 
 logger = Logger_Structured(__name__)
 

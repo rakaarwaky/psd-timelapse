@@ -15,17 +15,40 @@ from __future__ import annotations
 
 from typing import Any, Dict, Optional
 
-from src.core._02_capabilities._05_system.system_protocol import (
+from .contract_system_protocol import (
     DEFAULT_BASE_PATH,
     DEFAULT_STORAGE_PATH,
-    to_dto,
+    SystemState,
+)
+# to_dto is defined in capabilities_entity_mapper.py
+from .capabilities_entity_mapper import to_dto
+
+# Module-level wrappers for old-style method access patterns
+from .capabilities_manifest_service import create_manifest as _create_manifest
+from .capabilities_system_validator import validate_all as _validate_all
+from .infrastructure_event_publisher import (
+    emit as _emit,
+    get_subscriber_count as _get_subscriber_count,
+    clear_all_subscriptions as _clear_all_subscriptions,
 )
 
-from .._05_manifest import manifest_service
-from .._07_logic import system_validator
-from .._08_events import event_publisher
-from .._08_events.event_publisher import EventType
-from ..system_protocol import SystemState
+# EventType was from old src.core layout — not found in current modules. Define inline.
+class EventType:
+    SYSTEM_INFO = "system_info"
+    RENDER_STARTED = "render_started"
+    RENDER_COMPLETED = "render_completed"
+    RENDER_FAILED = "render_failed"
+    SYSTEM_ERROR = "system_error"
+    SYSTEM_WARNING = "system_warning"
+
+# Re-export as module-style accessors (old code does event_publisher.emit(...))
+event_publisher = type("_ep", (), {
+    "emit": _emit,
+    "get_subscriber_count": _get_subscriber_count,
+    "clear_all_subscriptions": _clear_all_subscriptions,
+})()
+manifest_service = type("_ms", (), {"create_manifest": _create_manifest})()
+system_validator = type("_sv", (), {"validate_all": _validate_all})()
 
 # ============================================================
 # Module-level State

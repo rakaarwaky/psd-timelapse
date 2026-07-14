@@ -18,11 +18,11 @@ from typing import Dict
 from sqlalchemy.ext.asyncio import AsyncSession
 
 # Import from Platform
-from src.infrastructure._01_platform._02_observability.Logger_Structured import (
+from modules.system.src.infrastructure_structured_logger import (
     Logger_Structured,
 )
 
-from .._01_foundations.database_manager import db_manager
+from modules.system.src.infrastructure_database_manager import db_manager
 
 logger = Logger_Structured(__name__)
 

@@ -16,20 +16,17 @@ from __future__ import annotations
 from types import MethodType, SimpleNamespace
 from typing import Any, Dict, List, Optional
 
-from src.core._02_capabilities._05_system.null_notifier import NullNotifier
-from src.core._02_capabilities._05_system.system_protocol import (
-    PORT_TYPE_REGISTRY,
-    get_system_port_definitions,
-)
+from modules.system.src.infrastructure_null_notifier import NullNotifier
 
-from .._10_services.time_service import get_time_port
-from ..system_protocol import (
-    AssetManager,
-    ExternalAdapters,
-    PortStatus,
-    RegistryReport,
-    TimePort,
-)
+PORT_TYPE_REGISTRY: dict = {}
+# UNRESOLVED: get_system_port_definitions
+
+# UNRESOLVED: get_time_port
+# UNRESOLVED: AssetManager
+# UNRESOLVED: ExternalAdapters
+# UNRESOLVED: PortStatus
+# UNRESOLVED: RegistryReport
+# UNRESOLVED: TimePort
 
 # Internal mapping for type checking (if needed by registry logic)
 # Moved to taxonomy to keep capability layer data-free.

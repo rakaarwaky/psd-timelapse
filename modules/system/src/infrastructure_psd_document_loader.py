@@ -15,7 +15,7 @@ from __future__ import annotations
 
 from typing import List, Tuple
 
-from ..system_protocol import (
+from modules.system.src.contract_system_protocol import (
     AbstractId,
     ActorState,
     BaseBlendMode,
@@ -43,8 +43,8 @@ from ..system_protocol import (
     WorldEntityBase,
     ZIndex,
     ZLayer,
-    read_psd_header,
 )
+# UNRESOLVED: read_psd_header
 
 
 def load_psd_document(

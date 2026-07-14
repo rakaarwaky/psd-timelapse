@@ -13,9 +13,7 @@ Solusi:
 
 from __future__ import annotations
 
-from src.core._02_capabilities._05_system.system_protocol import (
-    EVENT_HISTORY_MAX,
-)
+from modules.system.src.contract_system_protocol import EVENT_HISTORY_MAX
 
 from types import SimpleNamespace
 from typing import Any, Callable, Dict, List, Optional

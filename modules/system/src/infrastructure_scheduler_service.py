@@ -16,11 +16,9 @@ from typing import Dict, Any, Callable, Optional
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from redis import Redis
-from src.infrastructure._06_scheduling._03_locks.Lock_Distributed import LockManager
-from src.infrastructure._01_platform._02_observability.Logger_Structured import (
-    Logger_Structured,
-)
-from src.infrastructure._01_platform._01_config import config
+from modules.system.src.infrastructure_distributed_lock import LockManager
+from modules.system.src.infrastructure_structured_logger import Logger_Structured
+from modules.system.src.infrastructure_config_settings import config
 
 
 class SchedulerService:

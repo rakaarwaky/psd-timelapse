@@ -19,7 +19,7 @@ from datetime import datetime
 from enum import Enum
 from typing import Any, Deque, Dict, List, Optional
 
-from src.infrastructure._01_platform._02_observability import Logger_Structured
+from modules.system.src.infrastructure_structured_logger import Logger_Structured
 
 logger = Logger_Structured(__name__)
 

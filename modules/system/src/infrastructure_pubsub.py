@@ -17,8 +17,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Callable, Dict, List, Set
 
-from src.infrastructure._01_platform._01_config import config
-from src.infrastructure._01_platform._02_observability import Logger_Structured
+from modules.system.src.infrastructure_config_settings import config
+from modules.system.src.infrastructure_structured_logger import Logger_Structured
 
 logger = Logger_Structured(__name__)
 

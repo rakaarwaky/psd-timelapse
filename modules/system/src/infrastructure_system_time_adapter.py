@@ -13,11 +13,9 @@ Solusi:
 
 import time
 
-from src.infrastructure._03_external.external_protocol import (
-    AdapterInfo,
-    AdapterMixin,
-    TimePort,
-)
+# UNRESOLVED: AdapterInfo
+# UNRESOLVED: AdapterMixin
+# UNRESOLVED: TimePort
 
 
 class AdapterSystemTime(TimePort, AdapterMixin):

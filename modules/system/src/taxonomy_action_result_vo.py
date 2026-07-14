@@ -13,9 +13,7 @@ Solusi:
 
 from typing import List, Optional
 
-from src.core._01_taxonomy._01_value_objects._00_primitives.action_result import (
-    ActionResult,
-)
+from modules.system.src.contract_system_protocol import ActionResult
 
 
 def create_success_result(

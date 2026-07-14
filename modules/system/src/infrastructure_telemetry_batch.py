@@ -14,12 +14,9 @@ Solusi:
 from dataclasses import dataclass
 from typing import Any, Dict
 
-from src.core._01_taxonomy._07_dtos._03_telemetry.batch import (
-    TelemetryBatchDTO as TaxonomyTelemetryBatchDTO,
-)
-from src.core._01_taxonomy._07_dtos._03_telemetry.batch import (
-    TelemetryMetric,
-)
+# UNRESOLVED: TelemetryBatchDTO
+# UNRESOLVED: TaxonomyTelemetryBatchDTO
+# UNRESOLVED: TelemetryMetric
 
 
 @dataclass

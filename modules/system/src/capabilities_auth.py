@@ -19,9 +19,9 @@ import time
 from typing import Dict, Optional, Union
 
 try:
-    from src.infrastructure._01_platform._01_config import Config_Loader
+    from .infrastructure_config_settings import ConfigLoader
 
-    config = Config_Loader.config
+    config = ConfigLoader()
 except ImportError:
     config = None
     print("Warning: Config module not found")

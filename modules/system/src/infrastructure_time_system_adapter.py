@@ -13,7 +13,7 @@ Solusi:
 
 import time
 
-from src.infrastructure._01_platform.protocol import TimePort
+# UNRESOLVED: TimePort
 
 
 class SystemTimeAdapter:
