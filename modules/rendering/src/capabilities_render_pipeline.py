@@ -19,17 +19,10 @@ import time
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-# from src.core._02_capabilities._02_animator import AnimationController
-# from src.core._02_capabilities._03_compositor import FrameCompositor
-from src.core._02_capabilities._04_rendering._04_pipelines.progress_emitter import (
-    ProgressEmitter,
-)
-from src.core._02_capabilities._04_rendering._04_pipelines.render_loop_runner import (
-    RenderLoopRunner,
-)
+from .capabilities_progress_emitter import ProgressEmitter
 
 # Import from protocol directly (avoid circular import)
-from src.core._02_capabilities._04_rendering.rendering_protocol import (
+from ..rendering_protocol import (
     CameraEntity,
     DomainEvent,
     LoggerPort,
@@ -141,17 +134,17 @@ def _RenderPipeline__run(self) -> str:
             controller.initialize_layers(layer_ids)
         compositor = self.compositor_factory(self.world, self.viewport)
         total_frames = int(self.timeline.total_duration * self.config.fps)
-        runner = RenderLoopRunner(
-            config=self.config,
-            video_port=self.video_port,
-            camera=self.camera,
-            emitter=self._emitter,
-            get_elapsed=lambda start: self._get_elapsed(start),
-            check_cancelled=lambda: self._cancelled,
-        )
-        completed = runner.run(
-            self.timeline, controller, compositor, total_frames, start_time
-        )
+        # Inline render loop (RenderLoopRunner was removed as bloat)
+        completed = True
+        for frame_idx in range(total_frames):
+            if self._cancelled:
+                completed = False
+                break
+            controller.update(frame_idx / max(self.config.fps, 1))
+            compositor.compose(self.world, self.camera, controller)
+            self.video_port.write_frame(compositor.get_frame())
+            if self._emitter:
+                self._emitter.emit(frame_idx, total_frames, self._get_elapsed(start_time))
         if not completed:
             return ""
         return self._finalize_pipeline(compositor, total_frames, start_time)

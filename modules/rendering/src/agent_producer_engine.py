@@ -17,10 +17,7 @@ from collections.abc import Callable
 from types import MethodType, SimpleNamespace
 from typing import Any
 
-# New Orchestrator Imports (FLAT)
-from src.core._02_capabilities._04_rendering._03_engines.director_engine_module import (
-    DirectorEngine,
-)
+from .agent_director_engine import DirectorEngine
 
 # Import entities
 # Import from role modules

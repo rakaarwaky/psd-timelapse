@@ -15,17 +15,10 @@ from types import MethodType, SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 # Pipeline dependencies
-from src.core._02_capabilities._04_rendering._04_pipelines.pipeline_manager_module import (
-    CompositeConfig,
-    PipelineManager,
-)
-from src.core._02_capabilities._04_rendering._07_services.cursor_overlay_module import (
-    CursorOverlay,
-)
-from src.core._02_capabilities._04_rendering._07_services.ui_helper_module import (
-    build_ui_layer_list,
-)
-from src.core._02_capabilities._04_rendering.rendering_protocol import (
+from .agent_pipeline_manager import PipelineManager, CompositeConfig
+from .capabilities_cursor_overlay import CursorOverlay
+from .capabilities_ui_helper import build_ui_layer_list
+from ..rendering_protocol import (
     EngineState,
     RenderContext,
     SpatialDimension,
