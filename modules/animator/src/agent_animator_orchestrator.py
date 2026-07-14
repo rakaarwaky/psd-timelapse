@@ -1,81 +1,103 @@
-"""Module: agent_animator_orchestrator.py"""
+"""Module: agent_animator_orchestrator.py
+
+Animator pipeline manager — coordinates the animation division.
+
+Pipeline: read_manifest → calculate_timeline → write_manifest
+
+The agent owns ZERO computation. Every step delegates to a protocol/port.
+"""
+
+from typing import Optional
 
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
-from modules.shared.src.animator.taxonomy_animator_domain_vo import (
-    AnimationPlan,
-    BrushTool,
-    LayerEntity,
-    RenderState,
-    TimelineAggregate,
-    WorldId,
+from modules.shared.src.animator.contract_animator_manifest_reader_port import (
+    AnimatorManifestReaderPort,
 )
-from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D
-from modules.shared.src.animator.taxonomy_animator_motion_math import interpolate_opacity
-from modules.shared.src.animator.taxonomy_animator_temporal_vo import Action
-from modules.shared.src.common.taxonomy_common_vo import AnimationPath
+from modules.shared.src.animator.contract_animator_manifest_writer_port import (
+    AnimatorManifestWriterPort,
+)
+from modules.shared.src.animator.contract_timeline_processor_protocol import (
+    TimelineProcessorProtocol,
+)
+from modules.shared.src.common.taxonomy_common_vo import FilePath
+from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import CompositorManifest
 
 
 class AnimatorAgent(AnimatorAggregate):
+    """Pipeline manager for the animator division.
 
-    def __init__(self, *args, **kwargs):
-        self.infra = None
-        self.capability_deps = None
+    Responsibilities:
+    - Read scripting manifest from previous division (scripting)
+    - Coordinate timeline calculation
+    - Write animator manifest for next division (compositor/rendering)
 
-    def orchestrate(self, animator, *args, **kwargs):
-        """Implement aggregate contract."""
-        return {"status": "bypassed"}
+    The agent does NOT compute. It delegates to:
+    - AnimatorManifestReaderPort (infrastructure: read manifest)
+    - TimelineProcessorProtocol (capabilities: calculate timeline)
+    - AnimatorManifestWriterPort (infrastructure: write manifest)
+    """
 
-    def wire(self, infra: object, capability_deps: dict[str, object] = None) -> None:
-        """Inject dependencies."""
-        self.infra = infra
-        self.capability_deps = capability_deps
+    def __init__(self) -> None:
+        self._manifest_reader: Optional[AnimatorManifestReaderPort] = None
+        self._manifest_writer: Optional[AnimatorManifestWriterPort] = None
+        self._timeline_processor: Optional[TimelineProcessorProtocol] = None
 
-    def _dep(self, name: str, *args, **kwargs):
-        """Resolve a capability function via injected dependency map."""
-        deps = self.capability_deps
-        if isinstance(deps, dict) and name in deps and callable(deps[name]):
-            return deps[name](*args, **kwargs)
-        return None
+    def wire(
+        self,
+        manifest_reader: AnimatorManifestReaderPort,
+        manifest_writer: AnimatorManifestWriterPort,
+        timeline_processor: TimelineProcessorProtocol,
+    ) -> None:
+        """Inject protocol dependencies via DI."""
+        self._manifest_reader = manifest_reader
+        self._manifest_writer = manifest_writer
+        self._timeline_processor = timeline_processor
 
-    def create_animator(self, *args, **kwargs) -> AnimatorAggregate:
-        return self._dep("create_animator", *args, **kwargs)
+    def read_manifest(self, search_dir: Optional[FilePath] = None) -> CompositorManifest:
+        """Step 1: Read scripting manifest from disk.
 
-    def create_animation_path(self, *args, **kwargs) -> AnimationPath:
-        return self._dep("create_animation_path", *args, **kwargs)
+        Delegates to: AnimatorManifestReaderPort
+        """
+        if self._manifest_reader is None:
+            raise RuntimeError("AnimatorAgent not wired: manifest_reader is None")
+        if search_dir is not None:
+            file_path = self._manifest_reader.find_manifest(search_dir)
+        else:
+            file_path = self._manifest_reader.find_manifest()
+        return self._manifest_reader.read_manifest(file_path)
 
-    def create_brush_tool_for_layer(self, *args, **kwargs) -> BrushTool:
-        return self._dep("create_brush_tool_for_layer", *args, **kwargs)
+    def calculate_timeline(self, manifest: CompositorManifest) -> dict:
+        """Step 2: Calculate animation timeline from manifest.
 
-    def generate_reveal_mask(self, *args, **kwargs) -> object:
-        return self._dep("generate_reveal_mask", *args, **kwargs)
+        Delegates to: TimelineProcessorProtocol.create_animator
+        Returns: animator entity (dict representation)
+        """
+        if self._timeline_processor is None:
+            raise RuntimeError("AnimatorAgent not wired: timeline_processor is None")
+        return self._timeline_processor.create_animator()
 
-    def apply_animation(
-        self, layer: LayerEntity, action: Action, progress: float
-    ) -> RenderState:
-        base_pos = Vector2D(
-            layer.center.x if hasattr(layer, "center") and layer.center else 0.0,
-            layer.center.y if hasattr(layer, "center") and layer.center else 0.0,
+    def write_manifest(
+        self, manifest: CompositorManifest, output_path: Optional[FilePath] = None
+    ) -> FilePath:
+        """Step 3: Generate and write animator manifest to disk.
+
+        Delegates to: AnimatorManifestWriterPort
+        """
+        if self._manifest_writer is None:
+            raise RuntimeError("AnimatorAgent not wired: manifest_writer is None")
+        animator_manifest = self._manifest_writer.generate_manifest(manifest)
+        return self._manifest_writer.save_manifest(
+            animator_manifest, output_path=output_path
         )
-        target_pos = (
-            action.target_position if getattr(action, "target_position", None) else base_pos
-        )
-        target_op = getattr(action, "target_opacity", 1.0)
-        if target_op is None:
-            target_op = 1.0
-        new_pos = (
-            base_pos[0] + (target_pos[0] - base_pos[0]) * progress,
-            base_pos[1] + (target_pos[1] - base_pos[1]) * progress,
-        )
-        new_op = interpolate_opacity(1.0, target_op, progress)
-        return RenderState(
-            layer_id=getattr(layer, "id", "unknown"),
-            position=new_pos,
-            opacity=new_op,
-            visible=getattr(layer, "visible", True),
-            z_index=getattr(layer, "z_index", 0),
-        )
 
-    def calculate_timeline(
-        self, plan: AnimationPlan, world_id: WorldId, validate_causality: bool = True
-    ) -> TimelineAggregate:
-        return self._dep("calculate_timeline", plan, world_id, validate_causality)
+    def orchestrate(self, search_dir: Optional[FilePath] = None) -> FilePath:
+        """Run the full animation pipeline.
+
+        Pipeline:
+        1. read_manifest    — get scripting output from previous division
+        2. calculate_timeline — compute animation states
+        3. write_manifest   — produce output for next division
+        """
+        manifest = self.read_manifest(search_dir)
+        self.calculate_timeline(manifest)
+        return self.write_manifest(manifest)
