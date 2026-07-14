@@ -28,8 +28,8 @@ from modules.shared.src.common.taxonomy_common_vo import ResultBox
 from modules.shared.src.compositor.contract_compositor_protocol import Compositor
 from modules.shared.src.scripting.taxonomy_scripting_validation_vo import Err, Ok
 
-from .capabilities_viewport_frame import compose_viewport_frame
-from .capabilities_psd_content_composer import compose_psd_content
+from .capabilities_viewport_frame import ViewportComposer
+from .capabilities_psd_content_composer import PSDContentComposer
 
 
 # --- MemoryGuard: real class ---
@@ -65,9 +65,12 @@ class CompositorAgent:
         self.capability_deps = None
 
     def wire(self, infra: Any, capability_deps: Any = None) -> None:
-        """Inject dependencies (Synchronous for backward compatibility)."""
+        """Inject dependencies via DI container."""
         self.infra = infra
         self.capability_deps = capability_deps
+        # Pre-wire layer service from infra
+        from .capabilities_layer_service import LayerRetrievalService
+        self._layer_service = LayerRetrievalService()
 
     async def orchestrate(
         self, infra: Any, capability_deps: Any = None
@@ -102,10 +105,8 @@ class CompositorAgent:
             camera = infra.get("camera")
             controller = infra.get("animation_controller")
 
-            # Layer service
-            from .capabilities_layer_service import LayerRetrievalService
-
-            layer_retrieval = LayerRetrievalService(infra)
+            # Layer service (pre-wired via wire())
+            layer_retrieval = self._layer_service
 
             if not all([world, viewport_entity, camera, controller, port, image_processor]):
                 return Err(
@@ -151,9 +152,7 @@ class CompositorAgent:
 
     def compose_psd_content(self, *args: Any, **kwargs: Any) -> Any:
         """Proxy to the actual compose_psd_content logic."""
-        from .capabilities_layer_service import LayerRetrievalService
-
-        layer_service = LayerRetrievalService(self.infra)
+        layer_service = self._layer_service
         # We bridge any missing args from infra
         image_processor = self.infra["image_processor"] if isinstance(self.infra, dict) else getattr(self.infra, "image_processor", None)
         return PSDContentComposer.compose_psd_content(
