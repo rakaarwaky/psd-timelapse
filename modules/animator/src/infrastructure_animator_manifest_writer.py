@@ -6,7 +6,14 @@ from typing import Optional
 
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_xdg_paths import XDGPaths
-from modules.shared.src.animator.taxonomy_animator_manifest_vo import AnimatorManifestVO
+from modules.shared.src.common.taxonomy_base_vo import CameraKeyframe
+from modules.shared.src.animator.taxonomy_animator_manifest_vo import (
+    AnimatorManifestVO,
+    AnimatorLayerManifestVO,
+    MotionKeyframeVO,
+    BrushKeyframeVO,
+    DragKeyframeVO,
+)
 from modules.shared.src.animator.contract_animator_manifest_writer_port import (
     AnimatorManifestWriterPort,
 )
@@ -23,14 +30,6 @@ class AdapterAnimatorManifestWriter(AnimatorManifestWriterPort):
         self, scripting_manifest: CompositorManifest
     ) -> AnimatorManifestVO:
         """Generate animator manifest from scripting manifest."""
-        from modules.shared.src.animator.taxonomy_animator_manifest_vo import (
-            AnimatorLayerManifestVO,
-            MotionKeyframeVO,
-            BrushKeyframeVO,
-            DragKeyframeVO,
-        )
-        from modules.shared.src.common.taxonomy_base_vo import CameraKeyframe
-
         layers_keyframes = {}
         fps = scripting_manifest.fps
         total_frames = scripting_manifest.total_frames

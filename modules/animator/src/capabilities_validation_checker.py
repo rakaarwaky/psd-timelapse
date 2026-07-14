@@ -4,8 +4,10 @@ from modules.shared.src.animator.contract_validation_checker_protocol import (
     ValidationCheckerProtocol,
 )
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
+    Action,
     ANIMATOR_MODULE_NAME,
     AnimatorConfig,
+    AnimatorEntity,
     BrushCursorState,
     CONSTANT_0_5,
     DragCursorState,
@@ -20,6 +22,12 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     STATUS_OK,
     Scale2D,
     ToolType,
+)
+from modules.shared.src.compositor.taxonomy_compositor_ui_entity import CursorEntity
+from modules.shared.src.common.contract_adapter_port import (
+    RendererPort,
+    TimePort,
+    VideoPort,
 )
 
 
@@ -46,8 +54,9 @@ class ValidationChecker(ValidationCheckerProtocol):
 
     @staticmethod
     def _check_protocol_integrity() -> tuple[str, str]:
-        from modules.shared.src.animator.contract_animator_state_protocol import AnimatorProtocol
-        if AnimatorProtocol is not None:
+        import importlib.util
+        spec = importlib.util.find_spec("modules.shared.src.animator.contract_animator_state_protocol")
+        if spec is not None:
             return ("animator_protocol", STATUS_OK)
         return ("animator_protocol", STATUS_MISSING)
 
@@ -90,16 +99,16 @@ class ValidationChecker(ValidationCheckerProtocol):
         return guard(obj)
 
     ANIMATOR_TYPE_GUARDS = {
-        "action": lambda obj: isinstance(obj, __import__('modules.shared.src.animator.taxonomy_animator_domain_vo', fromlist=['Action']).Action),
-        "animator": lambda obj: isinstance(obj, __import__('modules.shared.src.animator.taxonomy_animator_domain_vo', fromlist=['AnimatorEntity']).AnimatorEntity),
+        "action": lambda obj: isinstance(obj, Action),
+        "animator": lambda obj: isinstance(obj, AnimatorEntity),
         "animator_config": lambda obj: isinstance(obj, AnimatorConfig),
         "brush_cursor_state": lambda obj: isinstance(obj, BrushCursorState),
-        "cursor_entity": lambda obj: isinstance(obj, __import__('modules.shared.src.compositor.taxonomy_compositor_ui_entity', fromlist=['CursorEntity']).CursorEntity),
+        "cursor_entity": lambda obj: isinstance(obj, CursorEntity),
         "drag_cursor_state": lambda obj: isinstance(obj, DragCursorState),
         "layer_entity": lambda obj: isinstance(obj, LayerEntity),
-        "renderer_port": lambda obj: isinstance(obj, __import__('modules.shared.src.common.contract_adapter_port', fromlist=['RendererPort']).RendererPort),
-        "time_port": lambda obj: isinstance(obj, __import__('modules.shared.src.common.contract_adapter_port', fromlist=['TimePort']).TimePort),
-        "video_port": lambda obj: isinstance(obj, __import__('modules.shared.src.common.contract_adapter_port', fromlist=['VideoPort']).VideoPort),
+        "renderer_port": lambda obj: isinstance(obj, RendererPort),
+        "time_port": lambda obj: isinstance(obj, TimePort),
+        "video_port": lambda obj: isinstance(obj, VideoPort),
     }
 
     _MIN_SCALE = 0.01

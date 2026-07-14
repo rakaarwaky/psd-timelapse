@@ -9,7 +9,9 @@ from modules.shared.src.animator.contract_animate_brush_protocol import (
     AnimateBrushProtocol,
 )
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
+    BrushCursorEntity,
     BrushTool,
+    DragCursorEntity,
     LayerAnimState,
 )
 from modules.shared.src.common.taxonomy_common_vo import (
@@ -153,10 +155,6 @@ class BrushAnimator(AnimateBrushProtocol):
 
     @staticmethod
     def brush_entity_to_summary(entity: object) -> dict:
-        from modules.shared.src.animator.taxonomy_animator_domain_vo import (
-            BrushCursorEntity,
-            DragCursorEntity,
-        )
         if isinstance(entity, BrushCursorEntity):
             return {
                 "type": "brush",
