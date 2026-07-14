@@ -19,6 +19,15 @@ from modules.shared.src.common.taxonomy_common_vo import (
     AnimationPath,
     Vector2,
 )
+from modules.shared.src.animator.taxonomy_animator_constant import (
+    BRUSH_RADIUS_DIVISOR,
+    COLOR_BLACK,
+    COLOR_WHITE,
+    DEFAULT_BLUR_RADIUS,
+    DEFAULT_BRUSH_HARDNESS,
+    DEFAULT_BRUSH_SIZE_MULTIPLIER,
+    OPACITY_ZERO,
+)
 
 
 class BrushGenerator(BrushGeneratorProtocol):
@@ -35,8 +44,8 @@ class BrushGenerator(BrushGeneratorProtocol):
                 return BrushPathType.STRAIGHT
 
     @staticmethod
-    def create_brush_tool_for_layer(layer_bounds: Rect, hardness: float = 0.3) -> BrushTool:
-        size = max(layer_bounds.width, layer_bounds.height) * 1.1
+    def create_brush_tool_for_layer(layer_bounds: Rect, hardness: float = DEFAULT_BRUSH_HARDNESS) -> BrushTool:
+        size = max(layer_bounds.width, layer_bounds.height) * DEFAULT_BRUSH_SIZE_MULTIPLIER
         return BrushTool(size_px=size, hardness=hardness)
 
     @staticmethod
@@ -45,7 +54,7 @@ class BrushGenerator(BrushGeneratorProtocol):
         path: AnimationPath,
         progress: float,
         brush_size: float,
-        blur_radius: float = 15.0,
+        blur_radius: float = DEFAULT_BLUR_RADIUS,
         layer_origin: Vector2 | None = None,
         image_processor: object = None,
     ) -> object:
@@ -55,13 +64,13 @@ class BrushGenerator(BrushGeneratorProtocol):
             raise ValueError("image_processor (ImageProcessingPort) must be provided.")
         processor = image_processor
         width, height = layer_size
-        mask = processor.create_canvas(width, height, (0, 0, 0, 255))
+        mask = processor.create_canvas(width, height, COLOR_BLACK)
         points = getattr(path, "points", None)
         if points is None and hasattr(path, "to_points"):
             points = path.to_points()
         if not path or not points:
             if progress >= 1.0:
-                return processor.create_canvas(width, height, (255, 255, 255, 255))
+                return processor.create_canvas(width, height, COLOR_WHITE)
             return mask
         brush_radius = brush_size / 2
         total_points = len(points)
@@ -75,7 +84,7 @@ class BrushGenerator(BrushGeneratorProtocol):
                 mask,
                 (int(lx - brush_radius), int(ly - brush_radius)),
                 (int(lx + brush_radius), int(ly + brush_radius)),
-                color=(255, 255, 255, 255),
+                color=COLOR_WHITE,
                 fill=True,
             )
         if blur_radius > 0:

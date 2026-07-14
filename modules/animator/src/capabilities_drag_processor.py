@@ -18,15 +18,26 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     LayerAnimState,
 )
 from modules.shared.src.animator.contract_drag_path_protocol import DragPathGeneratorProtocol
+from modules.shared.src.animator.taxonomy_animator_constant import (
+    DEFAULT_DRAG_DURATION,
+    DEFAULT_SEGMENTS,
+    DRAG_RANDOM_Y_RANGE,
+    OPACITY_FULL,
+    PATH_MARGIN,
+    PRNG_DEFAULT_SEED,
+    PRNG_INCREMENT,
+    PRNG_MODULUS,
+    PRNG_MULTIPLIER,
+)
 
 
 class _DragRNG:
     def __init__(self) -> None:
-        self._s = 1
+        self._s = PRNG_DEFAULT_SEED
 
     def random(self) -> float:
-        self._s = (self._s * 1103515245 + 12345) & 0x7FFFFFFF
-        return self._s / 0x7FFFFFFF
+        self._s = (self._s * PRNG_MULTIPLIER + PRNG_INCREMENT) & PRNG_MODULUS
+        return self._s / PRNG_MODULUS
 
     def uniform(self, a: float, b: float) -> float:
         return a + (b - a) * self.random()
@@ -67,7 +78,7 @@ class DragProcessor(DragPathGeneratorProtocol):
             else:
                 state.position = state.path.points[0]
         state.visible = (eased_progress > 0.0)
-        state.opacity = 1.0
+        state.opacity = OPACITY_FULL
 
     @staticmethod
     def generate_drag_path(
@@ -80,10 +91,10 @@ class DragProcessor(DragPathGeneratorProtocol):
     ) -> AnimationPath:
         if direction == "auto":
             direction = "left"
-        margin = 80
+        margin = PATH_MARGIN
         rng = _DragRNG()
         if direction == "left":
-            start_y = target_position.y + rng.uniform(-200, 200)
+            start_y = target_position.y + rng.uniform(-DRAG_RANDOM_Y_RANGE, DRAG_RANDOM_Y_RANGE)
             start = Vector2(-margin, start_y)
         elif direction == "right":
             start = Vector2(viewport_width + margin, target_position.y)
@@ -96,7 +107,7 @@ class DragProcessor(DragPathGeneratorProtocol):
         mid_x = (start.x + target_position.x) / 2
         mid_y = (start.y + target_position.y) / 2 - 100
         control = Vector2(mid_x, mid_y)
-        segments = 100
+        segments = DEFAULT_SEGMENTS
         points = []
         for i in range(segments + 1):
             t = i / segments

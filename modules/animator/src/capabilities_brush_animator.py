@@ -22,15 +22,29 @@ from modules.shared.src.common.taxonomy_common_vo import (
     RevealStyle,
     Vector2,
 )
+from modules.shared.src.animator.taxonomy_animator_constant import (
+    BRUSH_OVERSHOOT_FACTOR,
+    BRUSH_PATH_SEGMENTS,
+    BRUSH_RADIUS_DIVISOR,
+    BRUSH_START_OFFSET_FACTOR,
+    DEFAULT_BRUSH_DURATION,
+    DEFAULT_SEGMENTS,
+    OPACITY_FULL,
+    OPACITY_ZERO,
+    PRNG_DEFAULT_SEED,
+    PRNG_INCREMENT,
+    PRNG_MODULUS,
+    PRNG_MULTIPLIER,
+)
 
 
 class _AnimRNG:
     def __init__(self, seed: object = None) -> None:
-        self._s = seed if isinstance(seed, int) and seed else 1
+        self._s = seed if isinstance(seed, int) and seed else PRNG_DEFAULT_SEED
 
     def random(self) -> float:
-        self._s = (self._s * 1103515245 + 12345) & 0x7FFFFFFF
-        return self._s / 0x7FFFFFFF
+        self._s = (self._s * PRNG_MULTIPLIER + PRNG_INCREMENT) & PRNG_MODULUS
+        return self._s / PRNG_MODULUS
 
     def choice(self, seq: list):
         if not seq:
@@ -60,7 +74,7 @@ class BrushAnimator(AnimateBrushProtocol):
             EasingType.EASE_OUT_CUBIC,
         ]
         state.reveal_progress = progress
-        state.opacity = 1.0
+        state.opacity = OPACITY_FULL
         state.velocity = Vector2(0, 0)
         if brush_tool:
             state.brush_size = brush_tool.size_px
@@ -103,9 +117,9 @@ class BrushAnimator(AnimateBrushProtocol):
     ) -> AnimationPath:
         if brush_size <= 0:
             brush_size = BrushAnimator.calculate_brush_size(layer_bounds)
-        radius = brush_size / 2.0
-        overshoot = radius * 1.2
-        start_offset = radius * 1.2
+        radius = brush_size / BRUSH_RADIUS_DIVISOR
+        overshoot = radius * BRUSH_OVERSHOOT_FACTOR
+        start_offset = radius * BRUSH_START_OFFSET_FACTOR
         is_vertical = layer_bounds.height > layer_bounds.width
         cx = layer_bounds.x + layer_bounds.width / 2
         cy = layer_bounds.y + layer_bounds.height / 2
@@ -115,7 +129,7 @@ class BrushAnimator(AnimateBrushProtocol):
         else:
             start = Vector2(layer_bounds.x - start_offset, cy)
             end = Vector2(layer_bounds.x + layer_bounds.width + overshoot, cy)
-        segments = 600
+        segments = BRUSH_PATH_SEGMENTS
         points = [Vector2(start.x + (end.x - start.x) * (i / segments),
                           start.y + (end.y - start.y) * (i / segments))
                   for i in range(segments + 1)]

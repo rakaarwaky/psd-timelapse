@@ -25,6 +25,32 @@ from modules.shared.src.animator.contract_timeline_processor_protocol import (
     TimelineProcessorProtocol,
 )
 
+from modules.shared.src.animator.taxonomy_animator_constant import (
+    CANVAS_CENTER_X,
+    CANVAS_CENTER_Y,
+    COMPLEXITY_ASPECT_WEIGHT,
+    COMPLEXITY_ASPECT_DIVISOR,
+    COMPLEXITY_CENTER_WEIGHT,
+    COMPLEXITY_COVERAGE_WEIGHT,
+    COMPLEXITY_DEFAULT_SCORE,
+    COMPLEXITY_DRAG_THRESHOLD,
+    COMPLEXITY_MIN_SCORE,
+    COMPLEXITY_PAINT_THRESHOLD,
+    DEFAULT_FPS,
+    DEFAULT_HOLD_SECONDS,
+    DEFAULT_LAYER_DURATION_FRAMES,
+    DEFAULT_LAYER_HEIGHT,
+    DEFAULT_LAYER_WIDTH,
+    DEFAULT_MAX_REVEAL_SECONDS,
+    DEFAULT_MIN_REVEAL_SECONDS,
+    DEFAULT_WORLD_ID,
+    DEFAULT_Z_INDEX_FALLBACK,
+    HINT_BRUSH,
+    HINT_DRAG,
+    OPACITY_FULL,
+    OPACITY_ZERO,
+    ZOOM_DEFAULT_LEVEL,
+)
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     ActionCategory,
     AnimationController,
@@ -105,10 +131,10 @@ class TimelineProcessor(TimelineProcessorProtocol):
         layers: List[LayerEntity],
         canvas_width: int,
         canvas_height: int,
-        fps: int = 30,
-        min_reveal_seconds: float = 0.5,
-        max_reveal_seconds: float = 8.0,
-        hold_seconds: float = 0.2,
+        fps: int = DEFAULT_FPS,
+        min_reveal_seconds: float = DEFAULT_MIN_REVEAL_SECONDS,
+        max_reveal_seconds: float = DEFAULT_MAX_REVEAL_SECONDS,
+        hold_seconds: float = DEFAULT_HOLD_SECONDS,
     ) -> List[LayerTiming]:
         hold_frames = max(1, int(hold_seconds * fps))
         timings: List[LayerTiming] = []
@@ -137,7 +163,7 @@ class TimelineProcessor(TimelineProcessorProtocol):
     @staticmethod
     def compute_total_duration(
         timings: List[LayerTiming],
-        fps: int = 30,
+        fps: int = DEFAULT_FPS,
     ) -> Duration:
         total_frames = sum(t.total_frames for t in timings)
         return Duration(seconds=total_frames / max(fps, 1))
@@ -150,7 +176,7 @@ class TimelineProcessor(TimelineProcessorProtocol):
     ) -> float:
         bounds = getattr(layer, "bounds", None)
         if bounds is None:
-            return 0.1
+            return COMPLEXITY_DEFAULT_SCORE
         w = max(getattr(bounds, "width", 1), 1)
         h = max(getattr(bounds, "height", 1), 1)
         x = getattr(bounds, "x", 0)
@@ -165,8 +191,8 @@ class TimelineProcessor(TimelineProcessorProtocol):
         dx = abs(cx - canvas_width / 2) / max(canvas_width / 2, 1)
         dy = abs(cy - canvas_height / 2) / max(canvas_height / 2, 1)
         center_offset = math.sqrt(dx * dx + dy * dy) / math.sqrt(2)
-        score = (coverage * 0.5) + (aspect_factor * 0.2) + (center_offset * 0.3)
-        return max(0.05, min(score, 1.0))
+        score = (coverage * COMPLEXITY_COVERAGE_WEIGHT) + (aspect_factor * COMPLEXITY_ASPECT_WEIGHT) + (center_offset * COMPLEXITY_CENTER_WEIGHT)
+        return max(COMPLEXITY_MIN_SCORE, min(score, 1.0))
 
     @staticmethod
     def determine_action_category(
@@ -176,9 +202,9 @@ class TimelineProcessor(TimelineProcessorProtocol):
         name = getattr(layer, "name", "").lower()
         if "group" in name or "folder" in name:
             return ActionCategory.STRUCTURAL
-        if complexity > 0.6:
+        if complexity > COMPLEXITY_PAINT_THRESHOLD:
             return ActionCategory.PAINT
-        elif complexity > 0.3:
+        elif complexity > COMPLEXITY_DRAG_THRESHOLD:
             return ActionCategory.DRAG
         else:
             return ActionCategory.TRANSFORM
@@ -186,7 +212,7 @@ class TimelineProcessor(TimelineProcessorProtocol):
     @staticmethod
     def initialize_layer_state(layer: object) -> LayerAnimState:
         if isinstance(layer, str):
-            return LayerAnimState(position=Vector2(0, 0), opacity=1.0, visible=True)
+            return LayerAnimState(position=Vector2(0, 0), opacity=OPACITY_FULL, visible=True)
         opacity_val = (
             layer.opacity.value if hasattr(layer.opacity, "value") else float(layer.opacity)
         )
@@ -259,7 +285,7 @@ class TimelineProcessor(TimelineProcessorProtocol):
             time_port,
         )
         return AnimatorEntity(
-            world_id=WorldId("runtime-world"),
+            world_id=WorldId(DEFAULT_WORLD_ID),
             viewport=ViewportDimension(width=width, height=height, depth=0, unit="px"),
         )
 
@@ -272,9 +298,9 @@ class TimelineProcessor(TimelineProcessorProtocol):
         hint = getattr(layer, "action_hint", None)
         if hint is not None:
             hint_value = getattr(hint, "value", "")
-            if hint_value == "[B]":
+            if hint_value == HINT_BRUSH:
                 return ActionCategory.REVEAL
-            elif hint_value == "[D]":
+            elif hint_value == HINT_DRAG:
                 return ActionCategory.MOTION
         layer_area = getattr(layer, "bounds", None)
         if layer_area:
@@ -284,7 +310,7 @@ class TimelineProcessor(TimelineProcessorProtocol):
             if canvas_area > 0:
                 coverage = (width * height) / canvas_area
                 if coverage > 0.8 and getattr(layer, "z_index", None) is not None:
-                    z_val = getattr(layer.z_index, "value", 99)
+                    z_val = getattr(layer.z_index, "value", DEFAULT_Z_INDEX_FALLBACK)
                     if z_val == 0:
                         return ActionCategory.EFFECT
         return ActionCategory.MOTION
@@ -308,8 +334,8 @@ class TimelineProcessor(TimelineProcessorProtocol):
         canvas_height: int,
     ) -> BrushCursorData:
         layer_bounds = getattr(layer, "bounds", None)
-        layer_width = getattr(layer_bounds, "width", 100) if layer_bounds else 100
-        layer_height = getattr(layer_bounds, "height", 100) if layer_bounds else 100
+        layer_width = getattr(layer_bounds, "width", DEFAULT_LAYER_WIDTH) if layer_bounds else DEFAULT_LAYER_WIDTH
+        layer_height = getattr(layer_bounds, "height", DEFAULT_LAYER_HEIGHT) if layer_bounds else DEFAULT_LAYER_HEIGHT
         area_ratio = (layer_width * layer_height) / max(canvas_width * canvas_height, 1)
         pressure_value = min(0.3 + area_ratio * 0.7, 1.0)
         pressure = Pressure(value=pressure_value)

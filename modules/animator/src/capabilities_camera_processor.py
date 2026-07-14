@@ -21,6 +21,26 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     WorldId,
 )
 from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
+from modules.shared.src.animator.taxonomy_animator_constant import (
+    CAMERA_CONTEXT_INTERVAL,
+    COVERAGE_DETAIL_THRESHOLD,
+    COVERAGE_WIDE_THRESHOLD,
+    COVERAGE_ZOOM_THRESHOLD,
+    DEFAULT_CAMERA_WORLD_ID,
+    DEFAULT_LAYER_DURATION_FRAMES,
+    DEFAULT_TRANSITION_FRAMES,
+    MOTION_BLUR_SPEED_DIVISOR,
+    MOTION_BLUR_THRESHOLD,
+    OPACITY_FULL,
+    ZOOM_DEFAULT_LEVEL,
+    ZOOM_DETAIL_CAP,
+    ZOOM_DETAIL_FACTOR,
+    ZOOM_DETAIL_LEVEL,
+    ZOOM_IN_CAP,
+    ZOOM_IN_FACTOR,
+    ZOOM_OVERVIEW_LEVEL,
+    ZOOM_PAN_FACTOR,
+)
 
 
 class CameraDirector(CameraDirectorProtocol):
@@ -31,13 +51,13 @@ class CameraDirector(CameraDirectorProtocol):
         layer_durations: List[int],
         canvas_width: int,
         canvas_height: int,
-        transition_frames: int = 12,
+        transition_frames: int = DEFAULT_TRANSITION_FRAMES,
     ) -> CameraSequence:
         keyframes: List[CameraKeyframe] = []
         current_frame = 0
         canvas_area = canvas_width * canvas_height
         for i, layer in enumerate(layers):
-            duration = layer_durations[i] if i < len(layer_durations) else 24
+            duration = layer_durations[i] if i < len(layer_durations) else DEFAULT_LAYER_DURATION_FRAMES
             bounds = getattr(layer, "bounds", None)
             if bounds:
                 lx = getattr(bounds, "x", 0)
@@ -51,17 +71,17 @@ class CameraDirector(CameraDirectorProtocol):
             center_y = ly + lh / 2.0
             layer_area = lw * lh
             coverage = layer_area / max(canvas_area, 1)
-            if coverage < 0.05:
-                target_zoom = min(4.0, canvas_width / (lw * 1.3))
+            if coverage < COVERAGE_DETAIL_THRESHOLD:
+                target_zoom = min(ZOOM_DETAIL_CAP, canvas_width / (lw * ZOOM_DETAIL_FACTOR))
                 hint = "zoom_in_detail"
-            elif coverage < 0.2:
-                target_zoom = min(2.5, canvas_width / (lw * 1.5))
+            elif coverage < COVERAGE_ZOOM_THRESHOLD:
+                target_zoom = min(ZOOM_IN_CAP, canvas_width / (lw * ZOOM_IN_FACTOR))
                 hint = "zoom_in"
-            elif coverage > 0.8:
-                target_zoom = 1.0
+            elif coverage > COVERAGE_WIDE_THRESHOLD:
+                target_zoom = ZOOM_DEFAULT_LEVEL
                 hint = "hold_wide"
             else:
-                target_zoom = max(1.0, canvas_width / (lw * 2.0))
+                target_zoom = max(ZOOM_DEFAULT_LEVEL, canvas_width / (lw * ZOOM_PAN_FACTOR))
                 hint = "pan"
             keyframes.append(
                 CameraKeyframe(
@@ -83,13 +103,13 @@ class CameraDirector(CameraDirectorProtocol):
                 )
             )
             current_frame += duration
-            if (i + 1) % 5 == 0 and i < len(layers) - 1:
+            if (i + 1) % CAMERA_CONTEXT_INTERVAL == 0 and i < len(layers) - 1:
                 keyframes.append(
                     CameraKeyframe(
                         frame=current_frame,
                         center_x=canvas_width / 2.0,
                         center_y=canvas_height / 2.0,
-                        zoom=1.0,
+                        zoom=ZOOM_DEFAULT_LEVEL,
                         action_hint="context_zoom_out",
                     )
                 )
@@ -113,7 +133,7 @@ class CameraDirector(CameraDirectorProtocol):
             zoom=kf.zoom,
         )
         base = CameraEntityBase(zoom=kf.zoom)
-        world_id = WorldId("cam_world")
+        world_id = WorldId(DEFAULT_CAMERA_WORLD_ID)
         world = WorldEntity(id=world_id, width=canvas_width, height=canvas_height)
         return CameraEntity(
             x=kf.center_x,
@@ -127,9 +147,9 @@ class CameraDirector(CameraDirectorProtocol):
     @staticmethod
     def create_motion_blur_config(
         speed_px_per_frame: float,
-        threshold: float = 5.0,
+        threshold: float = MOTION_BLUR_THRESHOLD,
     ) -> MotionBlurSystem:
-        intensity = min(1.0, speed_px_per_frame / 50.0)
+        intensity = min(OPACITY_FULL, speed_px_per_frame / MOTION_BLUR_SPEED_DIVISOR)
         enabled = speed_px_per_frame > threshold
         return MotionBlurSystem(
             enabled=enabled,
@@ -175,9 +195,9 @@ class CameraDirector(CameraDirectorProtocol):
         zoom_map = {}
         for member in SemanticZoomIntent:
             if "detail" in member.value:
-                zoom_map[member] = 2.0
+                zoom_map[member] = ZOOM_DETAIL_LEVEL
             elif "overview" in member.value:
-                zoom_map[member] = 0.5
+                zoom_map[member] = ZOOM_OVERVIEW_LEVEL
             else:
-                zoom_map[member] = 1.0
-        return zoom_map.get(intent, 1.0)
+                zoom_map[member] = ZOOM_DEFAULT_LEVEL
+        return zoom_map.get(intent, ZOOM_DEFAULT_LEVEL)

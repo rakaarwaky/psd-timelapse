@@ -11,12 +11,20 @@ from modules.shared.src.animator.taxonomy_animator_bezier_math import cubic_bezi
 from modules.shared.src.animator.contract_animation_path_builder_protocol import (
     AnimationPathBuilderProtocol,
 )
+from modules.shared.src.animator.taxonomy_animator_constant import (
+    BRUSH_PATH_SEGMENTS,
+    DEFAULT_SEGMENTS,
+    OPACITY_ZERO,
+    OPACITY_FULL,
+    PATH_MARGIN,
+    CONTROL_POINT_OFFSET_Y,
+)
 
 class AnimationPathBuilder(AnimationPathBuilderProtocol):
 
     @staticmethod
     def generate_bezier_curve(
-        p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, segments: int = 100
+        p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2, segments: int = DEFAULT_SEGMENTS
     ) -> list[Vector2]:
         points: list[Vector2] = []
         for i in range(segments + 1):
@@ -71,7 +79,7 @@ class AnimationPathBuilder(AnimationPathBuilderProtocol):
         control: Vector2,
         end: Vector2,
         duration: float,
-        segments: int = 600,
+        segments: int = BRUSH_PATH_SEGMENTS,
     ) -> AnimationPath:
         points: list[Vector2] = []
         for i in range(segments + 1):
@@ -101,13 +109,13 @@ class AnimationPathBuilder(AnimationPathBuilderProtocol):
                 end_position=target,
             )
         else:
-            margin = 80
+            margin = PATH_MARGIN
             start = kwargs.get("start_position", Vector2(-margin, target.y))
             mid_x = (start.x + target.x) / 2
-            mid_y = (start.y + target.y) / 2 - 100
+            mid_y = (start.y + target.y) / 2 + CONTROL_POINT_OFFSET_Y
             control = Vector2(mid_x, mid_y)
             duration = kwargs.get("duration", 0.8)
-            segments = 100
+            segments = DEFAULT_SEGMENTS
             points: list[Vector2] = []
             for i in range(segments + 1):
                 t = i / segments

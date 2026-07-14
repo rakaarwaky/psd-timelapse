@@ -17,6 +17,12 @@ from modules.shared.src.animator.taxonomy_animator_vo import (
     LayoutDirection,
 )
 from modules.shared.src.animator.contract_position_resolver_protocol import PositionResolverProtocol
+from modules.shared.src.animator.taxonomy_animator_constant import (
+    BRUSH_OVERSHOOT_FACTOR,
+    BRUSH_RADIUS_DIVISOR,
+    BRUSH_START_OFFSET_FACTOR,
+    DIAGONAL_COMPONENT,
+)
 
 class PositionResolver(PositionResolverProtocol):
 
@@ -24,9 +30,9 @@ class PositionResolver(PositionResolverProtocol):
     def calculate_start_end_positions(
         layer_bounds: Rect, brush_size: float
     ) -> tuple[Vector2, Vector2]:
-        radius = brush_size / 2.0
-        overshoot = radius * 1.2
-        start_offset = radius * 1.2
+        radius = brush_size / BRUSH_RADIUS_DIVISOR
+        overshoot = radius * BRUSH_OVERSHOOT_FACTOR
+        start_offset = radius * BRUSH_START_OFFSET_FACTOR
         is_vertical = layer_bounds.height > layer_bounds.width
         center_x = layer_bounds.center().x
         center_y = layer_bounds.center().y
@@ -58,8 +64,8 @@ class PositionResolver(PositionResolverProtocol):
         vectors = {
             LayoutDirection.HORIZONTAL: (1.0, 0.0),
             LayoutDirection.VERTICAL: (0.0, 1.0),
-            LayoutDirection.DIAGONAL_DOWN: (0.707, 0.707),
-            LayoutDirection.DIAGONAL_UP: (0.707, -0.707),
+            LayoutDirection.DIAGONAL_DOWN: (DIAGONAL_COMPONENT, DIAGONAL_COMPONENT),
+            LayoutDirection.DIAGONAL_UP: (DIAGONAL_COMPONENT, -DIAGONAL_COMPONENT),
         }
         return vectors.get(direction, (1.0, 0.0))
 

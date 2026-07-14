@@ -18,6 +18,23 @@ from modules.shared.src.animator.contract_animator_manifest_writer_port import (
     AnimatorManifestWriterPort,
 )
 
+from modules.shared.src.animator.taxonomy_animator_constant import (
+    BRUSH_SIZE_BASE,
+    BRUSH_SIZE_PROGRESS_SCALE,
+    CANVAS_CENTER_X,
+    CANVAS_CENTER_Y,
+    COLOR_BLACK,
+    COLOR_WHITE,
+    DEFAULT_VIEWPORT_DEPTH,
+    DEFAULT_VIEWPORT_UNIT,
+    DEFAULT_WORLD_ID,
+    OFFSCREEN_BOTTOM,
+    OFFSCREEN_LEFT,
+    OFFSCREEN_RIGHT,
+    OFFSCREEN_TOP,
+    OPACITY_FULL,
+    ZOOM_DEFAULT_LEVEL,
+)
 from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import CompositorManifest
 
 class AdapterAnimatorManifestWriter(AnimatorManifestWriterPort):
@@ -53,8 +70,8 @@ class AdapterAnimatorManifestWriter(AnimatorManifestWriterPort):
                     progress = 1.0
 
                 # Default/fallback positioning
-                x = 960.0
-                y = 540.0
+                x = CANVAS_CENTER_X
+                y = CANVAS_CENTER_Y
 
                 if anim_type == "brush":
                     # Simulated brush trace (pressure and size buildup, fade-in opacity)
@@ -62,7 +79,7 @@ class AdapterAnimatorManifestWriter(AnimatorManifestWriterPort):
                         BrushKeyframeVO(
                             frame=frame,
                             pressure=float(progress),
-                            size=float(10.0 + progress * 10.0),
+                            size=float(BRUSH_SIZE_BASE + progress * BRUSH_SIZE_PROGRESS_SCALE),
                             opacity=float(progress),
                         )
                     )
@@ -77,15 +94,15 @@ class AdapterAnimatorManifestWriter(AnimatorManifestWriterPort):
                 elif anim_type == "drag":
                     # Simulated drag slide-in from edge based on source_direction
                     source = layer.source_direction or "top"
-                    start_x, start_y = 960.0, 540.0
+                    start_x, start_y = CANVAS_CENTER_X, CANVAS_CENTER_Y
                     if source == "left":
-                        start_x = -500.0
+                        start_x = OFFSCREEN_LEFT
                     elif source == "right":
-                        start_x = 2420.0
+                        start_x = OFFSCREEN_RIGHT
                     elif source == "top":
-                        start_y = -500.0
+                        start_y = OFFSCREEN_TOP
                     elif source == "bottom":
-                        start_y = 1580.0
+                        start_y = OFFSCREEN_BOTTOM
 
                     current_x = start_x + (x - start_x) * progress
                     current_y = start_y + (y - start_y) * progress
@@ -102,7 +119,7 @@ class AdapterAnimatorManifestWriter(AnimatorManifestWriterPort):
                             frame=frame,
                             x=current_x,
                             y=current_y,
-                            opacity=1.0,
+                            opacity=OPACITY_FULL,
                         )
                     )
                 else:  # none / static
@@ -111,7 +128,7 @@ class AdapterAnimatorManifestWriter(AnimatorManifestWriterPort):
                             frame=frame,
                             x=x,
                             y=y,
-                            opacity=1.0,
+                            opacity=OPACITY_FULL,
                         )
                     )
 
@@ -124,7 +141,7 @@ class AdapterAnimatorManifestWriter(AnimatorManifestWriterPort):
 
         # Simple default camera keyframe
         camera_kfs = [
-            CameraKeyframe(frame=0, center_x=960.0, center_y=540.0, zoom=1.0)
+            CameraKeyframe(frame=0, center_x=CANVAS_CENTER_X, center_y=CANVAS_CENTER_Y, zoom=ZOOM_DEFAULT_LEVEL)
         ]
 
         return AnimatorManifestVO(
