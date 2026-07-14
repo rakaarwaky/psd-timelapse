@@ -28,6 +28,8 @@ class ScriptingAgent(ScriptingAggregate):
         self._validate_psd_layers_fn: Optional[Callable[..., object]] = None
         self._validate_psd_integrity_fn: Optional[Callable[..., object]] = None
         self._verify_plan_integrity_fn: Optional[Callable[..., object]] = None
+        self._resolve_source_direction_fn: Optional[Callable[..., object]] = None
+        self._adjust_motion_for_reveal_fn: Optional[Callable[..., object]] = None
         self._layer_names: dict[str, str] = {}
         self._psd_path: Optional[PsdFilePathVO] = None
 
@@ -41,6 +43,8 @@ class ScriptingAgent(ScriptingAggregate):
         validate_psd_layers_fn: Optional[Callable[..., object]] = None,
         validate_psd_integrity_fn: Optional[Callable[..., object]] = None,
         verify_plan_integrity_fn: Optional[Callable[..., object]] = None,
+        resolve_source_direction_fn: Optional[Callable[..., object]] = None,
+        adjust_motion_for_reveal_fn: Optional[Callable[..., object]] = None,
         **kwargs,
     ) -> None:
         self._psd_input_port = psd_input_port
@@ -51,6 +55,8 @@ class ScriptingAgent(ScriptingAggregate):
         self._validate_psd_layers_fn = validate_psd_layers_fn
         self._validate_psd_integrity_fn = validate_psd_integrity_fn
         self._verify_plan_integrity_fn = verify_plan_integrity_fn
+        self._resolve_source_direction_fn = resolve_source_direction_fn
+        self._adjust_motion_for_reveal_fn = adjust_motion_for_reveal_fn
 
     def parse_psd(
         self,
@@ -88,10 +94,8 @@ class ScriptingAgent(ScriptingAggregate):
     ) -> List[LayerClassificationVO]:
         """Step 3: Classify layers by geometry.
 
-        Delegates alternation logic to capabilities_layer_pipeline.
+        Uses injected capability functions for alternation logic.
         """
-        from modules.scripting.src.capabilities_layer_pipeline import LayerPipeline
-
         results: List[LayerClassificationVO] = []
         ordered = sorted(_layers, key=lambda lyr: lyr.z_layer.value)
         last_source: dict = {}
@@ -113,10 +117,14 @@ class ScriptingAgent(ScriptingAggregate):
                 continue
 
             motion = getattr(classification, "motion", "") or "vertical"
-            motion, source = LayerPipeline.resolve_source_direction(motion, last_source)
-            motion = LayerPipeline.adjust_motion_for_reveal(
-                classification.reveal_style, source, motion
-            )
+            if self._resolve_source_direction_fn:
+                motion, source = self._resolve_source_direction_fn(motion, last_source)
+            else:
+                source = "top"
+            if self._adjust_motion_for_reveal_fn:
+                motion = self._adjust_motion_for_reveal_fn(
+                    classification.reveal_style, source, motion
+                )
 
             results.append(
                 LayerClassificationVO(
