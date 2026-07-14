@@ -12,8 +12,7 @@ Masalah:
 
 Solusi:
     Memisahkan implementasi `CompositorAgent` ke file ini agar konsisten dengan pola
-    `scripting_agent.py` dan `animator_agent.py`. Agen ini menggunakan sub-layer services
-    (CompositeService, VisibilityService, ComposeService) untuk operasi komposisi.
+    `scripting_agent.py` dan `animator_agent.py`. Agen ini mengkoordinasikan compose_frame dan compose_psd_content.
 
 Manifest:
     Compositor Agent Implementation
@@ -36,15 +35,11 @@ from src.core._02_capabilities._02_animator._03_generators.apply_mask_to_layer i
 )
 
 from ._02_viewport.viewport_frame_module import compose_viewport_frame
-from ._04_visibility.visibility_service import VisibilityService
-from ._05_effects.composite_service import CompositeService
 from ._09_compose.compose_psd_content import compose_psd_content
-from ._09_compose.compose_service import ComposeService
 from .compositor_protocol import (
     Compositor,
     Err,
     FrameData,
-    LayerId,
     Ok,
     RenderState,
     ResultBox,
@@ -102,27 +97,6 @@ async def _CompositorAgent__orchestrate(
     """Async orchestration entry point."""
     self.wire(infra, capability_deps)
     return {"compositor": self}
-
-
-def _CompositorAgent__composite_layers(self, layer_ids: list[LayerId]) -> Any:
-    """Implementation of Compositor contract."""
-    service = CompositeService(self.infra)
-    return service.composite(layer_ids)
-
-
-def _CompositorAgent__set_blend_mode(self, layer_id: str, mode: Any) -> Any:
-    service = VisibilityService(self.infra)
-    return service.set_blend_mode(layer_id, mode)
-
-
-def _CompositorAgent__reorder_layer(self, layer_id: str, new_index: int) -> Any:
-    service = VisibilityService(self.infra)
-    return service.reorder_layer(layer_id, new_index)
-
-
-def _CompositorAgent__flatten(self) -> Any:
-    service = ComposeService(self.infra)
-    return service.flatten_all()
 
 
 def _CompositorAgent__compose_frame(
@@ -244,12 +218,6 @@ def CompositorAgent(*args, **kwargs) -> Compositor:
     _obj = SimpleNamespace(_capability_name="CompositorAgent")
 
     setattr(_obj, "wire", MethodType(_CompositorAgent__wire, _obj))
-    setattr(
-        _obj, "composite_layers", MethodType(_CompositorAgent__composite_layers, _obj)
-    )
-    setattr(_obj, "set_blend_mode", MethodType(_CompositorAgent__set_blend_mode, _obj))
-    setattr(_obj, "reorder_layer", MethodType(_CompositorAgent__reorder_layer, _obj))
-    setattr(_obj, "flatten", MethodType(_CompositorAgent__flatten, _obj))
     setattr(_obj, "compose_frame", MethodType(_CompositorAgent__compose_frame, _obj))
     setattr(_obj, "composite_frame", MethodType(_CompositorAgent__compose_frame, _obj))
     setattr(

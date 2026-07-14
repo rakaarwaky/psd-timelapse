@@ -389,22 +389,7 @@ from src.core._01_taxonomy._06_contexts.Context_StaticHUD import (
 from src.core._01_taxonomy._06_contexts.Context_ZComposition import (
     ContextZComposition,
 )
-from src.core._02_capabilities._03_compositor._99_ops.blend_mode_ops import (
-    blend_to_dict,
-    get_blend_category,
-    get_blend_formula,
-    is_commutative,
-)
-from src.core._02_capabilities._03_compositor._99_ops.path_math_ops import (
-    calculate_bounds,
-    calculate_distance,
-    calculate_path_length_approx,
-    get_centroid,
-    interpolate_points,
-)
-from src.core._02_capabilities._03_compositor._99_ops.rect_ops import (
-    rect,
-)
+
 
 # Shims & Compatibility
 CompositeViewportEntity = VisualLayer
@@ -688,10 +673,7 @@ __all__ = [
     "FrameBuffer",
     "LayerStack",
     "ImageData",
-    "blend_to_dict",
     "get_blend_category",
-    "get_blend_formula",
-    "is_commutative",
     "BlendOperator",
     "HALF_LUMINOSITY",
     "Border",
@@ -764,11 +746,7 @@ __all__ = [
     "TransformMatrix",
     "TransformType",
     "Grid",
-    "calculate_bounds",
-    "calculate_distance",
-    "calculate_path_length_approx",
-    "get_centroid",
-    "interpolate_points",
+
     "BoundingBox",
     "SpatialDimension",
     "SpatialContextLockedResolution",
