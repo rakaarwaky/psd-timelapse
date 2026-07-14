@@ -12,7 +12,7 @@ adapters:
   - name: "architecture"
     weight: 3.0
 
-ignored_rules: ["F821"]
+ignored_rules: ["F821", "B101"]
 
 ignored_paths:
   - "/.mimocode"
