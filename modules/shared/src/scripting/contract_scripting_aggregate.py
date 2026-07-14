@@ -9,44 +9,53 @@ from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
     ManifestPathVO,
     PsdFilePathVO,
     PsdInfoVO,
-    ProjectKeyVO,
     TimelineConfigVO,
 )
 from modules.shared.src.scripting.taxonomy_scripting_shared_vo import Timeline
 
 
 class ScriptingAggregate(ABC):
-    """Aggregate facade combining all scripting operations."""
+    """Aggregate facade for scripting pipeline.
+
+    Pipeline: parse_psd → validate_psd → classify_layers → generate_timeline → generate_manifest
+    """
 
     @abstractmethod
     def parse_psd(
         self, _file_path: PsdFilePathVO, _options: Optional[TimelineConfigVO] = None
     ) -> List[VisualLayer]:
-        """Parse a PSD file and produce a list of layers."""
+        """Step 1: Load PSD and return visual layers."""
+        ...
+
+    @abstractmethod
+    def validate_psd(self, _file_path: PsdFilePathVO) -> PsdInfoVO:
+        """Step 2: Validate PSD structure and return info."""
         ...
 
     @abstractmethod
     def classify_layers(
         self, _layers: List[VisualLayer]
     ) -> List[LayerClassificationVO]:
-        """Classify PSD layers for animation potential."""
+        """Step 3: Classify PSD layers for animation potential."""
         ...
 
     @abstractmethod
     def generate_timeline(
         self, _layers: List[VisualLayer], _config: Optional[TimelineConfigVO] = None
     ) -> Timeline:
-        """Generate a timeline from classified layers."""
+        """Step 4: Generate a timeline from classified layers."""
         ...
 
     @abstractmethod
     def generate_manifest(
         self, _timeline: Timeline, _output_path: Optional[ManifestPathVO] = None
     ) -> ManifestPathVO:
-        """Generate a render manifest from a timeline."""
+        """Step 5: Save scripting manifest to disk."""
         ...
 
     @abstractmethod
-    def validate_psd(self, _file_path: PsdFilePathVO) -> PsdInfoVO:
-        """Validate PSD structure and return validation results."""
+    def orchestrate(
+        self, _file_path: PsdFilePathVO, _options: Optional[TimelineConfigVO] = None
+    ) -> ManifestPathVO:
+        """Run the full pipeline: parse → validate → classify → timeline → manifest."""
         ...
