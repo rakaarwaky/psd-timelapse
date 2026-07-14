@@ -60,6 +60,8 @@ from modules.shared.src.scripting.taxonomy_scripting_constant import (
     VIDEO_WIDTH,
     VIDEO_HEIGHT,
     DEFAULT_FPS,
+    OPPOSITE,
+    AXIS_POOL,
 )
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
     RevealStyleVO,
@@ -81,25 +83,6 @@ from modules.shared.src.common.taxonomy_base_vo import ZLayer
 
 ActionType = RevealStyleVO
 
-# Opposite corner/direction map, grouped by motion type.
-_OPPOSITE = {
-    "left": "right",
-    "right": "left",
-    "top": "bottom",
-    "bottom": "top",
-    "top-left": "bottom-right",
-    "bottom-right": "top-left",
-    "top-right": "bottom-left",
-    "bottom-left": "top-right",
-}
-
-# Maps a motion type to its source-value pool (for random init + alternation).
-_AXIS_POOL = {
-    "horizontal": ("left", "right"),
-    "vertical": ("top", "bottom"),
-    "diagonal": ("top-left", "top-right", "bottom-left", "bottom-right"),
-}
-
 
 class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
     # --- Private helpers ---
@@ -114,7 +97,7 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
     @staticmethod
     def _random_source(motion: str) -> str:
         """Initial (first animated layer) source direction, random per axis."""
-        pool = _AXIS_POOL.get(motion, ("top", "bottom"))
+        pool = AXIS_POOL.get(motion, ("top", "bottom"))
         return random.choice(pool)  # nosec B311
 
     @staticmethod
@@ -189,7 +172,7 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
             motion = getattr(classification, "motion", "") or "vertical"
             axis = TimelinePipeline._axis_key(motion)
             prev = last_source.get(axis)
-            source = TimelinePipeline._random_source(motion) if prev is None else _OPPOSITE[prev]
+            source = TimelinePipeline._random_source(motion) if prev is None else OPPOSITE[prev]
             last_source[axis] = source
 
             # DRAG travels along the axis of its entry edge; BRUSH follows the
