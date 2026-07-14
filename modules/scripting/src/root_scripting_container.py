@@ -43,6 +43,7 @@ class ScriptingContainer:
         self._calculate_duration = LayerPipeline.calculate_duration
         self._resolve_source_direction = LayerPipeline.resolve_source_direction
         self._adjust_motion_for_reveal = LayerPipeline.adjust_motion_for_reveal
+        self._classify_layers_batch = LayerPipeline.classify_layers_batch
         # Coordinator callback for timeline creation
         def create_timeline_callback(layers, config=None):
             return TimelinePipeline.create_timeline(
@@ -92,8 +93,7 @@ class ScriptingContainer:
             validate_psd_layers_fn=self._validate_psd_layers,
             validate_psd_integrity_fn=self._validate_psd_integrity,
             verify_plan_integrity_fn=self._verify_plan_integrity,
-            resolve_source_direction_fn=self._resolve_source_direction,
-            adjust_motion_for_reveal_fn=self._adjust_motion_for_reveal,
+            classify_layers_batch_fn=self._classify_layers_batch,
         )
 
         # Surface

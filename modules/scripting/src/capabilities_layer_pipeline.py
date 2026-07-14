@@ -116,6 +116,55 @@ class LayerPipeline(LayerPipelineProtocol):
             return LayerPipeline.motion_from_source(source)
         return current_motion
 
+    @staticmethod
+    def classify_layers_batch(
+        layers: list,
+        classify_fn: object,
+    ) -> list:
+        """Classify a batch of layers with sorting and alternation logic.
+
+        Handles bottom->top ordering, background detection, source direction
+        alternation, and reveal-style motion adjustment.
+        """
+        from modules.shared.src.scripting.taxonomy_scripting_psd_vo import LayerClassificationVO
+
+        results = []
+        ordered = sorted(layers, key=lambda lyr: lyr.z_layer.value)
+        last_source: dict = {}
+
+        for layer in ordered:
+            if classify_fn is None:
+                break
+            classification = classify_fn(layer)
+            if getattr(layer, "z_layer", None) == ZLayer.BOTTOM:
+                results.append(
+                    LayerClassificationVO(
+                        category=classification.category,
+                        reveal_style=classification.reveal_style,
+                        reason=classification.reason,
+                        motion="",
+                        source_direction="",
+                    )
+                )
+                continue
+
+            motion = getattr(classification, "motion", "") or "vertical"
+            motion, source = LayerPipeline.resolve_source_direction(motion, last_source)
+            motion = LayerPipeline.adjust_motion_for_reveal(
+                classification.reveal_style, source, motion
+            )
+
+            results.append(
+                LayerClassificationVO(
+                    category=classification.category,
+                    reveal_style=classification.reveal_style,
+                    reason=classification.reason,
+                    motion=motion,
+                    source_direction=source,
+                )
+            )
+        return results
+
     # --- Public methods (core workflow) ---
 
     # [Public] Classifies a single layer OR batch of layers.
