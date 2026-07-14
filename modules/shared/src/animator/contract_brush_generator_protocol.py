@@ -40,17 +40,6 @@ class BrushGeneratorProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def generate_reveal_mask_v2(
-        layer_size: tuple[int, int],
-        path: AnimationPath,
-        progress: float,
-        tool: BrushTool,
-        layer_origin: Vector2 | None = None,
-        image_processor: object = None,
-    ) -> object: ...
-
-    @staticmethod
-    @abstractmethod
     def apply_mask_to_layer(
         layer_image: LayerEntity, mask: RevealMaskEntity, image_processor: object
     ) -> object: ...

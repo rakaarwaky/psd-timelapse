@@ -2,9 +2,18 @@
 from types import MethodType, SimpleNamespace
 
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
-from modules.shared.src.animator.taxonomy_animator_domain_vo import RenderState
+from modules.shared.src.animator.taxonomy_animator_domain_vo import (
+    AnimationPlan,
+    BrushTool,
+    LayerEntity,
+    RenderState,
+    TimelineAggregate,
+    WorldId,
+)
 from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D
 from modules.shared.src.animator.taxonomy_animator_motion_math import interpolate_opacity
+from modules.shared.src.animator.taxonomy_animator_temporal_vo import Action
+from modules.shared.src.common.taxonomy_common_vo import AnimationPath
 
 
 class AnimatorAgentFactory(AnimatorAggregate):
@@ -27,14 +36,14 @@ class AnimatorAgentFactory(AnimatorAggregate):
         return None
 
     @staticmethod
-    def _wire(self, infra: object, capability_deps: object = None) -> None:
+    def _wire(self, infra: object, capability_deps: dict[str, object] = None) -> None:
         """Inject dependencies (Synchronous for backward compatibility)."""
         self.infra = infra
         self.capability_deps = capability_deps
 
     @staticmethod
     async def _orchestrate(
-        self, infra: object, capability_deps: object = None
+        self, infra: object, capability_deps: dict[str, object] = None
     ) -> dict[str, object]:
         """Async orchestration entry point."""
         self.wire(infra, capability_deps)
@@ -45,11 +54,11 @@ class AnimatorAgentFactory(AnimatorAggregate):
         return AnimatorAgentFactory._dep(self, "create_animator", *args, **kwargs)
 
     @staticmethod
-    def _create_animation_path(self, *args, **kwargs) -> object:
+    def _create_animation_path(self, *args, **kwargs) -> AnimationPath:
         return AnimatorAgentFactory._dep(self, "create_animation_path", *args, **kwargs)
 
     @staticmethod
-    def _create_brush_tool_for_layer(self, *args, **kwargs) -> object:
+    def _create_brush_tool_for_layer(self, *args, **kwargs) -> BrushTool:
         return AnimatorAgentFactory._dep(self, "create_brush_tool_for_layer", *args, **kwargs)
 
     @staticmethod
@@ -58,7 +67,7 @@ class AnimatorAgentFactory(AnimatorAggregate):
 
     @staticmethod
     def _apply_animation(
-        self, layer: object, action: object, progress: float
+        self, layer: LayerEntity, action: Action, progress: float
     ) -> RenderState:
         base_pos = Vector2D(
             layer.center.x if hasattr(layer, "center") and layer.center else 0.0,
@@ -85,8 +94,8 @@ class AnimatorAgentFactory(AnimatorAggregate):
 
     @staticmethod
     def _calculate_timeline(
-        self, plan: object, world_id: object, validate_causality: bool = True
-    ) -> object:
+        self, plan: AnimationPlan, world_id: WorldId, validate_causality: bool = True
+    ) -> TimelineAggregate:
         result = AnimatorAgentFactory._dep(self, "calculate_timeline", plan, world_id, validate_causality)
         return result
 

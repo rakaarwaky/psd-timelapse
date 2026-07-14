@@ -14,8 +14,6 @@ from modules.shared.src.animator.contract_animation_path_builder_protocol import
 from modules.shared.src.animator.taxonomy_animator_constant import (
     BRUSH_PATH_SEGMENTS,
     DEFAULT_SEGMENTS,
-    OPACITY_ZERO,
-    OPACITY_FULL,
     PATH_MARGIN,
     CONTROL_POINT_OFFSET_Y,
 )

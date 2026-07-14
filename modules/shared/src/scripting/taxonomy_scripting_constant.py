@@ -44,6 +44,24 @@ STATUS_OK = "ok"
 STATUS_ERROR = "error"
 STATUS_MISSING = "missing"
 
+# --- Motion / Direction Alternation ---
+OPPOSITE = {
+    "left": "right",
+    "right": "left",
+    "top": "bottom",
+    "bottom": "top",
+    "top-left": "bottom-right",
+    "bottom-right": "top-left",
+    "top-right": "bottom-left",
+    "bottom-left": "top-right",
+}
+
+AXIS_POOL = {
+    "horizontal": ("left", "right"),
+    "vertical": ("top", "bottom"),
+    "diagonal": ("top-left", "top-right", "bottom-left", "bottom-right"),
+}
+
 __all__ = [
     "BRUSH_DURATION",
     "DRAG_DURATION",
@@ -77,4 +95,6 @@ __all__ = [
     "STATUS_OK",
     "STATUS_ERROR",
     "STATUS_MISSING",
+    "OPPOSITE",
+    "AXIS_POOL",
 ]

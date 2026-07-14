@@ -9,7 +9,6 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     AnimatorConfig,
     AnimatorEntity,
     BrushCursorState,
-    CONSTANT_0_5,
     DragCursorState,
     LayerEntity,
     MAX_BRUSH_SIZE,
@@ -149,11 +148,3 @@ class ValidationChecker(ValidationCheckerProtocol):
     @staticmethod
     def validate_brush_size(size: int) -> int:
         return max(MIN_BRUSH_SIZE, min(MAX_BRUSH_SIZE, size))
-
-    @staticmethod
-    def ease_midpoint() -> float:
-        return CONSTANT_0_5
-
-    @staticmethod
-    def module_name() -> str:
-        return ANIMATOR_MODULE_NAME

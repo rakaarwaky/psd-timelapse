@@ -18,22 +18,10 @@ from modules.shared.src.scripting.taxonomy_scripting_shared_vo import Timeline
 from modules.shared.src.common.taxonomy_base_vo import ZLayer
 
 
-_OPPOSITE = {
-    "left": "right",
-    "right": "left",
-    "top": "bottom",
-    "bottom": "top",
-    "top-left": "bottom-right",
-    "bottom-right": "top-left",
-    "top-right": "bottom-left",
-    "bottom-left": "top-right",
-}
-
-_AXIS_POOL = {
-    "horizontal": ("left", "right"),
-    "vertical": ("top", "bottom"),
-    "diagonal": ("top-left", "top-right", "bottom-left", "bottom-right"),
-}
+from modules.shared.src.scripting.taxonomy_scripting_constant import (
+    AXIS_POOL,
+    OPPOSITE,
+)
 
 
 class ScriptingAgent(ScriptingAggregate):
@@ -49,7 +37,7 @@ class ScriptingAgent(ScriptingAggregate):
     @staticmethod
     def _random_source(motion: str) -> str:
         """Initial (first animated layer) source direction, random per axis."""
-        pool = _AXIS_POOL.get(motion, ("top", "bottom"))
+        pool = AXIS_POOL.get(motion, ("top", "bottom"))
         return random.choice(pool)  # nosec B311
 
     @staticmethod
@@ -167,7 +155,7 @@ class ScriptingAgent(ScriptingAggregate):
             motion = getattr(classification, "motion", "") or "vertical"
             axis = ScriptingAgent._axis_key(motion)
             prev = last_source.get(axis)
-            source = ScriptingAgent._random_source(motion) if prev is None else _OPPOSITE[prev]
+            source = ScriptingAgent._random_source(motion) if prev is None else OPPOSITE[prev]
             last_source[axis] = source
 
             # DRAG travels along the axis of its entry edge; BRUSH follows the

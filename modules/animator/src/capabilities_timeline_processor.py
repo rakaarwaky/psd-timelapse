@@ -26,10 +26,7 @@ from modules.shared.src.animator.contract_timeline_processor_protocol import (
 )
 
 from modules.shared.src.animator.taxonomy_animator_constant import (
-    CANVAS_CENTER_X,
-    CANVAS_CENTER_Y,
     COMPLEXITY_ASPECT_WEIGHT,
-    COMPLEXITY_ASPECT_DIVISOR,
     COMPLEXITY_CENTER_WEIGHT,
     COMPLEXITY_COVERAGE_WEIGHT,
     COMPLEXITY_DEFAULT_SCORE,
@@ -38,7 +35,6 @@ from modules.shared.src.animator.taxonomy_animator_constant import (
     COMPLEXITY_PAINT_THRESHOLD,
     DEFAULT_FPS,
     DEFAULT_HOLD_SECONDS,
-    DEFAULT_LAYER_DURATION_FRAMES,
     DEFAULT_LAYER_HEIGHT,
     DEFAULT_LAYER_WIDTH,
     DEFAULT_MAX_REVEAL_SECONDS,
@@ -48,8 +44,6 @@ from modules.shared.src.animator.taxonomy_animator_constant import (
     HINT_BRUSH,
     HINT_DRAG,
     OPACITY_FULL,
-    OPACITY_ZERO,
-    ZOOM_DEFAULT_LEVEL,
 )
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     ActionCategory,
@@ -210,7 +204,7 @@ class TimelineProcessor(TimelineProcessorProtocol):
             return ActionCategory.TRANSFORM
 
     @staticmethod
-    def initialize_layer_state(layer: object) -> LayerAnimState:
+    def initialize_layer_state(layer: LayerEntity) -> LayerAnimState:
         if isinstance(layer, str):
             return LayerAnimState(position=Vector2(0, 0), opacity=OPACITY_FULL, visible=True)
         opacity_val = (
@@ -227,7 +221,7 @@ class TimelineProcessor(TimelineProcessorProtocol):
     def iterate_layer_states(
         layer: LayerEntity,
         timeline_info: dict[str, object],
-        controller: object,
+        controller: AnimationController,
     ) -> Iterator[RenderFrame]:
         start_frame = timeline_info.get("start_frame", 0)
         end_frame = timeline_info.get("end_frame", 100)

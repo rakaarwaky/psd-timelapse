@@ -15,18 +15,17 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     LayerEntity,
     Rect,
 )
+from modules.shared.src.common.contract_adapter_port import ImageProcessingPort
 from modules.shared.src.common.taxonomy_common_vo import (
     AnimationPath,
     Vector2,
 )
 from modules.shared.src.animator.taxonomy_animator_constant import (
-    BRUSH_RADIUS_DIVISOR,
     COLOR_BLACK,
     COLOR_WHITE,
     DEFAULT_BLUR_RADIUS,
     DEFAULT_BRUSH_HARDNESS,
     DEFAULT_BRUSH_SIZE_MULTIPLIER,
-    OPACITY_ZERO,
 )
 
 
@@ -56,7 +55,7 @@ class BrushGenerator(BrushGeneratorProtocol):
         brush_size: float,
         blur_radius: float = DEFAULT_BLUR_RADIUS,
         layer_origin: Vector2 | None = None,
-        image_processor: object = None,
+        image_processor: ImageProcessingPort = None,
     ) -> object:
         if layer_origin is None:
             layer_origin = Vector2(0, 0)
@@ -92,29 +91,8 @@ class BrushGenerator(BrushGeneratorProtocol):
         return mask
 
     @staticmethod
-    def generate_reveal_mask_v2(
-        layer_size: tuple[int, int],
-        path: AnimationPath,
-        progress: float,
-        tool: BrushTool,
-        layer_origin: Vector2 | None = None,
-        image_processor: object = None,
-    ) -> object:
-        if layer_origin is None:
-            layer_origin = Vector2(0, 0)
-        return BrushGenerator.generate_reveal_mask(
-            layer_size=layer_size,
-            path=path,
-            progress=progress,
-            brush_size=tool.size_px,
-            blur_radius=tool.blur_radius,
-            layer_origin=layer_origin,
-            image_processor=image_processor,
-        )
-
-    @staticmethod
     def apply_mask_to_layer(
-        layer_image: LayerEntity, mask: RevealMaskEntity, image_processor: object
+        layer_image: LayerEntity, mask: RevealMaskEntity, image_processor: ImageProcessingPort
     ) -> object:
         if image_processor is None:
             raise ValueError("image_processor (ImageProcessingPort) must be provided.")

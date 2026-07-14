@@ -51,10 +51,4 @@ class ValidationCheckerProtocol(ABC):
     @abstractmethod
     def validate_brush_size(size: int) -> int: ...
 
-    @staticmethod
-    @abstractmethod
-    def ease_midpoint() -> float: ...
 
-    @staticmethod
-    @abstractmethod
-    def module_name() -> str: ...

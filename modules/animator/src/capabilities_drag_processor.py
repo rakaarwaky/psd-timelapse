@@ -19,7 +19,6 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
 )
 from modules.shared.src.animator.contract_drag_path_protocol import DragPathGeneratorProtocol
 from modules.shared.src.animator.taxonomy_animator_constant import (
-    DEFAULT_DRAG_DURATION,
     DEFAULT_SEGMENTS,
     DRAG_RANDOM_Y_RANGE,
     OPACITY_FULL,
