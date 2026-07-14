@@ -45,30 +45,30 @@ Generate contract tests, unit tests, and integration tests for module capabiliti
 
 If no -> **Create test suite**
 
-### Step 1: Analyze Module (MANUAL)
+### Step 1: Analyze Module
 
 - List files in `modules/<name>/src/`
 - Identify layers (capabilities, infrastructure, agent)
 - Check existing tests
 
-### Step 2: Create Fixtures (MANUAL - write code)
+### Step 2: Create Fixtures
 
 - Create `tests/conftest.py`
 - Add sample data, empty data, invalid data fixtures
 
-### Step 3: Contract Tests (MANUAL - write code)
+### Step 3: Contract Tests
 
 - Create `tests/contract/test_contract_<name>.py`
 - Verify protocol compliance
 - Test all required methods exist
 
-### Step 4: Unit Tests (MANUAL - write code)
+### Step 4: Unit Tests
 
 - Create `tests/unit/test_capabilities_<name>.py`
 - Test happy path, edge cases, errors
 - Target: 90% coverage for capabilities
 
-### Step 5: Integration Tests (MANUAL - write code)
+### Step 5: Integration Tests
 
 - Create `tests/integration/test_integration_<name>.py`
 - Test cross-capability interaction

@@ -17,12 +17,6 @@ related:
   - fix_aes404_capabilities_infrastructure_mismatch
 ---
 
-## ⛔ ENFORCEMENT
-
-- You MUST read code manually FIRST
-- You MUST show analysis output BEFORE any script
-- If you run script before manual check → TASK FAILED
-
 # module_logic_validator
 
 ## Rules
@@ -59,11 +53,11 @@ If the answer is:
 
 ## Workflow
 
-### Step 1: Modify Target File (MANUAL - edit code)
+### Step 1: Modify Target File
 
 Modify the target file (agent_*, capabilities_*, or infrastructure_*).
 
-### Step 2: Ask Questions (MANUAL)
+### Step 2: Ask Questions
 
 Ask "Is this code in the right layer?"
 

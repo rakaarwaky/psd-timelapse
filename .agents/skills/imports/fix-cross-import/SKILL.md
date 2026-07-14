@@ -14,12 +14,6 @@ related:
 ---
 # fix-cross-import
 
-## ⛔ ENFORCEMENT
-
-- You MUST read code manually FIRST
-- You MUST show analysis output BEFORE any script
-- If you run script before manual check → TASK FAILED
-
 ## Rules
 
 - Capabilities MUST NOT import from capabilities (AES201 FORBIDDEN)
@@ -108,18 +102,18 @@ CORRECT:
     from contract_psd_parser_port import PSDParserPort  # ALLOWED
 ```
 
-### Step 1: Find Violations (MANUAL - read code)
+### Step 1: Find Violations
 
 Read each file and ask:
 
 - Does `capabilities_*.py` import from `capabilities_*.py`? -> VIOLATION
 - Does `infrastructure_*.py` import from `infrastructure_*.py`? -> VIOLATION
 
-### Step 2: Create Protocol/Port (MANUAL - write new code)
+### Step 2: Create Protocol/Port
 
 Create protocol/port in contract layer for needed functionality.
 
-### Step 3: Update Imports (MANUAL - edit code)
+### Step 3: Update Imports
 
 Change imports to use contract layer.
 

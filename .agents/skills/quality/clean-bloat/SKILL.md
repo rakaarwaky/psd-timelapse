@@ -17,12 +17,6 @@ related:
   - check-module-logic
 ---
 
-## ⛔ ENFORCEMENT
-
-- You MUST read code manually FIRST
-- You MUST show analysis output BEFORE any script
-- If you run script before manual check → TASK FAILED
-
 # clean-bloat
 
 ## Rules
@@ -120,36 +114,30 @@ method_name = ClassName.method_name  # REMOVE
 
 ## Workflow
 
-### Step 1: Read FRD (MANUAL)
+### Step 1: Read FRD
 
 Read the FRD to understand MVP scope.
 
-### Step 2: List Files (MANUAL)
+### Step 2: List Files
 
 List all capability/protocol files.
 
-### Step 3: Analyze Each File (MANUAL)
+### Step 3: Analyze Each File
 
 For each file, ask "Why does each function need to exist?"
 
-### Step 4: Mark for Removal (MANUAL)
+### Step 4: Mark for Removal
 
 If answer is not "required by FRD MVP" -> mark for removal.
 
-### Step 5: Report (MANUAL)
+### Step 5: Report
 
 Report per file -- show what to keep/remove.
 
-### Step 6: Get Approval (MANUAL)
+### Step 6: Get Approval
 
 Get approval per file.
 
-### Step 7: Execute Cleanup (MANUAL - edit code)
+### Step 7: Execute Cleanup
 
 Remove bloat, update protocol, update __init__.
-
-### Step 8: Verify (ONLY THEN run validator)
-
-```bash
-python .agents/skills/quality/clean-bloat/bloat_validator.py modules/animator
-```

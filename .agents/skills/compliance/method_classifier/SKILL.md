@@ -14,12 +14,6 @@ related:
   - module_logic_validator
 ---
 
-## ⛔ ENFORCEMENT
-
-- You MUST read code manually FIRST
-- You MUST show analysis output BEFORE any script
-- If you run script before manual check → TASK FAILED
-
 # method_classifier
 
 ## Rules
@@ -44,6 +38,7 @@ Before classifying any method, ask:
 > **"Should this method be called by the agent?"**
 
 If the answer is:
+
 - "Yes, it's part of core workflow" → **Public**
 - "It supports a Public method" → **Helper**
 - "It's a stateless domain-agnostic tool" → **Utility**
@@ -57,19 +52,19 @@ If the answer is:
 
 ## Workflow
 
-### Step 1: List All Methods (MANUAL)
+### Step 1: List All Methods
 
 Read file and list all methods.
 
-### Step 2: Classify Each Method (MANUAL)
+### Step 2: Classify Each Method 
 
 For each method, ask "Should this be called by the agent?"
 
-### Step 3: Check Ordering (MANUAL)
+### Step 3: Check Ordering 
 
 Verify Public above Helper above Utility.
 
-### Step 4: Add Comments (MANUAL - edit code)
+### Step 4: Add Comments 
 
 Add classification comments.
 

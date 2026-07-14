@@ -1,4 +1,3 @@
-
 # fix-naming
 
 ## Rules
@@ -29,14 +28,14 @@ Pattern: `prefix_concept_suffix.py`
 
 ## Workflow
 
-### Step 1: Check Current Name (MANUAL)
+### Step 1: Check Current Name 
 
 Compare file name against naming rules.
 
-### Step 2: Rename File (MANUAL)
+### Step 2: Rename File
 
 Use `git mv` to rename file.
 
-### Step 3: Update All Imports (MANUAL)
+### Step 3: Update All Imports 
 
 Update all files that import from this file.

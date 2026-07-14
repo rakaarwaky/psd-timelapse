@@ -12,13 +12,6 @@ related:
   - module_logic_validator
   - clean-bloat
 ---
-
-## ⛔ ENFORCEMENT
-
-- You MUST read code manually FIRST
-- You MUST show analysis output BEFORE any script
-- If you run script before manual check → TASK FAILED
-
 # lint-arwaky-cli
 
 ## Rules
@@ -27,7 +20,6 @@ related:
 - All Python code must pass mypy
 - No security issues (bandit)
 - Frontend code must pass eslint/prettier
-- DO NOT run linter FIRST!
 
 ## Purpose
 
@@ -49,6 +41,7 @@ If no -> **Fix violations**
 ## Core Commands
 
 ### Check & Fix
+
 ```bash
 # Scan directory
 lint-arwaky-cli scan modules/
@@ -64,6 +57,7 @@ lint-arwaky-cli check modules/ --threshold 80
 ```
 
 ### Git Integration
+
 ```bash
 # Install pre-commit hook
 lint-arwaky-cli install-hook
@@ -73,12 +67,14 @@ lint-arwaky-cli uninstall-hook
 ```
 
 ### Watch Mode
+
 ```bash
 # Watch and re-lint on changes
 lint-arwaky-cli watch modules/
 ```
 
 ### Setup
+
 ```bash
 # Initialize config
 lint-arwaky-cli setup init
@@ -94,6 +90,7 @@ lint-arwaky-cli adapters
 ```
 
 ### Diagnostics
+
 ```bash
 # Check environment
 lint-arwaky-cli doctor
@@ -101,23 +98,3 @@ lint-arwaky-cli doctor
 # Show version
 lint-arwaky-cli version
 ```
-
-
-
-### Step 1: Review Code (MANUAL)
-
-Read code and identify violations.
-
-### Step 2: Fix Violations (MANUAL - edit code)
-
-Fix any violations found.
-
-### Step 3: Verify (ONLY THEN run linter)
-
-```bash
-lint-arwaky-cli scan modules/ --threshold 80
-```
-
-### Step 4: Re-fix if needed
-
-If still failing, go back to Step 2.

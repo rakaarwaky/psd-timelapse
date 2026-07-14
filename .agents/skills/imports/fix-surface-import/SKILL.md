@@ -11,12 +11,6 @@ related:
   - module_logic_validator
 ---
 
-## ⛔ ENFORCEMENT
-
-- You MUST read code manually FIRST
-- You MUST show analysis output BEFORE any script
-- If you run script before manual check → TASK FAILED
-
 # fix-surface-import
 
 ## Rules
@@ -40,14 +34,14 @@ If yes -> **Use aggregate contract via DI**
 
 ## Workflow
 
-### Step 1: Find Forbidden Imports (MANUAL)
+### Step 1: Find Forbidden Imports
 
 Read surface file, ask: Does it import capabilities_ or infrastructure_?
 
-### Step 2: Replace with Aggregate Contract (MANUAL - edit code)
+### Step 2: Replace with Aggregate Contract
 
 Change import to aggregate contract.
 
-### Step 3: Wire via DI Container (MANUAL - edit code)
+### Step 3: Wire via DI Container
 
 Wire dependencies through container.

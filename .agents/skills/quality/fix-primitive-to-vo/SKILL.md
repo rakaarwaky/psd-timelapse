@@ -11,12 +11,6 @@ related:
   - fix-import-separation
 ---
 
-## ⛔ ENFORCEMENT
-
-- You MUST read code manually FIRST
-- You MUST show analysis output BEFORE any script
-- If you run script before manual check → TASK FAILED
-
 # fix-primitive-to-vo
 
 ## Rules
@@ -42,20 +36,14 @@ If yes -> **Replace with domain VO**
 
 ## Workflow
 
-### Step 1: Find Primitives (MANUAL)
+### Step 1: Find Primitives
 
 Read code and find primitives in signatures/entity fields.
 
-### Step 2: Create/Find VO (MANUAL)
+### Step 2: Create/Find VO
 
 Create or find existing VO.
 
-### Step 3: Replace (MANUAL - edit code)
+### Step 3: Replace
 
 Replace primitive with VO.
-
-### Step 4: Verify (ONLY THEN run validator)
-
-```bash
-python .agents/skills/quality/fix-primitive-to-vo/fix_primitive_to_vo.py modules/animator
-```

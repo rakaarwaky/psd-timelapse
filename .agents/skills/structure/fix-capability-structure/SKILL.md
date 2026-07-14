@@ -1,3 +1,17 @@
+---
+name: fix-capability-structure
+version: 1.0.0
+category: refactoring
+tags: [aes, capability, protocol, structure, aes403, aes404]
+triggers:
+  - "fix capability structure"
+  - "create protocol"
+  - "capability missing protocol"
+dependencies: []
+related:
+  - clean-bloat
+  - module_logic_validator
+---
 
 # fix-capability-structure
 

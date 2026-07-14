@@ -12,12 +12,6 @@ related:
   - module_logic_validator
 ---
 
-## ⛔ ENFORCEMENT
-
-- You MUST read code manually FIRST
-- You MUST show analysis output BEFORE any script
-- If you run script before manual check → TASK FAILED
-
 # fix-agent-di
 
 ## Rules
@@ -45,28 +39,22 @@ If yes -> **Use DI via wire() method**
 
 ## Workflow
 
-### Step 1: Find Aggregate Contract (MANUAL)
+### Step 1: Find Aggregate Contract 
 
 Read file in `modules/shared/src/<domain>/contract_*_aggregate.py`
 
-### Step 2: Check Agent Inheritance (MANUAL)
+### Step 2: Check Agent Inheritance 
 
 Read agent file, ask: Does agent inherit aggregate?
 
-### Step 3: Remove Forbidden Imports (MANUAL - edit code)
+### Step 3: Remove Forbidden Imports 
 
 Remove imports from capabilities/infrastructure.
 
-### Step 4: Add wire() Method (MANUAL - write new code)
+### Step 4: Add wire() Method 
 
 Add method for dependency injection.
 
-### Step 5: Update Container (MANUAL - edit code)
+### Step 5: Update Container 
 
 Update container to pass dependencies.
-
-### Step 6: Verify (ONLY THEN run validator)
-
-```bash
-python .agents/skills/imports/fix-agent-di/fix_agent_di.py modules/animator
-```

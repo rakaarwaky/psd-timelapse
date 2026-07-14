@@ -1,3 +1,15 @@
+---
+name: fix-class-wrapping
+version: 1.0.0
+category: refactoring
+tags: [aes, class, wrapping, aes303]
+triggers:
+  - "fix class wrapping"
+  - "wrap functions in class"
+dependencies: []
+related:
+  - module_logic_validator
+---
 
 # fix-class-wrapping
 
@@ -26,9 +38,11 @@ If yes -> **Wrap into class**
 
 Read code and find standalone functions.
 
-### Step 2: Wrap into Class
+### Step 2: Wrap into Class 
 
 Wrap into class (static methods if needed).
+
+### Step 3: Verify
 
 ```bash
 python .agents/skills/structure/fix-class-wrapping/fix_class_wrapping.py modules/animator

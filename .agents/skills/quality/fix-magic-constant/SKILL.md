@@ -11,12 +11,6 @@ related:
   - fix-agent-di
 ---
 
-## ⛔ ENFORCEMENT
-
-- You MUST read code manually FIRST
-- You MUST show analysis output BEFORE any script
-- If you run script before manual check → TASK FAILED
-
 # fix-magic-constant
 
 ## Rules
@@ -44,23 +38,17 @@ If yes -> **Replace with named constant**
 
 ## Workflow
 
-### Step 1: Find Magic Constants (MANUAL)
+### Step 1: Find Magic Constants
 
 Read code and find hardcoded literals.
 
-### Step 2: Create/Find Constant (MANUAL)
+### Step 2: Create/Find Constant
 
 Create or find named constant in taxonomy.
 
-### Step 3: Replace (MANUAL - edit code)
+### Step 3: Replace
 
 Replace magic with named constant.
-
-### Step 4: Verify (ONLY THEN run validator)
-
-```bash
-python .agents/skills/quality/fix-magic-constant/fix_magic_constant.py modules/animator
-```
 
 ## Layer-Specific Examples
 
