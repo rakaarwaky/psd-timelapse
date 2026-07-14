@@ -28,8 +28,7 @@ class ScriptingAgent(ScriptingAggregate):
         self._validate_psd_layers_fn: Optional[Callable[..., object]] = None
         self._validate_psd_integrity_fn: Optional[Callable[..., object]] = None
         self._verify_plan_integrity_fn: Optional[Callable[..., object]] = None
-        self._resolve_source_direction_fn: Optional[Callable[..., object]] = None
-        self._adjust_motion_for_reveal_fn: Optional[Callable[..., object]] = None
+        self._classify_layers_batch_fn: Optional[Callable[..., object]] = None
         self._layer_names: dict[str, str] = {}
         self._psd_path: Optional[PsdFilePathVO] = None
 
@@ -43,8 +42,7 @@ class ScriptingAgent(ScriptingAggregate):
         validate_psd_layers_fn: Optional[Callable[..., object]] = None,
         validate_psd_integrity_fn: Optional[Callable[..., object]] = None,
         verify_plan_integrity_fn: Optional[Callable[..., object]] = None,
-        resolve_source_direction_fn: Optional[Callable[..., object]] = None,
-        adjust_motion_for_reveal_fn: Optional[Callable[..., object]] = None,
+        classify_layers_batch_fn: Optional[Callable[..., object]] = None,
         **kwargs,
     ) -> None:
         self._psd_input_port = psd_input_port
@@ -55,8 +53,7 @@ class ScriptingAgent(ScriptingAggregate):
         self._validate_psd_layers_fn = validate_psd_layers_fn
         self._validate_psd_integrity_fn = validate_psd_integrity_fn
         self._verify_plan_integrity_fn = verify_plan_integrity_fn
-        self._resolve_source_direction_fn = resolve_source_direction_fn
-        self._adjust_motion_for_reveal_fn = adjust_motion_for_reveal_fn
+        self._classify_layers_batch_fn = classify_layers_batch_fn
 
     def parse_psd(
         self,
@@ -65,23 +62,17 @@ class ScriptingAgent(ScriptingAggregate):
     ) -> List[VisualLayer]:
         """Step 1: Load PSD and return visual layers."""
         self._psd_path = _file_path
-        layers: List[object] = []
-        if self._psd_input_port is not None:
-            try:
-                layers = list(self._psd_input_port.load_psd_for_input(_file_path))
-            except Exception:
-                layers = []
+        if self._psd_input_port is None:
+            return []
+        layers = list(self._psd_input_port.load_psd_for_input(_file_path))
         visual_layers = [layer for layer in layers if isinstance(layer, VisualLayer)]
         return visual_layers
 
     def validate_psd(self, _file_path: PsdFilePathVO) -> PsdInfoVO:
         """Step 2: Validate PSD integrity."""
-        if self._psd_input_port is not None:
-            try:
-                return self._psd_input_port.get_psd_info(_file_path)
-            except Exception:
-                return PsdInfoVO()
-        return PsdInfoVO()
+        if self._psd_input_port is None:
+            return PsdInfoVO()
+        return self._psd_input_port.get_psd_info(_file_path)
 
     def validate_psd_layers(self, _layers: List[VisualLayer]) -> List[VisualLayer]:
         """Step 2b: Validate PSD layers."""
@@ -94,48 +85,11 @@ class ScriptingAgent(ScriptingAggregate):
     ) -> List[LayerClassificationVO]:
         """Step 3: Classify layers by geometry.
 
-        Uses injected capability functions for alternation logic.
+        Delegates entirely to capabilities LayerPipeline.classify_layers_batch.
         """
-        results: List[LayerClassificationVO] = []
-        ordered = sorted(_layers, key=lambda lyr: lyr.z_layer.value)
-        last_source: dict = {}
-
-        for layer in ordered:
-            if self._classify_fn is None:
-                break
-            classification = self._classify_fn(layer)
-            if getattr(layer, "z_layer", None) == ZLayer.BOTTOM:
-                results.append(
-                    LayerClassificationVO(
-                        category=classification.category,
-                        reveal_style=classification.reveal_style,
-                        reason=classification.reason,
-                        motion="",
-                        source_direction="",
-                    )
-                )
-                continue
-
-            motion = getattr(classification, "motion", "") or "vertical"
-            if self._resolve_source_direction_fn:
-                motion, source = self._resolve_source_direction_fn(motion, last_source)
-            else:
-                source = "top"
-            if self._adjust_motion_for_reveal_fn:
-                motion = self._adjust_motion_for_reveal_fn(
-                    classification.reveal_style, source, motion
-                )
-
-            results.append(
-                LayerClassificationVO(
-                    category=classification.category,
-                    reveal_style=classification.reveal_style,
-                    reason=classification.reason,
-                    motion=motion,
-                    source_direction=source,
-                )
-            )
-        return results
+        if self._classify_layers_batch_fn is None:
+            return []
+        return self._classify_layers_batch_fn(_layers, self._classify_fn)
 
     def generate_timeline(
         self,
