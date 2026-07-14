@@ -1,6 +1,6 @@
 # PURPOSE: Animation value objects: EasingCurve, ActionType
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 
 
@@ -251,3 +251,71 @@ class TemporalViolationType(StrEnum):
     FRAME_SKIP = "FRAME_SKIP"
     EFFECT_BEFORE_CAUSE = "EFFECT_BEFORE_CAUSE"
     CIRCULAR_DEPENDENCY = "CIRCULAR_DEPENDENCY"
+
+
+# ── Generic wrapper VOs (AES402 compliance) ──
+
+
+@dataclass(frozen=True)
+class RawStringVO:
+    """Generic raw input string (parser input, external data)."""
+
+    value: str = ""
+
+
+@dataclass(frozen=True)
+class NameStringVO:
+    """Generic name identifier string."""
+
+    value: str = ""
+
+
+@dataclass(frozen=True)
+class SummaryDictVO:
+    """Generic summary dictionary returned by entity-to-summary methods."""
+
+    data: dict = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class CoordinateTupleVO:
+    """A 2D coordinate as (x, y) tuple."""
+
+    x: float = 0.0
+    y: float = 0.0
+
+
+@dataclass(frozen=True)
+class SizeTupleVO:
+    """A 2D size as (width, height) tuple."""
+
+    width: int = 0
+    height: int = 0
+
+
+@dataclass(frozen=True)
+class KwargsDictVO:
+    """Flexible keyword arguments container."""
+
+    data: dict = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class EntityRefVO:
+    """Generic entity reference (opaque object wrapper)."""
+
+    ref: object = None
+
+
+@dataclass(frozen=True)
+class ProcessorRefVO:
+    """Generic processor/handler reference."""
+
+    ref: object = None
+
+
+@dataclass(frozen=True)
+class ActionRefVO:
+    """Generic action reference."""
+
+    ref: object = None

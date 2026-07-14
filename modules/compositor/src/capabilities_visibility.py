@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from typing import Any, TYPE_CHECKING
 
-from ..system_protocol import (
+from .contract_compositor_protocol import (
     Rect,
 )
 

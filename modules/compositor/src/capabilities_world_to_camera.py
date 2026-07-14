@@ -13,7 +13,7 @@ Solusi:
 
 from __future__ import annotations
 
-from ..system_protocol import (
+from .contract_compositor_protocol import (
     Vector2,
 )
 

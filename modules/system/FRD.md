@@ -1,8 +1,5 @@
 # System Module — Feature Requirements Document
 
-**Status:** Ready for Implementation
-**Architecture:** Agentic Engineering System (AES)
-
 ---
 
 ## 1. Overview
@@ -13,10 +10,8 @@ The System module provides cross-cutting infrastructure services for all modules
 
 ### 1.2 Responsibilities
 
-* Coordinate mapping (world, camera, viewport)
 * Event bus and messaging
 * Configuration management
-* Filesystem operations
 * Database persistence
 * Job scheduling and queuing
 
@@ -35,30 +30,25 @@ The System module provides cross-cutting infrastructure services for all modules
 
 ## 2. Functional Requirements
 
-### 2.1 Coordinate System
+### 2.1 Event System
 
-* FR 1.1: Map world coordinates to camera coordinates
-* FR 1.2: Map camera coordinates to viewport coordinates
+* FR 1.1: Provide event bus for pub/sub
+* FR 1.2: Support in-memory and Redis backends
+* FR 1.3: Handle event dispatching
 
-### 2.2 Event System
+### 2.2 Infrastructure Services
 
-* FR 2.1: Provide event bus for pub/sub
-* FR 2.2: Support in-memory and Redis backends
-* FR 2.3: Handle event dispatching
-
-### 2.3 Infrastructure Services
-
-* FR 3.1: Manage configuration loading
-* FR 3.2: Handle filesystem operations
-* FR 3.3: Manage database connections
-* FR 3.4: Handle job scheduling
+* FR 2.1: Manage configuration loading
+* FR 2.2: Handle filesystem operations
+* FR 2.3: Manage database connections
+* FR 2.4: Handle job scheduling
 
 ---
 
 ## 3. Output Flow
 
 ```
-System provides services to all modules (cross-cutting)
+System provides services to all modules 
 
 Config → All Modules
 Events → All Modules

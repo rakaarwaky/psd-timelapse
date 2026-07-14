@@ -11,6 +11,7 @@ from ..common.taxonomy_common_vo import (
 )
 from ..scripting.taxonomy_scripting_psd_vo import CanvasHeightVO, CanvasWidthVO
 from ..scripting.taxonomy_scripting_narrative_vo import PathDirection
+from .taxonomy_animator_vo import BrushPathType, KwargsDictVO, RawStringVO
 
 
 class AnimationPathBuilderProtocol(ABC):
@@ -37,7 +38,7 @@ class AnimationPathBuilderProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def normalize_path_direction(raw: str) -> PathDirection: ...
+    def normalize_path_direction(raw: RawStringVO) -> PathDirection: ...
 
     @staticmethod
     @abstractmethod
@@ -55,6 +56,6 @@ class AnimationPathBuilderProtocol(ABC):
         target: Vector2,
         viewport_width: CanvasWidthVO,
         viewport_height: CanvasHeightVO,
-        path_type: str = "bezier",
-        **kwargs: object,
+        path_type: BrushPathType = BrushPathType.CURVED,
+        **kwargs: KwargsDictVO,
     ) -> AnimationPath: ...

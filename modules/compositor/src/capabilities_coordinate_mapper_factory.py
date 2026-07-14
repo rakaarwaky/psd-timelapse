@@ -16,11 +16,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from src.core._02_capabilities._05_system._06_mappers.coordinate_mapper import (
+    from .capabilities_coordinate_mapper import (
         CoordinateMapper,
     )
 
-    from ..system_protocol import (
+    from .contract_compositor_protocol import (
         CameraEntity,
         ViewportEntity,
         WorldEntity,
@@ -41,7 +41,7 @@ def create_coordinate_mapper(
     Returns:
         Configured CoordinateMapper instance
     """
-    from src.core._02_capabilities._05_system._06_mappers.coordinate_mapper import (
+    from .capabilities_coordinate_mapper import (
         CoordinateMapper,  # noqa: PLC0415
     )
 
@@ -66,7 +66,7 @@ def create_for_world(
     Returns:
         CoordinateMapper with Camera centered on the World.
     """
-    from ..system_protocol import (
+    from .contract_compositor_protocol import (
         CameraEntity,
         Vector2,
     )  # noqa: PLC0415
@@ -102,11 +102,11 @@ def create_auto_fit_mapper(
     Returns:
         CoordinateMapper configured to fit all visible content.
     """
-    from ..system_protocol import (
+    from .contract_compositor_protocol import (
         CameraEntity,
         Vector2,
     )
-    from .calculate_content_bounds import calculate_content_bounds
+    from .capabilities_visibility import calculate_content_bounds
 
     # 1. Calculate Content Bounds
     bounds = calculate_content_bounds(world)

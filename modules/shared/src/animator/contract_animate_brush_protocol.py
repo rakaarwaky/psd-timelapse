@@ -6,7 +6,13 @@ from ..animator.taxonomy_animator_domain_vo import (
     BrushTool,
     LayerAnimState,
 )
-from ..animator.taxonomy_animator_vo import BrushSize
+from ..animator.taxonomy_animator_vo import (
+    ActionRefVO,
+    BrushSize,
+    EntityRefVO,
+    ProcessorRefVO,
+    SummaryDictVO,
+)
 from ..common.taxonomy_common_vo import (
     AnimationPath,
     AnimationProgress,
@@ -49,11 +55,11 @@ class AnimateBrushProtocol(ABC):
     @abstractmethod
     def update_brush_action(
         state: LayerAnimState,
-        action: object,
+        action: ActionRefVO,
         progress: AnimationProgress,
-        animate_brush_fn: object,
+        animate_brush_fn: ProcessorRefVO,
     ) -> None: ...
 
     @staticmethod
     @abstractmethod
-    def brush_entity_to_summary(entity: object) -> dict: ...
+    def brush_entity_to_summary(entity: EntityRefVO) -> SummaryDictVO: ...

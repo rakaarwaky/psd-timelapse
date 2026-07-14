@@ -7,7 +7,7 @@ from ..animator.taxonomy_animator_domain_vo import (
     Scale2D,
     ToolType,
 )
-from ..animator.taxonomy_animator_vo import BrushSize
+from ..animator.taxonomy_animator_vo import BrushSize, NameStringVO, RawStringVO
 from ..common.taxonomy_common_vo import CountVO, FrameCount
 
 
@@ -27,7 +27,7 @@ class ValidationCheckerProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def validate_animator_type(name: str, obj: object) -> bool: ...
+    def validate_animator_type(name: NameStringVO, obj: EntityRefVO) -> bool: ...
 
     @staticmethod
     @abstractmethod
@@ -43,7 +43,7 @@ class ValidationCheckerProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def resolve_tool_type(raw: str) -> ToolType: ...
+    def resolve_tool_type(raw: RawStringVO) -> ToolType: ...
 
     @staticmethod
     @abstractmethod

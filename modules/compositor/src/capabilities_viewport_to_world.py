@@ -13,14 +13,13 @@ Solusi:
 
 from __future__ import annotations
 
-from src.core._02_capabilities._05_system._06_mappers.camera_to_world import (
+from .capabilities_camera_to_world import (
     camera_to_world,
 )
-from src.core._02_capabilities._05_system._06_mappers.viewport_to_camera import (
+from .capabilities_viewport_to_camera import (
     viewport_to_camera,
 )
-
-from ..system_protocol import (
+from .contract_compositor_protocol import (
     Vector2,
 )
 

@@ -16,11 +16,8 @@ from __future__ import annotations
 
 from typing import Any, Dict, Type
 
-from src.core._02_capabilities._05_system.system_protocol import (
+from .contract_compositor_protocol import (
     Angle,
-    BaseCoordinateSpace,
-    BaseScale,
-    BaseZIndex,
     Duration,
     FontLike,
     PixelDimension,
@@ -28,6 +25,13 @@ from src.core._02_capabilities._05_system.system_protocol import (
     Transform2D,
     Vector2D,
     Viewport,
+)
+from src.core._01_taxonomy._01_value_objects._01_geometry import (
+    BaseCoordinateSpace,
+)
+from src.core._01_taxonomy._01_value_objects._00_primitives.geometry import (
+    BaseScale,
+    BaseZIndex,
 )
 
 # Geometry type catalog

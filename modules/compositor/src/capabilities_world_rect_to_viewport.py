@@ -13,11 +13,10 @@ Solusi:
 
 from __future__ import annotations
 
-from src.core._02_capabilities._05_system._06_mappers.world_to_viewport import (
+from .capabilities_world_to_viewport import (
     world_to_viewport,
 )
-
-from ..system_protocol import (
+from .contract_compositor_protocol import (
     Rect,
     Vector2,
 )

@@ -22,7 +22,7 @@ from .capabilities_visibility import (
     get_visible_world_rect as get_visible_world_rect_worker,
 )
 from .capabilities_visibility import is_visible as is_visible_worker
-from ..system_protocol import (
+from .contract_compositor_protocol import (
     Rect,
     Vector2,
 )

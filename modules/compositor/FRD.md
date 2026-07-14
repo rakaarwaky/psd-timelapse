@@ -13,6 +13,7 @@ The Compositor module assembles animation states into frame buffers. It handles 
 
 ### 1.2 Responsibilities
 
+* Coordinate mapping (world, camera, viewport)
 * Composite layers with blend modes
 * Apply opacity and visibility
 * Render cursor overlays (brush/drag)
@@ -34,22 +35,27 @@ The Compositor module assembles animation states into frame buffers. It handles 
 
 ## 2. Functional Requirements
 
-### 2.1 Layer Compositing
+### 2.1 Coordinate System
 
-* FR 1.1: Apply blend modes (Normal, Multiply, Screen, Overlay)
-* FR 1.2: Handle layer opacity
-* FR 1.3: Manage z-ordering
+* FR 1.1: Map world coordinates to camera coordinates
+* FR 1.2: Map camera coordinates to viewport coordinates
 
-### 2.2 Frame Assembly
+### 2.2 Layer Compositing
 
-* FR 2.1: Compose layers into RGBA frame buffer
-* FR 2.2: Apply cursor overlay (brush/drag cursor)
-* FR 2.3: Apply UI overlay
+* FR 2.1: Apply blend modes (Normal, Multiply, Screen, Overlay)
+* FR 2.2: Handle layer opacity
+* FR 2.3: Manage z-ordering
 
-### 2.3 Viewport
+### 2.3 Frame Assembly
 
-* FR 3.1: Handle camera-to-viewport transforms
-* FR 3.2: Support multi-resolution output
+* FR 3.1: Compose layers into RGBA frame buffer
+* FR 3.2: Apply cursor overlay (brush/drag cursor)
+* FR 3.3: Apply UI overlay
+
+### 2.4 Viewport
+
+* FR 4.1: Handle camera-to-viewport transforms
+* FR 4.2: Support multi-resolution output
 
 ---
 

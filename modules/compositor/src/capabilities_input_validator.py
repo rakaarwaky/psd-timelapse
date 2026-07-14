@@ -17,9 +17,11 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from src.core._02_capabilities._05_system.system_protocol import (
+    from src.core._01_taxonomy._01_value_objects._10_config import (
         AnimatorConfig,
-        LayerEntity,
+    )
+    from src.core._01_taxonomy._02_entities._03_layer import LayerEntity
+    from src.core._01_taxonomy._01_value_objects._10_config.layer_render_config_value import (
         LayerRenderConfig,
     )
 
@@ -45,7 +47,7 @@ def validate_viewport_metrics(width: int, height: int) -> bool:
 
 def validate_layers(layers: list[LayerEntity]) -> bool:
     """Validate layer list is not empty and contains valid entities."""
-    from src.core._02_capabilities._05_system.system_protocol import (
+    from src.core._01_taxonomy._02_entities._03_layer import (
         LayerEntity as SysLayerEntity,  # noqa: PLC0415
     )
 
@@ -131,8 +133,8 @@ def validate_project_path(psd_path: str) -> bool:
 
 def validate_world_entity(world: Any) -> bool:
     """Validate world entity."""
-    from src.core._02_capabilities._05_system.system_protocol import (
-        WorldEntity as SysWorldEntity,  # noqa: PLC0415
+    from src.core._01_taxonomy._03_aggregates._00_world._01_World_Aggregate import (
+        WorldAggregate as SysWorldEntity,  # noqa: PLC0415
     )
 
     if not isinstance(world, SysWorldEntity):
