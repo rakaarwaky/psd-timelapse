@@ -18,7 +18,9 @@ from modules.shared.src.compositor.contract_camera_viewport_port import (
     ViewportLike,
 )
 
-from .capabilities_visibility import VisibilityChecker
+from modules.shared.src.compositor.contract_visibility_protocol import (
+    VisibilityCheckerProtocol,
+)
 from modules.shared.src.animator.taxonomy_animator_domain_vo import Rect
 from modules.shared.src.common.taxonomy_common_vo import Vector2
 

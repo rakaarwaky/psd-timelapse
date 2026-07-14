@@ -25,7 +25,9 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
 from modules.shared.src.common.contract_adapter_port import ImageProcessingPort
 from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
 
-from .capabilities_layer_service import LayerRetrievalService
+from modules.shared.src.compositor.contract_layer_service_protocol import (
+    LayerServiceProtocol,
+)
 
 
 class ViewportComposer:

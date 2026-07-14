@@ -21,15 +21,12 @@ Manifest:
 import dataclasses
 import tracemalloc
 from types import SimpleNamespace
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Type
 
 from modules.shared.src.animator.taxonomy_animator_domain_vo import RenderState
 from modules.shared.src.common.taxonomy_common_vo import ResultBox
 from modules.shared.src.compositor.contract_compositor_protocol import Compositor
 from modules.shared.src.scripting.taxonomy_scripting_validation_vo import Err, Ok
-
-from .capabilities_viewport_frame import ViewportComposer
-from .capabilities_psd_content_composer import PSDContentComposer
 
 
 # --- MemoryGuard: real class ---
@@ -63,14 +60,38 @@ class CompositorAgent:
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         self.infra = None
         self.capability_deps = None
+        # Dependency references (injected via wire())
+        self.viewport_composer: Type[Any] | None = None
+        self.psd_content_composer: Type[Any] | None = None
+        self._layer_service: Any = None
 
-    def wire(self, infra: Any, capability_deps: Any = None) -> None:
-        """Inject dependencies via DI container."""
+    def wire(
+        self,
+        infra: Any,
+        capability_deps: Any = None,
+        viewport_composer: Type[Any] | None = None,
+        psd_content_composer: Type[Any] | None = None,
+        layer_retrieval_service: Type[Any] | None = None,
+    ) -> None:
+        """Inject dependencies via DI container.
+
+        All capability/infrastructure dependencies are injected here —
+        the agent MUST NOT import them directly at module or method level.
+        """
         self.infra = infra
         self.capability_deps = capability_deps
-        # Pre-wire layer service from infra
-        from .capabilities_layer_service import LayerRetrievalService
-        self._layer_service = LayerRetrievalService()
+
+        # Inject worker classes (or fall back to capability_deps)
+        self.viewport_composer = viewport_composer or getattr(capability_deps, "viewport_composer", None) if capability_deps else None
+        self.psd_content_composer = psd_content_composer or getattr(capability_deps, "psd_content_composer", None) if capability_deps else None
+
+        # Inject layer retrieval service (class) and instantiate it
+        if layer_retrieval_service:
+            self._layer_service = layer_retrieval_service()
+        elif capability_deps:
+            lrs_class = getattr(capability_deps, "layer_retrieval_service", None)
+            if lrs_class:
+                self._layer_service = lrs_class()
 
     async def orchestrate(
         self, infra: Any, capability_deps: Any = None
@@ -105,7 +126,7 @@ class CompositorAgent:
             camera = infra.get("camera")
             controller = infra.get("animation_controller")
 
-            # Layer service (pre-wired via wire())
+            # Layer service (injected via wire())
             layer_retrieval = self._layer_service
 
             if not all([world, viewport_entity, camera, controller, port, image_processor]):
@@ -121,7 +142,7 @@ class CompositorAgent:
             )
 
             if overlay_mode is None or overlay_mode == "NONE":
-                composed_image = ViewportComposer.compose_viewport_frame(
+                composed_image = self.viewport_composer.compose_viewport_frame(
                     world=world,
                     viewport=viewport_entity,
                     camera=camera,
@@ -132,7 +153,7 @@ class CompositorAgent:
                     mask_generator_fn=mask_gen,
                 )
             else:
-                composed_image = ViewportComposer.compose_viewport_frame(
+                composed_image = self.viewport_composer.compose_viewport_frame(
                     world=world,
                     viewport=viewport_entity,
                     camera=camera,
@@ -155,7 +176,7 @@ class CompositorAgent:
         layer_service = self._layer_service
         # We bridge any missing args from infra
         image_processor = self.infra["image_processor"] if isinstance(self.infra, dict) else getattr(self.infra, "image_processor", None)
-        return PSDContentComposer.compose_psd_content(
+        return self.psd_content_composer.compose_psd_content(
             *args,
             layer_service=layer_service,
             image_processor=image_processor,
@@ -165,4 +186,3 @@ class CompositorAgent:
     def get_composition_pipeline(self) -> Any:
         """Export the composition pipeline."""
         return self.compose_frame
-
