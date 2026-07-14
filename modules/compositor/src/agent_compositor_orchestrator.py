@@ -23,6 +23,11 @@ import tracemalloc
 from types import MethodType, SimpleNamespace
 from typing import Any, Dict, List
 
+from modules.shared.src.animator.taxonomy_animator_domain_vo import RenderState
+from modules.shared.src.common.taxonomy_common_vo import ResultBox
+from modules.shared.src.compositor.contract_compositor_protocol import Compositor
+from modules.shared.src.scripting.taxonomy_scripting_validation_vo import Err, Ok
+
 from src.core._01_taxonomy._01_value_objects._02_visual.static_overlay import (
     HUDOverlay,
 )
@@ -34,16 +39,8 @@ from src.core._02_capabilities._02_animator._03_generators.apply_mask_to_layer i
     apply_mask_to_layer,
 )
 
-from ._02_viewport.viewport_frame_module import compose_viewport_frame
-from ._09_compose.compose_psd_content import compose_psd_content
-from .compositor_protocol import (
-    Compositor,
-    Err,
-    FrameData,
-    Ok,
-    RenderState,
-    ResultBox,
-)
+from .capabilities_viewport_frame import compose_viewport_frame
+from .capabilities_psd_content_composer import compose_psd_content
 
 
 # Internal Workers
