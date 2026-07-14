@@ -27,7 +27,7 @@ class BrushGeneratorProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def create_brush_tool_for_layer(layer_bounds: Rect, hardness: float = 0.3) -> BrushTool: ...
+    def create_brush_tool_for_layer(layer_bounds: Rect, hardness: ScalarVO = ScalarVO(0.3)) -> BrushTool: ...
 
     @staticmethod
     @abstractmethod

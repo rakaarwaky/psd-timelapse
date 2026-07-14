@@ -4,6 +4,7 @@ from abc import ABC, abstractmethod
 
 from ..common.taxonomy_base_vo import DragState
 from ..common.taxonomy_common_vo import AnimationPath, AnimationProgress, Duration, Vector2
+from ..scripting.taxonomy_scripting_narrative_vo import PathDirection
 from ..scripting.taxonomy_scripting_psd_vo import CanvasHeightVO, CanvasWidthVO
 from ..animator.taxonomy_animator_domain_vo import LayerAnimState
 
@@ -25,7 +26,7 @@ class DragPathGeneratorProtocol(ABC):
         raw_progress: AnimationProgress,
         viewport_width: CanvasWidthVO,
         viewport_height: CanvasHeightVO,
-        direction: str = "auto",
+        direction: PathDirection = PathDirection.AUTO,
     ) -> None: ...
 
     @staticmethod
@@ -34,8 +35,8 @@ class DragPathGeneratorProtocol(ABC):
         target_position: Vector2,
         viewport_width: CanvasWidthVO,
         viewport_height: CanvasHeightVO,
-        direction: str = "auto",
         duration: Duration,
+        direction: PathDirection = PathDirection.AUTO,
         **kwargs: object,
     ) -> AnimationPath: ...
 

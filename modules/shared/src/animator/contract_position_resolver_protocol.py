@@ -13,7 +13,8 @@ class PositionResolverProtocol(ABC):
     @staticmethod
     @abstractmethod
     def calculate_start_end_positions(
-        layer_bounds: Rect,         brush_size: BrushSize
+        layer_bounds: Rect,
+        brush_size: BrushSize,
     ) -> tuple[Vector2, Vector2]: ...
 
     @staticmethod

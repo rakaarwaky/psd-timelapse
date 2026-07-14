@@ -43,7 +43,7 @@ class AnimateBrushProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def calculate_brush_size(layer_bounds: Rect2D, override_size: BrushSize) -> float: ...
+    def calculate_brush_size(layer_bounds: Rect2D, override_size: BrushSize) -> BrushSize: ...
 
     @staticmethod
     @abstractmethod

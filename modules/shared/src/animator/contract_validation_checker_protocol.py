@@ -8,7 +8,7 @@ from ..animator.taxonomy_animator_domain_vo import (
     ToolType,
 )
 from ..animator.taxonomy_animator_vo import BrushSize
-from ..common.taxonomy_common_vo import FrameCount
+from ..common.taxonomy_common_vo import CountVO, FrameCount
 
 
 class ValidationCheckerProtocol(ABC):
@@ -47,10 +47,10 @@ class ValidationCheckerProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def validate_frame_count(frames: FrameCount) -> int: ...
+    def validate_frame_count(frames: FrameCount) -> CountVO: ...
 
     @staticmethod
     @abstractmethod
-    def validate_brush_size(size: BrushSize) -> int: ...
+    def validate_brush_size(size: BrushSize) -> CountVO: ...
 
 

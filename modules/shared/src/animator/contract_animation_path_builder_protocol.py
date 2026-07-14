@@ -19,7 +19,8 @@ class AnimationPathBuilderProtocol(ABC):
     @staticmethod
     @abstractmethod
     def generate_bezier_curve(
-        p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2,         segments: CountVO
+        p0: Vector2, p1: Vector2, p2: Vector2, p3: Vector2,
+        segments: CountVO,
     ) -> list[Vector2]: ...
 
     @staticmethod
@@ -28,7 +29,7 @@ class AnimationPathBuilderProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def ease_in_out(t: ScalarVO) -> float: ...
+    def ease_in_out(t: ScalarVO) -> ScalarVO: ...
 
     @staticmethod
     @abstractmethod

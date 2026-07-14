@@ -21,7 +21,7 @@ class ManifestWriterPort(ABC):
         ...
 
     @abstractmethod
-    def save_manifest(self, manifest: CompositorManifest, output_path: FilePath) -> str:
+    def save_manifest(self, manifest: CompositorManifest, output_path: FilePath) -> FilePath:
         """Persist a compositor manifest to disk and return the written path."""
         ...
 
@@ -31,7 +31,7 @@ class ManifestWriterPort(ABC):
         ...
 
     @abstractmethod
-    def save_script(self, script_content: str, output_path: FilePath) -> str:
+    def save_script(self, script_content: str, output_path: FilePath) -> FilePath:
         """Persist generated script content to disk and return the written path."""
         ...
 

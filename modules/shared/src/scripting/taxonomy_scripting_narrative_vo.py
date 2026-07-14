@@ -23,6 +23,7 @@ class Orientation(StrEnum):
 class PathDirection(StrEnum):
     """Reveal path direction used by timeline planning."""
 
+    AUTO = "auto"
     HORIZONTAL = "horizontal"
     VERTICAL = "vertical"
 

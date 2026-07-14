@@ -45,7 +45,7 @@ class CameraDirectorProtocol(ABC):
     def compute_pan_speed(
         kf_from: CameraKeyframe,
         kf_to: CameraKeyframe,
-    ) -> float: ...
+    ) -> ScalarVO: ...
 
     @staticmethod
     @abstractmethod
@@ -57,4 +57,4 @@ class CameraDirectorProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def get_zoom_level(intent: SemanticZoomIntent) -> float: ...
+    def get_zoom_level(intent: SemanticZoomIntent) -> ScalarVO: ...

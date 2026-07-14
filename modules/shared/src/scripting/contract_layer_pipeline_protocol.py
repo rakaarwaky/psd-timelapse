@@ -5,7 +5,7 @@ from abc import ABC, abstractmethod
 from collections.abc import MutableMapping, Sequence
 
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
-from modules.shared.src.common.taxonomy_common_vo import Duration, ScalarVO
+from modules.shared.src.common.taxonomy_common_vo import CountVO, Duration, ScalarVO
 from modules.shared.src.scripting.taxonomy_scripting_analysis_vo import (
     ClassificationResult,
     LayerAnalysis,
@@ -66,7 +66,7 @@ class LayerPipelineProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def _calculate_max_depth(layers: Sequence[MutableMapping[str, object]]) -> int:
+    def _calculate_max_depth(layers: Sequence[MutableMapping[str, object]]) -> CountVO:
         """Calculate the maximum depth of the layer hierarchy."""
         ...
 

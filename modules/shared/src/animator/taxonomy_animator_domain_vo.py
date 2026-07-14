@@ -6,18 +6,7 @@ from ..common.taxonomy_common_vo import (
     Duration,
     Vector2,
 )
-from .taxonomy_animator_vo import (
-    ActionCategory,
-    BrushPathType,
-    EmotionalState,
-    TemporalViolationType,
-    VisibilityState,
-)
-from .taxonomy_animator_temporal_vo import (
-    Action,
-    TemporalEnforcerState,
-    TemporalEvent,
-)
+
 
 
 # --- Base classes (used by validation/cross-layer) ---

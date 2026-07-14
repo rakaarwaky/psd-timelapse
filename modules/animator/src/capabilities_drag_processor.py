@@ -17,6 +17,7 @@ from modules.shared.src.common.taxonomy_base_vo import (
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     LayerAnimState,
 )
+from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import PathDirection
 from modules.shared.src.animator.contract_drag_path_protocol import DragPathGeneratorProtocol
 from modules.shared.src.animator.taxonomy_animator_constant import (
     DEFAULT_SEGMENTS,
@@ -51,7 +52,7 @@ class DragProcessor(DragPathGeneratorProtocol):
         raw_progress: float,
         viewport_width: int,
         viewport_height: int,
-        direction: str = "auto",
+        direction: PathDirection = PathDirection.AUTO,
     ) -> None:
         if not state.path:
             raise ValueError(
@@ -84,15 +85,15 @@ class DragProcessor(DragPathGeneratorProtocol):
         target_position: Vector2,
         viewport_width: int,
         viewport_height: int,
-        direction: str = "auto",
+        direction: PathDirection = PathDirection.AUTO,
         duration: float = 0.8,
         **kwargs: object,
     ) -> AnimationPath:
-        if direction == "auto":
-            direction = "left"
+        if direction == PathDirection.AUTO:
+            direction = PathDirection.HORIZONTAL
         margin = PATH_MARGIN
         rng = _DragRNG()
-        if direction == "left":
+        if direction == PathDirection.HORIZONTAL:
             start_y = target_position.y + rng.uniform(-DRAG_RANDOM_Y_RANGE, DRAG_RANDOM_Y_RANGE)
             start = Vector2(-margin, start_y)
         elif direction == "right":

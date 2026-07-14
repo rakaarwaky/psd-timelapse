@@ -56,11 +56,7 @@ The Compositor module assembles animation states into frame buffers. It handles 
 ## 3. Output Flow
 
 ```
-AnimationStates + Layers → LayerCompositor → [FrameBuffer]
-                                              ↓
-                              CursorRenderer → [Overlay]
-                                              ↓
-                              ViewportTransform → FrameBuffer → Rendering
+read-scripting + animaor-manifest → layer-Compositor → cursor-renderer + brush-Renderer + photoshop-ui-overlay → compsitor-manifest 
 ```
 
 ---
@@ -68,11 +64,11 @@ AnimationStates + Layers → LayerCompositor → [FrameBuffer]
 ## 4. Non-Functional Requirements
 
 
-| ID    | Requirement                      |
-| :------ | :--------------------------------- |
-| NFR-1 | Composite 1920x1080 frame < 50ms |
-| NFR-2 | Support 16 blend modes           |
-| NFR-3 | Memory < 2GB for 4K frames       |
+| ID    | Requirement                       |
+| :------ | :---------------------------------- |
+| NFR-1 | Composite 1080x1920 frame < 50ms |
+| NFR-2 | Support 16 blend modes            |
+| NFR-3 | Memory < 2GB for 4K frames        |
 
 ---
 
