@@ -38,17 +38,17 @@ class BrushGeneratorProtocol(ABC):
     @staticmethod
     @abstractmethod
     def generate_reveal_mask(
-        layer_size: tuple[int, int],
+        layer_size: SizeTupleVO,
         path: AnimationPath,
         progress: AnimationProgress,
         brush_size: BrushSize,
         blur_radius: ScalarVO,
         layer_origin: Vector2 | None = None,
-        image_processor: object = None,
-    ) -> object: ...
+        image_processor: ProcessorRefVO = ProcessorRefVO(),
+    ) -> EntityRefVO: ...
 
     @staticmethod
     @abstractmethod
     def apply_mask_to_layer(
-        layer_image: LayerEntity, mask: RevealMaskEntity, image_processor: object
-    ) -> object: ...
+        layer_image: LayerEntity, mask: RevealMaskEntity, image_processor: ProcessorRefVO
+    ) -> EntityRefVO: ...

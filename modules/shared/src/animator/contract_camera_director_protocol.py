@@ -10,6 +10,7 @@ from ..animator.taxonomy_animator_domain_vo import (
 )
 from ..common.taxonomy_common_vo import Duration, FrameCount, ScalarVO
 from ..scripting.taxonomy_scripting_psd_vo import CanvasHeightVO, CanvasWidthVO
+from .taxonomy_animator_vo import RawStringVO, SummaryDictVO
 
 
 class CameraDirectorProtocol(ABC):
@@ -49,11 +50,11 @@ class CameraDirectorProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def camera_to_summary(state: CameraEntity) -> dict: ...
+    def camera_to_summary(state: CameraEntity) -> SummaryDictVO: ...
 
     @staticmethod
     @abstractmethod
-    def resolve_zoom_intent(raw: str) -> SemanticZoomIntent: ...
+    def resolve_zoom_intent(raw: RawStringVO) -> SemanticZoomIntent: ...
 
     @staticmethod
     @abstractmethod

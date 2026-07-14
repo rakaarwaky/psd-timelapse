@@ -26,13 +26,13 @@ from .contract_compositor_protocol import (
     Rect,
     Vector2,
 )
-from .camera_to_viewport import camera_to_viewport
-from .camera_to_world import camera_to_world
-from .viewport_to_camera import viewport_to_camera
-from .viewport_to_world import viewport_to_world
-from .world_rect_to_viewport import world_rect_to_viewport
-from .world_to_camera import world_to_camera
-from .world_to_viewport import world_to_viewport
+from .capabilities_camera_to_viewport import camera_to_viewport
+from .capabilities_camera_to_world import camera_to_world
+from .capabilities_viewport_to_camera import viewport_to_camera
+from .capabilities_viewport_to_world import viewport_to_world
+from .capabilities_world_rect_to_viewport import world_rect_to_viewport
+from .capabilities_world_to_camera import world_to_camera
+from .capabilities_world_to_viewport import world_to_viewport
 
 
 def _CoordinateMapper____init__(self, camera: CameraLike, viewport: ViewportLike):
