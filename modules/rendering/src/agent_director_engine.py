@@ -185,20 +185,9 @@ def _DirectorEngine__run_optimized(self, config: RenderConfig) -> str:
 
 
 def _DirectorEngine__run_gpu(self, config: RenderConfig) -> str:
-    self._validate_preflight()
     if not self.world:
         raise RuntimeError("No world loaded")
     strategy = GPURenderStrategy(self.world)
-    initializer = GpuInitializer(
-        self.gpu_renderer_port,
-        self.ui_renderer_factory,
-        self.compositor_port,
-        self.logger,
-        gpu_backend=self.gpu_backend,
-        cursor_overlay_adapter=self.cursor_overlay_adapter,
-        layer_compositor_adapter=self.layer_compositor_adapter,
-    )
-    initializer.initialize(strategy)
     self._ensure_media_path()
     return self._execute_strategy(strategy, config)
 
