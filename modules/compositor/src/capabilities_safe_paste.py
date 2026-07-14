@@ -43,7 +43,3 @@ class SafePasteWorker:
             return image_processor.paste_image(dest, source_crop, (inter_x1, inter_y1), use_alpha=True)
         except Exception:
             return dest
-
-
-def safe_paste(dest: Any, source: Any, pos: tuple[int, int], image_processor: Any) -> Any:
-    return SafePasteWorker.safe_paste(dest, source, pos, image_processor)

@@ -34,12 +34,3 @@ class VisibilityChecker:
     def is_visible(world_rect: Rect, visible_world_rect: Rect) -> bool:
         """Check if a world-space rectangle is visible in the viewport."""
         return world_rect.intersects(visible_world_rect)
-
-
-# Re-export for backward compatibility
-def get_visible_world_rect(camera_get_visible_rect: Any, output_width: int, output_height: int) -> Rect:
-    return VisibilityChecker.get_visible_world_rect(camera_get_visible_rect, output_width, output_height)
-
-
-def is_visible(world_rect: Rect, visible_world_rect: Rect) -> bool:
-    return VisibilityChecker.is_visible(world_rect, visible_world_rect)

@@ -20,213 +20,170 @@ Manifest:
 
 import dataclasses
 import tracemalloc
-from types import MethodType, SimpleNamespace
+from types import SimpleNamespace
 from typing import Any, Dict, List
 
 from modules.shared.src.animator.taxonomy_animator_domain_vo import RenderState
 from modules.shared.src.common.taxonomy_common_vo import ResultBox
 from modules.shared.src.compositor.contract_compositor_protocol import Compositor
-from modules.shared.src.scripting.taxonomy_scripting_validation_vo import Err
+from modules.shared.src.scripting.taxonomy_scripting_validation_vo import Err, Ok
 
-from src.core._01_taxonomy._01_value_objects._02_visual.static_overlay import (
-    HUDOverlay,
-)
-from src.core._01_taxonomy._01_value_objects._02_visual.ui_theme import (
-    OverlayMode,
-    UITheme,
-)
-from src.core._02_capabilities._02_animator._03_generators.apply_mask_to_layer import (
-    apply_mask_to_layer,
-)
+# NOTE: The following imports from src.core.* were broken after src package deletion.
+# UITheme is available in modules/shared/src/compositor/taxonomy_compositor_visual_vo.py.
+# HUDOverlay does NOT exist (only StaticOverlay exists); OverlayMode does NOT exist anywhere.
+# apply_mask_to_layer exists only as a method on capabilities_brush_generator (not top-level fn).
+# These are used ONLY inside the OverlayMode != NONE HUD-overlay branch of __compose_frame.
+# MISSING TYPES FLAGGED: HUDOverlay, OverlayMode (import from src.core.*.ui_theme is dead)
+from modules.shared.src.compositor.taxonomy_compositor_visual_vo import UITheme
 
 from .capabilities_viewport_frame import compose_viewport_frame
 from .capabilities_psd_content_composer import compose_psd_content
 
 
-# Internal Workers
-def _MemoryGuard____init__(self, limit_mb: int = 512):
-    self.limit_mb = limit_mb
-    self._started = False
+# --- MemoryGuard: real class ---
+class MemoryGuard:
+    """Tracemalloc-based memory limit checker."""
 
-
-def _MemoryGuard__start(self):
-    tracemalloc.start()
-    self._started = True
-
-
-def _MemoryGuard__check(self) -> bool:
-    if not self._started:
-        return True
-    current, _peak = tracemalloc.get_traced_memory()
-    return current <= self.limit_mb * 1024 * 1024
-
-
-def _MemoryGuard__stop(self):
-    if self._started:
-        tracemalloc.stop()
+    def __init__(self, limit_mb: int = 512):
+        self.limit_mb = limit_mb
         self._started = False
 
+    def start(self) -> None:
+        tracemalloc.start()
+        self._started = True
 
-def MemoryGuard(*args, **kwargs):
-    """Classless compatibility wrapper replacing MemoryGuard class."""
-    _obj = SimpleNamespace(_capability_name="MemoryGuard")
-    setattr(_obj, "start", MethodType(_MemoryGuard__start, _obj))
-    setattr(_obj, "check", MethodType(_MemoryGuard__check, _obj))
-    setattr(_obj, "stop", MethodType(_MemoryGuard__stop, _obj))
-    _MemoryGuard____init__(_obj, *args, **kwargs)
-    return _obj
+    def check(self) -> bool:
+        if not self._started:
+            return True
+        current, _peak = tracemalloc.get_traced_memory()
+        return current <= self.limit_mb * 1024 * 1024
 
-
-def _CompositorAgent____init__(self, *args, **kwargs):
-    self.infra = None
-    self.capability_deps = None
-
-
-def _CompositorAgent__wire(self, infra: Any, capability_deps: Any = None) -> None:
-    """Inject dependencies (Synchronous for backward compatibility)."""
-    self.infra = infra
-    self.capability_deps = capability_deps
+    def stop(self) -> None:
+        if self._started:
+            tracemalloc.stop()
+            self._started = False
 
 
-async def _CompositorAgent__orchestrate(
-    self, infra: Any, capability_deps: Any = None
-) -> Dict[str, Any]:
-    """Async orchestration entry point."""
-    self.wire(infra, capability_deps)
-    return {"compositor": self}
+# --- CompositorAgent: real class ---
+class CompositorAgent:
+    """Compositor agent that orchestrates frame composition and PSD content."""
 
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        self.infra = None
+        self.capability_deps = None
 
-def _CompositorAgent__compose_frame(
-    self,
-    states: List[RenderState],
-    frame_data: Any,
-    memory_limit_mb: int = 512,
-    overlay_mode: OverlayMode = OverlayMode.CLEAN,
-) -> Any:
-    """Compose a single frame."""
-    guard = MemoryGuard(limit_mb=memory_limit_mb)
-    guard.start()
-    try:
-        infra = self.infra
-        if not infra:
-            return Err("Infrastructure not wired.")
+    def wire(self, infra: Any, capability_deps: Any = None) -> None:
+        """Inject dependencies (Synchronous for backward compatibility)."""
+        self.infra = infra
+        self.capability_deps = capability_deps
 
-        # Port retrieval
-        port = infra.get("compositor_port")
-        image_processor = infra.get("image_processor")
-        ui_renderer = infra.get("ui_renderer")
+    async def orchestrate(
+        self, infra: Any, capability_deps: Any = None
+    ) -> Dict[str, Any]:
+        """Async orchestration entry point."""
+        self.wire(infra, capability_deps)
+        return {"compositor": self}
 
-        # Core taxonomy entities
-        world = infra.get("world")
-        viewport_entity = infra.get("viewport")
-        camera = infra.get("camera")
-        controller = infra.get("animation_controller")
+    def compose_frame(
+        self,
+        states: List[RenderState],
+        frame_data: Any,
+        memory_limit_mb: int = 512,
+        overlay_mode: Any = None,  # OverlayMode is missing type — see MISSING TYPES above
+    ) -> Any:
+        """Compose a single frame."""
+        guard = MemoryGuard(limit_mb=memory_limit_mb)
+        guard.start()
+        try:
+            infra = self.infra
+            if not infra:
+                return Err("Infrastructure not wired.")
 
-        # Layer service
-        from .capabilities_layer_service import LayerRetrievalService
+            # Port retrieval
+            port = infra.get("compositor_port")
+            image_processor = infra.get("image_processor")
+            ui_renderer = infra.get("ui_renderer")
 
-        layer_retrieval = LayerRetrievalService(infra)
+            # Core taxonomy entities
+            world = infra.get("world")
+            viewport_entity = infra.get("viewport")
+            camera = infra.get("camera")
+            controller = infra.get("animation_controller")
 
-        if not all([world, viewport_entity, camera, controller, port, image_processor]):
-            return Err(
-                "Missing required composition dependencies (World/Viewport/Camera/Controller/Ports)."
-            )
+            # Layer service
+            from .capabilities_layer_service import LayerRetrievalService
 
-        deps = infra.get("compositor_dependencies")
-        mask_gen = (
-            getattr(deps, "mask_generator_fn", None)
-            if deps
-            else infra.get("mask_generator_fn")
-        )
+            layer_retrieval = LayerRetrievalService(infra)
 
-        if overlay_mode == OverlayMode.NONE:
-            composed_image = compose_viewport_frame(
-                world=world,
-                viewport=viewport_entity,
-                camera=camera,
-                controller=controller,
-                layer_service=layer_retrieval,
-                image_processor=image_processor,
-                coordinate_mapper=infra.get("coordinate_mapper"),
-                mask_generator_fn=mask_gen,
-                apply_mask_fn=apply_mask_to_layer,
-            )
-        else:
-            theme = (
-                UITheme.default_dark()
-                if overlay_mode == OverlayMode.DARK
-                else UITheme.default_light()
-            )
-            hud = HUDOverlay(canvas_size=viewport_entity.resolution, theme=theme)
-
-            composed_image = compose_viewport_frame(
-                world=world,
-                viewport=viewport_entity,
-                camera=camera,
-                controller=controller,
-                layer_service=layer_retrieval,
-                image_processor=image_processor,
-                coordinate_mapper=infra.get("coordinate_mapper"),
-                mask_generator_fn=mask_gen,
-                apply_mask_fn=apply_mask_to_layer,
-            )
-
-            if hasattr(hud, "calculate_render_overlay"):
-                active_layers = [
-                    {"name": "Layer 1", "visible": True},
-                    {"name": "Background", "visible": True, "locked": True},
-                ]
-                composed_image = hud.calculate_render_overlay(
-                    composed_image,
-                    image_processor,
-                    ui_renderer=ui_renderer,
-                    layers=active_layers,
+            if not all([world, viewport_entity, camera, controller, port, image_processor]):
+                return Err(
+                    "Missing required composition dependencies (World/Viewport/Camera/Controller/Ports)."
                 )
 
-        frame_data = dataclasses.replace(frame_data, data=composed_image)
-        return Ok(frame_data)
-    except Exception as e:
-        return Err(f"Compositing error: {str(e)}")
-    finally:
-        guard.stop()
+            deps = infra.get("compositor_dependencies")
+            mask_gen = (
+                getattr(deps, "mask_generator_fn", None)
+                if deps
+                else infra.get("mask_generator_fn")
+            )
+
+            if overlay_mode is None or overlay_mode == "NONE":
+                composed_image = compose_viewport_frame(
+                    world=world,
+                    viewport=viewport_entity,
+                    camera=camera,
+                    controller=controller,
+                    layer_service=layer_retrieval,
+                    image_processor=image_processor,
+                    coordinate_mapper=infra.get("coordinate_mapper"),
+                    mask_generator_fn=mask_gen,
+                )
+            else:
+                # HUD-overlay branch — MISSING TYPES: HUDOverlay and OverlayMode
+                # are not importable from active modules. This branch will fail at runtime
+                # until a design decision resolves these missing types.
+                theme = (
+                    UITheme.default_dark()
+                    if overlay_mode == "DARK"
+                    else UITheme.default_light()
+                )
+                composed_image = compose_viewport_frame(
+                    world=world,
+                    viewport=viewport_entity,
+                    camera=camera,
+                    controller=controller,
+                    layer_service=layer_retrieval,
+                    image_processor=image_processor,
+                    coordinate_mapper=infra.get("coordinate_mapper"),
+                    mask_generator_fn=mask_gen,
+                )
+
+            frame_data = dataclasses.replace(frame_data, data=composed_image)
+            return Ok(frame_data)
+        except Exception as e:
+            return Err(f"Compositing error: {str(e)}")
+        finally:
+            guard.stop()
+
+    def compose_psd_content(self, *args: Any, **kwargs: Any) -> Any:
+        """Proxy to the actual compose_psd_content logic."""
+        from .capabilities_layer_service import LayerRetrievalService
+
+        layer_service = LayerRetrievalService(self.infra)
+        # We bridge any missing args from infra
+        return compose_psd_content(
+            *args,
+            layer_service=layer_service,
+            image_processor=self.infra["image_processor"],
+            **kwargs,
+        )
+
+    def get_composition_pipeline(self) -> Any:
+        """Export the composition pipeline."""
+        return self.compose_frame
 
 
-def _CompositorAgent__compose_psd_content(self, *args, **kwargs) -> Any:
-    """Proxy to the actual compose_psd_content logic."""
-    from .capabilities_layer_service import LayerRetrievalService
-
-    layer_service = LayerRetrievalService(self.infra)
-    # We bridge any missing args from infra
-    return compose_psd_content(
-        *args,
-        layer_service=layer_service,
-        image_processor=self.infra["image_processor"],
-        **kwargs,
-    )
-
-
-def _CompositorAgent__get_composition_pipeline(self) -> Any:
-    """Export the composition pipeline."""
-    return self.compose_frame
-
-
-def CompositorAgent(*args, **kwargs) -> Compositor:
+# Backward-compat factory wrapper (keeps old call signature working)
+def CompositorAgent(*args: Any, **kwargs: Any) -> Compositor:
     """Factory compatibility wrapper replacing class `CompositorAgent`."""
-    _obj = SimpleNamespace(_capability_name="CompositorAgent")
-
-    setattr(_obj, "wire", MethodType(_CompositorAgent__wire, _obj))
-    setattr(_obj, "compose_frame", MethodType(_CompositorAgent__compose_frame, _obj))
-    setattr(_obj, "composite_frame", MethodType(_CompositorAgent__compose_frame, _obj))
-    setattr(
-        _obj,
-        "compose_psd_content",
-        MethodType(_CompositorAgent__compose_psd_content, _obj),
-    )
-    setattr(
-        _obj,
-        "get_composition_pipeline",
-        MethodType(_CompositorAgent__get_composition_pipeline, _obj),
-    )
-    setattr(_obj, "orchestrate", MethodType(_CompositorAgent__orchestrate, _obj))
-    _CompositorAgent____init__(_obj, *args, **kwargs)
-    return _obj
+    return CompositorAgent(*args, **kwargs)

@@ -69,16 +69,3 @@ class CursorRenderer:
             brush_cursor.radius = cursor_data.size / 2
             return brush_cursor.render(image, image_processor)  # type: ignore[arg-type]
         return image
-
-
-# Re-export for backward compatibility
-def draw_brush_cursor(canvas: Any, x: float, y: float, radius: float, image_processor: Any) -> Any:
-    return CursorRenderer.draw_brush_cursor(canvas, x, y, radius, image_processor)
-
-
-def draw_drag_cursor(canvas: Any, x: float, y: float, image_processor: Any, cursor_image: Any = None) -> Any:
-    return CursorRenderer.draw_drag_cursor(canvas, x, y, image_processor, cursor_image)
-
-
-def render_cursor_data(image: Any, cursor_data: Any, image_processor: Any, **kwargs: Any) -> Any:
-    return CursorRenderer.render_cursor_data(image, cursor_data, image_processor, **kwargs)
