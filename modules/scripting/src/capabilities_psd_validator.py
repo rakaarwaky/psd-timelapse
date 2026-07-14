@@ -9,7 +9,7 @@ Responsibilities:
 """
 
 import importlib.util
-from typing import Any, Dict, List
+from typing import Dict, List
 
 from modules.shared.src.scripting.contract_psd_validator_protocol import (
     PsdValidatorProtocol,
@@ -48,13 +48,13 @@ _DEFAULT_COMPLIANCE: PsdComplianceLevel = next(iter(PsdComplianceLevel))
 
 
 class ScriptingValidation(PsdValidatorProtocol):
-    @staticmethod
     # [Public] Filter out null layers from PSD layer list
+    @staticmethod
     def validate_psd_layers(layers: List[VisualLayer]) -> List[VisualLayer]:
         return [layer for layer in layers if layer is not None]
 
-    @staticmethod
     # [Public] Resolve compliance level from raw string input
+    @staticmethod
     def resolve_compliance_level(raw: str) -> PsdComplianceLevel:
         normalized = raw.strip().upper().replace("-", "_").replace(" ", "_")
         by_name = _COMPLIANCE_BY_NAME.get(normalized)
@@ -65,8 +65,8 @@ class ScriptingValidation(PsdValidatorProtocol):
             return by_value
         return _DEFAULT_COMPLIANCE
 
-    @staticmethod
     # [Public] Validate PSD integrity against constraints and spec
+    @staticmethod
     def validate_psd_integrity(
         constraints: PsdIntegrityConstraints, spec: SpecPsdIntegrity
     ) -> PsdValidationResult:
@@ -85,8 +85,8 @@ class ScriptingValidation(PsdValidatorProtocol):
             details={"issues": issues, "asset_type": AssetType.PSD},
         )
 
-    @staticmethod
     # [Public] Verify renderable plan against validation rules
+    @staticmethod
     def verify_plan_integrity(
         rules: List[ValidationRuleValue], plan_spec: SpecRenderable
     ) -> ResultBox:
@@ -96,8 +96,8 @@ class ScriptingValidation(PsdValidatorProtocol):
 
         return ResultBox(Ok("Integrity verified"))
 
-    @staticmethod
     # [Public] Generate module health validation report
+    @staticmethod
     def validate_module() -> ModuleValidationReport:
         errors: List[str] = []
         checks: Dict[str, str] = {}
@@ -116,8 +116,8 @@ class ScriptingValidation(PsdValidatorProtocol):
             checks=checks,
         )
 
-    @staticmethod
     # [Helper] Check if validation result contains critical severity issues
+    @staticmethod
     def has_critical_issues(result: PsdValidationResult) -> bool:
         if not hasattr(result, "issues"):
             return False
@@ -126,21 +126,21 @@ class ScriptingValidation(PsdValidatorProtocol):
                 return True
         return False
 
-    @staticmethod
     # [Helper] Count total issues in validation result
+    @staticmethod
     def count_issues(result: PsdValidationResult) -> int:
         if not hasattr(result, "issues"):
             return 0
         return len(result.issues)
 
-    @staticmethod
     # [Helper] Check whether psd_tools is importable in this environment
+    @staticmethod
     def psd_tools_available() -> bool:
         return importlib.util.find_spec("psd_tools") is not None
 
-    @staticmethod
     # [Helper] Safely composite a PSD layer, returning None on failure
-    def safe_composite(layer_ref: Any) -> object:
+    @staticmethod
+    def safe_composite(layer_ref: object) -> object:
         try:
             pil_image = layer_ref.composite()
             return pil_image
