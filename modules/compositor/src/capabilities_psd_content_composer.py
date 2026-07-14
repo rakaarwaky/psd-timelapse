@@ -26,8 +26,11 @@ from src.core._01_taxonomy._05_contracts._03_protocols.mask_generator_protocol i
 from src.core._01_taxonomy._05_contracts._03_protocols.path_generator_protocol import (
     PathGeneratorProtocol,
 )
-from src.core._02_capabilities._03_compositor._09_compose.compose_single_layer import (
-    compose_single_layer,
+from src.core._02_capabilities._03_compositor._09_compose.apply_reveal_mask import (
+    apply_reveal_mask,
+)
+from src.core._02_capabilities._03_compositor._09_compose.safe_paste import (
+    safe_paste,
 )
 from src.core._02_capabilities._03_compositor._10_services.layer_service import (
     LayerRetrievalService,
@@ -80,6 +83,44 @@ def _shift_state_position(state: Any, shift_x: float, shift_y: float) -> Any:
         )
 
     return shifted
+
+
+def compose_single_layer(  # noqa: PLR0913
+    psd: Any,
+    layer: LayerEntity,
+    state: Any,
+    layer_service: LayerRetrievalService,
+    mask_generator_fn: MaskGeneratorProtocol | None,
+    path_generator_fn: PathGeneratorProtocol | None,
+    brush_tool_factory_fn: BrushToolFactoryProtocol | None,
+    image_processor: ImageProcessingPort,
+    brush_cursors: list[BrushCursorData],
+) -> Any:
+    """Process and composite a single layer onto the PSD."""
+    img = layer_service.get_layer_image(layer)
+    if not img:
+        return psd
+
+    raw_x = state.position.x - layer.bounds.width / 2
+    raw_y = state.position.y - layer.bounds.height / 2
+    pos_x = int(raw_x)
+    pos_y = int(raw_y)
+
+    opacity = _as_float(getattr(state, "opacity", 1.0), default=1.0)
+    if opacity < 1.0:
+        img = image_processor.apply_opacity(img, opacity)
+
+    img = apply_reveal_mask(
+        img, state, layer, mask_generator_fn, path_generator_fn,
+        brush_tool_factory_fn, image_processor, brush_cursors,
+    )
+
+    if hasattr(state, "velocity"):
+        img, blur_offset = image_processor.apply_motion_blur(img, state.velocity)
+        pos_x += blur_offset[0]
+        pos_y += blur_offset[1]
+
+    return safe_paste(psd, img, (pos_x, pos_y), image_processor=image_processor)
 
 
 def compose_psd_content(  # noqa: PLR0913
