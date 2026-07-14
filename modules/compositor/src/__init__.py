@@ -12,13 +12,12 @@ Exports:
 
 from .capabilities_layer_service import LayerRetrievalService as LayerService
 from .capabilities_cursor_data_renderer import CursorRenderer
-from .capabilities_cursor_overlay import CursorOverlay, create_cursor_overlay
+from .capabilities_cursor_overlay import CursorOverlayFactory
 from .capabilities_ui_helper import build_ui_layer_list
 
 __all__ = [
     "LayerService",
     "CursorRenderer",
-    "CursorOverlay",
-    "create_cursor_overlay",
+    "CursorOverlayFactory",
     "build_ui_layer_list",
 ]

@@ -1,49 +1,54 @@
 """
-Module: cursor_overlay_module.py
+Module: capabilities_cursor_overlay.py
 
 Tujuan:
-    Frame + cursor state → Frame with cursor overlay
+    Cursor overlay creation and mapping for frame composition
 
 Masalah:
-    Need to render the virtual cursor on top of the composited frame
+    Cursor overlay needs factory (CursorOverlay VO) and mapper (BrushCursorData → dict)
 
 Solusi:
-    Service that renders the appropriate cursor sprite at the correct frame position
+    Single module with both CursorOverlay factory and BrushCursorData mapper
 """
+
+from __future__ import annotations
 
 from typing import Tuple
 
-from ..contract_rendering_protocol import CursorOverlay, CursorType
+from ..contract_rendering_protocol import BrushCursorData, CursorOverlay, CursorType
 
 
-def create_cursor_overlay(
-    cursor_type: CursorType = CursorType.DEFAULT,
-    position: Tuple[int, int] = (0, 0),
-    color: str = "#FFFFFF",
-    opacity: float = 0.8,
-) -> CursorOverlay:
-    """
-    Factory function to create a configured CursorOverlay.
+class CursorOverlayFactory:
+    """Create CursorOverlay instances from parameters or taxonomy data."""
 
-    Args:
-        cursor_type: Type of cursor to display
-        position: Initial (x, y) position
-        color: Cursor color in hex format
-        opacity: Cursor opacity (0.0 to 1.0)
+    @staticmethod
+    def create(
+        cursor_type: CursorType = CursorType.DEFAULT,
+        position: Tuple[int, int] = (0, 0),
+        color: str = "#FFFFFF",
+        opacity: float = 0.8,
+    ) -> CursorOverlay:
+        """Create a configured CursorOverlay."""
+        return CursorOverlay(
+            cursor_type=cursor_type,
+            position=position,
+            color=color,
+            opacity=opacity,
+        )
 
-    Returns:
-        Configured CursorOverlay instance
-    """
-    return CursorOverlay(
-        cursor_type=cursor_type,
-        position=position,
-        color=color,
-        opacity=opacity,
-    )
+    @staticmethod
+    def from_brush_data(cursor: BrushCursorData) -> dict:
+        """Convert BrushCursorData taxonomy to render-ready overlay dict."""
+        return {
+            "type": "cursor_overlay",
+            "x": cursor.x,
+            "y": cursor.y,
+            "size": cursor.size,
+            "pressure": getattr(cursor, "pressure", 1.0),
+            "visible": True,
+        }
 
-
-def _exports():
-    return ["CursorOverlay", "CursorType", "create_cursor_overlay"]
-
-
-__all__ = _exports()
+    @staticmethod
+    def is_visible(cursor: BrushCursorData) -> bool:
+        """Check if cursor is within valid canvas area."""
+        return cursor.x >= 0 and cursor.y >= 0
