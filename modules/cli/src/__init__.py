@@ -1,3 +1,9 @@
 """CLI module for PSD Timelapse Engine."""
 
-__version__ = "0.1.0"
+from .surface_cli_scripting_command import ScriptingCommand
+from .surface_cli_animator_command import AnimatorCommand
+
+__all__ = [
+    "ScriptingCommand",
+    "AnimatorCommand",
+]

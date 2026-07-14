@@ -1,104 +1,79 @@
 """Scripting surface — CLI command entry point for scripting operations."""
 
-from typing import Dict, Optional
+from typing import Optional
 
 from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
-from modules.shared.src.scripting.taxonomy_scripting_psd_vo import PsdFilePathVO, ProjectKeyVO, TimelineConfigVO
+from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
+    ManifestPathVO,
+    PsdFilePathVO,
+    TimelineConfigVO,
+)
 
 
 class ScriptingCommand:
     """CLI command handler for scripting operations.
 
-    Accepts high-level user requests and delegates to the scripting
-    orchestrator (agent layer) via the aggregate contract.
+    Frontend layer — handles user interaction and terminal output.
+    Delegates all logic to the scripting orchestrator via aggregate contract.
     """
 
     def __init__(self, orchestrator: ScriptingAggregate):
         self._orchestrator = orchestrator
 
-    def run_parse(self, file_path: PsdFilePathVO, **kwargs: object) -> Dict[str, object]:
-        """Parse a PSD file into an animation plan.
-
-        Args:
-            file_path: VO wrapping the path to the PSD file.
-            **kwargs: Additional options (progress_callback, etc.).
-
-        Returns:
-            Dict with status and animation plan data.
-        """
+    def run_parse(self, file_path: PsdFilePathVO) -> None:
+        """Parse a PSD file and display layers."""
+        print(f"Parsing PSD: {file_path.value}")
         try:
-            plan = self._orchestrator.parse_psd(file_path, **kwargs)
-            return {"success": True, "plan": plan}
+            layers = self._orchestrator.parse_psd(file_path)
+            print(f"Found {len(layers)} layers:")
+            for i, layer in enumerate(layers, 1):
+                name = getattr(layer, "name", f"Layer {i}")
+                print(f"  {i}. {name}")
+            print("Parse complete.")
         except Exception as e:
-            return {"success": False, "error": str(e)}
+            print(f"Error: {e}")
 
-    def run_classify(self, file_path: PsdFilePathVO) -> Dict[str, object]:
-        """Classify layers in a PSD file.
-
-        Args:
-            file_path: VO wrapping the path to the PSD file.
-
-        Returns:
-            Dict with status and classification results.
-        """
+    def run_validate(self, file_path: PsdFilePathVO) -> None:
+        """Validate PSD structure and display info."""
+        print(f"Validating PSD: {file_path.value}")
         try:
-            plan = self._orchestrator.parse_psd(file_path)
-            return {"success": True, "plan": plan}
+            info = self._orchestrator.validate_psd(file_path)
+            print(f"  Width: {info.width}")
+            print(f"  Height: {info.height}")
+            print(f"  Layers: {info.layer_count}")
+            print("Validation passed.")
         except Exception as e:
-            return {"success": False, "error": str(e)}
+            print(f"Error: {e}")
 
-    def run_validate(self, file_path: PsdFilePathVO) -> Dict[str, object]:
-        """Validate PSD structure.
-
-        Args:
-            file_path: VO wrapping the path to the PSD file.
-
-        Returns:
-            Dict with validation status.
-        """
+    def run_classify(self, file_path: PsdFilePathVO) -> None:
+        """Classify layers and display results."""
+        print(f"Classifying layers: {file_path.value}")
         try:
-            result = self._orchestrator.validate_psd(file_path)
-            return {"success": True, "validation": result}
+            layers = self._orchestrator.parse_psd(file_path)
+            classifications = self._orchestrator.classify_layers(layers)
+            print(f"Classified {len(classifications)} layers:")
+            for i, cls in enumerate(classifications, 1):
+                print(f"  {i}. [{cls.category}] {cls.reveal_style} — {cls.reason}")
+            print("Classification complete.")
         except Exception as e:
-            return {"success": False, "error": str(e)}
+            print(f"Error: {e}")
 
     def run_pipeline(
         self,
         file_path: PsdFilePathVO,
+        output_path: Optional[ManifestPathVO] = None,
         timeline_config: Optional[TimelineConfigVO] = None,
-        **kwargs: object,
-    ) -> Dict[str, object]:
-        """Execute the full scripting pipeline: parse → classify → narrative → timeline → manifest.
-
-        Args:
-            file_path: VO wrapping the path to the PSD file.
-            timeline_config: Optional timeline configuration.
-            **kwargs: Additional options forwarded to parse_psd.
-
-        Returns:
-            Dict with status and all pipeline stage results.
-        """
+    ) -> None:
+        """Execute full scripting pipeline and display results."""
+        print(f"Running scripting pipeline: {file_path.value}")
+        print("  Step 1/5: Parsing PSD...")
         try:
-            project_key_raw = kwargs.pop("project_key", None)
-            project_key = (
-                project_key_raw
-                if isinstance(project_key_raw, ProjectKeyVO)
-                else ProjectKeyVO(str(project_key_raw)) if project_key_raw else ProjectKeyVO("PSDTL")
-            )
-
-            plan = self._orchestrator.parse_psd(file_path, **kwargs)
-            layers = getattr(plan, "layers", plan)
-
-            classification = self._orchestrator.classify_layers(layers)
-            timeline = self._orchestrator.generate_timeline(layers, _config=timeline_config)
-            manifest = self._orchestrator.generate_manifest(timeline)
-
-            return {
-                "success": True,
-                "plan": plan,
-                "classification": classification,
-                "timeline": timeline,
-                "manifest": manifest,
-            }
+            result = self._orchestrator.orchestrate(file_path, timeline_config)
+            print("  Step 2/5: Validating... done")
+            print("  Step 3/5: Classifying... done")
+            print("  Step 4/5: Generating timeline... done")
+            print("  Step 5/5: Writing manifest... done")
+            print(f"Manifest written to: {result.value}")
+            print("Pipeline complete.")
         except Exception as e:
-            return {"success": False, "error": str(e)}
+            print(f"Pipeline failed: {e}")
