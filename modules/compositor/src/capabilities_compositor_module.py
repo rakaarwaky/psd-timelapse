@@ -18,8 +18,10 @@ from typing import Any
 from .capabilities_frame_composer import compose_from_render_states
 from .capabilities_psd_content_composer import compose_psd_content
 from .capabilities_layer_service import LayerRetrievalService
-from modules.shared.src.animator.taxonomy_animator_domain_vo import RenderState
+from modules.shared.src.animator.taxonomy_animator_domain_vo import RenderState, ViewportEntity
+from modules.shared.src.common.contract_adapter_port import ImageProcessingPort
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import LayerEntity
+from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
 
 
 def _FrameCompositor____init__(
