@@ -22,10 +22,8 @@ from .capabilities_visibility import (
     get_visible_world_rect as get_visible_world_rect_worker,
 )
 from .capabilities_visibility import is_visible as is_visible_worker
-from .contract_compositor_protocol import (
-    Rect,
-    Vector2,
-)
+from modules.shared.src.animator.taxonomy_animator_domain_vo import Rect
+from modules.shared.src.common.taxonomy_common_vo import Vector2
 
 
 # ── Individual transforms (inlined from separate files) ──────────────

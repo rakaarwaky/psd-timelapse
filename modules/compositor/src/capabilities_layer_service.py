@@ -18,8 +18,6 @@ from typing import Any
 
 from src.core._01_taxonomy._02_entities._03_layer import LayerEntity
 
-from ..compositor_protocol import CachedLayer
-
 
 def _LayerRetrievalService____init__(self, *args: Any, **kwargs: Any) -> None:
     self._layer_cache = {}
@@ -40,7 +38,7 @@ def _LayerRetrievalService__get_layer_image(self, layer: LayerEntity) -> Any | N
     if image_data is not None:
         w = int(layer.bounds.width) if hasattr(layer.bounds, "width") else 0
         h = int(layer.bounds.height) if hasattr(layer.bounds, "height") else 0
-        cached_layer = CachedLayer(
+        cached_layer = SimpleNamespace(
             name=layer.name,
             image=image_data,
             width=w,

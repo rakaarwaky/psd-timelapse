@@ -16,9 +16,7 @@ from __future__ import annotations
 
 from typing import Any, TYPE_CHECKING
 
-from .contract_compositor_protocol import (
-    Rect,
-)
+from modules.shared.src.animator.taxonomy_animator_domain_vo import Rect
 
 if TYPE_CHECKING:
     from src.core._01_taxonomy._01_value_objects._01_geometry.rect_value import Rect2D
