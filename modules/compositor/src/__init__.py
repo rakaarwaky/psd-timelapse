@@ -1,20 +1,24 @@
 """
-Module: _03_compositor/_08_services/__init__.py
+Module: compositor/__init__.py
 
-Tujuan:
-    Entry point untuk Compositor: Manipulasi layer gambar, transformasi spasial, dan blending (Compositor).
+Entry point untuk Compositor module.
 
-Masalah:
-    Akses terstruktur ke modul-modul internal.
-
-Solusi:
-    Mengekspor fungsi dan kelas utama dari sub-modul _08_services.
+Exports:
+- LayerService: layer retrieval and caching
+- CursorRenderer: cursor drawing (brush, drag, data-driven)
+- CursorOverlay: cursor overlay for rendering
+- build_ui_layer_list: UI layer list builder
 """
 
 from .capabilities_layer_service import LayerRetrievalService as LayerService
 from .capabilities_cursor_data_renderer import CursorRenderer
+from .capabilities_cursor_overlay import CursorOverlay, create_cursor_overlay
+from .capabilities_ui_helper import build_ui_layer_list
 
 __all__ = [
     "LayerService",
     "CursorRenderer",
+    "CursorOverlay",
+    "create_cursor_overlay",
+    "build_ui_layer_list",
 ]

@@ -1,0 +1,37 @@
+# PURPOSE: Rendering configuration constants (codec, pixel format, quality)
+
+# ── Video Codec ──
+VIDEO_CODEC_H264 = "libx264"
+VIDEO_CODEC_H265 = "libx265"
+VIDEO_CODEC_VP9 = "libvpx-vp9"
+VIDEO_CODEC_AV1 = "libaom-av1"
+
+# ── Pixel Format ──
+PIXEL_FORMAT_YUV420P = "yuv420p"
+PIXEL_FORMAT_YUV422P = "yuv422p"
+PIXEL_FORMAT_YUV444P = "yuv444p"
+PIXEL_FORMAT_RGB24 = "rgb24"
+PIXEL_FORMAT_RGBA = "rgba"
+
+# ── Quality Preset (CRF numeric bounds) ──
+QUALITY_PRESET_LOSSLESS = 0
+QUALITY_PRESET_HIGH = 18
+QUALITY_PRESET_MEDIUM = 23
+QUALITY_PRESET_LOW = 28
+
+
+__all__ = [
+    "VIDEO_CODEC_H264",
+    "VIDEO_CODEC_H265",
+    "VIDEO_CODEC_VP9",
+    "VIDEO_CODEC_AV1",
+    "PIXEL_FORMAT_YUV420P",
+    "PIXEL_FORMAT_YUV422P",
+    "PIXEL_FORMAT_YUV444P",
+    "PIXEL_FORMAT_RGB24",
+    "PIXEL_FORMAT_RGBA",
+    "QUALITY_PRESET_LOSSLESS",
+    "QUALITY_PRESET_HIGH",
+    "QUALITY_PRESET_MEDIUM",
+    "QUALITY_PRESET_LOW",
+]
