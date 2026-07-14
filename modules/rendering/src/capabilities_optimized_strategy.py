@@ -25,10 +25,6 @@ from ..rendering_protocol import (
     ViewportEntity,
     WorldEntity,
 )
-from src.infrastructure._03_external._01_render.Adapter_Pillow_Backend import (
-    CpuBackendAdapter,
-)
-
 if TYPE_CHECKING:
     pass
 
@@ -81,6 +77,7 @@ def _OptimizedRenderStrategy__execute(
     # Get backend from context or kwargs (dependency injection)
     backend = kwargs.get("backend") or getattr(context, "backend", None)
     if backend is None:
+        from modules.compositor.src.infrastructure_pillow_image import CpuBackendAdapter
         backend = CpuBackendAdapter()
     pipeline = PipelineManager(pipeline_cfg, backend=backend)
     cursor_overlay = CursorOverlay(size=32)

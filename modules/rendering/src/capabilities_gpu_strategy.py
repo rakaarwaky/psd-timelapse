@@ -17,15 +17,7 @@ from collections.abc import Callable
 from types import MethodType, SimpleNamespace
 from typing import Any
 
-from src.core._02_capabilities._04_rendering.rendering_protocol import (
-    CompositorPort,
-    GpuRendererPort,
-    RenderContext,
-    WorldEntity,
-)
-from src.infrastructure._03_external._01_render.Adapter_Pillow_Backend import (
-    CpuBackendAdapter,
-)
+from ..rendering_protocol import CompositorPort, GpuRendererPort, RenderContext, WorldEntity
 
 # Factory type aliases (blind)
 AnimControllerFactory = Callable[[int, int], Any]

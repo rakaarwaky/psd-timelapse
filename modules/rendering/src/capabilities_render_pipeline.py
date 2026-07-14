@@ -44,9 +44,7 @@ from ..rendering_protocol import (
 )
 
 if TYPE_CHECKING:
-    from src.core._02_capabilities._03_compositor.compositor_protocol import (
-        CompositorProtocol as FrameCompositor,
-    )
+    from typing import Any as FrameCompositor
 
 
 def _RenderPipeline____init__(

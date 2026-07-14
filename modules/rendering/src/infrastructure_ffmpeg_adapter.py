@@ -15,13 +15,7 @@ import os
 import subprocess
 from typing import Optional, Tuple
 
-from src.infrastructure._03_external.external_protocol import (
-    AdapterInfo,
-    AdapterMixin,
-    FrameData,
-    FrameOutputPort,
-    OutputFormat,
-)
+from typing import Any
 
 
 class AdapterFFmpeg(FrameOutputPort, AdapterMixin):

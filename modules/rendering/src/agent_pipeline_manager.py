@@ -15,14 +15,7 @@ from collections.abc import Callable, Iterator
 from types import MethodType, SimpleNamespace
 from typing import Any
 
-from src.core._01_taxonomy._05_contracts._01_ports.graphics.overlay_port import (
-    CursorType,
-)
-from src.core._02_capabilities._04_rendering.rendering_protocol import (
-    CompositingBackend,
-)
-
-from ..rendering_protocol import CompositeConfig
+from ..rendering_protocol import CompositeConfig, CompositingBackend
 
 MIN_CONTENT_SCALE = 0.01
 MAX_CONTENT_SCALE = 1.0
