@@ -21,9 +21,7 @@ from src.capabilities._02_animator.create_animator import (
 from src.capabilities._03_compositor.create_frame_compositor import (
     create_frame_compositor,
 )
-from src.infrastructure._03_external._02_compositor.Adapter_Pillow_Modeler import (
-    AdapterPillowModeler,
-)
+from modules.compositor.src.infrastructure_pillow_image import PillowCompositionAdapter
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +48,7 @@ class BootstrapLifecycleManager:
                 psd_port=self.orchestrator.infra.psd_reader,
                 video_port=self.orchestrator.infra.video_port,
                 gpu_renderer_port=self.orchestrator.infra.services.get("gpu_renderer"),
-                ui_renderer_factory=lambda: AdapterPillowModeler(),
+                ui_renderer_factory=lambda: PillowCompositionAdapter(),
                 animator_factory=create_animator,
                 compositor_factory=lambda world, viewport: create_frame_compositor(
                     world, viewport
