@@ -301,5 +301,43 @@ def compose_psd_content(  # noqa: PLR0913
                 pos_y = _as_float(getattr(state_pos, "y", 0.0))
                 if pos_x > 0 and pos_y > 0:
                     psd = draw_drag_cursor_ui_fn(psd, pos_x, pos_y)
-
     return psd
+
+
+def compose_from_render_states(  # noqa: PLR0913
+    states: list[Any],
+    find_layer_func: Callable[[str], LayerEntity | None],
+    layer_service: LayerRetrievalService,
+    width: int,
+    height: int,
+    image_processor: ImageProcessingPort,
+    document: Any | None = None,
+    apply_reveal_mask_fn: Any | None = None,
+    get_brush_cursor_pos_fn: Any | None = None,
+    draw_brush_cursor_ui_fn: Callable[[Any, float, float, float], None] | None = None,
+) -> Any:
+    """Render a frame from type-safe RenderState value objects.
+
+    Thin adapter over compose_psd_content: each RenderState is placed in the
+    layer_states dict consumed by the shared implementation. Reveal masking,
+    motion blur, cursor overlay, and safe paste are performed once there.
+
+    The former sub-pixel shift and brush-cursor-position-from-reveal branches
+    had zero callers across the codebase and are intentionally dropped in favor
+    of the shared path.
+    """
+    layer_states: dict[str, Any] = {}
+    for state in states:
+        layer_id = str(getattr(state, "layer_id", getattr(state, "id", "")))
+        if layer_id:
+            layer_states[layer_id] = state
+    return compose_psd_content(
+        layer_states=layer_states,
+        find_layer_func=find_layer_func,
+        layer_service=layer_service,
+        width=width,
+        height=height,
+        image_processor=image_processor,
+        document=document,
+        draw_brush_cursor_ui_fn=draw_brush_cursor_ui_fn,
+    )

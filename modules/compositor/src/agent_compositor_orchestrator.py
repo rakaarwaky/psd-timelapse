@@ -26,7 +26,7 @@ from typing import Any, Dict, List
 from modules.shared.src.animator.taxonomy_animator_domain_vo import RenderState
 from modules.shared.src.common.taxonomy_common_vo import ResultBox
 from modules.shared.src.compositor.contract_compositor_protocol import Compositor
-from modules.shared.src.scripting.taxonomy_scripting_validation_vo import Err, Ok
+from modules.shared.src.scripting.taxonomy_scripting_validation_vo import Err
 
 from src.core._01_taxonomy._01_value_objects._02_visual.static_overlay import (
     HUDOverlay,
@@ -99,10 +99,10 @@ async def _CompositorAgent__orchestrate(
 def _CompositorAgent__compose_frame(
     self,
     states: List[RenderState],
-    frame_data: FrameData,
+    frame_data: Any,
     memory_limit_mb: int = 512,
     overlay_mode: OverlayMode = OverlayMode.CLEAN,
-) -> ResultBox[FrameData, str]:
+) -> Any:
     """Compose a single frame."""
     guard = MemoryGuard(limit_mb=memory_limit_mb)
     guard.start()
@@ -123,7 +123,7 @@ def _CompositorAgent__compose_frame(
         controller = infra.get("animation_controller")
 
         # Layer service
-        from ._10_services.layer_service import LayerRetrievalService
+        from .capabilities_layer_service import LayerRetrievalService
 
         layer_retrieval = LayerRetrievalService(infra)
 
@@ -193,7 +193,7 @@ def _CompositorAgent__compose_frame(
 
 def _CompositorAgent__compose_psd_content(self, *args, **kwargs) -> Any:
     """Proxy to the actual compose_psd_content logic."""
-    from ._10_services.layer_service import LayerRetrievalService
+    from .capabilities_layer_service import LayerRetrievalService
 
     layer_service = LayerRetrievalService(self.infra)
     # We bridge any missing args from infra

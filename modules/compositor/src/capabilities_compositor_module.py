@@ -15,26 +15,11 @@ from collections.abc import Callable
 from types import MethodType, SimpleNamespace
 from typing import Any
 
-from src.core._02_capabilities._03_compositor._09_compose.compose_from_render_states import (
-    compose_from_render_states,
-)
-from src.core._02_capabilities._03_compositor._09_compose.compose_psd_content import (
-    compose_psd_content,
-)
-from src.core._02_capabilities._03_compositor._09_compose.compose_velocity_map import (
-    compose_velocity_map,
-)
-from src.core._02_capabilities._03_compositor._10_services.layer_service import (
-    LayerRetrievalService,
-)
-from src.core._02_capabilities._03_compositor.compositor_protocol import (
-    CompositorDependencies,
-    ImageProcessingPort,
-    LayerEntity,
-    RenderState,
-    ViewportEntity,
-    WorldEntity,
-)
+from .capabilities_frame_composer import compose_from_render_states
+from .capabilities_psd_content_composer import compose_psd_content
+from .capabilities_layer_service import LayerRetrievalService
+from modules.shared.src.animator.taxonomy_animator_domain_vo import RenderState
+from modules.shared.src.compositor.taxonomy_compositor_layer_entity import LayerEntity
 
 
 def _FrameCompositor____init__(
