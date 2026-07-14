@@ -13,8 +13,8 @@ Solusi:
 
 from types import MethodType, SimpleNamespace
 
-from ..rendering_protocol import DomainEvent, NotificationPort
-from ..rendering_protocol import (
+from ..contract_rendering_protocol import DomainEvent, NotificationPort
+from ..contract_rendering_protocol import (
     PipelineProgress,
     PipelineState,
     ProgressCallback,

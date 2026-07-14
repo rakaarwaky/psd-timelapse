@@ -23,7 +23,7 @@ from .agent_director_engine import DirectorEngine
 # Import from role modules
 # Import extracted functions
 # Import ports
-from ..rendering_protocol import (
+from ..contract_rendering_protocol import (
     AnimatorProtocol,
     CompositorPort,
     CompositorProtocol,
@@ -40,7 +40,7 @@ from ..rendering_protocol import (
     VideoPort,
     WorldEntity,
 )
-from ..rendering_protocol import (
+from ..contract_rendering_protocol import (
     PsdReaderPort as PsdPort,
 )
 

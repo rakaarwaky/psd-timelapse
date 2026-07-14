@@ -17,7 +17,7 @@ from collections.abc import Callable
 from types import MethodType, SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
-from ..rendering_protocol import RenderContext, WorldEntity
+from ..contract_rendering_protocol import RenderContext, WorldEntity
 
 # Factory type aliases (blind)
 AnimControllerFactory = Callable[[int, int], Any]

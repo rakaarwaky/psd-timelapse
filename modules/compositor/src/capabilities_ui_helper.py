@@ -13,9 +13,7 @@ Solusi:
 
 from typing import Any
 
-from src.core._02_capabilities._04_rendering.rendering_protocol import (
-    WorldEntity,
-)
+from ..contract_rendering_protocol import WorldEntity
 
 
 def build_ui_layer_list(world: WorldEntity) -> list[dict[str, Any]]:

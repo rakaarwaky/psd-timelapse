@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING, Any
 from .agent_pipeline_manager import PipelineManager, CompositeConfig
 from .capabilities_cursor_overlay import CursorOverlay
 from .capabilities_ui_helper import build_ui_layer_list
-from ..rendering_protocol import (
+from ..contract_rendering_protocol import (
     EngineState,
     RenderContext,
     SpatialDimension,

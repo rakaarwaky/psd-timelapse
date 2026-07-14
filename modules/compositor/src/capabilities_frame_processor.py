@@ -14,10 +14,8 @@ Solusi:
 from collections.abc import Callable
 from typing import Any
 
-from src.core._02_capabilities._04_rendering.rendering_protocol import (
+from ..contract_rendering_protocol import (
     AnimatorProtocol as AnimationController,
-)
-from src.core._02_capabilities._04_rendering.rendering_protocol import (
     LayerEntity,
     RenderFrame,
 )

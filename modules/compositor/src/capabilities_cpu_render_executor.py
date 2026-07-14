@@ -15,16 +15,14 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from src.core._02_capabilities._04_rendering.rendering_protocol import (
+from ..contract_rendering_protocol import (
     CompositingBackend,
     CursorOverlayPort,
     EngineState,
     LayerCompositorPort,
     RenderConfig,
+    TimelineEntity,
     WorldEntity,
-)
-from src.core._02_capabilities._04_rendering.rendering_protocol import (
-    TimelineAggregate as TimelineEntity,
 )
 
 
@@ -150,7 +148,7 @@ def _init_compositor(
         return None
     try:
         # The factory (from capability_wiring) expects (world, viewport)
-        from src.core._02_capabilities._04_rendering.rendering_protocol import (
+        from ..contract_rendering_protocol import (
             SpatialCoordinate,
             SpatialDimension,
             Viewport,

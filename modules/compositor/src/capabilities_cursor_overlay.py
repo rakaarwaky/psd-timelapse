@@ -13,7 +13,7 @@ Solusi:
 
 from typing import Tuple
 
-from ..rendering_protocol import CursorOverlay, CursorType
+from ..contract_rendering_protocol import CursorOverlay, CursorType
 
 
 def create_cursor_overlay(

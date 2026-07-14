@@ -16,16 +16,16 @@ from types import MethodType, SimpleNamespace
 from collections.abc import Callable
 from typing import Any
 
-from ..rendering_protocol import CameraEntity
-from ..rendering_protocol import LayerEntity
-from ..rendering_protocol import TimelineEntity
-from ..rendering_protocol import (
+from ..contract_rendering_protocol import CameraEntity
+from ..contract_rendering_protocol import LayerEntity
+from ..contract_rendering_protocol import TimelineEntity
+from ..contract_rendering_protocol import (
     WorldEntity,
 )
-from ..rendering_protocol import VideoPort
-from ..rendering_protocol import RenderConfig
-from ..rendering_protocol import RenderContext
-from ..rendering_protocol import MediaOutputPath
+from ..contract_rendering_protocol import VideoPort
+from ..contract_rendering_protocol import RenderConfig
+from ..contract_rendering_protocol import RenderContext
+from ..contract_rendering_protocol import MediaOutputPath
 
 
 def _RenderContextFactory____init__(

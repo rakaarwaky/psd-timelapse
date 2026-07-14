@@ -15,9 +15,7 @@ Solusi:
 
 from __future__ import annotations
 
-from src.core._02_capabilities._04_rendering.rendering_protocol import (
-    BrushCursorData,
-)
+from ..contract_rendering_protocol import BrushCursorData
 
 
 def create_cursor_overlay(cursor: BrushCursorData) -> dict:

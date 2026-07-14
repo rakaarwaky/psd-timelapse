@@ -15,7 +15,7 @@ from collections.abc import Callable, Iterator
 from types import MethodType, SimpleNamespace
 from typing import Any
 
-from ..rendering_protocol import CompositeConfig, CompositingBackend
+from ..contract_rendering_protocol import CompositeConfig, CompositingBackend
 
 MIN_CONTENT_SCALE = 0.01
 MAX_CONTENT_SCALE = 1.0

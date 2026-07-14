@@ -22,7 +22,7 @@ from typing import TYPE_CHECKING
 from .capabilities_progress_emitter import ProgressEmitter
 
 # Import from protocol directly (avoid circular import)
-from ..rendering_protocol import (
+from ..contract_rendering_protocol import (
     CameraEntity,
     DomainEvent,
     LoggerPort,

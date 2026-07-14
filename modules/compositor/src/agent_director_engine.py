@@ -22,7 +22,7 @@ from .capabilities_cpu_strategy import CPURenderStrategy
 from .capabilities_gpu_strategy import GPURenderStrategy
 from .capabilities_optimized_strategy import OptimizedRenderStrategy
 
-from ..rendering_protocol import (
+from ..contract_rendering_protocol import (
     CameraEntity,
     CompositorPort,
     DomainEvent,
@@ -44,10 +44,10 @@ from ..rendering_protocol import (
     VideoPort,
     WorldEntity,
 )
-from ..rendering_protocol import PsdReaderPort as PsdPort
+from ..contract_rendering_protocol import PsdReaderPort as PsdPort
 
 if TYPE_CHECKING:
-    from ..rendering_protocol import MediaOutputPath, MediaOutputPort
+    from ..contract_rendering_protocol import MediaOutputPath, MediaOutputPort
 
 
 # Legacy callback type (deprecated, use NotificationPort instead)
