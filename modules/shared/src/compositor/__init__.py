@@ -22,6 +22,8 @@ from .contract_image_processor_port import ImageProcessorProtocol
 from .contract_image_processing_adapter_port import ImageProcessingAdapterProtocol
 from .contract_mask_generator_port import MaskGeneratorProtocol
 from .contract_path_generator_port import PathGeneratorProtocol
+from .contract_camera_viewport_port import CameraLike, ViewportLike
+from .contract_compositing_backend_port import CompositingBackend
 
 __all__ = [
     "CompositingStartedEvent",
@@ -77,4 +79,7 @@ __all__ = [
     "ImageProcessingAdapterProtocol",
     "MaskGeneratorProtocol",
     "PathGeneratorProtocol",
+    "CameraLike",
+    "ViewportLike",
+    "CompositingBackend",
 ]

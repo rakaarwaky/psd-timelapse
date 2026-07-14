@@ -28,14 +28,6 @@ from modules.shared.src.common.taxonomy_common_vo import ResultBox
 from modules.shared.src.compositor.contract_compositor_protocol import Compositor
 from modules.shared.src.scripting.taxonomy_scripting_validation_vo import Err, Ok
 
-# NOTE: The following imports from src.core.* were broken after src package deletion.
-# UITheme is available in modules/shared/src/compositor/taxonomy_compositor_visual_vo.py.
-# HUDOverlay does NOT exist (only StaticOverlay exists); OverlayMode does NOT exist anywhere.
-# apply_mask_to_layer exists only as a method on capabilities_brush_generator (not top-level fn).
-# These are used ONLY inside the OverlayMode != NONE HUD-overlay branch of __compose_frame.
-# MISSING TYPES FLAGGED: HUDOverlay, OverlayMode (import from src.core.*.ui_theme is dead)
-from modules.shared.src.compositor.taxonomy_compositor_visual_vo import UITheme
-
 from .capabilities_viewport_frame import compose_viewport_frame
 from .capabilities_psd_content_composer import compose_psd_content
 
@@ -89,7 +81,7 @@ class CompositorAgent:
         states: List[RenderState],
         frame_data: Any,
         memory_limit_mb: int = 512,
-        overlay_mode: Any = None,  # OverlayMode is missing type — see MISSING TYPES above
+        overlay_mode: Any = None,
     ) -> Any:
         """Compose a single frame."""
         guard = MemoryGuard(limit_mb=memory_limit_mb)

@@ -607,10 +607,12 @@ except ImportError:
 
 # ── CompositingBackend (merged from infrastructure_pillow_backend) ───
 
-try:
-    from src.core._01_taxonomy._05_contracts._01_ports.graphics.compositing_backend import CompositingBackend
+from modules.shared.src.compositor.contract_compositing_backend_port import (
+    CompositingBackend,
+)
 
-    class CpuBackendAdapter(CompositingBackend):
+
+class CpuBackendAdapter(CompositingBackend):
         """Pillow-based CompositingBackend: resize, paste, alpha composite."""
 
         def copy(self, image: Any) -> Any:
@@ -657,6 +659,3 @@ try:
             except ImportError:
                 pass
             return image
-
-except ImportError:
-    pass

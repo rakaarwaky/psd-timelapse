@@ -13,8 +13,10 @@ Solusi:
 
 from __future__ import annotations
 
-from src.core._01_taxonomy._05_contracts._01_ports.graphics.camera_like import CameraLike
-from src.core._01_taxonomy._05_contracts._01_ports.graphics.viewport_like import ViewportLike
+from modules.shared.src.compositor.contract_camera_viewport_port import (
+    CameraLike,
+    ViewportLike,
+)
 
 from .capabilities_visibility import VisibilityChecker
 from modules.shared.src.animator.taxonomy_animator_domain_vo import Rect
