@@ -142,10 +142,16 @@ class CompositorAgent:
                 # HUD-overlay branch — MISSING TYPES: HUDOverlay and OverlayMode
                 # are not importable from active modules. This branch will fail at runtime
                 # until a design decision resolves these missing types.
-                theme = (
-                    UITheme.default_dark()
-                    if overlay_mode == "DARK"
-                    else UITheme.default_light()
+                theme = UITheme(
+                    name="dark",
+                    background=(30, 30, 30, 255),
+                    foreground=(240, 240, 240, 255),
+                    accent=(0, 120, 215, 255),
+                ) if overlay_mode == "DARK" else UITheme(
+                    name="light",
+                    background=(255, 255, 255, 255),
+                    foreground=(0, 0, 0, 255),
+                    accent=(0, 120, 215, 255),
                 )
                 composed_image = compose_viewport_frame(
                     world=world,
@@ -171,10 +177,11 @@ class CompositorAgent:
 
         layer_service = LayerRetrievalService(self.infra)
         # We bridge any missing args from infra
+        image_processor = self.infra["image_processor"] if isinstance(self.infra, dict) else getattr(self.infra, "image_processor", None)
         return compose_psd_content(
             *args,
             layer_service=layer_service,
-            image_processor=self.infra["image_processor"],
+            image_processor=image_processor,
             **kwargs,
         )
 
