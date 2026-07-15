@@ -3,6 +3,8 @@
 from abc import ABC, abstractmethod
 from typing import Any
 
+from ..common.taxonomy_common_vo import ToggleVO
+
 
 class RenderStrategyProtocol(ABC):
     """Renders frames using a specific strategy (CPU, GPU, optimized)."""

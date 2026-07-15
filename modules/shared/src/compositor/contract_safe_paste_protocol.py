@@ -7,6 +7,8 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Any
 
+from ..common.taxonomy_common_vo import ToggleVO
+
 
 class SafePasteProtocol(ABC):
     """Abstraction for clipped, alpha-aware image pasting."""
