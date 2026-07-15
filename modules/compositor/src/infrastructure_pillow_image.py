@@ -10,6 +10,8 @@ from src.infrastructure._03_external.external_protocol import (
     ImageProcessingPort,
 )
 
+from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_CURSOR_SIZE
+
 try:
     from PIL import Image, ImageChops, ImageDraw, ImageFilter  # type: ignore
 
@@ -641,7 +643,7 @@ try:
             image.save(file_path, format=format)
 
         # [Public]
-        def draw_cursor(self, frame: Any, position: Any, size: int = 20, color: tuple = (0, 0, 0, 200)) -> Any:
+        def draw_cursor(self, frame: Any, position: Any, size: int = DEFAULT_CURSOR_SIZE, color: tuple = (0, 0, 0, 200)) -> Any:
             draw = ImageDraw.Draw(frame)
             x, y = int(position.x), int(position.y)
             points = [(x, y), (x, y + size), (x + size * 0.3, y + size * 0.7), (x + size * 0.5, y + size * 0.7), (x + size * 0.7, y + size), (x + size * 0.5, y + size * 0.5), (x + size, y + size * 0.5)]
