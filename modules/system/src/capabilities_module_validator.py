@@ -14,8 +14,7 @@ Solusi:
 from __future__ import annotations
 
 from modules.shared.src.animator.taxonomy_animator_domain_vo import STATUS_ERROR, STATUS_MISSING, STATUS_OK
-from src.core._02_capabilities._05_system.system_protocol import MANIFEST_KEYWORD, REQUIRED_EXPORT, SYSTEM_MODULE_NAME  # UNRESOLVED
-
+from modules.system.src.contract_system_protocol import MANIFEST_KEYWORD, REQUIRED_EXPORT, SYSTEM_MODULE_NAME
 from modules.shared.src.animator.taxonomy_animator_domain_vo import ModuleValidationReport
 
 
