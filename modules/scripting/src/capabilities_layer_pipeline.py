@@ -2,6 +2,9 @@
 Purpose: PSD layer classification, analysis, orientation detection, hierarchy analysis, and duration estimation.
 """
 
+from __future__ import annotations
+from typing import Any, Callable, TypeAlias
+
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     HORIZONTAL_ASPECT_RATIO_THRESHOLD,
     MAX_DURATION,
@@ -43,7 +46,9 @@ from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
     CanvasHeightVO,
 )
 
-ActionType = RevealStyle
+ActionType: TypeAlias = RevealStyle
+
+_ClfFn = Callable[[LayerEntity], ClassificationResult]
 
 
 class LayerPipeline(LayerPipelineProtocol):
@@ -99,7 +104,7 @@ class LayerPipeline(LayerPipelineProtocol):
 
     @staticmethod
     def adjust_motion_for_reveal(
-        reveal_style: object,
+        reveal_style: RevealStyle | Any,
         source: str,
         current_motion: str,
     ) -> str:
@@ -112,7 +117,7 @@ class LayerPipeline(LayerPipelineProtocol):
     @staticmethod
     def classify_layers_batch(
         layers: list,
-        classify_fn: object,
+        classify_fn: _ClfFn,
     ) -> list:
         """Classify a batch of layers with sorting and alternation logic.
 

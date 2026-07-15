@@ -155,7 +155,7 @@ class CompositorAgent:
             raise RuntimeError("create_timeline_fn must be injected")
         layers = list(self.world.scene.calculate_iterate_visible())
         self.timeline = self.create_timeline_fn(layers, strategy)
-        self._emit(EngineState.IDLE, 1, 1, f"Timeline ready: {len(self.timeline.actions)}")
+        self._emit(EngineState.IDLE, 1, 1, "Timeline ready")
         return self.timeline
 
     # ── Composition ──────────────────────────────────────────────────

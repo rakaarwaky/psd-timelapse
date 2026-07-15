@@ -16,7 +16,6 @@ related:
   - fix_aes201_capability_cross_import
   - fix_aes404_capabilities_infrastructure_mismatch
 ---
-
 # module_logic_validator
 
 ## Rules
@@ -45,6 +44,7 @@ Before keeping any code, ask:
 > **"Is this code in the right layer?"**
 
 If the answer is:
+
 - "Agent has business logic" → **MOVE to Capabilities**
 - "Capabilities has I/O" → **MOVE to Infrastructure**
 - "Infrastructure has business logic" → **MOVE to Capabilities**
@@ -71,42 +71,45 @@ If violations found, go back to Step 1.
 
 **Purpose:** Orchestration and pipeline execution.
 
-| Allowed | Forbidden |
-|---------|-----------|
-| `for`, `while`, `async for` | Computation (`sum()`, `len()`, arithmetic) |
-| `if/else`, `elif`, `match` | Business rules, domain logic |
-| `try/except`, `raise` | File I/O (`open()`, `Path()`, `os.`) |
-| `asyncio.wait_for`, `.sleep` | Network (`requests.`, `httpx.`) |
-| Sequential statements | Database (`sqlite3.`, `asyncpg.`) |
-| | Domain model definition (`@dataclass`) |
-| | Direct import from `capabilities_*` |
-| | Direct import from `infrastructure_*` |
+
+| Allowed                      | Forbidden                                  |
+| ------------------------------ | -------------------------------------------- |
+| `for`, `while`, `async for`  | Computation (`sum()`, `len()`, arithmetic) |
+| `if/else`, `elif`, `match`   | Business rules, domain logic               |
+| `try/except`, `raise`        | File I/O (`open()`, `Path()`, `os.`)       |
+| `asyncio.wait_for`, `.sleep` | Network (`requests.`, `httpx.`)            |
+| Sequential statements        | Database (`sqlite3.`, `asyncpg.`)          |
+|                              | Domain model definition (`@dataclass`)     |
+|                              | Direct import from`capabilities_*`         |
+|                              | Direct import from`infrastructure_*`       |
 
 ### Capabilities Layer (`capabilities_*.py`)
 
 **Purpose:** Business logic and domain rules.
 
-| Allowed | Forbidden |
-|---------|-----------|
-| Business rules | File I/O (`open()`, `Path()`, `os.`) |
-| Domain logic | Network (`requests.`, `httpx.`) |
-| Calculations | Database (`sqlite3.`, `asyncpg.`) |
-| Data transformation | Direct import from `infrastructure_*` |
-| Validation logic | Direct import from `agent_*` |
-| Domain model definition | |
-| Protocol/ABC implementation | |
+
+| Allowed                     | Forbidden                            |
+| ----------------------------- | -------------------------------------- |
+| Business rules              | File I/O (`open()`, `Path()`, `os.`) |
+| Domain logic                | Network (`requests.`, `httpx.`)      |
+| Calculations                | Database (`sqlite3.`, `asyncpg.`)    |
+| Data transformation         | Direct import from`infrastructure_*` |
+| Validation logic            | Direct import from`agent_*`          |
+| Domain model definition     |                                      |
+| Protocol/ABC implementation |                                      |
 
 ### Infrastructure Layer (`infrastructure_*.py`)
 
 **Purpose:** External system integration.
 
-| Allowed | Forbidden |
-|---------|-----------|
-| File I/O (`open()`, `Path()`) | Business rules |
-| Network calls | Domain logic |
-| Database operations | Calculations (should be in capabilities) |
-| External API calls | Direct import from `agent_*` |
-| Protocol implementation | Direct import from `capabilities_*` |
+
+| Allowed                       | Forbidden                                |
+| ------------------------------- | ------------------------------------------ |
+| File I/O (`open()`, `Path()`) | Business rules                           |
+| Network calls                 | Domain logic                             |
+| Database operations           | Calculations (should be in capabilities) |
+| External API calls            | Direct import from`agent_*`              |
+| Protocol implementation       | Direct import from`capabilities_*`       |
 
 ## Forbidden Import Patterns
 
@@ -154,50 +157,6 @@ sqlite3\.|asyncpg\.|sqlalchemy\.|\.execute\(|\.fetchone\(|\.fetchall\(
 if.*compliance|if.*validation|if.*business|if.*rule
 ```
 
-## Output Format
-
-### Success
-
-```
-[OK] modules/animator/src/capabilities_brush_animator.py [Capabilities]
-```
-
-### Violations
-
-```
-[FORBIDDEN] modules/animator/src/agent_animator_orchestrator.py [Agent]
-   Line 85:  AES501 - Domain model definition (class)
-   Line 255: AES501 - Computation (sum())
-   Line 5:   AES201 - Forbidden import (capabilities_*)
-
-Total: 3 violations
-```
-
-## Report Format
-
-```
-============================================================
-  AES Module Logic Compliance Report
-============================================================
-  Project: modules/
-
-📁 Layer: agent
-   [OK] agent_scripting_orchestrator.py [Agent]
-
-📁 Layer: capabilities
-   [FORBIDDEN] capabilities_brush_animator.py [Capabilities] — 2 violations
-
-📁 Protocol Compliance:
-   [OK] capabilities_animation_path_builder.py | public=7 | abstract=7
-   [FORBIDDEN] capabilities_brush_animator.py | EXTRA PUBLIC METHODS | public=5 | abstract=6
-
-============================================================
-  Summary:
-  - Layer Violations: 2
-  - Protocol Violations: 1
-  - Total: 3 violations
-============================================================
-```
 
 ## See Also
 

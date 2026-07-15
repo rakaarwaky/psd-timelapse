@@ -275,7 +275,7 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
     # [Public] Plans an advanced timeline with analysis-driven dynamic layer durations.
     def plan_smart_timeline(
         layers: list[LayerEntity],
-        analyze_fn: object,
+        analyze_fn: Callable[[LayerEntity, int, int], ClassifiedLayer],
         canvas_width: int,
         canvas_height: int,
         gap_seconds: float = 0.5,
