@@ -13,7 +13,7 @@ Solusi:
     capability-to-capability dependency chain.
 """
 
-from modules.compositor.src.capabilities_visibility import (
+from modules.compositor.src.capabilities_coordinate_mapper import (
     VisibilityChecker as VisibilityChecker,
 )
 

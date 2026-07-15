@@ -17,10 +17,8 @@ from collections.abc import Callable
 from types import MethodType, SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
-from .capabilities_render_context_factory import RenderContextFactory
-from .capabilities_cpu_strategy import CPURenderStrategy
-from .capabilities_gpu_strategy import GPURenderStrategy
-from .capabilities_optimized_strategy import OptimizedRenderStrategy
+from .capabilities_render_pipeline import RenderContextFactory
+from .capabilities_render_strategy import CPURenderStrategy, GPURenderStrategy, OptimizedRenderStrategy
 
 from ..contract_rendering_protocol import (
     CameraEntity,

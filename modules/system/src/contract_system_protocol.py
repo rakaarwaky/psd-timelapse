@@ -87,7 +87,7 @@ from modules.system.src.capabilities_media_output_service import OutputConfig
 from modules.shared.src.animator.taxonomy_animator_domain_vo import PipelineConfig
 from modules.compositor.src.agent_director_engine import ProgressCallback
 from modules.system.src.agent_pipeline_orchestrator import PipelineProgress
-from modules.compositor.src.capabilities_progress_emitter import PipelineState
+from modules.compositor.src.capabilities_render_pipeline import PipelineState
 from modules.system.src.capabilities_render_job import PipelineStatistics
 from modules.system.src.infrastructure_event_dispatcher import DispatchedEvent
 from modules.shared.src.common.taxonomy_base_event import JobState

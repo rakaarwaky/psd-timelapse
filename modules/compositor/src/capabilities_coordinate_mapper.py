@@ -144,3 +144,28 @@ class CoordinateMapper:
             self.camera.get_visible_rect,
             float(self.viewport.dimensions.width), float(self.viewport.dimensions.height),
         )
+
+
+# ── VisibilityChecker (merged from capabilities_visibility) ──────────────
+
+from typing import Any as _Any
+
+
+class VisibilityChecker:
+    """Visibility and bounds calculation utilities."""
+
+    # [Utility]
+    @staticmethod
+    def get_visible_world_rect(
+        camera_get_visible_rect: _Any,
+        output_width: int,
+        output_height: int,
+    ) -> Rect:
+        """Get the world-space rectangle currently visible."""
+        return camera_get_visible_rect(output_width, output_height)  # type: ignore[no-any-return]
+
+    # [Utility]
+    @staticmethod
+    def is_visible(world_rect: Rect, visible_world_rect: Rect) -> bool:
+        """Check if a world-space rectangle is visible in the viewport."""
+        return world_rect.intersects(visible_world_rect)

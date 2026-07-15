@@ -518,3 +518,11 @@ class ViewportComposer:
         except Exception:
             pass
         return base
+
+
+# ── SafePasteWorker (merged from capabilities_safe_paste) ──────────────
+
+from modules.shared.src.compositor.contract_safe_paste import (
+    SafePasteProtocol as SafePasteProtocol,
+    SafePasteWorker as SafePasteWorker,
+)

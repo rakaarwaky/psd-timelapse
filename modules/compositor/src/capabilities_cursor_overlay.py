@@ -107,3 +107,33 @@ class CursorRenderer:
             brush_cursor.radius = cursor_data.size / 2
             return brush_cursor.render(image, image_processor)
         return image
+
+
+# ── build_ui_layer_list (merged from capabilities_ui_helper) ──────────────
+
+
+def build_ui_layer_list(world: Any) -> list[dict[str, Any]]:
+    """
+    Build layer info list for UI panel display.
+
+    Args:
+        world: The loaded WorldEntity
+
+    Returns:
+        List of dicts containing layer metadata for UI
+    """
+    if not world:
+        return []
+
+    layers = []
+    # Iterate visible layers
+    # Note: scene.calculate_iterate_visible() yields LayerEntity
+    for layer in world.scene.calculate_iterate_visible():
+        layers.append(
+            {
+                "name": layer.name,
+                "visible": layer.visible,
+                "locked": layer.name.lower() == "background",  # Background = locked
+            }
+        )
+    return layers

@@ -11,8 +11,7 @@ Exports:
 """
 
 from .capabilities_layer_service import LayerRetrievalService as LayerService
-from .capabilities_cursor_overlay import CursorOverlayFactory, CursorRenderer
-from .capabilities_ui_helper import build_ui_layer_list
+from .capabilities_cursor_overlay import CursorOverlayFactory, CursorRenderer, build_ui_layer_list
 
 __all__ = [
     "LayerService",
