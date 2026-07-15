@@ -6,14 +6,17 @@ from ..common.taxonomy_common_vo import (
     ToggleVO,
     CountVO,
     EventNameVO,
-    EventPayload,
     CallbackVO,
-    Duration,
 )
+from ..common.taxonomy_base_event import EventPayload
 
 
 class JobExecutionPort(ABC):
-    """Port satisfied by the job queue / worker / scheduler / lock adapters."""
+    """Port satisfied by the job queue adapter.
+
+    Worker / scheduler / lock adapters live in the same module but are
+    separate classes; this port defines the queue surface they share.
+    """
 
     # --- notification (queue emits events) ---
     @abstractmethod
@@ -24,12 +27,6 @@ class JobExecutionPort(ABC):
 
     # --- queue ---
     @abstractmethod
-    def enqueue(self, message) -> ToggleVO: ...
-
-    @abstractmethod
-    def dequeue(self, topic: str): ...
-
-    @abstractmethod
     def get_stats(self) -> dict: ...
 
     @abstractmethod
@@ -37,19 +34,6 @@ class JobExecutionPort(ABC):
 
     @abstractmethod
     def get_processing_count(self) -> CountVO: ...
-
-    # --- worker / scheduler / lock ---
-    @abstractmethod
-    def register_worker(self, worker) -> ToggleVO: ...
-
-    @abstractmethod
-    def schedule(self, job, cron: str) -> ToggleVO: ...
-
-    @abstractmethod
-    def acquire_lock(self, name: str, ttl: Duration) -> ToggleVO: ...
-
-    @abstractmethod
-    def release_lock(self, name: str) -> ToggleVO: ...
 
 
 __all__ = ["JobExecutionPort"]

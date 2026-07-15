@@ -11,13 +11,13 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
-from typing import Any, Callable, Deque, Dict, List, Optional, Set
+from typing import Callable, Deque, Dict, List, Optional, Set
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from redis import Redis
 
-from modules.shared.src.system.contract_system_adapter_port import JobExecutionPort
+from modules.shared.src.system.contract_job_execution_port import JobExecutionPort
 from modules.shared.src.common.taxonomy_common_vo import MessageVO, ToggleVO
 from modules.shared.src.common.taxonomy_config_vo import config
 from modules.shared.src.common.taxonomy_logging_utility import Logger_Structured
@@ -42,13 +42,13 @@ class QueueMessage:
     """Message in queue"""
 
     id: str
-    data: Any
+    data: object
     timestamp: datetime
     status: QueueStatus = QueueStatus.PENDING
     attempt: int = 0
     max_retries: int = 3
     retry_delay: int = 1000  # ms
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    metadata: Dict[str, object] = field(default_factory=dict)
     error: Optional[str] = None
     processed_at: Optional[datetime] = None
 
@@ -83,16 +83,16 @@ class Queue(JobExecutionPort):
             extra={"queue_name": name, "max_size": max_size, "system": "queue"},
         )
 
-    def emit(self, event_name: MessageVO, payload: Any) -> ToggleVO:
+    def emit(self, event_name: MessageVO, payload: object) -> ToggleVO:
         """NotificationPort: emit a message to the queue."""
         asyncio.get_event_loop().create_task(self.enqueue(payload))
         return ToggleVO(value=True)
 
-    def subscribe(self, event_name: MessageVO, callback: Any) -> ToggleVO:
+    def subscribe(self, event_name: MessageVO, callback: object) -> ToggleVO:
         """NotificationPort: subscribe is a no-op for queue-based notification."""
         return ToggleVO(value=True)
 
-    async def enqueue(self, data: Any, **kwargs) -> str:
+    async def enqueue(self, data: object, **kwargs) -> str:
         """Add message to queue"""
         message_id = str(uuid.uuid4())
 
@@ -304,10 +304,10 @@ class Message:
     """Message for Pub/Sub"""
 
     topic: str
-    data: Any
+    data: object
     timestamp: datetime
     message_id: str
-    metadata: Dict[str, Any] = None
+    metadata: Dict[str, object] = None
 
     def __post_init__(self):
         if self.metadata is None:
@@ -352,7 +352,7 @@ class PubSub:
             extra={"max_history": self._max_history, "system": "pubsub"},
         )
 
-    async def publish(self, topic: str, data: Any) -> str:
+    async def publish(self, topic: str, data: object) -> str:
         """Publish message to topic"""
         message_id = str(uuid.uuid4())
 
@@ -511,7 +511,7 @@ class PubSub:
         )
         return history
 
-    def get_stats(self) -> Dict[str, Any]:
+    def get_stats(self) -> Dict[str, object]:
         """Get Pub/Sub statistics"""
         stats = {
             "total_topics": len(self._topics),
@@ -650,7 +650,7 @@ class QueueWorker:
     def __init__(
         self,
         queue: Queue,
-        processor: Callable[[Any], Any],
+        processor: Callable[[object], object],
         worker_name: str = "worker",
         concurrency: int = 1,
         poll_interval: float = 1.0,
@@ -785,7 +785,7 @@ class QueueWorker:
         except Exception as e:
             py_logger.error("Worker %s error in processing loop: %s", worker_id, e)
 
-    def _signal_handler(self, signum: int, frame: Any) -> None:
+    def _signal_handler(self, signum: int, frame: object) -> None:
         """Handle shutdown signals"""
         py_logger.info("Received signal %d, shutting down...", signum)
         asyncio.create_task(self.stop())
@@ -821,7 +821,7 @@ class SchedulerService:
         self.scheduler = AsyncIOScheduler()
         self.lock_manager = None  # Init later
         self.logger = Logger_Structured(__name__)
-        self.jobs_map: Dict[str, Dict[str, Any]] = {}
+        self.jobs_map: Dict[str, Dict[str, object]] = {}
 
     def initialize(self):
         """Initialize Redis connection and Lock Manager"""

@@ -1,11 +1,11 @@
 """Merged concern module: infrastructure_logging. Consolidates: infrastructure_structured_logger, infrastructure_adapters."""
 
 import time
-from typing import Any, Callable, Optional
+from typing import Callable, Optional
 
 import psutil
 
-from modules.shared.src.system.contract_system_adapter_port import LoggingAdapterPort
+from modules.shared.src.system.contract_logging_adapter_port import LoggingAdapterPort, TimePort
 from modules.shared.src.common.contract_adapter_port import NotificationPort
 from modules.shared.src.common.taxonomy_common_vo import MessageVO, ToggleVO
 from modules.shared.src.common.taxonomy_logging_utility import (
@@ -15,6 +15,7 @@ from modules.shared.src.common.taxonomy_logging_utility import (
 
 # Global Instance
 logger = Logger_Structured("api-service")
+default_logger = logger
 
 
 class StructuredLoggerAdapter(LoggingAdapterPort):
@@ -107,7 +108,7 @@ class PsutilSystemMonitor:
 # ---- from infrastructure_system_time_adapter.py ----
 
 
-class AdapterSystemTime(LoggingAdapterPort):
+class AdapterSystemTime(TimePort):
     """Standard time implementation using Python's time module."""
 
     def now(self) -> float:
@@ -158,8 +159,8 @@ class SystemTimeAdapter:
 # Minimal local VO aliases (previously imported from contract_system_protocol /
 # src.core taxonomy ports, which are no longer part of this module's scope).
 EventName = str
-EventPayload = Any
-EventCallback = Callable[[str, Any], None]
+EventPayload = object
+EventCallback = Callable[[str, object], None]
 
 
 class NullNotifier(NotificationPort):
@@ -171,16 +172,16 @@ class NullNotifier(NotificationPort):
     def calculate_publish(
         self, event: EventName, data: Optional[EventPayload] = None
     ) -> None:
-        pass
+        return None
 
     def publish(self, event: EventName, data: Optional[EventPayload] = None) -> None:
-        pass
+        return None
 
     def calculate_subscribe(self, event: EventName, callback: EventCallback) -> None:
-        pass
+        return None
 
     def calculate_unsubscribe(self, event: EventName, callback: EventCallback) -> None:
-        pass
+        return None
 
     def calculate_clear_all(self) -> None:
-        pass
+        return None

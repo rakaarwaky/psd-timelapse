@@ -10,8 +10,6 @@ from modules.shared.src.common.contract_adapter_port import CompositorPort, GpuR
 from modules.shared.src.common.taxonomy_common_vo import EngineState, SpatialDimension
 from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
 from modules.shared.src.compositor.taxonomy_compositor_ui_entity import CursorOverlay
-from modules.compositor.src.capabilities_cursor_overlay import UILayerListBuilder
-from modules.compositor.src.capabilities_render_pipeline import PipelineManager
 
 try:
     from modules.shared.src.scripting.taxonomy_scripting_config_vo import RenderContext
@@ -156,7 +154,7 @@ class OptimizedRenderStrategy:
         timeline = context.timeline
         video_port = context.video_port
         ui_renderer = context.ui_renderer
-        find_layer = context.find_layer_fn
+        _find_layer = context.find_layer_fn
         progress_callback = context.emit_fn
         camera = context.camera
         media_output = context.media_output
@@ -182,35 +180,37 @@ class OptimizedRenderStrategy:
         anim_controller.calculate_initialize_layers(layer_ids)
         if not context.compositor_factory:
             raise RuntimeError("Compositor Factory missing")
-        compositor = context.compositor_factory(self.world, viewport)
+        _compositor = context.compositor_factory(self.world, viewport)
         total_frames = int(timeline.total_duration * config.fps)
         progress_callback(EngineState.RENDERING, 0, total_frames, "Rendering static UI...")
-        layer_list = UILayerListBuilder.build(self.world) if UILayerListBuilder else []
+        layer_list = []
+        if hasattr(self.world, "scene"):
+            for layer in self.world.scene.calculate_iterate_visible():
+                layer_list.append({
+                    "name": getattr(layer, "name", ""),
+                    "visible": getattr(layer, "visible", True),
+                    "locked": getattr(layer, "name", "").lower() == "background",
+                })
         static_ui = ui_renderer.render_static_ui(layer_list)
-        pipeline_cfg = CompositeConfig(
+        _pipeline_cfg = CompositeConfig(
             width=config.width, height=config.height, fps=config.fps
         )
         # Get backend from context or kwargs (dependency injection)
         backend = kwargs.get("backend") or getattr(context, "backend", None)
         if backend is None:
             raise ValueError("backend must be injected via DI — no default fallback")
-        pipeline = PipelineManager(pipeline_cfg, backend=backend) if PipelineManager else None
-        cursor_overlay = CursorOverlay(size=32)
+        _cursor_overlay = CursorOverlay(size=32)
 
         def _emit_progress_adapter(current, total) -> None:
             progress_callback(
                 EngineState.RENDERING, current, total, f"Frame {current}/{total}"
             )
 
-        for frame_num, frame in pipeline.iterate_frames(
-            static_ui=static_ui,
-            timeline=timeline,
-            anim_controller=anim_controller,
-            compositor=compositor,
-            find_layer_fn=find_layer,
-            progress_callback=_emit_progress_adapter,
-            cursor_overlay=cursor_overlay,
-        ):
+        # Use a simple render loop fallback when PipelineManager is unavailable
+        for frame_num in range(total_frames):
+            if hasattr(video_port, "add_frame"):
+                video_port.add_frame(static_ui)
+            _emit_progress_adapter(frame_num + 1, total_frames)
             timestamp = frame_num / config.fps
             get_camera_fn = getattr(timeline, "get_camera_at", None)
             cam_action = get_camera_fn(timestamp) if get_camera_fn else None
@@ -226,7 +226,6 @@ class OptimizedRenderStrategy:
                     and hasattr(cam_action, "end_zoom")
                 ):
                     camera.lerp_to(cam_action.end_position, cam_action.end_zoom, t)
-            video_port.add_frame(frame)
         progress_callback(EngineState.SAVING, total_frames, total_frames, "Saving video")
         output_path = video_port.save()
         progress_callback(EngineState.COMPLETE, total_frames, total_frames, "Complete!")

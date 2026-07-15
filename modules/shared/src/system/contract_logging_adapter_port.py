@@ -1,4 +1,4 @@
-# PURPOSE: Logging / monitoring / time adapter port (system logging concern)
+# PURPOSE: Logging / time adapter ports (system logging concern)
 
 from abc import ABC, abstractmethod
 
@@ -11,9 +11,8 @@ from ..common.taxonomy_common_vo import (
 
 
 class LoggingAdapterPort(ABC):
-    """Port satisfied by the structured logging + monitoring + time adapters."""
+    """Port satisfied by the structured logger adapter."""
 
-    # --- logger ---
     @abstractmethod
     def info(self, msg: MessageVO) -> ToggleVO: ...
 
@@ -26,17 +25,10 @@ class LoggingAdapterPort(ABC):
     @abstractmethod
     def debug(self, msg: MessageVO) -> ToggleVO: ...
 
-    # --- system monitor ---
-    @abstractmethod
-    def get_cpu_percent(self) -> ScalarVO: ...
 
-    @abstractmethod
-    def get_memory_usage(self) -> ScalarVO: ...
+class TimePort(ABC):
+    """Port satisfied by the system time adapter."""
 
-    @abstractmethod
-    def get_gpu_usage(self) -> ScalarVO: ...
-
-    # --- time ---
     @abstractmethod
     def now(self) -> ScalarVO: ...
 
@@ -53,4 +45,4 @@ class LoggingAdapterPort(ABC):
     def health_check(self) -> ToggleVO: ...
 
 
-__all__ = ["LoggingAdapterPort"]
+__all__ = ["LoggingAdapterPort", "TimePort"]

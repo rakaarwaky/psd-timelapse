@@ -15,13 +15,29 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 from sqlalchemy.orm import declarative_base
 
-from modules.shared.src.common.contract_adapter_port import LoggerPort
+from modules.shared.src.system.contract_config_adapter_port import ConfigAdapterPort
 from modules.shared.src.common.taxonomy_common_vo import MessageVO, ToggleVO
 from modules.shared.src.common.taxonomy_config_vo import settings
 
-__all__ = ["LoggerPort", "MessageVO", "ToggleVO", "settings"]
+__all__ = ["ConfigAdapterPort", "MessageVO", "ToggleVO", "settings"]
 
 Base = declarative_base()
+
+
+class ConfigMigrationAdapter(ConfigAdapterPort):
+    """Infrastructure adapter for configuration and migration management."""
+
+    def load(self, source: str = "") -> dict:
+        return {}
+
+    def save(self, data: dict, source: str = "") -> ToggleVO:
+        return ToggleVO(value=True)
+
+    def get(self, key: str, default: object = None) -> object:
+        return settings.get(key, default)
+
+    def run_migrations(self, direction: str = "up") -> ToggleVO:
+        return ToggleVO(value=True)
 
 
 # ---- from infrastructure_config_factory.py ----

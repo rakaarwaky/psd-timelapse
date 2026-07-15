@@ -6,12 +6,13 @@ Purpose:
     logging, job execution, and configuration management.
 """
 
-from .contract_logging_adapter_port import LoggingAdapterPort
+from .contract_logging_adapter_port import LoggingAdapterPort, TimePort
 from .contract_job_execution_port import JobExecutionPort
 from .contract_config_adapter_port import ConfigAdapterPort
 
 __all__ = [
     "LoggingAdapterPort",
+    "TimePort",
     "JobExecutionPort",
     "ConfigAdapterPort",
 ]
