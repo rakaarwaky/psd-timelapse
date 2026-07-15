@@ -20,9 +20,6 @@ from modules.shared.src.common.taxonomy_logging_utility import (
 logger = Logger_Structured("api-service")
 
 
-# ---- from infrastructure_logger_adapter.py ----
-
-
 class StructuredLoggerAdapter(LoggerPort):
     """
     Adapter wrapping Logger_Structured to satisfy LoggerPort protocol.
