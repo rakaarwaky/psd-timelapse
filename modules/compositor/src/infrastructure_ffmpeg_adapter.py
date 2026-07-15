@@ -4,10 +4,32 @@ Purpose: Adapter FFmpeg terpadu untuk output video dan encoding.
 
 import os
 import subprocess
+from dataclasses import dataclass
 
 from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_FPS
-from modules.shared.src.compositor.taxonomy_compositor_encoding_vo import QualityPreset, EncodingConfig
+from modules.shared.src.common.taxonomy_common_vo import QualityPreset
 from modules.shared.src.common.contract_adapter_port import VideoPort
+
+
+@dataclass(frozen=True)
+class EncodingConfig:
+    """Configuration for video encoding."""
+    codec: str = "libx264"
+    crf: int = 23
+    preset: str = "medium"
+    pixel_format: str = "yuv420p"
+
+    @classmethod
+    def from_quality(cls, quality: QualityPreset, codec: str = "libx264") -> "EncodingConfig":
+        """Create config from quality preset."""
+        preset_map = {
+            QualityPreset.LOW: ("low", 28),
+            QualityPreset.MEDIUM: ("medium", 23),
+            QualityPreset.HIGH: ("high", 18),
+            QualityPreset.ULTRA: ("ultra", 0),
+        }
+        preset_name, crf = preset_map.get(quality, ("medium", 23))
+        return cls(codec=codec, crf=crf, preset=preset_name)
 
 
 class FFmpegVideoAdapter(VideoPort):

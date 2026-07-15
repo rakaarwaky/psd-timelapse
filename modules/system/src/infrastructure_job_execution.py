@@ -8,7 +8,9 @@ import time
 import uuid
 from collections import deque
 from contextlib import contextmanager
+from dataclasses import dataclass, field
 from datetime import datetime
+from enum import Enum
 from typing import Callable, Deque, Dict, List, Optional, Set
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -16,15 +18,57 @@ from apscheduler.triggers.cron import CronTrigger
 from redis import Redis
 
 from modules.shared.src.system.contract_job_execution_port import JobExecutionPort
-from modules.shared.src.system.taxonomy_job_execution_vo import (
-    QueueStatus,
-    QueueMessageVO,
-    QueueStatsVO,
-    PubSubMessageVO,
-)
 from modules.shared.src.common.taxonomy_common_vo import MessageVO, ToggleVO
 from modules.shared.src.common.taxonomy_config_vo import config
 from modules.shared.src.common.taxonomy_logging_utility_vo import Logger_Structured
+
+
+class QueueStatus(Enum):
+    """Message status in queue"""
+    PENDING = "pending"
+    PROCESSING = "processing"
+    COMPLETED = "completed"
+    FAILED = "failed"
+
+
+@dataclass
+class QueueMessageVO:
+    """Message in queue"""
+    id: str
+    data: object
+    timestamp: datetime
+    status: QueueStatus = QueueStatus.PENDING
+    attempt: int = 0
+    max_retries: int = 3
+    retry_delay: int = 1000
+    metadata: Dict[str, object] = field(default_factory=dict)
+    error: Optional[str] = None
+    processed_at: Optional[datetime] = None
+
+
+@dataclass
+class QueueStatsVO:
+    """Queue Statistics"""
+    total_messages: int = 0
+    pending_messages: int = 0
+    processing_messages: int = 0
+    completed_messages: int = 0
+    failed_messages: int = 0
+    average_processing_time: float = 0.0
+
+
+@dataclass
+class PubSubMessageVO:
+    """Message for Pub/Sub"""
+    topic: str
+    data: object
+    timestamp: datetime
+    message_id: str
+    metadata: Dict[str, object] = None
+
+    def __post_init__(self):
+        if self.metadata is None:
+            self.metadata = {}
 
 logger = Logger_Structured(__name__)
 
