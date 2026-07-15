@@ -2,13 +2,10 @@
 Purpose: Implementasi ImageProcessingPort untuk manipulasi gambar berbasis CPU.
 """
 
-from dataclasses import dataclass, field
 from typing import Union
 
 from modules.shared.src.common.contract_adapter_port import (
     ImageProcessingPort,
-    LayerCompositorPort,
-    RendererPort,
 )
 from modules.shared.src.compositor.contract_compositing_backend_port import (
     CompositingBackend,

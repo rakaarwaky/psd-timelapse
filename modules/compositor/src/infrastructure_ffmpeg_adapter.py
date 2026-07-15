@@ -3,10 +3,10 @@ Purpose: Adapter FFmpeg terpadu untuk output video dan encoding.
 """
 
 import os
-import subprocess  # nosec B404
+import subprocess
 
-from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_CRF, DEFAULT_FPS
-from modules.shared.src.compositor.taxonomy_compositor_encoding_vo import QualityPreset, VideoCodec, EncodingConfig
+from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_FPS
+from modules.shared.src.compositor.taxonomy_compositor_encoding_vo import QualityPreset, EncodingConfig
 from modules.shared.src.common.contract_adapter_port import VideoPort
 
 
@@ -79,7 +79,7 @@ class FFmpegVideoAdapter(VideoPort):
         cmd = self._build_ffmpeg_command(normalized_size, fps)
 
         try:
-            self._process = subprocess.Popen(  # nosec B603
+            self._process = subprocess.Popen(
                 cmd,
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
@@ -279,7 +279,7 @@ class FFmpegVideoAdapter(VideoPort):
             path,
         ]
         try:
-            subprocess.run(  # nosec B603
+            subprocess.run(
                 cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
             )
             return True
@@ -494,7 +494,7 @@ class FFmpegVideoAdapter(VideoPort):
     def health_check(self) -> bool:
         """Check if ffmpeg is available in PATH."""
         try:
-            subprocess.run(  # nosec B603
+            subprocess.run(
                 [self.ffmpeg_path, "-version"],
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,

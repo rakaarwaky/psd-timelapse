@@ -69,4 +69,4 @@ class CursorRenderer(CursorOverlayProtocol):
     def build_ui_layer_list(world: object) -> list[dict[str, object]]:
         if not world:
             return []
-        return [{"name": l.name, "visible": l.visible, "locked": l.name.lower() == "background"} for l in world.scene.calculate_iterate_visible()]
+        return [{"name": layer.name, "visible": layer.visible, "locked": layer.name.lower() == "background"} for layer in world.scene.calculate_iterate_visible()]
