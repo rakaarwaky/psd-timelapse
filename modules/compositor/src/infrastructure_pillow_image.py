@@ -2,23 +2,19 @@
 Purpose: Implementasi ImageProcessingPort untuk manipulasi gambar berbasis CPU.
 """
 
+from dataclasses import dataclass, field
 from typing import Any
 
-from src.infrastructure._03_external.external_protocol import (
-    AdapterInfo,
-    AdapterMixin,
-    ImageProcessingPort,
-)
-
+from modules.shared.src.common.contract_adapter_port import ImageProcessingPort
 from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_CURSOR_SIZE
 
 try:
-    from PIL import Image, ImageChops, ImageDraw, ImageFilter  # type: ignore
+    from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
     HAS_PILLOW = True
 except ImportError:
     HAS_PILLOW = False
-    Image = None
+    Image = None  # type: ignore[assignment]
 
 try:
     import numpy as np
@@ -27,6 +23,16 @@ try:
 except ImportError:
     np = None  # type: ignore[assignment]
     HAS_NUMPY = False
+
+
+@dataclass(frozen=True)
+class AdapterInfo:
+    """Metadata describing an adapter."""
+    name: str = ""
+    version: str = ""
+    library_name: str = ""
+    library_version: str = ""
+    capabilities: tuple[str, ...] = field(default_factory=tuple)
 
 
 # ── Classification Summary ─────────────────────────────────────────────

@@ -1,20 +1,27 @@
 """Merged concern module: infrastructure_logging. Consolidates: infrastructure_structured_logger, infrastructure_adapters."""
 
-from __future__ import annotations
-
-
-# ---- from infrastructure_structured_logger.py ----
-
-
 import logging
+import time
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional
+
+import psutil
+
+from modules.shared.src.common.contract_adapter_port import (
+    LoggerPort,
+    NotificationPort,
+    TimePort,
+)
+from modules.shared.src.common.taxonomy_common_vo import MessageVO, ToggleVO
 
 try:
     from pythonjsonlogger import jsonlogger
 except ModuleNotFoundError:  # pragma: no cover - optional dependency fallback
     jsonlogger = None
+
+
+# ---- from infrastructure_structured_logger.py ----
 
 
 class LogLevel(str, Enum):
@@ -120,18 +127,10 @@ class Logger_Structured(logging.Logger):
 logger = Logger_Structured("api-service")
 
 
-# ---- from infrastructure_adapters.py ----
-
-
 # ---- from infrastructure_logger_adapter.py ----
 
 
-from typing import Optional
-
-from modules.shared.src.common.contract_adapter_port import LoggerPort
-
-
-class StructuredLoggerAdapter:
+class StructuredLoggerAdapter(LoggerPort):
     """
     Adapter wrapping Logger_Structured to satisfy LoggerPort protocol.
 
@@ -142,53 +141,35 @@ class StructuredLoggerAdapter:
     def __init__(self, logger_instance: Optional[Logger_Structured] = None):
         self._logger = logger_instance or default_logger
 
-    def debug(self, message: str, **context: object) -> None:
-        """Log debug-level message."""
-        extra = {"event": LogEvent.SYSTEM_DEBUG}
-        if context:
-            extra.update(context)
-        self._logger.debug(message, extra=extra)
-
-    def info(self, message: str, **context: object) -> None:
+    def info(self, msg: MessageVO) -> ToggleVO:
         """Log info-level message."""
         extra = {"event": LogEvent.SYSTEM_INFO}
-        if context:
-            extra.update(context)
-        self._logger.info(message, extra=extra)
+        self._logger.info(msg.value, extra=extra)
+        return ToggleVO(value=True)
 
-    def warning(self, message: str, **context: object) -> None:
+    def warning(self, msg: MessageVO) -> ToggleVO:
         """Log warning-level message."""
         extra = {"event": LogEvent.SYSTEM_WARNING}
-        if context:
-            extra.update(context)
-        self._logger.warning(message, extra=extra)
+        self._logger.warning(msg.value, extra=extra)
+        return ToggleVO(value=True)
 
-    def error(
-        self,
-        message: str,
-        exception: Optional[BaseException] = None,
-        **context: object,
-    ) -> None:
-        """Log error-level message with optional exception."""
+    def error(self, msg: MessageVO) -> ToggleVO:
+        """Log error-level message."""
         extra = {"event": LogEvent.SYSTEM_ERROR}
-        if context:
-            extra.update(context)
-        self._logger.error(message, extra=extra, exc_info=exception is not None)
+        self._logger.error(msg.value, extra=extra)
+        return ToggleVO(value=True)
 
-    def trace(self, message: str, **context: object) -> None:
-        """Log trace-level message (most verbose). Maps to DEBUG."""
-        extra = {"event": LogEvent.SYSTEM_DEBUG, "level": "TRACE"}
-        if context:
-            extra.update(context)
-        self._logger.debug(message, extra=extra)
+    def debug(self, msg: MessageVO) -> ToggleVO:
+        """Log debug-level message."""
+        extra = {"event": LogEvent.SYSTEM_DEBUG}
+        self._logger.debug(msg.value, extra=extra)
+        return ToggleVO(value=True)
+
+
+default_logger = StructuredLoggerAdapter()
 
 
 # ---- from infrastructure_system_monitor_adapter.py ----
-
-
-from typing import Optional
-
-import psutil
 
 
 class PsutilSystemMonitor:
@@ -239,14 +220,7 @@ class PsutilSystemMonitor:
 # ---- from infrastructure_system_time_adapter.py ----
 
 
-import time
-
-# UNRESOLVED: AdapterInfo
-# UNRESOLVED: AdapterMixin
-# UNRESOLVED: TimePort
-
-
-class AdapterSystemTime(TimePort, AdapterMixin):
+class AdapterSystemTime(TimePort):
     """Standard time implementation using Python's time module."""
 
     def now(self) -> float:
@@ -261,27 +235,12 @@ class AdapterSystemTime(TimePort, AdapterMixin):
     def elapsed_since(self, start: float) -> float:
         return self.now() - start
 
-    def get_adapter_info(self) -> AdapterInfo:
-        """Return metadata about this adapter."""
-        return AdapterInfo(
-            name="System Time Adapter",
-            version="1.0.0",
-            library_name="time",
-            library_version="Standard Library",
-            capabilities=("epoch_time", "sleep", "stopwatch"),
-        )
-
     def health_check(self) -> bool:
         """Time module is always available."""
         return True
 
 
 # ---- from infrastructure_time_system_adapter.py ----
-
-
-import time
-
-# UNRESOLVED: TimePort
 
 
 class SystemTimeAdapter:
@@ -307,12 +266,6 @@ class SystemTimeAdapter:
 
 
 # ---- from infrastructure_null_notifier.py ----
-
-
-from typing import Optional
-
-from modules.shared.src.common.contract_adapter_port import NotificationPort
-from typing import Any, Callable
 
 
 # Minimal local VO aliases (previously imported from contract_system_protocol /
