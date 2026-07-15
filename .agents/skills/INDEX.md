@@ -1,7 +1,7 @@
 # Skills Index
 
 > AES (Agentic Engineering System) Skills Library
-> Version: 3.0.0 | Last Updated: 2026-07-14
+> Version: 3.1.0 | Last Updated: 2026-07-14
 
 ---
 
@@ -9,9 +9,9 @@
 
 | Category | Purpose | Skills |
 |----------|---------|--------|
-| [Structure](#structure) | File & class structure | 3 |
+| [Structure](#structure) | File & class structure | 6 |
 | [Imports](#imports) | Import rules & DI | 3 |
-| [Quality](#quality) | Code cleanup & best practices | 4 |
+| [Quality](#quality) | Code cleanup & best practices | 5 |
 | [Compliance](#compliance) | Validation & linting | 3 |
 | [Testing](#testing) | Test creation | 1 |
 
@@ -26,6 +26,9 @@ Skills for file organization and class structure.
 | [fix-capability-structure](structure/fix-capability-structure/SKILL.md) | Ensure 1 class = 1 protocol, no I/O | Adding new capability file |
 | [fix-class-wrapping](structure/fix-class-wrapping/SKILL.md) | Wrap functions in classes | File has module-level functions |
 | [fix-naming](structure/fix-naming/SKILL.md) | Fix file naming conventions | File name doesn't follow pattern |
+| [merge-overlap](structure/merge-overlap/SKILL.md) | Merge overlapping files | Multiple files do same thing |
+| [enforce-1-class-per-file](structure/enforce-1-class-per-file/SKILL.md) | Ensure 1 class per file | File has >1 class |
+| [create-missing-protocols](structure/create-missing-protocols/SKILL.md) | Create protocols for capabilities | Capability has no protocol |
 
 ---
 
@@ -47,10 +50,11 @@ Skills for code cleanup and best practices.
 
 | Skill | Purpose | When to Use |
 |-------|---------|-------------|
-| [clean-bloat](quality/clean-bloat/SKILL.md) | Remove stubs, thin wrappers, aliases | After refactoring |
+| [clean-bloat](quality/clean-bloat/SKILL.md) | Remove stubs, thin wrappers, re-exports | After refactoring |
 | [fix-bypass-comments](quality/fix-bypass-comments/SKILL.md) | Remove noqa, type: ignore | File has bypass comments |
 | [fix-magic-constant](quality/fix-magic-constant/SKILL.md) | Replace hardcoded values | Magic constants in code |
 | [fix-primitive-to-vo](quality/fix-primitive-to-vo/SKILL.md) | Replace primitives with VOs | Raw types in signatures |
+| [find-unused-files](quality/find-unused-files/SKILL.md) | Find dead/orphan files | After refactoring |
 
 ---
 
@@ -87,9 +91,11 @@ Skills for test creation.
    ↓
 4. quality/clean-bloat (remove bloat)
    ↓
-5. compliance/lint-arwaky-cli (final lint)
+5. quality/find-unused-files (find dead code)
    ↓
-6. Commit
+6. compliance/lint-arwaky-cli (final lint)
+   ↓
+7. Commit
 ```
 
 ---
