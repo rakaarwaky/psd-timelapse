@@ -3,7 +3,7 @@ Purpose: Timeline creation from layers, sequencing planning, and alternating ani
 """
 
 from datetime import datetime
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, TypeAlias
 
 from modules.shared.src.scripting.contract_timeline_pipeline_protocol import TimelinePipelineProtocol
 from modules.shared.src.common.taxonomy_common_vo import (
@@ -75,7 +75,9 @@ import random
 
 from modules.shared.src.common.taxonomy_base_vo import ZLayer
 
-ActionType = RevealStyleVO
+ActionType: TypeAlias = RevealStyleVO
+
+_ClfFn = Callable[[LayerEntity], ClassifiedLayer]
 
 
 class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
@@ -113,7 +115,7 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
     # [Public] Instantiates a timeline entity containing sequenced action nodes for each layer.
     def create_timeline(
         layers: List[LayerEntity],
-        classify_fn: "object",
+        classify_fn: _ClfFn,
         strategy: Optional[SequencingStrategy] = None,
         config: Optional[Dict[str, float]] = None,
         calculate_duration_fn: Optional[Callable] = None,
@@ -207,7 +209,7 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
     # [Public] Plans a sequenced timeline using an external classifier function.
     def plan_timeline(
         layers: "list[LayerEntity]",
-        classify_fn: "object",
+        classify_fn: _ClfFn,
         strategy: "SequencingStrategy" = None,
     ) -> "TimelineEntity":
         if strategy is None:
