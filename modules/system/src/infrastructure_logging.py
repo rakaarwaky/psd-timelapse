@@ -312,10 +312,14 @@ class SystemTimeAdapter:
 from typing import Optional
 
 from modules.shared.src.common.contract_adapter_port import NotificationPort
-# UNRESOLVED: EventCallback, EventName, EventPayload — no modules.* equivalent found (src.core._01_taxonomy._05_contracts._01_ports.system.notification_port only)
-from modules.system.src.contract_system_protocol import EventPayload
-from modules.shared.src.common.contract_adapter_port import NotificationPort
-from src.core._01_taxonomy._05_contracts._01_ports.system.notification_port import EventCallback, EventName  # UNRESOLVED
+from typing import Any, Callable
+
+
+# Minimal local VO aliases (previously imported from contract_system_protocol /
+# src.core taxonomy ports, which are no longer part of this module's scope).
+EventName = str
+EventPayload = Any
+EventCallback = Callable[[str, Any], None]
 
 
 class NullNotifier(NotificationPort):
