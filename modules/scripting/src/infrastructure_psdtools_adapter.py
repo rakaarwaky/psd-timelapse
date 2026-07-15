@@ -5,7 +5,7 @@ Purpose: Implementasi PsdInputPort menggunakan library psd-tools untuk parsing f
 import importlib.util
 import os
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 from uuid import uuid4
 
 import numpy as np
@@ -86,7 +86,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
         return ZLayer.MIDDLE
 
     def __init__(self):
-        self._psd_cache: Dict[str, Any] = {}
+        self._psd_cache: Dict[str, object] = {}
 
     def validate_psd(self, file_path: str) -> bool:
         file_path = AdapterPsdTools._resolve_path_str(file_path)
@@ -132,7 +132,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
         )
         world = WorldEntity(identity=identity, resolution=resolution)
 
-        layer_map: Dict[str, Any] = {}
+        layer_map: Dict[str, object] = {}
         for dto in dtos:
             entity = self._map_dto_to_entity(dto)
             layer_map[dto.layer_id] = entity
@@ -205,7 +205,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
 
     def _process_layers(
         self,
-        parent_node: Any,
+        parent_node: object,
         dtos: List[PsdLayerDataVO],
         parent_id: Optional[str] = None,
         depth: int = 0,
@@ -287,7 +287,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
             if layer.is_group():
                 self._process_layers(layer, dtos, parent_id=layer_id, depth=depth + 1)
 
-    def _generate_layer_id(self, layer: Any, idx: int, depth: int) -> str:
+    def _generate_layer_id(self, layer: object, idx: int, depth: int) -> str:
         if hasattr(layer, "layer_id") and layer.layer_id is not None:
             return f"layer_{layer.layer_id}"
         return f"layer_{depth}_{idx}_{id(layer)}"
@@ -302,7 +302,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
         height = max(0, bottom - top)
         return (left, top, width, height)
 
-    def _tight_content_bbox(self, layer: Any) -> Tuple[int, int, int, int]:
+    def _tight_content_bbox(self, layer: object) -> Tuple[int, int, int, int]:
         """Content (inked) bounding box: min/max extent of non-transparent
         pixels, in document coordinates. Disregards transparent padding so an
         object's true aspect ratio is recovered even when its full bbox is
@@ -336,7 +336,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
         except Exception:
             return (0, 0, 0, 0)
 
-    def _oriented_extent(self, layer: Any) -> Tuple[float, float, float]:
+    def _oriented_extent(self, layer: object) -> Tuple[float, float, float]:
         """Oriented (rotation-invariant) extent of the inked shape via PCA on
         non-transparent pixels. Returns (major_len, minor_len, angle_deg) where
         major_len >= minor_len. Unlike the AABB, this recovers the true
@@ -366,7 +366,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
         except Exception:
             return (0.0, 0.0, 0.0)
 
-    def _extract_blend_mode_key(self, layer: Any) -> str:
+    def _extract_blend_mode_key(self, layer: object) -> str:
         if not hasattr(layer, "blend_mode"):
             return "norm"
         mode = layer.blend_mode
@@ -378,22 +378,22 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
             return mode_name
         return str(mode).lower()
 
-    def _is_text_layer(self, layer: Any) -> bool:
+    def _is_text_layer(self, layer: object) -> bool:
         if hasattr(layer, "kind"):
             return layer.kind == "type"
         return False
 
-    def _has_clipping_mask(self, layer: Any) -> bool:
+    def _has_clipping_mask(self, layer: object) -> bool:
         if hasattr(layer, "clipping_mask"):
             return layer.clipping_mask is not None
         return False
 
-    def _has_layer_effects(self, layer: Any) -> bool:
+    def _has_layer_effects(self, layer: object) -> bool:
         if hasattr(layer, "effects"):
             return len(layer.effects) > 0 if layer.effects else False
         return False
 
-    def _extract_layer_effects(self, layer: Any) -> List[str]:
+    def _extract_layer_effects(self, layer: object) -> List[str]:
         effects: List[str] = []
         if hasattr(layer, "effects") and layer.effects:
             for effect in layer.effects:
@@ -473,14 +473,14 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
 
         return self._rasterize_layer(layer, apply_effects)
 
-    def _find_layer_by_id(self, psd: Any, layer_id: str) -> Optional[Any]:
+    def _find_layer_by_id(self, psd: object, layer_id: str) -> Optional[object]:
         for layer in psd.descendants():
             if hasattr(layer, "layer_id") and f"layer_{layer.layer_id}" == layer_id:
                 return layer
         return None
 
     def _rasterize_layer(
-        self, layer: Any, apply_effects: bool = True
+        self, layer: object, apply_effects: bool = True
     ) -> Optional[np.ndarray]:
         try:
             pil_image = layer.composite(apply_effects=apply_effects)
@@ -566,7 +566,7 @@ class PsdToolsUtility:
         return importlib.util.find_spec("psd_tools") is not None
 
     @staticmethod
-    def safe_composite(layer_ref: Any) -> Any:
+    def safe_composite(layer_ref: object) -> object:
         try:
             pil_image = layer_ref.composite()
             return pil_image

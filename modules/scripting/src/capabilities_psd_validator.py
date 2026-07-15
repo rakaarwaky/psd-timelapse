@@ -41,10 +41,6 @@ _COMPLIANCE_BY_VALUE: Dict[str, PsdComplianceLevel] = {
 _DEFAULT_COMPLIANCE: PsdComplianceLevel = next(iter(PsdComplianceLevel))
 
 
-class _CompositableLayer(Protocol):
-    def composite(self) -> Any: ...
-
-
 class ScriptingValidation(PsdValidatorProtocol):
     # [Public] Filter out null layers from PSD layer list
     @staticmethod
@@ -138,7 +134,7 @@ class ScriptingValidation(PsdValidatorProtocol):
 
     # [Helper] Safely composite a PSD layer, returning None on failure
     @staticmethod
-    def safe_composite(layer_ref: _CompositableLayer) -> Any:
+    def safe_composite(layer_ref: object) -> object:
         try:
             pil_image = layer_ref.composite()
             return pil_image
