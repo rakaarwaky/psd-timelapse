@@ -3,6 +3,7 @@
 from abc import ABC, abstractmethod
 
 from ..common.taxonomy_common_vo import ScalarVO, AnimationAction, LayerState
+from ..animator.taxonomy_animator_event import AnimationStartedEvent, AnimationCompletedEvent
 
 
 class AnimatorProtocol(ABC):

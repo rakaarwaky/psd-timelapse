@@ -30,8 +30,13 @@ class XDGPaths:
 
     @staticmethod
     def data_dir() -> Path:
-        """~/.local/share/psd-timelapse/ - Data files (manifest, output)."""
+        """~/.local/share/psd-timelapse/ - App data (manifest)."""
         return _get_xdg_dir("XDG_DATA_HOME", ".local/share") / APP_NAME
+
+    @staticmethod
+    def videos_dir() -> Path:
+        """~/Videos/psd-timelapse/ - Video output (user-visible)."""
+        return _get_xdg_dir("XDG_VIDEOS_DIR", "Videos") / APP_NAME
 
     @staticmethod
     def cache_dir() -> Path:
@@ -54,15 +59,16 @@ class XDGPaths:
         for dir_fn in [
             XDGPaths.config_dir,
             XDGPaths.data_dir,
+            XDGPaths.videos_dir,
             XDGPaths.cache_dir,
             XDGPaths.state_dir,
         ]:
             dir_fn().mkdir(parents=True, exist_ok=True)
 
 
-# Output paths (inside data_dir)
+# Output paths
 class OutputPaths:
-    """Output paths inside XDG data directory."""
+    """Output paths following XDG standard."""
 
     @staticmethod
     def manifest_path(timestamp: Optional[str] = None) -> Path:
@@ -70,13 +76,12 @@ class OutputPaths:
         ts = timestamp or datetime.now().strftime("%Y%m%d_%H%M%S")
         return XDGPaths.data_dir() / "manifest" / f"scripting-manifest-{ts}.json"
 
+    @staticmethod
+    def video_dir() -> Path:
+        """~/Videos/psd-timelapse/ - Video output directory."""
+        return XDGPaths.videos_dir()
 
     @staticmethod
-    def output_dir() -> Path:
-        """~/.local/share/psd-timelapse/output/"""
-        return XDGPaths.data_dir() / "output"
-
-    @staticmethod
-    def video_path() -> Path:
-        """~/.local/share/psd-timelapse/output/video.mp4"""
-        return OutputPaths.output_dir() / "video.mp4"
+    def video_path(filename: str = "video.mp4") -> Path:
+        """~/Videos/psd-timelapse/<filename>"""
+        return OutputPaths.video_dir() / filename

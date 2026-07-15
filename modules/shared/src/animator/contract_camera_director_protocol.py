@@ -4,6 +4,8 @@ from abc import ABC, abstractmethod
 
 from ..common.taxonomy_base_vo import CameraKeyframe, SemanticZoomIntent
 from ..animator.taxonomy_animator_camera_entity import CameraEntity, CameraSequence
+from ..animator.taxonomy_animator_camera_vo import WorldCoordinate, ZoomLevel
+from ..animator.taxonomy_animator_camera_event import CameraMovedEvent, ZoomChangedEvent
 from ..animator.taxonomy_animator_domain_vo import (
     LayerEntity,
     MotionBlurSystem,

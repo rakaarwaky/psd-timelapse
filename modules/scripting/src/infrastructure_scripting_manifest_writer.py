@@ -205,11 +205,11 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
         """Persist generated script content to disk and return the written path.
         
         Uses XDG data directory as default if no output_path specified:
-        ~/.local/share/psd-timelapse/output/script.py
+        ~/.local/share/psd-timelapse/script.py
         """
         if output_path is None:
             # Use XDG data directory as default
-            file_path = str(OutputPaths.output_dir() / "script.py")
+            file_path = str(XDGPaths.data_dir() / "script.py")
         else:
             file_path = output_path.value
 

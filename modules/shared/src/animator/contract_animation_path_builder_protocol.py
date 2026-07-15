@@ -9,6 +9,8 @@ from ..common.taxonomy_common_vo import (
     ScalarVO,
     Vector2,
 )
+from ..animator.taxonomy_animator_bezier_vo import cubic_bezier_point
+from ..animator.taxonomy_animator_constant import DEFAULT_BRUSH_SIZE
 from ..scripting.taxonomy_scripting_psd_vo import CanvasHeightVO, CanvasWidthVO
 from ..scripting.taxonomy_scripting_narrative_vo import PathDirection
 from .taxonomy_animator_vo import BrushPathType, RawStringVO
