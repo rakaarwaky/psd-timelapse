@@ -7,11 +7,8 @@ Purpose:
 
 from .taxonomy_animator_vo import BrushSize, BrushPressure, BrushOpacity, DragSpeed, DragDistance, DragOffset
 from .taxonomy_animator_entity import RevealMaskEntity, BrushEntity, DragEntity
-from .taxonomy_animator_event import AnimationStartedEvent, BrushStrokeAnimatedEvent, DragAnimatedEvent, KeyframeInterpolatedEvent, AnimationCompletedEvent, AnimationFailedEvent
 from .taxonomy_animator_camera_vo import WorldCoordinate, RotationAngle, ZoomLevel, ViewportDimensions, CameraConfig
 from .taxonomy_animator_camera_entity import CameraSequence, CameraAction, CameraEntity
-from .taxonomy_animator_camera_event import CameraMovedEvent, ZoomChangedEvent, ViewportUpdatedEvent, CameraPathComputedEvent, CameraFailedEvent
-from .taxonomy_animator_error import AnimationErrorCategory, TimelineEmptyError, InvalidKeyframeError, AnimationLayerNotFoundError, BezierPathFailedError, BrushRevealFailedError
 from .contract_animate_brush_protocol import AnimateBrushProtocol
 from .contract_animator_state_protocol import AnimatorProtocol
 from .taxonomy_animator_manifest_vo import (
@@ -34,12 +31,6 @@ __all__ = [
     "RevealMaskEntity",
     "BrushEntity",
     "DragEntity",
-    "AnimationStartedEvent",
-    "BrushStrokeAnimatedEvent",
-    "DragAnimatedEvent",
-    "KeyframeInterpolatedEvent",
-    "AnimationCompletedEvent",
-    "AnimationFailedEvent",
     "WorldCoordinate",
     "RotationAngle",
     "ZoomLevel",
@@ -48,17 +39,6 @@ __all__ = [
     "CameraSequence",
     "CameraAction",
     "CameraEntity",
-    "CameraMovedEvent",
-    "ZoomChangedEvent",
-    "ViewportUpdatedEvent",
-    "CameraPathComputedEvent",
-    "CameraFailedEvent",
-    "AnimationErrorCategory",
-    "TimelineEmptyError",
-    "InvalidKeyframeError",
-    "AnimationLayerNotFoundError",
-    "BezierPathFailedError",
-    "BrushRevealFailedError",
     "AnimateBrushProtocol",
     "AnimatorProtocol",
     "MotionKeyframeVO",

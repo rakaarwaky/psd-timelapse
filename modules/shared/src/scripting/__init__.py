@@ -7,12 +7,8 @@ Purpose:
 
 from .taxonomy_scripting_vo import NarrativePerspective, FidelitySimulationMode, NarrativeDecision, PlanningContext, SequencePlan, TimelineValue, TransitionValue, RenderSegmentValue, HistoryEntry, DesignNarrative, SimulationMode, RevealStyle, EasingFunction, SequencingStrategy, AnimationPlan
 from .taxonomy_scripting_temperament_vo import TemperamentStyle, SpeedProfile, HesitationProfile, VariationMode, VariationProfile, AlgorithmicTemperament
-from .taxonomy_scripting_event import PSDParsedEvent, LayerAnalyzedEvent, TimelineGeneratedEvent, ScriptingFailedEvent
-from .taxonomy_scripting_decision_event import LayerClassifiedEvent, NarrativePlannedEvent, TimelineOrderedEvent, DecisionOverriddenEvent
-from .taxonomy_scripting_temperament_event import TemperamentAppliedEvent, HesitationOccurredEvent, VariationAddedEvent, SpeedChangedEvent
 from .taxonomy_scripting_document_vo import BaseValueObject, ByteSize, Color, ColorMode, DocumentConfig, FilePath, IdentityMetadata, LayerId, Opacity, PersistentIdentity, Timestamp, Uuid, WorldId
 from .taxonomy_scripting_document_entity import DocumentEntity, LayerEntity, ChangeEntry
-from .taxonomy_scripting_document_error import PSDParseErrorCategory, PSDFileNotFoundError, PSDFileTooLargeError, UnsupportedFormatError, PSDParseFailedError, LayerExtractionFailedError, PSDParseTimeoutError
 from .taxonomy_scripting_asset_vo import AssetValidationResult, AssetMetadata, AssetContext
 from .taxonomy_scripting_config_vo import LayerFilterMode, PSDParseConfig, RenderConfig
 from .contract_layer_classifier_protocol import LayerClassifierProtocol
@@ -57,19 +53,6 @@ __all__ = [
     "VariationMode",
     "VariationProfile",
     "AlgorithmicTemperament",
-    # events
-    "PSDParsedEvent",
-    "LayerAnalyzedEvent",
-    "TimelineGeneratedEvent",
-    "ScriptingFailedEvent",
-    "LayerClassifiedEvent",
-    "NarrativePlannedEvent",
-    "TimelineOrderedEvent",
-    "DecisionOverriddenEvent",
-    "TemperamentAppliedEvent",
-    "HesitationOccurredEvent",
-    "VariationAddedEvent",
-    "SpeedChangedEvent",
     # document VOs
     "BaseValueObject",
     "ByteSize",
@@ -88,14 +71,6 @@ __all__ = [
     "DocumentEntity",
     "LayerEntity",
     "ChangeEntry",
-    # errors
-    "PSDParseErrorCategory",
-    "PSDFileNotFoundError",
-    "PSDFileTooLargeError",
-    "UnsupportedFormatError",
-    "PSDParseFailedError",
-    "LayerExtractionFailedError",
-    "PSDParseTimeoutError",
     # asset VOs
     "AssetValidationResult",
     "AssetMetadata",
