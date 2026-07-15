@@ -178,7 +178,8 @@ class OptimizedRenderStrategy:
         compositor = context.compositor_factory(self.world, viewport)
         total_frames = int(timeline.total_duration * config.fps)
         progress_callback(EngineState.RENDERING, 0, total_frames, "Rendering static UI...")
-        layer_list = build_ui_layer_list(self.world)
+        from .capabilities_cursor_overlay import UILayerListBuilder
+        layer_list = UILayerListBuilder.build(self.world)
         static_ui = ui_renderer.render_static_ui(layer_list)
         pipeline_cfg = CompositeConfig(
             width=config.width, height=config.height, fps=config.fps

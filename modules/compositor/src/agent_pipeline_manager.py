@@ -11,10 +11,12 @@ MIN_CONTENT_SCALE = 0.01
 MAX_CONTENT_SCALE = 1.0
 
 
-def _compute_content_layout(
-    cfg: CompositeConfig, content_size: tuple[int, int]
-) -> tuple[int, int, int, int]:
-    """Compute center-fit layout inside canvas with anti-crop safeguards."""
+class PipelineManager:
+    """Pipeline config → Managed pipeline lifecycle."""
+
+    @staticmethod
+    def compute_content_layout(cfg: CompositeConfig, content_size: tuple[int, int]) -> tuple[int, int, int, int]:
+        """Compute center-fit layout inside canvas with anti-crop safeguards."""
     cw, ch = content_size
     if cw <= 0 or ch <= 0:
         return 1, 1, cfg.canvas_left, cfg.canvas_top
@@ -59,7 +61,7 @@ class PipelineManager:
         if frame is None:
             frame = backend.create_blank(cfg.width, cfg.height)
         cw, ch = backend.get_size(psd_content)
-        nw, nh, ix, iy = _compute_content_layout(cfg, (int(cw), int(ch)))
+        nw, nh, ix, iy = PipelineManager.compute_content_layout(cfg, (int(cw), int(ch)))
         resized = backend.resize(psd_content, (nw, nh))
         backend.paste(frame, resized, (ix, iy))
         return frame
@@ -148,4 +150,4 @@ class PipelineManager:
         Returns:
             (new_width, new_height, x_offset, y_offset)
         """
-        return _compute_content_layout(self.config, content_size)
+        return PipelineManager.compute_content_layout(self.config, content_size)

@@ -6,16 +6,16 @@ Entry point untuk Compositor module.
 Exports:
 - LayerService: layer retrieval and caching
 - CursorRenderer: cursor drawing (brush, drag, data-driven)
-- CursorOverlay: cursor overlay for rendering
-- build_ui_layer_list: UI layer list builder
+- CursorOverlayFactory: cursor overlay creation
+- UILayerListBuilder: UI layer list builder
 """
 
 from .capabilities_layer_service import LayerRetrievalService as LayerService
-from .capabilities_cursor_overlay import CursorOverlayFactory, CursorRenderer, build_ui_layer_list
+from .capabilities_cursor_overlay import CursorOverlayFactory, CursorRenderer, UILayerListBuilder
 
 __all__ = [
     "LayerService",
     "CursorRenderer",
     "CursorOverlayFactory",
-    "build_ui_layer_list",
+    "UILayerListBuilder",
 ]

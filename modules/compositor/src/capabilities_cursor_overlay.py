@@ -118,11 +118,6 @@ class UILayerListBuilder:
                 "locked": layer.name.lower() == "background",
             })
         return layers
-
-
-def build_ui_layer_list(world: Any) -> list[dict[str, Any]]:
-    """Backward-compatible wrapper."""
-    return UILayerListBuilder.build(world)
     for layer in world.scene.calculate_iterate_visible():
         layers.append(
             {
