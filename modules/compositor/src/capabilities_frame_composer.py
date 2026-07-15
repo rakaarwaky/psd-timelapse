@@ -25,15 +25,20 @@ from modules.shared.src.animator.contract_animator_aggregate import AnimatorProt
 class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProtocol, AnimatorProtocol):
     """Per-frame layer composition: z-sort, blend, opacity, manifest building."""
 
+    # ==========================================
+    # [Public] Core Workflow Methods
+    # ==========================================
+
+    # [Public]
     def update(self, action: object, progress: object) -> None:
         """AnimatorProtocol contract — no-op for pure composition logic."""
 
+    # [Public]
     def get_layer_state(self, layer_id: object) -> object:
         """AnimatorProtocol contract — returns None for pure composition logic."""
         return None
 
-    # ── Frame Processing (merged from capabilities_frame_processor) ──
-
+    # [Public]
     @staticmethod
     def process_frame_action(
         service: AnimatorProtocol, time: float, action: object
@@ -48,6 +53,7 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
         elif time > (action.start_time + action.duration):
             service.update(action, 1.0)
 
+    # [Public]
     @staticmethod
     def render_frame(
         f: int,
@@ -118,8 +124,7 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
 
         return RenderFrame(f, layer.id, base_image, "active")
 
-    # ── Compositing ─────────────────────────────────────────────────
-
+    # [Public]
     @staticmethod
     def compose_frame(
         layers: list[LayerEntity],
@@ -152,6 +157,7 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
             layer_count=len(visible),
         )
 
+    # [Public]
     @staticmethod
     def build_compositing_manifest(
         layers: list[LayerEntity],
@@ -181,76 +187,6 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
             total_frames=total_frames, fps=fps,
             duration_seconds=total_frames / max(fps, 1), layers=layer_manifests,
         )
-
-    # ── Helpers ─────────────────────────────────────────────────────
-
-    @staticmethod
-    def _sort_layers_by_z(layers: list[LayerEntity]) -> list[LayerEntity]:
-        sortable = []
-        for layer in layers:
-            z_value = 0
-            z_index = getattr(layer, "z_index", None)
-            if z_index is not None:
-                z_value = getattr(z_index, "value", 0)
-            sortable.append((z_value, layer))
-        sortable.sort(key=lambda x: x[0])
-        return [layer for _, layer in sortable]
-
-    @staticmethod
-    def _get_layer_blend(layer: LayerEntity) -> BlendMode:
-        blend = getattr(layer, "blend_mode", None)
-        if isinstance(blend, BlendMode):
-            return blend
-        if isinstance(blend, str):
-            try:
-                return BlendMode(blend)
-            except (ValueError, KeyError):
-                return BlendMode.NORMAL
-
-    @staticmethod
-    def _get_layer_opacity(layer: LayerEntity, action: TimelineAction | None, frame_index: int) -> float:
-        base_opacity = 1.0
-        transform = getattr(layer, "transform", None)
-        if transform:
-            base_opacity = getattr(transform, "opacity", 1.0)
-        if action is None:
-            return base_opacity
-        start_time = getattr(action, "start_time", 0.0)
-        duration = getattr(action, "duration", 1.0)
-        if duration <= 0:
-            return base_opacity
-        target_opacity = getattr(action, "target_opacity", base_opacity)
-        progress = min(max(frame_index / 24.0 - start_time, 0.0) / duration, 1.0)
-        return base_opacity + (target_opacity - base_opacity) * progress
-
-    @staticmethod
-    def _classify_for_compositing(layer: LayerEntity) -> dict[str, object]:
-        result = {"needs_mask": False, "animation_type": "drag"}
-        masks = getattr(layer, "masks", [])
-        if masks:
-            result["needs_mask"] = True
-        blend = FrameComposer._get_layer_blend(layer)
-        blend_category = FrameComposer.get_blend_category(blend)
-        if blend_category in ("overlay", "light"):
-            result["animation_type"] = "brush"
-        return result
-
-    @staticmethod
-    def get_blend_category(mode: BlendMode) -> str:
-        """Group blend modes by their primary visual effect."""
-        if mode in (BlendMode.DARKEN, BlendMode.MULTIPLY, BlendMode.COLOR_BURN, BlendMode.LINEAR_BURN):
-            return "Darken"
-        if mode in (BlendMode.LIGHTEN, BlendMode.SCREEN, BlendMode.COLOR_DODGE, BlendMode.LINEAR_DODGE, BlendMode.ADD):
-            return "Lighten"
-        if mode in (BlendMode.OVERLAY, BlendMode.SOFT_LIGHT, BlendMode.HARD_LIGHT, BlendMode.VIVID_LIGHT, BlendMode.LINEAR_LIGHT, BlendMode.PIN_LIGHT, BlendMode.HARD_MIX):
-            return "Contrast"
-        if mode in (BlendMode.DIFFERENCE, BlendMode.EXCLUSION, BlendMode.SUBTRACT, BlendMode.DIVIDE):
-            return "Inversion"
-        if mode in (BlendMode.HUE, BlendMode.SATURATION, BlendMode.COLOR, BlendMode.LUMINOSITY):
-            return "Component"
-        return "Normal"
-
-    # ── PSD Content Composition ─────────────────────────────────────
 
     # [Public]
     @staticmethod
@@ -369,71 +305,7 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
             draw_brush_cursor_ui_fn=draw_brush_cursor_ui_fn,
         )
 
-    # [Helper]
-    @staticmethod
-    def compose_single_layer(
-        psd: object, layer: LayerEntity, state: object, layer_service: LayerRetrievalProtocol,
-        mask_generator_fn: object, path_generator_fn: object, brush_tool_factory_fn: object,
-        image_processor: ImageProcessingPort, brush_cursors: list[BrushCursorData],
-    ) -> object:
-        img = layer_service.get_layer_image(layer)
-        if not img:
-            return psd
-        raw_x = state.position.x - layer.bounds.width / 2
-        raw_y = state.position.y - layer.bounds.height / 2
-        pos_x, pos_y = int(raw_x), int(raw_y)
-        opacity = FrameComposer.as_float(getattr(state, "opacity", 1.0), default=1.0)
-        if opacity < 1.0:
-            img = image_processor.apply_opacity(img, opacity)
-        img = FrameComposer.apply_reveal_mask(img, state, layer, mask_generator_fn, path_generator_fn, brush_tool_factory_fn, image_processor, brush_cursors)
-        if hasattr(state, "velocity"):
-            img, blur_offset = image_processor.apply_motion_blur(img, state.velocity)
-            pos_x += blur_offset[0]
-            pos_y += blur_offset[1]
-        return SafePasteProtocol.safe_paste(psd, img, (pos_x, pos_y), image_processor=image_processor)
-
-    # [Utility]
-    @staticmethod
-    def apply_reveal_mask(img: object, *args: object, **kwargs: object) -> object:
-        """No-op placeholder — reveal mask not yet in shared taxonomy."""
-        return img
-
-    # [Utility]
-    @staticmethod
-    def as_float(value: object, default: float = 0.0) -> float:
-        if hasattr(value, "value"):
-            try:
-                return float(value.value)
-            except (TypeError, ValueError):
-                return default
-        try:
-            return float(value)
-        except (TypeError, ValueError):
-            return default
-
-    # [Utility]
-    @staticmethod
-    def shift_state_position(state: object, shift_x: float, shift_y: float) -> object:
-        if shift_x == 0 and shift_y == 0:
-            return state
-        shifted = state.copy() if hasattr(state, "copy") and callable(state.copy) else state
-        position = getattr(shifted, "position", None)
-        if position is not None:
-            shifted.position = Vector2D(
-                FrameComposer.as_float(getattr(position, "x", 0.0)) + shift_x,
-                FrameComposer.as_float(getattr(position, "y", 0.0)) + shift_y,
-            )
-        brush_position = getattr(shifted, "brush_position", None)
-        if brush_position is not None:
-            shifted.brush_position = Vector2D(
-                FrameComposer.as_float(getattr(brush_position, "x", 0.0)) + shift_x,
-                FrameComposer.as_float(getattr(brush_position, "y", 0.0)) + shift_y,
-            )
-        return shifted
-
-    # ── Viewport Composition ────────────────────────────────────────
-
-    # [Public] Main orchestration entry — called directly by the agent to compose a viewport frame
+    # [Public]
     @staticmethod
     def compose_viewport_frame(
         world: object, viewport: object, camera: object,
@@ -458,7 +330,89 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
                 )
         return frame
 
-    # [Helper] Composite a single viewport layer with animation state and camera transform
+    # ==========================================
+    # [Helper] Supporting Workflow Methods
+    # ==========================================
+
+    # [Helper]
+    @staticmethod
+    def _sort_layers_by_z(layers: list[LayerEntity]) -> list[LayerEntity]:
+        sortable = []
+        for layer in layers:
+            z_value = 0
+            z_index = getattr(layer, "z_index", None)
+            if z_index is not None:
+                z_value = getattr(z_index, "value", 0)
+            sortable.append((z_value, layer))
+        sortable.sort(key=lambda x: x[0])
+        return [layer for _, layer in sortable]
+
+    # [Helper]
+    @staticmethod
+    def _get_layer_blend(layer: LayerEntity) -> BlendMode:
+        blend = getattr(layer, "blend_mode", None)
+        if isinstance(blend, BlendMode):
+            return blend
+        if isinstance(blend, str):
+            try:
+                return BlendMode(blend)
+            except (ValueError, KeyError):
+                return BlendMode.NORMAL
+
+    # [Helper]
+    @staticmethod
+    def _get_layer_opacity(layer: LayerEntity, action: TimelineAction | None, frame_index: int) -> float:
+        base_opacity = 1.0
+        transform = getattr(layer, "transform", None)
+        if transform:
+            base_opacity = getattr(transform, "opacity", 1.0)
+        if action is None:
+            return base_opacity
+        start_time = getattr(action, "start_time", 0.0)
+        duration = getattr(action, "duration", 1.0)
+        if duration <= 0:
+            return base_opacity
+        target_opacity = getattr(action, "target_opacity", base_opacity)
+        progress = min(max(frame_index / 24.0 - start_time, 0.0) / duration, 1.0)
+        return base_opacity + (target_opacity - base_opacity) * progress
+
+    # [Helper]
+    @staticmethod
+    def _classify_for_compositing(layer: LayerEntity) -> dict[str, object]:
+        result = {"needs_mask": False, "animation_type": "drag"}
+        masks = getattr(layer, "masks", [])
+        if masks:
+            result["needs_mask"] = True
+        blend = FrameComposer._get_layer_blend(layer)
+        blend_category = FrameComposer.get_blend_category(blend)
+        if blend_category in ("overlay", "light"):
+            result["animation_type"] = "brush"
+        return result
+
+    # [Helper]
+    @staticmethod
+    def compose_single_layer(
+        psd: object, layer: LayerEntity, state: object, layer_service: LayerRetrievalProtocol,
+        mask_generator_fn: object, path_generator_fn: object, brush_tool_factory_fn: object,
+        image_processor: ImageProcessingPort, brush_cursors: list[BrushCursorData],
+    ) -> object:
+        img = layer_service.get_layer_image(layer)
+        if not img:
+            return psd
+        raw_x = state.position.x - layer.bounds.width / 2
+        raw_y = state.position.y - layer.bounds.height / 2
+        pos_x, pos_y = int(raw_x), int(raw_y)
+        opacity = FrameComposer.as_float(getattr(state, "opacity", 1.0), default=1.0)
+        if opacity < 1.0:
+            img = image_processor.apply_opacity(img, opacity)
+        img = FrameComposer.apply_reveal_mask(img, state, layer, mask_generator_fn, path_generator_fn, brush_tool_factory_fn, image_processor, brush_cursors)
+        if hasattr(state, "velocity"):
+            img, blur_offset = image_processor.apply_motion_blur(img, state.velocity)
+            pos_x += blur_offset[0]
+            pos_y += blur_offset[1]
+        return SafePasteProtocol.safe_paste(psd, img, (pos_x, pos_y), image_processor=image_processor)
+
+    # [Helper]
     @staticmethod
     def composite_viewport_layer(
         base: object, layer: LayerEntity, state: object,
@@ -498,8 +452,67 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
         if state.opacity < 1.0:
             scaled = image_processor.apply_opacity(scaled, state.opacity)
         try:
-            base = image_processor.paste_image(base, scaled, (int(viewport_pos.x), int(viewport_pos.y)), use_alpha=True)
+            return image_processor.paste_image(base, scaled, (int(viewport_pos.x), int(viewport_pos.y)), use_alpha=True)
         except Exception:
             return base
+
+    # ==========================================
+    # [Utility] Stateless Domain-Agnostic Tools
+    # ==========================================
+
+    # [Utility]
+    @staticmethod
+    def get_blend_category(mode: BlendMode) -> str:
+        """Group blend modes by their primary visual effect."""
+        if mode in (BlendMode.DARKEN, BlendMode.MULTIPLY, BlendMode.COLOR_BURN, BlendMode.LINEAR_BURN):
+            return "Darken"
+        if mode in (BlendMode.LIGHTEN, BlendMode.SCREEN, BlendMode.COLOR_DODGE, BlendMode.LINEAR_DODGE, BlendMode.ADD):
+            return "Lighten"
+        if mode in (BlendMode.OVERLAY, BlendMode.SOFT_LIGHT, BlendMode.HARD_LIGHT, BlendMode.VIVID_LIGHT, BlendMode.LINEAR_LIGHT, BlendMode.PIN_LIGHT, BlendMode.HARD_MIX):
+            return "Contrast"
+        if mode in (BlendMode.DIFFERENCE, BlendMode.EXCLUSION, BlendMode.SUBTRACT, BlendMode.DIVIDE):
+            return "Inversion"
+        if mode in (BlendMode.HUE, BlendMode.SATURATION, BlendMode.COLOR, BlendMode.LUMINOSITY):
+            return "Component"
+        return "Normal"
+
+    # [Utility]
+    @staticmethod
+    def apply_reveal_mask(img: object, *args: object, **kwargs: object) -> object:
+        """No-op placeholder — reveal mask not yet in shared taxonomy."""
+        return img
+
+    # [Utility]
+    @staticmethod
+    def as_float(value: object, default: float = 0.0) -> float:
+        if hasattr(value, "value"):
+            try:
+                return float(value.value)
+            except (TypeError, ValueError):
+                return default
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return default
+
+    # [Utility]
+    @staticmethod
+    def shift_state_position(state: object, shift_x: float, shift_y: float) -> object:
+        if shift_x == 0 and shift_y == 0:
+            return state
+        shifted = state.copy() if hasattr(state, "copy") and callable(state.copy) else state
+        position = getattr(shifted, "position", None)
+        if position is not None:
+            shifted.position = Vector2D(
+                FrameComposer.as_float(getattr(position, "x", 0.0)) + shift_x,
+                FrameComposer.as_float(getattr(position, "y", 0.0)) + shift_y,
+            )
+        brush_position = getattr(shifted, "brush_position", None)
+        if brush_position is not None:
+            shifted.brush_position = Vector2D(
+                FrameComposer.as_float(getattr(brush_position, "x", 0.0)) + shift_x,
+                FrameComposer.as_float(getattr(brush_position, "y", 0.0)) + shift_y,
+            )
+        return shifted
 
 

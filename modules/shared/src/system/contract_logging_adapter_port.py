@@ -7,6 +7,9 @@ from ..common.taxonomy_common_vo import (
     ToggleVO,
     ScalarVO,
     Duration,
+    EventNameVO,
+    MarkerVO,
+    CallbackVO,
 )
 from ..common.taxonomy_base_event import EventPayload
 
@@ -36,16 +39,16 @@ class LoggingMonitorPort(ABC):
     def sleep(self, seconds: Duration) -> ToggleVO: ...
 
     @abstractmethod
-    def elapsed_since(self, marker) -> Duration: ...
+    def elapsed_since(self, marker: MarkerVO) -> Duration: ...
 
     @abstractmethod
     def health_check(self) -> ToggleVO: ...
 
     @abstractmethod
-    def emit(self, event_name: str, payload: EventPayload) -> ToggleVO: ...
+    def emit(self, event_name: EventNameVO, payload: EventPayload) -> ToggleVO: ...
 
     @abstractmethod
-    def subscribe(self, event_name: str, callback) -> ToggleVO: ...
+    def subscribe(self, event_name: EventNameVO, callback: CallbackVO) -> ToggleVO: ...
 
 
 __all__ = ["LoggingMonitorPort"]

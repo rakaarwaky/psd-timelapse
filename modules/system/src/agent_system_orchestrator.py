@@ -6,7 +6,9 @@ from modules.shared.src.system.contract_system_aggregate import SystemAggregate
 from modules.shared.src.system.contract_config_adapter_port import ConfigAdapterPort
 from modules.shared.src.system.contract_logging_adapter_port import LoggingMonitorPort
 from modules.shared.src.system.contract_job_execution_port import JobExecutionPort
-from modules.shared.src.common.taxonomy_common_vo import MessageVO, ToggleVO
+from modules.shared.src.common.taxonomy_common_vo import (
+    MessageVO, ToggleVO, SourceVO, ConfigKeyVO, ConfigDataVO, DirectionVO,
+)
 
 
 class SystemAgent(SystemAggregate):
@@ -34,17 +36,17 @@ class SystemAgent(SystemAggregate):
 
     # ── Config ──────────────────────────────────────────────────────
 
-    def load_config(self, source: str = "") -> dict:
+    def load_config(self, source: SourceVO = SourceVO()) -> ConfigDataVO:
         if self._config_port is None:
             raise RuntimeError("SystemAgent not wired: config_port is None")
         return self._config_port.load(source)
 
-    def save_config(self, data: dict, source: str = "") -> ToggleVO:
+    def save_config(self, data: ConfigDataVO, source: SourceVO = SourceVO()) -> ToggleVO:
         if self._config_port is None:
             raise RuntimeError("SystemAgent not wired: config_port is None")
         return self._config_port.save(data, source)
 
-    def get_config(self, key: str, default: object = None) -> object:
+    def get_config(self, key: ConfigKeyVO, default: object = None) -> object:
         if self._config_port is None:
             raise RuntimeError("SystemAgent not wired: config_port is None")
         return self._config_port.get(key, default)
@@ -73,7 +75,7 @@ class SystemAgent(SystemAggregate):
 
     # ── Job Execution ───────────────────────────────────────────────
 
-    def get_job_stats(self) -> dict:
+    def get_job_stats(self) -> ConfigDataVO:
         if self._job_port is None:
             raise RuntimeError("SystemAgent not wired: job_port is None")
         return self._job_port.get_stats()

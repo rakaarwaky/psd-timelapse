@@ -3,6 +3,9 @@ Purpose: CLI command entry point for system operations — handles user interact
 """
 
 from modules.shared.src.system.contract_system_aggregate import SystemAggregate
+from modules.shared.src.common.taxonomy_common_vo import (
+    MessageVO, SourceVO, ConfigKeyVO, ConfigDataVO,
+)
 
 
 class SystemCommand:
@@ -18,7 +21,7 @@ class SystemCommand:
     def run_config_get(self, key: str, default: str = "") -> None:
         """Get a config value by key."""
         try:
-            value = self._orchestrator.get_config(key, default)
+            value = self._orchestrator.get_config(ConfigKeyVO(value=key), default)
             print(f"  {key} = {value}")
         except Exception as e:
             print(f"Error: {e}")
@@ -28,8 +31,9 @@ class SystemCommand:
         print("Loading configuration...")
         try:
             config = self._orchestrator.load_config()
-            if config:
-                for key, value in config.items():
+            data = config.data or {}
+            if data:
+                for key, value in data.items():
                     print(f"  {key} = {value}")
             else:
                 print("  (empty config)")
@@ -41,7 +45,7 @@ class SystemCommand:
         """Save a config value."""
         print(f"Saving config: {key} = {value}")
         try:
-            self._orchestrator.save_config({key: value})
+            self._orchestrator.save_config(ConfigDataVO(data={key: value}))
             print("Config saved.")
         except Exception as e:
             print(f"Error: {e}")
@@ -63,7 +67,8 @@ class SystemCommand:
             stats = self._orchestrator.get_job_stats()
             pending = self._orchestrator.get_pending_count()
             print(f"  Pending: {pending}")
-            for key, value in stats.items():
+            data = stats.data or {}
+            for key, value in data.items():
                 print(f"  {key} = {value}")
         except Exception as e:
             print(f"Error: {e}")

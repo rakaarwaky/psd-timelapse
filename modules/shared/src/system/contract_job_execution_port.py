@@ -7,6 +7,7 @@ from ..common.taxonomy_common_vo import (
     CountVO,
     EventNameVO,
     CallbackVO,
+    ConfigDataVO,
 )
 from ..common.taxonomy_base_event import EventPayload
 
@@ -27,7 +28,7 @@ class JobExecutionPort(ABC):
 
     # --- queue ---
     @abstractmethod
-    def get_stats(self) -> dict: ...
+    def get_stats(self) -> ConfigDataVO: ...
 
     @abstractmethod
     def get_pending_count(self) -> CountVO: ...

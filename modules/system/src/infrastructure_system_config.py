@@ -6,7 +6,9 @@ import json
 import os
 
 from modules.shared.src.system.contract_config_adapter_port import ConfigAdapterPort
-from modules.shared.src.common.taxonomy_common_vo import ToggleVO
+from modules.shared.src.common.taxonomy_common_vo import (
+    ToggleVO, SourceVO, ConfigKeyVO, ConfigDataVO, DirectionVO,
+)
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 
 
@@ -21,32 +23,32 @@ class ConfigMigrationAdapter(ConfigAdapterPort):
         self._config_path = XDGPaths.config_dir() / "config.json"
         self._cache: dict | None = None
 
-    def load(self, source: str = "") -> dict:
+    def load(self, source: SourceVO = SourceVO()) -> ConfigDataVO:
         """Load config from XDG config directory."""
-        path = self._resolve_path(source)
+        path = self._resolve_path(source.value)
         if not path.exists():
-            return {}
+            return ConfigDataVO(data={})
         with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
+            return ConfigDataVO(data=json.load(f))
 
-    def save(self, data: dict, source: str = "") -> ToggleVO:
+    def save(self, data: ConfigDataVO, source: SourceVO = SourceVO()) -> ToggleVO:
         """Save config to XDG config directory."""
-        path = self._resolve_path(source)
+        path = self._resolve_path(source.value)
         path.parent.mkdir(parents=True, exist_ok=True)
-        existing = self.load(source)
-        existing.update(data)
+        existing = self.load(source).data or {}
+        existing.update(data.data or {})
         with open(path, "w", encoding="utf-8") as f:
             json.dump(existing, f, indent=2, default=str)
         self._cache = None
         return ToggleVO(value=True)
 
-    def get(self, key: str, default: object = None) -> object:
+    def get(self, key: ConfigKeyVO, default: object = None) -> object:
         """Get config value by key. Merges file config with env defaults."""
         if self._cache is None:
-            self._cache = self.load()
-        return self._cache.get(key, default)
+            self._cache = (self.load()).data or {}
+        return self._cache.get(key.value, default)
 
-    def run_migrations(self, direction: str = "up") -> ToggleVO:
+    def run_migrations(self, direction: DirectionVO = DirectionVO()) -> ToggleVO:
         """Run database migrations (stub)."""
         return ToggleVO(value=True)
 

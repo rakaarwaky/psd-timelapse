@@ -36,6 +36,12 @@ except ImportError:
 
 
 class RenderPipeline(RenderPipelineProtocol):
+
+    # ==========================================
+    # [Public] Core Pipeline Lifecycle
+    # ==========================================
+
+    # [Public]
     def __init__(
         self,
         world: WorldEntity,
@@ -91,50 +97,16 @@ class RenderPipeline(RenderPipelineProtocol):
         # PipelineManager fields
         self.backend = backend
 
-    # ── Progress Emitter ────────────────────────────────────────────
-
+    # [Public]
     def set_callback(self, callback: ProgressCallback) -> None:
         self._callback = callback
 
+    # [Public]
     @property
     def current_state(self) -> PipelineState:
         return self._state
 
-    def _emit(
-        self,
-        state: PipelineState,
-        current: int,
-        total: int,
-        message: str,
-        elapsed: float = 0,
-        remaining: float = 0,
-    ) -> None:
-        self._state = state
-        progress_data = {
-            "state": state.value,
-            "current_frame": current,
-            "total_frames": total,
-            "message": message,
-            "elapsed_seconds": elapsed,
-            "estimated_remaining": remaining,
-            "percent": current / total * 100 if total > 0 else 0,
-        }
-        self.notifier.publish(DomainEvent.RENDER_PROGRESS, progress_data)
-        if self._callback:
-            self._callback(
-                PipelineProgress(
-                    state=state,
-                    current_frame=current,
-                    total_frames=total,
-                    current_phase=state.value,
-                    message=message,
-                    elapsed_seconds=elapsed,
-                    estimated_remaining=remaining,
-                )
-            )
-
-    # ── Render Context Factory ──────────────────────────────────────
-
+    # [Public]
     def create_render_context(self, config: RenderConfig) -> RenderContext:
         if not all([self.timeline, self.video_port, self._ui_renderer_factory]):
             raise RuntimeError("Components missing")
@@ -153,16 +125,7 @@ class RenderPipeline(RenderPipelineProtocol):
             compositor_factory=self.compositor_factory,
         )
 
-    def _find_layer(self, layer_id: str) -> LayerEntity | None:
-        if not self.world:
-            return None
-        for layer in self.world.scene.calculate_iterate_visible():
-            if layer.id == layer_id:
-                return layer
-        return None
-
-    # ── Pipeline ────────────────────────────────────────────────────
-
+    # [Public]
     def wire(
         self, animator_factory: Callable, compositor_factory: Callable
     ) -> None:
@@ -170,18 +133,22 @@ class RenderPipeline(RenderPipelineProtocol):
         self.animator_factory = animator_factory
         self.compositor_factory = compositor_factory
 
+    # [Public]
     def set_progress_callback(self, callback: ProgressCallback) -> None:
         self._callback = callback
 
+    # [Public]
     def cancel(self) -> None:
         self._cancelled = True
         if self.state == PipelineState.RENDERING:
             self.video_port.cancel()
 
+    # [Public]
     @property
     def state(self) -> PipelineState:
         return self._state
 
+    # [Public]
     def run(self) -> str:
         """Execute the full render pipeline."""
         start_time = self._get_time()
@@ -218,19 +185,82 @@ class RenderPipeline(RenderPipelineProtocol):
             self._handle_error(e)
             raise
 
+    # [Public]
     def get_estimated_duration(self) -> float:
         """Estimate total render time based on complexity."""
         frame_count = int(self.timeline.total_duration * self.config.fps)
         return frame_count * 0.1
 
+    # [Public]
+    def compose_frame(self, static_ui: object, psd_content: object) -> object:
+        backend = self.backend
+        frame = backend.copy(static_ui)
+        if frame is None:
+            frame = backend.create_blank(self.config.width, self.config.height)
+        cw, ch = backend.get_size(psd_content)
+        nw, nh, ix, iy = RenderPipeline.compute_content_layout(self.config, (int(cw), int(ch)))
+        resized = backend.resize(psd_content, (nw, nh))
+        backend.paste(frame, resized, (ix, iy))
+        return frame
+
+    # ==========================================
+    # [Helper] Pipeline Progress & Verification
+    # ==========================================
+
+    # [Helper]
+    def _emit(
+        self,
+        state: PipelineState,
+        current: int,
+        total: int,
+        message: str,
+        elapsed: float = 0,
+        remaining: float = 0,
+    ) -> None:
+        self._state = state
+        progress_data = {
+            "state": state.value,
+            "current_frame": current,
+            "total_frames": total,
+            "message": message,
+            "elapsed_seconds": elapsed,
+            "estimated_remaining": remaining,
+            "percent": current / total * 100 if total > 0 else 0,
+        }
+        self.notifier.publish(DomainEvent.RENDER_PROGRESS, progress_data)
+        if self._callback:
+            self._callback(
+                PipelineProgress(
+                    state=state,
+                    current_frame=current,
+                    total_frames=total,
+                    current_phase=state.value,
+                    message=message,
+                    elapsed_seconds=elapsed,
+                    estimated_remaining=remaining,
+                )
+            )
+
+    # [Helper]
+    def _find_layer(self, layer_id: str) -> LayerEntity | None:
+        if not self.world:
+            return None
+        for layer in self.world.scene.calculate_iterate_visible():
+            if layer.id == layer_id:
+                return layer
+        return None
+
+    # [Helper]
     def _get_time(self) -> float:
         return self.time_port.now() if self.time_port else time.time()
 
+    # [Helper]
     def _get_elapsed(self, start_time: float) -> float:
         if self.time_port:
             return self.time_port.elapsed_since(start_time)
         return time.time() - start_time
 
+    # [Helper]
     def _start_pipeline(self, start_time: float) -> None:
         self.logger.info("Starting render pipeline")
         output_path = (
@@ -249,6 +279,7 @@ class RenderPipeline(RenderPipelineProtocol):
         self._emit(PipelineState.PREPARING, 0, 1, "Initializing")
         self.video_port.start_recording(output_path, self.viewport, self.config.codec)
 
+    # [Helper]
     def _finalize_pipeline(
         self, compositor: object, total_frames: int, start_time: float
     ) -> str:
@@ -278,6 +309,7 @@ class RenderPipeline(RenderPipelineProtocol):
         )
         return output_path
 
+    # [Helper]
     def _handle_error(self, e: Exception) -> None:
         self.logger.error(f"Render failed: {e!s}", exception=e)
         self.notifier.publish(
@@ -285,8 +317,11 @@ class RenderPipeline(RenderPipelineProtocol):
         )
         self._emit(PipelineState.ERROR, 0, 0, str(e))
 
-    # ── PipelineManager ─────────────────────────────────────────────
+    # ==========================================
+    # [Utility] Layout Math Helpers
+    # ==========================================
 
+    # [Utility]
     @staticmethod
     def compute_content_layout(cfg: object, content_size: tuple[int, int]) -> tuple[int, int, int, int]:
         cw, ch = content_size
@@ -300,14 +335,3 @@ class RenderPipeline(RenderPipelineProtocol):
         ix = getattr(cfg, "canvas_left", 0) + (cfg.canvas_width - nw) // 2
         iy = getattr(cfg, "canvas_top", 0) + (cfg.canvas_height - nh) // 2
         return nw, nh, ix, iy
-
-    def compose_frame(self, static_ui: object, psd_content: object) -> object:
-        backend = self.backend
-        frame = backend.copy(static_ui)
-        if frame is None:
-            frame = backend.create_blank(self.config.width, self.config.height)
-        cw, ch = backend.get_size(psd_content)
-        nw, nh, ix, iy = RenderPipeline.compute_content_layout(self.config, (int(cw), int(ch)))
-        resized = backend.resize(psd_content, (nw, nh))
-        backend.paste(frame, resized, (ix, iy))
-        return frame

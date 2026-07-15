@@ -19,6 +19,7 @@ from modules.shared.src.compositor.contract_cpu_render_executor_protocol import 
 class CPURenderExecutor(CPURenderExecutorProtocol):
     """Execute CPU render loop: composite → effects → cursor → output."""
 
+    # [Public]
     @staticmethod
     def execute(
         world: WorldEntity,
@@ -84,6 +85,7 @@ class CPURenderExecutor(CPURenderExecutorProtocol):
         print(f"[CPURender] Render complete: {output_path}")
         return output_path
 
+    # [Helper]
     @staticmethod
     def _init_animator(factory: Callable | None, width: int, height: int) -> object | None:
         if factory is None:

@@ -4,7 +4,9 @@ Purpose: System aggregate — facade that combines config, logging, and job exec
 
 from abc import ABC, abstractmethod
 
-from ..common.taxonomy_common_vo import MessageVO, ToggleVO
+from ..common.taxonomy_common_vo import (
+    MessageVO, ToggleVO, SourceVO, ConfigKeyVO, ConfigDataVO, CountVO,
+)
 
 
 class SystemAggregate(ABC):
@@ -26,17 +28,17 @@ class SystemAggregate(ABC):
     # ── Config ──────────────────────────────────────────────────────
 
     @abstractmethod
-    def load_config(self, source: str = "") -> dict:
+    def load_config(self, source: SourceVO = SourceVO()) -> ConfigDataVO:
         """Load configuration from source."""
         ...
 
     @abstractmethod
-    def save_config(self, data: dict, source: str = "") -> ToggleVO:
+    def save_config(self, data: ConfigDataVO, source: SourceVO = SourceVO()) -> ToggleVO:
         """Save configuration to source."""
         ...
 
     @abstractmethod
-    def get_config(self, key: str, default: object = None) -> object:
+    def get_config(self, key: ConfigKeyVO, default: object = None) -> object:
         """Get config value by key."""
         ...
 
@@ -65,11 +67,11 @@ class SystemAggregate(ABC):
     # ── Job Execution ───────────────────────────────────────────────
 
     @abstractmethod
-    def get_job_stats(self) -> dict:
+    def get_job_stats(self) -> ConfigDataVO:
         """Get job queue statistics."""
         ...
 
     @abstractmethod
-    def get_pending_count(self) -> int:
+    def get_pending_count(self) -> CountVO:
         """Get number of pending jobs."""
         ...

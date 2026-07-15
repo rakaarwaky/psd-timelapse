@@ -32,6 +32,7 @@ class RenderStrategy(RenderStrategyProtocol):
         self.cursor_overlay_adapter: object = None
         self.layer_compositor_adapter: object = None
 
+    # [Public]
     def initialize(
         self, gpu_port: GpuRendererPort, ui_renderer_factory: Callable[[], object],
         compositor: CompositorPort | None = None, backend: object = None,
@@ -44,6 +45,7 @@ class RenderStrategy(RenderStrategyProtocol):
         self.cursor_overlay_adapter = cursor_overlay_adapter
         self.layer_compositor_adapter = layer_compositor_adapter
 
+    # [Public]
     def execute(self, context: RenderContext, anim_controller_factory: AnimControllerFactory | None = None, compositor_factory: CompositorFactory | None = None, execution_fn: Callable | None = None, **kwargs: object) -> str:
         if self.mode == "cpu":
             return self._execute_cpu(context, anim_controller_factory, compositor_factory, execution_fn, **kwargs)
@@ -52,6 +54,7 @@ class RenderStrategy(RenderStrategyProtocol):
         else:
             return self._execute_optimized(context, **kwargs)
 
+    # [Helper]
     def _execute_cpu(self, context: RenderContext, anim_factory: AnimControllerFactory | None, comp_factory: CompositorFactory | None, exec_fn: Callable | None, **kwargs: object) -> str:
         backend = kwargs.get("backend") or self.backend
         if backend is None:

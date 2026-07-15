@@ -26,22 +26,31 @@ from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEn
 class CompositorAgent(CompositorAggregate):
     """Single agent for compositor: orchestrate composition, rendering, encoding."""
 
+    # ==========================================
+    # [Public] Core Orchestration & Lifecycle
+    # ==========================================
+
+    # [Public]
     def composite_layers(self, layer_ids: LayerCollectionVO) -> ResultBox:
         """CompositorAggregate contract — orchestrate via DI wiring."""
         return Ok(layer_ids)
 
+    # [Public]
     def set_blend_mode(self, layer_id: LayerId, mode: BlendMode) -> ResultBox:
         """CompositorAggregate contract — no-op at agent level."""
         return Ok(mode)
 
+    # [Public]
     def reorder_layer(self, layer_id: LayerId, new_index: ScalarVO) -> ResultBox:
         """CompositorAggregate contract — no-op at agent level."""
         return Ok(new_index)
 
+    # [Public]
     def flatten(self) -> ResultBox:
         """CompositorAggregate contract — no-op at agent level."""
         return Ok("flattened")
 
+    # [Public]
     def __init__(
         self,
         psd_port: PsdReaderPort | None = None,
@@ -84,8 +93,7 @@ class CompositorAgent(CompositorAggregate):
         self.psd_content_composer: object | None = None
         self._layer_service: object = None
 
-    # ── DI Wiring ────────────────────────────────────────────────────
-
+    # [Public]
     def wire(
         self,
         infra: object,
@@ -106,24 +114,17 @@ class CompositorAgent(CompositorAggregate):
             if lrs_class:
                 self._layer_service = lrs_class()
 
+    # [Public]
     async def orchestrate(self, infra: object, capability_deps: object = None) -> dict[str, object]:
         """Async orchestration entry point."""
         self.wire(infra, capability_deps)
         return {"compositor": self}
 
-    # ── Progress ─────────────────────────────────────────────────────
-
+    # [Public]
     def set_progress_callback(self, callback: Callable[[EngineProgress], None]) -> None:
         self._progress_callback = callback
 
-    def _emit(self, state: EngineState, frame: int, total: int, msg: str) -> None:
-        self.state = state
-        self.notifier.publish(DomainEvent.RENDER_PROGRESS, {"state": state.value, "frame": frame, "total": total, "message": msg})
-        if self._progress_callback:
-            self._progress_callback(EngineProgress(state, frame, total, msg))
-
-    # ── Project Loading ──────────────────────────────────────────────
-
+    # [Public]
     def load_project(self, psd_path: str) -> WorldEntity:
         if not self.psd_port:
             raise RuntimeError("PSD port missing")
@@ -133,6 +134,7 @@ class CompositorAgent(CompositorAggregate):
         self._emit(EngineState.IDLE, 1, 1, "Project loaded")
         return self.world
 
+    # [Public]
     def generate_timeline(self, strategy: SequencingStrategy = SequencingStrategy.STAGGERED) -> TimelineEntity:
         if not self.world:
             raise RuntimeError("No world loaded")
@@ -143,8 +145,7 @@ class CompositorAgent(CompositorAggregate):
         self._emit(EngineState.IDLE, 1, 1, "Timeline ready")
         return self.timeline
 
-    # ── Composition ──────────────────────────────────────────────────
-
+    # [Public]
     def compose_frame(self, states: list[RenderState], frame_data: object, memory_limit_mb: int = DEFAULT_MEMORY_LIMIT_MB) -> object:
         """Compose a single frame from render states."""
         tracemalloc.start()
@@ -172,6 +173,7 @@ class CompositorAgent(CompositorAggregate):
         finally:
             tracemalloc.stop()
 
+    # [Public]
     def compose_psd_content(self, *args: object, **kwargs: object) -> object:
         """Delegate PSD content composition."""
         image_processor = self.infra["image_processor"] if isinstance(self.infra, dict) else getattr(self.infra, "image_processor", None)
@@ -179,8 +181,7 @@ class CompositorAgent(CompositorAggregate):
             *args, layer_service=self._layer_service, image_processor=image_processor, **kwargs,
         )
 
-    # ── Rendering ────────────────────────────────────────────────────
-
+    # [Public]
     def run(self, config: RenderConfig) -> str:
         if config.use_gpu:
             return self.run_gpu(config)
@@ -189,36 +190,21 @@ class CompositorAgent(CompositorAggregate):
         strategy = self.cpu_strategy_factory(self.world) if self.cpu_strategy_factory else None
         return self._execute_strategy(strategy, config)
 
+    # [Public]
     def run_optimized(self, config: RenderConfig) -> str:
         if not self.world:
             raise RuntimeError("No world loaded")
         strategy = self.optimized_strategy_factory(self.world) if self.optimized_strategy_factory else None
         return self._execute_strategy(strategy, config)
 
+    # [Public]
     def run_gpu(self, config: RenderConfig) -> str:
         if not self.world:
             raise RuntimeError("No world loaded")
         strategy = self.gpu_strategy_factory(self.world) if self.gpu_strategy_factory else None
         return self._execute_strategy(strategy, config)
 
-    def _execute_strategy(self, strategy: object, config: RenderConfig) -> str:
-        if not strategy or not self.context_factory:
-            raise RuntimeError("Strategy and context_factory must be injected via DI")
-        factory = self.context_factory(
-            timeline=self.timeline, video_port=self.video_port,
-            ui_renderer_factory=self.ui_renderer_factory, camera=self.camera,
-            animator_factory=self.animator_factory, compositor_factory=self.compositor_factory,
-            world=self.world, emit_fn=self._emit,
-        )
-        context = factory.create(config)
-        return strategy.execute(
-            context, anim_controller_factory=self.animator_factory,
-            compositor_factory=self.compositor_factory,
-            backend=self.gpu_backend if config.use_gpu else self.cpu_backend,
-        )
-
-    # ── High-Level API ───────────────────────────────────────────────
-
+    # [Public]
     def generate_video(
         self, psd_path: str, output_path: str = "./output.mp4",
         width: int = DEFAULT_WIDTH, height: int = DEFAULT_HEIGHT, fps: int = DEFAULT_FPS,
@@ -233,12 +219,14 @@ class CompositorAgent(CompositorAggregate):
         config = RenderConfig(output_path=output_path, width=width, height=height, fps=fps, use_gpu=use_gpu)
         return self.run(config) if not use_gpu else self.run_gpu(config)
 
+    # [Public]
     def reset(self) -> None:
         self.state = EngineState.IDLE
         self.world = None
         self.camera = CameraEntity("mock_world")
         self.timeline = None
 
+    # [Public] State Properties
     @property
     def state(self) -> EngineState:
         return self._state
@@ -254,3 +242,31 @@ class CompositorAgent(CompositorAggregate):
     @world.setter
     def world(self, value: WorldEntity | None) -> None:
         self._world = value
+
+    # ==========================================
+    # [Helper] Orchestration Helpers
+    # ==========================================
+
+    # [Helper]
+    def _emit(self, state: EngineState, frame: int, total: int, msg: str) -> None:
+        self.state = state
+        self.notifier.publish(DomainEvent.RENDER_PROGRESS, {"state": state.value, "frame": frame, "total": total, "message": msg})
+        if self._progress_callback:
+            self._progress_callback(EngineProgress(state, frame, total, msg))
+
+    # [Helper]
+    def _execute_strategy(self, strategy: object, config: RenderConfig) -> str:
+        if not strategy or not self.context_factory:
+            raise RuntimeError("Strategy and context_factory must be injected via DI")
+        factory = self.context_factory(
+            timeline=self.timeline, video_port=self.video_port,
+            ui_renderer_factory=self.ui_renderer_factory, camera=self.camera,
+            animator_factory=self.animator_factory, compositor_factory=self.compositor_factory,
+            world=self.world, emit_fn=self._emit,
+        )
+        context = factory.create(config)
+        return strategy.execute(
+            context, anim_controller_factory=self.animator_factory,
+            compositor_factory=self.compositor_factory,
+            backend=self.gpu_backend if config.use_gpu else self.cpu_backend,
+        )
