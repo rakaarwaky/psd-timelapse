@@ -2,9 +2,7 @@
 Purpose: Structural (duck-typed) contracts for camera-like and viewport-like objects consumed by the compositor's coordinate mapper.
 """
 
-from __future__ import annotations
-
-from typing import Any, Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable
 
 from ..common.taxonomy_common_vo import ScalarVO, Vector2
 
@@ -13,19 +11,15 @@ from ..common.taxonomy_common_vo import ScalarVO, Vector2
 class CameraLike(Protocol):
     """Minimal camera surface used by CoordinateMapper."""
 
-    position: Any  # Vector2-like (supports .subtract/.add)
-    zoom_level: float
+    position: Vector2
+    zoom_level: ScalarVO
 
-    def get_visible_rect(self, *args: Any, **kwargs: Any) -> Any:
-        ...
+    def get_visible_rect(self) -> tuple[Vector2, Vector2]: ...
 
 
 @runtime_checkable
 class ViewportLike(Protocol):
     """Minimal viewport surface used by CoordinateMapper."""
 
-    class _Dimensions:
-        width: float
-        height: float
-
-    dimensions: _Dimensions
+    width: ScalarVO
+    height: ScalarVO

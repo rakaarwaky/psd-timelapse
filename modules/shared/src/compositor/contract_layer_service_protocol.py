@@ -2,8 +2,6 @@
 Purpose: Contract (port) + canonical implementation for layer image retrieval/caching used across compositor capabilities.
 """
 
-from __future__ import annotations
-
 from abc import ABC, abstractmethod
 from typing import Any
 

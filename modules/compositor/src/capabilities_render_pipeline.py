@@ -209,7 +209,7 @@ class RenderPipeline(RenderPipelineProtocol):
                     break
                 controller.update(frame_idx / max(self.config.fps, 1))
                 compositor.compose(self.world, self.camera, controller)
-                self.video_port.write_frame(compositor.get_frame())
+                self.video_port.add_frame(compositor.get_frame())
                 self._emit(frame_idx, total_frames, self._get_elapsed(start_time))
             if not completed:
                 return ""

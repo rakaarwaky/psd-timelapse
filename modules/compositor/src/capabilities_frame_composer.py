@@ -19,10 +19,10 @@ from modules.shared.src.compositor.contract_safe_paste_protocol import SafePaste
 from modules.shared.src.compositor.contract_layer_service_protocol import LayerRetrievalProtocol
 from modules.shared.src.compositor.contract_frame_composer_protocol import FrameComposerProtocol
 from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D
-from modules.shared.src.animator.contract_animator_aggregate import AnimatorProtocol as AnimationController
+from modules.shared.src.animator.contract_animator_aggregate import AnimatorProtocol
 
 
-class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProtocol, AnimationController):
+class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProtocol, AnimatorProtocol):
     """Per-frame layer composition: z-sort, blend, opacity, manifest building."""
 
     def update(self, action: object, progress: object) -> None:
@@ -36,7 +36,7 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
 
     @staticmethod
     def process_frame_action(
-        service: AnimationController, time: float, action: object
+        service: AnimatorProtocol, time: float, action: object
     ) -> None:
         """Update service state based on action progress."""
         if not action:

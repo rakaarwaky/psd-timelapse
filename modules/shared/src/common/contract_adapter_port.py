@@ -28,7 +28,6 @@ from .taxonomy_common_vo import (
     ArrayBufferVO,
 )
 from .taxonomy_base_vo import ToolType
-from .taxonomy_base_event import EventPayload
 
 
 

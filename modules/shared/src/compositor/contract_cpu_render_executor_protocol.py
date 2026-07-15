@@ -1,7 +1,6 @@
 """Protocol for CPU render executor capability."""
 
 from abc import ABC, abstractmethod
-from typing import Any
 
 from ..common.taxonomy_common_vo import ToggleVO
 
@@ -11,4 +10,4 @@ class CPURenderExecutorProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def execute(**kwargs: Any) -> str: ...
+    def execute(**kwargs) -> ToggleVO: ...
