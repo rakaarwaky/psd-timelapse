@@ -26,19 +26,19 @@ from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEn
 class CompositorAgent(CompositorAggregate):
     """Single agent for compositor: orchestrate composition, rendering, encoding."""
 
-    def composite_layers(self, layer_ids: object) -> object:
+    def composite_layers(self, layer_ids: LayerCollectionVO) -> ResultBox:
         """CompositorAggregate contract — orchestrate via DI wiring."""
         return Ok(layer_ids)
 
-    def set_blend_mode(self, layer_id: object, mode: object) -> object:
+    def set_blend_mode(self, layer_id: LayerId, mode: BlendMode) -> ResultBox:
         """CompositorAggregate contract — no-op at agent level."""
         return Ok(mode)
 
-    def reorder_layer(self, layer_id: object, new_index: object) -> object:
+    def reorder_layer(self, layer_id: LayerId, new_index: ScalarVO) -> ResultBox:
         """CompositorAggregate contract — no-op at agent level."""
         return Ok(new_index)
 
-    def flatten(self) -> object:
+    def flatten(self) -> ResultBox:
         """CompositorAggregate contract — no-op at agent level."""
         return Ok("flattened")
 

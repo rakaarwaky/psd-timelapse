@@ -3,8 +3,14 @@ Purpose: Composition facade — public API that combines multiple compositor pro
 """
 
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 
-from ..common.taxonomy_common_vo import BlendMode, LayerCollectionVO, LayerId, ResultBox, ScalarVO
+from ..common.taxonomy_common_vo import (
+    BlendMode, EngineProgress, EngineState, LayerCollectionVO, LayerId,
+    RenderConfig, ResultBox, ScalarVO, SequencingStrategy,
+)
+from ..animator.taxonomy_animator_domain_vo import RenderState, TimelineEntity
+from ..scripting.taxonomy_scripting_world_entity import WorldEntity
 
 
 class CompositorAggregate(ABC):
@@ -32,4 +38,93 @@ class CompositorAggregate(ABC):
     @abstractmethod
     def flatten(self) -> ResultBox:
         """Flatten all visible layers into a single output."""
+        ...
+
+    @abstractmethod
+    def load_project(self, psd_path: str) -> WorldEntity:
+        """Load PSD project and return world entity."""
+        ...
+
+    @abstractmethod
+    def generate_timeline(self, strategy: SequencingStrategy = SequencingStrategy.STAGGERED) -> TimelineEntity:
+        """Generate animation timeline from loaded project."""
+        ...
+
+    @abstractmethod
+    def compose_frame(self, states: list[RenderState], frame_data: object, memory_limit_mb: int = 1024) -> object:
+        """Compose a single frame from render states."""
+        ...
+
+    @abstractmethod
+    def compose_psd_content(self, *args: object, **kwargs: object) -> object:
+        """Delegate PSD content composition."""
+        ...
+
+    @abstractmethod
+    def run(self, config: RenderConfig) -> str:
+        """Execute render pipeline."""
+        ...
+
+    @abstractmethod
+    def run_optimized(self, config: RenderConfig) -> str:
+        """Execute optimized render pipeline."""
+        ...
+
+    @abstractmethod
+    def run_gpu(self, config: RenderConfig) -> str:
+        """Execute GPU render pipeline."""
+        ...
+
+    @abstractmethod
+    def generate_video(
+        self, psd_path: str, output_path: str = "./output.mp4",
+        width: int = 1920, height: int = 1080, fps: int = 30,
+        strategy: SequencingStrategy = SequencingStrategy.STAGGERED,
+        use_gpu: bool = False, progress_callback: Callable | None = None,
+    ) -> str:
+        """High-level API: Generate video from PSD in one call."""
+        ...
+
+    @abstractmethod
+    def reset(self) -> None:
+        """Reset agent state."""
+        ...
+
+    @abstractmethod
+    def wire(
+        self,
+        infra: object,
+        capability_deps: object = None,
+        viewport_composer: object | None = None,
+        psd_content_composer: object | None = None,
+        layer_retrieval_service: object | None = None,
+    ) -> None:
+        """Inject all capability dependencies via DI."""
+        ...
+
+    @abstractmethod
+    def set_progress_callback(self, callback: Callable[[EngineProgress], None]) -> None:
+        """Set progress callback for render events."""
+        ...
+
+    @property
+    @abstractmethod
+    def state(self) -> EngineState:
+        """Current engine state."""
+        ...
+
+    @state.setter
+    @abstractmethod
+    def state(self, value: EngineState) -> None:
+        ...
+
+    @property
+    @abstractmethod
+    def world(self) -> WorldEntity | None:
+        """Loaded world entity."""
+        ...
+
+    @world.setter
+    @abstractmethod
+    def world(self, value: WorldEntity | None) -> None:
         ...
