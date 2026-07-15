@@ -178,8 +178,7 @@ class OptimizedRenderStrategy:
         compositor = context.compositor_factory(self.world, viewport)
         total_frames = int(timeline.total_duration * config.fps)
         progress_callback(EngineState.RENDERING, 0, total_frames, "Rendering static UI...")
-        from .capabilities_cursor_overlay import UILayerListBuilder
-        layer_list = UILayerListBuilder.build(self.world)
+        layer_list = UILayerListBuilder.build(self.world) if UILayerListBuilder else []
         static_ui = ui_renderer.render_static_ui(layer_list)
         pipeline_cfg = CompositeConfig(
             width=config.width, height=config.height, fps=config.fps
@@ -188,8 +187,7 @@ class OptimizedRenderStrategy:
         backend = kwargs.get("backend") or getattr(context, "backend", None)
         if backend is None:
             raise ValueError("backend must be injected via DI — no default fallback")
-        from .capabilities_render_pipeline import PipelineManager
-        pipeline = PipelineManager(pipeline_cfg, backend=backend)
+        pipeline = PipelineManager(pipeline_cfg, backend=backend) if PipelineManager else None
         cursor_overlay = CursorOverlay(size=32)
 
         def _emit_progress_adapter(current, total) -> None:
