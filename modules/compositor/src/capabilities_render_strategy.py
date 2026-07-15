@@ -188,6 +188,7 @@ class OptimizedRenderStrategy:
         backend = kwargs.get("backend") or getattr(context, "backend", None)
         if backend is None:
             raise ValueError("backend must be injected via DI — no default fallback")
+        from .capabilities_render_pipeline import PipelineManager
         pipeline = PipelineManager(pipeline_cfg, backend=backend)
         cursor_overlay = CursorOverlay(size=32)
 

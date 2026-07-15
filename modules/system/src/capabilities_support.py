@@ -14,7 +14,7 @@ import time
 from typing import Dict, Optional, Union
 
 try:
-    from .infrastructure_config_settings import ConfigLoader
+    from .infrastructure_config import ConfigLoader
 
     config = ConfigLoader()
 except ImportError:
@@ -648,7 +648,7 @@ promoter = CodePromoter()
 
 
 from typing import Optional, Dict, Any
-from modules.system.src.infrastructure_structured_logger import Logger_Structured
+from modules.system.src.infrastructure_logging import Logger_Structured
 
 logger = Logger_Structured(__name__)
 

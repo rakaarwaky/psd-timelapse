@@ -7,7 +7,7 @@ from __future__ import annotations
 from types import MethodType, SimpleNamespace
 from typing import Any, Dict, List, Optional
 
-from modules.system.src.infrastructure_adapters import NullNotifier
+from modules.system.src.infrastructure_logging import NullNotifier
 
 PORT_TYPE_REGISTRY: dict = {}
 # UNRESOLVED: get_system_port_definitions

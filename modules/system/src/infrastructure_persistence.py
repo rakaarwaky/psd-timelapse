@@ -18,8 +18,8 @@ from sqlalchemy.ext.asyncio import (
 )
 
 # Import from Platform
-from modules.system.src.infrastructure_env import config
-from modules.system.src.infrastructure_structured_logger import Logger_Structured
+from modules.system.src.infrastructure_config import config
+from modules.system.src.infrastructure_logging import Logger_Structured
 
 logger = Logger_Structured(__name__)
 
@@ -262,7 +262,7 @@ from typing import Dict
 from sqlalchemy.ext.asyncio import AsyncSession
 
 # Import from Platform
-from modules.system.src.infrastructure_structured_logger import (
+from modules.system.src.infrastructure_logging import (
     Logger_Structured,
 )
 

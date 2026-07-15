@@ -312,3 +312,42 @@ class RenderPipeline:
             DomainEvent.ERROR_OCCURRED, {"error": str(e), "phase": self.state.value}
         )
         self._emitter.emit(PipelineState.ERROR, 0, 0, str(e))
+
+
+# ── PipelineManager (recreated from deleted agent_pipeline_manager) ──
+
+MIN_CONTENT_SCALE = 0.01
+MAX_CONTENT_SCALE = 1.0
+
+
+class PipelineManager:
+    """Frame composition and iteration for the render pipeline."""
+
+    def __init__(self, config: Any = None, backend: Any = None):
+        self.config = config
+        self.backend = backend
+
+    @staticmethod
+    def compute_content_layout(cfg: Any, content_size: tuple[int, int]) -> tuple[int, int, int, int]:
+        cw, ch = content_size
+        if cw <= 0 or ch <= 0:
+            return 1, 1, getattr(cfg, "canvas_left", 0), getattr(cfg, "canvas_top", 0)
+        safe_scale = max(MIN_CONTENT_SCALE, min(MAX_CONTENT_SCALE, getattr(cfg, "content_scale", 1.0)))
+        raw_scale = min(cfg.canvas_width / cw, cfg.canvas_height / ch)
+        scale = max(MIN_CONTENT_SCALE, raw_scale * safe_scale)
+        nw = max(1, min(int(round(cw * scale)), cfg.canvas_width))
+        nh = max(1, min(int(round(ch * scale)), cfg.canvas_height))
+        ix = getattr(cfg, "canvas_left", 0) + (cfg.canvas_width - nw) // 2
+        iy = getattr(cfg, "canvas_top", 0) + (cfg.canvas_height - nh) // 2
+        return nw, nh, ix, iy
+
+    def compose_frame(self, static_ui: Any, psd_content: Any) -> Any:
+        backend = self.backend
+        frame = backend.copy(static_ui)
+        if frame is None:
+            frame = backend.create_blank(self.config.width, self.config.height)
+        cw, ch = backend.get_size(psd_content)
+        nw, nh, ix, iy = PipelineManager.compute_content_layout(self.config, (int(cw), int(ch)))
+        resized = backend.resize(psd_content, (nw, nh))
+        backend.paste(frame, resized, (ix, iy))
+        return frame

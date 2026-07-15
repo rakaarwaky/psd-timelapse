@@ -371,8 +371,8 @@ except ImportError:
         pass
 
 
-from modules.system.src.infrastructure_config_settings import config
-from modules.system.src.infrastructure_structured_logger import Logger_Structured
+from modules.system.src.infrastructure_config import config
+from modules.system.src.infrastructure_logging import Logger_Structured
 
 from modules.system.src.contract_system_protocol import IStorageProvider
 
@@ -517,7 +517,7 @@ class S3StorageProvider(IStorageProvider):
 import shutil
 from pathlib import Path
 
-from modules.system.src.infrastructure_structured_logger import Logger_Structured
+from modules.system.src.infrastructure_logging import Logger_Structured
 
 from .protocols import IStorageProvider
 

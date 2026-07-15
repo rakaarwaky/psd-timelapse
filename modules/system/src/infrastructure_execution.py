@@ -1,6 +1,10 @@
-"""
-Purpose: Implementasi antrian FIFO (First-In-First-Out) dengan mekanisme retry.
-"""
+"""Merged concern module: infrastructure_execution. Consolidates: infrastructure_queue, infrastructure_worker, infrastructure_scheduler_service."""
+
+from __future__ import annotations
+
+
+# ---- from infrastructure_queue.py ----
+
 
 import asyncio
 import uuid
@@ -10,7 +14,7 @@ from datetime import datetime
 from enum import Enum
 from typing import Any, Deque, Dict, List, Optional
 
-from modules.system.src.infrastructure_structured_logger import Logger_Structured
+from modules.system.src.infrastructure_logging import Logger_Structured
 
 logger = Logger_Structured(__name__)
 
@@ -283,8 +287,8 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Any, Callable, Dict, List, Set
 
-from modules.system.src.infrastructure_config_settings import config
-from modules.system.src.infrastructure_structured_logger import Logger_Structured
+from modules.system.src.infrastructure_config import config
+from modules.system.src.infrastructure_logging import Logger_Structured
 
 logger = Logger_Structured(__name__)
 
@@ -528,7 +532,7 @@ import uuid
 from contextlib import contextmanager
 from typing import Optional
 from redis import Redis
-from modules.system.src.infrastructure_structured_logger import Logger_Structured
+from modules.system.src.infrastructure_logging import Logger_Structured
 
 
 class DistributedLock:
@@ -634,3 +638,350 @@ class LockManager:
 
         with distributed_lock.lock():
             yield
+
+
+# ---- from infrastructure_worker.py ----
+
+
+import asyncio
+import logging
+import signal
+from datetime import datetime
+from typing import Any, Callable, List
+
+from .queue import Queue
+
+logger = logging.getLogger(__name__)
+
+
+class QueueWorker:
+    """Worker to process messages from queue"""
+
+    def __init__(
+        self,
+        queue: Queue,
+        processor: Callable[[Any], Any],
+        worker_name: str = "worker",
+        concurrency: int = 1,
+        poll_interval: float = 1.0,
+        batch_size: int = 1,
+    ):
+        self.queue = queue
+        self.processor = processor
+        self.worker_name = worker_name
+        self.concurrency = concurrency
+        self.poll_interval = poll_interval
+        self.batch_size = batch_size
+
+        self._running = False
+        self._tasks: List[asyncio.Task] = []
+        self._processed_count = 0
+        self._failed_count = 0
+
+        # Setup signal handler
+        signal.signal(signal.SIGINT, self._signal_handler)
+        signal.signal(signal.SIGTERM, self._signal_handler)
+
+        logger.info(f"👷 Worker '{worker_name}' created for queue '{queue.name}'")
+
+    async def start(self) -> None:
+        """Start worker"""
+        if self._running:
+            return
+
+        self._running = True
+        logger.info(
+            f"🚀 Starting worker '{self.worker_name}' (concurrency: {self.concurrency})"
+        )
+
+        # Create worker tasks
+        for i in range(self.concurrency):
+            task = asyncio.create_task(
+                self._worker_loop(f"{self.worker_name}-{i + 1}"),
+                name=f"{self.worker_name}-{i + 1}",
+            )
+            self._tasks.append(task)
+
+    async def stop(self) -> None:
+        """Stop worker"""
+        if not self._running:
+            return
+
+        self._running = False
+        logger.info(f"🛑 Stopping worker '{self.worker_name}'...")
+
+        # Cancel all tasks
+        for task in self._tasks:
+            if not task.done():
+                task.cancel()
+
+        # Wait for tasks to complete
+        if self._tasks:
+            await asyncio.gather(*self._tasks, return_exceptions=True)
+
+        self._tasks.clear()
+        logger.info(f"✅ Worker '{self.worker_name}' stopped")
+
+    async def _worker_loop(self, worker_id: str) -> None:
+        """Main worker loop"""
+        logger.info(f"👷 Worker {worker_id} started")
+
+        while self._running:
+            try:
+                # Process batch
+                for _ in range(self.batch_size):
+                    if not self._running:
+                        break
+
+                    await self._process_single_message(worker_id)
+
+                # Wait before next poll
+                await asyncio.sleep(self.poll_interval)
+
+            except asyncio.CancelledError:
+                logger.info(f"👷 Worker {worker_id} cancelled")
+                break
+            except Exception as e:
+                logger.error(f"Worker {worker_id} error: {e}")
+                await asyncio.sleep(1)  # Backoff on error
+
+    async def _process_single_message(self, worker_id: str) -> None:
+        """Process single message"""
+        try:
+            # Dequeue message
+            message = await self.queue.dequeue()
+            if not message:
+                return
+
+            logger.debug(f"👷 Worker {worker_id} processing message {message.id}")
+
+            start_time = datetime.now()
+
+            try:
+                # Run processor
+                if asyncio.iscoroutinefunction(self.processor):
+                    result = await self.processor(message.data)
+                else:
+                    result = await asyncio.to_thread(self.processor, message.data)
+
+                # Acknowledge message
+                await self.queue.acknowledge(message.id)
+
+                processing_time = (datetime.now() - start_time).total_seconds()
+                self._processed_count += 1
+
+                logger.info(
+                    f"✅ Worker {worker_id} processed {message.id} in {processing_time:.2f}s"
+                )
+
+            except Exception as e:
+                # Mark as failed
+                error_msg = str(e)
+                await self.queue.fail(message.id, error_msg)
+                self._failed_count += 1
+
+                logger.error(
+                    f"❌ Worker {worker_id} failed to process {message.id}: {error_msg}"
+                )
+
+        except Exception as e:
+            logger.error(f"Worker {worker_id} error in processing loop: {e}")
+
+    def _signal_handler(self, signum, frame):
+        """Handle shutdown signals"""
+        logger.info(f"Received signal {signum}, shutting down...")
+        asyncio.create_task(self.stop())
+
+    def get_stats(self) -> dict:
+        """Dapatkan statistik worker"""
+        return {
+            "worker_name": self.worker_name,
+            "processed_count": self._processed_count,
+            "failed_count": self._failed_count,
+            "is_running": self._running,
+            "active_tasks": len([t for t in self._tasks if not t.done()]),
+        }
+
+    @property
+    def is_running(self) -> bool:
+        """Cek apakah worker sedang running"""
+        return self._running
+
+
+# ---- from infrastructure_scheduler_service.py ----
+
+
+import asyncio
+from typing import Dict, Any, Callable, Optional
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.cron import CronTrigger
+from redis import Redis
+from modules.system.src.infrastructure_logging import Logger_Structured
+from modules.system.src.infrastructure_config import config
+
+
+class SchedulerService:
+    """Main cron job scheduler using APScheduler"""
+
+    def __init__(self, redis_client: Optional[Redis] = None):
+        # Initialize config
+        self.config = config
+
+        # Lazy Init
+        self.redis = redis_client
+        self.scheduler = AsyncIOScheduler()
+        self.lock_manager = None  # Init later
+        self.logger = Logger_Structured(__name__)
+        self.jobs_map: Dict[str, Dict[str, Any]] = {}
+
+    def initialize(self):
+        """Initialize Redis connection and Lock Manager"""
+        if self.redis is None:
+            from redis import Redis as RedisClient
+
+            self.redis = RedisClient(
+                host=self.config.get("REDIS_HOST"),
+                port=self.config.get("REDIS_PORT"),
+                db=self.config.get("REDIS_DB"),
+                password=self.config.get("REDIS_PASSWORD"),
+                decode_responses=True,
+            )
+
+        self.lock_manager = LockManager(self.redis)
+
+    def start(self):
+        """Start the scheduler with registered jobs"""
+        # Ensure initialized
+        if self.lock_manager is None:
+            self.initialize()
+
+        try:
+            # Register jobs from configuration
+            self._register_jobs()
+
+            # Log schedule map
+            self.logger.info(
+                "Starting scheduler with registered jobs",
+                extra={
+                    "total_jobs": len(self.jobs_map),
+                    "jobs": list(self.jobs_map.keys()),
+                    "schedule_details": self.jobs_map,
+                },
+            )
+
+            self.scheduler.start()
+            self.logger.info("Scheduler started successfully")
+
+        except Exception as e:
+            self.logger.error(
+                "Failed to start scheduler",
+                extra={"error": str(e), "error_type": type(e).__name__},
+                exc_info=True,
+            )
+            raise
+
+    def _register_jobs(self):
+        """Register jobs from configuration"""
+        # Example: Get job configurations from config
+        job_configs = self.config.get("SCHEDULER_JOBS") or {}
+
+        for job_name, job_config in job_configs.items():
+            self.add_job(
+                job_id=job_name,
+                func=self._get_job_function(
+                    job_config["module"], job_config["function"]
+                ),
+                trigger=CronTrigger.from_crontab(job_config["cron_expression"]),
+                name=job_config.get("name", job_name),
+                args=job_config.get("args", []),
+                kwargs=job_config.get("kwargs", {}),
+            )
+
+    def _get_job_function(self, module_path: str, func_name: str) -> Callable:
+        """Dynamically import job function"""
+        import importlib
+
+        module = importlib.import_module(module_path)
+        return getattr(module, func_name)
+
+    def add_job(
+        self,
+        job_id: str,
+        func: Callable,
+        trigger: CronTrigger,
+        name: Optional[str] = None,
+        args: Optional[list] = None,
+        kwargs: Optional[dict] = None,
+    ):
+        """Add a job to the scheduler"""
+        job = self.scheduler.add_job(
+            func=func,
+            trigger=trigger,
+            id=job_id,
+            name=name or job_id,
+            args=args or [],
+            kwargs=kwargs or {},
+            misfire_grace_time=60,
+            coalesce=True,
+            max_instances=1,
+        )
+
+        self.jobs_map[job_id] = {
+            "name": job.name,
+            "next_run_time": str(job.next_run_time) if job.next_run_time else None,
+            "trigger": str(job.trigger),
+        }
+
+        self.logger.info(
+            "Job registered to scheduler",
+            extra={
+                "job_id": job_id,
+                "job_name": job.name,
+                "next_run_time": str(job.next_run_time),
+                "trigger": str(job.trigger),
+            },
+        )
+
+    async def _run_daily_settlement(self):
+        """Example job function with distributed lock"""
+        lock_name = "daily_settlement"
+
+        try:
+            with self.lock_manager.lock(lock_name, timeout=300):
+                self.logger.info(
+                    "Starting daily settlement job",
+                    extra={"lock_name": lock_name, "job_type": "daily_settlement"},
+                )
+
+                # Job logic here
+                # ...
+
+                self.logger.info(
+                    "Daily settlement job completed successfully",
+                    extra={"lock_name": lock_name, "job_type": "daily_settlement"},
+                )
+
+        except Exception as e:
+            self.logger.error(
+                "Daily settlement job failed",
+                extra={
+                    "lock_name": lock_name,
+                    "job_type": "daily_settlement",
+                    "error": str(e),
+                    "error_type": type(e).__name__,
+                },
+                exc_info=True,
+            )
+            raise
+
+    def stop(self):
+        """Stop the scheduler gracefully"""
+        self.logger.info("Stopping scheduler")
+        self.scheduler.shutdown(wait=True)
+        self.close()
+        self.logger.info("Scheduler stopped")
+
+    def close(self):
+        """Close Redis connection"""
+        if self.redis:
+            self.redis.close()

@@ -15,8 +15,8 @@ from .contract_system_protocol import (
 from .capabilities_support import to_dto
 
 # Module-level wrappers for old-style method access patterns
-from .capabilities_manifest import create_manifest as _create_manifest
-from .capabilities_validators import validate_all as _validate_all
+from .capabilities_domain import create_manifest as _create_manifest
+from .capabilities_rules import validate_all as _validate_all
 from .infrastructure_event import (
     emit as _emit,
     get_subscriber_count as _get_subscriber_count,

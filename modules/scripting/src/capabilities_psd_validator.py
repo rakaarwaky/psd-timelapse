@@ -3,7 +3,7 @@ Purpose: PSD compliance level resolution, integrity validation, and plan/rendera
 """
 
 import importlib.util
-from typing import Dict, List
+from typing import Any, Dict, List, Protocol
 
 from modules.shared.src.scripting.contract_psd_validator_protocol import (
     PsdValidatorProtocol,
@@ -39,6 +39,10 @@ _COMPLIANCE_BY_VALUE: Dict[str, PsdComplianceLevel] = {
     level.value: level for level in PsdComplianceLevel
 }
 _DEFAULT_COMPLIANCE: PsdComplianceLevel = next(iter(PsdComplianceLevel))
+
+
+class _CompositableLayer(Protocol):
+    def composite(self) -> Any: ...
 
 
 class ScriptingValidation(PsdValidatorProtocol):
@@ -134,7 +138,7 @@ class ScriptingValidation(PsdValidatorProtocol):
 
     # [Helper] Safely composite a PSD layer, returning None on failure
     @staticmethod
-    def safe_composite(layer_ref: object) -> object:
+    def safe_composite(layer_ref: _CompositableLayer) -> Any:
         try:
             pil_image = layer_ref.composite()
             return pil_image

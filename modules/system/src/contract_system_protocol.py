@@ -4,10 +4,9 @@ Purpose: Contract Definition untuk System: Layanan pendukung inti, IO, integrita
 
 from __future__ import annotations
 
-from modules.system.src.taxonomy_action_result_vo import ActionResult
 from modules.shared.src.animator.taxonomy_animator_vo import ActionType
 from modules.shared.src.common.taxonomy_base_vo import ActorState
-from modules.system.src.capabilities_asset import AssetState
+from modules.system.src.capabilities_domain import AssetState
 from modules.shared.src.common.taxonomy_common_vo import ByteSize
 from modules.shared.src.animator.taxonomy_animator_temporal_vo import TemporalEnforcerState, TemporalEvent
 from modules.shared.src.animator.taxonomy_animator_vo import TemporalViolationType
@@ -20,9 +19,9 @@ from modules.shared.src.common.taxonomy_common_vo import Vector2
 from modules.shared.src.common.taxonomy_common_vo import LayerId, Uuid
 from modules.shared.src.common.taxonomy_base_event import TimelineId
 from modules.shared.src.animator.taxonomy_animator_domain_vo import WorldId
-from modules.system.src.capabilities_asset import ID
+from modules.system.src.capabilities_domain import ID
 from modules.shared.src.common.taxonomy_common_vo import PersistentIdentity
-from modules.system.src.capabilities_validators import IdentityRegistry
+from modules.system.src.capabilities_rules import IdentityRegistry
 from modules.shared.src.common.taxonomy_common_vo import IdentityStatus
 from modules.shared.src.common.taxonomy_base_event import PathType
 from modules.shared.src.common.taxonomy_common_vo import LayerKind
@@ -33,7 +32,7 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     STATUS_OK,
     ModuleValidationReport,
 )
-from modules.system.src.capabilities_validators import ValidationReport
+from modules.system.src.capabilities_rules import ValidationReport
 from modules.shared.src.scripting.taxonomy_scripting_validation_vo import Err, Ok
 from modules.shared.src.common.taxonomy_common_vo import ResultBox
 from modules.system.src.capabilities_support import E
@@ -70,7 +69,7 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import AnimatorConf
 from modules.shared.src.common.taxonomy_common_vo import EngineState
 from modules.shared.src.scripting.taxonomy_scripting_config_vo import RenderConfig
 from modules.system.src.capabilities_support import MediaOutputConfig
-from modules.system.src.capabilities_asset import DirectorProfile
+from modules.system.src.capabilities_domain import DirectorProfile
 from modules.shared.src.common.taxonomy_common_vo import EngineProgress
 from modules.shared.src.animator.taxonomy_animator_domain_vo import LayerRenderConfig
 from modules.system.src.capabilities_support import MediaOutputPath
@@ -79,11 +78,11 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import PipelineConf
 from modules.compositor.src.agent_director_engine import ProgressCallback
 from modules.system.src.agent_orchestrators import PipelineProgress
 from modules.compositor.src.capabilities_render_pipeline import PipelineState
-from modules.system.src.capabilities_render_job import PipelineStatistics
+from modules.system.src.capabilities_domain import PipelineStatistics
 from modules.system.src.infrastructure_event import DispatchedEvent
 from modules.shared.src.common.taxonomy_base_event import JobState
 from modules.api.src.taxonomy_api_models import RenderJob
-from modules.system.src.infrastructure_psd_document_loader import LoadedDocument
+from modules.system.src.infrastructure_storage import LoadedDocument
 from modules.system.src.agent_system_orchestrator_main import SystemState
 from modules.system.src.infrastructure_port_registry import PORT_TYPE_REGISTRY
 from modules.system.src.infrastructure_port_registry import RegistryReport
@@ -103,10 +102,10 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import TimelineAggr
 from modules.system.src.agent_system_orchestrator_main import EventType
 from modules.system.src.agent_orchestrators import Event
 from modules.system.src.agent_orchestrators import LifecycleEvent
-from modules.system.src.capabilities_validators import HealthEvent
-from modules.system.src.capabilities_render_job import ProgressEvent
-from modules.system.src.capabilities_validators import DecisionEvent
-from modules.system.src.capabilities_render_job import RenderJobCompletedEvent, RenderJobFailedEvent, RenderProgressEvent
+from modules.system.src.capabilities_rules import HealthEvent
+from modules.system.src.capabilities_domain import ProgressEvent
+from modules.system.src.capabilities_rules import DecisionEvent
+from modules.system.src.capabilities_domain import RenderJobCompletedEvent, RenderJobFailedEvent, RenderProgressEvent
 from modules.shared.src.compositor.contract_camera_viewport_port import CameraLike
 from modules.shared.src.common.contract_adapter_port import CompositorPort
 from modules.shared.src.common.contract_adapter_port import CursorOverlayPort
@@ -116,7 +115,7 @@ from modules.shared.src.compositor.contract_camera_viewport_port import Viewport
 from modules.shared.src.common.contract_adapter_port import PsdReaderPort
 from modules.shared.src.common.contract_adapter_port import VideoPort
 from modules.shared.src.scripting.contract_psd_reader_port import PsdInputPort
-from modules.system.src.infrastructure_structured_logger import LogLevel
+from modules.system.src.infrastructure_logging import LogLevel
 from modules.shared.src.common.contract_adapter_port import AssetProviderPort
 from modules.shared.src.common.contract_adapter_port import CachePort
 from modules.shared.src.common.contract_adapter_port import FileSystemPort
@@ -144,11 +143,11 @@ from modules.system.src.infrastructure_telemetry_batch import TelemetryBatchDTO
 from modules.shared.src.scripting.taxonomy_scripting_layer_vo import (
     PsdLayerDataVO as PsdLayerDTO,
 )
-from modules.system.src.capabilities_policies import CleanupPolicy
-from modules.system.src.infrastructure_adapters import NullNotifier
+from modules.system.src.capabilities_rules import CleanupPolicy
+from modules.system.src.infrastructure_logging import NullNotifier
 
 try:
-    from modules.system.src.capabilities_policies import (
+    from modules.system.src.capabilities_rules import (
         ResourceAvailability,
         ResourceBudgetPolicy,
         ResourceRequirement,
@@ -160,7 +159,7 @@ except Exception:  # pragma: no cover
     ResourceBudgetPolicy = object
     ResourceRequirement = dict
     ResourceType = str
-from modules.system.src.capabilities_policies import TimeLimitPolicy, TimeoutException
+from modules.system.src.capabilities_rules import TimeLimitPolicy, TimeoutException
 
 TAXONOMY_STATUS = {
     "AssetLoaderPort": "RESERVED",
@@ -808,3 +807,30 @@ class EventBus(ABC):
     def clear_subscribers(self, event_type: Optional[str] = None) -> None:
         """Clear semua subscribers"""
         pass
+
+
+# ---- from taxonomy_action_result_vo.py ----
+
+
+from typing import List, Optional
+
+
+
+def create_success_result(
+    action_id: str, affected: Optional[List[str]] = None
+) -> ActionResult:
+    """Create a successful ActionResult."""
+    return ActionResult(
+        success=True, action_id=action_id, affected_ids=tuple(affected or [])
+    )
+
+
+def create_failure_result(action_id: str, message: str) -> ActionResult:
+    """Create a failed ActionResult."""
+    return ActionResult(success=False, action_id=action_id, error_message=message)
+
+
+def describe_action_result(result: ActionResult) -> str:
+    """Get a user-friendly summary of the action result."""
+    status = "Success" if result.success else f"Failure ({result.error_message})"
+    return f"Action {result.action_id}: {status} [{result.execution_time_ms:.1f}ms]"

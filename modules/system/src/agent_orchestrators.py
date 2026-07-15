@@ -11,7 +11,7 @@ from typing import Dict, Any
 # UNRESOLVED: InfraOrchestrator — only in archive/src/infrastructure/infrastructure_orchestrator.py
 from src.infrastructure.infrastructure_orchestrator import InfraOrchestrator  # UNRESOLVED
 
-from modules.system.src.infrastructure_structured_logger import (
+from modules.system.src.infrastructure_logging import (
     LogEvent,
     logger,
 )
@@ -52,9 +52,9 @@ class FilesystemOrchestrator(InfraOrchestrator):
 
 from typing import Any, Dict
 
-from modules.system.src.infrastructure_structured_logger import LogEvent
-from modules.system.src.capabilities_render_job import logger
-from modules.system.src.infrastructure_queue import pubsub
+from modules.system.src.infrastructure_logging import LogEvent
+from modules.system.src.capabilities_domain import logger
+from modules.system.src.infrastructure_execution import pubsub
 from src.infrastructure._04_messaging import default_queue, event_bus  # UNRESOLVED
 from src.infrastructure.infrastructure_orchestrator import InfraOrchestrator  # UNRESOLVED
 
@@ -132,9 +132,9 @@ class MessagingOrchestrator(InfraOrchestrator):
 
 from typing import Dict, Any
 from src.infrastructure.infrastructure_orchestrator import InfraOrchestrator  # UNRESOLVED
-from modules.system.src.infrastructure_env import config
-from modules.system.src.capabilities_render_job import logger
-from modules.system.src.infrastructure_structured_logger import LogEvent
+from modules.system.src.infrastructure_config import config
+from modules.system.src.capabilities_domain import logger
+from modules.system.src.infrastructure_logging import LogEvent
 from src.infrastructure._01_platform._02_observability import telemetry  # UNRESOLVED
 
 
@@ -156,17 +156,17 @@ class PlatformOrchestrator(InfraOrchestrator):
         telemetry.initialize("psd-timelapse-service")
 
         # 3. Time Port
-        from modules.system.src.infrastructure_adapters import SystemTimeAdapter
+        from modules.system.src.infrastructure_logging import SystemTimeAdapter
 
         time_port = SystemTimeAdapter()
 
         # 4. System Monitor
-        from modules.system.src.infrastructure_adapters import PsutilSystemMonitor
+        from modules.system.src.infrastructure_logging import PsutilSystemMonitor
 
         system_monitor = PsutilSystemMonitor()
 
         # 5. Logger Port (domain-facing wrapper)
-        from modules.system.src.infrastructure_adapters import StructuredLoggerAdapter
+        from modules.system.src.infrastructure_logging import StructuredLoggerAdapter
 
         logger_port = StructuredLoggerAdapter(logger)
 
@@ -193,8 +193,8 @@ class PlatformOrchestrator(InfraOrchestrator):
 import asyncio
 from typing import Any, Dict
 
-from modules.system.src.infrastructure_structured_logger import LogEvent
-from modules.system.src.capabilities_render_job import logger
+from modules.system.src.infrastructure_logging import LogEvent
+from modules.system.src.capabilities_domain import logger
 from modules.system.src.infrastructure_persistence import db_manager
 from modules.system.src.infrastructure_crypto import encryption_service
 from modules.system.src.infrastructure_persistence import TransactionManager
@@ -629,9 +629,9 @@ def apply_fail_safe_policy(
 
 from typing import Dict, Any, Optional
 from src.infrastructure.infrastructure_orchestrator import InfraOrchestrator  # UNRESOLVED
-from modules.system.src.capabilities_render_job import logger
-from modules.system.src.infrastructure_structured_logger import LogEvent
-from modules.system.src.infrastructure_scheduler_service import SchedulerService
+from modules.system.src.capabilities_domain import logger
+from modules.system.src.infrastructure_logging import LogEvent
+from modules.system.src.infrastructure_execution import SchedulerService
 
 
 class SchedulingOrchestrator(InfraOrchestrator):

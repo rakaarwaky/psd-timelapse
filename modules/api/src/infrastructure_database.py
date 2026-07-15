@@ -11,7 +11,7 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session, sessionmaker
 
-from modules.system.src.infrastructure_config_settings import settings
+from modules.system.src.infrastructure_config import settings
 
 # Backward-compatible globals (initialized lazily)
 engine: Engine | None = None
