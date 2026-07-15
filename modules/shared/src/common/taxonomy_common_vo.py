@@ -596,3 +596,42 @@ class Bounds:
     @property
     def area(self) -> float:
         return float(self.width * self.height)
+
+
+@dataclass(frozen=True)
+class SourceVO:
+    """Configuration source path or identifier."""
+
+    value: str = ""
+
+
+@dataclass(frozen=True)
+class ConfigKeyVO:
+    """Configuration key identifier."""
+
+    value: str = ""
+
+
+@dataclass(frozen=True)
+class ConfigDataVO:
+    """Configuration data payload."""
+
+    data: dict = None
+
+    def __post_init__(self):
+        if self.data is None:
+            object.__setattr__(self, "data", {})
+
+
+@dataclass(frozen=True)
+class DirectionVO:
+    """Migration or operation direction (up/down)."""
+
+    value: str = "up"
+
+
+@dataclass(frozen=True)
+class MarkerVO:
+    """Time marker for elapsed time calculations."""
+
+    value: float = 0.0

@@ -12,6 +12,7 @@ Commands:
   scripting <parse|classify|validate|run-pipeline> <file.psd>
   animator  <file.psd | manifest.json>
   compositor <compose|load|info> <file.psd> [--output out.mp4] [--gpu]
+  system    <config get|load|save|status|jobs> [args]
   <file.psd>                   (default: run full pipeline)
 """
 
@@ -99,6 +100,47 @@ def _cmd_animator(args: list[str]) -> None:
         _exit(f"Execution failed: {e}")
 
 
+# ── System ──────────────────────────────────────────────────────────
+
+def _cmd_system(args: list[str]) -> None:
+    from modules.system.src.root_system_container import SystemContainer
+
+    if len(args) < 1:
+        _exit("Usage: system <config get|load|save|status|jobs> [args]")
+
+    subcommand = args[0]
+    container = SystemContainer()
+    orchestrator = container.orchestrator
+
+    try:
+        if subcommand == "config":
+            if len(args) < 2:
+                _exit("Usage: system config <get|load|save> [args]")
+            config_sub = args[1]
+            from modules.cli.src.surface_cli_system_command import SystemCommand
+            cmd = SystemCommand(orchestrator)
+            if config_sub == "get" and len(args) >= 3:
+                cmd.run_config_get(args[2])
+            elif config_sub == "load":
+                cmd.run_config_load()
+            elif config_sub == "save" and len(args) >= 4:
+                cmd.run_config_save(args[2], args[3])
+            else:
+                _exit("Usage: system config <get|load|save> [args]")
+        elif subcommand == "status":
+            from modules.cli.src.surface_cli_system_command import SystemCommand
+            cmd = SystemCommand(orchestrator)
+            cmd.run_status()
+        elif subcommand == "jobs":
+            from modules.cli.src.surface_cli_system_command import SystemCommand
+            cmd = SystemCommand(orchestrator)
+            cmd.run_jobs()
+        else:
+            _exit(f"Unknown system subcommand: {subcommand}\nAvailable: config, status, jobs")
+    except Exception as e:
+        _exit(f"Execution failed: {e}")
+
+
 # ── Compositor ───────────────────────────────────────────────────────
 
 def _cmd_compositor(args: list[str]) -> None:
@@ -163,6 +205,8 @@ def main() -> None:
         _cmd_animator(args[1:])
     elif command == "compositor":
         _cmd_compositor(args[1:])
+    elif command == "system":
+        _cmd_system(args[1:])
     elif os.path.exists(command) and command.lower().endswith((".psd", ".psb", ".pdd")):
         # Default: PSD file → run full pipeline
         _cmd_animator([command])

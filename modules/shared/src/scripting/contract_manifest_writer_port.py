@@ -3,7 +3,6 @@
 from abc import ABC, abstractmethod
 
 from modules.shared.src.common.taxonomy_common_vo import FrameRate
-from ..common.taxonomy_xdg_paths_vo import XDGPaths, OutputPaths
 from modules.shared.src.scripting.taxonomy_scripting_document_vo import FilePath, LayerNameMapVO
 from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import CompositorManifest, ProjectManifest
 from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import TimelineEntity
