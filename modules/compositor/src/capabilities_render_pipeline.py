@@ -317,8 +317,7 @@ class RenderPipeline:
 
 # ── PipelineManager (recreated from deleted agent_pipeline_manager) ──
 
-MIN_CONTENT_SCALE = 0.01
-MAX_CONTENT_SCALE = 1.0
+from modules.shared.src.compositor.taxonomy_compositor_constant import MIN_CONTENT_SCALE, MAX_CONTENT_SCALE
 
 
 class PipelineManager:

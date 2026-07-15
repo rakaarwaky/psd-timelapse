@@ -308,6 +308,19 @@ from modules.system.src.infrastructure_io_service import (
     write_json as write_json_io,
 )
 
+
+def _domain_file_exists(path: str) -> bool:
+    return Path(path).is_file()
+
+
+def _domain_read_json(path: str) -> Dict[str, Any]:
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def _domain_write_json(path: str, data: Dict[str, Any], indent: int = 2) -> None:
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    Path(path).write_text(json.dumps(data, indent=indent, default=str), encoding="utf-8")
+
 # Symbols dropped during the src->modules migration; provided as lightweight
 # placeholders so the type catalog stays self-contained.
 class LayoutConfig:
@@ -416,10 +429,10 @@ def load_manifest(
     root = Path(storage_path) if storage_path else Path("media")
     manifest_path = root / project_id / "manifest.json"
 
-    if not file_exists(str(manifest_path)):
+    if not _domain_file_exists(str(manifest_path)):
         return None
 
-    data = read_json_io(str(manifest_path))
+    data = _domain_read_json(str(manifest_path))
     return ProjectManifest.from_dict(data)
 
 
@@ -432,7 +445,7 @@ def save_manifest(
     project_dir.mkdir(parents=True, exist_ok=True)
 
     manifest_path = project_dir / "manifest.json"
-    write_json_io(str(manifest_path), manifest.to_dict())
+    _domain_write_json(str(manifest_path), manifest.to_dict())
 
     return manifest_path
 

@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import Any, Dict, List, Optional
 
+from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_FPS
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     BrushCursorData,
     LayerEntity,
@@ -156,7 +157,7 @@ class FrameComposer:
     def build_compositing_manifest(
         layers: List[LayerEntity],
         resolution: Resolution,
-        fps: int = 24,
+        fps: int = DEFAULT_FPS,
         total_frames: int = 0,
     ) -> CompositorManifest:
         """Build a compositing manifest describing all layers."""

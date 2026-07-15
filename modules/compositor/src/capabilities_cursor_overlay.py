@@ -28,7 +28,7 @@ class CursorOverlayFactory:
         cursor_type: CursorType = CursorType.DEFAULT,
         position: Tuple[int, int] = (0, 0),
         color: str = "#FFFFFF",
-        opacity: float = 0.8,
+        opacity: float = DEFAULT_CURSOR_OPACITY,
     ) -> CursorOverlay:
         """Create a configured CursorOverlay."""
         return CursorOverlay(

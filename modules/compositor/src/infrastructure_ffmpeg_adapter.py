@@ -9,7 +9,7 @@ from enum import Enum
 from typing import Any, Callable, Dict, List, Optional, Tuple, Union
 
 
-# ── Quality Presets & Codec Enums ────────────────────────────────────
+from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_CRF, DEFAULT_FPS
 
 class QualityPreset(str, Enum):
     """Video encoding quality presets."""
@@ -36,7 +36,7 @@ class EncodingConfig:
 
     codec: str = "mpeg4"
     quality: QualityPreset = QualityPreset.MEDIUM
-    crf: int = 23
+    crf: int = DEFAULT_CRF
     preset: str = "medium"
     pixel_format: str = "yuv420p"
 
@@ -77,7 +77,7 @@ class FFmpegVideoAdapter:
         self._process: Optional[subprocess.Popen] = None
         self._output_path: str = ""
         self._size: Tuple[int, int] = (0, 0)
-        self._fps: int = 30
+        self._fps: int = DEFAULT_FPS
         self._codec: str = "mpeg4"
         self._frame_count: int = 0
         self._encoding_config: Optional[EncodingConfig] = None
@@ -89,7 +89,7 @@ class FFmpegVideoAdapter:
         self,
         output_path: str,
         size: Union[Tuple[int, int], Any],
-        fps: int = 30,
+        fps: int = DEFAULT_FPS,
         codec: str = "mpeg4",
         quality: Union[QualityPreset, str] = QualityPreset.MEDIUM,
         crf: Optional[int] = None,
