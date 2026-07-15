@@ -3,7 +3,7 @@ Purpose: Implements brush drawing and reveal state animation logic for brush cur
 """
 
 from __future__ import annotations
-from typing import Any, Callable, Protocol
+from typing import Any, Protocol
 
 from modules.shared.src.animator.contract_animate_brush_protocol import (
     AnimateBrushProtocol,
@@ -172,14 +172,21 @@ class BrushAnimator(AnimateBrushProtocol):
         if animate_brush_fn is None:
             raise ValueError("animate_brush strategy must be injected via constructor")
         brush_tool = None
-        if hasattr(action, "brush_tool") and action.brush_tool:
-            brush_tool = action.brush_tool
-        animate_brush_fn(state, progress, brush_tool=brush_tool, easing=action.easing)
-        if hasattr(action, "path_direction"):
+        easing = None
+        path_direction = None
+        if action is not None:
+            if hasattr(action, "brush_tool") and action.brush_tool:
+                brush_tool = action.brush_tool
+            if hasattr(action, "easing"):
+                easing = action.easing
+            if hasattr(action, "path_direction"):
+                path_direction = action.path_direction
+        animate_brush_fn(state, progress, brush_tool=brush_tool, easing=easing)
+        if path_direction is not None:
             direction = (
-                action.path_direction.value
-                if hasattr(action.path_direction, "value")
-                else str(action.path_direction)
+                path_direction.value
+                if hasattr(path_direction, "value")
+                else str(path_direction)
             )
             state.reveal_direction = direction
         else:

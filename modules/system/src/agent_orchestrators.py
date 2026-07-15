@@ -196,7 +196,6 @@ from typing import Any, Dict
 from modules.system.src.infrastructure_logging import LogEvent
 from modules.system.src.capabilities_domain import logger
 from modules.system.src.infrastructure_persistence import db_manager
-from modules.system.src.infrastructure_crypto import encryption_service
 from modules.system.src.infrastructure_persistence import TransactionManager
 from src.infrastructure.infrastructure_orchestrator import InfraOrchestrator  # UNRESOLVED
 
@@ -248,15 +247,6 @@ class PersistenceOrchestrator(InfraOrchestrator):
                 extra={"event": LogEvent.SYSTEM_ERROR},
             )
 
-        # Initialize encryption service (non-critical, best-effort)
-        try:
-            encryption_service.initialize()
-        except Exception as e:
-            logger.warning(
-                f"Encryption service initialization failed (non-critical): {e}",
-                extra={"event": LogEvent.SYSTEM_WARNING},
-            )
-
         return {
             "db_manager": db_manager if db_initialized else None,
             "transaction_manager": TransactionManager if db_initialized else None,
@@ -283,6 +273,7 @@ class PersistenceOrchestrator(InfraOrchestrator):
 from typing import Any, Dict, List, Optional
 
 from modules.system.src.contract_system_protocol import (
+    to_dto,
     ColorSpaceType,
     CompositorConfig,
     CompressionType,
@@ -313,8 +304,6 @@ from modules.system.src.contract_system_protocol import (
     ResourceRequirement,
     ResourceType,
     SystemMetrics,
-    TelemetryBatchDTO,
-    TelemetryMetric,
     TemporalEnforcerState,
     TemporalEvent,
     TemporalViolationType,
@@ -532,24 +521,6 @@ def emit_lifecycle_event(
     )
 
 
-def collect_telemetry(
-    metrics: List[TelemetryMetric],
-) -> TelemetryBatchDTO:
-    """
-    Collect and batch telemetry metrics for reporting.
-
-    Args:
-        metrics: List of telemetry metrics to batch.
-
-    Returns:
-        TelemetryBatchDTO ready for transmission.
-    """
-    return TelemetryBatchDTO(
-        metrics=metrics,
-        count=len(metrics),
-    )
-
-
 def validate_temporal_causality(
     events: List[TemporalEvent],
     enforcer: Optional[TemporalEnforcerState] = None,
@@ -762,7 +733,7 @@ def release_resource(resource_id: str) -> Any:
 def get_system_health() -> Dict[str, Any]:
     """Get health report from validator."""
     report = system_validator.validate_all()
-    return entity_mapper.to_dto(report)
+    return to_dto(report)
 
 
 def build_system_config(

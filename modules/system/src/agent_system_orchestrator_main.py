@@ -12,7 +12,7 @@ from .contract_system_protocol import (
     SystemState,
 )
 # to_dto is defined in capabilities_entity_mapper.py
-from .capabilities_support import to_dto
+from modules.system.src.contract_system_protocol import to_dto
 
 # Module-level wrappers for old-style method access patterns
 from .capabilities_domain import create_manifest as _create_manifest

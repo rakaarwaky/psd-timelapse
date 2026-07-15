@@ -35,7 +35,6 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
 from modules.system.src.capabilities_rules import ValidationReport
 from modules.shared.src.scripting.taxonomy_scripting_validation_vo import Err, Ok
 from modules.shared.src.common.taxonomy_common_vo import ResultBox
-from modules.system.src.capabilities_support import E
 from modules.shared.src.common.taxonomy_common_vo import Timestamp
 from modules.shared.src.animator.taxonomy_animator_vo import Alignment, LayoutDirection, Speed
 from modules.shared.src.common.taxonomy_common_vo import (
@@ -68,12 +67,9 @@ from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import ProjectM
 from modules.shared.src.animator.taxonomy_animator_domain_vo import AnimatorConfig
 from modules.shared.src.common.taxonomy_common_vo import EngineState
 from modules.shared.src.scripting.taxonomy_scripting_config_vo import RenderConfig
-from modules.system.src.capabilities_support import MediaOutputConfig
 from modules.system.src.capabilities_domain import DirectorProfile
 from modules.shared.src.common.taxonomy_common_vo import EngineProgress
 from modules.shared.src.animator.taxonomy_animator_domain_vo import LayerRenderConfig
-from modules.system.src.capabilities_support import MediaOutputPath
-from modules.system.src.capabilities_support import OutputConfig
 from modules.shared.src.animator.taxonomy_animator_domain_vo import PipelineConfig
 from modules.compositor.src.agent_director_engine import ProgressCallback
 from modules.system.src.agent_orchestrators import PipelineProgress
@@ -86,7 +82,6 @@ from modules.system.src.infrastructure_storage import LoadedDocument
 from modules.system.src.agent_system_orchestrator_main import SystemState
 from modules.system.src.infrastructure_port_registry import PORT_TYPE_REGISTRY
 from modules.system.src.infrastructure_port_registry import RegistryReport
-from modules.system.src.capabilities_support import ValidationResult as SystemValidationResult_VO
 from modules.shared.src.animator.taxonomy_animator_domain_vo import LayerEntity
 from modules.shared.src.animator.taxonomy_animator_camera_entity import CameraEntity
 from modules.shared.src.animator.taxonomy_animator_domain_vo import BrushCursorEntity, DragCursorEntity
@@ -139,7 +134,6 @@ from modules.shared.src.system.contract_io_adapter_port import IOAdapterProtocol
 from modules.shared.src.compositor.contract_media_adapter_port import MediaAdapterProtocol
 from modules.shared.src.system.contract_telemetry_adapter_port import TelemetryAdapterProtocol
 from modules.shared.src.system.taxonomy_system_config_vo import JobStatus
-from modules.system.src.infrastructure_telemetry_batch import TelemetryBatchDTO
 from modules.shared.src.scripting.taxonomy_scripting_layer_vo import (
     PsdLayerDataVO as PsdLayerDTO,
 )
@@ -241,7 +235,6 @@ TAXONOMY_STATUS = {
     "Severity": "RESERVED",
     "ConcernResult": "RESERVED",
     "SystemValidationReport": "RESERVED",
-    "SystemValidationResult_VO": "RESERVED",
     "PortStatus": "RESERVED",
     "RegistryReport": "RESERVED",
 }
@@ -325,7 +318,6 @@ TAXONOMY_STATUS_REASON = {
     "Severity": "Required for future severity level tracking.",
     "ConcernResult": "Required for future concern result operations.",
     "SystemValidationReport": "Required for future system validation reporting.",
-    "SystemValidationResult_VO": "Required for future system validation results.",
     "PortStatus": "Required for future port status tracking.",
     "RegistryReport": "Required for future registry reporting.",
 }
@@ -435,7 +427,6 @@ __all__ = [
     "DragCursorEntityBase",
     "DragState",
     "Duration",
-    "E",
     "EngineProgress",
     "EngineState",
     "Err",
@@ -491,8 +482,6 @@ __all__ = [
     "LogLevel",
     "LoggerPort",
     "MANIFEST_FILENAME",
-    "MediaOutputConfig",
-    "MediaOutputPath",
     "MemoryLimit",
     "MemoryConcern",
     "MetricType",
@@ -505,7 +494,6 @@ __all__ = [
     "NullNotifier",
     "Ok",
     "Opacity",
-    "OutputConfig",
     "PORT_TYPE_REGISTRY",
     "PREVIEW_FILENAME",
     "PersistentIdentity",
@@ -569,7 +557,6 @@ __all__ = [
     "SystemConfig",
     "SystemProtocol",
     "T",
-    "TelemetryBatchDTO",
     "TelemetryMetric",
     "TemperamentProfile",
     "TemporalEnforcerState",
@@ -622,7 +609,6 @@ __all__ = [
     "TimelineEntity",
     "ValidationReport",
     # System taxonomy VOs
-    "SystemValidationResult_VO",
     "SystemValidationReport",
     "PortStatus",
     "RegistryReport",
