@@ -22,10 +22,8 @@ from modules.shared.src.compositor.contract_layer_service import LayerRetrievalP
 from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D
 
 try:
-    from ..contract_rendering_protocol import (
-        AnimatorProtocol as AnimationController,
-        RenderFrame,
-    )
+    from modules.shared.src.animator.contract_animator_aggregate import AnimatorProtocol as AnimationController
+    from modules.shared.src.common.taxonomy_common_vo import RenderFrame
 except ImportError:
     AnimationController = Any
     RenderFrame = Any

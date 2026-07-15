@@ -9,30 +9,31 @@ import time
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
-from ..contract_rendering_protocol import (
-    CameraEntity,
-    DomainEvent,
-    LoggerPort,
-    MediaOutputPath,
-    NotificationPort,
-    NullLogger,
-    NullNotifier,
-    PipelineConfig,
-    PipelineProgress,
-    PipelineState,
-    ProgressCallback,
-    SpatialDimension,
-    TimelineEntity,
-    TimePort,
-    Vector2D,
-    VideoPort,
-    ViewportEntity,
-    WorldEntity,
-    WorldId,
-    RenderConfig,
-    RenderContext,
-    LayerEntity,
+from modules.shared.src.animator.taxonomy_animator_camera_entity import CameraEntity
+from modules.shared.src.animator.taxonomy_animator_domain_vo import TimelineEntity, LayerEntity
+from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D
+from modules.shared.src.common.contract_adapter_port import (
+    LoggerPort, NotificationPort, TimePort, VideoPort,
 )
+from modules.shared.src.common.taxonomy_common_vo import (
+    DomainEvent, NullLogger, NullNotifier, RenderConfig, SpatialDimension, WorldId,
+)
+from modules.shared.src.scripting.taxonomy_scripting_world_entity import ViewportEntity, WorldEntity
+
+# Types that may not exist in shared — use Any as fallback
+try:
+    from modules.shared.src.scripting.taxonomy_scripting_config_vo import PipelineConfig, PipelineProgress, PipelineState, ProgressCallback, RenderContext
+except ImportError:
+    PipelineConfig = Any
+    PipelineProgress = Any
+    PipelineState = Any
+    ProgressCallback = Any
+    RenderContext = Any
+
+try:
+    from modules.shared.src.scripting.taxonomy_scripting_config_vo import MediaOutputPath
+except ImportError:
+    MediaOutputPath = Any
 
 if TYPE_CHECKING:
     pass

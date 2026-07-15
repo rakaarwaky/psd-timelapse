@@ -2,9 +2,6 @@
 Purpose: Builds animation paths (cubic Bezier) for brush and drag motions.
 """
 
-from __future__ import annotations
-from typing import Any
-
 from modules.shared.src.common.taxonomy_common_vo import (
     AnimationPath,
     Vector2,
@@ -101,11 +98,11 @@ class AnimationPathBuilder(AnimationPathBuilderProtocol):
         viewport_width: int,
         viewport_height: int,
         path_type: str = "bezier",
-        **kwargs: Any,
+        **kwargs: object,
     ) -> AnimationPath:
         if path_type == "linear":
-            start: Vector2 = kwargs.get("start_position", Vector2(0, 0))  # type: ignore[assignment]
-            duration: float = kwargs.get("duration", 1.0)  # type: ignore[assignment]
+            start = kwargs.get("start_position", Vector2(0, 0))
+            duration = kwargs.get("duration", 1.0)
             return AnimationPath(
                 points=[start, target],
                 duration=duration,
@@ -114,11 +111,11 @@ class AnimationPathBuilder(AnimationPathBuilderProtocol):
             )
         else:
             margin = PATH_MARGIN
-            start = kwargs.get("start_position", Vector2(-margin, target.y))  # type: ignore[assignment]
+            start = kwargs.get("start_position", Vector2(-margin, target.y))
             mid_x = (start.x + target.x) / 2
             mid_y = (start.y + target.y) / 2 + CONTROL_POINT_OFFSET_Y
             control = Vector2(mid_x, mid_y)
-            duration = kwargs.get("duration", 0.8)  # type: ignore[assignment]
+            duration = kwargs.get("duration", 0.8)
             segments = DEFAULT_SEGMENTS
             points: list[Vector2] = []
             for i in range(segments + 1):

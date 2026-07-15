@@ -3,7 +3,7 @@ Purpose: PSD compliance level resolution, integrity validation, and plan/rendera
 """
 
 import importlib.util
-from typing import Any, Dict, List, Protocol
+from typing import Dict, List
 
 from modules.shared.src.scripting.contract_psd_validator_protocol import (
     PsdValidatorProtocol,

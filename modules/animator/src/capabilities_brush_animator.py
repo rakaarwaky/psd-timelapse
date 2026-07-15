@@ -2,9 +2,6 @@
 Purpose: Implements brush drawing and reveal state animation logic for brush cursor entities.
 """
 
-from __future__ import annotations
-from typing import Any, Protocol
-
 from modules.shared.src.animator.contract_animate_brush_protocol import (
     AnimateBrushProtocol,
 )
@@ -33,27 +30,6 @@ from modules.shared.src.animator.taxonomy_animator_constant import (
     PRNG_MODULUS,
     PRNG_MULTIPLIER,
 )
-
-
-class _AnimationActionProtocol(Protocol):
-    easing: EasingCurve | None
-    brush_tool: BrushTool | None
-    path_direction: Any
-
-
-class _AnimateBrushFnProtocol(Protocol):
-    def __call__(
-        self,
-        state: LayerAnimState,
-        progress: float,
-        *,
-        brush_tool: BrushTool | None = ...,
-        easing: EasingCurve | None = ...,
-    ) -> None: ...
-
-
-AnimationAction = _AnimationActionProtocol
-AnimateBrushFn = _AnimateBrushFnProtocol
 
 
 class _AnimRNG:
@@ -164,9 +140,9 @@ class BrushAnimator(AnimateBrushProtocol):
     @staticmethod
     def update_brush_action(
         state: LayerAnimState,
-        action: "AnimationAction | None",
+        action: object,
         progress: float,
-        animate_brush_fn: "AnimateBrushFn | None",
+        animate_brush_fn: object,
     ) -> None:
         state.active_action_type = RevealStyle.BRUSH
         if animate_brush_fn is None:

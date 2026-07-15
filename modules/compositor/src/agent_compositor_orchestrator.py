@@ -7,28 +7,18 @@ import tracemalloc
 from collections.abc import Callable
 from typing import Any, Dict, List, Type
 
-from modules.shared.src.animator.taxonomy_animator_domain_vo import RenderState
+from modules.shared.src.animator.taxonomy_animator_camera_entity import CameraEntity
+from modules.shared.src.animator.taxonomy_animator_domain_vo import RenderState, TimelineEntity
+from modules.shared.src.common.contract_adapter_port import (
+    CompositorPort, GpuRendererPort, NotificationPort, RendererPort, VideoPort, PsdReaderPort,
+)
+from modules.shared.src.common.taxonomy_common_vo import (
+    DomainEvent, EngineProgress, EngineState, NullNotifier, RenderConfig, SequencingStrategy,
+)
 from modules.shared.src.common.taxonomy_common_vo import ResultBox
 from modules.shared.src.compositor.contract_compositor_protocol import Compositor
 from modules.shared.src.scripting.taxonomy_scripting_validation_vo import Err, Ok
-
-from ..contract_rendering_protocol import (
-    CameraEntity,
-    CompositorPort,
-    DomainEvent,
-    EngineProgress,
-    EngineState,
-    GpuRendererPort,
-    NotificationPort,
-    NullNotifier,
-    RenderConfig,
-    RendererPort,
-    SequencingStrategy,
-    TimelineEntity,
-    VideoPort,
-    WorldEntity,
-)
-from ..contract_rendering_protocol import PsdReaderPort as PsdPort
+from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
 
 
 class MemoryGuard:
@@ -59,7 +49,7 @@ class CompositorAgent:
 
     def __init__(
         self,
-        psd_port: PsdPort | None = None,
+        psd_port: PsdReaderPort | None = None,
         renderer_port: RendererPort | None = None,
         video_port: VideoPort | None = None,
         gpu_renderer_port: GpuRendererPort | None = None,

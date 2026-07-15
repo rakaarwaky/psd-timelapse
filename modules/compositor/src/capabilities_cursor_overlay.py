@@ -6,7 +6,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, Tuple
 
-from ..contract_rendering_protocol import BrushCursorData, CursorOverlay, CursorType
+from modules.shared.src.animator.taxonomy_animator_domain_vo import BrushCursorData
+from modules.shared.src.compositor.taxonomy_compositor_ui_entity import CursorOverlay, CursorType
 
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     BrushCursorEntity,

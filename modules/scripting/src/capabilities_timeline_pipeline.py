@@ -3,7 +3,7 @@ Purpose: Timeline creation from layers, sequencing planning, and alternating ani
 """
 
 from datetime import datetime
-from typing import Dict, List, Optional, TypeAlias
+from typing import Dict, List, Optional
 
 from modules.shared.src.scripting.contract_timeline_pipeline_protocol import TimelinePipelineProtocol
 from modules.shared.src.common.taxonomy_common_vo import (
@@ -75,7 +75,7 @@ import random
 
 from modules.shared.src.common.taxonomy_base_vo import ZLayer
 
-ActionType: TypeAlias = RevealStyleVO
+ActionType = RevealStyleVO
 
 _ClfFn = Callable[[LayerEntity], ClassifiedLayer]
 

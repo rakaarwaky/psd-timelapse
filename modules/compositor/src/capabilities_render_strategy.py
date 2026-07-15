@@ -7,15 +7,15 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any
 
-from ..contract_rendering_protocol import (
-    CompositorPort,
-    EngineState,
-    GpuRendererPort,
-    RenderContext,
-    SpatialDimension,
-    ViewportEntity,
-    WorldEntity,
-)
+from modules.shared.src.animator.taxonomy_animator_domain_vo import ViewportEntity
+from modules.shared.src.common.contract_adapter_port import CompositorPort, GpuRendererPort
+from modules.shared.src.common.taxonomy_common_vo import EngineState, SpatialDimension
+from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
+
+try:
+    from modules.shared.src.scripting.taxonomy_scripting_config_vo import RenderContext
+except ImportError:
+    from typing import Any as RenderContext
 
 # Factory type aliases (blind)
 AnimControllerFactory = Callable[[int, int], Any]

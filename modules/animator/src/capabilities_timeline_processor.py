@@ -2,7 +2,7 @@
 Purpose: Processes animation timelines — frame sequencing, blend modes, and render frame generation.
 """
 import math
-from typing import Any, Iterator, List
+from typing import Iterator, List
 
 from modules.shared.src.common.taxonomy_common_vo import (
     BlendMode,
@@ -222,12 +222,12 @@ class TimelineProcessor(TimelineProcessorProtocol):
     @staticmethod
     def iterate_layer_states(
         layer: LayerEntity,
-        timeline_info: dict[str, Any],
+        timeline_info: dict[str, object],
         controller: AnimationController,
     ) -> Iterator[RenderFrame]:
-        start_frame: int = timeline_info.get("start_frame", 0)  # type: ignore[assignment]
-        end_frame: int = timeline_info.get("end_frame", 100)  # type: ignore[assignment]
-        total_frames: int = timeline_info.get("total_frames", 100)  # type: ignore[assignment]
+        start_frame = timeline_info.get("start_frame", 0)
+        end_frame = timeline_info.get("end_frame", 100)
+        total_frames = timeline_info.get("total_frames", 100)
         action = timeline_info.get("action")
         duration_frames = end_frame - start_frame
         last_active_state: LayerAnimState | None = None

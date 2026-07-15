@@ -6,15 +6,12 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
-from ..contract_rendering_protocol import (
-    CompositingBackend,
-    CursorOverlayPort,
-    EngineState,
-    LayerCompositorPort,
-    RenderConfig,
-    TimelineEntity,
-    WorldEntity,
+from modules.shared.src.animator.taxonomy_animator_domain_vo import TimelineEntity
+from modules.shared.src.common.contract_adapter_port import (
+    CompositingBackend, CursorOverlayPort, LayerCompositorPort,
 )
+from modules.shared.src.common.taxonomy_common_vo import EngineState, RenderConfig
+from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
 
 
 class CPURenderExecutor:
@@ -100,7 +97,8 @@ class CPURenderExecutor:
         if factory is None:
             return None
         try:
-            from ..contract_rendering_protocol import SpatialCoordinate, SpatialDimension, Viewport
+            from modules.shared.src.animator.taxonomy_animator_domain_vo import SpatialCoordinate, SpatialDimension
+            from modules.shared.src.compositor.taxonomy_compositor_visual_vo import Viewport
             viewport_dims = SpatialDimension(width=config.width, height=config.height, depth=0, unit="px")
             viewport = Viewport(
                 id="main_viewport", position=SpatialCoordinate(0, 0, 0), dimensions=viewport_dims,
