@@ -9,7 +9,6 @@ from modules.shared.src.common.contract_adapter_port import (
     CompositingBackend, CursorOverlayPort, LayerCompositorPort,
 )
 from modules.shared.src.common.taxonomy_common_vo import EngineState, RenderConfig
-from modules.shared.src.compositor.contract_rendering_protocol import RendererProtocol
 from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
 
 

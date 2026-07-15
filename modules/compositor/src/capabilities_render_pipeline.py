@@ -15,7 +15,6 @@ from modules.shared.src.common.contract_adapter_port import (
 from modules.shared.src.common.taxonomy_common_vo import (
     DomainEvent, NullLogger, NullNotifier, RenderConfig, SpatialDimension, WorldId,
 )
-from modules.shared.src.compositor.contract_rendering_protocol import RendererProtocol
 from modules.shared.src.scripting.taxonomy_scripting_world_entity import ViewportEntity, WorldEntity
 
 # Types that may not exist in shared — use object as fallback
