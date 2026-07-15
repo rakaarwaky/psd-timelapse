@@ -2,15 +2,14 @@
 Purpose: Executes single-frame CPU render pipeline — applies compositing, cursor, and effects to produce frame buffers.
 """
 
-from __future__ import annotations
-
-from typing import Any, Callable
+from collections.abc import Callable
 
 from modules.shared.src.animator.taxonomy_animator_domain_vo import TimelineEntity
 from modules.shared.src.common.contract_adapter_port import (
     CompositingBackend, CursorOverlayPort, LayerCompositorPort,
 )
 from modules.shared.src.common.taxonomy_common_vo import EngineState, RenderConfig
+from modules.shared.src.compositor.contract_rendering_protocol import RendererProtocol
 from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
 
 
@@ -22,12 +21,12 @@ class CPURenderExecutor:
         world: WorldEntity,
         config: RenderConfig,
         timeline: TimelineEntity,
-        video_port: Any,
-        ui_renderer: Any | None,
+        video_port: object,
+        ui_renderer: object | None,
         find_layer_fn: Callable,
         progress_callback: Callable[[EngineState, int, int, str], None] | None,
-        camera: Any,
-        media_output: Any,
+        camera: object,
+        media_output: object,
         anim_controller_factory: Callable | None = None,
         compositor_factory: Callable | None = None,
         backend: CompositingBackend | None = None,
@@ -83,7 +82,7 @@ class CPURenderExecutor:
         return output_path
 
     @staticmethod
-    def _init_animator(factory: Callable | None, width: int, height: int) -> Any | None:
+    def _init_animator(factory: Callable | None, width: int, height: int) -> object | None:
         if factory is None:
             return None
         try:
@@ -93,7 +92,7 @@ class CPURenderExecutor:
             return None
 
     @staticmethod
-    def _init_compositor(factory: Callable | None, world: WorldEntity, config: RenderConfig, camera: Any) -> Any | None:
+    def _init_compositor(factory: Callable | None, world: WorldEntity, config: RenderConfig, camera: object) -> object | None:
         if factory is None:
             return None
         try:
@@ -110,8 +109,8 @@ class CPURenderExecutor:
             return None
 
     @staticmethod
-    def _collect_layers(world: WorldEntity, find_layer_fn: Callable | None) -> list[Any]:
-        layers: list[Any] = []
+    def _collect_layers(world: WorldEntity, find_layer_fn: Callable | None) -> list[object]:
+        layers: list[object] = []
         scene = getattr(world, "scene", None)
         if scene is None:
             return layers
@@ -126,7 +125,7 @@ class CPURenderExecutor:
         return layers
 
     @staticmethod
-    def _update_animator(animator: Any, current_time: float, timeline: TimelineEntity) -> Any | None:
+    def _update_animator(animator: object, current_time: float, timeline: TimelineEntity) -> object | None:
         try:
             if hasattr(animator, "update"):
                 animator.update(current_time, timeline)
@@ -137,7 +136,7 @@ class CPURenderExecutor:
         return None
 
     @staticmethod
-    def _compose_frame(compositor: Any | None, layer_states: Any, width: int, height: int, backend: CompositingBackend) -> Any:
+    def _compose_frame(compositor: object | None, layer_states: object, width: int, height: int, backend: CompositingBackend) -> object:
         if compositor is None:
             return backend.create_blank(width, height, (0, 0, 0, 255))
         try:
@@ -164,7 +163,7 @@ class CPURenderExecutor:
         return backend.create_blank(width, height, (0, 0, 0, 255))
 
     @staticmethod
-    def _render_ui(ui_renderer: Any | None, current_time: float) -> Any | None:
+    def _render_ui(ui_renderer: object | None, current_time: float) -> object | None:
         if ui_renderer is None:
             return None
         try:
@@ -175,7 +174,7 @@ class CPURenderExecutor:
         return None
 
     @staticmethod
-    def _write_frame(video_port: Any, frame: Any, frame_num: int) -> None:
+    def _write_frame(video_port: object, frame: object, frame_num: int) -> None:
         try:
             if hasattr(video_port, "add_frame"):
                 video_port.add_frame(frame)
@@ -187,14 +186,14 @@ class CPURenderExecutor:
             print(f"[CPURender] Error writing frame {frame_num}: {e}")
 
     @staticmethod
-    def _finalize_video(video_port: Any) -> None:
+    def _finalize_video(video_port: object) -> None:
         if hasattr(video_port, "save"):
             video_port.save()
         if hasattr(video_port, "finalize"):
             video_port.finalize()
 
     @staticmethod
-    def _resolve_output_path(config: RenderConfig, media_output: Any) -> str:
+    def _resolve_output_path(config: RenderConfig, media_output: object) -> str:
         if media_output and hasattr(media_output, "final_frames_dir"):
             return str(media_output.final_frames_dir / "output.mp4")
         return config.output_path

@@ -2,27 +2,22 @@
 Purpose: Frame data → Rendered output using various strategies.
 """
 
-from __future__ import annotations
-
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
 
 from modules.shared.src.animator.taxonomy_animator_domain_vo import ViewportEntity
 from modules.shared.src.common.contract_adapter_port import CompositorPort, GpuRendererPort
 from modules.shared.src.common.taxonomy_common_vo import EngineState, SpatialDimension
+from modules.shared.src.compositor.contract_rendering_protocol import RendererProtocol
 from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
 
 try:
     from modules.shared.src.scripting.taxonomy_scripting_config_vo import RenderContext
 except ImportError:
-    from typing import Any as RenderContext
+    RenderContext = object
 
 # Factory type aliases (blind)
-AnimControllerFactory = Callable[[int, int], Any]
-CompositorFactory = Callable[[Any, Any], Any]
-
-if TYPE_CHECKING:
-    pass
+AnimControllerFactory = Callable[[int, int], object]
+CompositorFactory = Callable[[object, object], object]
 
 
 # ── CPU Render Strategy ──────────────────────────────────────────────
@@ -38,9 +33,9 @@ class CPURenderStrategy:
         anim_controller_factory: AnimControllerFactory | None = None,
         compositor_factory: CompositorFactory | None = None,
         execution_fn: Callable | None = None,
-        backend: Any | None = None,
-        cursor_overlay_adapter: Any | None = None,
-        layer_compositor_adapter: Any | None = None,
+        backend: object | None = None,
+        cursor_overlay_adapter: object | None = None,
+        layer_compositor_adapter: object | None = None,
     ) -> str:
         # Setup pipeline with backend from kwargs
         if backend is None:
@@ -78,18 +73,18 @@ class GPURenderStrategy:
     def __init__(self, world: WorldEntity):
         self.world = world
         self.gpu_port: GpuRendererPort | None = None
-        self.ui_renderer_factory: Callable[[], Any] | None = None
+        self.ui_renderer_factory: Callable[[], object] | None = None
         self.compositor_port: CompositorPort | None = None
-        self.backend: Any = None
+        self.backend: object = None
 
     def initialize(
         self,
         gpu_port: GpuRendererPort,
-        ui_renderer_factory: Callable[[], Any],
+        ui_renderer_factory: Callable[[], object],
         compositor: CompositorPort | None = None,
-        backend: Any = None,
-        cursor_overlay_adapter: Any = None,
-        layer_compositor_adapter: Any = None,
+        backend: object = None,
+        cursor_overlay_adapter: object = None,
+        layer_compositor_adapter: object = None,
     ) -> None:
         self.gpu_port = gpu_port
         self.ui_renderer_factory = ui_renderer_factory
@@ -104,7 +99,7 @@ class GPURenderStrategy:
         anim_controller_factory: AnimControllerFactory | None = None,
         compositor_factory: CompositorFactory | None = None,
         execution_fn: Callable | None = None,
-        **kwargs: Any,
+        **kwargs: object,
     ) -> str:
         if execution_fn is None:
             raise RuntimeError(
@@ -143,7 +138,7 @@ class OptimizedRenderStrategy:
         self.world = world
 
     def execute(
-        self, context: RenderContext, **kwargs: Any
+        self, context: RenderContext, **kwargs: object
     ) -> str:
         config = context.config
         timeline = context.timeline

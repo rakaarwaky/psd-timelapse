@@ -56,15 +56,15 @@ class CompositorAgent:
         renderer_port: RendererPort | None = None,
         video_port: VideoPort | None = None,
         gpu_renderer_port: GpuRendererPort | None = None,
-        ui_renderer_factory: Callable[[], Any] | None = None,
+        ui_renderer_factory: Callable[[], object] | None = None,
         compositor_port: CompositorPort | None = None,
         notifier: NotificationPort | None = None,
-        animator_factory: Callable[[int, int], Any] | None = None,
-        compositor_factory: Callable[[Any, Any], Any] | None = None,
-        cpu_strategy_factory: Callable[[Any], Any] | None = None,
-        gpu_strategy_factory: Callable[[Any], Any] | None = None,
-        optimized_strategy_factory: Callable[[Any], Any] | None = None,
-        context_factory: Callable[..., Any] | None = None,
+        animator_factory: Callable[[int, int], object] | None = None,
+        compositor_factory: Callable[[object, object], object] | None = None,
+        cpu_strategy_factory: Callable[[object], object] | None = None,
+        gpu_strategy_factory: Callable[[object], object] | None = None,
+        optimized_strategy_factory: Callable[[object], object] | None = None,
+        context_factory: Callable[..., object] | None = None,
         create_timeline_fn: Callable | None = None,
     ) -> None:
         self.psd_port = psd_port
@@ -88,19 +88,19 @@ class CompositorAgent:
         self.timeline: TimelineEntity | None = None
         self._progress_callback: Callable[[EngineProgress], None] | None = None
         # DI-injected capabilities
-        self.viewport_composer: Type[Any] | None = None
-        self.psd_content_composer: Type[Any] | None = None
-        self._layer_service: Any = None
+        self.viewport_composer: Type[object] | None = None
+        self.psd_content_composer: Type[object] | None = None
+        self._layer_service: object = None
 
     # ── DI Wiring ────────────────────────────────────────────────────
 
     def wire(
         self,
-        infra: Any,
-        capability_deps: Any = None,
-        viewport_composer: Type[Any] | None = None,
-        psd_content_composer: Type[Any] | None = None,
-        layer_retrieval_service: Type[Any] | None = None,
+        infra: object,
+        capability_deps: object = None,
+        viewport_composer: Type[object] | None = None,
+        psd_content_composer: Type[object] | None = None,
+        layer_retrieval_service: Type[object] | None = None,
     ) -> None:
         """Inject all capability dependencies via DI."""
         self.infra = infra
@@ -114,7 +114,7 @@ class CompositorAgent:
             if lrs_class:
                 self._layer_service = lrs_class()
 
-    async def orchestrate(self, infra: Any, capability_deps: Any = None) -> Dict[str, Any]:
+    async def orchestrate(self, infra: object, capability_deps: object = None) -> dict[str, object]:
         """Async orchestration entry point."""
         self.wire(infra, capability_deps)
         return {"compositor": self}
@@ -153,7 +153,7 @@ class CompositorAgent:
 
     # ── Composition ──────────────────────────────────────────────────
 
-    def compose_frame(self, states: List[RenderState], frame_data: Any, memory_limit_mb: int = DEFAULT_MEMORY_LIMIT_MB) -> Any:
+    def compose_frame(self, states: List[RenderState], frame_data: object, memory_limit_mb: int = DEFAULT_MEMORY_LIMIT_MB) -> object:
         """Compose a single frame from render states."""
         guard = MemoryGuard(limit_mb=memory_limit_mb)
         guard.start()
@@ -181,7 +181,7 @@ class CompositorAgent:
         finally:
             guard.stop()
 
-    def compose_psd_content(self, *args: Any, **kwargs: Any) -> Any:
+    def compose_psd_content(self, *args: object, **kwargs: object) -> object:
         """Delegate PSD content composition."""
         image_processor = self.infra["image_processor"] if isinstance(self.infra, dict) else getattr(self.infra, "image_processor", None)
         return self.psd_content_composer.compose_psd_content(
@@ -210,7 +210,7 @@ class CompositorAgent:
         strategy = self.gpu_strategy_factory(self.world) if self.gpu_strategy_factory else None
         return self._execute_strategy(strategy, config)
 
-    def _execute_strategy(self, strategy: Any, config: RenderConfig) -> str:
+    def _execute_strategy(self, strategy: object, config: RenderConfig) -> str:
         if not strategy or not self.context_factory:
             raise RuntimeError("Strategy and context_factory must be injected via DI")
         factory = self.context_factory(

@@ -1,22 +1,31 @@
 """Merged concern module: infrastructure_execution. Consolidates: infrastructure_queue, infrastructure_worker, infrastructure_scheduler_service."""
 
-from __future__ import annotations
-
-
-# ---- from infrastructure_queue.py ----
-
-
 import asyncio
+import importlib
+import logging
+import signal
+import time
 import uuid
 from collections import deque
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
-from typing import Any, Deque, Dict, List, Optional
+from typing import Any, Callable, Deque, Dict, List, Optional, Set
 
-from modules.system.src.infrastructure_logging import Logger_Structured
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from apscheduler.triggers.cron import CronTrigger
+from redis import Redis
+
+from modules.shared.src.common.contract_adapter_port import NotificationPort
+from modules.shared.src.common.taxonomy_common_vo import MessageVO, ToggleVO
+from modules.shared.src.common.taxonomy_config_vo import config
+from modules.shared.src.common.taxonomy_logging_utility import Logger_Structured
 
 logger = Logger_Structured(__name__)
+
+
+# ---- from infrastructure_queue.py ----
 
 
 class QueueStatus(Enum):
@@ -56,7 +65,7 @@ class QueueStats:
     average_processing_time: float = 0.0
 
 
-class Queue:
+class Queue(NotificationPort):
     """FIFO Queue Implementation with retry mechanism"""
 
     def __init__(self, name: str = "default", max_size: int = 10000):
@@ -73,6 +82,15 @@ class Queue:
             f"Queue '{name}' initialized",
             extra={"queue_name": name, "max_size": max_size, "system": "queue"},
         )
+
+    def emit(self, event_name: MessageVO, payload: Any) -> ToggleVO:
+        """NotificationPort: emit a message to the queue."""
+        asyncio.get_event_loop().create_task(self.enqueue(payload))
+        return ToggleVO(value=True)
+
+    def subscribe(self, event_name: MessageVO, callback: Any) -> ToggleVO:
+        """NotificationPort: subscribe is a no-op for queue-based notification."""
+        return ToggleVO(value=True)
 
     async def enqueue(self, data: Any, **kwargs) -> str:
         """Add message to queue"""
@@ -279,18 +297,6 @@ class Queue:
 
 
 # ---- from infrastructure_pubsub.py ----
-
-
-import asyncio
-import uuid
-from dataclasses import dataclass
-from datetime import datetime
-from typing import Any, Callable, Dict, List, Set
-
-from modules.system.src.infrastructure_config import config
-from modules.system.src.infrastructure_logging import Logger_Structured
-
-logger = Logger_Structured(__name__)
 
 
 @dataclass
@@ -527,14 +533,6 @@ class PubSub:
 # ---- from infrastructure_distributed_lock.py ----
 
 
-import time
-import uuid
-from contextlib import contextmanager
-from typing import Optional
-from redis import Redis
-from modules.system.src.infrastructure_logging import Logger_Structured
-
-
 class DistributedLock:
     """Distributed lock implementation using Redis"""
 
@@ -561,7 +559,7 @@ class DistributedLock:
                 self.lock_name, self.lock_value, nx=True, ex=self.timeout
             ):
                 self.logger.info(
-                    f"Lock acquired successfully",
+                    "Lock acquired successfully",
                     extra={
                         "lock_name": self.lock_name,
                         "lock_value": self.lock_value,
@@ -589,19 +587,19 @@ class DistributedLock:
         end
         """
 
-        result = self.redis.eval(lua_script, 1, self.lock_name, self.lock_value)
-        if result:
+        _result = self.redis.eval(lua_script, 1, self.lock_name, self.lock_value)
+        if _result:
             self.logger.info(
-                f"Lock released successfully",
+                "Lock released successfully",
                 extra={"lock_name": self.lock_name, "lock_value": self.lock_value},
             )
         else:
             self.logger.warning(
-                f"Failed to release lock (lock expired or not owned)",
+                "Failed to release lock (lock expired or not owned)",
                 extra={"lock_name": self.lock_name, "lock_value": self.lock_value},
             )
 
-        return bool(result)
+        return bool(_result)
 
     @contextmanager
     def lock(self):
@@ -643,15 +641,7 @@ class LockManager:
 # ---- from infrastructure_worker.py ----
 
 
-import asyncio
-import logging
-import signal
-from datetime import datetime
-from typing import Any, Callable, List
-
-from .queue import Queue
-
-logger = logging.getLogger(__name__)
+py_logger = logging.getLogger(__name__)
 
 
 class QueueWorker:
@@ -682,7 +672,7 @@ class QueueWorker:
         signal.signal(signal.SIGINT, self._signal_handler)
         signal.signal(signal.SIGTERM, self._signal_handler)
 
-        logger.info(f"👷 Worker '{worker_name}' created for queue '{queue.name}'")
+        py_logger.info("Worker '%s' created for queue '%s'", worker_name, queue.name)
 
     async def start(self) -> None:
         """Start worker"""
@@ -690,8 +680,10 @@ class QueueWorker:
             return
 
         self._running = True
-        logger.info(
-            f"🚀 Starting worker '{self.worker_name}' (concurrency: {self.concurrency})"
+        py_logger.info(
+            "Starting worker '%s' (concurrency: %d)",
+            self.worker_name,
+            self.concurrency,
         )
 
         # Create worker tasks
@@ -708,7 +700,7 @@ class QueueWorker:
             return
 
         self._running = False
-        logger.info(f"🛑 Stopping worker '{self.worker_name}'...")
+        py_logger.info("Stopping worker '%s'...", self.worker_name)
 
         # Cancel all tasks
         for task in self._tasks:
@@ -720,11 +712,11 @@ class QueueWorker:
             await asyncio.gather(*self._tasks, return_exceptions=True)
 
         self._tasks.clear()
-        logger.info(f"✅ Worker '{self.worker_name}' stopped")
+        py_logger.info("Worker '%s' stopped", self.worker_name)
 
     async def _worker_loop(self, worker_id: str) -> None:
         """Main worker loop"""
-        logger.info(f"👷 Worker {worker_id} started")
+        py_logger.info("Worker %s started", worker_id)
 
         while self._running:
             try:
@@ -739,10 +731,10 @@ class QueueWorker:
                 await asyncio.sleep(self.poll_interval)
 
             except asyncio.CancelledError:
-                logger.info(f"👷 Worker {worker_id} cancelled")
+                py_logger.info("Worker %s cancelled", worker_id)
                 break
             except Exception as e:
-                logger.error(f"Worker {worker_id} error: {e}")
+                py_logger.error("Worker %s error: %s", worker_id, e)
                 await asyncio.sleep(1)  # Backoff on error
 
     async def _process_single_message(self, worker_id: str) -> None:
@@ -753,16 +745,16 @@ class QueueWorker:
             if not message:
                 return
 
-            logger.debug(f"👷 Worker {worker_id} processing message {message.id}")
+            py_logger.debug("Worker %s processing message %s", worker_id, message.id)
 
             start_time = datetime.now()
 
             try:
                 # Run processor
                 if asyncio.iscoroutinefunction(self.processor):
-                    result = await self.processor(message.data)
+                    _result = await self.processor(message.data)
                 else:
-                    result = await asyncio.to_thread(self.processor, message.data)
+                    _result = await asyncio.to_thread(self.processor, message.data)
 
                 # Acknowledge message
                 await self.queue.acknowledge(message.id)
@@ -770,8 +762,11 @@ class QueueWorker:
                 processing_time = (datetime.now() - start_time).total_seconds()
                 self._processed_count += 1
 
-                logger.info(
-                    f"✅ Worker {worker_id} processed {message.id} in {processing_time:.2f}s"
+                py_logger.info(
+                    "Worker %s processed %s in %.2fs",
+                    worker_id,
+                    message.id,
+                    processing_time,
                 )
 
             except Exception as e:
@@ -780,16 +775,19 @@ class QueueWorker:
                 await self.queue.fail(message.id, error_msg)
                 self._failed_count += 1
 
-                logger.error(
-                    f"❌ Worker {worker_id} failed to process {message.id}: {error_msg}"
+                py_logger.error(
+                    "Worker %s failed to process %s: %s",
+                    worker_id,
+                    message.id,
+                    error_msg,
                 )
 
         except Exception as e:
-            logger.error(f"Worker {worker_id} error in processing loop: {e}")
+            py_logger.error("Worker %s error in processing loop: %s", worker_id, e)
 
-    def _signal_handler(self, signum, frame):
+    def _signal_handler(self, signum: int, frame: Any) -> None:
         """Handle shutdown signals"""
-        logger.info(f"Received signal {signum}, shutting down...")
+        py_logger.info("Received signal %d, shutting down...", signum)
         asyncio.create_task(self.stop())
 
     def get_stats(self) -> dict:
@@ -809,15 +807,6 @@ class QueueWorker:
 
 
 # ---- from infrastructure_scheduler_service.py ----
-
-
-import asyncio
-from typing import Dict, Any, Callable, Optional
-from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from apscheduler.triggers.cron import CronTrigger
-from redis import Redis
-from modules.system.src.infrastructure_logging import Logger_Structured
-from modules.system.src.infrastructure_config import config
 
 
 class SchedulerService:
@@ -899,8 +888,6 @@ class SchedulerService:
 
     def _get_job_function(self, module_path: str, func_name: str) -> Callable:
         """Dynamically import job function"""
-        import importlib
-
         module = importlib.import_module(module_path)
         return getattr(module, func_name)
 

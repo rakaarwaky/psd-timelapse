@@ -22,11 +22,10 @@ The API module provides REST API and WebSocket for web dashboard integration. It
 ### 1.3 Ownership Boundaries
 
 
-| Action                 | Owner                             |
-| :----------------------- | :---------------------------------- |
-| **REST/WebSocket API** | **api**                           |
-| Business logic         | delegated to capabilities modules |
-| Infrastructure         | delegated to system module        |
+| Action                 | Owner                      |
+| :----------------------- | :--------------------------- |
+| **REST/WebSocket API** | **api**                    |
+| Business logic         | delegated to agent modules |
 
 ---
 

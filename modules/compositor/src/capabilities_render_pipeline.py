@@ -2,12 +2,9 @@
 Purpose: Config → Configured render pipeline instance with progress tracking.
 """
 
-from __future__ import annotations
-
 import gc
 import time
 from collections.abc import Callable
-from typing import TYPE_CHECKING, Any
 
 from modules.shared.src.animator.taxonomy_animator_camera_entity import CameraEntity
 from modules.shared.src.animator.taxonomy_animator_domain_vo import TimelineEntity, LayerEntity
@@ -18,25 +15,23 @@ from modules.shared.src.common.contract_adapter_port import (
 from modules.shared.src.common.taxonomy_common_vo import (
     DomainEvent, NullLogger, NullNotifier, RenderConfig, SpatialDimension, WorldId,
 )
+from modules.shared.src.compositor.contract_rendering_protocol import RendererProtocol
 from modules.shared.src.scripting.taxonomy_scripting_world_entity import ViewportEntity, WorldEntity
 
-# Types that may not exist in shared — use Any as fallback
+# Types that may not exist in shared — use object as fallback
 try:
     from modules.shared.src.scripting.taxonomy_scripting_config_vo import PipelineConfig, PipelineProgress, PipelineState, ProgressCallback, RenderContext
 except ImportError:
-    PipelineConfig = Any
-    PipelineProgress = Any
-    PipelineState = Any
-    ProgressCallback = Any
-    RenderContext = Any
+    PipelineConfig = object
+    PipelineProgress = object
+    PipelineState = object
+    ProgressCallback = object
+    RenderContext = object
 
 try:
     from modules.shared.src.scripting.taxonomy_scripting_config_vo import MediaOutputPath
 except ImportError:
-    MediaOutputPath = Any
-
-if TYPE_CHECKING:
-    pass
+    MediaOutputPath = object
 
 
 # ── Progress Emitter ─────────────────────────────────────────────────
@@ -99,11 +94,11 @@ class RenderContextFactory:
         self,
         timeline: TimelineEntity | None,
         video_port: VideoPort | None,
-        ui_renderer_factory: Callable[[], Any] | None,
+        ui_renderer_factory: Callable[[], object] | None,
         camera: CameraEntity,
         media_path: MediaOutputPath | None,
-        animator_factory: Callable[[int, int], Any] | None,
-        compositor_factory: Callable[[Any, Any], Any] | None,
+        animator_factory: Callable[[int, int], object] | None,
+        compositor_factory: Callable[[object, object], object] | None,
         world: WorldEntity | None,
         emit_fn: Callable,
     ):
@@ -279,7 +274,7 @@ class RenderPipeline:
         self.video_port.start_recording(output_path, self.viewport, self.config.codec)
 
     def _finalize_pipeline(
-        self, compositor: Any, total_frames: int, start_time: float
+        self, compositor: object, total_frames: int, start_time: float
     ) -> str:
         self._emitter.emit(
             PipelineState.ENCODING, total_frames, total_frames, "Encoding video"
@@ -323,12 +318,12 @@ from modules.shared.src.compositor.taxonomy_compositor_constant import MIN_CONTE
 class PipelineManager:
     """Frame composition and iteration for the render pipeline."""
 
-    def __init__(self, config: Any = None, backend: Any = None):
+    def __init__(self, config: object = None, backend: object = None):
         self.config = config
         self.backend = backend
 
     @staticmethod
-    def compute_content_layout(cfg: Any, content_size: tuple[int, int]) -> tuple[int, int, int, int]:
+    def compute_content_layout(cfg: object, content_size: tuple[int, int]) -> tuple[int, int, int, int]:
         cw, ch = content_size
         if cw <= 0 or ch <= 0:
             return 1, 1, getattr(cfg, "canvas_left", 0), getattr(cfg, "canvas_top", 0)
@@ -341,7 +336,7 @@ class PipelineManager:
         iy = getattr(cfg, "canvas_top", 0) + (cfg.canvas_height - nh) // 2
         return nw, nh, ix, iy
 
-    def compose_frame(self, static_ui: Any, psd_content: Any) -> Any:
+    def compose_frame(self, static_ui: object, psd_content: object) -> object:
         backend = self.backend
         frame = backend.copy(static_ui)
         if frame is None:

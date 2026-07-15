@@ -3,30 +3,63 @@ Purpose: Renderer khusus untuk panel Layers (Bottom Drawer) yang menyerupai anta
 """
 
 import os
-from typing import Any
+from dataclasses import dataclass, field
 
 from PIL import Image, ImageDraw
 
-from src.infrastructure._03_external.external_protocol import (
-    AdapterInfo,
-    AdapterMixin,
+from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    DEFAULT_CURSOR_OPACITY,
+    DEFAULT_CURSOR_SIZE,
 )
 
-from .Concern_Pillow_Base import BaseRenderer
-from .Concern_Pillow_Constants import (
-    ICONS_DIR,
-    LAYERS_PANEL_HEIGHT,
-    VIDEO_HEIGHT,
-    VIDEO_WIDTH,
-    PSColors,
-)
+# ── Local constants (previously in Concern_Pillow_Constants) ──────────
+VIDEO_WIDTH = 1080
+VIDEO_HEIGHT = 1920
+LAYERS_PANEL_HEIGHT = 300
+ICONS_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "assets", "icons")
+
+
+@dataclass(frozen=True)
+class AdapterInfo:
+    """Metadata describing an adapter."""
+
+    name: str = ""
+    version: str = ""
+    library_name: str = ""
+    library_version: str = ""
+    capabilities: tuple[str, ...] = field(default_factory=tuple)
+
+
+class PSColors:
+    PANEL = (40, 40, 40)
+    BORDER = (60, 60, 60)
+    LAYER_TAB = (50, 50, 50)
+    TEXT = (200, 200, 200)
+    MUTED = (120, 120, 120)
+    SELECTED = (70, 130, 200)
+    DIVIDER = (55, 55, 55)
+    ACCENT = (70, 130, 200)
+
+
+class BaseRenderer:
+    """Base class providing shared rendering helpers."""
+
+    def __init__(self) -> None:
+        self.fonts: dict[str, object] = {}
+
+    def draw_icon(self, frame: Image.Image, icon: Image.Image, x: int, y: int) -> None:
+        """Paste an icon onto the frame at the given position."""
+        if icon.mode == "RGBA":
+            frame.paste(icon, (x, y), icon)
+        else:
+            frame.paste(icon, (x, y))
 
 
 # ── Classification Summary ─────────────────────────────────────────────
 # AdapterPillowUI: 3 Public, 4 Helper, 0 Utility
 
 
-class AdapterPillowUI(BaseRenderer, AdapterMixin):
+class AdapterPillowUI(BaseRenderer):
     """Renders the layers panel at the bottom of the screen."""
 
     # [Public]
@@ -34,7 +67,7 @@ class AdapterPillowUI(BaseRenderer, AdapterMixin):
         self,
         draw: ImageDraw.ImageDraw,
         frame: Image.Image,
-        layers: list[Any],
+        layers: list[dict[str, object]],
         active_idx: int,
     ) -> None:
         """Draw the complete layers panel."""
@@ -45,8 +78,8 @@ class AdapterPillowUI(BaseRenderer, AdapterMixin):
 
         # Background
         draw.rectangle(
-            [panel_x, panel_y, panel_x + panel_w, panel_y + panel_h],  # type: ignore[arg-type]
-            fill=PSColors.PANEL,  # type: ignore[unused-ignore]
+            [panel_x, panel_y, panel_x + panel_w, panel_y + panel_h],
+            fill=PSColors.PANEL,
         )
         draw.line(
             [(panel_x, panel_y), (panel_x + panel_w, panel_y)], fill=PSColors.BORDER
@@ -56,7 +89,7 @@ class AdapterPillowUI(BaseRenderer, AdapterMixin):
         self._draw_tabs(draw, panel_x, panel_y, panel_w)
 
         # Load Icons
-        icons = self._load_layer_icons()  # type: ignore[no-untyped-call]
+        icons = self._load_layer_icons()
 
         # Lock Status Row (below tabs)
         self._draw_lock_status(draw, frame, panel_x, panel_y, icons)
@@ -71,24 +104,24 @@ class AdapterPillowUI(BaseRenderer, AdapterMixin):
     def _draw_tabs(self, draw: ImageDraw.ImageDraw, x: int, y: int, w: int) -> None:
         header_y = y
         tab_h = 36
-        draw.rectangle([x, header_y, x + w, header_y + tab_h], fill=PSColors.LAYER_TAB)  # type: ignore[arg-type]
+        draw.rectangle([x, header_y, x + w, header_y + tab_h], fill=PSColors.LAYER_TAB)
 
         draw.text(
             (x + 20, header_y + 10),
             "Layers",
-            font=self.fonts["bold"],
+            font=self.fonts.get("bold"),
             fill=PSColors.TEXT,
         )
         draw.text(
             (x + 90, header_y + 10),
             "Channels",
-            font=self.fonts["std"],
+            font=self.fonts.get("std"),
             fill=PSColors.MUTED,
         )
         draw.text(
             (x + 180, header_y + 10),
             "Paths",
-            font=self.fonts["std"],
+            font=self.fonts.get("std"),
             fill=PSColors.MUTED,
         )
 
@@ -100,9 +133,9 @@ class AdapterPillowUI(BaseRenderer, AdapterMixin):
         )
 
     # [Helper]
-    def _load_layer_icons(self):  # type: ignore[no-untyped-def]
+    def _load_layer_icons(self) -> dict[str, Image.Image]:
         """Load specific icons for layers panel."""
-        icons = {}
+        icons: dict[str, Image.Image] = {}
         # Map logical names to filenames
         icon_map = {
             "eye_on": "icon_eye.png",
@@ -125,15 +158,15 @@ class AdapterPillowUI(BaseRenderer, AdapterMixin):
                 try:
                     # Specific sizing
                     size = (24, 24)
-                    if key in ["eye_on", "eye_off", "lock", "unlock"]:
+                    if key in ("eye_on", "eye_off", "lock", "unlock"):
                         size = (16, 16)
                     icons[key] = (
                         Image.open(path)
                         .convert("RGBA")
                         .resize(size, Image.Resampling.LANCZOS)
                     )
-                except Exception:
-                    pass
+                except (OSError, ImportError):
+                    continue
         return icons
 
     # [Helper]
@@ -143,25 +176,25 @@ class AdapterPillowUI(BaseRenderer, AdapterMixin):
         frame: Image.Image,
         x: int,
         y: int,
-        icons: dict[str, Any],
+        icons: dict[str, Image.Image],
     ) -> None:
         lock_y = y + 50
         draw.text(
-            (x + 12, lock_y + 2), "Lock:", fill=PSColors.MUTED, font=self.fonts["sm"]
+            (x + 12, lock_y + 2), "Lock:", fill=PSColors.MUTED, font=self.fonts.get("sm")
         )
         if "unlock" in icons:
             self.draw_icon(frame, icons["unlock"], x + 50, lock_y + 2)
 
     # [Helper]
-    def _draw_layer_list(  # noqa: PLR0913
+    def _draw_layer_list(
         self,
         draw: ImageDraw.ImageDraw,
         frame: Image.Image,
-        layers: list[Any],
+        layers: list[dict[str, object]],
         active_idx: int,
         panel_x: int,
         panel_y: int,
-        icons: dict[str, Any],
+        icons: dict[str, Image.Image],
     ) -> None:
         list_y = panel_y + 90
         layer_h = 50
@@ -174,7 +207,7 @@ class AdapterPillowUI(BaseRenderer, AdapterMixin):
             is_active = (len(layers) - 1 - i) == active_idx
             if is_active:
                 draw.rectangle(
-                    [panel_x, layer_y, panel_x + VIDEO_WIDTH, layer_y + layer_h],  # type: ignore[arg-type]
+                    [panel_x, layer_y, panel_x + VIDEO_WIDTH, layer_y + layer_h],
                     fill=PSColors.SELECTED,
                 )
 
@@ -195,7 +228,7 @@ class AdapterPillowUI(BaseRenderer, AdapterMixin):
             thumb_y = layer_y + 7
             draw.rectangle(
                 [thumb_x, thumb_y, thumb_x + 36, thumb_y + 36], fill=(255, 255, 255)
-            )  # type: ignore[arg-type]
+            )
             if layer.get("type") == "group" and "folder" in icons:
                 f_icon = icons["folder"].resize((24, 24), Image.Resampling.LANCZOS)
                 self.draw_icon(frame, f_icon, thumb_x + 6, thumb_y + 6)
@@ -204,7 +237,7 @@ class AdapterPillowUI(BaseRenderer, AdapterMixin):
             draw.text(
                 (thumb_x + 46, layer_y + 15),
                 layer.get("name", "Layer"),
-                font=self.fonts["std"],
+                font=self.fonts.get("std"),
                 fill=PSColors.TEXT,
             )
 
@@ -223,7 +256,7 @@ class AdapterPillowUI(BaseRenderer, AdapterMixin):
 
     # [Helper]
     def _draw_footer(
-        self, frame: Image.Image, panel_x: int, icons: dict[str, Any]
+        self, frame: Image.Image, panel_x: int, icons: dict[str, Image.Image]
     ) -> None:
         # Action Bar at bottom
         action_y = VIDEO_HEIGHT - 36
@@ -258,9 +291,4 @@ class AdapterPillowUI(BaseRenderer, AdapterMixin):
     # [Public]
     def health_check(self) -> bool:
         """Check if Pillow and assets are available."""
-        try:
-            from PIL import Image
-
-            return os.path.exists(ICONS_DIR)
-        except ImportError:
-            return False
+        return os.path.exists(ICONS_DIR)

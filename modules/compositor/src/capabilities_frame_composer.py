@@ -2,10 +2,7 @@
 Purpose: Layer stack + animation state + frame number → Complete composited frame.
 """
 
-from __future__ import annotations
-
 from collections.abc import Callable
-from typing import Any, Dict, List, Optional
 
 from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_FPS
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
@@ -13,7 +10,7 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     LayerEntity,
     LayerRenderConfig,
 )
-from modules.shared.src.common.taxonomy_common_vo import BlendMode, Resolution
+from modules.shared.src.common.taxonomy_common_vo import BlendMode, Resolution, RenderFrame
 from modules.shared.src.compositor.taxonomy_compositor_visual_vo import FrameBuffer
 from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import CompositorManifest, LayerManifest
 from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import TimelineAction
@@ -21,13 +18,7 @@ from modules.shared.src.common.contract_adapter_port import ImageProcessingPort
 from modules.shared.src.compositor.contract_safe_paste import SafePasteProtocol
 from modules.shared.src.compositor.contract_layer_service import LayerRetrievalProtocol
 from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D
-
-try:
-    from modules.shared.src.animator.contract_animator_aggregate import AnimatorProtocol as AnimationController
-    from modules.shared.src.common.taxonomy_common_vo import RenderFrame
-except ImportError:
-    AnimationController = Any
-    RenderFrame = Any
+from modules.shared.src.animator.contract_animator_aggregate import AnimatorProtocol as AnimationController
 
 
 class FrameComposer:
@@ -37,7 +28,7 @@ class FrameComposer:
 
     @staticmethod
     def process_frame_action(
-        service: AnimationController, time: float, action: Any
+        service: AnimationController, time: float, action: object
     ) -> None:
         """Update service state based on action progress."""
         if not action:
@@ -53,8 +44,8 @@ class FrameComposer:
     def render_frame(
         f: int,
         layer: LayerEntity,
-        get_layer_image: Callable[[LayerEntity], Any],
-        service: Any = None,
+        get_layer_image: Callable[[LayerEntity], object],
+        service: object = None,
     ) -> RenderFrame:
         """Generate the RenderFrame object for a given frame index."""
         base_image = get_layer_image(layer)
@@ -206,7 +197,6 @@ class FrameComposer:
             try:
                 return BlendMode(blend)
             except (ValueError, KeyError):
-                pass
         return BlendMode.NORMAL
 
     @staticmethod
@@ -226,7 +216,7 @@ class FrameComposer:
         return base_opacity + (target_opacity - base_opacity) * progress
 
     @staticmethod
-    def _classify_for_compositing(layer: LayerEntity) -> Dict[str, Any]:
+    def _classify_for_compositing(layer: LayerEntity) -> dict[str, object]:
         result = {"needs_mask": False, "animation_type": "drag"}
         masks = getattr(layer, "masks", [])
         if masks:
@@ -259,17 +249,17 @@ class PSDContentComposer:
     # [Public]
     @staticmethod
     def compose_psd_content(
-        layer_states: dict[str, Any], find_layer_func: Callable[[str], LayerEntity | None],
+        layer_states: dict[str, object], find_layer_func: Callable[[str], LayerEntity | None],
         layer_service: LayerRetrievalProtocol, width: int, height: int,
-        image_processor: ImageProcessingPort, document: Any | None = None,
-        mask_generator_fn: Any = None, path_generator_fn: Any = None,
-        brush_tool_factory_fn: Any = None,
-        draw_brush_cursor_ui_fn: Callable[[Any, float, float, float], None] | None = None,
-        draw_drag_cursor_ui_fn: Callable[[Any, float, float], None] | None = None,
-        brush_cursor_entity: Any = None, drag_cursor_entity: Any = None,
-        draw_brush_cursor_ui_fn_old: Any = None, draw_drag_cursor_ui_fn_old: Any = None,
-        current_time: float | None = None, timeline_actions: list[Any] | None = None,
-    ) -> Any:
+        image_processor: ImageProcessingPort, document: object | None = None,
+        mask_generator_fn: object = None, path_generator_fn: object = None,
+        brush_tool_factory_fn: object = None,
+        draw_brush_cursor_ui_fn: Callable[[object, float, float, float], None] | None = None,
+        draw_drag_cursor_ui_fn: Callable[[object, float, float], None] | None = None,
+        brush_cursor_entity: object = None, drag_cursor_entity: object = None,
+        draw_brush_cursor_ui_fn_old: object = None, draw_drag_cursor_ui_fn_old: object = None,
+        current_time: float | None = None, timeline_actions: list[object] | None = None,
+    ) -> object:
         layers_to_draw = []
         for lid, state in layer_states.items():
             opacity = PSDContentComposer.as_float(getattr(state, "opacity", 1.0), default=1.0)
@@ -355,12 +345,12 @@ class PSDContentComposer:
     # [Public]
     @staticmethod
     def compose_from_render_states(
-        states: list[Any], find_layer_func: Callable[[str], LayerEntity | None],
+        states: list[object], find_layer_func: Callable[[str], LayerEntity | None],
         layer_service: LayerRetrievalProtocol, width: int, height: int,
-        image_processor: ImageProcessingPort, document: Any | None = None,
-        apply_reveal_mask_fn: Any = None, get_brush_cursor_pos_fn: Any = None,
-        draw_brush_cursor_ui_fn: Callable[[Any, float, float, float], None] | None = None,
-    ) -> Any:
+        image_processor: ImageProcessingPort, document: object | None = None,
+        apply_reveal_mask_fn: object = None, get_brush_cursor_pos_fn: object = None,
+        draw_brush_cursor_ui_fn: Callable[[object, float, float, float], None] | None = None,
+    ) -> object:
         layer_states = {}
         for state in states:
             layer_id = str(getattr(state, "layer_id", getattr(state, "id", "")))
@@ -376,10 +366,10 @@ class PSDContentComposer:
     # [Helper]
     @staticmethod
     def compose_single_layer(
-        psd: Any, layer: LayerEntity, state: Any, layer_service: LayerRetrievalProtocol,
-        mask_generator_fn: Any, path_generator_fn: Any, brush_tool_factory_fn: Any,
+        psd: object, layer: LayerEntity, state: object, layer_service: LayerRetrievalProtocol,
+        mask_generator_fn: object, path_generator_fn: object, brush_tool_factory_fn: object,
         image_processor: ImageProcessingPort, brush_cursors: list[BrushCursorData],
-    ) -> Any:
+    ) -> object:
         img = layer_service.get_layer_image(layer)
         if not img:
             return psd
@@ -398,13 +388,13 @@ class PSDContentComposer:
 
     # [Utility]
     @staticmethod
-    def apply_reveal_mask(img: Any, *args: Any, **kwargs: Any) -> Any:
+    def apply_reveal_mask(img: object, *args: object, **kwargs: object) -> object:
         """No-op placeholder — reveal mask not yet in shared taxonomy."""
         return img
 
     # [Utility]
     @staticmethod
-    def as_float(value: Any, default: float = 0.0) -> float:
+    def as_float(value: object, default: float = 0.0) -> float:
         if hasattr(value, "value"):
             try:
                 return float(value.value)
@@ -417,7 +407,7 @@ class PSDContentComposer:
 
     # [Utility]
     @staticmethod
-    def shift_state_position(state: Any, shift_x: float, shift_y: float) -> Any:
+    def shift_state_position(state: object, shift_x: float, shift_y: float) -> object:
         if shift_x == 0 and shift_y == 0:
             return state
         shifted = state.copy() if hasattr(state, "copy") and callable(state.copy) else state
@@ -442,13 +432,13 @@ class ViewportComposer:
     # [Public] Main orchestration entry — called directly by the agent to compose a viewport frame
     @staticmethod
     def compose_viewport_frame(
-        world: Any, viewport: Any, camera: Any,
-        controller: Any, layer_service: LayerRetrievalProtocol,
+        world: object, viewport: object, camera: object,
+        controller: object, layer_service: LayerRetrievalProtocol,
         image_processor: ImageProcessingPort,
-        coordinate_mapper: Any = None,
-        mask_generator_fn: Callable[..., Any] | None = None,
-        apply_mask_fn: Callable[..., Any] | None = None,
-    ) -> Any:
+        coordinate_mapper: object = None,
+        mask_generator_fn: Callable[..., object] | None = None,
+        apply_mask_fn: Callable[..., object] | None = None,
+    ) -> object:
         """Compose a complete animation frame using Camera coordinates."""
         frame = image_processor.create_empty_image(
             viewport.output_width, viewport.output_height, viewport.background_color
@@ -467,12 +457,12 @@ class ViewportComposer:
     # [Helper] Composite a single viewport layer with animation state and camera transform
     @staticmethod
     def composite_viewport_layer(
-        base: Any, layer: LayerEntity, state: Any,
-        mapper: Any, layer_service: LayerRetrievalProtocol,
+        base: object, layer: LayerEntity, state: object,
+        mapper: object, layer_service: LayerRetrievalProtocol,
         image_processor: ImageProcessingPort,
-        mask_generator_fn: Callable[..., Any] | None = None,
-        apply_mask_fn: Callable[..., Any] | None = None,
-    ) -> Any:
+        mask_generator_fn: Callable[..., object] | None = None,
+        apply_mask_fn: Callable[..., object] | None = None,
+    ) -> object:
         """Composite a single layer with animation state and camera transform."""
         if layer.image_data is None:
             return base
@@ -506,7 +496,6 @@ class ViewportComposer:
         try:
             base = image_processor.paste_image(base, scaled, (int(viewport_pos.x), int(viewport_pos.y)), use_alpha=True)
         except Exception:
-            pass
         return base
 
 

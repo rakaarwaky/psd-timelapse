@@ -7,12 +7,10 @@ Purpose:
 
 from .contract_system_adapter_port import (
     SystemAdapterPort,
-    SystemMonitorPort,
     adapter_layer,
 )
 
 __all__ = [
     "SystemAdapterPort",
-    "SystemMonitorPort",
     "adapter_layer",
 ]

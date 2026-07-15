@@ -2,12 +2,9 @@
 Purpose: Cursor overlay creation, mapping, and rendering for frame composition.
 """
 
-from __future__ import annotations
-
-from typing import TYPE_CHECKING, Any, Tuple
-
 from modules.shared.src.animator.taxonomy_animator_domain_vo import BrushCursorData
 from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_CURSOR_OPACITY
+from modules.shared.src.compositor.contract_ui_overlay_port import UIOverlayProtocol
 from modules.shared.src.compositor.taxonomy_compositor_ui_entity import CursorOverlay, CursorType
 
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
@@ -15,9 +12,7 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     DragCursorEntity,
 )
 from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D as Vector2
-
-if TYPE_CHECKING:
-    from modules.shared.src.common.contract_adapter_port import ImageProcessingPort
+from modules.shared.src.common.contract_adapter_port import ImageProcessingPort
 
 
 class CursorOverlayFactory:
@@ -61,8 +56,8 @@ class CursorRenderer:
 
     @staticmethod
     def draw_brush_cursor(
-        canvas: Any, x: float, y: float, radius: float, image_processor: ImageProcessingPort,
-    ) -> Any:
+        canvas: object, x: float, y: float, radius: float, image_processor: ImageProcessingPort,
+    ) -> object:
         """Draw brush cursor outline at position."""
         top_left = (int(x - radius), int(y - radius))
         bottom_right = (int(x + radius), int(y + radius))
@@ -73,19 +68,19 @@ class CursorRenderer:
 
     @staticmethod
     def draw_drag_cursor(
-        canvas: Any, x: float, y: float, image_processor: ImageProcessingPort,
-        cursor_image: Any = None,
-    ) -> Any:
+        canvas: object, x: float, y: float, image_processor: ImageProcessingPort,
+        cursor_image: object = None,
+    ) -> object:
         """Draw drag/move cursor at position."""
         cursor = DragCursorEntity(position=Vector2(x, y), visible=True, cursor_image=cursor_image)
         return cursor.render(canvas, image_processor)
 
     @staticmethod
     def render_cursor_data(
-        image: Any, cursor_data: BrushCursorData, image_processor: ImageProcessingPort,
+        image: object, cursor_data: BrushCursorData, image_processor: ImageProcessingPort,
         brush_cursor: BrushCursorEntity | None = None,
         drag_cursor: DragCursorEntity | None = None,
-    ) -> Any:
+    ) -> object:
         """Render cursor UI based on the unified BrushCursorData."""
         if not cursor_data.visible:
             return image
@@ -108,7 +103,7 @@ class UILayerListBuilder:
     """Build layer info lists for UI panel display."""
 
     @staticmethod
-    def build(world: Any) -> list[dict[str, Any]]:
+    def build(world: object) -> list[dict[str, object]]:
         """Build layer info list for UI panel display."""
         if not world:
             return []
