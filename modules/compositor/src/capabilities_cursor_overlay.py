@@ -118,12 +118,3 @@ class UILayerListBuilder:
                 "locked": layer.name.lower() == "background",
             })
         return layers
-    for layer in world.scene.calculate_iterate_visible():
-        layers.append(
-            {
-                "name": layer.name,
-                "visible": layer.visible,
-                "locked": layer.name.lower() == "background",  # Background = locked
-            }
-        )
-    return layers
