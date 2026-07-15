@@ -249,9 +249,7 @@ class FrameComposer(SafePasteProtocol, LayerRetrievalProtocol, AnimationControll
             return "Component"
         return "Normal"
 
-
-class PSDContentComposer:
-    """PSD content composition: iterate layers, apply effects, render cursors."""
+    # ── PSD Content Composition ─────────────────────────────────────
 
     # [Public]
     @staticmethod
@@ -269,7 +267,7 @@ class PSDContentComposer:
     ) -> object:
         layers_to_draw = []
         for lid, state in layer_states.items():
-            opacity = PSDContentComposer.as_float(getattr(state, "opacity", 1.0), default=1.0)
+            opacity = FrameComposer.as_float(getattr(state, "opacity", 1.0), default=1.0)
             if not state.visible or opacity <= 0:
                 continue
             layer = find_layer_func(lid)
@@ -292,10 +290,10 @@ class PSDContentComposer:
                 sp = getattr(state, "position", None) or getattr(layer, "center", None)
                 if sp is None:
                     continue
-                lw = PSDContentComposer.as_float(getattr(lb, "width", 0.0))
-                lh = PSDContentComposer.as_float(getattr(lb, "height", 0.0))
-                px = PSDContentComposer.as_float(getattr(sp, "x", 0.0))
-                py = PSDContentComposer.as_float(getattr(sp, "y", 0.0))
+                lw = FrameComposer.as_float(getattr(lb, "width", 0.0))
+                lh = FrameComposer.as_float(getattr(lb, "height", 0.0))
+                px = FrameComposer.as_float(getattr(sp, "x", 0.0))
+                py = FrameComposer.as_float(getattr(sp, "y", 0.0))
                 min_x = min(min_x, px - lw / 2.0)
                 min_y = min(min_y, py - lh / 2.0)
                 max_x = max(max_x, px + lw / 2.0)
@@ -311,8 +309,8 @@ class PSDContentComposer:
         brush_cursors: list[BrushCursorData] = []
 
         for layer, state in layers_to_draw:
-            state_for_draw = PSDContentComposer.shift_state_position(state, shift_x, shift_y)
-            psd = PSDContentComposer.compose_single_layer(psd, layer, state_for_draw, layer_service, mask_generator_fn, path_generator_fn, brush_tool_factory_fn, image_processor, brush_cursors)
+            state_for_draw = FrameComposer.shift_state_position(state, shift_x, shift_y)
+            psd = FrameComposer.compose_single_layer(psd, layer, state_for_draw, layer_service, mask_generator_fn, path_generator_fn, brush_tool_factory_fn, image_processor, brush_cursors)
 
         if draw_brush_cursor_ui_fn and brush_cursors:
             for cd in brush_cursors:
@@ -343,8 +341,8 @@ class PSDContentComposer:
             if animated_layer and animated_state:
                 sp = getattr(animated_state, "position", None)
                 if sp:
-                    px = PSDContentComposer.as_float(getattr(sp, "x", 0.0))
-                    py = PSDContentComposer.as_float(getattr(sp, "y", 0.0))
+                    px = FrameComposer.as_float(getattr(sp, "x", 0.0))
+                    py = FrameComposer.as_float(getattr(sp, "y", 0.0))
                     if px > 0 and py > 0:
                         psd = draw_drag_cursor_ui_fn(psd, px, py)
         return psd
@@ -363,7 +361,7 @@ class PSDContentComposer:
             layer_id = str(getattr(state, "layer_id", getattr(state, "id", "")))
             if layer_id:
                 layer_states[layer_id] = state
-        return PSDContentComposer.compose_psd_content(
+        return FrameComposer.compose_psd_content(
             layer_states=layer_states, find_layer_func=find_layer_func,
             layer_service=layer_service, width=width, height=height,
             image_processor=image_processor, document=document,
@@ -383,10 +381,10 @@ class PSDContentComposer:
         raw_x = state.position.x - layer.bounds.width / 2
         raw_y = state.position.y - layer.bounds.height / 2
         pos_x, pos_y = int(raw_x), int(raw_y)
-        opacity = PSDContentComposer.as_float(getattr(state, "opacity", 1.0), default=1.0)
+        opacity = FrameComposer.as_float(getattr(state, "opacity", 1.0), default=1.0)
         if opacity < 1.0:
             img = image_processor.apply_opacity(img, opacity)
-        img = PSDContentComposer.apply_reveal_mask(img, state, layer, mask_generator_fn, path_generator_fn, brush_tool_factory_fn, image_processor, brush_cursors)
+        img = FrameComposer.apply_reveal_mask(img, state, layer, mask_generator_fn, path_generator_fn, brush_tool_factory_fn, image_processor, brush_cursors)
         if hasattr(state, "velocity"):
             img, blur_offset = image_processor.apply_motion_blur(img, state.velocity)
             pos_x += blur_offset[0]
@@ -421,20 +419,18 @@ class PSDContentComposer:
         position = getattr(shifted, "position", None)
         if position is not None:
             shifted.position = Vector2D(
-                PSDContentComposer.as_float(getattr(position, "x", 0.0)) + shift_x,
-                PSDContentComposer.as_float(getattr(position, "y", 0.0)) + shift_y,
+                FrameComposer.as_float(getattr(position, "x", 0.0)) + shift_x,
+                FrameComposer.as_float(getattr(position, "y", 0.0)) + shift_y,
             )
         brush_position = getattr(shifted, "brush_position", None)
         if brush_position is not None:
             shifted.brush_position = Vector2D(
-                PSDContentComposer.as_float(getattr(brush_position, "x", 0.0)) + shift_x,
-                PSDContentComposer.as_float(getattr(brush_position, "y", 0.0)) + shift_y,
+                FrameComposer.as_float(getattr(brush_position, "x", 0.0)) + shift_x,
+                FrameComposer.as_float(getattr(brush_position, "y", 0.0)) + shift_y,
             )
         return shifted
 
-
-class ViewportComposer:
-    """Viewport-aware frame composition with coordinate transformation."""
+    # ── Viewport Composition ────────────────────────────────────────
 
     # [Public] Main orchestration entry — called directly by the agent to compose a viewport frame
     @staticmethod
@@ -454,7 +450,7 @@ class ViewportComposer:
         for layer in world.scene.calculate_iterate_visible():
             state = controller.get_layer_state(layer.id)
             if state and state.visible and state.opacity > 0:
-                frame = ViewportComposer.composite_viewport_layer(
+                frame = FrameComposer.composite_viewport_layer(
                     frame, layer, state, mapper, layer_service,
                     mask_generator_fn=mask_generator_fn, apply_mask_fn=apply_mask_fn,
                     image_processor=image_processor,
@@ -507,4 +503,3 @@ class ViewportComposer:
 
 
 # ── SafePasteWorker (merged from capabilities_safe_paste) ──────────────
-

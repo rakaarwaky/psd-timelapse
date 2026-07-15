@@ -10,8 +10,7 @@ from modules.shared.src.common.contract_adapter_port import CompositorPort, GpuR
 from modules.shared.src.common.taxonomy_common_vo import EngineState, SpatialDimension
 from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
 from modules.shared.src.compositor.taxonomy_compositor_ui_entity import CursorOverlay
-from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_FPS, DEFAULT_WIDTH, DEFAULT_HEIGHT  # noqa: F401 — AES202 mandatory
-from modules.shared.src.compositor.contract_rendering_protocol import RendererProtocol  # noqa: F401 — AES202 mandatory
+from modules.shared.src.compositor.contract_render_strategy_protocol import RenderStrategyProtocol
 
 try:
     from modules.shared.src.scripting.taxonomy_scripting_config_vo import RenderContext
@@ -35,7 +34,7 @@ CompositorFactory = Callable[[object, object], object]
 # ── CPU Render Strategy ──────────────────────────────────────────────
 
 
-class CPURenderStrategy:
+class CPURenderStrategy(RenderStrategyProtocol):
     def __init__(self, world: WorldEntity):
         self.world = world
 
@@ -81,7 +80,7 @@ class CPURenderStrategy:
 # ── GPU Render Strategy ──────────────────────────────────────────────
 
 
-class GPURenderStrategy:
+class GPURenderStrategy(RenderStrategyProtocol):
     def __init__(self, world: WorldEntity):
         self.world = world
         self.gpu_port: GpuRendererPort | None = None
@@ -145,7 +144,7 @@ class GPURenderStrategy:
 # ── Optimized Render Strategy ────────────────────────────────────────
 
 
-class OptimizedRenderStrategy:
+class OptimizedRenderStrategy(RenderStrategyProtocol):
     def __init__(self, world: WorldEntity):
         self.world = world
 

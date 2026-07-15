@@ -35,16 +35,63 @@ except ImportError:
     MediaOutputPath = object
 
 
-# ── Progress Emitter ─────────────────────────────────────────────────
-
-
-class ProgressEmitter:
+class RenderPipeline:
     def __init__(
-        self, notifier: NotificationPort, callback: ProgressCallback | None = None
+        self,
+        world: WorldEntity,
+        timeline: TimelineEntity,
+        video_port: VideoPort,
+        config: PipelineConfig,
+        logger: LoggerPort | None = None,
+        notifier: NotificationPort | None = None,
+        time_port: TimePort | None = None,
+        media_output: MediaOutputPath | None = None,
+        ui_renderer_factory: Callable[[], object] | None = None,
+        backend: object | None = None,
+        callback: ProgressCallback | None = None,
     ):
-        self.notifier = notifier
+        self.world = world
+        self.timeline = timeline
+        self.video_port = video_port
+        self.config = config
+        self.logger = logger or NullLogger()
+        self.notifier = notifier or NullNotifier()
+        self.time_port = time_port
+        self.media_output = media_output
+        self.viewport = ViewportEntity(
+            id="pipeline_vp",
+            position=(0, 0),
+            dimensions=SpatialDimension(
+                width=config.width, height=config.height, depth=0, unit="px"
+            ),
+            zoom_level=1.0,
+            coordinate_space="screen",
+            constraints=[],
+            children=[],
+        )
+        self.camera = CameraEntity(
+            world_id=WorldId("default_world"),
+            position=Vector2D(x=float(config.width / 2), y=float(config.height / 2)),
+            zoom_level=1.0,
+            viewport=SpatialDimension(
+                width=config.width, height=config.height, depth=0, unit="px"
+            ),
+        )
+        self._cancelled = False
+        self.animator_factory = None
+        self.compositor_factory = None
+
+        # ProgressEmitter fields
         self._callback = callback
         self._state = PipelineState.IDLE
+
+        # RenderContextFactory fields
+        self._ui_renderer_factory = ui_renderer_factory
+
+        # PipelineManager fields
+        self.backend = backend
+
+    # ── Progress Emitter ────────────────────────────────────────────
 
     def set_callback(self, callback: ProgressCallback) -> None:
         self._callback = callback
@@ -53,7 +100,7 @@ class ProgressEmitter:
     def current_state(self) -> PipelineState:
         return self._state
 
-    def emit(
+    def _emit(
         self,
         state: PipelineState,
         current: int,
@@ -86,47 +133,22 @@ class ProgressEmitter:
                 )
             )
 
+    # ── Render Context Factory ──────────────────────────────────────
 
-# ── Render Context Factory ───────────────────────────────────────────
-
-
-class RenderContextFactory:
-    def __init__(
-        self,
-        timeline: TimelineEntity | None,
-        video_port: VideoPort | None,
-        ui_renderer_factory: Callable[[], object] | None,
-        camera: CameraEntity,
-        media_path: MediaOutputPath | None,
-        animator_factory: Callable[[int, int], object] | None,
-        compositor_factory: Callable[[object, object], object] | None,
-        world: WorldEntity | None,
-        emit_fn: Callable,
-    ):
-        self.timeline = timeline
-        self.video_port = video_port
-        self.ui_renderer_factory = ui_renderer_factory
-        self.camera = camera
-        self.media_path = media_path
-        self.animator_factory = animator_factory
-        self.compositor_factory = compositor_factory
-        self.world = world
-        self.emit_fn = emit_fn
-
-    def create(self, config: RenderConfig) -> RenderContext:
-        if not all([self.timeline, self.video_port, self.ui_renderer_factory]):
+    def create_render_context(self, config: RenderConfig) -> RenderContext:
+        if not all([self.timeline, self.video_port, self._ui_renderer_factory]):
             raise RuntimeError("Components missing")
-        if self.ui_renderer_factory is None:
+        if self._ui_renderer_factory is None:
             raise RuntimeError("UI Renderer Factory is missing")
         return RenderContext(
             config=config,
             timeline=self.timeline,
             video_port=self.video_port,
-            ui_renderer=self.ui_renderer_factory(),
+            ui_renderer=self._ui_renderer_factory(),
             find_layer_fn=self._find_layer,
-            emit_fn=self.emit_fn,
+            emit_fn=self._emit,
             camera=self.camera,
-            media_output=self.media_path,
+            media_output=self.media_output,
             animator_factory=self.animator_factory,
             compositor_factory=self.compositor_factory,
         )
@@ -139,53 +161,7 @@ class RenderContextFactory:
                 return layer
         return None
 
-
-# ── Render Pipeline ──────────────────────────────────────────────────
-
-
-class RenderPipeline:
-    def __init__(
-        self,
-        world: WorldEntity,
-        timeline: TimelineEntity,
-        video_port: VideoPort,
-        config: PipelineConfig,
-        logger: LoggerPort | None = None,
-        notifier: NotificationPort | None = None,
-        time_port: TimePort | None = None,
-        media_output: MediaOutputPath | None = None,
-    ):
-        self.world = world
-        self.timeline = timeline
-        self.video_port = video_port
-        self.config = config
-        self.logger = logger or NullLogger()
-        self.notifier = notifier or NullNotifier()
-        self.time_port = time_port
-        self.media_output = media_output
-        self.viewport = ViewportEntity(
-            id="pipeline_vp",
-            position=(0, 0),
-            dimensions=SpatialDimension(
-                width=config.width, height=config.height, depth=0, unit="px"
-            ),
-            zoom_level=1.0,
-            coordinate_space="screen",
-            constraints=[],
-            children=[],
-        )
-        self.camera = CameraEntity(
-            world_id=WorldId("default_world"),
-            position=Vector2D(x=float(config.width / 2), y=float(config.height / 2)),
-            zoom_level=1.0,
-            viewport=SpatialDimension(
-                width=config.width, height=config.height, depth=0, unit="px"
-            ),
-        )
-        self._cancelled = False
-        self._emitter = ProgressEmitter(self.notifier)
-        self.animator_factory = None
-        self.compositor_factory = None
+    # ── Pipeline ────────────────────────────────────────────────────
 
     def wire(
         self, animator_factory: Callable, compositor_factory: Callable
@@ -195,7 +171,7 @@ class RenderPipeline:
         self.compositor_factory = compositor_factory
 
     def set_progress_callback(self, callback: ProgressCallback) -> None:
-        self._emitter.set_callback(callback)
+        self._callback = callback
 
     def cancel(self) -> None:
         self._cancelled = True
@@ -204,7 +180,7 @@ class RenderPipeline:
 
     @property
     def state(self) -> PipelineState:
-        return self._emitter.current_state
+        return self._state
 
     def run(self) -> str:
         """Execute the full render pipeline."""
@@ -234,8 +210,7 @@ class RenderPipeline:
                 controller.update(frame_idx / max(self.config.fps, 1))
                 compositor.compose(self.world, self.camera, controller)
                 self.video_port.write_frame(compositor.get_frame())
-                if self._emitter:
-                    self._emitter.emit(frame_idx, total_frames, self._get_elapsed(start_time))
+                self._emit(frame_idx, total_frames, self._get_elapsed(start_time))
             if not completed:
                 return ""
             return self._finalize_pipeline(compositor, total_frames, start_time)
@@ -271,20 +246,20 @@ class RenderPipeline:
                 "resolution": f"{self.config.width}x{self.config.height}",
             },
         )
-        self._emitter.emit(PipelineState.PREPARING, 0, 1, "Initializing")
+        self._emit(PipelineState.PREPARING, 0, 1, "Initializing")
         self.video_port.start_recording(output_path, self.viewport, self.config.codec)
 
     def _finalize_pipeline(
         self, compositor: object, total_frames: int, start_time: float
     ) -> str:
-        self._emitter.emit(
+        self._emit(
             PipelineState.ENCODING, total_frames, total_frames, "Encoding video"
         )
         output_path = self.video_port.save()
         compositor.clear_cache()
         gc.collect()
         elapsed = self._get_elapsed(start_time)
-        self._emitter.emit(
+        self._emit(
             PipelineState.COMPLETE,
             total_frames,
             total_frames,
@@ -308,18 +283,9 @@ class RenderPipeline:
         self.notifier.publish(
             DomainEvent.ERROR_OCCURRED, {"error": str(e), "phase": self.state.value}
         )
-        self._emitter.emit(PipelineState.ERROR, 0, 0, str(e))
+        self._emit(PipelineState.ERROR, 0, 0, str(e))
 
-
-# ── PipelineManager (recreated from deleted agent_pipeline_manager) ──
-
-
-class PipelineManager:
-    """Frame composition and iteration for the render pipeline."""
-
-    def __init__(self, config: object = None, backend: object = None):
-        self.config = config
-        self.backend = backend
+    # ── PipelineManager ─────────────────────────────────────────────
 
     @staticmethod
     def compute_content_layout(cfg: object, content_size: tuple[int, int]) -> tuple[int, int, int, int]:
@@ -341,7 +307,7 @@ class PipelineManager:
         if frame is None:
             frame = backend.create_blank(self.config.width, self.config.height)
         cw, ch = backend.get_size(psd_content)
-        nw, nh, ix, iy = PipelineManager.compute_content_layout(self.config, (int(cw), int(ch)))
+        nw, nh, ix, iy = RenderPipeline.compute_content_layout(self.config, (int(cw), int(ch)))
         resized = backend.resize(psd_content, (nw, nh))
         backend.paste(frame, resized, (ix, iy))
         return frame
