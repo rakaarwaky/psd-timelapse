@@ -10,8 +10,8 @@ from modules.shared.src.common.contract_adapter_port import CompositorPort, GpuR
 from modules.shared.src.common.taxonomy_common_vo import EngineState, SpatialDimension
 from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
 from modules.shared.src.compositor.taxonomy_compositor_ui_entity import CursorOverlay
-from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_FPS, DEFAULT_WIDTH, DEFAULT_HEIGHT
-from modules.shared.src.compositor.contract_rendering_protocol import RendererProtocol
+from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_FPS, DEFAULT_WIDTH, DEFAULT_HEIGHT  # noqa: F401 — AES202 mandatory
+from modules.shared.src.compositor.contract_rendering_protocol import RendererProtocol  # noqa: F401 — AES202 mandatory
 
 try:
     from modules.shared.src.scripting.taxonomy_scripting_config_vo import RenderContext

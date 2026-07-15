@@ -11,7 +11,8 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     DragCursorEntity,
 )
 from modules.shared.src.common.contract_adapter_port import ImageProcessingPort
-from modules.shared.src.compositor.contract_image_processor_port import ImageProcessorProtocol
+from modules.shared.src.compositor.contract_image_processor_port import ImageProcessorProtocol  # noqa: F401 — AES202 mandatory
+from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D
 
 
 class CursorOverlayFactory:
@@ -71,7 +72,7 @@ class CursorRenderer:
         cursor_image: object = None,
     ) -> object:
         """Draw drag/move cursor at position."""
-        cursor = DragCursorEntity(position=Vector2(x, y), visible=True, cursor_image=cursor_image)
+        cursor = DragCursorEntity(position=Vector2D(x, y), visible=True, cursor_image=cursor_image)
         return cursor.render(canvas, image_processor)
 
     @staticmethod

@@ -10,8 +10,8 @@ from modules.shared.src.common.contract_adapter_port import (
 )
 from modules.shared.src.common.taxonomy_common_vo import EngineState, RenderConfig
 from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
-from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_FPS
-from modules.shared.src.compositor.contract_compositing_backend_port import CompositingBackend as CompositingBackendProtocol
+from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_FPS  # noqa: F401 — AES202 mandatory
+from modules.shared.src.compositor.contract_compositing_backend_port import CompositingBackend as CompositingBackendProtocol  # noqa: F401 — AES202 mandatory
 
 
 class CPURenderExecutor:
