@@ -6,7 +6,8 @@ from modules.shared.src.compositor.contract_camera_viewport_port import (
     CameraLike,
     ViewportLike,
 )
-from modules.shared.src.compositor.contract_visibility import VisibilityChecker
+from modules.shared.src.compositor.contract_coordinate_mapper_protocol import CoordinateMapperProtocol
+from modules.shared.src.compositor.contract_visibility import VisibilityCheckerProtocol
 from modules.shared.src.animator.taxonomy_animator_domain_vo import Rect
 from modules.shared.src.common.taxonomy_common_vo import Vector2
 
@@ -72,7 +73,7 @@ class CoordinateTransforms:
         return Rect(top_left.x, top_left.y, world_rect.width * zoom, world_rect.height * zoom)
 
 
-class CoordinateMapper:
+class CoordinateMapper(CoordinateMapperProtocol):
     """Stateful coordinate mapper bound to a camera and viewport."""
 
     def __init__(self, camera: CameraLike, viewport: ViewportLike) -> None:

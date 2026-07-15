@@ -1,0 +1,17 @@
+"""Protocol for render pipeline capability."""
+
+from abc import ABC, abstractmethod
+from typing import Any
+
+
+class RenderPipelineProtocol(ABC):
+    """Manages render pipeline lifecycle: wire, run, cancel."""
+
+    @abstractmethod
+    def wire(self, **kwargs: Any) -> None: ...
+
+    @abstractmethod
+    def run(self) -> str: ...
+
+    @abstractmethod
+    def cancel(self) -> None: ...
