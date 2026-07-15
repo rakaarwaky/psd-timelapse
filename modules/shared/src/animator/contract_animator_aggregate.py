@@ -16,6 +16,16 @@ class AnimatorAggregate(ABC):
     """
 
     @abstractmethod
+    def wire(
+        self,
+        manifest_reader: object,
+        manifest_writer: object,
+        timeline_processor: object,
+    ) -> None:
+        """Inject protocol dependencies via DI."""
+        ...
+
+    @abstractmethod
     def read_manifest(self, search_dir: Optional[FilePath] = None) -> CompositorManifest:
         """Step 1: Read scripting manifest from disk."""
         ...

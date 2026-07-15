@@ -9,8 +9,6 @@ from ..animator.taxonomy_animator_domain_vo import (
     Rect,
 )
 from ..animator.taxonomy_animator_entity import RevealMaskEntity
-from ..animator.taxonomy_animator_error import AnimationErrorCategory
-from ..animator.taxonomy_animator_event import BrushStrokeAnimatedEvent
 from ..animator.taxonomy_animator_vo import (
     BrushSize,
     EntityRefVO,
