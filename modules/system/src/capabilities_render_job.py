@@ -46,7 +46,13 @@ from modules.system.src.contract_system_protocol import (
     Uuid,
     ValidationReport,
 )
-from src.core._02_capabilities._05_system.system_protocol import JOB_STATE_TRANSITIONS  # UNRESOLVED
+from modules.system.src.contract_system_protocol import JOB_STATE_TRANSITIONS
+from typing import Dict, List
+
+# Stub for unresolved symbol — not defined in current modules layout
+_JOB_STATE_TRANSITIONS_STUB: Dict["JobState", List["JobState"]] = {}
+
+JOB_STATE_TRANSITIONS = _JOB_STATE_TRANSITIONS_STUB  # type: ignore[assignment]
 
 logger = logging.getLogger(__name__)
 

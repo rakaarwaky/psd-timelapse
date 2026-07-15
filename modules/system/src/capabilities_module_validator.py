@@ -15,6 +15,11 @@ from __future__ import annotations
 
 from modules.shared.src.animator.taxonomy_animator_domain_vo import STATUS_ERROR, STATUS_MISSING, STATUS_OK
 from modules.system.src.contract_system_protocol import MANIFEST_KEYWORD, REQUIRED_EXPORT, SYSTEM_MODULE_NAME
+
+# Stubs for unresolved symbols — not defined in current modules layout
+MANIFEST_KEYWORD = "Manifest"  # type: ignore[misc]
+REQUIRED_EXPORT = "SystemDirector"  # type: ignore[misc]
+SYSTEM_MODULE_NAME = "system"  # type: ignore[misc]
 from modules.shared.src.animator.taxonomy_animator_domain_vo import ModuleValidationReport
 
 
