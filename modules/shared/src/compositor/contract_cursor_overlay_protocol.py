@@ -3,6 +3,8 @@
 from abc import ABC, abstractmethod
 from typing import Any
 
+from ..common.taxonomy_common_vo import ScalarVO
+
 
 class CursorOverlayProtocol(ABC):
     """Creates cursor overlays and renders cursor data."""

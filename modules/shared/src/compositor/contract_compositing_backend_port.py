@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from typing import Any, Protocol, runtime_checkable
 
+from ..common.taxonomy_common_vo import ToggleVO, ImageBufferVO
+
 
 @runtime_checkable
 class CompositingBackend(Protocol):

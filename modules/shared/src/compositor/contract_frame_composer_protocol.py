@@ -3,6 +3,8 @@
 from abc import ABC, abstractmethod
 from typing import Any, List, Optional
 
+from ..common.taxonomy_common_vo import Resolution, ScalarVO
+
 
 class FrameComposerProtocol(ABC):
     """Composes layers into frame buffers with blend modes, opacity, and cursors."""

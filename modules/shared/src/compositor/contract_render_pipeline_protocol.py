@@ -3,6 +3,8 @@
 from abc import ABC, abstractmethod
 from typing import Any
 
+from ..common.taxonomy_common_vo import ToggleVO
+
 
 class RenderPipelineProtocol(ABC):
     """Manages render pipeline lifecycle: wire, run, cancel, emit progress."""
