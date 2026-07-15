@@ -1,21 +1,17 @@
 """Protocol for frame composition capability."""
 
 from abc import ABC, abstractmethod
-from typing import Any, Dict, List, Optional
+from typing import Any, List, Optional
 
 
 class FrameComposerProtocol(ABC):
-    """Composes layers into frame buffers with blend modes and opacity."""
+    """Composes layers into frame buffers with blend modes, opacity, and cursors."""
 
-    @staticmethod
     @abstractmethod
-    def compose_frame(
-        layers: List[Any], frame_index: int, resolution: Any,
-        timeline_actions: Optional[List[Any]] = None,
-    ) -> Any: ...
+    def compose_frame(self, layers: List[Any], frame_index: int, resolution: Any, timeline_actions: Optional[List[Any]] = None) -> Any: ...
 
-    @staticmethod
     @abstractmethod
-    def build_compositing_manifest(
-        layers: List[Any], resolution: Any, fps: int = 30, total_frames: int = 0,
-    ) -> Any: ...
+    def compose_psd_content(self, layer_states: dict[str, Any], find_layer_func: Any, **kwargs: Any) -> Any: ...
+
+    @abstractmethod
+    def compose_from_render_states(self, states: list[Any], find_layer_func: Any, **kwargs: Any) -> Any: ...

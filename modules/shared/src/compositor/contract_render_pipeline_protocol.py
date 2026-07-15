@@ -5,7 +5,7 @@ from typing import Any
 
 
 class RenderPipelineProtocol(ABC):
-    """Manages render pipeline lifecycle: wire, run, cancel."""
+    """Manages render pipeline lifecycle: wire, run, cancel, emit progress."""
 
     @abstractmethod
     def wire(self, **kwargs: Any) -> None: ...

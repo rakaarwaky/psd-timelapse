@@ -13,7 +13,10 @@ from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEn
 from modules.shared.src.compositor.contract_compositing_backend_port import CompositingBackend
 
 
-class CPURenderExecutor:
+from modules.shared.src.compositor.contract_cpu_render_executor_protocol import CPURenderExecutorProtocol
+
+
+class CPURenderExecutor(CPURenderExecutorProtocol):
     """Execute CPU render loop: composite → effects → cursor → output."""
 
     @staticmethod

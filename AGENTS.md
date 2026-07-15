@@ -8,15 +8,15 @@ description: "PSD Timelapse operational guide. Commands, architecture, conventio
 
 ```
 INPUT  = .psd (Adobe Photoshop layer tree)
-OUTPUT = .mp4 (H.264, 1920x1080, 30fps, CRF 18)
+OUTPUT = .mp4 (H.264, 1080x1920, 30fps, CRF 18)
 Python = >=3.14
 ```
 
 ## Pipeline
 
 ```
-PSD → [Scripting] → [Animator] → [Compositor] → [Rendering] → MP4
-       planning      motion       assembly        encoding
+PSD → [Scripting] → [Animator] → [Compositor] → [System] → MP4
+       planning      motion       assembly    Log job queue
 ```
 
 ## Commands
@@ -53,28 +53,8 @@ lint-arwaky-cli fix modules/ --dry-run
 ruff check modules/ && mypy modules/
 ```
 
-### Servers
 
-```bash
-# API
-cd modules/api && uvicorn src.main:app --reload
-
-# MCP
-cd modules/mcp && python -m src.mcp_server
-
-# Frontend
-cd packages/client-web && npm install && npm run dev
-
-# Docker (all services)
-docker compose up --build
-```
-
-
-
-
-## Skills (Use These)
-
-The `.agents/skills/` directory contains guided workflows for common tasks:
+The `.agents/skills/` directory contains guided workflows for common 
 
 
 | Category   | Skill                      | Use When                               |
@@ -90,13 +70,6 @@ The `.agents/skills/` directory contains guided workflows for common tasks:
 | Compliance | `lint-arwaky-cli`          | Before committing                      |
 | Testing    | `create-module-test-suite` | Adding tests to module                 |
 
-## Common Mistakes
-
-- **Running lint before finishing changes** — lint is a final verification, not a first step
-- **Importing across peer layers** — capabilities and infrastructure must not import each other
-- **Missing protocol implementation** — every `capabilities_` file must implement a `_protocol` contract
-- **Using primitives in taxonomy** — entities/errors/events must use VOs, not raw types
-- **Agent importing infrastructure** — agents coordinate via contracts, not concrete classes
 
 ## See Also
 

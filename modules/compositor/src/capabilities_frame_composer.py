@@ -17,11 +17,12 @@ from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import Timeline
 from modules.shared.src.common.contract_adapter_port import ImageProcessingPort
 from modules.shared.src.compositor.contract_safe_paste import SafePasteProtocol
 from modules.shared.src.compositor.contract_layer_service import LayerRetrievalProtocol
+from modules.shared.src.compositor.contract_frame_composer_protocol import FrameComposerProtocol
 from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorProtocol as AnimationController
 
 
-class FrameComposer(SafePasteProtocol, LayerRetrievalProtocol, AnimationController):
+class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProtocol, AnimationController):
     """Per-frame layer composition: z-sort, blend, opacity, manifest building."""
 
     def update(self, action: object, progress: object) -> None:
