@@ -2,7 +2,7 @@
 Module: render_pipeline_module.py
 
 Tujuan:
-    Config → Configured render pipeline instance
+    Config → Configured render pipeline instance with progress tracking
 
 Masalah:
     Pipeline needs initialization with correct configuration and port wiring
@@ -17,11 +17,8 @@ from types import MethodType, SimpleNamespace
 import gc
 import time
 from collections.abc import Callable
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
-from .capabilities_progress_emitter import ProgressEmitter
-
-# Import from protocol directly (avoid circular import)
 from ..contract_rendering_protocol import (
     CameraEntity,
     DomainEvent,
@@ -31,6 +28,7 @@ from ..contract_rendering_protocol import (
     NullLogger,
     NullNotifier,
     PipelineConfig,
+    PipelineProgress,
     PipelineState,
     ProgressCallback,
     SpatialDimension,
@@ -41,10 +39,142 @@ from ..contract_rendering_protocol import (
     ViewportEntity,
     WorldEntity,
     WorldId,
+    RenderConfig,
+    RenderContext,
+    LayerEntity,
 )
 
 if TYPE_CHECKING:
-    from typing import Any as FrameCompositor
+    pass
+
+
+# ── Progress Emitter ─────────────────────────────────────────────────
+
+
+def _ProgressEmitter____init__(
+    self, notifier: NotificationPort, callback: ProgressCallback | None = None
+):
+    self.notifier = notifier
+    self._callback = callback
+    self._state = PipelineState.IDLE
+
+
+def _ProgressEmitter__set_callback(self, callback: ProgressCallback) -> None:
+    self._callback = callback
+
+
+def _ProgressEmitter__current_state(self) -> PipelineState:
+    return self._state
+
+
+def _ProgressEmitter__emit(
+    self,
+    state: PipelineState,
+    current: int,
+    total: int,
+    message: str,
+    elapsed: float = 0,
+    remaining: float = 0,
+) -> None:
+    self._state = state
+    progress_data = {
+        "state": state.value,
+        "current_frame": current,
+        "total_frames": total,
+        "message": message,
+        "elapsed_seconds": elapsed,
+        "estimated_remaining": remaining,
+        "percent": current / total * 100 if total > 0 else 0,
+    }
+    self.notifier.publish(DomainEvent.RENDER_PROGRESS, progress_data)
+    if self._callback:
+        self._callback(
+            PipelineProgress(
+                state=state,
+                current_frame=current,
+                total_frames=total,
+                current_phase=state.value,
+                message=message,
+                elapsed_seconds=elapsed,
+                estimated_remaining=remaining,
+            )
+        )
+
+
+def ProgressEmitter(*args, **kwargs):
+    """Factory compatibility wrapper replacing class `ProgressEmitter`."""
+    _obj = SimpleNamespace(_capability_name="ProgressEmitter")
+    setattr(_obj, "set_callback", MethodType(_ProgressEmitter__set_callback, _obj))
+    setattr(_obj, "emit", MethodType(_ProgressEmitter__emit, _obj))
+    _ProgressEmitter____init__(_obj, *args, **kwargs)
+    setattr(_obj, "current_state", _ProgressEmitter__current_state(_obj))
+    return _obj
+
+
+# ── Render Context Factory ───────────────────────────────────────────
+
+
+def _RenderContextFactory____init__(
+    self,
+    timeline: TimelineEntity | None,
+    video_port: VideoPort | None,
+    ui_renderer_factory: Callable[[], Any] | None,
+    camera: CameraEntity,
+    media_path: MediaOutputPath | None,
+    animator_factory: Callable[[int, int], Any] | None,
+    compositor_factory: Callable[[Any, Any], Any] | None,
+    world: WorldEntity | None,
+    emit_fn: Callable,
+):
+    self.timeline = timeline
+    self.video_port = video_port
+    self.ui_renderer_factory = ui_renderer_factory
+    self.camera = camera
+    self.media_path = media_path
+    self.animator_factory = animator_factory
+    self.compositor_factory = compositor_factory
+    self.world = world
+    self.emit_fn = emit_fn
+
+
+def _RenderContextFactory__create(self, config: RenderConfig) -> RenderContext:
+    if not all([self.timeline, self.video_port, self.ui_renderer_factory]):
+        raise RuntimeError("Components missing")
+    if self.ui_renderer_factory is None:
+        raise RuntimeError("UI Renderer Factory is missing")
+    return RenderContext(
+        config=config,
+        timeline=self.timeline,
+        video_port=self.video_port,
+        ui_renderer=self.ui_renderer_factory(),
+        find_layer_fn=self._find_layer,
+        emit_fn=self.emit_fn,
+        camera=self.camera,
+        media_output=self.media_path,
+        animator_factory=self.animator_factory,
+        compositor_factory=self.compositor_factory,
+    )
+
+
+def _RenderContextFactory___find_layer(self, layer_id: str) -> LayerEntity | None:
+    if not self.world:
+        return None
+    for layer in self.world.scene.calculate_iterate_visible():
+        if layer.id == layer_id:
+            return layer
+    return None
+
+
+def RenderContextFactory(*args, **kwargs):
+    """Factory compatibility wrapper replacing class `RenderContextFactory`."""
+    _obj = SimpleNamespace(_capability_name="RenderContextFactory")
+    setattr(_obj, "create", MethodType(_RenderContextFactory__create, _obj))
+    setattr(_obj, "_find_layer", MethodType(_RenderContextFactory___find_layer, _obj))
+    _RenderContextFactory____init__(_obj, *args, **kwargs)
+    return _obj
+
+
+# ── Render Pipeline ──────────────────────────────────────────────────
 
 
 def _RenderPipeline____init__(
@@ -187,7 +317,7 @@ def _RenderPipeline___start_pipeline(self, start_time: float) -> None:
 
 
 def _RenderPipeline___finalize_pipeline(
-    self, compositor: FrameCompositor, total_frames: int, start_time: float
+    self, compositor: Any, total_frames: int, start_time: float
 ) -> str:
     self._emitter.emit(
         PipelineState.ENCODING, total_frames, total_frames, "Encoding video"
