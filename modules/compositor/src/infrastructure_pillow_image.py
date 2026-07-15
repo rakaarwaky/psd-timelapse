@@ -13,6 +13,7 @@ from modules.shared.src.common.contract_adapter_port import (
 from modules.shared.src.compositor.contract_compositing_backend_port import (
     CompositingBackend,
 )
+from modules.shared.src.compositor.taxonomy_compositor_adapter_vo import AdapterInfo
 from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_CURSOR_SIZE
 
 try:
@@ -32,27 +33,8 @@ except ImportError:
     HAS_NUMPY = False
 
 
-@dataclass(frozen=True)
-class AdapterInfo:
-    """Metadata describing an adapter."""
-
-    name: str = ""
-    version: str = ""
-    library_name: str = ""
-    library_version: str = ""
-    capabilities: tuple[str, ...] = field(default_factory=tuple)
-
-
 # Type alias for PIL Image (avoids Any while keeping flexibility)
 _PilImage = Union["Image.Image", object]
-
-
-# ── Classification Summary ─────────────────────────────────────────────
-# Adapter_Pillow_Image: 31 Public, 0 Helper, 6 Utility (blend_velocity_layer,
-#   apply_subpixel_shift, convert_mode, adjust_opacity, apply_opacity + __init__)
-# PillowCompositionAdapter: 5 Public
-# Adapter_Pillow_Render: 4 Public, 1 Helper
-# CpuBackendAdapter: 8 Public
 
 
 class Adapter_Pillow_Image(ImageProcessingPort):
@@ -534,19 +516,16 @@ class Adapter_Pillow_Image(ImageProcessingPort):
         """Check if Pillow is available."""
         return HAS_PILLOW
 
-
-# ── LayerCompositorPort (merged from infrastructure_pillow_composition) ──
-
-
-class PillowCompositionAdapter(Adapter_Pillow_Image, LayerCompositorPort):
-    """Pillow-based LayerCompositorPort: alpha blending, opacity, layer compositing."""
+    # ── LayerCompositorPort methods ───────────────────────────────────
 
     # [Public]
-    def create_empty_mask(self, width: int, height: int) -> _PilImage:
+    @staticmethod
+    def create_empty_mask(width: int, height: int) -> _PilImage:
         return Image.new("L", (width, height), 0)
 
     # [Public]
-    def alpha_composite(self, base: Image.Image, overlay: Image.Image) -> Image.Image:
+    @staticmethod
+    def alpha_composite(base: Image.Image, overlay: Image.Image) -> Image.Image:
         if base.mode != "RGBA":
             base = base.convert("RGBA")
         if overlay.mode != "RGBA":
@@ -554,8 +533,9 @@ class PillowCompositionAdapter(Adapter_Pillow_Image, LayerCompositorPort):
         return Image.alpha_composite(base, overlay)
 
     # [Public]
+    @staticmethod
     def render_layer_to_image(
-        self, layer_img: _PilImage, layer: object, state: object,
+        layer_img: _PilImage, layer: object, state: object,
         canvas_width: int, canvas_height: int, cumulative_masks: dict[str, object],
     ) -> _PilImage:
         output = Image.new("RGBA", (canvas_width, canvas_height), (0, 0, 0, 0))
@@ -578,7 +558,8 @@ class PillowCompositionAdapter(Adapter_Pillow_Image, LayerCompositorPort):
         return output
 
     # [Public]
-    def composite_layers(self, layers: list, canvas_width: int, canvas_height: int, blend_mode: str = "normal") -> _PilImage:
+    @staticmethod
+    def composite_layers(layers: list, canvas_width: int, canvas_height: int, blend_mode: str = "normal") -> _PilImage:
         output = Image.new("RGBA", (canvas_width, canvas_height), (0, 0, 0, 0))
         for layer_img in layers:
             if layer_img and isinstance(layer_img, Image.Image):
@@ -588,7 +569,8 @@ class PillowCompositionAdapter(Adapter_Pillow_Image, LayerCompositorPort):
         return output
 
     # [Public]
-    def apply_blend_mode(self, base: object, overlay: object, blend_mode: str, opacity: float = 1.0) -> _PilImage:
+    @staticmethod
+    def apply_blend_mode(base: object, overlay: object, blend_mode: str, opacity: float = 1.0) -> _PilImage:
         if not isinstance(base, Image.Image) or not isinstance(overlay, Image.Image):
             return base
         if base.mode != "RGBA":
@@ -601,27 +583,19 @@ class PillowCompositionAdapter(Adapter_Pillow_Image, LayerCompositorPort):
             overlay = Image.merge("RGBA", (r, g, b, a))
         return Image.alpha_composite(base, overlay)
 
-
-# ── RendererPort (merged from infrastructure_pillow_render) ──────────
-
-
-class Adapter_Pillow_Render(RendererPort):
-    """Pillow-based RendererPort: frame rendering, layer compositing, cursor drawing."""
-
-    # [Helper]
-    def __init__(self) -> None:
-        if not HAS_PILLOW:
-            raise ImportError("Pillow not installed. Run: pip install Pillow")
+    # ── RendererPort methods ──────────────────────────────────────────
 
     # [Public]
-    def render_frame(self, world: object, camera: object, viewport: object) -> _PilImage:
+    @staticmethod
+    def render_frame(world: object, camera: object, viewport: object) -> _PilImage:
         frame = Image.new("RGBA", (viewport.output_width, viewport.output_height), getattr(viewport, "background_color", (0, 0, 0, 0)))
         for layer in world.scene.calculate_iterate_visible():
-            frame = self.composite_layer(frame, layer, camera, viewport)
+            frame = Adapter_Pillow_Image.composite_layer(frame, layer, camera, viewport)
         return frame
 
     # [Public]
-    def composite_layer(self, base_image: _PilImage, layer: object, camera: object, viewport: object, opacity_override: float | None = None) -> _PilImage:
+    @staticmethod
+    def composite_layer(base_image: _PilImage, layer: object, camera: object, viewport: object, opacity_override: float | None = None) -> _PilImage:
         if layer.image_data is None or not isinstance(layer.image_data, Image.Image):
             return base_image
         layer_img = layer.image_data
@@ -649,43 +623,45 @@ class Adapter_Pillow_Render(RendererPort):
         return base_image
 
     # [Public]
-    def create_blank_frame(self, viewport: object) -> _PilImage:
+    @staticmethod
+    def create_blank_frame(viewport: object) -> _PilImage:
         return Image.new("RGBA", (viewport.output_width, viewport.output_height), getattr(viewport, "background_color", (0, 0, 0, 0)))
 
     # [Public]
-    def save_frame(self, image: _PilImage, file_path: str, format: str = "PNG") -> None:
+    @staticmethod
+    def save_frame(image: _PilImage, file_path: str, format: str = "PNG") -> None:
         image.save(file_path, format=format)
 
     # [Public]
-    def draw_cursor(self, frame: _PilImage, position: object, size: int = DEFAULT_CURSOR_SIZE, color: tuple = (0, 0, 0, 200)) -> _PilImage:
+    @staticmethod
+    def draw_cursor(frame: _PilImage, position: object, size: int = DEFAULT_CURSOR_SIZE, color: tuple = (0, 0, 0, 200)) -> _PilImage:
         draw = ImageDraw.Draw(frame)
         x, y = int(position.x), int(position.y)
         points = [(x, y), (x, y + size), (x + size * 0.3, y + size * 0.7), (x + size * 0.5, y + size * 0.7), (x + size * 0.7, y + size), (x + size * 0.5, y + size * 0.5), (x + size, y + size * 0.5)]
         draw.polygon(points, fill=color)
         return frame
 
-
-# ── CompositingBackend (merged from infrastructure_pillow_backend) ───
-
-
-class CpuBackendAdapter(CompositingBackend):
-    """Pillow-based CompositingBackend: resize, paste, alpha composite."""
+    # ── CompositingBackend methods ────────────────────────────────────
 
     # [Public]
-    def copy(self, image: object) -> object:
+    @staticmethod
+    def copy_backend(image: object) -> object:
         return image.copy() if hasattr(image, "copy") else image
 
     # [Public]
-    def resize(self, image: object, size: tuple[int, int]) -> object:
+    @staticmethod
+    def resize_backend(image: object, size: tuple[int, int]) -> object:
         return image.resize(size, Image.Resampling.LANCZOS) if isinstance(image, Image.Image) else image
 
     # [Public]
-    def paste(self, target: object, source: object, pos: tuple[int, int]) -> None:
+    @staticmethod
+    def paste_backend(target: object, source: object, pos: tuple[int, int]) -> None:
         if isinstance(target, Image.Image) and isinstance(source, Image.Image):
             target.paste(source, pos, source if source.mode == "RGBA" else None)
 
     # [Public]
-    def get_size(self, image: object) -> tuple[int, int]:
+    @staticmethod
+    def get_size_backend(image: object) -> tuple[int, int]:
         if isinstance(image, Image.Image):
             return image.size
         if hasattr(image, "shape"):
@@ -693,15 +669,18 @@ class CpuBackendAdapter(CompositingBackend):
         return (0, 0)
 
     # [Public]
-    def is_rgba(self, image: object) -> bool:
+    @staticmethod
+    def is_rgba(image: object) -> bool:
         return isinstance(image, Image.Image) and image.mode == "RGBA"
 
     # [Public]
-    def create_blank(self, width: int, height: int, color: tuple[int, int, int, int] = (0, 0, 0, 0)) -> _PilImage:
+    @staticmethod
+    def create_blank(width: int, height: int, color: tuple[int, int, int, int] = (0, 0, 0, 0)) -> _PilImage:
         return Image.new("RGBA", (width, height), color)
 
     # [Public]
-    def alpha_composite(self, base: object, overlay: object) -> _PilImage:
+    @staticmethod
+    def alpha_composite_backend(base: object, overlay: object) -> _PilImage:
         if not isinstance(base, Image.Image):
             return overlay
         if not isinstance(overlay, Image.Image):
@@ -713,7 +692,8 @@ class CpuBackendAdapter(CompositingBackend):
         return Image.alpha_composite(base, overlay)
 
     # [Public]
-    def to_device(self, image: object) -> _PilImage:
+    @staticmethod
+    def to_device(image: object) -> _PilImage:
         if isinstance(image, Image.Image):
             return image
         try:

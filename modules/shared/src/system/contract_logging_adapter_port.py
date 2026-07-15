@@ -1,4 +1,4 @@
-# PURPOSE: Logging / time adapter ports (system logging concern)
+# PURPOSE: Unified logging, time, and notification adapter port
 
 from abc import ABC, abstractmethod
 
@@ -8,10 +8,11 @@ from ..common.taxonomy_common_vo import (
     ScalarVO,
     Duration,
 )
+from ..common.taxonomy_base_event import EventPayload
 
 
-class LoggingAdapterPort(ABC):
-    """Port satisfied by the structured logger adapter."""
+class LoggingMonitorPort(ABC):
+    """Unified port for logging, time operations, and notifications."""
 
     @abstractmethod
     def info(self, msg: MessageVO) -> ToggleVO: ...
@@ -24,10 +25,6 @@ class LoggingAdapterPort(ABC):
 
     @abstractmethod
     def debug(self, msg: MessageVO) -> ToggleVO: ...
-
-
-class TimePort(ABC):
-    """Port satisfied by the system time adapter."""
 
     @abstractmethod
     def now(self) -> ScalarVO: ...
@@ -44,5 +41,11 @@ class TimePort(ABC):
     @abstractmethod
     def health_check(self) -> ToggleVO: ...
 
+    @abstractmethod
+    def emit(self, event_name: str, payload: EventPayload) -> ToggleVO: ...
 
-__all__ = ["LoggingAdapterPort", "TimePort"]
+    @abstractmethod
+    def subscribe(self, event_name: str, callback) -> ToggleVO: ...
+
+
+__all__ = ["LoggingMonitorPort"]

@@ -23,13 +23,3 @@ class ConfigMigrationAdapter(ConfigAdapterPort):
         return ToggleVO(value=True)
 
 
-def create_system_config(data: dict) -> object:
-    """
-    Create system configuration by resolving provided data.
-
-    Delegates resolution logic to Taxonomy SystemConfigResolver.
-    """
-
-    from src.core._02_capabilities._05_system.system_protocol import SystemConfigResolver
-
-    return SystemConfigResolver.resolve_config(data)

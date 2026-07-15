@@ -386,12 +386,25 @@ class FFmpegVideoAdapter(VideoPort):
 # ── AdapterFFmpeg (legacy pipe-based output) ─────────────────────────
 
 
-class AdapterFFmpeg:
-    """
-    Legacy adapter that pipes frames to an FFmpeg subprocess.
-    Kept for backward compatibility with archive/test code.
-    """
 
+    # ── Legacy FrameOutputPort methods (merged from AdapterFFmpeg) ──
+
+    def initialize(self, *args, **kwargs) -> None:
+        """Legacy FrameOutputPort interface."""
+        pass
+
+    def write_frame(self, frame: object) -> None:
+        """Legacy FrameOutputPort interface."""
+        self.add_frame(frame)
+
+    def finalize(self) -> str:
+        """Legacy FrameOutputPort interface."""
+        return self.save()
+
+    def health_check(self) -> bool:
+        """Check if ffmpeg is available."""
+        import shutil
+        return shutil.which(self._ffmpeg_path) is not None
     def __init__(self, ffmpeg_path: str = "ffmpeg"):
         self.ffmpeg_path = ffmpeg_path
         self.process: subprocess.Popen | None = None

@@ -1,115 +1,45 @@
-"""Merged concern module: infrastructure_logging. Consolidates: infrastructure_structured_logger, infrastructure_adapters."""
+"""Infrastructure adapter for logging and system monitoring."""
 
 import time
 from typing import Callable, Optional
 
 import psutil
 
-from modules.shared.src.system.contract_logging_adapter_port import LoggingAdapterPort, TimePort
-from modules.shared.src.common.contract_adapter_port import NotificationPort
+from modules.shared.src.system.contract_logging_adapter_port import LoggingMonitorPort
 from modules.shared.src.common.taxonomy_common_vo import MessageVO, ToggleVO
 from modules.shared.src.common.taxonomy_logging_utility import (
     LogEvent,
     Logger_Structured,
 )
 
-# Global Instance
 logger = Logger_Structured("api-service")
-default_logger = logger
 
 
-class StructuredLoggerAdapter(LoggingAdapterPort):
-    """
-    Adapter wrapping Logger_Structured to satisfy LoggerPort protocol.
-
-    Translates the domain's simple logging interface into
-    the infrastructure's structured JSON logging with events.
-    """
-
-    def __init__(self, logger_instance: Optional[Logger_Structured] = None):
-        self._logger = logger_instance or default_logger
-
-    def info(self, msg: MessageVO) -> ToggleVO:
-        """Log info-level message."""
-        extra = {"event": LogEvent.SYSTEM_INFO}
-        self._logger.info(msg.value, extra=extra)
-        return ToggleVO(value=True)
-
-    def warning(self, msg: MessageVO) -> ToggleVO:
-        """Log warning-level message."""
-        extra = {"event": LogEvent.SYSTEM_WARNING}
-        self._logger.warning(msg.value, extra=extra)
-        return ToggleVO(value=True)
-
-    def error(self, msg: MessageVO) -> ToggleVO:
-        """Log error-level message."""
-        extra = {"event": LogEvent.SYSTEM_ERROR}
-        self._logger.error(msg.value, extra=extra)
-        return ToggleVO(value=True)
-
-    def debug(self, msg: MessageVO) -> ToggleVO:
-        """Log debug-level message."""
-        extra = {"event": LogEvent.SYSTEM_DEBUG}
-        self._logger.debug(msg.value, extra=extra)
-        return ToggleVO(value=True)
-
-
-default_logger = StructuredLoggerAdapter()
-
-
-# ---- from infrastructure_system_monitor_adapter.py ----
-
-
-class PsutilSystemMonitor:
-    """
-    Adapter implementing SystemMonitorPort via psutil.
-
-    Provides CPU, memory, and process-level resource monitoring.
-    """
+class LoggingMonitorAdapter(LoggingMonitorPort):
+    """Unified adapter for logging, system monitoring, time, and notifications."""
 
     def __init__(self):
         self._process = psutil.Process()
 
-    def get_process_memory_rss(self) -> int:
-        """Get the Resident Set Size (RSS) memory of the current process in bytes."""
-        return self._process.memory_info().rss
+    def info(self, msg: MessageVO) -> ToggleVO:
+        extra = {"event": LogEvent.SYSTEM_INFO}
+        logger.info(msg.value, extra=extra)
+        return ToggleVO(value=True)
 
-    def get_virtual_memory_percent(self) -> float:
-        """Get the current system-wide virtual memory usage percentage (0.0 - 100.0)."""
-        return psutil.virtual_memory().percent
+    def warning(self, msg: MessageVO) -> ToggleVO:
+        extra = {"event": LogEvent.SYSTEM_WARNING}
+        logger.warning(msg.value, extra=extra)
+        return ToggleVO(value=True)
 
-    def get_virtual_memory_available(self) -> int:
-        """Get the amount of available virtual memory in bytes."""
-        return psutil.virtual_memory().available
+    def error(self, msg: MessageVO) -> ToggleVO:
+        extra = {"event": LogEvent.SYSTEM_ERROR}
+        logger.error(msg.value, extra=extra)
+        return ToggleVO(value=True)
 
-    def get_cpu_percent(self, interval: Optional[float] = None) -> float:
-        """Get the current system-wide CPU usage percentage (0.0 - 100.0)."""
-        return psutil.cpu_percent(interval=interval)
-
-    def get_cpu_count(self) -> int:
-        """Get the number of logical CPUs in the system."""
-        return psutil.cpu_count() or 1
-
-    def get_virtual_memory_total(self) -> int:
-        """Get the total amount of virtual memory in bytes."""
-        return psutil.virtual_memory().total
-
-    def get_disk_usage(self, path: str) -> dict:
-        """Get disk usage for the given path. Returns dict with free, total, used, percent."""
-        usage = psutil.disk_usage(path)
-        return {
-            "free": usage.free,
-            "total": usage.total,
-            "used": usage.used,
-            "percent": usage.percent,
-        }
-
-
-# ---- from infrastructure_system_time_adapter.py ----
-
-
-class AdapterSystemTime(TimePort):
-    """Standard time implementation using Python's time module."""
+    def debug(self, msg: MessageVO) -> ToggleVO:
+        extra = {"event": LogEvent.SYSTEM_DEBUG}
+        logger.debug(msg.value, extra=extra)
+        return ToggleVO(value=True)
 
     def now(self) -> float:
         return time.time()
@@ -124,64 +54,37 @@ class AdapterSystemTime(TimePort):
         return self.now() - start
 
     def health_check(self) -> bool:
-        """Time module is always available."""
         return True
 
+    def emit(self, event_name: str, payload: object) -> ToggleVO:
+        return ToggleVO(value=True)
 
-# ---- from infrastructure_time_system_adapter.py ----
+    def subscribe(self, event_name: str, callback: Callable) -> ToggleVO:
+        return ToggleVO(value=True)
 
+    def get_process_memory_rss(self) -> int:
+        return self._process.memory_info().rss
 
-class SystemTimeAdapter:
-    """
-    Adapter implementing TimePort via Python's standard time module.
-    """
+    def get_virtual_memory_percent(self) -> float:
+        return psutil.virtual_memory().percent
 
-    def now(self) -> float:
-        """Get current time as Unix timestamp (seconds)."""
-        return time.time()
+    def get_virtual_memory_available(self) -> int:
+        return psutil.virtual_memory().available
 
-    def now_ms(self) -> int:
-        """Get current time in milliseconds."""
-        return int(time.time() * 1000)
+    def get_cpu_percent(self, interval: Optional[float] = None) -> float:
+        return psutil.cpu_percent(interval=interval)
 
-    def sleep(self, seconds: float) -> None:
-        """Sleep for specified duration."""
-        time.sleep(seconds)
+    def get_cpu_count(self) -> int:
+        return psutil.cpu_count() or 1
 
-    def elapsed_since(self, start: float) -> float:
-        """Calculate elapsed time since start timestamp."""
-        return time.time() - start
+    def get_virtual_memory_total(self) -> int:
+        return psutil.virtual_memory().total
 
-
-# ---- from infrastructure_null_notifier.py ----
-
-
-# Minimal local VO aliases (previously imported from contract_system_protocol /
-# src.core taxonomy ports, which are no longer part of this module's scope).
-EventName = str
-EventPayload = object
-EventCallback = Callable[[str, object], None]
-
-
-class NullNotifier(NotificationPort):
-    """
-    Null Object Pattern implementation for NotificationPort.
-    Used when no actual notification service is required or configured.
-    """
-
-    def calculate_publish(
-        self, event: EventName, data: Optional[EventPayload] = None
-    ) -> None:
-        return None
-
-    def publish(self, event: EventName, data: Optional[EventPayload] = None) -> None:
-        return None
-
-    def calculate_subscribe(self, event: EventName, callback: EventCallback) -> None:
-        return None
-
-    def calculate_unsubscribe(self, event: EventName, callback: EventCallback) -> None:
-        return None
-
-    def calculate_clear_all(self) -> None:
-        return None
+    def get_disk_usage(self, path: str) -> dict:
+        usage = psutil.disk_usage(path)
+        return {
+            "free": usage.free,
+            "total": usage.total,
+            "used": usage.used,
+            "percent": usage.percent,
+        }
