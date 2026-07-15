@@ -1,14 +1,7 @@
 """
 Module: security.py
 
-Tujuan:
-    Authentication & Authorization utilities untuk FastAPI backend
-
-Masalah:
-    Butuh mekanisme autentikasi yang aman dengan JWT dan password hashing
-
-Solusi:
-    Implementasi JWT token generation, verification, dan password hashing dengan bcrypt
+Purpose: Authentication & Authorization utilities untuk FastAPI backend.
 """
 
 from datetime import datetime, timedelta

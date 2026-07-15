@@ -1,14 +1,7 @@
 """
 Module: entity_mapper.py
 
-Tujuan:
-    Raw data → Domain entities (PSD→Layer, Config→Settings, etc.)
-
-Masalah:
-    External data formats must be mapped to domain entities without coupling
-
-Solusi:
-    Central mapper that transforms between external data representations and domain entities
+Purpose: Raw data → Domain entities (PSD→Layer, Config→Settings, etc.).
 """
 
 from __future__ import annotations

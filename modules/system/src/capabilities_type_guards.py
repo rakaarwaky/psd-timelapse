@@ -1,17 +1,7 @@
 """
 Module: taxonomy_type_guards.py
 
-Tujuan:
-    Taxonomy types → Runtime type guard functions for system validation
-
-Masalah:
-    Many taxonomy types are re-exported via system_protocol but only referenced
-    in import blocks or type hints, resulting in shallow utilization scores.
-
-Solusi:
-    Provide genuine isinstance-based type guard functions that validate runtime
-    objects against their taxonomy contracts. Used by validation pipelines and
-    port readiness checks.
+Purpose: Taxonomy types → Runtime type guard functions for system validation.
 """
 
 from __future__ import annotations

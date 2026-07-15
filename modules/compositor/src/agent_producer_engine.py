@@ -1,14 +1,7 @@
 """
 Module: producer_engine.py
 
-Tujuan:
-    Frame source → Frame production engine that feeds the pipeline
-
-Masalah:
-    Frames must be produced at consistent rate with back-pressure when encoder is slow
-
-Solusi:
-    Frame producer engine with configurable buffer size, back-pressure, and progress emission
+Purpose: Frame source → Frame production engine that feeds the pipeline.
 """
 
 from __future__ import annotations

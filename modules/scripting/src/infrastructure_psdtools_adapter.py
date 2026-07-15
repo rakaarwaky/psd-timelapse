@@ -1,14 +1,7 @@
 """
 Module: Adapter_PsdTools.py
 
-Tujuan:
-    Implementasi PsdInputPort menggunakan library psd-tools untuk parsing file PSD.
-
-Masalah:
-    PSD adalah format biner yang kompleks. Sistem perlu mengekstrak hierarki layer, blend mode, dan data gambar tanpa harus mengimplementasikan parser dari nol.
-
-Solusi:
-    AdapterPsdTools membungkus psd-tools untuk menyediakan ekstraksi layer tree, pemetaan blend mode ke domain enum, dan rasterisasi layer ke numpy.
+Purpose: Implementasi PsdInputPort menggunakan library psd-tools untuk parsing file PSD.
 """
 
 import importlib.util

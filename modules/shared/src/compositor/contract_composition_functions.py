@@ -1,18 +1,7 @@
 """
 Module: contract_composition_functions.py
 
-Purpose:
-    Contract (port) declaring the shared composition functions used across compositor capabilities.
-
-Masalah:
-    Capability files need compose_psd_content / compose_from_render_states but
-    must not import them from a peer capability module (AES201). The interface
-    belongs in the contract layer.
-
-Solusi:
-    Declare CompositionFunctionsProtocol (the abstraction capabilities depend
-    on) and re-export the canonical functions for call sites. The implementation
-    lives in modules.compositor.src.capabilities_frame_composer.
+Purpose: Contract (port) declaring the shared composition functions used across compositor capabilities.
 """
 
 from __future__ import annotations

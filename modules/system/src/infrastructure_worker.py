@@ -1,14 +1,7 @@
 """
 Module: worker.py
 
-Purpose:
-    Background process (worker) manager for consuming queue.
-
-Problem:
-    An entity is needed that actively retrieves messages from the queue and runs them in parallel (concurrency).
-
-Solution:
-    QueueWorker runs an asynchronous loop to dequeue messages, call the processor, and perform acknowledge/fail status.
+Purpose: Background process (worker) manager for consuming queue.
 """
 
 import asyncio

@@ -1,19 +1,7 @@
 """
 Module: capabilities_manifest.py
 
-Tujuan:
-    Merged manifest concern for the system module — manifest/config type
-    catalog (builder) and persistent render-manifest service.
-
-Masalah:
-    Manifest and config symbols were split across two files with stale import
-    paths. Merged by concern; symbols dropped during the src->modules migration
-    (LayoutConfig, ProducerConfig, RenderManifest) are provided as local
-    lightweight placeholders so the type catalog stays self-contained.
-
-Solusi:
-    Single capability module: ManifestBuilder factory (type/config catalog) +
-    create/load/save/update manifest service functions.
+Purpose: Merged manifest concern for the system module — manifest/config type catalog (builder) and persistent render-manifest service.
 """
 
 from __future__ import annotations

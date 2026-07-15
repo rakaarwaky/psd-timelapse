@@ -1,14 +1,7 @@
 """
 Module: models.py
 
-Tujuan:
-    SQLAlchemy ORM models untuk database schema
-
-Masalah:
-    Butuh database models yang terstruktur untuk menyimpan user, project, render job, dan media
-
-Solusi:
-    Implementasi SQLAlchemy models dengan proper relationships dan indexes
+Purpose: SQLAlchemy ORM models untuk database schema.
 """
 
 from __future__ import annotations

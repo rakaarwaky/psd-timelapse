@@ -1,14 +1,7 @@
 """
 Module: auth_guard.py
 
-Tujuan:
-    Middleware keamanan untuk proteksi endpoint API.
-
-Masalah:
-    Endpoint API publik harus dilindungi dari akses yang tidak sah untuk mencegah penyalahgunaan resource rendering.
-
-Solusi:
-    Mengimplementasikan pemeriksaan token/kredensial pada setiap request yang masuk ke API orchestrator.
+Purpose: Middleware keamanan untuk proteksi endpoint API.
 """
 
 from typing import Optional

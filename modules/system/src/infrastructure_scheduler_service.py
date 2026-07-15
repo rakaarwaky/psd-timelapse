@@ -1,14 +1,7 @@
 """
 Module: Scheduler_Service.py
 
-Purpose:
-    Routine task scheduling service (cron jobs) using APScheduler.
-
-Problem:
-    A mechanism is needed to run periodic tasks (such as cleanup or settlement) with clustering support (preventing double execution).
-
-Solution:
-    SchedulerService uses AsyncIOScheduler for task management and LockManager to ensure a task is run by only one instance.
+Purpose: Routine task scheduling service (cron jobs) using APScheduler.
 """
 
 import asyncio

@@ -1,14 +1,7 @@
 """
 Module: _05_system/system_protocol.py
 
-Tujuan:
-    Contract Definition untuk System: Layanan pendukung inti, IO, integritas, dan orkestrasi internal (System).
-
-Masalah:
-    Dibutuhkan pemisahan antara definisi interface dan implementasi logic.
-
-Solusi:
-    Mendefinisikan protokol (interface) yang harus dipatuhi oleh layanan dalam sub-modul System.
+Purpose: Contract Definition untuk System: Layanan pendukung inti, IO, integritas, dan orkestrasi internal (System).
 """
 
 from __future__ import annotations

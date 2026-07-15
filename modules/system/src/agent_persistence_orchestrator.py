@@ -1,14 +1,7 @@
 """
 Module: Persistence_Orchestrator.py
 
-Tujuan:
-    Inisialisasi dan orkestrasi internal layer Persistence.
-
-Masalah:
-    Kompabilitas inisialisasi antara berbagai komponen persistence (DB manager, encryption, dll) saat startup aplikasi.
-
-Solusi:
-    Implementasi orchestrator yang mengatur urutan inisialisasi db_manager dan encryption_service serta mengekspornya ke bootstrap.
+Purpose: Inisialisasi dan orkestrasi internal layer Persistence.
 """
 
 import asyncio

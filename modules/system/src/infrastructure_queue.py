@@ -1,14 +1,7 @@
 """
 Module: queue.py
 
-Tujuan:
-    Implementasi antrian FIFO (First-In-First-Out) dengan mekanisme retry.
-
-Masalah:
-    Eksekusi tugas berat (seperti rendering video) tidak boleh menghambat request utama dan memerlukan retry otomatis jika gagal.
-
-Solusi:
-    Kelas Queue menyediakan penyimpanan pesan thread-safe, status tracking (Pending, Processing, Failed), dan limitasi ukuran antrian.
+Purpose: Implementasi antrian FIFO (First-In-First-Out) dengan mekanisme retry.
 """
 
 import asyncio

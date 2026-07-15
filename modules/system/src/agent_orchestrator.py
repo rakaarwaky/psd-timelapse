@@ -1,14 +1,7 @@
 """
 Module: platform_orchestrator.py
 
-Purpose:
-    Initialization and orchestration of all platform components.
-
-Problem:
-    Dependency of initialization order between configuration, logging, and telemetry during startup.
-
-Solution:
-    PlatformOrchestrator that arranges setup order and exports adapter ports to the main system.
+Purpose: Initialization and orchestration of all platform components.
 """
 
 from typing import Dict, Any

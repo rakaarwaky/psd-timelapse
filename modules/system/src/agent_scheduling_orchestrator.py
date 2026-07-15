@@ -1,14 +1,7 @@
 """
 Module: Scheduling_Orchestrator.py
 
-Tujuan:
-    Orchestrator untuk Layer Scheduling (Varian penamaan).
-
-Masalah:
-    Manajemen lifecycle terpusat untuk layanan penjadwalan.
-
-Solusi:
-    Inisialisasi SchedulerService dan Worker Queue pendukung.
+Purpose: Orchestrator untuk Layer Scheduling (Varian penamaan).
 """
 
 from typing import Dict, Any, Optional

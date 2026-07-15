@@ -1,14 +1,7 @@
 """
 Module: env.py
 
-Tujuan:
-    Konfigurasi lingkungan eksekusi Alembic.
-
-Masalah:
-    Alembic perlu tahu cara terhubung ke database dan di mana mencari metadata model ORM untuk autogenerate.
-
-Solusi:
-    Setup script env.py yang mengintegrasikan db_settings dan model Base agar migrasi dapat berjalan secara online maupun offline.
+Purpose: Konfigurasi lingkungan eksekusi Alembic.
 """
 
 import asyncio

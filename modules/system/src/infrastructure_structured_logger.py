@@ -1,14 +1,7 @@
 """
 Module: Logger_Structured.py
 
-Tujuan:
-    Logger kustom yang menghasilkan output terstruktur dalam format JSON.
-
-Masalah:
-    Log teks biasa sulit diparsing secara otomatis oleh sistem monitoring modern.
-
-Solusi:
-    Extends logging.Logger untuk menyisipkan metadata dan menggunakan jsonlogger untuk format output JSON.
+Purpose: Logger kustom yang menghasilkan output terstruktur dalam format JSON.
 """
 
 import logging

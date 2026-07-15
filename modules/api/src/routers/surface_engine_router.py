@@ -1,14 +1,7 @@
 """
 Module: routers/engine_router.py
 
-Tujuan:
-    Menyediakan API render job yang canonical untuk client production.
-
-Masalah:
-    Kontrak endpoint render tersebar dan berisiko drift antara backend/frontend.
-
-Solusi:
-    Tetapkan endpoint canonical `/api/client/*` dengan compat alias endpoint lama (deprecate-first).
+Purpose: Menyediakan API render job yang canonical untuk client production.
 """
 
 from __future__ import annotations

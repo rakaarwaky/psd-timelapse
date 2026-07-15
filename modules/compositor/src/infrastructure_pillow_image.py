@@ -1,14 +1,7 @@
 """
 Module: Adapter_Pillow_Image.py
 
-Tujuan:
-    Implementasi ImageProcessingPort untuk manipulasi gambar berbasis CPU.
-
-Masalah:
-    Layer domain membutuhkan fungsi dasar pengolahan gambar (resize, blur, draw) yang independen dari library tertentu.
-
-Solusi:
-    Adapter_Pillow_Image menyediakan wrapper fungsi Pillow untuk segala kebutuhan pemrosesan gambar di tingkat infrastruktur.
+Purpose: Implementasi ImageProcessingPort untuk manipulasi gambar berbasis CPU.
 """
 
 from typing import Any

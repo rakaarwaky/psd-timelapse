@@ -1,17 +1,7 @@
 """
 Module: contract_camera_viewport_port.py
 
-Purpose:
-    Structural (duck-typed) contracts for camera-like and viewport-like objects consumed by the compositor's coordinate mapper.
-
-Masalah:
-    The legacy `src.core...graphics.camera_like` / `viewport_like` ports were
-    deleted in the refactor; the compositor mapper only needs the minimal
-    surface it actually touches (position, zoom, visible-rect, dimensions).
-
-Solusi:
-    Define `CameraLike` / `ViewportLike` as runtime-checkable Protocols in the
-    compositor domain so the mapper stays self-contained (no cross-module deps).
+Purpose: Structural (duck-typed) contracts for camera-like and viewport-like objects consumed by the compositor's coordinate mapper.
 """
 
 from __future__ import annotations

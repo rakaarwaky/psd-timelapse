@@ -1,14 +1,7 @@
 """
 Module: _04_rendering/rendering_protocol.py
 
-Tujuan:
-    Contract Definition untuk Rendering: Eksekusi visualisasi frame menjadi file media (Rendering).
-
-Masalah:
-    Dibutuhkan pemisahan antara definisi interface dan implementasi logic.
-
-Solusi:
-    Mendefinisikan protokol (interface) yang harus dipatuhi oleh layanan dalam sub-modul Rendering.
+Purpose: Contract Definition untuk Rendering: Eksekusi visualisasi frame menjadi file media (Rendering).
 """
 
 from __future__ import annotations

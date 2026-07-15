@@ -1,14 +1,7 @@
 """
 Module: routers/auth_router.py
 
-Tujuan:
-    Authentication API endpoints untuk user management
-
-Masalah:
-    Butuh API endpoints untuk login, register, refresh token, dan logout
-
-Solusi:
-    Implementasi FastAPI router dengan JWT-based authentication
+Purpose: Authentication API endpoints untuk user management.
 """
 
 from __future__ import annotations

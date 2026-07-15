@@ -1,14 +1,7 @@
 """
 Module: src/surfaces/_00_api/services/connection_manager.py
 
-Tujuan:
-    Komponen pendukung bootstrap layer.
-
-Masalah:
-    Logika inisialisasi yang tersegmentasi.
-
-Solusi:
-    Mengimplementasikan bagian spesifik dari proses startup atau operasional aplikasi.
+Purpose: Komponen pendukung bootstrap layer.
 """
 
 from __future__ import annotations

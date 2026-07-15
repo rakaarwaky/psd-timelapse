@@ -1,14 +1,7 @@
 """
 Module: render_pipeline_module.py
 
-Tujuan:
-    Config → Configured render pipeline instance with progress tracking
-
-Masalah:
-    Pipeline needs initialization with correct configuration and port wiring
-
-Solusi:
-    Module that creates and configures the render pipeline from config and ports
+Purpose: Config → Configured render pipeline instance with progress tracking.
 """
 
 from __future__ import annotations

@@ -1,14 +1,7 @@
 """
 Module: media_router.py
 
-Tujuan:
-    FastAPI Router untuk resource media.
-
-Masalah:
-    Pemisahan endpoint API berdasarkan entitas bisnis agar kode mudah dipelihara.
-
-Solusi:
-    Mendefinisikan routing, skema request/response, dan memanggil layanan orchestrator yang sesuai.
+Purpose: FastAPI Router untuk resource media.
 """
 
 from __future__ import annotations

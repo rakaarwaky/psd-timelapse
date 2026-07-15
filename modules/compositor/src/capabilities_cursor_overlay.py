@@ -1,15 +1,7 @@
 """
 Module: capabilities_cursor_overlay.py
 
-Tujuan:
-    Cursor overlay creation, mapping, and rendering for frame composition
-
-Masalah:
-    Cursor overlay needs factory (CursorOverlay VO), mapper (BrushCursorData → dict),
-    and rendering (brush, drag, data-driven)
-
-Solusi:
-    Single module with CursorOverlay factory, BrushCursorData mapper, and CursorRenderer
+Purpose: Cursor overlay creation, mapping, and rendering for frame composition.
 """
 
 from __future__ import annotations
@@ -109,25 +101,30 @@ class CursorRenderer:
         return image
 
 
-# ── build_ui_layer_list (merged from capabilities_ui_helper) ──────────────
+# ── UILayerListBuilder (merged from capabilities_ui_helper) ──────────
+
+
+class UILayerListBuilder:
+    """Build layer info lists for UI panel display."""
+
+    @staticmethod
+    def build(world: Any) -> list[dict[str, Any]]:
+        """Build layer info list for UI panel display."""
+        if not world:
+            return []
+        layers = []
+        for layer in world.scene.calculate_iterate_visible():
+            layers.append({
+                "name": layer.name,
+                "visible": layer.visible,
+                "locked": layer.name.lower() == "background",
+            })
+        return layers
 
 
 def build_ui_layer_list(world: Any) -> list[dict[str, Any]]:
-    """
-    Build layer info list for UI panel display.
-
-    Args:
-        world: The loaded WorldEntity
-
-    Returns:
-        List of dicts containing layer metadata for UI
-    """
-    if not world:
-        return []
-
-    layers = []
-    # Iterate visible layers
-    # Note: scene.calculate_iterate_visible() yields LayerEntity
+    """Backward-compatible wrapper."""
+    return UILayerListBuilder.build(world)
     for layer in world.scene.calculate_iterate_visible():
         layers.append(
             {

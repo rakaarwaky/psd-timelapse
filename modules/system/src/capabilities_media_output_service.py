@@ -1,14 +1,7 @@
 """
 Module: media_output_service.py
 
-Tujuan:
-    Rendered frames → Written media output file
-
-Masalah:
-    Output media needs format-specific writing (MP4 via FFmpeg, EXR via OpenEXR)
-
-Solusi:
-    Service that writes rendered output through appropriate media port (Video, EXR)
+Purpose: Rendered frames → Written media output file.
 """
 
 from __future__ import annotations

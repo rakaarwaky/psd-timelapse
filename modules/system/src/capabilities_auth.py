@@ -1,14 +1,7 @@
 """
 Module: auth.py
 
-Tujuan:
-    Manajemen otentikasi dan otorisasi (API Keys, JWT).
-
-Masalah:
-    Kebutuhan mengamankan endpoint dan memverifikasi identitas pengguna atau service lain.
-
-Solusi:
-    AuthManager yang menangani pembuatan/verifikasi token JWT dan perbandingan API key yang aman.
+Purpose: Manajemen otentikasi dan otorisasi (API Keys, JWT).
 """
 
 import base64

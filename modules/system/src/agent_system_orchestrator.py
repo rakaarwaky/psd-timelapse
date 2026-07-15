@@ -1,18 +1,7 @@
 """
 Module: system_agent.py
 
-Purpose:
-    Mengimplementasikan logika utama untuk agen System dalam orkestrasi AES — I/O, resource allocation, dan system health.
-
-Masalah:
-    Logika agen System sebelumnya embedded di dalam system_director.py sebagai
-    module-level functions tanpa pemisahan yang jelas dari logika Director.
-
-Solusi:
-    Memisahkan implementasi `SystemAgent` ke file ini agar konsisten dengan pola
-    `scripting_agent.py` dan `animator_agent.py`. Agen ini menggunakan sub-layer services
-    (config_factory, io_service, entity_mapper, manifest_service, system_validator,
-    event_publisher, system_orchestrator) untuk operasi sistem.
+Purpose: Mengimplementasikan logika utama untuk agen System dalam orkestrasi AES — I/O, resource allocation, dan system health.
 """
 
 from types import MethodType, SimpleNamespace

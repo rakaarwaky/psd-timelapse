@@ -1,14 +1,7 @@
 """
 Module: pipeline_manager_module.py
 
-Tujuan:
-    Pipeline config → Managed pipeline lifecycle
-
-Masalah:
-    Pipeline lifecycle (init → run → pause → resume → cancel → cleanup) needs state management
-
-Solusi:
-    Manages pipeline state machine with proper resource cleanup on cancel/error
+Purpose: Pipeline config → Managed pipeline lifecycle.
 """
 
 from collections.abc import Callable, Iterator

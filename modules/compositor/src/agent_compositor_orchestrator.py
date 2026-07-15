@@ -1,16 +1,9 @@
 """
 Module: compositor_agent.py
 
-Purpose:
-    Mengimplementasikan logika utama untuk agen Compositor dalam orkestrasi AES — komposisi layer, blend mode, dan urutan layer dalam frame.
+Purpose: Mengimplementasikan logika utama untuk agen Compositor dalam orkestrasi AES — komposisi layer, blend mode, dan urutan layer dalam frame.
 
-Masalah:
-    Kontrak CompositorProtocol dalam Taxonomy belum memiliki implementasi terpisah di layer Capabilities.
-    Logika agen sebelumnya embedded di dalam compositor_director.py.
 
-Solusi:
-    Memisahkan implementasi `CompositorAgent` ke file ini agar konsisten dengan pola
-    `scripting_agent.py` dan `animator_agent.py`. Agen ini mengkoordinasikan compose_frame dan compose_psd_content.
 
 Manifest:
     Compositor Agent Implementation

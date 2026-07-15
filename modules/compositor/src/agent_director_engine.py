@@ -1,14 +1,7 @@
 """
 Module: director_engine_module.py
 
-Tujuan:
-    Render config → Initialized encoding engine
-
-Masalah:
-    FFmpeg engine needs correct initialization with codec, CRF, preset, and pixel format
-
-Solusi:
-    Creates and configures the FFmpeg encoding engine from RenderConfig parameters
+Purpose: Render config → Initialized encoding engine.
 """
 
 from __future__ import annotations

@@ -1,14 +1,7 @@
 """
 Module: batch.py
 
-Tujuan:
-    Menetapkan tanggung jawab modul `_07_dtos/_03_telemetry/batch` sebagai bagian taxonomy pada area `_07_dtos/_03_telemetry`.
-
-Masalah:
-    Tanpa batas eksplisit, definisi di `_07_dtos/_03_telemetry/batch` berisiko tumpang tindih dengan modul taxonomy lain dalam area `_07_dtos/_03_telemetry`.
-
-Solusi:
-    Mendefinisikan `MetricType, TelemetryMetric, SystemMetrics` sebagai sumber kebenaran tunggal untuk path `src/core/_01_taxonomy/_07_dtos/_03_telemetry/batch.py`, dengan kontrak yang terisolasi dari modul lain.
+Purpose: Menetapkan tanggung jawab modul `_07_dtos/_03_telemetry/batch` sebagai bagian taxonomy pada area `_07_dtos/_03_telemetry`.
 """
 
 from dataclasses import dataclass

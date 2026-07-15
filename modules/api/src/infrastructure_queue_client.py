@@ -1,16 +1,7 @@
 """
 Module: queue_client.py — Redis/RQ Job Enqueue Client for API
 
-Tujuan:
-    Enqueue render jobs to Redis/RQ from the API upload endpoint.
-
-Masalah:
-    MVP used asyncio.create_task() for in-process simulation.
-    Production needs Redis/RQ for distributed background workers.
-
-Solusi:
-    Provide enqueue_render_job() that pushes to an RQ queue,
-    with fallback to in-process asyncio when Redis is unavailable.
+Purpose: Enqueue render jobs to Redis/RQ from the API upload endpoint.
 """
 
 import logging

@@ -1,14 +1,7 @@
 """
 Module: Filesystem_Orchestrator.py
 
-Tujuan:
-    Orchestrator untuk Layer Filesystem (Varian penamaan).
-
-Masalah:
-    Penyediaan akses terpusat ke provider penyimpanan objek.
-
-Solusi:
-    Menangani setup awal provider storage (S3/Local) berdasarkan konfigurasi sistem.
+Purpose: Orchestrator untuk Layer Filesystem (Varian penamaan).
 """
 
 from typing import Dict, Any

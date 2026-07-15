@@ -1,14 +1,7 @@
 """
 Module: pipeline_orchestrator.py
 
-Tujuan:
-    Capability references → Orchestrated multi-capability pipeline execution
-
-Masalah:
-    5 capabilities must execute in correct order (Scripting→Animator→Compositor→Rendering) with data passing
-
-Solusi:
-    Orchestrates the full pipeline: wires capabilities, manages data flow between roles, handles errors and cancellation
+Purpose: Capability references → Orchestrated multi-capability pipeline execution.
 """
 
 from __future__ import annotations

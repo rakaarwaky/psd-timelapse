@@ -1,14 +1,7 @@
 """
 Module: Adapter_Pillow_UI.py
 
-Tujuan:
-    Renderer khusus untuk panel Layers (Bottom Drawer) yang menyerupai antarmuka Photoshop iPad.
-
-Masalah:
-    Representasi visual dari struktur layer (ikon, status visibilitas, highlight aktif) sangat kompleks untuk dirender secara manual.
-
-Solusi:
-    AdapterPillowUI yang menggunakan koordinat tata letak tetap dan aset ikon untuk menggambar UI panel layer yang detail.
+Purpose: Renderer khusus untuk panel Layers (Bottom Drawer) yang menyerupai antarmuka Photoshop iPad.
 """
 
 import os

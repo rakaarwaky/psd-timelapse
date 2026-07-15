@@ -1,14 +1,7 @@
 """
 Module: port_registry.py
 
-Tujuan:
-    Port definitions → Centralized port registry with readiness checking
-
-Masalah:
-    System has 17+ ports that must be wired, validated for readiness, and fallback to defaults (NullNotifier)
-
-Solusi:
-    Typed port registration with required/optional distinction, readiness validation, NullNotifier fallback, and ExternalAdapters integration
+Purpose: Port definitions → Centralized port registry with readiness checking.
 """
 
 from __future__ import annotations

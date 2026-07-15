@@ -1,14 +1,7 @@
 """
 Module: providers/local.py
 
-Tujuan:
-    Implementasi IStorageProvider menggunakan filesystem lokal.
-
-Masalah:
-    Dibutuhkan penyimpanan file di disk lokal untuk lingkungan development atau deployment on-premise tanpa cloud storage.
-
-Solusi:
-    LocalStorageProvider menggunakan library 'os' dan 'shutil' untuk mensimulasikan penyimpanan objek di folder lokal yang ditentukan.
+Purpose: Implementasi IStorageProvider menggunakan filesystem lokal.
 """
 
 import shutil

@@ -1,14 +1,7 @@
 """
 Module: lifecycle_manager.py
 
-Tujuan:
-    Manajer Lifecycle Bootstrap untuk integrasi dengan FastAPI.
-
-Masalah:
-    FastAPI memerlukan integrasi startup/shutdown event untuk mengelola lifecycle AppOrchestrator secara otomatis.
-
-Solusi:
-    BootstrapLifecycleManager bertindak sebagai jembatan antara event manager web server dan orkestrasi internal aplikasi.
+Purpose: Manajer Lifecycle Bootstrap untuk integrasi dengan FastAPI.
 """
 
 import logging

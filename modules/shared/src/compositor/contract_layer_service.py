@@ -1,19 +1,7 @@
 """
 Module: contract_layer_service.py
 
-Purpose:
-    Contract (port) + canonical implementation for layer image retrieval/caching used across compositor capabilities.
-
-Masalah:
-    Capability files need LayerRetrievalService but must not import it from a
-    peer capability module (AES201). The interface AND its canonical impl live
-    here in the contract layer; capability modules re-export it.
-
-Solusi:
-    Declare LayerRetrievalProtocol (the abstraction) and LayerRetrievalService
-    (the canonical implementation). Capabilities depend on the protocol;
-    instantiation sites use the contract-layer impl. No capability->capability
-    and no circular import (contract does not import capability modules).
+Purpose: Contract (port) + canonical implementation for layer image retrieval/caching used across compositor capabilities.
 """
 
 from __future__ import annotations

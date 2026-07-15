@@ -1,14 +1,7 @@
 """
 Module: schemas.py
 
-Tujuan:
-    Pydantic schemas untuk API request dan response validation
-
-Masalah:
-    Butuh struktur request/response yang valid dan konsisten untuk semua endpoints
-
-Solusi:
-    Mendefinisikan Pydantic models untuk setiap endpoint dengan validation rules
+Purpose: Pydantic schemas untuk API request dan response validation.
 """
 
 from __future__ import annotations

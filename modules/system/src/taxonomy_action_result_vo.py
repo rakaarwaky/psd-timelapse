@@ -1,14 +1,7 @@
 """
 Module: taxonomy_action_result_vo.py
 
-Tujuan:
-    Provide factory and formatting utilities for ActionResult.
-
-Masalah:
-    The Taxonomy Lean Rule prohibits runtime logic (like factory methods with conditions and string formatting) inside the taxonomy layer's value objects.
-
-Solusi:
-    Moved `ok()`, `fail()`, and `describe()` methods from `ActionResult` to a dedicated factory in the capabilities layer to maintain taxonomy purity.
+Purpose: Provide factory and formatting utilities for ActionResult.
 """
 
 from typing import List, Optional

@@ -1,15 +1,7 @@
 """
 Module: storage.py — MinIO/S3 Storage Integration for API
 
-Tujuan:
-    Provide file storage operations for the upload/download API endpoints.
-
-Masalah:
-    MVP used in-memory file references. Production needs MinIO/S3 object storage.
-
-Solusi:
-    Wrap the existing Adapter_MinIO_S3 for use in API endpoints, with fallback
-    to local filesystem when MinIO is unavailable.
+Purpose: Provide file storage operations for the upload/download API endpoints.
 """
 
 import logging

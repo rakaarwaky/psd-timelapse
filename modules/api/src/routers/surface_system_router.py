@@ -1,14 +1,7 @@
 """
 Module: routers/system_router.py
 
-Tujuan:
-    Menyediakan endpoint observability sistem untuk health, readiness, telemetry, dan audit.
-
-Masalah:
-    Health sering disamakan dengan readiness sehingga startup gagal sulit didiagnosa.
-
-Solusi:
-    Pisahkan health vs readiness; health tetap online minimal, readiness ketat terhadap orchestrator+DB.
+Purpose: Menyediakan endpoint observability sistem untuk health, readiness, telemetry, dan audit.
 """
 
 from __future__ import annotations

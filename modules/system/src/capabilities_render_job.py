@@ -1,21 +1,7 @@
 """
 Module: capabilities_render_job.py
 
-Tujuan:
-    Merged render-job concern for the system module — lifecycle state machine
-    (tracker) and queue-worker processor.
-
-Masalah:
-    Render-job lifecycle tracking and queue processing were split across two
-    files with stale import paths. Merged by concern. Some symbols referenced
-    here (JOB_STATE_TRANSITIONS, RenderJob, JobState, ByteSize, etc.) were not
-    carried over during the src->modules taxonomy migration and remain UNRESOLVED
-    (marked) — recreating those value objects is out of scope for this merge.
-
-Solusi:
-    Single capability module: state-machine functions (create/transition/progress/
-    policies/complete/fail/statistics) + RenderJobProcessor bridging queue worker
-    to the rendering pipeline.
+Purpose: Merged render-job concern for the system module — lifecycle state machine (tracker) and queue-worker processor.
 """
 
 from __future__ import annotations

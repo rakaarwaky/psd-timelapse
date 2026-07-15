@@ -1,14 +1,7 @@
 """
 Module: crypto.py
 
-Tujuan:
-    Helper fungsi kriptografi dasar.
-
-Masalah:
-    Kebutuhan akan hashing password dan enkripsi sederhana dalam satu titik akses platform.
-
-Solusi:
-    Wrapper CryptographyHelper untuk operasi hash SHA256 dan XOR encryption demo.
+Purpose: Helper fungsi kriptografi dasar.
 """
 
 import hashlib

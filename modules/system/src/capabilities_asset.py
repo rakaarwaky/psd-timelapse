@@ -1,18 +1,7 @@
 """
 Module: capabilities_asset.py
 
-Purpose:
-    Consolidated asset concern for the system module — entity façade, lifecycle/state tracking, and asset management service.
-
-Masalah:
-    Asset responsibilities (entity summarization, state transitions, context
-    creation, validation, identity registration, director-profile building,
-    render-requirement classification) were split across three files with
-    stale import paths. Merged by concern per clean-bloat / AES structure.
-
-Solusi:
-    Single capability module importing the canonical asset/identity/config
-    contracts from contract_system_protocol.
+Purpose: Consolidated asset concern for the system module — entity façade, lifecycle/state tracking, and asset management service.
 """
 
 from __future__ import annotations

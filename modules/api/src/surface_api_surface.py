@@ -1,14 +1,7 @@
 """
 Module: api_surface.py
 
-Tujuan:
-    Menyediakan surface FastAPI production yang stabil untuk health/readiness dan routing API.
-
-Masalah:
-    Startup API bisa gagal total ketika dependency eksternal (DB/orchestrator) belum siap.
-
-Solusi:
-    Terapkan lifecycle tolerant-startup, pisahkan status health vs readiness, dan simpan status init di app.state.
+Purpose: Menyediakan surface FastAPI production yang stabil untuk health/readiness dan routing API.
 """
 
 from __future__ import annotations

@@ -1,18 +1,7 @@
 """
 Module: contract_safe_paste.py
 
-Purpose:
-    Contract (port) + canonical implementation for safe image pasting used by composition capabilities.
-
-Masalah:
-    Capability files need SafePasteWorker but must not import it from a peer
-    capability module (AES201). The interface AND its canonical impl live here
-    in the contract layer.
-
-Solusi:
-    Declare SafePasteProtocol (the abstraction) and SafePasteWorker (the
-    canonical implementation). Capabilities depend on the protocol; instantiation
-    sites use the contract-layer impl. No capability->capability, no cycle.
+Purpose: Contract (port) + canonical implementation for safe image pasting used by composition capabilities.
 """
 
 from __future__ import annotations

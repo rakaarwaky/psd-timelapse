@@ -1,14 +1,7 @@
 """
 Module: capabilities_frame_composer.py
 
-Tujuan:
-    Layer stack + animation state + frame number → Complete composited frame
-
-Masalah:
-    Per-frame composition requires coordinating layer visibility, transforms, effects, and blending
-
-Solusi:
-    FrameComposer class that evaluates visibility, blends layers, and outputs buffer
+Purpose: Layer stack + animation state + frame number → Complete composited frame.
 """
 
 from __future__ import annotations

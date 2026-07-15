@@ -1,16 +1,7 @@
 """
 Module: capabilities_departments.py
 
-Purpose:
-    Consolidated department modules for the PSD pipeline — each department transforms input from the previous department.
-
-Masalah:
-    Multiple small department files (30 lines each) with similar structure
-    scattered across the module.
-
-Solusi:
-    Menggabungkan semua departemen (Analysis, Planning, Generation, Execution)
-    ke dalam satu file untuk organisasi yang lebih baik.
+Purpose: Consolidated department modules for the PSD pipeline — each department transforms input from the previous department.
 """
 
 from types import MethodType, SimpleNamespace

@@ -1,14 +1,7 @@
 """
 Module: Config_Settings.py
 
-Tujuan:
-    Definisi skema dan nilai default untuk seluruh konfigurasi platform.
-
-Masalah:
-    Pencampuran konfigurasi di berbagai tempat dapat menyebabkan inkonsistensi dan sulitnya debugging.
-
-Solusi:
-    Menggunakan Pydantic BaseSettings untuk mendefinisikan semua variabel environment (DB, S3, Security, dll) dalam satu skema tervalidasi.
+Purpose: Definisi skema dan nilai default untuk seluruh konfigurasi platform.
 """
 
 import logging

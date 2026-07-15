@@ -1,14 +1,7 @@
 """
 Module: deps.py — FastAPI Dependency Injection for Database Sessions
 
-Tujuan:
-    Provide async database sessions to API endpoints via FastAPI's Depends().
-
-Masalah:
-    Endpoints need database access without managing session lifecycle manually.
-
-Solusi:
-    Reuse DatabaseManager singleton and expose get_db() as an async generator dependency.
+Purpose: Provide async database sessions to API endpoints via FastAPI's Depends().
 """
 
 from typing import AsyncGenerator

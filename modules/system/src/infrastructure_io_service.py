@@ -1,14 +1,7 @@
 """
 Module: io_service.py
 
-Tujuan:
-    File paths + data → Read/write operations through port abstraction
-
-Masalah:
-    File I/O must go through FileSystemPort for testability and platform independence
-
-Solusi:
-    Service wrapping FileSystemPort with typed read/write operations for PSD, JSON, and binary data
+Purpose: File paths + data → Read/write operations through port abstraction.
 """
 
 from __future__ import annotations

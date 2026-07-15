@@ -1,16 +1,7 @@
 """
 Module: contract_compositing_backend_port.py
 
-Tujuan:
-    Contract for a CPU/GPU compositing backend (resize, paste, alpha composite).
-
-Masalah:
-    The legacy `src.core...graphics.compositing_backend` port was deleted in the
-    refactor; the Pillow/CuPy backend adapters need a stable interface.
-
-Solusi:
-    Define `CompositingBackend` as a Protocol in the compositor domain matching
-    the method set implemented by `CpuBackendAdapter` / `GpuBackendAdapter`.
+Purpose: Contract for a CPU/GPU compositing backend (resize, paste, alpha composite).
 """
 
 from __future__ import annotations

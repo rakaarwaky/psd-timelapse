@@ -1,14 +1,7 @@
 """
 Module: render_strategy_module.py
 
-Tujuan:
-    Frame data → Rendered output using various strategies
-
-Masalah:
-    Different rendering scenarios require different strategies (CPU, GPU, optimized)
-
-Solusi:
-    Unified render strategy module with CPU, GPU, and optimized strategies
+Purpose: Frame data → Rendered output using various strategies.
 """
 
 from __future__ import annotations

@@ -1,14 +1,7 @@
 """
 Module: routers/projects_router.py
 
-Tujuan:
-    Projects API endpoints untuk project management
-
-Masalah:
-    Butuh API endpoints untuk CRUD operations pada projects
-
-Solusi:
-    Implementasi FastAPI router dengan proper authorization dan validation
+Purpose: Projects API endpoints untuk project management.
 """
 
 from __future__ import annotations

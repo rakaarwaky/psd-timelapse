@@ -1,14 +1,7 @@
 """
 Module: database.py
 
-Tujuan:
-    Menyediakan kontrak database yang stabil untuk API production (lazy-init, env override).
-
-Masalah:
-    Inisialisasi engine saat import bisa membuat startup gagal ketika DB/driver belum siap.
-
-Solusi:
-    Gunakan lazy initialization + DATABASE_URL override + status readiness terstruktur.
+Purpose: Menyediakan kontrak database yang stabil untuk API production (lazy-init, env override).
 """
 
 from __future__ import annotations

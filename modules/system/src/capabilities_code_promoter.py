@@ -1,14 +1,7 @@
 """
 Module: Promoter_Code.py
 
-Tujuan:
-    Validasi promosi kode antar environment (Dev/Staging/Prod).
-
-Masalah:
-    Perlunya kontrol ketat saat memindahkan kode ke lingkungan produksi untuk menjaga stabilitas sistem.
-
-Solusi:
-    Implementasi logic promosi berdasarkan policy environment, atestasi, dan tanda tangan digital.
+Purpose: Validasi promosi kode antar environment (Dev/Staging/Prod).
 """
 
 import hashlib

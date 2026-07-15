@@ -1,14 +1,7 @@
 """
 Module: coordinate_mapper.py
 
-Tujuan:
-    Any coordinate space → Any other coordinate space
-
-Masalah:
-    Bidirectional mapping between World, Camera, and Viewport spaces
-
-Solusi:
-    Unified coordinate mapper supporting all 6 directional transformations
+Purpose: Any coordinate space → Any other coordinate space.
 """
 
 from __future__ import annotations

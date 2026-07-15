@@ -1,14 +1,7 @@
 """
 Module: system_orchestrator.py
 
-Tujuan:
-    Department list → Orchestrated department execution chain
-
-Masalah:
-    4 departments (analysis→planning→generation→execution) must run in sequence with data passing
-
-Solusi:
-    Orchestrator that chains department execution: analysis → planning → generation → execution → result
+Purpose: Department list → Orchestrated department execution chain.
 """
 
 from __future__ import annotations

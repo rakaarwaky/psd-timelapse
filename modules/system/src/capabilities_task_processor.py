@@ -1,14 +1,7 @@
 """
 Module: capabilities_task_processor.py
 
-Purpose:
-    Definition of task functions (tasks) executed by asynchronous worker.
-
-Problem:
-    Separation of task execution logic from queue manager infrastructure to avoid circular dependencies.
-
-Solution:
-    Provides standalone functions (such as send_email_task) that can be serialized and executed by RQ worker.
+Purpose: Definition of task functions (tasks) executed by asynchronous worker.
 """
 
 from typing import Optional, Dict, Any

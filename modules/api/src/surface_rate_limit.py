@@ -1,14 +1,7 @@
 """
 Module: rate_limit.py
 
-Tujuan:
-    Rate limiting middleware untuk FastAPI
-
-Masalah:
-    Butuh mencegah API abuse dengan membatasi request rate
-
-Solusi:
-    Implementasi token bucket algorithm dengan Redis sebagai backend
+Purpose: Rate limiting middleware untuk FastAPI.
 """
 
 from __future__ import annotations

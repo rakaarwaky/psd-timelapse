@@ -1,15 +1,7 @@
 """
 Module: Adapter_FFmpeg.py
 
-Tujuan:
-    Adapter FFmpeg terpadu untuk output video dan encoding.
-
-Masalah:
-    Pemisahan antarmuka output frame dengan implementasi teknis FFmpeg agar sistem tetap fleksibel.
-
-Solusi:
-    AdapterFFmpeg untuk pipe-based frame output, dan FFmpegVideoAdapter untuk
-    high-level video recording dengan codec/quality support.
+Purpose: Adapter FFmpeg terpadu untuk output video dan encoding.
 """
 
 import os

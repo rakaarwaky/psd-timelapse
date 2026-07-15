@@ -1,14 +1,7 @@
 """
 Module: psd_document_loader.py
 
-Tujuan:
-    PSD file path → Domain entity graph (layers + cursors + world state)
-
-Masalah:
-    Raw PSD binary must be parsed into domain entities with z-ordering, opacity, blend modes, bounds, and masks
-
-Solusi:
-    Reads PSD header, validates integrity, builds LoadedLayer objects, assigns cursor types by coverage, provisions WorldAggregate + TimelineAggregate
+Purpose: PSD file path → Domain entity graph (layers + cursors + world state).
 """
 
 from __future__ import annotations

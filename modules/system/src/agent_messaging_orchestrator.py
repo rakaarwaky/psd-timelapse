@@ -1,14 +1,7 @@
 """
 Module: messaging_orchestrator.py
 
-Purpose:
-    Orchestrator for the Messaging Layer (Event Bus, PubSub, Queue).
-
-Problem:
-    Coordination of messaging module initialization and shutdown must be centralized to maintain inter-component dependencies (such as Redis).
-
-Solution:
-    MessagingOrchestrator manages initial setup and resource release for the entire message exchange system in the infrastructure.
+Purpose: Orchestrator for the Messaging Layer (Event Bus, PubSub, Queue).
 """
 
 from typing import Any, Dict
