@@ -1,9 +1,8 @@
 """
 Module: contract_safe_paste.py
 
-Tujuan:
-    Contract (port) + canonical implementation for safe image pasting used by
-    composition capabilities.
+Purpose:
+    Contract (port) + canonical implementation for safe image pasting used by composition capabilities.
 
 Masalah:
     Capability files need SafePasteWorker but must not import it from a peer

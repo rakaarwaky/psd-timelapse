@@ -1,9 +1,8 @@
 """
 Module: capabilities_departments.py
 
-Tujuan:
-    Consolidated department modules for the PSD pipeline.
-    Each department transforms input from the previous department.
+Purpose:
+    Consolidated department modules for the PSD pipeline — each department transforms input from the previous department.
 
 Masalah:
     Multiple small department files (30 lines each) with similar structure

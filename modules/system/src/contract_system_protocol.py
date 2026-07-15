@@ -31,7 +31,7 @@ from modules.shared.src.common.taxonomy_base_event import TimelineId
 from modules.shared.src.animator.taxonomy_animator_domain_vo import WorldId
 from modules.system.src.capabilities_asset import ID
 from modules.shared.src.common.taxonomy_common_vo import PersistentIdentity
-from modules.system.src.capabilities_system_validator import IdentityRegistry
+from modules.system.src.capabilities_validators import IdentityRegistry
 from modules.shared.src.common.taxonomy_common_vo import IdentityStatus
 from modules.shared.src.common.taxonomy_base_event import PathType
 from modules.shared.src.common.taxonomy_common_vo import LayerKind
@@ -42,7 +42,7 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     STATUS_OK,
     ModuleValidationReport,
 )
-from modules.system.src.capabilities_module_validator import ValidationReport
+from modules.system.src.capabilities_validators import ValidationReport
 from modules.shared.src.scripting.taxonomy_scripting_validation_vo import Err, Ok
 from modules.shared.src.common.taxonomy_common_vo import ResultBox
 from modules.system.src.capabilities_auth import E
@@ -89,7 +89,7 @@ from modules.compositor.src.agent_director_engine import ProgressCallback
 from modules.system.src.agent_pipeline_orchestrator import PipelineProgress
 from modules.compositor.src.capabilities_render_pipeline import PipelineState
 from modules.system.src.capabilities_render_job import PipelineStatistics
-from modules.system.src.infrastructure_event_dispatcher import DispatchedEvent
+from modules.system.src.infrastructure_event import DispatchedEvent
 from modules.shared.src.common.taxonomy_base_event import JobState
 from modules.api.src.taxonomy_api_models import RenderJob
 from modules.system.src.infrastructure_psd_document_loader import LoadedDocument
@@ -112,9 +112,9 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import TimelineAggr
 from modules.system.src.agent_system_orchestrator_main import EventType
 from modules.system.src.agent_pipeline_orchestrator import Event
 from modules.system.src.agent_pipeline_orchestrator import LifecycleEvent
-from modules.system.src.capabilities_concern_evaluator import HealthEvent
+from modules.system.src.capabilities_validators import HealthEvent
 from modules.system.src.capabilities_render_job import ProgressEvent
-from modules.system.src.capabilities_concern_evaluator import DecisionEvent
+from modules.system.src.capabilities_validators import DecisionEvent
 from modules.system.src.capabilities_render_job import RenderJobCompletedEvent, RenderJobFailedEvent, RenderProgressEvent
 from modules.shared.src.compositor.contract_camera_viewport_port import CameraLike
 from modules.shared.src.common.contract_adapter_port import CompositorPort
@@ -131,7 +131,7 @@ from modules.shared.src.common.contract_adapter_port import CachePort
 from modules.shared.src.common.contract_adapter_port import FileSystemPort
 from modules.shared.src.common.taxonomy_base_event import DomainEvent
 from modules.shared.src.common.contract_adapter_port import LoggerPort
-from modules.system.src.contract_interfaces import EventPayload
+from modules.system.src.contract_system_protocol import EventPayload
 from modules.shared.src.common.contract_adapter_port import NotificationPort
 from modules.shared.src.common.contract_adapter_port import RandomPort
 from modules.shared.src.common.taxonomy_base_entity import T
@@ -153,11 +153,11 @@ from modules.system.src.infrastructure_telemetry_batch import TelemetryBatchDTO
 from modules.shared.src.scripting.taxonomy_scripting_layer_vo import (
     PsdLayerDataVO as PsdLayerDTO,
 )
-from modules.system.src.capabilities_cleanup_policy import CleanupPolicy
-from modules.system.src.infrastructure_null_notifier import NullNotifier
+from modules.system.src.capabilities_policies import CleanupPolicy
+from modules.system.src.infrastructure_adapters import NullNotifier
 
 try:
-    from modules.system.src.capabilities_resource_budget_policy import (
+    from modules.system.src.capabilities_policies import (
         ResourceAvailability,
         ResourceBudgetPolicy,
         ResourceRequirement,
@@ -169,7 +169,7 @@ except Exception:  # pragma: no cover
     ResourceBudgetPolicy = object
     ResourceRequirement = dict
     ResourceType = str
-from modules.system.src.capabilities_time_limit_policy import TimeLimitPolicy, TimeoutException
+from modules.system.src.capabilities_policies import TimeLimitPolicy, TimeoutException
 
 TAXONOMY_STATUS = {
     "AssetLoaderPort": "RESERVED",
@@ -690,3 +690,130 @@ __all__ = [
     "ViewportEntity",
     "WorldEntity",
 ]
+
+
+# ---- from contract_protocol.py ----
+
+
+from modules.shared.src.common.contract_adapter_port import SystemMonitorPort
+from modules.shared.src.common.contract_adapter_port import LoggerPort
+from modules.shared.src.common.contract_adapter_port import TimePort
+
+__all__ = [
+    "SystemMonitorPort",
+    "LoggerPort",
+    "TimePort",
+]
+
+
+# ---- from contract_protocols.py ----
+
+
+from typing import Protocol, Optional
+
+# From contract_filesystem_protocol.py - Facade for Filesystem module
+# (empty - placeholder for future filesystem contracts)
+
+# From contract_messaging_protocol.py - Facade for Messaging module
+# (empty - placeholder for future messaging contracts)
+
+# From contract_scheduling_protocol.py - Facade for Scheduling module
+# (empty - placeholder for future scheduling contracts)
+
+# From contract_persistence_protocol.py - Facade for Persistence module
+from modules.api.src.taxonomy_api_models import Base
+
+
+class BrushToolFactoryProtocol:
+    pass
+
+
+class CanvasStateProtocol:
+    pass
+
+
+class ImageProcessorProtocol:
+    pass
+
+
+class IStorageProvider(Protocol):
+    """Interface for storage providers."""
+
+    def upload(self, source_path: str, destination_path: str) -> bool:
+        """Upload a file from source_path to destination_path."""
+        ...
+
+    def download(self, source_path: str, destination_path: str) -> bool:
+        """Download a file from source_path to destination_path."""
+        ...
+
+    def exists(self, path: str) -> bool:
+        """Check if a file exists at the given path."""
+        ...
+
+    def delete(self, path: str) -> bool:
+        """Delete a file at the given path."""
+        ...
+
+    def get_url(self, path: str, expiry_minutes: int = 5) -> str:
+        """Get a URL for the file (presigned for S3, local path for local)."""
+        ...
+
+
+__all__ = [
+    # Persistence exports
+    "Base",
+    # Storage protocol
+    "IStorageProvider",
+]
+
+
+# ---- from contract_interfaces.py ----
+
+
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any, Callable, Dict, Optional
+
+
+@dataclass
+class EventPayload:
+    """Payload untuk event"""
+
+    event_type: str
+    data: Any
+    timestamp: datetime
+    correlation_id: str
+    metadata: Dict[str, Any] = None
+
+    def __post_init__(self):
+        if self.metadata is None:
+            self.metadata = {}
+
+
+EventHandler = Callable[[EventPayload], None]
+
+
+class EventBus(ABC):
+    """Interface untuk Event Bus"""
+
+    @abstractmethod
+    def publish(self, event_type: str, data: Any) -> str:
+        """Publish event ke bus"""
+        pass
+
+    @abstractmethod
+    def subscribe(self, event_type: str, handler: EventHandler) -> Callable:
+        """Subscribe ke event tertentu"""
+        pass
+
+    @abstractmethod
+    def unsubscribe(self, event_type: str, handler: EventHandler) -> bool:
+        """Unsubscribe handler dari event"""
+        pass
+
+    @abstractmethod
+    def clear_subscribers(self, event_type: Optional[str] = None) -> None:
+        """Clear semua subscribers"""
+        pass

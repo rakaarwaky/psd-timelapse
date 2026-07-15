@@ -15,7 +15,7 @@ from typing import Any, Dict
 
 from modules.system.src.infrastructure_structured_logger import LogEvent
 from modules.system.src.capabilities_render_job import logger
-from modules.system.src.infrastructure_pubsub import pubsub
+from modules.system.src.infrastructure_queue import pubsub
 from src.infrastructure._04_messaging import default_queue, event_bus  # UNRESOLVED
 from src.infrastructure.infrastructure_orchestrator import InfraOrchestrator  # UNRESOLVED
 

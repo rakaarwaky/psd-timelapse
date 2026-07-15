@@ -37,17 +37,17 @@ class PlatformOrchestrator(InfraOrchestrator):
         telemetry.initialize("psd-timelapse-service")
 
         # 3. Time Port
-        from modules.system.src.infrastructure_time_system_adapter import SystemTimeAdapter
+        from modules.system.src.infrastructure_adapters import SystemTimeAdapter
 
         time_port = SystemTimeAdapter()
 
         # 4. System Monitor
-        from modules.system.src.infrastructure_system_monitor_adapter import PsutilSystemMonitor
+        from modules.system.src.infrastructure_adapters import PsutilSystemMonitor
 
         system_monitor = PsutilSystemMonitor()
 
         # 5. Logger Port (domain-facing wrapper)
-        from modules.system.src.infrastructure_logger_adapter import StructuredLoggerAdapter
+        from modules.system.src.infrastructure_adapters import StructuredLoggerAdapter
 
         logger_port = StructuredLoggerAdapter(logger)
 

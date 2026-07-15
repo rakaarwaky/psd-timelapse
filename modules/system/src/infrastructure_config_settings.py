@@ -186,3 +186,24 @@ class ConfigLoader:
 
 
 settings = ConfigLoader()
+
+# `config` alias expected by infrastructure_queue (historical naming)
+config = ConfigLoader()
+
+
+# ---- from infrastructure_config_factory.py ----
+
+
+from typing import Any, Dict
+
+
+def create_system_config(data: Dict[str, Any]) -> Any:
+    """
+    Create system configuration by resolving provided data.
+
+    Delegates resolution logic to Taxonomy SystemConfigResolver.
+    """
+
+    from src.core._02_capabilities._05_system.system_protocol import SystemConfigResolver  # UNRESOLVED
+
+    return SystemConfigResolver.resolve_config(data)

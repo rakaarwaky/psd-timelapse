@@ -25,8 +25,8 @@ from .capabilities_entity_mapper import to_dto
 
 # Module-level wrappers for old-style method access patterns
 from .capabilities_manifest import create_manifest as _create_manifest
-from .capabilities_system_validator import validate_all as _validate_all
-from .infrastructure_event_publisher import (
+from .capabilities_validators import validate_all as _validate_all
+from .infrastructure_event import (
     emit as _emit,
     get_subscriber_count as _get_subscriber_count,
     clear_all_subscriptions as _clear_all_subscriptions,

@@ -1,9 +1,8 @@
 """
 Module: system_agent.py
 
-Tujuan:
-    Mengimplementasikan logika utama untuk agen System dalam orkestrasi AES.
-    Bertanggung jawab untuk mengelola I/O, resource allocation, dan system health.
+Purpose:
+    Mengimplementasikan logika utama untuk agen System dalam orkestrasi AES — I/O, resource allocation, dan system health.
 
 Masalah:
     Logika agen System sebelumnya embedded di dalam system_director.py sebagai

@@ -17,9 +17,6 @@ from collections.abc import Callable
 from types import MethodType, SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
-from .capabilities_render_pipeline import RenderContextFactory
-from .capabilities_render_strategy import CPURenderStrategy, GPURenderStrategy, OptimizedRenderStrategy
-
 from ..contract_rendering_protocol import (
     CameraEntity,
     CompositorPort,
@@ -76,6 +73,10 @@ def _DirectorEngine____init__(
     execute_cpu_render_fn: Callable | None = None,
     execute_gpu_render_fn: Callable | None = None,
     iterate_layer_states_fn: Callable | None = None,
+    cpu_strategy_factory: Callable[[Any], Any] | None = None,
+    gpu_strategy_factory: Callable[[Any], Any] | None = None,
+    optimized_strategy_factory: Callable[[Any], Any] | None = None,
+    context_factory: Callable[..., Any] | None = None,
 ):
     self.psd_port = psd_port
     self.renderer_port = renderer_port
@@ -99,6 +100,10 @@ def _DirectorEngine____init__(
     self.execute_cpu_render_fn = execute_cpu_render_fn
     self.execute_gpu_render_fn = execute_gpu_render_fn
     self.iterate_layer_states_fn = iterate_layer_states_fn
+    self.cpu_strategy_factory = cpu_strategy_factory
+    self.gpu_strategy_factory = gpu_strategy_factory
+    self.optimized_strategy_factory = optimized_strategy_factory
+    self.context_factory = context_factory
     self.state: EngineState = EngineState.IDLE
     self.world: WorldEntity | None = None
     self.camera: CameraEntity = CameraEntity("mock_world")
@@ -169,7 +174,7 @@ def _DirectorEngine__run(self, config: RenderConfig) -> str:
     self._ensure_media_path()
     if not self.world:
         raise RuntimeError("No world loaded")
-    strategy = CPURenderStrategy(self.world)
+    strategy = self.cpu_strategy_factory(self.world) if self.cpu_strategy_factory else None
     return self._execute_strategy(strategy, config)
 
 
@@ -178,14 +183,14 @@ def _DirectorEngine__run_optimized(self, config: RenderConfig) -> str:
     self._ensure_media_path()
     if not self.world:
         raise RuntimeError("No world loaded")
-    strategy = OptimizedRenderStrategy(self.world)
+    strategy = self.optimized_strategy_factory(self.world) if self.optimized_strategy_factory else None
     return self._execute_strategy(strategy, config)
 
 
 def _DirectorEngine__run_gpu(self, config: RenderConfig) -> str:
     if not self.world:
         raise RuntimeError("No world loaded")
-    strategy = GPURenderStrategy(self.world)
+    strategy = self.gpu_strategy_factory(self.world) if self.gpu_strategy_factory else None
     self._ensure_media_path()
     return self._execute_strategy(strategy, config)
 
@@ -205,7 +210,7 @@ def _DirectorEngine___ensure_media_path(self) -> None:
 def _DirectorEngine___execute_strategy(
     self, strategy: RenderStrategyProtocol, config: RenderConfig
 ) -> str:
-    factory = RenderContextFactory(
+    factory = self.context_factory(
         timeline=self.timeline,
         video_port=self.video_port,
         ui_renderer_factory=self.ui_renderer_factory,

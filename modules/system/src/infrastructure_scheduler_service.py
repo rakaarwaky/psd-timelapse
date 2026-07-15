@@ -16,7 +16,7 @@ from typing import Dict, Any, Callable, Optional
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from redis import Redis
-from modules.system.src.infrastructure_distributed_lock import LockManager
+from modules.system.src.infrastructure_queue import LockManager
 from modules.system.src.infrastructure_structured_logger import Logger_Structured
 from modules.system.src.infrastructure_config_settings import config
 

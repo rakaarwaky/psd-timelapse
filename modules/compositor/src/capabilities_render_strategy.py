@@ -54,7 +54,7 @@ def _CPURenderStrategy__execute(
 ) -> str:
     # Setup pipeline with backend from kwargs
     if backend is None:
-        backend = CpuBackendAdapter()
+        raise ValueError("backend must be injected via DI — no default fallback")
     # The following line seems to be incomplete or malformed in the instruction.
     # Assuming `pipeline_cfg` is defined elsewhere or this is a placeholder.
     # Also, removing the trailing single quote from the instruction.
@@ -130,7 +130,9 @@ def _GPURenderStrategy__execute(
             "execution_fn must be injected into GPURenderStrategy (Hexagonal Boundary)"
         )
 
-    backend_to_use = self.backend if self.backend is not None else CpuBackendAdapter()
+    backend_to_use = self.backend
+    if backend_to_use is None:
+        raise ValueError("backend must be injected via DI — no default fallback")
 
     return execution_fn(
         world=self.world,
@@ -212,8 +214,7 @@ def _OptimizedRenderStrategy__execute(
     # Get backend from context or kwargs (dependency injection)
     backend = kwargs.get("backend") or getattr(context, "backend", None)
     if backend is None:
-        from modules.compositor.src.infrastructure_pillow_image import CpuBackendAdapter
-        backend = CpuBackendAdapter()
+        raise ValueError("backend must be injected via DI — no default fallback")
     pipeline = PipelineManager(pipeline_cfg, backend=backend)
     cursor_overlay = CursorOverlay(size=32)
 

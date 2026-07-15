@@ -1,9 +1,8 @@
 """
 Module: capabilities_asset.py
 
-Tujuan:
-    Consolidated asset concern for the system module — entity façade,
-    lifecycle/state tracking, and asset management service.
+Purpose:
+    Consolidated asset concern for the system module — entity façade, lifecycle/state tracking, and asset management service.
 
 Masalah:
     Asset responsibilities (entity summarization, state transitions, context

@@ -1,10 +1,8 @@
 """
 Module: compositor_agent.py
 
-Tujuan:
-    Mengimplementasikan logika utama untuk agen Compositor dalam orkestrasi AES.
-    Bertanggung jawab untuk melakukan komposisi layer, mengatur blend mode,
-    dan mengelola urutan layer dalam frame.
+Purpose:
+    Mengimplementasikan logika utama untuk agen Compositor dalam orkestrasi AES — komposisi layer, blend mode, dan urutan layer dalam frame.
 
 Masalah:
     Kontrak CompositorProtocol dalam Taxonomy belum memiliki implementasi terpisah di layer Capabilities.

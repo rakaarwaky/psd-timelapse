@@ -1,9 +1,8 @@
 """
 Module: contract_camera_viewport_port.py
 
-Tujuan:
-    Structural (duck-typed) contracts for camera-like and viewport-like objects
-    consumed by the compositor's coordinate mapper.
+Purpose:
+    Structural (duck-typed) contracts for camera-like and viewport-like objects consumed by the compositor's coordinate mapper.
 
 Masalah:
     The legacy `src.core...graphics.camera_like` / `viewport_like` ports were

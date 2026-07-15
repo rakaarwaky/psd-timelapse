@@ -1,9 +1,8 @@
 """
 Module: main.py — FastAPI Backend API for PSD Timelapse Dashboard
 
-Tujuan:
-    Entry point untuk API backend yang menghubungkan Dashboard frontend
-    ke infrastruktur (PostgreSQL, Redis, MinIO).
+Purpose:
+    Entry point untuk API backend yang menghubungkan Dashboard frontend ke infrastruktur (PostgreSQL, Redis, MinIO).
 
 Endpoints:
     GET  /health              — System health check

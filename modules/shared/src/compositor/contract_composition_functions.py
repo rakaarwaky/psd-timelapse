@@ -1,9 +1,8 @@
 """
 Module: contract_composition_functions.py
 
-Tujuan:
-    Contract (port) declaring the shared composition functions used across
-    compositor capabilities.
+Purpose:
+    Contract (port) declaring the shared composition functions used across compositor capabilities.
 
 Masalah:
     Capability files need compose_psd_content / compose_from_render_states but

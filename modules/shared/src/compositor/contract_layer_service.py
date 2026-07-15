@@ -1,9 +1,8 @@
 """
 Module: contract_layer_service.py
 
-Tujuan:
-    Contract (port) + canonical implementation for layer image retrieval/caching
-    used across compositor capabilities.
+Purpose:
+    Contract (port) + canonical implementation for layer image retrieval/caching used across compositor capabilities.
 
 Masalah:
     Capability files need LayerRetrievalService but must not import it from a

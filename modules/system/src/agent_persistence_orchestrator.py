@@ -16,9 +16,9 @@ from typing import Any, Dict
 
 from modules.system.src.infrastructure_structured_logger import LogEvent
 from modules.system.src.capabilities_render_job import logger
-from modules.system.src.infrastructure_database_manager import db_manager
-from modules.system.src.infrastructure_encryption_service import encryption_service
-from modules.system.src.infrastructure_transaction_manager import TransactionManager
+from modules.system.src.infrastructure_persistence import db_manager
+from modules.system.src.infrastructure_crypto import encryption_service
+from modules.system.src.infrastructure_persistence import TransactionManager
 from src.infrastructure.infrastructure_orchestrator import InfraOrchestrator  # UNRESOLVED
 
 MAX_RETRIES = 3

@@ -2,8 +2,7 @@
 Module: shared.common
 
 Purpose:
-    Cross-cutting shared types (base VOs, entities, errors, events, contracts)
-    used by ALL feature modules.
+    Cross-cutting shared types (base VOs, entities, errors, events, contracts) used by ALL feature modules.
 
 Scope:
     Only genuinely cross-cutting types live here. Feature-specific types
