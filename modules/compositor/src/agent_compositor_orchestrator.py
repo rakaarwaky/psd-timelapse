@@ -8,6 +8,9 @@ from collections.abc import Callable
 from typing import Any, Dict, List, Type
 
 from modules.shared.src.animator.taxonomy_animator_camera_entity import CameraEntity
+from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    DEFAULT_MEMORY_LIMIT_MB, DEFAULT_WIDTH, DEFAULT_HEIGHT, DEFAULT_FPS,
+)
 from modules.shared.src.animator.taxonomy_animator_domain_vo import RenderState, TimelineEntity
 from modules.shared.src.common.contract_adapter_port import (
     CompositorPort, GpuRendererPort, NotificationPort, RendererPort, VideoPort, PsdReaderPort,
@@ -24,7 +27,7 @@ from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEn
 class MemoryGuard:
     """Tracemalloc-based memory limit checker."""
 
-    def __init__(self, limit_mb: int = 512):
+    def __init__(self, limit_mb: int = DEFAULT_MEMORY_LIMIT_MB):
         self.limit_mb = limit_mb
         self._started = False
 
@@ -150,7 +153,7 @@ class CompositorAgent:
 
     # ── Composition ──────────────────────────────────────────────────
 
-    def compose_frame(self, states: List[RenderState], frame_data: Any, memory_limit_mb: int = 512) -> Any:
+    def compose_frame(self, states: List[RenderState], frame_data: Any, memory_limit_mb: int = DEFAULT_MEMORY_LIMIT_MB) -> Any:
         """Compose a single frame from render states."""
         guard = MemoryGuard(limit_mb=memory_limit_mb)
         guard.start()
@@ -227,7 +230,7 @@ class CompositorAgent:
 
     def generate_video(
         self, psd_path: str, output_path: str = "./output.mp4",
-        width: int = 1080, height: int = 1920, fps: int = 30,
+        width: int = DEFAULT_WIDTH, height: int = DEFAULT_HEIGHT, fps: int = DEFAULT_FPS,
         strategy: SequencingStrategy = SequencingStrategy.STAGGERED,
         use_gpu: bool = False, progress_callback: Callable | None = None,
     ) -> str:

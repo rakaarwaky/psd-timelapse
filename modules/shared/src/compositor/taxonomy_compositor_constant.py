@@ -1,0 +1,41 @@
+# PURPOSE: Compositor module constants — all domain values in one place
+
+# ── Memory ──
+DEFAULT_MEMORY_LIMIT_MB = 512
+
+# ── Resolution ──
+DEFAULT_WIDTH = 1080
+DEFAULT_HEIGHT = 1920
+
+# ── Frame Rate ──
+DEFAULT_FPS = 30
+
+# ── CRF (Quality) ──
+DEFAULT_CRF = 23
+
+# ── Cursor ──
+DEFAULT_CURSOR_OPACITY = 0.8
+DEFAULT_CURSOR_SIZE = 20
+
+# ── Content Scale ──
+MIN_CONTENT_SCALE = 0.01
+MAX_CONTENT_SCALE = 1.0
+
+# ── Video Codec ──
+VIDEO_CODEC_H264 = "libx264"
+VIDEO_CODEC_H265 = "libx265"
+
+# ── Pixel Format ──
+PIXEL_FORMAT_YUV420P = "yuv420p"
+PIXEL_FORMAT_RGBA = "rgba"
+
+
+__all__ = [
+    "DEFAULT_MEMORY_LIMIT_MB",
+    "DEFAULT_WIDTH", "DEFAULT_HEIGHT",
+    "DEFAULT_FPS", "DEFAULT_CRF",
+    "DEFAULT_CURSOR_OPACITY", "DEFAULT_CURSOR_SIZE",
+    "MIN_CONTENT_SCALE", "MAX_CONTENT_SCALE",
+    "VIDEO_CODEC_H264", "VIDEO_CODEC_H265",
+    "PIXEL_FORMAT_YUV420P", "PIXEL_FORMAT_RGBA",
+]
