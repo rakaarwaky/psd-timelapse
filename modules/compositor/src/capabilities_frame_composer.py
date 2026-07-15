@@ -114,15 +114,15 @@ class FrameComposer:
 
     @staticmethod
     def compose_frame(
-        layers: List[LayerEntity],
+        layers: list[LayerEntity],
         frame_index: int,
         resolution: Resolution,
-        timeline_actions: Optional[List[TimelineAction]] = None,
+        timeline_actions: list[TimelineAction] | None = None,
     ) -> FrameBuffer:
         """Compose a single frame from layers."""
         sorted_layers = FrameComposer._sort_layers_by_z(layers)
 
-        action_map: Dict[str, TimelineAction] = {}
+        action_map: dict[str, TimelineAction] = {}
         if timeline_actions:
             for action in timeline_actions:
                 layer_id = getattr(action, "layer_id", None)
@@ -146,7 +146,7 @@ class FrameComposer:
 
     @staticmethod
     def build_compositing_manifest(
-        layers: List[LayerEntity],
+        layers: list[LayerEntity],
         resolution: Resolution,
         fps: int = DEFAULT_FPS,
         total_frames: int = 0,
@@ -157,7 +157,7 @@ class FrameComposer:
             layer_id = str(layer.id) if hasattr(layer, "id") else str(id(layer))
             layer_name = getattr(layer, "name", layer_id)
             classification = FrameComposer._classify_for_compositing(layer)
-            render_config = LayerRenderConfig(
+            _render_config = LayerRenderConfig(
                 blend_mode=FrameComposer._get_layer_blend(layer),
                 needs_mask=classification.get("needs_mask", False),
             )
@@ -177,7 +177,7 @@ class FrameComposer:
     # ── Helpers ─────────────────────────────────────────────────────
 
     @staticmethod
-    def _sort_layers_by_z(layers: List[LayerEntity]) -> List[LayerEntity]:
+    def _sort_layers_by_z(layers: list[LayerEntity]) -> list[LayerEntity]:
         sortable = []
         for layer in layers:
             z_value = 0
@@ -197,10 +197,10 @@ class FrameComposer:
             try:
                 return BlendMode(blend)
             except (ValueError, KeyError):
-        return BlendMode.NORMAL
+                return BlendMode.NORMAL
 
     @staticmethod
-    def _get_layer_opacity(layer: LayerEntity, action: Optional[TimelineAction], frame_index: int) -> float:
+    def _get_layer_opacity(layer: LayerEntity, action: TimelineAction | None, frame_index: int) -> float:
         base_opacity = 1.0
         transform = getattr(layer, "transform", None)
         if transform:
@@ -322,16 +322,16 @@ class PSDContentComposer:
                     st = getattr(action, "start_time", 0.0)
                     dur = getattr(action, "duration", 1.0)
                     if st <= current_time <= st + dur:
-                        for l, s in layers_to_draw:
-                            if str(l.id) == str(aid) and getattr(s, "position", None) and s.visible:
-                                animated_layer, animated_state = l, s
+                        for layer_item, s in layers_to_draw:
+                            if str(layer_item.id) == str(aid) and getattr(s, "position", None) and s.visible:
+                                animated_layer, animated_state = layer_item, s
                                 break
                         if animated_layer:
                             break
             if animated_layer is None:
-                for l, s in layers_to_draw:
+                for layer_item, s in layers_to_draw:
                     if getattr(s, "position", None) and s.visible:
-                        animated_layer, animated_state = l, s
+                        animated_layer, animated_state = layer_item, s
                         break
             if animated_layer and animated_state:
                 sp = getattr(animated_state, "position", None)
@@ -496,12 +496,8 @@ class ViewportComposer:
         try:
             base = image_processor.paste_image(base, scaled, (int(viewport_pos.x), int(viewport_pos.y)), use_alpha=True)
         except Exception:
-        return base
+            return base
 
 
 # ── SafePasteWorker (merged from capabilities_safe_paste) ──────────────
 
-from modules.shared.src.compositor.contract_safe_paste import (
-    SafePasteProtocol as SafePasteProtocol,
-    SafePasteWorker as SafePasteWorker,
-)

@@ -17,7 +17,6 @@ from modules.shared.src.common.contract_adapter_port import (
 from modules.shared.src.common.taxonomy_common_vo import (
     DomainEvent, EngineProgress, EngineState, NullNotifier, RenderConfig, SequencingStrategy,
 )
-from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
 from modules.shared.src.scripting.taxonomy_scripting_validation_vo import Err, Ok
 from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
 
@@ -86,8 +85,8 @@ class CompositorAgent:
         self.timeline: TimelineEntity | None = None
         self._progress_callback: Callable[[EngineProgress], None] | None = None
         # DI-injected capabilities
-        self.viewport_composer: Type[object] | None = None
-        self.psd_content_composer: Type[object] | None = None
+        self.viewport_composer: object | None = None
+        self.psd_content_composer: object | None = None
         self._layer_service: object = None
 
     # ── DI Wiring ────────────────────────────────────────────────────
@@ -96,9 +95,9 @@ class CompositorAgent:
         self,
         infra: object,
         capability_deps: object = None,
-        viewport_composer: Type[object] | None = None,
-        psd_content_composer: Type[object] | None = None,
-        layer_retrieval_service: Type[object] | None = None,
+        viewport_composer: object | None = None,
+        psd_content_composer: object | None = None,
+        layer_retrieval_service: object | None = None,
     ) -> None:
         """Inject all capability dependencies via DI."""
         self.infra = infra
@@ -151,7 +150,7 @@ class CompositorAgent:
 
     # ── Composition ──────────────────────────────────────────────────
 
-    def compose_frame(self, states: List[RenderState], frame_data: object, memory_limit_mb: int = DEFAULT_MEMORY_LIMIT_MB) -> object:
+    def compose_frame(self, states: list[RenderState], frame_data: object, memory_limit_mb: int = DEFAULT_MEMORY_LIMIT_MB) -> object:
         """Compose a single frame from render states."""
         guard = MemoryGuard(limit_mb=memory_limit_mb)
         guard.start()

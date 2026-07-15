@@ -17,7 +17,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from redis import Redis
 
-from modules.shared.src.common.contract_adapter_port import NotificationPort
+from modules.shared.src.system.contract_system_adapter_port import JobExecutionPort
 from modules.shared.src.common.taxonomy_common_vo import MessageVO, ToggleVO
 from modules.shared.src.common.taxonomy_config_vo import config
 from modules.shared.src.common.taxonomy_logging_utility import Logger_Structured
@@ -65,7 +65,7 @@ class QueueStats:
     average_processing_time: float = 0.0
 
 
-class Queue(NotificationPort):
+class Queue(JobExecutionPort):
     """FIFO Queue Implementation with retry mechanism"""
 
     def __init__(self, name: str = "default", max_size: int = 10000):

@@ -2,11 +2,16 @@
 Module: shared.system
 
 Purpose:
-    Shared adapter-port contracts for the system module (monitoring / adapter layer).
+    Shared adapter-port contracts for the system module's three concerns:
+    logging, job execution, and configuration management.
 """
 
-from .contract_system_adapter_port import SystemAdapterPort
+from .contract_logging_adapter_port import LoggingAdapterPort
+from .contract_job_execution_port import JobExecutionPort
+from .contract_config_adapter_port import ConfigAdapterPort
 
 __all__ = [
-    "SystemAdapterPort",
+    "LoggingAdapterPort",
+    "JobExecutionPort",
+    "ConfigAdapterPort",
 ]

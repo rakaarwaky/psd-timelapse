@@ -16,6 +16,7 @@ from modules.shared.src.common.taxonomy_common_vo import (
     DomainEvent, NullLogger, NullNotifier, RenderConfig, SpatialDimension, WorldId,
 )
 from modules.shared.src.scripting.taxonomy_scripting_world_entity import ViewportEntity, WorldEntity
+from modules.shared.src.compositor.taxonomy_compositor_constant import MIN_CONTENT_SCALE, MAX_CONTENT_SCALE
 
 # Types that may not exist in shared — use object as fallback
 try:
@@ -310,8 +311,6 @@ class RenderPipeline:
 
 
 # ── PipelineManager (recreated from deleted agent_pipeline_manager) ──
-
-from modules.shared.src.compositor.taxonomy_compositor_constant import MIN_CONTENT_SCALE, MAX_CONTENT_SCALE
 
 
 class PipelineManager:

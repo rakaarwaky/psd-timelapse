@@ -5,11 +5,8 @@ from typing import Any, Callable, Optional
 
 import psutil
 
-from modules.shared.src.common.contract_adapter_port import (
-    LoggerPort,
-    NotificationPort,
-    TimePort,
-)
+from modules.shared.src.system.contract_system_adapter_port import LoggingAdapterPort
+from modules.shared.src.common.contract_adapter_port import NotificationPort
 from modules.shared.src.common.taxonomy_common_vo import MessageVO, ToggleVO
 from modules.shared.src.common.taxonomy_logging_utility import (
     LogEvent,
@@ -20,7 +17,7 @@ from modules.shared.src.common.taxonomy_logging_utility import (
 logger = Logger_Structured("api-service")
 
 
-class StructuredLoggerAdapter(LoggerPort):
+class StructuredLoggerAdapter(LoggingAdapterPort):
     """
     Adapter wrapping Logger_Structured to satisfy LoggerPort protocol.
 
@@ -110,7 +107,7 @@ class PsutilSystemMonitor:
 # ---- from infrastructure_system_time_adapter.py ----
 
 
-class AdapterSystemTime(TimePort):
+class AdapterSystemTime(LoggingAdapterPort):
     """Standard time implementation using Python's time module."""
 
     def now(self) -> float:

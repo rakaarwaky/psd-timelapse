@@ -20,7 +20,7 @@ class CursorOverlayFactory:
     @staticmethod
     def create(
         cursor_type: CursorType = CursorType.DEFAULT,
-        position: Tuple[int, int] = (0, 0),
+        position: tuple[int, int] = (0, 0),
         color: str = "#FFFFFF",
         opacity: float = DEFAULT_CURSOR_OPACITY,
     ) -> CursorOverlay:

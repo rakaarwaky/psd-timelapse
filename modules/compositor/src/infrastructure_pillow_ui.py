@@ -7,12 +7,6 @@ from dataclasses import dataclass, field
 
 from PIL import Image, ImageDraw
 
-from modules.shared.src.common.contract_adapter_port import UIRendererPort
-from modules.shared.src.compositor.taxonomy_compositor_constant import (
-    DEFAULT_CURSOR_OPACITY,
-    DEFAULT_CURSOR_SIZE,
-)
-
 # ── Local constants (previously in Concern_Pillow_Constants) ──────────
 VIDEO_WIDTH = 1080
 VIDEO_HEIGHT = 1920

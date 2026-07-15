@@ -3,16 +3,29 @@ Purpose: Frame data → Rendered output using various strategies.
 """
 
 from collections.abc import Callable
+from dataclasses import dataclass
 
 from modules.shared.src.animator.taxonomy_animator_domain_vo import ViewportEntity
 from modules.shared.src.common.contract_adapter_port import CompositorPort, GpuRendererPort
 from modules.shared.src.common.taxonomy_common_vo import EngineState, SpatialDimension
 from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
+from modules.shared.src.compositor.taxonomy_compositor_ui_entity import CursorOverlay
+from modules.compositor.src.capabilities_cursor_overlay import UILayerListBuilder
+from modules.compositor.src.capabilities_render_pipeline import PipelineManager
 
 try:
     from modules.shared.src.scripting.taxonomy_scripting_config_vo import RenderContext
 except ImportError:
     RenderContext = object
+
+
+@dataclass
+class CompositeConfig:
+    """Configuration for composite rendering."""
+
+    width: int = 1920
+    height: int = 1080
+    fps: int = 30
 
 # Factory type aliases (blind)
 AnimControllerFactory = Callable[[int, int], object]
