@@ -5,7 +5,6 @@ Purpose: Single agent for compositor module — orchestrates composition, render
 import dataclasses
 import tracemalloc
 from collections.abc import Callable
-from typing import Any, Dict, List, Type
 
 from modules.shared.src.animator.taxonomy_animator_camera_entity import CameraEntity
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
@@ -18,8 +17,8 @@ from modules.shared.src.common.contract_adapter_port import (
 from modules.shared.src.common.taxonomy_common_vo import (
     DomainEvent, EngineProgress, EngineState, NullNotifier, RenderConfig, SequencingStrategy,
 )
-from modules.shared.src.common.taxonomy_common_vo import ResultBox
 from modules.shared.src.compositor.contract_compositor_protocol import Compositor
+from modules.shared.src.compositor.contract_compositing_backend_port import CompositingBackend
 from modules.shared.src.scripting.taxonomy_scripting_validation_vo import Err, Ok
 from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
 
