@@ -4,58 +4,10 @@ Purpose: Adapter FFmpeg terpadu untuk output video dan encoding.
 
 import os
 import subprocess  # nosec B404
-from dataclasses import dataclass
-from enum import Enum
 
 from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_CRF, DEFAULT_FPS
+from modules.shared.src.compositor.taxonomy_compositor_encoding_vo import QualityPreset, VideoCodec, EncodingConfig
 from modules.shared.src.common.contract_adapter_port import VideoPort
-
-
-class QualityPreset(str, Enum):
-    """Video encoding quality presets."""
-
-    LOW = "low"
-    MEDIUM = "medium"
-    HIGH = "high"
-    ULTRA = "ultra"
-
-
-class VideoCodec(str, Enum):
-    """Supported video codecs."""
-
-    H264 = "mpeg4"
-    H264_OPEN = "mpeg4"
-    H265 = "libx265"
-    VP9 = "libvpx-vp9"
-    RAW = "rawvideo"
-
-
-@dataclass
-class EncodingConfig:
-    """Configuration for video encoding."""
-
-    codec: str = "mpeg4"
-    quality: QualityPreset = QualityPreset.MEDIUM
-    crf: int = DEFAULT_CRF
-    preset: str = "medium"
-    pixel_format: str = "yuv420p"
-
-    @classmethod
-    def from_quality(
-        cls, quality: QualityPreset, codec: str = "mpeg4"
-    ) -> "EncodingConfig":
-        """Create config from quality preset."""
-        presets = {
-            QualityPreset.LOW: ("ultrafast", 28),
-            QualityPreset.MEDIUM: ("medium", 23),
-            QualityPreset.HIGH: ("slow", 20),
-            QualityPreset.ULTRA: ("veryslow", 18),
-        }
-        preset, crf = presets[quality]
-        return cls(codec=codec, quality=quality, crf=crf, preset=preset)
-
-
-# ── FFmpegVideoAdapter (high-level recording API) ────────────────────
 
 
 class FFmpegVideoAdapter(VideoPort):
