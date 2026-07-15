@@ -129,10 +129,6 @@ logger = Logger_Structured("api-service")
 from typing import Optional
 
 from modules.shared.src.common.contract_adapter_port import LoggerPort
-    Logger_Structured,
-    LogEvent,
-    logger as default_logger,
-)
 
 
 class StructuredLoggerAdapter:
