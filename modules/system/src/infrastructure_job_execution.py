@@ -1,4 +1,4 @@
-"""Merged concern module: infrastructure_execution. Consolidates: infrastructure_queue, infrastructure_worker, infrastructure_scheduler_service."""
+"""Infrastructure adapter for job execution, queue, and scheduling."""
 
 import asyncio
 import importlib
@@ -8,9 +8,7 @@ import time
 import uuid
 from collections import deque
 from contextlib import contextmanager
-from dataclasses import dataclass, field
 from datetime import datetime
-from enum import Enum
 from typing import Callable, Deque, Dict, List, Optional, Set
 
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -18,51 +16,17 @@ from apscheduler.triggers.cron import CronTrigger
 from redis import Redis
 
 from modules.shared.src.system.contract_job_execution_port import JobExecutionPort
+from modules.shared.src.system.taxonomy_job_execution_vo import (
+    QueueStatus,
+    QueueMessageVO,
+    QueueStatsVO,
+    PubSubMessageVO,
+)
 from modules.shared.src.common.taxonomy_common_vo import MessageVO, ToggleVO
 from modules.shared.src.common.taxonomy_config_vo import config
 from modules.shared.src.common.taxonomy_logging_utility import Logger_Structured
 
 logger = Logger_Structured(__name__)
-
-
-# ---- from infrastructure_queue.py ----
-
-
-class QueueStatus(Enum):
-    """Message status in queue"""
-
-    PENDING = "pending"
-    PROCESSING = "processing"
-    COMPLETED = "completed"
-    FAILED = "failed"
-
-
-@dataclass
-class QueueMessage:
-    """Message in queue"""
-
-    id: str
-    data: object
-    timestamp: datetime
-    status: QueueStatus = QueueStatus.PENDING
-    attempt: int = 0
-    max_retries: int = 3
-    retry_delay: int = 1000  # ms
-    metadata: Dict[str, object] = field(default_factory=dict)
-    error: Optional[str] = None
-    processed_at: Optional[datetime] = None
-
-
-@dataclass
-class QueueStats:
-    """Queue Statistics"""
-
-    total_messages: int = 0
-    pending_messages: int = 0
-    processing_messages: int = 0
-    completed_messages: int = 0
-    failed_messages: int = 0
-    average_processing_time: float = 0.0
 
 
 class Queue(JobExecutionPort):
@@ -71,12 +35,12 @@ class Queue(JobExecutionPort):
     def __init__(self, name: str = "default", max_size: int = 10000):
         self.name = name
         self.max_size = max_size
-        self._queue: Deque[QueueMessage] = deque(maxlen=max_size)
-        self._processing: Dict[str, QueueMessage] = {}
-        self._completed: List[QueueMessage] = []
-        self._failed: List[QueueMessage] = []
+        self._queue: Deque[QueueMessageVO] = deque(maxlen=max_size)
+        self._processing: Dict[str, QueueMessageVO] = {}
+        self._completed: List[QueueMessageVO] = []
+        self._failed: List[QueueMessageVO] = []
         self._lock = asyncio.Lock()
-        self._stats = QueueStats()
+        self._stats = QueueStatsVO()
 
         logger.info(
             f"Queue '{name}' initialized",
@@ -96,7 +60,7 @@ class Queue(JobExecutionPort):
         """Add message to queue"""
         message_id = str(uuid.uuid4())
 
-        message = QueueMessage(
+        message = QueueMessageVO(
             id=message_id,
             data=data,
             timestamp=datetime.now(),
@@ -137,7 +101,7 @@ class Queue(JobExecutionPort):
         )
         return message_id
 
-    async def dequeue(self) -> Optional[QueueMessage]:
+    async def dequeue(self) -> Optional[QueueMessageVO]:
         """Get message from queue"""
         async with self._lock:
             if not self._queue:
@@ -269,7 +233,7 @@ class Queue(JobExecutionPort):
 
         return True
 
-    def get_stats(self) -> QueueStats:
+    def get_stats(self) -> QueueStatsVO:
         """Get queue statistics"""
         logger.debug(
             f"Queue statistics retrieved for '{self.name}'",
@@ -294,24 +258,6 @@ class Queue(JobExecutionPort):
     def get_processing_count(self) -> int:
         """Get count of messages being processed"""
         return len(self._processing)
-
-
-# ---- from infrastructure_pubsub.py ----
-
-
-@dataclass
-class Message:
-    """Message for Pub/Sub"""
-
-    topic: str
-    data: object
-    timestamp: datetime
-    message_id: str
-    metadata: Dict[str, object] = None
-
-    def __post_init__(self):
-        if self.metadata is None:
-            self.metadata = {}
 
 
 class Subscription:
@@ -341,7 +287,7 @@ class PubSub:
     def __init__(self):
         self._topics: Dict[str, Set[Callable]] = {}
         self._pattern_subscriptions: Dict[str, Set[Callable]] = {}
-        self._message_history: Dict[str, List[Message]] = {}
+        self._message_history: Dict[str, List[PubSubMessageVO]] = {}
         self._max_history = 1000  # Default safe value
         self._lock = asyncio.Lock()
 
@@ -356,7 +302,7 @@ class PubSub:
         """Publish message to topic"""
         message_id = str(uuid.uuid4())
 
-        message = Message(
+        message = PubSubMessageVO(
             topic=topic, data=data, timestamp=datetime.now(), message_id=message_id
         )
 
@@ -482,7 +428,7 @@ class PubSub:
 
         return topic == pattern
 
-    async def _deliver_message(self, callback: Callable, message: Message) -> None:
+    async def _deliver_message(self, callback: Callable, message: PubSubMessageVO) -> None:
         """Deliver message to callback"""
         try:
             if asyncio.iscoroutinefunction(callback):
@@ -502,7 +448,7 @@ class PubSub:
                 },
             )
 
-    def get_message_history(self, topic: str, limit: int = 10) -> List[Message]:
+    def get_message_history(self, topic: str, limit: int = 10) -> List[PubSubMessageVO]:
         """Get history messages for topic"""
         history = self._message_history.get(topic, [])[-limit:]
         logger.debug(

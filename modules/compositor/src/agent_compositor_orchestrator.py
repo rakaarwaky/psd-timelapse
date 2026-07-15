@@ -22,29 +22,6 @@ from modules.shared.src.scripting.taxonomy_scripting_validation_vo import Err, O
 from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
 
 
-class MemoryGuard:
-    """Tracemalloc-based memory limit checker."""
-
-    def __init__(self, limit_mb: int = DEFAULT_MEMORY_LIMIT_MB):
-        self.limit_mb = limit_mb
-        self._started = False
-
-    def start(self) -> None:
-        tracemalloc.start()
-        self._started = True
-
-    def check(self) -> bool:
-        if not self._started:
-            return True
-        current, _peak = tracemalloc.get_traced_memory()
-        return current <= self.limit_mb * 1024 * 1024
-
-    def stop(self) -> None:
-        if self._started:
-            tracemalloc.stop()
-            self._started = False
-
-
 class CompositorAgent(CompositorAggregate):
     """Single agent for compositor: orchestrate composition, rendering, encoding."""
 
@@ -169,8 +146,7 @@ class CompositorAgent(CompositorAggregate):
 
     def compose_frame(self, states: list[RenderState], frame_data: object, memory_limit_mb: int = DEFAULT_MEMORY_LIMIT_MB) -> object:
         """Compose a single frame from render states."""
-        guard = MemoryGuard(limit_mb=memory_limit_mb)
-        guard.start()
+        tracemalloc.start()
         try:
             if not self.infra:
                 return Err("Infrastructure not wired.")
@@ -193,7 +169,7 @@ class CompositorAgent(CompositorAggregate):
         except Exception as e:
             return Err(f"Compositing error: {str(e)}")
         finally:
-            guard.stop()
+            tracemalloc.stop()
 
     def compose_psd_content(self, *args: object, **kwargs: object) -> object:
         """Delegate PSD content composition."""
