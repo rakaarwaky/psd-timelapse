@@ -7,7 +7,7 @@ import os
 from typing import Optional
 
 from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_xdg_paths import XDGPaths
+from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import (
     CompositorManifest,
     LayerManifest,

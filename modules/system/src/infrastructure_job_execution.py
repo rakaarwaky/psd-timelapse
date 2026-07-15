@@ -24,7 +24,7 @@ from modules.shared.src.system.taxonomy_job_execution_vo import (
 )
 from modules.shared.src.common.taxonomy_common_vo import MessageVO, ToggleVO
 from modules.shared.src.common.taxonomy_config_vo import config
-from modules.shared.src.common.taxonomy_logging_utility import Logger_Structured
+from modules.shared.src.common.taxonomy_logging_utility_vo import Logger_Structured
 
 logger = Logger_Structured(__name__)
 

@@ -450,7 +450,7 @@ class FFmpegVideoAdapter(VideoPort):
         ]
 
         try:
-            self.process = subprocess.Popen(  # nosec B603
+            self.process = subprocess.Popen(
                 cmd,
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,

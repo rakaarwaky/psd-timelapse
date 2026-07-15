@@ -7,7 +7,7 @@ from datetime import datetime
 from typing import Optional
 
 from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_xdg_paths import XDGPaths
+from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 from modules.shared.src.common.taxonomy_base_vo import CameraKeyframe
 from modules.shared.src.animator.taxonomy_animator_manifest_vo import (
     AnimatorManifestVO,

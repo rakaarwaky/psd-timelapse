@@ -2,10 +2,8 @@
 Purpose: CLI command entry point for compositor operations — handles user interaction and delegates to compositor orchestrator.
 """
 
-from typing import Optional
-
 from modules.shared.src.compositor.contract_compositor_protocol import CompositorAgent
-from modules.shared.src.common.taxonomy_common_vo import RenderConfig, SequencingStrategy
+from modules.shared.src.common.taxonomy_common_vo import SequencingStrategy
 from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_WIDTH, DEFAULT_HEIGHT, DEFAULT_FPS
 
 

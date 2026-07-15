@@ -10,7 +10,7 @@ from modules.scripting.src.infrastructure_scripting_manifest_writer import (
 from modules.scripting.src.capabilities_psd_validator import ScriptingValidation
 from modules.scripting.src.capabilities_layer_pipeline import LayerPipeline
 from modules.scripting.src.capabilities_timeline_pipeline import TimelinePipeline
-from modules.shared.src.common.taxonomy_xdg_paths import XDGPaths
+from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 
 
 class ScriptingContainer:

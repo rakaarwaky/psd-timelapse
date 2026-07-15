@@ -7,7 +7,7 @@ import psutil
 
 from modules.shared.src.system.contract_logging_adapter_port import LoggingMonitorPort
 from modules.shared.src.common.taxonomy_common_vo import MessageVO, ToggleVO
-from modules.shared.src.common.taxonomy_logging_utility import (
+from modules.shared.src.common.taxonomy_logging_utility_vo import (
     LogEvent,
     Logger_Structured,
 )

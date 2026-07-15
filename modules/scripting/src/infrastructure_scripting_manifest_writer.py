@@ -8,7 +8,7 @@ from collections.abc import MutableMapping
 from typing import Dict, List, Optional
 
 from modules.shared.src.common.taxonomy_common_vo import FrameRate, FilePath, MessageVO
-from modules.shared.src.common.taxonomy_xdg_paths import XDGPaths, OutputPaths
+from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths, OutputPaths
 from modules.shared.src.scripting.contract_manifest_writer_port import (
     ManifestWriterPort as _port_manifest_writer,
 )

@@ -15,8 +15,8 @@ from modules.shared.src.compositor.taxonomy_compositor_visual_vo import FrameBuf
 from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import CompositorManifest, LayerManifest
 from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import TimelineAction
 from modules.shared.src.common.contract_adapter_port import ImageProcessingPort
-from modules.shared.src.compositor.contract_safe_paste import SafePasteProtocol
-from modules.shared.src.compositor.contract_layer_service import LayerRetrievalProtocol
+from modules.shared.src.compositor.contract_safe_paste_protocol import SafePasteProtocol
+from modules.shared.src.compositor.contract_layer_service_protocol import LayerRetrievalProtocol
 from modules.shared.src.compositor.contract_frame_composer_protocol import FrameComposerProtocol
 from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorProtocol as AnimationController
@@ -503,4 +503,3 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
             return base
 
 
-# ── SafePasteWorker (merged from capabilities_safe_paste) ──────────────

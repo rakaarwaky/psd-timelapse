@@ -7,9 +7,6 @@ from typing import Union
 from modules.shared.src.common.contract_adapter_port import (
     ImageProcessingPort,
 )
-from modules.shared.src.compositor.contract_compositing_backend_port import (
-    CompositingBackend,
-)
 from modules.shared.src.compositor.taxonomy_compositor_adapter_vo import AdapterInfo
 from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_CURSOR_SIZE
 
