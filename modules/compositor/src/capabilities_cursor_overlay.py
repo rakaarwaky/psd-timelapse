@@ -10,8 +10,8 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     BrushCursorEntity,
     DragCursorEntity,
 )
-from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D as Vector2
 from modules.shared.src.common.contract_adapter_port import ImageProcessingPort
+from modules.shared.src.compositor.contract_image_processor_port import ImageProcessorProtocol
 
 
 class CursorOverlayFactory:

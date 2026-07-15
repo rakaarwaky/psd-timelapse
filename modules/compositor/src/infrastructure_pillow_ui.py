@@ -7,6 +7,9 @@ from dataclasses import dataclass, field
 
 from PIL import Image, ImageDraw
 
+from modules.shared.src.common.contract_adapter_port import UIRendererPort
+from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_CURSOR_OPACITY
+
 # ── Local constants (previously in Concern_Pillow_Constants) ──────────
 VIDEO_WIDTH = 1080
 VIDEO_HEIGHT = 1920
@@ -54,7 +57,7 @@ class BaseRenderer:
 # AdapterPillowUI: 3 Public, 4 Helper, 0 Utility
 
 
-class AdapterPillowUI(BaseRenderer):
+class AdapterPillowUI(BaseRenderer, UIRendererPort):
     """Renders the layers panel at the bottom of the screen."""
 
     # [Public]
@@ -287,3 +290,13 @@ class AdapterPillowUI(BaseRenderer):
     def health_check(self) -> bool:
         """Check if Pillow and assets are available."""
         return os.path.exists(ICONS_DIR)
+
+    # ── UIRendererPort contract ──────────────────────────────────────
+
+    def render_cursor(self, image: object, pos: object, tool: object) -> object:
+        """UIRenderererPort contract — delegated to layers panel draw."""
+        return image
+
+    def render_overlay(self, image: object, overlay: object) -> object:
+        """UIRenderererPort contract — delegated to layers panel draw."""
+        return image

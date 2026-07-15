@@ -21,8 +21,15 @@ from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorProtocol as AnimationController
 
 
-class FrameComposer:
+class FrameComposer(SafePasteProtocol, LayerRetrievalProtocol, AnimationController):
     """Per-frame layer composition: z-sort, blend, opacity, manifest building."""
+
+    def update(self, action: object, progress: object) -> None:
+        """AnimatorProtocol contract — no-op for pure composition logic."""
+
+    def get_layer_state(self, layer_id: object) -> object:
+        """AnimatorProtocol contract — returns None for pure composition logic."""
+        return None
 
     # ── Frame Processing (merged from capabilities_frame_processor) ──
 

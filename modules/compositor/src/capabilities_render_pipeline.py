@@ -17,6 +17,7 @@ from modules.shared.src.common.taxonomy_common_vo import (
 )
 from modules.shared.src.scripting.taxonomy_scripting_world_entity import ViewportEntity, WorldEntity
 from modules.shared.src.compositor.taxonomy_compositor_constant import MIN_CONTENT_SCALE, MAX_CONTENT_SCALE
+from modules.shared.src.compositor.contract_rendering_adapter_port import RenderingAdapterPort
 
 # Types that may not exist in shared — use object as fallback
 try:
