@@ -1,6 +1,4 @@
 """
-Module: routers/system_router.py
-
 Purpose: Menyediakan endpoint observability sistem untuk health, readiness, telemetry, dan audit.
 """
 

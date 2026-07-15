@@ -1,4 +1,6 @@
-"""Scripting surface — CLI command entry point for scripting operations."""
+"""
+Purpose: CLI command entry point for scripting operations — handles user interaction and delegates to scripting orchestrator.
+"""
 
 from typing import Optional
 

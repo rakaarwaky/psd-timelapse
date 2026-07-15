@@ -1,6 +1,4 @@
 """
-Module: src/surfaces/_00_api/services/connection_manager.py
-
 Purpose: Komponen pendukung bootstrap layer.
 """
 

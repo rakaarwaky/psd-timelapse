@@ -1,4 +1,6 @@
-"""MCP main entry point."""
+"""
+Purpose: MCP main entry point — instantiates and runs the MCP server.
+"""
 
 import modules.root_legacy_helper
 import sys

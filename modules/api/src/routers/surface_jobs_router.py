@@ -1,6 +1,4 @@
 """
-Module: jobs_router.py
-
 Purpose: FastAPI Router untuk resource jobs.
 """
 

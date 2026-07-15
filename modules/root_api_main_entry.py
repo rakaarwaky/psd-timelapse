@@ -1,4 +1,6 @@
-"""API main entry point."""
+"""
+Purpose: API main entry point — launches the uvicorn ASGI server on port 8000.
+"""
 
 import modules.root_legacy_helper
 import uvicorn

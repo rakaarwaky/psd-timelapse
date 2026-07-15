@@ -1,12 +1,5 @@
 """
-Layer Pipeline Module
-
-Responsibilities:
-- PSD layer classification
-- Layer analysis and orientation/path direction
-- Hierarchy analysis
-- PSD input validation
-- Duration estimation
+Purpose: PSD layer classification, analysis, orientation detection, hierarchy analysis, and duration estimation.
 """
 
 from modules.shared.src.scripting.taxonomy_scripting_constant import (

@@ -1,6 +1,4 @@
 """
-Module: Adapter_Pillow_Image.py
-
 Purpose: Implementasi ImageProcessingPort untuk manipulasi gambar berbasis CPU.
 """
 

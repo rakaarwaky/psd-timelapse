@@ -1,6 +1,4 @@
 """
-Module: crypto.py
-
 Purpose: Helper fungsi kriptografi dasar.
 """
 

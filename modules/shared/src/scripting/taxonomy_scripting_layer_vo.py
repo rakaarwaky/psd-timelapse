@@ -1,9 +1,5 @@
 """
-PSD layer data structure — shared Value Object used by infrastructure adapters.
-
-This type represents the data shape of a single PSD layer (hierarchy, geometry,
-visual properties). It is NOT infrastructure code — it is pure domain data that
-infrastructure adapters consume and produce.
+Purpose: PSD layer data structure — shared Value Object consumed by infrastructure adapters.
 """
 
 from typing import Dict, List, Optional

@@ -1,5 +1,5 @@
 """
-Shared scripting domain errors.
+Purpose: Shared scripting domain error types for PSD parsing and validation failures.
 """
 
 from typing import Dict

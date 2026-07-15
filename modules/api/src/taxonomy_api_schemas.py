@@ -1,6 +1,4 @@
 """
-Module: schemas.py
-
 Purpose: Pydantic schemas untuk API request dan response validation.
 """
 

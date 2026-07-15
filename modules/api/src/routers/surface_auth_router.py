@@ -1,6 +1,4 @@
 """
-Module: routers/auth_router.py
-
 Purpose: Authentication API endpoints untuk user management.
 """
 

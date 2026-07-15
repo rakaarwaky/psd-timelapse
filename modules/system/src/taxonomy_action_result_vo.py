@@ -1,6 +1,4 @@
 """
-Module: taxonomy_action_result_vo.py
-
 Purpose: Provide factory and formatting utilities for ActionResult.
 """
 

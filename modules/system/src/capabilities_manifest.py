@@ -1,6 +1,4 @@
 """
-Module: capabilities_manifest.py
-
 Purpose: Merged manifest concern for the system module — manifest/config type catalog (builder) and persistent render-manifest service.
 """
 

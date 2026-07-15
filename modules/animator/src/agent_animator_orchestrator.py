@@ -1,10 +1,5 @@
-"""Module: agent_animator_orchestrator.py
-
-Animator pipeline manager — coordinates the animation division.
-
-Pipeline: read_manifest → calculate_timeline → write_manifest
-
-The agent owns ZERO computation. Every step delegates to a protocol/port.
+"""
+Purpose: Animator pipeline manager — coordinates the animation division: read_manifest → calculate_timeline → write_manifest.
 """
 
 from typing import Optional

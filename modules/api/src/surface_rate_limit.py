@@ -1,6 +1,4 @@
 """
-Module: rate_limit.py
-
 Purpose: Rate limiting middleware untuk FastAPI.
 """
 

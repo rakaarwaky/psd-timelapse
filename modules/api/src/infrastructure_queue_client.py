@@ -1,6 +1,4 @@
 """
-Module: queue_client.py — Redis/RQ Job Enqueue Client for API
-
 Purpose: Enqueue render jobs to Redis/RQ from the API upload endpoint.
 """
 

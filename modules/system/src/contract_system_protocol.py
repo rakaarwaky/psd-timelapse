@@ -1,6 +1,4 @@
 """
-Module: _05_system/system_protocol.py
-
 Purpose: Contract Definition untuk System: Layanan pendukung inti, IO, integritas, dan orkestrasi internal (System).
 """
 
@@ -38,7 +36,7 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
 from modules.system.src.capabilities_validators import ValidationReport
 from modules.shared.src.scripting.taxonomy_scripting_validation_vo import Err, Ok
 from modules.shared.src.common.taxonomy_common_vo import ResultBox
-from modules.system.src.capabilities_auth import E
+from modules.system.src.capabilities_support import E
 from modules.shared.src.common.taxonomy_common_vo import Timestamp
 from modules.shared.src.animator.taxonomy_animator_vo import Alignment, LayoutDirection, Speed
 from modules.shared.src.common.taxonomy_common_vo import (
@@ -71,15 +69,15 @@ from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import ProjectM
 from modules.shared.src.animator.taxonomy_animator_domain_vo import AnimatorConfig
 from modules.shared.src.common.taxonomy_common_vo import EngineState
 from modules.shared.src.scripting.taxonomy_scripting_config_vo import RenderConfig
-from modules.system.src.capabilities_media_output_service import MediaOutputConfig
+from modules.system.src.capabilities_support import MediaOutputConfig
 from modules.system.src.capabilities_asset import DirectorProfile
 from modules.shared.src.common.taxonomy_common_vo import EngineProgress
 from modules.shared.src.animator.taxonomy_animator_domain_vo import LayerRenderConfig
-from modules.system.src.capabilities_media_output_service import MediaOutputPath
-from modules.system.src.capabilities_media_output_service import OutputConfig
+from modules.system.src.capabilities_support import MediaOutputPath
+from modules.system.src.capabilities_support import OutputConfig
 from modules.shared.src.animator.taxonomy_animator_domain_vo import PipelineConfig
 from modules.compositor.src.agent_director_engine import ProgressCallback
-from modules.system.src.agent_pipeline_orchestrator import PipelineProgress
+from modules.system.src.agent_orchestrators import PipelineProgress
 from modules.compositor.src.capabilities_render_pipeline import PipelineState
 from modules.system.src.capabilities_render_job import PipelineStatistics
 from modules.system.src.infrastructure_event import DispatchedEvent
@@ -89,7 +87,7 @@ from modules.system.src.infrastructure_psd_document_loader import LoadedDocument
 from modules.system.src.agent_system_orchestrator_main import SystemState
 from modules.system.src.infrastructure_port_registry import PORT_TYPE_REGISTRY
 from modules.system.src.infrastructure_port_registry import RegistryReport
-from modules.system.src.capabilities_code_promoter import ValidationResult as SystemValidationResult_VO
+from modules.system.src.capabilities_support import ValidationResult as SystemValidationResult_VO
 from modules.shared.src.animator.taxonomy_animator_domain_vo import LayerEntity
 from modules.shared.src.animator.taxonomy_animator_camera_entity import CameraEntity
 from modules.shared.src.animator.taxonomy_animator_domain_vo import BrushCursorEntity, DragCursorEntity
@@ -103,8 +101,8 @@ from modules.shared.src.scripting.taxonomy_scripting_document_entity import Docu
 from modules.shared.src.animator.taxonomy_animator_domain_vo import TimelineAggregate
 from modules.shared.src.animator.taxonomy_animator_domain_vo import TimelineAggregate as TimelineEntity
 from modules.system.src.agent_system_orchestrator_main import EventType
-from modules.system.src.agent_pipeline_orchestrator import Event
-from modules.system.src.agent_pipeline_orchestrator import LifecycleEvent
+from modules.system.src.agent_orchestrators import Event
+from modules.system.src.agent_orchestrators import LifecycleEvent
 from modules.system.src.capabilities_validators import HealthEvent
 from modules.system.src.capabilities_render_job import ProgressEvent
 from modules.system.src.capabilities_validators import DecisionEvent

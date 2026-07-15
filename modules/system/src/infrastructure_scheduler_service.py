@@ -1,6 +1,4 @@
 """
-Module: Scheduler_Service.py
-
 Purpose: Routine task scheduling service (cron jobs) using APScheduler.
 """
 

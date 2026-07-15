@@ -1,4 +1,6 @@
-"""CLI main entry point."""
+"""
+Purpose: CLI main entry point — parses sys.argv and dispatches to CLI commands.
+"""
 
 import sys
 from modules.cli.src.root_cli_container import CliContainer

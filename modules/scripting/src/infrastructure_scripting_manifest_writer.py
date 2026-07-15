@@ -1,4 +1,6 @@
-"""Scripting infrastructure — adapts manifest/script writing I/O operations."""
+"""
+Purpose: Adapts manifest/script writing I/O — writes CompositorManifest and LayerManifest to disk.
+"""
 
 import os
 from datetime import datetime

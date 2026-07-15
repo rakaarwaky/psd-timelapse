@@ -1,6 +1,4 @@
 """
-Module: media_router.py
-
 Purpose: FastAPI Router untuk resource media.
 """
 

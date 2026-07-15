@@ -1,3 +1,7 @@
+"""
+Purpose: Shared scripting value objects — Bounds, Timeline, and common data shapes.
+"""
+
 from dataclasses import dataclass, field
 from typing import List, Optional
 

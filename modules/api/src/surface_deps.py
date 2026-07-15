@@ -1,6 +1,4 @@
 """
-Module: deps.py — FastAPI Dependency Injection for Database Sessions
-
 Purpose: Provide async database sessions to API endpoints via FastAPI's Depends().
 """
 

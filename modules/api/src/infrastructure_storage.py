@@ -1,6 +1,4 @@
 """
-Module: storage.py — MinIO/S3 Storage Integration for API
-
 Purpose: Provide file storage operations for the upload/download API endpoints.
 """
 

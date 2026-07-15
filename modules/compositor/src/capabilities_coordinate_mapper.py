@@ -1,6 +1,4 @@
 """
-Module: coordinate_mapper.py
-
 Purpose: Any coordinate space → Any other coordinate space.
 """
 

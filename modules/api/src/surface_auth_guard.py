@@ -1,6 +1,4 @@
 """
-Module: auth_guard.py
-
 Purpose: Middleware keamanan untuk proteksi endpoint API.
 """
 

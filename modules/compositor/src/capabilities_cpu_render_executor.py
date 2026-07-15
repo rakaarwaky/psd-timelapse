@@ -1,14 +1,5 @@
 """
-Module: capabilities_cpu_render_executor.py
-
-Tujuan:
-    Frame spec → CPU-rendered frame buffer
-
-Masalah:
-    CPU rendering of a single frame needs to apply compositing, cursor, and effects
-
-Solusi:
-    CPURenderExecutor class that executes single-frame CPU render pipeline
+Purpose: Executes single-frame CPU render pipeline — applies compositing, cursor, and effects to produce frame buffers.
 """
 
 from __future__ import annotations

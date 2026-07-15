@@ -1,6 +1,4 @@
 """
-Module: renders_router.py
-
 Purpose: FastAPI Router untuk resource renders.
 """
 

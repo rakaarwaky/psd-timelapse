@@ -1,6 +1,4 @@
 """
-Module: capabilities_cursor_overlay.py
-
 Purpose: Cursor overlay creation, mapping, and rendering for frame composition.
 """
 

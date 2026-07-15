@@ -1,6 +1,4 @@
 """
-Module: Logger_Structured.py
-
 Purpose: Logger kustom yang menghasilkan output terstruktur dalam format JSON.
 """
 

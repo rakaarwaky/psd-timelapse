@@ -1,6 +1,4 @@
 """
-Module: Adapter_PsdTools.py
-
 Purpose: Implementasi PsdInputPort menggunakan library psd-tools untuk parsing file PSD.
 """
 

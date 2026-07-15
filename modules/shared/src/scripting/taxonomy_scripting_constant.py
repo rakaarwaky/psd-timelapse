@@ -1,8 +1,5 @@
 """
-Shared scripting business constants.
-
-These values are used across scripting capabilities and may be referenced
-by other modules that need scripting-specific thresholds.
+Purpose: Shared scripting business constants — FPS, durations, project keys, and video dimensions.
 """
 
 FPS = 30.0

@@ -1,12 +1,5 @@
-"""Shared scripting narrative value objects.
-
-Lightweight taxonomy symbols used by scripting capabilities for layer
-orientation analysis and narrative classification results.
-
-``LayerClassification`` is a type alias used only in a return annotation of
-``classify_all_layers`` (which yields ``ClassificationResult`` instances from
-the scripting contract module); it is aliased to ``object`` here to avoid a
-shared-to-scripting dependency.
+"""
+Purpose: Shared scripting narrative value objects — orientation, path direction, and classification results.
 """
 
 from enum import StrEnum

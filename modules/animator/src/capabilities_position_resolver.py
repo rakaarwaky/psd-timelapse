@@ -1,9 +1,5 @@
-"""Module: capabilities_position_resolver.py
-
-Responsibilities:
-- Calculate start and end positions for brush/drag animations.
-- Normalize and resolve layout directions.
-- Resolve anchor points to pixel values and handle mirror/flip operations.
+"""
+Purpose: Calculates start/end positions for brush/drag animations and resolves anchor points to pixel values.
 """
 
 from modules.shared.src.common.taxonomy_common_vo import (

@@ -1,6 +1,4 @@
 """
-Module: lifecycle_manager.py
-
 Purpose: Manajer Lifecycle Bootstrap untuk integrasi dengan FastAPI.
 """
 

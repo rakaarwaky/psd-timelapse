@@ -1,4 +1,6 @@
-"""Animator infrastructure — scripting manifest reader."""
+"""
+Purpose: Reads and parses scripting manifests from disk for the animator module.
+"""
 
 import json
 import os

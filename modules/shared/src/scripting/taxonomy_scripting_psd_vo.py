@@ -1,8 +1,5 @@
 """
-PSD-specific value objects shared across the scripting module.
-
-These types describe PSD paths, canvas settings, layer metadata,
-classification results, timeline config, and related primitives.
+Purpose: PSD-specific value objects — paths, canvas settings, layer metadata, and timeline config.
 """
 
 from dataclasses import dataclass, field

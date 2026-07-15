@@ -1,6 +1,4 @@
 """
-Module: api_surface.py
-
 Purpose: Menyediakan surface FastAPI production yang stabil untuk health/readiness dan routing API.
 """
 

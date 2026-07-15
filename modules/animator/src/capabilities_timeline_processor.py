@@ -1,4 +1,6 @@
-"""Module: capabilities_timeline_processor.py"""
+"""
+Purpose: Processes animation timelines — frame sequencing, blend modes, and render frame generation.
+"""
 import math
 from typing import Iterator, List
 

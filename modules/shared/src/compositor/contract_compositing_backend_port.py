@@ -1,6 +1,4 @@
 """
-Module: contract_compositing_backend_port.py
-
 Purpose: Contract for a CPU/GPU compositing backend (resize, paste, alpha composite).
 """
 

@@ -1,6 +1,4 @@
 """
-Module: Adapter_Pillow_UI.py
-
 Purpose: Renderer khusus untuk panel Layers (Bottom Drawer) yang menyerupai antarmuka Photoshop iPad.
 """
 

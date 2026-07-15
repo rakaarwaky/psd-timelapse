@@ -1,6 +1,4 @@
 """
-Module: capabilities_frame_composer.py
-
 Purpose: Layer stack + animation state + frame number → Complete composited frame.
 """
 

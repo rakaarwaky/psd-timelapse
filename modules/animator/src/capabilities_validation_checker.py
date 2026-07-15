@@ -1,4 +1,6 @@
-"""Module: capabilities_validation_checker.py"""
+"""
+Purpose: Validates animator module configs, entities, cursor states, and resource limits.
+"""
 
 from modules.shared.src.animator.contract_validation_checker_protocol import (
     ValidationCheckerProtocol,

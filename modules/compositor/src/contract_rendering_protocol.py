@@ -1,12 +1,8 @@
 """
-Module: _04_rendering/rendering_protocol.py
-
 Purpose: Contract Definition untuk Rendering: Eksekusi visualisasi frame menjadi file media (Rendering).
 """
 
 from __future__ import annotations
-
-from types import SimpleNamespace
 
 import src.core._01_taxonomy._02_entities._02_asset.entity as _asset_entity_stub  # noqa: F401 (empty stub, coverage)
 import src.core._01_taxonomy._05_contracts._04_specs.renderable as _renderable_stub  # noqa: F401 (empty stub, coverage)
@@ -360,11 +356,10 @@ TAXONOMY_STATUS_REASON = {
 }
 
 
-def RenderingProtocol(*args, **kwargs):
+class RenderingProtocol:
     """Classless compatibility factory for protocol namespace."""
-    _obj = SimpleNamespace(_capability_name="RenderingProtocol")
-    _obj.contract = RenderingProtocolContract
-    return _obj
+
+    contract = RenderingProtocolContract
 
 
 Viewport = ViewportEntity

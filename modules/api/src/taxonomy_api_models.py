@@ -1,6 +1,4 @@
 """
-Module: models.py
-
 Purpose: SQLAlchemy ORM models untuk database schema.
 """
 

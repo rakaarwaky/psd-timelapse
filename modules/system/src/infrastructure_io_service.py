@@ -1,6 +1,4 @@
 """
-Module: io_service.py
-
 Purpose: File paths + data → Read/write operations through port abstraction.
 """
 

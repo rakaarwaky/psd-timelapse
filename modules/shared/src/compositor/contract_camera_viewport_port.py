@@ -1,6 +1,4 @@
 """
-Module: contract_camera_viewport_port.py
-
 Purpose: Structural (duck-typed) contracts for camera-like and viewport-like objects consumed by the compositor's coordinate mapper.
 """
 

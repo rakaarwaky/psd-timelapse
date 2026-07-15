@@ -1,6 +1,4 @@
 """
-Module: Adapter_FFmpeg.py
-
 Purpose: Adapter FFmpeg terpadu untuk output video dan encoding.
 """
 

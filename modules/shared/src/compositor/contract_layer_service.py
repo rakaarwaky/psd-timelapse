@@ -1,6 +1,4 @@
 """
-Module: contract_layer_service.py
-
 Purpose: Contract (port) + canonical implementation for layer image retrieval/caching used across compositor capabilities.
 """
 

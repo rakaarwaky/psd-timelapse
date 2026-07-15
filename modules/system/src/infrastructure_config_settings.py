@@ -1,6 +1,4 @@
 """
-Module: Config_Settings.py
-
 Purpose: Definisi skema dan nilai default untuk seluruh konfigurasi platform.
 """
 

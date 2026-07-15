@@ -1,6 +1,4 @@
 """
-Module: env.py
-
 Purpose: Konfigurasi lingkungan eksekusi Alembic.
 """
 

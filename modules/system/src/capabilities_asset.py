@@ -1,6 +1,4 @@
 """
-Module: capabilities_asset.py
-
 Purpose: Consolidated asset concern for the system module — entity façade, lifecycle/state tracking, and asset management service.
 """
 

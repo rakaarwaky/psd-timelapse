@@ -1,10 +1,5 @@
-"""Module: capabilities_drag_processor.py
-
-Responsibilities:
-- Implement drag animation logic (translation over paths).
-- Generate drag paths.
-- Track and validate drag states.
-- Generate smooth human-like cursor paths.
+"""
+Purpose: Implements drag animation logic — translation over paths, drag state tracking, and smooth cursor generation.
 """
 
 from modules.shared.src.common.taxonomy_common_vo import (

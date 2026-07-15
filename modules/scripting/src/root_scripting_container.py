@@ -1,4 +1,6 @@
-"""Scripting DI container — wires all scripting module dependencies."""
+"""
+Purpose: DI container that wires all scripting module dependencies together.
+"""
 
 from modules.scripting.src.agent_scripting_orchestrator import ScriptingAgent
 from modules.scripting.src.infrastructure_psdtools_adapter import AdapterPsdTools

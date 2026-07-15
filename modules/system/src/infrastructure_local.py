@@ -1,6 +1,4 @@
 """
-Module: providers/local.py
-
 Purpose: Implementasi IStorageProvider menggunakan filesystem lokal.
 """
 

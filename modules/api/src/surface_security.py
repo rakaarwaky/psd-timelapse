@@ -1,6 +1,4 @@
 """
-Module: security.py
-
 Purpose: Authentication & Authorization utilities untuk FastAPI backend.
 """
 

@@ -1,6 +1,4 @@
 """
-Module: database.py
-
 Purpose: Menyediakan kontrak database yang stabil untuk API production (lazy-init, env override).
 """
 

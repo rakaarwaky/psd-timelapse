@@ -1,12 +1,6 @@
 """
-Module: compositor_agent.py
-
-Purpose: Mengimplementasikan logika utama untuk agen Compositor dalam orkestrasi AES — komposisi layer, blend mode, dan urutan layer dalam frame.
-
-
-
-Manifest:
-    Compositor Agent Implementation
+Purpose: Mengimplementasikan logika utama untuk agen Compositor dalam orkestrasi
+         komposisi layer, blend mode, dan urutan layer dalam frame.
 """
 
 import dataclasses

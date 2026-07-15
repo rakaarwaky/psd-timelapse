@@ -1,11 +1,5 @@
 """
-Validation Module
-
-Responsibilities:
-- PSD compliance level resolution
-- PSD integrity validation
-- Plan/renderable integrity verification
-- Module-level validation checks
+Purpose: PSD compliance level resolution, integrity validation, and plan/renderable verification.
 """
 
 import importlib.util

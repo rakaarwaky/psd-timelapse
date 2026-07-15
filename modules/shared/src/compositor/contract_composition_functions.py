@@ -1,6 +1,4 @@
 """
-Module: contract_composition_functions.py
-
 Purpose: Contract (port) declaring the shared composition functions used across compositor capabilities.
 """
 

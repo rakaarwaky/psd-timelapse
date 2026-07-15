@@ -1,4 +1,6 @@
-"""Animator infrastructure — animator manifest writer."""
+"""
+Purpose: Writes animator manifests to disk as JSON.
+"""
 
 import os
 from datetime import datetime

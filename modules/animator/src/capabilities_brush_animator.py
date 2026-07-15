@@ -1,8 +1,5 @@
-"""Module: capabilities_brush_animator.py
-
-Responsibilities:
-- Implement brush drawing and reveal state animation logic.
-- Drive brush cursor entities and active stroke rendering.
+"""
+Purpose: Implements brush drawing and reveal state animation logic for brush cursor entities.
 """
 
 from modules.shared.src.animator.contract_animate_brush_protocol import (

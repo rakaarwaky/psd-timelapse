@@ -1,4 +1,6 @@
-"""Animator surface — CLI command entry point for animator operations."""
+"""
+Purpose: CLI command entry point for animator operations — handles user interaction and delegates to animator orchestrator.
+"""
 
 from typing import Optional
 

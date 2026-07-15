@@ -1,11 +1,5 @@
 """
-Timeline Pipeline Module
-
-Responsibilities:
-- Timeline creation from layers
-- Timeline planning with sequencing
-- Smart timeline with alternating animations
-- Action/camera planning helpers
+Purpose: Timeline creation from layers, sequencing planning, and alternating animation helpers.
 """
 
 from datetime import datetime

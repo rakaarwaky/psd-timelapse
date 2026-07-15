@@ -1,4 +1,6 @@
-"""Module: capabilities_camera_processor.py"""
+"""
+Purpose: Processes camera keyframes, semantic zoom intents, and viewport transforms for animation.
+"""
 import math
 from typing import List
 

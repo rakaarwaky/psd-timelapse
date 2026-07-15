@@ -1,6 +1,4 @@
 """
-Module: routers/projects_router.py
-
 Purpose: Projects API endpoints untuk project management.
 """
 

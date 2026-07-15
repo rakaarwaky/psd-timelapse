@@ -1,6 +1,4 @@
 """
-Module: system_orchestrator.py
-
 Purpose: Department list → Orchestrated department execution chain.
 """
 
@@ -14,7 +12,7 @@ from .contract_system_protocol import (
     SystemState,
 )
 # to_dto is defined in capabilities_entity_mapper.py
-from .capabilities_entity_mapper import to_dto
+from .capabilities_support import to_dto
 
 # Module-level wrappers for old-style method access patterns
 from .capabilities_manifest import create_manifest as _create_manifest

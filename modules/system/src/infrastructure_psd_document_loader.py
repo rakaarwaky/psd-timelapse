@@ -1,6 +1,4 @@
 """
-Module: psd_document_loader.py
-
 Purpose: PSD file path → Domain entity graph (layers + cursors + world state).
 """
 

@@ -1,4 +1,6 @@
-"""Animator DI container — wires all animator module dependencies."""
+"""
+Purpose: DI container that wires all animator module dependencies together.
+"""
 
 from modules.animator.src.agent_animator_orchestrator import AnimatorAgent
 from modules.animator.src.infrastructure_animator_manifest_reader import (

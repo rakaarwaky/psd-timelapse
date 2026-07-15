@@ -1,6 +1,4 @@
 """
-Module: port_registry.py
-
 Purpose: Port definitions → Centralized port registry with readiness checking.
 """
 

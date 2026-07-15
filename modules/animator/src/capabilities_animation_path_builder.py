@@ -1,4 +1,6 @@
-"""Module: capabilities_animation_path_builder.py"""
+"""
+Purpose: Builds animation paths (cubic Bezier) for brush and drag motions.
+"""
 
 from modules.shared.src.common.taxonomy_common_vo import (
     AnimationPath,

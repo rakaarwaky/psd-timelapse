@@ -1,6 +1,4 @@
 """
-Module: routers/engine_router.py
-
 Purpose: Menyediakan API render job yang canonical untuk client production.
 """
 

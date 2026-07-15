@@ -1,6 +1,4 @@
 """
-Module: capabilities_render_job.py
-
 Purpose: Merged render-job concern for the system module — lifecycle state machine (tracker) and queue-worker processor.
 """
 

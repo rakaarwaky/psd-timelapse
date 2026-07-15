@@ -1,8 +1,5 @@
-"""Module: capabilities_brush_generator.py
-
-Responsibilities:
-- Manage stylus/pressure sensitivity interpolation.
-- Generate brush tool entities, path selectors, and organic reveal masks.
+"""
+Purpose: Manages stylus/pressure interpolation and generates brush tool entities, path selectors, and reveal masks.
 """
 
 from modules.shared.src.animator.contract_brush_generator_protocol import (

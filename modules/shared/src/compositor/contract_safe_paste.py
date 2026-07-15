@@ -1,6 +1,4 @@
 """
-Module: contract_safe_paste.py
-
 Purpose: Contract (port) + canonical implementation for safe image pasting used by composition capabilities.
 """
 

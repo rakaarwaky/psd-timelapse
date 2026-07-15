@@ -1,6 +1,4 @@
 """
-Module: queue.py
-
 Purpose: Implementasi antrian FIFO (First-In-First-Out) dengan mekanisme retry.
 """
 

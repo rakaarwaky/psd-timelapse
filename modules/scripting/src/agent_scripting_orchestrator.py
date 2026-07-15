@@ -1,10 +1,5 @@
-"""Module: agent_scripting_orchestrator.py
-
-Scripting pipeline manager — coordinates the scripting division.
-
-Pipeline: parse_psd → validate_psd → classify_layers → generate_timeline → generate_manifest
-
-The agent owns ZERO computation. Every step delegates to a protocol/port.
+"""
+Purpose: Scripting pipeline manager — coordinates: parse_psd → validate_psd → classify_layers → generate_timeline → generate_manifest.
 """
 
 from typing import List, Optional
