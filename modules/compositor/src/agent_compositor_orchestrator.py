@@ -15,9 +15,10 @@ from modules.shared.src.common.contract_adapter_port import (
     CompositorPort, GpuRendererPort, NotificationPort, RendererPort, VideoPort, PsdReaderPort,
 )
 from modules.shared.src.common.taxonomy_common_vo import (
-    DomainEvent, EngineProgress, EngineState, NullNotifier, RenderConfig, SequencingStrategy,
+    BlendMode, DomainEvent, EngineProgress, EngineState, LayerCollectionVO, LayerId,
+    NullNotifier, RenderConfig, ResultBox, ScalarVO, SequencingStrategy,
 )
-from modules.shared.src.compositor.contract_compositor_protocol import CompositorAgent as CompositorAggregate
+from modules.shared.src.compositor.contract_compositor_aggregate import CompositorAggregate
 from modules.shared.src.scripting.taxonomy_scripting_validation_vo import Err, Ok
 from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
 

@@ -2,7 +2,7 @@
 Purpose: CLI command entry point for compositor operations — handles user interaction and delegates to compositor orchestrator.
 """
 
-from modules.shared.src.compositor.contract_compositor_protocol import CompositorAgent
+from modules.shared.src.compositor.contract_compositor_aggregate import CompositorAggregate
 from modules.shared.src.common.taxonomy_common_vo import SequencingStrategy
 from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_WIDTH, DEFAULT_HEIGHT, DEFAULT_FPS
 
@@ -14,7 +14,7 @@ class CompositorCommand:
     Delegates all logic to the compositor orchestrator via aggregate contract.
     """
 
-    def __init__(self, orchestrator: CompositorAgent):
+    def __init__(self, orchestrator: CompositorAggregate):
         self._orchestrator = orchestrator
 
     def run_compose(
