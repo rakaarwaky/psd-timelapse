@@ -1,8 +1,11 @@
 """Protocol for cursor overlay capability."""
 
 from abc import ABC, abstractmethod
+from collections.abc import Mapping
 
-from ..common.taxonomy_common_vo import ScalarVO, ToggleVO
+from ..animator.taxonomy_animator_domain_vo import BrushCursorData
+from ..animator.taxonomy_animator_vo import CursorType
+from ..common.taxonomy_common_vo import ColorTuple, ScalarVO, ToggleVO
 
 
 class CursorOverlayProtocol(ABC):
@@ -10,12 +13,18 @@ class CursorOverlayProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def create(cursor_type: str, x: ScalarVO, y: ScalarVO, color: str, opacity: ScalarVO) -> ToggleVO: ...
+    def create(
+        cursor_type: CursorType,
+        x: ScalarVO,
+        y: ScalarVO,
+        color: ColorTuple,
+        opacity: ScalarVO,
+    ) -> ToggleVO: ...
 
     @staticmethod
     @abstractmethod
-    def from_brush_data(cursor_type: str, size: ScalarVO) -> dict: ...
+    def from_brush_data(cursor: BrushCursorData) -> Mapping[str, object]: ...
 
     @staticmethod
     @abstractmethod
-    def is_visible(cursor_type: str) -> ToggleVO: ...
+    def is_visible(cursor: BrushCursorData) -> ToggleVO: ...

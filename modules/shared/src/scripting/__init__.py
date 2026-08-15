@@ -17,7 +17,7 @@ from .contract_scripting_aggregate import ScriptingAggregate
 from .contract_layer_analyzer_protocol import LayerAnalyzerProtocol
 from .contract_timeline_builder_protocol import TimelineBuilderProtocol
 from .contract_agent_asset_manager_protocol import AssetManager
-from .contract_manifest_writer_port import ManifestWriterPort
+from .contract_manifest_writer_protocol import ManifestWriterPort
 from .taxonomy_scripting_shared_vo import Bounds, Layer, Document, Timeline
 from .taxonomy_scripting_analysis_vo import ComplexityMetrics, ComplexityScore, ClassifiedLayer, EmotionalBeat, CameraKeyframe, CameraPlan, LayerAnalysis, ClassificationResult, HierarchyResult
 from .taxonomy_scripting_manifest_vo import LayerManifest, CompositorManifest, ProjectManifest

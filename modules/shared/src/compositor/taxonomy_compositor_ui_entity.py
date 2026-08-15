@@ -87,7 +87,7 @@ class CursorEntity(BaseEntity):
         trail.append(
             CursorTrailPoint(
                 position=self.viewport_position,
-                frame=FrameNumber(frame=len(trail)),
+                frame=FrameNumber(value=len(trail)),
             )
         )
         if len(trail) > self.trail_config.max_length:

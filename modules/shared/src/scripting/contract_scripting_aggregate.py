@@ -11,7 +11,7 @@ from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
     PsdInfoVO,
     TimelineConfigVO,
 )
-from modules.shared.src.scripting.taxonomy_scripting_shared_vo import Timeline
+from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import TimelineEntity
 
 
 class ScriptingAggregate(ABC):
@@ -42,13 +42,13 @@ class ScriptingAggregate(ABC):
     @abstractmethod
     def generate_timeline(
         self, _layers: List[VisualLayer], _config: Optional[TimelineConfigVO] = None
-    ) -> Timeline:
+    ) -> TimelineEntity:
         """Step 4: Generate a timeline from classified layers."""
         ...
 
     @abstractmethod
     def generate_manifest(
-        self, _timeline: Timeline, _output_path: Optional[ManifestPathVO] = None
+        self, _timeline: TimelineEntity, _output_path: Optional[ManifestPathVO] = None
     ) -> ManifestPathVO:
         """Step 5: Save scripting manifest to disk."""
         ...

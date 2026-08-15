@@ -28,7 +28,7 @@ def test_scripting_constants_importable():
 
 
 def test_psd_reader_port_importable():
-    from modules.scripting.src.contract_psd_reader_port import (
+    from modules.scripting.src.contract_psd_reader_protocol import (
         PsdInputPort,
         PsdReaderPort,
     )

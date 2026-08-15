@@ -7,7 +7,7 @@ Each protocol is in its own file following the contract_*_protocol.py naming con
 
 from abc import ABC, abstractmethod
 
-from ..common.taxonomy_common_vo import ToggleVO, Resolution
+from ..common.taxonomy_common_vo import FrameNumber, ToggleVO, Resolution
 
 
 class CompositorAgent(ABC):
@@ -17,4 +17,4 @@ class CompositorAgent(ABC):
     def compose(self, resolution: Resolution) -> ToggleVO: ...
 
     @abstractmethod
-    def render_frame(self, frame_index: int) -> ToggleVO: ...
+    def render_frame(self, frame_index: FrameNumber) -> ToggleVO: ...

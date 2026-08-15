@@ -195,7 +195,7 @@ class TestHierarchyAnalysis(unittest.TestCase):
             {"id": "l3", "parent_id": "l2"},
         ]
         result = LayerPipeline._calculate_max_depth(layers)
-        self.assertEqual(result, 3)
+        self.assertEqual(result.value, 3)
 
 
 if __name__ == "__main__":

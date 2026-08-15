@@ -11,11 +11,8 @@ from modules.shared.src.common.taxonomy_common_vo import (
     RevealStyle,
     Vector2,
 )
-from modules.shared.src.common.contract_adapter_port import (
-    CompositorPort,
-    RendererPort,
-    TimePort,
-)
+from modules.shared.src.common.contract_adapter_protocol import CompositorPort, RendererPort
+from modules.shared.src.system.contract_logging_adapter_protocol import TimePort
 from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
     PathDirection,
 )

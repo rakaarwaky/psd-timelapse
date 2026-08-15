@@ -9,7 +9,7 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     BrushCursorEntity,
     DragCursorEntity,
 )
-from modules.shared.src.common.contract_adapter_port import ImageProcessingPort
+from modules.shared.src.common.contract_adapter_protocol import ImageProcessingPort
 from modules.shared.src.compositor.contract_cursor_overlay_protocol import CursorOverlayProtocol
 from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D
 

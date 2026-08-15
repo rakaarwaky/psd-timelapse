@@ -12,7 +12,7 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     LayerEntity,
     Rect,
 )
-from modules.shared.src.common.contract_adapter_port import ImageProcessingPort
+from modules.shared.src.common.contract_adapter_protocol import ImageProcessingPort
 from modules.shared.src.common.taxonomy_common_vo import (
     AnimationPath,
     Vector2,

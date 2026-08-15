@@ -5,9 +5,9 @@ Purpose:
     Shared types for the rendering feature (events, errors, config, protocols).
 """
 from .contract_rendering_protocol import RendererProtocol
-from .contract_renderer_port import RendererPort
-from .contract_media_adapter_port import MediaAdapterProtocol
-from .contract_rendering_adapter_port import ArrayMathPort, ExrExportPort, GpuRendererPort, ImageLibraryPort, RenderingAdapterPort
+from .contract_renderer_protocol import RendererPort
+from .contract_media_adapter_protocol import MediaAdapterProtocol
+from .contract_rendering_adapter_protocol import ArrayMathPort, ExrExportPort, GpuRendererPort, ImageLibraryPort, RenderingAdapterPort
 from .contract_deterministic_bound_protocol import DeterministicBoundGuard
 
 __all__ = [

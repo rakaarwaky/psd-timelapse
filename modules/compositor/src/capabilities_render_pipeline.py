@@ -9,7 +9,7 @@ from collections.abc import Callable
 from modules.shared.src.animator.taxonomy_animator_camera_entity import CameraEntity
 from modules.shared.src.animator.taxonomy_animator_domain_vo import TimelineEntity, LayerEntity
 from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D
-from modules.shared.src.common.contract_adapter_port import (
+from modules.shared.src.common.contract_adapter_protocol import (
     LoggerPort, NotificationPort, TimePort, VideoPort,
 )
 from modules.shared.src.common.taxonomy_common_vo import (

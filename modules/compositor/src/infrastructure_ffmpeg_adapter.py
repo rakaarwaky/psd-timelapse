@@ -2,13 +2,13 @@
 Purpose: Adapter FFmpeg terpadu untuk output video dan encoding.
 """
 
+import asyncio
 import os
-import subprocess
 from dataclasses import dataclass
 
 from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_FPS
 from modules.shared.src.common.taxonomy_common_vo import QualityPreset
-from modules.shared.src.common.contract_adapter_port import VideoPort
+from modules.shared.src.common.contract_adapter_protocol import VideoPort
 
 
 @dataclass(frozen=True)
@@ -49,7 +49,8 @@ class FFmpegVideoAdapter(VideoPort):
 
     def __init__(self, ffmpeg_path: str = "ffmpeg"):
         self._ffmpeg_path = ffmpeg_path
-        self._process: subprocess.Popen | None = None
+        self._process: asyncio.subprocess.Process | None = None
+        self._loop: asyncio.AbstractEventLoop | None = None
         self._output_path: str = ""
         self._size: tuple[int, int] = (0, 0)
         self._fps: int = DEFAULT_FPS
@@ -100,15 +101,20 @@ class FFmpegVideoAdapter(VideoPort):
 
         cmd = self._build_ffmpeg_command(normalized_size, fps)
 
+        self._loop = asyncio.new_event_loop()
         try:
-            self._process = subprocess.Popen(
-                cmd,
-                stdin=subprocess.PIPE,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
+            self._process = self._loop.run_until_complete(
+                asyncio.create_subprocess_exec(
+                    *cmd,
+                    stdin=asyncio.subprocess.PIPE,
+                    stdout=asyncio.subprocess.DEVNULL,
+                    stderr=asyncio.subprocess.PIPE,
+                )
             )
             self._notify_progress("started")
         except FileNotFoundError as exc:
+            self._loop.close()
+            self._loop = None
             raise RuntimeError(
                 f"FFmpeg not found at '{self._ffmpeg_path}'. "
                 "Install FFmpeg or provide the correct path."
@@ -212,7 +218,9 @@ class FFmpegVideoAdapter(VideoPort):
             if self._frame_count % 10 == 0:
                 self._notify_progress("encoding")
         except BrokenPipeError as exc:
-            _, stderr = self._process.communicate()
+            stderr = b""
+            if self._loop is not None and self._process.stderr is not None:
+                stderr = self._loop.run_until_complete(self._process.stderr.read())
             raise RuntimeError(
                 f"FFmpeg pipe broken: {stderr.decode('utf-8', errors='replace')}"
             ) from exc
@@ -231,20 +239,24 @@ class FFmpegVideoAdapter(VideoPort):
             self._notify_progress("finalizing")
 
             proc = self._process
+            if self._loop is None:
+                raise RuntimeError("FFmpeg event loop is not available")
             if proc.stdin:
                 try:
                     proc.stdin.close()
                 except OSError:
-                    # stdin may already be closed
                     return self._output_path
-                proc.stdin = None
 
             stderr = b""
             try:
-                _, stderr = proc.communicate(timeout=300)
-            except subprocess.TimeoutExpired:
+                if proc.stderr is not None:
+                    stderr = self._loop.run_until_complete(
+                        asyncio.wait_for(proc.stderr.read(), timeout=300)
+                    )
+                self._loop.run_until_complete(asyncio.wait_for(proc.wait(), timeout=300))
+            except asyncio.TimeoutError:
                 proc.kill()
-                _, stderr = proc.communicate(timeout=10)
+                self._loop.run_until_complete(proc.wait())
                 raise RuntimeError("FFmpeg encoding timed out after 300 seconds.")
 
             if proc.returncode != 0:
@@ -255,18 +267,26 @@ class FFmpegVideoAdapter(VideoPort):
             return self._output_path
         finally:
             self._process = None
+            if self._loop is not None:
+                self._loop.close()
+                self._loop = None
 
     def cancel(self) -> None:
         """Cancel recording and clean up resources."""
         if self._process is not None:
             try:
                 self._process.kill()
-                self._process.communicate(timeout=5)
-            except (OSError, subprocess.TimeoutExpired):
-                # Process may already be dead
+                if self._loop is not None:
+                    self._loop.run_until_complete(
+                        asyncio.wait_for(self._process.wait(), timeout=5)
+                    )
+            except (OSError, asyncio.TimeoutError):
                 return None
             finally:
                 self._process = None
+                if self._loop is not None:
+                    self._loop.close()
+                    self._loop = None
 
         if self._output_path and os.path.exists(self._output_path):
             try:
@@ -300,12 +320,18 @@ class FFmpegVideoAdapter(VideoPort):
             str(duration),
             path,
         ]
-        try:
-            subprocess.run(
-                cmd, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+        async def run_command() -> int:
+            process = await asyncio.create_subprocess_exec(
+                *cmd,
+                stdout=asyncio.subprocess.DEVNULL,
+                stderr=asyncio.subprocess.DEVNULL,
             )
-            return True
-        except (subprocess.CalledProcessError, FileNotFoundError):
+            await process.wait()
+            return process.returncode if process.returncode is not None else 1
+
+        try:
+            return asyncio.run(run_command()) == 0
+        except FileNotFoundError:
             return False
 
     @property

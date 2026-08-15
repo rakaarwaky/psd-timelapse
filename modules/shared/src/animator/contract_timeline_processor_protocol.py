@@ -4,7 +4,6 @@ from abc import ABC, abstractmethod
 from typing import Iterator, List
 
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
-    ActionCategory,
     AnimationPlan,
     AnimatorConfig,
     LayerEntity,
@@ -13,11 +12,9 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     TimelineAggregate,
     WorldId,
 )
-from modules.shared.src.common.contract_adapter_port import (
-    CompositorPort,
-    RendererPort,
-    TimePort,
-)
+from modules.shared.src.animator.taxonomy_animator_vo import ActionCategory
+from modules.shared.src.common.contract_adapter_protocol import CompositorPort, RendererPort
+from modules.shared.src.system.contract_logging_adapter_protocol import TimePort
 from modules.shared.src.common.taxonomy_common_vo import Duration
 
 

@@ -2,6 +2,7 @@
 Purpose: Timeline creation from layers, sequencing planning, and alternating animation helpers.
 """
 
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Dict, List, Optional
 
@@ -20,9 +21,7 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
 from modules.shared.src.scripting.taxonomy_scripting_document_entity import (
     LayerEntity,
 )
-from modules.shared.src.scripting.taxonomy_scripting_document_vo import (
-    WorldId,
-)
+from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
 from modules.shared.src.scripting.taxonomy_scripting_validation_vo import (
     ValidationRule,
 )
@@ -39,11 +38,12 @@ from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import (
 from modules.shared.src.scripting.contract_timeline_builder_protocol import TimelineBuilderProtocol
 from modules.shared.src.scripting.taxonomy_scripting_analysis_vo import (
     ClassifiedLayer,
+    ClassificationResult,
+    LayerAnalysis,
 )
 from modules.shared.src.scripting.taxonomy_scripting_world_entity import (
     WorldEntity,
 )
-from modules.shared.src.scripting.taxonomy_scripting_shared_vo import Timeline
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     INTRO_DURATION,
     HOLD_DURATION,
@@ -61,8 +61,11 @@ from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
     RevealStyleVO,
     FrameRatePresetVO,
     LayerCountVO,
+    SequenceIndexVO,
     CanvasWidthVO,
     CanvasHeightVO,
+    DirectionVO,
+    SegmentIdVO,
 )
 from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
     ActionHint,
@@ -71,13 +74,13 @@ from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
 )
 from typing import Callable
 
-import random
+import secrets
 
 from modules.shared.src.common.taxonomy_base_vo import ZLayer
 
 ActionType = RevealStyleVO
 
-_ClfFn = Callable[[LayerEntity], ClassifiedLayer]
+_ClfFn = Callable[[LayerEntity], ClassificationResult]
 
 
 class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
@@ -94,7 +97,7 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
     def _random_source(motion: str) -> str:
         """Initial (first animated layer) source direction, random per axis."""
         pool = AXIS_POOL.get(motion, ("top", "bottom"))
-        return random.choice(pool)  # nosec B311
+        return secrets.choice(pool)
 
     @staticmethod
     def _motion_from_source(source: str) -> str:
@@ -118,7 +121,7 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
         classify_fn: _ClfFn,
         strategy: Optional[SequencingStrategy] = None,
         config: Optional[Dict[str, float]] = None,
-        calculate_duration_fn: Optional[Callable] = None,
+        calculate_duration_fn: Optional[Callable[..., float]] = None,
     ) -> TimelineEntity:
         if strategy is None:
             strategy = SequencingStrategy.STAGGERED
@@ -142,11 +145,7 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
                 # Static background: present in manifest, no motion/animation.
                 actions.append(
                     TimelineAction(
-                        layer_id=(
-                            layer.id.value
-                            if hasattr(layer, "id") and hasattr(layer.id, "value")
-                            else str(getattr(layer, "id", idx))
-                        ),
+                        layer_id=str(layer.id),
                         start_time=0.0,
                         duration=total_duration,
                         reveal_style=ActionType.NONE,
@@ -178,11 +177,7 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
 
             actions.append(
                 TimelineAction(
-                    layer_id=(
-                        layer.id.value
-                        if hasattr(layer, "id") and hasattr(layer.id, "value")
-                        else str(getattr(layer, "id", idx))
-                    ),
+                    layer_id=str(layer.id),
                     start_time=start,
                     duration=duration,
                     reveal_style=classification.reveal_style,
@@ -198,8 +193,8 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
 
         return TimelineEntity(
             timeline_id=f"tl_{id(layers)}",
-            duration=Duration(seconds=total_duration),
-            frame_rate=FrameRate(fps=fps),
+            duration=total_duration,
+            frame_rate=fps,
             actions=actions,
         )
 
@@ -210,25 +205,25 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
     def plan_timeline(
         layers: "list[LayerEntity]",
         classify_fn: _ClfFn,
-        strategy: "SequencingStrategy" = None,
+        strategy: Optional[SequencingStrategy] = None,
     ) -> "TimelineEntity":
         if strategy is None:
             strategy = SequencingStrategy.STAGGERED
 
         timeline = TimelineEntity()
         current_time = INTRO_DURATION
-        last_action_type = None
+        last_action_type: ActionType | None = None
         max_end_time = 0.0
 
         for layer in layers:
             classification = classify_fn(layer)
-            action_type = classification.reveal_style
+            action_type: ActionType = classification.reveal_style
             has_hint = getattr(layer, "action_hint", None) != ActionHint.NONE
 
             if action_type == ActionType.NONE:
                 timeline.calculate_add_action(
                     TimelineAction(
-                        layer_id=layer.id,
+                        layer_id=str(layer.id),
                         reveal_style=ActionType.NONE,
                         start_time=0.0,
                         duration=0.0,
@@ -246,26 +241,29 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
 
             last_action_type = action_type
             duration = TimelinePipeline.get_duration_for_action(action_type)
-            start_time = TimelinePipeline.calculate_start_time(strategy, current_time, INTRO_DURATION)
+            duration_seconds = duration.seconds
+            start_time = TimelinePipeline.calculate_start_time(
+                strategy, current_time, Duration(seconds=INTRO_DURATION)
+            )
 
             if strategy != SequencingStrategy.PARALLEL:
-                current_time += duration + HOLD_DURATION
+                current_time += duration_seconds + HOLD_DURATION
 
             timeline.calculate_add_action(
                 TimelineAction(
-                    layer_id=layer.id,
+                    layer_id=str(layer.id),
                     reveal_style=action_type,
                     start_time=start_time,
-                    duration=duration,
+                    duration=duration_seconds,
                     target_position=layer.center,
                 )
             )
-            max_end_time = max(max_end_time, start_time + duration)
+            max_end_time = max(max_end_time, start_time + duration_seconds)
 
         final_duration = max(current_time, max_end_time)
         if final_duration <= 0:
             final_duration = INTRO_DURATION
-        object.__setattr__(timeline, "duration", Duration(seconds=final_duration))
+        object.__setattr__(timeline, "duration", final_duration)
 
         return timeline
 
@@ -275,17 +273,18 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
     # [Public] Plans an advanced timeline with analysis-driven dynamic layer durations.
     def plan_smart_timeline(
         layers: list[LayerEntity],
-        analyze_fn: Callable[[LayerEntity, int, int], ClassifiedLayer],
+        analyze_fn: Callable[[LayerEntity, int, int], LayerAnalysis],
         canvas_width: int,
         canvas_height: int,
         gap_seconds: float = 0.5,
         exclude_bottom_layer: bool = True,
     ) -> TimelineEntity:
-        timeline = TimelineEntity(world_id=WorldId("mock_world"))
+        timeline = TimelineEntity(world_id="mock_world")
 
         sorted_layers = TimelinePipeline.sort_layers_by_z_index(layers)
+        entity_layers = [layer for layer in sorted_layers if isinstance(layer, LayerEntity)]
         animatable_layers = [
-            layer for layer in sorted_layers if not getattr(layer, "is_group", False)
+            layer for layer in entity_layers if not getattr(layer, "is_group", False)
         ]
 
         if exclude_bottom_layer and animatable_layers:
@@ -300,7 +299,7 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
             analysis = analyze_fn(layer, canvas_width, canvas_height)
             action_type = TimelinePipeline.get_alternating_action_type(idx)
             path_direction = TimelinePipeline.get_path_direction(analysis.orientation, action_type)
-            target_pos = getattr(layer, "position", None)
+            target_pos = layer.center
 
             brush_type = BrushPathType.STRAIGHT
 
@@ -310,15 +309,15 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
                 start_time=current_time,
                 duration=analysis.duration,
                 target_position=target_pos,
-                path_direction=path_direction,
+                path_direction=DirectionVO(value=str(path_direction.value)),
                 analysis=analysis.to_dict() if hasattr(analysis, "to_dict") else {},
-                brush_path_type=brush_type.value,
+                brush_path_type=brush_type,
             )
 
             timeline.actions.append(action)
             current_time += analysis.duration + gap_seconds
 
-        object.__setattr__(timeline, "duration", Duration(seconds=current_time))
+        object.__setattr__(timeline, "duration", current_time)
         return timeline
 
     # --- Sequence plan builder ---
@@ -330,7 +329,7 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
         timeline: TimelineEntity,
         layers: List[LayerEntity],
         fps: int = 24,
-        quality: QualityPreset = None,
+        quality: Optional[QualityPreset] = None,
     ) -> SequencePlan:
         total_frames = int(getattr(narrative, "total_duration_seconds", 0.0) * fps)
         if total_frames <= 0:
@@ -398,7 +397,7 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
             memory_estimate = len(active_layer_ids) * 50.0
 
             segment = RenderSegment(
-                segment_id=f"seg_{chapter_idx:03d}",
+                segment_id=SegmentIdVO(f"seg_{chapter_idx:03d}"),
                 start_frame=start_frame,
                 end_frame=end_frame,
                 active_layers=active_layer_ids,
@@ -484,7 +483,7 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
         return CameraAction(
             target_id=target_id,
             action_type=f"move_{camera_type.name.lower()}",
-            duration=duration.seconds if hasattr(duration, "seconds") else float(duration),
+            duration=duration.seconds,
             easing=EasingFunction.EASE_IN_OUT,
             metadata={
                 "source_viewport": str(getattr(source, "id", "default")),
@@ -505,8 +504,8 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
 
     @staticmethod
     # [Public] Sanitizes and resolves a frame rate value to a FrameRate object.
-    def resolve_frame_rate(fps: FrameRate) -> FrameRate:
-        fps_val = getattr(fps, "fps", fps)
+    def resolve_frame_rate(fps: FrameRate | str) -> FrameRate:
+        fps_val: float | str = fps.fps if isinstance(fps, FrameRate) else fps
         try:
             fps_val = float(fps_val)
         except (TypeError, ValueError):
@@ -529,7 +528,7 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
     @staticmethod
     # [Public] Converts frame count to seconds under the given frame rate.
     def calculate_to_seconds(frame_count: LayerCountVO, rate: FrameRate) -> Duration:
-        count_val = int(getattr(frame_count, "value", frame_count))
+        count_val = frame_count.value
         if hasattr(rate, "duration_for_frames"):
             return Duration(seconds=rate.duration_for_frames(count_val))
         fps = getattr(rate, "fps", 24.0)
@@ -538,7 +537,7 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
     @staticmethod
     # [Public] Converts duration in seconds to frame count.
     def calculate_to_frames(duration: Duration, rate: FrameRate) -> LayerCountVO:
-        dur_val = float(getattr(duration, "seconds", getattr(duration, "value", duration)))
+        dur_val = duration.seconds
         if hasattr(rate, "frames_for_duration"):
             return LayerCountVO(value=rate.frames_for_duration(dur_val))
         fps = getattr(rate, "fps", 24.0)
@@ -549,10 +548,10 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
     # [Public] Implements standard build protocol returning timeline.
     def build(
         self, narrative: DesignNarrative, classified_layers: List[ClassifiedLayer],
-        calculate_duration_fn: Optional[Callable] = None,
-    ) -> Timeline:
+        calculate_duration_fn: Optional[Callable[..., float]] = None,
+    ) -> TimelineEntity:
         if not classified_layers:
-            return Timeline(fps=DEFAULT_FPS, actions=[])
+            return TimelineEntity(frame_rate=DEFAULT_FPS, duration=0.0, actions=[])
 
         fps = DEFAULT_FPS
         if narrative and hasattr(narrative, "temperament") and narrative.temperament:
@@ -567,7 +566,7 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
             layer = classified_layer.layer
             layer_id = str(layer.id) if hasattr(layer, "id") else "unknown"
 
-            reveal_style = classified_layer.category if classified_layer.category else "fade"
+            reveal_style = classified_layer.reveal_style
 
             if calculate_duration_fn is not None:
                 base_duration = calculate_duration_fn(
@@ -587,8 +586,9 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
             )
             current_time += duration + HOLD_DURATION
 
-        return Timeline(
-            fps=fps,
+        return TimelineEntity(
+            frame_rate=fps,
+            duration=current_time,
             actions=actions,
         )
 
@@ -596,12 +596,19 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
 
     @staticmethod
     # [Helper] Sorts layers in ascending order based on their z-index value.
-    def sort_layers_by_z_index(layers: list[LayerEntity]) -> list[LayerEntity]:
+    def sort_layers_by_z_index(
+        layers: Sequence[LayerEntity | VisualLayer],
+    ) -> List[LayerEntity | VisualLayer]:
         return sorted(layers, key=lambda layer: layer.z_index.value)
 
     @staticmethod
     # [Helper] Estimates total timeline duration for a given layer count and sequencing strategy.
-    def estimate_duration(layer_count: int, strategy: SequencingStrategy) -> float:
+    def estimate_duration(
+        layer_count: LayerCountVO | int, strategy: SequencingStrategy
+    ) -> float:
+        raw_layer_count = (
+            layer_count.value if isinstance(layer_count, LayerCountVO) else layer_count
+        )
         avg_duration = (DRAG_DURATION + BRUSH_DURATION) / 2
 
         if strategy == SequencingStrategy.PARALLEL:
@@ -609,23 +616,24 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
         else:
             return (
                 INTRO_DURATION
-                + layer_count * (avg_duration + HOLD_DURATION)
+                + raw_layer_count * (avg_duration + HOLD_DURATION)
                 + OUTRO_DURATION
             )
 
     @staticmethod
     # [Helper] Gets the configured animation duration for a specific action type.
-    def get_duration_for_action(action_type: ActionType) -> float:
+    def get_duration_for_action(action_type: ActionType) -> Duration:
         if action_type == ActionType.DRAG:
-            return DRAG_DURATION
+            return Duration(seconds=DRAG_DURATION)
         elif action_type == ActionType.BRUSH:
-            return BRUSH_DURATION
-        return FADE_DURATION
+            return Duration(seconds=BRUSH_DURATION)
+        return Duration(seconds=FADE_DURATION)
 
     @staticmethod
     # [Helper] Alternates between BRUSH and DRAG action types based on layer index parity.
-    def get_alternating_action_type(index: int) -> ActionType:
-        if index % 2 == 0:
+    def get_alternating_action_type(index: SequenceIndexVO | int) -> ActionType:
+        raw_index = index.value if isinstance(index, SequenceIndexVO) else index
+        if raw_index % 2 == 0:
             return ActionType.BRUSH
         return ActionType.DRAG
 
@@ -644,8 +652,20 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
     @staticmethod
     # [Helper] Calculates animation start time offset according to sequencing strategy.
     def calculate_start_time(
-        strategy: SequencingStrategy, current_time: float, intro_duration: float
+        strategy: SequencingStrategy,
+        current_time: Duration | float,
+        intro_duration: Duration | float,
     ) -> float:
+        raw_current_time = (
+            current_time.seconds
+            if isinstance(current_time, Duration)
+            else current_time
+        )
+        raw_intro_duration = (
+            intro_duration.seconds
+            if isinstance(intro_duration, Duration)
+            else intro_duration
+        )
         if strategy == SequencingStrategy.PARALLEL:
-            return intro_duration
-        return current_time
+            return raw_intro_duration
+        return raw_current_time

@@ -1,10 +1,13 @@
 # PURPOSE: Scripting value objects: NarrativeConfig
 
 from dataclasses import dataclass, field
+from datetime import datetime
 from enum import Enum, StrEnum
 from typing import Dict, List, Optional
 
 from .taxonomy_scripting_temperament_vo import AlgorithmicTemperament
+from .taxonomy_scripting_timeline_vo import RenderSegment, TimelineEntity
+from .taxonomy_scripting_validation_vo import ValidationRule
 
 
 # ── Narrative Perspective ──
@@ -81,6 +84,11 @@ class SequencePlan:
     actions: List[str] = field(default_factory=list)
     total_duration: float = 0.0
     transitions: List[str] = field(default_factory=list)
+    id: str = ""
+    created_at: datetime | None = None
+    timeline: TimelineEntity | None = None
+    render_segments: List[RenderSegment] = field(default_factory=list)
+    validation_rules: List[ValidationRule] = field(default_factory=list)
 
     @property
     def action_count(self) -> int:
@@ -154,7 +162,7 @@ class DesignNarrative:
     perspective: NarrativePerspective = NarrativePerspective.WIDE
     mode: FidelitySimulationMode = FidelitySimulationMode.BALANCED
     arc: str = "BUILDUP"
-    temperament: "AlgorithmicTemperament" = field(default=None)
+    temperament: Optional["AlgorithmicTemperament"] = field(default=None)
     focus_points: List[str] = field(default_factory=list)
     beats: List[str] = field(default_factory=list)
     

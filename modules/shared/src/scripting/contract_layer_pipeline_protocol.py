@@ -5,7 +5,11 @@ from abc import ABC, abstractmethod
 from collections.abc import MutableMapping, Sequence
 
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
-from modules.shared.src.common.taxonomy_common_vo import CountVO, Duration, ScalarVO
+from modules.shared.src.common.taxonomy_common_vo import (
+    CountVO,
+    LayerId,
+    ScalarVO,
+)
 from modules.shared.src.scripting.taxonomy_scripting_analysis_vo import (
     ClassificationResult,
     LayerAnalysis,
@@ -23,6 +27,7 @@ from modules.shared.src.scripting.taxonomy_scripting_validation_vo import (
 from modules.shared.src.scripting.taxonomy_scripting_document_entity import (
     LayerEntity,
 )
+from modules.shared.src.scripting.taxonomy_scripting_document_vo import Uuid
 
 
 class LayerPipelineProtocol(ABC):
@@ -34,13 +39,17 @@ class LayerPipelineProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def classify_layer(layer: VisualLayer) -> ClassificationResult:
+    def classify_layer(
+        layer: VisualLayer | LayerEntity | Sequence[VisualLayer | LayerEntity],
+        canvas_width: int = 0,
+        canvas_height: int = 0,
+    ) -> ClassificationResult | dict[LayerId | Uuid, ClassificationResult] | None:
         """Classify a single layer and return a ClassificationResult."""
         ...
 
     @staticmethod
     @abstractmethod
-    def get_orientation(layer: LayerEntity) -> Orientation:
+    def get_orientation(layer: VisualLayer | LayerEntity) -> Orientation:
         """Get the orientation (HORIZONTAL/VERTICAL/SQUARE) of a layer."""
         ...
 
@@ -53,8 +62,10 @@ class LayerPipelineProtocol(ABC):
     @staticmethod
     @abstractmethod
     def analyze_layer(
-        layer: LayerEntity, canvas_width: CanvasWidthVO, canvas_height: CanvasHeightVO
-    ) -> LayerAnalysis:
+        layer: VisualLayer | LayerEntity | Sequence[VisualLayer | LayerEntity],
+        canvas_width: int = 0,
+        canvas_height: int = 0,
+    ) -> LayerAnalysis | list[LayerAnalysis] | None:
         """Analyze a layer and return detailed analysis results."""
         ...
 
@@ -73,7 +84,9 @@ class LayerPipelineProtocol(ABC):
     @staticmethod
     @abstractmethod
     def calculate_duration(
-        layer: LayerEntity, canvas_width: CanvasWidthVO, canvas_height: CanvasHeightVO
-    ) -> Duration:
+        layer: VisualLayer | LayerEntity,
+        canvas_width: CanvasWidthVO | int,
+        canvas_height: CanvasHeightVO | int,
+    ) -> float:
         """Calculate the animation duration for a layer."""
         ...

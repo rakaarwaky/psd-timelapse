@@ -1,26 +1,39 @@
 # PURPOSE: World entity representing the full PSD canvas
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping, MutableSequence, Sequence
 from dataclasses import dataclass, field
-from typing import TypeAlias
+from typing import Protocol, TypeAlias
 from uuid import UUID
 
 # Cross-domain imports
 from ..animator.taxonomy_animator_camera_vo import WorldCoordinate, PixelDimension
-from ..common.taxonomy_common_vo import (
-    Uuid,
-    Timestamp,
-    PersistentIdentity,
-    DotsPerInch,
-)
+from ..common.taxonomy_common_vo import DotsPerInch
 from ..common.taxonomy_base_entity import BaseEntity
-from .taxonomy_scripting_document_entity import DocumentEntity
+from .taxonomy_scripting_document_entity import DocumentEntity, LayerEntity
+from .taxonomy_scripting_document_vo import PersistentIdentity, Timestamp, Uuid
 from ..compositor.taxonomy_compositor_layer_entity import VisualLayer
 
 # ── Entity-local type aliases (wrap primitives per AES401) ──
 WorldDimension: TypeAlias = int
 LayerIdentifier: TypeAlias = str
 SerializationMap: TypeAlias = dict
+
+
+class SceneProtocol(Protocol):
+    root_layers: list[VisualLayer]
+    _layer_map: dict[LayerIdentifier, VisualLayer]
+
+    def get_all_layers(self) -> Sequence[VisualLayer]: ...
+
+    def calculate_iterate_visible(self) -> Sequence[VisualLayer]: ...
+
+    def calculate_register_layer(self, layer: VisualLayer) -> None: ...
+
+
+class TimelineProtocol(Protocol):
+    def get_actions(self) -> Sequence[object]: ...
+
+    def remove_actions_for_layer(self, layer_id: LayerIdentifier) -> None: ...
 
 
 @dataclass
@@ -30,9 +43,10 @@ class WorldEntity(BaseEntity):
     resolution: PixelDimension
     identity: PersistentIdentity
     dpi: DotsPerInch = field(default_factory=DotsPerInch.default_screen)
-    scene: object = None
-    timeline: object = None
+    scene: SceneProtocol | None = None
+    timeline: TimelineProtocol | None = None
     document: DocumentEntity | None = None
+    layers: MutableSequence[LayerEntity] = field(default_factory=list)
     created_at: Timestamp = field(default_factory=Timestamp.now)
     updated_at: Timestamp = field(default_factory=Timestamp.now)
     metadata: Mapping[str, object] = field(default_factory=dict)
@@ -82,9 +96,7 @@ class WorldEntity(BaseEntity):
         if self.scene is None or self.timeline is None:
             issues.append("Missing scene or timeline")
             return issues
-        scene_layer_ids = set()
-        if hasattr(self.scene, "get_all_layers"):
-            scene_layer_ids = {layer.layer_id for layer in self.scene.get_all_layers()}
+        scene_layer_ids = {layer.layer_id for layer in self.scene.get_all_layers()}
         for action in self.timeline.get_actions():
             if hasattr(action, "layer_id") and action.layer_id:
                 if action.layer_id not in scene_layer_ids:
@@ -96,12 +108,13 @@ class WorldEntity(BaseEntity):
     def add_layer(self, layer: VisualLayer) -> bool:
         if self.scene is None:
             return False
-        if hasattr(layer, "world_id"):
-            layer.world_id = str(self.identity.uuid)
         self.scene.root_layers.append(layer)
-        if hasattr(self.scene, "calculate_register_layer"):
-            self.scene.calculate_register_layer(layer)
+        self.scene.calculate_register_layer(layer)
         return True
+
+    def calculate_add_layer(self, layer: LayerEntity) -> None:
+        """Register a parsed layer in the world aggregate."""
+        self.layers.append(layer)
 
     def remove_layer(self, layer_id: LayerIdentifier) -> bool:
         if self.scene is None:
@@ -110,11 +123,7 @@ class WorldEntity(BaseEntity):
         success = layer is not None
         if success and layer in self.scene.root_layers:
             self.scene.root_layers.remove(layer)
-        if (
-            success
-            and self.timeline
-            and hasattr(self.timeline, "remove_actions_for_layer")
-        ):
+        if success and self.timeline:
             self.timeline.remove_actions_for_layer(layer_id)
         return success
 

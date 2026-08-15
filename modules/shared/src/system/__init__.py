@@ -6,9 +6,9 @@ Purpose:
     logging, job execution, and configuration management.
 """
 
-from .contract_logging_adapter_port import LoggingAdapterPort, TimePort
-from .contract_job_execution_port import JobExecutionPort
-from .contract_config_adapter_port import ConfigAdapterPort
+from .contract_logging_adapter_protocol import LoggingAdapterPort, TimePort
+from .contract_job_execution_protocol import JobExecutionPort
+from .contract_config_adapter_protocol import ConfigAdapterPort
 
 __all__ = [
     "LoggingAdapterPort",

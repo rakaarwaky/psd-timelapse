@@ -2,7 +2,7 @@
 Purpose: Coordinate space transformations between world, camera, and viewport.
 """
 
-from modules.shared.src.compositor.contract_camera_viewport_port import (
+from modules.shared.src.compositor.contract_camera_viewport_protocol import (
     CameraLike,
     ViewportLike,
 )

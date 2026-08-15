@@ -41,6 +41,10 @@ class VisualLayer(BaseEntity):
         return self.layer_id
 
     @property
+    def z_index(self) -> ZLayer:
+        return self.z_layer
+
+    @property
     def center(self) -> object:
         x = self.bounds.x + self.bounds.width / 2.0
         y = self.bounds.y + self.bounds.height / 2.0

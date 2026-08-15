@@ -5,12 +5,13 @@ Purpose: Executes single-frame CPU render pipeline — applies compositing, curs
 from collections.abc import Callable
 
 from modules.shared.src.animator.taxonomy_animator_domain_vo import TimelineEntity
-from modules.shared.src.common.contract_adapter_port import (
+from modules.shared.src.common.contract_adapter_protocol import (
     CursorOverlayPort, LayerCompositorPort,
 )
-from modules.shared.src.common.taxonomy_common_vo import EngineState, RenderConfig
+from modules.shared.src.common.taxonomy_common_vo import EngineState
+from modules.shared.src.scripting.taxonomy_scripting_config_vo import RenderConfig
 from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
-from modules.shared.src.compositor.contract_compositing_backend_port import CompositingBackend
+from modules.shared.src.compositor.contract_compositing_backend_protocol import CompositingBackend
 
 
 from modules.shared.src.compositor.contract_cpu_render_executor_protocol import CPURenderExecutorProtocol

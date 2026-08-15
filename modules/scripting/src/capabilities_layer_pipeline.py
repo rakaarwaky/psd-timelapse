@@ -2,6 +2,7 @@
 Purpose: PSD layer classification, analysis, orientation detection, hierarchy analysis, and duration estimation.
 """
 
+from collections.abc import MutableMapping, Sequence
 from typing import Callable
 
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
@@ -23,9 +24,7 @@ from modules.shared.src.scripting.taxonomy_scripting_analysis_vo import (
     LayerAnalysis,
     HierarchyResult,
 )
-from modules.shared.src.scripting.taxonomy_scripting_vo import (
-    RevealStyle,
-)
+from modules.shared.src.scripting.taxonomy_scripting_psd_vo import RevealStyleVO
 from modules.shared.src.scripting.taxonomy_scripting_validation_vo import (
     ResultBox,
     Err,
@@ -34,20 +33,21 @@ from modules.shared.src.scripting.taxonomy_scripting_validation_vo import (
 from modules.shared.src.scripting.taxonomy_scripting_document_entity import (
     LayerEntity,
 )
+from modules.shared.src.scripting.taxonomy_scripting_document_vo import Uuid
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
 from modules.shared.src.scripting.contract_layer_pipeline_protocol import (
     LayerPipelineProtocol,
 )
-from modules.shared.src.common.taxonomy_common_vo import ScalarVO
+from modules.shared.src.common.taxonomy_common_vo import CountVO, LayerId, ScalarVO
 from modules.shared.src.common.taxonomy_base_vo import ZLayer
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
     CanvasWidthVO,
     CanvasHeightVO,
 )
 
-ActionType = RevealStyle
+ActionType = RevealStyleVO
 
-_ClfFn = Callable[[LayerEntity], ClassificationResult]
+_ClfFn = Callable[[VisualLayer | LayerEntity], ClassificationResult]
 
 
 class LayerPipeline(LayerPipelineProtocol):
@@ -73,9 +73,9 @@ class LayerPipeline(LayerPipelineProtocol):
     @staticmethod
     def random_source(motion: str) -> str:
         """Initial (first animated layer) source direction, random per axis."""
-        import random
+        import secrets
         pool = AXIS_POOL.get(motion, ("top", "bottom"))
-        return random.choice(pool)  # nosec B311
+        return secrets.choice(pool)
 
     @staticmethod
     def motion_from_source(source: str) -> str:
@@ -165,11 +165,12 @@ class LayerPipeline(LayerPipelineProtocol):
     # --- Public methods (core workflow) ---
 
     # [Public] Classifies a single layer OR batch of layers.
+    @staticmethod
     def classify_layer(
-        layer_or_layers,
+        layer_or_layers: VisualLayer | LayerEntity | Sequence[VisualLayer | LayerEntity],
         canvas_width: int = 0,
         canvas_height: int = 0,
-    ):
+    ) -> ClassificationResult | dict[LayerId | Uuid, ClassificationResult] | None:
         # Single layer
         if isinstance(layer_or_layers, VisualLayer):
             layer = layer_or_layers
@@ -236,18 +237,19 @@ class LayerPipeline(LayerPipelineProtocol):
         elif isinstance(layer_or_layers, list):
             valid_layers = [lyr for lyr in layer_or_layers if isinstance(lyr, (VisualLayer, LayerEntity))]
             print(f"DEBUG: valid_layers count = {len(valid_layers)}")
-            calculated_width = max((lyr.bounds.x + lyr.bounds.width for lyr in valid_layers), default=0)
-            calculated_height = max((lyr.bounds.y + lyr.bounds.height for lyr in valid_layers), default=0)
-            w = max(calculated_width, VIDEO_WIDTH)
-            h = max(calculated_height, VIDEO_HEIGHT)
             return {
-                layer.id: LayerPipeline.classify_layer(layer, canvas_width=w, canvas_height=h)
+                layer.id: LayerPipeline._classify_single(layer)
                 for layer in valid_layers
             }
+        return None
 
     # [Public] Analyzes a single layer OR batch of layers.
     @staticmethod
-    def analyze_layer(layer_or_layers, canvas_width: int = 0, canvas_height: int = 0):
+    def analyze_layer(
+        layer_or_layers: VisualLayer | LayerEntity | Sequence[VisualLayer | LayerEntity],
+        canvas_width: int = 0,
+        canvas_height: int = 0,
+    ) -> LayerAnalysis | list[LayerAnalysis] | None:
         # Single layer
         if isinstance(layer_or_layers, (VisualLayer, LayerEntity)):
             layer = layer_or_layers
@@ -256,7 +258,7 @@ class LayerPipeline(LayerPipelineProtocol):
             area_ratio = layer_area / canvas_area if canvas_area > 0 else 0.0
 
             return LayerAnalysis(
-                layer_id=layer.id,
+                layer_id=str(layer.id),
                 orientation=LayerPipeline.get_orientation(layer),
                 duration=LayerPipeline.calculate_duration(
                     layer, CanvasWidthVO(value=canvas_width), CanvasHeightVO(value=canvas_height)
@@ -268,13 +270,34 @@ class LayerPipeline(LayerPipelineProtocol):
         # Batch layers
         elif isinstance(layer_or_layers, list):
             return [
-                LayerPipeline.analyze_layer(layer, canvas_width, canvas_height)
+                LayerPipeline._analyze_single(layer, canvas_width, canvas_height)
                 for layer in layer_or_layers
             ]
+        return None
+
+    @staticmethod
+    def _classify_single(layer: VisualLayer | LayerEntity) -> ClassificationResult:
+        result = LayerPipeline.classify_layer(layer)
+        if not isinstance(result, ClassificationResult):
+            raise TypeError("single-layer classification returned a batch result")
+        return result
+
+    @staticmethod
+    def _analyze_single(
+        layer: VisualLayer | LayerEntity,
+        canvas_width: int,
+        canvas_height: int,
+    ) -> LayerAnalysis:
+        result = LayerPipeline.analyze_layer(layer, canvas_width, canvas_height)
+        if not isinstance(result, LayerAnalysis):
+            raise TypeError("single-layer analysis returned a batch result")
+        return result
 
     # [Public] Analyzes hierarchy structure of layers.
     @staticmethod
-    def analyze_layer_hierarchy(layers: list[dict]) -> ResultBox:
+    def analyze_layer_hierarchy(
+        layers: Sequence[MutableMapping[str, object]],
+    ) -> ResultBox:
         if not layers:
             return Err("No layers found in document")
 
@@ -294,7 +317,7 @@ class LayerPipeline(LayerPipelineProtocol):
 
     # [Helper] Determines physical orientation (HORIZONTAL, VERTICAL, SQUARE) of a layer from its bounds.
     @staticmethod
-    def get_orientation(layer: LayerEntity) -> Orientation:
+    def get_orientation(layer: VisualLayer | LayerEntity) -> Orientation:
         width = layer.bounds.width
         height = layer.bounds.height
 
@@ -307,7 +330,7 @@ class LayerPipeline(LayerPipelineProtocol):
 
     # [Helper] Calculates a complexity scalar (0.0 to 1.0) based on bounds area ratio relative to canvas.
     @staticmethod
-    def calculate_complexity(layer: VisualLayer) -> ScalarVO:
+    def calculate_complexity(layer: VisualLayer | LayerEntity) -> ScalarVO:
         canvas_area = VIDEO_WIDTH * VIDEO_HEIGHT
         layer_area = layer.bounds.width * layer.bounds.height
         value = min(1.0, layer_area / canvas_area) if canvas_area > 0 else 0.0
@@ -316,10 +339,14 @@ class LayerPipeline(LayerPipelineProtocol):
     # [Helper] Calculates the precise animation duration for a single layer based on size.
     @staticmethod
     def calculate_duration(
-        layer: LayerEntity, canvas_width: CanvasWidthVO, canvas_height: CanvasHeightVO
+        layer: VisualLayer | LayerEntity,
+        canvas_width: CanvasWidthVO | int,
+        canvas_height: CanvasHeightVO | int,
     ) -> float:
         layer_area = layer.bounds.width * layer.bounds.height
-        canvas_area = canvas_width.value * canvas_height.value
+        width = canvas_width.value if isinstance(canvas_width, CanvasWidthVO) else canvas_width
+        height = canvas_height.value if isinstance(canvas_height, CanvasHeightVO) else canvas_height
+        canvas_area = width * height
 
         if canvas_area == 0:
             return MIN_DURATION
@@ -331,9 +358,11 @@ class LayerPipeline(LayerPipelineProtocol):
 
     # [Helper] Calculates the maximum depth of the nested parent-child tree.
     @staticmethod
-    def _calculate_max_depth(layers: list[dict]) -> int:
+    def _calculate_max_depth(
+        layers: Sequence[MutableMapping[str, object]],
+    ) -> CountVO:
         if not layers:
-            return 0
+            return CountVO(value=0)
         parents = {layer.get("id"): layer.get("parent_id") for layer in layers}
         max_depth = 0
         for layer_id in parents:
@@ -343,4 +372,4 @@ class LayerPipeline(LayerPipelineProtocol):
                 depth += 1
                 current = parents[current]
             max_depth = max(max_depth, depth)
-        return max_depth + 1
+        return CountVO(value=max_depth + 1)

@@ -17,8 +17,8 @@ psd-api = "modules.root_api_main_entry:main"
 psd-mcp = "modules.root_mcp_main_entry:main"
 lint-arwaky-cli = "lint_arwaky.cli:main"
 
-[tool.setuptools]
-packages = []
+[tool.setuptools.packages.find]
+include = ["modules*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -3,6 +3,7 @@
 import json
 import os
 import tempfile
+import unittest
 import pytest
 
 from modules.shared.src.common.taxonomy_common_vo import FilePath
@@ -20,6 +21,9 @@ from modules.animator.src.infrastructure_animator_manifest_reader import (
 from modules.animator.src.infrastructure_animator_manifest_writer import (
     AdapterAnimatorManifestWriter,
 )
+
+
+TEST_ASSERT = unittest.TestCase()
 
 
 @pytest.fixture
@@ -56,27 +60,27 @@ def test_writer_saves_manifest_correctly(temp_dir):
     out_file = os.path.join(temp_dir, "animator-manifest.json")
     saved_path = writer.save_manifest(manifest, FilePath(value=out_file))
 
-    assert saved_path.value == out_file
-    assert os.path.exists(out_file)
+    TEST_ASSERT.assertEqual(saved_path.value, out_file)
+    TEST_ASSERT.assertTrue(os.path.exists(out_file))
 
     # Validate output JSON content
     with open(out_file, "r") as f:
         data = json.load(f)
 
-    assert data["total_frames"] == 100
-    assert data["fps"] == 30.0
-    assert data["duration_seconds"] == 3.33
-    assert "layer_1" in data["layers"]
-    assert data["layers"]["layer_1"]["layer_id"] == "layer_1"
-    assert data["layers"]["layer_1"]["motion_keyframes"][0]["frame"] == 0
-    assert data["layers"]["layer_1"]["motion_keyframes"][0]["x"] == 100.0
-    assert data["layers"]["layer_1"]["motion_keyframes"][0]["opacity"] == 1.0
+    TEST_ASSERT.assertEqual(data["total_frames"], 100)
+    TEST_ASSERT.assertEqual(data["fps"], 30.0)
+    TEST_ASSERT.assertEqual(data["duration_seconds"], 3.33)
+    TEST_ASSERT.assertIn("layer_1", data["layers"])
+    TEST_ASSERT.assertEqual(data["layers"]["layer_1"]["layer_id"], "layer_1")
+    TEST_ASSERT.assertEqual(data["layers"]["layer_1"]["motion_keyframes"][0]["frame"], 0)
+    TEST_ASSERT.assertEqual(data["layers"]["layer_1"]["motion_keyframes"][0]["x"], 100.0)
+    TEST_ASSERT.assertEqual(data["layers"]["layer_1"]["motion_keyframes"][0]["opacity"], 1.0)
 
-    assert data["layers"]["layer_1"]["brush_keyframes"][0]["pressure"] == 0.8
-    assert data["layers"]["layer_1"]["brush_keyframes"][0]["size"] == 15.0
+    TEST_ASSERT.assertEqual(data["layers"]["layer_1"]["brush_keyframes"][0]["pressure"], 0.8)
+    TEST_ASSERT.assertEqual(data["layers"]["layer_1"]["brush_keyframes"][0]["size"], 15.0)
 
-    assert data["layers"]["layer_1"]["drag_keyframes"][0]["x"] == 50.0
-    assert data["camera_keyframes"][0]["center_x"] == 960.0
+    TEST_ASSERT.assertEqual(data["layers"]["layer_1"]["drag_keyframes"][0]["x"], 50.0)
+    TEST_ASSERT.assertEqual(data["camera_keyframes"][0]["center_x"], 960.0)
 
 
 def test_reader_finds_and_reads_manifest(temp_dir):
@@ -108,21 +112,21 @@ def test_reader_finds_and_reads_manifest(temp_dir):
 
     # Read manifest using specific path
     parsed = reader.read_manifest(FilePath(value=file_path))
-    assert parsed.total_frames == 300
-    assert parsed.fps == 30.0
-    assert parsed.duration_seconds == 10.0
-    assert len(parsed.layers) == 1
-    assert parsed.layers[0].id == "layer_75"
-    assert parsed.layers[0].name == "ewqeqwq"
-    assert parsed.layers[0].animation_type == "brush"
-    assert parsed.layers[0].motion == "diagonal"
-    assert parsed.layers[0].source_direction == "bottom-right"
-    assert parsed.layers[0].visible_range == (0, 100)
-    assert parsed.layers[0].duration == 3.33
+    TEST_ASSERT.assertEqual(parsed.total_frames, 300)
+    TEST_ASSERT.assertEqual(parsed.fps, 30.0)
+    TEST_ASSERT.assertEqual(parsed.duration_seconds, 10.0)
+    TEST_ASSERT.assertEqual(len(parsed.layers), 1)
+    TEST_ASSERT.assertEqual(parsed.layers[0].id, "layer_75")
+    TEST_ASSERT.assertEqual(parsed.layers[0].name, "ewqeqwq")
+    TEST_ASSERT.assertEqual(parsed.layers[0].animation_type, "brush")
+    TEST_ASSERT.assertEqual(parsed.layers[0].motion, "diagonal")
+    TEST_ASSERT.assertEqual(parsed.layers[0].source_direction, "bottom-right")
+    TEST_ASSERT.assertEqual(parsed.layers[0].visible_range, (0, 100))
+    TEST_ASSERT.assertEqual(parsed.layers[0].duration, 3.33)
 
     # Test auto find manifest in directories
     found_path = reader.find_manifest(FilePath(value=temp_dir))
-    assert found_path.value == file_path
+    TEST_ASSERT.assertEqual(found_path.value, file_path)
 
 
 def test_reader_find_newest_manifest(temp_dir):
@@ -145,4 +149,4 @@ def test_reader_find_newest_manifest(temp_dir):
         json.dump(scripting_data, f)
 
     found_path = reader.find_manifest(FilePath(value=temp_dir))
-    assert found_path.value == file_new
+    TEST_ASSERT.assertEqual(found_path.value, file_new)

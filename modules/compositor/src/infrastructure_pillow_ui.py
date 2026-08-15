@@ -7,7 +7,7 @@ import os
 from PIL import Image, ImageDraw
 
 from modules.shared.src.compositor.taxonomy_compositor_adapter_vo import AdapterInfo, PSColors
-from modules.shared.src.common.contract_adapter_port import UIRendererPort
+from modules.shared.src.common.contract_adapter_protocol import UIRendererPort
 
 # ── Local constants ──────────────────────────────────────────────────
 VIDEO_WIDTH = 1080

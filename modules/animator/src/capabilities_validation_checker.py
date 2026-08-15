@@ -25,11 +25,8 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     ToolType,
 )
 from modules.shared.src.compositor.taxonomy_compositor_ui_entity import CursorEntity
-from modules.shared.src.common.contract_adapter_port import (
-    RendererPort,
-    TimePort,
-    VideoPort,
-)
+from modules.shared.src.common.contract_adapter_protocol import RendererPort, VideoPort
+from modules.shared.src.system.contract_logging_adapter_protocol import TimePort
 
 
 class ValidationChecker(ValidationCheckerProtocol):

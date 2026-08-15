@@ -3,12 +3,15 @@ Purpose: Composition facade — public API that combines multiple compositor pro
 """
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
+from ..common.taxonomy_base_event import MemoryMB
 from ..common.taxonomy_common_vo import (
-    BlendMode, EngineProgress, EngineState, LayerCollectionVO, LayerId,
-    RenderConfig, ResultBox, ScalarVO, SequencingStrategy,
+    BlendMode, EngineProgress, EngineState, FilePath, FrameRate, LayerCollectionVO, LayerId,
+    PixelDimension, ResultBox, ScalarVO,
 )
+from ..scripting.taxonomy_scripting_config_vo import RenderConfig
+from ..scripting.taxonomy_scripting_vo import SequencingStrategy
 from ..animator.taxonomy_animator_domain_vo import RenderState, TimelineEntity
 from ..scripting.taxonomy_scripting_world_entity import WorldEntity
 
@@ -41,7 +44,7 @@ class CompositorAggregate(ABC):
         ...
 
     @abstractmethod
-    def load_project(self, psd_path: str) -> WorldEntity:
+    def load_project(self, psd_path: FilePath) -> WorldEntity:
         """Load PSD project and return world entity."""
         ...
 
@@ -51,7 +54,12 @@ class CompositorAggregate(ABC):
         ...
 
     @abstractmethod
-    def compose_frame(self, states: list[RenderState], frame_data: object, memory_limit_mb: int = 1024) -> object:
+    def compose_frame(
+        self,
+        states: Sequence[RenderState],
+        frame_data: object,
+        memory_limit_mb: MemoryMB = MemoryMB(value=1024),
+    ) -> object:
         """Compose a single frame from render states."""
         ...
 
@@ -61,27 +69,31 @@ class CompositorAggregate(ABC):
         ...
 
     @abstractmethod
-    def run(self, config: RenderConfig) -> str:
+    def run(self, config: RenderConfig) -> FilePath:
         """Execute render pipeline."""
         ...
 
     @abstractmethod
-    def run_optimized(self, config: RenderConfig) -> str:
+    def run_optimized(self, config: RenderConfig) -> FilePath:
         """Execute optimized render pipeline."""
         ...
 
     @abstractmethod
-    def run_gpu(self, config: RenderConfig) -> str:
+    def run_gpu(self, config: RenderConfig) -> FilePath:
         """Execute GPU render pipeline."""
         ...
 
     @abstractmethod
     def generate_video(
-        self, psd_path: str, output_path: str = "./output.mp4",
-        width: int = 1920, height: int = 1080, fps: int = 30,
+        self,
+        psd_path: FilePath,
+        output_path: FilePath = FilePath(value="./output.mp4"),
+        resolution: PixelDimension = PixelDimension(width=1920, height=1080),
+        fps: FrameRate = FrameRate(fps=30.0),
         strategy: SequencingStrategy = SequencingStrategy.STAGGERED,
-        use_gpu: bool = False, progress_callback: Callable | None = None,
-    ) -> str:
+        use_gpu: bool = False,
+        progress_callback: Callable | None = None,
+    ) -> FilePath:
         """High-level API: Generate video from PSD in one call."""
         ...
 

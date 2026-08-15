@@ -56,12 +56,12 @@ class BorderValue:
     """Border configuration for visual elements."""
 
     width: int = 0
-    color: ColorTuple = (0, 0, 0, 255)
+    color: ColorTuple = ColorTuple()
     style: str = "solid"
 
     @property
     def is_visible(self) -> bool:
-        return self.width > 0 and self.color[3] > 0
+        return self.width > 0 and self.color.a > 0
 
 
 @dataclass(frozen=True)
@@ -119,9 +119,9 @@ class UITheme:
     """UI theme configuration."""
 
     name: str = "dark"
-    background: ColorTuple = (30, 30, 30, 255)
-    foreground: ColorTuple = (240, 240, 240, 255)
-    accent: ColorTuple = (0, 120, 215, 255)
+    background: ColorTuple = ColorTuple(30, 30, 30, 255)
+    foreground: ColorTuple = ColorTuple(240, 240, 240, 255)
+    accent: ColorTuple = ColorTuple(0, 120, 215, 255)
 
 
 class VisibilityStateValue(Enum):

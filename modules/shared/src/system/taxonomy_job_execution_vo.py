@@ -49,8 +49,4 @@ class PubSubMessageVO:
     data: object
     timestamp: datetime
     message_id: str
-    metadata: Dict[str, object] = None
-
-    def __post_init__(self):
-        if self.metadata is None:
-            self.metadata = {}
+    metadata: Dict[str, object] = field(default_factory=dict)

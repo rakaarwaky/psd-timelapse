@@ -12,7 +12,7 @@ from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import (
     CompositorManifest,
     LayerManifest,
 )
-from modules.shared.src.animator.contract_animator_manifest_reader_port import (
+from modules.shared.src.animator.contract_animator_manifest_reader_protocol import (
     AnimatorManifestReaderPort,
 )
 

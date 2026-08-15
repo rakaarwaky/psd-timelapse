@@ -25,9 +25,15 @@ class TestTimelinePipelineHelpers(unittest.TestCase):
         self.assertGreater(duration_staggered, duration_parallel)
 
     def test_get_duration_for_action(self):
-        self.assertGreater(TimelinePipeline.get_duration_for_action(RevealStyleVO.DRAG), 0)
-        self.assertGreater(TimelinePipeline.get_duration_for_action(RevealStyleVO.BRUSH), 0)
-        self.assertGreater(TimelinePipeline.get_duration_for_action(RevealStyleVO.FADE), 0)
+        self.assertGreater(
+            TimelinePipeline.get_duration_for_action(RevealStyleVO.DRAG).seconds, 0
+        )
+        self.assertGreater(
+            TimelinePipeline.get_duration_for_action(RevealStyleVO.BRUSH).seconds, 0
+        )
+        self.assertGreater(
+            TimelinePipeline.get_duration_for_action(RevealStyleVO.FADE).seconds, 0
+        )
 
     def test_get_alternating_action_type(self):
         self.assertEqual(TimelinePipeline.get_alternating_action_type(0), RevealStyleVO.BRUSH)

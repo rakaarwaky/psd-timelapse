@@ -3,9 +3,7 @@ Purpose: CLI command entry point for system operations — handles user interact
 """
 
 from modules.shared.src.system.contract_system_aggregate import SystemAggregate
-from modules.shared.src.common.taxonomy_common_vo import (
-    MessageVO, SourceVO, ConfigKeyVO, ConfigDataVO,
-)
+from modules.shared.src.common.taxonomy_common_vo import ConfigDataVO, ConfigKeyVO
 
 
 class SystemCommand:

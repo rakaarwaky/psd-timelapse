@@ -4,22 +4,66 @@ Purpose: Implementasi PsdInputPort menggunakan library psd-tools untuk parsing f
 
 import importlib.util
 import os
-from datetime import datetime
-from typing import Dict, List, Optional, Tuple
+from collections.abc import Iterable, Iterator
+from typing import Dict, List, Optional, Protocol, Tuple
 from uuid import uuid4
 
 import numpy as np
 
-from modules.shared.src.scripting.contract_psd_reader_port import (
+from modules.shared.src.scripting.contract_psd_reader_protocol import (
     PsdInputPort,
     PsdReaderPort as _port_reader,
 )
 from modules.shared.src.scripting.taxonomy_scripting_layer_vo import PsdLayerDataVO
-from modules.shared.src.scripting.taxonomy_scripting_psd_vo import PsdFilePathVO
+from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
+    BlendModeKeyVO,
+    PsdFilePathVO,
+    PsdInfoVO,
+    LayerNameVO,
+    RevealStyleVO,
+)
+from modules.shared.src.scripting.taxonomy_scripting_document_entity import LayerEntity
+from modules.shared.src.scripting.taxonomy_scripting_document_vo import (
+    IdentityMetadata,
+    PersistentIdentity,
+    Timestamp,
+    Uuid,
+)
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
 from modules.shared.src.common.taxonomy_common_vo import Bounds, BlendMode, LayerId
 from modules.shared.src.compositor.taxonomy_compositor_layer_vo import LayerName
 from modules.shared.src.common.taxonomy_base_vo import ZLayer
+
+
+class PsdImageProtocol(Protocol):
+    mode: str
+
+    def convert(self, mode: str) -> "PsdImageProtocol": ...
+
+
+class PsdLayerProtocol(Protocol):
+    layer_id: int | str | None
+    name: str
+    bbox: Tuple[int, int, int, int] | None
+    opacity: int
+    visible: bool
+    blend_mode: object
+
+    def composite(self, apply_effects: bool = True) -> PsdImageProtocol | None: ...
+
+    def is_group(self) -> bool: ...
+
+    def __iter__(self) -> Iterator["PsdLayerProtocol"]: ...
+
+
+class PsdDocumentProtocol(Protocol):
+    width: int
+    height: int
+    color_mode: int
+    channels: int
+    depth: int
+
+    def descendants(self) -> Iterable[PsdLayerProtocol]: ...
 
 
 BLEND_MODE_MAP = {
@@ -86,9 +130,9 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
         return ZLayer.MIDDLE
 
     def __init__(self):
-        self._psd_cache: Dict[str, object] = {}
+        self._psd_cache: Dict[str, PsdDocumentProtocol] = {}
 
-    def validate_psd(self, file_path: str) -> bool:
+    def validate_psd(self, file_path: PsdFilePathVO | str) -> bool:
         file_path = AdapterPsdTools._resolve_path_str(file_path)
         if not os.path.exists(file_path):
             return False
@@ -103,7 +147,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
         except Exception:
             return False
 
-    def load(self, file_path: str) -> object:
+    def load(self, file_path: PsdFilePathVO | str) -> object:
         file_path = AdapterPsdTools._resolve_path_str(file_path)
         info = self.get_psd_info(file_path)
         dtos = self.load_psd(file_path)
@@ -111,28 +155,22 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
         world_uuid = uuid4()
 
         from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
-        from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
-            PersistentIdentity,
-            IdentityStatus,
-            IdentityMetadata,
-            Resolution,
-        )
+        from modules.shared.src.common.taxonomy_common_vo import IdentityStatus
+        from modules.shared.src.animator.taxonomy_animator_camera_vo import PixelDimension
 
         identity = PersistentIdentity(
-            uuid=world_uuid,
+            uuid=Uuid(world_uuid),
             name=psd_name,
             category="world",
-            status=IdentityStatus.ACTIVE,
+            status=IdentityStatus.RESOLVED.value,
             metadata=IdentityMetadata(
-                created_at=datetime.now(), updated_at=datetime.now(), version=1
+                created_at=Timestamp.now(), updated_at=Timestamp.now(), version=1
             ),
         )
-        resolution = Resolution(
-            width=info.get("width", 800), height=info.get("height", 600)
-        )
+        resolution = PixelDimension(width=info.width, height=info.height)
         world = WorldEntity(identity=identity, resolution=resolution)
 
-        layer_map: Dict[str, object] = {}
+        layer_map: Dict[str, LayerEntity] = {}
         for dto in dtos:
             entity = self._map_dto_to_entity(dto)
             layer_map[dto.layer_id] = entity
@@ -142,55 +180,54 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
             if dto.parent_id and dto.parent_id in layer_map:
                 parent = layer_map[dto.parent_id]
                 parent.children.append(entity)
-                entity.parent_id = LayerId(dto.parent_id)
+                entity.parent_id = Uuid(dto.parent_id)
             else:
                 world.calculate_add_layer(entity)
 
         return world
 
-    def _map_dto_to_entity(self, dto: PsdLayerDataVO) -> object:
-        from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
-            Opacity,
-            Transform,
-            Vector2,
-            Angle,
-        )
-
-        opacity_vo = Opacity.from_255(dto.opacity)
-        center_x = dto.left + dto.width / 2
-        center_y = dto.top + dto.height / 2
-
-        transform = Transform(
-            position=Vector2(center_x, center_y),
-            size=Vector2(dto.width, dto.height),
-            opacity=opacity_vo,
-            rotation=Angle.zero(),
-            scale=Vector2(1.0, 1.0),
-        )
+    def _map_dto_to_entity(self, dto: PsdLayerDataVO) -> LayerEntity:
+        transform: Dict[str, object] = {
+            "position": {
+                "x": dto.left + dto.width / 2,
+                "y": dto.top + dto.height / 2,
+            },
+            "size": {"width": dto.width, "height": dto.height},
+            "opacity": dto.opacity / 255.0,
+            "rotation": dto.oriented_angle,
+            "scale": {"x": 1.0, "y": 1.0},
+        }
 
         from modules.shared.src.common.taxonomy_common_vo import LayerKind
         kind = LayerKind.GROUP if dto.is_group else LayerKind.PIXEL
 
         metadata_dict = dto.metadata.copy() if dto.metadata else {}
+        metadata_dict["blend_mode"] = self.get_blend_mode(dto.blend_mode_key).value
         if dto.raw_reference and not dto.is_group:
             pil_image = PsdToolsUtility.safe_composite(dto.raw_reference)
             if pil_image is not None:
                 metadata_dict["image_data"] = pil_image
 
-        from modules.shared.src.scripting.taxonomy_scripting_psd_vo import LayerEntity
         entity = LayerEntity(
-            layer_id=LayerId(dto.layer_id),
-            name=dto.name,
+            layer_id=Uuid(dto.layer_id),
+            name=LayerNameVO(dto.name),
             layer_type=kind,
             transform=transform,
             visible=dto.is_visible,
-            blend_mode=self.get_blend_mode(dto.blend_mode_key),
+            blend_mode=RevealStyleVO.NONE,
             is_group=dto.is_group,
             metadata=metadata_dict,
+            bounds=Bounds(
+                x=float(dto.content_left),
+                y=float(dto.content_top),
+                width=float(dto.oriented_major),
+                height=float(dto.oriented_minor),
+                angle_degrees=float(dto.oriented_angle),
+            ),
         )
         return entity
 
-    def load_psd(self, file_path: str) -> List[PsdLayerDataVO]:
+    def load_psd(self, file_path: PsdFilePathVO | str) -> List[PsdLayerDataVO]:
         from psd_tools import PSDImage
 
         file_path = AdapterPsdTools._resolve_path_str(file_path)
@@ -205,7 +242,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
 
     def _process_layers(
         self,
-        parent_node: object,
+        parent_node: Iterable[PsdLayerProtocol],
         dtos: List[PsdLayerDataVO],
         parent_id: Optional[str] = None,
         depth: int = 0,
@@ -302,7 +339,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
         height = max(0, bottom - top)
         return (left, top, width, height)
 
-    def _tight_content_bbox(self, layer: object) -> Tuple[int, int, int, int]:
+    def _tight_content_bbox(self, layer: PsdLayerProtocol) -> Tuple[int, int, int, int]:
         """Content (inked) bounding box: min/max extent of non-transparent
         pixels, in document coordinates. Disregards transparent padding so an
         object's true aspect ratio is recovered even when its full bbox is
@@ -336,7 +373,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
         except Exception:
             return (0, 0, 0, 0)
 
-    def _oriented_extent(self, layer: object) -> Tuple[float, float, float]:
+    def _oriented_extent(self, layer: PsdLayerProtocol) -> Tuple[float, float, float]:
         """Oriented (rotation-invariant) extent of the inked shape via PCA on
         non-transparent pixels. Returns (major_len, minor_len, angle_deg) where
         major_len >= minor_len. Unlike the AABB, this recovers the true
@@ -409,7 +446,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
             info["has_transform"] = True
         return info
 
-    def get_psd_info(self, file_path: str) -> Dict[str, object]:
+    def get_psd_info(self, file_path: PsdFilePathVO | str) -> PsdInfoVO:
         from psd_tools import PSDImage
 
         file_path = AdapterPsdTools._resolve_path_str(file_path)
@@ -417,33 +454,13 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
             raise FileNotFoundError(f"PSD file not found: {file_path}")
 
         psd = PSDImage.open(file_path)
-        color_mode_map = {
-            0: "Bitmap",
-            1: "Grayscale",
-            2: "Indexed",
-            3: "RGB",
-            4: "CMYK",
-            7: "Multichannel",
-            8: "Duotone",
-            9: "Lab",
-        }
-        dpi_info = self._extract_dpi(psd)
-        return {
-            "width": psd.width,
-            "height": psd.height,
-            "layer_count": len(list(psd.descendants())),
-            "color_mode": color_mode_map.get(
-                psd.color_mode, f"Unknown ({psd.color_mode})"
-            ),
-            "color_mode_code": psd.color_mode,
-            "channels": psd.channels,
-            "depth": psd.depth,
-            "dpi": dpi_info["dpi"],
-            "dpi_x": dpi_info["dpi_x"],
-            "dpi_y": dpi_info["dpi_y"],
-            "has_transparency": psd.channels > 3,
-            "is_large_document": file_path.lower().endswith(".psb"),
-        }
+        layer_count = len(list(psd.descendants()))
+        return PsdInfoVO(
+            has_layers=layer_count > 0,
+            width=int(psd.width),
+            height=int(psd.height),
+            layer_count=layer_count,
+        )
 
     def _extract_dpi(self, psd: object) -> Dict[str, object]:
         result: Dict[str, object] = {"dpi": 72, "dpi_x": 72, "dpi_y": 72}
@@ -457,7 +474,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
         return result
 
     def extract_layer_image(
-        self, file_path: str, layer_id: str, apply_effects: bool = True
+        self, file_path: PsdFilePathVO | str, layer_id: str, apply_effects: bool = True
     ) -> Optional[np.ndarray]:
         file_path = AdapterPsdTools._resolve_path_str(file_path)
         if not os.path.exists(file_path):
@@ -473,14 +490,14 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
 
         return self._rasterize_layer(layer, apply_effects)
 
-    def _find_layer_by_id(self, psd: object, layer_id: str) -> Optional[object]:
+    def _find_layer_by_id(self, psd: PsdDocumentProtocol, layer_id: str) -> Optional[PsdLayerProtocol]:
         for layer in psd.descendants():
             if hasattr(layer, "layer_id") and f"layer_{layer.layer_id}" == layer_id:
                 return layer
         return None
 
     def _rasterize_layer(
-        self, layer: object, apply_effects: bool = True
+        self, layer: PsdLayerProtocol, apply_effects: bool = True
     ) -> Optional[np.ndarray]:
         try:
             pil_image = layer.composite(apply_effects=apply_effects)
@@ -493,7 +510,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
             return None
 
     def extract_all_layer_images(
-        self, file_path: str, apply_effects: bool = True
+        self, file_path: PsdFilePathVO | str, apply_effects: bool = True
     ) -> Dict[str, Optional[np.ndarray]]:
         file_path = AdapterPsdTools._resolve_path_str(file_path)
         if file_path not in self._psd_cache:
@@ -512,8 +529,9 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
 
         return images
 
-    def get_blend_mode(self, blend_mode_key: str) -> BlendMode:
-        return BLEND_MODE_MAP.get(blend_mode_key, BlendMode.NORMAL)
+    def get_blend_mode(self, blend_mode_key: BlendModeKeyVO | str) -> BlendMode:
+        key = blend_mode_key.value if isinstance(blend_mode_key, BlendModeKeyVO) else blend_mode_key
+        return BLEND_MODE_MAP.get(key, BlendMode.NORMAL)
 
     def health_check(self) -> bool:
         return PsdToolsUtility.psd_tools_available()
@@ -532,7 +550,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
     def get_layers(self, _handle: VisualLayer) -> List[VisualLayer]:
         return [_handle]
 
-    def load_psd_for_input(self, file_path: str) -> List[VisualLayer]:
+    def load_psd_for_input(self, file_path: PsdFilePathVO | str) -> List[VisualLayer]:
         file_path = AdapterPsdTools._resolve_path_str(file_path)
         dtos = self.load_psd(file_path)
         layers: List[VisualLayer] = []
@@ -567,8 +585,9 @@ class PsdToolsUtility:
 
     @staticmethod
     def safe_composite(layer_ref: object) -> object:
+        if not hasattr(layer_ref, "composite"):
+            return None
         try:
-            pil_image = layer_ref.composite()
-            return pil_image
+            return layer_ref.composite()
         except Exception:
             return None

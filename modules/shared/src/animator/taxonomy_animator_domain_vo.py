@@ -2,18 +2,19 @@
 
 from dataclasses import dataclass, field
 
-from ..common.taxonomy_common_vo import (
-    Duration,
-    Vector2,
-)
+from ..common.taxonomy_base_vo import ToolType
+from ..common.taxonomy_common_vo import Vector2
+from .taxonomy_animator_vo import ActionCategory, BrushPathType, VisibilityState
 
+_COMPATIBILITY_EXPORTS = (ActionCategory, BrushPathType, VisibilityState, ToolType)
+__all__ = [*(export.__name__ for export in _COMPATIBILITY_EXPORTS), "Action"]
 
 
 # --- Base classes (used by validation/cross-layer) ---
 
 
 class BaseDuration:
-    def __init__(self, seconds: Duration = 0.0) -> None:
+    def __init__(self, seconds: float = 0.0) -> None:
         self.seconds = seconds
 
 
@@ -207,11 +208,18 @@ class ModuleValidationReport:
     checks: dict = field(default_factory=dict)
 
     @classmethod
-    def passed(cls, module_name: str, checks: dict = None) -> "ModuleValidationReport":
+    def passed(
+        cls, module_name: str, checks: dict | None = None
+    ) -> "ModuleValidationReport":
         return cls(module_name=module_name, passed_checks=1, checks=checks or {})
 
     @classmethod
-    def failed(cls, module_name: str, errors: list = None, checks: dict = None) -> "ModuleValidationReport":
+    def failed(
+        cls,
+        module_name: str,
+        errors: list | None = None,
+        checks: dict | None = None,
+    ) -> "ModuleValidationReport":
         return cls(module_name=module_name, failed_checks=1, errors=errors or [], checks=checks or {})
 
 
@@ -320,9 +328,18 @@ class SmartAction:
 
 
 @dataclass
+class SpatialCoordinate:
+    x: float = 0.0
+    y: float = 0.0
+    z: float = 0.0
+
+
+@dataclass
 class SpatialDimension:
     width: float = 0.0
     height: float = 0.0
+    depth: float = 0.0
+    unit: str = "px"
 
 
 @dataclass
@@ -348,6 +365,8 @@ class TimelineAggregate:
 @dataclass
 class TimelineEntity:
     id: object = None
+    total_duration: float = 0.0
+    actions: list = field(default_factory=list)
 
 
 @dataclass
@@ -425,6 +444,10 @@ class PolicyDiscreteActionSequencing:
 @dataclass
 class WorldId:
     value: str = ""
+
+
+# Compatibility alias for consumers that still use the older Action name.
+Action = SmartAction
 
 
 @dataclass

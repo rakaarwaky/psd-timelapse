@@ -18,8 +18,8 @@ from .taxonomy_animator_manifest_vo import (
     AnimatorLayerManifestVO,
     AnimatorManifestVO,
 )
-from .contract_animator_manifest_reader_port import AnimatorManifestReaderPort
-from .contract_animator_manifest_writer_port import AnimatorManifestWriterPort
+from .contract_animator_manifest_reader_protocol import AnimatorManifestReaderPort
+from .contract_animator_manifest_writer_protocol import AnimatorManifestWriterPort
 
 __all__ = [
     "BrushSize",
