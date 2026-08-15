@@ -1,6 +1,6 @@
 # PURPOSE: Document entity for PSD file representation
 
-from collections.abc import Mapping, MutableMapping, Sequence
+from collections.abc import Mapping, MutableMapping, MutableSequence, Sequence
 from dataclasses import dataclass, field
 from typing import TypeAlias
 from uuid import UUID
@@ -20,8 +20,9 @@ from .taxonomy_scripting_document_vo import (
 )
 
 # Cross-domain imports (from Common domain)
-from ..common.taxonomy_common_vo import PixelDimension
+from ..common.taxonomy_common_vo import Bounds, PixelDimension
 from ..common.taxonomy_base_entity import BaseEntity
+from ..common.taxonomy_base_vo import ZLayer
 
 # VO imports for entity fields
 from .taxonomy_scripting_psd_vo import LayerNameVO, RevealStyleVO
@@ -161,18 +162,26 @@ class LayerEntity:
     blend_mode: RevealStyleVO = RevealStyleVO.NONE
     is_group: bool = False
     metadata: MutableMapping[str, object] = field(default_factory=dict)
+    bounds: Bounds = field(default_factory=Bounds)
+    z_index: ZLayer = ZLayer.MIDDLE
+    parent_id: Uuid | None = None
+    children: MutableSequence["LayerEntity"] = field(default_factory=list)
 
     def __init__(
         self,
-        layer_id: Uuid = None,
-        name: LayerNameVO = None,
+        layer_id: Uuid | None = None,
+        name: LayerNameVO | None = None,
         layer_type: StrKey = "",
-        transform: MutableMapping[str, object] = None,
+        transform: MutableMapping[str, object] | None = None,
         visible: BoolFlag = True,
         blend_mode: RevealStyleVO = RevealStyleVO.NONE,
         is_group: BoolFlag = False,
-        metadata: MutableMapping[str, object] = None,
-        id: Uuid = None,
+        metadata: MutableMapping[str, object] | None = None,
+        bounds: Bounds | None = None,
+        z_index: ZLayer = ZLayer.MIDDLE,
+        parent_id: Uuid | None = None,
+        children: MutableSequence["LayerEntity"] | None = None,
+        id: Uuid | None = None,
     ) -> None:
         self.layer_id = layer_id or id or Uuid()
         self.name = name or LayerNameVO("")
@@ -182,10 +191,21 @@ class LayerEntity:
         self.blend_mode = blend_mode
         self.is_group = is_group
         self.metadata = metadata if metadata is not None else {}
+        self.bounds = bounds if bounds is not None else Bounds()
+        self.z_index = z_index
+        self.parent_id = parent_id
+        self.children = children if children is not None else []
 
     @property
     def id(self) -> Uuid:
         return self.layer_id
+
+    @property
+    def center(self) -> tuple[float, float]:
+        return (
+            self.bounds.x + self.bounds.width / 2.0,
+            self.bounds.y + self.bounds.height / 2.0,
+        )
 
 
 @dataclass

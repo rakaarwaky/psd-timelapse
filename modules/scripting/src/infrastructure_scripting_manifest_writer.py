@@ -4,12 +4,14 @@ Purpose: Adapts manifest/script writing I/O — writes CompositorManifest and La
 
 import os
 from datetime import datetime
-from collections.abc import MutableMapping
+from collections.abc import Mapping
 from typing import Dict, List, Optional
 
 from modules.shared.src.common.taxonomy_common_vo import FrameRate, FilePath
+from modules.shared.src.scripting.taxonomy_scripting_document_vo import LayerNameMapVO
+from modules.shared.src.scripting.taxonomy_scripting_psd_vo import ManifestPathVO
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths, OutputPaths
-from modules.shared.src.scripting.contract_manifest_writer_port import (
+from modules.shared.src.scripting.contract_manifest_writer_protocol import (
     ManifestWriterPort as _port_manifest_writer,
 )
 from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import (
@@ -48,11 +50,12 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
         self,
         timeline: TimelineEntity,
         fps: Optional[FrameRate] = None,
-        layer_names: Optional[MutableMapping[str, str]] = None,
+        layer_names: Mapping[str, str] | LayerNameMapVO | None = None,
         psd_path: Optional[str] = None,
     ) -> CompositorManifest:
         """Generate a compositor manifest from a timeline."""
-        fps_val = int(getattr(fps, "fps", fps)) if fps is not None else DEFAULT_FPS
+        fps_val = float(fps.fps) if fps is not None else float(DEFAULT_FPS)
+        names = layer_names.data if isinstance(layer_names, LayerNameMapVO) else layer_names
         total_duration = timeline.total_duration
         total_frames = int(total_duration * fps_val)
 
@@ -72,7 +75,7 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
             motion_type = getattr(actions[0], "motion", "") if actions else ""
             source_direction_type = getattr(actions[0], "source_direction", "") if actions else ""
             folder_name = layer_id.replace(" ", "_").replace("/", "_").lower()
-            layer_name = layer_names.get(layer_id, layer_id) if layer_names else layer_id
+            layer_name = names.get(layer_id, layer_id) if names else layer_id
 
             if anim_type == "none":
                 # Static layer (e.g. background): visible for the whole timeline.
@@ -108,7 +111,7 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
     def save_manifest(
         self,
         manifest: CompositorManifest,
-        output_path: Optional[FilePath] = None,
+        output_path: FilePath | ManifestPathVO | str | None = None,
         psd_path: Optional[str] = None,
     ) -> FilePath:
         """Persist a compositor manifest to disk and return the written path.
@@ -124,7 +127,7 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
             else:
                 file_path = str(OutputPaths.manifest_path())
         else:
-            path_val = output_path.value
+            path_val = output_path.value if isinstance(output_path, (FilePath, ManifestPathVO)) else output_path
             if os.path.isdir(path_val):
                 if psd_path:
                     psd_filename = os.path.splitext(os.path.basename(psd_path))[0]
@@ -149,7 +152,7 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
     ) -> ProjectManifest:
         """Build a project manifest from narrative and layer metadata."""
         project_id = getattr(narrative, "title", "untitled").lower().replace(" ", "_")
-        now = datetime.now()
+        now = datetime.now().isoformat()
 
         layer_names = [
             getattr(layer, "name", f"layer_{i}") for i, layer in enumerate(layers)

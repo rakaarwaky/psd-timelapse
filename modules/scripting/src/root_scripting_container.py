@@ -10,6 +10,7 @@ from modules.scripting.src.infrastructure_scripting_manifest_writer import (
 from modules.scripting.src.capabilities_psd_validator import ScriptingValidation
 from modules.scripting.src.capabilities_layer_pipeline import LayerPipeline
 from modules.scripting.src.capabilities_timeline_pipeline import TimelinePipeline
+from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 
 
@@ -41,6 +42,7 @@ class ScriptingContainer:
             timeline=self._timeline,
             manifest_writer=self._manifest_writer,
         )
+        self._command = ScriptingCommand(self._orchestrator)
 
     @property
     def orchestrator(self):
@@ -53,3 +55,23 @@ class ScriptingContainer:
     @property
     def manifest_writer(self):
         return self._manifest_writer
+
+    @property
+    def psd_adapter(self):
+        return self._psd_port
+
+    @property
+    def classify_layer(self):
+        return self._layer_pipeline.classify_layer
+
+    @property
+    def create_timeline(self):
+        return self._timeline.build
+
+    @property
+    def save_manifest(self):
+        return self._manifest_writer.save_manifest
+
+    @property
+    def command(self):
+        return self._command

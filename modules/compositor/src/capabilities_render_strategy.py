@@ -5,7 +5,7 @@ Purpose: Frame data → Rendered output using various strategies.
 from collections.abc import Callable
 
 from modules.shared.src.animator.taxonomy_animator_domain_vo import ViewportEntity
-from modules.shared.src.common.contract_adapter_port import CompositorPort, GpuRendererPort
+from modules.shared.src.common.contract_adapter_protocol import CompositorPort, GpuRendererPort
 from modules.shared.src.common.taxonomy_common_vo import EngineState, SpatialDimension
 from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
 from modules.shared.src.compositor.contract_render_strategy_protocol import RenderStrategyProtocol

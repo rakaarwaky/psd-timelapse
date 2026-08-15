@@ -5,10 +5,10 @@ Purpose: Animator pipeline manager — coordinates the animation division: read_
 from typing import Optional
 
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
-from modules.shared.src.animator.contract_animator_manifest_reader_port import (
+from modules.shared.src.animator.contract_animator_manifest_reader_protocol import (
     AnimatorManifestReaderPort,
 )
-from modules.shared.src.animator.contract_animator_manifest_writer_port import (
+from modules.shared.src.animator.contract_animator_manifest_writer_protocol import (
     AnimatorManifestWriterPort,
 )
 from modules.shared.src.animator.contract_timeline_processor_protocol import (

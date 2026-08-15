@@ -14,7 +14,7 @@ from modules.shared.src.common.taxonomy_common_vo import BlendMode, Resolution, 
 from modules.shared.src.compositor.taxonomy_compositor_visual_vo import FrameBuffer
 from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import CompositorManifest, LayerManifest
 from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import TimelineAction
-from modules.shared.src.common.contract_adapter_port import ImageProcessingPort
+from modules.shared.src.common.contract_adapter_protocol import ImageProcessingPort
 from modules.shared.src.compositor.contract_safe_paste_protocol import SafePasteProtocol
 from modules.shared.src.compositor.contract_layer_service_protocol import LayerRetrievalProtocol
 from modules.shared.src.compositor.contract_frame_composer_protocol import FrameComposerProtocol

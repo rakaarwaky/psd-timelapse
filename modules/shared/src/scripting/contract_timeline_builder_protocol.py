@@ -1,17 +1,16 @@
-from abc import ABC, abstractmethod
 # PURPOSE: Protocol for building timeline from narrative and classified layers
 
+from abc import ABC, abstractmethod
+from collections.abc import Callable
 from typing import Dict, List, Optional
 
-from .taxonomy_scripting_analysis_vo import ClassifiedLayer
+from .taxonomy_scripting_analysis_vo import ClassifiedLayer, ClassificationResult, LayerAnalysis
 from .taxonomy_scripting_vo import DesignNarrative, SequencingStrategy, SequencePlan
-from .taxonomy_scripting_shared_vo import Timeline
 from .taxonomy_scripting_document_entity import LayerEntity
 from .taxonomy_scripting_timeline_vo import TimelineEntity, ViewportEntity, CameraAction, CameraType
 from .taxonomy_scripting_world_entity import WorldEntity
 from .taxonomy_scripting_psd_vo import FrameRatePresetVO, LayerCountVO
 from modules.shared.src.common.taxonomy_common_vo import QualityPreset, Duration, FrameRate
-from .taxonomy_scripting_constant import DEFAULT_FPS
 
 
 class TimelineBuilderProtocol(ABC):
@@ -19,15 +18,20 @@ class TimelineBuilderProtocol(ABC):
 
     @abstractmethod
     def build(
-        self, narrative: DesignNarrative, classified_layers: List[ClassifiedLayer]
-    ) -> Timeline: ...
+        self,
+        narrative: DesignNarrative,
+        classified_layers: List[ClassifiedLayer],
+        calculate_duration_fn: Optional[Callable[..., float]] = None,
+    ) -> TimelineEntity: ...
 
     @staticmethod
     @abstractmethod
     def create_timeline(
         layers: List[LayerEntity],
+        classify_fn: Callable[[LayerEntity], ClassificationResult],
         strategy: Optional[SequencingStrategy] = None,
         config: Optional[Dict[str, float]] = None,
+        calculate_duration_fn: Optional[Callable[..., float]] = None,
     ) -> TimelineEntity:
         """Create a timeline entity from a list of layers."""
         ...
@@ -36,8 +40,8 @@ class TimelineBuilderProtocol(ABC):
     @abstractmethod
     def plan_timeline(
         layers: List[LayerEntity],
-        classify_fn: callable,
-        strategy: SequencingStrategy = None,
+        classify_fn: Callable[[LayerEntity], ClassificationResult],
+        strategy: Optional[SequencingStrategy] = None,
     ) -> TimelineEntity:
         """Plan a timeline using an injected classify function."""
         ...
@@ -46,7 +50,7 @@ class TimelineBuilderProtocol(ABC):
     @abstractmethod
     def plan_smart_timeline(
         layers: List[LayerEntity],
-        analyze_fn: callable,
+        analyze_fn: Callable[[LayerEntity, int, int], LayerAnalysis],
         canvas_width: int,
         canvas_height: int,
         gap_seconds: float = 0.5,
@@ -61,8 +65,8 @@ class TimelineBuilderProtocol(ABC):
         narrative: DesignNarrative,
         timeline: TimelineEntity,
         layers: List[LayerEntity],
-        fps: int = DEFAULT_FPS,
-        quality: QualityPreset = None,
+        fps: int = 24,
+        quality: Optional[QualityPreset] = None,
     ) -> SequencePlan:
         """Build a complete sequence plan from narrative and timeline."""
         ...

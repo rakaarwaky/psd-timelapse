@@ -3,11 +3,11 @@ Purpose: System agent — orchestrates config, logging, and job execution.
 """
 
 from modules.shared.src.system.contract_system_aggregate import SystemAggregate
-from modules.shared.src.system.contract_config_adapter_port import ConfigAdapterPort
-from modules.shared.src.system.contract_logging_adapter_port import LoggingMonitorPort
-from modules.shared.src.system.contract_job_execution_port import JobExecutionPort
+from modules.shared.src.system.contract_config_adapter_protocol import ConfigAdapterPort
+from modules.shared.src.system.contract_logging_adapter_protocol import LoggingMonitorPort
+from modules.shared.src.system.contract_job_execution_protocol import JobExecutionPort
 from modules.shared.src.common.taxonomy_common_vo import (
-    MessageVO, ToggleVO, SourceVO, ConfigKeyVO, ConfigDataVO, DirectionVO,
+    MessageVO, ToggleVO, SourceVO, ConfigKeyVO, ConfigDataVO,
 )
 
 

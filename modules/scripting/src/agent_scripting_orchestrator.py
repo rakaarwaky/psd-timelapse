@@ -2,14 +2,14 @@
 Purpose: Scripting pipeline manager — coordinates: parse_psd → validate_psd → classify_layers → generate_timeline → generate_manifest.
 """
 
-from typing import List, Optional
+from typing import Callable, List, Optional
 
 from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
-from modules.shared.src.scripting.contract_psd_reader_port import PsdInputPort
+from modules.shared.src.scripting.contract_psd_reader_protocol import PsdInputPort
 from modules.shared.src.scripting.contract_psd_validator_protocol import PsdValidatorProtocol
 from modules.shared.src.scripting.contract_layer_pipeline_protocol import LayerPipelineProtocol
 from modules.shared.src.scripting.contract_timeline_pipeline_protocol import TimelinePipelineProtocol
-from modules.shared.src.scripting.contract_manifest_writer_port import ManifestWriterPort
+from modules.shared.src.scripting.contract_manifest_writer_protocol import ManifestWriterPort
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
     LayerClassificationVO,
@@ -18,7 +18,10 @@ from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
     PsdInfoVO,
     TimelineConfigVO,
 )
-from modules.shared.src.scripting.taxonomy_scripting_shared_vo import Timeline
+from modules.shared.src.scripting.taxonomy_scripting_analysis_vo import ClassificationResult
+from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import TimelineEntity, TimelineAction
+from modules.shared.src.common.taxonomy_common_vo import FrameRate
+from modules.shared.src.scripting.taxonomy_scripting_constant import OPPOSITE as _OPPOSITE
 
 
 class ScriptingAgent(ScriptingAggregate):
@@ -45,21 +48,51 @@ class ScriptingAgent(ScriptingAggregate):
         self._layer_pipeline: Optional[LayerPipelineProtocol] = None
         self._timeline: Optional[TimelinePipelineProtocol] = None
         self._manifest_writer: Optional[ManifestWriterPort] = None
+        self._psd_input_port: Optional[PsdInputPort] = None
+        self._create_timeline_fn: Optional[Callable[..., TimelineEntity]] = None
+        self._classify_fn: Optional[Callable[[VisualLayer], ClassificationResult]] = None
 
     def wire(
         self,
-        psd_port: PsdInputPort,
-        validator: PsdValidatorProtocol,
-        layer_pipeline: LayerPipelineProtocol,
-        timeline: TimelinePipelineProtocol,
-        manifest_writer: ManifestWriterPort,
+        psd_port: Optional[PsdInputPort] = None,
+        validator: Optional[PsdValidatorProtocol] = None,
+        layer_pipeline: Optional[LayerPipelineProtocol] = None,
+        timeline: Optional[TimelinePipelineProtocol] = None,
+        manifest_writer: Optional[ManifestWriterPort] = None,
+        classify_fn: Optional[Callable[[VisualLayer], ClassificationResult]] = None,
     ) -> None:
-        """Inject protocol dependencies via DI."""
+        """Inject protocol dependencies via DI.
+
+        ``classify_fn`` is retained as a small compatibility hook for legacy
+        callers while the production path uses ``layer_pipeline``.
+        """
         self._psd_port = psd_port
         self._validator = validator
         self._layer_pipeline = layer_pipeline
         self._timeline = timeline
         self._manifest_writer = manifest_writer
+        self._psd_input_port = psd_port
+        self._create_timeline_fn = timeline.build if timeline is not None else None
+        if classify_fn is not None:
+            self._classify_fn = classify_fn
+        elif layer_pipeline is not None:
+            self._classify_fn = lambda layer: self._classify_single(
+                layer_pipeline, layer
+            )
+        else:
+            self._classify_fn = None
+
+    @staticmethod
+    def _classify_single(
+        layer_pipeline: LayerPipelineProtocol | None,
+        layer: VisualLayer,
+    ) -> ClassificationResult:
+        if layer_pipeline is None:
+            raise RuntimeError("Layer pipeline is not wired")
+        result = layer_pipeline.classify_layer(layer)
+        if not isinstance(result, ClassificationResult):
+            raise TypeError("Layer pipeline returned a batch result for one layer")
+        return result
 
     def parse_psd(
         self, file_path: PsdFilePathVO, options: Optional[TimelineConfigVO] = None
@@ -81,6 +114,15 @@ class ScriptingAgent(ScriptingAggregate):
             raise RuntimeError("ScriptingAgent not wired: psd_port is None")
         return self._psd_port.get_psd_info(file_path)
 
+    @staticmethod
+    def _random_source(motion: str) -> str:
+        """Select the first source direction for an animation axis."""
+        import secrets
+
+        from modules.shared.src.scripting.taxonomy_scripting_constant import AXIS_POOL
+
+        return secrets.choice(AXIS_POOL.get(motion, ("top", "bottom")))
+
     def classify_layers(
         self, layers: List[VisualLayer]
     ) -> List[LayerClassificationVO]:
@@ -88,36 +130,84 @@ class ScriptingAgent(ScriptingAggregate):
 
         Delegates to: LayerPipelineProtocol.classify_layer (per layer)
         """
-        if self._layer_pipeline is None:
+        if self._layer_pipeline is None and self._classify_fn is None:
             raise RuntimeError("ScriptingAgent not wired: layer_pipeline is None")
+        classify_fn = self._classify_fn
+        if classify_fn is None:
+            raise RuntimeError("ScriptingAgent not wired: layer_pipeline is None")
+
+        ordered_layers = (
+            layers
+            if self._layer_pipeline is not None
+            else sorted(layers, key=lambda layer: layer.z_layer.value)
+        )
+        last_source: dict[str, str] = {}
         results: List[LayerClassificationVO] = []
-        for layer in layers:
-            classification = self._layer_pipeline.classify_layer(layer)
+        for layer in ordered_layers:
+            classification = classify_fn(layer)
+            is_background = getattr(layer.z_layer, "name", "") == "BOTTOM"
+            if is_background:
+                motion = ""
+                source_direction = ""
+            else:
+                motion = getattr(classification, "motion", "") or "vertical"
+                axis = motion if motion in ("horizontal", "vertical", "diagonal") else "vertical"
+                previous = last_source.get(axis)
+                source_direction = (
+                    self._random_source(axis)
+                    if previous is None
+                    else _OPPOSITE[previous]
+                )
+                last_source[axis] = source_direction
             results.append(
                 LayerClassificationVO(
                     category=classification.category,
                     reveal_style=classification.reveal_style,
                     reason=classification.reason,
-                    motion=getattr(classification, "motion", ""),
-                    source_direction=getattr(classification, "source_direction", ""),
+                    motion=motion,
+                    source_direction=source_direction,
                 )
             )
         return results
 
     def generate_timeline(
         self, layers: List[VisualLayer], config: Optional[TimelineConfigVO] = None
-    ) -> Timeline:
+    ) -> TimelineEntity:
         """Step 4: Generate a timeline from classified layers.
 
         Delegates to: TimelinePipelineProtocol.sort_layers_by_z_index
         """
         if self._timeline is None:
             raise RuntimeError("ScriptingAgent not wired: timeline is None")
-        sorted_layers = self._timeline.sort_layers_by_z_index(layers)
-        return Timeline(layers=list(sorted_layers))
+        sorted_layers = [
+            layer
+            for layer in self._timeline.sort_layers_by_z_index(layers)
+            if isinstance(layer, VisualLayer)
+        ]
+        classifications = self.classify_layers(sorted_layers)
+        actions: list[TimelineAction] = []
+        current_time = 0.0
+        for layer, classification in zip(sorted_layers, classifications):
+            duration = 1.0
+            actions.append(
+                TimelineAction(
+                    layer_id=str(layer.id),
+                    start_time=current_time,
+                    duration=duration,
+                    reveal_style=classification.reveal_style,
+                    motion=classification.motion,
+                    source_direction=classification.source_direction,
+                )
+            )
+            current_time += duration
+        return TimelineEntity(
+            frame_rate=30.0,
+            duration=current_time,
+            actions=actions,
+        )
 
     def generate_manifest(
-        self, timeline: Timeline, output_path: Optional[ManifestPathVO] = None
+        self, timeline: TimelineEntity, output_path: Optional[ManifestPathVO] = None
     ) -> ManifestPathVO:
         """Step 5: Save scripting manifest to disk.
 
@@ -127,9 +217,11 @@ class ScriptingAgent(ScriptingAggregate):
             raise RuntimeError("ScriptingAgent not wired: manifest_writer is None")
         if self._layer_pipeline is None:
             raise RuntimeError("ScriptingAgent not wired: layer_pipeline is None")
-        manifest = self._manifest_writer.generate_manifest(timeline, fps=30)
+        manifest = self._manifest_writer.generate_manifest(
+            timeline, fps=FrameRate(fps=30.0)
+        )
         path = self._manifest_writer.save_manifest(manifest, output_path or "manifest.json")
-        return ManifestPathVO(value=path)
+        return ManifestPathVO(value=path.value)
 
     def orchestrate(
         self, file_path: PsdFilePathVO, options: Optional[TimelineConfigVO] = None

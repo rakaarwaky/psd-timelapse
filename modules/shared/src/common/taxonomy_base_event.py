@@ -1,7 +1,8 @@
 # PURPOSE: Base event types for domain event bus
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
+from uuid import UUID
 from enum import Enum, StrEnum
 from typing import Dict, Optional
 
@@ -68,14 +69,6 @@ from .taxonomy_event_constant import (
     HEALTHEVENTNAME_MEMORY_HIGH,
     HEALTHEVENTNAME_DISK_SPACE_LOW,
 )
-
-try:
-    from .taxonomy_base_vo import LayerId
-except ImportError:
-
-    @dataclass(frozen=True)
-    class LayerId:
-        value: str = ""
 
 
 # ── Event payload type aliases (decouple method scopes from raw primitives) ──
@@ -291,7 +284,9 @@ class EventPayload:
             "category": self.category.value,
             "source": self.source.value,
             "severity": self.severity.value,
-            "timestamp": self.timestamp.value.isoformat(),
+            "timestamp": datetime.fromtimestamp(
+                self.timestamp.epoch_seconds, tz=timezone.utc
+            ).isoformat(),
             "data": self.data,
             "correlation_id": f"{self.correlation_id}" if self.correlation_id else None,
             "job_id": self.job_id,
@@ -299,18 +294,39 @@ class EventPayload:
 
     @classmethod
     def from_dict(cls, data: EventData) -> "EventPayload":
+        raw_timestamp = data.get("timestamp")
+        raw_payload = data.get("data", {})
+        if not isinstance(raw_timestamp, str):
+            raise TypeError("Event timestamp must be an ISO-8601 string")
+        if not isinstance(raw_payload, dict):
+            raise TypeError("Event data must be a mapping")
+
+        raw_event_id = data.get("event_id")
+        if not isinstance(raw_event_id, str):
+            raise TypeError("Event id must be a UUID string")
+        raw_correlation_id = data.get("correlation_id")
+        if raw_correlation_id is not None and not isinstance(raw_correlation_id, str):
+            raise TypeError("Correlation id must be a UUID string or null")
+        raw_event_type = data.get("event_type")
+        raw_job_id = data.get("job_id")
+        if not isinstance(raw_event_type, str):
+            raise TypeError("Event type must be a string")
+        if raw_job_id is not None and not isinstance(raw_job_id, str):
+            raise TypeError("Job id must be a string or null")
+
+        timestamp = datetime.fromisoformat(raw_timestamp).timestamp()
         return cls(
-            event_id=Uuid(data["event_id"]),
-            event_type=data["event_type"],
+            event_id=Uuid(UUID(raw_event_id)),
+            event_type=raw_event_type,
             category=EventCategory(data["category"]),
             source=EventSource(data["source"]),
             severity=EventSeverity(data["severity"]),
-            timestamp=Timestamp(datetime.fromisoformat(data["timestamp"])),
-            data=data.get("data", {}),
-            correlation_id=Uuid(data["correlation_id"])
-            if data.get("correlation_id")
+            timestamp=Timestamp(timestamp),
+            data=raw_payload,
+            correlation_id=Uuid(UUID(raw_correlation_id))
+            if raw_correlation_id is not None
             else None,
-            job_id=data.get("job_id"),
+            job_id=raw_job_id,
         )
 
 

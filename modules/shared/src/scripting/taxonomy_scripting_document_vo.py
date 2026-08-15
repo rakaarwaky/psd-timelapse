@@ -9,6 +9,8 @@ from uuid import UUID, uuid4
 # Cross-domain imports (from Common domain)
 from ..common.taxonomy_common_vo import LayerCount
 
+_DOCUMENT_COMPATIBILITY_EXPORTS = (LayerCount,)
+
 
 # ── Identifiers ──
 
@@ -349,7 +351,7 @@ __all__ = [
     # Config
     "DocumentConfig",
     # Cross-domain
-    "LayerCount",
+    *(export.__name__ for export in _DOCUMENT_COMPATIBILITY_EXPORTS),
     # Generic wrappers
     "ScriptContentVO",
     "LayerNameMapVO",

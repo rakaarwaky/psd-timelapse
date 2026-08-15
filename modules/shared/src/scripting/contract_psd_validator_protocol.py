@@ -6,7 +6,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Sequence
 
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
-from modules.shared.src.common.taxonomy_common_vo import PsdValidationResult, MessageVO
+from modules.shared.src.common.taxonomy_common_vo import MessageVO, PsdValidationResult
 from modules.shared.src.scripting.taxonomy_scripting_validation_vo import (
     ModuleValidationReport,
     PsdComplianceLevel,

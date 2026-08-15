@@ -1,9 +1,19 @@
 """Shared structured logging utility for infrastructure adapters."""
 
 import logging
+from collections.abc import Mapping
 from datetime import datetime, timezone
 from enum import Enum
+from types import TracebackType
 from typing import Any, Dict, Optional
+
+ExcInfo = (
+    bool
+    | BaseException
+    | tuple[type[BaseException], BaseException, TracebackType | None]
+    | tuple[None, None, None]
+    | None
+)
 
 try:
     from pythonjsonlogger import jsonlogger
@@ -89,22 +99,74 @@ class Logger_Structured(logging.Logger):
 
         return structured_data
 
-    def info(self, msg: str, extra: Optional[Dict[str, Any]] = None, **kwargs):
-        super().info(msg, extra=self._prepare_extra(extra), **kwargs)
+    def info(
+        self,
+        msg: object,
+        *args: object,
+        exc_info: ExcInfo = None,
+        stack_info: bool = False,
+        stacklevel: int = 1,
+        extra: Mapping[str, object] | None = None,
+    ) -> None:
+        super().info(
+            msg,
+            *args,
+            exc_info=exc_info,
+            stack_info=stack_info,
+            stacklevel=stacklevel,
+            extra=self._prepare_extra(dict(extra) if extra is not None else None),
+        )
 
     def error(
         self,
-        msg: str,
-        extra: Optional[Dict[str, Any]] = None,
-        exc_info: bool = False,
-        **kwargs,
-    ):
+        msg: object,
+        *args: object,
+        exc_info: ExcInfo = None,
+        stack_info: bool = False,
+        stacklevel: int = 1,
+        extra: Mapping[str, object] | None = None,
+    ) -> None:
         super().error(
-            msg, extra=self._prepare_extra(extra), exc_info=exc_info, **kwargs
+            msg,
+            *args,
+            exc_info=exc_info,
+            stack_info=stack_info,
+            stacklevel=stacklevel,
+            extra=self._prepare_extra(dict(extra) if extra is not None else None),
         )
 
-    def warning(self, msg: str, extra: Optional[Dict[str, Any]] = None, **kwargs):
-        super().warning(msg, extra=self._prepare_extra(extra), **kwargs)
+    def warning(
+        self,
+        msg: object,
+        *args: object,
+        exc_info: ExcInfo = None,
+        stack_info: bool = False,
+        stacklevel: int = 1,
+        extra: Mapping[str, object] | None = None,
+    ) -> None:
+        super().warning(
+            msg,
+            *args,
+            exc_info=exc_info,
+            stack_info=stack_info,
+            stacklevel=stacklevel,
+            extra=self._prepare_extra(dict(extra) if extra is not None else None),
+        )
 
-    def debug(self, msg: str, extra: Optional[Dict[str, Any]] = None, **kwargs):
-        super().debug(msg, extra=self._prepare_extra(extra), **kwargs)
+    def debug(
+        self,
+        msg: object,
+        *args: object,
+        exc_info: ExcInfo = None,
+        stack_info: bool = False,
+        stacklevel: int = 1,
+        extra: Mapping[str, object] | None = None,
+    ) -> None:
+        super().debug(
+            msg,
+            *args,
+            exc_info=exc_info,
+            stack_info=stack_info,
+            stacklevel=stacklevel,
+            extra=self._prepare_extra(dict(extra) if extra is not None else None),
+        )

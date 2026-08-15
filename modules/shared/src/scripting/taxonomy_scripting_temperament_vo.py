@@ -3,7 +3,10 @@
 from dataclasses import dataclass, field
 from enum import Enum
 from typing import Dict, Optional
-import random
+import secrets
+
+
+_SECURE_RANDOM = secrets.SystemRandom()
 
 
 # ── Temperament Style ──
@@ -49,10 +52,10 @@ class SpeedProfile:
         )
 
     def apply_variation(self, base: float) -> float:
-        return base * (1.0 + random.uniform(-self.variation, self.variation))  # nosec B311
+        return base * (1.0 + _SECURE_RANDOM.uniform(-self.variation, self.variation))
 
     def should_pause(self) -> bool:
-        return random.random() < self.pause_probability  # nosec B311
+        return _SECURE_RANDOM.random() < self.pause_probability
 
 
 # ── Hesitation Profile ──
@@ -71,10 +74,10 @@ class HesitationProfile:
         object.__setattr__(self, "frequency", max(0.0, min(1.0, self.frequency)))
 
     def should_hesitate(self) -> bool:
-        return random.random() < self.frequency  # nosec B311
+        return _SECURE_RANDOM.random() < self.frequency
 
     def get_hesitation_duration(self) -> int:
-        return random.randint(self.min_duration_frames, self.max_duration_frames)  # nosec B311
+        return _SECURE_RANDOM.randint(self.min_duration_frames, self.max_duration_frames)
 
 
 # ── Variation Profile ──
@@ -103,8 +106,8 @@ class VariationProfile:
 
     def get_variance(self) -> float:
         if self.mode == VariationMode.GAUSSIAN:
-            return random.gauss(0, self.intensity)  # nosec B311
-        return random.uniform(-self.intensity, self.intensity)  # nosec B311
+            return _SECURE_RANDOM.gauss(0, self.intensity)
+        return _SECURE_RANDOM.uniform(-self.intensity, self.intensity)
 
 
 # ── Algorithmic Temperament ──

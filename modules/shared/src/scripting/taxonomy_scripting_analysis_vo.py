@@ -5,7 +5,10 @@ Purpose: Value objects for layer complexity analysis — ComplexityMetrics and C
 from dataclasses import dataclass, field
 from typing import List
 
+from modules.shared.src.common.taxonomy_common_vo import CountVO
 from modules.shared.src.scripting.taxonomy_scripting_shared_vo import Layer
+from modules.shared.src.scripting.taxonomy_scripting_psd_vo import RevealStyleVO
+from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import Orientation
 
 
 @dataclass(frozen=True)
@@ -26,6 +29,7 @@ class ComplexityScore:
 class ClassifiedLayer:
     layer: Layer
     category: str = ""
+    reveal_style: RevealStyleVO = RevealStyleVO.FADE
     complexity: ComplexityScore = field(default_factory=lambda: ComplexityScore())
 
 
@@ -53,7 +57,7 @@ class CameraPlan:
 @dataclass
 class LayerAnalysis:
     layer_id: str
-    orientation: str
+    orientation: Orientation
     duration: float
     area_ratio: float = 0.0
     complexity: float = 0.0
@@ -62,7 +66,7 @@ class LayerAnalysis:
 @dataclass
 class ClassificationResult:
     category: str
-    reveal_style: str
+    reveal_style: RevealStyleVO
     reason: str = ""
     motion: str = ""  # "horizontal" | "vertical" — FR 1.4 Animation Motion (brush & drag)
     source_direction: str = "top"  # "top"|"left"|"right"|"bottom" — BRUSH & DRAG
@@ -73,7 +77,7 @@ class HierarchyResult:
     total_layers: int = 0
     root_layers: int = 0
     child_layers: int = 0
-    max_depth: int = 0
+    max_depth: CountVO = field(default_factory=CountVO)
 
 
 __all__ = [

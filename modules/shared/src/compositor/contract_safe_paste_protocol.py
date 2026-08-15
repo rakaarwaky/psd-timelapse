@@ -4,7 +4,7 @@ Purpose: Contract (port) for safe image pasting used by composition capabilities
 
 from abc import ABC, abstractmethod
 
-from ..common.taxonomy_common_vo import ToggleVO, ImageBufferVO
+from ..common.taxonomy_common_vo import ImageBufferVO, ScalarVO, ToggleVO
 
 
 class SafePasteProtocol(ABC):
@@ -12,4 +12,9 @@ class SafePasteProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def safe_paste(dest: ImageBufferVO, source: ImageBufferVO, x: int, y: int) -> ToggleVO: ...
+    def safe_paste(
+        dest: ImageBufferVO,
+        source: ImageBufferVO,
+        x: ScalarVO,
+        y: ScalarVO,
+    ) -> ToggleVO: ...

@@ -1,4 +1,4 @@
-from modules.scripting.src.contract_psd_reader_port import PsdInputPort, PsdReaderPort
+from modules.scripting.src.contract_psd_reader_protocol import PsdInputPort, PsdReaderPort
 
 
 def test_psd_input_port_protocol_has_load_and_info():

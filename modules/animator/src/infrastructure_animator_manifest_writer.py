@@ -16,7 +16,7 @@ from modules.shared.src.animator.taxonomy_animator_manifest_vo import (
     BrushKeyframeVO,
     DragKeyframeVO,
 )
-from modules.shared.src.animator.contract_animator_manifest_writer_port import (
+from modules.shared.src.animator.contract_animator_manifest_writer_protocol import (
     AnimatorManifestWriterPort,
 )
 

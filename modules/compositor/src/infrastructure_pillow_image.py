@@ -4,7 +4,7 @@ Purpose: Implementasi ImageProcessingPort untuk manipulasi gambar berbasis CPU.
 
 from typing import Union
 
-from modules.shared.src.common.contract_adapter_port import (
+from modules.shared.src.common.contract_adapter_protocol import (
     ImageProcessingPort,
 )
 from modules.shared.src.compositor.taxonomy_compositor_adapter_vo import AdapterInfo

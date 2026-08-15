@@ -3,7 +3,8 @@ Purpose: PSD compliance level resolution, integrity validation, and plan/rendera
 """
 
 import importlib.util
-from typing import Dict, List
+from collections.abc import Sequence
+from typing import Dict, List, Protocol
 
 from modules.shared.src.scripting.contract_psd_validator_protocol import (
     PsdValidatorProtocol,
@@ -12,6 +13,7 @@ from modules.shared.src.scripting.taxonomy_scripting_constant import (
     STATUS_OK,
 )
 from modules.shared.src.common.taxonomy_common_vo import (
+    MessageVO,
     AssetType,
     PsdValidationResult,
 )
@@ -32,6 +34,10 @@ from modules.shared.src.compositor.taxonomy_compositor_layer_entity import Visua
 
 MODULE_NAME = "scripting_validation"
 
+
+class Compositeable(Protocol):
+    def composite(self) -> object: ...
+
 _COMPLIANCE_BY_NAME: Dict[str, PsdComplianceLevel] = {
     level.name.upper(): level for level in PsdComplianceLevel
 }
@@ -44,13 +50,14 @@ _DEFAULT_COMPLIANCE: PsdComplianceLevel = next(iter(PsdComplianceLevel))
 class ScriptingValidation(PsdValidatorProtocol):
     # [Public] Filter out null layers from PSD layer list
     @staticmethod
-    def validate_psd_layers(layers: List[VisualLayer]) -> List[VisualLayer]:
+    def validate_psd_layers(layers: Sequence[VisualLayer]) -> List[VisualLayer]:
         return [layer for layer in layers if layer is not None]
 
     # [Public] Resolve compliance level from raw string input
     @staticmethod
-    def resolve_compliance_level(raw: str) -> PsdComplianceLevel:
-        normalized = raw.strip().upper().replace("-", "_").replace(" ", "_")
+    def resolve_compliance_level(raw: MessageVO | str) -> PsdComplianceLevel:
+        raw_value = raw.value if isinstance(raw, MessageVO) else raw
+        normalized = raw_value.strip().upper().replace("-", "_").replace(" ", "_")
         by_name = _COMPLIANCE_BY_NAME.get(normalized)
         if by_name is not None:
             return by_name
@@ -67,7 +74,9 @@ class ScriptingValidation(PsdValidatorProtocol):
         is_valid = True
         issues: List[str] = []
 
-        if constraints.min_layers > 0 and not spec.has_minimum_layers:
+        min_layers = constraints.get("min_layers", 0)
+        has_minimum_layers = spec.get("has_minimum_layers", False)
+        if isinstance(min_layers, int) and min_layers > 0 and not bool(has_minimum_layers):
             is_valid = False
             issues.append("Insufficient layer count")
 
@@ -82,7 +91,7 @@ class ScriptingValidation(PsdValidatorProtocol):
     # [Public] Verify renderable plan against validation rules
     @staticmethod
     def verify_plan_integrity(
-        rules: List[ValidationRuleValue], plan_spec: SpecRenderable
+        rules: Sequence[ValidationRuleValue], plan_spec: SpecRenderable
     ) -> ResultBox:
         for rule in rules:
             if isinstance(rule, ValidationRule) and not rule.validate(plan_spec):
@@ -134,7 +143,7 @@ class ScriptingValidation(PsdValidatorProtocol):
 
     # [Helper] Safely composite a PSD layer, returning None on failure
     @staticmethod
-    def safe_composite(layer_ref: object) -> object:
+    def safe_composite(layer_ref: Compositeable) -> object:
         try:
             pil_image = layer_ref.composite()
             return pil_image

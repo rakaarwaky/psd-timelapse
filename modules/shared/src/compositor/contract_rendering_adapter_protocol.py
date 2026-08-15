@@ -3,7 +3,7 @@
 from abc import ABC, abstractmethod
 
 from ..common.taxonomy_common_vo import MessageVO
-from ..common.contract_adapter_port import (
+from ..common.contract_adapter_protocol import (
     ArrayMathPort,
     ExrExportPort,
     GpuRendererPort,
@@ -11,11 +11,14 @@ from ..common.contract_adapter_port import (
 )
 
 
+_RENDERING_PORT_EXPORTS = (ArrayMathPort, ExrExportPort, GpuRendererPort, ImageLibraryPort)
+
+
 class RenderingAdapterPort(ABC):
     """Marker base class for rendering infrastructure adapters.
 
     All rendering-side adapter ports are defined once in
-    ``common/contract_adapter_port.py`` and re-exported here to give
+    ``common/contract_adapter_protocol.py`` and re-exported here to give
     consumers a stable, feature-scoped import path. Implementations
     should inherit from the specific port class they satisfy.
     """
@@ -27,9 +30,6 @@ class RenderingAdapterPort(ABC):
 
 
 __all__ = [
-    "ArrayMathPort",
-    "ExrExportPort",
-    "GpuRendererPort",
-    "ImageLibraryPort",
+    *(port.__name__ for port in _RENDERING_PORT_EXPORTS),
     "RenderingAdapterPort",
 ]

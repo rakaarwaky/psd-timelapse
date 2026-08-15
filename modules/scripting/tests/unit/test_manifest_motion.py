@@ -12,7 +12,7 @@ from modules.scripting.src.infrastructure_scripting_manifest_writer import (
     AdapterScriptingManifestWriter,
 )
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
-from modules.shared.src.common.taxonomy_common_vo import LayerId, Bounds, BlendMode
+from modules.shared.src.common.taxonomy_common_vo import FrameRate, LayerId, Bounds, BlendMode
 from modules.shared.src.compositor.taxonomy_compositor_layer_vo import (
     LayerName,
     LayerOpacity,
@@ -101,7 +101,7 @@ class TestManifestAxisEmission(unittest.TestCase):
                 ),
             ]
         )
-        manifest = writer.generate_manifest(timeline, fps=30)
+        manifest = writer.generate_manifest(timeline, fps=FrameRate(fps=30.0))
         import json
 
         payload = json.loads(manifest.to_json())

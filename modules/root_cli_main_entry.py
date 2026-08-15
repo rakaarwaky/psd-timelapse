@@ -52,7 +52,7 @@ def _cmd_scripting(args: list[str]) -> None:
     try:
         if subcommand == "parse":
             res = cmd.parse_psd(file_path)
-            _print_json([getattr(l, "name", str(i)) for i, l in enumerate(res)])
+            _print_json([getattr(layer, "name", str(i)) for i, layer in enumerate(res)])
         elif subcommand == "classify":
             layers = cmd.parse_psd(file_path)
             res = cmd.classify_layers(layers)

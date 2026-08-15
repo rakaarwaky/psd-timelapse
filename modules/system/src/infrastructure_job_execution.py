@@ -15,7 +15,7 @@ from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from redis import Redis
 
-from modules.shared.src.system.contract_job_execution_port import JobExecutionPort
+from modules.shared.src.system.contract_job_execution_protocol import JobExecutionPort
 from modules.shared.src.system.taxonomy_job_execution_vo import (
     QueueStatus, QueueMessageVO, QueueStatsVO, PubSubMessageVO,
 )

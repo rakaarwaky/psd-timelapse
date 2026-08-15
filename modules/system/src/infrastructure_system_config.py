@@ -5,7 +5,7 @@ Purpose: Infrastructure adapter for configuration management — uses XDG paths.
 import json
 import os
 
-from modules.shared.src.system.contract_config_adapter_port import ConfigAdapterPort
+from modules.shared.src.system.contract_config_adapter_protocol import ConfigAdapterPort
 from modules.shared.src.common.taxonomy_common_vo import (
     ToggleVO, SourceVO, ConfigKeyVO, ConfigDataVO, DirectionVO,
 )

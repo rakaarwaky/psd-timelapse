@@ -2,10 +2,11 @@
 
 import logging
 import os
+import secrets
 from typing import Any, Dict, Literal, Optional
 
-from pydantic import ConfigDict, Field, SecretStr, field_validator
-from pydantic_settings import BaseSettings
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from modules.shared.src.scripting.taxonomy_scripting_constant import DEFAULT_FPS
 
@@ -17,7 +18,7 @@ class PlatformConfig(BaseSettings):
     Schema validasi konfigurasi menggunakan Pydantic.
     """
 
-    model_config = ConfigDict(
+    model_config = SettingsConfigDict(
         env_file=".env",
         case_sensitive=True,
         extra="ignore",
@@ -120,45 +121,54 @@ class ConfigLoader:
             logger.warning(
                 f"Failed to load strict PlatformConfig from .env: {e}. Falling back to test mock."
             )
-            # Fallback for testing environments
+            # Development fallback uses process-local ephemeral values, never shared credentials.
             self._settings = PlatformConfig(
                 _env_file=None,
-                API_KEY="mock",
-                JWT_SECRET="mock_secret_long_enough_for_32_chars_123",
-                DB_HOST="mock",
-                DB_PORT=5432,
-                DB_USER="mock",
-                DB_PASSWORD="mock_password",
-                ENCRYPTION_KEY="mock_encryption_key_long_enough_123",
-                S3_ENDPOINT="http://localhost:9000",
-                S3_ACCESS_KEY="minioadmin",
-                S3_SECRET_KEY="minioadmin",
-                S3_BUCKET_NAME="psd-timelapse-media",
+                API_KEY=os.getenv("API_KEY", secrets.token_urlsafe(32)),
+                JWT_SECRET=os.getenv("JWT_SECRET", secrets.token_urlsafe(32)),
+                DB_HOST=os.getenv("DB_HOST", "localhost"),
+                DB_PORT=int(os.getenv("DB_PORT", "5432")),
+                DB_USER=os.getenv("DB_USER", "development"),
+                DB_PASSWORD=os.getenv("DB_PASSWORD", secrets.token_urlsafe(24)),
+                ENCRYPTION_KEY=os.getenv("ENCRYPTION_KEY", secrets.token_urlsafe(32)),
+                S3_ENDPOINT=os.getenv("S3_ENDPOINT", "http://localhost:9000"),
+                S3_ACCESS_KEY=os.getenv("S3_ACCESS_KEY", secrets.token_urlsafe(24)),
+                S3_SECRET_KEY=os.getenv("S3_SECRET_KEY", secrets.token_urlsafe(24)),
+                S3_BUCKET_NAME=os.getenv("S3_BUCKET_NAME", "psd-timelapse-media"),
             )
+
+    def _require_settings(self) -> PlatformConfig:
+        settings = self._settings
+        if settings is None:
+            self._load_settings()
+            settings = self._settings
+        if settings is None:
+            raise RuntimeError("PlatformConfig could not be initialized")
+        return settings
 
     @property
     def LOG_LEVEL(self) -> str:
-        return self._settings.LOG_LEVEL
+        return self._require_settings().LOG_LEVEL
 
     @property
     def STORAGE_DRIVER(self) -> str:
-        return self._settings.STORAGE_DRIVER
+        return self._require_settings().STORAGE_DRIVER
 
     @property
     def S3_ENDPOINT(self) -> Optional[str]:
-        return self._settings.S3_ENDPOINT
+        return self._require_settings().S3_ENDPOINT
 
     @property
     def S3_ACCESS_KEY(self) -> Optional[str]:
-        return self._settings.S3_ACCESS_KEY
+        return self._require_settings().S3_ACCESS_KEY
 
     @property
     def S3_SECRET_KEY(self) -> Optional[SecretStr]:
-        return self._settings.S3_SECRET_KEY
+        return self._require_settings().S3_SECRET_KEY
 
     @property
     def S3_BUCKET_NAME(self) -> str:
-        return self._settings.S3_BUCKET_NAME
+        return self._require_settings().S3_BUCKET_NAME
 
     def __getattr__(self, name: str) -> Any:
         """

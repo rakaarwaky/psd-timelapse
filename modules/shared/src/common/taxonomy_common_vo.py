@@ -1,6 +1,8 @@
 # PURPOSE: Common primitive types shared across all features
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from enum import Enum, StrEnum
 from typing import Optional
 from uuid import UUID, uuid4
@@ -21,11 +23,26 @@ class Uuid:
 class Timestamp:
     epoch_seconds: float = 0.0
 
+    @property
+    def value(self) -> datetime:
+        """Return the timestamp as an aware UTC datetime."""
+        return datetime.fromtimestamp(self.epoch_seconds, tz=timezone.utc)
+
     @classmethod
     def now(cls) -> "Timestamp":
         import time
 
         return cls(epoch_seconds=time.time())
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, object]) -> "Timestamp":
+        """Build a timestamp from the serialized timestamp mapping."""
+        raw_timestamp = data.get("timestamp", 0.0)
+        if isinstance(raw_timestamp, (int, float)):
+            return cls(epoch_seconds=float(raw_timestamp))
+        if isinstance(raw_timestamp, str):
+            return cls(epoch_seconds=datetime.fromisoformat(raw_timestamp).timestamp())
+        raise TypeError("timestamp must be an epoch number or ISO-8601 string")
 
 
 @dataclass(frozen=True)
@@ -290,9 +307,16 @@ class SystemHealthVO:
 # ── Layer ──
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, init=False)
 class LayerCount:
     value: int = 0
+
+    def __init__(self, value: int = 0, count: int | None = None) -> None:
+        object.__setattr__(self, "value", value if count is None else count)
+
+    @property
+    def count(self) -> int:
+        return self.value
 
 
 @dataclass(frozen=True)
@@ -616,11 +640,7 @@ class ConfigKeyVO:
 class ConfigDataVO:
     """Configuration data payload."""
 
-    data: dict = None
-
-    def __post_init__(self):
-        if self.data is None:
-            object.__setattr__(self, "data", {})
+    data: dict = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

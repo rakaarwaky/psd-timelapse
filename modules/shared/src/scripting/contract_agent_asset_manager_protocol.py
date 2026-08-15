@@ -11,6 +11,9 @@ from .taxonomy_scripting_asset_vo import (
 )
 
 
+_ASSET_EXPORTS = (AssetValidationResult, AssetMetadata, AssetContext)
+
+
 class AssetManager(ABC):
     """
     Role: The Librarian
@@ -31,7 +34,5 @@ class AssetManager(ABC):
 
 __all__ = [
     "AssetManager",
-    "AssetValidationResult",
-    "AssetMetadata",
-    "AssetContext",
+    *(export.__name__ for export in _ASSET_EXPORTS),
 ]

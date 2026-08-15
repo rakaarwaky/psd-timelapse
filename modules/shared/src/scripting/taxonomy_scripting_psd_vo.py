@@ -112,6 +112,10 @@ class LayerNameVO:
 
     value: str
 
+    @property
+    def display_name(self) -> str:
+        return self.value
+
 
 @dataclass(frozen=True)
 class ClassificationReasonVO:
@@ -187,7 +191,7 @@ class ErrorMessageVO:
 class ParseOptionsVO:
     """Options controlling PSD parsing behaviour."""
 
-    fps: int = DEFAULT_FPS
+    fps: float = DEFAULT_FPS
     project_key: ProjectKeyVO = field(default_factory=lambda: ProjectKeyVO(DEFAULT_PROJECT_KEY))
     include_images: bool = False
 
@@ -199,6 +203,7 @@ class PsdInfoVO:
     has_layers: bool = False
     width: int = 0
     height: int = 0
+    layer_count: int = 0
 
 
 @dataclass(frozen=True)

@@ -11,13 +11,15 @@ from modules.shared.src.compositor.taxonomy_compositor_constant import (
     DEFAULT_MEMORY_LIMIT_MB, DEFAULT_WIDTH, DEFAULT_HEIGHT, DEFAULT_FPS,
 )
 from modules.shared.src.animator.taxonomy_animator_domain_vo import RenderState, TimelineEntity
-from modules.shared.src.common.contract_adapter_port import (
+from modules.shared.src.common.contract_adapter_protocol import (
     CompositorPort, GpuRendererPort, NotificationPort, RendererPort, VideoPort, PsdReaderPort,
 )
 from modules.shared.src.common.taxonomy_common_vo import (
     BlendMode, DomainEvent, EngineProgress, EngineState, LayerCollectionVO, LayerId,
-    NullNotifier, RenderConfig, ResultBox, ScalarVO, SequencingStrategy,
+    NullNotifier, ResultBox, ScalarVO,
 )
+from modules.shared.src.scripting.taxonomy_scripting_config_vo import RenderConfig
+from modules.shared.src.scripting.taxonomy_scripting_vo import SequencingStrategy
 from modules.shared.src.compositor.contract_compositor_aggregate import CompositorAggregate
 from modules.shared.src.scripting.taxonomy_scripting_validation_vo import Err, Ok
 from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity

@@ -51,4 +51,8 @@ class LoggingMonitorPort(ABC):
     def subscribe(self, event_name: EventNameVO, callback: CallbackVO) -> ToggleVO: ...
 
 
-__all__ = ["LoggingMonitorPort"]
+# Compatibility names retained for modules that use the older split-port API.
+LoggingAdapterPort = LoggingMonitorPort
+TimePort = LoggingMonitorPort
+
+__all__ = ["LoggingMonitorPort", "LoggingAdapterPort", "TimePort"]

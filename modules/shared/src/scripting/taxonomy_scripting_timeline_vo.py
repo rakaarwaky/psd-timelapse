@@ -80,6 +80,9 @@ class RenderSegment:
     memory_estimate_mb: float = 0.0
     tags: list = field(default_factory=list)
 
+    def is_complex(self) -> bool:
+        return self.complexity_score > 0.8
+
 
 @dataclass
 class SmartAction:
