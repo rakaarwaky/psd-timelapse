@@ -26,11 +26,9 @@ class PsdToMp4Config:
 
     width: int = 1080
     height: int = 1920
-    fps: int = 30
     crf: int = 18
     preset: str = "veryfast"
     codec: str = "libx264"
-    pixel_format: str = "yuv420p"
 
 
 @dataclass(frozen=True)

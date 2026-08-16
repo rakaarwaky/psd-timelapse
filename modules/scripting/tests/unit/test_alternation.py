@@ -3,12 +3,11 @@
 Rule:
 - Layers processed bottom -> top.
 - Background (z=BOTTOM) kept in output as 'none' (not animated).
-- First animated layer per axis: random source.
-- Next layer with same motion axis: opposite source (left<->right, top<->bottom).
+- Semantic layer names select stable source directions.
+- Unnamed layers with the same motion axis alternate source directions.
 """
 
 import unittest
-import random
 
 from modules.scripting.src.agent_scripting_orchestrator import (
     ScriptingAgent,
@@ -44,16 +43,7 @@ def _fake_classify(layer):
 
 
 class TestAlternation(unittest.TestCase):
-    def test_random_source_alternates_per_axis(self):
-        random.seed(1)
-        # Two horizontal layers -> opposite sources; first random.
-        a = ScriptingAgent._random_source("horizontal")
-        b = _OPPOSITE[a]
-        self.assertIn(a, ("left", "right"))
-        self.assertEqual(_OPPOSITE[a], b)
-
     def test_classify_layers_alternates_bottom_to_top(self):
-        random.seed(42)
         agent = ScriptingAgent()
         agent.wire(classify_fn=_fake_classify)
         # bottom (MIDDLE) horizontal, top (TOP) vertical, topmost (TOPMOST) horizontal
@@ -73,7 +63,7 @@ class TestAlternation(unittest.TestCase):
         self.assertEqual(bg.reveal_style.value, "none")
         self.assertEqual(bg.motion, "")
         self.assertEqual(bg.source_direction, "")
-        # First animated (bottom, horizontal) random; next horizontal (topmost) opposite
+        # First horizontal layer gets the stable fallback; next horizontal is opposite.
         by_cat = {r.category: r for r in results}
         self.assertIn(by_cat["bottom"].source_direction, ("left", "right"))
         self.assertEqual(

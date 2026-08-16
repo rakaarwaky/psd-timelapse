@@ -130,15 +130,6 @@ class ScriptingOrchestrator(ScriptingAggregate):
         return self._psd_port.get_psd_info(file_path)
 
     @staticmethod
-    def _random_source(motion: str) -> str:
-        """Select a legacy random source direction for compatibility callers."""
-        import secrets
-
-        from modules.shared.src.scripting.taxonomy_scripting_constant import AXIS_POOL
-
-        return secrets.choice(AXIS_POOL.get(motion, ("top", "bottom")))
-
-    @staticmethod
     def _source_direction_for_layer(
         layer: VisualLayer, axis: str, previous: str | None
     ) -> str:
