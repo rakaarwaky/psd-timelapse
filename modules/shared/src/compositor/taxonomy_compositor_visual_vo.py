@@ -65,6 +65,16 @@ class BorderValue:
 
 
 @dataclass(frozen=True)
+class FrameBuffer:
+    """Metadata for one compositor frame buffer."""
+
+    width: int
+    height: int
+    frame_index: int
+    layer_count: int
+
+
+@dataclass(frozen=True)
 class ImageData:
     """Image data wrapper."""
 
@@ -144,6 +154,7 @@ class ZOrder(Enum):
 __all__ = [
     "BlendMode",
     "BorderValue",
+    "FrameBuffer",
     "ImageData",
     "RenderPass",
     "ResolutionManager",

@@ -2,15 +2,16 @@
 Purpose: Layer stack + animation state + frame number → Complete composited frame.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 
 from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_FPS
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     BrushCursorData,
     LayerEntity,
     LayerRenderConfig,
+    RenderFrame,
 )
-from modules.shared.src.common.taxonomy_common_vo import BlendMode, Resolution, RenderFrame
+from modules.shared.src.common.taxonomy_common_vo import BlendMode, Resolution
 from modules.shared.src.compositor.taxonomy_compositor_visual_vo import FrameBuffer
 from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import CompositorManifest, LayerManifest
 from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import TimelineAction
@@ -19,7 +20,7 @@ from modules.shared.src.compositor.contract_safe_paste_protocol import SafePaste
 from modules.shared.src.compositor.contract_layer_service_protocol import LayerRetrievalProtocol
 from modules.shared.src.compositor.contract_frame_composer_protocol import FrameComposerProtocol
 from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D
-from modules.shared.src.animator.contract_animator_aggregate import AnimatorProtocol
+from modules.shared.src.animator.contract_animator_state_protocol import AnimatorProtocol
 
 
 class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProtocol, AnimatorProtocol):
@@ -283,6 +284,106 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
                     if px > 0 and py > 0:
                         psd = draw_drag_cursor_ui_fn(psd, px, py)
         return psd
+
+    # [Public]
+    @staticmethod
+    def compose_manifest_frame(
+        layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
+        manifest_layers: Sequence[Mapping[str, object]],
+        animator_layers: Mapping[str, object],
+        frame_index: int,
+        canvas_size: tuple[int, int],
+    ) -> object:
+        """Compose one PSD frame from scripting and animator manifests."""
+        from PIL import Image
+
+        canvas = Image.new("RGBA", canvas_size, (0, 0, 0, 0))
+        for manifest_layer in manifest_layers:
+            visible_range = manifest_layer.get("visible_range", [0, 0])
+            if not isinstance(visible_range, (list, tuple)) or len(visible_range) != 2:
+                raise ValueError("Manifest layer visible_range must contain two values")
+            start_frame, end_frame = int(visible_range[0]), int(visible_range[1])
+            if not start_frame <= frame_index < end_frame:
+                continue
+            layer_name = str(manifest_layer.get("name", "")).split("\\x00", 1)[0]
+            layer_data = layer_images.get(layer_name)
+            if layer_data is None:
+                raise ValueError(f"Manifest layer {layer_name!r} is missing from PSD")
+            bbox, raw_image = layer_data
+            if not isinstance(raw_image, Image.Image):
+                raise TypeError(f"Layer {layer_name!r} is not a Pillow image")
+            image = raw_image.convert("RGBA")
+            layer_id = str(manifest_layer.get("id", layer_name))
+            opacity = FrameComposer._manifest_opacity(
+                animator_layers.get(layer_id), frame_index
+            )
+            if opacity < 1.0:
+                red, green, blue, alpha = image.split()
+                image = Image.merge(
+                    "RGBA", (red, green, blue, alpha.point(lambda value: int(value * opacity)))
+                )
+            canvas.alpha_composite(image, dest=(bbox[0], bbox[1]))
+        return canvas
+
+    # [Public]
+    @staticmethod
+    def prepare_canvas(image: object, output_size: tuple[int, int]) -> object:
+        """Scale and center a composed PSD canvas into the output aspect ratio."""
+        from PIL import Image
+
+        if not isinstance(image, Image.Image):
+            raise TypeError("Composed frame must be a Pillow image")
+        output_width, output_height = output_size
+        scale = max(output_width / image.width, output_height / image.height)
+        resized = image.resize(
+            (round(image.width * scale), round(image.height * scale)),
+            Image.Resampling.LANCZOS,
+        )
+        left = (resized.width - output_width) // 2
+        top = (resized.height - output_height) // 2
+        return resized.crop((left, top, left + output_width, top + output_height))
+
+    # [Public]
+    @staticmethod
+    def apply_camera_motion(
+        image: object, frame_index: int, total_frames: int, output_size: tuple[int, int]
+    ) -> object:
+        """Apply deterministic pan/zoom and brightness camera treatment."""
+        from PIL import Image, ImageEnhance
+
+        if not isinstance(image, Image.Image):
+            raise TypeError("Prepared frame must be a Pillow image")
+        output_width, output_height = output_size
+        progress = frame_index / max(total_frames - 1, 1)
+        zoom = 1.0 + 0.06 * progress
+        crop_width = round(output_width / zoom)
+        crop_height = round(output_height / zoom)
+        x = round((output_width - crop_width) * progress)
+        y = round((output_height - crop_height) * (1.0 - progress))
+        frame = image.crop((x, y, x + crop_width, y + crop_height)).resize(
+            (output_width, output_height), Image.Resampling.LANCZOS
+        )
+        return ImageEnhance.Brightness(frame).enhance(0.92 + 0.08 * progress)
+
+    @staticmethod
+    def _manifest_opacity(animator_layer: object, frame_index: int) -> float:
+        """Read interpolated opacity from an animator layer manifest."""
+        if not isinstance(animator_layer, Mapping):
+            return 1.0
+        raw_keyframes = animator_layer.get("motion_keyframes", [])
+        if not isinstance(raw_keyframes, list) or not raw_keyframes:
+            return 1.0
+        selected = raw_keyframes[0]
+        for keyframe in raw_keyframes:
+            if not isinstance(keyframe, Mapping):
+                continue
+            if int(keyframe.get("frame", 0)) <= frame_index:
+                selected = keyframe
+            else:
+                break
+        if not isinstance(selected, Mapping):
+            return 1.0
+        return min(max(float(selected.get("opacity", 1.0)), 0.0), 1.0)
 
     # [Public]
     @staticmethod

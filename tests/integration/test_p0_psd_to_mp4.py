@@ -9,6 +9,10 @@ import pytest
 from psd_tools import PSDImage
 
 from modules.compositor.src.root_psd_to_mp4_entry import PsdToMp4Pipeline
+from modules.shared.src.common.taxonomy_pipeline_state_vo import (
+    PipelineProgress,
+    PipelineStage,
+)
 
 
 @pytest.mark.integration
@@ -30,7 +34,25 @@ def test_sycan_front_shirt_psd_to_mp4(tmp_path: Path) -> None:
     assert all(not layer.is_group() for layer in root_layers)
 
     output_path = tmp_path / "sycan-front-shirt.mp4"
-    result = PsdToMp4Pipeline().render(
+    progress_updates: list[PipelineProgress] = []
+    pipeline: PsdToMp4Pipeline | None = None
+    reentrant_checks = 0
+
+    def collect_progress(snapshot: PipelineProgress) -> None:
+        nonlocal reentrant_checks
+        progress_updates.append(snapshot)
+        if snapshot.stage is PipelineStage.PLANNING and reentrant_checks == 0:
+            reentrant_checks += 1
+            assert pipeline is not None
+            with pytest.raises(RuntimeError, match="already in progress"):
+                pipeline.render(
+                    fixture,
+                    tmp_path / "second-video.mp4",
+                    tmp_path / "second-manifests",
+                )
+
+    pipeline = PsdToMp4Pipeline(progress_callback=collect_progress)
+    result = pipeline.render(
         fixture,
         output_path,
         tmp_path / "manifests",
@@ -64,3 +86,20 @@ def test_sycan_front_shirt_psd_to_mp4(tmp_path: Path) -> None:
     assert stream["height"] == 1920
     assert stream["r_frame_rate"] == "30/1"
     assert int(stream["nb_frames"]) == 240
+
+    observed_stages: list[PipelineStage] = []
+    for snapshot in progress_updates:
+        if not observed_stages or observed_stages[-1] is not snapshot.stage:
+            observed_stages.append(snapshot.stage)
+        if snapshot.total > 0:
+            assert 0 <= snapshot.current <= snapshot.total
+    assert observed_stages == [
+        PipelineStage.VALIDATING,
+        PipelineStage.PLANNING,
+        PipelineStage.ANIMATING,
+        PipelineStage.COMPOSITING,
+        PipelineStage.ENCODING,
+        PipelineStage.COMPLETED,
+    ]
+    assert pipeline.stage is PipelineStage.COMPLETED
+    assert progress_updates[-1].percent == 100.0
