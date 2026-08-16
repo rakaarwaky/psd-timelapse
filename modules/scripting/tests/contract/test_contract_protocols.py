@@ -1,109 +1,47 @@
-"""Contract tests for scripting module protocols.
-
-Verifies that capability classes properly implement their required protocols.
-Test IDs: CT-01 to CT-04 from FRD §10.5.
-"""
+"""Contract tests for the single Scripting main-stream pipeline."""
 
 import unittest
 
-from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
-from modules.shared.src.scripting.contract_layer_pipeline_protocol import LayerPipelineProtocol
-from modules.shared.src.scripting.contract_timeline_builder_protocol import TimelineBuilderProtocol
-from modules.shared.src.scripting.contract_psd_validator_protocol import PsdValidatorProtocol
-
+from modules.scripting.src.agent_scripting_orchestrator import ScriptingOrchestrator
 from modules.scripting.src.capabilities_layer_pipeline import LayerPipeline
-from modules.scripting.src.capabilities_timeline_pipeline import TimelinePipeline
-from modules.scripting.src.capabilities_psd_validator import ScriptingValidation
-from modules.scripting.src.agent_scripting_orchestrator import ScriptingAgent
+from modules.scripting.src.capabilities_psdtools_adapter import AdapterPsdTools
+from modules.scripting.src.capabilities_scripting_manifest_writer import AdapterScriptingManifestWriter
+from modules.shared.src.scripting.contract_layer_pipeline_protocol import LayerPipelineProtocol
+from modules.shared.src.scripting.contract_manifest_writer_protocol import ManifestWriterPort
+from modules.shared.src.scripting.contract_psd_reader_protocol import PsdInputPort
+from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
 
 
-class TestProtocolCompliance(unittest.TestCase):
-    """CT-01 to CT-04: Verify protocol implementations."""
+class TestActiveScriptingContracts(unittest.TestCase):
+    """Verify that active implementations satisfy only required contracts."""
 
-    def test_ct01_layer_pipeline_implements_protocol(self):
-        """CT-01: LayerPipeline must implement LayerPipelineProtocol."""
+    def test_orchestrator_is_the_single_scripting_agent(self):
+        self.assertTrue(issubclass(ScriptingOrchestrator, ScriptingAggregate))
+        self.assertEqual(ScriptingOrchestrator.__name__, "ScriptingOrchestrator")
+
+    def test_active_capabilities_implement_contracts(self):
         self.assertTrue(issubclass(LayerPipeline, LayerPipelineProtocol))
+        self.assertTrue(issubclass(AdapterPsdTools, PsdInputPort))
+        self.assertTrue(issubclass(AdapterScriptingManifestWriter, ManifestWriterPort))
 
-    def test_ct02_timeline_pipeline_implements_builder_protocol(self):
-        """CT-02: TimelinePipeline must implement TimelineBuilderProtocol."""
-        self.assertTrue(issubclass(TimelinePipeline, TimelineBuilderProtocol))
+    def test_layer_pipeline_surface_is_minimal(self):
+        public_names = {
+            name for name in dir(LayerPipeline) if not name.startswith("_")
+        }
+        self.assertEqual(public_names, {"calculate_duration", "classify_layer"})
 
-    def test_ct03_scripting_validation_implements_validator_protocol(self):
-        """CT-03: ScriptingValidation must implement PsdValidatorProtocol."""
-        self.assertTrue(issubclass(ScriptingValidation, PsdValidatorProtocol))
-
-    def test_ct04_scripting_agent_implements_aggregate(self):
-        """CT-04: ScriptingAgent must implement ScriptingAggregate."""
-        self.assertTrue(issubclass(ScriptingAgent, ScriptingAggregate))
-
-    def test_ct05_layer_pipeline_has_required_methods(self):
-        """CT-05: LayerPipeline must have all required protocol methods."""
-        required_methods = [
-            'classify_layer',
-            'get_orientation',
-            'calculate_complexity',
-            'analyze_layer',
-            'analyze_layer_hierarchy',
-            '_calculate_max_depth',
-            'calculate_duration',
-        ]
-        for method_name in required_methods:
-            self.assertTrue(
-                hasattr(LayerPipeline, method_name),
-                f"LayerPipeline missing method: {method_name}"
-            )
-
-    def test_ct06_timeline_pipeline_has_required_methods(self):
-        """CT-06: TimelinePipeline must have all required protocol methods."""
-        required_methods = [
-            'build',
-            'create_timeline',
-            'plan_timeline',
-            'plan_smart_timeline',
-            'build_sequence_plan',
-            'plan_smooth_camera_move',
-            'calculate_viewport_bounds',
-            'resolve_frame_rate',
-            'resolve_preset',
-            'calculate_to_seconds',
-            'calculate_to_frames',
-        ]
-        for method_name in required_methods:
-            self.assertTrue(
-                hasattr(TimelinePipeline, method_name),
-                f"TimelinePipeline missing method: {method_name}"
-            )
-
-    def test_ct07_scripting_validation_has_required_methods(self):
-        """CT-07: ScriptingValidation must have all required protocol methods."""
-        required_methods = [
-            'validate_psd_layers',
-            'resolve_compliance_level',
-            'validate_psd_integrity',
-            'verify_plan_integrity',
-            'validate_module',
-        ]
-        for method_name in required_methods:
-            self.assertTrue(
-                hasattr(ScriptingValidation, method_name),
-                f"ScriptingValidation missing method: {method_name}"
-            )
-
-    def test_ct08_scripting_agent_has_required_methods(self):
-        """CT-08: ScriptingAgent must have all required aggregate methods."""
-        required_methods = [
-            'parse_psd',
-            'classify_layers',
-            'generate_timeline',
-            'generate_manifest',
-            'validate_psd',
-            'wire',
-        ]
-        for method_name in required_methods:
-            self.assertTrue(
-                hasattr(ScriptingAgent, method_name),
-                f"ScriptingAgent missing method: {method_name}"
-            )
+    def test_orchestrator_surface_contains_one_pipeline(self):
+        for name in (
+            "parse_psd",
+            "validate_psd",
+            "classify_layers",
+            "generate_timeline",
+            "generate_manifest",
+            "orchestrate",
+        ):
+            self.assertTrue(hasattr(ScriptingOrchestrator, name))
+        self.assertFalse(hasattr(ScriptingOrchestrator, "create_timeline"))
+        self.assertFalse(hasattr(ScriptingOrchestrator, "plan_timeline"))
 
 
 if __name__ == "__main__":

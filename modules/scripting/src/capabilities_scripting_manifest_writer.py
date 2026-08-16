@@ -17,18 +17,10 @@ from modules.shared.src.scripting.contract_manifest_writer_protocol import (
 from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import (
     CompositorManifest,
     LayerManifest,
-    ProjectManifest,
 )
 from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import (
     TimelineEntity,
     TimelineAction,
-)
-from modules.shared.src.scripting.taxonomy_scripting_vo import (
-    DesignNarrative,
-    SequencePlan,
-)
-from modules.shared.src.scripting.taxonomy_scripting_document_entity import (
-    LayerEntity,
 )
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     DEFAULT_FPS,
@@ -143,31 +135,3 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
             fh.write(manifest.to_json())
 
         return FilePath(value=file_path)
-
-    def build_project_manifest(
-        self,
-        narrative: DesignNarrative,
-        layers: List[LayerEntity],
-        plan: Optional[SequencePlan] = None,
-    ) -> ProjectManifest:
-        """Build a project manifest from narrative and layer metadata."""
-        project_id = getattr(narrative, "title", "untitled").lower().replace(" ", "_")
-        now = datetime.now().isoformat()
-
-        layer_names = [
-            getattr(layer, "name", f"layer_{i}") for i, layer in enumerate(layers)
-        ]
-
-        metadata = {
-            "chapter_count": getattr(narrative, "chapter_count", 0),
-            "is_complex": getattr(narrative, "is_complex", False),
-            "has_plan": plan is not None,
-        }
-
-        return ProjectManifest(
-            project_id=project_id,
-            created_at=now,
-            updated_at=now,
-            layers=layer_names,
-            metadata=metadata,
-        )

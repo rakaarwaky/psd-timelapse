@@ -58,7 +58,7 @@ For the checked-in SYCAN hoodie fixture, the expected top-level order is `mockup
 psd-timelapse/
 ├── modules/
 │   ├── shared/       Shared contracts, taxonomy, value objects, and domain errors
-│   ├── scripting/    PSD parsing, validation, classification, timeline, manifest
+│   ├── scripting/    One ScriptingOrchestrator: PSD parsing, classification, timing, manifest
 │   ├── animator/    Drag, brush, motion, easing, and camera manifest generation
 │   ├── compositor/  Manifest-driven frame composition, masks, z-order, letterbox
 │   ├── system/      Local configuration, logging, progress, and controller concerns
@@ -108,7 +108,7 @@ The actual dispatcher supports the following commands:
 | `python modules/root_cli_main_entry.py system status` | Inspect local system status |
 | `python modules/root_cli_main_entry.py <file.psd>` | Use the default PSD shorthand path |
 
-The CLI is intended for diagnosis and development. The future local dashboard must call the same sequential controller rather than implement a second pipeline.
+The CLI is intended for diagnosis and development. The `scripting` commands delegate to the same `ScriptingOrchestrator` main stream; they must not create a second timeline or validation pipeline. The future local dashboard must call the same sequential controller rather than implement a second pipeline.
 
 ## Testing and Quality Gates
 

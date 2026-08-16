@@ -73,8 +73,6 @@ class RevealStyleVO(StrEnum):
     NONE = "none"
     BRUSH = "brush"
     DRAG = "drag"
-    FADE = "fade"
-    INSTANT = "instant"
 
 
 @dataclass(frozen=True)

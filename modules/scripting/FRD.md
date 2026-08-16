@@ -1,6 +1,6 @@
 # FRD — Scripting Module
 
-**Status:** P0 contract baseline
+**Status:** P0 contract baseline; legacy pipeline cleanup complete
 
 **Audience:** Engineers, QA, and technical leads implementing PSD analysis and manifest generation.
 
@@ -11,8 +11,11 @@ The Scripting module is the planning stage of the sequential PSD-to-MP4 pipeline
 The module does not render pixels, animate frames, encode video, or expose a public API. Its output is the single source of truth for layer identity, z-order, bounds, visibility, animation type, source direction, and visible frame range.
 
 ```text
-PSD file → PSD reader → validation → layer classification → sequential timeline → scripting manifest
+PSD file → ScriptingOrchestrator.orchestrate()
+          → parse → validate → classify → sequential timeline → manifest
 ```
+
+`ScriptingOrchestrator` is the only production agent entrypoint. `AdapterPsdTools`, `LayerPipeline`, and `AdapterScriptingManifestWriter` are the only capabilities in its root wiring. Legacy timeline planning, world loading, image extraction, and PSD validator surfaces are not part of this module.
 
 ## 2. Functional Requirements
 
@@ -43,13 +46,13 @@ Source direction must also be deterministic. The current semantic convention is 
 
 ### FR-004: Calculate sequential timing
 
-The module shall calculate each animated layer's start frame and duration from the approved duration capability. The timeline shall process one video sequentially and shall not create batch jobs, parallel workers, schedulers, or distributed locks.
+The module shall calculate each animated layer's start frame and duration from the single `LayerPipeline.calculate_duration()` capability. The approved P0 durations are `DRAG = 3.0s`, `BRUSH = 2.5s`, and `NONE = 0.0s`; the capability returns the shared `Duration` value object and the orchestrator converts it only at the timeline serialization boundary. The timeline shall process one video sequentially and shall not create batch jobs, parallel workers, schedulers, or distributed locks.
 
 The manifest shall contain enough information for downstream stages to answer which layers are visible at a frame without re-reading PSD semantics.
 
-### FR-005: Write a versioned manifest
+### FR-005: Write a manifest
 
-The manifest writer shall persist valid JSON containing the PSD path, canvas dimensions, frame rate, total frames, layer metadata, animation type, source direction, visible range, and timing. A write failure shall propagate to the controller.
+The manifest writer shall persist valid JSON containing the PSD path, canvas dimensions, frame rate, total frames, layer metadata, animation type, source direction, visible range, and timing. Schema versioning is deferred until the manifest contract is explicitly versioned. A write failure shall propagate to the controller.
 
 ## 3. Data Contract
 
@@ -94,7 +97,8 @@ The module shall be deterministic for identical input and configuration. Capabil
 
 ## 7. Testing Strategy
 
-Unit tests cover PSD adapter mapping, bounds, classification, duration, direction, and manifest serialization. Integration tests cover PSD-to-manifest handoff and the P0 end-to-end pipeline. Fixture tests use the checked-in SYCAN PSD and verify the exact top-level layer order.
+Unit tests cover PSD adapter mapping, bounds, classification, mode-based duration, direction, and manifest serialization. Contract tests verify the minimal active surface. Integration tests cover PSD-to-manifest handoff and the P0 end-to-end pipeline.
+Fixture tests use the checked-in SYCAN PSD and verify the exact top-level layer order.
 
 ## References
 

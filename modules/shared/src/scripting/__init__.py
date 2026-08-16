@@ -1,118 +1,41 @@
-"""
-Module: shared.scripting
+"""Active shared contracts and taxonomy for PSD Timelapse Scripting."""
 
-Purpose:
-    Shared types for the scripting feature (narrative, temperament, events, document, assets).
-"""
-
-from .taxonomy_scripting_vo import NarrativePerspective, FidelitySimulationMode, NarrativeDecision, PlanningContext, SequencePlan, TimelineValue, TransitionValue, RenderSegmentValue, HistoryEntry, DesignNarrative, SimulationMode, RevealStyle, EasingFunction, SequencingStrategy, AnimationPlan
-from .taxonomy_scripting_temperament_vo import TemperamentStyle, SpeedProfile, HesitationProfile, VariationMode, VariationProfile, AlgorithmicTemperament
-from .taxonomy_scripting_document_vo import BaseValueObject, ByteSize, Color, ColorMode, DocumentConfig, FilePath, IdentityMetadata, LayerId, Opacity, PersistentIdentity, Timestamp, Uuid, WorldId
-from .taxonomy_scripting_document_entity import DocumentEntity, LayerEntity, ChangeEntry
-from .taxonomy_scripting_config_vo import LayerFilterMode, PSDParseConfig, RenderConfig
-from .contract_scripting_aggregate import ScriptingAggregate
-from .contract_timeline_builder_protocol import TimelineBuilderProtocol
+from .contract_layer_pipeline_protocol import LayerPipelineProtocol
 from .contract_manifest_writer_protocol import ManifestWriterPort
-from .taxonomy_scripting_shared_vo import Bounds, Layer, Document, Timeline
-from .taxonomy_scripting_analysis_vo import ComplexityMetrics, ComplexityScore, ClassifiedLayer, EmotionalBeat, CameraKeyframe, CameraPlan, LayerAnalysis, ClassificationResult, HierarchyResult
-from .taxonomy_scripting_manifest_vo import LayerManifest, CompositorManifest, ProjectManifest
-from .taxonomy_scripting_validation_vo import PsdComplianceLevel, Ok, Err, ResultBox, ValidationRule, ModuleValidationReport, SpecPsdIntegrity, SpecRenderable, PsdIntegrityConstraints, ValidationRuleValue, ScriptDirectorConfig
-from .taxonomy_scripting_timeline_vo import BrushPathType, CameraType, TimelineEntity, TimelineAction, ViewportEntity, CameraAction, MotionPath, RenderSegment, SmartAction
-from .taxonomy_scripting_constant import STATUS_OK, STATUS_ERROR, STATUS_MISSING
+from .contract_psd_reader_protocol import PsdInputPort
+from .contract_scripting_aggregate import ScriptingAggregate
+from .taxonomy_scripting_analysis_vo import ClassificationResult
+from .taxonomy_scripting_manifest_vo import CompositorManifest, LayerManifest
+from .taxonomy_scripting_psd_vo import (
+    CanvasHeightVO,
+    CanvasWidthVO,
+    LayerClassificationVO,
+    ManifestPathVO,
+    PsdFilePathVO,
+    PsdInfoVO,
+    RevealStyleVO,
+    TimelineConfigVO,
+)
+from .taxonomy_scripting_timeline_vo import TimelineAction, TimelineEntity
+from .taxonomy_scripting_vo import SequencingStrategy
 
 __all__ = [
-    # constants
-    "STATUS_OK",
-    "STATUS_ERROR",
-    "STATUS_MISSING",
-    # narrative / planning VOs
-    "NarrativePerspective",
-    "FidelitySimulationMode",
-    "NarrativeDecision",
-    "PlanningContext",
-    "SequencePlan",
-    "TimelineValue",
-    "TransitionValue",
-    "RenderSegmentValue",
-    "HistoryEntry",
-    "DesignNarrative",
-    "SimulationMode",
-    "RevealStyle",
-    "EasingFunction",
-    "SequencingStrategy",
-    "AnimationPlan",
-    # temperament VOs
-    "TemperamentStyle",
-    "SpeedProfile",
-    "HesitationProfile",
-    "VariationMode",
-    "VariationProfile",
-    "AlgorithmicTemperament",
-    # document VOs
-    "BaseValueObject",
-    "ByteSize",
-    "Color",
-    "ColorMode",
-    "DocumentConfig",
-    "FilePath",
-    "IdentityMetadata",
-    "LayerId",
-    "Opacity",
-    "PersistentIdentity",
-    "Timestamp",
-    "Uuid",
-    "WorldId",
-    # entities
-    "DocumentEntity",
-    "LayerEntity",
-    "ChangeEntry",
-    # config VOs
-    "LayerFilterMode",
-    "PSDParseConfig",
-    "RenderConfig",
-    # protocols
-    "ScriptingAggregate",
-    "TimelineBuilderProtocol",
-    # shared VOs
-    "Bounds",
-    "Layer",
-    "Document",
-    "Timeline",
-    # analysis VOs
-    "ComplexityMetrics",
-    "ComplexityScore",
-    "ClassifiedLayer",
-    "EmotionalBeat",
-    "CameraKeyframe",
-    "CameraPlan",
-    "LayerAnalysis",
+    "CanvasHeightVO",
+    "CanvasWidthVO",
     "ClassificationResult",
-    "HierarchyResult",
-    # manifest VOs
-    "LayerManifest",
     "CompositorManifest",
-    "ProjectManifest",
-    # validation VOs
-    "PsdComplianceLevel",
-    "Ok",
-    "Err",
-    "ResultBox",
-    "ValidationRule",
-    "ModuleValidationReport",
-    "SpecPsdIntegrity",
-    "SpecRenderable",
-    "PsdIntegrityConstraints",
-    "ValidationRuleValue",
-    "ScriptDirectorConfig",
-    # timeline VOs
-    "BrushPathType",
-    "CameraType",
-    "TimelineEntity",
-    "TimelineAction",
-    "ViewportEntity",
-    "CameraAction",
-    "MotionPath",
-    "RenderSegment",
-    "SmartAction",
+    "LayerClassificationVO",
+    "LayerManifest",
+    "LayerPipelineProtocol",
+    "ManifestPathVO",
     "ManifestWriterPort",
+    "PsdFilePathVO",
+    "PsdInfoVO",
+    "PsdInputPort",
+    "RevealStyleVO",
+    "SequencingStrategy",
+    "ScriptingAggregate",
+    "TimelineAction",
+    "TimelineConfigVO",
+    "TimelineEntity",
 ]
