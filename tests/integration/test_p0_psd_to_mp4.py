@@ -23,9 +23,9 @@ def test_sycan_front_shirt_psd_to_mp4(tmp_path: Path) -> None:
     root_layers = list(PSDImage.open(fixture))
     assert [layer.name for layer in root_layers] == [
         "mockup only hoodie",
-        "design 1",
-        "design 2",
-        "design 3",
+        "design center",
+        "design right",
+        "design left",
     ]
     assert all(not layer.is_group() for layer in root_layers)
 
@@ -36,7 +36,7 @@ def test_sycan_front_shirt_psd_to_mp4(tmp_path: Path) -> None:
         tmp_path / "manifests",
     )
 
-    assert result.total_frames == 270
+    assert result.total_frames == 240
     assert result.fps == 30.0
     assert result.video_path == output_path
     assert output_path.stat().st_size > 0
@@ -63,4 +63,4 @@ def test_sycan_front_shirt_psd_to_mp4(tmp_path: Path) -> None:
     assert stream["width"] == 1080
     assert stream["height"] == 1920
     assert stream["r_frame_rate"] == "30/1"
-    assert int(stream["nb_frames"]) == 270
+    assert int(stream["nb_frames"]) == 240
