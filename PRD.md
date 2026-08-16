@@ -1,6 +1,6 @@
 # PSD Timelapse Engine — PRD Revisi v2.1
 
-**Status:** Proposed scope reduction
+**Status:** Scope locked — P0 integration hardening
 
 **Product:** Local PSD-to-MP4 cinematic timelapse controller
 
@@ -9,6 +9,8 @@
 **Output:** Satu file `.mp4` per proses
 
 **Execution model:** Sequential, satu proses aktif pada satu waktu
+
+**Documentation baseline:** PRD = product scope, FRD = module behavior, README = developer operation. No feature implementation should begin until the related documentation and acceptance contract are current.
 
 ## 1. Keputusan produk
 
@@ -89,7 +91,7 @@ Acceptance criteria-nya adalah fixture empat atau lima layer menghasilkan jumlah
 
 ### P0.2 Animator dan cinematic motion
 
-Animator wajib mendukung cubic Bezier motion path, easing linear/ease-in/ease-out, drag animation, brush reveal mask, pressure simulation, dan camera pan/zoom. Camera state minimal memiliki dua keyframe dan harus di-clamp ke canvas bounds.
+Animator wajib mendukung cubic Bezier motion path, easing linear/ease-in/ease-out, drag animation, brush reveal mask, pressure simulation, dan camera pan/zoom. Camera state minimal memiliki dua keyframe dan harus di-clamp ke canvas bounds. Produk hanya memiliki dua mode layer animation: `drag` memindahkan layer dengan opacity penuh, sedangkan `brush` membuka area artwork melalui reveal mask progressive; opacity fade-in seluruh layer bukan perilaku yang valid.
 
 Acceptance criteria-nya adalah setiap action menghasilkan animation state yang dapat direproduksi; invalid path memiliki fallback linear; brush animation menghasilkan reveal mask valid; drag motion tidak menghasilkan lompatan posisi; dan camera bergerak sesuai keyframe tanpa keluar dari batas canvas.
 
@@ -121,7 +123,8 @@ Acceptance criteria-nya adalah pengguna dapat menjalankan satu render dari dashb
 
 ## 6. Scope P1 — integrasi MCP dan penyempurnaan non-core
 
-P1 hanya dikerjakan setelah seluruh P0 lulus acceptance test end-to-end. Fitur P1 utama adalah MCP server atau MCP adapter untuk memanggil operasi yang sudah tersedia pada application controller: inspect PSD, validate PSD, start sequential render, read progress, cancel render, dan retrieve output metadata.
+P1 hanya dikerjakan setelah seluruh P0 lulus acceptance test end-to-end. Dokumentasi P0 wajib menjelaskan input, output, state transition, error handling, dan acceptance evidence sebelum implementasi P1 dimulai.
+Fitur P1 utama adalah MCP server atau MCP adapter untuk memanggil operasi yang sudah tersedia pada application controller: inspect PSD, validate PSD, start sequential render, read progress, cancel render, dan retrieve output metadata.
 
 MCP tidak boleh menambahkan business logic baru atau bypass dashboard/controller. MCP hanya menjadi interface tambahan ke contract yang sama. Jika waktu tersedia, CLI dapat dipertahankan sebagai developer utility untuk diagnosis lokal, tetapi CLI bukan acceptance gate produk dan tidak boleh menggeser penyelesaian P0.
 

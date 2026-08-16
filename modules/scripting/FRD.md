@@ -1,134 +1,105 @@
-# Scripting Module — Feature Requirements Document
+# FRD — Scripting Module
 
----
+**Status:** P0 contract baseline
 
-## 1. Overview
+**Audience:** Engineers, QA, and technical leads implementing PSD analysis and manifest generation.
 
-### 1.1 Context
+## 1. System Overview
 
-The Scripting module acts as the "planning brain" of the PSD Timelapse pipeline. It transforms raw PSD layer data into a structured Animation Plan for downstream modules.
+The Scripting module is the planning stage of the sequential PSD-to-MP4 pipeline. It reads one PSD, validates the document, maps the top-level layer structure into domain objects, classifies each layer, computes timing, and writes the scripting manifest consumed by Animator.
 
-### 1.2 Responsibilities
+The module does not render pixels, animate frames, encode video, or expose a public API. Its output is the single source of truth for layer identity, z-order, bounds, visibility, animation type, source direction, and visible frame range.
 
-* Parse PSD layer hierarchy into Domain Models
-* Classify layers by geometry (BRUSH, DRAG, NONE)
-* Calculate layer duration based on area ratio
-* Generate Timeline with Actions
-* Validate PSD integrity and plan compliance
-
-### 1.3 Ownership Boundaries
-
-
-| Action                  | Owner         |
-| :------------------------ | :-------------- |
-| PSD analysis & timeline | **scripting** |
-| Bezier motion paths     | animator      |
-| Layer compositing       | compositor    |
-| Video encoding          | rendering     |
-| Manifest persistence    | system        |
+```text
+PSD file → PSD reader → validation → layer classification → sequential timeline → scripting manifest
+```
 
 ## 2. Functional Requirements
 
-### 2.1 PSD Analysis
+### FR-001: Read and validate one PSD
 
-* FR 1.1: Parse PSD via Reader Port, extract Document
-* FR 1.2: Validate integrity (>0 layers, valid structure)
-* FR 1.3: Calculate Complexity Score per layer (area ratio)
-* FR 1.4: Classify layers by geometry:
-  * Background (z=0) → NONE
-  * Animation Type → BRUSH or DRAG
-  * Animation Motion  → Horizontal / Vertical
+The module shall accept one `.psd`, `.psb`, or `.pdd` input path, reject missing or unsupported files, and expose document dimensions, layer count, layer names, visibility, bounds, and top-level ordering.
 
-### 2.2 Layer Duration
+A corrupt document or layer without usable bounds shall stop the pipeline with an actionable error. The module shall not silently substitute a different fixture or input.
 
-* FR 2.1: Duration = MIN_DURATION + (area_ratio × (MAX_DURATION - MIN_DURATION))
-* FR 2.2: area_ratio = layer_area / canvas_area
-* FR 2.3: Single source of truth: `LayerPipeline.calculate_duration()`
+### FR-002: Preserve top-level layer order
 
-### 2.3 Timeline Generation
+The module shall preserve the PSD bottom-to-top order used by the compositor. For the SYCAN hoodie fixture the expected semantic order is:
 
-* FR 3.1: Create timeline with sequenced actions per layer
-* FR 3.2: Support STAGGERED and PARALLEL sequencing strategies
-* FR 3.3: Assign reveal style from classification result
-* FR 3.4: Calculate start time based on strategy
+| Pipeline index | Layer name | Role | Animation |
+|---:|---|---|---|
+| 0 | `mockup only hoodie` | Static background/base | `NONE` |
+| 1 | `design center` | First artwork reveal | `BRUSH` or `DRAG` according to classification |
+| 2 | `design right` | Second artwork reveal | `BRUSH` or `DRAG` according to classification |
+| 3 | `design left` | Third artwork reveal | `BRUSH` or `DRAG` according to classification |
 
----
+The background layer shall remain visible for the whole render. Animated layers shall use sequential, non-overlapping visible ranges and shall remain visible after their reveal has completed.
 
-## 3. Output Flow
+### FR-003: Classify layers
 
-```
-parse_psd → validate_psd → classify_layers → generate_timeline → generate_manifest
-```
+Classification shall produce one of the supported reveal styles: `NONE`, `BRUSH`, or `DRAG`. The background is `NONE`. Artwork classification may use geometry and semantic layer names, but the result must be deterministic for the same PSD.
 
-## 4. Non-Functional Requirements
+Source direction must also be deterministic. The current semantic convention is center from below, right from the right, and left from the left. A source direction is metadata for Animator and Compositor; it is not permission to introduce a third fade animation.
 
+### FR-004: Calculate sequential timing
 
-| ID    | Requirement                                 |
-| :------ | :-------------------------------------------- |
-| NFR-1 | 100MB PSD (50 layers) analysis < 5 seconds  |
-| NFR-2 | Support up to 500 layers                    |
-| NFR-3 | Peak memory < 2GB                           |
-| NFR-4 | Capabilities layer: zero side-effects       |
-| NFR-5 | XDG Base Directory Specification compliance |
+The module shall calculate each animated layer's start frame and duration from the approved duration capability. The timeline shall process one video sequentially and shall not create batch jobs, parallel workers, schedulers, or distributed locks.
 
-### XDG Paths (Linux):
+The manifest shall contain enough information for downstream stages to answer which layers are visible at a frame without re-reading PSD semantics.
 
+### FR-005: Write a versioned manifest
 
-| Type   | Path                            | Purpose                |
-| -------- | --------------------------------- | ------------------------ |
-| Config | `~/.config/psd-timelapse/`      | Configuration files    |
-| Data   | `~/.local/share/psd-timelapse/` | Manifest, output files |
-| Cache  | `~/.cache/psd-timelapse/`       | Temporary cache        |
-| State  | `~/.local/state/psd-timelapse/` | Logs, state files      |
+The manifest writer shall persist valid JSON containing the PSD path, canvas dimensions, frame rate, total frames, layer metadata, animation type, source direction, visible range, and timing. A write failure shall propagate to the controller.
 
-### Default Output Locations:
+## 3. Data Contract
 
+| Field | Required meaning |
+|---|---|
+| `layers` | Ordered list of top-level PSD layers |
+| `name` | Stable human-readable layer name |
+| `z_index` / order | Bottom-to-top compositing order |
+| `bounds` | PSD-native layer bounds |
+| `visible` | Source visibility state |
+| `animation_type` | `NONE`, `BRUSH`, or `DRAG` |
+| `source_direction` | Deterministic entry/reveal direction |
+| `visible_range` | Sequential frame interval for first visibility |
+| `duration` | Reveal duration in frames or seconds |
 
-| File     | Path                                                                        |
-| ---------- | ----------------------------------------------------------------------------- |
-| Manifest | `~/.local/share/psd-timelapse/manifest/scripting-manifest-<timestamp>.json` |
-| Video    | `~/.local/share/psd-timelapse/output/video.mp4`                             |
+## 4. Error Handling
 
----
+| Scenario | Required behavior |
+|---|---|
+| Missing input | Raise a file-not-found error before planning |
+| Unsupported extension | Reject the input with the accepted extensions |
+| Empty PSD | Stop with validation error |
+| Invalid layer bounds | Stop with layer-specific validation error |
+| Manifest write failure | Propagate the filesystem error to the controller |
+| Cancellation before handoff | Stop before starting the next pipeline stage |
 
-## 5. Error Handling
+## 5. Non-functional Requirements
 
-
-| Scenario            | Fallback                         |
-| :-------------------- | :--------------------------------- |
-| Invalid/corrupt PSD | Halt, propagate error to surface |
-| 0 layers            | Return empty Timeline            |
-| Invalid layer data  | Skip layer, continue processing  |
-
----
+The module shall be deterministic for identical input and configuration. Capability code shall remain side-effect free except for the explicit manifest writer. Layer names and bounds must survive serialization without lossy normalization. The implementation must remain compatible with the repository's AES naming, import, and aggregate-wiring rules.
 
 ## 6. Acceptance Criteria
 
-* AC-1: Every capability uses the correct naming prefix
-* AC-2: Zero forbidden suffixes in capabilities/infrastructure
-* AC-3: Zero cross-layer import violations
-* AC-4: 5-layer PSD → Timeline with 5 actions
-* AC-5: Duration calculation uses single source (LayerPipeline.calculate_duration)
-* AC-6: Agent contains zero computation logic
-* AC-7: Root composition resolves all dependencies (no orphans)
-
----
+| ID | Acceptance criterion |
+|---|---|
+| AC-001 | The hoodie fixture yields four top-level layers in the documented order |
+| AC-002 | The mockup layer is `NONE` and remains visible throughout the timeline |
+| AC-003 | Design center, right, and left have deterministic sequential ranges |
+| AC-004 | Manifest preserves names, bounds, visibility, z-order, animation type, direction, and timing |
+| AC-005 | Re-running the same input produces the same classification and source directions |
+| AC-006 | Invalid input and invalid bounds fail with actionable errors |
+| AC-007 | Unit and integration tests pass without lint or type bypasses |
 
 ## 7. Testing Strategy
 
-* **Test suites:**
-  * *Unit* — isolated capability behavior.
-  * *Integration* — cross-capability interaction.
-  * *Contract* — protocol/port compliance.
-  * *Fixtures* — reusable test data in conftest.py.
+Unit tests cover PSD adapter mapping, bounds, classification, duration, direction, and manifest serialization. Integration tests cover PSD-to-manifest handoff and the P0 end-to-end pipeline. Fixture tests use the checked-in SYCAN PSD and verify the exact top-level layer order.
 
----
+## References
 
-## See Also
+[1]: ../../PRD.md "Product requirements for the sequential local controller"
 
+[2]: ../../README.md "Developer onboarding and pipeline overview"
 
-| Document                           | Role                                       |
-| :----------------------------------- | :------------------------------------------- |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Capability pipeline, output specifications |
-| [RULES_AES.md](RULES_AES.md)       | Naming conventions, import boundaries      |
-| [AGENTS.md](AGENTS.md)             | Module paths, testing commands             |
+[3]: ../animator/FRD.md "Animator manifest consumer contract"

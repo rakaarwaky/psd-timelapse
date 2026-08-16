@@ -1,112 +1,76 @@
-# CLI Module — Feature Requirements Document
+# FRD — CLI Developer Utility
 
-**Status:** Ready for Implementation
-**Architecture:** Agentic Engineering System (AES)
+**Status:** P0 developer utility
 
----
+**Audience:** Developers and maintainers diagnosing the local pipeline.
 
-## 1. Overview
+## 1. System Overview
 
-### 1.1 Context
+The CLI is a thin local surface over existing module orchestrators. It is useful for inspection, fixture diagnosis, and manual pipeline runs, but the product's primary user surface is the local dashboard. CLI commands must delegate to existing contracts and must not introduce alternate business logic.
 
-The CLI module provides command-line interface for user interaction. It handles argument parsing and output formatting.
+## 2. Supported Commands
 
-### 1.2 Responsibilities
+The executable entrypoint is `python modules/root_cli_main_entry.py` or the installed `psd-timelapse` script.
 
-* Parse command arguments
-* Validate required options
-* Format output (tables, colors)
-* Display progress bars
-* Bootstrap application
+| Command | Purpose |
+|---|---|
+| `scripting parse <file.psd>` | Print parsed layer names |
+| `scripting classify <file.psd>` | Print layer classifications and reveal styles |
+| `scripting validate <file.psd>` | Print PSD dimensions and layer count |
+| `scripting run-pipeline <file.psd>` | Run scripting manifest generation |
+| `animator <file.psd\|manifest.json>` | Generate or inspect animator manifest |
+| `compositor compose <file.psd> [--output path] [--gpu]` | Invoke compositor surface |
+| `compositor load <file.psd>` | Load compositor input for diagnosis |
+| `compositor info <file.psd>` | Print compositor information |
+| `system config get\|load\|save` | Inspect or update local configuration |
+| `system status` | Print local system status |
+| `system jobs` | Print currently exposed system job information; not a batch contract |
+| `<file.psd>` | Use the default PSD shorthand path |
 
-### 1.3 Ownership Boundaries
+## 3. Functional Requirements
 
+### FR-001: Parse and validate arguments
 
-| Action            | Owner                             |
-| :------------------ | :---------------------------------- |
-| **CLI interface** | **cli**                           |
-| Business logic    | delegated to capabilities modules |
-| Infrastructure    | delegated to system module        |
+The CLI shall show usage for missing or invalid commands, verify input paths before invoking an orchestrator, and return a non-zero exit status for execution failures.
 
----
+### FR-002: Delegate business operations
 
-## 2. Functional Requirements
+The CLI shall call Scripting, Animator, Compositor, or System orchestrators. It shall not duplicate classification, duration, compositing, state-machine, or encoding logic.
 
-### 2.1 Commands
+### FR-003: Format diagnostic output
 
-* FR 1.1: `render` command for PSD to video
-* FR 1.2: `analyze` command for PSD analysis
-* FR 1.3: `validate` command for PSD validation
+The CLI shall print human-readable status or JSON where the command currently defines JSON output. Errors shall identify the failed operation and preserve the underlying actionable message.
 
-### 2.2 Argument Handling
+## 4. Non-functional Requirements
 
-* FR 2.1: Parse command arguments
-* FR 2.2: Validate required arguments
-* FR 2.3: Support options (--output, --format)
-
-### 2.3 Output
-
-* FR 3.1: Format output with colors
-* FR 3.2: Display progress bars
-* FR 3.3: Show error messages clearly
-
----
-
-## 3. Output Flow
-
-```
-User → CLI Parser → [Arguments]
-                     ↓
-         CommandHandler → [Result]
-                     ↓
-         OutputFormatter → User
-```
-
----
-
-## 4. Non-Functional Requirements
-
-
-| ID    | Requirement           |
-| :------ | :---------------------- |
-| NFR-1 | Argument parse < 10ms |
-| NFR-2 | Help display < 100ms  |
-
----
+The CLI must work locally without a remote account, JWT, SaaS service, or cloud storage. It must remain compatible with the repository's AES surface/agent separation and must not become a second product controller.
 
 ## 5. Error Handling
 
-
-| Scenario          | Fallback           |
-| :------------------ | :------------------- |
-| Invalid command   | Show help          |
-| Missing arguments | Show usage         |
-| Internal error    | Show error message |
-
----
+| Scenario | Required behavior |
+|---|---|
+| Missing command | Print usage and exit successfully for help, otherwise non-zero |
+| Missing input | Print a file-not-found error and exit non-zero |
+| Unknown subcommand | Print valid subcommands and exit non-zero |
+| Orchestrator failure | Print operation context and the underlying error |
 
 ## 6. Acceptance Criteria
 
-* AC-1: `render --help` shows usage
-* AC-2: Missing required args shows error
-* AC-3: Progress bar updates during render
-
----
+| ID | Acceptance criterion |
+|---|---|
+| AC-001 | `--help` and missing command show the actual usage block |
+| AC-002 | Each documented subcommand dispatches to the corresponding orchestrator |
+| AC-003 | Invalid files fail before expensive pipeline work starts |
+| AC-004 | CLI remains a thin developer surface and does not create parallel product logic |
 
 ## 7. Testing Strategy
 
-**Test suites:**
+Unit tests cover argument validation and formatting. Integration tests may invoke fixture commands, but the P0 product acceptance gate is the sequential controller integration test rather than a CLI-only test.
 
-* *Integration* — cross-capability interaction.
-* *Unit* — isolated capability behavior.
-* *Contract* — protocol/port compliance.
-* *Fixtures* — reusable test data in conftest.py.
+## References
 
-## See Also
+[1]: ../../PRD.md "Product scope and primary local dashboard surface"
 
+[2]: ../../modules/root_cli_main_entry.py "Actual CLI dispatcher and usage block"
 
-| Document                           | Role                                                                   |
-| ------------------------------------ | ------------------------------------------------------------------------ |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Surface layer — CLI entry points, smart/utility/passive surface roles |
-| [RULES_AES.md](RULES_AES.md)       | Naming conventions, import boundaries, surface role rules (AES406)     |
-| [AGENTS.md](AGENTS.md)             | CLI entry commands, module paths                                       |
+[3]: ../../README.md "Developer onboarding"
