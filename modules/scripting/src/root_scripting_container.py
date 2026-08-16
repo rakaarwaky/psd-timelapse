@@ -2,9 +2,10 @@
 Purpose: DI container that wires all scripting module dependencies together.
 """
 
-from modules.scripting.src.agent_scripting_orchestrator import ScriptingAgent
-from modules.scripting.src.infrastructure_psdtools_adapter import AdapterPsdTools
-from modules.scripting.src.infrastructure_scripting_manifest_writer import (
+from modules.scripting.src.agent_scripting_orchestrator import ScriptingOrchestrator
+from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
+from modules.scripting.src.capabilities_psdtools_adapter import AdapterPsdTools
+from modules.scripting.src.capabilities_scripting_manifest_writer import (
     AdapterScriptingManifestWriter,
 )
 from modules.scripting.src.capabilities_psd_validator import ScriptingValidation
@@ -14,11 +15,49 @@ from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 
 
+def build_scripting_orchestrator(
+    psd_port: AdapterPsdTools,
+    validator: ScriptingValidation,
+    layer_pipeline: LayerPipeline,
+    timeline: TimelinePipeline,
+    manifest_writer: AdapterScriptingManifestWriter,
+) -> ScriptingOrchestrator:
+    """Build the scripting orchestrator with all pipeline ports injected."""
+    orchestrator = ScriptingOrchestrator(
+        psd_port=psd_port,
+        validator=validator,
+        layer_pipeline=layer_pipeline,
+        timeline=timeline,
+        manifest_writer=manifest_writer,
+    )
+    if not isinstance(orchestrator, ScriptingAggregate):
+        raise TypeError("ScriptingOrchestrator must implement ScriptingAggregate")
+    return orchestrator
+
+
+def build_scripting_feature() -> dict[str, object]:
+    """Build the scripting feature graph and expose its orchestrator."""
+    psd_port = AdapterPsdTools()
+    manifest_writer = AdapterScriptingManifestWriter()
+    scripting_orchestrator = build_scripting_orchestrator(
+        psd_port,
+        ScriptingValidation(),
+        LayerPipeline(),
+        TimelinePipeline(),
+        manifest_writer,
+    )
+    return {
+        "psd_port": psd_port,
+        "manifest_writer": manifest_writer,
+        "scripting_orchestrator": scripting_orchestrator,
+    }
+
+
 class ScriptingContainer:
     """DI container for the scripting module.
 
     Wires infrastructure adapters and capability protocols
-    into the ScriptingAgent pipeline manager.
+    into the ScriptingOrchestrator pipeline manager.
     """
 
     def __init__(self):
@@ -29,18 +68,17 @@ class ScriptingContainer:
         self._manifest_writer = AdapterScriptingManifestWriter()
 
         # Capabilities (protocols)
-        self._validator = ScriptingValidation
-        self._layer_pipeline = LayerPipeline
-        self._timeline = TimelinePipeline
+        self._validator = ScriptingValidation()
+        self._layer_pipeline = LayerPipeline()
+        self._timeline = TimelinePipeline()
 
         # Agent orchestrator — wire all protocols
-        self._orchestrator = ScriptingAgent()
-        self._orchestrator.wire(
-            psd_port=self._psd_port,
-            validator=self._validator,
-            layer_pipeline=self._layer_pipeline,
-            timeline=self._timeline,
-            manifest_writer=self._manifest_writer,
+        self._orchestrator = build_scripting_orchestrator(
+            self._psd_port,
+            self._validator,
+            self._layer_pipeline,
+            self._timeline,
+            self._manifest_writer,
         )
         self._command = ScriptingCommand(self._orchestrator)
 

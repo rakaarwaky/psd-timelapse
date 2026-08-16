@@ -11,7 +11,7 @@ Regression guards:
 import unittest
 from PIL import Image
 
-from modules.scripting.src.infrastructure_psdtools_adapter import (
+from modules.scripting.src.capabilities_psdtools_adapter import (
     AdapterPsdTools,
 )
 from modules.shared.src.common.taxonomy_base_vo import ZLayer

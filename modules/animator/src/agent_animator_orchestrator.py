@@ -18,7 +18,7 @@ from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import CompositorManifest
 
 
-class AnimatorAgent(AnimatorAggregate):
+class AnimatorOrchestrator(AnimatorAggregate):
     """Pipeline manager for the animator division.
 
     Responsibilities:
@@ -32,10 +32,17 @@ class AnimatorAgent(AnimatorAggregate):
     - AnimatorManifestWriterPort (infrastructure: write manifest)
     """
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        manifest_reader: Optional[AnimatorManifestReaderPort] = None,
+        manifest_writer: Optional[AnimatorManifestWriterPort] = None,
+        timeline_processor: Optional[TimelineProcessorProtocol] = None,
+    ) -> None:
         self._manifest_reader: Optional[AnimatorManifestReaderPort] = None
         self._manifest_writer: Optional[AnimatorManifestWriterPort] = None
         self._timeline_processor: Optional[TimelineProcessorProtocol] = None
+        if manifest_reader is not None or manifest_writer is not None or timeline_processor is not None:
+            self.wire(manifest_reader, manifest_writer, timeline_processor)
 
     def wire(
         self,
@@ -110,3 +117,6 @@ class AnimatorAgent(AnimatorAggregate):
             output_path=output_path,
             psd_path=psd_path,
         )
+
+
+AnimatorAgent = AnimatorOrchestrator

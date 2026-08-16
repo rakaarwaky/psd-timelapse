@@ -2,6 +2,7 @@
 
 from abc import ABC, abstractmethod
 
+from ..common.taxonomy_event_constant import RENDERINGEVENTNAME_OUTPUT_GENERATED
 from ..common.taxonomy_common_vo import (
     MessageVO,
     ToggleVO,
@@ -16,6 +17,8 @@ from ..common.taxonomy_base_event import EventPayload
 
 class LoggingMonitorPort(ABC):
     """Unified port for logging, time operations, and notifications."""
+
+    default_output_event: str = RENDERINGEVENTNAME_OUTPUT_GENERATED
 
     @abstractmethod
     def info(self, msg: MessageVO) -> ToggleVO: ...

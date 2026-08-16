@@ -3,7 +3,7 @@ Purpose: Infrastructure adapter for configuration management — uses XDG paths.
 """
 
 import json
-import os
+from pathlib import Path
 
 from modules.shared.src.system.contract_config_adapter_protocol import ConfigAdapterPort
 from modules.shared.src.common.taxonomy_common_vo import (
@@ -52,8 +52,8 @@ class ConfigMigrationAdapter(ConfigAdapterPort):
         """Run database migrations (stub)."""
         return ToggleVO(value=True)
 
-    def _resolve_path(self, source: str) -> "os.PathLike":
+    def _resolve_path(self, source: str) -> Path:
         """Resolve config file path."""
         if source:
-            return os.path.join(source, "config.json")
+            return Path(source) / "config.json"
         return self._config_path

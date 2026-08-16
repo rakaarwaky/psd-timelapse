@@ -1,12 +1,22 @@
 """Infrastructure adapter for logging and system monitoring."""
 
 import time
-from typing import Callable, Optional
+from typing import Optional
 
 import psutil
 
 from modules.shared.src.system.contract_logging_adapter_protocol import LoggingMonitorPort
-from modules.shared.src.common.taxonomy_common_vo import MessageVO, ToggleVO
+from modules.shared.src.common.contract_adapter_protocol import LoggerPort, NotificationPort
+from modules.shared.src.common.taxonomy_base_event import EventPayload
+from modules.shared.src.common.taxonomy_common_vo import (
+    CallbackVO,
+    Duration,
+    EventNameVO,
+    MarkerVO,
+    MessageVO,
+    ScalarVO,
+    ToggleVO,
+)
 from modules.shared.src.common.taxonomy_logging_utility_vo import (
     LogEvent,
     Logger_Structured,
@@ -15,7 +25,7 @@ from modules.shared.src.common.taxonomy_logging_utility_vo import (
 logger = Logger_Structured("api-service")
 
 
-class LoggingMonitorAdapter(LoggingMonitorPort):
+class LoggingMonitorAdapter(LoggingMonitorPort, LoggerPort, NotificationPort):
     """Unified adapter for logging, system monitoring, time, and notifications."""
 
     def __init__(self):
@@ -41,25 +51,26 @@ class LoggingMonitorAdapter(LoggingMonitorPort):
         logger.debug(msg.value, extra=extra)
         return ToggleVO(value=True)
 
-    def now(self) -> float:
-        return time.time()
+    def now(self) -> ScalarVO:
+        return ScalarVO(value=time.time())
 
-    def now_ms(self) -> int:
-        return int(time.time() * 1000)
+    def now_ms(self) -> ScalarVO:
+        return ScalarVO(value=float(int(time.time() * 1000)))
 
-    def sleep(self, seconds: float) -> None:
-        time.sleep(seconds)
-
-    def elapsed_since(self, start: float) -> float:
-        return self.now() - start
-
-    def health_check(self) -> bool:
-        return True
-
-    def emit(self, event_name: str, payload: object) -> ToggleVO:
+    def sleep(self, seconds: Duration) -> ToggleVO:
+        time.sleep(seconds.seconds)
         return ToggleVO(value=True)
 
-    def subscribe(self, event_name: str, callback: Callable) -> ToggleVO:
+    def elapsed_since(self, marker: MarkerVO) -> Duration:
+        return Duration(seconds=time.time() - marker.value)
+
+    def health_check(self) -> ToggleVO:
+        return ToggleVO(value=True)
+
+    def emit(self, event_name: EventNameVO, payload: EventPayload) -> ToggleVO:
+        return ToggleVO(value=True)
+
+    def subscribe(self, event_name: EventNameVO, callback: CallbackVO) -> ToggleVO:
         return ToggleVO(value=True)
 
     def get_process_memory_rss(self) -> int:

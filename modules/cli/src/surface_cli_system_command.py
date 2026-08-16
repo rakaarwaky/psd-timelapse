@@ -64,7 +64,7 @@ class SystemCommand:
         try:
             stats = self._orchestrator.get_job_stats()
             pending = self._orchestrator.get_pending_count()
-            print(f"  Pending: {pending}")
+            print(f"  Pending: {pending.value}")
             data = stats.data or {}
             for key, value in data.items():
                 print(f"  {key} = {value}")

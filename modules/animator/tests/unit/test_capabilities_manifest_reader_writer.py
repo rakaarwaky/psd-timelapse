@@ -15,10 +15,10 @@ from modules.shared.src.animator.taxonomy_animator_manifest_vo import (
     AnimatorManifestVO,
 )
 from modules.shared.src.common.taxonomy_base_vo import CameraKeyframe
-from modules.animator.src.infrastructure_animator_manifest_reader import (
+from modules.animator.src.capabilities_animator_manifest_reader import (
     AdapterAnimatorManifestReader,
 )
-from modules.animator.src.infrastructure_animator_manifest_writer import (
+from modules.animator.src.capabilities_animator_manifest_writer import (
     AdapterAnimatorManifestWriter,
 )
 

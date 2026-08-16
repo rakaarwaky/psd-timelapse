@@ -2,7 +2,7 @@
 
 from .capabilities_layer_pipeline import LayerPipeline
 from .capabilities_timeline_pipeline import TimelinePipeline
-from .infrastructure_scripting_manifest_writer import AdapterScriptingManifestWriter
+from .capabilities_scripting_manifest_writer import AdapterScriptingManifestWriter
 from .capabilities_psd_validator import ScriptingValidation
 
 __all__ = [

@@ -9,14 +9,9 @@ from .taxonomy_scripting_vo import NarrativePerspective, FidelitySimulationMode,
 from .taxonomy_scripting_temperament_vo import TemperamentStyle, SpeedProfile, HesitationProfile, VariationMode, VariationProfile, AlgorithmicTemperament
 from .taxonomy_scripting_document_vo import BaseValueObject, ByteSize, Color, ColorMode, DocumentConfig, FilePath, IdentityMetadata, LayerId, Opacity, PersistentIdentity, Timestamp, Uuid, WorldId
 from .taxonomy_scripting_document_entity import DocumentEntity, LayerEntity, ChangeEntry
-from .taxonomy_scripting_asset_vo import AssetValidationResult, AssetMetadata, AssetContext
 from .taxonomy_scripting_config_vo import LayerFilterMode, PSDParseConfig, RenderConfig
-from .contract_layer_classifier_protocol import LayerClassifierProtocol
-from .contract_scripting_protocol import ScriptingAgent
 from .contract_scripting_aggregate import ScriptingAggregate
-from .contract_layer_analyzer_protocol import LayerAnalyzerProtocol
 from .contract_timeline_builder_protocol import TimelineBuilderProtocol
-from .contract_agent_asset_manager_protocol import AssetManager
 from .contract_manifest_writer_protocol import ManifestWriterPort
 from .taxonomy_scripting_shared_vo import Bounds, Layer, Document, Timeline
 from .taxonomy_scripting_analysis_vo import ComplexityMetrics, ComplexityScore, ClassifiedLayer, EmotionalBeat, CameraKeyframe, CameraPlan, LayerAnalysis, ClassificationResult, HierarchyResult
@@ -71,21 +66,13 @@ __all__ = [
     "DocumentEntity",
     "LayerEntity",
     "ChangeEntry",
-    # asset VOs
-    "AssetValidationResult",
-    "AssetMetadata",
-    "AssetContext",
     # config VOs
     "LayerFilterMode",
     "PSDParseConfig",
     "RenderConfig",
     # protocols
-    "LayerClassifierProtocol",
-    "ScriptingAgent",
     "ScriptingAggregate",
-    "LayerAnalyzerProtocol",
     "TimelineBuilderProtocol",
-    "AssetManager",
     # shared VOs
     "Bounds",
     "Layer",

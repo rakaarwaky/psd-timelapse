@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.scripting.src.infrastructure_scripting_manifest_writer import AdapterScriptingManifestWriter
+from modules.scripting.src.capabilities_scripting_manifest_writer import AdapterScriptingManifestWriter
 from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import TimelineEntity
 
 

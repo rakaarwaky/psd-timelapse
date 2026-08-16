@@ -13,7 +13,7 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     WorldId,
 )
 from modules.shared.src.animator.taxonomy_animator_vo import ActionCategory
-from modules.shared.src.common.contract_adapter_protocol import CompositorPort, RendererPort
+from modules.shared.src.common.contract_adapter_protocol import RendererPort
 from modules.shared.src.system.contract_logging_adapter_protocol import TimePort
 from modules.shared.src.common.taxonomy_common_vo import Duration
 
@@ -88,7 +88,7 @@ class TimelineProcessorProtocol(ABC):
         width: int = 1080,
         height: int = 1920,
         config: AnimatorConfig | None = None,
-        compositor_port: CompositorPort | None = None,
+        compositor_port: object | None = None,
         renderer_port: RendererPort | None = None,
         time_port: TimePort | None = None,
     ) -> object: ...

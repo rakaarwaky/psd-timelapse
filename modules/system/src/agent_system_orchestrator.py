@@ -7,21 +7,28 @@ from modules.shared.src.system.contract_config_adapter_protocol import ConfigAda
 from modules.shared.src.system.contract_logging_adapter_protocol import LoggingMonitorPort
 from modules.shared.src.system.contract_job_execution_protocol import JobExecutionPort
 from modules.shared.src.common.taxonomy_common_vo import (
-    MessageVO, ToggleVO, SourceVO, ConfigKeyVO, ConfigDataVO,
+    CountVO, MessageVO, ToggleVO, SourceVO, ConfigKeyVO, ConfigDataVO,
 )
 
 
-class SystemAgent(SystemAggregate):
+class SystemOrchestrator(SystemAggregate):
     """Cross-cutting infrastructure coordinator.
 
     Coordinates configuration, logging, and job execution
     via DI-injected protocol ports.
     """
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        config_port: ConfigAdapterPort | None = None,
+        logging_port: LoggingMonitorPort | None = None,
+        job_port: JobExecutionPort | None = None,
+    ) -> None:
         self._config_port: ConfigAdapterPort | None = None
         self._logging_port: LoggingMonitorPort | None = None
         self._job_port: JobExecutionPort | None = None
+        if any((config_port, logging_port, job_port)):
+            self.wire(config_port=config_port, logging_port=logging_port, job_port=job_port)
 
     def wire(
         self,
@@ -80,7 +87,10 @@ class SystemAgent(SystemAggregate):
             raise RuntimeError("SystemAgent not wired: job_port is None")
         return self._job_port.get_stats()
 
-    def get_pending_count(self) -> int:
+    def get_pending_count(self) -> CountVO:
         if self._job_port is None:
             raise RuntimeError("SystemAgent not wired: job_port is None")
         return self._job_port.get_pending_count()
+
+
+SystemAgent = SystemOrchestrator

@@ -1,32 +1,30 @@
-"""Infrastructure adapter for job execution, queue, and scheduling."""
+"""System capability implementation."""
 
 import asyncio
-import importlib
-import logging
-import signal
-import time
 import uuid
 from collections import deque
-from contextlib import contextmanager
 from datetime import datetime
 from typing import Callable, Deque, Dict, List, Optional, Set
 
-from apscheduler.schedulers.asyncio import AsyncIOScheduler
-from apscheduler.triggers.cron import CronTrigger
-from redis import Redis
-
-from modules.shared.src.system.contract_job_execution_protocol import JobExecutionPort
-from modules.shared.src.system.taxonomy_job_execution_vo import (
-    QueueStatus, QueueMessageVO, QueueStatsVO, PubSubMessageVO,
+from modules.shared.src.common.taxonomy_common_vo import (
+    ConfigDataVO,
+    CountVO,
+    MessageVO,
+    ToggleVO,
 )
-from modules.shared.src.common.taxonomy_common_vo import MessageVO, ToggleVO
 from modules.shared.src.common.taxonomy_config_vo import config
 from modules.shared.src.common.taxonomy_logging_utility_vo import Logger_Structured
+from modules.shared.src.system.contract_system_services_protocol import QueuePort
+from modules.shared.src.system.taxonomy_job_execution_vo import (
+    PubSubMessageVO,
+    QueueMessageVO,
+    QueueStatsVO,
+    QueueStatus,
+)
 
 logger = Logger_Structured(__name__)
 
-
-class Queue(JobExecutionPort):
+class Queue(QueuePort):
     """FIFO Queue Implementation with retry mechanism"""
 
     def __init__(self, name: str = "default", max_size: int = 10000):
@@ -230,33 +228,29 @@ class Queue(JobExecutionPort):
 
         return True
 
-    def get_stats(self) -> QueueStatsVO:
-        """Get queue statistics"""
+    def get_stats(self) -> ConfigDataVO:
+        """Get queue statistics as serializable configuration data."""
+        data = {
+            "total_messages": self._stats.total_messages,
+            "pending_messages": self._stats.pending_messages,
+            "processing_messages": self._stats.processing_messages,
+            "completed_messages": self._stats.completed_messages,
+            "failed_messages": self._stats.failed_messages,
+            "average_processing_time": self._stats.average_processing_time,
+        }
         logger.debug(
             f"Queue statistics retrieved for '{self.name}'",
-            extra={
-                "queue_name": self.name,
-                "stats": {
-                    "total_messages": self._stats.total_messages,
-                    "pending_messages": self._stats.pending_messages,
-                    "processing_messages": self._stats.processing_messages,
-                    "completed_messages": self._stats.completed_messages,
-                    "failed_messages": self._stats.failed_messages,
-                    "average_processing_time": self._stats.average_processing_time,
-                },
-            },
+            extra={"queue_name": self.name, "stats": data},
         )
-        return self._stats
+        return ConfigDataVO(data=data)
 
-    def get_pending_count(self) -> int:
-        """Get count of pending messages"""
-        return len(self._queue)
+    def get_pending_count(self) -> CountVO:
+        """Get count of pending messages."""
+        return CountVO(value=len(self._queue))
 
-    def get_processing_count(self) -> int:
-        """Get count of messages being processed"""
-        return len(self._processing)
-
-
+    def get_processing_count(self) -> CountVO:
+        """Get count of messages being processed."""
+        return CountVO(value=len(self._processing))
 class Subscription:
     """Subscription representation"""
 
@@ -276,8 +270,6 @@ class Subscription:
     def active(self) -> bool:
         """Check if subscription is still active"""
         return self._active
-
-
 class PubSub:
     """Publish/Subscribe Pattern Implementation"""
 
@@ -474,444 +466,3 @@ class PubSub:
 
 
 # ---- from infrastructure_distributed_lock.py ----
-
-
-class DistributedLock:
-    """Distributed lock implementation using Redis"""
-
-    def __init__(
-        self,
-        redis_client: Redis,
-        lock_name: str,
-        timeout: int = 30,
-        retry_interval: float = 0.1,
-        max_retries: int = 30,
-    ):
-        self.redis = redis_client
-        self.lock_name = f"lock:{lock_name}"
-        self.timeout = timeout
-        self.retry_interval = retry_interval
-        self.max_retries = max_retries
-        self.lock_value = str(uuid.uuid4())
-        self.logger = Logger_Structured(__name__)
-
-    def acquire(self) -> bool:
-        """Acquire distributed lock with retry mechanism"""
-        for attempt in range(self.max_retries):
-            if self.redis.set(
-                self.lock_name, self.lock_value, nx=True, ex=self.timeout
-            ):
-                self.logger.info(
-                    "Lock acquired successfully",
-                    extra={
-                        "lock_name": self.lock_name,
-                        "lock_value": self.lock_value,
-                        "attempt": attempt + 1,
-                        "timeout": self.timeout,
-                    },
-                )
-                return True
-
-            time.sleep(self.retry_interval)
-
-        self.logger.warning(
-            f"Failed to acquire lock after {self.max_retries} attempts",
-            extra={"lock_name": self.lock_name, "max_retries": self.max_retries},
-        )
-        return False
-
-    def release(self) -> bool:
-        """Release distributed lock safely using Lua script"""
-        lua_script = """
-        if redis.call("get", KEYS[1]) == ARGV[1] then
-            return redis.call("del", KEYS[1])
-        else
-            return 0
-        end
-        """
-
-        _result = self.redis.eval(lua_script, 1, self.lock_name, self.lock_value)
-        if _result:
-            self.logger.info(
-                "Lock released successfully",
-                extra={"lock_name": self.lock_name, "lock_value": self.lock_value},
-            )
-        else:
-            self.logger.warning(
-                "Failed to release lock (lock expired or not owned)",
-                extra={"lock_name": self.lock_name, "lock_value": self.lock_value},
-            )
-
-        return bool(_result)
-
-    @contextmanager
-    def lock(self):
-        """Context manager for distributed lock"""
-        acquired = self.acquire()
-        if not acquired:
-            raise RuntimeError(f"Failed to acquire lock: {self.lock_name}")
-
-        try:
-            yield
-        finally:
-            self.release()
-
-
-class LockManager:
-    """Manager for distributed locks"""
-
-    def __init__(self, redis_client: Redis):
-        self.redis = redis_client
-        self.logger = Logger_Structured(__name__)
-
-    @contextmanager
-    def lock(
-        self,
-        lock_name: str,
-        timeout: int = 30,
-        retry_interval: float = 0.1,
-        max_retries: int = 30,
-    ):
-        """Context manager for distributed lock with simplified interface"""
-        distributed_lock = DistributedLock(
-            self.redis, lock_name, timeout, retry_interval, max_retries
-        )
-
-        with distributed_lock.lock():
-            yield
-
-
-# ---- from infrastructure_worker.py ----
-
-
-py_logger = logging.getLogger(__name__)
-
-
-class QueueWorker:
-    """Worker to process messages from queue"""
-
-    def __init__(
-        self,
-        queue: Queue,
-        processor: Callable[[object], object],
-        worker_name: str = "worker",
-        concurrency: int = 1,
-        poll_interval: float = 1.0,
-        batch_size: int = 1,
-    ):
-        self.queue = queue
-        self.processor = processor
-        self.worker_name = worker_name
-        self.concurrency = concurrency
-        self.poll_interval = poll_interval
-        self.batch_size = batch_size
-
-        self._running = False
-        self._tasks: List[asyncio.Task] = []
-        self._processed_count = 0
-        self._failed_count = 0
-
-        # Setup signal handler
-        signal.signal(signal.SIGINT, self._signal_handler)
-        signal.signal(signal.SIGTERM, self._signal_handler)
-
-        py_logger.info("Worker '%s' created for queue '%s'", worker_name, queue.name)
-
-    async def start(self) -> None:
-        """Start worker"""
-        if self._running:
-            return
-
-        self._running = True
-        py_logger.info(
-            "Starting worker '%s' (concurrency: %d)",
-            self.worker_name,
-            self.concurrency,
-        )
-
-        # Create worker tasks
-        for i in range(self.concurrency):
-            task = asyncio.create_task(
-                self._worker_loop(f"{self.worker_name}-{i + 1}"),
-                name=f"{self.worker_name}-{i + 1}",
-            )
-            self._tasks.append(task)
-
-    async def stop(self) -> None:
-        """Stop worker"""
-        if not self._running:
-            return
-
-        self._running = False
-        py_logger.info("Stopping worker '%s'...", self.worker_name)
-
-        # Cancel all tasks
-        for task in self._tasks:
-            if not task.done():
-                task.cancel()
-
-        # Wait for tasks to complete
-        if self._tasks:
-            await asyncio.gather(*self._tasks, return_exceptions=True)
-
-        self._tasks.clear()
-        py_logger.info("Worker '%s' stopped", self.worker_name)
-
-    async def _worker_loop(self, worker_id: str) -> None:
-        """Main worker loop"""
-        py_logger.info("Worker %s started", worker_id)
-
-        while self._running:
-            try:
-                # Process batch
-                for _ in range(self.batch_size):
-                    if not self._running:
-                        break
-
-                    await self._process_single_message(worker_id)
-
-                # Wait before next poll
-                await asyncio.sleep(self.poll_interval)
-
-            except asyncio.CancelledError:
-                py_logger.info("Worker %s cancelled", worker_id)
-                break
-            except Exception as e:
-                py_logger.error("Worker %s error: %s", worker_id, e)
-                await asyncio.sleep(1)  # Backoff on error
-
-    async def _process_single_message(self, worker_id: str) -> None:
-        """Process single message"""
-        try:
-            # Dequeue message
-            message = await self.queue.dequeue()
-            if not message:
-                return
-
-            py_logger.debug("Worker %s processing message %s", worker_id, message.id)
-
-            start_time = datetime.now()
-
-            try:
-                # Run processor
-                if asyncio.iscoroutinefunction(self.processor):
-                    _result = await self.processor(message.data)
-                else:
-                    _result = await asyncio.to_thread(self.processor, message.data)
-
-                # Acknowledge message
-                await self.queue.acknowledge(message.id)
-
-                processing_time = (datetime.now() - start_time).total_seconds()
-                self._processed_count += 1
-
-                py_logger.info(
-                    "Worker %s processed %s in %.2fs",
-                    worker_id,
-                    message.id,
-                    processing_time,
-                )
-
-            except Exception as e:
-                # Mark as failed
-                error_msg = str(e)
-                await self.queue.fail(message.id, error_msg)
-                self._failed_count += 1
-
-                py_logger.error(
-                    "Worker %s failed to process %s: %s",
-                    worker_id,
-                    message.id,
-                    error_msg,
-                )
-
-        except Exception as e:
-            py_logger.error("Worker %s error in processing loop: %s", worker_id, e)
-
-    def _signal_handler(self, signum: int, frame: object) -> None:
-        """Handle shutdown signals"""
-        py_logger.info("Received signal %d, shutting down...", signum)
-        asyncio.create_task(self.stop())
-
-    def get_stats(self) -> dict:
-        """Dapatkan statistik worker"""
-        return {
-            "worker_name": self.worker_name,
-            "processed_count": self._processed_count,
-            "failed_count": self._failed_count,
-            "is_running": self._running,
-            "active_tasks": len([t for t in self._tasks if not t.done()]),
-        }
-
-    @property
-    def is_running(self) -> bool:
-        """Cek apakah worker sedang running"""
-        return self._running
-
-
-# ---- from infrastructure_scheduler_service.py ----
-
-
-class SchedulerService:
-    """Main cron job scheduler using APScheduler"""
-
-    def __init__(self, redis_client: Optional[Redis] = None):
-        # Initialize config
-        self.config = config
-
-        # Lazy Init
-        self.redis = redis_client
-        self.scheduler = AsyncIOScheduler()
-        self.lock_manager = None  # Init later
-        self.logger = Logger_Structured(__name__)
-        self.jobs_map: Dict[str, Dict[str, object]] = {}
-
-    def initialize(self):
-        """Initialize Redis connection and Lock Manager"""
-        if self.redis is None:
-            from redis import Redis as RedisClient
-
-            self.redis = RedisClient(
-                host=self.config.get("REDIS_HOST"),
-                port=self.config.get("REDIS_PORT"),
-                db=self.config.get("REDIS_DB"),
-                password=self.config.get("REDIS_PASSWORD"),
-                decode_responses=True,
-            )
-
-        self.lock_manager = LockManager(self.redis)
-
-    def start(self):
-        """Start the scheduler with registered jobs"""
-        # Ensure initialized
-        if self.lock_manager is None:
-            self.initialize()
-
-        try:
-            # Register jobs from configuration
-            self._register_jobs()
-
-            # Log schedule map
-            self.logger.info(
-                "Starting scheduler with registered jobs",
-                extra={
-                    "total_jobs": len(self.jobs_map),
-                    "jobs": list(self.jobs_map.keys()),
-                    "schedule_details": self.jobs_map,
-                },
-            )
-
-            self.scheduler.start()
-            self.logger.info("Scheduler started successfully")
-
-        except Exception as e:
-            self.logger.error(
-                "Failed to start scheduler",
-                extra={"error": str(e), "error_type": type(e).__name__},
-                exc_info=True,
-            )
-            raise
-
-    def _register_jobs(self):
-        """Register jobs from configuration"""
-        # Example: Get job configurations from config
-        job_configs = self.config.get("SCHEDULER_JOBS") or {}
-
-        for job_name, job_config in job_configs.items():
-            self.add_job(
-                job_id=job_name,
-                func=self._get_job_function(
-                    job_config["module"], job_config["function"]
-                ),
-                trigger=CronTrigger.from_crontab(job_config["cron_expression"]),
-                name=job_config.get("name", job_name),
-                args=job_config.get("args", []),
-                kwargs=job_config.get("kwargs", {}),
-            )
-
-    def _get_job_function(self, module_path: str, func_name: str) -> Callable:
-        """Dynamically import job function"""
-        module = importlib.import_module(module_path)
-        return getattr(module, func_name)
-
-    def add_job(
-        self,
-        job_id: str,
-        func: Callable,
-        trigger: CronTrigger,
-        name: Optional[str] = None,
-        args: Optional[list] = None,
-        kwargs: Optional[dict] = None,
-    ):
-        """Add a job to the scheduler"""
-        job = self.scheduler.add_job(
-            func=func,
-            trigger=trigger,
-            id=job_id,
-            name=name or job_id,
-            args=args or [],
-            kwargs=kwargs or {},
-            misfire_grace_time=60,
-            coalesce=True,
-            max_instances=1,
-        )
-
-        self.jobs_map[job_id] = {
-            "name": job.name,
-            "next_run_time": str(job.next_run_time) if job.next_run_time else None,
-            "trigger": str(job.trigger),
-        }
-
-        self.logger.info(
-            "Job registered to scheduler",
-            extra={
-                "job_id": job_id,
-                "job_name": job.name,
-                "next_run_time": str(job.next_run_time),
-                "trigger": str(job.trigger),
-            },
-        )
-
-    async def _run_daily_settlement(self):
-        """Example job function with distributed lock"""
-        lock_name = "daily_settlement"
-
-        try:
-            with self.lock_manager.lock(lock_name, timeout=300):
-                self.logger.info(
-                    "Starting daily settlement job",
-                    extra={"lock_name": lock_name, "job_type": "daily_settlement"},
-                )
-
-                # Job logic here
-                # ...
-
-                self.logger.info(
-                    "Daily settlement job completed successfully",
-                    extra={"lock_name": lock_name, "job_type": "daily_settlement"},
-                )
-
-        except Exception as e:
-            self.logger.error(
-                "Daily settlement job failed",
-                extra={
-                    "lock_name": lock_name,
-                    "job_type": "daily_settlement",
-                    "error": str(e),
-                    "error_type": type(e).__name__,
-                },
-                exc_info=True,
-            )
-            raise
-
-    def stop(self):
-        """Stop the scheduler gracefully"""
-        self.logger.info("Stopping scheduler")
-        self.scheduler.shutdown(wait=True)
-        self.close()
-        self.logger.info("Scheduler stopped")
-
-    def close(self):
-        """Close Redis connection"""
-        if self.redis:
-            self.redis.close()

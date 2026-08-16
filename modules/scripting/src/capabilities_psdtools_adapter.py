@@ -2,17 +2,22 @@
 Purpose: Implementasi PsdInputPort menggunakan library psd-tools untuk parsing file PSD.
 """
 
-import importlib.util
+from __future__ import annotations
+
 import os
-from collections.abc import Iterable, Iterator
-from typing import Dict, List, Optional, Protocol, Tuple
+from collections.abc import Iterable
+from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 from uuid import uuid4
 
 import numpy as np
 
+if TYPE_CHECKING:
+    from psd_tools.api.layers import Layer
+    from psd_tools.api.psd_image import PSDImage
+
 from modules.shared.src.scripting.contract_psd_reader_protocol import (
     PsdInputPort,
-    PsdReaderPort as _port_reader,
+    PsdReaderPort,
 )
 from modules.shared.src.scripting.taxonomy_scripting_layer_vo import PsdLayerDataVO
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
@@ -33,37 +38,10 @@ from modules.shared.src.compositor.taxonomy_compositor_layer_entity import Visua
 from modules.shared.src.common.taxonomy_common_vo import Bounds, BlendMode, LayerId
 from modules.shared.src.compositor.taxonomy_compositor_layer_vo import LayerName
 from modules.shared.src.common.taxonomy_base_vo import ZLayer
-
-
-class PsdImageProtocol(Protocol):
-    mode: str
-
-    def convert(self, mode: str) -> "PsdImageProtocol": ...
-
-
-class PsdLayerProtocol(Protocol):
-    layer_id: int | str | None
-    name: str
-    bbox: Tuple[int, int, int, int] | None
-    opacity: int
-    visible: bool
-    blend_mode: object
-
-    def composite(self, apply_effects: bool = True) -> PsdImageProtocol | None: ...
-
-    def is_group(self) -> bool: ...
-
-    def __iter__(self) -> Iterator["PsdLayerProtocol"]: ...
-
-
-class PsdDocumentProtocol(Protocol):
-    width: int
-    height: int
-    color_mode: int
-    channels: int
-    depth: int
-
-    def descendants(self) -> Iterable[PsdLayerProtocol]: ...
+from modules.shared.src.scripting.utility_scripting_psdtools_helpers import (
+    psd_tools_available,
+    safe_composite,
+)
 
 
 BLEND_MODE_MAP = {
@@ -96,7 +74,7 @@ BLEND_MODE_MAP = {
 }
 
 
-class AdapterPsdTools(_port_reader, PsdInputPort):
+class AdapterPsdTools(PsdReaderPort, PsdInputPort):
     """
     Adapter for reading PSD files using the psd-tools library.
 
@@ -130,7 +108,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
         return ZLayer.MIDDLE
 
     def __init__(self):
-        self._psd_cache: Dict[str, PsdDocumentProtocol] = {}
+        self._psd_cache: Dict[str, PSDImage] = {}
 
     def validate_psd(self, file_path: PsdFilePathVO | str) -> bool:
         file_path = AdapterPsdTools._resolve_path_str(file_path)
@@ -138,7 +116,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
             return False
         if not file_path.lower().endswith((".psd", ".psb", ".pdd")):
             return False
-        if not PsdToolsUtility.psd_tools_available():
+        if not psd_tools_available():
             return False
         try:
             from psd_tools import PSDImage
@@ -204,7 +182,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
         metadata_dict = dto.metadata.copy() if dto.metadata else {}
         metadata_dict["blend_mode"] = self.get_blend_mode(dto.blend_mode_key).value
         if dto.raw_reference and not dto.is_group:
-            pil_image = PsdToolsUtility.safe_composite(dto.raw_reference)
+            pil_image = safe_composite(dto.raw_reference)
             if pil_image is not None:
                 metadata_dict["image_data"] = pil_image
 
@@ -242,7 +220,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
 
     def _process_layers(
         self,
-        parent_node: Iterable[PsdLayerProtocol],
+        parent_node: Iterable[Layer],
         dtos: List[PsdLayerDataVO],
         parent_id: Optional[str] = None,
         depth: int = 0,
@@ -340,7 +318,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
         height = max(0, bottom - top)
         return (left, top, width, height)
 
-    def _tight_content_bbox(self, layer: PsdLayerProtocol) -> Tuple[int, int, int, int]:
+    def _tight_content_bbox(self, layer: Layer) -> Tuple[int, int, int, int]:
         """Content (inked) bounding box: min/max extent of non-transparent
         pixels, in document coordinates. Disregards transparent padding so an
         object's true aspect ratio is recovered even when its full bbox is
@@ -374,7 +352,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
         except Exception:
             return (0, 0, 0, 0)
 
-    def _oriented_extent(self, layer: PsdLayerProtocol) -> Tuple[float, float, float]:
+    def _oriented_extent(self, layer: Layer) -> Tuple[float, float, float]:
         """Oriented (rotation-invariant) extent of the inked shape via PCA on
         non-transparent pixels. Returns (major_len, minor_len, angle_deg) where
         major_len >= minor_len. Unlike the AABB, this recovers the true
@@ -491,14 +469,14 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
 
         return self._rasterize_layer(layer, apply_effects)
 
-    def _find_layer_by_id(self, psd: PsdDocumentProtocol, layer_id: str) -> Optional[PsdLayerProtocol]:
+    def _find_layer_by_id(self, psd: PSDImage, layer_id: str) -> Optional[Layer]:
         for layer in psd.descendants():
             if hasattr(layer, "layer_id") and f"layer_{layer.layer_id}" == layer_id:
                 return layer
         return None
 
     def _rasterize_layer(
-        self, layer: PsdLayerProtocol, apply_effects: bool = True
+        self, layer: Layer, apply_effects: bool = True
     ) -> Optional[np.ndarray]:
         try:
             pil_image = layer.composite(apply_effects=apply_effects)
@@ -535,7 +513,7 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
         return BLEND_MODE_MAP.get(key, BlendMode.NORMAL)
 
     def health_check(self) -> bool:
-        return PsdToolsUtility.psd_tools_available()
+        return psd_tools_available()
 
     def clear_cache(self) -> None:
         self._psd_cache.clear()
@@ -577,18 +555,3 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
                 )
             )
         return layers
-
-
-class PsdToolsUtility:
-    @staticmethod
-    def psd_tools_available() -> bool:
-        return importlib.util.find_spec("psd_tools") is not None
-
-    @staticmethod
-    def safe_composite(layer_ref: object) -> object:
-        if not hasattr(layer_ref, "composite"):
-            return None
-        try:
-            return layer_ref.composite()
-        except Exception:
-            return None

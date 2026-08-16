@@ -8,7 +8,7 @@ from PIL import Image, ImageEnhance
 from psd_tools import PSDImage
 
 from modules.animator.src.root_animator_container import AnimatorContainer
-from modules.compositor.src.infrastructure_ffmpeg_adapter import FFmpegVideoAdapter
+from modules.compositor.src.capabilities_ffmpeg_adapter import FFmpegVideoAdapter
 from modules.scripting.src.root_scripting_container import ScriptingContainer
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (

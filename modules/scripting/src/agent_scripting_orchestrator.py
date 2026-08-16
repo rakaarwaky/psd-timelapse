@@ -24,7 +24,7 @@ from modules.shared.src.common.taxonomy_common_vo import FrameRate
 from modules.shared.src.scripting.taxonomy_scripting_constant import OPPOSITE as _OPPOSITE
 
 
-class ScriptingAgent(ScriptingAggregate):
+class ScriptingOrchestrator(ScriptingAggregate):
     """Pipeline manager for the scripting division.
 
     Responsibilities:
@@ -42,7 +42,14 @@ class ScriptingAgent(ScriptingAggregate):
     - ManifestWriterPort (infrastructure: write manifest)
     """
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        psd_port: Optional[PsdInputPort] = None,
+        validator: Optional[PsdValidatorProtocol] = None,
+        layer_pipeline: Optional[LayerPipelineProtocol] = None,
+        timeline: Optional[TimelinePipelineProtocol] = None,
+        manifest_writer: Optional[ManifestWriterPort] = None,
+    ) -> None:
         self._psd_port: Optional[PsdInputPort] = None
         self._validator: Optional[PsdValidatorProtocol] = None
         self._layer_pipeline: Optional[LayerPipelineProtocol] = None
@@ -51,6 +58,14 @@ class ScriptingAgent(ScriptingAggregate):
         self._psd_input_port: Optional[PsdInputPort] = None
         self._create_timeline_fn: Optional[Callable[..., TimelineEntity]] = None
         self._classify_fn: Optional[Callable[[VisualLayer], ClassificationResult]] = None
+        if any((psd_port, validator, layer_pipeline, timeline, manifest_writer)):
+            self.wire(
+                psd_port=psd_port,
+                validator=validator,
+                layer_pipeline=layer_pipeline,
+                timeline=timeline,
+                manifest_writer=manifest_writer,
+            )
 
     def wire(
         self,
@@ -280,3 +295,6 @@ class ScriptingAgent(ScriptingAggregate):
             psd_path=file_path,
             layer_names=layer_names,
         )
+
+
+ScriptingAgent = ScriptingOrchestrator
