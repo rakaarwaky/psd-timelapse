@@ -328,12 +328,24 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
             layer_id = str(manifest_layer.get("id", layer_name))
             animator_layer = animator_layers.get(layer_id)
             keyframe = FrameComposer._manifest_motion_keyframe(animator_layer, frame_index)
-            opacity = FrameComposer._manifest_opacity(animator_layer, frame_index)
-            if opacity < 1.0:
-                red, green, blue, alpha = image.split()
-                image = Image.merge(
-                    "RGBA", (red, green, blue, alpha.point(lambda value: int(value * opacity)))
+            animation_type = str(manifest_layer.get("animation_type", "")).lower()
+            if animation_type == "brush":
+                progress = FrameComposer._manifest_brush_progress(
+                    animator_layer, frame_index
                 )
+                image = FrameComposer._apply_brush_reveal(
+                    image,
+                    progress,
+                    str(manifest_layer.get("motion", "")),
+                    str(manifest_layer.get("source_direction", "")),
+                )
+            else:
+                opacity = FrameComposer._manifest_opacity(animator_layer, frame_index)
+                if opacity < 1.0:
+                    red, green, blue, alpha = image.split()
+                    image = Image.merge(
+                        "RGBA", (red, green, blue, alpha.point(lambda value: int(value * opacity)))
+                    )
             offset_x = FrameComposer.as_float(keyframe.get("x"), default=CANVAS_CENTER_X)
             offset_y = FrameComposer.as_float(keyframe.get("y"), default=CANVAS_CENTER_Y)
             destination = (
@@ -411,9 +423,69 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
 
     @staticmethod
     def _manifest_opacity(animator_layer: object, frame_index: int) -> float:
-        """Read interpolated opacity from an animator layer manifest."""
+        """Read interpolated opacity for drag/static animation only."""
         keyframe = FrameComposer._manifest_motion_keyframe(animator_layer, frame_index)
         return min(max(FrameComposer.as_float(keyframe.get("opacity"), default=1.0), 0.0), 1.0)
+
+    @staticmethod
+    def _manifest_brush_progress(animator_layer: object, frame_index: int) -> float:
+        """Read brush pressure as reveal progress, never as layer opacity."""
+        if not isinstance(animator_layer, Mapping):
+            raise ValueError("Brush animation requires animator layer data")
+        raw_keyframes = animator_layer.get("brush_keyframes", [])
+        if not isinstance(raw_keyframes, list) or not raw_keyframes:
+            raise ValueError("Brush animation requires brush keyframes")
+        selected: Mapping[str, object] = raw_keyframes[0]
+        for keyframe in raw_keyframes:
+            if not isinstance(keyframe, Mapping):
+                continue
+            keyframe_frame = int(FrameComposer.as_float(keyframe.get("frame"), default=0.0))
+            if keyframe_frame <= frame_index:
+                selected = keyframe
+            else:
+                break
+        pressure = FrameComposer.as_float(selected.get("pressure"), default=0.0)
+        return min(max(pressure, 0.0), 1.0)
+
+    @staticmethod
+    def _apply_brush_reveal(
+        image: object, progress: float, motion: str, source_direction: str
+    ) -> object:
+        """Reveal a brush layer by painting a directional mask, not fading it."""
+        from PIL import Image, ImageChops, ImageDraw, ImageFilter
+
+        if not isinstance(image, Image.Image):
+            raise TypeError("Brush reveal requires a Pillow image")
+        if progress >= 1.0:
+            return image
+        mask = Image.new("L", image.size, 0)
+        if progress <= 0.0:
+            return Image.merge(
+                "RGBA",
+                (*image.convert("RGBA").split()[:3], mask),
+            )
+        draw = ImageDraw.Draw(mask)
+        width, height = image.size
+        direction = source_direction.lower()
+        if not direction:
+            direction = "top" if motion.lower() == "vertical" else "left"
+        if direction == "right":
+            boundary = round(width * (1.0 - progress))
+            draw.rectangle((boundary, 0, width, height), fill=255)
+        elif direction == "top":
+            boundary = round(height * progress)
+            draw.rectangle((0, 0, width, boundary), fill=255)
+        elif direction == "bottom":
+            boundary = round(height * (1.0 - progress))
+            draw.rectangle((0, boundary, width, height), fill=255)
+        else:
+            boundary = round(width * progress)
+            draw.rectangle((0, 0, boundary, height), fill=255)
+        feather = max(1, round(min(width, height) * 0.025))
+        mask = mask.filter(ImageFilter.GaussianBlur(radius=feather))
+        rgba = image.convert("RGBA")
+        red, green, blue, alpha = rgba.split()
+        return Image.merge("RGBA", (red, green, blue, ImageChops.multiply(alpha, mask)))
 
     @staticmethod
     def _alpha_composite_clipped(canvas: object, image: object, destination: tuple[int, int]) -> None:

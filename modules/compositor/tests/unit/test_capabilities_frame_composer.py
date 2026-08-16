@@ -97,3 +97,39 @@ class TestFrameComposer(unittest.TestCase):
         self.assertGreater(right_pixel[0], 200)
         self.assertLess(right_pixel[2], 40)
         self.assertEqual(prepared.getpixel((0, 0))[3], 0)
+
+    def test_brush_reveal_uses_directional_mask_not_opacity_fade(self) -> None:
+        layer_image = Image.new("RGBA", (20, 4), (255, 0, 0, 255))
+        manifest_layers = [
+            {
+                "id": "design",
+                "name": "design",
+                "animation_type": "brush",
+                "motion": "horizontal",
+                "source_direction": "left",
+                "visible_range": [0, 2],
+            }
+        ]
+        animator_layers = {
+            "design": {
+                "motion_keyframes": [
+                    {"frame": 0, "x": 960.0, "y": 540.0, "opacity": 0.0},
+                    {"frame": 1, "x": 960.0, "y": 540.0, "opacity": 0.0},
+                ],
+                "brush_keyframes": [
+                    {"frame": 0, "pressure": 0.0, "size": 10.0, "opacity": 1.0},
+                    {"frame": 1, "pressure": 0.5, "size": 10.0, "opacity": 1.0},
+                ],
+            }
+        }
+
+        frame = FrameComposer.compose_manifest_frame(
+            {"design": ((0, 0, 20, 4), layer_image)},
+            manifest_layers,
+            animator_layers,
+            1,
+            (20, 4),
+        )
+
+        self.assertGreater(frame.getpixel((1, 1))[3], 200)
+        self.assertLess(frame.getpixel((19, 1))[3], 40)

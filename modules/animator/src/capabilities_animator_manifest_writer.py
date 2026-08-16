@@ -71,13 +71,13 @@ class AdapterAnimatorManifestWriter(AnimatorManifestWriterPort):
                 y = CANVAS_CENTER_Y
 
                 if anim_type == "brush":
-                    # Simulated brush trace (pressure and size buildup, fade-in opacity)
+                    # Brush progress controls the reveal mask, never layer opacity.
                     brush_kfs.append(
                         BrushKeyframeVO(
                             frame=frame,
                             pressure=float(progress),
                             size=float(BRUSH_SIZE_BASE + progress * BRUSH_SIZE_PROGRESS_SCALE),
-                            opacity=float(progress),
+                            opacity=OPACITY_FULL,
                         )
                     )
                     motion_kfs.append(
@@ -85,7 +85,7 @@ class AdapterAnimatorManifestWriter(AnimatorManifestWriterPort):
                             frame=frame,
                             x=x,
                             y=y,
-                            opacity=float(progress),
+                            opacity=OPACITY_FULL,
                         )
                     )
                 elif anim_type == "drag":
