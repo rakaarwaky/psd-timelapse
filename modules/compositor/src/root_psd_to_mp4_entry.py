@@ -25,6 +25,7 @@ class PsdToMp4Config:
     height: int = 1920
     fps: int = 30
     crf: int = 18
+    preset: str = "veryfast"
     codec: str = "libx264"
     pixel_format: str = "yuv420p"
 
@@ -77,15 +78,17 @@ class PsdToMp4Pipeline:
         )
 
         animator_manifest = json.loads(animator_manifest_path.read_text(encoding="utf-8"))
+        scripting_manifest = json.loads(
+            scripting_manifest_path.read_text(encoding="utf-8")
+        )
         total_frames = int(animator_manifest["total_frames"])
         fps = float(animator_manifest["fps"])
         if total_frames <= 0 or fps <= 0:
             raise ValueError("Animator manifest must contain positive frame count and FPS")
 
-        composite = PSDImage.open(source_path).composite()
-        if composite is None:
-            raise ValueError(f"PSD composite is empty: {source_path}")
-        base = self._prepare_canvas(composite.convert("RGBA"))
+        psd = PSDImage.open(source_path)
+        layer_images = self._load_root_layers(psd)
+        canvas_size = (int(psd.width), int(psd.height))
         encoder = FFmpegVideoAdapter()
         encoder.start_recording(
             str(output_path),
@@ -94,11 +97,25 @@ class PsdToMp4Pipeline:
             codec=self._config.codec,
             quality="medium",
             crf=self._config.crf,
+            preset=self._config.preset,
             target_frames=total_frames,
             aspect_ratio="9:16",
         )
+        prepared_by_active_layers: dict[tuple[str, ...], Image.Image] = {}
         for frame_index in range(total_frames):
-            encoder.add_frame(self._frame_at(base, frame_index, total_frames))
+            active_names = self._active_layer_names(
+                scripting_manifest["layers"], frame_index
+            )
+            prepared = prepared_by_active_layers.get(active_names)
+            if prepared is None:
+                canvas = self._compose_active_layers(
+                    layer_images,
+                    active_names,
+                    canvas_size,
+                )
+                prepared = self._prepare_canvas(canvas)
+                prepared_by_active_layers[active_names] = prepared
+            encoder.add_frame(self._frame_at(prepared, frame_index, total_frames))
         encoder.save()
 
         if not output_path.is_file() or output_path.stat().st_size == 0:
@@ -110,6 +127,45 @@ class PsdToMp4Pipeline:
             total_frames=total_frames,
             fps=fps,
         )
+
+    def _load_root_layers(self, psd: PSDImage) -> dict[str, tuple[tuple[int, int, int, int], Image.Image]]:
+        result: dict[str, tuple[tuple[int, int, int, int], Image.Image]] = {}
+        for layer in psd:
+            image = layer.composite()
+            if image is None:
+                raise ValueError(f"PSD layer is empty: {layer.name!r}")
+            bbox = layer.bbox
+            if bbox is None:
+                raise ValueError(f"PSD layer has no bounds: {layer.name!r}")
+            name = str(layer.name).split("\x00", 1)[0]
+            result[name] = (bbox, image.convert("RGBA"))
+        return result
+
+    def _active_layer_names(
+        self, manifest_layers: list[dict[str, object]], frame_index: int
+    ) -> tuple[str, ...]:
+        names: list[str] = []
+        for manifest_layer in manifest_layers:
+            visible_range = manifest_layer.get("visible_range", [0, 0])
+            start_frame, end_frame = int(visible_range[0]), int(visible_range[1])
+            if start_frame <= frame_index < end_frame:
+                names.append(str(manifest_layer.get("name", "")).split("\x00", 1)[0])
+        return tuple(names)
+
+    def _compose_active_layers(
+        self,
+        layer_images: dict[str, tuple[tuple[int, int, int, int], Image.Image]],
+        active_names: tuple[str, ...],
+        canvas_size: tuple[int, int],
+    ) -> Image.Image:
+        canvas = Image.new("RGBA", canvas_size, (0, 0, 0, 0))
+        for name in active_names:
+            layer_data = layer_images.get(name)
+            if layer_data is None:
+                raise ValueError(f"Manifest layer {name!r} is missing from PSD")
+            bbox, image = layer_data
+            canvas.alpha_composite(image, dest=(bbox[0], bbox[1]))
+        return canvas
 
     def _prepare_canvas(self, image: Image.Image) -> Image.Image:
         scale = max(self._config.width / image.width, self._config.height / image.height)

@@ -325,9 +325,10 @@ class AdapterPsdTools(_port_reader, PsdInputPort):
                 self._process_layers(layer, dtos, parent_id=layer_id, depth=depth + 1)
 
     def _generate_layer_id(self, layer: object, idx: int, depth: int) -> str:
-        if hasattr(layer, "layer_id") and layer.layer_id is not None:
-            return f"layer_{layer.layer_id}"
-        return f"layer_{depth}_{idx}_{id(layer)}"
+        layer_id = getattr(layer, "layer_id", None)
+        if isinstance(layer_id, int) and layer_id >= 0:
+            return f"layer_{layer_id}"
+        return f"layer_{depth}_{idx}"
 
     def _extract_bbox(
         self, bbox: Optional[Tuple[int, int, int, int]]

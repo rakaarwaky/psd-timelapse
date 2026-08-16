@@ -6,6 +6,7 @@ import shutil
 import subprocess
 
 import pytest
+from psd_tools import PSDImage
 
 from modules.compositor.src.root_psd_to_mp4_entry import PsdToMp4Pipeline
 
@@ -19,6 +20,15 @@ def test_sycan_front_shirt_psd_to_mp4(tmp_path: Path) -> None:
 
     repository_root = Path(__file__).resolve().parents[2]
     fixture = repository_root / "tests/fixtures/psd-sycan/sycan-front-shirt.psd"
+    root_layers = list(PSDImage.open(fixture))
+    assert [layer.name for layer in root_layers] == [
+        "mockup only hoodie",
+        "design 1",
+        "design 2",
+        "design 3",
+    ]
+    assert all(not layer.is_group() for layer in root_layers)
+
     output_path = tmp_path / "sycan-front-shirt.mp4"
     result = PsdToMp4Pipeline().render(
         fixture,
@@ -26,7 +36,7 @@ def test_sycan_front_shirt_psd_to_mp4(tmp_path: Path) -> None:
         tmp_path / "manifests",
     )
 
-    assert result.total_frames == 90
+    assert result.total_frames == 270
     assert result.fps == 30.0
     assert result.video_path == output_path
     assert output_path.stat().st_size > 0
@@ -53,4 +63,4 @@ def test_sycan_front_shirt_psd_to_mp4(tmp_path: Path) -> None:
     assert stream["width"] == 1080
     assert stream["height"] == 1920
     assert stream["r_frame_rate"] == "30/1"
-    assert int(stream["nb_frames"]) == 90
+    assert int(stream["nb_frames"]) == 270

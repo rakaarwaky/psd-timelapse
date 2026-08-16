@@ -170,6 +170,16 @@ class ScriptingAgent(ScriptingAggregate):
             )
         return results
 
+    @staticmethod
+    def _canonical_layer_id(layer: VisualLayer) -> str:
+        raw_id = getattr(layer, "id", "unknown")
+        return str(getattr(raw_id, "value", raw_id))
+
+    @staticmethod
+    def _canonical_layer_name(layer: VisualLayer) -> str:
+        raw_name = getattr(layer, "name", "unknown")
+        return str(getattr(raw_name, "value", raw_name))
+
     def generate_timeline(
         self, layers: List[VisualLayer], config: Optional[TimelineConfigVO] = None
     ) -> TimelineEntity:
@@ -197,7 +207,7 @@ class ScriptingAgent(ScriptingAggregate):
                 duration = 0.0
             actions.append(
                 TimelineAction(
-                    layer_id=str(layer.id),
+                    layer_id=self._canonical_layer_id(layer),
                     start_time=current_time,
                     duration=duration,
                     reveal_style=classification.reveal_style,
@@ -261,7 +271,7 @@ class ScriptingAgent(ScriptingAggregate):
         self.classify_layers(layers)
         timeline = self.generate_timeline(layers, options)
         layer_names = {
-            str(layer.id): str(getattr(layer, "name", layer.id))
+            self._canonical_layer_id(layer): self._canonical_layer_name(layer)
             for layer in layers
         }
         return self.generate_manifest(

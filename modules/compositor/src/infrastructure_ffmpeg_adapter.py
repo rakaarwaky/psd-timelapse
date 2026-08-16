@@ -105,6 +105,7 @@ class FFmpegVideoAdapter(VideoPort):
         codec: str = "libx264",
         quality: QualityPreset | str = QualityPreset.MEDIUM,
         crf: int | None = None,
+        preset: str | None = None,
         progress_callback: object | None = None,
         target_frames: int | None = None,
         aspect_ratio: str | None = None,
@@ -122,6 +123,8 @@ class FFmpegVideoAdapter(VideoPort):
                 encoding_config,
                 crf=max(0, min(51, crf)),
             )
+        if preset is not None:
+            encoding_config = replace(encoding_config, preset=preset)
         self._encoding_config = encoding_config
 
         normalized_size = self._normalize_size(size)
@@ -254,6 +257,9 @@ class FFmpegVideoAdapter(VideoPort):
 
         try:
             self._process.stdin.write(raw_bytes)
+            if self._loop is None:
+                raise RuntimeError("FFmpeg event loop is not available")
+            self._loop.run_until_complete(self._process.stdin.drain())
             self._frame_count += 1
             if self._frame_count % 10 == 0:
                 self._notify_progress("encoding")
