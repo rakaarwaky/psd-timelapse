@@ -188,7 +188,13 @@ class ScriptingAgent(ScriptingAggregate):
         actions: list[TimelineAction] = []
         current_time = 0.0
         for layer, classification in zip(sorted_layers, classifications):
-            duration = 1.0
+            duration = (
+                self._timeline.get_duration_for_action(classification.reveal_style).seconds
+                if self._timeline is not None
+                else 1.0
+            )
+            if classification.reveal_style.value == "none":
+                duration = 0.0
             actions.append(
                 TimelineAction(
                     layer_id=str(layer.id),
@@ -201,13 +207,17 @@ class ScriptingAgent(ScriptingAggregate):
             )
             current_time += duration
         return TimelineEntity(
-            frame_rate=30.0,
+            frame_rate=config.fps if config is not None else 30.0,
             duration=current_time,
             actions=actions,
         )
 
     def generate_manifest(
-        self, timeline: TimelineEntity, output_path: Optional[ManifestPathVO] = None
+        self,
+        timeline: TimelineEntity,
+        output_path: Optional[ManifestPathVO] = None,
+        psd_path: Optional[PsdFilePathVO] = None,
+        layer_names: Optional[dict[str, str]] = None,
     ) -> ManifestPathVO:
         """Step 5: Save scripting manifest to disk.
 
@@ -217,14 +227,25 @@ class ScriptingAgent(ScriptingAggregate):
             raise RuntimeError("ScriptingAgent not wired: manifest_writer is None")
         if self._layer_pipeline is None:
             raise RuntimeError("ScriptingAgent not wired: layer_pipeline is None")
+        resolved_psd_path = psd_path.value if psd_path is not None else None
         manifest = self._manifest_writer.generate_manifest(
-            timeline, fps=FrameRate(fps=30.0)
+            timeline,
+            fps=FrameRate(fps=timeline.frame_rate),
+            layer_names=layer_names,
+            psd_path=resolved_psd_path,
         )
-        path = self._manifest_writer.save_manifest(manifest, output_path or "manifest.json")
+        path = self._manifest_writer.save_manifest(
+            manifest,
+            output_path or "manifest.json",
+            psd_path=resolved_psd_path,
+        )
         return ManifestPathVO(value=path.value)
 
     def orchestrate(
-        self, file_path: PsdFilePathVO, options: Optional[TimelineConfigVO] = None
+        self,
+        file_path: PsdFilePathVO,
+        options: Optional[TimelineConfigVO] = None,
+        output_path: Optional[ManifestPathVO] = None,
     ) -> ManifestPathVO:
         """Run the full scripting pipeline.
 
@@ -239,4 +260,13 @@ class ScriptingAgent(ScriptingAggregate):
         self.validate_psd(file_path)
         self.classify_layers(layers)
         timeline = self.generate_timeline(layers, options)
-        return self.generate_manifest(timeline)
+        layer_names = {
+            str(layer.id): str(getattr(layer, "name", layer.id))
+            for layer in layers
+        }
+        return self.generate_manifest(
+            timeline,
+            output_path=output_path,
+            psd_path=file_path,
+            layer_names=layer_names,
+        )

@@ -277,7 +277,14 @@ class RenderPipeline(RenderPipelineProtocol):
             },
         )
         self._emit(PipelineState.PREPARING, 0, 1, "Initializing")
-        self.video_port.start_recording(output_path, self.viewport, self.config.codec)
+        self.video_port.start_recording(
+            output_path,
+            self.viewport,
+            fps=int(getattr(self.config, "fps", 30)),
+            codec=str(getattr(self.config, "codec", "libx264")),
+            quality=str(getattr(self.config, "quality", "high")),
+            crf=int(getattr(self.config, "crf", 18)),
+        )
 
     # [Helper]
     def _finalize_pipeline(

@@ -5,6 +5,9 @@ from enum import Enum
 from typing import Optional
 
 from .taxonomy_scripting_constant import (
+    DEFAULT_FPS,
+    VIDEO_HEIGHT,
+    VIDEO_WIDTH,
     RENDER_BACKEND_PILLOW,
 )
 
@@ -44,9 +47,17 @@ class PSDParseConfig:
 
 @dataclass(frozen=True)
 class RenderConfig:
-    """Configuration for the rendering pipeline."""
+    """Configuration for the rendering pipeline and final video output."""
 
     backend: str = RENDER_BACKEND_PILLOW
+    output_path: str = "./output.mp4"
+    width: int = VIDEO_WIDTH
+    height: int = VIDEO_HEIGHT
+    fps: int = int(DEFAULT_FPS)
+    codec: str = "libx264"
+    quality: str = "high"
+    crf: int = 18
+    pixel_format: str = "yuv420p"
     antialiasing: bool = True
     motion_blur: bool = False
     motion_blur_samples: int = 8
