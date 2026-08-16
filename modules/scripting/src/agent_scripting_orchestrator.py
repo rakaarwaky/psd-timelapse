@@ -131,12 +131,41 @@ class ScriptingOrchestrator(ScriptingAggregate):
 
     @staticmethod
     def _random_source(motion: str) -> str:
-        """Select the first source direction for an animation axis."""
+        """Select a legacy random source direction for compatibility callers."""
         import secrets
 
         from modules.shared.src.scripting.taxonomy_scripting_constant import AXIS_POOL
 
         return secrets.choice(AXIS_POOL.get(motion, ("top", "bottom")))
+
+    @staticmethod
+    def _source_direction_for_layer(
+        layer: VisualLayer, axis: str, previous: str | None
+    ) -> str:
+        """Choose a stable reveal direction from layer semantics.
+
+        PSD layer names such as ``design center``, ``design right``, and
+        ``design left`` carry spatial intent. Using that intent removes
+        frame-to-frame render nondeterminism while preserving alternation for
+        unnamed layers.
+        """
+        raw_name = getattr(layer, "name", "")
+        name = str(getattr(raw_name, "value", raw_name)).lower()
+        if axis == "horizontal":
+            if "right" in name:
+                return "right"
+            if "left" in name:
+                return "left"
+            return _OPPOSITE.get(previous, "left") if previous else "left"
+        if axis == "vertical":
+            if "bottom" in name or "center" in name:
+                return "bottom"
+            if "top" in name:
+                return "top"
+            return _OPPOSITE.get(previous, "top") if previous else "top"
+        if previous:
+            return _OPPOSITE.get(previous, "bottom-left")
+        return "bottom-left"
 
     def classify_layers(
         self, layers: List[VisualLayer]
@@ -168,10 +197,8 @@ class ScriptingOrchestrator(ScriptingAggregate):
                 motion = getattr(classification, "motion", "") or "vertical"
                 axis = motion if motion in ("horizontal", "vertical", "diagonal") else "vertical"
                 previous = last_source.get(axis)
-                source_direction = (
-                    self._random_source(axis)
-                    if previous is None
-                    else _OPPOSITE[previous]
+                source_direction = self._source_direction_for_layer(
+                    layer, axis, previous
                 )
                 last_source[axis] = source_direction
             results.append(

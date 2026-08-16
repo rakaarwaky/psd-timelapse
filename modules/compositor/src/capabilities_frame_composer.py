@@ -12,6 +12,10 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     RenderFrame,
 )
 from modules.shared.src.common.taxonomy_common_vo import BlendMode, Resolution
+from modules.shared.src.animator.taxonomy_animator_constant import (
+    CANVAS_CENTER_X,
+    CANVAS_CENTER_Y,
+)
 from modules.shared.src.compositor.taxonomy_compositor_visual_vo import FrameBuffer
 from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import CompositorManifest, LayerManifest
 from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import TimelineAction
@@ -294,7 +298,15 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
         frame_index: int,
         canvas_size: tuple[int, int],
     ) -> object:
-        """Compose one PSD frame from scripting and animator manifests."""
+        """Compose a frame using sequential reveal ranges and animator keyframes.
+
+        A scripting ``visible_range`` is the layer's reveal interval, not a
+        lifetime interval. The layer is hidden before its start frame, animated
+        through the interval, and held at its final animator state afterwards.
+        Motion keyframe coordinates are interpreted as offsets from the
+        animator's canonical canvas center so the PSD-native bounds remain the
+        final placement of each layer.
+        """
         from PIL import Image
 
         canvas = Image.new("RGBA", canvas_size, (0, 0, 0, 0))
@@ -302,8 +314,8 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
             visible_range = manifest_layer.get("visible_range", [0, 0])
             if not isinstance(visible_range, (list, tuple)) or len(visible_range) != 2:
                 raise ValueError("Manifest layer visible_range must contain two values")
-            start_frame, end_frame = int(visible_range[0]), int(visible_range[1])
-            if not start_frame <= frame_index < end_frame:
+            start_frame, _end_frame = int(visible_range[0]), int(visible_range[1])
+            if frame_index < start_frame:
                 continue
             layer_name = str(manifest_layer.get("name", "")).split("\\x00", 1)[0]
             layer_data = layer_images.get(layer_name)
@@ -314,34 +326,42 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
                 raise TypeError(f"Layer {layer_name!r} is not a Pillow image")
             image = raw_image.convert("RGBA")
             layer_id = str(manifest_layer.get("id", layer_name))
-            opacity = FrameComposer._manifest_opacity(
-                animator_layers.get(layer_id), frame_index
-            )
+            animator_layer = animator_layers.get(layer_id)
+            keyframe = FrameComposer._manifest_motion_keyframe(animator_layer, frame_index)
+            opacity = FrameComposer._manifest_opacity(animator_layer, frame_index)
             if opacity < 1.0:
                 red, green, blue, alpha = image.split()
                 image = Image.merge(
                     "RGBA", (red, green, blue, alpha.point(lambda value: int(value * opacity)))
                 )
-            canvas.alpha_composite(image, dest=(bbox[0], bbox[1]))
+            offset_x = FrameComposer.as_float(keyframe.get("x"), default=CANVAS_CENTER_X)
+            offset_y = FrameComposer.as_float(keyframe.get("y"), default=CANVAS_CENTER_Y)
+            destination = (
+                int(bbox[0] + round(offset_x - CANVAS_CENTER_X)),
+                int(bbox[1] + round(offset_y - CANVAS_CENTER_Y)),
+            )
+            FrameComposer._alpha_composite_clipped(canvas, image, destination)
         return canvas
 
     # [Public]
     @staticmethod
     def prepare_canvas(image: object, output_size: tuple[int, int]) -> object:
-        """Scale and center a composed PSD canvas into the output aspect ratio."""
+        """Fit the complete PSD canvas into the output without clipping layers."""
         from PIL import Image
 
         if not isinstance(image, Image.Image):
             raise TypeError("Composed frame must be a Pillow image")
         output_width, output_height = output_size
-        scale = max(output_width / image.width, output_height / image.height)
+        scale = min(output_width / image.width, output_height / image.height)
         resized = image.resize(
             (round(image.width * scale), round(image.height * scale)),
             Image.Resampling.LANCZOS,
         )
-        left = (resized.width - output_width) // 2
-        top = (resized.height - output_height) // 2
-        return resized.crop((left, top, left + output_width, top + output_height))
+        letterboxed = Image.new("RGBA", output_size, (0, 0, 0, 0))
+        left = (output_width - resized.width) // 2
+        top = (output_height - resized.height) // 2
+        letterboxed.alpha_composite(resized, dest=(left, top))
+        return letterboxed
 
     # [Public]
     @staticmethod
@@ -366,24 +386,51 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
         return ImageEnhance.Brightness(frame).enhance(0.92 + 0.08 * progress)
 
     @staticmethod
-    def _manifest_opacity(animator_layer: object, frame_index: int) -> float:
-        """Read interpolated opacity from an animator layer manifest."""
+    def _manifest_motion_keyframe(
+        animator_layer: object, frame_index: int
+    ) -> Mapping[str, object]:
+        """Return the latest motion keyframe, holding the final state after end."""
         if not isinstance(animator_layer, Mapping):
-            return 1.0
+            return {}
         raw_keyframes = animator_layer.get("motion_keyframes", [])
         if not isinstance(raw_keyframes, list) or not raw_keyframes:
-            return 1.0
-        selected = raw_keyframes[0]
+            return {}
+        selected: Mapping[str, object] = {}
         for keyframe in raw_keyframes:
             if not isinstance(keyframe, Mapping):
                 continue
-            if int(keyframe.get("frame", 0)) <= frame_index:
+            keyframe_frame = int(FrameComposer.as_float(keyframe.get("frame"), default=0.0))
+            if keyframe_frame <= frame_index:
                 selected = keyframe
             else:
                 break
-        if not isinstance(selected, Mapping):
-            return 1.0
-        return min(max(float(selected.get("opacity", 1.0)), 0.0), 1.0)
+        if selected:
+            return selected
+        first = raw_keyframes[0]
+        return first if isinstance(first, Mapping) else {}
+
+    @staticmethod
+    def _manifest_opacity(animator_layer: object, frame_index: int) -> float:
+        """Read interpolated opacity from an animator layer manifest."""
+        keyframe = FrameComposer._manifest_motion_keyframe(animator_layer, frame_index)
+        return min(max(FrameComposer.as_float(keyframe.get("opacity"), default=1.0), 0.0), 1.0)
+
+    @staticmethod
+    def _alpha_composite_clipped(canvas: object, image: object, destination: tuple[int, int]) -> None:
+        """Composite a possibly off-canvas layer without losing visible pixels."""
+        from PIL import Image
+
+        if not isinstance(canvas, Image.Image) or not isinstance(image, Image.Image):
+            raise TypeError("Canvas and layer image must be Pillow images")
+        dest_x, dest_y = destination
+        right = min(canvas.width, dest_x + image.width)
+        bottom = min(canvas.height, dest_y + image.height)
+        left = max(0, dest_x)
+        top = max(0, dest_y)
+        if left >= right or top >= bottom:
+            return
+        source = image.crop((left - dest_x, top - dest_y, right - dest_x, bottom - dest_y))
+        canvas.alpha_composite(source, dest=(left, top))
 
     # [Public]
     @staticmethod

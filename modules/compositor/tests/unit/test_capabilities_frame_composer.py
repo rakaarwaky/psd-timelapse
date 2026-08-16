@@ -47,3 +47,53 @@ class TestFrameComposer(unittest.TestCase):
         )
 
         self.assertEqual(frame.getpixel((0, 0))[3], 0)
+
+    def test_compose_manifest_frame_applies_motion_offset_and_holds_final_state(self) -> None:
+        layer_image = Image.new("RGBA", (2, 2), (255, 0, 0, 255))
+        layer_images = {"design": ((1, 1, 3, 3), layer_image)}
+        manifest_layers = [
+            {"id": "design", "name": "design", "visible_range": [1, 3]}
+        ]
+        animator_layers = {
+            "design": {
+                "motion_keyframes": [
+                    {"frame": 1, "x": 960.0, "y": 540.0, "opacity": 1.0},
+                    {"frame": 2, "x": 962.0, "y": 540.0, "opacity": 1.0},
+                ]
+            }
+        }
+
+        before_reveal = FrameComposer.compose_manifest_frame(
+            layer_images, manifest_layers, animator_layers, 0, (6, 4)
+        )
+        during_reveal = FrameComposer.compose_manifest_frame(
+            layer_images, manifest_layers, animator_layers, 2, (6, 4)
+        )
+        after_reveal = FrameComposer.compose_manifest_frame(
+            layer_images, manifest_layers, animator_layers, 3, (6, 4)
+        )
+
+        self.assertEqual(before_reveal.getpixel((1, 1))[3], 0)
+        self.assertEqual(during_reveal.getpixel((1, 1))[3], 0)
+        self.assertEqual(during_reveal.getpixel((3, 1))[3], 255)
+        self.assertEqual(after_reveal.getpixel((3, 1))[3], 255)
+
+    def test_prepare_canvas_fits_complete_psd_without_horizontal_crop(self) -> None:
+        source = Image.new("RGBA", (6, 2), (0, 0, 0, 0))
+        for x in range(2):
+            for y in range(2):
+                source.putpixel((x, y), (0, 0, 255, 255))
+        for x in range(4, 6):
+            for y in range(2):
+                source.putpixel((x, y), (255, 0, 0, 255))
+
+        prepared = FrameComposer.prepare_canvas(source, (4, 8))
+
+        self.assertEqual(prepared.size, (4, 8))
+        left_pixel = prepared.getpixel((0, 3))
+        right_pixel = prepared.getpixel((3, 3))
+        self.assertGreater(left_pixel[2], 200)
+        self.assertLess(left_pixel[0], 40)
+        self.assertGreater(right_pixel[0], 200)
+        self.assertLess(right_pixel[2], 40)
+        self.assertEqual(prepared.getpixel((0, 0))[3], 0)

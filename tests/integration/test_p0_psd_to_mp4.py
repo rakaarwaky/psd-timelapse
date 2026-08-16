@@ -60,6 +60,16 @@ def test_sycan_front_shirt_psd_to_mp4(tmp_path: Path) -> None:
 
     assert result.total_frames == 240
     assert result.fps == 30.0
+
+    scripting_manifest = json.loads(result.scripting_manifest_path.read_text(encoding="utf-8"))
+    layers_by_name = {layer["name"]: layer for layer in scripting_manifest["layers"]}
+    assert layers_by_name["mockup only hoodie"]["visible_range"] == [0, 240]
+    assert layers_by_name["design center"]["visible_range"] == [0, 90]
+    assert layers_by_name["design right"]["visible_range"] == [90, 165]
+    assert layers_by_name["design left"]["visible_range"] == [165, 240]
+    assert layers_by_name["design center"]["source_direction"] == "bottom"
+    assert layers_by_name["design right"]["source_direction"] == "right"
+    assert layers_by_name["design left"]["source_direction"] == "left"
     assert result.video_path == output_path
     assert output_path.stat().st_size > 0
 
