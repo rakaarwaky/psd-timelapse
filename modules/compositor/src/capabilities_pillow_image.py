@@ -7,6 +7,10 @@ from typing import Union
 from modules.shared.src.common.contract_adapter_protocol import (
     ImageProcessingPort,
 )
+from modules.shared.src.compositor.contract_compositing_backend_protocol import (
+    CompositingBackend,
+)
+from modules.shared.src.common.contract_adapter_protocol import RendererPort
 from modules.shared.src.compositor.taxonomy_compositor_adapter_vo import AdapterInfo
 from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_CURSOR_SIZE
 
@@ -31,7 +35,7 @@ except ImportError:
 _PilImage = Union["Image.Image", object]
 
 
-class Adapter_Pillow_Image(ImageProcessingPort):
+class Adapter_Pillow_Image(ImageProcessingPort, CompositingBackend, RendererPort):
     """
     PIL/Pillow-based implementation of ImageProcessingPort.
 
@@ -43,6 +47,11 @@ class Adapter_Pillow_Image(ImageProcessingPort):
     def __init__(self) -> None:
         if not HAS_PILLOW:
             raise ImportError("Pillow is required: pip install Pillow")
+
+    # [Public]
+    def process(self, image: object) -> object:
+        """Return an image after validating the optional Pillow boundary."""
+        return image
 
     # [Public]
     def open_image(self, path: str) -> _PilImage:

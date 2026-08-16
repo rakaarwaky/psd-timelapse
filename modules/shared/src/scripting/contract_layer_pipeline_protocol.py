@@ -5,6 +5,7 @@ from abc import ABC, abstractmethod
 from collections.abc import MutableMapping, Sequence
 
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
+from modules.shared.src.common.taxonomy_base_entity import BaseEntity
 from modules.shared.src.common.taxonomy_common_vo import (
     CountVO,
     LayerId,
@@ -36,6 +37,8 @@ class LayerPipelineProtocol(ABC):
     Classes that handle layer classification and analysis must
     implement this protocol.
     """
+
+    entity_base_type: type[BaseEntity]
 
     @staticmethod
     @abstractmethod

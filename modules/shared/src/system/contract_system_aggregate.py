@@ -7,6 +7,9 @@ from abc import ABC, abstractmethod
 from ..common.taxonomy_common_vo import (
     MessageVO, ToggleVO, SourceVO, ConfigKeyVO, ConfigDataVO, CountVO,
 )
+from .contract_config_adapter_protocol import ConfigAdapterPort
+from .contract_job_execution_protocol import JobExecutionPort
+from .contract_logging_adapter_protocol import LoggingMonitorPort
 
 
 class SystemAggregate(ABC):
@@ -18,9 +21,9 @@ class SystemAggregate(ABC):
     @abstractmethod
     def wire(
         self,
-        config_port: object = None,
-        logging_port: object = None,
-        job_port: object = None,
+        config_port: ConfigAdapterPort | None = None,
+        logging_port: LoggingMonitorPort | None = None,
+        job_port: JobExecutionPort | None = None,
     ) -> None:
         """Inject protocol dependencies via DI."""
         ...

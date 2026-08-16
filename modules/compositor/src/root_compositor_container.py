@@ -2,10 +2,11 @@
 Purpose: DI container that wires all compositor module dependencies together.
 """
 
-from modules.compositor.src.agent_compositor_orchestrator import CompositorAgent
-from modules.compositor.src.infrastructure_ffmpeg_adapter import FFmpegVideoAdapter
-from modules.compositor.src.infrastructure_pillow_image import Adapter_Pillow_Image
-from modules.compositor.src.infrastructure_pillow_ui import AdapterPillowUI
+from modules.compositor.src.agent_compositor_orchestrator import CompositorOrchestrator
+from modules.shared.src.compositor.contract_compositor_aggregate import CompositorAggregate
+from modules.compositor.src.capabilities_ffmpeg_adapter import FFmpegVideoAdapter
+from modules.compositor.src.capabilities_pillow_image import Adapter_Pillow_Image
+from modules.compositor.src.capabilities_pillow_ui import AdapterPillowUI
 from modules.compositor.src.capabilities_frame_composer import FrameComposer
 from modules.compositor.src.capabilities_cursor_overlay import CursorRenderer
 from modules.compositor.src.capabilities_cpu_render_executor import CPURenderExecutor
@@ -14,11 +15,28 @@ from modules.compositor.src.capabilities_render_strategy import RenderStrategy
 from modules.compositor.src.capabilities_render_pipeline import RenderPipeline
 
 
+def build_compositor_orchestrator(video_port: FFmpegVideoAdapter) -> CompositorOrchestrator:
+    """Build the compositor orchestrator with its video port injected."""
+    orchestrator = CompositorOrchestrator(video_port=video_port)
+    if not isinstance(orchestrator, CompositorAggregate):
+        raise TypeError("CompositorOrchestrator must implement CompositorAggregate")
+    return orchestrator
+
+
+def build_compositor_feature(
+    video_port: FFmpegVideoAdapter | None = None,
+) -> dict[str, object]:
+    """Build the compositor feature graph and expose its orchestrator."""
+    video = video_port or FFmpegVideoAdapter()
+    compositor_orchestrator = build_compositor_orchestrator(video)
+    return {"video": video, "compositor_orchestrator": compositor_orchestrator}
+
+
 class CompositorContainer:
     """DI container for the compositor module.
 
     Wires infrastructure adapters and capability protocols
-    into the CompositorAgent orchestrator.
+    into the CompositorOrchestrator orchestrator.
     """
 
     def __init__(self):
@@ -36,9 +54,7 @@ class CompositorContainer:
         self._render_pipeline = RenderPipeline
 
         # Agent orchestrator
-        self._orchestrator = CompositorAgent(
-            video_port=self._video_port,
-        )
+        self._orchestrator = build_compositor_orchestrator(self._video_port)
 
         # Wire capabilities into orchestrator
         self._orchestrator.wire(

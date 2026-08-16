@@ -23,6 +23,9 @@ include = ["modules*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 python_files = "test_*.py"
+markers = [
+  "integration: end-to-end tests that execute real external tools and fixtures",
+]
 
 [tool.coverage.run]
 source = ["src", "modules"]

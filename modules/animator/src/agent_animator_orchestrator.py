@@ -18,7 +18,7 @@ from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import CompositorManifest
 
 
-class AnimatorAgent(AnimatorAggregate):
+class AnimatorOrchestrator(AnimatorAggregate):
     """Pipeline manager for the animator division.
 
     Responsibilities:
@@ -32,10 +32,17 @@ class AnimatorAgent(AnimatorAggregate):
     - AnimatorManifestWriterPort (infrastructure: write manifest)
     """
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        manifest_reader: Optional[AnimatorManifestReaderPort] = None,
+        manifest_writer: Optional[AnimatorManifestWriterPort] = None,
+        timeline_processor: Optional[TimelineProcessorProtocol] = None,
+    ) -> None:
         self._manifest_reader: Optional[AnimatorManifestReaderPort] = None
         self._manifest_writer: Optional[AnimatorManifestWriterPort] = None
         self._timeline_processor: Optional[TimelineProcessorProtocol] = None
+        if manifest_reader is not None or manifest_writer is not None or timeline_processor is not None:
+            self.wire(manifest_reader, manifest_writer, timeline_processor)
 
     def wire(
         self,
@@ -72,7 +79,10 @@ class AnimatorAgent(AnimatorAggregate):
         return self._timeline_processor.create_animator()
 
     def write_manifest(
-        self, manifest: CompositorManifest, output_path: Optional[FilePath] = None
+        self,
+        manifest: CompositorManifest,
+        output_path: Optional[FilePath] = None,
+        psd_path: Optional[str] = None,
     ) -> FilePath:
         """Step 3: Generate and write animator manifest to disk.
 
@@ -82,10 +92,17 @@ class AnimatorAgent(AnimatorAggregate):
             raise RuntimeError("AnimatorAgent not wired: manifest_writer is None")
         animator_manifest = self._manifest_writer.generate_manifest(manifest)
         return self._manifest_writer.save_manifest(
-            animator_manifest, output_path=output_path
+            animator_manifest,
+            output_path=output_path,
+            psd_path=psd_path or manifest.psd_path,
         )
 
-    def orchestrate(self, search_dir: Optional[FilePath] = None) -> FilePath:
+    def orchestrate(
+        self,
+        search_dir: Optional[FilePath] = None,
+        output_path: Optional[FilePath] = None,
+        psd_path: Optional[str] = None,
+    ) -> FilePath:
         """Run the full animation pipeline.
 
         Pipeline:
@@ -95,4 +112,11 @@ class AnimatorAgent(AnimatorAggregate):
         """
         manifest = self.read_manifest(search_dir)
         self.calculate_timeline(manifest)
-        return self.write_manifest(manifest)
+        return self.write_manifest(
+            manifest,
+            output_path=output_path,
+            psd_path=psd_path,
+        )
+
+
+AnimatorAgent = AnimatorOrchestrator

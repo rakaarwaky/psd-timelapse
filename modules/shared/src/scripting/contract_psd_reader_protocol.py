@@ -1,6 +1,6 @@
-from abc import ABC, abstractmethod
 # PURPOSE: PSD reader port — outbound interface for reading PSD files.
 
+from abc import ABC, abstractmethod
 from collections.abc import MutableMapping, Sequence
 from typing import Optional
 

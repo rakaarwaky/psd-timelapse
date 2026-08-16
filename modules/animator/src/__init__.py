@@ -23,9 +23,9 @@ from .capabilities_timeline_processor import TimelineProcessor
 
 from .capabilities_validation_checker import ValidationChecker
 
-from .infrastructure_animator_manifest_reader import AdapterAnimatorManifestReader
+from .capabilities_animator_manifest_reader import AdapterAnimatorManifestReader
 
-from .infrastructure_animator_manifest_writer import AdapterAnimatorManifestWriter
+from .capabilities_animator_manifest_writer import AdapterAnimatorManifestWriter
 
 __all__ = [
     "AnimatorAgent",

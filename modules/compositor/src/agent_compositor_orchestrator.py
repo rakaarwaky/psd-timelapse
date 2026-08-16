@@ -25,7 +25,7 @@ from modules.shared.src.scripting.taxonomy_scripting_validation_vo import Err, O
 from modules.shared.src.scripting.taxonomy_scripting_world_entity import WorldEntity
 
 
-class CompositorAgent(CompositorAggregate):
+class CompositorOrchestrator(CompositorAggregate):
     """Single agent for compositor: orchestrate composition, rendering, encoding."""
 
     # ==========================================
@@ -272,3 +272,6 @@ class CompositorAgent(CompositorAggregate):
             compositor_factory=self.compositor_factory,
             backend=self.gpu_backend if config.use_gpu else self.cpu_backend,
         )
+
+
+CompositorAgent = CompositorOrchestrator

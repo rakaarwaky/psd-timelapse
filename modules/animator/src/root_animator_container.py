@@ -2,11 +2,12 @@
 Purpose: DI container that wires all animator module dependencies together.
 """
 
-from modules.animator.src.agent_animator_orchestrator import AnimatorAgent
-from modules.animator.src.infrastructure_animator_manifest_reader import (
+from modules.animator.src.agent_animator_orchestrator import AnimatorOrchestrator
+from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
+from modules.animator.src.capabilities_animator_manifest_reader import (
     AdapterAnimatorManifestReader,
 )
-from modules.animator.src.infrastructure_animator_manifest_writer import (
+from modules.animator.src.capabilities_animator_manifest_writer import (
     AdapterAnimatorManifestWriter,
 )
 from modules.animator.src.capabilities_timeline_processor import TimelineProcessor
@@ -17,6 +18,34 @@ from modules.animator.src.capabilities_camera_processor import CameraDirector
 from modules.animator.src.capabilities_drag_processor import DragProcessor
 from modules.animator.src.capabilities_position_resolver import PositionResolver
 from modules.animator.src.capabilities_brush_animator import BrushAnimator
+
+
+def build_animator_orchestrator(
+    manifest_reader: AdapterAnimatorManifestReader,
+    manifest_writer: AdapterAnimatorManifestWriter,
+    timeline_processor: type[TimelineProcessor],
+) -> AnimatorOrchestrator:
+    """Build the animator orchestrator with all required ports injected."""
+    orchestrator = AnimatorOrchestrator(
+        manifest_reader=manifest_reader,
+        manifest_writer=manifest_writer,
+        timeline_processor=timeline_processor,
+    )
+    if not isinstance(orchestrator, AnimatorAggregate):
+        raise TypeError("AnimatorOrchestrator must implement AnimatorAggregate")
+    return orchestrator
+
+
+def build_animator_feature(
+    manifest_reader: AdapterAnimatorManifestReader,
+    manifest_writer: AdapterAnimatorManifestWriter,
+    timeline_processor: type[TimelineProcessor],
+) -> dict[str, object]:
+    """Build the animator feature graph and expose its orchestrator."""
+    animator_orchestrator = build_animator_orchestrator(
+        manifest_reader, manifest_writer, timeline_processor
+    )
+    return {"animator_orchestrator": animator_orchestrator}
 
 
 class AnimatorContainer:
@@ -47,11 +76,10 @@ class AnimatorContainer:
         self._brush_animator = BrushAnimator
 
         # Agent orchestrator
-        self._orchestrator = AnimatorAgent()
-        self._orchestrator.wire(
-            manifest_reader=self._manifest_reader,
-            manifest_writer=self._manifest_writer,
-            timeline_processor=self._timeline_processor,
+        self._orchestrator = build_animator_orchestrator(
+            self._manifest_reader,
+            self._manifest_writer,
+            self._timeline_processor,
         )
 
     @property

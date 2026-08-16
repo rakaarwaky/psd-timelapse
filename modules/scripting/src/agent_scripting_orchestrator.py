@@ -24,7 +24,7 @@ from modules.shared.src.common.taxonomy_common_vo import FrameRate
 from modules.shared.src.scripting.taxonomy_scripting_constant import OPPOSITE as _OPPOSITE
 
 
-class ScriptingAgent(ScriptingAggregate):
+class ScriptingOrchestrator(ScriptingAggregate):
     """Pipeline manager for the scripting division.
 
     Responsibilities:
@@ -42,7 +42,14 @@ class ScriptingAgent(ScriptingAggregate):
     - ManifestWriterPort (infrastructure: write manifest)
     """
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        psd_port: Optional[PsdInputPort] = None,
+        validator: Optional[PsdValidatorProtocol] = None,
+        layer_pipeline: Optional[LayerPipelineProtocol] = None,
+        timeline: Optional[TimelinePipelineProtocol] = None,
+        manifest_writer: Optional[ManifestWriterPort] = None,
+    ) -> None:
         self._psd_port: Optional[PsdInputPort] = None
         self._validator: Optional[PsdValidatorProtocol] = None
         self._layer_pipeline: Optional[LayerPipelineProtocol] = None
@@ -51,6 +58,14 @@ class ScriptingAgent(ScriptingAggregate):
         self._psd_input_port: Optional[PsdInputPort] = None
         self._create_timeline_fn: Optional[Callable[..., TimelineEntity]] = None
         self._classify_fn: Optional[Callable[[VisualLayer], ClassificationResult]] = None
+        if any((psd_port, validator, layer_pipeline, timeline, manifest_writer)):
+            self.wire(
+                psd_port=psd_port,
+                validator=validator,
+                layer_pipeline=layer_pipeline,
+                timeline=timeline,
+                manifest_writer=manifest_writer,
+            )
 
     def wire(
         self,
@@ -170,6 +185,16 @@ class ScriptingAgent(ScriptingAggregate):
             )
         return results
 
+    @staticmethod
+    def _canonical_layer_id(layer: VisualLayer) -> str:
+        raw_id = getattr(layer, "id", "unknown")
+        return str(getattr(raw_id, "value", raw_id))
+
+    @staticmethod
+    def _canonical_layer_name(layer: VisualLayer) -> str:
+        raw_name = getattr(layer, "name", "unknown")
+        return str(getattr(raw_name, "value", raw_name))
+
     def generate_timeline(
         self, layers: List[VisualLayer], config: Optional[TimelineConfigVO] = None
     ) -> TimelineEntity:
@@ -188,10 +213,16 @@ class ScriptingAgent(ScriptingAggregate):
         actions: list[TimelineAction] = []
         current_time = 0.0
         for layer, classification in zip(sorted_layers, classifications):
-            duration = 1.0
+            duration = (
+                self._timeline.get_duration_for_action(classification.reveal_style).seconds
+                if self._timeline is not None
+                else 1.0
+            )
+            if classification.reveal_style.value == "none":
+                duration = 0.0
             actions.append(
                 TimelineAction(
-                    layer_id=str(layer.id),
+                    layer_id=self._canonical_layer_id(layer),
                     start_time=current_time,
                     duration=duration,
                     reveal_style=classification.reveal_style,
@@ -201,13 +232,17 @@ class ScriptingAgent(ScriptingAggregate):
             )
             current_time += duration
         return TimelineEntity(
-            frame_rate=30.0,
+            frame_rate=config.fps if config is not None else 30.0,
             duration=current_time,
             actions=actions,
         )
 
     def generate_manifest(
-        self, timeline: TimelineEntity, output_path: Optional[ManifestPathVO] = None
+        self,
+        timeline: TimelineEntity,
+        output_path: Optional[ManifestPathVO] = None,
+        psd_path: Optional[PsdFilePathVO] = None,
+        layer_names: Optional[dict[str, str]] = None,
     ) -> ManifestPathVO:
         """Step 5: Save scripting manifest to disk.
 
@@ -217,14 +252,25 @@ class ScriptingAgent(ScriptingAggregate):
             raise RuntimeError("ScriptingAgent not wired: manifest_writer is None")
         if self._layer_pipeline is None:
             raise RuntimeError("ScriptingAgent not wired: layer_pipeline is None")
+        resolved_psd_path = psd_path.value if psd_path is not None else None
         manifest = self._manifest_writer.generate_manifest(
-            timeline, fps=FrameRate(fps=30.0)
+            timeline,
+            fps=FrameRate(fps=timeline.frame_rate),
+            layer_names=layer_names,
+            psd_path=resolved_psd_path,
         )
-        path = self._manifest_writer.save_manifest(manifest, output_path or "manifest.json")
+        path = self._manifest_writer.save_manifest(
+            manifest,
+            output_path or "manifest.json",
+            psd_path=resolved_psd_path,
+        )
         return ManifestPathVO(value=path.value)
 
     def orchestrate(
-        self, file_path: PsdFilePathVO, options: Optional[TimelineConfigVO] = None
+        self,
+        file_path: PsdFilePathVO,
+        options: Optional[TimelineConfigVO] = None,
+        output_path: Optional[ManifestPathVO] = None,
     ) -> ManifestPathVO:
         """Run the full scripting pipeline.
 
@@ -239,4 +285,16 @@ class ScriptingAgent(ScriptingAggregate):
         self.validate_psd(file_path)
         self.classify_layers(layers)
         timeline = self.generate_timeline(layers, options)
-        return self.generate_manifest(timeline)
+        layer_names = {
+            self._canonical_layer_id(layer): self._canonical_layer_name(layer)
+            for layer in layers
+        }
+        return self.generate_manifest(
+            timeline,
+            output_path=output_path,
+            psd_path=file_path,
+            layer_names=layer_names,
+        )
+
+
+ScriptingAgent = ScriptingOrchestrator

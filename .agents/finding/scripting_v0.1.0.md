@@ -75,85 +75,85 @@ FIX: Remove the bypass comment and resolve the issue properly.
   [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_validation.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
 WHY? Bypassing code checks hides issues and risks architectural regressions.
 FIX: Remove the bypass comment and resolve the issue properly.
-  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
+  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
 WHY? Bypassing code checks hides issues and risks architectural regressions.
 FIX: Remove the bypass comment and resolve the issue properly.
-  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
+  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
 WHY? Bypassing code checks hides issues and risks architectural regressions.
 FIX: Remove the bypass comment and resolve the issue properly.
-  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
+  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
 WHY? Bypassing code checks hides issues and risks architectural regressions.
 FIX: Remove the bypass comment and resolve the issue properly.
-  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
+  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
 WHY? Bypassing code checks hides issues and risks architectural regressions.
 FIX: Remove the bypass comment and resolve the issue properly.
-  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
+  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
 WHY? Bypassing code checks hides issues and risks architectural regressions.
 FIX: Remove the bypass comment and resolve the issue properly.
-  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
+  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
 WHY? Bypassing code checks hides issues and risks architectural regressions.
 FIX: Remove the bypass comment and resolve the issue properly.
-  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
+  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
 WHY? Bypassing code checks hides issues and risks architectural regressions.
 FIX: Remove the bypass comment and resolve the issue properly.
-  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
+  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
 WHY? Bypassing code checks hides issues and risks architectural regressions.
 FIX: Remove the bypass comment and resolve the issue properly.
-  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
+  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
 WHY? Bypassing code checks hides issues and risks architectural regressions.
 FIX: Remove the bypass comment and resolve the issue properly.
-  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
+  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
 WHY? Bypassing code checks hides issues and risks architectural regressions.
 FIX: Remove the bypass comment and resolve the issue properly.
-  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
+  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
 WHY? Bypassing code checks hides issues and risks architectural regressions.
 FIX: Remove the bypass comment and resolve the issue properly.
-  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
+  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
 WHY? Bypassing code checks hides issues and risks architectural regressions.
 FIX: Remove the bypass comment and resolve the issue properly.
-  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
+  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
 WHY? Bypassing code checks hides issues and risks architectural regressions.
 FIX: Remove the bypass comment and resolve the issue properly.
-  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
+  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
 WHY? Bypassing code checks hides issues and risks architectural regressions.
 FIX: Remove the bypass comment and resolve the issue properly.
-  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
+  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
 WHY? Bypassing code checks hides issues and risks architectural regressions.
 FIX: Remove the bypass comment and resolve the issue properly.
-  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
+  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
 WHY? Bypassing code checks hides issues and risks architectural regressions.
 FIX: Remove the bypass comment and resolve the issue properly.
-  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
+  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
 WHY? Bypassing code checks hides issues and risks architectural regressions.
 FIX: Remove the bypass comment and resolve the issue properly.
-  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
+  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
 WHY? Bypassing code checks hides issues and risks architectural regressions.
 FIX: Remove the bypass comment and resolve the issue properly.
-  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
+  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
 WHY? Bypassing code checks hides issues and risks architectural regressions.
 FIX: Remove the bypass comment and resolve the issue properly.
-  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
+  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
 WHY? Bypassing code checks hides issues and risks architectural regressions.
 FIX: Remove the bypass comment and resolve the issue properly.
-  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
+  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
 WHY? Bypassing code checks hides issues and risks architectural regressions.
 FIX: Remove the bypass comment and resolve the issue properly.
-  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
+  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
 WHY? Bypassing code checks hides issues and risks architectural regressions.
 FIX: Remove the bypass comment and resolve the issue properly.
-  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
+  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
 WHY? Bypassing code checks hides issues and risks architectural regressions.
 FIX: Remove the bypass comment and resolve the issue properly.
-  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
+  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
 WHY? Bypassing code checks hides issues and risks architectural regressions.
 FIX: Remove the bypass comment and resolve the issue properly.
-  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
+  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
 WHY? Bypassing code checks hides issues and risks architectural regressions.
 FIX: Remove the bypass comment and resolve the issue properly.
-  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
+  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
 WHY? Bypassing code checks hides issues and risks architectural regressions.
 FIX: Remove the bypass comment and resolve the issue properly.
-  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
+  [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
 WHY? Bypassing code checks hides issues and risks architectural regressions.
 FIX: Remove the bypass comment and resolve the issue properly.
   [AES304] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_timeline_pipeline.py - AES304 BYPASS_COMMENT: Forbidden bypass comment or annotation detected.
@@ -207,7 +207,7 @@ FIX: Remove the import or refactor to use one of the allowed layers: [taxonomy, 
   [AES204] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_output_pipeline.py - AES204 IMPORT_INTENT: 'annotations' import in layer 'capabilities' violates its intended purpose.
 WHY? Imported symbols placed inside _use_ dummy functions are dead code — they exist only to suppress unused-import warnings. Real business logic should consume the import directly; otherwise the dependency is misleading and creates maintenance burden when the import changes.
 FIX: Use imported symbols in real logic, not only in dummy functions or stubs
-  [AES204] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - AES204 IMPORT_INTENT: 'psd_tools' import in layer 'infrastructure' violates its intended purpose.
+  [AES204] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - AES204 IMPORT_INTENT: 'psd_tools' import in layer 'infrastructure' violates its intended purpose.
 WHY? Imported symbols placed inside _use_ dummy functions are dead code — they exist only to suppress unused-import warnings. Real business logic should consume the import directly; otherwise the dependency is misleading and creates maintenance burden when the import changes.
 FIX: Use imported symbols in real logic, not only in dummy functions or stubs
   [AES204] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_timeline_pipeline.py - AES204 IMPORT_INTENT: 'annotations' import in layer 'capabilities' violates its intended purpose.
@@ -217,7 +217,7 @@ FIX: Use imported symbols in real logic, not only in dummy functions or stubs
 WHY? Unused imports clutter the codebase and increase compilation/dependency overhead.
   Context: Import 'annotations' is declared but never used in this file.
 FIX: Remove the unused import statement or use the imported symbol in this file.
-  [AES203] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - AES203 UNUSED_IMPORT: Unused import detected.
+  [AES203] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - AES203 UNUSED_IMPORT: Unused import detected.
 WHY? Unused imports clutter the codebase and increase compilation/dependency overhead.
   Context: Import 'psd_tools' is declared but never used in this file.
 FIX: Remove the unused import statement or use the imported symbol in this file.
@@ -232,11 +232,11 @@ FIX: Remove the unused import statement or use the imported symbol in this file.
   [F401] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_timeline_pipeline.py - `modules.shared.src.scripting.contract_scripting_protocol.CompositorProtocol` imported but unused
   [F401] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_timeline_pipeline.py - `modules.shared.src.scripting.contract_scripting_protocol.LayerAnalysis` imported but unused
   [F401] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_timeline_pipeline.py - `.capabilities_layer_pipeline.analyze_layer` imported but unused
-  [F401] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - `psd_tools` imported but unused; consider using `importlib.util.find_spec` to test for availability
-  [B110] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - Try, Except, Pass detected.
-  [B110] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - Try, Except, Pass detected.
-  [B110] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - Try, Except, Pass detected.
-  [AES404] /home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py - AES404 INFRASTRUCTURE_ROLE: Infrastructure file has no port trait/protocol implementation.
+  [F401] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - `psd_tools` imported but unused; consider using `importlib.util.find_spec` to test for availability
+  [B110] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - Try, Except, Pass detected.
+  [B110] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - Try, Except, Pass detected.
+  [B110] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - Try, Except, Pass detected.
+  [AES404] /home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py - AES404 INFRASTRUCTURE_ROLE: Infrastructure file has no port trait/protocol implementation.
 WHY? file has 'infrastructure_' prefix but no port/protocol import — this file is broken/useless. Either it is not real infrastructure (rename or delete), or a proper contract port requirement has not been created yet (create the port first, then implement it here)
 FIX: Rename the file if it is not infrastructure, delete if obsolete, or create the required contract port/protocol first then implement it here.
 ```
@@ -1756,7 +1756,7 @@ Orphan detection per category:
 - [modules/scripting/src/capabilities_output_pipeline.py](file:///home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_output_pipeline.py)
 - [modules/scripting/src/capabilities_timeline_pipeline.py](file:///home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_timeline_pipeline.py)
 - [modules/scripting/src/capabilities_validation.py](file:///home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_validation.py)
-- [modules/scripting/src/infrastructure_psdtools_adapter.py](file:///home/raka/Projects/psd-timelapse/modules/scripting/src/infrastructure_psdtools_adapter.py)
+- [modules/scripting/src/capabilities_psdtools_adapter.py](file:///home/raka/Projects/psd-timelapse/modules/scripting/src/capabilities_psdtools_adapter.py)
 - [modules/scripting/src/root_scripting_container.py](file:///home/raka/Projects/psd-timelapse/modules/scripting/src/root_scripting_container.py)
 - [modules/scripting/src/surface_scripting_command.py](file:///home/raka/Projects/psd-timelapse/modules/scripting/src/surface_scripting_command.py)
 - [modules/shared/src/animator/__init__.py](file:///home/raka/Projects/psd-timelapse/modules/shared/src/animator/__init__.py)
@@ -3765,7 +3765,7 @@ def validate_module() -> ModuleValidationReport:
 
 ---
 
-## File: modules/scripting/src/infrastructure_psdtools_adapter.py
+## File: modules/scripting/src/capabilities_psdtools_adapter.py
 
 ```python
 """
@@ -4302,7 +4302,7 @@ from modules.scripting.src.capabilities_narrative_pipeline import (
 )
 from modules.scripting.src.capabilities_timeline_pipeline import create_timeline
 from modules.shared.src.scripting.contract_psd_reader_port import PsdInputPort
-from modules.scripting.src.infrastructure_psdtools_adapter import AdapterPsdTools
+from modules.scripting.src.capabilities_psdtools_adapter import AdapterPsdTools
 from modules.scripting.src.capabilities_output_pipeline import save_manifest
 from modules.scripting.src.capabilities_validation import validate_module
 from modules.scripting.src.surface_scripting_command import ScriptingCommand

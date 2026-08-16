@@ -8,7 +8,7 @@ Rule (per product decision):
 import unittest
 
 from modules.scripting.src.capabilities_layer_pipeline import LayerPipeline
-from modules.scripting.src.infrastructure_scripting_manifest_writer import (
+from modules.scripting.src.capabilities_scripting_manifest_writer import (
     AdapterScriptingManifestWriter,
 )
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer

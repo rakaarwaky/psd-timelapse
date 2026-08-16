@@ -35,6 +35,8 @@ class AdapterAnimatorManifestReader(AnimatorManifestReaderPort):
         """
         search_paths = []
         if search_dir and search_dir.value:
+            if os.path.isfile(search_dir.value):
+                return FilePath(value=search_dir.value)
             search_paths.append(search_dir.value)
 
         # Local workspace directory

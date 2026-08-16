@@ -3,6 +3,7 @@ Purpose: Timeline creation from layers, sequencing planning, and alternating ani
 """
 
 from collections.abc import Sequence
+from dataclasses import replace
 from datetime import datetime
 from typing import Dict, List, Optional
 
@@ -72,6 +73,7 @@ from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
     Orientation,
     PathDirection,
 )
+from modules.shared.src.scripting.taxonomy_scripting_temperament_vo import AlgorithmicTemperament
 from typing import Callable
 
 import secrets
@@ -547,9 +549,14 @@ class TimelinePipeline(TimelineBuilderProtocol, TimelinePipelineProtocol):
 
     # [Public] Implements standard build protocol returning timeline.
     def build(
-        self, narrative: DesignNarrative, classified_layers: List[ClassifiedLayer],
+        self,
+        narrative: DesignNarrative,
+        classified_layers: List[ClassifiedLayer],
         calculate_duration_fn: Optional[Callable[..., float]] = None,
+        temperament: Optional[AlgorithmicTemperament] = None,
     ) -> TimelineEntity:
+        if temperament is not None:
+            narrative = replace(narrative, temperament=temperament)
         if not classified_layers:
             return TimelineEntity(frame_rate=DEFAULT_FPS, duration=0.0, actions=[])
 

@@ -4,10 +4,18 @@ Purpose: Adapter FFmpeg terpadu untuk output video dan encoding.
 
 import asyncio
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_FPS
-from modules.shared.src.common.taxonomy_common_vo import QualityPreset
+from modules.shared.src.common.taxonomy_common_vo import (
+    FilePath,
+    FrameBufferVO,
+    FrameRate,
+    QualityPreset,
+    Resolution,
+    ToggleVO,
+    VideoWriterVO,
+)
 from modules.shared.src.common.contract_adapter_protocol import VideoPort
 
 
@@ -15,7 +23,7 @@ from modules.shared.src.common.contract_adapter_protocol import VideoPort
 class EncodingConfig:
     """Configuration for video encoding."""
     codec: str = "libx264"
-    crf: int = 23
+    crf: int = 18
     preset: str = "medium"
     pixel_format: str = "yuv420p"
 
@@ -28,7 +36,7 @@ class EncodingConfig:
             QualityPreset.HIGH: ("high", 18),
             QualityPreset.ULTRA: ("ultra", 0),
         }
-        preset_name, crf = preset_map.get(quality, ("medium", 23))
+        preset_name, crf = preset_map.get(quality, ("high", 18))
         return cls(codec=codec, crf=crf, preset=preset_name)
 
 
@@ -54,21 +62,50 @@ class FFmpegVideoAdapter(VideoPort):
         self._output_path: str = ""
         self._size: tuple[int, int] = (0, 0)
         self._fps: int = DEFAULT_FPS
-        self._codec: str = "mpeg4"
+        self._codec: str = "libx264"
         self._frame_count: int = 0
         self._encoding_config: EncodingConfig | None = None
         self._progress_callback: object | None = None
         self._target_frame_count: int | None = None
         self._aspect_ratio: str | None = None
 
+    def create_writer(
+        self, path: FilePath, fps: FrameRate, size: Resolution
+    ) -> VideoWriterVO:
+        """Create a VideoPort writer backed by this FFmpeg recording session."""
+        self.start_recording(
+            path.value,
+            (size.width, size.height),
+            fps=int(fps.fps),
+            codec="libx264",
+            quality=QualityPreset.MEDIUM,
+            crf=18,
+        )
+        return VideoWriterVO(handle=self)
+
+    def write_frame(self, writer: VideoWriterVO, frame: FrameBufferVO) -> ToggleVO:
+        """Write one frame through the canonical VideoPort contract."""
+        if writer.handle is not self:
+            raise ValueError("Video writer handle does not belong to this adapter")
+        self.add_frame(frame.data)
+        return ToggleVO(value=True)
+
+    def close_writer(self, writer: VideoWriterVO) -> ToggleVO:
+        """Close the canonical VideoPort writer and finalize the MP4."""
+        if writer.handle is not self:
+            raise ValueError("Video writer handle does not belong to this adapter")
+        self.save()
+        return ToggleVO(value=True)
+
     def start_recording(
         self,
         output_path: str,
         size: tuple[int, int] | object,
         fps: int = DEFAULT_FPS,
-        codec: str = "mpeg4",
+        codec: str = "libx264",
         quality: QualityPreset | str = QualityPreset.MEDIUM,
         crf: int | None = None,
+        preset: str | None = None,
         progress_callback: object | None = None,
         target_frames: int | None = None,
         aspect_ratio: str | None = None,
@@ -80,9 +117,15 @@ class FFmpegVideoAdapter(VideoPort):
         if isinstance(quality, str):
             quality = QualityPreset(quality.lower())
 
-        self._encoding_config = EncodingConfig.from_quality(quality, codec)
+        encoding_config = EncodingConfig.from_quality(quality, codec)
         if crf is not None:
-            self._encoding_config.crf = max(0, min(51, crf))
+            encoding_config = replace(
+                encoding_config,
+                crf=max(0, min(51, crf)),
+            )
+        if preset is not None:
+            encoding_config = replace(encoding_config, preset=preset)
+        self._encoding_config = encoding_config
 
         normalized_size = self._normalize_size(size)
 
@@ -163,7 +206,7 @@ class FFmpegVideoAdapter(VideoPort):
             "-",
         ]
 
-        if self._codec in ("libx265", "mpeg4"):
+        if self._codec in ("libx264", "libx265", "mpeg4"):
             cmd.extend([
                 "-c:v",
                 self._codec,
@@ -196,7 +239,7 @@ class FFmpegVideoAdapter(VideoPort):
                 config.pixel_format,
             ])
 
-        if self._codec in ("mpeg4", "libx265"):
+        if self._codec in ("libx264", "mpeg4", "libx265"):
             cmd.extend(["-movflags", "+faststart"])
 
         if self._aspect_ratio:
@@ -214,6 +257,9 @@ class FFmpegVideoAdapter(VideoPort):
 
         try:
             self._process.stdin.write(raw_bytes)
+            if self._loop is None:
+                raise RuntimeError("FFmpeg event loop is not available")
+            self._loop.run_until_complete(self._process.stdin.drain())
             self._frame_count += 1
             if self._frame_count % 10 == 0:
                 self._notify_progress("encoding")

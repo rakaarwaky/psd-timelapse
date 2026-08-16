@@ -2,19 +2,28 @@
 Purpose: Coordinate space transformations between world, camera, and viewport.
 """
 
-from modules.shared.src.compositor.contract_camera_viewport_protocol import (
-    CameraLike,
-    ViewportLike,
-)
+from typing import Protocol
+
 from modules.shared.src.compositor.contract_coordinate_mapper_protocol import CoordinateMapperProtocol
 from modules.shared.src.animator.taxonomy_animator_domain_vo import Rect
 from modules.shared.src.common.taxonomy_common_vo import Vector2
 
 
+class _CameraLike(Protocol):
+    position: Vector2
+    zoom_level: object
+
+    def get_visible_rect(self, width: float, height: float) -> Rect: ...
+
+
+class _ViewportLike(Protocol):
+    dimensions: object
+
+
 class CoordinateMapper(CoordinateMapperProtocol):
     """Maps between world, camera, and viewport coordinate spaces."""
 
-    def __init__(self, camera: CameraLike, viewport: ViewportLike) -> None:
+    def __init__(self, camera: _CameraLike, viewport: _ViewportLike) -> None:
         self.camera = camera
         self.viewport = viewport
 

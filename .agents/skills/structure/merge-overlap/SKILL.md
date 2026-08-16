@@ -59,7 +59,7 @@ capabilities_cursor_data_renderer.py
 
 ### Same-Technology Adapters (Merge)
 ```
-infrastructure_ffmpeg_adapter.py
+capabilities_ffmpeg_adapter.py
 infrastructure_video_ffmpeg_adapter.py
 # Both use FFmpeg → merge into 1 adapter
 ```

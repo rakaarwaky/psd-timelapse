@@ -1,18 +1,7 @@
-"""
-Module: compositor/__init__.py
+"""Compositor bounded context package.
 
-Entry point untuk Compositor module.
-
-Exports:
-- CursorRenderer: cursor drawing (brush, drag, data-driven)
-- CursorOverlayFactory: cursor overlay creation
-- UILayerListBuilder: UI layer list builder
+Concrete adapters and capabilities are imported from their defining modules to
+avoid importing optional UI capabilities when the video encoder is used.
 """
 
-from .capabilities_cursor_overlay import CursorOverlayFactory, CursorRenderer, UILayerListBuilder
-
-__all__ = [
-    "CursorRenderer",
-    "CursorOverlayFactory",
-    "UILayerListBuilder",
-]
+__all__: list[str] = []

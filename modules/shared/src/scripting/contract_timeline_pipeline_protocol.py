@@ -3,7 +3,7 @@
 
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
-from typing import Callable, Protocol
+from typing import Callable
 
 from modules.shared.src.scripting.taxonomy_scripting_narrative_vo import (
     Orientation,
@@ -18,15 +18,9 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
     SequencingStrategy,
 )
 from modules.shared.src.scripting.taxonomy_scripting_document_entity import LayerEntity
+from modules.shared.src.scripting.taxonomy_scripting_temperament_vo import AlgorithmicTemperament
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
 
-
-class ZIndexValue(Protocol):
-    value: int | float
-
-
-class ZIndexed(Protocol):
-    z_index: ZIndexValue
 
 
 class TimelinePipelineProtocol(ABC):
@@ -36,6 +30,7 @@ class TimelinePipelineProtocol(ABC):
         narrative: DesignNarrative,
         classified_layers: list[ClassifiedLayer],
         calculate_duration_fn: Callable[..., float] | None = None,
+        temperament: AlgorithmicTemperament | None = None,
     ) -> TimelineEntity: ...
 
     """Protocol for timeline pipeline capabilities.
