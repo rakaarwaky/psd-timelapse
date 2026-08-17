@@ -191,7 +191,7 @@ class TestFrameComposer(unittest.TestCase):
         )
         self.assertEqual(FrameComposer._manifest_clip_progress(manifest_layer, 194), 1.0)
 
-    def test_clip_mask_interpolates_alpha_between_unclipped_and_full_clip(self) -> None:
+    def test_clip_mask_wipes_alpha_between_unclipped_and_full_clip(self) -> None:
         silhouette = Image.new("RGBA", (4, 4), (20, 20, 20, 0))
         for x in range(1, 3):
             for y in range(1, 3):
@@ -210,8 +210,8 @@ class TestFrameComposer(unittest.TestCase):
         )
 
         self.assertEqual(unclipped.getpixel((0, 0))[3], 255)
-        self.assertGreater(halfway.getpixel((0, 0))[3], 100)
-        self.assertLess(halfway.getpixel((0, 0))[3], 200)
+        self.assertLess(halfway.getpixel((0, 0))[3], 50)
+        self.assertGreater(halfway.getpixel((3, 3))[3], 100)
         self.assertEqual(fully_clipped.getpixel((0, 0))[3], 0)
         self.assertEqual(fully_clipped.getpixel((1, 1))[3], 255)
 

@@ -371,7 +371,12 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
                     manifest_layer, frame_index
                 )
                 image = FrameComposer._clip_brush_to_silhouette(
-                    image, destination, silhouette_layer, clip_progress
+                    image,
+                    destination,
+                    silhouette_layer,
+                    clip_progress,
+                    str(manifest_layer.get("motion", "")),
+                    str(manifest_layer.get("source_direction", "")),
                 )
             FrameComposer._alpha_composite_clipped(canvas, image, destination)
         return apply_manifest_ui(
@@ -517,9 +522,11 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
         destination: tuple[int, int],
         silhouette_layer: object,
         clip_progress: float = 1.0,
+        motion: str = "vertical",
+        source_direction: str = "",
     ) -> object:
-        """Clip brush artwork to the alpha silhouette of the static mockup layer."""
-        from PIL import Image, ImageChops
+        """Wipe the silhouette clip across artwork after the reveal completes."""
+        from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
         if not isinstance(image, Image.Image):
             raise TypeError("Brush clipping requires a Pillow image")
@@ -559,7 +566,23 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
         local_mask.paste(silhouette_crop, (overlap_left - design_x, overlap_top - design_y))
         red, green, blue, alpha = image.convert("RGBA").split()
         clipped_alpha = ImageChops.multiply(alpha, local_mask)
-        blended_alpha = Image.blend(alpha, clipped_alpha, clip_progress)
+
+        direction = source_direction.lower() or (
+            "top" if motion.lower() == "vertical" else "left"
+        )
+        wipe_mask = Image.new("L", image.size, 0)
+        draw = ImageDraw.Draw(wipe_mask)
+        width, height = image.size
+        if direction == "right":
+            draw.rectangle((0, 0, round(width * clip_progress), height), fill=255)
+        elif direction == "left":
+            draw.rectangle((round(width * (1.0 - clip_progress)), 0, width, height), fill=255)
+        elif direction == "bottom":
+            draw.rectangle((0, round(height * (1.0 - clip_progress)), width, height), fill=255)
+        else:
+            draw.rectangle((0, 0, width, round(height * clip_progress)), fill=255)
+        wipe_mask = wipe_mask.filter(ImageFilter.GaussianBlur(radius=1.0))
+        blended_alpha = Image.composite(clipped_alpha, alpha, wipe_mask)
         return Image.merge("RGBA", (red, green, blue, blended_alpha))
 
     @staticmethod
