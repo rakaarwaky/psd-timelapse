@@ -58,15 +58,18 @@ def test_sycan_front_shirt_psd_to_mp4(tmp_path: Path) -> None:
         tmp_path / "manifests",
     )
 
-    assert result.total_frames == 240
+    assert result.total_frames == 330
     assert result.fps == 30.0
 
     scripting_manifest = json.loads(result.scripting_manifest_path.read_text(encoding="utf-8"))
     layers_by_name = {layer["name"]: layer for layer in scripting_manifest["layers"]}
-    assert layers_by_name["mockup only hoodie"]["visible_range"] == [0, 240]
-    assert layers_by_name["design center"]["visible_range"] == [0, 90]
-    assert layers_by_name["design right"]["visible_range"] == [90, 165]
-    assert layers_by_name["design left"]["visible_range"] == [165, 240]
+    assert layers_by_name["mockup only hoodie"]["visible_range"] == [0, 330]
+    assert layers_by_name["design center"]["visible_range"] == [0, 120]
+    assert layers_by_name["design right"]["visible_range"] == [120, 225]
+    assert layers_by_name["design left"]["visible_range"] == [225, 330]
+    assert layers_by_name["design center"]["clip_duration"] == 1.0
+    assert layers_by_name["design right"]["clip_duration"] == 1.0
+    assert layers_by_name["design left"]["clip_duration"] == 1.0
     assert layers_by_name["design center"]["source_direction"] == "bottom"
     assert layers_by_name["design right"]["source_direction"] == "right"
     assert layers_by_name["design left"]["source_direction"] == "left"
@@ -106,7 +109,7 @@ def test_sycan_front_shirt_psd_to_mp4(tmp_path: Path) -> None:
     assert stream["width"] == 1080
     assert stream["height"] == 1920
     assert stream["r_frame_rate"] == "30/1"
-    assert int(stream["nb_frames"]) == 240
+    assert int(stream["nb_frames"]) == 330
 
     observed_stages: list[PipelineStage] = []
     for snapshot in progress_updates:

@@ -53,6 +53,9 @@ class AdapterAnimatorManifestWriter(AnimatorManifestWriterPort):
             layer_id = layer.id
             anim_type = layer.animation_type
             start_frame, end_frame = layer.visible_range
+            clip_duration = float(getattr(layer, "clip_duration", 0.0))
+            clip_frame_count = int(round(clip_duration * fps))
+            reveal_end_frame = end_frame - clip_frame_count
             
             motion_kfs = []
             brush_kfs = []
@@ -60,11 +63,12 @@ class AdapterAnimatorManifestWriter(AnimatorManifestWriterPort):
 
             # Generate keyframes frame-by-frame for the active range
             for frame in range(start_frame, end_frame + 1):
-                # Calculate progress (0.0 to 1.0)
-                if end_frame > start_frame:
-                    progress = (frame - start_frame) / (end_frame - start_frame)
+                # Calculate reveal progress (0.0 to 1.0); clip frames hold 1.0.
+                if reveal_end_frame > start_frame:
+                    progress = (frame - start_frame) / (reveal_end_frame - start_frame)
                 else:
                     progress = 1.0
+                progress = min(max(progress, 0.0), 1.0)
 
                 # Default/fallback positioning
                 x = CANVAS_CENTER_X

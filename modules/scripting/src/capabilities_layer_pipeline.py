@@ -7,6 +7,7 @@ from modules.shared.src.scripting.contract_layer_pipeline_protocol import LayerP
 from modules.shared.src.scripting.taxonomy_scripting_analysis_vo import ClassificationResult
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     BRUSH_DURATION,
+    CLIP_MASK_DURATION_SECONDS,
     DIAGONAL_ANGLE_TOLERANCE,
     DRAG_DURATION,
     HORIZONTAL_ASPECT_RATIO_THRESHOLD,
@@ -95,3 +96,11 @@ class LayerPipeline(LayerPipelineProtocol):
         if classification.reveal_style == RevealStyleVO.BRUSH:
             return Duration(seconds=BRUSH_DURATION)
         return Duration(seconds=DRAG_DURATION)
+
+    @staticmethod
+    def _calculate_clip_duration(layer: VisualLayer) -> Duration:
+        """Return the post-reveal silhouette clip duration for animated layers."""
+        classification = LayerPipeline.classify_layer(layer)
+        if classification.reveal_style in {RevealStyleVO.BRUSH, RevealStyleVO.DRAG}:
+            return Duration(seconds=CLIP_MASK_DURATION_SECONDS)
+        return Duration(seconds=0.0)

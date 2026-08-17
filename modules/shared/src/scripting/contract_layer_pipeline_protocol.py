@@ -19,3 +19,9 @@ class LayerPipelineProtocol(ABC):
     def calculate_duration(layer: VisualLayer) -> Duration:
         """Calculate the sequential reveal duration for one layer."""
         ...
+
+    @staticmethod
+    @abstractmethod
+    def _calculate_clip_duration(layer: VisualLayer) -> Duration:
+        """Calculate the post-reveal silhouette clip duration internally."""
+        ...

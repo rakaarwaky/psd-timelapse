@@ -126,8 +126,10 @@ class ScriptingOrchestrator(ScriptingAggregate):
 
         for layer, classification in zip(ordered_layers, classifications):
             duration = 0.0
+            clip_duration = 0.0
             if classification.reveal_style.value != "none":
                 duration = self._layer_pipeline.calculate_duration(layer).seconds
+                clip_duration = self._layer_pipeline._calculate_clip_duration(layer).seconds
             actions.append(
                 TimelineAction(
                     layer_id=self._canonical_layer_id(layer),
@@ -136,9 +138,10 @@ class ScriptingOrchestrator(ScriptingAggregate):
                     reveal_style=classification.reveal_style,
                     motion=classification.motion,
                     source_direction=classification.source_direction,
+                    clip_duration=clip_duration,
                 )
             )
-            current_time += duration
+            current_time += duration + clip_duration
 
         return TimelineEntity(
             frame_rate=resolved_config.fps,

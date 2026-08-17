@@ -310,6 +310,9 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
         from PIL import Image
 
         canvas = Image.new("RGBA", canvas_size, (0, 0, 0, 0))
+        silhouette_layer = FrameComposer._find_silhouette_layer(
+            layer_images, manifest_layers
+        )
         for manifest_layer in manifest_layers:
             visible_range = manifest_layer.get("visible_range", [0, 0])
             if not isinstance(visible_range, (list, tuple)) or len(visible_range) != 2:
@@ -328,6 +331,12 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
             layer_id = str(manifest_layer.get("id", layer_name))
             animator_layer = animator_layers.get(layer_id)
             keyframe = FrameComposer._manifest_motion_keyframe(animator_layer, frame_index)
+            offset_x = FrameComposer.as_float(keyframe.get("x"), default=CANVAS_CENTER_X)
+            offset_y = FrameComposer.as_float(keyframe.get("y"), default=CANVAS_CENTER_Y)
+            destination = (
+                int(bbox[0] + round(offset_x - CANVAS_CENTER_X)),
+                int(bbox[1] + round(offset_y - CANVAS_CENTER_Y)),
+            )
             animation_type = str(manifest_layer.get("animation_type", "")).lower()
             if animation_type == "brush":
                 progress = FrameComposer._manifest_brush_progress(
@@ -346,12 +355,13 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
                     image = Image.merge(
                         "RGBA", (red, green, blue, alpha.point(lambda value: int(value * opacity)))
                     )
-            offset_x = FrameComposer.as_float(keyframe.get("x"), default=CANVAS_CENTER_X)
-            offset_y = FrameComposer.as_float(keyframe.get("y"), default=CANVAS_CENTER_Y)
-            destination = (
-                int(bbox[0] + round(offset_x - CANVAS_CENTER_X)),
-                int(bbox[1] + round(offset_y - CANVAS_CENTER_Y)),
-            )
+            if animation_type in {"brush", "drag"}:
+                clip_progress = FrameComposer._manifest_clip_progress(
+                    manifest_layer, frame_index
+                )
+                image = FrameComposer._clip_brush_to_silhouette(
+                    image, destination, silhouette_layer, clip_progress
+                )
             FrameComposer._alpha_composite_clipped(canvas, image, destination)
         return canvas
 
@@ -446,6 +456,100 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
                 break
         pressure = FrameComposer.as_float(selected.get("pressure"), default=0.0)
         return min(max(pressure, 0.0), 1.0)
+
+    @staticmethod
+    def _manifest_clip_progress(
+        manifest_layer: Mapping[str, object], frame_index: int
+    ) -> float:
+        """Return progressive silhouette clipping after a brush reveal completes."""
+        visible_range = manifest_layer.get("visible_range", [0, 0])
+        if not isinstance(visible_range, (list, tuple)) or len(visible_range) != 2:
+            raise ValueError("Brush layer visible_range must contain two values")
+        clip_duration = FrameComposer.as_float(
+            manifest_layer.get("clip_duration"), default=0.0
+        )
+        clip_frame_count = int(round(clip_duration * DEFAULT_FPS))
+        if clip_frame_count <= 0:
+            return 1.0
+        end_frame = int(visible_range[1])
+        reveal_end_frame = end_frame - clip_frame_count
+        if frame_index < reveal_end_frame:
+            return 0.0
+        if frame_index >= reveal_end_frame + clip_frame_count - 1:
+            return 1.0
+        return (frame_index - reveal_end_frame) / max(clip_frame_count - 1, 1)
+
+    @staticmethod
+    def _find_silhouette_layer(
+        layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
+        manifest_layers: Sequence[Mapping[str, object]],
+    ) -> object:
+        """Return the static mockup layer used as the brush clipping silhouette."""
+        fallback: object = None
+        for manifest_layer in manifest_layers:
+            if str(manifest_layer.get("animation_type", "")).lower() != "none":
+                continue
+            layer_name = str(manifest_layer.get("name", "")).split("\\x00", 1)[0]
+            layer_data = layer_images.get(layer_name)
+            if layer_data is None:
+                continue
+            if fallback is None:
+                fallback = layer_data
+            semantic_name = layer_name.lower()
+            if "mockup" in semantic_name or "hoodie" in semantic_name:
+                return layer_data
+        return fallback
+
+    @staticmethod
+    def _clip_brush_to_silhouette(
+        image: object,
+        destination: tuple[int, int],
+        silhouette_layer: object,
+        clip_progress: float = 1.0,
+    ) -> object:
+        """Clip brush artwork to the alpha silhouette of the static mockup layer."""
+        from PIL import Image, ImageChops
+
+        if not isinstance(image, Image.Image):
+            raise TypeError("Brush clipping requires a Pillow image")
+        clip_progress = min(max(float(clip_progress), 0.0), 1.0)
+        if clip_progress <= 0.0:
+            return image
+        if not isinstance(silhouette_layer, tuple) or len(silhouette_layer) != 2:
+            return image
+        silhouette_bbox, raw_silhouette = silhouette_layer
+        if (
+            not isinstance(silhouette_bbox, tuple)
+            or len(silhouette_bbox) != 4
+            or not isinstance(raw_silhouette, Image.Image)
+        ):
+            return image
+
+        silhouette = raw_silhouette.convert("RGBA")
+        silhouette_alpha = silhouette.getchannel("A")
+        design_x, design_y = destination
+        silhouette_x, silhouette_y = int(silhouette_bbox[0]), int(silhouette_bbox[1])
+        overlap_left = max(design_x, silhouette_x)
+        overlap_top = max(design_y, silhouette_y)
+        overlap_right = min(design_x + image.width, silhouette_x + silhouette.width)
+        overlap_bottom = min(design_y + image.height, silhouette_y + silhouette.height)
+        if overlap_left >= overlap_right or overlap_top >= overlap_bottom:
+            return Image.new("RGBA", image.size, (0, 0, 0, 0))
+
+        local_mask = Image.new("L", image.size, 0)
+        silhouette_crop = silhouette_alpha.crop(
+            (
+                overlap_left - silhouette_x,
+                overlap_top - silhouette_y,
+                overlap_right - silhouette_x,
+                overlap_bottom - silhouette_y,
+            )
+        )
+        local_mask.paste(silhouette_crop, (overlap_left - design_x, overlap_top - design_y))
+        red, green, blue, alpha = image.convert("RGBA").split()
+        clipped_alpha = ImageChops.multiply(alpha, local_mask)
+        blended_alpha = Image.blend(alpha, clipped_alpha, clip_progress)
+        return Image.merge("RGBA", (red, green, blue, blended_alpha))
 
     @staticmethod
     def _apply_brush_reveal(

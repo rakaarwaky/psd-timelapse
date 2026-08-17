@@ -15,7 +15,8 @@ class LayerManifest:
     motion: str = ""  # "horizontal" | "vertical" | "diagonal" — FR 1.4, BRUSH & DRAG
     source_direction: str = ""  # "top"|"bottom"|"left"|"right" | diagonal corners — BRUSH & DRAG
     visible_range: tuple = (0, 0)
-    duration: float = 0.0  # per-layer animation duration in seconds
+    duration: float = 0.0  # reveal duration in seconds
+    clip_duration: float = 0.0  # post-reveal silhouette clip duration in seconds
 
 
 @dataclass

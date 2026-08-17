@@ -133,3 +133,140 @@ class TestFrameComposer(unittest.TestCase):
 
         self.assertGreater(frame.getpixel((1, 1))[3], 200)
         self.assertLess(frame.getpixel((19, 1))[3], 40)
+
+    def test_brush_reveal_is_clipped_to_static_mockup_silhouette(self) -> None:
+        mockup = Image.new("RGBA", (4, 4), (0, 0, 0, 0))
+        for x in range(1, 3):
+            for y in range(1, 3):
+                mockup.putpixel((x, y), (20, 20, 20, 255))
+        design = Image.new("RGBA", (4, 4), (255, 0, 0, 255))
+        manifest_layers = [
+            {
+                "id": "mockup",
+                "name": "mockup only hoodie",
+                "animation_type": "none",
+                "visible_range": [0, 4],
+            },
+            {
+                "id": "design",
+                "name": "design right",
+                "animation_type": "brush",
+                "motion": "horizontal",
+                "source_direction": "right",
+                "visible_range": [0, 4],
+            },
+        ]
+        animator_layers = {
+            "design": {
+                "motion_keyframes": [{"frame": 0, "x": 960.0, "y": 540.0, "opacity": 0.0}],
+                "brush_keyframes": [{"frame": 0, "pressure": 1.0, "size": 10.0, "opacity": 1.0}],
+            }
+        }
+
+        frame = FrameComposer.compose_manifest_frame(
+            {
+                "mockup only hoodie": ((0, 0, 4, 4), mockup),
+                "design right": ((0, 0, 4, 4), design),
+            },
+            manifest_layers,
+            animator_layers,
+            0,
+            (4, 4),
+        )
+
+        self.assertEqual(frame.getpixel((0, 0))[3], 0)
+        self.assertGreater(frame.getpixel((1, 1))[3], 0)
+
+    def test_clip_progress_starts_after_reveal_and_reaches_full_mask(self) -> None:
+        manifest_layer = {
+            "visible_range": [90, 195],
+            "clip_duration": 1.0,
+        }
+
+        self.assertEqual(FrameComposer._manifest_clip_progress(manifest_layer, 164), 0.0)
+        self.assertEqual(FrameComposer._manifest_clip_progress(manifest_layer, 165), 0.0)
+        self.assertAlmostEqual(
+            FrameComposer._manifest_clip_progress(manifest_layer, 179), 14.0 / 29.0
+        )
+        self.assertEqual(FrameComposer._manifest_clip_progress(manifest_layer, 194), 1.0)
+
+    def test_clip_mask_interpolates_alpha_between_unclipped_and_full_clip(self) -> None:
+        silhouette = Image.new("RGBA", (4, 4), (20, 20, 20, 0))
+        for x in range(1, 3):
+            for y in range(1, 3):
+                silhouette.putpixel((x, y), (20, 20, 20, 255))
+        design = Image.new("RGBA", (4, 4), (255, 0, 0, 255))
+        silhouette_layer = ((0, 0, 4, 4), silhouette)
+
+        unclipped = FrameComposer._clip_brush_to_silhouette(
+            design, (0, 0), silhouette_layer, clip_progress=0.0
+        )
+        halfway = FrameComposer._clip_brush_to_silhouette(
+            design, (0, 0), silhouette_layer, clip_progress=0.5
+        )
+        fully_clipped = FrameComposer._clip_brush_to_silhouette(
+            design, (0, 0), silhouette_layer, clip_progress=1.0
+        )
+
+        self.assertEqual(unclipped.getpixel((0, 0))[3], 255)
+        self.assertGreater(halfway.getpixel((0, 0))[3], 100)
+        self.assertLess(halfway.getpixel((0, 0))[3], 200)
+        self.assertEqual(fully_clipped.getpixel((0, 0))[3], 0)
+        self.assertEqual(fully_clipped.getpixel((1, 1))[3], 255)
+
+    def test_drag_clip_in_runs_after_object_reaches_final_position(self) -> None:
+        mockup = Image.new("RGBA", (4, 4), (0, 0, 0, 0))
+        for x in range(1, 3):
+            for y in range(1, 3):
+                mockup.putpixel((x, y), (20, 20, 20, 255))
+        design = Image.new("RGBA", (4, 4), (0, 0, 255, 255))
+        manifest_layers = [
+            {
+                "id": "mockup",
+                "name": "mockup only hoodie",
+                "animation_type": "none",
+                "visible_range": [0, 34],
+            },
+            {
+                "id": "design",
+                "name": "design center",
+                "animation_type": "drag",
+                "motion": "vertical",
+                "source_direction": "bottom",
+                "visible_range": [0, 34],
+                "clip_duration": 1.0,
+            },
+        ]
+        animator_layers = {
+            "design": {
+                "motion_keyframes": [
+                    {"frame": 0, "x": 960.0, "y": 540.0, "opacity": 1.0},
+                    {"frame": 4, "x": 960.0, "y": 540.0, "opacity": 1.0},
+                ]
+            }
+        }
+
+        before_clip = FrameComposer.compose_manifest_frame(
+            {
+                "mockup only hoodie": ((0, 0, 4, 4), mockup),
+                "design center": ((0, 0, 4, 4), design),
+            },
+            manifest_layers,
+            animator_layers,
+            3,
+            (4, 4),
+        )
+        after_clip = FrameComposer.compose_manifest_frame(
+            {
+                "mockup only hoodie": ((0, 0, 4, 4), mockup),
+                "design center": ((0, 0, 4, 4), design),
+            },
+            manifest_layers,
+            animator_layers,
+            33,
+            (4, 4),
+        )
+
+        self.assertGreater(before_clip.getpixel((0, 0))[2], 200)
+        self.assertEqual(after_clip.getpixel((0, 0))[3], 0)
+        self.assertGreater(after_clip.getpixel((1, 1))[2], 200)
