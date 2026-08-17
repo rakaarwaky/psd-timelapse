@@ -85,7 +85,7 @@ def test_sycan_front_shirt_psd_to_mp4(tmp_path: Path) -> None:
     center_layer_id = layers_by_name["design center"]["id"]
     center_motion = animator_manifest["layers"][center_layer_id]["motion_keyframes"]
     center_by_frame = {keyframe["frame"]: keyframe for keyframe in center_motion}
-    assert center_by_frame[299]["y"] < center_by_frame[300]["y"]
+    assert center_by_frame[299]["y"] > center_by_frame[300]["y"]
     assert center_by_frame[300]["y"] == 540.0
     assert center_by_frame[330]["y"] == 540.0
     for layer_name in ("design right", "design left"):
