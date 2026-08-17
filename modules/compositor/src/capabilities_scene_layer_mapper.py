@@ -7,6 +7,7 @@ from PIL import Image
 
 from modules.compositor.src.capabilities_frame_composer import FrameComposer
 from modules.compositor.src.capabilities_scene_reveal_texture import SceneRevealTextureBuilder
+from modules.shared.src.animator.taxonomy_animator_constant import CANVAS_CENTER_X, CANVAS_CENTER_Y
 from modules.shared.src.compositor.taxonomy_scene_camera_vo import (
     SceneLayer,
     SceneLayerKind,
@@ -84,15 +85,15 @@ class PsdSceneLayerMapper:
             if not isinstance(visible_range, (list, tuple)) or len(visible_range) != 2:
                 raise ValueError("Manifest layer visible_range must contain two values")
             start_frame = int(visible_range[0])
-            visible = frame_index >= start_frame
+            end_frame = int(visible_range[1])
+            visible = start_frame <= frame_index <= end_frame
             animator_layer = animator_layers.get(layer.layer_id, {})
             if not isinstance(animator_layer, Mapping):
                 raise TypeError(f"Animator layer {layer.layer_id!r} must be a mapping")
             keyframe = PsdSceneLayerMapper._keyframe(animator_layer, frame_index)
             position = layer.transform.position
             if keyframe is not None:
-                x = float(keyframe.get("x", canvas_width / 2.0))
-                y = float(keyframe.get("y", canvas_height / 2.0))
+                x, y = PsdSceneLayerMapper._animator_position(keyframe, canvas_width, canvas_height)
                 position = Vector3(x - canvas_width / 2.0, canvas_height / 2.0 - y, position.z)
                 opacity = float(keyframe.get("opacity", layer.opacity))
             else:
@@ -137,12 +138,20 @@ class PsdSceneLayerMapper:
                 raise TypeError(f"Layer {layer.name!r} is not a Pillow image")
             bbox = layer_data[0]
             keyframe = PsdSceneLayerMapper._keyframe(animator_layer, frame_index)
-            x = float(keyframe.get("x", canvas_size[0] / 2.0)) if keyframe else canvas_size[0] / 2.0
-            y = float(keyframe.get("y", canvas_size[1] / 2.0)) if keyframe else canvas_size[1] / 2.0
+            x, y = PsdSceneLayerMapper._animator_position(keyframe, canvas_size[0], canvas_size[1]) if keyframe else (canvas_size[0] / 2.0, canvas_size[1] / 2.0)
             destination = (int(bbox[0] + x - canvas_size[0] / 2.0), int(bbox[1] + y - canvas_size[1] / 2.0))
             texture_path = SceneRevealTextureBuilder.write_layer_texture(layer.layer_id, raw_image, manifest, animator_layer, frame_index, silhouette, destination, texture_dir) if str(manifest.get("animation_type", "none")).lower() in {"brush", "drag"} else layer.texture_path
             mapped[index] = SceneLayer(layer.layer_id, layer.name, layer.kind, str(texture_path), layer.transform, layer.opacity, layer.blend_mode, layer.mask_texture_path, layer.visible)
         return tuple(mapped)
+
+    @staticmethod
+    def _animator_position(
+        keyframe: Mapping[str, object], canvas_width: int, canvas_height: int
+    ) -> tuple[float, float]:
+        """Convert canonical animator coordinates into the imported PSD canvas."""
+        x = float(keyframe.get("x", CANVAS_CENTER_X))
+        y = float(keyframe.get("y", CANVAS_CENTER_Y))
+        return x * canvas_width / (CANVAS_CENTER_X * 2.0), y * canvas_height / (CANVAS_CENTER_Y * 2.0)
 
     @staticmethod
     def _keyframe(animator_layer: Mapping[str, object], frame_index: int) -> Mapping[str, object] | None:

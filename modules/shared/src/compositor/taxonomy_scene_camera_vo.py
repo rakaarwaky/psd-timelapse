@@ -102,6 +102,7 @@ class SceneFrame:
     camera: CameraState
     output_size: tuple[int, int]
     frame_index: int
+    clip_bounds: tuple[float, float, float, float] | None = None
 
     def __post_init__(self) -> None:
         width, height = self.output_size

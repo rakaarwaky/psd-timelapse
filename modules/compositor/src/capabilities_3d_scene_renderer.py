@@ -8,6 +8,7 @@ from modules.shared.src.compositor.taxonomy_scene_camera_vo import (
     CameraState,
     SceneFrame,
     SceneLayer,
+    SceneLayerKind,
 )
 
 
@@ -19,8 +20,10 @@ uniform mat4 model;
 uniform mat4 view;
 uniform mat4 projection;
 out vec2 uv;
+out vec2 world_xy;
 void main() {
     uv = vec2(in_uv.x, 1.0 - in_uv.y);
+    world_xy = (model * vec4(in_position, 1.0)).xy;
     gl_Position = projection * view * model * vec4(in_position, 1.0);
 }
 """
@@ -28,9 +31,15 @@ void main() {
 _FRAGMENT_SHADER = """
 #version 330
 uniform sampler2D source_texture;
+uniform int clip_enabled;
+uniform vec4 clip_bounds;
 in vec2 uv;
+in vec2 world_xy;
 out vec4 frag_color;
 void main() {
+    if (clip_enabled == 1 && (world_xy.x < clip_bounds.x || world_xy.x > clip_bounds.z || world_xy.y < clip_bounds.y || world_xy.y > clip_bounds.w)) {
+        discard;
+    }
     frag_color = texture(source_texture, uv);
 }
 """
@@ -154,6 +163,8 @@ class ModernGLSceneRenderer:
         projection = _perspective(scene.camera, scene.output_size)
         program["view"].write(view.T.tobytes())
         program["projection"].write(projection.T.tobytes())
+        if scene.clip_bounds is not None:
+            program["clip_bounds"].value = scene.clip_bounds
 
         for layer in scene.layers:
             if not layer.visible:
@@ -170,6 +181,7 @@ class ModernGLSceneRenderer:
                 @ _scale((width_px * transform.scale.x, height_px * transform.scale.y, transform.scale.z))
             )
             program["model"].write(model.T.tobytes())
+            program["clip_enabled"].value = int(scene.clip_bounds is not None and layer.kind is not SceneLayerKind.UI)
             program["source_texture"].value = 0
             vertex_array.render(moderngl.TRIANGLES)
             texture.release()
