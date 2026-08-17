@@ -20,7 +20,7 @@ _MUTED_COLOR = (149, 149, 149, 255)
 _ACCENT_COLOR = (38, 128, 235, 255)
 _SELECTED_COLOR = (61, 61, 61, 255)
 _LAYER_ROW_HEIGHT = 66
-_DOCUMENT_FILL_SCALE = 1.18
+_DOCUMENT_FILL_SCALE = 1.54
 
 
 def _scale_rect(rect: tuple[int, int, int, int], output_size: tuple[int, int]) -> tuple[int, int, int, int]:
