@@ -6,10 +6,10 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 _REFERENCE_SIZE = (706, 1600)
-_DOCUMENT_RECT = (112, 215, 580, 895)
+_DOCUMENT_RECT = (70, 215, 636, 895)
 _BOTTOM_PANEL_TOP = 1014
-_LEFT_TOOLBAR_RIGHT = 88
-_RIGHT_TOOLBAR_LEFT = 600
+_LEFT_TOOLBAR_RIGHT = 58
+_RIGHT_TOOLBAR_LEFT = 648
 _CANVAS_COLOR = (83, 83, 83, 255)
 _PANEL_COLOR = (38, 38, 38, 255)
 _TOOLBAR_COLOR = (43, 43, 43, 255)
@@ -57,6 +57,13 @@ def _paste_icon(canvas: Image.Image, icon: Image.Image, position: tuple[int, int
 
 def _draw_narrow_toolbars(shell: Image.Image, output_size: tuple[int, int]) -> None:
     draw = ImageDraw.Draw(shell, "RGBA")
+    workspace_left, workspace_top, workspace_right, workspace_bottom = _scale_rect(
+        (0, 83, _REFERENCE_SIZE[0], _BOTTOM_PANEL_TOP), output_size
+    )
+    draw.rectangle(
+        (workspace_left, workspace_top, workspace_right, workspace_bottom),
+        fill=_CANVAS_COLOR,
+    )
     left, top, right, bottom = _scale_rect(
         (0, 83, _LEFT_TOOLBAR_RIGHT, _BOTTOM_PANEL_TOP), output_size
     )
