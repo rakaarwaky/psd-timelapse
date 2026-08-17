@@ -44,7 +44,7 @@ class TestDeterministicDirections(unittest.TestCase):
         self.assertEqual(by_name["BACKGROUND"].reveal_style.value, "none")
         self.assertEqual(by_name["design left"].source_direction, "left")
         self.assertEqual(by_name["design right"].source_direction, "right")
-        self.assertEqual(by_name["design center"].source_direction, "bottom")
+        self.assertEqual(by_name["design center"].source_direction, "top")
 
     def test_diagonal_brush_classification_is_preserved(self):
         diagonal = _make("diagonal design", 600, 100, ZLayer.TOP, angle_degrees=45.0)
@@ -56,3 +56,12 @@ class TestDeterministicDirections(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_side_name_does_not_override_vertical_content_geometry(self):
+        vertical_side = _make("design right", 100, 600, ZLayer.TOP)
+
+        result = LayerPipeline.classify_layer(vertical_side)
+
+        self.assertEqual(result.reveal_style.value, "brush")
+        self.assertEqual(result.motion, "vertical")
+        self.assertEqual(result.source_direction, "top")

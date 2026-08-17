@@ -91,7 +91,9 @@ class ScriptingOrchestrator(ScriptingAggregate):
             motion = classification.motion or "vertical"
             axis = motion if motion in {"horizontal", "vertical", "diagonal"} else "vertical"
             previous = last_source.get(axis)
-            source_direction = self._source_direction_for_layer(layer, axis, previous)
+            source_direction = classification.source_direction or self._source_direction_for_layer(
+                layer, axis, previous
+            )
             last_source[axis] = source_direction
             results.append(
                 LayerClassificationVO(

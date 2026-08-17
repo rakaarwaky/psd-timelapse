@@ -71,8 +71,8 @@ def test_sycan_front_shirt_psd_to_mp4(tmp_path: Path) -> None:
     assert layers_by_name["design right"]["clip_duration"] == 1.0
     assert layers_by_name["design left"]["clip_duration"] == 1.0
     assert layers_by_name["design center"]["source_direction"] == "bottom"
-    assert layers_by_name["design right"]["source_direction"] == "right"
-    assert layers_by_name["design left"]["source_direction"] == "left"
+    assert layers_by_name["design right"]["source_direction"] == "top"
+    assert layers_by_name["design left"]["source_direction"] == "top"
 
     animator_manifest = json.loads(result.animator_manifest_path.read_text(encoding="utf-8"))
     for layer_name in ("design right", "design left"):

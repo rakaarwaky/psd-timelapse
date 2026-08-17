@@ -32,18 +32,28 @@ class LayerPipeline(LayerPipelineProtocol):
             )
 
         name = layer.name.display_name.lower()
-        if "right" in name or "left" in name:
-            direction = "right" if "right" in name else "left"
+        is_right_side = "right" in name
+        is_left_side = "left" in name
+        width = float(layer.bounds.width)
+        height = float(layer.bounds.height)
+        if is_right_side or is_left_side:
+            if height > width:
+                return ClassificationResult(
+                    category=layer.name.display_name,
+                    reveal_style=RevealStyleVO.BRUSH,
+                    reason="Vertical semantic side artwork",
+                    motion="vertical",
+                    source_direction="top",
+                )
+            direction = "right" if is_right_side else "left"
             return ClassificationResult(
                 category=layer.name.display_name,
                 reveal_style=RevealStyleVO.BRUSH,
-                reason="Semantic side artwork",
+                reason="Horizontal semantic side artwork",
                 motion="horizontal",
                 source_direction=direction,
             )
 
-        width = float(layer.bounds.width)
-        height = float(layer.bounds.height)
         if width > 0 and height > 0:
             aspect_ratio = width / height
             angle = float(layer.bounds.angle_degrees) % 180.0

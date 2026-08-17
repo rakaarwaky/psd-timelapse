@@ -82,8 +82,8 @@ class AdapterPsdTools(PsdInputPort):
                 bounds=Bounds(
                     x=float(dto.content_left),
                     y=float(dto.content_top),
-                    width=float(dto.oriented_major),
-                    height=float(dto.oriented_minor),
+                    width=float(dto.content_width),
+                    height=float(dto.content_height),
                     angle_degrees=float(dto.oriented_angle),
                 ),
             )
