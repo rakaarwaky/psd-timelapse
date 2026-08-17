@@ -27,9 +27,9 @@ def test_sycan_front_shirt_psd_to_mp4(tmp_path: Path) -> None:
     root_layers = list(PSDImage.open(fixture))
     assert [layer.name for layer in root_layers] == [
         "mockup only hoodie",
-        "design center",
-        "design right",
         "design left",
+        "design right",
+        "design center",
     ]
     assert all(not layer.is_group() for layer in root_layers)
 
@@ -62,25 +62,32 @@ def test_sycan_front_shirt_psd_to_mp4(tmp_path: Path) -> None:
     assert result.fps == 30.0
 
     scripting_manifest = json.loads(result.scripting_manifest_path.read_text(encoding="utf-8"))
+    manifest_order = [layer["name"] for layer in scripting_manifest["layers"]]
+    assert manifest_order == [
+        "mockup only hoodie",
+        "design left",
+        "design right",
+        "design center",
+    ]
     layers_by_name = {layer["name"]: layer for layer in scripting_manifest["layers"]}
     assert layers_by_name["mockup only hoodie"]["visible_range"] == [0, 330]
-    assert layers_by_name["design center"]["visible_range"] == [0, 120]
-    assert layers_by_name["design right"]["visible_range"] == [120, 225]
-    assert layers_by_name["design left"]["visible_range"] == [225, 330]
+    assert layers_by_name["design left"]["visible_range"] == [0, 105]
+    assert layers_by_name["design right"]["visible_range"] == [105, 210]
+    assert layers_by_name["design center"]["visible_range"] == [210, 330]
     assert layers_by_name["design center"]["clip_duration"] == 1.0
     assert layers_by_name["design right"]["clip_duration"] == 1.0
     assert layers_by_name["design left"]["clip_duration"] == 1.0
-    assert layers_by_name["design center"]["source_direction"] == "bottom"
-    assert layers_by_name["design right"]["source_direction"] == "top"
     assert layers_by_name["design left"]["source_direction"] == "top"
+    assert layers_by_name["design right"]["source_direction"] == "top"
+    assert layers_by_name["design center"]["source_direction"] == "bottom"
 
     animator_manifest = json.loads(result.animator_manifest_path.read_text(encoding="utf-8"))
     center_layer_id = layers_by_name["design center"]["id"]
     center_motion = animator_manifest["layers"][center_layer_id]["motion_keyframes"]
     center_by_frame = {keyframe["frame"]: keyframe for keyframe in center_motion}
-    assert center_by_frame[89]["y"] > center_by_frame[90]["y"]
-    assert center_by_frame[90]["y"] == 540.0
-    assert center_by_frame[120]["y"] == 540.0
+    assert center_by_frame[299]["y"] > center_by_frame[300]["y"]
+    assert center_by_frame[300]["y"] == 540.0
+    assert center_by_frame[330]["y"] == 540.0
     for layer_name in ("design right", "design left"):
         layer_id = layers_by_name[layer_name]["id"]
         animator_layer = animator_manifest["layers"][layer_id]

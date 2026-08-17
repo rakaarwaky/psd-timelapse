@@ -35,7 +35,7 @@ class TestScriptingMainStream(unittest.TestCase):
 
         self.assertEqual(
             [layer["name"] for layer in payload["layers"]],
-            ["mockup only hoodie", "design center", "design right", "design left"],
+            ["mockup only hoodie", "design left", "design right", "design center"],
         )
         ranges = [tuple(layer["visible_range"]) for layer in payload["layers"]]
         self.assertEqual(ranges[0][0], 0)
