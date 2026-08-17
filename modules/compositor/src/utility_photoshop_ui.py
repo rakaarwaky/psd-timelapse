@@ -20,6 +20,7 @@ _MUTED_COLOR = (149, 149, 149, 255)
 _ACCENT_COLOR = (38, 128, 235, 255)
 _SELECTED_COLOR = (61, 61, 61, 255)
 _LAYER_ROW_HEIGHT = 66
+_DOCUMENT_FILL_SCALE = 1.18
 
 
 def _scale_rect(rect: tuple[int, int, int, int], output_size: tuple[int, int]) -> tuple[int, int, int, int]:
@@ -290,7 +291,7 @@ def compose_photoshop_ui_frame(
     ImageDraw.Draw(shell, "RGBA").rectangle(document_rect, fill=_CANVAS_COLOR)
     target_width = right - left
     target_height = bottom - top
-    document_scale = min(target_width / document.width, target_height / document.height)
+    document_scale = min(target_width / document.width, target_height / document.height) * _DOCUMENT_FILL_SCALE
     resized = document.resize(
         (max(1, round(document.width * document_scale)), max(1, round(document.height * document_scale))),
         Image.Resampling.LANCZOS,
