@@ -1,96 +1,155 @@
-# FRD — Compositor Module
+# FRD — PSD Timelapse Compositor
 
-**Status:** P0 contract baseline
+## System Overview
 
-**Audience:** Engineers and QA implementing frame composition and MP4 handoff.
+The PSD Timelapse Compositor converts one extracted PSD project into one 9:16 MP4 through a layered 2.5D scene pipeline. The compositor is controlled by one Agent Compositor Orchestrator. One pipeline run processes exactly one video, while independent subprocesses inside that run may execute concurrently when their dependencies allow it.
 
-## 1. System Overview
-
-The Compositor turns the Scripting and Animator manifests plus PSD layer images into one RGBA frame per frame index. It applies visibility, sequential hold behavior, drag positions, brush reveal masks, z-order, alpha compositing, locked-camera output, and portrait output preparation. FFmpeg receives the prepared frames through the sequential controller.
+The scene contains independent planes for the Photoshop UI, extracted document canvas, mockup, design layers, cursor, and brush overlay. All planes use one shared Canvas Mapping result and are projected through one Camera Projection capability. Technical Rendering provides the shared rendering backend.
 
 ```text
-PSD layer images + scripting manifest + animator manifest
-    → manifest-driven composition
-    → locked-camera and letterbox preparation
-    → FFmpeg frame handoff
-    → H.264 MP4
+One PSD input
+     |
+     v
+Agent Compositor Orchestrator
+     |
+     v
+Canvas Mapping
+     |
+     +------------------+------------------+
+     |                  |                  |
+     v                  v                  v
+Interaction UI    Photoshop UI       Scene Layers
+     +------------------+------------------+
+                        |
+                        v
+                 Camera Projection
+                        |
+                        v
+                Technical Rendering
+                        |
+                        v
+             Sequential FFmpeg encoding
+                        |
+                        v
+                    One MP4
 ```
 
-## 2. Functional Requirements
+The six capabilities are the only feature owners in the compositor. The orchestrator owns coordination and dependency order; it does not duplicate capability responsibilities.
 
-### FR-001: Compose by manifest identity
+## Functional Requirements
 
-The compositor shall resolve each manifest layer to the corresponding PSD-native image and bounds. It shall not infer layer ordering from filesystem order or reclassify layers at render time.
+### FR-001: Interaction UI Capability
 
-### FR-002: Apply visibility and sequential hold
+- **Description**: The Interaction UI capability renders and maps cursor UI, drag pointer UI, and brush ring UI for the active animation action in the 9:16 video coordinate system.
+- **Input**: Canvas Mapping, animator motion and brush data, layer bounds, action type (`DRAG` or `BRUSH`), frame index, output size, and interaction assets.
+- **Output**: A transparent per-frame interaction plane containing the cursor or brush UI, mapped position, tool size, action state, and visibility state.
+- **Business Rules**: Cursor UI is visible during active drag actions. Brush UI is visible during active brush actions. Positions must use Canvas Mapping. Brush size must follow the active brush tool and target object geometry. Interaction UI must not render artwork or Photoshop shell pixels. No fade animation may replace the declared drag or brush behavior.
+- **Edge Cases**: An action with no active frame produces an invisible transparent plane. Missing brush path data uses only the documented manifest directional fallback. A target with zero dimensions uses the configured minimum brush size.
+- **Error Handling**: Invalid action ranges, malformed animator keyframes, unsupported action types, or missing required assets produce a capability-owned validation error before frame rendering.
 
-The background layer remains visible throughout the render. An animated layer is hidden before its start range, progressively revealed during its active range, and held visible after completion. A completed layer must not disappear when the next layer begins.
+### FR-002: Photoshop UI Capability
 
-### FR-003: Apply drag motion
+- **Description**: The Photoshop UI capability renders the adaptive Photoshop shell around the document scene, including header, footer, left sidebar, right sidebar, document viewport, and Layers panel.
+- **Input**: Canvas Mapping, Photoshop UI assets, output size, extracted layer metadata, manifest layer order, active layer identity, and frame index.
+- **Output**: A transparent Photoshop shell plane and document viewport geometry at the configured 9:16 resolution.
+- **Business Rules**: Header, footer, sidebars, and icons must preserve their proportions. The document viewport must adapt to the output ratio and available Layers panel space. The Layers panel must display Mockup, Design Left, Design Right, and Design Center in the declared order. The active layer state must follow the same action state as Scene Layers. The viewport artwork area must remain transparent; the shell must not introduce a black matte.
+- **Edge Cases**: Missing optional decorative assets use the documented neutral UI asset fallback without changing the viewport geometry. A layer without an active action remains listed but is not highlighted.
+- **Error Handling**: Missing required shell assets, invalid output dimensions, invalid panel geometry, or inconsistent layer metadata produce a capability-owned UI validation error.
 
-For `DRAG`, the compositor shall place the full layer using the interpolated position from Animator and preserve full layer opacity. The layer shall settle at its PSD-native target position.
+### FR-003: Scene Layers Capability
 
-### FR-004: Apply brush reveal mask
+- **Description**: The Scene Layers capability maps the extracted mockup and design layers into independent 2.5D scene planes and evaluates their motion, visibility, reveal, and clipping for each frame.
+- **Input**: Extracted PSD layer pixels, native layer bounds, Canvas Mapping, scripting manifest, animator manifest, frame index, texture workspace, and the required semantic layer order.
+- **Output**: Ordered independent scene planes for Mockup, Design Left, Design Right, and Design Center, including native placement, motion transform, visibility, alpha, brush reveal mask, and clipping mask state.
+- **Business Rules**: The required order is Mockup → Design Left → Design Right → Design Center. Design Center is the final design action. `DRAG` moves the full-alpha design from its declared start position to its native target. `BRUSH` reveals the design progressively using brush path, direction, pressure, and progress. A completed design remains visible unless the manifest says otherwise. Clipping begins only after the motion or reveal completes and progresses as a wipe against the mockup silhouette. The mockup silhouette, including its bottom edge, must not be cropped or clipped. Scene planes must preserve transparency and must not contain a black background.
+- **Edge Cases**: An extracted layer with empty alpha remains a valid transparent plane but cannot become the mockup silhouette. A design that extends outside the hoodie is clipped only during the declared post-action clipping phase. A missing optional mask uses the mockup alpha when the manifest requests silhouette clipping.
+- **Error Handling**: Missing layer identity, invalid native bounds, malformed motion keyframes, invalid brush data, or an invalid clipping interval produces a capability-owned scene-layer error and prevents dependent projection for that frame.
 
-For `BRUSH`, the compositor shall use Animator pressure/path data to build a progressive alpha mask over the artwork. The entire artwork must not be faded as a substitute for a brush reveal. The final state shall be a fully opaque artwork layer at the PSD-native position.
+### FR-004: Canvas Mapping Capability
 
-### FR-005: Composite layers correctly
+- **Description**: The Canvas Mapping capability creates the shared coordinate mapping consumed by Interaction UI, Photoshop UI, Scene Layers, Camera Projection, and Technical Rendering.
+- **Input**: Output dimensions, extracted scene bounds, extracted scene origin, UI asset geometry, and the configured 9:16 output ratio.
+- **Output**: An immutable Canvas Mapping contract containing output size, scene size, scene origin, adaptive document viewport, UI scale, scene fit scale, scene-to-output conversion, output-to-scene conversion, animator-delta conversion, scene-to-world conversion, and design clip bounds.
+- **Business Rules**: The default output is 1080×1920. Extracted layer bounds, not the PSD document canvas dimensions, define the scene bounds. Every other capability must use this mapping rather than defining a private coordinate formula. Relative layer placement must remain stable when output dimensions change. Clip bounds must cover the scene without clipping the full mockup silhouette.
+- **Edge Cases**: Empty extracted bounds, zero output dimensions, negative scene dimensions, or an invalid viewport leave the mapping invalid and block dependent capabilities. Non-default output sizes are supported when they retain a valid positive aspect ratio.
+- **Error Handling**: Invalid dimensions, invalid scene origin, non-finite scale values, or failed coordinate round-trip validation produce a capability-owned mapping error before stage-2 execution.
 
-The compositor shall sort by documented z-order, apply source visibility, clip destinations safely, and alpha-composite layers without losing content outside the portrait viewport. Invalid or unsupported blend modes shall fall back to Normal and report the condition through the normal error/progress path.
+### FR-005: Camera Projection Capability
 
-### FR-006: Prepare portrait output
+- **Description**: The Camera Projection capability assembles all mapped planes and applies one deterministic perspective 3D camera to the complete scene for every frame.
+- **Input**: Canvas Mapping, Interaction UI output, Photoshop UI output, Scene Layers output, frame index, action focus state, camera transition parameters, and output size.
+- **Output**: An immutable projected SceneFrame containing every visible plane, one CameraState, transforms, z-depth, output dimensions, frame index, and design clip bounds.
+- **Business Rules**: The same camera must affect the canvas, mockup, design layers, Photoshop UI, cursor, and brush planes simultaneously. Camera motion must be deterministic, smooth, and free of random vibration or duplicated transforms. During a brush action it may follow the active brush target with a close-up; when the active action changes it must transition to the next target. The camera must preserve the complete hoodie and required Photoshop shell regions in frame. No plane may be composited afterward in screen space to bypass the camera.
+- **Edge Cases**: No active action uses the neutral scene target. A missing optional focus target falls back to the mapped scene center. A requested zoom that would crop required content is clamped to a safe camera state.
+- **Error Handling**: Invalid focal length, invalid near/far clip range, non-finite camera coordinates, or an incomplete stage-2 result produces a capability-owned projection error and blocks Technical Rendering.
 
-The 1:1 PSD canvas shall fit inside the configured 9:16 output using letterboxing rather than horizontal cropping. Default output is 1080 × 1920. The P0 camera shall remain locked after composition; no pan, zoom, crop, or brightness animation is permitted.
+### FR-006: Technical Rendering Capability
 
-### FR-007: Hand off frames to encoding
+- **Description**: The Technical Rendering capability provides the common implementation used to render a complete projected SceneFrame into RGBA pixels.
+- **Input**: Projected SceneFrame, independent texture paths, model transforms, camera matrices, alpha and opacity values, design clip bounds, output dimensions, and rendering configuration.
+- **Output**: One RGBA frame at the exact configured output dimensions, suitable for sequential FFmpeg encoding.
+- **Business Rules**: The capability owns the headless ModernGL context, shaders, texture upload, UV orientation, alpha blending, depth testing, design-only clipping, framebuffer, and readback. The framebuffer clear color must be transparent `(0, 0, 0, 0)`. Independent planes must remain independent through rendering. Design clipping must not clip the mockup, Photoshop UI, canvas, cursor, or brush plane. Per-frame GPU resources must be released deterministically.
+- **Edge Cases**: A transparent texture is valid and must remain transparent. A plane marked invisible is skipped without changing other plane depth. A framebuffer readback must preserve the expected RGBA channel order and output size.
+- **Error Handling**: Missing texture, shader compilation failure, invalid framebuffer, unsupported ModernGL context, invalid SceneFrame, or failed readback produces a capability-owned rendering error.
 
-The compositor shall provide one prepared frame at a time to the sequential controller. It shall not create parallel render workers, batch jobs, schedulers, or distributed locks.
+## API Contract
 
-## 3. Inputs and Outputs
+| Operation | Input | Output | Description |
+|-----------|-------|--------|-------------|
+| `build_interaction_ui` | Canvas Mapping, action data, frame data | Transparent interaction plane | Render cursor or brush UI and determine visibility. |
+| `build_photoshop_ui` | Canvas Mapping, UI assets, layer metadata | Transparent Photoshop UI plane | Render adaptive shell and Layers panel. |
+| `build_scene_layers` | Extracted layers, manifests, Canvas Mapping, frame index | Ordered scene planes | Map motion, visibility, reveal, and clipping. |
+| `build_canvas_mapping` | Output size and extracted scene bounds | Canvas Mapping | Establish the shared coordinate system. |
+| `project_scene_frame` | Three stage-2 outputs and camera state | SceneFrame | Project all planes through one 3D camera. |
+| `render_scene_frame` | SceneFrame and rendering configuration | RGBA image | Render one frame through the common technical backend. |
+| `encode_frame` | One RGBA frame | Encoder state | Sequentially hand one rendered frame to FFmpeg. |
 
-| Item | Contract |
-|---|---|
-| Input layer images | Root PSD layers with PSD-native bounds and RGBA pixels |
-| Input scripting manifest | Ordered layer metadata, visibility, ranges, animation type, direction |
-| Input animator manifest | Motion keyframes, brush pressure/path, camera keyframes |
-| Output frame | Prepared RGBA/RGB frame at configured output dimensions |
-| Encoding output | H.264 MP4 through FFmpeg adapter |
+## Integration Points
 
-## 4. Error Handling
+- **3rd Party**: ModernGL provides the headless GPU rendering context. Pillow provides PSD layer image preparation, UI asset composition, alpha masks, and image serialization. FFmpeg encodes the ordered RGBA frames into one MP4.
+- **Internal**: The Agent Compositor Orchestrator controls dependency order and one-video execution. Scripting provides layer order and action metadata. Animator provides motion keyframes and brush data. Shared scene taxonomy provides SceneLayer, CameraState, and SceneFrame value objects.
 
-| Scenario | Required behavior |
-|---|---|
-| Missing manifest layer image | Stop with layer-specific error |
-| Invalid destination | Clip safely and preserve valid in-frame pixels |
-| Invalid blend mode | Fall back to Normal |
-| Invalid brush data | Use documented directional fallback or fail validation before encoding |
-| Cancellation | Stop at the next frame boundary and remove partial output |
-| FFmpeg failure | Propagate error to the sequential controller |
+## Non-functional Requirements (Detailed)
 
-## 5. Non-functional Requirements
+- **Performance**: The compositor processes one video sequentially, bounds temporary frame resources, and may parallelize only Interaction UI, Photoshop UI, and Scene Layers after Canvas Mapping within the same run.
+- **Determinism**: Identical PSD pixels, manifests, configuration, and frame index produce identical capability outputs and camera states.
+- **Rendering**: The renderer is headless-CI compatible and preserves exact output dimensions and alpha.
+- **Maintainability**: Each of the six capabilities has one owner, one implementation boundary, and one contract protocol. No capability may duplicate another capability's responsibility.
+- **Error isolation**: A failed dependency prevents only dependent stages from running and produces a structured error at the capability boundary.
+- **Sequential output**: Frames are encoded in monotonically increasing frame order. Multiple videos are not processed concurrently.
 
-Composition must be deterministic for identical manifests, source images, and configuration. The implementation shall preserve side-layer visibility under portrait output, avoid unbounded memory growth, and remain free of lint, type, security, and AES bypasses.
+## Test Scenarios / QA Checklist
 
-## 6. Acceptance Criteria
+- [ ] Canvas Mapping round-trips representative scene and output points within tolerance.
+- [ ] Interaction UI shows the cursor during `DRAG`, the brush ring during `BRUSH`, and hides both outside their action ranges.
+- [ ] Photoshop UI renders proportional header, footer, sidebars, document viewport, and Layers panel at 1080×1920.
+- [ ] Scene Layers preserves independent Mockup → Left → Right → Center order.
+- [ ] Design Center enters from the bottom without losing its lower pixels.
+- [ ] Brush reveal is progressive and follows the selected object-oriented direction.
+- [ ] Clipping starts after motion or reveal completion and appears as a wipe rather than a flicker.
+- [ ] Camera translation and zoom affect UI and artwork together without jitter.
+- [ ] Technical Rendering clears transparent, preserves alpha, and applies clipping only to design planes.
+- [ ] One orchestrator run rejects a concurrent second video.
+- [ ] FFmpeg receives frames in sequential order and produces one H.264 1080×1920 MP4 by default.
 
-| ID | Acceptance criterion |
-|---|---|
-| AC-001 | Frame 0 contains only the static mockup base for the hoodie fixture |
-| AC-002 | Center, right, and left designs appear in sequential order and remain visible after reveal |
-| AC-003 | Drag moves a complete layer without whole-layer fade |
-| AC-004 | Brush reveals a directional area mask without whole-layer fade |
-| AC-005 | Portrait output preserves both PSD side regions through letterboxing |
-| AC-006 | Final MP4 is H.264, 1080 × 1920, 30 FPS, and yuv420p by default |
-| AC-007 | Cancellation removes partial output and updates controller state |
+## Assumptions & Constraints
 
-## 7. Testing Strategy
+- One pipeline run receives exactly one PSD input.
+- The output ratio is 9:16 and the default output is 1080×1920 at 30 FPS.
+- The extracted PSD layer set contains one mockup and independent design layers; the compositor does not flatten them before scene assembly.
+- Animation types in this feature are limited to `DRAG` and `BRUSH`.
+- The Agent Orchestrator coordinates capabilities but does not replace their contracts or implement duplicate rendering logic.
 
-Unit tests cover manifest composition, position offsets, hold-after-reveal, brush masks, clipping, letterbox geometry, and locked-camera behavior. Integration tests cover the full PSD-to-MP4 path, progress monotonicity, re-entrancy protection, cancellation, and ffprobe metadata.
+## Glossary
 
-## References
+- **Capability**: A single owned feature responsibility with one implementation boundary and one contract protocol.
+- **Scene plane**: An independent textured layer positioned in the 2.5D compositing scene.
+- **Canvas Mapping**: The shared conversion between extracted scene, output pixels, animator coordinates, and camera world coordinates.
+- **SceneFrame**: The complete set of visible scene planes and one camera state for one frame.
+- **DRAG**: Full-alpha layer motion from a declared start position to the native target anchor.
+- **BRUSH**: Progressive organic reveal driven by brush path, direction, pressure, and progress.
+- **Clipping wipe**: The post-action progressive transition that clips a design to the mockup silhouette.
 
-[1]: ../../PRD.md "Product requirements for the sequential local controller"
+## Reference
 
-[2]: ../animator/FRD.md "Animator output contract"
-
-[3]: ../../tests/integration/test_p0_psd_to_mp4.py "P0 end-to-end acceptance test"
+- Project PRD: `../../PRD.md`

@@ -12,10 +12,10 @@ from psd_tools import PSDImage
 from modules.animator.src.root_animator_container import AnimatorContainer
 from modules.compositor.src.capabilities_ffmpeg_adapter import FFmpegVideoAdapter
 from modules.compositor.src.capabilities_frame_composer import FrameComposer
-from modules.compositor.src.capabilities_3d_scene_renderer import ModernGLSceneRenderer
-from modules.compositor.src.capabilities_scene_layer_mapper import PsdSceneLayerMapper
-from modules.compositor.src.capabilities_scene_interaction_overlay import SceneInteractionOverlayBuilder
-from modules.compositor.src.utility_photoshop_ui import compose_photoshop_ui_frame, photoshop_document_rect
+from modules.compositor.src.capabilities_technical_rendering import ModernGLSceneRenderer
+from modules.compositor.src.capabilities_scene_layers import PsdSceneLayerMapper
+from modules.compositor.src.capabilities_interaction_ui import SceneInteractionOverlayBuilder
+from modules.compositor.src.capabilities_photoshop_ui import compose_photoshop_ui_frame, photoshop_document_rect
 from modules.scripting.src.root_scripting_container import ScriptingContainer
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_pipeline_state_error import PipelineCancelledError

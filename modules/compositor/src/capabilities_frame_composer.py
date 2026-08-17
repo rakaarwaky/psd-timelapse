@@ -9,7 +9,7 @@ from modules.compositor.src.utility_manifest_ui import (
     brush_cursor_radius,
     manifest_brush_size,
 )
-from modules.compositor.src.utility_photoshop_ui import (
+from modules.compositor.src.capabilities_photoshop_ui import (
     compose_photoshop_ui_frame,
     photoshop_document_rect,
 )

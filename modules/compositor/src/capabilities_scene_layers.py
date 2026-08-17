@@ -6,7 +6,6 @@ from pathlib import Path
 from PIL import Image
 
 from modules.compositor.src.capabilities_frame_composer import FrameComposer
-from modules.compositor.src.capabilities_scene_reveal_texture import SceneRevealTextureBuilder
 from modules.shared.src.animator.taxonomy_animator_constant import CANVAS_CENTER_X, CANVAS_CENTER_Y
 from modules.shared.src.compositor.taxonomy_scene_camera_vo import (
     Scale3,
@@ -16,6 +15,46 @@ from modules.shared.src.compositor.taxonomy_scene_camera_vo import (
     Vector3,
 )
 
+
+class SceneRevealTextureBuilder:
+    """Build per-frame brush-reveal and silhouette-clipping textures for Scene Layers."""
+
+    @staticmethod
+    def write_layer_texture(
+        layer_id: str,
+        image: Image.Image,
+        manifest_layer: Mapping[str, object],
+        animator_layer: Mapping[str, object],
+        frame_index: int,
+        silhouette_layer: tuple[tuple[int, int, int, int], object] | None,
+        destination: tuple[int, int],
+        texture_dir: Path,
+    ) -> Path:
+        animation_type = str(manifest_layer.get("animation_type", "none")).lower()
+        rendered = image.convert("RGBA")
+        if animation_type == "brush":
+            progress = FrameComposer._manifest_brush_progress(animator_layer, frame_index)
+            rendered = FrameComposer._apply_brush_reveal(
+                rendered,
+                progress,
+                str(manifest_layer.get("motion", "vertical")),
+                str(manifest_layer.get("source_direction", "top")),
+                max(rendered.width, rendered.height) * 0.08,
+            )
+        if animation_type in {"brush", "drag"} and silhouette_layer is not None:
+            clip_progress = FrameComposer._manifest_clip_progress(manifest_layer, frame_index)
+            rendered = FrameComposer._clip_brush_to_silhouette(
+                rendered,
+                destination,
+                silhouette_layer,
+                clip_progress,
+                str(manifest_layer.get("motion", "vertical")),
+                str(manifest_layer.get("source_direction", "top")),
+            )
+        texture_dir.mkdir(parents=True, exist_ok=True)
+        texture_path = texture_dir / f"{layer_id}-{frame_index:06d}.png"
+        rendered.save(texture_path)
+        return texture_path
 
 class PsdSceneLayerMapper:
     """Create renderer-ready scene layers from the canonical scripting manifest."""

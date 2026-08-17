@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from modules.compositor.src.capabilities_scene_layer_mapper import PsdSceneLayerMapper
+from modules.compositor.src.capabilities_scene_layers import PsdSceneLayerMapper
 from modules.shared.src.compositor.taxonomy_scene_camera_vo import SceneLayerKind
 
 
