@@ -5,6 +5,7 @@ import unittest
 from PIL import Image
 
 from modules.compositor.src.capabilities_frame_composer import FrameComposer
+from modules.compositor.src import utility_manifest_ui
 
 
 class TestFrameComposer(unittest.TestCase):
@@ -272,10 +273,10 @@ class TestFrameComposer(unittest.TestCase):
         self.assertGreater(after_clip.getpixel((1, 1))[2], 200)
 
     def test_brush_cursor_frontier_follows_source_direction(self) -> None:
-        left = FrameComposer._brush_cursor_position(
+        left = utility_manifest_ui.brush_cursor_position(
             (10, 20), (100, 40), 0.25, "left", "horizontal"
         )
-        right = FrameComposer._brush_cursor_position(
+        right = utility_manifest_ui.brush_cursor_position(
             (10, 20), (100, 40), 0.25, "right", "horizontal"
         )
 
@@ -284,10 +285,19 @@ class TestFrameComposer(unittest.TestCase):
 
     def test_manifest_ui_draws_brush_ring_and_mouse_pointer(self) -> None:
         canvas = Image.new("RGBA", (160, 160), (0, 0, 0, 0))
-        ring = FrameComposer._draw_brush_cursor_ui(canvas, 80.0, 80.0, 12.0)
+        ring = utility_manifest_ui.draw_brush_cursor_ui(canvas, 80.0, 80.0, 12.0)
         pointer_canvas = Image.new("RGBA", (160, 160), (0, 0, 0, 0))
-        pointer = FrameComposer._draw_mouse_pointer_ui(pointer_canvas, 20, 20)
+        pointer = utility_manifest_ui.draw_mouse_pointer_ui(pointer_canvas, 20, 20)
 
         pointer_alpha = pointer.crop((20, 20, 68, 68)).getchannel("A")
         self.assertIsNotNone(pointer_alpha.getbbox())
         self.assertGreater(ring.getpixel((80, 68))[3], 0)
+
+    def test_brush_cursor_radius_scales_to_artwork_dimensions(self) -> None:
+        artwork_radius = utility_manifest_ui.brush_cursor_radius((145, 275), 10.0)
+        larger_artwork_radius = utility_manifest_ui.brush_cursor_radius((130, 284), 10.0)
+        tool_radius = utility_manifest_ui.brush_cursor_radius((20, 20), 40.0)
+
+        self.assertAlmostEqual(artwork_radius, 77.0)
+        self.assertAlmostEqual(larger_artwork_radius, 79.52)
+        self.assertEqual(tool_radius, 20.0)
