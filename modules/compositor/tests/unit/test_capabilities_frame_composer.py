@@ -343,3 +343,49 @@ class TestFrameComposer(unittest.TestCase):
         self.assertEqual(first, source)
         self.assertEqual(last, source)
         self.assertEqual(first, last)
+
+    def test_drag_pointer_stays_until_final_motion_frame(self) -> None:
+        layer_images = {
+            "design center": ((0, 0, 20, 20), Image.new("RGBA", (20, 20), (0, 0, 0, 255)))
+        }
+        manifest_layers = [
+            {
+                "id": "design",
+                "name": "design center",
+                "animation_type": "drag",
+                "visible_range": [0, 120],
+                "clip_duration": 1.0,
+            }
+        ]
+        animator_layers = {
+            "design": {
+                "motion_keyframes": [
+                    {"frame": 90, "x": 960.0, "y": 540.0, "opacity": 1.0},
+                    {"frame": 120, "x": 960.0, "y": 540.0, "opacity": 1.0},
+                ]
+            }
+        }
+
+        visible_at_final_motion = utility_manifest_ui.apply_manifest_ui(
+            Image.new("RGBA", (120, 120), (0, 0, 0, 0)),
+            layer_images,
+            manifest_layers,
+            animator_layers,
+            90,
+            as_float=FrameComposer.as_float,
+            motion_keyframe=FrameComposer._manifest_motion_keyframe,
+            brush_progress=FrameComposer._manifest_brush_progress,
+        )
+        hidden_at_clip_start = utility_manifest_ui.apply_manifest_ui(
+            Image.new("RGBA", (120, 120), (0, 0, 0, 0)),
+            layer_images,
+            manifest_layers,
+            animator_layers,
+            91,
+            as_float=FrameComposer.as_float,
+            motion_keyframe=FrameComposer._manifest_motion_keyframe,
+            brush_progress=FrameComposer._manifest_brush_progress,
+        )
+
+        self.assertIsNotNone(visible_at_final_motion.getchannel("A").getbbox())
+        self.assertIsNone(hidden_at_clip_start.getchannel("A").getbbox())

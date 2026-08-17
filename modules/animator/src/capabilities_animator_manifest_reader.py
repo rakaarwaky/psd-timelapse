@@ -88,6 +88,7 @@ class AdapterAnimatorManifestReader(AnimatorManifestReaderPort):
                     source_direction=rl.get("source_direction", ""),
                     visible_range=tuple(rl.get("visible_range", [0, 0])),
                     duration=float(rl.get("duration", 0.0)),
+                    clip_duration=float(rl.get("clip_duration", 0.0)),
                 )
             )
 
