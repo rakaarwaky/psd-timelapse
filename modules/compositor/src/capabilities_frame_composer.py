@@ -9,6 +9,7 @@ from modules.compositor.src.utility_manifest_ui import (
     brush_cursor_radius,
     manifest_brush_size,
 )
+from modules.compositor.src.utility_photoshop_ui import compose_photoshop_ui_frame
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     BrushCursorData,
     LayerEntity,
@@ -409,6 +410,16 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
         top = (output_height - resized.height) // 2
         letterboxed.alpha_composite(resized, dest=(left, top))
         return letterboxed
+
+    # [Public]
+    @staticmethod
+    def compose_photoshop_ui(image: object, output_size: tuple[int, int]) -> object:
+        """Place a prepared PSD frame inside the Photoshop shell viewport."""
+        from PIL import Image
+
+        if not isinstance(image, Image.Image):
+            raise TypeError("Prepared frame must be a Pillow image")
+        return compose_photoshop_ui_frame(image, output_size)
 
     # [Public]
     @staticmethod

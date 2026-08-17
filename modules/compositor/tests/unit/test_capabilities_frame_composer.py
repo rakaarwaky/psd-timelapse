@@ -99,6 +99,17 @@ class TestFrameComposer(unittest.TestCase):
         self.assertLess(right_pixel[2], 40)
         self.assertEqual(prepared.getpixel((0, 0))[3], 0)
 
+    def test_compose_photoshop_ui_places_document_inside_reference_shell(self) -> None:
+        document = Image.new("RGBA", (2, 2), (255, 0, 0, 255))
+
+        composed = FrameComposer.compose_photoshop_ui(document, (1080, 1920))
+
+        self.assertEqual(composed.size, (1080, 1920))
+        self.assertNotEqual(composed.getpixel((20, 20)), (255, 0, 0, 255))
+        self.assertGreater(composed.getpixel((526, 660))[0], 200)
+        self.assertLess(composed.getpixel((526, 660))[1], 40)
+        self.assertLess(composed.getpixel((526, 660))[2], 40)
+
     def test_brush_reveal_uses_directional_mask_not_opacity_fade(self) -> None:
         layer_image = Image.new("RGBA", (20, 4), (255, 0, 0, 255))
         manifest_layers = [

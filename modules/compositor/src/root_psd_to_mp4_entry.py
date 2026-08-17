@@ -213,6 +213,9 @@ class PsdToMp4Pipeline:
                 prepared = self._frame_composer.prepare_canvas(
                     composed, (self._config.width, self._config.height)
                 )
+                prepared = self._frame_composer.compose_photoshop_ui(
+                    prepared, (self._config.width, self._config.height)
+                )
                 frame = self._frame_composer.apply_camera_motion(
                     prepared,
                     frame_index,
