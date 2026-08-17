@@ -132,8 +132,8 @@ class TestFrameComposer(unittest.TestCase):
             (20, 4),
         )
 
-        self.assertGreater(frame.getpixel((1, 1))[3], 200)
-        self.assertLess(frame.getpixel((19, 1))[3], 40)
+        self.assertGreater(frame.getpixel((19, 1))[3], 200)
+        self.assertLess(frame.getpixel((1, 1))[3], 40)
 
     def test_brush_reveal_is_clipped_to_static_mockup_silhouette(self) -> None:
         mockup = Image.new("RGBA", (4, 4), (0, 0, 0, 0))
@@ -280,8 +280,8 @@ class TestFrameComposer(unittest.TestCase):
             (10, 20), (100, 40), 0.25, "right", "horizontal"
         )
 
-        self.assertEqual(left, (35.0, 40.0))
-        self.assertEqual(right, (85.0, 40.0))
+        self.assertEqual(left, (85.0, 40.0))
+        self.assertEqual(right, (35.0, 40.0))
 
     def test_manifest_ui_draws_brush_ring_and_mouse_pointer(self) -> None:
         canvas = Image.new("RGBA", (160, 160), (0, 0, 0, 0))
@@ -318,3 +318,18 @@ class TestFrameComposer(unittest.TestCase):
             ).getpixel((119, 79))[3],
             255,
         )
+
+    def test_brush_reveal_direction_matches_source_direction(self) -> None:
+        artwork = Image.new("RGBA", (120, 80), (255, 0, 0, 255))
+
+        right_reveal = FrameComposer._apply_brush_reveal(
+            artwork, 0.25, "horizontal", "right", 12.0
+        )
+        left_reveal = FrameComposer._apply_brush_reveal(
+            artwork, 0.25, "horizontal", "left", 12.0
+        )
+
+        self.assertGreater(right_reveal.getpixel((8, 40))[3], 0)
+        self.assertEqual(right_reveal.getpixel((112, 40))[3], 0)
+        self.assertGreater(left_reveal.getpixel((112, 40))[3], 0)
+        self.assertEqual(left_reveal.getpixel((8, 40))[3], 0)

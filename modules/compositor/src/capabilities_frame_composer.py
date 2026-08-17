@@ -616,7 +616,7 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
                 local_cross = (cross_ratio + wobble * 0.25) * cross
                 dab_radius = radius * (0.82 + 0.16 * sin(step_index * 2.31 + stroke_index))
                 if horizontal:
-                    local_x = local_travel if direction == "left" else width - local_travel
+                    local_x = local_travel if direction == "right" else width - local_travel
                     local_y = min(max(local_cross, 0.0), height)
                 else:
                     local_x = min(max(local_cross, 0.0), width)

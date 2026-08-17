@@ -123,7 +123,7 @@ def brush_cursor_position(
     )
     local_x = width * normalized_progress
     local_y = height / 2.0
-    if direction == "right":
+    if direction == "left":
         local_x = width * (1.0 - normalized_progress)
     elif direction == "top":
         local_x = width / 2.0
