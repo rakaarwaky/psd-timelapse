@@ -2,6 +2,7 @@
 Purpose: Writes animator manifests to disk as JSON.
 """
 
+import math
 import os
 from datetime import datetime
 from typing import Optional
@@ -33,6 +34,50 @@ from modules.shared.src.animator.taxonomy_animator_constant import (
     ZOOM_DEFAULT_LEVEL,
 )
 from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import CompositorManifest
+
+def _cubic_bezier_axis(t: float, p1: float, p2: float) -> float:
+    inverse = 1.0 - t
+    return 3.0 * inverse * inverse * t * p1 + 3.0 * inverse * t * t * p2 + t * t * t
+
+
+def _silk_ease(progress: float) -> float:
+    """Evaluate cubic-bezier(0.45, 0.05, 0.15, 1) without CSS/runtime dependencies."""
+    clamped = min(max(progress, 0.0), 1.0)
+    if clamped <= 0.0:
+        return 0.0
+    if clamped >= 1.0:
+        return 1.0
+    low = 0.0
+    high = 1.0
+    for _ in range(16):
+        midpoint = (low + high) / 2.0
+        x = _cubic_bezier_axis(midpoint, 0.45, 0.15)
+        if x < clamped:
+            low = midpoint
+        else:
+            high = midpoint
+    parameter = (low + high) / 2.0
+    return _cubic_bezier_axis(parameter, 0.05, 1.0)
+
+
+def _apply_drag_arc(
+    start_x: float,
+    start_y: float,
+    target_x: float,
+    target_y: float,
+    progress: float,
+    source: str,
+) -> tuple[float, float]:
+    arc_strength = min(120.0, math.hypot(target_x - start_x, target_y - start_y) * 0.035)
+    arc = math.sin(math.pi * progress) * arc_strength
+    x = start_x + (target_x - start_x) * progress
+    y = start_y + (target_y - start_y) * progress
+    if source in ("left", "right"):
+        y += arc
+    else:
+        x += arc
+    return x, y
+
 
 class AdapterAnimatorManifestWriter(AnimatorManifestWriterPort):
     """Infrastructure implementation of the animator manifest writer.
@@ -69,6 +114,7 @@ class AdapterAnimatorManifestWriter(AnimatorManifestWriterPort):
                 else:
                     progress = 1.0
                 progress = min(max(progress, 0.0), 1.0)
+                eased_progress = _silk_ease(progress)
 
                 # Default/fallback positioning
                 x = CANVAS_CENTER_X
@@ -79,8 +125,8 @@ class AdapterAnimatorManifestWriter(AnimatorManifestWriterPort):
                     brush_kfs.append(
                         BrushKeyframeVO(
                             frame=frame,
-                            pressure=float(progress),
-                            size=float(BRUSH_SIZE_BASE + progress * BRUSH_SIZE_PROGRESS_SCALE),
+                            pressure=float(eased_progress),
+                            size=float(BRUSH_SIZE_BASE + eased_progress * BRUSH_SIZE_PROGRESS_SCALE),
                             opacity=OPACITY_FULL,
                         )
                     )
@@ -105,8 +151,14 @@ class AdapterAnimatorManifestWriter(AnimatorManifestWriterPort):
                     elif source == "bottom":
                         start_y = OFFSCREEN_BOTTOM
 
-                    current_x = start_x + (x - start_x) * progress
-                    current_y = start_y + (y - start_y) * progress
+                    current_x, current_y = _apply_drag_arc(
+                        start_x,
+                        start_y,
+                        x,
+                        y,
+                        eased_progress,
+                        source,
+                    )
 
                     drag_kfs.append(
                         DragKeyframeVO(
