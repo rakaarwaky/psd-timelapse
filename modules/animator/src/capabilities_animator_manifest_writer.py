@@ -150,6 +150,9 @@ class AdapterAnimatorManifestWriter(AnimatorManifestWriterPort):
                         start_y = OFFSCREEN_TOP
                     elif source == "bottom":
                         start_y = OFFSCREEN_BOTTOM
+                        layer_name = str(getattr(layer, "name", "")).lower()
+                        if "center" in layer_name:
+                            start_y = CANVAS_CENTER_Y - 180.0
 
                     current_x, current_y = _apply_drag_arc(
                         start_x,

@@ -53,6 +53,7 @@ def test_brush_keyframes_use_smooth_progress() -> None:
 def test_drag_keyframes_follow_a_subtle_arc_and_land_on_target() -> None:
     layer = SimpleNamespace(
         id="drag",
+        name="design left",
         animation_type="drag",
         visible_range=(0, 10),
         clip_duration=0.0,
@@ -66,3 +67,21 @@ def test_drag_keyframes_follow_a_subtle_arc_and_land_on_target() -> None:
     assert keyframes[-1].x == CANVAS_CENTER_X
     assert keyframes[-1].y == CANVAS_CENTER_Y
     assert keyframes[5].y != CANVAS_CENTER_Y
+
+
+def test_center_drag_starts_inside_canvas_when_entering_from_bottom() -> None:
+    layer = SimpleNamespace(
+        id="center",
+        name="design center",
+        animation_type="drag",
+        visible_range=(210, 330),
+        clip_duration=0.0,
+        source_direction="bottom",
+    )
+
+    manifest = AdapterAnimatorManifestWriter().generate_manifest(_manifest_for(layer))
+    keyframes = manifest.layers["center"].drag_keyframes
+
+    assert keyframes[0].y == CANVAS_CENTER_Y - 180.0
+    assert keyframes[0].y < CANVAS_CENTER_Y
+    assert keyframes[-1].y == CANVAS_CENTER_Y
