@@ -6,7 +6,7 @@ from modules.compositor.src.capabilities_canvas_mapping import CanvasMapping
 from modules.compositor.src.capabilities_ffmpeg_adapter import FFmpegVideoAdapter
 from modules.compositor.src.capabilities_interaction_ui import SceneInteractionOverlayBuilder
 from modules.compositor.src.capabilities_photoshop_ui import compose_photoshop_ui_frame
-from modules.compositor.src.capabilities_scene_layers import PsdSceneLayerMapper
+from modules.compositor.src.capabilities_design_mockup import DesignMockupBuilder
 from modules.compositor.src.capabilities_technical_rendering import ModernGLSceneRenderer
 
 
@@ -19,7 +19,7 @@ def build_compositor_feature(
         "canvas_mapping": CanvasMapping,
         "interaction_ui": SceneInteractionOverlayBuilder,
         "photoshop_ui": compose_photoshop_ui_frame,
-        "scene_layers": PsdSceneLayerMapper,
+        "design_mockup": DesignMockupBuilder,
         "camera_projection": CameraProjectionCapability,
         "technical_rendering": ModernGLSceneRenderer,
     }
@@ -36,7 +36,7 @@ class CompositorContainer:
             "canvas_mapping": CanvasMapping,
             "interaction_ui": SceneInteractionOverlayBuilder,
             "photoshop_ui": compose_photoshop_ui_frame,
-            "scene_layers": PsdSceneLayerMapper,
+            "design_mockup": DesignMockupBuilder,
             "camera_projection": CameraProjectionCapability,
             "technical_rendering": ModernGLSceneRenderer,
         }

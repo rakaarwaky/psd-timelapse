@@ -18,7 +18,7 @@ Canvas Mapping
      +------------------+------------------+
      |                  |                  |
      v                  v                  v
-Interaction UI    Photoshop UI       Scene Layers
+Interaction UI    Photoshop UI       Design Mockup
      +------------------+------------------+
                         |
                         v
@@ -52,22 +52,22 @@ The six capabilities are the only feature owners in the compositor. The orchestr
 - **Description**: The Photoshop UI capability renders the adaptive Photoshop shell around the document scene, including header, footer, left sidebar, right sidebar, document viewport, and Layers panel.
 - **Input**: Canvas Mapping, Photoshop UI assets, output size, extracted layer metadata, manifest layer order, active layer identity, and frame index.
 - **Output**: A transparent Photoshop shell plane and document viewport geometry at the configured 9:16 resolution.
-- **Business Rules**: Header, footer, sidebars, and icons must preserve their proportions. The document viewport must adapt to the output ratio and available Layers panel space. The Layers panel must display Mockup, Design Left, Design Right, and Design Center in the declared order. The active layer state must follow the same action state as Scene Layers. The viewport artwork area must remain transparent; the shell must not introduce a black matte.
+- **Business Rules**: Header, footer, sidebars, and icons must preserve their proportions. The document viewport must adapt to the output ratio and available Layers panel space. The Layers panel must display Mockup, Design Left, Design Right, and Design Center in the declared order. The active layer state must follow the same action state as Design Mockup. The viewport artwork area must remain transparent; the shell must not introduce a black matte.
 - **Edge Cases**: Missing optional decorative assets use the documented neutral UI asset fallback without changing the viewport geometry. A layer without an active action remains listed but is not highlighted.
 - **Error Handling**: Missing required shell assets, invalid output dimensions, invalid panel geometry, or inconsistent layer metadata produce a capability-owned UI validation error.
 
-### FR-003: Scene Layers Capability
+### FR-003: Design Mockup Capability
 
-- **Description**: The Scene Layers capability maps the extracted mockup and design layers into independent 2.5D scene planes and evaluates their motion, visibility, reveal, and clipping for each frame.
+- **Description**: The Design Mockup capability maps the extracted mockup and design layers into independent 2.5D scene planes and evaluates their motion, visibility, reveal, and clipping for each frame.
 - **Input**: Extracted PSD layer pixels, native layer bounds, Canvas Mapping, scripting manifest, animator manifest, frame index, texture workspace, and the required semantic layer order.
 - **Output**: Ordered independent scene planes for Mockup, Design Left, Design Right, and Design Center, including native placement, motion transform, visibility, alpha, brush reveal mask, and clipping mask state.
 - **Business Rules**: The required order is Mockup → Design Left → Design Right → Design Center. Design Center is the final design action. `DRAG` moves the full-alpha design from its declared start position to its native target. `BRUSH` reveals the design progressively using brush path, direction, pressure, and progress. A completed design remains visible unless the manifest says otherwise. Clipping begins only after the motion or reveal completes and progresses as a wipe against the mockup silhouette. The mockup silhouette, including its bottom edge, must not be cropped or clipped. Scene planes must preserve transparency and must not contain a black background.
 - **Edge Cases**: An extracted layer with empty alpha remains a valid transparent plane but cannot become the mockup silhouette. A design that extends outside the hoodie is clipped only during the declared post-action clipping phase. A missing optional mask uses the mockup alpha when the manifest requests silhouette clipping.
-- **Error Handling**: Missing layer identity, invalid native bounds, malformed motion keyframes, invalid brush data, or an invalid clipping interval produces a capability-owned scene-layer error and prevents dependent projection for that frame.
+- **Error Handling**: Missing layer identity, invalid native bounds, malformed motion keyframes, invalid brush data, or an invalid clipping interval produces a capability-owned design-mockup error and prevents dependent projection for that frame.
 
 ### FR-004: Canvas Mapping Capability
 
-- **Description**: The Canvas Mapping capability creates the shared coordinate mapping consumed by Interaction UI, Photoshop UI, Scene Layers, Camera Projection, and Technical Rendering.
+- **Description**: The Canvas Mapping capability creates the shared coordinate mapping consumed by Interaction UI, Photoshop UI, Design Mockup, Camera Projection, and Technical Rendering.
 - **Input**: Output dimensions, extracted scene bounds, extracted scene origin, UI asset geometry, and the configured 9:16 output ratio.
 - **Output**: An immutable Canvas Mapping contract containing output size, scene size, scene origin, adaptive document viewport, UI scale, scene fit scale, scene-to-output conversion, output-to-scene conversion, animator-delta conversion, scene-to-world conversion, and design clip bounds.
 - **Business Rules**: The default output is 1080×1920. Extracted layer bounds, not the PSD document canvas dimensions, define the scene bounds. Every other capability must use this mapping rather than defining a private coordinate formula. Relative layer placement must remain stable when output dimensions change. Clip bounds must cover the scene without clipping the full mockup silhouette.
@@ -77,7 +77,7 @@ The six capabilities are the only feature owners in the compositor. The orchestr
 ### FR-005: Camera Projection Capability
 
 - **Description**: The Camera Projection capability assembles all mapped planes and applies one deterministic perspective 3D camera to the complete scene for every frame.
-- **Input**: Canvas Mapping, Interaction UI output, Photoshop UI output, Scene Layers output, frame index, action focus state, camera transition parameters, and output size.
+- **Input**: Canvas Mapping, Interaction UI output, Photoshop UI output, Design Mockup output, frame index, action focus state, camera transition parameters, and output size.
 - **Output**: An immutable projected SceneFrame containing every visible plane, one CameraState, transforms, z-depth, output dimensions, frame index, and design clip bounds.
 - **Business Rules**: The same camera must affect the canvas, mockup, design layers, Photoshop UI, cursor, and brush planes simultaneously. Camera motion must be deterministic, smooth, and free of random vibration or duplicated transforms. During a brush action it may follow the active brush target with a close-up; when the active action changes it must transition to the next target. The camera must preserve the complete hoodie and required Photoshop shell regions in frame. No plane may be composited afterward in screen space to bypass the camera.
 - **Edge Cases**: No active action uses the neutral scene target. A missing optional focus target falls back to the mapped scene center. A requested zoom that would crop required content is clamped to a safe camera state.
@@ -98,7 +98,7 @@ The six capabilities are the only feature owners in the compositor. The orchestr
 |-----------|-------|--------|-------------|
 | `build_interaction_ui` | Canvas Mapping, action data, frame data | Transparent interaction plane | Render cursor or brush UI and determine visibility. |
 | `build_photoshop_ui` | Canvas Mapping, UI assets, layer metadata | Transparent Photoshop UI plane | Render adaptive shell and Layers panel. |
-| `build_scene_layers` | Extracted layers, manifests, Canvas Mapping, frame index | Ordered scene planes | Map motion, visibility, reveal, and clipping. |
+| `build_design_mockup` | Extracted layers, manifests, Canvas Mapping, frame index | Ordered scene planes | Map motion, visibility, reveal, and clipping. |
 | `build_canvas_mapping` | Output size and extracted scene bounds | Canvas Mapping | Establish the shared coordinate system. |
 | `project_scene_frame` | Three stage-2 outputs and camera state | SceneFrame | Project all planes through one 3D camera. |
 | `render_scene_frame` | SceneFrame and rendering configuration | RGBA image | Render one frame through the common technical backend. |
@@ -111,7 +111,7 @@ The six capabilities are the only feature owners in the compositor. The orchestr
 
 ## Non-functional Requirements (Detailed)
 
-- **Performance**: The compositor processes one video sequentially, bounds temporary frame resources, and may parallelize only Interaction UI, Photoshop UI, and Scene Layers after Canvas Mapping within the same run.
+- **Performance**: The compositor processes one video sequentially, bounds temporary frame resources, and may parallelize only Interaction UI, Photoshop UI, and Design Mockup after Canvas Mapping within the same run.
 - **Determinism**: Identical PSD pixels, manifests, configuration, and frame index produce identical capability outputs and camera states.
 - **Rendering**: The renderer is headless-CI compatible and preserves exact output dimensions and alpha.
 - **Maintainability**: Each of the six capabilities has one owner, one implementation boundary, and one contract protocol. No capability may duplicate another capability's responsibility.
@@ -123,7 +123,7 @@ The six capabilities are the only feature owners in the compositor. The orchestr
 - [ ] Canvas Mapping round-trips representative scene and output points within tolerance.
 - [ ] Interaction UI shows the cursor during `DRAG`, the brush ring during `BRUSH`, and hides both outside their action ranges.
 - [ ] Photoshop UI renders proportional header, footer, sidebars, document viewport, and Layers panel at 1080×1920.
-- [ ] Scene Layers preserves independent Mockup → Left → Right → Center order.
+- [ ] Design Mockup preserves independent Mockup → Left → Right → Center order.
 - [ ] Design Center enters from the bottom without losing its lower pixels.
 - [ ] Brush reveal is progressive and follows the selected object-oriented direction.
 - [ ] Clipping starts after motion or reveal completion and appears as a wipe rather than a flicker.

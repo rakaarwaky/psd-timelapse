@@ -47,14 +47,14 @@ class CameraProjectionCapability:
         mapping: CanvasMapping,
         photoshop_ui: object,
         interaction_ui: object,
-        scene_layers: Sequence[object],
+        design_mockup: Sequence[object],
         frame_index: int,
         output_size: tuple[int, int],
         action_state: Mapping[str, object],
     ) -> SceneFrame:
         """Assemble all visible planes into one immutable projected SceneFrame."""
         layers = (
-            self._extract_layers(scene_layers)
+            self._extract_layers(design_mockup)
             + self._extract_layers(photoshop_ui)
             + self._extract_layers(interaction_ui)
         )
@@ -69,7 +69,7 @@ class CameraProjectionCapability:
 
     @staticmethod
     def _extract_layers(value: object) -> tuple[SceneLayer, ...]:
-        """Normalize a capability result into immutable scene layers."""
+        """Normalize a capability result into immutable design mockup planes."""
         if isinstance(value, SceneLayer):
             return (value,)
         if isinstance(value, Sequence) and not isinstance(value, (str, bytes, bytearray)):
@@ -80,7 +80,7 @@ class CameraProjectionCapability:
                 return ()
             layers = tuple(candidate)
         if not all(isinstance(layer, SceneLayer) for layer in layers):
-            raise TypeError("Camera Projection inputs must contain SceneLayer values")
+            raise TypeError("Camera Projection inputs must contain projected plane values")
         return layers
 
 

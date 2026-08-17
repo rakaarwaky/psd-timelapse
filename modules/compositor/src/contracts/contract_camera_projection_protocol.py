@@ -11,7 +11,7 @@ class CameraProjectionProtocol(Protocol):
         mapping: CanvasMapping,
         photoshop_ui: object,
         interaction_ui: object,
-        scene_layers: Sequence[object],
+        design_mockup: Sequence[object],
         frame_index: int,
         output_size: tuple[int, int],
         action_state: Mapping[str, object],

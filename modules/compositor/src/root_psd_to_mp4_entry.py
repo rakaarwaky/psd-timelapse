@@ -10,10 +10,11 @@ from PIL import Image, ImageDraw
 from psd_tools import PSDImage
 
 from modules.animator.src.root_animator_container import AnimatorContainer
+from modules.compositor.src.capabilities_canvas_mapping import CanvasMapping
 from modules.compositor.src.capabilities_ffmpeg_adapter import FFmpegVideoAdapter
 from modules.compositor.src.capabilities_frame_composer import FrameComposer
 from modules.compositor.src.capabilities_technical_rendering import ModernGLSceneRenderer
-from modules.compositor.src.capabilities_scene_layers import PsdSceneLayerMapper
+from modules.compositor.src.capabilities_design_mockup import DesignMockupBuilder
 from modules.compositor.src.capabilities_interaction_ui import SceneInteractionOverlayBuilder
 from modules.compositor.src.capabilities_photoshop_ui import compose_photoshop_ui_frame, photoshop_document_rect
 from modules.scripting.src.root_scripting_container import ScriptingContainer
@@ -196,21 +197,25 @@ class PsdToMp4Pipeline:
             )
             psd = PSDImage.open(source_path)
             layer_images = self._load_root_layers(psd)
-            canvas_size, scene_origin = PsdSceneLayerMapper.infer_scene_space(layer_images)
-            scene_layers = PsdSceneLayerMapper.map_layers(
+            canvas_size, scene_origin = DesignMockupBuilder.infer_scene_space(layer_images)
+            design_mockup_layers = DesignMockupBuilder.map_layers(
                 layer_images,
                 manifest_layers,
                 canvas_size,
                 work_dir / "scene-textures",
                 scene_origin,
             )
+            mapping = CanvasMapping.from_scene_bounds(
+                (self._config.width, self._config.height),
+                canvas_size,
+                scene_origin,
+            )
+            document_rect = mapping.document_rect
+            document_left, document_top = document_rect.left, document_rect.top
+            document_right, document_bottom = document_rect.right, document_rect.bottom
             camera_distance = self._camera_distance(canvas_size, (self._config.width, self._config.height))
-            document_left, document_top, document_right, document_bottom = photoshop_document_rect((self._config.width, self._config.height))
-            ui_scale = max(canvas_size[1], canvas_size[0] / (self._config.width / self._config.height)) / self._config.height
-            scene_fit_scale = min(
-                (document_right - document_left) * ui_scale / max(canvas_size[0], 1),
-                (document_bottom - document_top) * ui_scale / max(canvas_size[1], 1),
-            ) * 0.92
+            ui_scale = mapping.ui_scale
+            scene_fit_scale = mapping.scene_fit_scale
             canvas_scale = ui_scale * (camera_distance + 100.0) / (camera_distance - 31.0)
             canvas_texture_path = work_dir / "scene-textures" / "document-canvas.png"
             document_canvas = Image.new("RGBA", (self._config.width, self._config.height), (0, 0, 0, 0))
@@ -237,8 +242,8 @@ class PsdToMp4Pipeline:
             for frame_index in range(total_frames):
                 self._ensure_not_cancelled(encoder, output_path)
                 if self._scene_renderer is not None:
-                    frame_layers = PsdSceneLayerMapper.map_frame_with_reveals(
-                        scene_layers,
+                    frame_layers = DesignMockupBuilder.map_frame_with_reveals(
+                        design_mockup_layers,
                         layer_images,
                         manifest_layers,
                         animator_layers,
@@ -247,7 +252,7 @@ class PsdToMp4Pipeline:
                         work_dir / "scene-textures",
                         scene_origin,
                     )
-                    frame_layers = PsdSceneLayerMapper.scale_scene_layers(frame_layers, scene_fit_scale)
+                    frame_layers = DesignMockupBuilder.scale_design_mockup_layers(frame_layers, scene_fit_scale)
                     camera_state = self._camera_state_for_frame(
                         manifest_layers,
                         layer_images,
@@ -283,14 +288,7 @@ class PsdToMp4Pipeline:
                         frame_index,
                         work_dir / "scene-textures",
                     )
-                    ui_scale = max(canvas_size[1], canvas_size[0] / (self._config.width / self._config.height)) / self._config.height
-                    document_left, document_top, document_right, document_bottom = photoshop_document_rect((self._config.width, self._config.height))
-                    clip_bounds = (
-                        (document_left - self._config.width / 2.0) * ui_scale,
-                        (self._config.height / 2.0 - document_bottom) * ui_scale,
-                        (document_right - self._config.width / 2.0) * ui_scale,
-                        (self._config.height / 2.0 - document_top) * ui_scale,
-                    )
+                    clip_bounds = mapping.clip_bounds_world()
                     frame_layers = (
                         SceneLayer(
                             layer_id="document-canvas",

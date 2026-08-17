@@ -28,26 +28,26 @@ def _callbacks(events: list[str]) -> dict[str, object]:
         events.append(f"photoshop:{frame_index}")
         return ("photoshop", frame_index)
 
-    def scene(
+    def design_mockup(
         _extracted: object,
         _canvas: object,
         _capabilities: object,
         frame_index: int,
     ) -> tuple[object, ...]:
-        events.append(f"scene:{frame_index}")
-        return (("scene", frame_index),)
+        events.append(f"design_mockup:{frame_index}")
+        return (("design_mockup", frame_index),)
 
     def project(
         _canvas: object,
         interaction_result: object,
         photoshop_result: object,
-        scene_result: tuple[object, ...],
+        design_mockup_result: tuple[object, ...],
         frame_index: int,
     ) -> object:
         events.append(f"project:{frame_index}")
         assert interaction_result[1] == frame_index
         assert photoshop_result[1] == frame_index
-        assert scene_result[0][1] == frame_index
+        assert design_mockup_result[0][1] == frame_index
         return ("projected", frame_index)
 
     def render(scene_frame: object) -> object:
@@ -65,7 +65,7 @@ def _callbacks(events: list[str]) -> dict[str, object]:
         "build_canvas": build_canvas,
         "prepare_interaction_ui": interaction,
         "prepare_photoshop_ui": photoshop,
-        "prepare_scene_layers": scene,
+        "prepare_design_mockup": design_mockup,
         "project_frame": project,
         "render_frame": render,
         "encode_frame": encode,
@@ -92,7 +92,7 @@ def test_orchestrator_enforces_barriers_and_sequential_encoding(tmp_path: Path) 
     assert events.index("project:0") > max(
         events.index("interaction:0"),
         events.index("photoshop:0"),
-        events.index("scene:0"),
+        events.index("design_mockup:0"),
     )
     assert events.index("project:1") > events.index("encode:0")
     assert events[-1] == "finalize"

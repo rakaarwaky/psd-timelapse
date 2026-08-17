@@ -5,7 +5,7 @@ from typing import Protocol
 from modules.compositor.src.capabilities_canvas_mapping import CanvasMapping
 
 
-class SceneLayersProtocol(Protocol):
+class DesignMockupProtocol(Protocol):
     def build_frame(
         self,
         psd_path: Path,
@@ -15,4 +15,4 @@ class SceneLayersProtocol(Protocol):
         total_frames: int,
         asset_dir: Path,
     ) -> Sequence[object]:
-        """Build ordered, independent scene planes for one frame."""
+        """Build ordered, independent design mockup planes for one 9:16 frame."""

@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from modules.compositor.src.capabilities_scene_layers import PsdSceneLayerMapper
+from modules.compositor.src.capabilities_design_mockup import DesignMockupBuilder
 from modules.shared.src.compositor.taxonomy_scene_camera_vo import SceneLayerKind
 
 
@@ -20,15 +20,15 @@ def test_mapper_preserves_manifest_order_and_native_centers(tmp_path: Path) -> N
         {"id": "layer_0_3", "name": "design center", "animation_type": "drag"},
     ]
 
-    scene_layers = PsdSceneLayerMapper.map_layers(layers, manifest, (200, 300), tmp_path)
+    design_mockup_layers = DesignMockupBuilder.map_layers(layers, manifest, (200, 300), tmp_path)
 
-    assert [layer.layer_id for layer in scene_layers] == ["layer_0_0", "layer_0_3"]
-    assert scene_layers[0].kind is SceneLayerKind.MOCKUP
-    assert scene_layers[1].kind is SceneLayerKind.DESIGN
-    assert scene_layers[1].transform.position.x == 0.0
-    assert scene_layers[1].transform.position.y == 30.0
-    assert scene_layers[0].transform.position.z < scene_layers[1].transform.position.z
-    assert Path(scene_layers[1].texture_path).is_file()
+    assert [layer.layer_id for layer in design_mockup_layers] == ["layer_0_0", "layer_0_3"]
+    assert design_mockup_layers[0].kind is SceneLayerKind.MOCKUP
+    assert design_mockup_layers[1].kind is SceneLayerKind.DESIGN
+    assert design_mockup_layers[1].transform.position.x == 0.0
+    assert design_mockup_layers[1].transform.position.y == 30.0
+    assert design_mockup_layers[0].transform.position.z < design_mockup_layers[1].transform.position.z
+    assert Path(design_mockup_layers[1].texture_path).is_file()
 
     animator = {
         "layer_0_0": {"motion_keyframes": [{"frame": 0, "x": 100.0, "y": 150.0, "opacity": 1.0}]},
@@ -39,8 +39,8 @@ def test_mapper_preserves_manifest_order_and_native_centers(tmp_path: Path) -> N
             ]
         },
     }
-    before = PsdSceneLayerMapper.map_frame(scene_layers, [{**item, "visible_range": [10, 20]} if item["id"] == "layer_0_3" else {**item, "visible_range": [0, 20]} for item in manifest], animator, 5, (200, 300))
-    after = PsdSceneLayerMapper.map_frame(scene_layers, [{**item, "visible_range": [10, 20]} if item["id"] == "layer_0_3" else {**item, "visible_range": [0, 20]} for item in manifest], animator, 10, (200, 300))
+    before = DesignMockupBuilder.map_frame(design_mockup_layers, [{**item, "visible_range": [10, 20]} if item["id"] == "layer_0_3" else {**item, "visible_range": [0, 20]} for item in manifest], animator, 5, (200, 300))
+    after = DesignMockupBuilder.map_frame(design_mockup_layers, [{**item, "visible_range": [10, 20]} if item["id"] == "layer_0_3" else {**item, "visible_range": [0, 20]} for item in manifest], animator, 10, (200, 300))
 
     assert before[1].visible is False
     assert after[1].visible is True
@@ -58,8 +58,8 @@ def test_mapper_preserves_manifest_order_and_native_centers(tmp_path: Path) -> N
             "brush_keyframes": [{"frame": 0, "pressure": 0.0}, {"frame": 10, "pressure": 0.5}],
         },
     }
-    reveal_layers = PsdSceneLayerMapper.map_frame_with_reveals(scene_layers, layers, brush_manifest, brush_animator, 10, (200, 300), tmp_path / "frames")
-    reveal = Image.open(reveal_layers[1].texture_path)
+    revealed_design_mockup_layers = DesignMockupBuilder.map_frame_with_reveals(design_mockup_layers, layers, brush_manifest, brush_animator, 10, (200, 300), tmp_path / "frames")
+    reveal = Image.open(revealed_design_mockup_layers[1].texture_path)
     alpha_values = list(reveal.getchannel("A").getdata())
     assert 0 in alpha_values
     assert 0 < max(alpha_values) <= 255

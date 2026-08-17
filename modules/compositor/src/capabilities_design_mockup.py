@@ -1,4 +1,4 @@
-"""Map PSD extraction artifacts into independent 2.5D scene layers."""
+"""Map PSD extraction artifacts into independent 2.5D design mockup planes."""
 
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -16,8 +16,8 @@ from modules.shared.src.compositor.taxonomy_scene_camera_vo import (
 )
 
 
-class SceneRevealTextureBuilder:
-    """Build per-frame brush-reveal and silhouette-clipping textures for Scene Layers."""
+class DesignMockupTextureBuilder:
+    """Build per-frame brush-reveal and silhouette-clipping textures for Design Mockup."""
 
     @staticmethod
     def write_layer_texture(
@@ -56,8 +56,8 @@ class SceneRevealTextureBuilder:
         rendered.save(texture_path)
         return texture_path
 
-class PsdSceneLayerMapper:
-    """Create renderer-ready scene layers from the canonical scripting manifest."""
+class DesignMockupBuilder:
+    """Create renderer-ready design mockup planes from the canonical scripting manifest."""
 
     @staticmethod
     def map_layers(
@@ -70,7 +70,7 @@ class PsdSceneLayerMapper:
         texture_dir.mkdir(parents=True, exist_ok=True)
         canvas_width, canvas_height = canvas_size
         origin_x, origin_y = scene_origin
-        scene_layers: list[SceneLayer] = []
+        design_mockup_layers: list[SceneLayer] = []
         for z_index, manifest_layer in enumerate(manifest_layers):
             name = str(manifest_layer.get("name", "")).split("\\x00", 1)[0]
             layer_data = layer_images.get(name)
@@ -86,8 +86,8 @@ class PsdSceneLayerMapper:
             left, top, right, bottom = (int(value) for value in bounds)
             center_x = (left + right) / 2.0
             center_y = (top + bottom) / 2.0
-            kind = PsdSceneLayerMapper._kind_for_manifest(manifest_layer, z_index)
-            scene_layers.append(
+            kind = DesignMockupBuilder._kind_for_manifest(manifest_layer, z_index)
+            design_mockup_layers.append(
                 SceneLayer(
                     layer_id=layer_id,
                     name=name,
@@ -103,7 +103,7 @@ class PsdSceneLayerMapper:
                     visible=True,
                 )
             )
-        return tuple(scene_layers)
+        return tuple(design_mockup_layers)
 
     @staticmethod
     def map_frame(
@@ -124,7 +124,7 @@ class PsdSceneLayerMapper:
         for layer in base_layers:
             manifest = manifest_by_id.get(layer.layer_id)
             if manifest is None:
-                raise ValueError(f"Scene layer {layer.layer_id!r} is missing from manifest")
+                raise ValueError(f"Design mockup plane {layer.layer_id!r} is missing from manifest")
             visible_range = manifest.get("visible_range", [0, 0])
             if not isinstance(visible_range, (list, tuple)) or len(visible_range) != 2:
                 raise ValueError("Manifest layer visible_range must contain two values")
@@ -134,10 +134,10 @@ class PsdSceneLayerMapper:
             animator_layer = animator_layers.get(layer.layer_id, {})
             if not isinstance(animator_layer, Mapping):
                 raise TypeError(f"Animator layer {layer.layer_id!r} must be a mapping")
-            keyframe = PsdSceneLayerMapper._keyframe(animator_layer, frame_index)
+            keyframe = DesignMockupBuilder._keyframe(animator_layer, frame_index)
             position = layer.transform.position
             if keyframe is not None:
-                delta_x, delta_y = PsdSceneLayerMapper._animator_delta(keyframe, canvas_width, canvas_height)
+                delta_x, delta_y = DesignMockupBuilder._animator_delta(keyframe, canvas_width, canvas_height)
                 position = Vector3(position.x + delta_x, position.y - delta_y, position.z)
                 opacity = float(keyframe.get("opacity", layer.opacity))
             else:
@@ -169,7 +169,7 @@ class PsdSceneLayerMapper:
         scene_origin: tuple[int, int] = (0, 0),
     ) -> tuple[SceneLayer, ...]:
         """Map transforms and materialize brush/clipping alpha for one frame."""
-        mapped = list(PsdSceneLayerMapper.map_frame(base_layers, manifest_layers, animator_layers, frame_index, canvas_size, scene_origin))
+        mapped = list(DesignMockupBuilder.map_frame(base_layers, manifest_layers, animator_layers, frame_index, canvas_size, scene_origin))
         manifest_by_id = {str(item.get("id", "")): item for item in manifest_layers}
         silhouette = FrameComposer._find_silhouette_layer(layer_images, manifest_layers)
         if silhouette is not None:
@@ -193,15 +193,15 @@ class PsdSceneLayerMapper:
             if not isinstance(raw_image, Image.Image):
                 raise TypeError(f"Layer {layer.name!r} is not a Pillow image")
             bbox = layer_data[0]
-            keyframe = PsdSceneLayerMapper._keyframe(animator_layer, frame_index)
-            delta_x, delta_y = PsdSceneLayerMapper._animator_delta(keyframe, canvas_size[0], canvas_size[1]) if keyframe else (0.0, 0.0)
+            keyframe = DesignMockupBuilder._keyframe(animator_layer, frame_index)
+            delta_x, delta_y = DesignMockupBuilder._animator_delta(keyframe, canvas_size[0], canvas_size[1]) if keyframe else (0.0, 0.0)
             destination = (int(bbox[0] - scene_origin[0] + delta_x), int(bbox[1] - scene_origin[1] + delta_y))
-            texture_path = SceneRevealTextureBuilder.write_layer_texture(layer.layer_id, raw_image, manifest, animator_layer, frame_index, silhouette, destination, texture_dir) if str(manifest.get("animation_type", "none")).lower() in {"brush", "drag"} else layer.texture_path
+            texture_path = DesignMockupTextureBuilder.write_layer_texture(layer.layer_id, raw_image, manifest, animator_layer, frame_index, silhouette, destination, texture_dir) if str(manifest.get("animation_type", "none")).lower() in {"brush", "drag"} else layer.texture_path
             mapped[index] = SceneLayer(layer.layer_id, layer.name, layer.kind, str(texture_path), layer.transform, layer.opacity, layer.blend_mode, layer.mask_texture_path, layer.visible)
         return tuple(mapped)
 
     @staticmethod
-    def scale_scene_layers(
+    def scale_design_mockup_layers(
         layers: Sequence[SceneLayer], scale: float
     ) -> tuple[SceneLayer, ...]:
         if scale <= 0.0:
@@ -284,4 +284,4 @@ class PsdSceneLayerMapper:
         return SceneLayerKind.DESIGN
 
 
-__all__ = ["PsdSceneLayerMapper"]
+__all__ = ["DesignMockupBuilder"]

@@ -44,6 +44,36 @@ def _layers_panel_bounds(output_size: tuple[int, int]) -> tuple[int, int, int, i
     return 0, output_size[1] - panel_height, output_size[0], output_size[1]
 
 
+def photoshop_safe_area_geometry(output_size: tuple[int, int]) -> dict[str, tuple[int, int, int, int]]:
+    """Return runtime Photoshop shell regions for safe-area diagnostics."""
+    if output_size[0] <= 0 or output_size[1] <= 0:
+        raise ValueError("Photoshop UI output size must be positive")
+    width, height = output_size
+    header_height = max(64, round(width * 0.074))
+    workspace_top = round(_WORKSPACE_TOP * height / _REFERENCE_SIZE[1])
+    _, panel_top, _, panel_bottom = _layers_panel_bounds(output_size)
+    left_toolbar_right = round(_LEFT_TOOLBAR_RIGHT * width / _REFERENCE_SIZE[0])
+    right_toolbar_left = round(_RIGHT_TOOLBAR_LEFT * width / _REFERENCE_SIZE[0])
+    document_left, document_top, document_right, document_bottom = photoshop_document_rect(output_size)
+    document_margin = max(12, round(width * 0.012))
+    document_safe = (
+        document_left + document_margin,
+        document_top + document_margin,
+        document_right - document_margin,
+        document_bottom - document_margin,
+    )
+    return {
+        "output": (0, 0, width, height),
+        "header": (0, 0, width, header_height),
+        "workspace": (0, workspace_top, width, panel_top),
+        "left_toolbar": (0, workspace_top, left_toolbar_right, panel_top),
+        "right_toolbar": (right_toolbar_left, workspace_top, width, panel_top),
+        "document_viewport": (document_left, document_top, document_right, document_bottom),
+        "document_safe": document_safe,
+        "layers_panel": (0, panel_top, width, panel_bottom),
+    }
+
+
 def _font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     filename = "InterVariable.ttf"
     if bold:

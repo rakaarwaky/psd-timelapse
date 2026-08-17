@@ -10,14 +10,14 @@ This document describes how to implement the six capabilities defined in `FRD.md
 |---|---|---|---:|
 | Interaction UI | `capabilities_interaction_ui.py` | `contract_interaction_ui_protocol.py` | 2A |
 | Photoshop UI | `capabilities_photoshop_ui.py` | `contract_photoshop_ui_protocol.py` | 2B |
-| Scene Layers | `capabilities_scene_layers.py` | `contract_scene_layers_protocol.py` | 2C |
+| Design Mockup | `capabilities_design_mockup.py` | `contract_design_mockup_protocol.py` | 2C |
 | Canvas Mapping | `capabilities_canvas_mapping.py` | `contract_canvas_mapping_protocol.py` | 1 |
 | Camera Projection | `capabilities_camera_projection.py` | `contract_camera_projection_protocol.py` | 3 |
 | Technical Rendering | `capabilities_technical_rendering.py` | `contract_technical_rendering_protocol.py` | 4 |
 
 ## Execution sequence
 
-The Agent Compositor Orchestrator accepts one PSD input and creates one isolated video run. It validates and extracts the input, builds Canvas Mapping, and then starts Interaction UI, Photoshop UI, and Scene Layers as independent subprocesses within the same run. A barrier waits for all three results. Camera Projection assembles the complete scene frame, Technical Rendering renders one frame, and FFmpeg receives frames sequentially in order.
+The Agent Compositor Orchestrator accepts one PSD input and creates one isolated video run. It validates and extracts the input, builds Canvas Mapping, and then starts Interaction UI, Photoshop UI, and Design Mockup as independent subprocesses within the same run. A barrier waits for all three results. Camera Projection assembles the complete scene frame, Technical Rendering renders one frame, and FFmpeg receives frames sequentially in order.
 
 A second video must not enter while the first run is active. Parallelism is limited to the three stage-2 subprocesses within one video. Encoding remains sequential and never receives out-of-order frames.
 
@@ -26,7 +26,7 @@ A second video must not enter while the first run is active. Parallelism is limi
 1. Freeze the six capability ownership boundaries from `FRD.md`.
 2. Move cursor and brush responsibilities into `capabilities_interaction_ui.py`.
 3. Move Photoshop shell and Layers panel responsibilities into `capabilities_photoshop_ui.py`.
-4. Move extracted mockup/design mapping, motion, visibility, reveal, and clipping responsibilities into `capabilities_scene_layers.py`.
+4. Move extracted mockup/design mapping, motion, visibility, reveal, and clipping responsibilities into `capabilities_design_mockup.py`.
 5. Build `capabilities_canvas_mapping.py` as the only shared coordinate conversion owner.
 6. Extract camera state and complete scene-frame assembly into `capabilities_camera_projection.py`.
 7. Move ModernGL, shader, texture, alpha, depth, clipping, and framebuffer responsibilities into `capabilities_technical_rendering.py`.
