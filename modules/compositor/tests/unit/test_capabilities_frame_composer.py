@@ -333,3 +333,13 @@ class TestFrameComposer(unittest.TestCase):
         self.assertEqual(right_reveal.getpixel((112, 40))[3], 0)
         self.assertGreater(left_reveal.getpixel((112, 40))[3], 0)
         self.assertEqual(left_reveal.getpixel((8, 40))[3], 0)
+
+    def test_camera_motion_is_locked_for_p0(self) -> None:
+        source = Image.new("RGBA", (32, 24), (20, 40, 80, 255))
+
+        first = FrameComposer.apply_camera_motion(source, 0, 330, (32, 24))
+        last = FrameComposer.apply_camera_motion(source, 329, 330, (32, 24))
+
+        self.assertEqual(first, source)
+        self.assertEqual(last, source)
+        self.assertEqual(first, last)

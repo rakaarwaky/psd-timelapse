@@ -410,22 +410,13 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
     def apply_camera_motion(
         image: object, frame_index: int, total_frames: int, output_size: tuple[int, int]
     ) -> object:
-        """Apply deterministic pan/zoom and brightness camera treatment."""
-        from PIL import Image, ImageEnhance
+        """Return the prepared frame unchanged; P0 uses a locked camera."""
+        from PIL import Image
 
+        del frame_index, total_frames, output_size
         if not isinstance(image, Image.Image):
             raise TypeError("Prepared frame must be a Pillow image")
-        output_width, output_height = output_size
-        progress = frame_index / max(total_frames - 1, 1)
-        zoom = 1.0 + 0.06 * progress
-        crop_width = round(output_width / zoom)
-        crop_height = round(output_height / zoom)
-        x = round((output_width - crop_width) * progress)
-        y = round((output_height - crop_height) * (1.0 - progress))
-        frame = image.crop((x, y, x + crop_width, y + crop_height)).resize(
-            (output_width, output_height), Image.Resampling.LANCZOS
-        )
-        return ImageEnhance.Brightness(frame).enhance(0.92 + 0.08 * progress)
+        return image
 
     @staticmethod
     def _manifest_motion_keyframe(

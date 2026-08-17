@@ -6,12 +6,12 @@
 
 ## 1. System Overview
 
-The Compositor turns the Scripting and Animator manifests plus PSD layer images into one RGBA frame per frame index. It applies visibility, sequential hold behavior, drag positions, brush reveal masks, z-order, alpha compositing, camera motion, and portrait output preparation. FFmpeg receives the prepared frames through the sequential controller.
+The Compositor turns the Scripting and Animator manifests plus PSD layer images into one RGBA frame per frame index. It applies visibility, sequential hold behavior, drag positions, brush reveal masks, z-order, alpha compositing, locked-camera output, and portrait output preparation. FFmpeg receives the prepared frames through the sequential controller.
 
 ```text
 PSD layer images + scripting manifest + animator manifest
     → manifest-driven composition
-    → camera and letterbox preparation
+    → locked-camera and letterbox preparation
     → FFmpeg frame handoff
     → H.264 MP4
 ```
@@ -40,7 +40,7 @@ The compositor shall sort by documented z-order, apply source visibility, clip d
 
 ### FR-006: Prepare portrait output
 
-The 1:1 PSD canvas shall fit inside the configured 9:16 output using letterboxing rather than horizontal cropping. Default output is 1080 × 1920. Camera motion shall be applied after composition and remain within configured bounds.
+The 1:1 PSD canvas shall fit inside the configured 9:16 output using letterboxing rather than horizontal cropping. Default output is 1080 × 1920. The P0 camera shall remain locked after composition; no pan, zoom, crop, or brightness animation is permitted.
 
 ### FR-007: Hand off frames to encoding
 
@@ -85,7 +85,7 @@ Composition must be deterministic for identical manifests, source images, and co
 
 ## 7. Testing Strategy
 
-Unit tests cover manifest composition, position offsets, hold-after-reveal, brush masks, clipping, letterbox geometry, and camera preparation. Integration tests cover the full PSD-to-MP4 path, progress monotonicity, re-entrancy protection, cancellation, and ffprobe metadata.
+Unit tests cover manifest composition, position offsets, hold-after-reveal, brush masks, clipping, letterbox geometry, and locked-camera behavior. Integration tests cover the full PSD-to-MP4 path, progress monotonicity, re-entrancy protection, cancellation, and ffprobe metadata.
 
 ## References
 
