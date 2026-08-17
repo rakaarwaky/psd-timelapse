@@ -110,6 +110,28 @@ class TestFrameComposer(unittest.TestCase):
         self.assertLess(composed.getpixel((526, 660))[1], 40)
         self.assertLess(composed.getpixel((526, 660))[2], 40)
 
+    def test_compose_photoshop_ui_renders_imported_layer_thumbnails(self) -> None:
+        document = Image.new("RGBA", (2, 2), (20, 20, 20, 255))
+        layers = [
+            {"name": "design left", "visible_range": [0, 30]},
+            {"name": "mockup only hoodie", "visible_range": [0, 30]},
+        ]
+        layer_images = {
+            "design left": ((0, 0, 2, 2), Image.new("RGBA", (2, 2), (255, 0, 0, 255))),
+            "mockup only hoodie": ((0, 0, 2, 2), Image.new("RGBA", (2, 2), (0, 255, 0, 255))),
+        }
+
+        composed = FrameComposer.compose_photoshop_ui(
+            document,
+            (1080, 1920),
+            layers=layers,
+            layer_images=layer_images,
+            frame_index=10,
+        )
+
+        self.assertGreater(composed.getpixel((125, 1430))[1], 180)
+        self.assertLess(composed.getpixel((125, 1430))[0], 80)
+
     def test_brush_reveal_uses_directional_mask_not_opacity_fade(self) -> None:
         layer_image = Image.new("RGBA", (20, 4), (255, 0, 0, 255))
         manifest_layers = [

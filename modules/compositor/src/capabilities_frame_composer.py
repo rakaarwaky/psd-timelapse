@@ -413,13 +413,25 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
 
     # [Public]
     @staticmethod
-    def compose_photoshop_ui(image: object, output_size: tuple[int, int]) -> object:
+    def compose_photoshop_ui(
+        image: object,
+        output_size: tuple[int, int],
+        layers: Sequence[Mapping[str, object]] | None = None,
+        layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]] | None = None,
+        frame_index: int = 0,
+    ) -> object:
         """Place a prepared PSD frame inside the Photoshop shell viewport."""
         from PIL import Image
 
         if not isinstance(image, Image.Image):
             raise TypeError("Prepared frame must be a Pillow image")
-        return compose_photoshop_ui_frame(image, output_size)
+        return compose_photoshop_ui_frame(
+            image,
+            output_size,
+            layers=layers,
+            layer_images=layer_images,
+            frame_index=frame_index,
+        )
 
     # [Public]
     @staticmethod

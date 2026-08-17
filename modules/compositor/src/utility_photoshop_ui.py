@@ -1,55 +1,217 @@
 """Photoshop-like shell composition for rendered PSD frames."""
 
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 _REFERENCE_SIZE = (706, 1600)
-# Coordinates measured from assets/Reference/screen.png.
 _DOCUMENT_RECT = (112, 215, 580, 895)
+_BOTTOM_PANEL_TOP = 1014
+_LEFT_TOOLBAR_RIGHT = 88
+_RIGHT_TOOLBAR_LEFT = 600
 _CANVAS_COLOR = (83, 83, 83, 255)
+_PANEL_COLOR = (38, 38, 38, 255)
+_TOOLBAR_COLOR = (43, 43, 43, 255)
+_BORDER_COLOR = (62, 62, 62, 255)
+_TEXT_COLOR = (224, 224, 224, 255)
+_MUTED_COLOR = (149, 149, 149, 255)
+_ACCENT_COLOR = (38, 128, 235, 255)
+_SELECTED_COLOR = (61, 61, 61, 255)
+_LAYER_ROW_HEIGHT = 66
+
+
+def _scale_rect(rect: tuple[int, int, int, int], output_size: tuple[int, int]) -> tuple[int, int, int, int]:
+    scale_x = output_size[0] / _REFERENCE_SIZE[0]
+    scale_y = output_size[1] / _REFERENCE_SIZE[1]
+    return tuple(
+        round(value * (scale_x if index % 2 == 0 else scale_y))
+        for index, value in enumerate(rect)
+    )
+
+
+def _font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    filename = "InterVariable.ttf"
+    if bold:
+        filename = "InterVariable.ttf"
+    path = Path(__file__).resolve().parents[3] / "assets" / "fonts" / filename
+    if path.is_file():
+        return ImageFont.truetype(str(path), size=size)
+    return ImageFont.load_default()
+
+
+def _asset_path(*parts: str) -> Path:
+    return Path(__file__).resolve().parents[3] / "assets" / Path(*parts)
+
+
+def _load_icon(category: str, name: str, size: tuple[int, int]) -> Image.Image:
+    path = _asset_path("ui_icons", category, name)
+    if not path.is_file():
+        raise FileNotFoundError(f"Photoshop UI icon is missing: {path}")
+    return Image.open(path).convert("RGBA").resize(size, Image.Resampling.LANCZOS)
+
+
+def _paste_icon(canvas: Image.Image, icon: Image.Image, position: tuple[int, int]) -> None:
+    canvas.alpha_composite(icon, dest=position)
+
+
+def _draw_narrow_toolbars(shell: Image.Image, output_size: tuple[int, int]) -> None:
+    draw = ImageDraw.Draw(shell, "RGBA")
+    left, top, right, bottom = _scale_rect(
+        (0, 83, _LEFT_TOOLBAR_RIGHT, _BOTTOM_PANEL_TOP), output_size
+    )
+    draw.rectangle((left, top, right, bottom), fill=_TOOLBAR_COLOR)
+    right_left, _, right_right, _ = _scale_rect(
+        (_RIGHT_TOOLBAR_LEFT, 83, _REFERENCE_SIZE[0], _BOTTOM_PANEL_TOP), output_size
+    )
+    draw.rectangle((right_left, top, right_right, bottom), fill=_PANEL_COLOR)
+    icon_size = max(16, round(output_size[0] * 0.026))
+    left_icons = (
+        "icon_move.png",
+        "icon_marquee.png",
+        "icon_lasso.png",
+        "icon_brush.png",
+        "icon_eraser.png",
+        "icon_crop.png",
+        "icon_text.png",
+    )
+    y_positions = (112, 178, 244, 330, 396, 462, 548)
+    x = round(((_LEFT_TOOLBAR_RIGHT - icon_size / (output_size[0] / _REFERENCE_SIZE[0])) / 2) * (output_size[0] / _REFERENCE_SIZE[0]))
+    for name, reference_y in zip(left_icons, y_positions):
+        icon = _load_icon("toolbar", name, (icon_size, icon_size))
+        y = round(reference_y * output_size[1] / _REFERENCE_SIZE[1])
+        _paste_icon(shell, icon, (x, y))
+    sidebar_icons = (
+        "icon_layer.png",
+        "icon_setting.png",
+        "icon_color_palette.png",
+        "icon_history.png",
+    )
+    sidebar_y = (112, 180, 248, 316)
+    sidebar_size = max(16, round(output_size[0] * 0.024))
+    sidebar_x = right_left + max(8, round((right_right - right_left - sidebar_size) / 2))
+    for name, reference_y in zip(sidebar_icons, sidebar_y):
+        icon = _load_icon("sidebar", name, (sidebar_size, sidebar_size))
+        y = round(reference_y * output_size[1] / _REFERENCE_SIZE[1])
+        _paste_icon(shell, icon, (sidebar_x, y))
+
+
+def _draw_dynamic_layers_panel(
+    shell: Image.Image,
+    output_size: tuple[int, int],
+    layers: Sequence[Mapping[str, object]],
+    layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
+    frame_index: int,
+) -> None:
+    panel_left, panel_top, panel_right, panel_bottom = _scale_rect(
+        (0, _BOTTOM_PANEL_TOP, _REFERENCE_SIZE[0], _REFERENCE_SIZE[1]), output_size
+    )
+    draw = ImageDraw.Draw(shell, "RGBA")
+    draw.rectangle((panel_left, panel_top, panel_right, panel_bottom), fill=_PANEL_COLOR)
+    tab_height = max(34, round(36 * output_size[1] / _REFERENCE_SIZE[1]))
+    draw.rectangle(
+        (panel_left, panel_top, panel_right, panel_top + tab_height),
+        fill=(50, 50, 50, 255),
+    )
+    text_font = _font(max(14, round(15 * output_size[0] / _REFERENCE_SIZE[0])))
+    small_font = _font(max(12, round(12 * output_size[0] / _REFERENCE_SIZE[0])))
+    draw.text((panel_left + 24, panel_top + 10), "Layers", font=text_font, fill=_TEXT_COLOR)
+    draw.text((panel_left + 150, panel_top + 10), "Channels", font=text_font, fill=_MUTED_COLOR)
+    draw.text((panel_left + 285, panel_top + 10), "Paths", font=text_font, fill=_MUTED_COLOR)
+    draw.line(
+        (panel_left + 18, panel_top + tab_height - 3, panel_left + 155, panel_top + tab_height - 3),
+        fill=_ACCENT_COLOR,
+        width=max(2, round(output_size[0] / 540)),
+    )
+
+    controls_top = panel_top + tab_height
+    controls_height = max(92, round(112 * output_size[1] / _REFERENCE_SIZE[1]))
+    draw.rectangle(
+        (panel_left, controls_top, panel_right, controls_top + controls_height),
+        fill=_PANEL_COLOR,
+    )
+    draw.rounded_rectangle(
+        (panel_left + 22, controls_top + 18, panel_left + 590, controls_top + 58),
+        radius=4,
+        fill=(56, 56, 56, 255),
+        outline=(0, 0, 0, 255),
+    )
+    draw.text((panel_left + 38, controls_top + 28), "Normal", font=small_font, fill=_TEXT_COLOR)
+    draw.text((panel_left + 645, controls_top + 28), "OPACITY", font=small_font, fill=_MUTED_COLOR)
+    draw.text((panel_left + 800, controls_top + 28), "100%", font=small_font, fill=_TEXT_COLOR)
+    draw.text((panel_left + 24, controls_top + 73), "Lock:   ▦   ◇   ✥   ▣", font=small_font, fill=_MUTED_COLOR)
+
+    rows_top = controls_top + controls_height
+    visible_layers = list(reversed(layers))
+    row_height = max(54, round(_LAYER_ROW_HEIGHT * output_size[1] / _REFERENCE_SIZE[1]))
+    name_font = _font(max(14, round(16 * output_size[0] / _REFERENCE_SIZE[0])))
+    thumb_size = max(32, round(42 * output_size[0] / _REFERENCE_SIZE[0]))
+    for index, layer in enumerate(visible_layers):
+        row_top = rows_top + index * row_height
+        if row_top >= panel_bottom - row_height:
+            break
+        layer_name = str(layer.get("name", "Layer")).split("\x00", 1)[0]
+        visible_range = layer.get("visible_range", [0, 0])
+        is_visible = (
+            isinstance(visible_range, (list, tuple))
+            and len(visible_range) == 2
+            and int(visible_range[0]) <= frame_index <= int(visible_range[1])
+        )
+        if index == 0:
+            draw.rectangle(
+                (panel_left, row_top, panel_right, row_top + row_height),
+                fill=_SELECTED_COLOR,
+            )
+        draw.line((panel_left, row_top + row_height, panel_right, row_top + row_height), fill=(48, 48, 48, 255))
+        eye_x = panel_left + 22
+        eye_y = row_top + (row_height - 18) // 2
+        draw.ellipse((eye_x, eye_y, eye_x + 16, eye_y + 16), outline=_TEXT_COLOR if is_visible else _MUTED_COLOR, width=2)
+        thumb_x = panel_left + 72
+        thumb_y = row_top + (row_height - thumb_size) // 2
+        draw.rectangle((thumb_x, thumb_y, thumb_x + thumb_size, thumb_y + thumb_size), fill=(245, 245, 245, 255))
+        layer_data = layer_images.get(layer_name)
+        if layer_data is not None:
+            raw_image = layer_data[1]
+            if isinstance(raw_image, Image.Image):
+                thumbnail = raw_image.copy().convert("RGBA").resize(
+                    (thumb_size - 4, thumb_size - 4), Image.Resampling.LANCZOS
+                )
+                _paste_icon(
+                    shell,
+                    thumbnail,
+                    (thumb_x + (thumb_size - thumbnail.width) // 2, thumb_y + (thumb_size - thumbnail.height) // 2),
+                )
+        draw.text((thumb_x + thumb_size + 24, row_top + (row_height - 20) // 2), layer_name, font=name_font, fill=_TEXT_COLOR if is_visible else _MUTED_COLOR)
 
 
 def compose_photoshop_ui_frame(
     document: Image.Image,
     output_size: tuple[int, int],
+    layers: Sequence[Mapping[str, object]] | None = None,
+    layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]] | None = None,
+    frame_index: int = 0,
 ) -> Image.Image:
-    """Place a composed PSD document inside the supplied Photoshop shell asset."""
+    """Place a composed PSD document inside a narrow, PSD-aware Photoshop shell."""
     if document.mode != "RGBA":
         document = document.convert("RGBA")
     if output_size[0] <= 0 or output_size[1] <= 0:
         raise ValueError("Photoshop UI output size must be positive")
-
-    shell_path = Path(__file__).resolve().parents[3] / "assets" / "Reference" / "screen.png"
+    shell_path = _asset_path("Reference", "screen.png")
     if not shell_path.is_file():
         raise FileNotFoundError(f"Photoshop UI shell asset is missing: {shell_path}")
-    shell = Image.open(shell_path).convert("RGBA").resize(
-        output_size, Image.Resampling.LANCZOS
-    )
-
-    scale_x = output_size[0] / _REFERENCE_SIZE[0]
-    scale_y = output_size[1] / _REFERENCE_SIZE[1]
-    document_rect = tuple(
-        round(value * (scale_x if index % 2 == 0 else scale_y))
-        for index, value in enumerate(_DOCUMENT_RECT)
-    )
+    shell = Image.open(shell_path).convert("RGBA").resize(output_size, Image.Resampling.LANCZOS)
+    _draw_narrow_toolbars(shell, output_size)
+    document_rect = _scale_rect(_DOCUMENT_RECT, output_size)
     left, top, right, bottom = document_rect
-    canvas_draw = ImageDraw.Draw(shell, "RGBA")
-    canvas_draw.rectangle(document_rect, fill=_CANVAS_COLOR)
-
+    ImageDraw.Draw(shell, "RGBA").rectangle(document_rect, fill=_CANVAS_COLOR)
     target_width = right - left
     target_height = bottom - top
     document_scale = min(target_width / document.width, target_height / document.height)
     resized = document.resize(
-        (
-            max(1, round(document.width * document_scale)),
-            max(1, round(document.height * document_scale)),
-        ),
+        (max(1, round(document.width * document_scale)), max(1, round(document.height * document_scale))),
         Image.Resampling.LANCZOS,
     )
-    destination = (
-        left + (target_width - resized.width) // 2,
-        top + (target_height - resized.height) // 2,
-    )
+    destination = (left + (target_width - resized.width) // 2, top + (target_height - resized.height) // 2)
     shell.alpha_composite(resized, dest=destination)
+    _draw_dynamic_layers_panel(shell, output_size, layers or (), layer_images or {}, frame_index)
     return shell
