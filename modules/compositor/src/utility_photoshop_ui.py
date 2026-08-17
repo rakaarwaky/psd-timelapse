@@ -81,8 +81,24 @@ def _draw_native_header(shell: Image.Image, output_size: tuple[int, int]) -> Non
     control_top = round(header_height * 0.14)
     control_right = round(output_size[0] * 0.84)
     draw.rounded_rectangle((control_left, control_top, control_right, header_height - control_top), radius=8, fill=_PANEL_COLOR, outline=_BORDER_COLOR, width=2)
-    draw.text((control_left + 24, control_top + 10), "↶   │   ↷", font=header_font, fill=_MUTED_COLOR)
-    draw.text((round(output_size[0] * 0.90), round(header_height * 0.30)), "⇧", font=header_font, fill=_TEXT_COLOR)
+    icon_color = (190, 190, 190, 255)
+    center_y = header_height // 2
+    undo_x = control_left + round((control_right - control_left) * 0.28)
+    redo_x = control_left + round((control_right - control_left) * 0.72)
+    arrow_radius = max(10, round(output_size[0] * 0.012))
+    draw.arc((undo_x - arrow_radius, center_y - arrow_radius, undo_x + arrow_radius, center_y + arrow_radius), 45, 315, fill=icon_color, width=3)
+    draw.polygon(((undo_x - arrow_radius - 2, center_y - 2), (undo_x - arrow_radius + 8, center_y - 8), (undo_x - arrow_radius + 7, center_y + 5)), fill=icon_color)
+    draw.arc((redo_x - arrow_radius, center_y - arrow_radius, redo_x + arrow_radius, center_y + arrow_radius), 225, 135, fill=icon_color, width=3)
+    draw.polygon(((redo_x + arrow_radius + 2, center_y + 2), (redo_x + arrow_radius - 8, center_y + 8), (redo_x + arrow_radius - 7, center_y - 5)), fill=icon_color)
+    share_x = round(output_size[0] * 0.90)
+    share_top = round(header_height * 0.25)
+    share_bottom = round(header_height * 0.72)
+    draw.line((share_x, share_bottom, share_x, share_top), fill=icon_color, width=3)
+    draw.line((share_x, share_top, share_x - 8, share_top + 9), fill=icon_color, width=3)
+    draw.line((share_x, share_top, share_x + 8, share_top + 9), fill=icon_color, width=3)
+    draw.line((share_x - 13, share_bottom, share_x + 13, share_bottom), fill=icon_color, width=3)
+    draw.line((share_x - 13, share_bottom, share_x - 13, share_bottom - 9), fill=icon_color, width=3)
+    draw.line((share_x + 13, share_bottom, share_x + 13, share_bottom - 9), fill=icon_color, width=3)
 
 
 def _draw_narrow_toolbars(shell: Image.Image, output_size: tuple[int, int]) -> None:
