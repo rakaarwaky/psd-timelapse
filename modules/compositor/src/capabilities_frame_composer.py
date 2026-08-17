@@ -9,7 +9,10 @@ from modules.compositor.src.utility_manifest_ui import (
     brush_cursor_radius,
     manifest_brush_size,
 )
-from modules.compositor.src.utility_photoshop_ui import compose_photoshop_ui_frame
+from modules.compositor.src.utility_photoshop_ui import (
+    compose_photoshop_ui_frame,
+    photoshop_document_rect,
+)
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     BrushCursorData,
     LayerEntity,
@@ -443,11 +446,12 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
         manifest_layers: Sequence[Mapping[str, object]] | None = None,
         layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]] | None = None,
         animator_layers: Mapping[str, object] | None = None,
+        scene_canvas_size: tuple[int, int] | None = None,
     ) -> object:
         """Follow the active layer with a smooth close-up while keeping UI composited later."""
         from PIL import Image
 
-        del total_frames, output_size
+        del total_frames
         if not isinstance(image, Image.Image):
             raise TypeError("Prepared frame must be a Pillow image")
         if not manifest_layers or not layer_images:
@@ -460,6 +464,11 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
             manifest_layers[active_index], layer_images, animator_layers, frame_index, image.size
         )
         focus_x, focus_y, target_zoom = active_target
+        if scene_canvas_size is not None:
+            document_left, document_top, document_right, document_bottom = photoshop_document_rect(output_size)
+            scene_width, scene_height = scene_canvas_size
+            focus_x = document_left + focus_x / max(scene_width, 1) * (document_right - document_left)
+            focus_y = document_top + focus_y / max(scene_height, 1) * (document_bottom - document_top)
 
         previous_index = active_index - 1
         while previous_index >= 0 and str(manifest_layers[previous_index].get("animation_type", "none")).lower() == "none":
@@ -476,6 +485,13 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
                 previous_target = FrameComposer._camera_target_for_layer(
                     previous_layer, layer_images, animator_layers, int(previous_range[1]), image.size
                 )
+                if scene_canvas_size is not None:
+                    document_left, document_top, document_right, document_bottom = photoshop_document_rect(output_size)
+                    previous_target = (
+                        document_left + previous_target[0] / max(scene_canvas_size[0], 1) * (document_right - document_left),
+                        document_top + previous_target[1] / max(scene_canvas_size[1], 1) * (document_bottom - document_top),
+                        previous_target[2],
+                    )
                 blend = frames_into_action / max(transition_frames - 1, 1)
                 blend = blend * blend * (3.0 - 2.0 * blend)
                 focus_x = previous_target[0] + (focus_x - previous_target[0]) * blend
@@ -540,7 +556,7 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
             keyframe = FrameComposer._manifest_motion_keyframe(animator_layer, frame_index)
             focus_x += FrameComposer.as_float(keyframe.get("x"), default=focus_x) - CANVAS_CENTER_X
             focus_y += FrameComposer.as_float(keyframe.get("y"), default=focus_y) - CANVAS_CENTER_Y
-        target_zoom = min(1.8, max(1.35, min(image_size[0] / width, image_size[1] / height) * 0.72))
+        target_zoom = min(1.45, max(1.18, min(image_size[0] / width, image_size[1] / height) * 0.58))
         return focus_x, focus_y, target_zoom
 
     @staticmethod

@@ -31,6 +31,11 @@ def _scale_rect(rect: tuple[int, int, int, int], output_size: tuple[int, int]) -
     )
 
 
+def photoshop_document_rect(output_size: tuple[int, int]) -> tuple[int, int, int, int]:
+    """Return the Photoshop document viewport in output coordinates."""
+    return _scale_rect(_DOCUMENT_RECT, output_size)
+
+
 def _layers_panel_bounds(output_size: tuple[int, int]) -> tuple[int, int, int, int]:
     panel_height = max(420, round(output_size[0] * _LAYERS_PANEL_WIDTH_RATIO))
     return 0, output_size[1] - panel_height, output_size[0], output_size[1]
@@ -280,7 +285,7 @@ def compose_photoshop_ui_frame(
     shell = Image.new("RGBA", output_size, _PANEL_COLOR)
     _draw_native_header(shell, output_size)
     _draw_narrow_toolbars(shell, output_size)
-    document_rect = _scale_rect(_DOCUMENT_RECT, output_size)
+    document_rect = photoshop_document_rect(output_size)
     left, top, right, bottom = document_rect
     ImageDraw.Draw(shell, "RGBA").rectangle(document_rect, fill=_CANVAS_COLOR)
     target_width = right - left
