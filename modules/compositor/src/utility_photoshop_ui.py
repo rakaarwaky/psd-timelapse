@@ -175,6 +175,7 @@ def _draw_dynamic_layers_panel(
     layers: Sequence[Mapping[str, object]],
     layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
     frame_index: int,
+    active_layer_id: str | None,
 ) -> None:
     panel_left, panel_top, panel_right, panel_bottom = _layers_panel_bounds(output_size)
     draw = ImageDraw.Draw(shell, "RGBA")
@@ -228,7 +229,7 @@ def _draw_dynamic_layers_panel(
             and len(visible_range) == 2
             and int(visible_range[0]) <= frame_index <= int(visible_range[1])
         )
-        if index == 0:
+        if layer.get("id") == active_layer_id:
             draw.rectangle(
                 (panel_left, row_top, panel_right, row_top + row_height),
                 fill=_SELECTED_COLOR,
@@ -277,6 +278,7 @@ def compose_photoshop_ui_frame(
     layers: Sequence[Mapping[str, object]] | None = None,
     layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]] | None = None,
     frame_index: int = 0,
+    active_layer_id: str | None = None,
 ) -> Image.Image:
     """Place a composed PSD document inside a narrow, PSD-aware Photoshop shell."""
     if document.mode != "RGBA":
@@ -298,5 +300,5 @@ def compose_photoshop_ui_frame(
     )
     destination = (left + (target_width - resized.width) // 2, top + (target_height - resized.height) // 2)
     shell.alpha_composite(resized, dest=destination)
-    _draw_dynamic_layers_panel(shell, output_size, layers or (), layer_images or {}, frame_index)
+    _draw_dynamic_layers_panel(shell, output_size, layers or (), layer_images or {}, frame_index, active_layer_id)
     return shell

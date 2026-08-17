@@ -195,14 +195,31 @@ class PsdToMp4Pipeline:
             )
             psd = PSDImage.open(source_path)
             layer_images = self._load_root_layers(psd)
-            canvas_size = (int(psd.width), int(psd.height))
+            canvas_size, scene_origin = PsdSceneLayerMapper.infer_scene_space(layer_images)
             scene_layers = PsdSceneLayerMapper.map_layers(
                 layer_images,
                 manifest_layers,
                 canvas_size,
                 work_dir / "scene-textures",
+                scene_origin,
             )
             camera_distance = self._camera_distance(canvas_size, (self._config.width, self._config.height))
+            document_left, document_top, document_right, document_bottom = photoshop_document_rect((self._config.width, self._config.height))
+            ui_scale = max(canvas_size[1], canvas_size[0] / (self._config.width / self._config.height)) / self._config.height
+            scene_fit_scale = min(
+                (document_right - document_left) * ui_scale / max(canvas_size[0], 1),
+                (document_bottom - document_top) * ui_scale / max(canvas_size[1], 1),
+            ) * 0.92
+            canvas_scale = ui_scale * (camera_distance + 100.0) / (camera_distance - 31.0)
+            canvas_texture_path = work_dir / "scene-textures" / "document-canvas.png"
+            document_canvas = Image.new("RGBA", (self._config.width, self._config.height), (0, 0, 0, 0))
+            document_canvas_draw = ImageDraw.Draw(document_canvas)
+            document_canvas_draw.rectangle(
+                photoshop_document_rect((self._config.width, self._config.height)),
+                fill=(83, 83, 83, 255),
+            )
+            canvas_texture_path.parent.mkdir(parents=True, exist_ok=True)
+            document_canvas.save(canvas_texture_path)
             encoder = FFmpegVideoAdapter()
             encoder.start_recording(
                 str(output_path),
@@ -227,7 +244,9 @@ class PsdToMp4Pipeline:
                         frame_index,
                         canvas_size,
                         work_dir / "scene-textures",
+                        scene_origin,
                     )
+                    frame_layers = PsdSceneLayerMapper.scale_scene_layers(frame_layers, scene_fit_scale)
                     ui_path = work_dir / "scene-textures" / f"ui-{frame_index:06d}.png"
                     ui_shell = compose_photoshop_ui_frame(
                         Image.new("RGBA", (self._config.width, self._config.height), (0, 0, 0, 0)),
@@ -235,6 +254,7 @@ class PsdToMp4Pipeline:
                         layers=manifest_layers,
                         layer_images=layer_images,
                         frame_index=frame_index,
+                        active_layer_id=self._active_layer_id(manifest_layers, frame_index),
                     )
                     ui_alpha = ui_shell.getchannel("A")
                     alpha_draw = ImageDraw.Draw(ui_alpha)
@@ -242,7 +262,23 @@ class PsdToMp4Pipeline:
                     ui_shell.putalpha(ui_alpha)
                     ui_shell.save(ui_path)
                     ui_scale = max(canvas_size[1], canvas_size[0] / (self._config.width / self._config.height)) / self._config.height
-                    frame_layers = tuple(frame_layers) + (
+                    document_left, document_top, document_right, document_bottom = photoshop_document_rect((self._config.width, self._config.height))
+                    clip_bounds = (
+                        (document_left - self._config.width / 2.0) * ui_scale,
+                        (self._config.height / 2.0 - document_bottom) * ui_scale,
+                        (document_right - self._config.width / 2.0) * ui_scale,
+                        (self._config.height / 2.0 - document_top) * ui_scale,
+                    )
+                    frame_layers = (
+                        SceneLayer(
+                            layer_id="document-canvas",
+                            name="Photoshop Document Canvas",
+                            kind=SceneLayerKind.CANVAS,
+                            texture_path=str(canvas_texture_path),
+                            transform=SceneTransform(position=Vector3(0.0, 0.0, -100.0), scale=Scale3(canvas_scale, canvas_scale, 1.0)),
+                            visible=True,
+                        ),
+                        *frame_layers,
                         SceneLayer(
                             layer_id="photoshop-ui",
                             name="Photoshop UI",
@@ -261,6 +297,7 @@ class PsdToMp4Pipeline:
                             ),
                             output_size=(self._config.width, self._config.height),
                             frame_index=frame_index,
+                            clip_bounds=clip_bounds,
                         )
                     )
                     encoder.add_frame(frame)
@@ -330,6 +367,19 @@ class PsdToMp4Pipeline:
                 encoder.cancel()
             self._emit_progress(PipelineStage.FAILED, message=str(exc))
             raise
+
+    @staticmethod
+    def _active_layer_id(
+        manifest_layers: list[dict[str, object]], frame_index: int
+    ) -> str | None:
+        active: str | None = None
+        for layer in manifest_layers:
+            visible_range = layer.get("visible_range", [0, -1])
+            if not isinstance(visible_range, (list, tuple)) or len(visible_range) != 2:
+                continue
+            if int(visible_range[0]) <= frame_index <= int(visible_range[1]):
+                active = str(layer.get("id", "")) or active
+        return active
 
     @staticmethod
     def _camera_distance(canvas_size: tuple[int, int], output_size: tuple[int, int]) -> float:

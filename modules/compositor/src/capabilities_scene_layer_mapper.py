@@ -9,6 +9,7 @@ from modules.compositor.src.capabilities_frame_composer import FrameComposer
 from modules.compositor.src.capabilities_scene_reveal_texture import SceneRevealTextureBuilder
 from modules.shared.src.animator.taxonomy_animator_constant import CANVAS_CENTER_X, CANVAS_CENTER_Y
 from modules.shared.src.compositor.taxonomy_scene_camera_vo import (
+    Scale3,
     SceneLayer,
     SceneLayerKind,
     SceneTransform,
@@ -25,9 +26,11 @@ class PsdSceneLayerMapper:
         manifest_layers: Sequence[Mapping[str, object]],
         canvas_size: tuple[int, int],
         texture_dir: Path,
+        scene_origin: tuple[int, int] = (0, 0),
     ) -> tuple[SceneLayer, ...]:
         texture_dir.mkdir(parents=True, exist_ok=True)
         canvas_width, canvas_height = canvas_size
+        origin_x, origin_y = scene_origin
         scene_layers: list[SceneLayer] = []
         for z_index, manifest_layer in enumerate(manifest_layers):
             name = str(manifest_layer.get("name", "")).split("\\x00", 1)[0]
@@ -53,8 +56,8 @@ class PsdSceneLayerMapper:
                     texture_path=str(texture_path),
                     transform=SceneTransform(
                         position=Vector3(
-                            x=center_x - canvas_width / 2.0,
-                            y=canvas_height / 2.0 - center_y,
+                            x=center_x - origin_x - canvas_width / 2.0,
+                            y=canvas_height / 2.0 - (center_y - origin_y),
                             z=float(z_index * 10),
                         )
                     ),
@@ -70,9 +73,11 @@ class PsdSceneLayerMapper:
         animator_layers: Mapping[str, object],
         frame_index: int,
         canvas_size: tuple[int, int],
+        scene_origin: tuple[int, int] = (0, 0),
     ) -> tuple[SceneLayer, ...]:
         """Apply one animator frame to immutable scene-layer definitions."""
         canvas_width, canvas_height = canvas_size
+        origin_x, origin_y = scene_origin
         manifest_by_id = {
             str(layer.get("id", "")): layer for layer in manifest_layers
         }
@@ -94,7 +99,7 @@ class PsdSceneLayerMapper:
             position = layer.transform.position
             if keyframe is not None:
                 x, y = PsdSceneLayerMapper._animator_position(keyframe, canvas_width, canvas_height)
-                position = Vector3(x - canvas_width / 2.0, canvas_height / 2.0 - y, position.z)
+                position = Vector3(x - origin_x - canvas_width / 2.0, canvas_height / 2.0 - (y - origin_y), position.z)
                 opacity = float(keyframe.get("opacity", layer.opacity))
             else:
                 opacity = layer.opacity
@@ -122,9 +127,10 @@ class PsdSceneLayerMapper:
         frame_index: int,
         canvas_size: tuple[int, int],
         texture_dir: Path,
+        scene_origin: tuple[int, int] = (0, 0),
     ) -> tuple[SceneLayer, ...]:
         """Map transforms and materialize brush/clipping alpha for one frame."""
-        mapped = list(PsdSceneLayerMapper.map_frame(base_layers, manifest_layers, animator_layers, frame_index, canvas_size))
+        mapped = list(PsdSceneLayerMapper.map_frame(base_layers, manifest_layers, animator_layers, frame_index, canvas_size, scene_origin))
         manifest_by_id = {str(item.get("id", "")): item for item in manifest_layers}
         silhouette = FrameComposer._find_silhouette_layer(layer_images, manifest_layers)
         for index, layer in enumerate(mapped):
@@ -139,10 +145,57 @@ class PsdSceneLayerMapper:
             bbox = layer_data[0]
             keyframe = PsdSceneLayerMapper._keyframe(animator_layer, frame_index)
             x, y = PsdSceneLayerMapper._animator_position(keyframe, canvas_size[0], canvas_size[1]) if keyframe else (canvas_size[0] / 2.0, canvas_size[1] / 2.0)
-            destination = (int(bbox[0] + x - canvas_size[0] / 2.0), int(bbox[1] + y - canvas_size[1] / 2.0))
+            destination = (int(bbox[0] - scene_origin[0] + x - canvas_size[0] / 2.0), int(bbox[1] - scene_origin[1] + y - canvas_size[1] / 2.0))
             texture_path = SceneRevealTextureBuilder.write_layer_texture(layer.layer_id, raw_image, manifest, animator_layer, frame_index, silhouette, destination, texture_dir) if str(manifest.get("animation_type", "none")).lower() in {"brush", "drag"} else layer.texture_path
             mapped[index] = SceneLayer(layer.layer_id, layer.name, layer.kind, str(texture_path), layer.transform, layer.opacity, layer.blend_mode, layer.mask_texture_path, layer.visible)
         return tuple(mapped)
+
+    @staticmethod
+    def scale_scene_layers(
+        layers: Sequence[SceneLayer], scale: float
+    ) -> tuple[SceneLayer, ...]:
+        if scale <= 0.0:
+            raise ValueError("Scene scale must be positive")
+        return tuple(
+            SceneLayer(
+                layer_id=layer.layer_id,
+                name=layer.name,
+                kind=layer.kind,
+                texture_path=layer.texture_path,
+                transform=SceneTransform(
+                    position=Vector3(
+                        layer.transform.position.x * scale,
+                        layer.transform.position.y * scale,
+                        layer.transform.position.z,
+                    ),
+                    rotation=layer.transform.rotation,
+                    scale=Scale3(
+                        layer.transform.scale.x * scale,
+                        layer.transform.scale.y * scale,
+                        layer.transform.scale.z,
+                    ),
+                ),
+                opacity=layer.opacity,
+                blend_mode=layer.blend_mode,
+                mask_texture_path=layer.mask_texture_path,
+                visible=layer.visible,
+            )
+            for layer in layers
+        )
+
+    @staticmethod
+    def infer_scene_space(
+        layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]]
+    ) -> tuple[tuple[int, int], tuple[int, int]]:
+        """Derive scene size and origin from extracted layer bounds, not PSD document size."""
+        if not layer_images:
+            raise ValueError("Cannot infer scene space without extracted layers")
+        bounds = [tuple(int(value) for value in data[0]) for data in layer_images.values()]
+        left = min(item[0] for item in bounds)
+        top = min(item[1] for item in bounds)
+        right = max(item[2] for item in bounds)
+        bottom = max(item[3] for item in bounds)
+        return (right - left, bottom - top), (left, top)
 
     @staticmethod
     def _animator_position(

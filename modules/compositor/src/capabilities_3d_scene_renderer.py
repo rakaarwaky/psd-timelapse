@@ -181,7 +181,7 @@ class ModernGLSceneRenderer:
                 @ _scale((width_px * transform.scale.x, height_px * transform.scale.y, transform.scale.z))
             )
             program["model"].write(model.T.tobytes())
-            program["clip_enabled"].value = int(scene.clip_bounds is not None and layer.kind is not SceneLayerKind.UI)
+            program["clip_enabled"].value = int(scene.clip_bounds is not None and layer.kind is SceneLayerKind.DESIGN)
             program["source_texture"].value = 0
             vertex_array.render(moderngl.TRIANGLES)
             texture.release()
