@@ -61,6 +61,30 @@ def _paste_icon(canvas: Image.Image, icon: Image.Image, position: tuple[int, int
     canvas.alpha_composite(icon, dest=position)
 
 
+def _draw_native_header(shell: Image.Image, output_size: tuple[int, int]) -> None:
+    draw = ImageDraw.Draw(shell, "RGBA")
+    header_height = max(64, round(output_size[0] * 0.074))
+    draw.rectangle((0, 0, output_size[0], header_height), fill=(30, 30, 30, 255))
+    draw.line((0, header_height - 1, output_size[0], header_height - 1), fill=_BORDER_COLOR, width=2)
+    logo_box = max(34, round(output_size[0] * 0.042))
+    logo_path = _asset_path("ui_icons", "header", "Ps_logo.png")
+    if not logo_path.is_file():
+        raise FileNotFoundError(f"Photoshop logo asset is missing: {logo_path}")
+    logo = Image.open(logo_path).convert("RGBA")
+    logo.thumbnail((logo_box - 10, logo_box - 10), Image.Resampling.LANCZOS)
+    logo_frame = Image.new("RGBA", (logo_box, logo_box), (0, 30, 54, 255))
+    logo_frame.alpha_composite(logo, dest=((logo_box - logo.width) // 2, (logo_box - logo.height) // 2))
+    shell.alpha_composite(logo_frame, dest=(round(output_size[0] * 0.028), round((header_height - logo_box) / 2)))
+    header_font = _font(max(14, round(output_size[0] * 0.018)))
+    draw.text((round(output_size[0] * 0.095), round(header_height * 0.34)), "Menu  ⌄", font=header_font, fill=_TEXT_COLOR)
+    control_left = round(output_size[0] * 0.66)
+    control_top = round(header_height * 0.14)
+    control_right = round(output_size[0] * 0.84)
+    draw.rounded_rectangle((control_left, control_top, control_right, header_height - control_top), radius=8, fill=_PANEL_COLOR, outline=_BORDER_COLOR, width=2)
+    draw.text((control_left + 24, control_top + 10), "↶   │   ↷", font=header_font, fill=_MUTED_COLOR)
+    draw.text((round(output_size[0] * 0.90), round(header_height * 0.30)), "⇧", font=header_font, fill=_TEXT_COLOR)
+
+
 def _draw_narrow_toolbars(shell: Image.Image, output_size: tuple[int, int]) -> None:
     draw = ImageDraw.Draw(shell, "RGBA")
     workspace_left, workspace_top, workspace_right, workspace_bottom = _scale_rect(
@@ -230,10 +254,8 @@ def compose_photoshop_ui_frame(
         document = document.convert("RGBA")
     if output_size[0] <= 0 or output_size[1] <= 0:
         raise ValueError("Photoshop UI output size must be positive")
-    shell_path = _asset_path("Reference", "screen.png")
-    if not shell_path.is_file():
-        raise FileNotFoundError(f"Photoshop UI shell asset is missing: {shell_path}")
-    shell = Image.open(shell_path).convert("RGBA").resize(output_size, Image.Resampling.LANCZOS)
+    shell = Image.new("RGBA", output_size, _PANEL_COLOR)
+    _draw_native_header(shell, output_size)
     _draw_narrow_toolbars(shell, output_size)
     document_rect = _scale_rect(_DOCUMENT_RECT, output_size)
     left, top, right, bottom = document_rect
