@@ -7,7 +7,8 @@ from PIL import Image, ImageDraw, ImageFont
 
 _REFERENCE_SIZE = (706, 1600)
 _DOCUMENT_RECT = (70, 215, 636, 895)
-_BOTTOM_PANEL_TOP = 1014
+_WORKSPACE_TOP = 83
+_LAYERS_PANEL_WIDTH_RATIO = 0.52
 _LEFT_TOOLBAR_RIGHT = 58
 _RIGHT_TOOLBAR_LEFT = 648
 _CANVAS_COLOR = (83, 83, 83, 255)
@@ -28,6 +29,11 @@ def _scale_rect(rect: tuple[int, int, int, int], output_size: tuple[int, int]) -
         round(value * (scale_x if index % 2 == 0 else scale_y))
         for index, value in enumerate(rect)
     )
+
+
+def _layers_panel_bounds(output_size: tuple[int, int]) -> tuple[int, int, int, int]:
+    panel_height = max(420, round(output_size[0] * _LAYERS_PANEL_WIDTH_RATIO))
+    return 0, output_size[1] - panel_height, output_size[0], output_size[1]
 
 
 def _font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
@@ -58,18 +64,20 @@ def _paste_icon(canvas: Image.Image, icon: Image.Image, position: tuple[int, int
 def _draw_narrow_toolbars(shell: Image.Image, output_size: tuple[int, int]) -> None:
     draw = ImageDraw.Draw(shell, "RGBA")
     workspace_left, workspace_top, workspace_right, workspace_bottom = _scale_rect(
-        (0, 83, _REFERENCE_SIZE[0], _BOTTOM_PANEL_TOP), output_size
+        (0, _WORKSPACE_TOP, _REFERENCE_SIZE[0], _REFERENCE_SIZE[1]), output_size
     )
+    _, _, _, workspace_bottom = _layers_panel_bounds(output_size)
     draw.rectangle(
         (workspace_left, workspace_top, workspace_right, workspace_bottom),
         fill=_CANVAS_COLOR,
     )
-    left, top, right, bottom = _scale_rect(
-        (0, 83, _LEFT_TOOLBAR_RIGHT, _BOTTOM_PANEL_TOP), output_size
+    left, top, right, _ = _scale_rect(
+        (0, _WORKSPACE_TOP, _LEFT_TOOLBAR_RIGHT, _REFERENCE_SIZE[1]), output_size
     )
+    bottom = workspace_bottom
     draw.rectangle((left, top, right, bottom), fill=_TOOLBAR_COLOR)
     right_left, _, right_right, _ = _scale_rect(
-        (_RIGHT_TOOLBAR_LEFT, 83, _REFERENCE_SIZE[0], _BOTTOM_PANEL_TOP), output_size
+        (_RIGHT_TOOLBAR_LEFT, _WORKSPACE_TOP, _REFERENCE_SIZE[0], _REFERENCE_SIZE[1]), output_size
     )
     draw.rectangle((right_left, top, right_right, bottom), fill=_PANEL_COLOR)
     icon_size = max(16, round(output_size[0] * 0.026))
@@ -115,9 +123,7 @@ def _draw_dynamic_layers_panel(
     layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
     frame_index: int,
 ) -> None:
-    panel_left, panel_top, panel_right, panel_bottom = _scale_rect(
-        (0, _BOTTOM_PANEL_TOP, _REFERENCE_SIZE[0], _REFERENCE_SIZE[1]), output_size
-    )
+    panel_left, panel_top, panel_right, panel_bottom = _layers_panel_bounds(output_size)
     draw = ImageDraw.Draw(shell, "RGBA")
     draw.rectangle((panel_left, panel_top, panel_right, panel_bottom), fill=_PANEL_COLOR)
     tab_height = max(34, round(36 * output_size[1] / _REFERENCE_SIZE[1]))

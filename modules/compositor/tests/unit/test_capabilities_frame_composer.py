@@ -129,8 +129,8 @@ class TestFrameComposer(unittest.TestCase):
             frame_index=10,
         )
 
-        self.assertGreater(composed.getpixel((125, 1430))[1], 180)
-        self.assertLess(composed.getpixel((125, 1430))[0], 80)
+        self.assertGreater(composed.getpixel((125, 1570))[1], 180)
+        self.assertLess(composed.getpixel((125, 1570))[0], 80)
 
     def test_brush_reveal_uses_directional_mask_not_opacity_fade(self) -> None:
         layer_image = Image.new("RGBA", (20, 4), (255, 0, 0, 255))
