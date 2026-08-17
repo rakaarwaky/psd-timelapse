@@ -270,3 +270,24 @@ class TestFrameComposer(unittest.TestCase):
         self.assertGreater(before_clip.getpixel((0, 0))[2], 200)
         self.assertEqual(after_clip.getpixel((0, 0))[3], 0)
         self.assertGreater(after_clip.getpixel((1, 1))[2], 200)
+
+    def test_brush_cursor_frontier_follows_source_direction(self) -> None:
+        left = FrameComposer._brush_cursor_position(
+            (10, 20), (100, 40), 0.25, "left", "horizontal"
+        )
+        right = FrameComposer._brush_cursor_position(
+            (10, 20), (100, 40), 0.25, "right", "horizontal"
+        )
+
+        self.assertEqual(left, (35.0, 40.0))
+        self.assertEqual(right, (85.0, 40.0))
+
+    def test_manifest_ui_draws_brush_ring_and_mouse_pointer(self) -> None:
+        canvas = Image.new("RGBA", (160, 160), (0, 0, 0, 0))
+        ring = FrameComposer._draw_brush_cursor_ui(canvas, 80.0, 80.0, 12.0)
+        pointer_canvas = Image.new("RGBA", (160, 160), (0, 0, 0, 0))
+        pointer = FrameComposer._draw_mouse_pointer_ui(pointer_canvas, 20, 20)
+
+        pointer_alpha = pointer.crop((20, 20, 68, 68)).getchannel("A")
+        self.assertIsNotNone(pointer_alpha.getbbox())
+        self.assertGreater(ring.getpixel((80, 68))[3], 0)

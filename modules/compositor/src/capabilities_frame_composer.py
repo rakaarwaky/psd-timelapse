@@ -3,6 +3,7 @@ Purpose: Layer stack + animation state + frame number → Complete composited fr
 """
 
 from collections.abc import Callable, Mapping, Sequence
+from pathlib import Path
 
 from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_FPS
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
@@ -363,6 +364,152 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
                     image, destination, silhouette_layer, clip_progress
                 )
             FrameComposer._alpha_composite_clipped(canvas, image, destination)
+        return FrameComposer._apply_manifest_ui(
+            canvas, layer_images, manifest_layers, animator_layers, frame_index
+        )
+
+    @staticmethod
+    def _apply_manifest_ui(
+        canvas: object,
+        layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
+        manifest_layers: Sequence[Mapping[str, object]],
+        animator_layers: Mapping[str, object],
+        frame_index: int,
+    ) -> object:
+        """Draw the active brush ring or mouse pointer above the PSD artwork."""
+        from PIL import Image
+
+        if not isinstance(canvas, Image.Image):
+            raise TypeError("Manifest UI requires a Pillow canvas")
+        for manifest_layer in manifest_layers:
+            animation_type = str(manifest_layer.get("animation_type", "")).lower()
+            if animation_type not in {"brush", "drag"}:
+                continue
+            clip_duration = FrameComposer.as_float(
+                manifest_layer.get("clip_duration"), default=0.0
+            )
+            if clip_duration <= 0.0:
+                continue
+            visible_range = manifest_layer.get("visible_range", [0, 0])
+            if not isinstance(visible_range, (list, tuple)) or len(visible_range) != 2:
+                raise ValueError("Animated UI layer visible_range must contain two values")
+            start_frame, end_frame = int(visible_range[0]), int(visible_range[1])
+            clip_frame_count = int(round(clip_duration * DEFAULT_FPS))
+            reveal_end_frame = end_frame - clip_frame_count
+            if frame_index < start_frame or frame_index > reveal_end_frame:
+                continue
+            layer_name = str(manifest_layer.get("name", "")).split("\\x00", 1)[0]
+            layer_data = layer_images.get(layer_name)
+            if layer_data is None:
+                continue
+            bbox, raw_image = layer_data
+            if not isinstance(raw_image, Image.Image):
+                continue
+            animator_layer = animator_layers.get(str(manifest_layer.get("id", layer_name)))
+            keyframe = FrameComposer._manifest_motion_keyframe(animator_layer, frame_index)
+            offset_x = FrameComposer.as_float(keyframe.get("x"), default=CANVAS_CENTER_X)
+            offset_y = FrameComposer.as_float(keyframe.get("y"), default=CANVAS_CENTER_Y)
+            destination = (
+                int(bbox[0] + round(offset_x - CANVAS_CENTER_X)),
+                int(bbox[1] + round(offset_y - CANVAS_CENTER_Y)),
+            )
+            if animation_type == "brush":
+                progress = FrameComposer._manifest_brush_progress(
+                    animator_layer, frame_index
+                )
+                position = FrameComposer._brush_cursor_position(
+                    destination,
+                    raw_image.size,
+                    progress,
+                    str(manifest_layer.get("source_direction", "")),
+                    str(manifest_layer.get("motion", "")),
+                )
+                radius = FrameComposer._manifest_brush_size(animator_layer, frame_index) / 2.0
+                return FrameComposer._draw_brush_cursor_ui(canvas, position[0], position[1], radius)
+            position = (
+                destination[0] + raw_image.width // 2,
+                destination[1] + raw_image.height // 2,
+            )
+            return FrameComposer._draw_mouse_pointer_ui(canvas, position[0], position[1])
+        return canvas
+
+    @staticmethod
+    def _manifest_brush_size(animator_layer: object, frame_index: int) -> float:
+        """Return the active brush size for the moving brush ring."""
+        if not isinstance(animator_layer, Mapping):
+            return 10.0
+        raw_keyframes = animator_layer.get("brush_keyframes", [])
+        if not isinstance(raw_keyframes, list) or not raw_keyframes:
+            return 10.0
+        selected: Mapping[str, object] = raw_keyframes[0]
+        for keyframe in raw_keyframes:
+            if not isinstance(keyframe, Mapping):
+                continue
+            keyframe_frame = int(FrameComposer.as_float(keyframe.get("frame"), default=0.0))
+            if keyframe_frame <= frame_index:
+                selected = keyframe
+            else:
+                break
+        return max(FrameComposer.as_float(selected.get("size"), default=10.0), 2.0)
+
+    @staticmethod
+    def _brush_cursor_position(
+        destination: tuple[int, int],
+        image_size: tuple[int, int],
+        progress: float,
+        source_direction: str,
+        motion: str,
+    ) -> tuple[float, float]:
+        """Return the brush-ring position at the reveal frontier."""
+        width, height = image_size
+        normalized_progress = min(max(progress, 0.0), 1.0)
+        direction = source_direction.lower() or ("top" if motion.lower() == "vertical" else "left")
+        local_x = width * normalized_progress
+        local_y = height / 2.0
+        if direction == "right":
+            local_x = width * (1.0 - normalized_progress)
+        elif direction == "top":
+            local_x = width / 2.0
+            local_y = height * normalized_progress
+        elif direction == "bottom":
+            local_x = width / 2.0
+            local_y = height * (1.0 - normalized_progress)
+        return destination[0] + local_x, destination[1] + local_y
+
+    @staticmethod
+    def _draw_brush_cursor_ui(canvas: object, x: float, y: float, radius: float) -> object:
+        """Draw a high-contrast brush ring with a small center mark."""
+        from PIL import Image, ImageDraw
+
+        if not isinstance(canvas, Image.Image):
+            raise TypeError("Brush UI requires a Pillow canvas")
+        draw = ImageDraw.Draw(canvas, "RGBA")
+        visible_radius = max(radius, 8.0)
+        bounds = (
+            int(x - visible_radius),
+            int(y - visible_radius),
+            int(x + visible_radius),
+            int(y + visible_radius),
+        )
+        draw.ellipse(bounds, outline=(0, 0, 0, 220), width=4)
+        draw.ellipse(bounds, outline=(255, 255, 255, 235), width=2)
+        draw.ellipse((int(x - 2), int(y - 2), int(x + 2), int(y + 2)), fill=(255, 255, 255, 235))
+        return canvas
+
+    @staticmethod
+    def _draw_mouse_pointer_ui(canvas: object, x: float, y: float) -> object:
+        """Draw the supplied macOS pointer asset at the active drag position."""
+        from PIL import Image
+
+        if not isinstance(canvas, Image.Image):
+            raise TypeError("Mouse pointer UI requires a Pillow canvas")
+        cursor_path = Path(__file__).resolve().parents[3] / "assets" / "macos_cursor.png"
+        if not cursor_path.is_file():
+            return canvas
+        cursor = Image.open(cursor_path).convert("RGBA")
+        cursor_size = 48
+        cursor = cursor.resize((cursor_size, cursor_size), Image.Resampling.LANCZOS)
+        canvas.alpha_composite(cursor, dest=(int(x), int(y)))
         return canvas
 
     # [Public]
