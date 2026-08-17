@@ -2,7 +2,7 @@
 
 import unittest
 
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from modules.compositor.src.capabilities_frame_composer import FrameComposer
 from modules.compositor.src import utility_manifest_ui
@@ -367,7 +367,7 @@ class TestFrameComposer(unittest.TestCase):
         self.assertGreater(left_reveal.getpixel((112, 40))[3], 0)
         self.assertEqual(left_reveal.getpixel((8, 40))[3], 0)
 
-    def test_camera_motion_is_locked_for_p0(self) -> None:
+    def test_camera_motion_without_manifest_remains_locked(self) -> None:
         source = Image.new("RGBA", (32, 24), (20, 40, 80, 255))
 
         first = FrameComposer.apply_camera_motion(source, 0, 330, (32, 24))
@@ -376,6 +376,43 @@ class TestFrameComposer(unittest.TestCase):
         self.assertEqual(first, source)
         self.assertEqual(last, source)
         self.assertEqual(first, last)
+
+    def test_camera_motion_follows_active_layer_with_close_up(self) -> None:
+        source = Image.new("RGBA", (100, 100), (20, 40, 80, 255))
+        ImageDraw.Draw(source).rectangle((70, 20, 90, 40), fill=(255, 0, 0, 255))
+        layer_images = {
+            "design": ((70, 20, 90, 40), Image.new("RGBA", (20, 20), (255, 0, 0, 255)))
+        }
+        manifest_layers = [
+            {
+                "id": "design",
+                "name": "design",
+                "animation_type": "brush",
+                "source_direction": "left",
+                "visible_range": [0, 10],
+            }
+        ]
+        animator_layers = {
+            "design": {
+                "brush_keyframes": [
+                    {"frame": 0, "pressure": 0.0, "size": 20.0, "opacity": 1.0},
+                    {"frame": 10, "pressure": 1.0, "size": 20.0, "opacity": 1.0},
+                ]
+            }
+        }
+
+        focused = FrameComposer.apply_camera_motion(
+            source,
+            5,
+            11,
+            (100, 100),
+            manifest_layers=manifest_layers,
+            layer_images=layer_images,
+            animator_layers=animator_layers,
+        )
+
+        self.assertNotEqual(focused, source)
+        self.assertEqual(focused.size, source.size)
 
     def test_drag_pointer_stays_until_final_motion_frame(self) -> None:
         layer_images = {

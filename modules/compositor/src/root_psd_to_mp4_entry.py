@@ -210,21 +210,24 @@ class PsdToMp4Pipeline:
                     frame_index,
                     canvas_size,
                 )
-                prepared = self._frame_composer.prepare_canvas(
-                    composed, (self._config.width, self._config.height)
+                camera_composed = self._frame_composer.apply_camera_motion(
+                    composed,
+                    frame_index,
+                    total_frames,
+                    canvas_size,
+                    manifest_layers=manifest_layers,
+                    layer_images=layer_images,
+                    animator_layers=animator_layers,
                 )
-                prepared = self._frame_composer.compose_photoshop_ui(
+                prepared = self._frame_composer.prepare_canvas(
+                    camera_composed, (self._config.width, self._config.height)
+                )
+                frame = self._frame_composer.compose_photoshop_ui(
                     prepared,
                     (self._config.width, self._config.height),
                     layers=manifest_layers,
                     layer_images=layer_images,
                     frame_index=frame_index,
-                )
-                frame = self._frame_composer.apply_camera_motion(
-                    prepared,
-                    frame_index,
-                    total_frames,
-                    (self._config.width, self._config.height),
                 )
                 encoder.add_frame(frame)
                 self._emit_progress(

@@ -436,15 +436,112 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
     # [Public]
     @staticmethod
     def apply_camera_motion(
-        image: object, frame_index: int, total_frames: int, output_size: tuple[int, int]
+        image: object,
+        frame_index: int,
+        total_frames: int,
+        output_size: tuple[int, int],
+        manifest_layers: Sequence[Mapping[str, object]] | None = None,
+        layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]] | None = None,
+        animator_layers: Mapping[str, object] | None = None,
     ) -> object:
-        """Return the prepared frame unchanged; P0 uses a locked camera."""
+        """Follow the active layer with a smooth close-up while keeping UI composited later."""
         from PIL import Image
 
-        del frame_index, total_frames, output_size
+        del total_frames, output_size
         if not isinstance(image, Image.Image):
             raise TypeError("Prepared frame must be a Pillow image")
-        return image
+        if not manifest_layers or not layer_images:
+            return image
+
+        active_index = FrameComposer._active_camera_layer_index(manifest_layers, frame_index)
+        if active_index is None:
+            return image
+        active_target = FrameComposer._camera_target_for_layer(
+            manifest_layers[active_index], layer_images, animator_layers, frame_index, image.size
+        )
+        focus_x, focus_y, target_zoom = active_target
+
+        previous_index = active_index - 1
+        while previous_index >= 0 and str(manifest_layers[previous_index].get("animation_type", "none")).lower() == "none":
+            previous_index -= 1
+        if previous_index >= 0:
+            previous_layer = manifest_layers[previous_index]
+            previous_range = previous_layer.get("visible_range", [0, 0])
+            current_range = manifest_layers[active_index].get("visible_range", [0, 0])
+            current_start = int(current_range[0])
+            current_end = int(current_range[1])
+            transition_frames = min(18, max(1, (current_end - current_start + 1) // 6))
+            frames_into_action = frame_index - current_start
+            if 0 <= frames_into_action < transition_frames:
+                previous_target = FrameComposer._camera_target_for_layer(
+                    previous_layer, layer_images, animator_layers, int(previous_range[1]), image.size
+                )
+                blend = frames_into_action / max(transition_frames - 1, 1)
+                blend = blend * blend * (3.0 - 2.0 * blend)
+                focus_x = previous_target[0] + (focus_x - previous_target[0]) * blend
+                focus_y = previous_target[1] + (focus_y - previous_target[1]) * blend
+                target_zoom = previous_target[2] + (target_zoom - previous_target[2]) * blend
+
+        if target_zoom <= 1.001:
+            return image
+        crop_width = max(1, round(image.width / target_zoom))
+        crop_height = max(1, round(image.height / target_zoom))
+        left = min(max(round(focus_x - crop_width / 2), 0), image.width - crop_width)
+        top = min(max(round(focus_y - crop_height / 2), 0), image.height - crop_height)
+        cropped = image.crop((left, top, left + crop_width, top + crop_height))
+        return cropped.resize(image.size, Image.Resampling.LANCZOS)
+
+    @staticmethod
+    def _active_camera_layer_index(
+        manifest_layers: Sequence[Mapping[str, object]], frame_index: int
+    ) -> int | None:
+        active: int | None = None
+        for index, layer in enumerate(manifest_layers):
+            animation_type = str(layer.get("animation_type", "none")).lower()
+            visible_range = layer.get("visible_range", [0, 0])
+            if animation_type == "none" or not isinstance(visible_range, (list, tuple)):
+                continue
+            if len(visible_range) == 2 and int(visible_range[0]) <= frame_index <= int(visible_range[1]):
+                active = index
+        return active
+
+    @staticmethod
+    def _camera_target_for_layer(
+        manifest_layer: Mapping[str, object],
+        layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
+        animator_layers: Mapping[str, object] | None,
+        frame_index: int,
+        image_size: tuple[int, int],
+    ) -> tuple[float, float, float]:
+        name = str(manifest_layer.get("name", "")).split("\\x00", 1)[0]
+        layer_data = layer_images.get(name)
+        if layer_data is None:
+            return image_size[0] / 2.0, image_size[1] / 2.0, 1.0
+        left, top, right, bottom = layer_data[0]
+        width = max(right - left, 1)
+        height = max(bottom - top, 1)
+        focus_x = (left + right) / 2.0
+        focus_y = (top + bottom) / 2.0
+        layer_id = str(manifest_layer.get("id", ""))
+        animator_layer = animator_layers.get(layer_id) if animator_layers else None
+        animation_type = str(manifest_layer.get("animation_type", "none")).lower()
+        if animation_type == "brush" and isinstance(animator_layer, Mapping):
+            progress = FrameComposer._manifest_brush_progress(animator_layer, frame_index)
+            direction = str(manifest_layer.get("source_direction", "left")).lower()
+            if direction == "right":
+                progress = 1.0 - progress
+            if direction in ("left", "right"):
+                focus_x = left + width * progress
+            else:
+                if direction == "bottom":
+                    progress = 1.0 - progress
+                focus_y = top + height * progress
+        elif animation_type == "drag" and isinstance(animator_layer, Mapping):
+            keyframe = FrameComposer._manifest_motion_keyframe(animator_layer, frame_index)
+            focus_x += FrameComposer.as_float(keyframe.get("x"), default=focus_x) - CANVAS_CENTER_X
+            focus_y += FrameComposer.as_float(keyframe.get("y"), default=focus_y) - CANVAS_CENTER_Y
+        target_zoom = min(1.8, max(1.35, min(image_size[0] / width, image_size[1] / height) * 0.72))
+        return focus_x, focus_y, target_zoom
 
     @staticmethod
     def _manifest_motion_keyframe(
