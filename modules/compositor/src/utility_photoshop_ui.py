@@ -77,13 +77,18 @@ def _draw_narrow_toolbars(shell: Image.Image, output_size: tuple[int, int]) -> N
         "icon_move.png",
         "icon_marquee.png",
         "icon_lasso.png",
+        "icon_wand.png",
+        "icon_crop.png",
         "icon_brush.png",
         "icon_eraser.png",
-        "icon_crop.png",
+        "icon_gradient.png",
+        "icon_eyedropper.png",
         "icon_text.png",
+        "icon_hand.png",
+        "icon_zoom.png",
     )
-    y_positions = (112, 178, 244, 330, 396, 462, 548)
-    x = round(((_LEFT_TOOLBAR_RIGHT - icon_size / (output_size[0] / _REFERENCE_SIZE[0])) / 2) * (output_size[0] / _REFERENCE_SIZE[0]))
+    y_positions = (112, 166, 220, 274, 328, 382, 436, 490, 544, 598, 652, 706)
+    x = left + (right - left - icon_size) // 2
     for name, reference_y in zip(left_icons, y_positions):
         icon = _load_icon("toolbar", name, (icon_size, icon_size))
         y = round(reference_y * output_size[1] / _REFERENCE_SIZE[1])
@@ -189,6 +194,22 @@ def _draw_dynamic_layers_panel(
                     (thumb_x + (thumb_size - thumbnail.width) // 2, thumb_y + (thumb_size - thumbnail.height) // 2),
                 )
         draw.text((thumb_x + thumb_size + 24, row_top + (row_height - 20) // 2), layer_name, font=name_font, fill=_TEXT_COLOR if is_visible else _MUTED_COLOR)
+
+    footer_top = panel_bottom - max(62, round(64 * output_size[1] / _REFERENCE_SIZE[1]))
+    draw.line((panel_left, footer_top, panel_right, footer_top), fill=_BORDER_COLOR, width=2)
+    footer_icons = (
+        ("icon_link.png", panel_left + 28),
+        ("icon_fx.png", panel_left + 92),
+        ("icon_mask.png", panel_left + 156),
+        ("icon_folder.png", panel_right - 250),
+        ("icon_+.png", panel_right - 172),
+        ("icon_delete.png", panel_right - 94),
+    )
+    footer_icon_size = max(18, round(output_size[0] * 0.022))
+    footer_y = footer_top + (panel_bottom - footer_top - footer_icon_size) // 2
+    for icon_name, icon_x in footer_icons:
+        icon = _load_icon("layers", icon_name, (footer_icon_size, footer_icon_size))
+        _paste_icon(shell, icon, (icon_x, footer_y))
 
 
 def compose_photoshop_ui_frame(
