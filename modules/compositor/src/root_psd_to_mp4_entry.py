@@ -3,17 +3,23 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 import json
+import math
 from pathlib import Path
 
+from PIL import Image, ImageDraw
 from psd_tools import PSDImage
 
 from modules.animator.src.root_animator_container import AnimatorContainer
 from modules.compositor.src.capabilities_ffmpeg_adapter import FFmpegVideoAdapter
 from modules.compositor.src.capabilities_frame_composer import FrameComposer
+from modules.compositor.src.capabilities_3d_scene_renderer import ModernGLSceneRenderer
+from modules.compositor.src.capabilities_scene_layer_mapper import PsdSceneLayerMapper
+from modules.compositor.src.utility_photoshop_ui import compose_photoshop_ui_frame, photoshop_document_rect
 from modules.scripting.src.root_scripting_container import ScriptingContainer
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_pipeline_state_error import PipelineCancelledError
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineProgress, PipelineStage
+from modules.shared.src.compositor.taxonomy_scene_camera_vo import CameraState, Scale3, SceneFrame, SceneLayer, SceneLayerKind, SceneTransform, Vector3
 from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
     ManifestPathVO,
     PsdFilePathVO,
@@ -50,12 +56,14 @@ class PsdToMp4Pipeline:
         scripting: ScriptingContainer | None = None,
         animator: AnimatorContainer | None = None,
         frame_composer: type[FrameComposer] | None = None,
+        scene_renderer: ModernGLSceneRenderer | None = None,
         config: PsdToMp4Config | None = None,
         progress_callback: Callable[[PipelineProgress], None] | None = None,
     ) -> None:
         self._scripting = scripting or ScriptingContainer()
         self._animator = animator or AnimatorContainer()
         self._frame_composer = frame_composer or FrameComposer
+        self._scene_renderer = scene_renderer or ModernGLSceneRenderer()
         self._config = config or PsdToMp4Config()
         self._progress_callback = progress_callback
         self._stage = PipelineStage.IDLE
@@ -188,6 +196,13 @@ class PsdToMp4Pipeline:
             psd = PSDImage.open(source_path)
             layer_images = self._load_root_layers(psd)
             canvas_size = (int(psd.width), int(psd.height))
+            scene_layers = PsdSceneLayerMapper.map_layers(
+                layer_images,
+                manifest_layers,
+                canvas_size,
+                work_dir / "scene-textures",
+            )
+            camera_distance = self._camera_distance(canvas_size, (self._config.width, self._config.height))
             encoder = FFmpegVideoAdapter()
             encoder.start_recording(
                 str(output_path),
@@ -203,6 +218,59 @@ class PsdToMp4Pipeline:
             )
             for frame_index in range(total_frames):
                 self._ensure_not_cancelled(encoder, output_path)
+                if self._scene_renderer is not None:
+                    frame_layers = PsdSceneLayerMapper.map_frame_with_reveals(
+                        scene_layers,
+                        layer_images,
+                        manifest_layers,
+                        animator_layers,
+                        frame_index,
+                        canvas_size,
+                        work_dir / "scene-textures",
+                    )
+                    ui_path = work_dir / "scene-textures" / f"ui-{frame_index:06d}.png"
+                    ui_shell = compose_photoshop_ui_frame(
+                        Image.new("RGBA", (self._config.width, self._config.height), (0, 0, 0, 0)),
+                        (self._config.width, self._config.height),
+                        layers=manifest_layers,
+                        layer_images=layer_images,
+                        frame_index=frame_index,
+                    )
+                    ui_alpha = ui_shell.getchannel("A")
+                    alpha_draw = ImageDraw.Draw(ui_alpha)
+                    alpha_draw.rectangle(photoshop_document_rect((self._config.width, self._config.height)), fill=0)
+                    ui_shell.putalpha(ui_alpha)
+                    ui_shell.save(ui_path)
+                    ui_scale = max(canvas_size[1], canvas_size[0] / (self._config.width / self._config.height)) / self._config.height
+                    frame_layers = tuple(frame_layers) + (
+                        SceneLayer(
+                            layer_id="photoshop-ui",
+                            name="Photoshop UI",
+                            kind=SceneLayerKind.UI,
+                            texture_path=str(ui_path),
+                            transform=SceneTransform(position=Vector3(0.0, 0.0, 31.0), scale=Scale3(ui_scale, ui_scale, 1.0)),
+                            visible=True,
+                        ),
+                    )
+                    frame = self._scene_renderer.render(
+                        SceneFrame(
+                            layers=frame_layers,
+                            camera=CameraState(
+                                position=Vector3(0.0, 0.0, camera_distance),
+                                target=Vector3(),
+                            ),
+                            output_size=(self._config.width, self._config.height),
+                            frame_index=frame_index,
+                        )
+                    )
+                    encoder.add_frame(frame)
+                    self._emit_progress(
+                        PipelineStage.ENCODING,
+                        frame_index + 1,
+                        total_frames,
+                        "Encoding frame",
+                    )
+                    continue
                 composed = self._frame_composer.compose_manifest_frame(
                     layer_images,
                     manifest_layers,
@@ -262,6 +330,16 @@ class PsdToMp4Pipeline:
                 encoder.cancel()
             self._emit_progress(PipelineStage.FAILED, message=str(exc))
             raise
+
+    @staticmethod
+    def _camera_distance(canvas_size: tuple[int, int], output_size: tuple[int, int]) -> float:
+        """Choose a perspective distance that contains the complete PSD canvas."""
+        canvas_width, canvas_height = canvas_size
+        output_width, output_height = output_size
+        aspect = output_width / output_height
+        field_of_view = 2.0 * math.atan(36.0 / (2.0 * 52.0))
+        visible_height = max(canvas_height, canvas_width / aspect)
+        return visible_height / (2.0 * math.tan(field_of_view / 2.0)) * 1.1
 
     @staticmethod
     def _load_root_layers(
