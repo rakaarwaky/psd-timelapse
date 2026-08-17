@@ -63,3 +63,33 @@ def test_mapper_preserves_manifest_order_and_native_centers(tmp_path: Path) -> N
     alpha_values = list(reveal.getchannel("A").getdata())
     assert 0 in alpha_values
     assert 0 < max(alpha_values) <= 255
+
+
+def test_completed_design_mockup_layer_holds_final_visibility(tmp_path: Path) -> None:
+    image = Image.new("RGBA", (20, 20), (255, 0, 0, 255))
+    mockup = Image.new("RGBA", (40, 40), (80, 80, 80, 255))
+    layers = {
+        "mockup only hoodie": ((0, 0, 40, 40), mockup),
+        "design left": ((10, 10, 30, 30), image),
+    }
+    manifest = [
+        {"id": "layer_0_0", "name": "mockup only hoodie", "animation_type": "none", "visible_range": [0, 9]},
+        {"id": "layer_0_1", "name": "design left", "animation_type": "drag", "visible_range": [2, 4]},
+    ]
+    animator = {
+        "layer_0_0": {"motion_keyframes": [{"frame": 0, "x": 960.0, "y": 540.0, "opacity": 1.0}]},
+        "layer_0_1": {"motion_keyframes": [{"frame": 2, "x": 960.0, "y": 540.0, "opacity": 1.0}]},
+    }
+
+    base_layers = DesignMockupBuilder.map_layers(layers, manifest, (40, 40), tmp_path)
+    completed = DesignMockupBuilder.map_frame(base_layers, manifest, animator, 9, (40, 40))
+
+    assert completed[1].visible is True
+
+    bounded_manifest = [
+        {**manifest[0], "hold_after_animation": False},
+        {**manifest[1], "hold_after_animation": False},
+    ]
+    bounded = DesignMockupBuilder.map_frame(base_layers, bounded_manifest, animator, 9, (40, 40))
+
+    assert bounded[1].visible is False

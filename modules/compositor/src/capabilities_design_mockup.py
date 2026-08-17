@@ -130,7 +130,7 @@ class DesignMockupBuilder:
                 raise ValueError("Manifest layer visible_range must contain two values")
             start_frame = int(visible_range[0])
             end_frame = int(visible_range[1])
-            visible = start_frame <= frame_index <= end_frame
+            visible = DesignMockupBuilder._is_visible(manifest, start_frame, end_frame, frame_index)
             animator_layer = animator_layers.get(layer.layer_id, {})
             if not isinstance(animator_layer, Mapping):
                 raise TypeError(f"Animator layer {layer.layer_id!r} must be a mapping")
@@ -246,6 +246,21 @@ class DesignMockupBuilder:
         right = max(item[2] for item in bounds)
         bottom = max(item[3] for item in bounds)
         return (right - left, bottom - top), (left, top)
+
+    @staticmethod
+    def _is_visible(
+        manifest_layer: Mapping[str, object],
+        start_frame: int,
+        end_frame: int,
+        frame_index: int,
+    ) -> bool:
+        """Keep completed animation layers visible unless explicitly bounded."""
+        hold_after_animation = manifest_layer.get("hold_after_animation", True)
+        if not isinstance(hold_after_animation, bool):
+            raise TypeError("Manifest hold_after_animation must be boolean")
+        if hold_after_animation:
+            return frame_index >= start_frame
+        return start_frame <= frame_index <= end_frame
 
     @staticmethod
     def _animator_delta(
