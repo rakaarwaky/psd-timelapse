@@ -33,8 +33,10 @@ def _scale_rect(rect: tuple[int, int, int, int], output_size: tuple[int, int]) -
 
 
 def photoshop_document_rect(output_size: tuple[int, int]) -> tuple[int, int, int, int]:
-    """Return the Photoshop document viewport in output coordinates."""
-    return _scale_rect(_DOCUMENT_RECT, output_size)
+    """Return the adaptive Photoshop document viewport above the Layers panel."""
+    left, top, right, _ = _scale_rect(_DOCUMENT_RECT, output_size)
+    _, panel_top, _, _ = _layers_panel_bounds(output_size)
+    return left, top, right, panel_top
 
 
 def _layers_panel_bounds(output_size: tuple[int, int]) -> tuple[int, int, int, int]:
