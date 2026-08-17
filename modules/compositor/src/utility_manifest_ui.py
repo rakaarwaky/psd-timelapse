@@ -10,7 +10,7 @@ from modules.shared.src.animator.taxonomy_animator_constant import (
 
 _BRUSH_OBJECT_RADIUS_SCALE = 0.28
 _BRUSH_MIN_RADIUS = 8.0
-_MOUSE_POINTER_SIZE = 72
+_MOUSE_POINTER_SIZE = 96
 
 
 def apply_manifest_ui(

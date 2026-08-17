@@ -45,7 +45,7 @@ def test_mapper_preserves_manifest_order_and_native_centers(tmp_path: Path) -> N
     assert before[1].visible is False
     assert after[1].visible is True
     assert after[1].transform.position.x == 0.0
-    assert after[1].transform.position.y == 0.0
+    assert after[1].transform.position.y == 30.0
 
     brush_manifest = [
         {"id": "layer_0_0", "name": "mockup only hoodie", "animation_type": "none", "visible_range": [0, 20]},

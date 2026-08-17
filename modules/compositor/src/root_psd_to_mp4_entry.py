@@ -14,6 +14,7 @@ from modules.compositor.src.capabilities_ffmpeg_adapter import FFmpegVideoAdapte
 from modules.compositor.src.capabilities_frame_composer import FrameComposer
 from modules.compositor.src.capabilities_3d_scene_renderer import ModernGLSceneRenderer
 from modules.compositor.src.capabilities_scene_layer_mapper import PsdSceneLayerMapper
+from modules.compositor.src.capabilities_scene_interaction_overlay import SceneInteractionOverlayBuilder
 from modules.compositor.src.utility_photoshop_ui import compose_photoshop_ui_frame, photoshop_document_rect
 from modules.scripting.src.root_scripting_container import ScriptingContainer
 from modules.shared.src.common.taxonomy_common_vo import FilePath
@@ -247,6 +248,16 @@ class PsdToMp4Pipeline:
                         scene_origin,
                     )
                     frame_layers = PsdSceneLayerMapper.scale_scene_layers(frame_layers, scene_fit_scale)
+                    camera_state = self._camera_state_for_frame(
+                        manifest_layers,
+                        layer_images,
+                        animator_layers,
+                        frame_index,
+                        canvas_size,
+                        scene_origin,
+                        scene_fit_scale,
+                        camera_distance,
+                    )
                     ui_path = work_dir / "scene-textures" / f"ui-{frame_index:06d}.png"
                     ui_shell = compose_photoshop_ui_frame(
                         Image.new("RGBA", (self._config.width, self._config.height), (0, 0, 0, 0)),
@@ -261,6 +272,17 @@ class PsdToMp4Pipeline:
                     alpha_draw.rectangle(photoshop_document_rect((self._config.width, self._config.height)), fill=0)
                     ui_shell.putalpha(ui_alpha)
                     ui_shell.save(ui_path)
+                    interaction_path = SceneInteractionOverlayBuilder.write_overlay(
+                        (self._config.width, self._config.height),
+                        (document_left, document_top, document_right, document_bottom),
+                        canvas_size,
+                        scene_origin,
+                        layer_images,
+                        manifest_layers,
+                        animator_layers,
+                        frame_index,
+                        work_dir / "scene-textures",
+                    )
                     ui_scale = max(canvas_size[1], canvas_size[0] / (self._config.width / self._config.height)) / self._config.height
                     document_left, document_top, document_right, document_bottom = photoshop_document_rect((self._config.width, self._config.height))
                     clip_bounds = (
@@ -287,14 +309,19 @@ class PsdToMp4Pipeline:
                             transform=SceneTransform(position=Vector3(0.0, 0.0, 31.0), scale=Scale3(ui_scale, ui_scale, 1.0)),
                             visible=True,
                         ),
+                        SceneLayer(
+                            layer_id="interaction-overlay",
+                            name="Cursor and Brush UI",
+                            kind=SceneLayerKind.CURSOR,
+                            texture_path=str(interaction_path),
+                            transform=SceneTransform(position=Vector3(0.0, 0.0, 100.0), scale=Scale3(ui_scale, ui_scale, 1.0)),
+                            visible=True,
+                        ),
                     )
                     frame = self._scene_renderer.render(
                         SceneFrame(
                             layers=frame_layers,
-                            camera=CameraState(
-                                position=Vector3(0.0, 0.0, camera_distance),
-                                target=Vector3(),
-                            ),
+                            camera=camera_state,
                             output_size=(self._config.width, self._config.height),
                             frame_index=frame_index,
                             clip_bounds=clip_bounds,
@@ -367,6 +394,35 @@ class PsdToMp4Pipeline:
                 encoder.cancel()
             self._emit_progress(PipelineStage.FAILED, message=str(exc))
             raise
+
+    @staticmethod
+    def _camera_state_for_frame(
+        manifest_layers: list[dict[str, object]],
+        layer_images: dict[str, tuple[tuple[int, int, int, int], object]],
+        animator_layers: dict[str, object],
+        frame_index: int,
+        scene_size: tuple[int, int],
+        scene_origin: tuple[int, int],
+        scene_scale: float,
+        camera_distance: float,
+    ) -> CameraState:
+        active_index = FrameComposer._active_camera_layer_index(manifest_layers, frame_index)
+        if active_index is None:
+            return CameraState(position=Vector3(0.0, 0.0, camera_distance), target=Vector3())
+        focus_x, focus_y, zoom = FrameComposer._camera_target_for_layer(
+            manifest_layers[active_index], layer_images, animator_layers, frame_index, scene_size
+        )
+        raw_target = Vector3(
+            (focus_x - scene_origin[0] - scene_size[0] / 2.0) * scene_scale,
+            (scene_size[1] / 2.0 - (focus_y - scene_origin[1])) * scene_scale,
+            0.0,
+        )
+        target = Vector3(raw_target.x * 0.05, raw_target.y * 0.05, 0.0)
+        limited_zoom = min(max(zoom, 1.0), 1.03)
+        return CameraState(
+            position=Vector3(target.x, target.y, camera_distance / limited_zoom),
+            target=target,
+        )
 
     @staticmethod
     def _active_layer_id(

@@ -1,0 +1,106 @@
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+
+from PIL import Image
+
+from modules.compositor.src.capabilities_frame_composer import FrameComposer
+from modules.compositor.src.utility_manifest_ui import (
+    brush_cursor_position,
+    brush_cursor_radius,
+    draw_brush_cursor_ui,
+    draw_mouse_pointer_ui,
+    manifest_brush_size,
+)
+
+
+class SceneInteractionOverlayBuilder:
+    """Build cursor and brush UI as a transparent texture plane per frame."""
+
+    @staticmethod
+    def write_overlay(
+        output_size: tuple[int, int],
+        document_rect: tuple[int, int, int, int],
+        scene_size: tuple[int, int],
+        scene_origin: tuple[int, int],
+        layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
+        manifest_layers: Sequence[Mapping[str, object]],
+        animator_layers: Mapping[str, object],
+        frame_index: int,
+        texture_dir: Path,
+    ) -> Path:
+        overlay = Image.new("RGBA", output_size, (0, 0, 0, 0))
+        left, top, right, bottom = document_rect
+        scene_width, scene_height = scene_size
+        origin_x, origin_y = scene_origin
+        for manifest in manifest_layers:
+            animation_type = str(manifest.get("animation_type", "none")).lower()
+            if animation_type not in {"brush", "drag"}:
+                continue
+            visible_range = manifest.get("visible_range", [0, -1])
+            if not isinstance(visible_range, (list, tuple)) or len(visible_range) != 2:
+                continue
+            if not int(visible_range[0]) <= frame_index <= int(visible_range[1]):
+                continue
+            layer_id = str(manifest.get("id", ""))
+            animator_layer = animator_layers.get(layer_id, {})
+            if not isinstance(animator_layer, Mapping):
+                continue
+            layer_name = str(manifest.get("name", "")).split("\\x00", 1)[0]
+            layer_data = layer_images.get(layer_name)
+            if layer_data is None or not hasattr(layer_data[1], "size"):
+                continue
+            bbox, raw_image = layer_data
+            keyframe = FrameComposer._manifest_motion_keyframe(animator_layer, frame_index)
+            delta_x, delta_y = SceneInteractionOverlayBuilder._motion_delta(keyframe, scene_size)
+            destination = (bbox[0] + delta_x, bbox[1] + delta_y)
+            if animation_type == "brush":
+                progress = FrameComposer._manifest_brush_progress(animator_layer, frame_index)
+                point = brush_cursor_position(
+                    destination,
+                    raw_image.size,
+                    progress,
+                    str(manifest.get("source_direction", "")),
+                    str(manifest.get("motion", "")),
+                )
+                radius = brush_cursor_radius(
+                    raw_image.size,
+                    manifest_brush_size(animator_layer, frame_index, FrameComposer.as_float),
+                )
+                x, y = SceneInteractionOverlayBuilder._to_output(
+                    point, output_size, document_rect, scene_size, scene_origin
+                )
+                draw_brush_cursor_ui(overlay, x, y, radius * min((right - left) / scene_width, (bottom - top) / scene_height))
+            else:
+                point = (destination[0] + raw_image.size[0] / 2.0, destination[1] + raw_image.size[1] / 2.0)
+                x, y = SceneInteractionOverlayBuilder._to_output(
+                    point, output_size, document_rect, scene_size, scene_origin
+                )
+                draw_mouse_pointer_ui(overlay, x, y)
+            break
+        texture_dir.mkdir(parents=True, exist_ok=True)
+        path = texture_dir / f"interaction-{frame_index:06d}.png"
+        overlay.save(path)
+        return path
+
+    @staticmethod
+    def _motion_delta(keyframe: Mapping[str, object], scene_size: tuple[int, int]) -> tuple[float, float]:
+        x = FrameComposer.as_float(keyframe.get("x"), default=960.0)
+        y = FrameComposer.as_float(keyframe.get("y"), default=540.0)
+        return ((x - 960.0) * scene_size[0] / 1920.0, (y - 540.0) * scene_size[1] / 1080.0)
+
+    @staticmethod
+    def _to_output(
+        point: tuple[float, float],
+        output_size: tuple[int, int],
+        document_rect: tuple[int, int, int, int],
+        scene_size: tuple[int, int],
+        scene_origin: tuple[int, int],
+    ) -> tuple[float, float]:
+        del output_size
+        left, top, right, bottom = document_rect
+        x = left + (point[0] - scene_origin[0]) / max(scene_size[0], 1) * (right - left)
+        y = top + (point[1] - scene_origin[1]) / max(scene_size[1], 1) * (bottom - top)
+        return x, y
+
+
+__all__ = ["SceneInteractionOverlayBuilder"]

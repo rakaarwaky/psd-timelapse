@@ -98,8 +98,8 @@ class PsdSceneLayerMapper:
             keyframe = PsdSceneLayerMapper._keyframe(animator_layer, frame_index)
             position = layer.transform.position
             if keyframe is not None:
-                x, y = PsdSceneLayerMapper._animator_position(keyframe, canvas_width, canvas_height)
-                position = Vector3(x - origin_x - canvas_width / 2.0, canvas_height / 2.0 - (y - origin_y), position.z)
+                delta_x, delta_y = PsdSceneLayerMapper._animator_delta(keyframe, canvas_width, canvas_height)
+                position = Vector3(position.x + delta_x, position.y - delta_y, position.z)
                 opacity = float(keyframe.get("opacity", layer.opacity))
             else:
                 opacity = layer.opacity
@@ -133,6 +133,17 @@ class PsdSceneLayerMapper:
         mapped = list(PsdSceneLayerMapper.map_frame(base_layers, manifest_layers, animator_layers, frame_index, canvas_size, scene_origin))
         manifest_by_id = {str(item.get("id", "")): item for item in manifest_layers}
         silhouette = FrameComposer._find_silhouette_layer(layer_images, manifest_layers)
+        if silhouette is not None:
+            silhouette_bbox, silhouette_image = silhouette
+            silhouette = (
+                (
+                    silhouette_bbox[0] - scene_origin[0],
+                    silhouette_bbox[1] - scene_origin[1],
+                    silhouette_bbox[2] - scene_origin[0],
+                    silhouette_bbox[3] - scene_origin[1],
+                ),
+                silhouette_image,
+            )
         for index, layer in enumerate(mapped):
             manifest = manifest_by_id[layer.layer_id]
             animator_layer = animator_layers.get(layer.layer_id, {})
@@ -144,8 +155,8 @@ class PsdSceneLayerMapper:
                 raise TypeError(f"Layer {layer.name!r} is not a Pillow image")
             bbox = layer_data[0]
             keyframe = PsdSceneLayerMapper._keyframe(animator_layer, frame_index)
-            x, y = PsdSceneLayerMapper._animator_position(keyframe, canvas_size[0], canvas_size[1]) if keyframe else (canvas_size[0] / 2.0, canvas_size[1] / 2.0)
-            destination = (int(bbox[0] - scene_origin[0] + x - canvas_size[0] / 2.0), int(bbox[1] - scene_origin[1] + y - canvas_size[1] / 2.0))
+            delta_x, delta_y = PsdSceneLayerMapper._animator_delta(keyframe, canvas_size[0], canvas_size[1]) if keyframe else (0.0, 0.0)
+            destination = (int(bbox[0] - scene_origin[0] + delta_x), int(bbox[1] - scene_origin[1] + delta_y))
             texture_path = SceneRevealTextureBuilder.write_layer_texture(layer.layer_id, raw_image, manifest, animator_layer, frame_index, silhouette, destination, texture_dir) if str(manifest.get("animation_type", "none")).lower() in {"brush", "drag"} else layer.texture_path
             mapped[index] = SceneLayer(layer.layer_id, layer.name, layer.kind, str(texture_path), layer.transform, layer.opacity, layer.blend_mode, layer.mask_texture_path, layer.visible)
         return tuple(mapped)
@@ -198,13 +209,16 @@ class PsdSceneLayerMapper:
         return (right - left, bottom - top), (left, top)
 
     @staticmethod
-    def _animator_position(
+    def _animator_delta(
         keyframe: Mapping[str, object], canvas_width: int, canvas_height: int
     ) -> tuple[float, float]:
-        """Convert canonical animator coordinates into the imported PSD canvas."""
+        """Convert canonical animator motion into a delta from the native layer anchor."""
         x = float(keyframe.get("x", CANVAS_CENTER_X))
         y = float(keyframe.get("y", CANVAS_CENTER_Y))
-        return x * canvas_width / (CANVAS_CENTER_X * 2.0), y * canvas_height / (CANVAS_CENTER_Y * 2.0)
+        return (
+            (x - CANVAS_CENTER_X) * canvas_width / (CANVAS_CENTER_X * 2.0),
+            (y - CANVAS_CENTER_Y) * canvas_height / (CANVAS_CENTER_Y * 2.0),
+        )
 
     @staticmethod
     def _keyframe(animator_layer: Mapping[str, object], frame_index: int) -> Mapping[str, object] | None:
