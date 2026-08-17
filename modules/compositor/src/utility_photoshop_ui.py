@@ -140,8 +140,9 @@ def _draw_narrow_toolbars(shell: Image.Image, output_size: tuple[int, int]) -> N
         "icon_text.png",
         "icon_hand.png",
         "icon_zoom.png",
+        "icon_mac_cursor.png",
     )
-    y_positions = (112, 166, 220, 274, 328, 382, 436, 490, 544, 598, 652, 706)
+    y_positions = (112, 187, 262, 337, 412, 487, 562, 637, 712, 787, 862, 937, 1012)
     x = left + (right - left - icon_size) // 2
     for name, reference_y in zip(left_icons, y_positions):
         icon = _load_icon("toolbar", name, (icon_size, icon_size))
