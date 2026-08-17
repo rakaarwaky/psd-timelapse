@@ -4,7 +4,11 @@ Purpose: Layer stack + animation state + frame number → Complete composited fr
 
 from collections.abc import Callable, Mapping, Sequence
 from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_FPS
-from modules.compositor.src.utility_manifest_ui import apply_manifest_ui
+from modules.compositor.src.utility_manifest_ui import (
+    apply_manifest_ui,
+    brush_cursor_radius,
+    manifest_brush_size,
+)
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     BrushCursorData,
     LayerEntity,
@@ -348,6 +352,12 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
                     progress,
                     str(manifest_layer.get("motion", "")),
                     str(manifest_layer.get("source_direction", "")),
+                    brush_cursor_radius(
+                        image.size,
+                        manifest_brush_size(
+                            animator_layer, frame_index, FrameComposer.as_float
+                        ),
+                    ),
                 )
             else:
                 opacity = FrameComposer._manifest_opacity(animator_layer, frame_index)
@@ -563,41 +573,64 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
 
     @staticmethod
     def _apply_brush_reveal(
-        image: object, progress: float, motion: str, source_direction: str
+        image: object,
+        progress: float,
+        motion: str,
+        source_direction: str,
+        brush_radius: float,
     ) -> object:
-        """Reveal a brush layer by painting a directional mask, not fading it."""
+        """Reveal artwork through deterministic overlapping brush dabs."""
+        from math import ceil, sin
+
         from PIL import Image, ImageChops, ImageDraw, ImageFilter
 
         if not isinstance(image, Image.Image):
             raise TypeError("Brush reveal requires a Pillow image")
+        rgba = image.convert("RGBA")
         if progress >= 1.0:
-            return image
+            return rgba
         mask = Image.new("L", image.size, 0)
         if progress <= 0.0:
-            return Image.merge(
-                "RGBA",
-                (*image.convert("RGBA").split()[:3], mask),
-            )
-        draw = ImageDraw.Draw(mask)
+            return Image.merge("RGBA", (*rgba.split()[:3], mask))
+
         width, height = image.size
-        direction = source_direction.lower()
-        if not direction:
-            direction = "top" if motion.lower() == "vertical" else "left"
-        if direction == "right":
-            boundary = round(width * (1.0 - progress))
-            draw.rectangle((boundary, 0, width, height), fill=255)
-        elif direction == "top":
-            boundary = round(height * progress)
-            draw.rectangle((0, 0, width, boundary), fill=255)
-        elif direction == "bottom":
-            boundary = round(height * (1.0 - progress))
-            draw.rectangle((0, boundary, width, height), fill=255)
-        else:
-            boundary = round(width * progress)
-            draw.rectangle((0, 0, boundary, height), fill=255)
-        feather = max(1, round(min(width, height) * 0.025))
+        radius = max(brush_radius, 1.0)
+        direction = source_direction.lower() or (
+            "top" if motion.lower() == "vertical" else "left"
+        )
+        horizontal = direction in {"left", "right"}
+        travel = width if horizontal else height
+        cross = height if horizontal else width
+        stroke_count = max(3, ceil(cross / (radius * 1.35)))
+        step_count = max(10, ceil(travel / (radius * 0.65)))
+        draw = ImageDraw.Draw(mask)
+
+        for stroke_index in range(stroke_count):
+            cross_ratio = stroke_index / max(stroke_count - 1, 1)
+            stagger = 0.08 * sin(stroke_index * 2.17)
+            stroke_progress = min(max((progress + stagger) / 1.08, 0.0), 1.0)
+            for step_index in range(round(step_count * stroke_progress) + 1):
+                travel_ratio = step_index / step_count
+                wobble = 0.10 * sin(step_index * 1.71 + stroke_index * 0.83)
+                local_travel = travel_ratio * travel
+                local_cross = (cross_ratio + wobble * 0.25) * cross
+                dab_radius = radius * (0.82 + 0.16 * sin(step_index * 2.31 + stroke_index))
+                if horizontal:
+                    local_x = local_travel if direction == "left" else width - local_travel
+                    local_y = min(max(local_cross, 0.0), height)
+                else:
+                    local_x = min(max(local_cross, 0.0), width)
+                    local_y = local_travel if direction == "top" else height - local_travel
+                bounds = (
+                    int(local_x - dab_radius),
+                    int(local_y - dab_radius),
+                    int(local_x + dab_radius),
+                    int(local_y + dab_radius),
+                )
+                draw.ellipse(bounds, fill=255)
+
+        feather = max(1, round(radius * 0.16))
         mask = mask.filter(ImageFilter.GaussianBlur(radius=feather))
-        rgba = image.convert("RGBA")
         red, green, blue, alpha = rgba.split()
         return Image.merge("RGBA", (red, green, blue, ImageChops.multiply(alpha, mask)))
 

@@ -301,3 +301,20 @@ class TestFrameComposer(unittest.TestCase):
         self.assertAlmostEqual(artwork_radius, 77.0)
         self.assertAlmostEqual(larger_artwork_radius, 79.52)
         self.assertEqual(tool_radius, 20.0)
+
+    def test_brush_reveal_has_organic_non_rectangular_frontier(self) -> None:
+        artwork = Image.new("RGBA", (120, 80), (255, 0, 0, 255))
+
+        partial = FrameComposer._apply_brush_reveal(
+            artwork, 0.45, "horizontal", "left", 12.0
+        )
+        alpha_column = [partial.getpixel((54, y))[3] for y in range(80)]
+
+        self.assertGreater(max(alpha_column), 0)
+        self.assertLess(min(alpha_column), max(alpha_column))
+        self.assertEqual(
+            FrameComposer._apply_brush_reveal(
+                artwork, 1.0, "horizontal", "left", 12.0
+            ).getpixel((119, 79))[3],
+            255,
+        )
