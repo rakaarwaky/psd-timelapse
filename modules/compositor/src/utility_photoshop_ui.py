@@ -77,28 +77,34 @@ def _draw_native_header(shell: Image.Image, output_size: tuple[int, int]) -> Non
     shell.alpha_composite(logo_frame, dest=(round(output_size[0] * 0.028), round((header_height - logo_box) / 2)))
     header_font = _font(max(14, round(output_size[0] * 0.018)))
     draw.text((round(output_size[0] * 0.095), round(header_height * 0.34)), "Menu  ⌄", font=header_font, fill=_TEXT_COLOR)
-    control_left = round(output_size[0] * 0.66)
-    control_top = round(header_height * 0.14)
-    control_right = round(output_size[0] * 0.84)
-    draw.rounded_rectangle((control_left, control_top, control_right, header_height - control_top), radius=8, fill=_PANEL_COLOR, outline=_BORDER_COLOR, width=2)
-    icon_color = (190, 190, 190, 255)
-    center_y = header_height // 2
-    undo_x = control_left + round((control_right - control_left) * 0.28)
-    redo_x = control_left + round((control_right - control_left) * 0.72)
-    arrow_radius = max(10, round(output_size[0] * 0.012))
-    draw.arc((undo_x - arrow_radius, center_y - arrow_radius, undo_x + arrow_radius, center_y + arrow_radius), 45, 315, fill=icon_color, width=3)
-    draw.polygon(((undo_x - arrow_radius - 2, center_y - 2), (undo_x - arrow_radius + 8, center_y - 8), (undo_x - arrow_radius + 7, center_y + 5)), fill=icon_color)
-    draw.arc((redo_x - arrow_radius, center_y - arrow_radius, redo_x + arrow_radius, center_y + arrow_radius), 225, 135, fill=icon_color, width=3)
-    draw.polygon(((redo_x + arrow_radius + 2, center_y + 2), (redo_x + arrow_radius - 8, center_y + 8), (redo_x + arrow_radius - 7, center_y - 5)), fill=icon_color)
-    share_x = round(output_size[0] * 0.90)
-    share_top = round(header_height * 0.25)
-    share_bottom = round(header_height * 0.72)
-    draw.line((share_x, share_bottom, share_x, share_top), fill=icon_color, width=3)
-    draw.line((share_x, share_top, share_x - 8, share_top + 9), fill=icon_color, width=3)
-    draw.line((share_x, share_top, share_x + 8, share_top + 9), fill=icon_color, width=3)
-    draw.line((share_x - 13, share_bottom, share_x + 13, share_bottom), fill=icon_color, width=3)
-    draw.line((share_x - 13, share_bottom, share_x - 13, share_bottom - 9), fill=icon_color, width=3)
-    draw.line((share_x + 13, share_bottom, share_x + 13, share_bottom - 9), fill=icon_color, width=3)
+    control_left = round(output_size[0] * 0.64)
+    control_top = round(header_height * 0.12)
+    control_right = round(output_size[0] * 0.93)
+    control_bottom = header_height - control_top
+    draw.rounded_rectangle((control_left, control_top, control_right, control_bottom), radius=8, fill=_PANEL_COLOR, outline=_BORDER_COLOR, width=2)
+    icon_color = (210, 210, 210, 255)
+    center_y = (control_top + control_bottom) // 2
+    segment_width = (control_right - control_left) // 3
+    for separator in (control_left + segment_width, control_left + segment_width * 2):
+        draw.line((separator, control_top + 8, separator, control_bottom - 8), fill=_BORDER_COLOR, width=2)
+    icon_half = max(12, round(output_size[0] * 0.014))
+    undo_center = control_left + segment_width // 2
+    redo_center = control_left + segment_width + segment_width // 2
+    share_center = control_left + segment_width * 2 + segment_width // 2
+    draw.line((undo_center + icon_half, center_y, undo_center - icon_half + 5, center_y), fill=icon_color, width=4)
+    draw.line((undo_center - icon_half + 5, center_y, undo_center + 2, center_y - 9), fill=icon_color, width=4)
+    draw.line((undo_center - icon_half + 5, center_y, undo_center + 2, center_y + 9), fill=icon_color, width=4)
+    draw.line((redo_center - icon_half, center_y, redo_center + icon_half - 5, center_y), fill=icon_color, width=4)
+    draw.line((redo_center + icon_half - 5, center_y, redo_center - 2, center_y - 9), fill=icon_color, width=4)
+    draw.line((redo_center + icon_half - 5, center_y, redo_center - 2, center_y + 9), fill=icon_color, width=4)
+    share_top = center_y - 13
+    share_bottom = center_y + 13
+    draw.line((share_center, share_bottom, share_center, share_top), fill=icon_color, width=4)
+    draw.line((share_center, share_top, share_center - 9, share_top + 10), fill=icon_color, width=4)
+    draw.line((share_center, share_top, share_center + 9, share_top + 10), fill=icon_color, width=4)
+    draw.line((share_center - 15, share_bottom, share_center + 15, share_bottom), fill=icon_color, width=4)
+    draw.line((share_center - 15, share_bottom, share_center - 15, share_bottom - 9), fill=icon_color, width=4)
+    draw.line((share_center + 15, share_bottom, share_center + 15, share_bottom - 9), fill=icon_color, width=4)
 
 
 def _draw_narrow_toolbars(shell: Image.Image, output_size: tuple[int, int]) -> None:
