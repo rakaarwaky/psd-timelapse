@@ -3,7 +3,10 @@ from pathlib import Path
 
 from PIL import Image
 
-from modules.compositor.src.capabilities_canvas_mapping import ScreenSpaceTransform
+from modules.shared.src.compositor.contract_canvas_mapping_protocol import CanvasMappingProtocol
+from modules.shared.src.compositor.contract_interaction_ui_protocol import InteractionUIProtocol
+from modules.shared.src.compositor.taxonomy_compositor_entity import UIOverlayEntity
+from modules.shared.src.compositor.taxonomy_compositor_vo import ScreenSpaceTransform, CanvasRect
 from modules.compositor.src.capabilities_frame_composer import FrameComposer
 from modules.compositor.src.utility_manifest_ui import (
     brush_cursor_position,
@@ -14,26 +17,35 @@ from modules.compositor.src.utility_manifest_ui import (
 )
 
 
-class SceneInteractionOverlayBuilder:
+class CapabilitiesInteractionUI(InteractionUIProtocol):
     """Build cursor and brush UI as a transparent texture plane per frame."""
 
-    @staticmethod
-    def write_overlay(
+    def __init__(self, canvas_mapping: CanvasMappingProtocol) -> None:
+        self._canvas_mapping = canvas_mapping
+
+    def render_frame(
+        self,
         output_size: tuple[int, int],
-        document_rect: tuple[int, int, int, int],
-        scene_size: tuple[int, int],
-        scene_origin: tuple[int, int],
         layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
         manifest_layers: Sequence[Mapping[str, object]],
         animator_layers: Mapping[str, object],
         frame_index: int,
         texture_dir: Path,
+        scene_size: tuple[int, int],
+        scene_origin: tuple[int, int],
+        document_rect: tuple[int, int, int, int],
         screen_transform: ScreenSpaceTransform | None = None,
+        overlays: Sequence[UIOverlayEntity] | None = None,
     ) -> Path:
+        mapping = self._canvas_mapping.build_canvas_mapping(
+            output_size, scene_size, scene_origin, CanvasRect(*document_rect)
+        )
+        
         overlay = Image.new("RGBA", output_size, (0, 0, 0, 0))
         left, top, right, bottom = document_rect
         scene_width, scene_height = scene_size
         origin_x, origin_y = scene_origin
+        
         for manifest in manifest_layers:
             animation_type = str(manifest.get("animation_type", "none")).lower()
             if animation_type not in {"brush", "drag"}:
@@ -47,13 +59,13 @@ class SceneInteractionOverlayBuilder:
             animator_layer = animator_layers.get(layer_id, {})
             if not isinstance(animator_layer, Mapping):
                 continue
-            layer_name = str(manifest.get("name", "")).split("\\x00", 1)[0]
+            layer_name = str(manifest.get("name", "")).split("\x00", 1)[0]
             layer_data = layer_images.get(layer_name)
             if layer_data is None or not hasattr(layer_data[1], "size"):
                 continue
             bbox, raw_image = layer_data
             keyframe = FrameComposer._manifest_motion_keyframe(animator_layer, frame_index)
-            delta_x, delta_y = SceneInteractionOverlayBuilder._motion_delta(keyframe, scene_size)
+            delta_x, delta_y = self._motion_delta(keyframe, scene_size)
             destination = (bbox[0] + delta_x, bbox[1] + delta_y)
             if animation_type == "brush":
                 progress = FrameComposer._manifest_brush_progress(animator_layer, frame_index)
@@ -68,31 +80,32 @@ class SceneInteractionOverlayBuilder:
                     raw_image.size,
                     manifest_brush_size(animator_layer, frame_index, FrameComposer.as_float),
                 )
-                x, y = SceneInteractionOverlayBuilder._to_output(
+                x, y = self._to_output(
                     point, output_size, document_rect, scene_size, scene_origin, screen_transform
                 )
-                radius_scale = screen_transform.pixels_per_scene if screen_transform is not None else min((right - left) / scene_width, (bottom - top) / scene_height)
+                # Use ui_scale from mapping if screen_transform is missing
+                radius_scale = screen_transform.pixels_per_scene if screen_transform is not None else mapping.ui_scale
                 draw_brush_cursor_ui(overlay, x, y, radius * radius_scale)
             else:
                 point = (destination[0] + raw_image.size[0] / 2.0, destination[1] + raw_image.size[1] / 2.0)
-                x, y = SceneInteractionOverlayBuilder._to_output(
+                x, y = self._to_output(
                     point, output_size, document_rect, scene_size, scene_origin, screen_transform
                 )
                 draw_mouse_pointer_ui(overlay, x, y)
             break
+            
         texture_dir.mkdir(parents=True, exist_ok=True)
         path = texture_dir / f"interaction-{frame_index:06d}.png"
         overlay.save(path)
         return path
 
-    @staticmethod
-    def _motion_delta(keyframe: Mapping[str, object], scene_size: tuple[int, int]) -> tuple[float, float]:
-        x = FrameComposer.as_float(keyframe.get("x"), default=960.0)
-        y = FrameComposer.as_float(keyframe.get("y"), default=540.0)
-        return ((x - 960.0) * scene_size[0] / 1920.0, (y - 540.0) * scene_size[1] / 1080.0)
+    def _motion_delta(self, keyframe: Mapping[str, object], scene_size: tuple[int, int]) -> tuple[float, float]:
+        x = FrameComposer.as_float(keyframe.get("x"), default=0.5)
+        y = FrameComposer.as_float(keyframe.get("y"), default=0.5)
+        return ((x - 0.5) * scene_size[0], (y - 0.5) * scene_size[1])
 
-    @staticmethod
     def _to_output(
+        self,
         point: tuple[float, float],
         output_size: tuple[int, int],
         document_rect: tuple[int, int, int, int],
@@ -109,4 +122,4 @@ class SceneInteractionOverlayBuilder:
         return x, y
 
 
-__all__ = ["SceneInteractionOverlayBuilder"]
+__all__ = ["CapabilitiesInteractionUI"]
