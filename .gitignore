@@ -58,3 +58,4 @@ manifest/
 .agents/finding
 .agents/plan
 .agents/prompts
+graphify-out/
