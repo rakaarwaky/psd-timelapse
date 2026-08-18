@@ -7,10 +7,6 @@ from PIL import Image
 
 from modules.compositor.src.capabilities_canvas_mapping import ScreenSpaceTransform
 from modules.compositor.src.capabilities_frame_composer import FrameComposer
-from modules.shared.src.animator.taxonomy_animator_constant import (
-    CANVAS_CENTER_X,
-    CANVAS_CENTER_Y,
-)
 from modules.shared.src.compositor.taxonomy_scene_camera_vo import (
     Scale3,
     SceneLayer,
@@ -378,12 +374,12 @@ class DesignMockupBuilder:
     def _animator_delta(
         keyframe: Mapping[str, object], canvas_width: int, canvas_height: int
     ) -> tuple[float, float]:
-        """Convert canonical animator motion into a delta from the native layer anchor."""
-        x = float(keyframe.get("x", CANVAS_CENTER_X))
-        y = float(keyframe.get("y", CANVAS_CENTER_Y))
+        """Convert normalized animator motion [0.0, 1.0] into a pixel delta from center."""
+        x = float(keyframe.get("x", 0.5))
+        y = float(keyframe.get("y", 0.5))
         return (
-            (x - CANVAS_CENTER_X) * canvas_width / (CANVAS_CENTER_X * 2.0),
-            (y - CANVAS_CENTER_Y) * canvas_height / (CANVAS_CENTER_Y * 2.0),
+            (x - 0.5) * canvas_width,
+            (y - 0.5) * canvas_height,
         )
 
     @staticmethod

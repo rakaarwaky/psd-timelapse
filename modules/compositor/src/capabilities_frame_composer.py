@@ -21,7 +21,7 @@ from modules.shared.src.animator.taxonomy_animator_constant import (
     CANVAS_CENTER_X,
     CANVAS_CENTER_Y,
 )
-from modules.shared.src.animator.taxonomy_animator_domain_vo import (
+from modules.shared.src.animator.taxonomy_animator_vo import (
     BrushCursorData,
     LayerEntity,
     LayerRenderConfig,

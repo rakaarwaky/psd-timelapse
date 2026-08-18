@@ -54,3 +54,4 @@ Thumbs.db
 # Output (symlinked to XDG)
 manifest/
 
+.qwen-web/

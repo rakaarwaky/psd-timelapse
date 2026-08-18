@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 
-from ..animator.taxonomy_animator_domain_vo import (
+from ..animator.taxonomy_animator_vo import (
     BrushTool,
     LayerAnimState,
 )

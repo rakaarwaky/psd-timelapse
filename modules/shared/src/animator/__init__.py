@@ -11,7 +11,7 @@ from .taxonomy_animator_camera_vo import WorldCoordinate, RotationAngle, ZoomLev
 from .taxonomy_animator_camera_entity import CameraSequence, CameraAction, CameraEntity
 from .contract_animate_brush_protocol import AnimateBrushProtocol
 from .contract_animator_state_protocol import AnimatorProtocol
-from .taxonomy_animator_manifest_vo import (
+from .taxonomy_animator_vo import (
     MotionKeyframeVO,
     BrushKeyframeVO,
     DragKeyframeVO,

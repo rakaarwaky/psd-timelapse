@@ -4,18 +4,17 @@ Purpose: Animator pipeline manager — coordinates the animation division: read_
 
 from typing import Optional
 
-from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
-from modules.shared.src.animator.contract_animator_manifest_reader_protocol import (
-    AnimatorManifestReaderPort,
-)
-from modules.shared.src.animator.contract_animator_manifest_writer_protocol import (
-    AnimatorManifestWriterPort,
-)
-from modules.shared.src.animator.contract_timeline_processor_protocol import (
-    TimelineProcessorProtocol,
+from modules.shared.src.animator.taxonomy_animator_vo import (
+    AnimatorManifestVO,
+    AnimatorLayerManifestVO,
+    MotionKeyframeVO,
 )
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import CompositorManifest
+from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
+from modules.shared.src.animator.contract_manifest_writer_protocol import ManifestWriterProtocol
+from modules.shared.src.animator.contract_drag_path_protocol import DragPathGeneratorProtocol
+from modules.shared.src.animator.contract_animate_brush_protocol import AnimateBrushProtocol
 
 
 class AnimatorOrchestrator(AnimatorAggregate):
@@ -23,99 +22,114 @@ class AnimatorOrchestrator(AnimatorAggregate):
 
     Responsibilities:
     - Read scripting manifest from previous division (scripting)
-    - Coordinate timeline calculation
+    - Coordinate timeline calculation (Drag & Brush capabilities)
     - Write animator manifest for next division (compositor/rendering)
-
-    The agent does NOT compute. It delegates to:
-    - AnimatorManifestReaderPort (infrastructure: read manifest)
-    - TimelineProcessorProtocol (capabilities: calculate timeline)
-    - AnimatorManifestWriterPort (infrastructure: write manifest)
     """
 
     def __init__(
         self,
-        manifest_reader: Optional[AnimatorManifestReaderPort] = None,
-        manifest_writer: Optional[AnimatorManifestWriterPort] = None,
-        timeline_processor: Optional[TimelineProcessorProtocol] = None,
+        manifest_writer: Optional[ManifestWriterProtocol] = None,
+        drag_animator: Optional[DragPathGeneratorProtocol] = None,
+        brush_animator: Optional[AnimateBrushProtocol] = None,
     ) -> None:
-        self._manifest_reader: Optional[AnimatorManifestReaderPort] = None
-        self._manifest_writer: Optional[AnimatorManifestWriterPort] = None
-        self._timeline_processor: Optional[TimelineProcessorProtocol] = None
-        if manifest_reader is not None or manifest_writer is not None or timeline_processor is not None:
-            self.wire(manifest_reader, manifest_writer, timeline_processor)
-
+        self._manifest_writer = manifest_writer
+        self._drag_animator = drag_animator
+        self._brush_animator = brush_animator
+        
     def wire(
         self,
-        manifest_reader: AnimatorManifestReaderPort,
-        manifest_writer: AnimatorManifestWriterPort,
-        timeline_processor: TimelineProcessorProtocol,
+        manifest_writer: ManifestWriterProtocol,
+        drag_animator: DragPathGeneratorProtocol,
+        brush_animator: AnimateBrushProtocol,
     ) -> None:
         """Inject protocol dependencies via DI."""
-        self._manifest_reader = manifest_reader
         self._manifest_writer = manifest_writer
-        self._timeline_processor = timeline_processor
+        self._drag_animator = drag_animator
+        self._brush_animator = brush_animator
 
-    def read_manifest(self, search_dir: Optional[FilePath] = None) -> CompositorManifest:
-        """Step 1: Read scripting manifest from disk.
+    def read_manifest(self, file_path: FilePath) -> CompositorManifest:
+        """Step 1: Read scripting manifest from disk."""
+        if not self._manifest_writer:
+            raise RuntimeError("AnimatorAgent not wired")
+        return self._manifest_writer.read_scripting_manifest(file_path)
 
-        Delegates to: AnimatorManifestReaderPort
-        """
-        if self._manifest_reader is None:
-            raise RuntimeError("AnimatorAgent not wired: manifest_reader is None")
-        if search_dir is not None:
-            file_path = self._manifest_reader.find_manifest(search_dir)
-        else:
-            file_path = self._manifest_reader.find_manifest()
-        return self._manifest_reader.read_manifest(file_path)
+    def calculate_timeline(self, manifest: CompositorManifest) -> AnimatorManifestVO:
+        """Step 2: Calculate animation timeline from manifest."""
+        if not self._drag_animator or not self._brush_animator:
+            raise RuntimeError("AnimatorAgent not wired")
+            
+        layers_keyframes = {}
+        fps = manifest.fps
+        total_frames = manifest.total_frames
+        duration_seconds = manifest.duration_seconds
 
-    def calculate_timeline(self, manifest: CompositorManifest) -> dict:
-        """Step 2: Calculate animation timeline from manifest.
+        for layer in manifest.layers:
+            layer_id = layer.id
+            anim_type = layer.animation_type
+            start_frame, end_frame = layer.visible_range
+            
+            # Use strict boundaries from Scripting
+            clip_duration = float(getattr(layer, "clip_duration", 0.0))
+            clip_frame_count = int(round(clip_duration * fps))
+            reveal_end_frame = max(start_frame, end_frame - clip_frame_count)
 
-        Delegates to: TimelineProcessorProtocol.create_animator
-        Returns: animator entity (dict representation)
-        """
-        if self._timeline_processor is None:
-            raise RuntimeError("AnimatorAgent not wired: timeline_processor is None")
-        return self._timeline_processor.create_animator()
+            motion_kfs = []
+            brush_kfs = []
+            drag_kfs = []
+
+            if anim_type == "brush":
+                motion_kfs, brush_kfs = self._brush_animator.generate_brush_path(start_frame, reveal_end_frame)
+            elif anim_type == "drag":
+                source = layer.source_direction or "top"
+                motion_kfs, drag_kfs = self._drag_animator.generate_drag_path(source, start_frame, reveal_end_frame)
+            else:
+                # Static / None
+                for frame in range(start_frame, reveal_end_frame + 1):
+                    motion_kfs.append(MotionKeyframeVO(frame=frame, x=0.0, y=0.0, opacity=1.0))
+
+            layers_keyframes[layer_id] = AnimatorLayerManifestVO(
+                layer_id=layer_id,
+                motion_keyframes=motion_kfs,
+                brush_keyframes=brush_kfs,
+                drag_keyframes=drag_kfs,
+            )
+
+        return AnimatorManifestVO(
+            total_frames=total_frames,
+            fps=fps,
+            duration_seconds=duration_seconds,
+            layers=layers_keyframes,
+            camera_keyframes=[], 
+        )
 
     def write_manifest(
         self,
-        manifest: CompositorManifest,
+        animator_manifest: AnimatorManifestVO,
         output_path: Optional[FilePath] = None,
         psd_path: Optional[str] = None,
     ) -> FilePath:
-        """Step 3: Generate and write animator manifest to disk.
-
-        Delegates to: AnimatorManifestWriterPort
-        """
-        if self._manifest_writer is None:
-            raise RuntimeError("AnimatorAgent not wired: manifest_writer is None")
-        animator_manifest = self._manifest_writer.generate_manifest(manifest)
+        """Step 3: Generate and write animator manifest to disk."""
+        if not self._manifest_writer:
+            raise RuntimeError("AnimatorAgent not wired")
         return self._manifest_writer.save_manifest(
             animator_manifest,
             output_path=output_path,
-            psd_path=psd_path or manifest.psd_path,
+            psd_path=psd_path,
         )
 
     def orchestrate(
         self,
-        search_dir: Optional[FilePath] = None,
+        manifest_path: FilePath,
         output_path: Optional[FilePath] = None,
         psd_path: Optional[str] = None,
     ) -> FilePath:
-        """Run the full animation pipeline.
-
-        Pipeline:
-        1. read_manifest    — get scripting output from previous division
-        2. calculate_timeline — compute animation states
-        3. write_manifest   — produce output for next division
-        """
-        manifest = self.read_manifest(search_dir)
-        self.calculate_timeline(manifest)
+        """Run the full animation pipeline."""
+        scripting_manifest = self.read_manifest(manifest_path)
+        animator_manifest = self.calculate_timeline(scripting_manifest)
         return self.write_manifest(
-            manifest,
+            animator_manifest,
             output_path=output_path,
-            psd_path=psd_path,
+            psd_path=psd_path or scripting_manifest.psd_path,
         )
 
 
