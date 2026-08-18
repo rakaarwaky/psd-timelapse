@@ -57,6 +57,17 @@ def test_camera_state_from_motion_applies_pan_tilt_and_zoom() -> None:
     assert state.focal_length == pytest.approx(50.0)
 
 
+def test_world_anchor_maps_output_center_to_requested_plane() -> None:
+    capability = CameraProjectionCapability(default_distance=1000.0, default_focal_length=50.0)
+    camera = CameraState(position=Vector3(0.0, 0.0, 1000.0), target=Vector3(), focal_length=50.0)
+
+    anchor = capability.world_anchor_for_output_point((1080, 1920), (540.0, 960.0), camera, plane_z=0.0)
+
+    assert anchor.x == pytest.approx(0.0)
+    assert anchor.y == pytest.approx(0.0)
+    assert anchor.z == pytest.approx(0.0)
+
+
 def test_scene_scale_matches_safe_zone_at_reference_plane_depth() -> None:
     capability = CameraProjectionCapability(default_distance=1000.0, default_focal_length=50.0)
     camera = CameraState(position=Vector3(0.0, 0.0, 1000.0), target=Vector3(), focal_length=50.0)

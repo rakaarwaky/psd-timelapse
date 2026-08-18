@@ -3,7 +3,7 @@ from typing import Protocol
 
 from modules.compositor.src.capabilities_canvas_mapping import CanvasMapping
 from modules.compositor.src.capabilities_camera_projection import CameraMotion
-from modules.shared.src.compositor.taxonomy_scene_camera_vo import CameraState, SceneFrame
+from modules.shared.src.compositor.taxonomy_scene_camera_vo import CameraState, SceneFrame, Vector3
 
 
 class CameraProjectionProtocol(Protocol):
@@ -14,6 +14,15 @@ class CameraProjectionProtocol(Protocol):
         output_size: tuple[int, int],
     ) -> CameraState:
         """Return a perspective camera state sampled from pan/tilt/zoom keyframes."""
+
+    def world_anchor_for_output_point(
+        self,
+        output_size: tuple[int, int],
+        output_point: tuple[float, float],
+        camera: CameraState,
+        plane_z: float,
+    ) -> Vector3:
+        """Return the world point at a layer depth under an output pixel anchor."""
 
     def scene_scale_for_safe_zone(
         self,

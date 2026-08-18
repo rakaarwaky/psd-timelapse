@@ -93,3 +93,33 @@ def test_completed_design_mockup_layer_holds_final_visibility(tmp_path: Path) ->
     bounded = DesignMockupBuilder.map_frame(base_layers, bounded_manifest, animator, 9, (40, 40))
 
     assert bounded[1].visible is False
+
+
+def test_anchor_layers_preserves_order_depth_and_relative_offsets() -> None:
+    from modules.shared.src.compositor.taxonomy_scene_camera_vo import SceneLayer, SceneTransform, Vector3
+
+    layers = (
+        SceneLayer(
+            layer_id="mockup",
+            name="mockup",
+            kind=SceneLayerKind.MOCKUP,
+            texture_path="mockup.png",
+            transform=SceneTransform(position=Vector3(0.0, 0.0, 0.0)),
+        ),
+        SceneLayer(
+            layer_id="design",
+            name="design",
+            kind=SceneLayerKind.DESIGN,
+            texture_path="design.png",
+            transform=SceneTransform(position=Vector3(10.0, -20.0, 10.0)),
+        ),
+    )
+
+    anchored = DesignMockupBuilder.anchor_layers(
+        layers,
+        {0.0: Vector3(100.0, 200.0, 0.0), 10.0: Vector3(110.0, 210.0, 10.0)},
+    )
+
+    assert [layer.layer_id for layer in anchored] == ["mockup", "design"]
+    assert anchored[0].transform.position == Vector3(100.0, 200.0, 0.0)
+    assert anchored[1].transform.position == Vector3(120.0, 190.0, 10.0)

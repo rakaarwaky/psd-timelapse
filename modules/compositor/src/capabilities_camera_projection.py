@@ -78,6 +78,13 @@ class CameraMotion:
         raise RuntimeError("Camera motion keyframe interval could not be resolved")
 
 
+def _unit_vector(x: float, y: float, z: float) -> tuple[float, float, float]:
+    length = math.sqrt(x * x + y * y + z * z)
+    if length <= 1e-12:
+        raise ValueError("Camera basis vector must not have zero length")
+    return x / length, y / length, z / length
+
+
 def _lerp(start: float, end: float, progress: float) -> float:
     """Linearly interpolate one scalar value."""
     return start + (end - start) * progress
@@ -142,6 +149,56 @@ class CameraProjectionCapability:
             focal_length=self.default_focal_length,
             near_clip=0.1,
             far_clip=max(distance * 20.0, 10000.0),
+        )
+
+    def world_anchor_for_output_point(
+        self,
+        output_size: tuple[int, int],
+        output_point: tuple[float, float],
+        camera: CameraState,
+        plane_z: float,
+    ) -> Vector3:
+        """Intersect the camera ray through an output pixel with a world-Z plane."""
+        width, height = output_size
+        if width <= 0 or height <= 0:
+            raise ValueError("Output size must be positive")
+        if not all(math.isfinite(value) for value in output_point):
+            raise ValueError("Output point must be finite")
+        forward = _unit_vector(
+            camera.target.x - camera.position.x,
+            camera.target.y - camera.position.y,
+            camera.target.z - camera.position.z,
+        )
+        right = _unit_vector(
+            forward[1] * camera.up.z - forward[2] * camera.up.y,
+            forward[2] * camera.up.x - forward[0] * camera.up.z,
+            forward[0] * camera.up.y - forward[1] * camera.up.x,
+        )
+        corrected_up = (
+            right[1] * forward[2] - right[2] * forward[1],
+            right[2] * forward[0] - right[0] * forward[2],
+            right[0] * forward[1] - right[1] * forward[0],
+        )
+        field_of_view = 2.0 * math.atan(36.0 / (2.0 * camera.focal_length))
+        aspect = width / height
+        ndc_x = 2.0 * output_point[0] / width - 1.0
+        ndc_y = 1.0 - 2.0 * output_point[1] / height
+        horizontal = ndc_x * math.tan(field_of_view / 2.0) * aspect
+        vertical = ndc_y * math.tan(field_of_view / 2.0)
+        direction = _unit_vector(
+            forward[0] + right[0] * horizontal + corrected_up[0] * vertical,
+            forward[1] + right[1] * horizontal + corrected_up[1] * vertical,
+            forward[2] + right[2] * horizontal + corrected_up[2] * vertical,
+        )
+        if abs(direction[2]) <= 1e-9:
+            raise ValueError("Camera ray is parallel to the requested plane")
+        distance = (plane_z - camera.position.z) / direction[2]
+        if distance <= 0.0:
+            raise ValueError("Requested plane must be in front of the camera")
+        return Vector3(
+            camera.position.x + direction[0] * distance,
+            camera.position.y + direction[1] * distance,
+            plane_z,
         )
 
     def scene_scale_for_safe_zone(

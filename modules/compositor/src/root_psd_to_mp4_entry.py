@@ -290,6 +290,16 @@ class PsdToMp4Pipeline:
                         camera_state,
                     )
                     frame_layers = DesignMockupBuilder.scale_design_mockup_layers(frame_layers, design_scene_scale)
+                    anchors_by_z = {
+                        layer.transform.position.z: self._camera_projection.world_anchor_for_output_point(
+                            (self._config.width, self._config.height),
+                            screen_transform.target_center,
+                            camera_state,
+                            layer.transform.position.z,
+                        )
+                        for layer in frame_layers
+                    }
+                    frame_layers = DesignMockupBuilder.anchor_layers(frame_layers, anchors_by_z)
                     background_scale = self._camera_projection.plane_scale_for_full_frame(
                         (self._config.width, self._config.height), camera_state, plane_z=-200.0
                     )

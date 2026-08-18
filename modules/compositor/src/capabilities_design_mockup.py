@@ -279,6 +279,37 @@ class DesignMockupBuilder:
         return tuple(mapped)
 
     @staticmethod
+    def anchor_layers(
+        layers: Sequence[SceneLayer],
+        anchors_by_z: Mapping[float, Vector3],
+    ) -> tuple[SceneLayer, ...]:
+        """Translate each design plane to its camera-safe output anchor by Z depth."""
+        anchored: list[SceneLayer] = []
+        for layer in layers:
+            anchor = anchors_by_z.get(layer.transform.position.z)
+            if anchor is None:
+                raise ValueError(f"Missing camera anchor for layer depth {layer.transform.position.z}")
+            position = layer.transform.position
+            anchored.append(
+                SceneLayer(
+                    layer_id=layer.layer_id,
+                    name=layer.name,
+                    kind=layer.kind,
+                    texture_path=layer.texture_path,
+                    transform=SceneTransform(
+                        position=Vector3(position.x + anchor.x, position.y + anchor.y, position.z),
+                        rotation=layer.transform.rotation,
+                        scale=layer.transform.scale,
+                    ),
+                    opacity=layer.opacity,
+                    blend_mode=layer.blend_mode,
+                    mask_texture_path=layer.mask_texture_path,
+                    visible=layer.visible,
+                )
+            )
+        return tuple(anchored)
+
+    @staticmethod
     def scale_design_mockup_layers(
         layers: Sequence[SceneLayer], scale: float
     ) -> tuple[SceneLayer, ...]:
