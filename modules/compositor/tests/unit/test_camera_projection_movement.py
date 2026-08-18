@@ -57,6 +57,15 @@ def test_camera_state_from_motion_applies_pan_tilt_and_zoom() -> None:
     assert state.focal_length == pytest.approx(50.0)
 
 
+def test_scene_scale_matches_safe_zone_at_reference_plane_depth() -> None:
+    capability = CameraProjectionCapability(default_distance=1000.0, default_focal_length=50.0)
+    camera = CameraState(position=Vector3(0.0, 0.0, 1000.0), target=Vector3(), focal_length=50.0)
+
+    scale = capability.scene_scale_for_safe_zone(0.5531738437001595, 1.1611111111111112, camera)
+
+    assert scale == pytest.approx(0.6628444750219777)
+
+
 def test_output_plane_scale_covers_perspective_viewport() -> None:
     capability = CameraProjectionCapability(default_distance=1000.0, default_focal_length=50.0)
     camera = CameraState(position=Vector3(0.0, 0.0, 1000.0), target=Vector3(), focal_length=50.0)

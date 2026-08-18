@@ -144,6 +144,23 @@ class CameraProjectionCapability:
             far_clip=max(distance * 20.0, 10000.0),
         )
 
+    def scene_scale_for_safe_zone(
+        self,
+        pixels_per_scene: float,
+        ui_scale: float,
+        camera: CameraState,
+        reference_plane_z: float = 31.0,
+    ) -> float:
+        """Map native scene units to the Photoshop safe-zone plane at camera depth."""
+        if pixels_per_scene <= 0.0:
+            raise ValueError("Safe-zone pixels-per-scene must be positive")
+        if ui_scale <= 0.0:
+            raise ValueError("UI scale must be positive")
+        depth = camera.position.z - reference_plane_z
+        if depth <= 0.0:
+            raise ValueError("Reference plane must be in front of the camera")
+        return pixels_per_scene * ui_scale * camera.position.z / depth
+
     def plane_scale_for_full_frame(
         self,
         output_size: tuple[int, int],

@@ -15,6 +15,15 @@ class CameraProjectionProtocol(Protocol):
     ) -> CameraState:
         """Return a perspective camera state sampled from pan/tilt/zoom keyframes."""
 
+    def scene_scale_for_safe_zone(
+        self,
+        pixels_per_scene: float,
+        ui_scale: float,
+        camera: CameraState,
+        reference_plane_z: float = 31.0,
+    ) -> float:
+        """Return the native-scene scale that matches the Photoshop safe-zone plane."""
+
     def project_frame(
         self,
         mapping: CanvasMapping,

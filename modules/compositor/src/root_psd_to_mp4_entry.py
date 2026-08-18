@@ -228,7 +228,15 @@ class PsdToMp4Pipeline:
                 tuple(float(value) for value in document_geometry["document_viewport"]),
             )
             camera_distance = self._camera_distance(canvas_size, (self._config.width, self._config.height))
-            scene_fit_scale = mapping.scene_fit_scale
+            neutral_camera = CameraState(
+                position=Vector3(0.0, 0.0, camera_distance),
+                target=Vector3(),
+            )
+            scene_fit_scale = self._camera_projection.scene_scale_for_safe_zone(
+                screen_transform.pixels_per_scene,
+                mapping.ui_scale,
+                neutral_camera,
+            )
             background_texture_path = work_dir / "scene-textures" / "photoshop-workspace-background.png"
             Image.new("RGBA", (self._config.width, self._config.height), (38, 38, 38, 255)).save(background_texture_path)
             canvas_texture_path = work_dir / "scene-textures" / "document-canvas.png"
@@ -266,7 +274,6 @@ class PsdToMp4Pipeline:
                         work_dir / "scene-textures",
                         scene_origin,
                     )
-                    frame_layers = DesignMockupBuilder.scale_design_mockup_layers(frame_layers, scene_fit_scale)
                     camera_state = self._camera_state_for_frame(
                         manifest_layers,
                         layer_images,
@@ -277,6 +284,12 @@ class PsdToMp4Pipeline:
                         scene_fit_scale,
                         camera_distance,
                     )
+                    design_scene_scale = self._camera_projection.scene_scale_for_safe_zone(
+                        screen_transform.pixels_per_scene,
+                        mapping.ui_scale,
+                        camera_state,
+                    )
+                    frame_layers = DesignMockupBuilder.scale_design_mockup_layers(frame_layers, design_scene_scale)
                     background_scale = self._camera_projection.plane_scale_for_full_frame(
                         (self._config.width, self._config.height), camera_state, plane_z=-200.0
                     )
