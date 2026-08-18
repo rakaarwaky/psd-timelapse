@@ -2,10 +2,19 @@ from collections.abc import Mapping, Sequence
 from typing import Protocol
 
 from modules.compositor.src.capabilities_canvas_mapping import CanvasMapping
+from modules.compositor.src.capabilities_camera_projection import CameraMotion
 from modules.shared.src.compositor.taxonomy_scene_camera_vo import CameraState, SceneFrame
 
 
 class CameraProjectionProtocol(Protocol):
+    def camera_state_from_motion(
+        self,
+        frame_index: int,
+        motion: CameraMotion,
+        output_size: tuple[int, int],
+    ) -> CameraState:
+        """Return a perspective camera state sampled from pan/tilt/zoom keyframes."""
+
     def project_frame(
         self,
         mapping: CanvasMapping,

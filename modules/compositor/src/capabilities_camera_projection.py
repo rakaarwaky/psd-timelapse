@@ -1,5 +1,8 @@
+from __future__ import annotations
+
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+import math
 
 from modules.compositor.src.capabilities_canvas_mapping import CanvasMapping
 from modules.shared.src.compositor.taxonomy_scene_camera_vo import (
@@ -8,6 +11,76 @@ from modules.shared.src.compositor.taxonomy_scene_camera_vo import (
     SceneLayer,
     Vector3,
 )
+
+
+@dataclass(frozen=True)
+class CameraKeyframe:
+    """One After Effects-style camera pose keyframe."""
+
+    frame_index: int
+    pan_x: float = 0.0
+    pan_y: float = 0.0
+    tilt_x_degrees: float = 0.0
+    tilt_y_degrees: float = 0.0
+    zoom: float = 1.0
+
+    def __post_init__(self) -> None:
+        numeric_values = (
+            self.pan_x,
+            self.pan_y,
+            self.tilt_x_degrees,
+            self.tilt_y_degrees,
+            self.zoom,
+        )
+        if self.frame_index < 0:
+            raise ValueError("Camera keyframe frame index must not be negative")
+        if not all(math.isfinite(value) for value in numeric_values):
+            raise ValueError("Camera keyframe values must be finite")
+        if self.zoom <= 0.0:
+            raise ValueError("Camera keyframe zoom must be positive")
+
+
+@dataclass(frozen=True)
+class CameraMotion:
+    """Ordered camera keyframes with deterministic linear interpolation."""
+
+    keyframes: tuple[CameraKeyframe, ...]
+
+    def __post_init__(self) -> None:
+        if not self.keyframes:
+            raise ValueError("Camera motion requires at least one keyframe")
+        frame_indices = tuple(keyframe.frame_index for keyframe in self.keyframes)
+        if frame_indices != tuple(sorted(frame_indices)):
+            raise ValueError("Camera keyframes must be sorted by frame index")
+        if len(set(frame_indices)) != len(frame_indices):
+            raise ValueError("Camera keyframe frame indices must be unique")
+
+    def sample(self, frame_index: int) -> CameraKeyframe:
+        """Sample the motion, clamping outside the first and last keyframes."""
+        if frame_index < 0:
+            raise ValueError("Camera sample frame index must not be negative")
+        if frame_index <= self.keyframes[0].frame_index:
+            return self.keyframes[0]
+        if frame_index >= self.keyframes[-1].frame_index:
+            return self.keyframes[-1]
+        for left, right in zip(self.keyframes, self.keyframes[1:]):
+            if left.frame_index <= frame_index <= right.frame_index:
+                span = right.frame_index - left.frame_index
+                progress = (frame_index - left.frame_index) / span
+                return CameraKeyframe(
+                    frame_index=frame_index,
+                    pan_x=_lerp(left.pan_x, right.pan_x, progress),
+                    pan_y=_lerp(left.pan_y, right.pan_y, progress),
+                    tilt_x_degrees=_lerp(left.tilt_x_degrees, right.tilt_x_degrees, progress),
+                    tilt_y_degrees=_lerp(left.tilt_y_degrees, right.tilt_y_degrees, progress),
+                    zoom=_lerp(left.zoom, right.zoom, progress),
+                )
+        raise RuntimeError("Camera motion keyframe interval could not be resolved")
+
+
+def _lerp(start: float, end: float, progress: float) -> float:
+    """Linearly interpolate one scalar value."""
+    return start + (end - start) * progress
 
 
 @dataclass(frozen=True)
@@ -38,6 +111,35 @@ class CameraProjectionCapability:
             position=Vector3(target_x, target_y, distance),
             target=Vector3(target_x, target_y, 0.0),
             focal_length=focal_length,
+            near_clip=0.1,
+            far_clip=max(distance * 20.0, 10000.0),
+        )
+
+    def camera_state_from_motion(
+        self,
+        frame_index: int,
+        motion: CameraMotion,
+        output_size: tuple[int, int],
+    ) -> CameraState:
+        """Convert an interpolated pan/tilt/zoom pose into a perspective CameraState."""
+        if output_size[0] <= 0 or output_size[1] <= 0:
+            raise ValueError("Output size must be positive")
+        pose = motion.sample(frame_index)
+        target = Vector3(pose.pan_x, pose.pan_y, 0.0)
+        distance = self.default_distance / pose.zoom
+        pitch = math.radians(max(-89.0, min(89.0, pose.tilt_x_degrees)))
+        yaw = math.radians(pose.tilt_y_degrees)
+        horizontal_distance = distance * math.cos(pitch)
+        offset = Vector3(
+            horizontal_distance * math.sin(yaw),
+            distance * math.sin(pitch),
+            horizontal_distance * math.cos(yaw),
+        )
+        return CameraState(
+            position=target.add(offset),
+            target=target,
+            up=Vector3(0.0, math.cos(pitch), math.sin(pitch)),
+            focal_length=self.default_focal_length,
             near_clip=0.1,
             far_clip=max(distance * 20.0, 10000.0),
         )
@@ -84,4 +186,8 @@ class CameraProjectionCapability:
         return layers
 
 
-__all__ = ["CameraProjectionCapability"]
+__all__ = [
+    "CameraKeyframe",
+    "CameraMotion",
+    "CameraProjectionCapability",
+]
