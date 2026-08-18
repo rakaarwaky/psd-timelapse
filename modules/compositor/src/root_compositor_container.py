@@ -54,7 +54,7 @@ from modules.shared.src.compositor.taxonomy_scene_camera_vo import (
     SceneTransform,
     Vector3,
 )
-from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
+from modules.shared.src.scripting.taxonomy_scripting_vo import (
     ManifestPathVO,
     PsdFilePathVO,
 )

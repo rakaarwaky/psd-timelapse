@@ -8,17 +8,17 @@ from collections.abc import Mapping
 from typing import Dict, List, Optional
 
 from modules.shared.src.common.taxonomy_common_vo import FrameRate, FilePath
-from modules.shared.src.scripting.taxonomy_scripting_document_vo import LayerNameMapVO
-from modules.shared.src.scripting.taxonomy_scripting_psd_vo import ManifestPathVO
+from modules.shared.src.scripting.taxonomy_scripting_vo import LayerNameMapVO
+from modules.shared.src.scripting.taxonomy_scripting_vo import ManifestPathVO
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths, OutputPaths
 from modules.shared.src.scripting.contract_manifest_writer_protocol import (
     ManifestWriterPort as _port_manifest_writer,
 )
-from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import (
+from modules.shared.src.scripting.taxonomy_scripting_vo import (
     CompositorManifest,
     LayerManifest,
 )
-from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import (
+from modules.shared.src.scripting.taxonomy_scripting_vo import (
     TimelineEntity,
     TimelineAction,
 )

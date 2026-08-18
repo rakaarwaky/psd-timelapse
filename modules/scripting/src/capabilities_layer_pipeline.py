@@ -4,7 +4,7 @@ from modules.shared.src.common.taxonomy_base_vo import ZLayer
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
 from modules.shared.src.common.taxonomy_common_vo import Duration
 from modules.shared.src.scripting.contract_layer_pipeline_protocol import LayerPipelineProtocol
-from modules.shared.src.scripting.taxonomy_scripting_analysis_vo import ClassificationResult
+from modules.shared.src.scripting.taxonomy_scripting_vo import ClassificationResult
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     BRUSH_DURATION,
     CLIP_MASK_DURATION_SECONDS,
@@ -13,7 +13,7 @@ from modules.shared.src.scripting.taxonomy_scripting_constant import (
     HORIZONTAL_ASPECT_RATIO_THRESHOLD,
     VERTICAL_ASPECT_RATIO_THRESHOLD,
 )
-from modules.shared.src.scripting.taxonomy_scripting_psd_vo import RevealStyleVO
+from modules.shared.src.scripting.taxonomy_scripting_vo import RevealStyleVO
 
 
 class LayerPipeline(LayerPipelineProtocol):

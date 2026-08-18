@@ -8,15 +8,15 @@ from modules.shared.src.scripting.contract_layer_pipeline_protocol import LayerP
 from modules.shared.src.scripting.contract_manifest_writer_protocol import ManifestWriterPort
 from modules.shared.src.scripting.contract_psd_reader_protocol import PsdInputPort
 from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
-from modules.shared.src.scripting.taxonomy_scripting_analysis_vo import ClassificationResult
-from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
+from modules.shared.src.scripting.taxonomy_scripting_vo import ClassificationResult
+from modules.shared.src.scripting.taxonomy_scripting_vo import (
     LayerClassificationVO,
     ManifestPathVO,
     PsdFilePathVO,
     PsdInfoVO,
     TimelineConfigVO,
 )
-from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import TimelineAction, TimelineEntity
+from modules.shared.src.scripting.taxonomy_scripting_vo import TimelineAction, TimelineEntity
 
 
 class ScriptingOrchestrator(ScriptingAggregate):

@@ -61,7 +61,7 @@ class VisualLayer(BaseEntity):
     def center(self) -> object:
         x = self.bounds.x + self.bounds.width / 2.0
         y = self.bounds.y + self.bounds.height / 2.0
-        from modules.shared.src.scripting.taxonomy_scripting_document_vo import Point2D
+        from modules.shared.src.scripting.taxonomy_scripting_vo import Point2D
         return Point2D(x=x, y=y)
 
     def to_dict(self) -> SerializationMap:

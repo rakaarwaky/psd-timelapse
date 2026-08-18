@@ -20,11 +20,11 @@ from modules.shared.src.compositor.taxonomy_compositor_layer_vo import (
     LayerVisibility,
 )
 from modules.shared.src.common.taxonomy_base_vo import ContentType, ZLayer
-from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import (
+from modules.shared.src.scripting.taxonomy_scripting_vo import (
     TimelineEntity,
     TimelineAction,
 )
-from modules.shared.src.scripting.taxonomy_scripting_psd_vo import RevealStyleVO
+from modules.shared.src.scripting.taxonomy_scripting_vo import RevealStyleVO
 
 
 def _make_visual_layer(layer_id="l1", width=100, height=100, z_value=0) -> VisualLayer:

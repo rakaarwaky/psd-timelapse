@@ -15,7 +15,7 @@ from modules.scripting.src.capabilities_psdtools_adapter import (
     AdapterPsdTools,
 )
 from modules.shared.src.common.taxonomy_base_vo import ZLayer
-from modules.shared.src.scripting.taxonomy_scripting_layer_vo import PsdLayerDataVO
+from modules.shared.src.scripting.taxonomy_scripting_vo import PsdLayerDataVO
 
 
 class _FakeLayer:

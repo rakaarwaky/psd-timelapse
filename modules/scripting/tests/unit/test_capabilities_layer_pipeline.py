@@ -7,7 +7,7 @@ from modules.shared.src.compositor.taxonomy_compositor_layer_entity import Visua
 from modules.shared.src.compositor.taxonomy_compositor_layer_vo import LayerName, LayerOpacity, LayerVisibility
 from modules.shared.src.common.taxonomy_base_vo import ContentType, ZLayer
 from modules.shared.src.common.taxonomy_common_vo import BlendMode, Bounds, LayerId
-from modules.shared.src.scripting.taxonomy_scripting_psd_vo import RevealStyleVO
+from modules.shared.src.scripting.taxonomy_scripting_vo import RevealStyleVO
 
 
 def _layer(width: float, height: float, z_layer: ZLayer = ZLayer.MIDDLE) -> VisualLayer:

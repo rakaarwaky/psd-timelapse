@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Sequence
 
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
-from modules.shared.src.scripting.taxonomy_scripting_psd_vo import PsdFilePathVO, PsdInfoVO
+from modules.shared.src.scripting.taxonomy_scripting_vo import PsdFilePathVO, PsdInfoVO
 
 
 class PsdInputPort(ABC):

@@ -4,14 +4,14 @@ from abc import ABC, abstractmethod
 from typing import List, Optional
 
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
-from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
+from modules.shared.src.scripting.taxonomy_scripting_vo import (
     LayerClassificationVO,
     ManifestPathVO,
     PsdFilePathVO,
     PsdInfoVO,
     TimelineConfigVO,
 )
-from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import TimelineEntity
+from modules.shared.src.scripting.taxonomy_scripting_vo import TimelineEntity
 
 
 class ScriptingAggregate(ABC):

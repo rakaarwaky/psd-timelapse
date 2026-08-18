@@ -5,7 +5,7 @@ Purpose: CLI command entry point for scripting operations — handles user inter
 from typing import Optional
 
 from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
-from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
+from modules.shared.src.scripting.taxonomy_scripting_vo import (
     ManifestPathVO,
     PsdFilePathVO,
     TimelineConfigVO,

@@ -10,7 +10,7 @@ from modules.shared.src.animator.taxonomy_animator_vo import (
     MotionKeyframeVO,
 )
 from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import CompositorManifest
+from modules.shared.src.scripting.taxonomy_scripting_vo import CompositorManifest
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
 from modules.shared.src.animator.contract_manifest_writer_protocol import ManifestWriterProtocol
 from modules.shared.src.animator.contract_drag_path_protocol import DragPathGeneratorProtocol

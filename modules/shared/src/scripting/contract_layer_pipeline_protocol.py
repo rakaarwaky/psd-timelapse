@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
 from modules.shared.src.common.taxonomy_common_vo import Duration
-from modules.shared.src.scripting.taxonomy_scripting_analysis_vo import ClassificationResult
+from modules.shared.src.scripting.taxonomy_scripting_vo import ClassificationResult
 
 
 class LayerPipelineProtocol(ABC):

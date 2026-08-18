@@ -16,8 +16,8 @@ from modules.shared.src.common.taxonomy_common_vo import Bounds, LayerId
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
 from modules.shared.src.compositor.taxonomy_compositor_layer_vo import LayerName
 from modules.shared.src.scripting.contract_psd_reader_protocol import PsdInputPort
-from modules.shared.src.scripting.taxonomy_scripting_layer_vo import PsdLayerDataVO
-from modules.shared.src.scripting.taxonomy_scripting_psd_vo import PsdFilePathVO, PsdInfoVO
+from modules.shared.src.scripting.taxonomy_scripting_vo import PsdLayerDataVO
+from modules.shared.src.scripting.taxonomy_scripting_vo import PsdFilePathVO, PsdInfoVO
 from modules.shared.src.scripting.utility_scripting_psdtools_helpers import psd_tools_available
 
 
