@@ -1,11 +1,12 @@
+from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Protocol
 
-from modules.compositor.src.capabilities_canvas_mapping import CanvasMapping
+from modules.shared.src.compositor.taxonomy_compositor_vo import CanvasMapping
 
 
-class DesignMockupProtocol(Protocol):
+class DesignMockupProtocol(ABC):
+    @abstractmethod
     def build_frame(
         self,
         psd_path: Path,

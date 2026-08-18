@@ -1,11 +1,12 @@
+from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 from pathlib import Path
-from typing import Protocol
 
-from modules.compositor.src.capabilities_canvas_mapping import CanvasMapping
+from modules.shared.src.compositor.taxonomy_canvas_mapping_vo import CanvasMapping
 
 
-class PhotoshopUIProtocol(Protocol):
+class PhotoshopUIProtocol(ABC):
+    @abstractmethod
     def render_frame(
         self,
         output_size: tuple[int, int],

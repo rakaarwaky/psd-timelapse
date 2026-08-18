@@ -4,78 +4,17 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from modules.compositor.src.capabilities_canvas_mapping import CanvasMapping
+from modules.shared.src.compositor.taxonomy_canvas_mapping_vo import (
+    CameraKeyframe,
+    CameraMotion,
+    CanvasMapping,
+)
 from modules.shared.src.compositor.taxonomy_scene_camera_vo import (
     CameraState,
     SceneFrame,
     SceneLayer,
     Vector3,
 )
-
-
-@dataclass(frozen=True)
-class CameraKeyframe:
-    """One After Effects-style camera pose keyframe."""
-
-    frame_index: int
-    pan_x: float = 0.0
-    pan_y: float = 0.0
-    tilt_x_degrees: float = 0.0
-    tilt_y_degrees: float = 0.0
-    zoom: float = 1.0
-
-    def __post_init__(self) -> None:
-        numeric_values = (
-            self.pan_x,
-            self.pan_y,
-            self.tilt_x_degrees,
-            self.tilt_y_degrees,
-            self.zoom,
-        )
-        if self.frame_index < 0:
-            raise ValueError("Camera keyframe frame index must not be negative")
-        if not all(math.isfinite(value) for value in numeric_values):
-            raise ValueError("Camera keyframe values must be finite")
-        if self.zoom <= 0.0:
-            raise ValueError("Camera keyframe zoom must be positive")
-
-
-@dataclass(frozen=True)
-class CameraMotion:
-    """Ordered camera keyframes with deterministic linear interpolation."""
-
-    keyframes: tuple[CameraKeyframe, ...]
-
-    def __post_init__(self) -> None:
-        if not self.keyframes:
-            raise ValueError("Camera motion requires at least one keyframe")
-        frame_indices = tuple(keyframe.frame_index for keyframe in self.keyframes)
-        if frame_indices != tuple(sorted(frame_indices)):
-            raise ValueError("Camera keyframes must be sorted by frame index")
-        if len(set(frame_indices)) != len(frame_indices):
-            raise ValueError("Camera keyframe frame indices must be unique")
-
-    def sample(self, frame_index: int) -> CameraKeyframe:
-        """Sample the motion, clamping outside the first and last keyframes."""
-        if frame_index < 0:
-            raise ValueError("Camera sample frame index must not be negative")
-        if frame_index <= self.keyframes[0].frame_index:
-            return self.keyframes[0]
-        if frame_index >= self.keyframes[-1].frame_index:
-            return self.keyframes[-1]
-        for left, right in zip(self.keyframes, self.keyframes[1:]):
-            if left.frame_index <= frame_index <= right.frame_index:
-                span = right.frame_index - left.frame_index
-                progress = (frame_index - left.frame_index) / span
-                return CameraKeyframe(
-                    frame_index=frame_index,
-                    pan_x=_lerp(left.pan_x, right.pan_x, progress),
-                    pan_y=_lerp(left.pan_y, right.pan_y, progress),
-                    tilt_x_degrees=_lerp(left.tilt_x_degrees, right.tilt_x_degrees, progress),
-                    tilt_y_degrees=_lerp(left.tilt_y_degrees, right.tilt_y_degrees, progress),
-                    zoom=_lerp(left.zoom, right.zoom, progress),
-                )
-        raise RuntimeError("Camera motion keyframe interval could not be resolved")
 
 
 def _unit_vector(x: float, y: float, z: float) -> tuple[float, float, float]:

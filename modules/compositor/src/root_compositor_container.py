@@ -35,6 +35,14 @@ from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_pipeline_state_error import (
     PipelineCancelledError,
 )
+from modules.shared.src.compositor import (
+    CameraProjectionProtocol,
+    CanvasMappingProtocol,
+    DesignMockupProtocol,
+    InteractionUIProtocol,
+    PhotoshopUIProtocol,
+    TechnicalRenderingProtocol,
+)
 from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,

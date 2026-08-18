@@ -15,7 +15,7 @@ class CompositorCommand:
     Delegates all logic to the compositor orchestrator via aggregate contract.
     """
 
-    def __init__(self, orchestrator: CompositorAggregate):
+    def __init__(self, orchestrator: object):
         self._orchestrator = orchestrator
 
     def run_compose(

@@ -7,6 +7,10 @@ from pathlib import Path
 from threading import Lock
 
 
+from modules.shared.src.compositor import CompositorAggregate
+from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_FPS
+
+
 @dataclass(frozen=True)
 class VideoRunRequest:
     """Immutable input for one PSD-to-MP4 pipeline run."""
@@ -14,7 +18,7 @@ class VideoRunRequest:
     psd_path: Path
     output_path: Path
     output_size: tuple[int, int] = (1080, 1920)
-    fps: int = 30
+    fps: int = DEFAULT_FPS
     total_frames: int = 0
     work_dir: Path = Path(".compositor-work")
 
@@ -28,7 +32,8 @@ class Stage2Results:
     design_mockup: Sequence[object]
 
 
-class CompositorOrchestrator:
+class CompositorOrchestrator(CompositorAggregate):
+    """Coordinate one sequential video pipeline without owning capability logic."""
     """Coordinate one sequential video pipeline without owning capability logic."""
 
     def __init__(self, video_port: object | None = None, capabilities: Mapping[str, object] | None = None) -> None:
