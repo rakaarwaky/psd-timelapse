@@ -3,7 +3,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from modules.shared.src.compositor.taxonomy_scene_camera_vo import SceneFrame
+from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
 
 
 class TechnicalRenderingProtocol(ABC):
