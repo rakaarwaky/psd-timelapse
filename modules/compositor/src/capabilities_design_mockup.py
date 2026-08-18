@@ -5,6 +5,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from modules.compositor.src.capabilities_canvas_mapping import ScreenSpaceTransform
 from modules.compositor.src.capabilities_frame_composer import FrameComposer
 from modules.shared.src.animator.taxonomy_animator_constant import CANVAS_CENTER_X, CANVAS_CENTER_Y
 from modules.shared.src.compositor.taxonomy_scene_camera_vo import (
@@ -58,6 +59,83 @@ class DesignMockupTextureBuilder:
 
 class DesignMockupBuilder:
     """Create renderer-ready design mockup planes from the canonical scripting manifest."""
+
+    @staticmethod
+    def adaptive_safe_zone_transform(
+        output_size: tuple[int, int],
+        document_rect: tuple[int, int, int, int],
+        layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
+        manifest_layers: Sequence[Mapping[str, object]],
+        document_safe_rect: tuple[float, float, float, float],
+        document_viewport: tuple[float, float, float, float],
+        fit_factor: float = 0.92,
+    ) -> ScreenSpaceTransform:
+        """Fit the extracted mockup alpha silhouette inside the Photoshop safe area."""
+        if not manifest_layers:
+            raise ValueError("Cannot calculate Design Mockup safe zone without manifest layers")
+        if tuple(float(value) for value in document_rect) != document_viewport:
+            raise ValueError("Design Mockup placement must use the Photoshop runtime document viewport")
+        mockup_manifest = next(
+            (item for item in manifest_layers if str(item.get("animation_type", "none")).lower() == "none"),
+            manifest_layers[0],
+        )
+        mockup_name = str(mockup_manifest.get("name", "")).split("\\x00", 1)[0]
+        layer_data = layer_images.get(mockup_name)
+        if layer_data is None:
+            raise ValueError(f"Mockup layer {mockup_name!r} is missing from PSD")
+        native_bounds, raw_image = layer_data
+        if not isinstance(raw_image, Image.Image):
+            raise TypeError(f"Mockup layer {mockup_name!r} is not a Pillow image")
+        alpha_bbox = raw_image.getchannel("A").getbbox()
+        if alpha_bbox is None:
+            raise ValueError(f"Mockup layer {mockup_name!r} has no visible alpha pixels")
+        alpha_left, alpha_top, alpha_right, alpha_bottom = alpha_bbox
+        source_bounds = (
+            native_bounds[0] + alpha_left,
+            native_bounds[1] + alpha_top,
+            native_bounds[0] + alpha_right,
+            native_bounds[1] + alpha_bottom,
+        )
+        extra_margin = max(24, round(output_size[0] * 0.04))
+        safe_rect = (
+            document_safe_rect[0] + extra_margin,
+            document_safe_rect[1] + extra_margin,
+            document_safe_rect[2] - extra_margin,
+            document_safe_rect[3] - extra_margin,
+        )
+        if safe_rect[2] <= safe_rect[0] or safe_rect[3] <= safe_rect[1]:
+            raise ValueError("Photoshop Design Mockup safe area is not large enough")
+        return ScreenSpaceTransform.from_source_bounds(source_bounds, safe_rect, fit_factor=fit_factor)
+
+    @staticmethod
+    def composite_screen_space(
+        output: Image.Image,
+        layers: Sequence[SceneLayer],
+        scene_size: tuple[int, int],
+        scene_origin: tuple[int, int],
+        safe_transform: ScreenSpaceTransform,
+    ) -> None:
+        """Composite visible Design Mockup planes through the canonical screen transform."""
+        scene_width, scene_height = scene_size
+        for layer in layers:
+            if not layer.visible or layer.opacity <= 0.0:
+                continue
+            texture = Image.open(layer.texture_path).convert("RGBA")
+            position = layer.transform.position
+            scene_center = (
+                scene_origin[0] + scene_width / 2.0 + position.x,
+                scene_origin[1] + scene_height / 2.0 - position.y,
+            )
+            screen_center = safe_transform.native_to_output(scene_center)
+            target_size = safe_transform.native_size_to_output(texture.size)
+            resized = texture.resize(target_size, Image.Resampling.LANCZOS)
+            if layer.opacity < 1.0:
+                alpha = resized.getchannel("A").point(lambda value: round(value * layer.opacity))
+                resized.putalpha(alpha)
+            output.alpha_composite(
+                resized,
+                dest=(round(screen_center[0] - resized.width / 2.0), round(screen_center[1] - resized.height / 2.0)),
+            )
 
     @staticmethod
     def map_layers(

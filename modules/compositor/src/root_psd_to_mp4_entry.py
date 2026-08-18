@@ -10,13 +10,17 @@ from PIL import Image, ImageDraw
 from psd_tools import PSDImage
 
 from modules.animator.src.root_animator_container import AnimatorContainer
-from modules.compositor.src.capabilities_canvas_mapping import CanvasMapping
+from modules.compositor.src.capabilities_canvas_mapping import CanvasMapping, CanvasRect
 from modules.compositor.src.capabilities_ffmpeg_adapter import FFmpegVideoAdapter
 from modules.compositor.src.capabilities_frame_composer import FrameComposer
 from modules.compositor.src.capabilities_technical_rendering import ModernGLSceneRenderer
 from modules.compositor.src.capabilities_design_mockup import DesignMockupBuilder
 from modules.compositor.src.capabilities_interaction_ui import SceneInteractionOverlayBuilder
-from modules.compositor.src.capabilities_photoshop_ui import compose_photoshop_ui_frame, photoshop_document_rect
+from modules.compositor.src.capabilities_photoshop_ui import (
+    prepare_photoshop_ui_shell,
+    photoshop_document_rect,
+    photoshop_safe_area_geometry,
+)
 from modules.scripting.src.root_scripting_container import ScriptingContainer
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_pipeline_state_error import PipelineCancelledError
@@ -205,14 +209,22 @@ class PsdToMp4Pipeline:
                 work_dir / "scene-textures",
                 scene_origin,
             )
+            runtime_document_rect = photoshop_document_rect((self._config.width, self._config.height))
             mapping = CanvasMapping.from_scene_bounds(
                 (self._config.width, self._config.height),
                 canvas_size,
                 scene_origin,
+                document_rect=CanvasRect(*runtime_document_rect),
             )
-            document_rect = mapping.document_rect
-            document_left, document_top = document_rect.left, document_rect.top
-            document_right, document_bottom = document_rect.right, document_rect.bottom
+            document_geometry = photoshop_safe_area_geometry((self._config.width, self._config.height))
+            screen_transform = DesignMockupBuilder.adaptive_safe_zone_transform(
+                (self._config.width, self._config.height),
+                runtime_document_rect,
+                layer_images,
+                manifest_layers,
+                tuple(float(value) for value in document_geometry["document_safe"]),
+                tuple(float(value) for value in document_geometry["document_viewport"]),
+            )
             camera_distance = self._camera_distance(canvas_size, (self._config.width, self._config.height))
             ui_scale = mapping.ui_scale
             scene_fit_scale = mapping.scene_fit_scale
@@ -221,7 +233,7 @@ class PsdToMp4Pipeline:
             document_canvas = Image.new("RGBA", (self._config.width, self._config.height), (0, 0, 0, 0))
             document_canvas_draw = ImageDraw.Draw(document_canvas)
             document_canvas_draw.rectangle(
-                photoshop_document_rect((self._config.width, self._config.height)),
+                runtime_document_rect,
                 fill=(83, 83, 83, 255),
             )
             canvas_texture_path.parent.mkdir(parents=True, exist_ok=True)
@@ -264,22 +276,18 @@ class PsdToMp4Pipeline:
                         camera_distance,
                     )
                     ui_path = work_dir / "scene-textures" / f"ui-{frame_index:06d}.png"
-                    ui_shell = compose_photoshop_ui_frame(
-                        Image.new("RGBA", (self._config.width, self._config.height), (0, 0, 0, 0)),
+                    ui_shell = prepare_photoshop_ui_shell(
+                        manifest_layers,
+                        layer_images,
+                        frame_index,
                         (self._config.width, self._config.height),
-                        layers=manifest_layers,
-                        layer_images=layer_images,
-                        frame_index=frame_index,
-                        active_layer_id=self._active_layer_id(manifest_layers, frame_index),
+                        runtime_document_rect,
+                        total_frames,
                     )
-                    ui_alpha = ui_shell.getchannel("A")
-                    alpha_draw = ImageDraw.Draw(ui_alpha)
-                    alpha_draw.rectangle(photoshop_document_rect((self._config.width, self._config.height)), fill=0)
-                    ui_shell.putalpha(ui_alpha)
                     ui_shell.save(ui_path)
                     interaction_path = SceneInteractionOverlayBuilder.write_overlay(
                         (self._config.width, self._config.height),
-                        (document_left, document_top, document_right, document_bottom),
+                        runtime_document_rect,
                         canvas_size,
                         scene_origin,
                         layer_images,
@@ -287,6 +295,7 @@ class PsdToMp4Pipeline:
                         animator_layers,
                         frame_index,
                         work_dir / "scene-textures",
+                        screen_transform=screen_transform,
                     )
                     clip_bounds = mapping.clip_bounds_world()
                     frame_layers = (
@@ -421,19 +430,6 @@ class PsdToMp4Pipeline:
             position=Vector3(target.x, target.y, camera_distance / limited_zoom),
             target=target,
         )
-
-    @staticmethod
-    def _active_layer_id(
-        manifest_layers: list[dict[str, object]], frame_index: int
-    ) -> str | None:
-        active: str | None = None
-        for layer in manifest_layers:
-            visible_range = layer.get("visible_range", [0, -1])
-            if not isinstance(visible_range, (list, tuple)) or len(visible_range) != 2:
-                continue
-            if int(visible_range[0]) <= frame_index <= int(visible_range[1]):
-                active = str(layer.get("id", "")) or active
-        return active
 
     @staticmethod
     def _camera_distance(canvas_size: tuple[int, int], output_size: tuple[int, int]) -> float:

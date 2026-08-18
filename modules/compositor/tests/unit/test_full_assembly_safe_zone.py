@@ -1,21 +1,47 @@
 import json
 from pathlib import Path
 
-from modules.compositor.src.capabilities_photoshop_ui import photoshop_document_rect
-from tools.render_full_assembly_no_camera import adaptive_safe_zone_transform, load_psd_layers
+from psd_tools import PSDImage
+
+from modules.compositor.src.capabilities_design_mockup import DesignMockupBuilder
+from modules.compositor.src.capabilities_photoshop_ui import (
+    photoshop_document_rect,
+    photoshop_safe_area_geometry,
+)
 
 
 FIXTURE_PSD = Path("tests/fixtures/psd-sycan/sycan-front-shirt.psd")
 MANIFEST = Path("/tmp/.psd-timelapse-centered-work/scripting-manifest-sycan-front-shirt.json")
 
 
+def load_fixture_layers() -> dict[str, tuple[tuple[int, int, int, int], object]]:
+    """Load PSD layers as test input without importing a debug runner."""
+    psd = PSDImage.open(FIXTURE_PSD)
+    layers: dict[str, tuple[tuple[int, int, int, int], object]] = {}
+    for layer in psd:
+        image = layer.composite()
+        if image is None or layer.bbox is None:
+            continue
+        name = str(layer.name).split("\x00", 1)[0]
+        layers[name] = (tuple(int(value) for value in layer.bbox), image.convert("RGBA"))
+    return layers
+
+
 def test_adaptive_safe_zone_contains_design_mockup_silhouette() -> None:
-    layer_images = load_psd_layers(FIXTURE_PSD)
+    layer_images = load_fixture_layers()
     manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))["layers"]
     output_size = (1080, 1920)
     document_rect = photoshop_document_rect(output_size)
+    geometry = photoshop_safe_area_geometry(output_size)
 
-    transform = adaptive_safe_zone_transform(output_size, document_rect, layer_images, manifest)
+    transform = DesignMockupBuilder.adaptive_safe_zone_transform(
+        output_size,
+        document_rect,
+        layer_images,
+        manifest,
+        geometry["document_safe"],
+        geometry["document_viewport"],
+    )
 
     assert document_rect[0] < transform.safe_rect[0] < transform.safe_rect[2] < document_rect[2]
     assert document_rect[1] < transform.safe_rect[1] < transform.safe_rect[3] < document_rect[3]
@@ -25,8 +51,8 @@ def test_adaptive_safe_zone_contains_design_mockup_silhouette() -> None:
 
 
 def test_interaction_ui_uses_shared_safe_zone_transform() -> None:
-    from modules.compositor.src.capabilities_interaction_ui import SceneInteractionOverlayBuilder
     from modules.compositor.src.capabilities_canvas_mapping import ScreenSpaceTransform
+    from modules.compositor.src.capabilities_interaction_ui import SceneInteractionOverlayBuilder
 
     transform = ScreenSpaceTransform.from_source_bounds(
         (100.0, 200.0, 900.0, 1200.0),

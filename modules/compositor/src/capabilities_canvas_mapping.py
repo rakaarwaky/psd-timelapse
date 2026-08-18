@@ -105,19 +105,21 @@ class CanvasMapping:
         output_size: tuple[int, int],
         scene_size: tuple[int, int],
         scene_origin: tuple[int, int],
+        document_rect: CanvasRect | None = None,
     ) -> "CanvasMapping":
         width, height = output_size
         panel_height = max(_MIN_LAYERS_PANEL_HEIGHT, width * _LAYERS_PANEL_WIDTH_RATIO)
+        resolved_document_rect = document_rect or CanvasRect(
+            left=width * _DOCUMENT_LEFT_RATIO,
+            top=height * _DOCUMENT_TOP_RATIO,
+            right=width * _DOCUMENT_RIGHT_RATIO,
+            bottom=height - panel_height,
+        )
         return cls(
             output_size=output_size,
             scene_size=scene_size,
             scene_origin=scene_origin,
-            document_rect=CanvasRect(
-                left=width * _DOCUMENT_LEFT_RATIO,
-                top=height * _DOCUMENT_TOP_RATIO,
-                right=width * _DOCUMENT_RIGHT_RATIO,
-                bottom=height - panel_height,
-            ),
+            document_rect=resolved_document_rect,
         )
 
     @property
