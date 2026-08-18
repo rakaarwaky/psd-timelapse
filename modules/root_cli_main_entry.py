@@ -166,7 +166,9 @@ def _cmd_compositor(args: list[str]) -> None:
         if subcommand == "compose":
             from pathlib import Path
 
-            from modules.compositor.src.root_psd_to_mp4_entry import PsdToMp4Pipeline
+            from modules.compositor.src.root_compositor_container import (
+                PsdToMp4Pipeline,
+            )
 
             output = Path(output_path).expanduser().resolve()
             work_dir = output.parent / f".{output.stem}-work"

@@ -8,7 +8,7 @@ import subprocess
 import pytest
 from psd_tools import PSDImage
 
-from modules.compositor.src.root_psd_to_mp4_entry import PsdToMp4Pipeline
+from modules.compositor.src.root_compositor_container import PsdToMp4Pipeline
 from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,

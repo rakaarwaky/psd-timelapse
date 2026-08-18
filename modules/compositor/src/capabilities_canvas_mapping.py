@@ -42,7 +42,7 @@ class ScreenSpaceTransform:
         source_bounds: tuple[float, float, float, float],
         safe_rect: tuple[float, float, float, float],
         fit_factor: float = 0.92,
-    ) -> "ScreenSpaceTransform":
+    ) -> ScreenSpaceTransform:
         if fit_factor <= 0.0 or fit_factor > 1.0:
             raise ValueError("Safe-zone fit factor must be greater than zero and no greater than one")
         source_width = source_bounds[2] - source_bounds[0]
@@ -106,7 +106,7 @@ class CanvasMapping:
         scene_size: tuple[int, int],
         scene_origin: tuple[int, int],
         document_rect: CanvasRect | None = None,
-    ) -> "CanvasMapping":
+    ) -> CanvasMapping:
         width, height = output_size
         panel_height = max(_MIN_LAYERS_PANEL_HEIGHT, width * _LAYERS_PANEL_WIDTH_RATIO)
         resolved_document_rect = document_rect or CanvasRect(

@@ -1,9 +1,13 @@
 from collections.abc import Mapping, Sequence
 from typing import Protocol
 
-from modules.compositor.src.capabilities_canvas_mapping import CanvasMapping
 from modules.compositor.src.capabilities_camera_projection import CameraMotion
-from modules.shared.src.compositor.taxonomy_scene_camera_vo import CameraState, SceneFrame, Vector3
+from modules.compositor.src.capabilities_canvas_mapping import CanvasMapping
+from modules.shared.src.compositor.taxonomy_scene_camera_vo import (
+    CameraState,
+    SceneFrame,
+    Vector3,
+)
 
 
 class CameraProjectionProtocol(Protocol):

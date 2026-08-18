@@ -7,7 +7,10 @@ from PIL import Image
 
 from modules.compositor.src.capabilities_canvas_mapping import ScreenSpaceTransform
 from modules.compositor.src.capabilities_frame_composer import FrameComposer
-from modules.shared.src.animator.taxonomy_animator_constant import CANVAS_CENTER_X, CANVAS_CENTER_Y
+from modules.shared.src.animator.taxonomy_animator_constant import (
+    CANVAS_CENTER_X,
+    CANVAS_CENTER_Y,
+)
 from modules.shared.src.compositor.taxonomy_scene_camera_vo import (
     Scale3,
     SceneLayer,

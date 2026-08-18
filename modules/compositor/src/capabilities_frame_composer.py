@@ -3,15 +3,23 @@ Purpose: Layer stack + animation state + frame number → Complete composited fr
 """
 
 from collections.abc import Callable, Mapping, Sequence
-from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_FPS
+
+from modules.compositor.src.capabilities_photoshop_ui import (
+    compose_photoshop_ui_frame,
+    photoshop_document_rect,
+)
 from modules.compositor.src.utility_manifest_ui import (
     apply_manifest_ui,
     brush_cursor_radius,
     manifest_brush_size,
 )
-from modules.compositor.src.capabilities_photoshop_ui import (
-    compose_photoshop_ui_frame,
-    photoshop_document_rect,
+from modules.shared.src.animator.contract_animator_state_protocol import (
+    AnimatorProtocol,
+)
+from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D
+from modules.shared.src.animator.taxonomy_animator_constant import (
+    CANVAS_CENTER_X,
+    CANVAS_CENTER_Y,
 )
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     BrushCursorData,
@@ -19,21 +27,22 @@ from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     LayerRenderConfig,
     RenderFrame,
 )
-from modules.shared.src.common.taxonomy_common_vo import BlendMode, Resolution
-from modules.shared.src.animator.taxonomy_animator_constant import (
-    CANVAS_CENTER_X,
-    CANVAS_CENTER_Y,
-)
-from modules.shared.src.compositor.taxonomy_compositor_visual_vo import FrameBuffer
-from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import CompositorManifest, LayerManifest
-from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import TimelineAction
 from modules.shared.src.common.contract_adapter_protocol import ImageProcessingPort
+from modules.shared.src.common.taxonomy_common_vo import BlendMode, Resolution
+from modules.shared.src.compositor.contract_frame_composer_protocol import (
+    FrameComposerProtocol,
+)
+from modules.shared.src.compositor.contract_layer_service_protocol import (
+    LayerRetrievalProtocol,
+)
 from modules.shared.src.compositor.contract_safe_paste_protocol import SafePasteProtocol
-from modules.shared.src.compositor.contract_layer_service_protocol import LayerRetrievalProtocol
-from modules.shared.src.compositor.contract_frame_composer_protocol import FrameComposerProtocol
-from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D
-from modules.shared.src.animator.contract_animator_state_protocol import AnimatorProtocol
-
+from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_FPS
+from modules.shared.src.compositor.taxonomy_compositor_visual_vo import FrameBuffer
+from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import (
+    CompositorManifest,
+    LayerManifest,
+)
+from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import TimelineAction
 
 
 class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProtocol, AnimatorProtocol):

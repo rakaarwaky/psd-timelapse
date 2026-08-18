@@ -1,8 +1,8 @@
 from __future__ import annotations
 
+import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-import math
 
 from modules.compositor.src.capabilities_canvas_mapping import CanvasMapping
 from modules.shared.src.compositor.taxonomy_scene_camera_vo import (

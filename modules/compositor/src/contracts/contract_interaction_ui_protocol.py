@@ -2,7 +2,10 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Protocol
 
-from modules.compositor.src.capabilities_canvas_mapping import CanvasMapping, ScreenSpaceTransform
+from modules.compositor.src.capabilities_canvas_mapping import (
+    CanvasMapping,
+    ScreenSpaceTransform,
+)
 
 
 class InteractionUIProtocol(Protocol):
