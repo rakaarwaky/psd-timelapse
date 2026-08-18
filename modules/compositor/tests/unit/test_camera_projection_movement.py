@@ -7,6 +7,7 @@ from modules.compositor.src.capabilities_camera_projection import (
     CameraMotion,
     CameraProjectionCapability,
 )
+from modules.shared.src.compositor.taxonomy_scene_camera_vo import CameraState, Vector3
 
 
 def test_camera_motion_interpolates_pan_tilt_and_zoom() -> None:
@@ -54,6 +55,35 @@ def test_camera_state_from_motion_applies_pan_tilt_and_zoom() -> None:
     assert state.position.y == pytest.approx(-50.0 + distance * math.sin(pitch))
     assert state.position.z == pytest.approx(horizontal_distance * math.cos(yaw))
     assert state.focal_length == pytest.approx(50.0)
+
+
+def test_output_plane_scale_covers_perspective_viewport() -> None:
+    capability = CameraProjectionCapability(default_distance=1000.0, default_focal_length=50.0)
+    camera = CameraState(position=Vector3(0.0, 0.0, 1000.0), target=Vector3(), focal_length=50.0)
+
+    scale = capability.plane_scale_for_full_frame((1080, 1920), camera, plane_z=31.0)
+
+    field_of_view = 2.0 * math.atan(36.0 / (2.0 * 50.0))
+    visible_height = 2.0 * (1000.0 - 31.0) * math.tan(field_of_view / 2.0)
+    assert scale * 1920.0 == pytest.approx(visible_height * 1.02)
+
+
+def test_output_plane_scale_accounts_for_camera_pan() -> None:
+    capability = CameraProjectionCapability(default_distance=1000.0, default_focal_length=50.0)
+    camera = CameraState(
+        position=Vector3(80.0, -120.0, 1000.0),
+        target=Vector3(80.0, -120.0, 0.0),
+        focal_length=50.0,
+    )
+
+    centered = capability.plane_scale_for_full_frame(
+        (1080, 1920), camera, plane_z=31.0, plane_center=camera.target
+    )
+    panned = capability.plane_scale_for_full_frame(
+        (1080, 1920), camera, plane_z=31.0, plane_center=Vector3()
+    )
+
+    assert panned > centered
 
 
 def test_camera_motion_rejects_invalid_keyframes() -> None:

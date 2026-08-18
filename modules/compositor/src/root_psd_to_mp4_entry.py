@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw
 from psd_tools import PSDImage
 
 from modules.animator.src.root_animator_container import AnimatorContainer
+from modules.compositor.src.capabilities_camera_projection import CameraProjectionCapability
 from modules.compositor.src.capabilities_canvas_mapping import CanvasMapping, CanvasRect
 from modules.compositor.src.capabilities_ffmpeg_adapter import FFmpegVideoAdapter
 from modules.compositor.src.capabilities_frame_composer import FrameComposer
@@ -70,6 +71,7 @@ class PsdToMp4Pipeline:
         self._animator = animator or AnimatorContainer()
         self._frame_composer = frame_composer or FrameComposer
         self._scene_renderer = scene_renderer or ModernGLSceneRenderer()
+        self._camera_projection = CameraProjectionCapability()
         self._config = config or PsdToMp4Config()
         self._progress_callback = progress_callback
         self._stage = PipelineStage.IDLE
@@ -226,9 +228,9 @@ class PsdToMp4Pipeline:
                 tuple(float(value) for value in document_geometry["document_viewport"]),
             )
             camera_distance = self._camera_distance(canvas_size, (self._config.width, self._config.height))
-            ui_scale = mapping.ui_scale
             scene_fit_scale = mapping.scene_fit_scale
-            canvas_scale = ui_scale * (camera_distance + 100.0) / (camera_distance - 31.0)
+            background_texture_path = work_dir / "scene-textures" / "photoshop-workspace-background.png"
+            Image.new("RGBA", (self._config.width, self._config.height), (38, 38, 38, 255)).save(background_texture_path)
             canvas_texture_path = work_dir / "scene-textures" / "document-canvas.png"
             document_canvas = Image.new("RGBA", (self._config.width, self._config.height), (0, 0, 0, 0))
             document_canvas_draw = ImageDraw.Draw(document_canvas)
@@ -275,6 +277,12 @@ class PsdToMp4Pipeline:
                         scene_fit_scale,
                         camera_distance,
                     )
+                    background_scale = self._camera_projection.plane_scale_for_full_frame(
+                        (self._config.width, self._config.height), camera_state, plane_z=-200.0
+                    )
+                    ui_scale = mapping.ui_scale
+                    canvas_scale = ui_scale * (camera_distance + 100.0) / (camera_distance - 31.0)
+                    interaction_scale = ui_scale
                     ui_path = work_dir / "scene-textures" / f"ui-{frame_index:06d}.png"
                     ui_shell = prepare_photoshop_ui_shell(
                         manifest_layers,
@@ -300,6 +308,14 @@ class PsdToMp4Pipeline:
                     clip_bounds = mapping.clip_bounds_world()
                     frame_layers = (
                         SceneLayer(
+                            layer_id="photoshop-workspace-background",
+                            name="Photoshop Workspace Background",
+                            kind=SceneLayerKind.CANVAS,
+                            texture_path=str(background_texture_path),
+                            transform=SceneTransform(position=Vector3(0.0, 0.0, -200.0), scale=Scale3(background_scale, background_scale, 1.0)),
+                            visible=True,
+                        ),
+                        SceneLayer(
                             layer_id="document-canvas",
                             name="Photoshop Document Canvas",
                             kind=SceneLayerKind.CANVAS,
@@ -321,7 +337,7 @@ class PsdToMp4Pipeline:
                             name="Cursor and Brush UI",
                             kind=SceneLayerKind.CURSOR,
                             texture_path=str(interaction_path),
-                            transform=SceneTransform(position=Vector3(0.0, 0.0, 100.0), scale=Scale3(ui_scale, ui_scale, 1.0)),
+                            transform=SceneTransform(position=Vector3(0.0, 0.0, 100.0), scale=Scale3(interaction_scale, interaction_scale, 1.0)),
                             visible=True,
                         ),
                     )

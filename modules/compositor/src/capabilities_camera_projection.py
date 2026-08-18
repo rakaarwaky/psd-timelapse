@@ -144,6 +144,37 @@ class CameraProjectionCapability:
             far_clip=max(distance * 20.0, 10000.0),
         )
 
+    def plane_scale_for_full_frame(
+        self,
+        output_size: tuple[int, int],
+        camera: CameraState,
+        plane_z: float,
+        plane_center: Vector3 = Vector3(),
+        margin: float = 1.02,
+    ) -> float:
+        """Return the scale for an output-sized plane to cover the full camera viewport.
+
+        UI, canvas, and interaction textures are output-sized planes. Their scale
+        must be derived from the perspective frustum at their own Z depth; fitting
+        them to the extracted PSD scene size leaves a visible matte around the frame.
+        """
+        width, height = output_size
+        if width <= 0 or height <= 0:
+            raise ValueError("Output size must be positive")
+        if margin < 1.0:
+            raise ValueError("Full-frame plane margin must be at least one")
+        depth = camera.position.z - plane_z
+        if depth <= 0.0:
+            raise ValueError("Plane must be in front of the camera")
+        field_of_view = 2.0 * math.atan(36.0 / (2.0 * camera.focal_length))
+        visible_height = 2.0 * depth * math.tan(field_of_view / 2.0)
+        visible_width = visible_height * width / height
+        offset_x = abs(plane_center.x - camera.position.x)
+        offset_y = abs(plane_center.y - camera.position.y)
+        required_height = visible_height + 2.0 * offset_y
+        required_width = visible_width + 2.0 * offset_x
+        return max(required_height / height, required_width / width) * margin
+
     def project_frame(
         self,
         mapping: CanvasMapping,
