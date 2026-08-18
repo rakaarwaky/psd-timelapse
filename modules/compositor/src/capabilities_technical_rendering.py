@@ -6,7 +6,15 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from modules.shared.src.common.contract_adapter_protocol import VideoPort
+from modules.compositor.src.utility_technical_rendering import (
+    load_texture_image,
+    look_at,
+    perspective,
+    rotation_xyz,
+    scale,
+    translation,
+)
+from modules.shared.src.common.contract_adapter_protocol import VideoProtocol
 from modules.shared.src.common.taxonomy_common_vo import (
     FilePath,
     FrameBufferVO,
@@ -16,11 +24,13 @@ from modules.shared.src.common.taxonomy_common_vo import (
     ToggleVO,
     VideoWriterVO,
 )
+from modules.shared.src.compositor.contract_technical_rendering_protocol import (
+    TechnicalRenderingProtocol,
+)
 from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_FPS
-from modules.shared.src.compositor.taxonomy_scene_camera_vo import (
-    CameraState,
+from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    EncodingConfig,
     SceneFrame,
-    SceneLayer,
     SceneLayerKind,
 )
 
@@ -57,88 +67,8 @@ void main() {
 """
 
 
-def _normalize(vector: np.ndarray) -> np.ndarray:
-    length = np.linalg.norm(vector)
-    if length == 0.0:
-        raise ValueError("Camera vector must not have zero length")
-    return vector / length
-
-
-def _look_at(camera: CameraState) -> np.ndarray:
-    position = np.array([camera.position.x, camera.position.y, camera.position.z], dtype=np.float32)
-    target = np.array([camera.target.x, camera.target.y, camera.target.z], dtype=np.float32)
-    up = np.array([camera.up.x, camera.up.y, camera.up.z], dtype=np.float32)
-    forward = _normalize(target - position)
-    right = _normalize(np.cross(forward, up))
-    corrected_up = np.cross(right, forward)
-    matrix = np.eye(4, dtype=np.float32)
-    matrix[0, :3] = right
-    matrix[1, :3] = corrected_up
-    matrix[2, :3] = -forward
-    matrix[:3, 3] = -matrix[:3, :3] @ position
-    return matrix
-
-
-def _perspective(camera: CameraState, output_size: tuple[int, int]) -> np.ndarray:
-    width, height = output_size
-    aspect = width / height
-    field_of_view = 2.0 * np.arctan(36.0 / (2.0 * camera.focal_length))
-    focal = 1.0 / np.tan(field_of_view / 2.0)
-    near = camera.near_clip
-    far = camera.far_clip
-    matrix = np.zeros((4, 4), dtype=np.float32)
-    matrix[0, 0] = focal / aspect
-    matrix[1, 1] = focal
-    matrix[2, 2] = (far + near) / (near - far)
-    matrix[2, 3] = (2.0 * far * near) / (near - far)
-    matrix[3, 2] = -1.0
-    return matrix
-
-
-def _translation(position: tuple[float, float, float]) -> np.ndarray:
-    matrix = np.eye(4, dtype=np.float32)
-    matrix[:3, 3] = np.array(position, dtype=np.float32)
-    return matrix
-
-
-def _scale(scale: tuple[float, float, float]) -> np.ndarray:
-    matrix = np.eye(4, dtype=np.float32)
-    matrix[0, 0], matrix[1, 1], matrix[2, 2] = scale
-    return matrix
-
-
-def _rotation_xyz(rotation: tuple[float, float, float]) -> np.ndarray:
-    rx, ry, rz = np.deg2rad(rotation)
-    x_matrix = np.array(
-        [[1, 0, 0, 0], [0, np.cos(rx), -np.sin(rx), 0], [0, np.sin(rx), np.cos(rx), 0], [0, 0, 0, 1]],
-        dtype=np.float32,
-    )
-    y_matrix = np.array(
-        [[np.cos(ry), 0, np.sin(ry), 0], [0, 1, 0, 0], [-np.sin(ry), 0, np.cos(ry), 0], [0, 0, 0, 1]],
-        dtype=np.float32,
-    )
-    z_matrix = np.array(
-        [[np.cos(rz), -np.sin(rz), 0, 0], [np.sin(rz), np.cos(rz), 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]],
-        dtype=np.float32,
-    )
-    return z_matrix @ y_matrix @ x_matrix
-
-
-def _load_texture_image(layer: SceneLayer) -> Image.Image:
-    image = Image.open(Path(layer.texture_path)).convert("RGBA")
-    if layer.mask_texture_path is not None:
-        mask = Image.open(Path(layer.mask_texture_path)).convert("L")
-        if mask.size != image.size:
-            mask = mask.resize(image.size, Image.Resampling.LANCZOS)
-        alpha = image.getchannel("A")
-        image.putalpha(Image.fromarray(np.minimum(np.asarray(alpha), np.asarray(mask)).astype(np.uint8)))
-    if layer.opacity < 1.0:
-        alpha = image.getchannel("A")
-        image.putalpha(alpha.point(lambda value: round(value * layer.opacity)))
-    return image
-
-
-class ModernGLSceneRenderer:
+# ─── Block 1: Class Definition & Constructor ──────────────
+class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
     """Render independent textured planes through a real perspective camera."""
 
     def __init__(self) -> None:
@@ -146,9 +76,10 @@ class ModernGLSceneRenderer:
 
         self._moderngl = moderngl
 
-    def render(self, scene: SceneFrame) -> Image.Image:
+    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    def render(self, scene_frame: SceneFrame, work_dir: Path | None = None) -> Image.Image:
         moderngl = self._moderngl
-        width, height = scene.output_size
+        width, height = scene_frame.output_size
         context = moderngl.create_standalone_context(require=330)
         color = context.texture((width, height), 4)
         depth = context.depth_renderbuffer((width, height))
@@ -171,29 +102,29 @@ class ModernGLSceneRenderer:
         vertex_buffer = context.buffer(vertices.tobytes())
         index_buffer = context.buffer(indices.tobytes())
         vertex_array = context.vertex_array(program, [(vertex_buffer, "3f 2f", "in_position", "in_uv")], index_buffer)
-        view = _look_at(scene.camera)
-        projection = _perspective(scene.camera, scene.output_size)
+        view = look_at(scene_frame.camera)
+        projection = perspective(scene_frame.camera, scene_frame.output_size)
         program["view"].write(view.T.tobytes())
         program["projection"].write(projection.T.tobytes())
-        if scene.clip_bounds is not None:
-            program["clip_bounds"].value = scene.clip_bounds
+        if scene_frame.clip_bounds is not None:
+            program["clip_bounds"].value = scene_frame.clip_bounds
 
-        for layer in scene.layers:
+        for layer in scene_frame.layers:
             if not layer.visible:
                 continue
-            image = _load_texture_image(layer)
+            image = load_texture_image(layer)
             texture = context.texture(image.size, 4, image.tobytes())
             texture.filter = (moderngl.LINEAR, moderngl.LINEAR)
             texture.use(0)
             width_px, height_px = image.size
             transform = layer.transform
             model = (
-                _translation((transform.position.x, transform.position.y, transform.position.z))
-                @ _rotation_xyz((transform.rotation.x, transform.rotation.y, transform.rotation.z))
-                @ _scale((width_px * transform.scale.x, height_px * transform.scale.y, transform.scale.z))
+                translation((transform.position.x, transform.position.y, transform.position.z))
+                @ rotation_xyz((transform.rotation.x, transform.rotation.y, transform.rotation.z))
+                @ scale((width_px * transform.scale.x, height_px * transform.scale.y, transform.scale.z))
             )
             program["model"].write(model.T.tobytes())
-            program["clip_enabled"].value = int(scene.clip_bounds is not None and layer.kind is SceneLayerKind.DESIGN)
+            program["clip_enabled"].value = int(scene_frame.clip_bounds is not None and layer.kind is SceneLayerKind.DESIGN)
             program["source_texture"].value = 0
             vertex_array.render(moderngl.TRIANGLES)
             texture.release()
@@ -211,31 +142,14 @@ class ModernGLSceneRenderer:
         context.release()
         return image
 
-
-@dataclass(frozen=True)
-class EncodingConfig:
-    """Configuration for video encoding."""
-    codec: str = "libx264"
-    crf: int = 18
-    preset: str = "medium"
-    pixel_format: str = "yuv420p"
-
-    @classmethod
-    def from_quality(cls, quality: QualityPreset, codec: str = "libx264") -> EncodingConfig:
-        """Create config from quality preset."""
-        preset_map = {
-            QualityPreset.LOW: ("low", 28),
-            QualityPreset.MEDIUM: ("medium", 23),
-            QualityPreset.HIGH: ("high", 18),
-            QualityPreset.ULTRA: ("ultra", 0),
-        }
-        preset_name, crf = preset_map.get(quality, ("high", 18))
-        return cls(codec=codec, crf=crf, preset=preset_name)
+    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    def __repr__(self) -> str:
+        return "CapabilitiesTechnicalRendering()"
 
 
-class FFmpegVideoAdapter(VideoPort):
+class FFmpegVideoAdapter(VideoProtocol):
     """
-    Adapter implementing VideoPort via FFmpeg subprocess.
+    Adapter implementing VideoProtocol via FFmpeg subprocess.
 
     Pipes raw RGBA frames to FFmpeg stdin for encoding.
     Supports H.264 (mpeg4), H.265/HEVC (libx265), and other codecs.
@@ -265,7 +179,7 @@ class FFmpegVideoAdapter(VideoPort):
     def create_writer(
         self, path: FilePath, fps: FrameRate, size: Resolution
     ) -> VideoWriterVO:
-        """Create a VideoPort writer backed by this FFmpeg recording session."""
+        """Create a VideoProtocol writer backed by this FFmpeg recording session."""
         self.start_recording(
             path.value,
             (size.width, size.height),
@@ -277,14 +191,14 @@ class FFmpegVideoAdapter(VideoPort):
         return VideoWriterVO(handle=self)
 
     def write_frame(self, writer: VideoWriterVO, frame: FrameBufferVO) -> ToggleVO:
-        """Write one frame through the canonical VideoPort contract."""
+        """Write one frame through the canonical VideoProtocol contract."""
         if writer.handle is not self:
             raise ValueError("Video writer handle does not belong to this adapter")
         self.add_frame(frame.data)
         return ToggleVO(value=True)
 
     def close_writer(self, writer: VideoWriterVO) -> ToggleVO:
-        """Close the canonical VideoPort writer and finalize the MP4."""
+        """Close the canonical VideoProtocol writer and finalize the MP4."""
         if writer.handle is not self:
             raise ValueError("Video writer handle does not belong to this adapter")
         self.save()
@@ -670,5 +584,5 @@ class FFmpegVideoAdapter(VideoPort):
         return adapter
 
 
-__all__ = ["EncodingConfig", "FFmpegVideoAdapter", "ModernGLSceneRenderer"]
+__all__ = ["FFmpegVideoAdapter", "CapabilitiesTechnicalRendering"]
 

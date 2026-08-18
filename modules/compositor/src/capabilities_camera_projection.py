@@ -9,7 +9,7 @@ from modules.shared.src.compositor.taxonomy_canvas_mapping_vo import (
     CameraMotion,
     CanvasMapping,
 )
-from modules.shared.src.compositor.taxonomy_scene_camera_vo import (
+from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
     SceneFrame,
     SceneLayer,

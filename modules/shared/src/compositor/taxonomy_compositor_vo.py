@@ -7,6 +7,7 @@ from enum import Enum, StrEnum
 import math
 from typing import Dict, Optional, Tuple
 
+from modules.shared.src.common.taxonomy_common_vo import QualityPreset
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     CANONICAL_ANIMATOR_HEIGHT,
     CANONICAL_ANIMATOR_WIDTH,
@@ -596,3 +597,23 @@ class PsdToMp4Result:
     animator_manifest_path: Path
     total_frames: int
     fps: float
+
+@dataclass(frozen=True)
+class EncodingConfig:
+    """Configuration for video encoding."""
+    codec: str = "libx264"
+    crf: int = 18
+    preset: str = "medium"
+    pixel_format: str = "yuv420p"
+
+    @classmethod
+    def from_quality(cls, quality: "QualityPreset", codec: str = "libx264") -> "EncodingConfig":
+        """Create config from quality preset."""
+        preset_map = {
+            QualityPreset.LOW: ("low", 28),
+            QualityPreset.MEDIUM: ("medium", 23),
+            QualityPreset.HIGH: ("high", 18),
+            QualityPreset.ULTRA: ("ultra", 0),
+        }
+        preset_name, crf = preset_map.get(quality, ("high", 18))
+        return cls(codec=codec, crf=crf, preset=preset_name)

@@ -24,7 +24,7 @@ from modules.compositor.src.capabilities_photoshop_ui import (
 )
 from modules.compositor.src.capabilities_technical_rendering import (
     FFmpegVideoAdapter,
-    ModernGLSceneRenderer,
+    CapabilitiesTechnicalRendering,
 )
 from modules.scripting.src.root_scripting_container import ScriptingContainer
 from modules.shared.src.common.taxonomy_common_vo import FilePath
@@ -60,7 +60,7 @@ class CompositorOrchestrator(CompositorAggregate):
         scripting: ScriptingContainer | None = None,
         animator: AnimatorContainer | None = None,
         frame_composer: type[FrameComposer] | None = None,
-        scene_renderer: ModernGLSceneRenderer | None = None,
+        scene_renderer: CapabilitiesTechnicalRendering | None = None,
         config: PsdToMp4Config | None = None,
         progress_callback: Callable[[PipelineProgress], None] | None = None,
         video_port: FFmpegVideoAdapter | None = None,
@@ -69,7 +69,7 @@ class CompositorOrchestrator(CompositorAggregate):
         self._scripting = scripting or ScriptingContainer()
         self._animator = animator or AnimatorContainer()
         self._frame_composer = frame_composer or FrameComposer
-        self._scene_renderer = scene_renderer or ModernGLSceneRenderer()
+        self._scene_renderer = scene_renderer or CapabilitiesTechnicalRendering()
         
         # Pull capabilities from DI if provided, else use default mapping
         if capabilities:

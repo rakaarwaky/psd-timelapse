@@ -27,7 +27,7 @@ from modules.compositor.src.capabilities_photoshop_ui import (
 )
 from modules.compositor.src.capabilities_technical_rendering import (
     FFmpegVideoAdapter,
-    ModernGLSceneRenderer,
+    CapabilitiesTechnicalRendering,
 )
 from modules.scripting.src.root_scripting_container import ScriptingContainer
 from modules.shared.src.common.taxonomy_common_vo import FilePath
@@ -74,7 +74,7 @@ def build_compositor_feature(
         "photoshop_ui": compose_photoshop_ui_frame,
         "design_mockup": CapabilitiesDesignMockup(canvas_mapping=canvas_mapping, camera_projection=camera_projection),
         "camera_projection": camera_projection,
-        "technical_rendering": ModernGLSceneRenderer,
+        "technical_rendering": CapabilitiesTechnicalRendering,
     }
     orchestrator = CompositorOrchestrator(video_port=video, capabilities=capabilities)
     return {"video": video, "capabilities": capabilities, "compositor_orchestrator": orchestrator}
@@ -93,7 +93,7 @@ class CompositorContainer:
             "photoshop_ui": compose_photoshop_ui_frame,
             "design_mockup": CapabilitiesDesignMockup(canvas_mapping=canvas_mapping, camera_projection=camera_projection),
             "camera_projection": camera_projection,
-            "technical_rendering": ModernGLSceneRenderer,
+            "technical_rendering": CapabilitiesTechnicalRendering,
         }
         self._orchestrator = CompositorOrchestrator(
             video_port=self._video_port,

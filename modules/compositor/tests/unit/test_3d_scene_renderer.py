@@ -4,7 +4,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from modules.compositor.src.capabilities_technical_rendering import ModernGLSceneRenderer
+from modules.compositor.src.capabilities_technical_rendering import CapabilitiesTechnicalRendering
 from modules.shared.src.compositor.taxonomy_scene_camera_vo import (
     CameraState,
     SceneFrame,
@@ -54,7 +54,7 @@ def _nontransparent_bbox(image: Image.Image) -> tuple[int, int, int, int]:
 
 
 def test_scene_renderer_composites_independent_depth_layers(tmp_path: Path) -> None:
-    frame = ModernGLSceneRenderer().render(_scene(tmp_path))
+    frame = CapabilitiesTechnicalRendering().render(_scene(tmp_path))
 
     assert frame.size == (320, 240)
     bbox = _nontransparent_bbox(frame)
@@ -64,7 +64,7 @@ def test_scene_renderer_composites_independent_depth_layers(tmp_path: Path) -> N
 
 
 def test_camera_translation_projects_the_complete_scene(tmp_path: Path) -> None:
-    renderer = ModernGLSceneRenderer()
+    renderer = CapabilitiesTechnicalRendering()
     base = renderer.render(_scene(tmp_path, camera_x=0.0))
     shifted = renderer.render(_scene(tmp_path, camera_x=100.0))
 

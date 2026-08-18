@@ -166,17 +166,17 @@ def _cmd_compositor(args: list[str]) -> None:
         if subcommand == "compose":
             from pathlib import Path
 
-            from modules.compositor.src.root_compositor_container import (
-                PsdToMp4Pipeline,
+            from modules.compositor.src.agent_compositor_orchestrator import (
+                CompositorOrchestrator,
             )
 
             output = Path(output_path).expanduser().resolve()
             work_dir = output.parent / f".{output.stem}-work"
-            result = PsdToMp4Pipeline().render(Path(file_path_str), output, work_dir)
+            result = CompositorOrchestrator().render(Path(file_path_str), output, work_dir)
             print(f"Rendered {result.total_frames} frames at {result.fps:g} FPS to {result.video_path}")
             return
 
-        from modules.compositor.src.root_compositor_container import CompositorContainer
+        from modules.compositor.src.agent_compositor_orchestrator import CompositorContainer
 
         container = CompositorContainer()
         orchestrator = container.orchestrator
