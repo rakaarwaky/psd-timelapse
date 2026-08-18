@@ -1,7 +1,5 @@
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     DEFAULT_FPS,
-    DEFAULT_PROJECT_KEY,
-    RENDER_BACKEND_PILLOW,
     VIDEO_HEIGHT,
     VIDEO_WIDTH,
 )
@@ -9,7 +7,7 @@ from modules.shared.src.scripting.taxonomy_scripting_constant import (
 """Combined Scripting Taxonomy VOs."""
 
 from dataclasses import dataclass, field
-from enum import Enum, StrEnum
+from enum import StrEnum
 
 from modules.shared.src.common.taxonomy_common_vo import LayerId
 
@@ -23,58 +21,6 @@ class ClassificationResult:
     reason: str = ""
     motion: str = ""
     source_direction: str = ""
-
-
-class LayerFilterMode(Enum):
-    """How to filter PSD layers during parsing."""
-
-    ALL = "all"
-    VISIBLE_ONLY = "visible_only"
-    TOP_LEVEL_ONLY = "top_level"
-    EXCLUDE_GROUPS = "exclude_groups"
-
-
-@dataclass(frozen=True)
-class PSDParseConfig:
-    """Configuration for PSD file parsing."""
-
-    max_layer_depth: int | None = None
-    filter_mode: LayerFilterMode = LayerFilterMode.ALL
-    include_hidden_layers: bool = False
-    include_groups: bool = True
-    include_adjustment_layers: bool = False
-    include_mask_layers: bool = True
-    max_file_size_mb: int = 500
-    timeout_seconds: int = 300
-
-    @property
-    def max_file_size_bytes(self) -> int:
-        return self.max_file_size_mb * 1024 * 1024
-
-
-@dataclass(frozen=True)
-class RenderConfig:
-    """Configuration for the rendering pipeline and final video output."""
-
-    backend: str = RENDER_BACKEND_PILLOW
-    output_path: str = "./output.mp4"
-    width: int = VIDEO_WIDTH
-    height: int = VIDEO_HEIGHT
-    fps: int = int(DEFAULT_FPS)
-    codec: str = "libx264"
-    quality: str = "high"
-    crf: int = 18
-    pixel_format: str = "yuv420p"
-    antialiasing: bool = True
-    motion_blur: bool = False
-    motion_blur_samples: int = 8
-    batch_size: int = 16
-    max_workers: int = 4
-    use_gpu: bool = False
-
-    @property
-    def is_parallel(self) -> bool:
-        return self.max_workers > 1
 
 
 class PsdLayerDataVO:
@@ -332,28 +278,10 @@ class TimelineConfigVO:
 
 
 @dataclass(frozen=True)
-class NarratorVO:
-    """Narrative style descriptor."""
-
-    value: str  # "technical", "creative"
-
-
-@dataclass(frozen=True)
 class ManifestPathVO:
     """Filesystem path where a render manifest is written."""
 
     value: str
-
-
-@dataclass(frozen=True)
-class BackgroundLayerIdsVO:
-    """List of background layer identifiers."""
-
-    ids: tuple = ()
-
-    @classmethod
-    def from_list(cls, ids: list[str]) -> BackgroundLayerIdsVO:
-        return cls(ids=tuple(ids))
 
 
 @dataclass(frozen=True)
@@ -368,17 +296,6 @@ class ErrorMessageVO:
     """Error message string value object."""
 
     value: str
-
-
-@dataclass(frozen=True)
-class ParseOptionsVO:
-    """Options controlling PSD parsing behaviour."""
-
-    fps: float = DEFAULT_FPS
-    project_key: ProjectKeyVO = field(
-        default_factory=lambda: ProjectKeyVO(DEFAULT_PROJECT_KEY)
-    )
-    include_images: bool = False
 
 
 @dataclass(frozen=True)
@@ -417,13 +334,6 @@ class BlendModeKeyVO:
 
 
 @dataclass(frozen=True)
-class FrameRatePresetVO:
-    """Named frame-rate preset identifier (e.g. '24fps', 'cinematic')."""
-
-    value: str
-
-
-@dataclass(frozen=True)
 class Bounds:
     x: float = 0.0
     y: float = 0.0
@@ -456,9 +366,6 @@ class Document:
         return self.canvas_width > 0 and self.canvas_height > 0 and len(self.layers) > 0
 
 
-
-
-
 @dataclass(frozen=True)
 class Timeline:
     fps: float = DEFAULT_FPS
@@ -469,18 +376,6 @@ class Timeline:
         if not self.actions:
             return 0.0
         return max((a.start_time + a.duration for a in self.actions), default=0.0)
-
-
-class BrushPathType(StrEnum):
-    STRAIGHT = "straight"
-    CURVED = "curved"
-    ARC = "arc"
-
-
-class CameraType(StrEnum):
-    FREE = "free"
-    ORBIT = "orbit"
-    DOLLY = "dolly"
 
 
 @dataclass
@@ -522,51 +417,8 @@ class TimelineAction:
 
 
 @dataclass
-class ViewportEntity:
-    id: str = ""
-    width: int = 1920
-    height: int = 1080
-
-
-@dataclass
-class CameraAction:
-    target_id: str
-    action_type: str = "move"
-    duration: float = 0.0
-    easing: str = "ease_in_out"
-    metadata: dict = field(default_factory=dict)
-
-
-@dataclass
 class MotionPath:
     keyframes: list = field(default_factory=list)
-
-
-@dataclass
-class RenderSegment:
-    segment_id: SegmentIdVO
-    start_frame: int
-    end_frame: int
-    active_layers: list = field(default_factory=list)
-    complexity_score: float = 1.0
-    estimated_render_time: float = 0.0
-    memory_estimate_mb: float = 0.0
-    tags: list = field(default_factory=list)
-
-    def is_complex(self) -> bool:
-        return self.complexity_score > 0.8
-
-
-@dataclass
-class SmartAction:
-    layer_id: str
-    reveal_style: RevealStyleVO
-    start_time: float
-    duration: float
-    target_position: tuple | None = None
-    path_direction: DirectionVO | None = None
-    analysis: dict = field(default_factory=dict)
-    brush_path_type: BrushPathType | None = None
 
 
 @dataclass(frozen=True)
@@ -584,16 +436,6 @@ class LayerNameMapVO:
     data: dict = field(default_factory=dict)
 
 
-@dataclass(frozen=True)
-class ScriptContentVO:
-    """Generated script content string."""
-
-    value: str = ""
-
-
-"""Small shared sequencing value used by the legacy compositor surface."""
-
-
 class SequencingStrategy(StrEnum):
     """Select how a legacy compositor utility schedules its actions."""
 
@@ -604,12 +446,8 @@ class SequencingStrategy(StrEnum):
 
 __all__ = [
     "AspectRatioVO",
-    "BackgroundLayerIdsVO",
     "BlendModeKeyVO",
     "Bounds",
-    "BrushPathType",
-    "CameraAction",
-    "CameraType",
     "CanvasHeightVO",
     "CanvasWidthVO",
     "ClassificationReasonVO",
@@ -619,19 +457,14 @@ __all__ = [
     "DirectionVO",
     "Document",
     "ErrorMessageVO",
-    "FrameRatePresetVO",
     "Layer",
     "LayerClassificationVO",
     "LayerCountVO",
-    "LayerFilterMode",
     "LayerManifest",
     "LayerNameMapVO",
     "LayerNameVO",
     "ManifestPathVO",
     "MotionPath",
-    "NarratorVO",
-    "PSDParseConfig",
-    "ParseOptionsVO",
     "Point2D",
     "ProjectKeyVO",
     "ProjectManifest",
@@ -639,19 +472,14 @@ __all__ = [
     "PsdInfoVO",
     "PsdLayerDataVO",
     "ReasonVO",
-    "RenderConfig",
-    "RenderSegment",
     "RevealStyleVO",
-    "ScriptContentVO",
     "ScriptingModuleNameVO",
     "ScriptingTimelineVO",
     "SegmentIdVO",
     "SequenceIndexVO",
     "SequencingStrategy",
-    "SmartAction",
     "Timeline",
     "TimelineAction",
     "TimelineConfigVO",
     "TimelineEntity",
-    "ViewportEntity",
 ]
