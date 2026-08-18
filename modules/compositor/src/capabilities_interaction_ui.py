@@ -3,6 +3,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from modules.compositor.src.capabilities_canvas_mapping import ScreenSpaceTransform
 from modules.compositor.src.capabilities_frame_composer import FrameComposer
 from modules.compositor.src.utility_manifest_ui import (
     brush_cursor_position,
@@ -27,6 +28,7 @@ class SceneInteractionOverlayBuilder:
         animator_layers: Mapping[str, object],
         frame_index: int,
         texture_dir: Path,
+        screen_transform: ScreenSpaceTransform | None = None,
     ) -> Path:
         overlay = Image.new("RGBA", output_size, (0, 0, 0, 0))
         left, top, right, bottom = document_rect
@@ -67,13 +69,14 @@ class SceneInteractionOverlayBuilder:
                     manifest_brush_size(animator_layer, frame_index, FrameComposer.as_float),
                 )
                 x, y = SceneInteractionOverlayBuilder._to_output(
-                    point, output_size, document_rect, scene_size, scene_origin
+                    point, output_size, document_rect, scene_size, scene_origin, screen_transform
                 )
-                draw_brush_cursor_ui(overlay, x, y, radius * min((right - left) / scene_width, (bottom - top) / scene_height))
+                radius_scale = screen_transform.pixels_per_scene if screen_transform is not None else min((right - left) / scene_width, (bottom - top) / scene_height)
+                draw_brush_cursor_ui(overlay, x, y, radius * radius_scale)
             else:
                 point = (destination[0] + raw_image.size[0] / 2.0, destination[1] + raw_image.size[1] / 2.0)
                 x, y = SceneInteractionOverlayBuilder._to_output(
-                    point, output_size, document_rect, scene_size, scene_origin
+                    point, output_size, document_rect, scene_size, scene_origin, screen_transform
                 )
                 draw_mouse_pointer_ui(overlay, x, y)
             break
@@ -95,7 +98,10 @@ class SceneInteractionOverlayBuilder:
         document_rect: tuple[int, int, int, int],
         scene_size: tuple[int, int],
         scene_origin: tuple[int, int],
+        screen_transform: ScreenSpaceTransform | None = None,
     ) -> tuple[float, float]:
+        if screen_transform is not None:
+            return screen_transform.native_to_output(point)
         del output_size
         left, top, right, bottom = document_rect
         x = left + (point[0] - scene_origin[0]) / max(scene_size[0], 1) * (right - left)

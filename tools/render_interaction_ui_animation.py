@@ -9,6 +9,7 @@ from PIL import Image, ImageDraw
 from psd_tools import PSDImage
 
 from modules.compositor.src.capabilities_design_mockup import DesignMockupBuilder
+from tools.render_full_assembly_no_camera import adaptive_safe_zone_transform
 from modules.compositor.src.capabilities_interaction_ui import SceneInteractionOverlayBuilder
 from modules.compositor.src.capabilities_photoshop_ui import photoshop_document_rect
 
@@ -95,6 +96,7 @@ def main() -> None:
     scene_size, scene_origin = DesignMockupBuilder.infer_scene_space(layer_images)
     output_size = OUTPUT_SIZE
     document_rect = photoshop_document_rect(output_size)
+    safe_transform = adaptive_safe_zone_transform(output_size, document_rect, layer_images, manifest_layers)
     transparent_dir = args.output_dir / "transparent_frames"
     preview_dir = args.output_dir / "preview_frames"
     transparent_dir.mkdir(parents=True, exist_ok=True)
@@ -111,6 +113,7 @@ def main() -> None:
             animator_layers,
             frame_index,
             transparent_dir,
+            screen_transform=safe_transform,
         )
         overlay = Image.open(transparent_path).convert("RGBA")
         preview = checkerboard(output_size)

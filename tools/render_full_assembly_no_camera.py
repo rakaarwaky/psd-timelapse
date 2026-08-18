@@ -3,12 +3,12 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
-from dataclasses import dataclass
 from pathlib import Path
 
 from PIL import Image, ImageDraw
 from psd_tools import PSDImage
 
+from modules.compositor.src.capabilities_canvas_mapping import ScreenSpaceTransform
 from modules.compositor.src.capabilities_design_mockup import DesignMockupBuilder
 from modules.compositor.src.capabilities_interaction_ui import SceneInteractionOverlayBuilder
 from modules.compositor.src.capabilities_photoshop_ui import (
@@ -75,23 +75,12 @@ def active_layer_id(layers: list[dict[str, object]], frame_index: int) -> str | 
     return active
 
 
-@dataclass(frozen=True)
-class SafeZoneTransform:
-    """Screen-space transform that keeps the mockup silhouette inside a safe area."""
-
-    source_bounds: tuple[float, float, float, float]
-    source_center: tuple[float, float]
-    target_center: tuple[float, float]
-    pixels_per_scene: float
-    safe_rect: tuple[float, float, float, float]
-
-
 def adaptive_safe_zone_transform(
     output_size: tuple[int, int],
     document_rect: tuple[int, int, int, int],
     layer_images: dict[str, tuple[tuple[int, int, int, int], Image.Image]],
     manifest_layers: list[dict[str, object]],
-) -> SafeZoneTransform:
+) -> ScreenSpaceTransform:
     """Fit the actual hoodie alpha silhouette inside an inset Photoshop safe area."""
     if not manifest_layers:
         raise ValueError("Cannot calculate Design Mockup safe zone without manifest layers")
@@ -114,8 +103,6 @@ def adaptive_safe_zone_transform(
         native_bounds[0] + alpha_right,
         native_bounds[1] + alpha_bottom,
     )
-    source_width = source_bounds[2] - source_bounds[0]
-    source_height = source_bounds[3] - source_bounds[1]
     geometry = photoshop_safe_area_geometry(output_size)
     if tuple(document_rect) != geometry["document_viewport"]:
         raise ValueError("Design Mockup placement must use the Photoshop runtime document viewport")
@@ -127,17 +114,12 @@ def adaptive_safe_zone_transform(
         document_safe[2] - extra_margin,
         document_safe[3] - extra_margin,
     )
-    safe_width = safe_rect[2] - safe_rect[0]
-    safe_height = safe_rect[3] - safe_rect[1]
-    if safe_width <= 0 or safe_height <= 0:
+    if safe_rect[2] <= safe_rect[0] or safe_rect[3] <= safe_rect[1]:
         raise ValueError("Photoshop Design Mockup safe area is not large enough")
-    pixels_per_scene = min(safe_width / source_width, safe_height / source_height) * 0.92
-    return SafeZoneTransform(
-        source_bounds=tuple(float(value) for value in source_bounds),
-        source_center=((source_bounds[0] + source_bounds[2]) / 2.0, (source_bounds[1] + source_bounds[3]) / 2.0),
-        target_center=((safe_rect[0] + safe_rect[2]) / 2.0, (safe_rect[1] + safe_rect[3]) / 2.0),
-        pixels_per_scene=pixels_per_scene,
-        safe_rect=safe_rect,
+    return ScreenSpaceTransform.from_source_bounds(
+        tuple(float(value) for value in source_bounds),
+        safe_rect,
+        fit_factor=0.92,
     )
 
 
@@ -146,7 +128,7 @@ def composite_design_mockup(
     layers: tuple[object, ...],
     scene_size: tuple[int, int],
     scene_origin: tuple[int, int],
-    safe_transform: SafeZoneTransform,
+    safe_transform: ScreenSpaceTransform,
 ) -> None:
     """Composite Design Mockup using one silhouette-aware screen-space transform."""
     scene_width, scene_height = scene_size
@@ -281,6 +263,7 @@ def main() -> None:
             animator_layers,
             frame_index,
             args.output_dir / "interaction-textures",
+            screen_transform=safe_transform,
         )
         frame.alpha_composite(Image.open(interaction_path).convert("RGBA"))
         frame.save(frames_dir / f"frame-{frame_index:06d}.png")

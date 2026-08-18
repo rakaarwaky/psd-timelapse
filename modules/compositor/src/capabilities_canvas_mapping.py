@@ -29,6 +29,68 @@ class CanvasRect:
 
 
 @dataclass(frozen=True)
+class ScreenSpaceTransform:
+    """Shared native-scene to output transform for artwork and interaction overlays."""
+
+    source_bounds: tuple[float, float, float, float]
+    safe_rect: tuple[float, float, float, float]
+    pixels_per_scene: float
+
+    @classmethod
+    def from_source_bounds(
+        cls,
+        source_bounds: tuple[float, float, float, float],
+        safe_rect: tuple[float, float, float, float],
+        fit_factor: float = 0.92,
+    ) -> "ScreenSpaceTransform":
+        if fit_factor <= 0.0 or fit_factor > 1.0:
+            raise ValueError("Safe-zone fit factor must be greater than zero and no greater than one")
+        source_width = source_bounds[2] - source_bounds[0]
+        source_height = source_bounds[3] - source_bounds[1]
+        safe_width = safe_rect[2] - safe_rect[0]
+        safe_height = safe_rect[3] - safe_rect[1]
+        if source_width <= 0.0 or source_height <= 0.0:
+            raise ValueError("Source bounds must have positive dimensions")
+        if safe_width <= 0.0 or safe_height <= 0.0:
+            raise ValueError("Safe rectangle must have positive dimensions")
+        return cls(
+            source_bounds=source_bounds,
+            safe_rect=safe_rect,
+            pixels_per_scene=min(safe_width / source_width, safe_height / source_height) * fit_factor,
+        )
+
+    @property
+    def source_center(self) -> tuple[float, float]:
+        return (
+            (self.source_bounds[0] + self.source_bounds[2]) / 2.0,
+            (self.source_bounds[1] + self.source_bounds[3]) / 2.0,
+        )
+
+    @property
+    def target_center(self) -> tuple[float, float]:
+        return (
+            (self.safe_rect[0] + self.safe_rect[2]) / 2.0,
+            (self.safe_rect[1] + self.safe_rect[3]) / 2.0,
+        )
+
+    def native_to_output(self, point: tuple[float, float]) -> tuple[float, float]:
+        """Map native extracted-scene coordinates to the safe-zone output plane."""
+        source_center = self.source_center
+        target_center = self.target_center
+        return (
+            target_center[0] + (point[0] - source_center[0]) * self.pixels_per_scene,
+            target_center[1] + (point[1] - source_center[1]) * self.pixels_per_scene,
+        )
+
+    def native_size_to_output(self, size: tuple[int, int]) -> tuple[int, int]:
+        """Scale a native texture size using the same transform as its cursor/artwork."""
+        return (
+            max(1, round(size[0] * self.pixels_per_scene)),
+            max(1, round(size[1] * self.pixels_per_scene)),
+        )
+
+
+@dataclass(frozen=True)
 class CanvasMapping:
     """Shared 9:16 mapping for extracted layers, UI, camera, and overlays."""
 
@@ -126,4 +188,4 @@ class CanvasMapping:
         )
 
 
-__all__ = ["CanvasMapping", "CanvasRect"]
+__all__ = ["CanvasMapping", "CanvasRect", "ScreenSpaceTransform"]

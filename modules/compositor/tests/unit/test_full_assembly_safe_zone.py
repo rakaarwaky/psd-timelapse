@@ -22,3 +22,26 @@ def test_adaptive_safe_zone_contains_design_mockup_silhouette() -> None:
     assert transform.pixels_per_scene > 0.0
     assert transform.source_bounds[2] > transform.source_bounds[0]
     assert transform.source_bounds[3] > transform.source_bounds[1]
+
+
+def test_interaction_ui_uses_shared_safe_zone_transform() -> None:
+    from modules.compositor.src.capabilities_interaction_ui import SceneInteractionOverlayBuilder
+    from modules.compositor.src.capabilities_canvas_mapping import ScreenSpaceTransform
+
+    transform = ScreenSpaceTransform.from_source_bounds(
+        (100.0, 200.0, 900.0, 1200.0),
+        (180.0, 300.0, 900.0, 1200.0),
+    )
+    native_point = (500.0, 700.0)
+
+    expected = transform.native_to_output(native_point)
+    actual = SceneInteractionOverlayBuilder._to_output(
+        native_point,
+        (1080, 1920),
+        (100, 200, 980, 1400),
+        (800, 1000),
+        (100, 200),
+        transform,
+    )
+
+    assert actual == expected

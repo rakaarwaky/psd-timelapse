@@ -2,7 +2,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Protocol
 
-from modules.compositor.src.capabilities_canvas_mapping import CanvasMapping
+from modules.compositor.src.capabilities_canvas_mapping import CanvasMapping, ScreenSpaceTransform
 
 
 class InteractionUIProtocol(Protocol):
@@ -15,5 +15,6 @@ class InteractionUIProtocol(Protocol):
         animator_layers: Mapping[str, object],
         frame_index: int,
         texture_dir: Path,
+        screen_transform: ScreenSpaceTransform | None = None,
     ) -> object:
-        """Render one transparent cursor/brush interaction result."""
+        """Render one transparent cursor/brush result using the shared 9:16 transform."""
