@@ -1,6 +1,6 @@
 # FRD — PSD Timelapse Animator
 
-## 1. System Overview
+## System Overview
 
 The Animator module converts the Scripting manifest into deterministic animation data for the Compositor. It generates motion keyframes, brush pressure/path data. It is the sole owner of motion and temporal logic. It does not read PSD pixels, decide layer order, composite images, or encode MP4.
 
@@ -8,7 +8,7 @@ The Animator module converts the Scripting manifest into deterministic animation
 Scripting manifest → Animator manifest → Compositor
 ```
 
-## 2. Functional Requirements
+## Functional Requirements
 
 ### FR-001: Drag Path Animator
 
@@ -37,7 +37,7 @@ Scripting manifest → Animator manifest → Compositor
 - **Edge Cases**: Unknown layer metadata fields are ignored.
 - **Error Handling**: Schema mismatch between Scripting output and Animator expectation stops execution with a validation error.
 
-## 3. API Contract
+## API Contract
 
 | Operation             | Input                                                                | Output                              | Description                                                      |
 | ----------------------- | ---------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------ |
@@ -45,20 +45,33 @@ Scripting manifest → Animator manifest → Compositor
 | `generate_brush_path` | Scripting manifest layer metadata, brush paths, timing intervals     | `brush_keyframes` `List[BrushData]` | Generate pressure progression and path data for`BRUSH` reveal.   |
 | `preserve_manifest`   | Scripting manifest                                                   | Animator manifest                   | Forward required layer metadata securely without altering order. |
 
-## 4. Integration Points
+## Integration Points
 
 - **3rd Party**: None (The Animator is a pure logic module with no external side-effects).
 - **Internal**: **Scripting** provides the input manifest. **Compositor** consumes the generated `motion_keyframes` and `brush_keyframes`. Shared scene taxonomy provides `Position` and `BrushData` values.
 
-## 5. Acceptance Criteria
+## Non-functional Requirements (Detailed)
 
+- Performance: Keyframe generation must be efficient and deterministic.
+- Security: None required (pure logic).
+- SLA: High availability for single video processing.
 
-| ID     | Capability | Acceptance criterion                                            |
-| -------- | ------------ | ----------------------------------------------------------------- |
-| AC-001 | FR-001     | Drag keyframes settle at PSD-native base-canvas coordinates.    |
-| AC-002 | FR-002     | Brush keyframes output deterministic reveal pressure/path data. |
-| AC-003 | FR-003     | Animator preserves scripting manifest layer order and metadata. |
+## Test Scenarios / QA Checklist
 
-## 6. Testing Strategy
+- [ ] Drag keyframes settle at PSD-native base-canvas coordinates.
+- [ ] Brush keyframes output deterministic reveal pressure/path data.
+- [ ] Animator preserves scripting manifest layer order and metadata.
 
-Unit tests must cover Bezier validation (specifically the linear fallback triggers), drag interpolation, brush pressure monotonicity, manifest identity preservation (layer order and metadata matching), and strict coordinate space enforcement (Base Canvas). Compositor integration tests must verify that Animator pathing and motion data are correctly consumed.
+## Assumptions & Constraints
+
+- Requires valid input manifest from Scripting module.
+
+## Glossary
+
+- **Base Canvas Coordinates**: Pixel coordinates of the base canvas.
+- **Motion Keyframes**: Per-frame positions.
+- **Brush Keyframes**: Brush path and pressure data per frame.
+
+## Reference
+
+- PRD: [../../PRD.md](../../PRD.md)

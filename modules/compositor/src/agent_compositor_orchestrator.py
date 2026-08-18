@@ -1,3 +1,4 @@
+from modules.shared.src.compositor.contract_technical_rendering_protocol import TechnicalRenderingProtocol
 """Dependency-aware single-video agent for the six-capability compositor."""
 
 import json
@@ -23,7 +24,6 @@ from modules.compositor.src.capabilities_photoshop_ui import (
     prepare_photoshop_ui_shell,
 )
 from modules.compositor.src.capabilities_technical_rendering import (
-    FFmpegVideoAdapter,
     CapabilitiesTechnicalRendering,
 )
 from modules.scripting.src.root_scripting_container import ScriptingContainer
@@ -63,7 +63,6 @@ class CompositorOrchestrator(CompositorAggregate):
         scene_renderer: CapabilitiesTechnicalRendering | None = None,
         config: PsdToMp4Config | None = None,
         progress_callback: Callable[[PipelineProgress], None] | None = None,
-        video_port: FFmpegVideoAdapter | None = None,
         capabilities: Mapping[str, object] | None = None,
     ) -> None:
         self._scripting = scripting or ScriptingContainer()
@@ -87,8 +86,6 @@ class CompositorOrchestrator(CompositorAggregate):
             self._interaction_ui = CapabilitiesInteractionUI(
                 canvas_mapping=self._canvas_mapping
             )
-            
-        self.video_port = video_port or FFmpegVideoAdapter()
         self.capabilities = dict(capabilities or {})
         
         self._config = config or PsdToMp4Config()
@@ -148,7 +145,7 @@ class CompositorOrchestrator(CompositorAggregate):
             self._progress_callback(self._progress)
 
     def _ensure_not_cancelled(
-        self, encoder: FFmpegVideoAdapter | None, output_path: Path
+        self, encoder: TechnicalRenderingProtocol | None, output_path: Path
     ) -> None:
         if not self._cancel_requested:
             return
@@ -210,7 +207,7 @@ class CompositorOrchestrator(CompositorAggregate):
             raise ValueError(f"Unsupported PSD extension: {source_path.suffix}")
 
         self._cancel_requested = False
-        encoder: FFmpegVideoAdapter | None = None
+        encoder: TechnicalRenderingProtocol | None = None
         try:
             self._emit_progress(PipelineStage.VALIDATING, message="Validating PSD input")
             work_dir.mkdir(parents=True, exist_ok=True)
@@ -298,7 +295,7 @@ class CompositorOrchestrator(CompositorAggregate):
             )
             canvas_texture_path.parent.mkdir(parents=True, exist_ok=True)
             document_canvas.save(canvas_texture_path)
-            encoder = self.video_port
+            encoder = self._scene_renderer
             encoder.start_recording(
                 str(output_path),
                 (self._config.width, self._config.height),

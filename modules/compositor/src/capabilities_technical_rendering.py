@@ -14,7 +14,6 @@ from modules.compositor.src.utility_technical_rendering import (
     scale,
     translation,
 )
-from modules.shared.src.common.contract_adapter_protocol import VideoProtocol
 from modules.shared.src.common.taxonomy_common_vo import (
     FilePath,
     FrameBufferVO,
@@ -22,59 +21,41 @@ from modules.shared.src.common.taxonomy_common_vo import (
     QualityPreset,
     Resolution,
     ToggleVO,
-    VideoWriterVO,
 )
 from modules.shared.src.compositor.contract_technical_rendering_protocol import (
     TechnicalRenderingProtocol,
 )
-from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_FPS
+from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    DEFAULT_FPS,
+    FRAGMENT_SHADER,
+    VERTEX_SHADER,
+)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     EncodingConfig,
     SceneFrame,
     SceneLayerKind,
 )
 
-_VERTEX_SHADER = """
-#version 330
-in vec3 in_position;
-in vec2 in_uv;
-uniform mat4 model;
-uniform mat4 view;
-uniform mat4 projection;
-out vec2 uv;
-out vec2 world_xy;
-void main() {
-    uv = vec2(in_uv.x, 1.0 - in_uv.y);
-    world_xy = (model * vec4(in_position, 1.0)).xy;
-    gl_Position = projection * view * model * vec4(in_position, 1.0);
-}
-"""
-
-_FRAGMENT_SHADER = """
-#version 330
-uniform sampler2D source_texture;
-uniform int clip_enabled;
-uniform vec4 clip_bounds;
-in vec2 uv;
-in vec2 world_xy;
-out vec4 frag_color;
-void main() {
-    if (clip_enabled == 1 && (world_xy.x < clip_bounds.x || world_xy.x > clip_bounds.z || world_xy.y < clip_bounds.y || world_xy.y > clip_bounds.w)) {
-        discard;
-    }
-    frag_color = texture(source_texture, uv);
-}
-"""
-
-
 # ─── Block 1: Class Definition & Constructor ──────────────
 class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
     """Render independent textured planes through a real perspective camera."""
 
-    def __init__(self) -> None:
+    def __init__(self, ffmpeg_path: str = "ffmpeg") -> None:
         import moderngl
 
         self._moderngl = moderngl
+        self._ffmpeg_path = ffmpeg_path
+        self._process: asyncio.subprocess.Process | None = None
+        self._loop: asyncio.AbstractEventLoop | None = None
+        self._output_path: str = ""
+        self._size: tuple[int, int] = (0, 0)
+        self._fps: int = DEFAULT_FPS
+        self._codec: str = "libx264"
+        self._frame_count: int = 0
+        self._encoding_config: EncodingConfig | None = None
+        self._progress_callback: object | None = None
+        self._target_frame_count: int | None = None
+        self._aspect_ratio: str | None = None
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ──
     def render(self, scene_frame: SceneFrame, work_dir: Path | None = None) -> Image.Image:
@@ -89,7 +70,7 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
         context.enable(moderngl.BLEND | moderngl.DEPTH_TEST)
         context.blend_func = (moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA)
         framebuffer.clear(0.0, 0.0, 0.0, 0.0, depth=1.0)
-        program = context.program(vertex_shader=_VERTEX_SHADER, fragment_shader=_FRAGMENT_SHADER)
+        program = context.program(vertex_shader=VERTEX_SHADER, fragment_shader=FRAGMENT_SHADER)
         vertices = np.array(
             [
                 -0.5, -0.5, 0.0, 0.0, 0.0,
@@ -142,27 +123,7 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
         context.release()
         return image
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
-    def __repr__(self) -> str:
-        return "CapabilitiesTechnicalRendering()"
 
-
-class FFmpegVideoAdapter(VideoProtocol):
-    """
-    Adapter implementing VideoProtocol via FFmpeg subprocess.
-
-    Pipes raw RGBA frames to FFmpeg stdin for encoding.
-    Supports H.264 (mpeg4), H.265/HEVC (libx265), and other codecs.
-
-    Usage:
-        adapter = FFmpegVideoAdapter()
-        adapter.start_recording("output.mp4", (1920, 1080), fps=30)
-        for frame in frames:
-            adapter.add_frame(frame)
-        path = adapter.save()
-    """
-
-    def __init__(self, ffmpeg_path: str = "ffmpeg"):
         self._ffmpeg_path = ffmpeg_path
         self._process: asyncio.subprocess.Process | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
@@ -175,34 +136,6 @@ class FFmpegVideoAdapter(VideoProtocol):
         self._progress_callback: object | None = None
         self._target_frame_count: int | None = None
         self._aspect_ratio: str | None = None
-
-    def create_writer(
-        self, path: FilePath, fps: FrameRate, size: Resolution
-    ) -> VideoWriterVO:
-        """Create a VideoProtocol writer backed by this FFmpeg recording session."""
-        self.start_recording(
-            path.value,
-            (size.width, size.height),
-            fps=int(fps.fps),
-            codec="libx264",
-            quality=QualityPreset.MEDIUM,
-            crf=18,
-        )
-        return VideoWriterVO(handle=self)
-
-    def write_frame(self, writer: VideoWriterVO, frame: FrameBufferVO) -> ToggleVO:
-        """Write one frame through the canonical VideoProtocol contract."""
-        if writer.handle is not self:
-            raise ValueError("Video writer handle does not belong to this adapter")
-        self.add_frame(frame.data)
-        return ToggleVO(value=True)
-
-    def close_writer(self, writer: VideoWriterVO) -> ToggleVO:
-        """Close the canonical VideoProtocol writer and finalize the MP4."""
-        if writer.handle is not self:
-            raise ValueError("Video writer handle does not belong to this adapter")
-        self.save()
-        return ToggleVO(value=True)
 
     def start_recording(
         self,
@@ -562,27 +495,11 @@ class FFmpegVideoAdapter(VideoProtocol):
 
     # ── Factory Methods ───────────────────────────────────────────
 
-    @classmethod
-    def with_h264(cls, ffmpeg_path: str = "ffmpeg") -> FFmpegVideoAdapter:
-        """Create adapter configured for H.264 encoding."""
-        adapter = cls(ffmpeg_path)
-        adapter._codec = "mpeg4"
-        return adapter
 
-    @classmethod
-    def with_h264_open(cls, ffmpeg_path: str = "ffmpeg") -> FFmpegVideoAdapter:
-        """Create adapter configured for H.264 via OpenH264."""
-        adapter = cls(ffmpeg_path)
-        adapter._codec = "mpeg4"
-        return adapter
-
-    @classmethod
-    def with_h265(cls, ffmpeg_path: str = "ffmpeg") -> FFmpegVideoAdapter:
-        """Create adapter configured for H.265/HEVC encoding."""
-        adapter = cls(ffmpeg_path)
-        adapter._codec = "libx265"
-        return adapter
+    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    def __repr__(self) -> str:
+        return "CapabilitiesTechnicalRendering()"
 
 
-__all__ = ["FFmpegVideoAdapter", "CapabilitiesTechnicalRendering"]
 
+__all__ = ["CapabilitiesTechnicalRendering"]

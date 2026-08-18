@@ -40,7 +40,42 @@ VIDEO_CODEC_H265: Final = "libx265"
 PIXEL_FORMAT_YUV420P: Final = "yuv420p"
 PIXEL_FORMAT_RGBA: Final = "rgba"
 
+# ── Shaders ──
+VERTEX_SHADER: Final = """
+#version 330
+in vec3 in_position;
+in vec2 in_uv;
+uniform mat4 model;
+uniform mat4 view;
+uniform mat4 projection;
+out vec2 uv;
+out vec2 world_xy;
+void main() {
+    uv = vec2(in_uv.x, 1.0 - in_uv.y);
+    world_xy = (model * vec4(in_position, 1.0)).xy;
+    gl_Position = projection * view * model * vec4(in_position, 1.0);
+}
+"""
+
+FRAGMENT_SHADER: Final = """
+#version 330
+uniform sampler2D source_texture;
+uniform int clip_enabled;
+uniform vec4 clip_bounds;
+in vec2 uv;
+in vec2 world_xy;
+out vec4 frag_color;
+void main() {
+    if (clip_enabled == 1 && (world_xy.x < clip_bounds.x || world_xy.x > clip_bounds.z || world_xy.y < clip_bounds.y || world_xy.y > clip_bounds.w)) {
+        discard;
+    }
+    frag_color = texture(source_texture, uv);
+}
+"""
+
 __all__ = [
+    "FRAGMENT_SHADER",
+    "VERTEX_SHADER",
     "CANONICAL_ANIMATOR_HEIGHT",
     "CANONICAL_ANIMATOR_WIDTH",
     "DEFAULT_CRF",

@@ -26,7 +26,6 @@ from modules.compositor.src.capabilities_photoshop_ui import (
     prepare_photoshop_ui_shell,
 )
 from modules.compositor.src.capabilities_technical_rendering import (
-    FFmpegVideoAdapter,
     CapabilitiesTechnicalRendering,
 )
 from modules.scripting.src.root_scripting_container import ScriptingContainer
@@ -61,11 +60,8 @@ from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
 )
 
 
-def build_compositor_feature(
-    video_port: FFmpegVideoAdapter | None = None,
-) -> dict[str, object]:
+def build_compositor_feature() -> dict[str, object]:
     """Build one six-capability compositor graph for one video run."""
-    video = video_port or FFmpegVideoAdapter()
     canvas_mapping = CapabilitiesCanvasMapping()
     camera_projection = CameraProjectionCapability()
     capabilities = {
@@ -76,15 +72,14 @@ def build_compositor_feature(
         "camera_projection": camera_projection,
         "technical_rendering": CapabilitiesTechnicalRendering,
     }
-    orchestrator = CompositorOrchestrator(video_port=video, capabilities=capabilities)
-    return {"video": video, "capabilities": capabilities, "compositor_orchestrator": orchestrator}
+    orchestrator = CompositorOrchestrator(capabilities=capabilities)
+    return {"capabilities": capabilities, "compositor_orchestrator": orchestrator}
 
 
 class CompositorContainer:
     """Own the six capability bindings and one sequential orchestrator."""
 
     def __init__(self) -> None:
-        self._video_port = FFmpegVideoAdapter()
         canvas_mapping = CapabilitiesCanvasMapping()
         camera_projection = CameraProjectionCapability()
         self._capabilities = {
@@ -96,7 +91,6 @@ class CompositorContainer:
             "technical_rendering": CapabilitiesTechnicalRendering,
         }
         self._orchestrator = CompositorOrchestrator(
-            video_port=self._video_port,
             capabilities=self._capabilities,
         )
 
@@ -104,11 +98,6 @@ class CompositorContainer:
     def orchestrator(self) -> CompositorOrchestrator:
         """Return the single agent orchestrator."""
         return self._orchestrator
-
-    @property
-    def video_port(self) -> FFmpegVideoAdapter:
-        """Return the sequential FFmpeg adapter."""
-        return self._video_port
 
     @property
     def capabilities(self) -> dict[str, object]:
