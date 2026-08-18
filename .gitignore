@@ -59,3 +59,4 @@ manifest/
 .agents/plan
 .agents/prompts
 graphify-out/
+.commandcode

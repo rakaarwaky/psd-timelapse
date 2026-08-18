@@ -45,7 +45,7 @@ from modules.shared.src.compositor.taxonomy_scene_camera_vo import (
     SceneTransform,
     Vector3,
 )
-from modules.shared.src.scripting.taxonomy_scripting_vo import ManifestPathVO, PsdFilePathVO
+from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
 
 
 class CompositorOrchestrator(CompositorAggregate):

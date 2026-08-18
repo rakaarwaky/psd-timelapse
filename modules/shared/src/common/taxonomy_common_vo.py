@@ -273,6 +273,14 @@ class RevealStyle(Enum):
     ZOOM = "zoom"
 
 
+class SequencingStrategy(StrEnum):
+    """Select how a legacy compositor utility schedules its actions."""
+
+    SEQUENTIAL = "sequential"
+    PARALLEL = "parallel"
+    STAGGERED = "staggered"
+
+
 # ── Animation ──
 
 

@@ -36,7 +36,7 @@ def _print_json(obj: object) -> None:
 
 def _cmd_scripting(args: list[str]) -> None:
     from modules.scripting.src.root_scripting_container import ScriptingContainer
-    from modules.shared.src.scripting.taxonomy_scripting_vo import PsdFilePathVO
+    from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 
     if len(args) < 2:
         _exit("Usage: scripting <parse|classify|validate|run-pipeline> <file.psd>")

@@ -4,7 +4,7 @@ from pathlib import Path
 from PIL import Image
 
 from modules.shared.src.common.taxonomy_common_vo import QualityPreset
-from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_FPS
+from modules.shared.src.common.taxonomy_common_constant import DEFAULT_FPS
 from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
 
 

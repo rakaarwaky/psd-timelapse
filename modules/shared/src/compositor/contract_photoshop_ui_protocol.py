@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from modules.shared.src.compositor.taxonomy_canvas_mapping_vo import CanvasMapping
+from modules.shared.src.compositor.taxonomy_compositor_vo import CanvasMapping
 
 
 class PhotoshopUIProtocol(ABC):

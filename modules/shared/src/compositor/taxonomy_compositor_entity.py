@@ -4,12 +4,10 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TypeAlias
 
-from modules.shared.src.animator.taxonomy_animator_camera_vo import ViewportCoordinate, WorldCoordinate
 from modules.shared.src.common.taxonomy_base_entity import BaseEntity
 from modules.shared.src.common.taxonomy_base_vo import CompositionOrder, ContentType, ZLayer
-from modules.shared.src.common.taxonomy_common_vo import BlendMode, Bounds, LayerId, Opacity, Point2D
+from modules.shared.src.common.taxonomy_common_vo import BlendMode, Bounds, CursorConfig, LayerId, Opacity, Point2D, ViewportCoordinate, WorldCoordinate
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
-    CursorConfig,
     CursorStyle,
     CursorTrailPoint,
     LayerName,

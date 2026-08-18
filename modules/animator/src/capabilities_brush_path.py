@@ -1,7 +1,7 @@
 """
 Purpose: Generates reproducible brush pressure and paths.
 """
-from modules.shared.src.animator.taxonomy_animator_constant import NORMALIZED_CENTER_X, NORMALIZED_CENTER_Y, OPACITY_FULL, BRUSH_SIZE_BASE, BRUSH_SIZE_PROGRESS_SCALE
+from modules.shared.src.animator.taxonomy_animator_constant import CANVAS_CENTER_X, CANVAS_CENTER_Y, OPACITY_FULL, BRUSH_SIZE_BASE, BRUSH_SIZE_PROGRESS_SCALE
 from modules.shared.src.animator.taxonomy_animator_vo import MotionKeyframeVO, BrushKeyframeVO
 from modules.shared.src.animator.contract_animate_brush_protocol import AnimateBrushProtocol
 
@@ -26,7 +26,7 @@ class BrushPathAnimator(AnimateBrushProtocol):
     def generate_brush_path(start_frame: int, end_frame: int) -> tuple[list[MotionKeyframeVO], list[BrushKeyframeVO]]:
         motion_kfs = []
         brush_kfs = []
-        x, y = NORMALIZED_CENTER_X, NORMALIZED_CENTER_Y
+        x, y = CANVAS_CENTER_X, CANVAS_CENTER_Y
         duration = max(1, end_frame - start_frame)
         
         for frame in range(start_frame, end_frame + 1):

@@ -2,7 +2,7 @@
 Purpose: Generates reproducible drag keyframes.
 """
 import math
-from modules.shared.src.animator.taxonomy_animator_constant import NORMALIZED_CENTER_X, NORMALIZED_CENTER_Y, NORMALIZED_OFFSCREEN_LEFT, NORMALIZED_OFFSCREEN_RIGHT, NORMALIZED_OFFSCREEN_TOP, NORMALIZED_OFFSCREEN_BOTTOM, OPACITY_FULL
+from modules.shared.src.animator.taxonomy_animator_constant import CANVAS_CENTER_X, CANVAS_CENTER_Y, OFFSCREEN_LEFT, OFFSCREEN_RIGHT, OFFSCREEN_TOP, OFFSCREEN_BOTTOM, OPACITY_FULL
 from modules.shared.src.animator.taxonomy_animator_vo import MotionKeyframeVO, DragKeyframeVO
 from modules.shared.src.animator.contract_drag_path_protocol import DragPathGeneratorProtocol
 
@@ -36,13 +36,13 @@ class DragPathAnimator(DragPathGeneratorProtocol):
     def generate_drag_path(source_direction: str, start_frame: int, end_frame: int) -> tuple[list[MotionKeyframeVO], list[DragKeyframeVO]]:
         motion_kfs = []
         drag_kfs = []
-        target_x, target_y = NORMALIZED_CENTER_X, NORMALIZED_CENTER_Y
-        
+        target_x, target_y = CANVAS_CENTER_X, CANVAS_CENTER_Y
+
         start_x, start_y = target_x, target_y
-        if source_direction == "left": start_x = NORMALIZED_OFFSCREEN_LEFT
-        elif source_direction == "right": start_x = NORMALIZED_OFFSCREEN_RIGHT
-        elif source_direction == "top": start_y = NORMALIZED_OFFSCREEN_TOP
-        elif source_direction == "bottom": start_y = NORMALIZED_OFFSCREEN_BOTTOM
+        if source_direction == "left": start_x = OFFSCREEN_LEFT
+        elif source_direction == "right": start_x = OFFSCREEN_RIGHT
+        elif source_direction == "top": start_y = OFFSCREEN_TOP
+        elif source_direction == "bottom": start_y = OFFSCREEN_BOTTOM
         
         duration = max(1, end_frame - start_frame)
         for frame in range(start_frame, end_frame + 1):

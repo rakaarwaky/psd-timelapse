@@ -5,7 +5,7 @@ from abc import ABC, abstractmethod
 from typing import Optional
 
 from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.scripting.taxonomy_scripting_vo import CompositorManifest
+from modules.shared.src.common.taxonomy_manifest_vo import CompositorManifest
 from modules.shared.src.animator.taxonomy_animator_vo import AnimatorManifestVO
 
 class AnimatorAggregate(ABC):

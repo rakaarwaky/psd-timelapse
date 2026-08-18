@@ -186,3 +186,63 @@ class DragOffset:
 
     def apply_to(self, x: float, y: float) -> tuple:
         return (x - self.dx, y - self.dy)
+
+
+# ── Stubs for AnimateBrushProtocol abstract methods ──
+# These types were removed in commit 528cbdf but the protocol still
+# references them in abstract method signatures. Kept here as stubs
+# so the protocol can be imported without breaking the import graph.
+
+
+class BrushTool:
+    """Stub — original type removed during animator refactoring."""
+
+    pass
+
+
+@dataclass(frozen=True)
+class LayerAnimState:
+    """Stub — original type removed during animator refactoring."""
+
+    layer_id: str = ""
+    visible: bool = True
+    opacity: float = 1.0
+
+
+@dataclass(frozen=True)
+class BrushSize:
+    """Stub — brush tool size value object (pixels)."""
+
+    pixels: float = 10.0
+
+    @property
+    def radius(self) -> float:
+        return self.pixels / 2.0
+
+
+@dataclass(frozen=True)
+class ActionRefVO:
+    """Stub — generic action reference."""
+
+    ref: object = None
+
+
+@dataclass(frozen=True)
+class EntityRefVO:
+    """Stub — generic entity reference (opaque object wrapper)."""
+
+    ref: object = None
+
+
+@dataclass(frozen=True)
+class ProcessorRefVO:
+    """Stub — generic processor/handler reference."""
+
+    ref: object = None
+
+
+@dataclass(frozen=True)
+class SummaryDictVO:
+    """Stub — generic summary dictionary returned by entity-to-summary methods."""
+
+    data: dict = field(default_factory=dict)

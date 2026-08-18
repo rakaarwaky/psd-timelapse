@@ -7,36 +7,15 @@ Exports public API from capabilities, contracts, and infrastructure.
 
 from .agent_animator_orchestrator import AnimatorAgent
 
-from .capabilities_animation_path_builder import AnimationPathBuilder
+from .capabilities_brush_path import BrushPathAnimator
 
-from .capabilities_brush_animator import BrushAnimator
+from .capabilities_drag_path import DragPathAnimator
 
-from .capabilities_brush_generator import BrushGenerator
-
-from .capabilities_camera_processor import CameraDirector
-
-from .capabilities_drag_processor import DragProcessor
-
-from .capabilities_position_resolver import PositionResolver
-
-from .capabilities_timeline_processor import TimelineProcessor
-
-from .capabilities_validation_checker import ValidationChecker
-
-from .capabilities_animator_manifest_reader import AdapterAnimatorManifestReader
-
-from .capabilities_animator_manifest_writer import AdapterAnimatorManifestWriter
+from .capabilities_manifest_writer import ManifestWriter
 
 __all__ = [
     "AnimatorAgent",
-    "AdapterAnimatorManifestReader",
-    "AdapterAnimatorManifestWriter",
-    "AnimationPathBuilder",
-    "BrushAnimator",
-    "BrushGenerator",
-    "CameraDirector",
-    "DragProcessor",
-    "PositionResolver",
-    "TimelineProcessor",
-    "ValidationChecker",
+    "BrushPathAnimator",
+    "DragPathAnimator",
+    "ManifestWriter",
 ]

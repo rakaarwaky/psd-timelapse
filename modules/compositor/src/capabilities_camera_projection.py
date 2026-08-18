@@ -4,7 +4,7 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from modules.shared.src.compositor.taxonomy_canvas_mapping_vo import (
+from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraKeyframe,
     CameraMotion,
     CanvasMapping,

@@ -543,6 +543,41 @@ class OverlayContent:
     data: Dict[str, object] = field(default_factory=dict)
 
 
+@dataclass(frozen=True)
+class TrailConfig:
+    """Default cursor trail configuration."""
+
+    max_length: int = 50
+    fade_speed: float = 0.05
+    min_opacity: float = 0.05
+
+    @property
+    def is_disabled(self) -> bool:
+        return self.max_length <= 0 or self.fade_speed <= 0.0
+
+
+@dataclass(frozen=True)
+class OverlayConfig:
+    """Default UI overlay configuration."""
+
+    default_layer_order: int = 100
+    viewport_padding: int = 20
+    default_font_size: int = 14
+    default_opacity: float = 1.0
+    default_start_frame: int = 0
+    default_end_frame: int = 0
+    default_width: int = 0
+    default_height: int = 0
+    default_offset_x: int = 0
+    default_offset_y: int = 0
+    default_is_visible: bool = True
+    default_is_persistent: bool = True
+
+    @property
+    def is_top_layer(self) -> bool:
+        return self.default_layer_order >= 100
+
+
 __all__ = [
     "BlendMode",
     "BorderValue",
@@ -560,6 +595,7 @@ __all__ = [
     "LayerOpacity",
     "LayerPosition",
     "OverlayAnchor",
+    "OverlayConfig",
     "OverlayContent",
     "OverlayType",
     "RenderPass",
@@ -570,6 +606,7 @@ __all__ = [
     "SceneLayerKind",
     "SceneTransform",
     "ScreenSpaceTransform",
+    "TrailConfig",
     "Vector3",
     "PsdToMp4Config",
     "PsdToMp4Result",

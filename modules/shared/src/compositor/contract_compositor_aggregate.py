@@ -4,7 +4,7 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_FPS, DEFAULT_HEIGHT, DEFAULT_WIDTH
+from modules.shared.src.common.taxonomy_common_constant import DEFAULT_FPS, DEFAULT_HEIGHT, DEFAULT_WIDTH
 
 
 class CompositorAggregate(ABC):

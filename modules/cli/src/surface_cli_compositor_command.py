@@ -3,8 +3,8 @@ Purpose: CLI command entry point for compositor operations — handles user inte
 """
 
 from modules.shared.src.compositor.contract_compositor_aggregate import CompositorAggregate
-from modules.shared.src.scripting.taxonomy_scripting_vo import SequencingStrategy
-from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_WIDTH, DEFAULT_HEIGHT, DEFAULT_FPS
+from modules.shared.src.common.taxonomy_common_vo import SequencingStrategy
+from modules.shared.src.common.taxonomy_common_constant import DEFAULT_WIDTH, DEFAULT_HEIGHT, DEFAULT_FPS
 from modules.shared.src.common.taxonomy_common_vo import FilePath, FrameRate, PixelDimension
 
 

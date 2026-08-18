@@ -31,7 +31,7 @@ class LayerClassifier(LayerClassifierProtocol):
                 source_direction="",
             )
 
-        name = layer.name.display_name.lower()
+        name = layer.display_name.lower()
         is_right_side = "right" in name
         is_left_side = "left" in name
         width = float(layer.bounds.width)
@@ -39,7 +39,7 @@ class LayerClassifier(LayerClassifierProtocol):
         if is_right_side or is_left_side:
             if height > width:
                 return ClassificationResult(
-                    category=layer.name.display_name,
+                    category=layer.display_name,
                     reveal_style=RevealStyleVO.BRUSH,
                     reason="Vertical semantic side artwork",
                     motion="vertical",
@@ -47,7 +47,7 @@ class LayerClassifier(LayerClassifierProtocol):
                 )
             direction = "right" if is_right_side else "left"
             return ClassificationResult(
-                category=layer.name.display_name,
+                category=layer.display_name,
                 reveal_style=RevealStyleVO.BRUSH,
                 reason="Horizontal semantic side artwork",
                 motion="horizontal",
