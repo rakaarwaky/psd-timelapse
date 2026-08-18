@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 
-from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
+from modules.shared.src.common.taxonomy_layer_vo import LayerVO
 from modules.shared.src.scripting.taxonomy_scripting_vo import PsdFilePathVO, PsdInfoVO
 
 
@@ -19,6 +19,6 @@ class PsdInputPort(ABC):
         ...
 
     @abstractmethod
-    def load_psd_for_input(self, file_path: PsdFilePathVO) -> Sequence[VisualLayer]:
+    def load_psd_for_input(self, file_path: PsdFilePathVO) -> Sequence[LayerVO]:
         """Load ordered top-level layers for the active pipeline."""
         ...

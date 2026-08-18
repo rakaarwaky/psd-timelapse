@@ -1,8 +1,7 @@
 """Layer classification capability for the active Scripting pipeline."""
 
-from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
-
 from modules.shared.src.common.taxonomy_base_vo import ZLayer
+from modules.shared.src.common.taxonomy_layer_vo import LayerVO
 from modules.shared.src.scripting.contract_layer_classifier_protocol import (
     LayerClassifierProtocol,
 )
@@ -21,7 +20,7 @@ class LayerClassifier(LayerClassifierProtocol):
     """Classify one PSD layer to determine its animation type and direction (FR-002)."""
 
     @staticmethod
-    def classify_layer(layer: VisualLayer) -> ClassificationResult:
+    def classify_layer(layer: LayerVO) -> ClassificationResult:
         """Return the deterministic animation contract for one layer."""
         if layer.z_layer == ZLayer.BOTTOM:
             return ClassificationResult(

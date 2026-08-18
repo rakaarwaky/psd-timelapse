@@ -11,12 +11,10 @@ import numpy as np
 if TYPE_CHECKING:
     from psd_tools.api.layers import Layer
 
-from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
-from modules.shared.src.compositor.taxonomy_compositor_layer_vo import LayerName
-
-from modules.scripting.src.utility_scripting_psdtools_helpers import psd_tools_available
+from modules.shared.src.common.taxonomy_layer_vo import LayerVO
 from modules.shared.src.common.taxonomy_base_vo import ZLayer
 from modules.shared.src.common.taxonomy_common_vo import Bounds, LayerId
+from modules.scripting.src.utility_scripting_psdtools_helpers import psd_tools_available
 from modules.shared.src.scripting.contract_psd_reader_protocol import PsdInputPort
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
     PsdFilePathVO,
@@ -74,14 +72,14 @@ class AdapterPsdTools(PsdInputPort):
             layer_count=layer_count,
         )
 
-    def load_psd_for_input(self, file_path: PsdFilePathVO | str) -> list[VisualLayer]:
+    def load_psd_for_input(self, file_path: PsdFilePathVO | str) -> list[LayerVO]:
         """Load the ordered top-level PSD layers for Scripting."""
         dtos = self._load_psd(self._resolve_path_str(file_path))
         top_level = [dto for dto in dtos if dto.parent_id is None]
         return [
-            VisualLayer(
+            LayerVO(
                 layer_id=LayerId(dto.layer_id),
-                name=LayerName(value=dto.name),
+                name=dto.name,
                 z_layer=self._z_layer_for_index(index, len(top_level)),
                 bounds=Bounds(
                     x=float(dto.content_left),

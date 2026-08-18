@@ -1,8 +1,7 @@
 """Single agent orchestrator for the active Scripting main stream."""
 
 
-from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
-
+from modules.shared.src.common.taxonomy_layer_vo import LayerVO
 from modules.shared.src.common.taxonomy_common_vo import FrameRate
 from modules.shared.src.scripting.contract_layer_classifier_protocol import (
     LayerClassifierProtocol,
@@ -14,6 +13,7 @@ from modules.shared.src.scripting.contract_psd_reader_protocol import PsdInputPo
 from modules.shared.src.scripting.contract_timeline_calculator_protocol import (
     TimelineCalculatorProtocol,
 )
+from modules.shared.src.scripting.taxonomy_scripting_entity import TimelineEntity
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
     ClassificationResult,
     LayerClassificationVO,
@@ -22,7 +22,6 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
     PsdInfoVO,
     TimelineAction,
     TimelineConfigVO,
-    TimelineEntity,
 )
 
 
@@ -43,7 +42,7 @@ class ScriptingOrchestrator:
 
     def parse_psd(
         self, file_path: PsdFilePathVO, options: TimelineConfigVO | None = None
-    ) -> list[VisualLayer]:
+    ) -> list[LayerVO]:
         """Read the ordered top-level layers from one PSD."""
         del options
         return list(self._psd_port.load_psd_for_input(file_path))
@@ -59,7 +58,7 @@ class ScriptingOrchestrator:
 
     @staticmethod
     def _source_direction_for_layer(
-        layer: VisualLayer, axis: str, previous: str | None
+        layer: LayerVO, axis: str, previous: str | None
     ) -> str:
         """Choose a stable semantic source direction for one artwork layer."""
         name = layer.name.display_name.lower()
@@ -79,7 +78,7 @@ class ScriptingOrchestrator:
             return "bottom-right"
         return "bottom-left"
 
-    def classify_layers(self, layers: list[VisualLayer]) -> list[LayerClassificationVO]:
+    def classify_layers(self, layers: list[LayerVO]) -> list[LayerClassificationVO]:
         """Classify ordered layers and attach deterministic semantic directions."""
         last_source: dict[str, str] = {}
         results: list[LayerClassificationVO] = []
@@ -116,17 +115,17 @@ class ScriptingOrchestrator:
         return results
 
     @staticmethod
-    def _canonical_layer_id(layer: VisualLayer) -> str:
+    def _canonical_layer_id(layer: LayerVO) -> str:
         """Return a stable string layer identifier for manifest serialization."""
-        return str(layer.id.value)
+        return str(layer.layer_id.value)
 
     @staticmethod
-    def _canonical_layer_name(layer: VisualLayer) -> str:
+    def _canonical_layer_name(layer: LayerVO) -> str:
         """Return a stable display name for manifest serialization."""
-        return layer.name.display_name
+        return layer.display_name
 
     def generate_timeline(
-        self, layers: list[VisualLayer], config: TimelineConfigVO | None = None
+        self, layers: list[LayerVO], config: TimelineConfigVO | None = None
     ) -> TimelineEntity:
         """Build one sequential timeline from ordered layers."""
         resolved_config = config or TimelineConfigVO()

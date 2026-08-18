@@ -14,13 +14,13 @@ from modules.shared.src.scripting.contract_manifest_writer_protocol import (
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     DEFAULT_FPS,
 )
+from modules.shared.src.scripting.taxonomy_scripting_entity import TimelineEntity
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
     CompositorManifest,
     LayerManifest,
     LayerNameMapVO,
     ManifestPathVO,
     TimelineAction,
-    TimelineEntity,
 )
 
 

@@ -137,6 +137,9 @@ class Vector2:
     y: float = 0.0
 
 
+Point2D = Vector2
+
+
 @dataclass(frozen=True)
 class Size:
     width: int = 0
@@ -178,6 +181,15 @@ class WorldCoordinate:
 class ViewportCoordinate:
     x: float = 0.0
     y: float = 0.0
+
+
+@dataclass(frozen=True)
+class CursorConfig:
+    """Default cursor configuration."""
+
+    default_size: float = 16.0
+    default_is_visible: bool = True
+    default_is_active: bool = False
 
 
 @dataclass(frozen=True)

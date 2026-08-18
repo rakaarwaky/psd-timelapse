@@ -1,11 +1,15 @@
 """Shared adapter ports implemented by the active compositor capabilities."""
 
 from abc import ABC, abstractmethod
+from typing import TYPE_CHECKING
 
-from modules.shared.src.compositor.taxonomy_compositor_ui_vo import CursorConfig
+if TYPE_CHECKING:
+    from .taxonomy_common_vo import CursorConfig
+
 from .taxonomy_base_event import EventPayload
 from .taxonomy_common_vo import (
     CallbackVO,
+    CursorConfig,
     EventNameVO,
     FilePath,
     FrameBufferVO,
@@ -15,7 +19,6 @@ from .taxonomy_common_vo import (
     ToggleVO,
     QualityPreset,
 )
-from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_FPS
 
 
 class LoggerPort(ABC):
@@ -50,12 +53,10 @@ class NotificationPort(ABC):
         ...
 
 
-
-
 class UIRendererPort(ABC):
     """Port implemented by the Pillow UI renderer."""
 
-    cursor_config_type: type[CursorConfig] = CursorConfig
+    cursor_config_type: type[object] = object
 
     @abstractmethod
     def render_cursor(self, image: object, pos: object, tool: object) -> object:

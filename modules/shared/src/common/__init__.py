@@ -10,7 +10,22 @@ Scope:
 """
 
 from .taxonomy_base_vo import CameraKeyframe, CompositionOrder, ZLayer
-from .taxonomy_common_vo import BlendMode, ContentType, Duration, EasingType, FrameRate, LayerKind, PixelDimension, RevealStyle, Resolution, Vector2, WorldCoordinate
+from .taxonomy_common_constant import DEFAULT_FPS, DEFAULT_HEIGHT, DEFAULT_WIDTH
+from .taxonomy_common_vo import (
+    BlendMode,
+    ContentType,
+    CursorConfig,
+    Duration,
+    EasingType,
+    FrameRate,
+    LayerKind,
+    PixelDimension,
+    RevealStyle,
+    Resolution,
+    Vector2,
+    ViewportCoordinate,
+    WorldCoordinate,
+)
 
 __all__ = [
     "BlendMode",
@@ -25,6 +40,11 @@ __all__ = [
     "Resolution",
     "PixelDimension",
     "WorldCoordinate",
+    "ViewportCoordinate",
     "Duration",
     "FrameRate",
+    "DEFAULT_FPS",
+    "DEFAULT_HEIGHT",
+    "DEFAULT_WIDTH",
+    "CursorConfig",
 ]

@@ -6,9 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "psd-timelapse"
 version = "0.2.0"
 description = "Agentic Engineering System for PSD Timelapse Rendering"
-authors = [
-  { name = "Agentic Engineer", email = "agent@example.com" },
-]
+authors = [{ name = "Agentic Engineer", email = "agent@example.com" }]
 requires-python = ">=3.14"
 
 [project.scripts]
@@ -21,7 +19,7 @@ lint-arwaky-cli = "lint_arwaky.cli:main"
 include = ["modules*"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "modules"]
 python_files = "test_*.py"
 markers = [
   "integration: end-to-end tests that execute real external tools and fixtures",
@@ -29,17 +27,14 @@ markers = [
 
 [tool.coverage.run]
 source = ["src", "modules"]
-omit = [
-    "modules/web/*",
-    "*/__init__.py",
-]
+omit = ["modules/web/*", "*/__init__.py"]
 
 [tool.coverage.report]
 fail_under = 51
 show_missing = true
 exclude_lines = [
-    "pragma: no cover",
-    "if __name__ == .__main__.",
-    "raise NotImplementedError",
-    "pass",
+  "pragma: no cover",
+  "if __name__ == .__main__.",
+  "raise NotImplementedError",
+  "pass",
 ]
