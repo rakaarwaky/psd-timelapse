@@ -1,39 +1,48 @@
 """Single agent orchestrator for the active Scripting main stream."""
 
-from typing import Optional
 
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
+
 from modules.shared.src.common.taxonomy_common_vo import FrameRate
-from modules.shared.src.scripting.contract_layer_pipeline_protocol import LayerPipelineProtocol
-from modules.shared.src.scripting.contract_manifest_writer_protocol import ManifestWriterPort
+from modules.shared.src.scripting.contract_layer_classifier_protocol import (
+    LayerClassifierProtocol,
+)
+from modules.shared.src.scripting.contract_manifest_writer_protocol import (
+    ManifestWriterPort,
+)
 from modules.shared.src.scripting.contract_psd_reader_protocol import PsdInputPort
-from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
-from modules.shared.src.scripting.taxonomy_scripting_vo import ClassificationResult
+from modules.shared.src.scripting.contract_timeline_calculator_protocol import (
+    TimelineCalculatorProtocol,
+)
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
+    ClassificationResult,
     LayerClassificationVO,
     ManifestPathVO,
     PsdFilePathVO,
     PsdInfoVO,
+    TimelineAction,
     TimelineConfigVO,
+    TimelineEntity,
 )
-from modules.shared.src.scripting.taxonomy_scripting_vo import TimelineAction, TimelineEntity
 
 
-class ScriptingOrchestrator(ScriptingAggregate):
+class ScriptingOrchestrator:
     """Coordinate the only supported PSD-to-manifest Scripting pipeline."""
 
     def __init__(
         self,
         psd_port: PsdInputPort,
-        layer_pipeline: LayerPipelineProtocol,
+        layer_classifier: LayerClassifierProtocol,
+        timeline_calculator: TimelineCalculatorProtocol,
         manifest_writer: ManifestWriterPort,
     ) -> None:
         self._psd_port = psd_port
-        self._layer_pipeline = layer_pipeline
+        self._layer_classifier = layer_classifier
+        self._timeline_calculator = timeline_calculator
         self._manifest_writer = manifest_writer
 
     def parse_psd(
-        self, file_path: PsdFilePathVO, options: Optional[TimelineConfigVO] = None
+        self, file_path: PsdFilePathVO, options: TimelineConfigVO | None = None
     ) -> list[VisualLayer]:
         """Read the ordered top-level layers from one PSD."""
         del options
@@ -75,7 +84,7 @@ class ScriptingOrchestrator(ScriptingAggregate):
         last_source: dict[str, str] = {}
         results: list[LayerClassificationVO] = []
         for layer in layers:
-            classification: ClassificationResult = self._layer_pipeline.classify_layer(layer)
+            classification: ClassificationResult = self._layer_classifier.classify_layer(layer)
             if classification.reveal_style.value == "none":
                 results.append(
                     LayerClassificationVO(
@@ -117,7 +126,7 @@ class ScriptingOrchestrator(ScriptingAggregate):
         return layer.name.display_name
 
     def generate_timeline(
-        self, layers: list[VisualLayer], config: Optional[TimelineConfigVO] = None
+        self, layers: list[VisualLayer], config: TimelineConfigVO | None = None
     ) -> TimelineEntity:
         """Build one sequential timeline from ordered layers."""
         resolved_config = config or TimelineConfigVO()
@@ -130,8 +139,8 @@ class ScriptingOrchestrator(ScriptingAggregate):
             duration = 0.0
             clip_duration = 0.0
             if classification.reveal_style.value != "none":
-                duration = self._layer_pipeline.calculate_duration(layer).seconds
-                clip_duration = self._layer_pipeline._calculate_clip_duration(layer).seconds
+                duration = self._timeline_calculator.calculate_duration(classification.reveal_style).seconds
+                clip_duration = self._timeline_calculator._calculate_clip_duration(classification.reveal_style).seconds
             actions.append(
                 TimelineAction(
                     layer_id=self._canonical_layer_id(layer),
@@ -154,9 +163,9 @@ class ScriptingOrchestrator(ScriptingAggregate):
     def generate_manifest(
         self,
         timeline: TimelineEntity,
-        output_path: Optional[ManifestPathVO] = None,
-        psd_path: Optional[PsdFilePathVO] = None,
-        layer_names: Optional[dict[str, str]] = None,
+        output_path: ManifestPathVO | None = None,
+        psd_path: PsdFilePathVO | None = None,
+        layer_names: dict[str, str] | None = None,
     ) -> ManifestPathVO:
         """Serialize one timeline manifest for Animator."""
         resolved_psd_path = psd_path.value if psd_path is not None else None
@@ -177,8 +186,8 @@ class ScriptingOrchestrator(ScriptingAggregate):
     def orchestrate(
         self,
         file_path: PsdFilePathVO,
-        options: Optional[TimelineConfigVO] = None,
-        output_path: Optional[ManifestPathVO] = None,
+        options: TimelineConfigVO | None = None,
+        output_path: ManifestPathVO | None = None,
     ) -> ManifestPathVO:
         """Run parse, validation, classification, sequencing, and manifest write."""
         layers = self.parse_psd(file_path, options)

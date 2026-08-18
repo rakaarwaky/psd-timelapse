@@ -55,3 +55,6 @@ Thumbs.db
 manifest/
 
 .qwen-web/
+.agents/finding
+.agents/plan
+.agents/prompts

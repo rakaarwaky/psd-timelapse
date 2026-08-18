@@ -9,6 +9,7 @@ Regression guards:
 """
 
 import unittest
+
 from PIL import Image
 
 from modules.scripting.src.capabilities_psdtools_adapter import (
@@ -32,8 +33,8 @@ class _FakeLayer:
                 for x in range(5, w - 5):
                     img.putpixel((x, y), (255, 255, 255, 255))
         elif draw_streak == "square":
-            for y in range(0, h):
-                for x in range(0, w):
+            for y in range(h):
+                for x in range(w):
                     img.putpixel((x, y), (255, 255, 255, 255))
         self._img = img
 

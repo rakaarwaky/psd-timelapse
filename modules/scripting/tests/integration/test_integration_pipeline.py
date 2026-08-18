@@ -6,8 +6,10 @@ import unittest
 from pathlib import Path
 
 from modules.scripting.src.root_scripting_container import ScriptingContainer
-from modules.shared.src.scripting.taxonomy_scripting_vo import ManifestPathVO, PsdFilePathVO
-
+from modules.shared.src.scripting.taxonomy_scripting_vo import (
+    ManifestPathVO,
+    PsdFilePathVO,
+)
 
 FIXTURE = Path("tests/fixtures/psd-sycan/sycan-front-shirt.psd")
 

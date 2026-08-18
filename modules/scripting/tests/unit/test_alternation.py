@@ -2,10 +2,16 @@
 
 import unittest
 
-from modules.scripting.src.agent_scripting_orchestrator import ScriptingOrchestrator
-from modules.scripting.src.capabilities_layer_pipeline import LayerPipeline
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
-from modules.shared.src.compositor.taxonomy_compositor_layer_vo import LayerName, LayerOpacity, LayerVisibility
+from modules.shared.src.compositor.taxonomy_compositor_layer_vo import (
+    LayerName,
+    LayerOpacity,
+    LayerVisibility,
+)
+
+from modules.scripting.src.agent_scripting_orchestrator import ScriptingOrchestrator
+from modules.scripting.src.capabilities_layer_classifier import LayerClassifier
+from modules.scripting.src.capabilities_timeline_calculator import TimelineCalculator
 from modules.shared.src.common.taxonomy_base_vo import ContentType, ZLayer
 from modules.shared.src.common.taxonomy_common_vo import BlendMode, Bounds, LayerId
 
@@ -28,7 +34,7 @@ class TestDeterministicDirections(unittest.TestCase):
     """Verify the only active Scripting direction rules."""
 
     def setUp(self) -> None:
-        self.agent = ScriptingOrchestrator(object(), LayerPipeline(), object())
+        self.agent = ScriptingOrchestrator(object(), LayerClassifier(), TimelineCalculator(), object())
 
     def test_background_is_static_and_semantic_directions_are_stable(self):
         layers = [
@@ -48,7 +54,7 @@ class TestDeterministicDirections(unittest.TestCase):
 
     def test_diagonal_brush_classification_is_preserved(self):
         diagonal = _make("diagonal design", 600, 100, ZLayer.TOP, angle_degrees=45.0)
-        result = LayerPipeline.classify_layer(diagonal)
+        result = LayerClassifier.classify_layer(diagonal)
         self.assertEqual(result.reveal_style.value, "brush")
         self.assertEqual(result.motion, "diagonal")
         self.assertEqual(result.source_direction, "bottom-left")
@@ -60,7 +66,7 @@ if __name__ == "__main__":
     def test_side_name_does_not_override_vertical_content_geometry(self):
         vertical_side = _make("design right", 100, 600, ZLayer.TOP)
 
-        result = LayerPipeline.classify_layer(vertical_side)
+        result = LayerClassifier.classify_layer(vertical_side)
 
         self.assertEqual(result.reveal_style.value, "brush")
         self.assertEqual(result.motion, "vertical")

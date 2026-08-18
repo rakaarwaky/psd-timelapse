@@ -5,9 +5,11 @@ import os
 import tempfile
 import unittest
 
+from modules.scripting.src.capabilities_scripting_manifest_writer import (
+    AdapterScriptingManifestWriter,
+)
 from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.scripting.src.capabilities_scripting_manifest_writer import AdapterScriptingManifestWriter
-from modules.shared.src.scripting.taxonomy_scripting_vo import TimelineEntity
+from modules.shared.src.scripting.taxonomy_scripting_entity import TimelineEntity
 
 
 class TestInfrastructureManifestWriter(unittest.TestCase):

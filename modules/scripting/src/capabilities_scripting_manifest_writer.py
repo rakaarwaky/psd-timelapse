@@ -3,27 +3,24 @@ Purpose: Adapts manifest/script writing I/O — writes CompositorManifest and La
 """
 
 import os
-from datetime import datetime
 from collections.abc import Mapping
-from typing import Dict, List, Optional
+from datetime import datetime
 
-from modules.shared.src.common.taxonomy_common_vo import FrameRate, FilePath
-from modules.shared.src.scripting.taxonomy_scripting_vo import LayerNameMapVO
-from modules.shared.src.scripting.taxonomy_scripting_vo import ManifestPathVO
-from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths, OutputPaths
+from modules.shared.src.common.taxonomy_common_vo import FilePath, FrameRate
+from modules.shared.src.common.taxonomy_xdg_paths_vo import OutputPaths, XDGPaths
 from modules.shared.src.scripting.contract_manifest_writer_protocol import (
     ManifestWriterPort as _port_manifest_writer,
+)
+from modules.shared.src.scripting.taxonomy_scripting_constant import (
+    DEFAULT_FPS,
 )
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
     CompositorManifest,
     LayerManifest,
-)
-from modules.shared.src.scripting.taxonomy_scripting_vo import (
-    TimelineEntity,
+    LayerNameMapVO,
+    ManifestPathVO,
     TimelineAction,
-)
-from modules.shared.src.scripting.taxonomy_scripting_constant import (
-    DEFAULT_FPS,
+    TimelineEntity,
 )
 
 
@@ -41,9 +38,9 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
     def generate_manifest(
         self,
         timeline: TimelineEntity,
-        fps: Optional[FrameRate] = None,
+        fps: FrameRate | None = None,
         layer_names: Mapping[str, str] | LayerNameMapVO | None = None,
-        psd_path: Optional[str] = None,
+        psd_path: str | None = None,
     ) -> CompositorManifest:
         """Generate a compositor manifest from a timeline."""
         fps_val = float(fps.fps) if fps is not None else float(DEFAULT_FPS)
@@ -51,7 +48,7 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
         total_duration = timeline.total_duration
         total_frames = int(total_duration * fps_val)
 
-        layer_actions: Dict[str, List[TimelineAction]] = {}
+        layer_actions: dict[str, list[TimelineAction]] = {}
         for action in timeline.actions:
             lid = str(action.layer_id)
             if lid not in layer_actions:
@@ -110,7 +107,7 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
         self,
         manifest: CompositorManifest,
         output_path: FilePath | ManifestPathVO | str | None = None,
-        psd_path: Optional[str] = None,
+        psd_path: str | None = None,
     ) -> FilePath:
         """Persist a compositor manifest to disk and return the written path.
         

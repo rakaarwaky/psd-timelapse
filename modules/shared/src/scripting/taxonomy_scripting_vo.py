@@ -378,28 +378,6 @@ class Timeline:
         return max((a.start_time + a.duration for a in self.actions), default=0.0)
 
 
-@dataclass
-class TimelineEntity:
-    timeline_id: str = ""
-    duration: float = 0.0
-    frame_rate: float = 24.0
-    world_id: str = ""
-    actions: list = field(default_factory=list)
-
-    @property
-    def total_duration(self) -> float:
-        if not self.actions:
-            return 0.0
-        return max(
-            (
-                a.start_time + a.duration + getattr(a, "clip_duration", 0.0)
-                for a in self.actions
-            ),
-            default=0.0,
-        )
-
-    def calculate_add_action(self, action: TimelineAction) -> None:
-        self.actions.append(action)
 
 
 @dataclass
@@ -481,5 +459,4 @@ __all__ = [
     "Timeline",
     "TimelineAction",
     "TimelineConfigVO",
-    "TimelineEntity",
-]
+    ]

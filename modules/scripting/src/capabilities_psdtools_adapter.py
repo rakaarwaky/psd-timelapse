@@ -4,21 +4,25 @@ from __future__ import annotations
 
 import os
 from collections.abc import Iterable
-from typing import TYPE_CHECKING, List, Optional, Tuple
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 if TYPE_CHECKING:
     from psd_tools.api.layers import Layer
 
-from modules.shared.src.common.taxonomy_base_vo import ZLayer
-from modules.shared.src.common.taxonomy_common_vo import Bounds, LayerId
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
 from modules.shared.src.compositor.taxonomy_compositor_layer_vo import LayerName
+
+from modules.scripting.src.utility_scripting_psdtools_helpers import psd_tools_available
+from modules.shared.src.common.taxonomy_base_vo import ZLayer
+from modules.shared.src.common.taxonomy_common_vo import Bounds, LayerId
 from modules.shared.src.scripting.contract_psd_reader_protocol import PsdInputPort
-from modules.shared.src.scripting.taxonomy_scripting_vo import PsdLayerDataVO
-from modules.shared.src.scripting.taxonomy_scripting_vo import PsdFilePathVO, PsdInfoVO
-from modules.shared.src.scripting.utility_scripting_psdtools_helpers import psd_tools_available
+from modules.shared.src.scripting.taxonomy_scripting_vo import (
+    PsdFilePathVO,
+    PsdInfoVO,
+    PsdLayerDataVO,
+)
 
 
 class AdapterPsdTools(PsdInputPort):
@@ -70,7 +74,7 @@ class AdapterPsdTools(PsdInputPort):
             layer_count=layer_count,
         )
 
-    def load_psd_for_input(self, file_path: PsdFilePathVO | str) -> List[VisualLayer]:
+    def load_psd_for_input(self, file_path: PsdFilePathVO | str) -> list[VisualLayer]:
         """Load the ordered top-level PSD layers for Scripting."""
         dtos = self._load_psd(self._resolve_path_str(file_path))
         top_level = [dto for dto in dtos if dto.parent_id is None]
@@ -90,22 +94,22 @@ class AdapterPsdTools(PsdInputPort):
             for index, dto in enumerate(top_level)
         ]
 
-    def _load_psd(self, file_path: str) -> List[PsdLayerDataVO]:
+    def _load_psd(self, file_path: str) -> list[PsdLayerDataVO]:
         """Parse one PSD into internal layer records used by the active path."""
         from psd_tools import PSDImage
 
         if not os.path.isfile(file_path):
             raise FileNotFoundError(f"PSD file not found: {file_path}")
         psd = PSDImage.open(file_path)
-        dtos: List[PsdLayerDataVO] = []
+        dtos: list[PsdLayerDataVO] = []
         self._process_layers(psd, dtos, parent_id=None, depth=0)
         return dtos
 
     def _process_layers(
         self,
         parent_node: Iterable[Layer],
-        dtos: List[PsdLayerDataVO],
-        parent_id: Optional[str],
+        dtos: list[PsdLayerDataVO],
+        parent_id: str | None,
         depth: int,
     ) -> None:
         """Extract geometry and hierarchy metadata for PSD layers."""
@@ -153,7 +157,7 @@ class AdapterPsdTools(PsdInputPort):
         return f"layer_{depth}_{index}"
 
     @staticmethod
-    def _extract_bbox(bbox: Optional[Tuple[int, int, int, int]]) -> Tuple[int, int, int, int]:
+    def _extract_bbox(bbox: tuple[int, int, int, int] | None) -> tuple[int, int, int, int]:
         """Convert a PSD bounding box into left, top, width, and height."""
         if bbox is None:
             return 0, 0, 0, 0
@@ -161,7 +165,7 @@ class AdapterPsdTools(PsdInputPort):
         return left, top, max(0, right - left), max(0, bottom - top)
 
     @staticmethod
-    def _tight_content_bbox(layer: Layer) -> Tuple[int, int, int, int]:
+    def _tight_content_bbox(layer: Layer) -> tuple[int, int, int, int]:
         """Return the non-transparent content bounds in document coordinates."""
         try:
             image = layer.composite()
@@ -181,7 +185,7 @@ class AdapterPsdTools(PsdInputPort):
             return 0, 0, 0, 0
 
     @staticmethod
-    def _oriented_extent(layer: Layer) -> Tuple[float, float, float]:
+    def _oriented_extent(layer: Layer) -> tuple[float, float, float]:
         """Return major extent, minor extent, and angle for inked pixels."""
         try:
             image = layer.composite()

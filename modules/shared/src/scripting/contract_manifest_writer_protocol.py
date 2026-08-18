@@ -7,7 +7,7 @@ from modules.shared.src.common.taxonomy_common_vo import FilePath, FrameRate
 from modules.shared.src.scripting.taxonomy_scripting_vo import LayerNameMapVO
 from modules.shared.src.scripting.taxonomy_scripting_vo import CompositorManifest
 from modules.shared.src.scripting.taxonomy_scripting_vo import ManifestPathVO
-from modules.shared.src.scripting.taxonomy_scripting_vo import TimelineEntity
+from modules.shared.src.scripting.taxonomy_scripting_entity import TimelineEntity
 
 
 class ManifestWriterPort(ABC):

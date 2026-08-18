@@ -1,10 +1,15 @@
-"""Unit tests for active LayerPipeline decisions."""
+"""Unit tests for active LayerClassifier decisions."""
 
 import unittest
 
-from modules.scripting.src.capabilities_layer_pipeline import LayerPipeline
 from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
-from modules.shared.src.compositor.taxonomy_compositor_layer_vo import LayerName, LayerOpacity, LayerVisibility
+from modules.shared.src.compositor.taxonomy_compositor_layer_vo import (
+    LayerName,
+    LayerOpacity,
+    LayerVisibility,
+)
+
+from modules.scripting.src.capabilities_layer_classifier import LayerClassifier
 from modules.shared.src.common.taxonomy_base_vo import ContentType, ZLayer
 from modules.shared.src.common.taxonomy_common_vo import BlendMode, Bounds, LayerId
 from modules.shared.src.scripting.taxonomy_scripting_vo import RevealStyleVO
@@ -24,32 +29,24 @@ def _layer(width: float, height: float, z_layer: ZLayer = ZLayer.MIDDLE) -> Visu
     )
 
 
-class TestLayerPipeline(unittest.TestCase):
+class TestLayerClassifier(unittest.TestCase):
     """Verify the two supported animated modes and static background."""
 
     def test_background_is_none(self):
-        result = LayerPipeline.classify_layer(_layer(1500, 1500, ZLayer.BOTTOM))
+        result = LayerClassifier.classify_layer(_layer(1500, 1500, ZLayer.BOTTOM))
         self.assertEqual(result.reveal_style, RevealStyleVO.NONE)
         self.assertEqual(result.motion, "")
         self.assertEqual(result.source_direction, "")
 
     def test_elongated_layer_is_brush(self):
-        result = LayerPipeline.classify_layer(_layer(600, 100))
+        result = LayerClassifier.classify_layer(_layer(600, 100))
         self.assertEqual(result.reveal_style, RevealStyleVO.BRUSH)
         self.assertEqual(result.motion, "horizontal")
 
     def test_standard_layer_is_drag(self):
-        result = LayerPipeline.classify_layer(_layer(200, 200))
+        result = LayerClassifier.classify_layer(_layer(200, 200))
         self.assertEqual(result.reveal_style, RevealStyleVO.DRAG)
         self.assertEqual(result.motion, "vertical")
-
-    def test_duration_is_defined_by_animation_mode(self):
-        self.assertEqual(LayerPipeline.calculate_duration(_layer(600, 100)).seconds, 2.5)
-        self.assertEqual(LayerPipeline.calculate_duration(_layer(200, 150)).seconds, 3.0)
-        self.assertEqual(
-            LayerPipeline.calculate_duration(_layer(1500, 1500, ZLayer.BOTTOM)).seconds,
-            0.0,
-        )
 
 
 if __name__ == "__main__":

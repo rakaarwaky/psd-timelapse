@@ -1,23 +1,24 @@
-"""Layer classification and duration capability for the active Scripting pipeline."""
+"""Layer classification capability for the active Scripting pipeline."""
+
+from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
 
 from modules.shared.src.common.taxonomy_base_vo import ZLayer
-from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
-from modules.shared.src.common.taxonomy_common_vo import Duration
-from modules.shared.src.scripting.contract_layer_pipeline_protocol import LayerPipelineProtocol
-from modules.shared.src.scripting.taxonomy_scripting_vo import ClassificationResult
+from modules.shared.src.scripting.contract_layer_classifier_protocol import (
+    LayerClassifierProtocol,
+)
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
-    BRUSH_DURATION,
-    CLIP_MASK_DURATION_SECONDS,
     DIAGONAL_ANGLE_TOLERANCE,
-    DRAG_DURATION,
     HORIZONTAL_ASPECT_RATIO_THRESHOLD,
     VERTICAL_ASPECT_RATIO_THRESHOLD,
 )
-from modules.shared.src.scripting.taxonomy_scripting_vo import RevealStyleVO
+from modules.shared.src.scripting.taxonomy_scripting_vo import (
+    ClassificationResult,
+    RevealStyleVO,
+)
 
 
-class LayerPipeline(LayerPipelineProtocol):
-    """Classify one PSD layer and calculate its sequential reveal duration."""
+class LayerClassifier(LayerClassifierProtocol):
+    """Classify one PSD layer to determine its animation type and direction (FR-002)."""
 
     @staticmethod
     def classify_layer(layer: VisualLayer) -> ClassificationResult:
@@ -96,21 +97,3 @@ class LayerPipeline(LayerPipelineProtocol):
             motion="vertical",
             source_direction="bottom" if "center" in name else "top",
         )
-
-    @staticmethod
-    def calculate_duration(layer: VisualLayer) -> Duration:
-        """Return the product duration for the layer's supported animation mode."""
-        classification = LayerPipeline.classify_layer(layer)
-        if classification.reveal_style == RevealStyleVO.NONE:
-            return Duration(seconds=0.0)
-        if classification.reveal_style == RevealStyleVO.BRUSH:
-            return Duration(seconds=BRUSH_DURATION)
-        return Duration(seconds=DRAG_DURATION)
-
-    @staticmethod
-    def _calculate_clip_duration(layer: VisualLayer) -> Duration:
-        """Return the post-reveal silhouette clip duration for animated layers."""
-        classification = LayerPipeline.classify_layer(layer)
-        if classification.reveal_style in {RevealStyleVO.BRUSH, RevealStyleVO.DRAG}:
-            return Duration(seconds=CLIP_MASK_DURATION_SECONDS)
-        return Duration(seconds=0.0)

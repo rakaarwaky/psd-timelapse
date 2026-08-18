@@ -5,6 +5,7 @@ from .contract_manifest_writer_protocol import ManifestWriterPort
 from .contract_psd_reader_protocol import PsdInputPort
 from .contract_scripting_aggregate import ScriptingAggregate
 from .taxonomy_scripting_analysis_vo import ClassificationResult
+from .taxonomy_scripting_entity import TimelineEntity
 from .taxonomy_scripting_manifest_vo import CompositorManifest, LayerManifest
 from .taxonomy_scripting_psd_vo import (
     CanvasHeightVO,
@@ -16,8 +17,7 @@ from .taxonomy_scripting_psd_vo import (
     RevealStyleVO,
     TimelineConfigVO,
 )
-from .taxonomy_scripting_timeline_vo import TimelineAction, TimelineEntity
-from .taxonomy_scripting_vo import SequencingStrategy
+from .taxonomy_scripting_vo import SequencingStrategy, TimelineAction
 
 __all__ = [
     "CanvasHeightVO",
@@ -33,8 +33,8 @@ __all__ = [
     "PsdInfoVO",
     "PsdInputPort",
     "RevealStyleVO",
-    "SequencingStrategy",
     "ScriptingAggregate",
+    "SequencingStrategy",
     "TimelineAction",
     "TimelineConfigVO",
     "TimelineEntity",
