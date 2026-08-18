@@ -2,15 +2,28 @@
 Purpose: Layer stack + animation state + frame number → Complete composited frame.
 """
 
-from collections.abc import Callable
-
+from collections.abc import Callable, Mapping, Sequence
 from modules.shared.src.compositor.taxonomy_compositor_constant import DEFAULT_FPS
+from modules.compositor.src.utility_manifest_ui import (
+    apply_manifest_ui,
+    brush_cursor_radius,
+    manifest_brush_size,
+)
+from modules.compositor.src.capabilities_photoshop_ui import (
+    compose_photoshop_ui_frame,
+    photoshop_document_rect,
+)
 from modules.shared.src.animator.taxonomy_animator_domain_vo import (
     BrushCursorData,
     LayerEntity,
     LayerRenderConfig,
+    RenderFrame,
 )
-from modules.shared.src.common.taxonomy_common_vo import BlendMode, Resolution, RenderFrame
+from modules.shared.src.common.taxonomy_common_vo import BlendMode, Resolution
+from modules.shared.src.animator.taxonomy_animator_constant import (
+    CANVAS_CENTER_X,
+    CANVAS_CENTER_Y,
+)
 from modules.shared.src.compositor.taxonomy_compositor_visual_vo import FrameBuffer
 from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import CompositorManifest, LayerManifest
 from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import TimelineAction
@@ -19,7 +32,8 @@ from modules.shared.src.compositor.contract_safe_paste_protocol import SafePaste
 from modules.shared.src.compositor.contract_layer_service_protocol import LayerRetrievalProtocol
 from modules.shared.src.compositor.contract_frame_composer_protocol import FrameComposerProtocol
 from modules.shared.src.animator.taxonomy_animator_camera_vo import Vector2D
-from modules.shared.src.animator.contract_animator_aggregate import AnimatorProtocol
+from modules.shared.src.animator.contract_animator_state_protocol import AnimatorProtocol
+
 
 
 class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProtocol, AnimatorProtocol):
@@ -283,6 +297,509 @@ class FrameComposer(FrameComposerProtocol, SafePasteProtocol, LayerRetrievalProt
                     if px > 0 and py > 0:
                         psd = draw_drag_cursor_ui_fn(psd, px, py)
         return psd
+
+    # [Public]
+    @staticmethod
+    def compose_manifest_frame(
+        layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
+        manifest_layers: Sequence[Mapping[str, object]],
+        animator_layers: Mapping[str, object],
+        frame_index: int,
+        canvas_size: tuple[int, int],
+    ) -> object:
+        """Compose a frame using sequential reveal ranges and animator keyframes.
+
+        A scripting ``visible_range`` is the layer's reveal interval, not a
+        lifetime interval. The layer is hidden before its start frame, animated
+        through the interval, and held at its final animator state afterwards.
+        Motion keyframe coordinates are interpreted as offsets from the
+        animator's canonical canvas center so the PSD-native bounds remain the
+        final placement of each layer.
+        """
+        from PIL import Image
+
+        canvas = Image.new("RGBA", canvas_size, (0, 0, 0, 0))
+        silhouette_layer = FrameComposer._find_silhouette_layer(
+            layer_images, manifest_layers
+        )
+        for manifest_layer in manifest_layers:
+            visible_range = manifest_layer.get("visible_range", [0, 0])
+            if not isinstance(visible_range, (list, tuple)) or len(visible_range) != 2:
+                raise ValueError("Manifest layer visible_range must contain two values")
+            start_frame, _end_frame = int(visible_range[0]), int(visible_range[1])
+            if frame_index < start_frame:
+                continue
+            layer_name = str(manifest_layer.get("name", "")).split("\\x00", 1)[0]
+            layer_data = layer_images.get(layer_name)
+            if layer_data is None:
+                raise ValueError(f"Manifest layer {layer_name!r} is missing from PSD")
+            bbox, raw_image = layer_data
+            if not isinstance(raw_image, Image.Image):
+                raise TypeError(f"Layer {layer_name!r} is not a Pillow image")
+            image = raw_image.convert("RGBA")
+            layer_id = str(manifest_layer.get("id", layer_name))
+            animator_layer = animator_layers.get(layer_id)
+            keyframe = FrameComposer._manifest_motion_keyframe(animator_layer, frame_index)
+            offset_x = FrameComposer.as_float(keyframe.get("x"), default=CANVAS_CENTER_X)
+            offset_y = FrameComposer.as_float(keyframe.get("y"), default=CANVAS_CENTER_Y)
+            destination = (
+                int(bbox[0] + round(offset_x - CANVAS_CENTER_X)),
+                int(bbox[1] + round(offset_y - CANVAS_CENTER_Y)),
+            )
+            animation_type = str(manifest_layer.get("animation_type", "")).lower()
+            if animation_type == "brush":
+                progress = FrameComposer._manifest_brush_progress(
+                    animator_layer, frame_index
+                )
+                image = FrameComposer._apply_brush_reveal(
+                    image,
+                    progress,
+                    str(manifest_layer.get("motion", "")),
+                    str(manifest_layer.get("source_direction", "")),
+                    brush_cursor_radius(
+                        image.size,
+                        manifest_brush_size(
+                            animator_layer, frame_index, FrameComposer.as_float
+                        ),
+                    ),
+                )
+            else:
+                opacity = FrameComposer._manifest_opacity(animator_layer, frame_index)
+                if opacity < 1.0:
+                    red, green, blue, alpha = image.split()
+                    image = Image.merge(
+                        "RGBA", (red, green, blue, alpha.point(lambda value: int(value * opacity)))
+                    )
+            if animation_type in {"brush", "drag"}:
+                clip_progress = FrameComposer._manifest_clip_progress(
+                    manifest_layer, frame_index
+                )
+                image = FrameComposer._clip_brush_to_silhouette(
+                    image,
+                    destination,
+                    silhouette_layer,
+                    clip_progress,
+                    str(manifest_layer.get("motion", "")),
+                    str(manifest_layer.get("source_direction", "")),
+                )
+            FrameComposer._alpha_composite_clipped(canvas, image, destination)
+        return apply_manifest_ui(
+            canvas,
+            layer_images,
+            manifest_layers,
+            animator_layers,
+            frame_index,
+            as_float=FrameComposer.as_float,
+            motion_keyframe=FrameComposer._manifest_motion_keyframe,
+            brush_progress=FrameComposer._manifest_brush_progress,
+        )
+
+    # [Public]
+    @staticmethod
+    def prepare_canvas(image: object, output_size: tuple[int, int]) -> object:
+        """Fit the complete PSD canvas into the output without clipping layers."""
+        from PIL import Image
+
+        if not isinstance(image, Image.Image):
+            raise TypeError("Composed frame must be a Pillow image")
+        output_width, output_height = output_size
+        scale = min(output_width / image.width, output_height / image.height)
+        resized = image.resize(
+            (round(image.width * scale), round(image.height * scale)),
+            Image.Resampling.LANCZOS,
+        )
+        letterboxed = Image.new("RGBA", output_size, (0, 0, 0, 0))
+        left = (output_width - resized.width) // 2
+        top = (output_height - resized.height) // 2
+        letterboxed.alpha_composite(resized, dest=(left, top))
+        return letterboxed
+
+    # [Public]
+    @staticmethod
+    def compose_photoshop_ui(
+        image: object,
+        output_size: tuple[int, int],
+        layers: Sequence[Mapping[str, object]] | None = None,
+        layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]] | None = None,
+        frame_index: int = 0,
+    ) -> object:
+        """Place a prepared PSD frame inside the Photoshop shell viewport."""
+        from PIL import Image
+
+        if not isinstance(image, Image.Image):
+            raise TypeError("Prepared frame must be a Pillow image")
+        return compose_photoshop_ui_frame(
+            image,
+            output_size,
+            layers=layers,
+            layer_images=layer_images,
+            frame_index=frame_index,
+        )
+
+    # [Public]
+    @staticmethod
+    def apply_camera_motion(
+        image: object,
+        frame_index: int,
+        total_frames: int,
+        output_size: tuple[int, int],
+        manifest_layers: Sequence[Mapping[str, object]] | None = None,
+        layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]] | None = None,
+        animator_layers: Mapping[str, object] | None = None,
+        scene_canvas_size: tuple[int, int] | None = None,
+    ) -> object:
+        """Follow the active layer with a smooth close-up while keeping UI composited later."""
+        from PIL import Image
+
+        del total_frames
+        if not isinstance(image, Image.Image):
+            raise TypeError("Prepared frame must be a Pillow image")
+        if not manifest_layers or not layer_images:
+            return image
+
+        active_index = FrameComposer._active_camera_layer_index(manifest_layers, frame_index)
+        if active_index is None:
+            return image
+        active_target = FrameComposer._camera_target_for_layer(
+            manifest_layers[active_index], layer_images, animator_layers, frame_index, image.size
+        )
+        focus_x, focus_y, target_zoom = active_target
+        if scene_canvas_size is not None:
+            document_left, document_top, document_right, document_bottom = photoshop_document_rect(output_size)
+            scene_width, scene_height = scene_canvas_size
+            focus_x = document_left + focus_x / max(scene_width, 1) * (document_right - document_left)
+            focus_y = document_top + focus_y / max(scene_height, 1) * (document_bottom - document_top)
+
+        previous_index = active_index - 1
+        while previous_index >= 0 and str(manifest_layers[previous_index].get("animation_type", "none")).lower() == "none":
+            previous_index -= 1
+        if previous_index >= 0:
+            previous_layer = manifest_layers[previous_index]
+            previous_range = previous_layer.get("visible_range", [0, 0])
+            current_range = manifest_layers[active_index].get("visible_range", [0, 0])
+            current_start = int(current_range[0])
+            current_end = int(current_range[1])
+            transition_frames = min(18, max(1, (current_end - current_start + 1) // 6))
+            frames_into_action = frame_index - current_start
+            if 0 <= frames_into_action < transition_frames:
+                previous_target = FrameComposer._camera_target_for_layer(
+                    previous_layer, layer_images, animator_layers, int(previous_range[1]), image.size
+                )
+                if scene_canvas_size is not None:
+                    document_left, document_top, document_right, document_bottom = photoshop_document_rect(output_size)
+                    previous_target = (
+                        document_left + previous_target[0] / max(scene_canvas_size[0], 1) * (document_right - document_left),
+                        document_top + previous_target[1] / max(scene_canvas_size[1], 1) * (document_bottom - document_top),
+                        previous_target[2],
+                    )
+                blend = frames_into_action / max(transition_frames - 1, 1)
+                blend = blend * blend * (3.0 - 2.0 * blend)
+                focus_x = previous_target[0] + (focus_x - previous_target[0]) * blend
+                focus_y = previous_target[1] + (focus_y - previous_target[1]) * blend
+                target_zoom = previous_target[2] + (target_zoom - previous_target[2]) * blend
+
+        if target_zoom <= 1.001:
+            return image
+        crop_width = max(1, round(image.width / target_zoom))
+        crop_height = max(1, round(image.height / target_zoom))
+        left = min(max(round(focus_x - crop_width / 2), 0), image.width - crop_width)
+        top = min(max(round(focus_y - crop_height / 2), 0), image.height - crop_height)
+        cropped = image.crop((left, top, left + crop_width, top + crop_height))
+        return cropped.resize(image.size, Image.Resampling.LANCZOS)
+
+    @staticmethod
+    def _active_camera_layer_index(
+        manifest_layers: Sequence[Mapping[str, object]], frame_index: int
+    ) -> int | None:
+        active: int | None = None
+        for index, layer in enumerate(manifest_layers):
+            animation_type = str(layer.get("animation_type", "none")).lower()
+            visible_range = layer.get("visible_range", [0, 0])
+            if animation_type == "none" or not isinstance(visible_range, (list, tuple)):
+                continue
+            if len(visible_range) == 2 and int(visible_range[0]) <= frame_index <= int(visible_range[1]):
+                active = index
+        return active
+
+    @staticmethod
+    def _camera_target_for_layer(
+        manifest_layer: Mapping[str, object],
+        layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
+        animator_layers: Mapping[str, object] | None,
+        frame_index: int,
+        image_size: tuple[int, int],
+    ) -> tuple[float, float, float]:
+        name = str(manifest_layer.get("name", "")).split("\\x00", 1)[0]
+        layer_data = layer_images.get(name)
+        if layer_data is None:
+            return image_size[0] / 2.0, image_size[1] / 2.0, 1.0
+        left, top, right, bottom = layer_data[0]
+        width = max(right - left, 1)
+        height = max(bottom - top, 1)
+        focus_x = (left + right) / 2.0
+        focus_y = (top + bottom) / 2.0
+        layer_id = str(manifest_layer.get("id", ""))
+        animator_layer = animator_layers.get(layer_id) if animator_layers else None
+        animation_type = str(manifest_layer.get("animation_type", "none")).lower()
+        if animation_type == "brush" and isinstance(animator_layer, Mapping):
+            progress = FrameComposer._manifest_brush_progress(animator_layer, frame_index)
+            direction = str(manifest_layer.get("source_direction", "left")).lower()
+            if direction == "right":
+                progress = 1.0 - progress
+            if direction in ("left", "right"):
+                focus_x = left + width * progress
+            else:
+                if direction == "bottom":
+                    progress = 1.0 - progress
+                focus_y = top + height * progress
+        elif animation_type == "drag" and isinstance(animator_layer, Mapping):
+            keyframe = FrameComposer._manifest_motion_keyframe(animator_layer, frame_index)
+            focus_x += FrameComposer.as_float(keyframe.get("x"), default=focus_x) - CANVAS_CENTER_X
+            focus_y += FrameComposer.as_float(keyframe.get("y"), default=focus_y) - CANVAS_CENTER_Y
+        target_zoom = min(1.45, max(1.18, min(image_size[0] / width, image_size[1] / height) * 0.58))
+        return focus_x, focus_y, target_zoom
+
+    @staticmethod
+    def _manifest_motion_keyframe(
+        animator_layer: object, frame_index: int
+    ) -> Mapping[str, object]:
+        """Return the latest motion keyframe, holding the final state after end."""
+        if not isinstance(animator_layer, Mapping):
+            return {}
+        raw_keyframes = animator_layer.get("motion_keyframes", [])
+        if not isinstance(raw_keyframes, list) or not raw_keyframes:
+            return {}
+        selected: Mapping[str, object] = {}
+        for keyframe in raw_keyframes:
+            if not isinstance(keyframe, Mapping):
+                continue
+            keyframe_frame = int(FrameComposer.as_float(keyframe.get("frame"), default=0.0))
+            if keyframe_frame <= frame_index:
+                selected = keyframe
+            else:
+                break
+        if selected:
+            return selected
+        first = raw_keyframes[0]
+        return first if isinstance(first, Mapping) else {}
+
+    @staticmethod
+    def _manifest_opacity(animator_layer: object, frame_index: int) -> float:
+        """Read interpolated opacity for drag/static animation only."""
+        keyframe = FrameComposer._manifest_motion_keyframe(animator_layer, frame_index)
+        return min(max(FrameComposer.as_float(keyframe.get("opacity"), default=1.0), 0.0), 1.0)
+
+    @staticmethod
+    def _manifest_brush_progress(animator_layer: object, frame_index: int) -> float:
+        """Read brush pressure as reveal progress, never as layer opacity."""
+        if not isinstance(animator_layer, Mapping):
+            raise ValueError("Brush animation requires animator layer data")
+        raw_keyframes = animator_layer.get("brush_keyframes", [])
+        if not isinstance(raw_keyframes, list) or not raw_keyframes:
+            raise ValueError("Brush animation requires brush keyframes")
+        selected: Mapping[str, object] = raw_keyframes[0]
+        for keyframe in raw_keyframes:
+            if not isinstance(keyframe, Mapping):
+                continue
+            keyframe_frame = int(FrameComposer.as_float(keyframe.get("frame"), default=0.0))
+            if keyframe_frame <= frame_index:
+                selected = keyframe
+            else:
+                break
+        pressure = FrameComposer.as_float(selected.get("pressure"), default=0.0)
+        return min(max(pressure, 0.0), 1.0)
+
+    @staticmethod
+    def _manifest_clip_progress(
+        manifest_layer: Mapping[str, object], frame_index: int
+    ) -> float:
+        """Return progressive silhouette clipping after a brush reveal completes."""
+        visible_range = manifest_layer.get("visible_range", [0, 0])
+        if not isinstance(visible_range, (list, tuple)) or len(visible_range) != 2:
+            raise ValueError("Brush layer visible_range must contain two values")
+        clip_duration = FrameComposer.as_float(
+            manifest_layer.get("clip_duration"), default=0.0
+        )
+        clip_frame_count = int(round(clip_duration * DEFAULT_FPS))
+        if clip_frame_count <= 0:
+            return 1.0
+        end_frame = int(visible_range[1])
+        reveal_end_frame = end_frame - clip_frame_count
+        if frame_index < reveal_end_frame:
+            return 0.0
+        if frame_index >= reveal_end_frame + clip_frame_count - 1:
+            return 1.0
+        return (frame_index - reveal_end_frame) / max(clip_frame_count - 1, 1)
+
+    @staticmethod
+    def _find_silhouette_layer(
+        layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
+        manifest_layers: Sequence[Mapping[str, object]],
+    ) -> object:
+        """Return the static mockup layer used as the brush clipping silhouette."""
+        fallback: object = None
+        for manifest_layer in manifest_layers:
+            if str(manifest_layer.get("animation_type", "")).lower() != "none":
+                continue
+            layer_name = str(manifest_layer.get("name", "")).split("\\x00", 1)[0]
+            layer_data = layer_images.get(layer_name)
+            if layer_data is None:
+                continue
+            if fallback is None:
+                fallback = layer_data
+            semantic_name = layer_name.lower()
+            if "mockup" in semantic_name or "hoodie" in semantic_name:
+                return layer_data
+        return fallback
+
+    @staticmethod
+    def _clip_brush_to_silhouette(
+        image: object,
+        destination: tuple[int, int],
+        silhouette_layer: object,
+        clip_progress: float = 1.0,
+        motion: str = "vertical",
+        source_direction: str = "",
+    ) -> object:
+        """Wipe the silhouette clip across artwork after the reveal completes."""
+        from PIL import Image, ImageChops, ImageDraw, ImageFilter
+
+        if not isinstance(image, Image.Image):
+            raise TypeError("Brush clipping requires a Pillow image")
+        clip_progress = min(max(float(clip_progress), 0.0), 1.0)
+        if clip_progress <= 0.0:
+            return image
+        if not isinstance(silhouette_layer, tuple) or len(silhouette_layer) != 2:
+            return image
+        silhouette_bbox, raw_silhouette = silhouette_layer
+        if (
+            not isinstance(silhouette_bbox, tuple)
+            or len(silhouette_bbox) != 4
+            or not isinstance(raw_silhouette, Image.Image)
+        ):
+            return image
+
+        silhouette = raw_silhouette.convert("RGBA")
+        silhouette_alpha = silhouette.getchannel("A")
+        design_x, design_y = destination
+        silhouette_x, silhouette_y = int(silhouette_bbox[0]), int(silhouette_bbox[1])
+        overlap_left = max(design_x, silhouette_x)
+        overlap_top = max(design_y, silhouette_y)
+        overlap_right = min(design_x + image.width, silhouette_x + silhouette.width)
+        overlap_bottom = min(design_y + image.height, silhouette_y + silhouette.height)
+        if overlap_left >= overlap_right or overlap_top >= overlap_bottom:
+            return Image.new("RGBA", image.size, (0, 0, 0, 0))
+
+        local_mask = Image.new("L", image.size, 0)
+        silhouette_crop = silhouette_alpha.crop(
+            (
+                overlap_left - silhouette_x,
+                overlap_top - silhouette_y,
+                overlap_right - silhouette_x,
+                overlap_bottom - silhouette_y,
+            )
+        )
+        local_mask.paste(silhouette_crop, (overlap_left - design_x, overlap_top - design_y))
+        red, green, blue, alpha = image.convert("RGBA").split()
+        clipped_alpha = ImageChops.multiply(alpha, local_mask)
+
+        direction = source_direction.lower() or (
+            "top" if motion.lower() == "vertical" else "left"
+        )
+        wipe_mask = Image.new("L", image.size, 0)
+        draw = ImageDraw.Draw(wipe_mask)
+        width, height = image.size
+        if direction == "right":
+            draw.rectangle((0, 0, round(width * clip_progress), height), fill=255)
+        elif direction == "left":
+            draw.rectangle((round(width * (1.0 - clip_progress)), 0, width, height), fill=255)
+        elif direction == "bottom":
+            draw.rectangle((0, round(height * (1.0 - clip_progress)), width, height), fill=255)
+        else:
+            draw.rectangle((0, 0, width, round(height * clip_progress)), fill=255)
+        wipe_mask = wipe_mask.filter(ImageFilter.GaussianBlur(radius=1.0))
+        blended_alpha = Image.composite(clipped_alpha, alpha, wipe_mask)
+        return Image.merge("RGBA", (red, green, blue, blended_alpha))
+
+    @staticmethod
+    def _apply_brush_reveal(
+        image: object,
+        progress: float,
+        motion: str,
+        source_direction: str,
+        brush_radius: float,
+    ) -> object:
+        """Reveal artwork through deterministic overlapping brush dabs."""
+        from math import ceil, sin
+
+        from PIL import Image, ImageChops, ImageDraw, ImageFilter
+
+        if not isinstance(image, Image.Image):
+            raise TypeError("Brush reveal requires a Pillow image")
+        rgba = image.convert("RGBA")
+        if progress >= 1.0:
+            return rgba
+        mask = Image.new("L", image.size, 0)
+        if progress <= 0.0:
+            return Image.merge("RGBA", (*rgba.split()[:3], mask))
+
+        width, height = image.size
+        radius = max(brush_radius, 1.0)
+        direction = source_direction.lower() or (
+            "top" if motion.lower() == "vertical" else "left"
+        )
+        horizontal = direction in {"left", "right"}
+        travel = width if horizontal else height
+        cross = height if horizontal else width
+        stroke_count = max(3, ceil(cross / (radius * 1.35)))
+        step_count = max(10, ceil(travel / (radius * 0.65)))
+        draw = ImageDraw.Draw(mask)
+
+        for stroke_index in range(stroke_count):
+            cross_ratio = stroke_index / max(stroke_count - 1, 1)
+            stagger = 0.08 * sin(stroke_index * 2.17)
+            stroke_progress = min(max((progress + stagger) / 1.08, 0.0), 1.0)
+            for step_index in range(round(step_count * stroke_progress) + 1):
+                travel_ratio = step_index / step_count
+                wobble = 0.10 * sin(step_index * 1.71 + stroke_index * 0.83)
+                local_travel = travel_ratio * travel
+                local_cross = (cross_ratio + wobble * 0.25) * cross
+                dab_radius = radius * (0.82 + 0.16 * sin(step_index * 2.31 + stroke_index))
+                if horizontal:
+                    local_x = local_travel if direction == "right" else width - local_travel
+                    local_y = min(max(local_cross, 0.0), height)
+                else:
+                    local_x = min(max(local_cross, 0.0), width)
+                    local_y = local_travel if direction == "top" else height - local_travel
+                bounds = (
+                    int(local_x - dab_radius),
+                    int(local_y - dab_radius),
+                    int(local_x + dab_radius),
+                    int(local_y + dab_radius),
+                )
+                draw.ellipse(bounds, fill=255)
+
+        feather = max(1, round(radius * 0.16))
+        mask = mask.filter(ImageFilter.GaussianBlur(radius=feather))
+        red, green, blue, alpha = rgba.split()
+        return Image.merge("RGBA", (red, green, blue, ImageChops.multiply(alpha, mask)))
+
+    @staticmethod
+    def _alpha_composite_clipped(canvas: object, image: object, destination: tuple[int, int]) -> None:
+        """Composite a possibly off-canvas layer without losing visible pixels."""
+        from PIL import Image
+
+        if not isinstance(canvas, Image.Image) or not isinstance(image, Image.Image):
+            raise TypeError("Canvas and layer image must be Pillow images")
+        dest_x, dest_y = destination
+        right = min(canvas.width, dest_x + image.width)
+        bottom = min(canvas.height, dest_y + image.height)
+        left = max(0, dest_x)
+        top = max(0, dest_y)
+        if left >= right or top >= bottom:
+            return
+        source = image.crop((left - dest_x, top - dest_y, right - dest_x, bottom - dest_y))
+        canvas.alpha_composite(source, dest=(left, top))
 
     # [Public]
     @staticmethod

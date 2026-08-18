@@ -31,7 +31,13 @@ class TimelineEntity:
     def total_duration(self) -> float:
         if not self.actions:
             return 0.0
-        return max((a.start_time + a.duration for a in self.actions), default=0.0)
+        return max(
+            (
+                a.start_time + a.duration + getattr(a, "clip_duration", 0.0)
+                for a in self.actions
+            ),
+            default=0.0,
+        )
 
     def calculate_add_action(self, action: "TimelineAction") -> None:
         self.actions.append(action)
@@ -45,7 +51,8 @@ class TimelineAction:
     reveal_style: RevealStyleVO
     target_position: Optional[tuple] = None
     motion: str = ""  # "horizontal" | "vertical" — FR 1.4, BRUSH & DRAG
-    source_direction: str = ""  # "top"|"bottom"|"left"|"right" — BRUSH & DRAG
+    source_direction: str = ""  # "top"|"bottom"|"left"|"right" | diagonal corners — BRUSH & DRAG
+    clip_duration: float = 0.0  # post-reveal silhouette clip phase in seconds
 
 
 @dataclass

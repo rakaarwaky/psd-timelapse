@@ -1,116 +1,96 @@
-# System Module — Feature Requirements Document
+# FRD — System Module
 
----
+**Status:** P0 contract baseline
 
-## 1. Overview
+**Audience:** Engineers and QA implementing the local process controller and cross-cutting services.
 
-### 1.1 Context
+## 1. System Overview
 
-The System module provides three focused cross-cutting infrastructure services:
-**configuration management**, **structured logging**, and **job management**
-(queuing, scheduling, distributed locking). It is the smallest possible kernel
-of shared infrastructure — everything else (agents, persistence, events,
-storage, contracts, capability/domain logic) lives in its own module.
+The System module owns cross-cutting concerns for one local sequential render: typed configuration, structured logging, local paths, progress aggregation, cancellation signaling, and process-state observability. It does not own PSD analysis, animation, pixel composition, or MP4 encoding.
 
-### 1.2 Responsibilities
+The product deliberately does not require batch queues, parallel workers, scheduling, distributed locks, Redis, multi-tenant storage, or cloud coordination. Any legacy queue or lock code is not part of the P0 acceptance contract.
 
-* Configuration loading and settings management (incl. DB migrations config)
-* Structured logging and monitoring adapters
-* Job queueing, background workers, scheduling, and distributed locks
-
-### 1.3 Ownership Boundaries
-
-| Action                      | Owner      |
-| :---------------------------- | :----------- |
-| PSD analysis                | scripting  |
-| Animation                   | animator   |
-| Compositing                 | compositor |
-| Rendering                   | rendering  |
-| **Configuration management** | **system** |
-| **Structured logging**      | **system** |
-| **Job management**          | **system** |
-
----
+```text
+local config + local paths + structured logs
+              ↓
+      one sequential controller
+              ↓
+ state/progress/cancel/error → dashboard or CLI surface
+```
 
 ## 2. Functional Requirements
 
-### 2.1 Configuration Management
+### FR-001: Load typed local configuration
 
-* FR 1.1: Load configuration from environment / settings sources
-* FR 1.2: Expose typed config accessors (`ConfigLoader`, `settings`)
-* FR 1.3: Provide Alembic migration entry points (`run_migrations_online`, `run_migrations_offline`, `do_run_migrations`, `upgrade`/`downgrade`)
+The module shall provide validated defaults for output dimensions, frame rate, codec, quality, local output paths, and temporary working paths. Configuration loading shall not require a remote service.
 
-### 2.2 Structured Logging
+### FR-002: Provide structured logging
 
-* FR 2.1: Provide a structured logger (`Logger_Structured`) with level control (`LogLevel`)
-* FR 2.2: Emit structured log events (`LogEvent`) with extra context
-* FR 2.3: Provide logging/monitoring adapters (`SystemTimeAdapter`, `StructuredLoggerAdapter`, `NullNotifier`, `PsutilSystemMonitor`)
+The module shall emit structured records containing stage, severity, message, and optional context such as input path, output path, frame index, or error identifier. Logging failure must not conceal the primary pipeline error.
 
-### 2.3 Job Management
+### FR-003: Represent process state
 
-* FR 3.1: Provide an in-memory / pluggable message queue (`Queue`, `PubSub`, `Message`)
-* FR 3.2: Provide background job execution (`QueueWorker`)
-* FR 3.3: Provide job scheduling (`SchedulerService`)
-* FR 3.4: Provide distributed coordination primitives (`DistributedLock`, `LockManager`)
-
----
-
-## 3. Output Flow
+The controller shall expose explicit states:
 
 ```text
-config   -> consumed by all modules at startup
-logging  -> consumed by all modules at runtime
-jobs     -> queue / schedule / lock background work
+IDLE → VALIDATING → PLANNING → ANIMATING → COMPOSITING → ENCODING → COMPLETED
 ```
 
----
+Failure transitions to `FAILED`; caller cancellation transitions to `CANCELLED`. A second render request must be rejected while an active state is in progress.
 
-## 4. Non-Functional Requirements
+### FR-004: Aggregate progress
 
-| ID    | Requirement             |
-| :------ | :------------------------ |
-| NFR-1 | Config load < 100ms     |
-| NFR-2 | Log emit < 1ms          |
-| NFR-3 | Queue enqueue < 5ms     |
+Progress shall expose stage, current value, total value, percentage, and human-readable message. Progress updates must be monotonic within a render and must be consumable by a local dashboard or developer CLI.
 
----
+### FR-005: Handle cancellation and cleanup
 
-## 5. Error Handling
+Cancellation shall be observed at sequential stage/frame boundaries. The controller shall stop starting new work, cancel the encoder when active, remove partial output, and expose `CANCELLED` with a clear message.
 
-| Scenario             | Fallback           |
-| :--------------------- | :------------------- |
-| Config missing       | Use defaults       |
-| Logger unavailable   | NullNotifier no-op |
-| Queue delivery fail  | Retry with backoff |
+### FR-006: Support retry after terminal state
 
----
+After `COMPLETED`, `FAILED`, or `CANCELLED`, the controller may be invoked again with a new or repeated input. Temporary state from a prior run must not leak into the next run.
 
-## 6. Acceptance Criteria
+## 3. State and Error Contract
 
-* AC-1: Every capability uses the correct naming prefix
-* AC-2: Zero forbidden suffixes in capabilities/infrastructure
-* AC-3: Zero cross-layer import violations
-* AC-4: Config load/save works
-* AC-5: Structured logger emits `LogEvent` records
-* AC-6: Job queue enqueue/dequeue works
-* AC-7: Scheduler and distributed lock initialize
+| State | Meaning | New render allowed |
+|---|---|---:|
+| `IDLE` | No render has started | Yes |
+| `VALIDATING` to `ENCODING` | Active sequential render | No |
+| `COMPLETED` | Output is available | Yes |
+| `FAILED` | Render stopped with an error | Yes |
+| `CANCELLED` | Render stopped by caller | Yes |
 
----
+| Error scenario | Required behavior |
+|---|---|
+| Invalid input | Reject before planning and expose validation error |
+| Active render exists | Reject second request without mutating active state |
+| Encoding failure | Cancel encoder, remove partial output, transition to `FAILED` |
+| User cancellation | Remove partial output and transition to `CANCELLED` |
+| Logging failure | Preserve primary operation result and continue with safe fallback logging |
 
-## 7. Testing Strategy
+## 4. Non-functional Requirements
 
-**Test suites:**
+The controller shall be local-first, deterministic, observable, and testable without Redis or an external scheduler. State transitions and cancellation shall be unit-testable. The module must satisfy repository lint, type, security, build, and AES gates without bypass comments.
 
-* *Unit* — isolated capability behavior.
-* *Contract* — protocol/port compliance.
-* *Fixtures* — reusable test data in conftest.py.
+## 5. Acceptance Criteria
 
----
+| ID | Acceptance criterion |
+|---|---|
+| AC-001 | All documented states are observable in the P0 integration test |
+| AC-002 | A second render is rejected while the first is active |
+| AC-003 | Progress is monotonic and includes stage/current/total/message |
+| AC-004 | Cancellation removes partial output and exposes `CANCELLED` |
+| AC-005 | Failure exposes an actionable message and permits a later retry |
+| AC-006 | No queue, scheduler, distributed lock, or remote service is required for P0 |
 
-## See Also
+## 6. Testing Strategy
 
-| Document                           | Role                                                                     |
-| :----------------------------------- | :------------------------------------------------------------------------ |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Root layer wiring, cross-cutting infrastructure, dependency direction    |
-| [RULES_AES.md](RULES_AES.md)       | Naming conventions, import boundaries, role rules (AES404/AES505/AES506) |
-| [AGENTS.md](AGENTS.md)             | Module paths, I/O and persistence commands                               |
+Unit tests cover configuration defaults, state transitions, progress aggregation, cancellation, re-entrancy, and cleanup. Integration tests cover the controller across PSD validation, planning, animation, composition, encoding, and terminal states.
+
+## References
+
+[1]: ../../PRD.md "Product requirements for the sequential local controller"
+
+[2]: ../compositor/FRD.md "Compositor and encoding handoff contract"
+
+[3]: ../../tests/integration/test_p0_psd_to_mp4.py "P0 controller acceptance test"

@@ -17,18 +17,10 @@ from modules.shared.src.scripting.contract_manifest_writer_protocol import (
 from modules.shared.src.scripting.taxonomy_scripting_manifest_vo import (
     CompositorManifest,
     LayerManifest,
-    ProjectManifest,
 )
 from modules.shared.src.scripting.taxonomy_scripting_timeline_vo import (
     TimelineEntity,
     TimelineAction,
-)
-from modules.shared.src.scripting.taxonomy_scripting_vo import (
-    DesignNarrative,
-    SequencePlan,
-)
-from modules.shared.src.scripting.taxonomy_scripting_document_entity import (
-    LayerEntity,
 )
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     DEFAULT_FPS,
@@ -81,12 +73,17 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
                 # Static layer (e.g. background): visible for the whole timeline.
                 start_frame, end_frame = 0, total_frames
                 layer_duration = total_duration
+                clip_duration = 0.0
             else:
                 min_start = min(a.start_time for a in actions)
-                max_end = max(a.start_time + a.duration for a in actions)
+                reveal_end = max(a.start_time + a.duration for a in actions)
+                clip_duration = max(
+                    float(getattr(action, "clip_duration", 0.0)) for action in actions
+                )
+                max_end = reveal_end + clip_duration
                 start_frame = int(min_start * fps_val)
                 end_frame = int(max_end * fps_val)
-                layer_duration = max_end - min_start
+                layer_duration = reveal_end - min_start
             layers.append(
                 LayerManifest(
                     id=layer_id,
@@ -97,6 +94,7 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
                     source_direction=source_direction_type,
                     visible_range=(start_frame, end_frame),
                     duration=round(layer_duration, 3),
+                    clip_duration=round(clip_duration, 3),
                 )
             )
 
@@ -143,31 +141,3 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
             fh.write(manifest.to_json())
 
         return FilePath(value=file_path)
-
-    def build_project_manifest(
-        self,
-        narrative: DesignNarrative,
-        layers: List[LayerEntity],
-        plan: Optional[SequencePlan] = None,
-    ) -> ProjectManifest:
-        """Build a project manifest from narrative and layer metadata."""
-        project_id = getattr(narrative, "title", "untitled").lower().replace(" ", "_")
-        now = datetime.now().isoformat()
-
-        layer_names = [
-            getattr(layer, "name", f"layer_{i}") for i, layer in enumerate(layers)
-        ]
-
-        metadata = {
-            "chapter_count": getattr(narrative, "chapter_count", 0),
-            "is_complex": getattr(narrative, "is_complex", False),
-            "has_plan": plan is not None,
-        }
-
-        return ProjectManifest(
-            project_id=project_id,
-            created_at=now,
-            updated_at=now,
-            layers=layer_names,
-            metadata=metadata,
-        )

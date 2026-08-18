@@ -1,144 +1,62 @@
-"""Integration tests for scripting module pipeline.
+"""Integration tests for the single Scripting main-stream pipeline."""
 
-Test IDs: IT-01 to IT-06 from FRD §10.4.
-"""
-
+import json
+import tempfile
 import unittest
-from modules.scripting.src.capabilities_layer_pipeline import LayerPipeline
-from modules.scripting.src.capabilities_timeline_pipeline import TimelinePipeline
+from pathlib import Path
+
 from modules.scripting.src.root_scripting_container import ScriptingContainer
-
-from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
-from modules.shared.src.common.taxonomy_common_vo import LayerId, Bounds, BlendMode
-from modules.shared.src.compositor.taxonomy_compositor_layer_vo import LayerName, LayerOpacity, LayerVisibility
-from modules.shared.src.common.taxonomy_base_vo import ContentType, ZLayer
-from modules.shared.src.scripting.taxonomy_scripting_analysis_vo import ClassifiedLayer, ComplexityScore
-from modules.shared.src.scripting.taxonomy_scripting_shared_vo import Layer
+from modules.shared.src.scripting.taxonomy_scripting_psd_vo import ManifestPathVO, PsdFilePathVO
 
 
-def _make_visual_layer(
-    layer_id: str = "l1",
-    width: float = 100,
-    height: float = 100,
-    z_value: int = 0,
-) -> VisualLayer:
-    z_map = {-1: ZLayer.BOTTOM, 0: ZLayer.MIDDLE, 1: ZLayer.TOP, 2: ZLayer.TOPMOST}
-    return VisualLayer(
-        layer_id=LayerId(layer_id),
-        name=LayerName(value=f"Layer {layer_id}"),
-        z_layer=z_map.get(z_value, ZLayer.MIDDLE),
-        bounds=Bounds(x=0, y=0, width=width, height=height),
-        opacity=LayerOpacity(1.0),
-        visibility=LayerVisibility(),
-        blend_mode=BlendMode.NORMAL,
-        content_type=ContentType.CONTENT,
-    )
+FIXTURE = Path("tests/fixtures/psd-sycan/sycan-front-shirt.psd")
 
 
-class TestIntegrationClassifyToTimeline(unittest.TestCase):
-    """IT-01: Classification → Timeline Construction."""
+class TestScriptingMainStream(unittest.TestCase):
+    """Verify PSD → manifest through the only Scripting agent."""
 
-    def test_it_01_classify_then_build_timeline(self):
-        """IT-01: classify layers then build timeline → actions match layer count."""
-        layers = [_make_visual_layer(f"l{i}", width=150 + i * 20, height=120 + i * 15) for i in range(5)]
-
-        classifications = LayerPipeline.classify_layer(layers)
-        self.assertEqual(len(classifications), 5)
-
-        classified_layers = []
-        for layer in layers:
-            result = classifications[layer.id]
-            classified_layers.append(
-                ClassifiedLayer(
-                    layer=Layer(
-                        id=str(layer.id),
-                        name=layer.name.display_name,
-                        bounds=layer.bounds,
-                    ),
-                    category=result.reveal_style if isinstance(result.reveal_style, str) else result.reveal_style.value,
-                    complexity=ComplexityScore(value=0.5),
-                )
-            )
-
-        pipeline = TimelinePipeline()
-        from modules.shared.src.scripting.taxonomy_scripting_vo import DesignNarrative
-        narrative = DesignNarrative(title="Test", layer_count=5, total_duration=20.0)
-        timeline = pipeline.build(narrative, classified_layers)
-
-        self.assertIsNotNone(timeline)
-        self.assertEqual(len(timeline.actions), 5)
-
-
-class TestIntegrationNarrativeToSequence(unittest.TestCase):
-    """IT-02: Narrative → Sequence Planning.
-
-    NOTE: create_timeline has issues with LayerEntity. Test removed until implementation is fixed.
-    """
-
-
-class TestIntegrationValidationToManifest(unittest.TestCase):
-    """IT-03: Validation → Manifest Generation.
-
-    NOTE: validate_psd_integrity has type mismatch. Test removed until implementation is fixed.
-    """
-
-
-class TestIntegrationFullPipeline(unittest.TestCase):
-    """IT-04: All capabilities integration."""
-
-    def test_it_04_full_pipeline_mock(self):
-        """IT-04: Full pipeline with mock data → timeline with all layers processed."""
-        layers = [_make_visual_layer(f"l{i}", width=150 + i * 20, height=120 + i * 15) for i in range(5)]
-
-        classifications = []
-        for layer in layers:
-            classification = LayerPipeline.classify_layer(layer)
-            classifications.append(
-                ClassifiedLayer(
-                    layer=Layer(
-                        id=str(layer.id),
-                        name=layer.name.display_name,
-                        bounds=layer.bounds,
-                    ),
-                    category=classification.reveal_style if isinstance(classification.reveal_style, str) else classification.reveal_style.value,
-                    complexity=ComplexityScore(value=0.5),
-                )
-            )
-
-        from modules.shared.src.scripting.taxonomy_scripting_vo import DesignNarrative
-        narrative = DesignNarrative(title="Test", layer_count=5, total_duration=20.0)
-        pipeline = TimelinePipeline()
-        timeline = pipeline.build(narrative, classifications)
-        self.assertIsNotNone(timeline)
-        self.assertEqual(len(timeline.actions), 5)
-
-
-class TestIntegrationOrchestratorDI(unittest.TestCase):
-    """IT-05: Orchestrator → Capabilities (DI)."""
-
-    def test_it_05_orchestrator_wired_correctly(self):
-        """IT-05: wire orchestrator and parse → layers classified."""
+    def test_container_wires_one_orchestrator(self):
         container = ScriptingContainer()
-        orchestrator = container.orchestrator
-
-        self.assertIsNotNone(orchestrator._psd_input_port)
-        self.assertIsNotNone(orchestrator._classify_fn)
-        self.assertIsNotNone(orchestrator._create_timeline_fn)
-
-
-class TestIntegrationContainerResolution(unittest.TestCase):
-    """IT-06: Root composition."""
-
-    def test_it_06_container_resolves_all(self):
-        """IT-06: Container resolves all dependencies."""
-        container = ScriptingContainer()
-
-        self.assertIsNotNone(container.psd_adapter)
-        self.assertIsNotNone(container.classify_layer)
-        self.assertIsNotNone(container.create_timeline)
-        self.assertIsNotNone(container.save_manifest)
         self.assertIsNotNone(container.orchestrator)
+        self.assertIsNotNone(container.psd_port)
+        self.assertIsNotNone(container.classify_layer)
+        self.assertIsNotNone(container.save_manifest)
         self.assertIsNotNone(container.command)
+        self.assertFalse(hasattr(container, "create_timeline"))
+
+    def test_fixture_manifest_preserves_order_and_sequential_ranges(self):
+        container = ScriptingContainer()
+        with tempfile.TemporaryDirectory() as directory:
+            path = container.orchestrator.orchestrate(
+                PsdFilePathVO(value=str(FIXTURE)),
+                output_path=ManifestPathVO(value=str(Path(directory) / "manifest.json")),
+            )
+            payload = json.loads(Path(path.value).read_text(encoding="utf-8"))
+
+        self.assertEqual(
+            [layer["name"] for layer in payload["layers"]],
+            ["mockup only hoodie", "design left", "design right", "design center"],
+        )
+        ranges = [tuple(layer["visible_range"]) for layer in payload["layers"]]
+        self.assertEqual(ranges[0][0], 0)
+        self.assertEqual(ranges[0][1], payload["total_frames"])
+        for previous, current in zip(ranges[1:], ranges[2:]):
+            self.assertEqual(previous[1], current[0])
+
+        animated = payload["layers"][1:]
+        self.assertTrue(all(layer["animation_type"] in {"brush", "drag"} for layer in animated))
+        self.assertEqual(payload["layers"][0]["animation_type"], "none")
+
+    def test_missing_input_fails_before_manifest_write(self):
+        container = ScriptingContainer()
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / "manifest.json"
+            with self.assertRaises(FileNotFoundError):
+                container.orchestrator.orchestrate(
+                    PsdFilePathVO(value=str(Path(directory) / "missing.psd")),
+                    output_path=ManifestPathVO(value=str(output)),
+                )
+            self.assertFalse(output.exists())
 
 
 if __name__ == "__main__":

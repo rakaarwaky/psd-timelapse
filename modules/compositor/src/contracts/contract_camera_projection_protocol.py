@@ -1,0 +1,27 @@
+from collections.abc import Mapping, Sequence
+from typing import Protocol
+
+from modules.compositor.src.capabilities_canvas_mapping import CanvasMapping
+from modules.shared.src.compositor.taxonomy_scene_camera_vo import CameraState, SceneFrame
+
+
+class CameraProjectionProtocol(Protocol):
+    def project_frame(
+        self,
+        mapping: CanvasMapping,
+        photoshop_ui: object,
+        interaction_ui: object,
+        design_mockup: Sequence[object],
+        frame_index: int,
+        output_size: tuple[int, int],
+        action_state: Mapping[str, object],
+    ) -> SceneFrame:
+        """Assemble and project all visible planes through one camera."""
+
+    def camera_state(
+        self,
+        frame_index: int,
+        action_state: Mapping[str, object],
+        output_size: tuple[int, int],
+    ) -> CameraState:
+        """Return a deterministic perspective camera state for one frame."""

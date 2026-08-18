@@ -144,8 +144,6 @@ def _cmd_system(args: list[str]) -> None:
 # ── Compositor ───────────────────────────────────────────────────────
 
 def _cmd_compositor(args: list[str]) -> None:
-    from modules.compositor.src.root_compositor_container import CompositorContainer
-
     if len(args) < 2:
         _exit("Usage: compositor <compose|load|info> <file.psd> [--output out.mp4] [--gpu]")
 
@@ -154,27 +152,33 @@ def _cmd_compositor(args: list[str]) -> None:
 
     # Parse optional flags
     output_path = "./output.mp4"
-    use_gpu = False
     i = 2
     while i < len(args):
         if args[i] == "--output" and i + 1 < len(args):
             output_path = args[i + 1]
             i += 2
         elif args[i] == "--gpu":
-            use_gpu = True
             i += 1
         else:
             i += 1
 
-    container = CompositorContainer()
-    orchestrator = container.orchestrator
-
     try:
         if subcommand == "compose":
-            from modules.cli.src.surface_cli_compositor_command import CompositorCommand
-            cmd = CompositorCommand(orchestrator)
-            cmd.run_compose(psd_path=file_path_str, output_path=output_path, use_gpu=use_gpu)
-        elif subcommand == "load":
+            from pathlib import Path
+
+            from modules.compositor.src.root_psd_to_mp4_entry import PsdToMp4Pipeline
+
+            output = Path(output_path).expanduser().resolve()
+            work_dir = output.parent / f".{output.stem}-work"
+            result = PsdToMp4Pipeline().render(Path(file_path_str), output, work_dir)
+            print(f"Rendered {result.total_frames} frames at {result.fps:g} FPS to {result.video_path}")
+            return
+
+        from modules.compositor.src.root_compositor_container import CompositorContainer
+
+        container = CompositorContainer()
+        orchestrator = container.orchestrator
+        if subcommand == "load":
             from modules.cli.src.surface_cli_compositor_command import CompositorCommand
             cmd = CompositorCommand(orchestrator)
             cmd.run_load(file_path_str)

@@ -101,6 +101,7 @@ def test_reader_finds_and_reads_manifest(temp_dir):
                 "source_direction": "bottom-right",
                 "visible_range": [0, 100],
                 "duration": 3.33,
+                "clip_duration": 1.0,
             }
         ],
     }
@@ -123,6 +124,7 @@ def test_reader_finds_and_reads_manifest(temp_dir):
     TEST_ASSERT.assertEqual(parsed.layers[0].source_direction, "bottom-right")
     TEST_ASSERT.assertEqual(parsed.layers[0].visible_range, (0, 100))
     TEST_ASSERT.assertEqual(parsed.layers[0].duration, 3.33)
+    TEST_ASSERT.assertEqual(parsed.layers[0].clip_duration, 1.0)
 
     # Test auto find manifest in directories
     found_path = reader.find_manifest(FilePath(value=temp_dir))

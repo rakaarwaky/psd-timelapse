@@ -10,6 +10,8 @@ requires-python = ">=3.14"
 dependencies = [
     "psd-timelapse-shared",
     "Pillow",
+    "moderngl>=5.12,<6",
+    "numpy>=2.0,<3",
 ]
 
 [tool.setuptools.packages.find]

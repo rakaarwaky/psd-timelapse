@@ -1,8 +1,9 @@
 """Unit tests for reveal/animation axis fields (FR 1.4).
 
 Rule (per product decision):
-- DRAG  -> uses `direction` (top/bottom/left/right), `motion` is empty.
-- BRUSH -> uses `motion` (horizontal/vertical), `direction` is empty.
+- DRAG  -> uses a motion axis plus deterministic source direction.
+- BRUSH -> uses motion and a reveal direction for the compositor mask.
+- NONE  -> has no motion or source direction.
 """
 
 import unittest
@@ -68,12 +69,12 @@ class TestClassifyAxisFields(unittest.TestCase):
         self.assertEqual(result.motion, "vertical")
 
     def test_classify_background_uses_direction(self):
-        """Background layer -> NONE + motion 'vertical', source 'top'."""
+        """Background layer -> NONE with no motion or source direction."""
         layer = _make_visual_layer(width=1920, height=1080, z_value=-1)
         result = LayerPipeline.classify_layer(layer)
         self.assertEqual(result.reveal_style, RevealStyleVO.NONE.value)
-        self.assertEqual(result.source_direction, "top")
-        self.assertEqual(result.motion, "vertical")
+        self.assertEqual(result.source_direction, "")
+        self.assertEqual(result.motion, "")
 
 
 class TestManifestAxisEmission(unittest.TestCase):
