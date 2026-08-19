@@ -40,17 +40,11 @@ IDLE → VALIDATING → PLANNING → ANIMATING → COMPOSITING → ENCODING → 
 
 A failed render becomes `FAILED`; caller cancellation becomes `CANCELLED`. A second render request is rejected while an active state is in progress.
 
-## Animation Contract
+## Layer Ordering Rule
 
-The product has two animated layer modes and one static state.
+The source of truth for layer order is the PSD file itself. The bottom-most layer in the PSD is treated as the base/mockup and is animated/revealed first. Each layer above it is then animated/revealed one by one in file order. Users control order by reordering layers in Photoshop before export.
 
-| Mode | Behavior |
-|---|---|
-| `DRAG` | The complete artwork moves from its source direction to its PSD-native target with full opacity. |
-| `BRUSH` | The artwork remains at its target position and is progressively exposed through a brush reveal mask. Pressure/path data controls reveal progress; the whole layer must not fade in. |
-| `NONE` | Static layer, normally the mockup/background, remains visible according to the scripting manifest. |
-
-For the checked-in SYCAN hoodie fixture, the expected top-level order is `mockup only hoodie`, `design center`, `design right`, and `design left`. The mockup is the persistent base; the three designs are revealed sequentially and remain visible after completion.
+Fixture example: the checked-in SYCAN hoodie PSD has bottom-to-top layer order `mockup only hoodie`, `design left`, `design right`, `design center`. That means the expected execution order is base first, then left, then right, then center. Any documentation that names specific layers is a fixture example only; it does not create a universal layer-name requirement.
 
 ## Repository Structure
 
@@ -135,6 +129,18 @@ uv build
 ```
 
 No bypass comments are allowed. Do not add `# noqa`, `# type: ignore`, or `# nosec` to suppress a finding; fix the underlying issue.
+
+## Configuration
+
+The controller uses local configuration only; no remote account or cloud config is required. Default paths and settings are managed by the `system` module. Use the local CLI to inspect or change config:
+
+| Command | Purpose |
+|---|---|
+| `python modules/root_cli_main_entry.py system config get` | Show current config |
+| `python modules/root_cli_main_entry.py system config load` | Load local config |
+| `python modules/root_cli_main_entry.py system config save` | Save local config |
+
+Input must be a single `.psd` file per run. Output MP4 is written to the local output path managed by the system module.
 
 ## Documentation Map
 

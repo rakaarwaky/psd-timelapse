@@ -764,5 +764,5 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) §12 for the full violation code referenc
 - Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 - CLI Reference: [README.md](README.md)
 - PRD: [PRD.md](PRD.md)
-- Test Plan: [TEST_PLAN.md](TEST_PLAN.md)
+- Test Plan: [TEST.md](TEST.md)
 - Rust Migration Guide: [MIGRATION_RUST.md](MIGRATION_RUST.md)

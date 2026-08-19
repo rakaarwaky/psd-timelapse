@@ -8,7 +8,7 @@
 
 The System module owns cross-cutting concerns for one local sequential render: typed configuration, structured logging, local paths, progress aggregation, cancellation signaling, and process-state observability. It does not own PSD analysis, animation, pixel composition, or MP4 encoding.
 
-The product deliberately does not require batch queues, parallel workers, scheduling, distributed locks, Redis, multi-tenant storage, or cloud coordination. Any legacy queue or lock code is not part of the P0 acceptance contract.
+Only one render job may be active at a time. Intra-run parallelism is permitted only as an implementation detail when it preserves the external job contract, determinism, and completion order. The product deliberately does not require batch queues, parallel workers, scheduling, distributed locks, Redis, multi-tenant storage, or cloud coordination. Any legacy queue or lock code is not part of the P0 acceptance contract.
 
 ```text
 local config + local paths + structured logs

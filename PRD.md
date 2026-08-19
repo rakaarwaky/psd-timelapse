@@ -1,57 +1,73 @@
-# PSD Timelapse Engine — PRD Revisi v2.1
+# PSD Timelapse Engine — PRD v3.0
 
-**Status:** Scope locked — P0 integration hardening
+**Status:** Baseline contract — documentation-driven development
 
 **Product:** Local PSD-to-MP4 cinematic timelapse controller
 
-**Input:** Satu file `.psd` per proses
+**Input:** One `.psd` file per process
 
-**Output:** Satu file `.mp4` per proses
+**Output:** One `.mp4` file per process
 
-**Execution model:** Sequential, satu proses aktif pada satu waktu
+**Execution model:** Sequential jobs: only one PSD render job is active at a time. Intra-run parallelism is allowed as a sequencing/implementation detail only when it does not change the externally visible job contract, determinism, or completion order.
 
-**Documentation baseline:** PRD = product scope, FRD = module behavior, README = developer operation. No feature implementation should begin until the related documentation and acceptance contract are current.
+**Documentation authority:** PRD = product scope and source of truth. FRD = module behavior contract. README = developer operation. Where any two docs disagree, PRD wins unless the PRD is updated first.
 
-## 1. Keputusan produk
+## 1. Problem Statement
 
-PSD Timelapse Engine bukan SaaS multi-tenant dan bukan platform batch processing. Produk ini adalah aplikasi lokal yang menerima satu PSD, menjalankan pipeline secara berurutan, dan menghasilkan satu video MP4 sinematik. Pengguna mengendalikan proses melalui satu web dashboard lokal. Integrasi agentic eksternal yang dipertahankan hanya Model Context Protocol (MCP).
+Users or design studios often manually screen record to showcase the design process of a PSD. This approach is time-consuming, inconsistent across devices, and difficult to synchronize with the actual sequence driven by different layer actions.
 
-> **Prinsip utama:** satu input, satu pipeline aktif, satu output, satu controller.
+The PSD Timelapse Engine solves this problem by reading the PSD layer structure, defining the sequence of layer actions based on the layer order in the file, generating cinematic motion, and combining it into a single consistent MP4 without manual screen recording.
 
-Aplikasi tidak perlu memiliki akun pengguna, JWT, rate limiting, billing, cloud deployment, multi-tenant storage, distributed lock, scheduler, atau parallel worker. Semua state proses berada pada satu application controller dan seluruh tahapan dieksekusi secara deterministik dari awal sampai akhir.
+## 2. Goals, non-goals, and quality constraints
 
-## 2. Tujuan dan non-goals
+### 2.1 Primary goals
 
-### 2.1 Tujuan utama
-
-Tujuan produk adalah menghasilkan video proses desain yang akurat dan sinematik dari struktur layer PSD tanpa screen recording manual. Kualitas visual inti berasal dari urutan layer yang benar, motion path, camera direction, brush simulation, drag animation, blending, cursor, dan encoding MP4 yang konsisten.
+The product's goal is to produce an accurate and cinematic design process video from the PSD layer structure. Core visual quality comes from the correct layer sequence matching the PSD layer order, motion paths, camera direction, brush simulation, drag animation, blending, cursor, and consistent MP4 encoding.
 
 ### 2.2 Non-goals
 
-| Tidak dikerjakan | Alasan |
-|---|---|
-| Batch processing | Produk hanya memproses satu video pada satu waktu. |
-| Parallel/concurrent jobs | Tidak diperlukan untuk scope sequential dan menyulitkan determinisme. |
-| SaaS publik atau multi-tenant | Dashboard hanya controller lokal untuk aplikasi. |
-| Public REST API | Endpoint internal dashboard bukan produk API publik. |
-| JWT, user account, rate limiting | Tidak ada model pengguna remote pada scope ini. |
-| WebSocket platform terpisah | Progress cukup disajikan oleh dashboard melalui controller lokal. |
-| Cloud deployment dan MinIO | Penyimpanan lokal sudah cukup untuk target produk. |
-| H.265 sebagai target wajib | H.264 menjadi output wajib; codec tambahan hanya boleh menjadi extension. |
-| AI narrative planning dan custom theme platform | Bukan core value pada fase produk ini. |
-| Scheduler dan distributed lock | Tidak ada job paralel atau worker terdistribusi. |
 
-## 3. Target pengguna
+| Not implemented                                 | Reason                                                                      |
+| ------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Batch processing                                | The product only processes one video at a time.                             |
+| Parallel jobs across runs                       | Only one active PSD job is allowed at any given time.                       |
+| Public SaaS or multi-tenant                     | The dashboard is strictly a local controller for the application.           |
+| Public REST API                                 | Internal dashboard endpoints are not a public API product.                  |
+| JWT, user accounts, rate limiting               | There is no remote user model within this scope.                            |
+| Separate WebSocket platform                     | Progress is adequately presented by the dashboard via the local controller. |
+| Cloud deployment and MinIO                      | Local storage is sufficient for the product target.                         |
+| H.265 as a mandatory target                     | H.264 is the mandatory output; additional codecs are only extensions.       |
+| AI narrative planning and custom theme platform | Not core value in this product phase.                                       |
+| Scheduler and distributed lock                  | No parallel jobs across runs or distributed workers.                        |
 
-| Persona | Kebutuhan utama |
-|---|---|
-| Digital artist | Mengubah PSD menjadi video proses untuk portofolio atau media sosial. |
-| Freelance designer | Mendapatkan output sinematik tanpa merekam layar secara manual. |
-| Design educator | Menampilkan urutan pembangunan desain secara akurat. |
+### 2.3 Non-functional Requirements
 
-Studio manager dengan kebutuhan batch, API integration, dan queue orchestration berada di luar scope versi ini.
+- Determinism: identical input PSD, config, and seed state must produce identical output MP4 bytes and manifest/state transitions.
+- Performance: a reference single-layer and five-layer fixture must complete within the CI performance budget declared in the system module FRD.
+- Reliability: one active render job is enforced; a second job start must be rejected with a clear status.
+- Observability: every run must emit structured logs, controller state, progress percentage, and final success/failure evidence for dashboard display.
+- Portability: output must be playable on standard MP4 players with H.264 + yuv420p.
 
-## 4. Pipeline produk P0
+## 3. Target Users
+
+
+| Persona            | Primary needs                                                       |
+| -------------------- | --------------------------------------------------------------------- |
+| Digital artist     | Converting PSDs into process videos for portfolios or social media. |
+| Freelance designer | Achieving cinematic output without manual screen recording.         |
+| Design educator    | Accurately showcasing the design build sequence.                    |
+
+Studio managers with needs for batch processing, API integration, and queue orchestration are out of scope for this version.
+
+## 4. Layer sequence and user control
+
+- The single source of truth for the layer sequence is the layer order in the PSD file, not the layer names.
+- The bottommost layer in the PSD file becomes the base/mockup and is executed first.
+- Subsequent layers are executed one by one according to the layer order in the PSD file.
+- Users control the sequence by arranging the layer order in the PSD file before running the process.
+- Documentation or examples mentioning specific layer names must be marked as fixture examples, not universal requirements.
+
+## 5. P0 product pipeline
 
 ```text
 PSD
@@ -67,7 +83,7 @@ Rendering: frame encoding, progress, H.264 MP4
 Local Dashboard: status, logs, preview metadata, download output
 ```
 
-Pipeline harus berjalan dalam satu application controller dengan state eksplisit:
+The pipeline runs within a single application controller with explicit states:
 
 ```text
 IDLE
@@ -79,108 +95,118 @@ IDLE
   → COMPLETED
 ```
 
-Pada error atau pembatalan, controller berpindah ke `FAILED` atau `CANCELLED`. Hanya satu state proses yang boleh aktif. Input baru harus ditolak ketika controller berada pada state selain `IDLE`, `COMPLETED`, `FAILED`, atau `CANCELLED`.
+On error or cancellation, the controller transitions to `FAILED` or `CANCELLED`. Only one processing job is allowed to be active. New inputs must be rejected when the controller is in a state other than `IDLE`, `COMPLETED`, `FAILED`, or `CANCELLED`.
 
-## 5. Scope P0 — semua fitur inti wajib
+## 5. P0 Scope — all core features are mandatory
 
-### P0.1 Scripting dan PSD analysis
+### P0.1 Scripting and PSD analysis
 
-Scripting wajib membaca struktur layer PSD melalui contract reader, memvalidasi PSD, menghitung complexity berdasarkan area ratio, mengklasifikasikan layer, menyusun urutan action, dan menghasilkan manifest yang menjadi single source of truth untuk animator.
+Scripting is required to read the PSD layer structure through the reader contract, validate the PSD, calculate complexity based on area ratio, classify layers, construct the action sequence based on the PSD layer order, and generate a manifest that serves as the single source of truth for the animator.
 
-Acceptance criteria-nya adalah fixture empat atau lima layer menghasilkan jumlah action yang sama dengan layer yang dianimasikan; layer background dapat ditandai sebagai non-animated; classification mendukung BRUSH, DRAG, dan NONE; duration dihitung dari satu capability resmi; serta manifest dapat dibaca tanpa kehilangan nama, z-order, bounds, visibility, dan timing.
+The acceptance criteria are that a four- or five-layer fixture produces the same number of actions as the animated layers; the background layer can be marked as non-animated; classification supports BRUSH, DRAG, and NONE; duration is calculated from one official capability; and the manifest can be read without losing names, z-order, bounds, visibility, and timing.
 
-### P0.2 Animator dan cinematic motion
+### P0.2 Animator and cinematic motion
 
-Animator wajib mendukung cubic Bezier motion path, easing linear/ease-in/ease-out, drag animation, brush reveal mask, pressure simulation, dan camera pan/zoom. Camera state minimal memiliki dua keyframe dan harus di-clamp ke canvas bounds. Produk hanya memiliki dua mode layer animation: `drag` memindahkan layer dengan opacity penuh, sedangkan `brush` membuka area artwork melalui reveal mask progressive; opacity fade-in seluruh layer bukan perilaku yang valid.
+The animator must support cubic Bezier motion paths, linear/ease-in/ease-out easing, drag animation, brush reveal mask, pressure simulation, and camera pan/zoom. The camera state must have at least two keyframes and be clamped to canvas bounds. The product only has two layer animation modes: `drag` moves the layer at full opacity, while `brush` opens up the artwork area through a progressive reveal mask; a full-layer opacity fade-in is not a valid behavior.
 
-Acceptance criteria-nya adalah setiap action menghasilkan animation state yang dapat direproduksi; invalid path memiliki fallback linear; brush animation menghasilkan reveal mask valid; drag motion tidak menghasilkan lompatan posisi; dan camera bergerak sesuai keyframe tanpa keluar dari batas canvas.
+The acceptance criteria are that every action produces a reproducible animation state; invalid paths fall back to linear; brush animations produce a valid reveal mask; drag motion does not produce position jumps; and the camera moves according to keyframes without exceeding canvas bounds.
 
-### P0.3 Compositor dan visual correctness
+### P0.3 Compositor and visual correctness
 
-Compositor wajib menggabungkan frame berdasarkan coordinate mapping world/canvas/camera/viewport, opacity, visibility, z-order, dan blend mode. Minimal mode yang wajib tervalidasi adalah Normal, Multiply, Screen, dan Overlay; dukungan mode tambahan dapat ditambahkan setelah correctness dasar stabil. Cursor brush/drag dan UI overlay termasuk bagian core karena video harus memperlihatkan proses, bukan hanya hasil akhir.
+The compositor must assemble frames based on world/canvas/camera/viewport coordinate mapping, opacity, visibility, z-order, and blend mode according to the manifest sequence from Scripting. At minimum, the modes that must be validated are Normal, Multiply, Screen, and Overlay; support for additional modes can be added after basic correctness is stable. Cursor brush/drag and UI overlays are part of the core because the video must show the process, not just the final result.
 
-Acceptance criteria-nya adalah lima layer menghasilkan frame buffer dengan z-order dan pixel output yang benar; layer tersembunyi tidak ikut dirender; opacity diterapkan konsisten; invalid blend fallback ke Normal; cursor berada pada posisi animation state; dan frame assembly tidak mengubah ukuran output.
+The acceptance criteria are that five layers produce a frame buffer with correct z-order and pixel output; hidden layers are not rendered; opacity is applied consistently; invalid blends fall back to Normal; the cursor is positioned at the animation state; and frame assembly does not alter the output size.
 
 ### P0.4 Rendering MP4
 
-Rendering wajib menghasilkan H.264 MP4 dengan default 1080×1920, 30 FPS, CRF 18, dan pixel format yuv420p. Encoding harus menerima frame buffer compositor, mengeluarkan progress ke controller, dan membersihkan temporary resources ketika selesai, gagal, atau dibatalkan.
+Rendering must produce H.264 MP4 with a default of 1080×1920, 30 FPS, CRF 18, and yuv420p pixel format. Encoding must accept the compositor frame buffer, emit progress to the controller, and clean up temporary resources upon completion, failure, or cancellation.
 
-Acceptance criteria-nya adalah PSD fixture nyata dapat menghasilkan MP4 valid yang lolos ffprobe; jumlah frame, frame rate, resolusi, codec, dan pixel format sesuai konfigurasi; progress meningkat monoton; dan error FFmpeg diteruskan sebagai error yang dapat ditampilkan dashboard.
+The acceptance criteria are that a real PSD fixture can produce a valid MP4 that passes ffprobe; the frame count, frame rate, resolution, codec, and pixel format match the configuration; progress increases monotonically; and FFmpeg errors are forwarded as displayable dashboard errors.
 
 ### P0.5 Sequential application controller
 
-System layer hanya menyediakan config, structured logging, local output paths, cancellation, progress aggregation, dan satu sequential process controller. Queue in-memory boleh digunakan sebagai detail internal sederhana, tetapi tidak boleh berkembang menjadi batch queue, scheduler, distributed lock, atau parallel worker.
+The system layer only provides config, structured logging, local output paths, cancellation, progress aggregation, and a single sequential process controller. Intra-run parallelism can be used as an implementation detail as long as it does not alter the external job contract, determinism, or completion order.
 
-Acceptance criteria-nya adalah hanya satu proses dapat berjalan; proses kedua ditolak dengan status yang jelas; cancel menghentikan tahapan aktif dan membersihkan temporary output; failure menyimpan error ID serta log context; rerun setelah selesai atau gagal dapat dilakukan; dan seluruh state transition dapat diuji tanpa Redis atau service eksternal.
+The acceptance criteria are that only one process can run at a time; a second process is rejected with a clear status; cancel halts the active stage and cleans up temporary output; failure saves the error ID and log context; a rerun can be performed after completion or failure; and all state transitions can be tested without Redis or external services.
 
 ### P0.6 Local web dashboard controller
 
-Web dashboard adalah satu-satunya UI utama. Dashboard harus dapat memilih atau mengunggah satu PSD lokal, memilih konfigurasi output dasar, memulai proses, menampilkan state dan progress per tahap, menampilkan log/error, membatalkan proses, serta menyediakan link ke MP4 ketika selesai.
+The web dashboard is the only primary UI. The dashboard must be able to select or upload a single local PSD, choose basic output configurations, start the process, display the state and progress per stage, display logs/errors, cancel the process, and provide a link to the MP4 when finished.
 
-Dashboard tidak dirancang sebagai SaaS. Backend dashboard boleh menggunakan HTTP endpoint internal, polling, atau mekanisme lokal sederhana untuk komunikasi browser-controller, tetapi endpoint tersebut bukan public API contract dan tidak membutuhkan JWT, user account, rate limiting, tenant isolation, atau cloud storage.
+The dashboard is not designed as a SaaS. The dashboard backend may use internal HTTP endpoints, polling, or simple local mechanisms for browser-controller communication, but these endpoints are not a public API contract and do not require JWT, user accounts, rate limiting, tenant isolation, or cloud storage.
 
-Acceptance criteria-nya adalah pengguna dapat menjalankan satu render dari dashboard sampai MP4 tersedia; tombol start disabled ketika proses aktif; cancel memperbarui state; error tampil dengan pesan yang dapat ditindaklanjuti; dan output dapat diunduh dari mesin lokal.
+The acceptance criteria are that a user can run a single render from the dashboard until the MP4 is available; the start button is disabled when a process is active; cancel updates the state; errors are displayed with actionable messages; and the output can be downloaded from the local machine.
 
-## 6. Scope P1 — integrasi MCP dan penyempurnaan non-core
+## 6. P1 Scope — MCP and API module integration
 
-P1 hanya dikerjakan setelah seluruh P0 lulus acceptance test end-to-end. Dokumentasi P0 wajib menjelaskan input, output, state transition, error handling, dan acceptance evidence sebelum implementasi P1 dimulai.
-Fitur P1 utama adalah MCP server atau MCP adapter untuk memanggil operasi yang sudah tersedia pada application controller: inspect PSD, validate PSD, start sequential render, read progress, cancel render, dan retrieve output metadata.
+P1 is only worked on after all P0 features pass end-to-end acceptance tests. P0 documentation must explain inputs, outputs, state transitions, error handling, and acceptance evidence before P1 implementation begins.
 
-MCP tidak boleh menambahkan business logic baru atau bypass dashboard/controller. MCP hanya menjadi interface tambahan ke contract yang sama. Jika waktu tersedia, CLI dapat dipertahankan sebagai developer utility untuk diagnosis lokal, tetapi CLI bukan acceptance gate produk dan tidak boleh menggeser penyelesaian P0.
+The main P1 features are an API module for the dashboard and an MCP adapter to invoke operations already available on the application controller: inspect PSD, validate PSD, start sequential render, read progress, cancel render, and retrieve output metadata.
 
-## 7. Feature matrix revisi
+The MCP and API modules must not add new business logic or bypass the dashboard/controller. They only serve as additional interfaces to the same contract. If time permits, the CLI can be retained as a developer utility for local diagnostics, but the CLI is not a product acceptance gate and must not shift P0 completion.
 
-| Feature | Prioritas | Status target |
-|---|:---:|---|
-| PSD layer analysis | P0 | Wajib |
-| Layer classification dan sequencing | P0 | Wajib |
-| Timeline dan duration single-source | P0 | Wajib |
-| Cubic Bezier dan easing | P0 | Wajib |
-| Brush stroke/reveal simulation | P0 | Wajib |
-| Drag animation | P0 | Wajib |
-| Camera pan/zoom | P0 | Wajib |
-| Coordinate mapping | P0 | Wajib |
-| Layer blending dan z-order | P0 | Wajib |
-| Cursor dan UI overlay | P0 | Wajib |
-| H.264 MP4 encoding | P0 | Wajib |
-| Progress dan cancellation | P0 | Wajib |
-| Sequential one-video controller | P0 | Wajib |
-| Local web dashboard controller | P0 | Wajib |
-| Batch processing | Removed | Tidak dikerjakan |
-| Parallel worker/scheduler/distributed lock | Removed | Tidak dikerjakan |
-| Public REST API/SaaS | Removed | Tidak dikerjakan |
-| JWT/rate limiting/multi-tenant storage | Removed | Tidak dikerjakan |
-| CLI as primary surface | Deferred | Optional developer utility |
-| MCP integration | P1 | Dikerjakan setelah P0 |
-| AI narrative planning | Removed | Tidak dikerjakan |
-| Custom themes platform | Removed | Tidak dikerjakan |
-| Cloud deployment | Removed | Tidak dikerjakan |
+## 7. Revised feature matrix
 
-## 8. Urutan implementasi yang baru
 
-| Urutan | Paket pekerjaan | Output wajib |
-|---:|---|---|
-| 1 | Baseline branch dan kontrak pipeline | Branch dari `origin/develop`, quality gates hijau, contract input/output setiap tahap terdokumentasi. |
-| 2 | Pipeline integration hardening | Test resmi `PSD → scripting → animator → compositor → rendering → MP4`. |
-| 3 | Animator acceptance tests dan penyempurnaan | Test Bezier, easing, brush, drag, camera, bounds, dan fallback. |
-| 4 | Compositor correctness dan golden-frame tests | Test coordinate mapping, z-order, blend, cursor, overlay, dan frame buffer. |
-| 5 | Sequential application controller | State machine, cancel, failure, retry manual, one-active-process invariant. |
-| 6 | Local dashboard controller | Start, progress, logs, cancel, output metadata, dan download lokal. |
-| 7 | End-to-end P0 hardening | Regression fixture, performance baseline, cleanup, packaging, dan CI gate. |
-| 8 | MCP adapter | Tool/resource MCP untuk inspect, render, progress, cancel, dan output metadata. |
+| Feature                                    | Priority | Target status              |
+| -------------------------------------------- | :--------: | ---------------------------- |
+| PSD layer analysis                         |    P0    | Mandatory                  |
+| Layer classification and sequencing        |    P0    | Mandatory                  |
+| Timeline and duration single-source        |    P0    | Mandatory                  |
+| Cubic Bezier and easing                    |    P0    | Mandatory                  |
+| Brush stroke/reveal simulation             |    P0    | Mandatory                  |
+| Drag animation                             |    P0    | Mandatory                  |
+| Camera pan/zoom                            |    P0    | Mandatory                  |
+| Coordinate mapping                         |    P0    | Mandatory                  |
+| Layer blending and z-order                 |    P0    | Mandatory                  |
+| Cursor and UI overlay                      |    P0    | Mandatory                  |
+| H.264 MP4 encoding                         |    P0    | Mandatory                  |
+| Progress and cancellation                  |    P0    | Mandatory                  |
+| Sequential one-video controller            |    P0    | Mandatory                  |
+| Local web dashboard controller             |    P0    | Mandatory                  |
+| API module for dashboard                   |    P1    | After P0 controller        |
+| Batch processing                           | Removed | Not implemented            |
+| Parallel worker/scheduler/distributed lock | Removed | Not implemented            |
+| Public REST API/SaaS                       | Removed | Not implemented            |
+| JWT/rate limiting/multi-tenant storage     | Removed | Not implemented            |
+| CLI as primary surface                     | Deferred | Optional developer utility |
+| MCP integration                            |    P1    | Worked on after P0         |
+| AI narrative planning                      | Removed | Not implemented            |
+| Custom themes platform                     | Removed | Not implemented            |
+| Cloud deployment                           | Removed | Not implemented            |
+
+## 8. New implementation sequence
+
+
+| Order | Work package                                  | Mandatory output                                                                                    |
+| ------: | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+|     1 | Baseline branch and pipeline contracts        | Branch from`origin/develop`, green quality gates, documented input/output contracts for each stage. |
+|     2 | Pipeline integration hardening                | Official`PSD → scripting → animator → compositor → rendering → MP4` tests.                     |
+|     3 | Animator acceptance tests and refinement      | Bezier, easing, brush, drag, camera, bounds, and fallback tests.                                    |
+|     4 | Compositor correctness and golden-frame tests | Coordinate mapping, z-order, blend, cursor, overlay, and frame buffer tests.                        |
+|     5 | Sequential application controller             | State machine, cancel, failure, manual retry, one-active-process invariant.                         |
+|     6 | Local dashboard controller                    | Start, progress, logs, cancel, output metadata, and local download.                                 |
+|     7 | End-to-end P0 hardening                       | Regression fixtures, performance baseline, cleanup, packaging, and CI gates.                        |
+|     8 | MCP adapter                                   | MCP tools/resources for inspect, render, progress, cancel, and output metadata.                     |
 
 ## 9. Definition of Done P0
 
-P0 dinyatakan selesai apabila satu pengguna dapat menjalankan satu PSD melalui local dashboard, pipeline memproses semua tahapan secara sequential, output MP4 memenuhi spesifikasi, progress dan cancellation bekerja, error dapat dijelaskan melalui log, proses kedua ditolak ketika proses pertama aktif, dan seluruh test/lint/type/security/build gates lulus.
+P0 is considered complete when a single user can run a single PSD through the local dashboard, the pipeline processes all stages sequentially, the MP4 output meets specifications, progress and cancellation work, errors are explainable through logs, a second process is rejected when the first is active, and all test/lint/type/security/build gates pass.
 
-Tidak ada acceptance criterion P0 yang mensyaratkan batch processing, parallel execution, public API, JWT, SaaS deployment, cloud storage, atau dashboard multi-user.
+No P0 acceptance criteria require batch processing, parallel execution, public API, JWT, SaaS deployment, cloud storage, or a multi-user dashboard.
 
-## Referensi
+## Open Questions / Risks
 
-[1]: https://github.com/rakaarwaky/psd-timelapse/blob/develop/PRD.md "PRD PSD Timelapse sebelumnya"
-[2]: https://github.com/rakaarwaky/psd-timelapse/blob/develop/ARCHITECTURE.md "Arsitektur AES PSD Timelapse"
-[3]: https://github.com/rakaarwaky/psd-timelapse/blob/develop/modules/scripting/FRD.md "FRD Scripting"
-[4]: https://github.com/rakaarwaky/psd-timelapse/blob/develop/modules/animator/FRD.md "FRD Animator"
-[5]: https://github.com/rakaarwaky/psd-timelapse/blob/develop/modules/compositor/FRD.md "FRD Compositor"
-[6]: https://github.com/rakaarwaky/psd-timelapse/blob/develop/modules/system/FRD.md "FRD System"
-[7]: https://github.com/rakaarwaky/psd-timelapse/blob/develop/modules/api/FRD.md "FRD API yang dipangkas dari scope produk"
+- The actual layer sequence in the reference fixture needs to be verified once from the original PSD file, as the current documentation has cross-document notes that are not yet uniform.
+- The performance threshold for CI and the golden-frame baseline needs to be defined before P0 is considered release-ready.
+- Support for `.psb`/`.pdd` is excluded from the current product scope; if user needs arise, that change must start from the PRD first.
+
+## References
+
+[1]: https://github.com/rakaarwaky/psd-timelapse/blob/develop/PRD.md
+[2]: https://github.com/rakaarwaky/psd-timelapse/blob/develop/ARCHITECTURE.md
+[3]: https://github.com/rakaarwaky/psd-timelapse/blob/develop/modules/scripting/FRD.md
+[4]: https://github.com/rakaarwaky/psd-timelapse/blob/develop/modules/animator/FRD.md
+[5]: https://github.com/rakaarwaky/psd-timelapse/blob/develop/modules/compositor/FRD.md
+[6]: https://github.com/rakaarwaky/psd-timelapse/blob/develop/modules/system/FRD.md
+[7]: https://github.com/rakaarwaky/psd-timelapse/blob/develop/modules/api/FRD.md

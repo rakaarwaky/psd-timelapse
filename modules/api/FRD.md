@@ -1,6 +1,6 @@
 # FRD — Local Dashboard Transport Module
 
-**Status:** P0 documentation contract; implementation deferred until dashboard work begins.
+**Status:** P1 module; implemented during the dashboard phase after P0 controller hardening.
 
 **Audience:** Engineers designing the local browser-to-controller transport.
 

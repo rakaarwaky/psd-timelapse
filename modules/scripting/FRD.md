@@ -17,8 +17,8 @@ PSD file → ScriptingOrchestrator.orchestrate()
 
 ### FR-001: Read and validate one PSD
 
-- **Description**: The module shall accept one `.psd`, `.psb`, or `.pdd` input path, reject missing or unsupported files, and expose document dimensions, layer count, layer names, visibility, bounds, and top-level ordering.
-- **Input**: `.psd`, `.psb`, or `.pdd` file path.
+- **Description**: The module shall accept one `.psd` input path, reject missing or unsupported files, and expose document dimensions, layer count, layer names, visibility, bounds, and top-level ordering derived from the PSD file's layer stack order.
+- **Input**: `.psd` file path.
 - **Output**: Document dimensions, layer count, layer names, visibility, bounds, and top-level ordering.
 - **Business Rules**: A corrupt document or layer without usable bounds shall stop the pipeline. The module shall not silently substitute a different fixture or input.
 - **Edge Cases**: Missing input, unsupported extension, empty PSD, invalid layer bounds.
@@ -88,12 +88,14 @@ PSD file → ScriptingOrchestrator.orchestrate()
 
 ## Test Scenarios / QA Checklist
 
-- [ ]  The hoodie fixture yields four top-level layers in the documented order.
-- [ ]  The mockup layer is `NONE` and remains visible throughout the timeline.
-- [ ]  Design center, right, and left have deterministic sequential ranges.
-- [ ]  Manifest preserves names, bounds, visibility, z-order, animation type, direction, and timing.
-- [ ]  Re-running the same input produces the same classification and source directions.
-- [ ]  Invalid input and invalid bounds fail with actionable errors.
+- [ ] A multi-layer PSD fixture yields top-level layers in PSD bottom-to-top order in the manifest.
+- [ ] The bottom-most layer in the PSD becomes the first layer in the manifest sequence; each subsequent layer follows file order.
+- [ ] The base layer can be classified as `NONE` and remains visible throughout the timeline.
+- [ ] Animated layers have deterministic sequential, non-overlapping visible ranges.
+- [ ] Manifest preserves names, bounds, visibility, z-order, animation type, direction, and timing.
+- [ ] Re-running the same input produces the same classification and source directions.
+- [ ] Invalid input and invalid bounds fail with actionable errors.
+- [ ] `.psb` and `.pdd` inputs are rejected with a clear unsupported-extension message.
 
 ## Assumptions & Constraints
 
