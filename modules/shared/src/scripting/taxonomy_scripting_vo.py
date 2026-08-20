@@ -6,10 +6,24 @@ from modules.shared.src.scripting.taxonomy_scripting_constant import (
 
 """Combined Scripting Taxonomy VOs."""
 
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from enum import StrEnum
 
 from modules.shared.src.common.taxonomy_common_vo import LayerId
+from modules.shared.src.common.taxonomy_manifest_vo import (
+    CompositorManifest as _CommonCompositorManifest,
+)
+from modules.shared.src.common.taxonomy_path_vo import (
+    ManifestPathVO as _CommonManifestPathVO,
+)
+from modules.shared.src.common.taxonomy_path_vo import (
+    PsdFilePathVO as _CommonPsdFilePathVO,
+)
+
+CompositorManifest = _CommonCompositorManifest
+ManifestPathVO = _CommonManifestPathVO
+PsdFilePathVO = _CommonPsdFilePathVO
 
 
 @dataclass
@@ -122,21 +136,6 @@ class LayerManifest:
 
 
 @dataclass
-class CompositorManifest:
-    psd_path: str | None = None
-    total_frames: int = 0
-    fps: float = DEFAULT_FPS
-    duration_seconds: float = 0.0
-    layers: list = field(default_factory=list)
-
-    def to_json(self) -> str:
-        import json
-        from dataclasses import asdict
-
-        return json.dumps(asdict(self), indent=2)
-
-
-@dataclass
 class ProjectManifest:
     project_id: str = ""
     created_at: str = ""
@@ -146,17 +145,17 @@ class ProjectManifest:
 
 
 @dataclass(frozen=True)
-class PsdFilePathVO:
-    """Absolute path to a PSD file."""
-
-    value: str
-
-
-@dataclass(frozen=True)
 class ScriptingModuleNameVO:
     """Scripting module identifier."""
 
     value: str = "scripting"
+
+
+@dataclass(frozen=True)
+class TimelineIdVO:
+    """Stable identifier for one generated timeline."""
+
+    value: str = ""
 
 
 @dataclass(frozen=True)
@@ -278,13 +277,6 @@ class TimelineConfigVO:
 
 
 @dataclass(frozen=True)
-class ManifestPathVO:
-    """Filesystem path where a render manifest is written."""
-
-    value: str
-
-
-@dataclass(frozen=True)
 class ReasonVO:
     """Reason for a scripting decision or error."""
 
@@ -378,8 +370,6 @@ class Timeline:
         return max((a.start_time + a.duration for a in self.actions), default=0.0)
 
 
-
-
 @dataclass
 class TimelineAction:
     layer_id: str
@@ -412,6 +402,31 @@ class LayerNameMapVO:
     """Mapping of layer IDs to layer names."""
 
     data: dict = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class TimelineActionsVO:
+    """Immutable ordered collection of timeline actions."""
+
+    values: tuple[TimelineAction, ...] = ()
+
+    @classmethod
+    def from_iterable(
+        cls, actions: Iterable[TimelineAction] | TimelineActionsVO
+    ) -> TimelineActionsVO:
+        """Normalize a compatible action iterable into the domain collection."""
+        if isinstance(actions, TimelineActionsVO):
+            return actions
+        return cls(values=tuple(actions))
+
+    def __bool__(self) -> bool:
+        return bool(self.values)
+
+    def __iter__(self) -> Iterator[TimelineAction]:
+        return iter(self.values)
+
+    def __len__(self) -> int:
+        return len(self.values)
 
 
 class SequencingStrategy(StrEnum):
@@ -458,5 +473,7 @@ __all__ = [
     "SequencingStrategy",
     "Timeline",
     "TimelineAction",
+    "TimelineActionsVO",
     "TimelineConfigVO",
-    ]
+    "TimelineIdVO",
+]

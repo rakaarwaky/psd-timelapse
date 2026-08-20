@@ -10,8 +10,8 @@ class PsdInputPort(ABC):
     """Contract for the PSD operations required by the active Scripting agent."""
 
     @abstractmethod
-    def validate_psd(self, file_path: PsdFilePathVO) -> bool:
-        """Validate that one PSD path exists and is readable."""
+    def validate_psd(self, file_path: PsdFilePathVO) -> None:
+        """Validate one PSD path and raise an actionable error on failure."""
         ...
 
     @abstractmethod
