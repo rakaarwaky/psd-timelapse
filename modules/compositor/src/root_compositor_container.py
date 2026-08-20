@@ -14,8 +14,26 @@ from modules.compositor.src.capabilities_technical_rendering import (
 )
 from modules.scripting.src.root_scripting_container import ScriptingContainer
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
+from modules.shared.src.compositor.contract_camera_projection_protocol import (
+    CameraProjectionProtocol,
+)
+from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
+    CanvasMappingProtocol,
+)
 from modules.shared.src.compositor.contract_compositor_aggregate import (
     CompositorAggregate,
+)
+from modules.shared.src.compositor.contract_design_mockup_protocol import (
+    DesignMockupProtocol,
+)
+from modules.shared.src.compositor.contract_interaction_ui_protocol import (
+    InteractionUIProtocol,
+)
+from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
+    PhotoshopUIProtocol,
+)
+from modules.shared.src.compositor.contract_technical_rendering_protocol import (
+    TechnicalRenderingProtocol,
 )
 from modules.shared.src.scripting.contract_scripting_aggregate import (
     IScriptingAggregate,
@@ -41,6 +59,14 @@ class CompositorContainer:
             camera_projection=camera_projection,
         )
         technical_rendering = CapabilitiesTechnicalRendering()
+        self._scripting = scripting_aggregate
+        self._animator = animator_aggregate
+        self._canvas_mapping = canvas_mapping
+        self._interaction_ui = interaction_ui
+        self._photoshop_ui = photoshop_ui
+        self._design_mockup = design_mockup
+        self._camera_projection = camera_projection
+        self._technical_rendering = technical_rendering
         self._capabilities: dict[str, object] = {
             "canvas_mapping": canvas_mapping,
             "interaction_ui": interaction_ui,
@@ -59,6 +85,46 @@ class CompositorContainer:
             camera_projection=camera_projection,
             technical_rendering=technical_rendering,
         )
+
+    @property
+    def scripting(self) -> IScriptingAggregate:
+        """Return the injected Scripting aggregate."""
+        return self._scripting
+
+    @property
+    def animator(self) -> AnimatorAggregate:
+        """Return the injected Animator aggregate."""
+        return self._animator
+
+    @property
+    def canvas_mapping(self) -> CanvasMappingProtocol:
+        """Return the injected canvas-mapping capability."""
+        return self._canvas_mapping
+
+    @property
+    def interaction_ui(self) -> InteractionUIProtocol:
+        """Return the injected Interaction UI capability."""
+        return self._interaction_ui
+
+    @property
+    def photoshop_ui(self) -> PhotoshopUIProtocol:
+        """Return the injected Photoshop UI capability."""
+        return self._photoshop_ui
+
+    @property
+    def design_mockup(self) -> DesignMockupProtocol:
+        """Return the injected Design Mockup capability."""
+        return self._design_mockup
+
+    @property
+    def camera_projection(self) -> CameraProjectionProtocol:
+        """Return the injected Camera Projection capability."""
+        return self._camera_projection
+
+    @property
+    def technical_rendering(self) -> TechnicalRenderingProtocol:
+        """Return the injected Technical Rendering capability."""
+        return self._technical_rendering
 
     @property
     def orchestrator(self) -> CompositorAggregate:

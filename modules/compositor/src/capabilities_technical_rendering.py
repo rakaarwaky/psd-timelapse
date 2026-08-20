@@ -62,103 +62,137 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
     ) -> Image.Image:
         moderngl = self._moderngl
         width, height = scene_frame.output_size
-        context = moderngl.create_standalone_context(require=330)
-        color = context.texture((width, height), 4)
-        depth = context.depth_renderbuffer((width, height))
-        framebuffer = context.framebuffer(
-            color_attachments=[color], depth_attachment=depth
-        )
-        framebuffer.use()
-        context.viewport = (0, 0, width, height)
-        context.enable(moderngl.BLEND | moderngl.DEPTH_TEST)
-        context.blend_func = (moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA)
-        framebuffer.clear(0.0, 0.0, 0.0, 0.0, depth=1.0)
-        program = context.program(
-            vertex_shader=VERTEX_SHADER, fragment_shader=FRAGMENT_SHADER
-        )
-        vertices = np.array(
-            [
-                -0.5,
-                -0.5,
-                0.0,
-                0.0,
-                0.0,
-                0.5,
-                -0.5,
-                0.0,
-                1.0,
-                0.0,
-                0.5,
-                0.5,
-                0.0,
-                1.0,
-                1.0,
-                -0.5,
-                0.5,
-                0.0,
-                0.0,
-                1.0,
-            ],
-            dtype="f4",
-        )
-        indices = np.array([0, 1, 2, 0, 2, 3], dtype="i4")
-        vertex_buffer = context.buffer(vertices.tobytes())
-        index_buffer = context.buffer(indices.tobytes())
-        vertex_array = context.vertex_array(
-            program, [(vertex_buffer, "3f 2f", "in_position", "in_uv")], index_buffer
-        )
-        view = look_at(scene_frame.camera)
-        projection = perspective(scene_frame.camera, scene_frame.output_size)
-        program["view"].write(view.T.tobytes())
-        program["projection"].write(projection.T.tobytes())
-        if scene_frame.clip_bounds is not None:
-            program["clip_bounds"].value = scene_frame.clip_bounds
+        context = None
+        color = None
+        depth = None
+        framebuffer = None
+        program = None
+        vertex_buffer = None
+        index_buffer = None
+        vertex_array = None
+        textures: list[object] = []
+        try:
+            context = moderngl.create_standalone_context(require=330)
+            color = context.texture((width, height), 4)
+            depth = context.depth_renderbuffer((width, height))
+            framebuffer = context.framebuffer(
+                color_attachments=[color], depth_attachment=depth
+            )
+            framebuffer.use()
+            context.viewport = (0, 0, width, height)
+            context.enable(moderngl.BLEND | moderngl.DEPTH_TEST)
+            context.blend_func = (moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA)
+            framebuffer.clear(0.0, 0.0, 0.0, 0.0, depth=1.0)
+            program = context.program(
+                vertex_shader=VERTEX_SHADER, fragment_shader=FRAGMENT_SHADER
+            )
+            vertices = np.array(
+                [
+                    -0.5,
+                    -0.5,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.5,
+                    -0.5,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.5,
+                    0.5,
+                    0.0,
+                    1.0,
+                    1.0,
+                    -0.5,
+                    0.5,
+                    0.0,
+                    0.0,
+                    1.0,
+                ],
+                dtype="f4",
+            )
+            indices = np.array([0, 1, 2, 0, 2, 3], dtype="i4")
+            vertex_buffer = context.buffer(vertices.tobytes())
+            index_buffer = context.buffer(indices.tobytes())
+            vertex_array = context.vertex_array(
+                program,
+                [(vertex_buffer, "3f 2f", "in_position", "in_uv")],
+                index_buffer,
+            )
+            view = look_at(scene_frame.camera)
+            projection = perspective(scene_frame.camera, scene_frame.output_size)
+            program["view"].write(view.T.tobytes())
+            program["projection"].write(projection.T.tobytes())
+            if scene_frame.clip_bounds is not None:
+                program["clip_bounds"].value = scene_frame.clip_bounds
 
-        for layer in scene_frame.layers:
-            if not layer.visible:
-                continue
-            image = load_texture_image(layer)
-            texture = context.texture(image.size, 4, image.tobytes())
-            texture.filter = (moderngl.LINEAR, moderngl.LINEAR)
-            texture.use(0)
-            width_px, height_px = image.size
-            transform = layer.transform
-            model = (
-                translation(
-                    (transform.position.x, transform.position.y, transform.position.z)
-                )
-                @ rotation_xyz(
-                    (transform.rotation.x, transform.rotation.y, transform.rotation.z)
-                )
-                @ scale(
-                    (
-                        width_px * transform.scale.x,
-                        height_px * transform.scale.y,
-                        transform.scale.z,
+            for layer in scene_frame.layers:
+                if not layer.visible:
+                    continue
+                image = load_texture_image(layer)
+                texture = context.texture(image.size, 4, image.tobytes())
+                textures.append(texture)
+                texture.filter = (moderngl.LINEAR, moderngl.LINEAR)
+                texture.use(0)
+                width_px, height_px = image.size
+                transform = layer.transform
+                model = (
+                    translation(
+                        (
+                            transform.position.x,
+                            transform.position.y,
+                            transform.position.z,
+                        )
+                    )
+                    @ rotation_xyz(
+                        (
+                            transform.rotation.x,
+                            transform.rotation.y,
+                            transform.rotation.z,
+                        )
+                    )
+                    @ scale(
+                        (
+                            width_px * transform.scale.x,
+                            height_px * transform.scale.y,
+                            transform.scale.z,
+                        )
                     )
                 )
-            )
-            program["model"].write(model.T.tobytes())
-            program["clip_enabled"].value = int(
-                scene_frame.clip_bounds is not None
-                and layer.kind is SceneLayerKind.DESIGN
-            )
-            program["source_texture"].value = 0
-            vertex_array.render(moderngl.TRIANGLES)
-            texture.release()
+                program["model"].write(model.T.tobytes())
+                program["clip_enabled"].value = int(
+                    scene_frame.clip_bounds is not None
+                    and layer.kind is SceneLayerKind.DESIGN
+                )
+                program["source_texture"].value = 0
+                vertex_array.render(moderngl.TRIANGLES)
 
-        pixels = framebuffer.read(components=4, alignment=1)
-        image = Image.frombytes("RGBA", (width, height), pixels)
-        image = image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-        vertex_array.release()
-        index_buffer.release()
-        vertex_buffer.release()
-        program.release()
-        framebuffer.release()
-        depth.release()
-        color.release()
-        context.release()
-        return image
+            pixels = framebuffer.read(components=4, alignment=1)
+            image = Image.frombytes("RGBA", (width, height), pixels)
+            return image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+        finally:
+            for resource in reversed(textures):
+                self._release_render_resource(resource)
+            for resource in (
+                vertex_array,
+                index_buffer,
+                vertex_buffer,
+                program,
+                framebuffer,
+                depth,
+                color,
+                context,
+            ):
+                self._release_render_resource(resource)
+
+    @staticmethod
+    def _release_render_resource(resource: object | None) -> None:
+        release = getattr(resource, "release", None)
+        if callable(release):
+            try:
+                release()
+            except AttributeError, RuntimeError:
+                return
 
     def start_recording(
         self,

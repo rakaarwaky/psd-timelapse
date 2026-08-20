@@ -486,7 +486,7 @@ def active_layer_id(
     return active
 
 
-def compose_photoshop_ui_frame(
+def _compose_photoshop_ui_frame(
     document: Image.Image,
     output_size: tuple[int, int],
     layers: Sequence[Mapping[str, object]] | None = None,
@@ -543,7 +543,7 @@ def prepare_photoshop_ui_shell(
     total_frames: int,
 ) -> Image.Image:
     """Render the Photoshop shell with its document viewport transparent."""
-    shell = compose_photoshop_ui_frame(
+    shell = _compose_photoshop_ui_frame(
         Image.new("RGBA", output_size, (0, 0, 0, 0)),
         output_size,
         layers=held_ui_manifest(layers, total_frames),
@@ -559,7 +559,6 @@ def prepare_photoshop_ui_shell(
 
 __all__ = [
     "active_layer_id",
-    "compose_photoshop_ui_frame",
     "held_ui_manifest",
     "photoshop_document_rect",
     "photoshop_safe_area_geometry",
