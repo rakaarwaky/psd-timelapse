@@ -10,8 +10,19 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from modules.shared.src.common.taxonomy_common_vo import LayerId
-from modules.shared.src.common.taxonomy_manifest_vo import CompositorManifest
-from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
+from modules.shared.src.common.taxonomy_manifest_vo import (
+    CompositorManifest as _CommonCompositorManifest,
+)
+from modules.shared.src.common.taxonomy_path_vo import (
+    ManifestPathVO as _CommonManifestPathVO,
+)
+from modules.shared.src.common.taxonomy_path_vo import (
+    PsdFilePathVO as _CommonPsdFilePathVO,
+)
+
+CompositorManifest = _CommonCompositorManifest
+ManifestPathVO = _CommonManifestPathVO
+PsdFilePathVO = _CommonPsdFilePathVO
 
 
 @dataclass
