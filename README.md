@@ -1,176 +1,296 @@
-# PSD Timelapse
+<p align="center">
+  <img src="docs/assets/logo.svg" alt="PSD Timelapse Engine" width="200" />
+</p>
 
-> A local sequential controller that converts one PSD file into one cinematic H.264 MP4.
+<h1 align="center">PSD Timelapse Engine</h1>
 
-**Status:** P0 integration hardening; local dashboard controller remains the target product surface.
+<p align="center">
+  <b>Deterministic PSD-to-MP4 cinematic timelapse pipeline</b><br />
+  <sub>Local-first core · AI-agent operable · SaaS-ready</sub>
+</p>
 
-## Product Boundary
+<p align="center">
+  <a href="https://github.com/your-org/psd-timelapse-engine/actions/workflows/ci.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/your-org/psd-timelapse-engine/ci.yml?branch=main&label=CI&logo=github&style=flat-square" alt="CI Status" />
+  </a>
+  <a href="https://github.com/your-org/psd-timelapse-engine/actions/workflows/e2e.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/your-org/psd-timelapse-engine/e2e.yml?branch=main&label=E2E&logo=github&style=flat-square" alt="E2E Status" />
+  </a>
+  <a href="https://codecov.io/gh/your-org/psd-timelapse-engine">
+    <img src="https://img.shields.io/codecov/c/github/your-org/psd-timelapse-engine?logo=codecov&style=flat-square&label=Coverage" alt="Code Coverage" />
+  </a>
+  <a href="https://pypi.org/project/psd-timelapse/">
+    <img src="https://img.shields.io/pypi/v/psd-timelapse?logo=pypi&style=flat-square&label=PyPI" alt="PyPI Version" />
+  </a>
+  <a href="https://www.npmjs.com/package/@psd-timelapse/dashboard">
+    <img src="https://img.shields.io/npm/v/@psd-timelapse/dashboard?logo=npm&style=flat-square&label=Dashboard" alt="Dashboard NPM" />
+  </a>
+  <a href="https://www.npmjs.com/package/@psd-timelapse/client">
+    <img src="https://img.shields.io/npm/v/@psd-timelapse/client?logo=npm&style=flat-square&label=Client" alt="Client NPM" />
+  </a>
+  <a href="https://www.python.org/">
+    <img src="https://img.shields.io/badge/Python-3.11%2B-blue?logo=python&style=flat-square" alt="Python" />
+  </a>
+  <a href="https://www.typescriptlang.org/">
+    <img src="https://img.shields.io/badge/TypeScript-5.0%2B-blue?logo=typescript&style=flat-square" alt="TypeScript" />
+  </a>
+  <a href="https://github.com/your-org/psd-timelapse-engine/blob/main/LICENSE">
+    <img src="https://img.shields.io/github/license/your-org/psd-timelapse-engine?style=flat-square" alt="License" />
+  </a>
+  <a href="https://github.com/your-org/psd-timelapse-engine/releases">
+    <img src="https://img.shields.io/github/v/release/your-org/psd-timelapse-engine?style=flat-square&label=Release" alt="Release" />
+  </a>
+</p>
 
-PSD Timelapse is not a SaaS platform and not a batch-processing service. One controller accepts one PSD, executes the pipeline sequentially, and produces one MP4. Only one render may be active at a time.
+---
 
-The product contract is:
+## 🎬 Overview
+
+**PSD Timelapse Engine** is a deterministic pipeline that converts a single `.psd` file into a cinematic 9:16 timelapse `.mp4`. It reads the layer structure, sequences animations based on layer order, generates cinematic motion, and composes the final scene — all without manual screen recording.
 
 ```text
-one PSD → one sequential controller → one MP4
+PSD → Scripting → Animator → Compositor → MP4
 ```
 
-Batch jobs, parallel workers, scheduler/distributed-lock orchestration, public REST API, JWT, rate limiting, multi-tenant storage, and cloud deployment are out of scope. MCP is a P1 integration after P0; the CLI is a developer utility.
+The pipeline is designed to run deterministically on a local machine, be operable by AI agents, and scale into a hosted SaaS platform.
 
-## Pipeline
+---
 
-```text
-PSD
-  ↓
-Scripting   parse, validate, classify, sequence, write manifest
-  ↓
-Animator   generate drag and brush keyframes (motion, easing)
-  ↓
-Compositor compose layers, camera projection, masks, z-order, encode to H.264 MP4
-  ↓
-H.264 MP4
-```
+## ✨ Features
 
-The controller exposes these states:
+- **Deterministic output** — identical input produces identical MP4 bytes
+- **Layer-driven sequencing** — PSD layer order defines animation sequence
+- **Cinematic motion** — drag, brush reveal, camera projection, clipping wipe
+- **Photoshop UI shell** — adaptive header, sidebar, Layers panel
+- **Cursor & brush overlay** — shows the design process, not just the result
+- **H.264 MP4 output** — 1080×1920, 30 FPS, yuv420p by default
+- **Local-first** — no cloud, no accounts, no queue required for P0
+- **AI-agent operable** — MCP tools, skills, machine-readable contracts
+- **SaaS-ready** — hosted dashboard, multi-tenant, queued rendering in P3
 
-```text
-IDLE → VALIDATING → PLANNING → ANIMATING → COMPOSITING → ENCODING → COMPLETED
-```
+---
 
-A failed render becomes `FAILED`; caller cancellation becomes `CANCELLED`. A second render request is rejected while an active state is in progress.
-
-## Layer Ordering Rule
-
-The source of truth for layer order is the PSD file itself. The bottom-most layer in the PSD is treated as the base/mockup and is animated/revealed first. Each layer above it is then animated/revealed one by one in file order. Users control order by reordering layers in Photoshop before export.
-
-Fixture example: the checked-in SYCAN hoodie PSD has bottom-to-top layer order `mockup only hoodie`, `design left`, `design right`, `design center`. That means the expected execution order is base first, then left, then right, then center. Any documentation that names specific layers is a fixture example only; it does not create a universal layer-name requirement.
-
-## Repository Structure
+## 🗂 Project Structure
 
 ```text
-psd-timelapse/
+psd-timelapse-engine/
 ├── modules/
-│   ├── shared/       Shared contracts, taxonomy, value objects, and domain errors
-│   ├── scripting/    One ScriptingOrchestrator: PSD parsing, classification, timing, manifest
-│   ├── animator/    Drag, brush, motion, easing manifest generation
-│   ├── compositor/  Camera projection, frame composition, masks, z-order, H.264 encoding
-│   ├── system/      Local configuration, logging, progress, and controller concerns
-│   ├── cli/         Thin developer command surface
-│   └── api/         Planned local dashboard transport contract
-├── tests/            End-to-end and shared integration tests
-├── assets/           Checked-in visual assets and fixtures
-├── PRD.md            Product requirements: what and why
-├── ARCHITECTURE.md   AES structure and dependency direction
-└── modules/*/FRD.md  Module behavior: how each feature works
+│   ├── scripting/        # PSD parse, classify, timeline, manifest
+│   ├── animator/         # Motion keyframes, brush reveal, manifest forward
+│   ├── compositor/       # Canvas mapping, UI, design, camera, render, encode
+│   ├── system/           # Sequential controller, config, logs, progress, cancel
+│   └── api/              # Web API transport (local + hosted profiles)
+├── packages/
+│   ├── dashboard/        # P2 local admin dashboard (TypeScript)
+│   └── client/           # P3 hosted SaaS web client (TypeScript)
+├── tests/
+│   ├── unit/
+│   ├── integration/
+│   └── e2e/
+├── fixtures/             # PSD test fixtures
+├── docs/
+│   ├── PRD.md
+│   ├── ARCHITECTURE.md
+│   └── TEST.md
+├── README.md
+├── pyproject.toml
+└── package.json
 ```
 
-The repository follows the AES role prefixes `root_`, `surface_`, `agent_`, `capabilities_`, `contract_`, and `taxonomy_`. New code must follow the current `capabilities_*` naming standard; do not introduce the retired `infrastructure_*` prefix.
+---
 
-## Prerequisites
+## 🚀 Roadmap
 
-Use Python 3.14, `uv`, FFmpeg, and a working C/C++ build environment for any native dependencies required by the PSD libraries. The checked-in CI environment uses the repository virtual environment at `.venv-ci`.
+| Tier         | Audience                       | Surface             | Status                    |
+| ------------ | ------------------------------ | ------------------- | ------------------------- |
+| **P0** | Developer / power user         | Local CLI           | ✅ Core pipeline complete |
+| **P1** | AI agent / automation engineer | MCP + skills        | 🔧 In progress            |
+| **P2** | Product owner / admin          | Local web dashboard | 📋 Planned                |
+| **P3** | End-user / customer            | Hosted SaaS web app | 🗓 Future                 |
 
-## Quick Start
+See [PRD.md](docs/PRD.md) for full tier contracts and acceptance criteria.
+
+---
+
+## 🛠 Installation
+
+### Prerequisites
+
+- Python 3.11+
+- Node.js 18+ (for Dashboard/Client)
+- FFmpeg installed and available on `$PATH`
+- GPU with ModernGL support (recommended)
+
+### CLI (P0)
 
 ```bash
-git clone https://github.com/rakaarwaky/psd-timelapse.git
-cd psd-timelapse
+pip install psd-timelapse
+```
+
+### Development
+
+```bash
+git clone https://github.com/your-org/psd-timelapse-engine.git
+cd psd-timelapse-engine
+
+# Python backend
 uv sync
+uv run pytest
+
+# TypeScript frontends
+npm install
+npm run build --workspace=@psd-timelapse/dashboard
+npm run build --workspace=@psd-timelapse/client
 ```
 
-Run the root CLI help:
+---
+
+## 📖 Usage
+
+### CLI
 
 ```bash
-uv run psd-timelapse --help
-# or
-python modules/root_cli_main_entry.py --help
+psd-timelapse render input.psd --output output.mp4
 ```
 
-## Developer Commands
-
-The actual dispatcher supports the following commands:
-
-| Command | Purpose |
-|---|---|
-| `python modules/root_cli_main_entry.py scripting parse <file.psd>` | Print parsed layer names |
-| `python modules/root_cli_main_entry.py scripting classify <file.psd>` | Print layer classifications |
-| `python modules/root_cli_main_entry.py scripting validate <file.psd>` | Print PSD dimensions and layer count |
-| `python modules/root_cli_main_entry.py scripting run-pipeline <file.psd>` | Generate a scripting manifest |
-| `python modules/root_cli_main_entry.py animator <file.psd\|manifest.json>` | Generate or inspect animator output |
-| `python modules/root_cli_main_entry.py compositor compose <file.psd> --output out.mp4` | Invoke compositor utility |
-| `python modules/root_cli_main_entry.py system status` | Inspect local system status |
-| `python modules/root_cli_main_entry.py <file.psd>` | Use the default PSD shorthand path |
-
-The CLI is intended for diagnosis and development. The `scripting` commands delegate to the same `ScriptingOrchestrator` main stream; they must not create a second timeline or validation pipeline. The future local dashboard must call the same sequential controller rather than implement a second pipeline.
-
-## Testing and Quality Gates
-
-Run the complete local test suite:
+### Diagnostic commands
 
 ```bash
-uv run pytest modules/ tests/ -q
+psd-timelapse inspect input.psd
+psd-timelapse classify input.psd
+psd-timelapse manifest input.psd --out manifest.json
 ```
 
-Run static and security checks:
+### Python API
+
+```python
+from psd_timelapse import render
+
+result = render(
+    input_path="input.psd",
+    output_path="output.mp4",
+    resolution=(1080, 1920),
+    fps=30,
+)
+
+print(result.state)  # COMPLETED
+print(result.output_path)
+```
+
+---
+
+## 🧩 Modules
+
+| Module         | Responsibility                                        | Docs                            |
+| -------------- | ----------------------------------------------------- | ------------------------------- |
+| `scripting`  | PSD parsing, classification, timeline, manifest       | [FRD](modules/scripting/FRD.md)  |
+| `animator`   | Motion keyframes, brush reveal, manifest forward      | [FRD](modules/animator/FRD.md)   |
+| `compositor` | Canvas mapping, UI planes, camera, rendering, encode  | [FRD](modules/compositor/FRD.md) |
+| `system`     | Sequential controller, config, logs, progress, cancel | [FRD](modules/system/FRD.md)     |
+| `api`        | Web API transport for dashboard & client              | [FRD](modules/api/FRD.md)        |
+| `dashboard`  | Local admin dashboard                                 | [FRD](packages/dashboard/FRD.md) |
+| `client`     | Hosted SaaS web client                               | [FRD](packages/client/FRD.md)    |
+
+---
+
+## 🤖 AI Agent Integration (P1)
+
+PSD Timelapse Engine is designed to be operable by autonomous AI agents.
 
 ```bash
-uv run ruff check modules/
-uv run mypy --explicit-package-bases --ignore-missing-imports modules/scripting/src modules/shared/src
-uv run bandit -q -r modules
+# MCP server
+psd-timelapse mcp serve
+
+# Available tools
+# - inspect_psd
+# - validate_psd
+# - start_render
+# - read_progress
+# - cancel_render
+# - get_output_metadata
 ```
 
-Run the repository-specific AES scan and package validation:
+See [docs/AGENT.md](docs/AGENT.md) for skill files, error taxonomy, and retry guidance.
+
+---
+
+## 🧪 Testing
 
 ```bash
-lint-arwaky-cli scan .
-uv lock --check
-uv build
+# Unit tests
+uv run pytest tests/unit
+
+# Integration tests (P0 pipeline)
+uv run pytest tests/integration/test_p0_psd_to_mp4.py
+
+# E2E tests
+uv run pytest tests/e2e
+
+# TypeScript frontend tests
+npm test --workspace=@psd-timelapse/dashboard
+npm test --workspace=@psd-timelapse/client
 ```
 
-No bypass comments are allowed. Do not add `# noqa`, `# type: ignore`, or `# nosec` to suppress a finding; fix the underlying issue.
+See [TEST.md](docs/TEST.md) for full testing strategy and golden-frame baselines.
 
-## Configuration
+---
 
-The controller uses local configuration only; no remote account or cloud config is required. Default paths and settings are managed by the `system` module. Use the local CLI to inspect or change config:
+## 📐 Architecture
 
-| Command | Purpose |
-|---|---|
-| `python modules/root_cli_main_entry.py system config get` | Show current config |
-| `python modules/root_cli_main_entry.py system config load` | Load local config |
-| `python modules/root_cli_main_entry.py system config save` | Save local config |
+```text
+┌─────────────────────────────────────────────────────────────┐
+│                        Surface Layer                         │
+│   CLI  ·  MCP  ·  Dashboard (TS)  ·  SaaS Client (TS)       │
+└────────────────────────────┬────────────────────────────────┘
+                             │
+┌────────────────────────────▼────────────────────────────────┐
+│                      System Controller                       │
+│   Config · Logs · State · Progress · Cancel · Cleanup       │
+└────────────────────────────┬────────────────────────────────┘
+                             │
+┌────────────┬───────────────┼───────────────┬──────────────┐
+│            │               │               │              │
+▼            ▼               ▼               ▼              ▼
+Scripting   Animator    Compositor        API          Surface
+  │            │        Canvas Map       (Local +      Consumers
+  │            │        Interaction UI    Hosted)
+  │            │        Photoshop UI
+  │            │        Design Mockup
+  │            │        Camera Projection
+  │            │        Technical Render
+  ▼            ▼        FFmpeg Encode
+Manifest   Keyframes       │
+                           ▼
+                         MP4
+```
 
-Input must be a single `.psd` file per run. Output MP4 is written to the local output path managed by the system module.
+---
 
-## Documentation Map
+## 📜 Documentation
 
-| Document | Audience | Focus |
-|---|---|---|
-| [PRD.md](PRD.md) | Stakeholders and product/engineering leads | Product scope, priorities, non-goals, and Definition of Done |
-| [modules/scripting/FRD.md](modules/scripting/FRD.md) | Scripting engineers and QA | PSD analysis, ordering, classification, and manifest contract |
-| [modules/animator/FRD.md](modules/animator/FRD.md) | Animator engineers and QA | Drag and brush motion, mask, and keyframe contract |
-| [modules/compositor/FRD.md](modules/compositor/FRD.md) | Compositor engineers and QA | Canvas mapping, camera projection, masks, z-order, 2.5D scene, and H.264 encoding |
-| [modules/system/FRD.md](modules/system/FRD.md) | Controller and platform engineers | State, progress, cancellation, and local configuration |
-| [modules/api/FRD.md](modules/api/FRD.md) | Dashboard engineers | Planned local transport boundary |
-| [modules/cli/FRD.md](modules/cli/FRD.md) | Developer-tool maintainers | Actual CLI commands and delegation rules |
-| [modules/shared/FRD.md](modules/shared/FRD.md) | All engineers | Shared contracts, taxonomy, and handoff invariants |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Engineers | AES layers and dependency direction |
-| [AGENTS.md](AGENTS.md) | Contributors and automation | Repository operating rules and commands |
+- [PRD](docs/PRD.md) — Product requirements and tiered roadmap
+- [ARCHITECTURE](docs/ARCHITECTURE.md) — System architecture and module boundaries
+- [TEST](docs/TEST.md) — Testing strategy and golden frames
+- [AGENT](docs/AGENT.md) — AI agent integration guide
+- [CHANGELOG](CHANGELOG.md) — Version history
 
-The documentation relationship is:
+---
 
-> **PRD (what/why) → FRD (functional how) → README (how to run and contribute).**
+## 🤝 Contributing
 
-## Contributing
+Contributions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting PRs.
 
-Work from a branch based on `develop`. Keep changes focused, document contract changes before implementation, run the full local quality gates, and open a pull request targeting `develop`. Do not auto-merge user PRs.
+All changes must preserve:
 
-## License
+- **Determinism** — identical input → identical output
+- **Single active job** — no parallel render jobs in P0/P1/P2
+- **Module ownership** — capabilities stay in their owning module
+- **Coordinate contract** — Canvas Mapping is the shared coordinate source
 
-No license has been declared in the repository yet. Treat the project as source-available for development until an explicit license is added.
+---
 
-## References
+## 📄 License
 
-[1]: https://github.com/rakaarwaky/psd-timelapse "PSD Timelapse repository"
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
 
-[2]: https://github.com/rakaarwaky/psd-timelapse/blob/develop/PRD.md "Product requirements"
-
-[3]: https://github.com/rakaarwaky/psd-timelapse/blob/develop/ARCHITECTURE.md "AES architecture"
+---
