@@ -13,8 +13,8 @@
 | Module | Focus |
 |---|---|
 | `modules/scripting` | PSD parsing, validation, classification, manifest order/timing |
-| `modules/animator` | Motion paths, easing, brush/drag keyframes, camera bounds |
-| `modules/compositor` | Canvas mapping, z-order, blend, cursor/UI overlay, frame assembly |
+| `modules/animator` | Motion paths, easing, brush/drag keyframes |
+| `modules/compositor` | Canvas mapping, camera projection, z-order, blend, cursor/UI overlay, frame assembly, H.264 encoding |
 | `modules/system` | Config, state transitions, progress, cancellation, re-entrancy |
 | `modules/cli` | Command delegation and error handling |
 | `modules/api` | Transport delegation, active-run conflict, progress/cancel/output metadata |

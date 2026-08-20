@@ -23,11 +23,9 @@ PSD
   ↓
 Scripting   parse, validate, classify, sequence, write manifest
   ↓
-Animator   generate drag, brush, and camera keyframes
+Animator   generate drag and brush keyframes (motion, easing)
   ↓
-Compositor compose layers, apply masks, z-order, camera, letterbox
-  ↓
-Rendering  hand frames to FFmpeg and report progress
+Compositor compose layers, camera projection, masks, z-order, encode to H.264 MP4
   ↓
 H.264 MP4
 ```
@@ -53,8 +51,8 @@ psd-timelapse/
 ├── modules/
 │   ├── shared/       Shared contracts, taxonomy, value objects, and domain errors
 │   ├── scripting/    One ScriptingOrchestrator: PSD parsing, classification, timing, manifest
-│   ├── animator/    Drag, brush, motion, easing, and camera manifest generation
-│   ├── compositor/  Manifest-driven frame composition, masks, z-order, letterbox
+│   ├── animator/    Drag, brush, motion, easing manifest generation
+│   ├── compositor/  Camera projection, frame composition, masks, z-order, H.264 encoding
 │   ├── system/      Local configuration, logging, progress, and controller concerns
 │   ├── cli/         Thin developer command surface
 │   └── api/         Planned local dashboard transport contract
@@ -148,8 +146,8 @@ Input must be a single `.psd` file per run. Output MP4 is written to the local o
 |---|---|---|
 | [PRD.md](PRD.md) | Stakeholders and product/engineering leads | Product scope, priorities, non-goals, and Definition of Done |
 | [modules/scripting/FRD.md](modules/scripting/FRD.md) | Scripting engineers and QA | PSD analysis, ordering, classification, and manifest contract |
-| [modules/animator/FRD.md](modules/animator/FRD.md) | Animator engineers and QA | Drag, brush mask, camera, and keyframe contract |
-| [modules/compositor/FRD.md](modules/compositor/FRD.md) | Compositor engineers and QA | Frame composition, masks, z-order, letterbox, and encoding handoff |
+| [modules/animator/FRD.md](modules/animator/FRD.md) | Animator engineers and QA | Drag and brush motion, mask, and keyframe contract |
+| [modules/compositor/FRD.md](modules/compositor/FRD.md) | Compositor engineers and QA | Canvas mapping, camera projection, masks, z-order, 2.5D scene, and H.264 encoding |
 | [modules/system/FRD.md](modules/system/FRD.md) | Controller and platform engineers | State, progress, cancellation, and local configuration |
 | [modules/api/FRD.md](modules/api/FRD.md) | Dashboard engineers | Planned local transport boundary |
 | [modules/cli/FRD.md](modules/cli/FRD.md) | Developer-tool maintainers | Actual CLI commands and delegation rules |

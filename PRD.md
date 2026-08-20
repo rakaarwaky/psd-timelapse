@@ -26,26 +26,26 @@ Deliver a deterministic, repeatable PSD-to-MP4 pipeline that can be operated fro
 
 ### 2.2 Tiered scope
 
-| Tier | Audience | Surface | Goal |
-| --- | --- | --- | --- |
-| P0 | Developer / power user | Local CLI only | Core PSD-to-MP4 pipeline is complete, deterministic, and test-driven |
-| P1 | AI agent / automation engineer | MCP + skills + agent docs | The product is operable and discoverable by autonomous AI agents through standardized tools and documentation |
-| P2 | Product owner / admin | Local web dashboard | Admin-facing local dashboard exposes control, logs, progress, and output management |
-| P3 | End-user / customer | Hosted web app SaaS | Multi-user hosting, account model, upload queue, and managed rendering service |
+| Tier | Audience                       | Surface                   | Goal                                                                                                          |
+| ---- | ------------------------------ | ------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| P0   | Developer / power user         | Local CLI only            | Core PSD-to-MP4 pipeline is complete, deterministic, and test-driven                                          |
+| P1   | AI agent / automation engineer | MCP + skills + agent docs | The product is operable and discoverable by autonomous AI agents through standardized tools and documentation |
+| P2   | Product owner / admin          | Local web dashboard       | Admin-facing local dashboard exposes control, logs, progress, and output management                           |
+| P3   | End-user / customer            | Hosted web app SaaS       | Multi-user hosting, account model, upload queue, and managed rendering service                                |
 
 ### 2.3 Non-goals
 
-| Not implemented | Reason |
-| --- | --- |
-| Batch processing in P0 | P0 is intentionally single-job CLI core |
-| Parallel jobs across runs | Only one active PSD job is allowed at any given time |
-| Public SaaS in P0/P1/P2 | SaaS is explicitly P3 expansion only |
-| Public REST API in P0/P1 | Internal/local transport only until P3 |
-| JWT/accounts/rate limiting in P0/P1/P2 | Not required before hosted multi-user SaaS |
-| Cloud deployment in P0/P1/P2 | Local-first execution until P3 |
-| H.265 as mandatory target | H.264 is mandatory; additional codecs are extensions |
-| AI narrative planning unrelated to agent operation | Not core to P1 agent operability |
-| Scheduler and distributed lock in P0/P1/P2 | No parallel jobs across runs or distributed workers before P3 |
+| Not implemented                                    | Reason                                                        |
+| -------------------------------------------------- | ------------------------------------------------------------- |
+| Batch processing in P0                             | P0 is intentionally single-job CLI core                       |
+| Parallel jobs across runs                          | Only one active PSD job is allowed at any given time          |
+| Public SaaS in P0/P1/P2                            | SaaS is explicitly P3 expansion only                          |
+| Public REST API in P0/P1                           | Internal/local transport only until P3                        |
+| JWT/accounts/rate limiting in P0/P1/P2             | Not required before hosted multi-user SaaS                    |
+| Cloud deployment in P0/P1/P2                       | Local-first execution until P3                                |
+| H.265 as mandatory target                          | H.264 is mandatory; additional codecs are extensions          |
+| AI narrative planning unrelated to agent operation | Not core to P1 agent operability                              |
+| Scheduler and distributed lock in P0/P1/P2         | No parallel jobs across runs or distributed workers before P3 |
 
 ### 2.4 Non-functional Requirements
 
@@ -58,12 +58,12 @@ Deliver a deterministic, repeatable PSD-to-MP4 pipeline that can be operated fro
 
 ## 3. Target Users
 
-| Persona | Primary needs |
-| --- | --- |
-| Developer / power user | Run deterministic PSD-to-MP4 locally from CLI |
-| AI agent / automation engineer | Operate, inspect, and control the pipeline through MCP/skills without human UI |
-| Product owner / admin | Monitor, manage, and operate local/admin dashboard with logs, progress, and output |
-| End-user / customer | Upload PSD through hosted SaaS and receive rendered MP4 |
+| Persona                        | Primary needs                                                                      |
+| ------------------------------ | ---------------------------------------------------------------------------------- |
+| Developer / power user         | Run deterministic PSD-to-MP4 locally from CLI                                      |
+| AI agent / automation engineer | Operate, inspect, and control the pipeline through MCP/skills without human UI     |
+| Product owner / admin          | Monitor, manage, and operate local/admin dashboard with logs, progress, and output |
+| End-user / customer            | Upload PSD through hosted SaaS and receive rendered MP4                            |
 
 Studio managers with needs for batch processing, multi-tenant orchestration, and queue management are in scope only for P3.
 
@@ -82,11 +82,9 @@ PSD
   ↓
 Scripting: parse, validate, classify, sequence, duration, manifest
   ↓
-Animator: motion path, brush reveal, drag motion, camera keyframes
+Animator: motion path, brush reveal, drag motion
   ↓
-Compositor: coordinate mapping, layer blending, z-order, cursor/UI overlay
-  ↓
-Rendering: frame encoding, progress, H.264 MP4
+Compositor: canvas mapping, layer blending, z-order, 2.5D scene (Photoshop UI shell, camera projection, cursor/brush overlay, clipping wipe), H.264 encode → MP4
   ↓
 Surface: CLI / MCP / Dashboard / SaaS
 ```
@@ -105,6 +103,8 @@ IDLE
 
 On error or cancellation, the controller transitions to `FAILED` or `CANCELLED`. Only one processing job is allowed to be active. New inputs must be rejected when the controller is in a state other than `IDLE`, `COMPLETED`, `FAILED`, or `CANCELLED`.
 
+**Implementation note — encoding ownership (no tier change):** Per `modules/compositor/FRD.md` (FR-006 Technical Rendering), H.264 MP4 encoding (ModernGL framebuffer → `encode_frame` → FFmpeg) is a *capability of the Compositor module*. The PRD no longer describes a separate `Rendering` pipeline stage or a `modules/rendering/` module. This is an implementation-ownership clarification only and does **not** alter any P0–P3 tier contract, priority, or acceptance criterion.
+
 ## 6. P0 Scope — CLI-only core
 
 P0 is the local CLI-only core. The only required surface is the local CLI. No dashboard, no MCP, no AI-agent packaging, and no SaaS behavior is required in P0.
@@ -113,23 +113,27 @@ P0 is the local CLI-only core. The only required surface is the local CLI. No da
 
 Scripting reads the PSD layer structure, validates the PSD, calculates complexity based on area ratio, classifies layers, constructs the action sequence based on the PSD layer order, and generates a manifest that serves as the single source of truth for the animator.
 
-Acceptance criteria: a four- or five-layer fixture produces the same number of actions as the animated layers; the background layer can be marked as non-animated; classification supports BRUSH, DRAG, and NONE; duration is calculated from one official capability; and the manifest can be read without losing names, z-order, bounds, visibility, and timing.
+Acceptance criteria: a four- or five-layer fixture produces the same number of actions as the animated layers; the background layer can be marked as non-animated; classification supports BRUSH, DRAG, and NONE; duration follows the fixed P0 values defined in `modules/scripting/FRD.md` (FR-003): `DRAG = 3.0s`, `BRUSH = 2.5s`, `NONE = 0.0s`; and the manifest can be read without losing names, z-order, bounds, visibility, and timing.
 
 ### P0.2 Animator and cinematic motion
 
-The animator supports cubic Bezier motion paths, linear/ease-in/ease-out easing, drag animation, brush reveal mask, pressure simulation, and camera pan/zoom. The camera state must have at least two keyframes and be clamped to canvas bounds. The product only has two layer animation modes: `drag` moves the layer at full opacity, while `brush` opens up the artwork area through a progressive reveal mask; a full-layer opacity fade-in is not valid behavior.
+The animator supports cubic Bezier motion paths, linear/ease-in/ease-out easing, drag animation, brush reveal mask, and pressure simulation. The product only has two layer animation modes: `drag` moves the layer at full opacity, while `brush` opens up the artwork area through a progressive reveal mask; a full-layer opacity fade-in is not valid behavior.
 
-Acceptance criteria: every action produces a reproducible animation state; invalid paths fall back to linear; brush animations produce a valid reveal mask; drag motion does not produce position jumps; and the camera moves according to keyframes without exceeding canvas bounds.
+Acceptance criteria: every action produces a reproducible animation state; invalid paths fall back to linear; brush animations produce a valid reveal mask; and drag motion does not produce position jumps.
+
+The detailed motion-path and pressure-simulation contract is specified in `modules/animator/FRD.md`. Camera projection (CameraState, keyframes, transition/clamp) is a compositor concern — see `modules/compositor/FRD.md` (FR-005 Camera Projection).
 
 ### P0.3 Compositor and visual correctness
 
 The compositor assembles frames based on world/canvas/camera/viewport coordinate mapping, opacity, visibility, z-order, and blend mode according to the manifest sequence from Scripting. At minimum, the modes that must be validated are Normal, Multiply, Screen, and Overlay; support for additional modes can be added after basic correctness is stable. Cursor brush/drag and UI overlays are core because the video must show the process, not just the final result.
 
-Acceptance criteria: five layers produce a frame buffer with correct z-order and pixel output; hidden layers are not rendered; opacity is applied consistently; invalid blends fall back to Normal; the cursor is positioned at the animation state; and frame assembly does not alter the output size.
+Acceptance criteria: five layers produce a frame buffer with correct z-order and pixel output; hidden layers are not rendered; opacity is applied consistently; invalid blends fall back to Normal; the cursor is positioned at the animation state; the camera projects the scene and is clamped so it never exceeds canvas bounds; and frame assembly does not alter the output size.
 
-### P0.4 Rendering MP4
+The compositor owns six capabilities per `modules/compositor/FRD.md`: Canvas Mapping (FR-004, the shared coordinate system), Interaction UI (FR-001, cursor/brush overlay), Photoshop UI (FR-002, the Photoshop shell), Design Mockup (FR-003, layer planes and post-action clipping wipe), Camera Projection (FR-005, produces CameraState and the camera transition/clamp logic), and Technical Rendering (FR-006, ModernGL + `encode_frame` → FFmpeg H.264 encode). There is no separate `modules/rendering/` module — encoding lives inside the compositor. The Normal/Multiply/Screen/Overlay blend-mode requirement above remains in force; the FRD expands the compositor's scope beyond pure blending to the full cinematic scene assembly.
 
-Rendering produces H.264 MP4 with a default of 1080×1920, 30 FPS, CRF 18, and yuv420p pixel format. Encoding accepts the compositor frame buffer, emits progress to the controller, and cleans up temporary resources upon completion, failure, or cancellation.
+### P0.4 Video encoding Compositor Technical Rendering
+
+The Compositor's Technical Rendering capability produces H.264 MP4 with a default of 1080×1920, 30 FPS, CRF 18, and yuv420p pixel format. It accepts the projected RGBA frame from the compositor, feeds frames to FFmpeg in order, emits progress to the controller, and cleans up temporary resources upon completion, failure, or cancellation.
 
 Acceptance criteria: a real PSD fixture can produce a valid MP4 that passes ffprobe; the frame count, frame rate, resolution, codec, and pixel format match the configuration; progress increases monotonically; and FFmpeg errors are forwarded as displayable errors.
 
@@ -201,47 +205,49 @@ Acceptance criteria: API contracts are versioned; external integrations do not b
 
 ## 10. Revised feature matrix
 
-| Feature | Priority | Target status |
-| --- | :---: | --- |
-| PSD layer analysis | P0 | Mandatory |
-| Layer classification and sequencing | P0 | Mandatory |
-| Timeline and duration single-source | P0 | Mandatory |
-| Cubic Bezier and easing | P0 | Mandatory |
-| Brush stroke/reveal simulation | P0 | Mandatory |
-| Drag animation | P0 | Mandatory |
-| Camera pan/zoom | P0 | Mandatory |
-| Coordinate mapping | P0 | Mandatory |
-| Layer blending and z-order | P0 | Mandatory |
-| Cursor and UI overlay | P0 | Mandatory |
-| H.264 MP4 encoding | P0 | Mandatory |
-| Progress and cancellation | P0 | Mandatory |
-| Sequential one-video controller | P0 | Mandatory |
-| Local CLI surface | P0 | Mandatory |
-| MCP adapter | P1 | After P0 |
-| Agent skills and docs | P1 | After P0 |
-| Local transport API module | P1 | After P0 |
-| Local admin web dashboard | P2 | After P1 |
-| Admin inspection and cleanup | P2 | After P1 |
-| Hosted SaaS multi-user app | P3 | After P2 |
-| Public REST API/webhooks | P3 | After P2 |
-| Accounts, billing, queue orchestration | P3 | After P2 |
-| Batch processing | Removed | Not in P0/P1/P2 |
-| Parallel worker/scheduler/distributed lock | Removed | Not in P0/P1/P2 |
-| JWT/rate limiting in P0/P1/P2 | Removed | Not required before P3 |
-| Cloud deployment in P0/P1/P2 | Removed | Not required before P3 |
+| Feature                                    | Priority | Target status          |
+| ------------------------------------------ | :------: | ---------------------- |
+| PSD layer analysis                         |    P0    | Mandatory              |
+| Layer classification and sequencing        |    P0    | Mandatory              |
+| Timeline and duration single-source        |    P0    | Mandatory              |
+| Cubic Bezier and easing                    |    P0    | Mandatory              |
+| Brush stroke/reveal simulation             |    P0    | Mandatory              |
+| Drag animation                             |    P0    | Mandatory              |
+| Camera pan/zoom                            |    P0    | Mandatory              |
+| Coordinate mapping                         |    P0    | Mandatory              |
+| Layer blending and z-order                 |    P0    | Mandatory              |
+| Cursor and UI overlay                      |    P0    | Mandatory              |
+| H.264 MP4 encoding                         |    P0    | Mandatory              |
+| Progress and cancellation                  |    P0    | Mandatory              |
+| Sequential one-video controller            |    P0    | Mandatory              |
+| Local CLI surface                          |    P0    | Mandatory              |
+| MCP adapter                                |    P1    | After P0               |
+| Agent skills and docs                      |    P1    | After P0               |
+| Local transport API module                 |    P1    | After P0               |
+| Local admin web dashboard                  |    P2    | After P1               |
+| Admin inspection and cleanup               |    P2    | After P1               |
+| Hosted SaaS multi-user app                 |    P3    | After P2               |
+| Public REST API/webhooks                   |    P3    | After P2               |
+| Accounts, billing, queue orchestration     |    P3    | After P2               |
+| Batch processing                           | Removed | Not in P0/P1/P2        |
+| Parallel worker/scheduler/distributed lock | Removed | Not in P0/P1/P2        |
+| JWT/rate limiting in P0/P1/P2              | Removed | Not required before P3 |
+| Cloud deployment in P0/P1/P2               | Removed | Not required before P3 |
+
+**Encoding note:** H.264 MP4 encoding (row above) is implemented *within* the Compositor module as the Technical Rendering capability (ModernGL + `encode_frame` → FFmpeg, `modules/compositor/FRD.md` FR-006). There is no separate `modules/rendering/` module and no standalone `Rendering` pipeline stage.
 
 ## 11. Implementation sequence
 
-| Order | Work package | Mandatory output |
-| ---: | --- | --- |
-| 1 | Baseline branch and P0 pipeline contracts | Green quality gates; CLI-only P0 surface |
-| 2 | P0 integration hardening | Official PSD → scripting → animator → compositor → rendering → MP4 tests |
-| 3 | P0 acceptance tests | Animator, compositor, controller, and CLI tests |
-| 4 | P1 MCP and agent skills | MCP tools/resources, skill docs, agent operability guide |
-| 5 | P1 local transport API | Delegation contract, active-run conflict, progress/cancel/output metadata |
-| 6 | P2 local dashboard | Start, progress, logs, cancel, output metadata, local download |
-| 7 | P2 admin hardening | Admin fixtures, cleanup, local config review |
-| 8 | P3 SaaS expansion | Hosting, accounts, upload queue, managed rendering, public API |
+| Order | Work package                              | Mandatory output                                                          |
+| ----: | ----------------------------------------- | ------------------------------------------------------------------------- |
+|     1 | Baseline branch and P0 pipeline contracts | Green quality gates; CLI-only P0 surface                                  |
+|     2 | P0 integration hardening                  | Official PSD → scripting → animator → compositor (encode) → MP4 tests |
+|     3 | P0 acceptance tests                       | Animator, compositor, controller, and CLI tests                           |
+|     4 | P1 MCP and agent skills                   | MCP tools/resources, skill docs, agent operability guide                  |
+|     5 | P1 local transport API                    | Delegation contract, active-run conflict, progress/cancel/output metadata |
+|     6 | P2 local dashboard                        | Start, progress, logs, cancel, output metadata, local download            |
+|     7 | P2 admin hardening                        | Admin fixtures, cleanup, local config review                              |
+|     8 | P3 SaaS expansion                         | Hosting, accounts, upload queue, managed rendering, public API            |
 
 ## 12. Definition of Done
 
@@ -258,11 +264,11 @@ Acceptance criteria: API contracts are versioned; external integrations do not b
 
 ## References
 
-[1]: ../../README.md "Developer onboarding and supported surfaces"
-[2]: ../../ARCHITECTURE.md "AES structure and dependency direction"
-[3]: ../../modules/scripting/FRD.md "FRD Scripting"
-[4]: ../../modules/animator/FRD.md "FRD Animator"
-[5]: ../../modules/compositor/FRD.md "FRD Compositor"
-[6]: ../../modules/system/FRD.md "FRD System"
-[7]: ../../modules/api/FRD.md "FRD API"
-[8]: ../../TEST.md "Test strategy and acceptance"
+[1]: ../../README.md
+[2]: ../../ARCHITECTURE.md
+[3]: ../../modules/scripting/FRD.md
+[4]: ../../modules/animator/FRD.md
+[5]: ../../modules/compositor/FRD.md
+[6]: ../../modules/system/FRD.md
+[7]: ../../modules/api/FRD.md
+[8]: ../../TEST.md
