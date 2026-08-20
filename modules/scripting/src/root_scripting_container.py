@@ -9,6 +9,7 @@ from modules.scripting.src.capabilities_scripting_manifest_writer import (
 )
 from modules.scripting.src.capabilities_timeline_calculator import TimelineCalculator
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
 
 
 def build_scripting_orchestrator(
@@ -16,7 +17,7 @@ def build_scripting_orchestrator(
     layer_classifier: LayerClassifier,
     timeline_calculator: TimelineCalculator,
     manifest_writer: AdapterScriptingManifestWriter,
-) -> ScriptingOrchestrator:
+) -> ScriptingAggregate:
     """Build the only production Scripting agent orchestrator."""
     return ScriptingOrchestrator(
         psd_port=psd_port,

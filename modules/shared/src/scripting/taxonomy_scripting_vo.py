@@ -6,6 +6,7 @@ from modules.shared.src.scripting.taxonomy_scripting_constant import (
 
 """Combined Scripting Taxonomy VOs."""
 
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from enum import StrEnum
 
@@ -148,6 +149,13 @@ class ScriptingModuleNameVO:
     """Scripting module identifier."""
 
     value: str = "scripting"
+
+
+@dataclass(frozen=True)
+class TimelineIdVO:
+    """Stable identifier for one generated timeline."""
+
+    value: str = ""
 
 
 @dataclass(frozen=True)
@@ -396,6 +404,31 @@ class LayerNameMapVO:
     data: dict = field(default_factory=dict)
 
 
+@dataclass(frozen=True)
+class TimelineActionsVO:
+    """Immutable ordered collection of timeline actions."""
+
+    values: tuple[TimelineAction, ...] = ()
+
+    @classmethod
+    def from_iterable(
+        cls, actions: Iterable[TimelineAction] | TimelineActionsVO
+    ) -> TimelineActionsVO:
+        """Normalize a compatible action iterable into the domain collection."""
+        if isinstance(actions, TimelineActionsVO):
+            return actions
+        return cls(values=tuple(actions))
+
+    def __bool__(self) -> bool:
+        return bool(self.values)
+
+    def __iter__(self) -> Iterator[TimelineAction]:
+        return iter(self.values)
+
+    def __len__(self) -> int:
+        return len(self.values)
+
+
 class SequencingStrategy(StrEnum):
     """Select how a legacy compositor utility schedules its actions."""
 
@@ -440,5 +473,7 @@ __all__ = [
     "SequencingStrategy",
     "Timeline",
     "TimelineAction",
+    "TimelineActionsVO",
     "TimelineConfigVO",
+    "TimelineIdVO",
 ]

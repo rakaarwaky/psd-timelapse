@@ -1,21 +1,75 @@
-from dataclasses import dataclass, field
+"""Domain entity for the sequential scripting timeline."""
+
+from collections.abc import Iterable
 
 from modules.shared.src.common.taxonomy_common_constant import DEFAULT_FPS
-from modules.shared.src.scripting.taxonomy_scripting_vo import TimelineAction
+from modules.shared.src.common.taxonomy_common_vo import Duration, FrameRate
+from modules.shared.src.scripting.taxonomy_scripting_vo import (
+    TimelineAction,
+    TimelineActionsVO,
+    TimelineIdVO,
+)
 
 
-@dataclass
 class TimelineEntity:
     """The central aggregate representing an animated timeline sequence."""
 
-    timeline_id: str = ""
-    frame_rate: float = DEFAULT_FPS
-    duration: float = 0.0
-    actions: list[TimelineAction] = field(default_factory=list)
+    def __init__(
+        self,
+        timeline_id: TimelineIdVO | str | None = None,
+        frame_rate: FrameRate | float | None = None,
+        duration: Duration | float | None = None,
+        actions: Iterable[TimelineAction] | TimelineActionsVO | None = None,
+    ) -> None:
+        self._timeline_id = (
+            TimelineIdVO()
+            if timeline_id is None
+            else timeline_id
+            if isinstance(timeline_id, TimelineIdVO)
+            else TimelineIdVO(timeline_id)
+        )
+        self._frame_rate = (
+            FrameRate(fps=DEFAULT_FPS)
+            if frame_rate is None
+            else frame_rate
+            if isinstance(frame_rate, FrameRate)
+            else FrameRate(fps=frame_rate)
+        )
+        self._duration = (
+            Duration(seconds=0.0)
+            if duration is None
+            else duration
+            if isinstance(duration, Duration)
+            else Duration(seconds=duration)
+        )
+        self._actions = TimelineActionsVO.from_iterable(actions or ())
+
+    @property
+    def timeline_id(self) -> str:
+        """Return the stable timeline identifier value."""
+        return self._timeline_id.value
+
+    @property
+    def frame_rate(self) -> float:
+        """Return the configured frames per second."""
+        return self._frame_rate.fps
+
+    @property
+    def duration(self) -> float:
+        """Return the configured timeline duration in seconds."""
+        return self._duration.seconds
+
+    @property
+    def actions(self) -> TimelineActionsVO:
+        """Return the ordered timeline action collection."""
+        return self._actions
 
     @property
     def total_duration(self) -> float:
         """Calculate the complete length based on the action boundaries."""
-        if not self.actions:
+        if not self._actions:
             return 0.0
-        return max((a.start_time + a.duration for a in self.actions), default=0.0)
+        return max(
+            (action.start_time + action.duration for action in self._actions),
+            default=0.0,
+        )
