@@ -1,8 +1,7 @@
 """Single agent orchestrator for the active Scripting main stream."""
 
-
-from modules.shared.src.common.taxonomy_layer_vo import LayerVO
 from modules.shared.src.common.taxonomy_common_vo import FrameRate
+from modules.shared.src.common.taxonomy_layer_vo import LayerVO
 from modules.shared.src.scripting.contract_layer_classifier_protocol import (
     LayerClassifierProtocol,
 )
@@ -10,6 +9,7 @@ from modules.shared.src.scripting.contract_manifest_writer_protocol import (
     ManifestWriterPort,
 )
 from modules.shared.src.scripting.contract_psd_reader_protocol import PsdInputPort
+from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
 from modules.shared.src.scripting.contract_timeline_calculator_protocol import (
     TimelineCalculatorProtocol,
 )
@@ -25,7 +25,7 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
 )
 
 
-class ScriptingOrchestrator:
+class ScriptingOrchestrator(ScriptingAggregate):
     """Coordinate the only supported PSD-to-manifest Scripting pipeline."""
 
     def __init__(
@@ -49,8 +49,7 @@ class ScriptingOrchestrator:
 
     def validate_psd(self, file_path: PsdFilePathVO) -> PsdInfoVO:
         """Validate the input path and return PSD metadata before planning."""
-        if not self._psd_port.validate_psd(file_path):
-            raise ValueError(f"Invalid PSD input: {file_path.value}")
+        self._psd_port.validate_psd(file_path)
         info = self._psd_port.get_psd_info(file_path)
         if not info.has_layers:
             raise ValueError(f"PSD contains no usable layers: {file_path.value}")
@@ -61,7 +60,7 @@ class ScriptingOrchestrator:
         layer: LayerVO, axis: str, previous: str | None
     ) -> str:
         """Choose a stable semantic source direction for one artwork layer."""
-        name = layer.name.display_name.lower()
+        name = layer.display_name.lower()
         if axis == "horizontal":
             if "right" in name:
                 return "right"
@@ -83,7 +82,9 @@ class ScriptingOrchestrator:
         last_source: dict[str, str] = {}
         results: list[LayerClassificationVO] = []
         for layer in layers:
-            classification: ClassificationResult = self._layer_classifier.classify_layer(layer)
+            classification: ClassificationResult = (
+                self._layer_classifier.classify_layer(layer)
+            )
             if classification.reveal_style.value == "none":
                 results.append(
                     LayerClassificationVO(
@@ -97,10 +98,15 @@ class ScriptingOrchestrator:
                 continue
 
             motion = classification.motion or "vertical"
-            axis = motion if motion in {"horizontal", "vertical", "diagonal"} else "vertical"
+            axis = (
+                motion
+                if motion in {"horizontal", "vertical", "diagonal"}
+                else "vertical"
+            )
             previous = last_source.get(axis)
-            source_direction = classification.source_direction or self._source_direction_for_layer(
-                layer, axis, previous
+            source_direction = (
+                classification.source_direction
+                or self._source_direction_for_layer(layer, axis, previous)
             )
             last_source[axis] = source_direction
             results.append(
@@ -138,8 +144,12 @@ class ScriptingOrchestrator:
             duration = 0.0
             clip_duration = 0.0
             if classification.reveal_style.value != "none":
-                duration = self._timeline_calculator.calculate_duration(classification.reveal_style).seconds
-                clip_duration = self._timeline_calculator._calculate_clip_duration(classification.reveal_style).seconds
+                duration = self._timeline_calculator.calculate_duration(
+                    classification.reveal_style
+                ).seconds
+                clip_duration = self._timeline_calculator._calculate_clip_duration(
+                    classification.reveal_style
+                ).seconds
             actions.append(
                 TimelineAction(
                     layer_id=self._canonical_layer_id(layer),

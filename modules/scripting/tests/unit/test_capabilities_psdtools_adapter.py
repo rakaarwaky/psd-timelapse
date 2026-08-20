@@ -66,7 +66,9 @@ class TestZLayerMapping(unittest.TestCase):
         """UT-PA-05: the topmost layer must NOT map to BOTTOM (root-cause guard)."""
         num_layers = 4
         topmost_idx = num_layers - 1
-        self.assertNotEqual(AdapterPsdTools._z_layer_for_index(topmost_idx, num_layers), ZLayer.BOTTOM)
+        self.assertNotEqual(
+            AdapterPsdTools._z_layer_for_index(topmost_idx, num_layers), ZLayer.BOTTOM
+        )
 
 
 class TestTightContentBbox(unittest.TestCase):
@@ -79,8 +81,8 @@ class TestTightContentBbox(unittest.TestCase):
         adapter = AdapterPsdTools.__new__(AdapterPsdTools)
         cl, ct, cw, ch = adapter._tight_content_bbox(fake)
         self.assertEqual((cl, ct), (105, 145))  # doc offset + in-image extent start
-        self.assertGreater(cw, 80)   # streak spans almost full width
-        self.assertLess(ch, 20)     # streak is thin in height
+        self.assertGreater(cw, 80)  # streak spans almost full width
+        self.assertLess(ch, 20)  # streak is thin in height
         self.assertGreater(cw / max(ch, 1), 3.0)  # horizontal dominant
 
     def test_ut_pa_11_square_layer_content_matches_bbox(self):
@@ -96,18 +98,36 @@ class TestPsdLayerDataVOContentFields(unittest.TestCase):
 
     def test_content_fields_default_to_zero(self):
         dto = PsdLayerDataVO(
-            name="x", layer_id="l1", is_visible=True,
-            left=0, top=0, width=10, height=10,
-            opacity=255, blend_mode_key="norm",
+            name="x",
+            layer_id="l1",
+            is_visible=True,
+            left=0,
+            top=0,
+            width=10,
+            height=10,
+            opacity=255,
+            blend_mode_key="norm",
         )
-        self.assertEqual((dto.content_left, dto.content_top, dto.content_width, dto.content_height), (0, 0, 0, 0))
+        self.assertEqual(
+            (dto.content_left, dto.content_top, dto.content_width, dto.content_height),
+            (0, 0, 0, 0),
+        )
 
     def test_content_fields_set(self):
         dto = PsdLayerDataVO(
-            name="x", layer_id="l1", is_visible=True,
-            left=0, top=0, width=10, height=10,
-            opacity=255, blend_mode_key="norm",
-            content_left=2, content_top=3, content_width=4, content_height=5,
+            name="x",
+            layer_id="l1",
+            is_visible=True,
+            left=0,
+            top=0,
+            width=10,
+            height=10,
+            opacity=255,
+            blend_mode_key="norm",
+            content_left=2,
+            content_top=3,
+            content_width=4,
+            content_height=5,
         )
         self.assertEqual(dto.content_width, 4)
         self.assertEqual(dto.content_height, 5)
@@ -147,7 +167,42 @@ class TestOrientedExtent(unittest.TestCase):
         """UT-PA-21: fully-inked square -> oriented ratio ~1."""
         fake = type("L", (), {})()
         fake.bbox = (0, 0, 200, 200)
-        fake.composite = lambda *a, **k: Image.new("RGBA", (200, 200), (255, 255, 255, 255))
+        fake.composite = lambda *a, **k: Image.new(
+            "RGBA", (200, 200), (255, 255, 255, 255)
+        )
         adapter = AdapterPsdTools.__new__(AdapterPsdTools)
-        major, minor, angle = adapter._oriented_extent(fake)
+        major, minor, _angle = adapter._oriented_extent(fake)
         self.assertLess(major / max(minor, 1), 1.5)
+
+
+class TestPsdValidation(unittest.TestCase):
+    """FR-001 validation errors must be explicit and actionable."""
+
+    def test_rejects_psb_extension(self):
+        from unittest.mock import patch
+
+        adapter = AdapterPsdTools()
+        with (
+            patch("os.path.isfile", return_value=True),
+            self.assertRaisesRegex(ValueError, "Only .psd is supported"),
+        ):
+            adapter.validate_psd("drawing.psb")
+
+    def test_rejects_pdd_extension(self):
+        from unittest.mock import patch
+
+        adapter = AdapterPsdTools()
+        with (
+            patch("os.path.isfile", return_value=True),
+            self.assertRaisesRegex(ValueError, "Only .psd is supported"),
+        ):
+            adapter.validate_psd("drawing.pdd")
+
+    def test_missing_input_raises_file_not_found(self):
+        adapter = AdapterPsdTools()
+        with self.assertRaisesRegex(FileNotFoundError, "PSD file not found"):
+            adapter.validate_psd("missing.psd")
+
+
+if __name__ == "__main__":
+    unittest.main()

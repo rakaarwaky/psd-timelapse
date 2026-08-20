@@ -11,10 +11,10 @@ import numpy as np
 if TYPE_CHECKING:
     from psd_tools.api.layers import Layer
 
-from modules.shared.src.common.taxonomy_layer_vo import LayerVO
+from modules.scripting.src.utility_scripting_psdtools_helpers import psd_tools_available
 from modules.shared.src.common.taxonomy_base_vo import ZLayer
 from modules.shared.src.common.taxonomy_common_vo import Bounds, LayerId
-from modules.scripting.src.utility_scripting_psdtools_helpers import psd_tools_available
+from modules.shared.src.common.taxonomy_layer_vo import LayerVO
 from modules.shared.src.scripting.contract_psd_reader_protocol import PsdInputPort
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
     PsdFilePathVO,
@@ -42,19 +42,26 @@ class AdapterPsdTools(PsdInputPort):
             return ZLayer.TOPMOST
         return ZLayer.MIDDLE
 
-    def validate_psd(self, file_path: PsdFilePathVO | str) -> bool:
-        """Return whether one PSD-family file can be opened by psd-tools."""
+    def validate_psd(self, file_path: PsdFilePathVO | str) -> None:
+        """Validate one PSD input and raise an actionable error on failure."""
         path = self._resolve_path_str(file_path)
-        if not os.path.isfile(path) or not path.lower().endswith((".psd", ".psb", ".pdd")):
-            return False
+        if not os.path.isfile(path):
+            raise FileNotFoundError(f"PSD file not found: {path}")
+        if not path.lower().endswith(".psd"):
+            raise ValueError(
+                f"Unsupported file extension. Only .psd is supported: {path}"
+            )
         if not psd_tools_available():
-            return False
+            raise RuntimeError("psd-tools dependency is not installed.")
         try:
             from psd_tools import PSDImage
 
-            return PSDImage.open(path) is not None
-        except Exception:
-            return False
+            if PSDImage.open(path) is None:
+                raise ValueError(f"Corrupt or empty PSD document: {path}")
+        except FileNotFoundError, RuntimeError, ValueError:
+            raise
+        except Exception as error:
+            raise ValueError(f"Invalid or corrupt PSD input: {path}") from error
 
     def get_psd_info(self, file_path: PsdFilePathVO | str) -> PsdInfoVO:
         """Return canvas dimensions and total layer count for one PSD."""
@@ -114,12 +121,25 @@ class AdapterPsdTools(PsdInputPort):
         for index, layer in enumerate(parent_node):
             layer_id = self._generate_layer_id(layer, index, depth)
             left, top, width, height = self._extract_bbox(layer.bbox)
-            content_left, content_top, content_width, content_height = self._tight_content_bbox(layer)
+            content_left, content_top, content_width, content_height = (
+                self._tight_content_bbox(layer)
+            )
             if content_width == 0 or content_height == 0:
-                content_left, content_top, content_width, content_height = left, top, width, height
-            oriented_major, oriented_minor, oriented_angle = self._oriented_extent(layer)
+                content_left, content_top, content_width, content_height = (
+                    left,
+                    top,
+                    width,
+                    height,
+                )
+            oriented_major, oriented_minor, oriented_angle = self._oriented_extent(
+                layer
+            )
             if oriented_major == 0 or oriented_minor == 0:
-                oriented_major, oriented_minor, oriented_angle = float(content_width), float(content_height), 0.0
+                oriented_major, oriented_minor, oriented_angle = (
+                    float(content_width),
+                    float(content_height),
+                    0.0,
+                )
 
             dto = PsdLayerDataVO(
                 name=layer.name or f"Layer_{layer_id}",
@@ -155,7 +175,9 @@ class AdapterPsdTools(PsdInputPort):
         return f"layer_{depth}_{index}"
 
     @staticmethod
-    def _extract_bbox(bbox: tuple[int, int, int, int] | None) -> tuple[int, int, int, int]:
+    def _extract_bbox(
+        bbox: tuple[int, int, int, int] | None,
+    ) -> tuple[int, int, int, int]:
         """Convert a PSD bounding box into left, top, width, and height."""
         if bbox is None:
             return 0, 0, 0, 0
@@ -179,7 +201,7 @@ class AdapterPsdTools(PsdInputPort):
             left, top = int(cols.min()), int(rows.min())
             right, bottom = int(cols.max()) + 1, int(rows.max()) + 1
             return base_left + left, base_top + top, right - left, bottom - top
-        except Exception:
+        except AttributeError, IndexError, TypeError, ValueError:
             return 0, 0, 0, 0
 
     @staticmethod
@@ -203,5 +225,5 @@ class AdapterPsdTools(PsdInputPort):
             if minor > major:
                 major, minor = minor, major
             return major, minor, angle
-        except Exception:
+        except AttributeError, IndexError, TypeError, ValueError:
             return 0.0, 0.0, 0.0

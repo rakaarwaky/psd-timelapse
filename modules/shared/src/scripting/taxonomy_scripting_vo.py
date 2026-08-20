@@ -10,6 +10,8 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from modules.shared.src.common.taxonomy_common_vo import LayerId
+from modules.shared.src.common.taxonomy_manifest_vo import CompositorManifest
+from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
 
 
 @dataclass
@@ -122,34 +124,12 @@ class LayerManifest:
 
 
 @dataclass
-class CompositorManifest:
-    psd_path: str | None = None
-    total_frames: int = 0
-    fps: float = DEFAULT_FPS
-    duration_seconds: float = 0.0
-    layers: list = field(default_factory=list)
-
-    def to_json(self) -> str:
-        import json
-        from dataclasses import asdict
-
-        return json.dumps(asdict(self), indent=2)
-
-
-@dataclass
 class ProjectManifest:
     project_id: str = ""
     created_at: str = ""
     updated_at: str = ""
     layers: list = field(default_factory=list)
     metadata: dict = field(default_factory=dict)
-
-
-@dataclass(frozen=True)
-class PsdFilePathVO:
-    """Absolute path to a PSD file."""
-
-    value: str
 
 
 @dataclass(frozen=True)
@@ -278,13 +258,6 @@ class TimelineConfigVO:
 
 
 @dataclass(frozen=True)
-class ManifestPathVO:
-    """Filesystem path where a render manifest is written."""
-
-    value: str
-
-
-@dataclass(frozen=True)
 class ReasonVO:
     """Reason for a scripting decision or error."""
 
@@ -378,8 +351,6 @@ class Timeline:
         return max((a.start_time + a.duration for a in self.actions), default=0.0)
 
 
-
-
 @dataclass
 class TimelineAction:
     layer_id: str
@@ -459,4 +430,4 @@ __all__ = [
     "Timeline",
     "TimelineAction",
     "TimelineConfigVO",
-    ]
+]

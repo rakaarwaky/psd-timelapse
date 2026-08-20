@@ -66,14 +66,14 @@ class LayerClassifier(LayerClassifierProtocol):
                 if is_diagonal:
                     source = "bottom-left" if angle <= 90.0 else "bottom-right"
                     return ClassificationResult(
-                        category=layer.name.display_name,
+                        category=layer.display_name,
                         reveal_style=RevealStyleVO.BRUSH,
                         reason="Diagonal elongated artwork",
                         motion="diagonal",
                         source_direction=source,
                     )
                 return ClassificationResult(
-                    category=layer.name.display_name,
+                    category=layer.display_name,
                     reveal_style=RevealStyleVO.BRUSH,
                     reason="Horizontal elongated artwork",
                     motion="horizontal",
@@ -82,7 +82,7 @@ class LayerClassifier(LayerClassifierProtocol):
 
             if aspect_ratio <= VERTICAL_ASPECT_RATIO_THRESHOLD and not is_diagonal:
                 return ClassificationResult(
-                    category=layer.name.display_name,
+                    category=layer.display_name,
                     reveal_style=RevealStyleVO.BRUSH,
                     reason="Vertical elongated artwork",
                     motion="vertical",
@@ -90,7 +90,7 @@ class LayerClassifier(LayerClassifierProtocol):
                 )
 
         return ClassificationResult(
-            category=layer.name.display_name,
+            category=layer.display_name,
             reveal_style=RevealStyleVO.DRAG,
             reason="Standard artwork element",
             motion="vertical",
