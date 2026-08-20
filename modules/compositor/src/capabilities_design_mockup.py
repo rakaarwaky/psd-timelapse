@@ -5,17 +5,24 @@ from pathlib import Path
 
 from PIL import Image
 
-from modules.shared.src.compositor.contract_camera_projection_protocol import CameraProjectionProtocol
-from modules.shared.src.compositor.contract_canvas_mapping_protocol import CanvasMappingProtocol
-from modules.shared.src.compositor.contract_design_mockup_protocol import DesignMockupProtocol
-from modules.shared.src.compositor.taxonomy_compositor_vo import ScreenSpaceTransform, CanvasRect
-from modules.compositor.src.capabilities_frame_composer import FrameComposer
-from modules.shared.src.compositor.taxonomy_scene_camera_vo import (
+import modules.compositor.src.utility_frame_composer as FrameComposer
+from modules.shared.src.compositor.contract_camera_projection_protocol import (
+    CameraProjectionProtocol,
+)
+from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
+    CanvasMappingProtocol,
+)
+from modules.shared.src.compositor.contract_design_mockup_protocol import (
+    DesignMockupProtocol,
+)
+from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
+    CanvasRect,
     Scale3,
     SceneLayer,
     SceneLayerKind,
     SceneTransform,
+    ScreenSpaceTransform,
     Vector3,
 )
 
@@ -37,7 +44,9 @@ class DesignMockupTextureBuilder:
         animation_type = str(manifest_layer.get("animation_type", "none")).lower()
         rendered = image.convert("RGBA")
         if animation_type == "brush":
-            progress = FrameComposer._manifest_brush_progress(animator_layer, frame_index)
+            progress = FrameComposer._manifest_brush_progress(
+                animator_layer, frame_index
+            )
             rendered = FrameComposer._apply_brush_reveal(
                 rendered,
                 progress,
@@ -46,7 +55,9 @@ class DesignMockupTextureBuilder:
                 max(rendered.width, rendered.height) * 0.08,
             )
         if animation_type in {"brush", "drag"} and silhouette_layer is not None:
-            clip_progress = FrameComposer._manifest_clip_progress(manifest_layer, frame_index)
+            clip_progress = FrameComposer._manifest_clip_progress(
+                manifest_layer, frame_index
+            )
             rendered = FrameComposer._clip_brush_to_silhouette(
                 rendered,
                 destination,
@@ -59,6 +70,7 @@ class DesignMockupTextureBuilder:
         texture_path = texture_dir / f"{layer_id}-{frame_index:06d}.png"
         rendered.save(texture_path)
         return texture_path
+
 
 class CapabilitiesDesignMockup(DesignMockupProtocol):
     """Create renderer-ready design mockup planes from the canonical scripting manifest."""
@@ -76,7 +88,9 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
     ) -> tuple[tuple[int, int], tuple[int, int]]:
         if not layer_images:
             raise ValueError("Cannot infer scene space without extracted layers")
-        bounds = [tuple(int(value) for value in data[0]) for data in layer_images.values()]
+        bounds = [
+            tuple(int(value) for value in data[0]) for data in layer_images.values()
+        ]
         left = min(item[0] for item in bounds)
         top = min(item[1] for item in bounds)
         right = max(item[2] for item in bounds)
@@ -139,11 +153,19 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         document_viewport: tuple[float, float, float, float],
     ) -> ScreenSpaceTransform:
         if not manifest_layers:
-            raise ValueError("Cannot calculate Design Mockup safe zone without manifest layers")
+            raise ValueError(
+                "Cannot calculate Design Mockup safe zone without manifest layers"
+            )
         if tuple(float(value) for value in document_rect) != document_viewport:
-            raise ValueError("Design Mockup placement must use the Photoshop runtime document viewport")
+            raise ValueError(
+                "Design Mockup placement must use the Photoshop runtime document viewport"
+            )
         mockup_manifest = next(
-            (item for item in manifest_layers if str(item.get("animation_type", "none")).lower() == "none"),
+            (
+                item
+                for item in manifest_layers
+                if str(item.get("animation_type", "none")).lower() == "none"
+            ),
             manifest_layers[0],
         )
         mockup_name = str(mockup_manifest.get("name", "")).split("\x00", 1)[0]
@@ -155,7 +177,9 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
             raise TypeError(f"Mockup layer {mockup_name!r} is not a Pillow image")
         alpha_bbox = raw_image.getchannel("A").getbbox()
         if alpha_bbox is None:
-            raise ValueError(f"Mockup layer {mockup_name!r} has no visible alpha pixels")
+            raise ValueError(
+                f"Mockup layer {mockup_name!r} has no visible alpha pixels"
+            )
         alpha_left, alpha_top, alpha_right, alpha_bottom = alpha_bbox
         source_bounds = (
             native_bounds[0] + alpha_left,
@@ -172,7 +196,9 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         )
         if safe_rect[2] <= safe_rect[0] or safe_rect[3] <= safe_rect[1]:
             raise ValueError("Photoshop Design Mockup safe area is not large enough")
-        return ScreenSpaceTransform.from_source_bounds(source_bounds, safe_rect, fit_factor=0.92)
+        return ScreenSpaceTransform.from_source_bounds(
+            source_bounds, safe_rect, fit_factor=0.92
+        )
 
     def build_frame_layers(
         self,
@@ -191,21 +217,28 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
     ) -> Sequence[SceneLayer]:
         # Delegate mapping logic
         mapped = self._map_frame_with_reveals(
-            base_layers, layer_images, manifest_layers, animator_layers, frame_index, canvas_size, texture_dir, scene_origin
+            base_layers,
+            layer_images,
+            manifest_layers,
+            animator_layers,
+            frame_index,
+            canvas_size,
+            texture_dir,
+            scene_origin,
         )
-        
+
         # Build mapping from injected capability
         mapping = self._canvas_mapping.build_canvas_mapping(
             output_size, canvas_size, scene_origin, CanvasRect(*document_rect)
         )
-        
+
         design_scene_scale = self._camera_projection.scene_scale_for_safe_zone(
             screen_transform.pixels_per_scene,
             mapping.ui_scale,
             camera_state,
         )
         scaled = self._scale_design_mockup_layers(mapped, design_scene_scale)
-        
+
         anchors_by_z = {
             layer.transform.position.z: self._camera_projection.world_anchor_for_output_point(
                 output_size,
@@ -228,7 +261,16 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         texture_dir: Path,
         scene_origin: tuple[int, int],
     ) -> Sequence[SceneLayer]:
-        mapped = list(self._map_frame(base_layers, manifest_layers, animator_layers, frame_index, canvas_size, scene_origin))
+        mapped = list(
+            self._map_frame(
+                base_layers,
+                manifest_layers,
+                animator_layers,
+                frame_index,
+                canvas_size,
+                scene_origin,
+            )
+        )
         manifest_by_id = {str(item.get("id", "")): item for item in manifest_layers}
         silhouette = FrameComposer._find_silhouette_layer(layer_images, manifest_layers)
         if silhouette is not None:
@@ -245,7 +287,9 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         for index, layer in enumerate(mapped):
             manifest = manifest_by_id[layer.layer_id]
             animator_layer = animator_layers.get(layer.layer_id, {})
-            layer_data = layer_images.get(str(manifest.get("name", "")).split("\x00", 1)[0])
+            layer_data = layer_images.get(
+                str(manifest.get("name", "")).split("\x00", 1)[0]
+            )
             if layer_data is None or not isinstance(animator_layer, Mapping):
                 continue
             raw_image = layer_data[1]
@@ -253,19 +297,41 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
                 raise TypeError(f"Layer {layer.name!r} is not a Pillow image")
             bbox = layer_data[0]
             keyframe = self._keyframe(animator_layer, frame_index)
-            delta_x, delta_y = self._animator_delta(keyframe, canvas_size[0], canvas_size[1]) if keyframe else (0.0, 0.0)
-            destination = (int(bbox[0] - scene_origin[0] + delta_x), int(bbox[1] - scene_origin[1] + delta_y))
-            
+            delta_x, delta_y = (
+                self._animator_delta(keyframe, canvas_size[0], canvas_size[1])
+                if keyframe
+                else (0.0, 0.0)
+            )
+            destination = (
+                int(bbox[0] - scene_origin[0] + delta_x),
+                int(bbox[1] - scene_origin[1] + delta_y),
+            )
+
             animation_type = str(manifest.get("animation_type", "none")).lower()
             if animation_type in {"brush", "drag"}:
                 texture_path = DesignMockupTextureBuilder.write_layer_texture(
-                    layer.layer_id, raw_image, manifest, animator_layer, frame_index, silhouette, destination, texture_dir
+                    layer.layer_id,
+                    raw_image,
+                    manifest,
+                    animator_layer,
+                    frame_index,
+                    silhouette,
+                    destination,
+                    texture_dir,
                 )
             else:
                 texture_path = Path(layer.texture_path)
-                
+
             mapped[index] = SceneLayer(
-                layer.layer_id, layer.name, layer.kind, str(texture_path), layer.transform, layer.opacity, layer.blend_mode, layer.mask_texture_path, layer.visible
+                layer.layer_id,
+                layer.name,
+                layer.kind,
+                str(texture_path),
+                layer.transform,
+                layer.opacity,
+                layer.blend_mode,
+                layer.mask_texture_path,
+                layer.visible,
             )
         return tuple(mapped)
 
@@ -284,7 +350,9 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         for layer in base_layers:
             manifest = manifest_by_id.get(layer.layer_id)
             if manifest is None:
-                raise ValueError(f"Design mockup plane {layer.layer_id!r} is missing from manifest")
+                raise ValueError(
+                    f"Design mockup plane {layer.layer_id!r} is missing from manifest"
+                )
             visible_range = manifest.get("visible_range", [0, 0])
             if not isinstance(visible_range, (list, tuple)) or len(visible_range) != 2:
                 raise ValueError("Manifest layer visible_range must contain two values")
@@ -296,9 +364,18 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
             keyframe = self._keyframe(animator_layer, frame_index)
             position = layer.transform.position
             if keyframe is not None:
-                delta_x, delta_y = self._animator_delta(keyframe, canvas_width, canvas_height)
-                position = Vector3(position.x + delta_x, position.y - delta_y, position.z)
-                opacity = float(keyframe.get("opacity", layer.opacity))
+                delta_x, delta_y = self._animator_delta(
+                    keyframe, canvas_width, canvas_height
+                )
+                position = Vector3(
+                    position.x + delta_x, position.y - delta_y, position.z
+                )
+                raw_opacity = keyframe.get("opacity", layer.opacity)
+                opacity = (
+                    float(raw_opacity)
+                    if isinstance(raw_opacity, (int, float))
+                    else layer.opacity
+                )
             else:
                 opacity = layer.opacity
             mapped.append(
@@ -307,7 +384,11 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
                     name=layer.name,
                     kind=layer.kind,
                     texture_path=layer.texture_path,
-                    transform=SceneTransform(position=position, rotation=layer.transform.rotation, scale=layer.transform.scale),
+                    transform=SceneTransform(
+                        position=position,
+                        rotation=layer.transform.rotation,
+                        scale=layer.transform.scale,
+                    ),
                     opacity=max(0.0, min(1.0, opacity)),
                     blend_mode=layer.blend_mode,
                     mask_texture_path=layer.mask_texture_path,
@@ -316,7 +397,9 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
             )
         return tuple(mapped)
 
-    def _scale_design_mockup_layers(self, layers: Sequence[SceneLayer], scale: float) -> Sequence[SceneLayer]:
+    def _scale_design_mockup_layers(
+        self, layers: Sequence[SceneLayer], scale: float
+    ) -> Sequence[SceneLayer]:
         if scale <= 0.0:
             raise ValueError("Scene scale must be positive")
         return tuple(
@@ -346,12 +429,16 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
             for layer in layers
         )
 
-    def _anchor_layers(self, layers: Sequence[SceneLayer], anchors_by_z: Mapping[float, Vector3]) -> Sequence[SceneLayer]:
+    def _anchor_layers(
+        self, layers: Sequence[SceneLayer], anchors_by_z: Mapping[float, Vector3]
+    ) -> Sequence[SceneLayer]:
         anchored: list[SceneLayer] = []
         for layer in layers:
             anchor = anchors_by_z.get(layer.transform.position.z)
             if anchor is None:
-                raise ValueError(f"Missing camera anchor for layer depth {layer.transform.position.z}")
+                raise ValueError(
+                    f"Missing camera anchor for layer depth {layer.transform.position.z}"
+                )
             position = layer.transform.position
             anchored.append(
                 SceneLayer(
@@ -360,7 +447,9 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
                     kind=layer.kind,
                     texture_path=layer.texture_path,
                     transform=SceneTransform(
-                        position=Vector3(position.x + anchor.x, position.y + anchor.y, position.z),
+                        position=Vector3(
+                            position.x + anchor.x, position.y + anchor.y, position.z
+                        ),
                         rotation=layer.transform.rotation,
                         scale=layer.transform.scale,
                     ),
@@ -373,7 +462,11 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         return tuple(anchored)
 
     def _is_visible(
-        self, manifest_layer: Mapping[str, object], start_frame: int, end_frame: int, frame_index: int
+        self,
+        manifest_layer: Mapping[str, object],
+        start_frame: int,
+        end_frame: int,
+        frame_index: int,
     ) -> bool:
         hold_after_animation = manifest_layer.get("hold_after_animation", True)
         if not isinstance(hold_after_animation, bool):
@@ -382,14 +475,22 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
             return frame_index >= start_frame
         return start_frame <= frame_index <= end_frame
 
-    def _animator_delta(self, keyframe: Mapping[str, object], canvas_width: int, canvas_height: int) -> tuple[float, float]:
-        x = float(keyframe.get("x", 0.5))
-        y = float(keyframe.get("y", 0.5))
+    def _animator_delta(
+        self, keyframe: Mapping[str, object], canvas_width: int, canvas_height: int
+    ) -> tuple[float, float]:
+        raw_x = keyframe.get("x", 0.5)
+        raw_y = keyframe.get("y", 0.5)
+        x = float(raw_x) if isinstance(raw_x, (int, float)) else 0.5
+        y = float(raw_y) if isinstance(raw_y, (int, float)) else 0.5
         return ((x - 0.5) * canvas_width, (y - 0.5) * canvas_height)
 
-    def _keyframe(self, animator_layer: Mapping[str, object], frame_index: int) -> Mapping[str, object] | None:
+    def _keyframe(
+        self, animator_layer: Mapping[str, object], frame_index: int
+    ) -> Mapping[str, object] | None:
         raw_keyframes = animator_layer.get("motion_keyframes", [])
-        if not isinstance(raw_keyframes, Sequence) or isinstance(raw_keyframes, (str, bytes)):
+        if not isinstance(raw_keyframes, Sequence) or isinstance(
+            raw_keyframes, (str, bytes)
+        ):
             raise TypeError("Animator motion_keyframes must be a sequence")
         selected: Mapping[str, object] | None = None
         for raw_keyframe in raw_keyframes:
@@ -401,10 +502,13 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
                 break
         return selected
 
-    def _kind_for_manifest(self, manifest_layer: Mapping[str, object], z_index: int) -> SceneLayerKind:
+    def _kind_for_manifest(
+        self, manifest_layer: Mapping[str, object], z_index: int
+    ) -> SceneLayerKind:
         animation_type = str(manifest_layer.get("animation_type", "none")).lower()
         if z_index == 0 or animation_type == "none":
             return SceneLayerKind.MOCKUP if z_index == 0 else SceneLayerKind.CANVAS
         return SceneLayerKind.DESIGN
+
 
 __all__ = ["CapabilitiesDesignMockup", "DesignMockupTextureBuilder"]

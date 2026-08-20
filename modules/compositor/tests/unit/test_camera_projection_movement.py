@@ -3,11 +3,14 @@ import math
 import pytest
 
 from modules.compositor.src.capabilities_camera_projection import (
+    CapabilitiesCameraProjection,
+)
+from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraKeyframe,
     CameraMotion,
-    CameraProjectionCapability,
+    CameraState,
+    Vector3,
 )
-from modules.shared.src.compositor.taxonomy_scene_camera_vo import CameraState, Vector3
 
 
 def test_camera_motion_interpolates_pan_tilt_and_zoom() -> None:
@@ -38,7 +41,7 @@ def test_camera_motion_clamps_outside_keyframe_range() -> None:
 
 
 def test_camera_state_from_motion_applies_pan_tilt_and_zoom() -> None:
-    capability = CameraProjectionCapability(default_distance=1000.0, default_focal_length=50.0)
+    capability = CapabilitiesCameraProjection(default_distance=1000.0, default_focal_length=50.0)
     motion = CameraMotion(
         (CameraKeyframe(frame_index=0, pan_x=100.0, pan_y=-50.0, tilt_x_degrees=30.0, tilt_y_degrees=45.0, zoom=2.0),)
     )
@@ -58,7 +61,7 @@ def test_camera_state_from_motion_applies_pan_tilt_and_zoom() -> None:
 
 
 def test_world_anchor_maps_output_center_to_requested_plane() -> None:
-    capability = CameraProjectionCapability(default_distance=1000.0, default_focal_length=50.0)
+    capability = CapabilitiesCameraProjection(default_distance=1000.0, default_focal_length=50.0)
     camera = CameraState(position=Vector3(0.0, 0.0, 1000.0), target=Vector3(), focal_length=50.0)
 
     anchor = capability.world_anchor_for_output_point((1080, 1920), (540.0, 960.0), camera, plane_z=0.0)
@@ -69,7 +72,7 @@ def test_world_anchor_maps_output_center_to_requested_plane() -> None:
 
 
 def test_scene_scale_matches_safe_zone_at_reference_plane_depth() -> None:
-    capability = CameraProjectionCapability(default_distance=1000.0, default_focal_length=50.0)
+    capability = CapabilitiesCameraProjection(default_distance=1000.0, default_focal_length=50.0)
     camera = CameraState(position=Vector3(0.0, 0.0, 1000.0), target=Vector3(), focal_length=50.0)
 
     scale = capability.scene_scale_for_safe_zone(0.5531738437001595, 1.1611111111111112, camera)
@@ -78,7 +81,7 @@ def test_scene_scale_matches_safe_zone_at_reference_plane_depth() -> None:
 
 
 def test_output_plane_scale_covers_perspective_viewport() -> None:
-    capability = CameraProjectionCapability(default_distance=1000.0, default_focal_length=50.0)
+    capability = CapabilitiesCameraProjection(default_distance=1000.0, default_focal_length=50.0)
     camera = CameraState(position=Vector3(0.0, 0.0, 1000.0), target=Vector3(), focal_length=50.0)
 
     scale = capability.plane_scale_for_full_frame((1080, 1920), camera, plane_z=31.0)
@@ -89,7 +92,7 @@ def test_output_plane_scale_covers_perspective_viewport() -> None:
 
 
 def test_output_plane_scale_accounts_for_camera_pan() -> None:
-    capability = CameraProjectionCapability(default_distance=1000.0, default_focal_length=50.0)
+    capability = CapabilitiesCameraProjection(default_distance=1000.0, default_focal_length=50.0)
     camera = CameraState(
         position=Vector3(80.0, -120.0, 1000.0),
         target=Vector3(80.0, -120.0, 0.0),

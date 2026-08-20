@@ -194,13 +194,13 @@ def _cmd_compositor(args: list[str]) -> None:
         if subcommand == "compose":
             from pathlib import Path
 
-            from modules.compositor.src.agent_compositor_orchestrator import (
-                CompositorOrchestrator,
+            from modules.compositor.src.root_compositor_container import (
+                CompositorContainer,
             )
 
             output = Path(output_path).expanduser().resolve()
             work_dir = output.parent / f".{output.stem}-work"
-            result = CompositorOrchestrator().render(
+            result = CompositorContainer().orchestrator.render(
                 Path(file_path_str), output, work_dir
             )
             print(
@@ -208,9 +208,7 @@ def _cmd_compositor(args: list[str]) -> None:
             )
             return
 
-        from modules.compositor.src.agent_compositor_orchestrator import (
-            CompositorContainer,
-        )
+        from modules.compositor.src.root_compositor_container import CompositorContainer
 
         container = CompositorContainer()
         orchestrator = container.orchestrator

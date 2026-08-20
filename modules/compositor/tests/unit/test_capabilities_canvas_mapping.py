@@ -50,7 +50,9 @@ def test_runtime_document_rect_is_preserved_as_mapping_source_of_truth() -> None
     assert mapping.scene_to_output((145 + 1254 / 2.0, 80 + 1298 / 2.0)) == (540.0, 829.5)
 
 def test_capabilities_canvas_mapping_builds_valid_mapping() -> None:
-    from modules.compositor.src.capabilities_canvas_mapping import CapabilitiesCanvasMapping
+    from modules.compositor.src.capabilities_canvas_mapping import (
+        CapabilitiesCanvasMapping,
+    )
     
     capability = CapabilitiesCanvasMapping.create_default()
     mapping = capability.build_canvas_mapping(
@@ -62,8 +64,11 @@ def test_capabilities_canvas_mapping_builds_valid_mapping() -> None:
     assert mapping.output_height == 1920
 
 def test_capabilities_canvas_mapping_raises_on_invalid_size() -> None:
-    from modules.compositor.src.capabilities_canvas_mapping import CapabilitiesCanvasMapping
     import pytest
+
+    from modules.compositor.src.capabilities_canvas_mapping import (
+        CapabilitiesCanvasMapping,
+    )
     
     capability = CapabilitiesCanvasMapping()
     with pytest.raises(ValueError, match="positive"):

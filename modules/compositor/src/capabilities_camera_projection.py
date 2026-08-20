@@ -4,17 +4,19 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from modules.shared.src.compositor.taxonomy_compositor_vo import (
-    CameraKeyframe,
-    CameraMotion,
-    CanvasMapping,
+from modules.shared.src.compositor.contract_camera_projection_protocol import (
+    CameraProjectionProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    CameraMotion,
     CameraState,
+    CanvasMapping,
     SceneFrame,
     SceneLayer,
     Vector3,
 )
+
+_DEFAULT_PLANE_CENTER = Vector3()
 
 
 def _unit_vector(x: float, y: float, z: float) -> tuple[float, float, float]:
@@ -30,7 +32,7 @@ def _lerp(start: float, end: float, progress: float) -> float:
 
 
 @dataclass(frozen=True)
-class CameraProjectionCapability:
+class CapabilitiesCameraProjection(CameraProjectionProtocol):
     """Project every independent compositor plane through one perspective camera."""
 
     default_distance: float = 1800.0
@@ -48,11 +50,22 @@ class CameraProjectionCapability:
         width, height = output_size
         if width <= 0 or height <= 0:
             raise ValueError("Output size must be positive")
-        target_x = float(action_state.get("camera_target_x", 0.0))
-        target_y = float(action_state.get("camera_target_y", 0.0))
-        zoom = max(float(action_state.get("camera_zoom", 1.0)), 0.1)
+        raw_target_x = action_state.get("camera_target_x", 0.0)
+        raw_target_y = action_state.get("camera_target_y", 0.0)
+        raw_zoom = action_state.get("camera_zoom", 1.0)
+        target_x = float(raw_target_x) if isinstance(raw_target_x, (int, float)) else 0.0
+        target_y = float(raw_target_y) if isinstance(raw_target_y, (int, float)) else 0.0
+        zoom = max(float(raw_zoom) if isinstance(raw_zoom, (int, float)) else 1.0, 0.1)
         distance = self.default_distance / zoom
-        focal_length = max(float(action_state.get("camera_focal_length", self.default_focal_length)), 1.0)
+        raw_focal_length = action_state.get(
+            "camera_focal_length", self.default_focal_length
+        )
+        focal_length = max(
+            float(raw_focal_length)
+            if isinstance(raw_focal_length, (int, float))
+            else self.default_focal_length,
+            1.0,
+        )
         return CameraState(
             position=Vector3(target_x, target_y, distance),
             target=Vector3(target_x, target_y, 0.0),
@@ -162,7 +175,7 @@ class CameraProjectionCapability:
         output_size: tuple[int, int],
         camera: CameraState,
         plane_z: float,
-        plane_center: Vector3 = Vector3(),
+        plane_center: Vector3 | None = None,
         margin: float = 1.02,
     ) -> float:
         """Return the scale for an output-sized plane to cover the full camera viewport.
@@ -174,6 +187,8 @@ class CameraProjectionCapability:
         width, height = output_size
         if width <= 0 or height <= 0:
             raise ValueError("Output size must be positive")
+        if plane_center is None:
+            plane_center = _DEFAULT_PLANE_CENTER
         if margin < 1.0:
             raise ValueError("Full-frame plane margin must be at least one")
         depth = camera.position.z - plane_z
@@ -218,7 +233,9 @@ class CameraProjectionCapability:
         """Normalize a capability result into immutable design mockup planes."""
         if isinstance(value, SceneLayer):
             return (value,)
-        if isinstance(value, Sequence) and not isinstance(value, (str, bytes, bytearray)):
+        if isinstance(value, Sequence) and not isinstance(
+            value, (str, bytes, bytearray)
+        ):
             layers = tuple(value)
         else:
             candidate = getattr(value, "layers", ())
@@ -226,12 +243,13 @@ class CameraProjectionCapability:
                 return ()
             layers = tuple(candidate)
         if not all(isinstance(layer, SceneLayer) for layer in layers):
-            raise TypeError("Camera Projection inputs must contain projected plane values")
+            raise TypeError(
+                "Camera Projection inputs must contain projected plane values"
+            )
         return layers
 
 
 __all__ = [
-    "CameraKeyframe",
     "CameraMotion",
-    "CameraProjectionCapability",
+    "CapabilitiesCameraProjection",
 ]

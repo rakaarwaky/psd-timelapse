@@ -1,17 +1,17 @@
-import json
 from pathlib import Path
+from unittest.mock import MagicMock
 
 from psd_tools import PSDImage
 
-from modules.compositor.src.capabilities_design_mockup import DesignMockupBuilder
-from modules.compositor.src.capabilities_photoshop_ui import (
+from modules.compositor.src.capabilities_design_mockup import CapabilitiesDesignMockup
+from modules.compositor.src.capabilities_interaction_ui import CapabilitiesInteractionUI
+from modules.compositor.src.utility_photoshop_ui import (
     photoshop_document_rect,
     photoshop_safe_area_geometry,
 )
-
+from modules.shared.src.compositor.taxonomy_compositor_vo import ScreenSpaceTransform
 
 FIXTURE_PSD = Path("tests/fixtures/psd-sycan/sycan-front-shirt.psd")
-MANIFEST = Path("/tmp/.psd-timelapse-centered-work/scripting-manifest-sycan-front-shirt.json")
 
 
 def load_fixture_layers() -> dict[str, tuple[tuple[int, int, int, int], object]]:
@@ -29,12 +29,17 @@ def load_fixture_layers() -> dict[str, tuple[tuple[int, int, int, int], object]]
 
 def test_adaptive_safe_zone_contains_design_mockup_silhouette() -> None:
     layer_images = load_fixture_layers()
-    manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))["layers"]
+    assert layer_images
+    first_layer_name = next(iter(layer_images))
+    manifest = [{"id": "layer-0", "name": first_layer_name, "animation_type": "none"}]
     output_size = (1080, 1920)
     document_rect = photoshop_document_rect(output_size)
     geometry = photoshop_safe_area_geometry(output_size)
 
-    transform = DesignMockupBuilder.adaptive_safe_zone_transform(
+    transform = CapabilitiesDesignMockup(
+        canvas_mapping=MagicMock(),
+        camera_projection=MagicMock(),
+    ).adaptive_safe_zone_transform(
         output_size,
         document_rect,
         layer_images,
@@ -51,9 +56,6 @@ def test_adaptive_safe_zone_contains_design_mockup_silhouette() -> None:
 
 
 def test_interaction_ui_uses_shared_safe_zone_transform() -> None:
-    from modules.compositor.src.capabilities_canvas_mapping import ScreenSpaceTransform
-    from modules.compositor.src.capabilities_interaction_ui import SceneInteractionOverlayBuilder
-
     transform = ScreenSpaceTransform.from_source_bounds(
         (100.0, 200.0, 900.0, 1200.0),
         (180.0, 300.0, 900.0, 1200.0),
@@ -61,7 +63,7 @@ def test_interaction_ui_uses_shared_safe_zone_transform() -> None:
     native_point = (500.0, 700.0)
 
     expected = transform.native_to_output(native_point)
-    actual = SceneInteractionOverlayBuilder._to_output(
+    actual = CapabilitiesInteractionUI(MagicMock())._to_output(
         native_point,
         (1080, 1920),
         (100, 200, 980, 1400),
