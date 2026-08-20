@@ -4,9 +4,9 @@ Purpose: Adapts manifest/script writing I/O — writes CompositorManifest and La
 
 import os
 from collections.abc import Mapping
-from datetime import datetime
+from datetime import UTC, datetime
 
-from modules.shared.src.common.taxonomy_common_vo import FilePath, FrameRate
+from modules.shared.src.common.taxonomy_common_vo import FilePath, FrameRate, Rect2D
 from modules.shared.src.common.taxonomy_xdg_paths_vo import OutputPaths, XDGPaths
 from modules.shared.src.scripting.contract_manifest_writer_protocol import (
     ManifestWriterPort as _port_manifest_writer,
@@ -38,13 +38,16 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
     def generate_manifest(
         self,
         timeline: TimelineEntity,
+        layer_bounds: Mapping[str, Rect2D],
         fps: FrameRate | None = None,
         layer_names: Mapping[str, str] | LayerNameMapVO | None = None,
         psd_path: str | None = None,
     ) -> CompositorManifest:
         """Generate a compositor manifest from a timeline."""
         fps_val = float(fps.fps) if fps is not None else float(DEFAULT_FPS)
-        names = layer_names.data if isinstance(layer_names, LayerNameMapVO) else layer_names
+        names = (
+            layer_names.data if isinstance(layer_names, LayerNameMapVO) else layer_names
+        )
         total_duration = timeline.total_duration
         total_frames = int(total_duration * fps_val)
 
@@ -62,7 +65,9 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
 
             anim_type = actions[0].reveal_style.value.lower() if actions else "drag"
             motion_type = getattr(actions[0], "motion", "") if actions else ""
-            source_direction_type = getattr(actions[0], "source_direction", "") if actions else ""
+            source_direction_type = (
+                getattr(actions[0], "source_direction", "") or "center"
+            )
             folder_name = layer_id.replace(" ", "_").replace("/", "_").lower()
             layer_name = names.get(layer_id, layer_id) if names else layer_id
 
@@ -85,6 +90,7 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
                 LayerManifest(
                     id=layer_id,
                     name=layer_name,
+                    bounds=layer_bounds[layer_id],
                     sequence_folder=f"{folder_name}/",
                     animation_type=anim_type,
                     motion=motion_type,
@@ -110,7 +116,7 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
         psd_path: str | None = None,
     ) -> FilePath:
         """Persist a compositor manifest to disk and return the written path.
-        
+
         Uses XDG data directory as default if no output_path specified:
         ~/.local/share/psd-timelapse/manifest/scripting-manifest-<timestamp>.json
         """
@@ -118,18 +124,30 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
             # Use XDG data directory as default
             if psd_path:
                 psd_filename = os.path.splitext(os.path.basename(psd_path))[0]
-                file_path = str(XDGPaths.data_dir() / "manifest" / f"scripting-manifest-{psd_filename}.json")
+                file_path = str(
+                    XDGPaths.data_dir()
+                    / "manifest"
+                    / f"scripting-manifest-{psd_filename}.json"
+                )
             else:
                 file_path = str(OutputPaths.manifest_path())
         else:
-            path_val = output_path.value if isinstance(output_path, (FilePath, ManifestPathVO)) else output_path
+            path_val = (
+                output_path.value
+                if isinstance(output_path, (FilePath, ManifestPathVO))
+                else output_path
+            )
             if os.path.isdir(path_val):
                 if psd_path:
                     psd_filename = os.path.splitext(os.path.basename(psd_path))[0]
-                    file_path = os.path.join(path_val, f"scripting-manifest-{psd_filename}.json")
+                    file_path = os.path.join(
+                        path_val, f"scripting-manifest-{psd_filename}.json"
+                    )
                 else:
-                    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-                    file_path = os.path.join(path_val, f"scripting-manifest-{timestamp}.json")
+                    timestamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
+                    file_path = os.path.join(
+                        path_val, f"scripting-manifest-{timestamp}.json"
+                    )
             else:
                 file_path = path_val
 

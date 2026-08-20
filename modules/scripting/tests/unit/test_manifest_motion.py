@@ -18,6 +18,7 @@ from modules.shared.src.common.taxonomy_common_vo import (
     FrameRate,
     LayerId,
     Opacity,
+    Rect2D,
 )
 from modules.shared.src.common.taxonomy_layer_vo import LayerVO
 from modules.shared.src.scripting.taxonomy_scripting_entity import TimelineEntity
@@ -99,7 +100,14 @@ class TestManifestAxisEmission(unittest.TestCase):
                 ),
             ]
         )
-        manifest = writer.generate_manifest(timeline, fps=FrameRate(fps=30.0))
+        manifest = writer.generate_manifest(
+            timeline,
+            layer_bounds={
+                "l1": Rect2D(x=10.0, y=20.0, width=100.0, height=80.0),
+                "l2": Rect2D(x=200.0, y=120.0, width=60.0, height=140.0),
+            },
+            fps=FrameRate(fps=30.0),
+        )
         import json
 
         payload = json.loads(manifest.to_json())
@@ -108,6 +116,10 @@ class TestManifestAxisEmission(unittest.TestCase):
         self.assertEqual(by_id["l1"]["source_direction"], "left")
         self.assertEqual(by_id["l2"]["source_direction"], "top")
         self.assertEqual(by_id["l2"]["motion"], "vertical")
+        self.assertEqual(
+            by_id["l1"]["bounds"],
+            {"x": 10.0, "y": 20.0, "width": 100.0, "height": 80.0},
+        )
 
 
 if __name__ == "__main__":

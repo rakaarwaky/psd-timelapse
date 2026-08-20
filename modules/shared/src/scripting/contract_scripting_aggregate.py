@@ -1,7 +1,9 @@
 """Aggregate contract for the production Scripting pipeline."""
 
 from abc import ABC, abstractmethod
+from collections.abc import Mapping
 
+from modules.shared.src.common.taxonomy_common_vo import Rect2D
 from modules.shared.src.common.taxonomy_layer_vo import LayerVO
 from modules.shared.src.scripting.taxonomy_scripting_entity import TimelineEntity
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
@@ -44,9 +46,10 @@ class ScriptingAggregate(ABC):
     def generate_manifest(
         self,
         timeline: TimelineEntity,
+        layer_bounds: Mapping[str, Rect2D],
         output_path: ManifestPathVO | None = None,
         psd_path: PsdFilePathVO | None = None,
-        layer_names: dict[str, str] | None = None,
+        layer_names: Mapping[str, str] | None = None,
     ) -> ManifestPathVO:
         """Serialize one timeline manifest."""
         ...

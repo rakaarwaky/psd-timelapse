@@ -1,58 +1,49 @@
-"""
-Purpose: DI container that wires all animator module dependencies together.
-"""
+"""Composition root for the Animator feature."""
 
 from modules.animator.src.agent_animator_orchestrator import AnimatorOrchestrator
-from modules.animator.src.capabilities_manifest_writer import ManifestWriter
-from modules.animator.src.capabilities_drag_path import DragPathAnimator
 from modules.animator.src.capabilities_brush_path import BrushPathAnimator
-
-
+from modules.animator.src.capabilities_drag_path import DragPathAnimator
+from modules.animator.src.capabilities_manifest_writer import ManifestWriter
+from modules.shared.src.animator.contract_animate_brush_protocol import (
+    AnimateBrushProtocol,
+)
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
+from modules.shared.src.animator.contract_drag_path_protocol import (
+    DragPathGeneratorProtocol,
+)
+from modules.shared.src.animator.contract_manifest_writer_protocol import (
+    ManifestWriterProtocol,
+)
+
 
 def build_animator_orchestrator(
-    manifest_writer: type[ManifestWriter],
-    drag_animator: type[DragPathAnimator],
-    brush_animator: type[BrushPathAnimator],
+    manifest_writer: ManifestWriterProtocol | None = None,
+    drag_animator: DragPathGeneratorProtocol | None = None,
+    brush_animator: AnimateBrushProtocol | None = None,
 ) -> AnimatorOrchestrator:
-    """Build the animator orchestrator with injected capabilities."""
+    """Build and validate the Animator dependency graph."""
     orchestrator = AnimatorOrchestrator(
-        manifest_writer=manifest_writer,
-        drag_animator=drag_animator,
-        brush_animator=brush_animator,
+        manifest_writer=manifest_writer or ManifestWriter(),
+        drag_animator=drag_animator or DragPathAnimator(),
+        brush_animator=brush_animator or BrushPathAnimator(),
     )
     if not isinstance(orchestrator, AnimatorAggregate):
         raise TypeError("AnimatorOrchestrator must implement AnimatorAggregate")
     return orchestrator
 
-def build_animator_feature(
-    manifest_writer: type[ManifestWriter],
-    drag_animator: type[DragPathAnimator],
-    brush_animator: type[BrushPathAnimator],
-) -> dict[str, object]:
-    """Build the animator feature graph and expose its orchestrator."""
-    animator_orchestrator = build_animator_orchestrator(
-        manifest_writer, drag_animator, brush_animator
-    )
-    return {"animator_orchestrator": animator_orchestrator}
 
 class AnimatorContainer:
-    """DI container for the animator module.
+    """Own the Animator feature composition and expose its aggregate entry point."""
 
-    Wires infrastructure adapters and capability protocols
-    into the AnimatorAgent pipeline manager.
-    """
     def __init__(
         self,
-        manifest_writer=None,
-        drag_animator=None,
-        brush_animator=None,
-    ):
-        self._manifest_writer = manifest_writer or ManifestWriter
-        self._drag_animator = drag_animator or DragPathAnimator
-        self._brush_animator = brush_animator or BrushPathAnimator
-
-        # Agent orchestrator
+        manifest_writer: ManifestWriterProtocol | None = None,
+        drag_animator: DragPathGeneratorProtocol | None = None,
+        brush_animator: AnimateBrushProtocol | None = None,
+    ) -> None:
+        self._manifest_writer = manifest_writer or ManifestWriter()
+        self._drag_animator = drag_animator or DragPathAnimator()
+        self._brush_animator = brush_animator or BrushPathAnimator()
         self._orchestrator = build_animator_orchestrator(
             self._manifest_writer,
             self._drag_animator,
@@ -60,17 +51,24 @@ class AnimatorContainer:
         )
 
     @property
-    def orchestrator(self):
+    def orchestrator(self) -> AnimatorOrchestrator:
+        """Return the composed Animator aggregate."""
         return self._orchestrator
-        
+
     @property
-    def manifest_writer(self):
+    def manifest_writer(self) -> ManifestWriterProtocol:
+        """Return the manifest writer dependency."""
         return self._manifest_writer
-        
+
     @property
-    def drag_animator(self):
+    def drag_animator(self) -> DragPathGeneratorProtocol:
+        """Return the drag-path dependency."""
         return self._drag_animator
-        
+
     @property
-    def brush_animator(self):
+    def brush_animator(self) -> AnimateBrushProtocol:
+        """Return the brush-path dependency."""
         return self._brush_animator
+
+
+__all__ = ["AnimatorContainer", "build_animator_orchestrator"]

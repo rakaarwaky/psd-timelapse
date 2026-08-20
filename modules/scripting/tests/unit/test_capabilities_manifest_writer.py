@@ -18,11 +18,14 @@ class TestInfrastructureManifestWriter(unittest.TestCase):
     def setUp(self):
         self.writer = AdapterScriptingManifestWriter()
         self.timeline = TimelineEntity(actions=[])
+        self.layer_bounds = {}
 
     def test_generate_manifest_with_psd_path(self):
         """Should populate psd_path in CompositorManifest."""
         psd_path = "/path/to/my_artwork.psd"
-        manifest = self.writer.generate_manifest(self.timeline, psd_path=psd_path)
+        manifest = self.writer.generate_manifest(
+            self.timeline, layer_bounds=self.layer_bounds, psd_path=psd_path
+        )
         self.assertEqual(manifest.psd_path, psd_path)
 
         # Check serialization contains psd_path at the top (first key)
@@ -35,11 +38,15 @@ class TestInfrastructureManifestWriter(unittest.TestCase):
         """Should save manifest using PSD filename and overwrite existing file."""
         with tempfile.TemporaryDirectory() as tmpdir:
             psd_path = "/some/directory/cool_drawing.psd"
-            manifest = self.writer.generate_manifest(self.timeline, psd_path=psd_path)
+            manifest = self.writer.generate_manifest(
+                self.timeline, layer_bounds=self.layer_bounds, psd_path=psd_path
+            )
 
             # Save manifest using directory as output_path
             dest_dir = FilePath(value=tmpdir)
-            saved_path = self.writer.save_manifest(manifest, output_path=dest_dir, psd_path=psd_path)
+            saved_path = self.writer.save_manifest(
+                manifest, output_path=dest_dir, psd_path=psd_path
+            )
 
             expected_filename = "scripting-manifest-cool_drawing.json"
             self.assertEqual(os.path.basename(saved_path.value), expected_filename)
@@ -51,9 +58,13 @@ class TestInfrastructureManifestWriter(unittest.TestCase):
             self.assertEqual(data["psd_path"], psd_path)
 
             # Test overwrite
-            new_manifest = self.writer.generate_manifest(self.timeline, psd_path=psd_path)
+            new_manifest = self.writer.generate_manifest(
+                self.timeline, layer_bounds=self.layer_bounds, psd_path=psd_path
+            )
             new_manifest.total_frames = 999
-            saved_path_again = self.writer.save_manifest(new_manifest, output_path=dest_dir, psd_path=psd_path)
+            saved_path_again = self.writer.save_manifest(
+                new_manifest, output_path=dest_dir, psd_path=psd_path
+            )
 
             self.assertEqual(saved_path_again.value, saved_path.value)
             with open(saved_path.value, "r", encoding="utf-8") as f:
