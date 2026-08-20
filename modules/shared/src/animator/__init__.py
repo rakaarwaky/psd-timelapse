@@ -5,27 +5,36 @@ Purpose:
     Shared types for the animator feature (brush, drag, animation, camera entities/events).
 """
 
-from .taxonomy_animator_vo import BrushSize, BrushPressure, BrushOpacity, DragSpeed, DragDistance, DragOffset
+from .contract_manifest_writer_protocol import ManifestWriterProtocol
 from .taxonomy_animator_vo import (
-    MotionKeyframeVO,
-    BrushKeyframeVO,
-    DragKeyframeVO,
     AnimatorLayerManifestVO,
     AnimatorManifestVO,
+    BrushKeyframeVO,
+    BrushOpacity,
+    BrushPressure,
+    BrushSize,
+    DragDistance,
+    DragKeyframeVO,
+    DragOffset,
+    DragSpeed,
+    FrameRangeVO,
+    MotionKeyframeVO,
+    SourceDirectionVO,
 )
-from .contract_manifest_writer_protocol import ManifestWriterProtocol
 
 __all__ = [
-    "BrushSize",
-    "BrushPressure",
-    "BrushOpacity",
-    "DragSpeed",
-    "DragDistance",
-    "DragOffset",
-    "MotionKeyframeVO",
-    "BrushKeyframeVO",
-    "DragKeyframeVO",
     "AnimatorLayerManifestVO",
     "AnimatorManifestVO",
+    "BrushKeyframeVO",
+    "BrushOpacity",
+    "BrushPressure",
+    "BrushSize",
+    "DragDistance",
+    "DragKeyframeVO",
+    "DragOffset",
+    "DragSpeed",
+    "FrameRangeVO",
     "ManifestWriterProtocol",
+    "MotionKeyframeVO",
+    "SourceDirectionVO",
 ]

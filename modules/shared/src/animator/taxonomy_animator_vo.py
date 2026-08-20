@@ -1,8 +1,9 @@
 # PURPOSE: Animator manifest value objects representing outputs.
 
 from dataclasses import dataclass, field
-from typing import Dict, List
+
 from modules.shared.src.common.taxonomy_base_vo import CameraKeyframe
+from modules.shared.src.common.taxonomy_common_vo import FrameNumber, Rect2D
 
 
 @dataclass(frozen=True)
@@ -35,13 +36,42 @@ class DragKeyframeVO:
 
 
 @dataclass(frozen=True)
+class SourceDirectionVO:
+    """Validated source edge for deterministic layer entrance."""
+
+    value: str = "top"
+
+    def __post_init__(self) -> None:
+        valid = {"top", "bottom", "left", "right", "center"}
+        if self.value not in valid:
+            raise ValueError(f"Invalid source direction: {self.value}")
+
+
+@dataclass(frozen=True)
+class FrameRangeVO:
+    """Inclusive frame interval for one layer animation."""
+
+    start: FrameNumber
+    end: FrameNumber
+
+    def __post_init__(self) -> None:
+        if self.start.value < 0 or self.end.value < self.start.value:
+            raise ValueError("FrameRangeVO requires 0 <= start <= end")
+
+
+@dataclass(frozen=True)
 class AnimatorLayerManifestVO:
-    """Group of animation keyframes associated with a specific layer."""
+    """Animation keyframes plus metadata carried forward from Scripting."""
 
     layer_id: str
-    motion_keyframes: List[MotionKeyframeVO] = field(default_factory=list)
-    brush_keyframes: List[BrushKeyframeVO] = field(default_factory=list)
-    drag_keyframes: List[DragKeyframeVO] = field(default_factory=list)
+    name: str = ""
+    animation_type: str = ""
+    source_direction: SourceDirectionVO | None = None
+    frame_range: FrameRangeVO | None = None
+    bounds: Rect2D | None = None
+    motion_keyframes: list[MotionKeyframeVO] = field(default_factory=list)
+    brush_keyframes: list[BrushKeyframeVO] = field(default_factory=list)
+    drag_keyframes: list[DragKeyframeVO] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -51,12 +81,13 @@ class AnimatorManifestVO:
     total_frames: int
     fps: float
     duration_seconds: float
-    layers: Dict[str, AnimatorLayerManifestVO] = field(default_factory=dict)
-    camera_keyframes: List[CameraKeyframe] = field(default_factory=list)
+    layers: dict[str, AnimatorLayerManifestVO] = field(default_factory=dict)
+    camera_keyframes: list[CameraKeyframe] = field(default_factory=list)
 
     def to_json(self) -> str:
         import json
         from dataclasses import asdict
+
         return json.dumps(asdict(self), indent=2)
 
 
@@ -82,7 +113,7 @@ class BrushSize:
 
         return math.pi * self.radius**2
 
-    def scale_by(self, factor: float) -> "BrushSize":
+    def scale_by(self, factor: float) -> BrushSize:
         return BrushSize(pixels=self.pixels * factor)
 
 
@@ -103,7 +134,7 @@ class BrushPressure:
     def is_light_touch(self) -> bool:
         return self.value < 0.2
 
-    def __mul__(self, factor: float) -> "BrushPressure":
+    def __mul__(self, factor: float) -> BrushPressure:
         return BrushPressure(value=self.value * factor)
 
 
@@ -124,7 +155,7 @@ class BrushOpacity:
     def is_opaque(self) -> bool:
         return self.value >= 0.99
 
-    def blend_with(self, other: "BrushOpacity", factor: float = 0.5) -> "BrushOpacity":
+    def blend_with(self, other: BrushOpacity, factor: float = 0.5) -> BrushOpacity:
         """Blend two opacity values."""
         blended = self.value * (1 - factor) + other.value * factor
         return BrushOpacity(value=blended)
@@ -144,15 +175,15 @@ class DragSpeed:
         return self.pixels_per_second < 1.0
 
     @classmethod
-    def slow(cls) -> "DragSpeed":
+    def slow(cls) -> DragSpeed:
         return cls(pixels_per_second=100.0)
 
     @classmethod
-    def normal(cls) -> "DragSpeed":
+    def normal(cls) -> DragSpeed:
         return cls(pixels_per_second=500.0)
 
     @classmethod
-    def fast(cls) -> "DragSpeed":
+    def fast(cls) -> DragSpeed:
         return cls(pixels_per_second=1000.0)
 
     def distance_in_time(self, seconds: float) -> float:
@@ -186,63 +217,3 @@ class DragOffset:
 
     def apply_to(self, x: float, y: float) -> tuple:
         return (x - self.dx, y - self.dy)
-
-
-# ── Stubs for AnimateBrushProtocol abstract methods ──
-# These types were removed in commit 528cbdf but the protocol still
-# references them in abstract method signatures. Kept here as stubs
-# so the protocol can be imported without breaking the import graph.
-
-
-class BrushTool:
-    """Stub — original type removed during animator refactoring."""
-
-    pass
-
-
-@dataclass(frozen=True)
-class LayerAnimState:
-    """Stub — original type removed during animator refactoring."""
-
-    layer_id: str = ""
-    visible: bool = True
-    opacity: float = 1.0
-
-
-@dataclass(frozen=True)
-class BrushSize:
-    """Stub — brush tool size value object (pixels)."""
-
-    pixels: float = 10.0
-
-    @property
-    def radius(self) -> float:
-        return self.pixels / 2.0
-
-
-@dataclass(frozen=True)
-class ActionRefVO:
-    """Stub — generic action reference."""
-
-    ref: object = None
-
-
-@dataclass(frozen=True)
-class EntityRefVO:
-    """Stub — generic entity reference (opaque object wrapper)."""
-
-    ref: object = None
-
-
-@dataclass(frozen=True)
-class ProcessorRefVO:
-    """Stub — generic processor/handler reference."""
-
-    ref: object = None
-
-
-@dataclass(frozen=True)
-class SummaryDictVO:
-    """Stub — generic summary dictionary returned by entity-to-summary methods."""
-
-    data: dict = field(default_factory=dict)
