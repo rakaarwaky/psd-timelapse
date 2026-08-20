@@ -41,6 +41,17 @@ class CameraProjectionProtocol(ABC):
         """Return the native-scene scale that matches the Photoshop safe-zone plane."""
 
     @abstractmethod
+    def plane_scale_for_full_frame(
+        self,
+        output_size: tuple[int, int],
+        camera: CameraState,
+        plane_z: float,
+        plane_center: Vector3 | None = None,
+        margin: float = 1.02,
+    ) -> float:
+        """Return the scale needed for an output-sized plane to cover the viewport."""
+
+    @abstractmethod
     def project_frame(
         self,
         mapping: CanvasMapping,

@@ -1,4 +1,4 @@
-from modules.compositor.src.capabilities_photoshop_ui import photoshop_safe_area_geometry
+from modules.compositor.src.utility_photoshop_ui import photoshop_safe_area_geometry
 
 
 def test_photoshop_safe_areas_share_runtime_boundaries() -> None:

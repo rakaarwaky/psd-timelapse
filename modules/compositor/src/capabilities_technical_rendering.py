@@ -1,6 +1,6 @@
 import asyncio
 import os
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -15,12 +15,10 @@ from modules.compositor.src.utility_technical_rendering import (
     translation,
 )
 from modules.shared.src.common.taxonomy_common_vo import (
+    Duration,
     FilePath,
-    FrameBufferVO,
-    FrameRate,
+    FrameCount,
     QualityPreset,
-    Resolution,
-    ToggleVO,
 )
 from modules.shared.src.compositor.contract_technical_rendering_protocol import (
     TechnicalRenderingProtocol,
@@ -35,6 +33,7 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneFrame,
     SceneLayerKind,
 )
+
 
 # ─── Block 1: Class Definition & Constructor ──────────────
 class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
@@ -58,84 +57,142 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
         self._aspect_ratio: str | None = None
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ──
-    def render(self, scene_frame: SceneFrame, work_dir: Path | None = None) -> Image.Image:
+    def render(
+        self, scene_frame: SceneFrame, work_dir: Path | None = None
+    ) -> Image.Image:
         moderngl = self._moderngl
         width, height = scene_frame.output_size
-        context = moderngl.create_standalone_context(require=330)
-        color = context.texture((width, height), 4)
-        depth = context.depth_renderbuffer((width, height))
-        framebuffer = context.framebuffer(color_attachments=[color], depth_attachment=depth)
-        framebuffer.use()
-        context.viewport = (0, 0, width, height)
-        context.enable(moderngl.BLEND | moderngl.DEPTH_TEST)
-        context.blend_func = (moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA)
-        framebuffer.clear(0.0, 0.0, 0.0, 0.0, depth=1.0)
-        program = context.program(vertex_shader=VERTEX_SHADER, fragment_shader=FRAGMENT_SHADER)
-        vertices = np.array(
-            [
-                -0.5, -0.5, 0.0, 0.0, 0.0,
-                 0.5, -0.5, 0.0, 1.0, 0.0,
-                 0.5,  0.5, 0.0, 1.0, 1.0,
-                -0.5,  0.5, 0.0, 0.0, 1.0,
-            ], dtype="f4"
-        )
-        indices = np.array([0, 1, 2, 0, 2, 3], dtype="i4")
-        vertex_buffer = context.buffer(vertices.tobytes())
-        index_buffer = context.buffer(indices.tobytes())
-        vertex_array = context.vertex_array(program, [(vertex_buffer, "3f 2f", "in_position", "in_uv")], index_buffer)
-        view = look_at(scene_frame.camera)
-        projection = perspective(scene_frame.camera, scene_frame.output_size)
-        program["view"].write(view.T.tobytes())
-        program["projection"].write(projection.T.tobytes())
-        if scene_frame.clip_bounds is not None:
-            program["clip_bounds"].value = scene_frame.clip_bounds
-
-        for layer in scene_frame.layers:
-            if not layer.visible:
-                continue
-            image = load_texture_image(layer)
-            texture = context.texture(image.size, 4, image.tobytes())
-            texture.filter = (moderngl.LINEAR, moderngl.LINEAR)
-            texture.use(0)
-            width_px, height_px = image.size
-            transform = layer.transform
-            model = (
-                translation((transform.position.x, transform.position.y, transform.position.z))
-                @ rotation_xyz((transform.rotation.x, transform.rotation.y, transform.rotation.z))
-                @ scale((width_px * transform.scale.x, height_px * transform.scale.y, transform.scale.z))
+        context = None
+        color = None
+        depth = None
+        framebuffer = None
+        program = None
+        vertex_buffer = None
+        index_buffer = None
+        vertex_array = None
+        textures: list[object] = []
+        try:
+            context = moderngl.create_standalone_context(require=330)
+            color = context.texture((width, height), 4)
+            depth = context.depth_renderbuffer((width, height))
+            framebuffer = context.framebuffer(
+                color_attachments=[color], depth_attachment=depth
             )
-            program["model"].write(model.T.tobytes())
-            program["clip_enabled"].value = int(scene_frame.clip_bounds is not None and layer.kind is SceneLayerKind.DESIGN)
-            program["source_texture"].value = 0
-            vertex_array.render(moderngl.TRIANGLES)
-            texture.release()
+            framebuffer.use()
+            context.viewport = (0, 0, width, height)
+            context.enable(moderngl.BLEND | moderngl.DEPTH_TEST)
+            context.blend_func = (moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA)
+            framebuffer.clear(0.0, 0.0, 0.0, 0.0, depth=1.0)
+            program = context.program(
+                vertex_shader=VERTEX_SHADER, fragment_shader=FRAGMENT_SHADER
+            )
+            vertices = np.array(
+                [
+                    -0.5,
+                    -0.5,
+                    0.0,
+                    0.0,
+                    0.0,
+                    0.5,
+                    -0.5,
+                    0.0,
+                    1.0,
+                    0.0,
+                    0.5,
+                    0.5,
+                    0.0,
+                    1.0,
+                    1.0,
+                    -0.5,
+                    0.5,
+                    0.0,
+                    0.0,
+                    1.0,
+                ],
+                dtype="f4",
+            )
+            indices = np.array([0, 1, 2, 0, 2, 3], dtype="i4")
+            vertex_buffer = context.buffer(vertices.tobytes())
+            index_buffer = context.buffer(indices.tobytes())
+            vertex_array = context.vertex_array(
+                program,
+                [(vertex_buffer, "3f 2f", "in_position", "in_uv")],
+                index_buffer,
+            )
+            view = look_at(scene_frame.camera)
+            projection = perspective(scene_frame.camera, scene_frame.output_size)
+            program["view"].write(view.T.tobytes())
+            program["projection"].write(projection.T.tobytes())
+            if scene_frame.clip_bounds is not None:
+                program["clip_bounds"].value = scene_frame.clip_bounds
 
-        pixels = framebuffer.read(components=4, alignment=1)
-        image = Image.frombytes("RGBA", (width, height), pixels)
-        image = image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-        vertex_array.release()
-        index_buffer.release()
-        vertex_buffer.release()
-        program.release()
-        framebuffer.release()
-        depth.release()
-        color.release()
-        context.release()
-        return image
+            for layer in scene_frame.layers:
+                if not layer.visible:
+                    continue
+                image = load_texture_image(layer)
+                texture = context.texture(image.size, 4, image.tobytes())
+                textures.append(texture)
+                texture.filter = (moderngl.LINEAR, moderngl.LINEAR)
+                texture.use(0)
+                width_px, height_px = image.size
+                transform = layer.transform
+                model = (
+                    translation(
+                        (
+                            transform.position.x,
+                            transform.position.y,
+                            transform.position.z,
+                        )
+                    )
+                    @ rotation_xyz(
+                        (
+                            transform.rotation.x,
+                            transform.rotation.y,
+                            transform.rotation.z,
+                        )
+                    )
+                    @ scale(
+                        (
+                            width_px * transform.scale.x,
+                            height_px * transform.scale.y,
+                            transform.scale.z,
+                        )
+                    )
+                )
+                program["model"].write(model.T.tobytes())
+                program["clip_enabled"].value = int(
+                    scene_frame.clip_bounds is not None
+                    and layer.kind is SceneLayerKind.DESIGN
+                )
+                program["source_texture"].value = 0
+                vertex_array.render(moderngl.TRIANGLES)
 
+            pixels = framebuffer.read(components=4, alignment=1)
+            image = Image.frombytes("RGBA", (width, height), pixels)
+            return image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+        finally:
+            for resource in reversed(textures):
+                self._release_render_resource(resource)
+            for resource in (
+                vertex_array,
+                index_buffer,
+                vertex_buffer,
+                program,
+                framebuffer,
+                depth,
+                color,
+                context,
+            ):
+                self._release_render_resource(resource)
 
-        self._ffmpeg_path = ffmpeg_path
-        self._process: asyncio.subprocess.Process | None = None
-        self._loop: asyncio.AbstractEventLoop | None = None
-        self._output_path: str = ""
-        self._size: tuple[int, int] = (0, 0)
-        self._fps: int = DEFAULT_FPS
-        self._codec: str = "libx264"
-        self._frame_count: int = 0
-        self._encoding_config: EncodingConfig | None = None
-        self._progress_callback: object | None = None
-        self._target_frame_count: int | None = None
-        self._aspect_ratio: str | None = None
+    @staticmethod
+    def _release_render_resource(resource: object | None) -> None:
+        release = getattr(resource, "release", None)
+        if callable(release):
+            try:
+                release()
+            except AttributeError, RuntimeError:
+                return
 
     def start_recording(
         self,
@@ -226,6 +283,8 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
         """Build the FFmpeg command based on encoding config."""
         width, height = size
         config = self._encoding_config
+        if config is None:
+            raise RuntimeError("Encoding configuration is unavailable")
 
         cmd = [
             self._ffmpeg_path,
@@ -247,37 +306,43 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
         ]
 
         if self._codec in ("libx264", "libx265", "mpeg4"):
-            cmd.extend([
-                "-c:v",
-                self._codec,
-                "-preset",
-                config.preset,
-                "-crf",
-                str(config.crf),
-                "-pix_fmt",
-                config.pixel_format,
-            ])
+            cmd.extend(
+                [
+                    "-c:v",
+                    self._codec,
+                    "-preset",
+                    config.preset,
+                    "-crf",
+                    str(config.crf),
+                    "-pix_fmt",
+                    config.pixel_format,
+                ]
+            )
             if self._codec == "libx265":
                 cmd.extend(["-tag:v", "hvc1"])
 
         elif self._codec == "libvpx-vp9":
-            cmd.extend([
-                "-c:v",
-                "libvpx-vp9",
-                "-crf",
-                str(config.crf),
-                "-b:v",
-                "0",
-                "-pix_fmt",
-                "yuv420p",
-            ])
+            cmd.extend(
+                [
+                    "-c:v",
+                    "libvpx-vp9",
+                    "-crf",
+                    str(config.crf),
+                    "-b:v",
+                    "0",
+                    "-pix_fmt",
+                    "yuv420p",
+                ]
+            )
         else:
-            cmd.extend([
-                "-c:v",
-                self._codec,
-                "-pix_fmt",
-                config.pixel_format,
-            ])
+            cmd.extend(
+                [
+                    "-c:v",
+                    self._codec,
+                    "-pix_fmt",
+                    config.pixel_format,
+                ]
+            )
 
         if self._codec in ("libx264", "mpeg4", "libx265"):
             cmd.extend(["-movflags", "+faststart"])
@@ -316,7 +381,7 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
         for image in images:
             self.add_frame(image)
 
-    def save(self) -> str:
+    def save(self) -> FilePath:
         """Finalize and save the video file."""
         if self._process is None:
             raise RuntimeError("No recording in progress.")
@@ -331,7 +396,7 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
                 try:
                     proc.stdin.close()
                 except OSError:
-                    return self._output_path
+                    return FilePath(value=self._output_path)
 
             stderr = b""
             try:
@@ -339,7 +404,9 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
                     stderr = self._loop.run_until_complete(
                         asyncio.wait_for(proc.stderr.read(), timeout=300)
                     )
-                self._loop.run_until_complete(asyncio.wait_for(proc.wait(), timeout=300))
+                self._loop.run_until_complete(
+                    asyncio.wait_for(proc.wait(), timeout=300)
+                )
             except TimeoutError:
                 proc.kill()
                 self._loop.run_until_complete(proc.wait())
@@ -350,7 +417,7 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
                 raise RuntimeError(f"FFmpeg encoding failed: {error_msg}")
 
             self._notify_progress("completed")
-            return self._output_path
+            return FilePath(value=self._output_path)
         finally:
             self._process = None
             if self._loop is not None:
@@ -366,7 +433,7 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
                     self._loop.run_until_complete(
                         asyncio.wait_for(self._process.wait(), timeout=5)
                     )
-            except (TimeoutError, OSError):
+            except TimeoutError, OSError:
                 return
             finally:
                 self._process = None
@@ -406,6 +473,7 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
             str(duration),
             path,
         ]
+
         async def run_command() -> int:
             process = await asyncio.create_subprocess_exec(
                 *cmd,
@@ -421,22 +489,22 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
             return False
 
     @property
-    def frame_count(self) -> int:
+    def frame_count(self) -> FrameCount:
         """Get current number of frames recorded."""
-        return self._frame_count
+        return FrameCount(value=self._frame_count)
 
     @property
-    def duration_seconds(self) -> float:
+    def duration_seconds(self) -> Duration:
         """Get current video duration in seconds."""
         if self._fps <= 0:
-            return 0.0
-        return self._frame_count / self._fps
+            return Duration(seconds=0.0)
+        return Duration(seconds=self._frame_count / self._fps)
 
     def get_progress(self) -> dict[str, object]:
         """Get recording progress info."""
         progress: dict[str, object] = {
-            "frame_count": self._frame_count,
-            "duration": self.duration_seconds,
+            "frame_count": self.frame_count.value,
+            "duration": self.duration_seconds.seconds,
             "fps": self._fps,
             "size": self._size,
             "codec": self._codec,
@@ -452,19 +520,19 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
 
     def _notify_progress(self, status: str) -> None:
         """Notify progress callback if set."""
-        if self._progress_callback:
+        if callable(self._progress_callback):
             try:
                 progress_info = self.get_progress()
                 progress_info["status"] = status
                 self._progress_callback(progress_info)
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 # Callback may not accept the dict or value
                 return
         return
 
     def _image_to_bytes(self, image: object) -> bytes:
         """Convert a PIL Image or numpy array to raw RGBA bytes."""
-        if hasattr(image, "mode") and hasattr(image, "tobytes"):
+        if isinstance(image, Image.Image):
             pil_image = image
             if pil_image.mode != "RGBA":
                 pil_image = pil_image.convert("RGBA")
@@ -475,7 +543,7 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
                 )
             return pil_image.tobytes()
 
-        if hasattr(image, "tobytes") and hasattr(image, "shape"):
+        if isinstance(image, np.ndarray):
             arr = image
             if len(arr.shape) == 3:
                 h, w = arr.shape[0], arr.shape[1]
@@ -495,11 +563,9 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
 
     # ── Factory Methods ───────────────────────────────────────────
 
-
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────
     def __repr__(self) -> str:
         return "CapabilitiesTechnicalRendering()"
-
 
 
 __all__ = ["CapabilitiesTechnicalRendering"]

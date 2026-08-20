@@ -1,7 +1,14 @@
 """Canvas mapping capability implementation."""
 
-from modules.shared.src.compositor.contract_canvas_mapping_protocol import CanvasMappingProtocol
-from modules.shared.src.compositor.taxonomy_compositor_vo import CanvasMapping, CanvasRect
+from __future__ import annotations
+
+from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
+    CanvasMappingProtocol,
+)
+from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    CanvasMapping,
+    CanvasRect,
+)
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
@@ -34,5 +41,5 @@ class CapabilitiesCanvasMapping(CanvasMappingProtocol):
         return "CapabilitiesCanvasMapping()"
 
     @classmethod
-    def create_default(cls) -> "CapabilitiesCanvasMapping":
+    def create_default(cls) -> CapabilitiesCanvasMapping:
         return cls()

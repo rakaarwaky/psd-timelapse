@@ -4,8 +4,10 @@ from pathlib import Path
 
 from PIL import Image
 
-from modules.compositor.src.capabilities_technical_rendering import CapabilitiesTechnicalRendering
-from modules.shared.src.compositor.taxonomy_scene_camera_vo import (
+from modules.compositor.src.capabilities_technical_rendering import (
+    CapabilitiesTechnicalRendering,
+)
+from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
     SceneFrame,
     SceneLayer,

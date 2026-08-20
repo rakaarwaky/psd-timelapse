@@ -1,0 +1,234 @@
+"""Stateless frame-composition helpers for Compositor capabilities."""
+
+from collections.abc import Mapping, Sequence
+
+from PIL import Image, ImageDraw
+
+
+def as_float(value: object, default: float = 0.0) -> float:
+    """Convert a value to float, returning a deterministic default on failure."""
+    if isinstance(value, (int, float)):
+        return float(value)
+    return default
+
+
+def find_silhouette_layer(
+    layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
+    manifest_layers: Sequence[Mapping[str, object]],
+) -> tuple[tuple[int, int, int, int], object] | None:
+    """Find the first static manifest layer that has a rendered image."""
+    for layer in manifest_layers:
+        if str(layer.get("animation_type", "none")).lower() != "none":
+            continue
+        name = str(layer.get("name", "")).split("\x00", 1)[0]
+        if name in layer_images:
+            return layer_images[name]
+    return None
+
+
+def manifest_motion_keyframe(
+    animator_layer: object, frame_index: int
+) -> Mapping[str, object] | None:
+    """Select the latest Animator motion keyframe at a frame."""
+    if not isinstance(animator_layer, Mapping):
+        return None
+    raw_keyframes = animator_layer.get("motion_keyframes", [])
+    if not isinstance(raw_keyframes, Sequence) or isinstance(
+        raw_keyframes, (str, bytes)
+    ):
+        return None
+    selected: Mapping[str, object] | None = None
+    for keyframe in raw_keyframes:
+        if not isinstance(keyframe, Mapping):
+            continue
+        if int(as_float(keyframe.get("frame"), 0.0)) <= frame_index:
+            selected = keyframe
+        else:
+            break
+    return selected
+
+
+def manifest_brush_progress(animator_layer: object, frame_index: int) -> float:
+    """Return the active brush pressure/progress at a frame."""
+    if not isinstance(animator_layer, Mapping):
+        return 1.0
+    raw_keyframes = animator_layer.get("brush_keyframes", [])
+    if not isinstance(raw_keyframes, Sequence) or not raw_keyframes:
+        return 1.0
+    selected: Mapping[str, object] | None = None
+    for keyframe in raw_keyframes:
+        if not isinstance(keyframe, Mapping):
+            continue
+        if int(as_float(keyframe.get("frame"), 0.0)) <= frame_index:
+            selected = keyframe
+        else:
+            break
+    if selected is None:
+        return 0.0
+    return min(
+        max(as_float(selected.get("pressure", selected.get("progress")), 0.0), 0.0), 1.0
+    )
+
+
+def manifest_clip_progress(
+    manifest_layer: Mapping[str, object], frame_index: int, fps: float = 30.0
+) -> float:
+    """Return post-reveal silhouette clip progress for a manifest layer."""
+    visible_range = manifest_layer.get("visible_range", [0, 0])
+    if not isinstance(visible_range, (list, tuple)) or len(visible_range) != 2:
+        return 1.0
+    start_frame, end_frame = int(visible_range[0]), int(visible_range[1])
+    clip_duration = as_float(manifest_layer.get("clip_duration"), 0.0)
+    if clip_duration <= 0.0:
+        return 1.0
+    clip_frames = round(clip_duration * fps)
+    reveal_end_frame = end_frame - clip_frames
+    if frame_index < max(start_frame, reveal_end_frame):
+        return 0.0
+    if frame_index >= end_frame:
+        return 1.0
+    return (frame_index - reveal_end_frame) / max(clip_frames, 1)
+
+
+def apply_brush_reveal(
+    image: Image.Image,
+    progress: float,
+    motion: str,
+    source_direction: str,
+    brush_size: float,
+) -> Image.Image:
+    """Apply a directional alpha wipe to a brush-animated image."""
+    del motion, brush_size
+    if progress >= 1.0:
+        return image
+    if progress <= 0.0:
+        return Image.new("RGBA", image.size, (0, 0, 0, 0))
+    mask = Image.new("L", image.size, 0)
+    draw = ImageDraw.Draw(mask)
+    width, height = image.size
+    direction = source_direction.lower()
+    if direction in {"top", "bottom"}:
+        reveal_height = int(height * progress)
+        if direction == "top":
+            draw.rectangle((0, 0, width, reveal_height), fill=255)
+        else:
+            draw.rectangle((0, height - reveal_height, width, height), fill=255)
+    else:
+        reveal_width = int(width * progress)
+        if direction == "right":
+            draw.rectangle((width - reveal_width, 0, width, height), fill=255)
+        else:
+            draw.rectangle((0, 0, reveal_width, height), fill=255)
+    rendered = image.copy()
+    rendered.putalpha(mask)
+    return rendered
+
+
+def clip_brush_to_silhouette(
+    image: Image.Image,
+    destination: tuple[int, int],
+    silhouette_layer: tuple[tuple[int, int, int, int], object] | None,
+    clip_progress: float,
+    motion: str,
+    source_direction: str,
+) -> Image.Image:
+    """Clip an animated layer against a static silhouette during its hold phase."""
+    del destination, motion
+    if clip_progress >= 1.0 or silhouette_layer is None:
+        return image
+    _, silhouette_image = silhouette_layer
+    if not isinstance(silhouette_image, Image.Image):
+        return image
+    width, height = image.size
+    mask = Image.new("L", (width, height), 255)
+    draw = ImageDraw.Draw(mask)
+    direction = source_direction.lower()
+    if direction in {"left", "right"}:
+        wipe_width = int(width * clip_progress)
+        if direction == "left":
+            draw.rectangle((0, 0, width - wipe_width, height), fill=0)
+        else:
+            draw.rectangle((wipe_width, 0, width, height), fill=0)
+    else:
+        wipe_height = int(height * clip_progress)
+        if direction == "top":
+            draw.rectangle((0, 0, width, height - wipe_height), fill=0)
+        else:
+            draw.rectangle((0, wipe_height, width, height), fill=0)
+    silhouette_alpha = (
+        silhouette_image.convert("RGBA")
+        .getchannel("A")
+        .resize(image.size, Image.Resampling.LANCZOS)
+    )
+    mask_data = bytes(
+        min(alpha, silhouette_alpha_value)
+        for alpha, silhouette_alpha_value in zip(
+            mask.getdata(), silhouette_alpha.getdata()
+        )
+    )
+    rendered = image.copy()
+    rendered.putalpha(Image.frombytes("L", image.size, mask_data))
+    return rendered
+
+
+def active_camera_layer_index(
+    manifest_layers: Sequence[Mapping[str, object]], frame_index: int
+) -> int | None:
+    """Return the first animated layer active at a frame."""
+    for index, layer in enumerate(manifest_layers):
+        if str(layer.get("animation_type", "none")).lower() not in {"brush", "drag"}:
+            continue
+        visible_range = layer.get("visible_range", [0, 0])
+        if not isinstance(visible_range, (list, tuple)) or len(visible_range) != 2:
+            continue
+        start_frame, end_frame = int(visible_range[0]), int(visible_range[1])
+        if start_frame <= frame_index <= end_frame:
+            return index
+    return None
+
+
+def camera_target_for_layer(
+    manifest_layer: Mapping[str, object],
+    layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
+    animator_layers: Mapping[str, object],
+    frame_index: int,
+    scene_size: tuple[int, int],
+) -> tuple[float, float, float]:
+    """Compute a camera target from native layer geometry and active motion."""
+    name = str(manifest_layer.get("name", "")).split("\x00", 1)[0]
+    layer_data = layer_images.get(name)
+    if layer_data is None:
+        return scene_size[0] / 2.0, scene_size[1] / 2.0, 1.0
+    bounds, _ = layer_data
+    center_x = (bounds[0] + bounds[2]) / 2.0
+    center_y = (bounds[1] + bounds[3]) / 2.0
+    animator_layer = animator_layers.get(str(manifest_layer.get("id", name)), {})
+    keyframe = manifest_motion_keyframe(animator_layer, frame_index)
+    if keyframe:
+        center_x = as_float(keyframe.get("x"), center_x)
+        center_y = as_float(keyframe.get("y"), center_y)
+    return center_x, center_y, 1.05
+
+
+# Existing Compositor callers use the former private helper spelling. Keep the
+# module-level aliases while migrating imports from the missing capability class.
+_find_silhouette_layer = find_silhouette_layer
+_manifest_motion_keyframe = manifest_motion_keyframe
+_manifest_brush_progress = manifest_brush_progress
+_manifest_clip_progress = manifest_clip_progress
+_apply_brush_reveal = apply_brush_reveal
+_clip_brush_to_silhouette = clip_brush_to_silhouette
+_active_camera_layer_index = active_camera_layer_index
+_camera_target_for_layer = camera_target_for_layer
+
+__all__ = [
+    "active_camera_layer_index",
+    "apply_brush_reveal",
+    "as_float",
+    "camera_target_for_layer",
+    "clip_brush_to_silhouette",
+    "find_silhouette_layer",
+    "manifest_brush_progress",
+    "manifest_clip_progress",
+    "manifest_motion_keyframe",
+]

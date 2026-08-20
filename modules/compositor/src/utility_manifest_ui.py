@@ -39,7 +39,7 @@ def apply_manifest_ui(
         if not isinstance(visible_range, (list, tuple)) or len(visible_range) != 2:
             raise ValueError("Animated UI layer visible_range must contain two values")
         start_frame, end_frame = int(visible_range[0]), int(visible_range[1])
-        clip_frame_count = int(round(clip_duration * 30))
+        clip_frame_count = round(clip_duration * 30)
         reveal_end_frame = end_frame - clip_frame_count
         if frame_index < start_frame or frame_index > reveal_end_frame:
             continue
