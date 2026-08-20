@@ -60,3 +60,6 @@ manifest/
 .agents/prompts
 graphify-out/
 .commandcode
+
+#Ignore vscode AI rules
+.github/instructions/codacy.instructions.md
