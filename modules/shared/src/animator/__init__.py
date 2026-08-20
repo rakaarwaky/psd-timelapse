@@ -1,10 +1,8 @@
-"""
-Module: shared.animator
+"""Shared taxonomy and contracts for the Animator feature."""
 
-Purpose:
-    Shared types for the animator feature (brush, drag, animation, camera entities/events).
-"""
-
+from .contract_animate_brush_protocol import AnimateBrushProtocol
+from .contract_animator_aggregate import AnimatorAggregate
+from .contract_drag_path_protocol import DragPathGeneratorProtocol
 from .contract_manifest_writer_protocol import ManifestWriterProtocol
 from .taxonomy_animator_vo import (
     AnimatorLayerManifestVO,
@@ -23,6 +21,8 @@ from .taxonomy_animator_vo import (
 )
 
 __all__ = [
+    "AnimateBrushProtocol",
+    "AnimatorAggregate",
     "AnimatorLayerManifestVO",
     "AnimatorManifestVO",
     "BrushKeyframeVO",
@@ -32,6 +32,7 @@ __all__ = [
     "DragDistance",
     "DragKeyframeVO",
     "DragOffset",
+    "DragPathGeneratorProtocol",
     "DragSpeed",
     "FrameRangeVO",
     "ManifestWriterProtocol",

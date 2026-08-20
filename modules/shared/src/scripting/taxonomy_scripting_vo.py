@@ -10,7 +10,7 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from modules.shared.src.common.taxonomy_common_vo import LayerId
+from modules.shared.src.common.taxonomy_common_vo import LayerId, Rect2D
 from modules.shared.src.common.taxonomy_manifest_vo import (
     CompositorManifest as _CommonCompositorManifest,
 )
@@ -124,6 +124,7 @@ class PsdLayerDataVO:
 class LayerManifest:
     id: str
     name: str
+    bounds: Rect2D
     sequence_folder: str = ""
     animation_type: str = ""
     motion: str = ""  # "horizontal" | "vertical" | "diagonal" — FR 1.4, BRUSH & DRAG

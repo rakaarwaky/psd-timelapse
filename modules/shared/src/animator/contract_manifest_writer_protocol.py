@@ -1,26 +1,27 @@
-"""
-Purpose: Protocol for writing animator manifest.
-"""
-from abc import ABC, abstractmethod
-from typing import Optional
+"""Contract for reading the Scripting manifest and writing Animator output."""
 
+from abc import ABC, abstractmethod
+
+from modules.shared.src.animator.taxonomy_animator_vo import AnimatorManifestVO
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_manifest_vo import CompositorManifest
-from modules.shared.src.animator.taxonomy_animator_vo import AnimatorManifestVO
+
 
 class ManifestWriterProtocol(ABC):
-    """Protocol for preserving and writing manifests."""
+    """Port for Animator manifest persistence."""
 
     @staticmethod
     @abstractmethod
     def read_scripting_manifest(file_path: FilePath) -> CompositorManifest:
+        """Read one validated Scripting manifest."""
         ...
 
     @staticmethod
     @abstractmethod
     def save_manifest(
         manifest: AnimatorManifestVO,
-        output_path: Optional[FilePath] = None,
-        psd_path: Optional[str] = None,
+        output_path: FilePath | None = None,
+        psd_path: FilePath | None = None,
     ) -> FilePath:
+        """Persist one Animator manifest."""
         ...

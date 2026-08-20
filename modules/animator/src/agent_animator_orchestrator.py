@@ -1,116 +1,128 @@
-"""
-Purpose: Animator pipeline manager — coordinates the animation division: read_manifest → calculate_timeline → write_manifest.
-"""
+"""Coordinate the Scripting-to-Animator manifest transformation."""
 
-from typing import Optional
-
-from modules.shared.src.animator.taxonomy_animator_vo import (
-    AnimatorManifestVO,
-    AnimatorLayerManifestVO,
-    MotionKeyframeVO,
+from modules.shared.src.animator.contract_animate_brush_protocol import (
+    AnimateBrushProtocol,
 )
-from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_manifest_vo import CompositorManifest
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
-from modules.shared.src.animator.contract_manifest_writer_protocol import ManifestWriterProtocol
-from modules.shared.src.animator.contract_drag_path_protocol import DragPathGeneratorProtocol
-from modules.shared.src.animator.contract_animate_brush_protocol import AnimateBrushProtocol
+from modules.shared.src.animator.contract_drag_path_protocol import (
+    DragPathGeneratorProtocol,
+)
+from modules.shared.src.animator.contract_manifest_writer_protocol import (
+    ManifestWriterProtocol,
+)
+from modules.shared.src.animator.taxonomy_animator_vo import (
+    AnimatorLayerManifestVO,
+    AnimatorManifestVO,
+    BrushKeyframeVO,
+    DragKeyframeVO,
+    FrameRangeVO,
+    MotionKeyframeVO,
+    SourceDirectionVO,
+)
+from modules.shared.src.common.taxonomy_common_vo import FilePath, FrameNumber
+from modules.shared.src.common.taxonomy_manifest_vo import CompositorManifest
 
 
 class AnimatorOrchestrator(AnimatorAggregate):
-    """Pipeline manager for the animator division.
+    """Coordinate manifest reading, geometry-aware keyframe generation, and writing."""
 
-    Responsibilities:
-    - Read scripting manifest from previous division (scripting)
-    - Coordinate timeline calculation (Drag & Brush capabilities)
-    - Write animator manifest for next division (compositor/rendering)
-    """
-
+    # ─── Block 1: Class Definition & Constructor ──────────────
     def __init__(
         self,
-        manifest_writer: Optional[ManifestWriterProtocol] = None,
-        drag_animator: Optional[DragPathGeneratorProtocol] = None,
-        brush_animator: Optional[AnimateBrushProtocol] = None,
+        manifest_writer: ManifestWriterProtocol | None = None,
+        drag_animator: DragPathGeneratorProtocol | None = None,
+        brush_animator: AnimateBrushProtocol | None = None,
     ) -> None:
         self._manifest_writer = manifest_writer
         self._drag_animator = drag_animator
         self._brush_animator = brush_animator
-        
+
     def wire(
         self,
         manifest_writer: ManifestWriterProtocol,
         drag_animator: DragPathGeneratorProtocol,
         brush_animator: AnimateBrushProtocol,
     ) -> None:
-        """Inject protocol dependencies via DI."""
+        """Inject protocol dependencies via dependency injection."""
         self._manifest_writer = manifest_writer
         self._drag_animator = drag_animator
         self._brush_animator = brush_animator
 
+    # ─── Block 2: Aggregate Method Implementation ─────────────
     def read_manifest(self, file_path: FilePath) -> CompositorManifest:
-        """Step 1: Read scripting manifest from disk."""
-        if not self._manifest_writer:
-            raise RuntimeError("AnimatorAgent not wired")
+        """Read one typed, bounds-bearing Scripting manifest."""
+        if self._manifest_writer is None:
+            raise RuntimeError("AnimatorOrchestrator is not wired")
         return self._manifest_writer.read_scripting_manifest(file_path)
 
     def calculate_timeline(self, manifest: CompositorManifest) -> AnimatorManifestVO:
-        """Step 2: Calculate animation timeline from manifest."""
-        if not self._drag_animator or not self._brush_animator:
-            raise RuntimeError("AnimatorAgent not wired")
-            
-        layers_keyframes = {}
-        fps = manifest.fps
-        total_frames = manifest.total_frames
-        duration_seconds = manifest.duration_seconds
+        """Generate geometry-aware keyframes while preserving layer metadata."""
+        if self._drag_animator is None or self._brush_animator is None:
+            raise RuntimeError("AnimatorOrchestrator is not wired")
 
+        layers_keyframes: dict[str, AnimatorLayerManifestVO] = {}
         for layer in manifest.layers:
-            layer_id = layer.id
-            anim_type = layer.animation_type
-            start_frame, end_frame = layer.visible_range
-            
-            # Use strict boundaries from Scripting
-            clip_duration = float(getattr(layer, "clip_duration", 0.0))
-            clip_frame_count = int(round(clip_duration * fps))
-            reveal_end_frame = max(start_frame, end_frame - clip_frame_count)
+            full_start, full_end = layer.visible_range
+            clip_frame_count = round(layer.clip_duration * manifest.fps)
+            reveal_end = max(full_start, full_end - clip_frame_count)
+            full_frame_range = FrameRangeVO(
+                start=FrameNumber(value=full_start),
+                end=FrameNumber(value=full_end),
+            )
+            reveal_frame_range = FrameRangeVO(
+                start=FrameNumber(value=full_start),
+                end=FrameNumber(value=reveal_end),
+            )
+            source_direction = SourceDirectionVO(value=layer.source_direction)
+            motion_keyframes: list[MotionKeyframeVO] = []
+            brush_keyframes: list[BrushKeyframeVO] = []
+            drag_keyframes: list[DragKeyframeVO] = []
 
-            motion_kfs = []
-            brush_kfs = []
-            drag_kfs = []
+            if layer.animation_type == "brush":
+                motion_keyframes, brush_keyframes = (
+                    self._brush_animator.generate_brush_path(
+                        layer.bounds,
+                        reveal_frame_range,
+                    )
+                )
+            elif layer.animation_type == "drag":
+                motion_keyframes, drag_keyframes = (
+                    self._drag_animator.generate_drag_path(
+                        source_direction,
+                        layer.bounds,
+                        reveal_frame_range,
+                    )
+                )
 
-            if anim_type == "brush":
-                motion_kfs, brush_kfs = self._brush_animator.generate_brush_path(start_frame, reveal_end_frame)
-            elif anim_type == "drag":
-                source = layer.source_direction or "top"
-                motion_kfs, drag_kfs = self._drag_animator.generate_drag_path(source, start_frame, reveal_end_frame)
-            else:
-                # Static / None
-                for frame in range(start_frame, reveal_end_frame + 1):
-                    motion_kfs.append(MotionKeyframeVO(frame=frame, x=0.0, y=0.0, opacity=1.0))
-
-            layers_keyframes[layer_id] = AnimatorLayerManifestVO(
-                layer_id=layer_id,
-                motion_keyframes=motion_kfs,
-                brush_keyframes=brush_kfs,
-                drag_keyframes=drag_kfs,
+            layers_keyframes[layer.id] = AnimatorLayerManifestVO(
+                layer_id=layer.id,
+                name=layer.name,
+                animation_type=layer.animation_type,
+                source_direction=source_direction,
+                frame_range=full_frame_range,
+                bounds=layer.bounds,
+                motion_keyframes=motion_keyframes,
+                brush_keyframes=brush_keyframes,
+                drag_keyframes=drag_keyframes,
             )
 
         return AnimatorManifestVO(
-            total_frames=total_frames,
-            fps=fps,
-            duration_seconds=duration_seconds,
+            total_frames=manifest.total_frames,
+            fps=manifest.fps,
+            duration_seconds=manifest.duration_seconds,
             layers=layers_keyframes,
-            camera_keyframes=[], 
+            camera_keyframes=[],
         )
 
     def write_manifest(
         self,
         animator_manifest: AnimatorManifestVO,
-        output_path: Optional[FilePath] = None,
-        psd_path: Optional[str] = None,
+        output_path: FilePath | None = None,
+        psd_path: FilePath | None = None,
     ) -> FilePath:
-        """Step 3: Generate and write animator manifest to disk."""
-        if not self._manifest_writer:
-            raise RuntimeError("AnimatorAgent not wired")
+        """Write one generated Animator manifest."""
+        if self._manifest_writer is None:
+            raise RuntimeError("AnimatorOrchestrator is not wired")
         return self._manifest_writer.save_manifest(
             animator_manifest,
             output_path=output_path,
@@ -120,17 +132,26 @@ class AnimatorOrchestrator(AnimatorAggregate):
     def orchestrate(
         self,
         manifest_path: FilePath,
-        output_path: Optional[FilePath] = None,
-        psd_path: Optional[str] = None,
+        output_path: FilePath | None = None,
+        psd_path: FilePath | None = None,
     ) -> FilePath:
-        """Run the full animation pipeline."""
+        """Run read, geometry-aware calculation, and write in order."""
         scripting_manifest = self.read_manifest(manifest_path)
         animator_manifest = self.calculate_timeline(scripting_manifest)
+        resolved_psd_path = psd_path
+        if resolved_psd_path is None and scripting_manifest.psd_path is not None:
+            resolved_psd_path = FilePath(value=scripting_manifest.psd_path)
         return self.write_manifest(
             animator_manifest,
             output_path=output_path,
-            psd_path=psd_path or scripting_manifest.psd_path,
+            psd_path=resolved_psd_path,
         )
+
+    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    def __repr__(self) -> str:
+        return "AnimatorOrchestrator()"
 
 
 AnimatorAgent = AnimatorOrchestrator
+
+__all__ = ["AnimatorAgent", "AnimatorOrchestrator"]

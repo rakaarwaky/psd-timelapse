@@ -34,6 +34,7 @@ def _print_json(obj: object) -> None:
 
 # ── Scripting ────────────────────────────────────────────────────────
 
+
 def _cmd_scripting(args: list[str]) -> None:
     from modules.scripting.src.root_scripting_container import ScriptingContainer
     from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
@@ -56,21 +57,36 @@ def _cmd_scripting(args: list[str]) -> None:
         elif subcommand == "classify":
             layers = cmd.parse_psd(file_path)
             res = cmd.classify_layers(layers)
-            _print_json([{"category": c.category, "reveal_style": c.reveal_style, "reason": c.reason} for c in res])
+            _print_json(
+                [
+                    {
+                        "category": c.category,
+                        "reveal_style": c.reveal_style,
+                        "reason": c.reason,
+                    }
+                    for c in res
+                ]
+            )
         elif subcommand == "validate":
             res = cmd.validate_psd(file_path)
-            _print_json({"width": res.width, "height": res.height, "layers": res.layer_count})
+            _print_json(
+                {"width": res.width, "height": res.height, "layers": res.layer_count}
+            )
         elif subcommand == "run-pipeline":
             from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
+
             scripting_cmd = ScriptingCommand(cmd)
             scripting_cmd.run_pipeline(file_path)
         else:
-            _exit(f"Unknown scripting subcommand: {subcommand}\nAvailable: parse, classify, validate, run-pipeline")
-    except Exception as e:
+            _exit(
+                f"Unknown scripting subcommand: {subcommand}\nAvailable: parse, classify, validate, run-pipeline"
+            )
+    except (KeyError, OSError, RuntimeError, TypeError, ValueError) as e:
         _exit(f"Execution failed: {e}")
 
 
 # ── Animator ─────────────────────────────────────────────────────────
+
 
 def _cmd_animator(args: list[str]) -> None:
     from modules.animator.src.root_animator_container import AnimatorContainer
@@ -86,21 +102,25 @@ def _cmd_animator(args: list[str]) -> None:
     orchestrator = container.orchestrator
 
     try:
-        if file_path_str.endswith(".json") and "scripting-manifest" in os.path.basename(file_path_str):
-            manifest = container.manifest_reader.read_manifest(FilePath(value=file_path_str))
-            animator_manifest = container.manifest_writer.generate_manifest(manifest)
-            psd_path = manifest.psd_path or file_path_str
-            saved = container.manifest_writer.save_manifest(animator_manifest, psd_path=psd_path)
+        if file_path_str.endswith(".json") and "scripting-manifest" in os.path.basename(
+            file_path_str
+        ):
+            manifest = orchestrator.read_manifest(FilePath(value=file_path_str))
+            animator_manifest = orchestrator.calculate_timeline(manifest)
+            psd_path = FilePath(value=manifest.psd_path or file_path_str)
+            saved = orchestrator.write_manifest(animator_manifest, psd_path=psd_path)
             _print_json({"success": True, "animator_manifest": saved.value})
         else:
             from modules.cli.src.surface_cli_animator_command import AnimatorCommand
+
             animator_cmd = AnimatorCommand(orchestrator)
             animator_cmd.run_pipeline()
-    except Exception as e:
+    except (KeyError, OSError, RuntimeError, TypeError, ValueError) as e:
         _exit(f"Execution failed: {e}")
 
 
 # ── System ──────────────────────────────────────────────────────────
+
 
 def _cmd_system(args: list[str]) -> None:
     from modules.system.src.root_system_container import SystemContainer
@@ -118,6 +138,7 @@ def _cmd_system(args: list[str]) -> None:
                 _exit("Usage: system config <get|load|save> [args]")
             config_sub = args[1]
             from modules.cli.src.surface_cli_system_command import SystemCommand
+
             cmd = SystemCommand(orchestrator)
             if config_sub == "get" and len(args) >= 3:
                 cmd.run_config_get(args[2])
@@ -129,23 +150,30 @@ def _cmd_system(args: list[str]) -> None:
                 _exit("Usage: system config <get|load|save> [args]")
         elif subcommand == "status":
             from modules.cli.src.surface_cli_system_command import SystemCommand
+
             cmd = SystemCommand(orchestrator)
             cmd.run_status()
         elif subcommand == "jobs":
             from modules.cli.src.surface_cli_system_command import SystemCommand
+
             cmd = SystemCommand(orchestrator)
             cmd.run_jobs()
         else:
-            _exit(f"Unknown system subcommand: {subcommand}\nAvailable: config, status, jobs")
-    except Exception as e:
+            _exit(
+                f"Unknown system subcommand: {subcommand}\nAvailable: config, status, jobs"
+            )
+    except (KeyError, OSError, RuntimeError, TypeError, ValueError) as e:
         _exit(f"Execution failed: {e}")
 
 
 # ── Compositor ───────────────────────────────────────────────────────
 
+
 def _cmd_compositor(args: list[str]) -> None:
     if len(args) < 2:
-        _exit("Usage: compositor <compose|load|info> <file.psd> [--output out.mp4] [--gpu]")
+        _exit(
+            "Usage: compositor <compose|load|info> <file.psd> [--output out.mp4] [--gpu]"
+        )
 
     subcommand, file_path_str = args[0], args[1]
     _require_file(file_path_str)
@@ -172,29 +200,40 @@ def _cmd_compositor(args: list[str]) -> None:
 
             output = Path(output_path).expanduser().resolve()
             work_dir = output.parent / f".{output.stem}-work"
-            result = CompositorOrchestrator().render(Path(file_path_str), output, work_dir)
-            print(f"Rendered {result.total_frames} frames at {result.fps:g} FPS to {result.video_path}")
+            result = CompositorOrchestrator().render(
+                Path(file_path_str), output, work_dir
+            )
+            print(
+                f"Rendered {result.total_frames} frames at {result.fps:g} FPS to {result.video_path}"
+            )
             return
 
-        from modules.compositor.src.agent_compositor_orchestrator import CompositorContainer
+        from modules.compositor.src.agent_compositor_orchestrator import (
+            CompositorContainer,
+        )
 
         container = CompositorContainer()
         orchestrator = container.orchestrator
         if subcommand == "load":
             from modules.cli.src.surface_cli_compositor_command import CompositorCommand
+
             cmd = CompositorCommand(orchestrator)
             cmd.run_load(file_path_str)
         elif subcommand == "info":
             from modules.cli.src.surface_cli_compositor_command import CompositorCommand
+
             cmd = CompositorCommand(orchestrator)
             cmd.run_info(file_path_str)
         else:
-            _exit(f"Unknown compositor subcommand: {subcommand}\nAvailable: compose, load, info")
-    except Exception as e:
+            _exit(
+                f"Unknown compositor subcommand: {subcommand}\nAvailable: compose, load, info"
+            )
+    except (KeyError, OSError, RuntimeError, TypeError, ValueError) as e:
         _exit(f"Execution failed: {e}")
 
 
 # ── Main ─────────────────────────────────────────────────────────────
+
 
 def main() -> None:
     args = sys.argv[1:]

@@ -1,6 +1,8 @@
 """Single agent orchestrator for the active Scripting main stream."""
 
-from modules.shared.src.common.taxonomy_common_vo import FrameRate
+from collections.abc import Mapping
+
+from modules.shared.src.common.taxonomy_common_vo import FrameRate, Rect2D
 from modules.shared.src.common.taxonomy_layer_vo import LayerVO
 from modules.shared.src.scripting.contract_layer_classifier_protocol import (
     LayerClassifierProtocol,
@@ -172,14 +174,16 @@ class ScriptingOrchestrator(ScriptingAggregate):
     def generate_manifest(
         self,
         timeline: TimelineEntity,
+        layer_bounds: Mapping[str, Rect2D],
         output_path: ManifestPathVO | None = None,
         psd_path: PsdFilePathVO | None = None,
-        layer_names: dict[str, str] | None = None,
+        layer_names: Mapping[str, str] | None = None,
     ) -> ManifestPathVO:
         """Serialize one timeline manifest for Animator."""
         resolved_psd_path = psd_path.value if psd_path is not None else None
         manifest = self._manifest_writer.generate_manifest(
             timeline,
+            layer_bounds=layer_bounds,
             fps=FrameRate(fps=timeline.frame_rate),
             layer_names=layer_names,
             psd_path=resolved_psd_path,
@@ -206,8 +210,18 @@ class ScriptingOrchestrator(ScriptingAggregate):
             self._canonical_layer_id(layer): self._canonical_layer_name(layer)
             for layer in layers
         }
+        layer_bounds = {
+            self._canonical_layer_id(layer): Rect2D(
+                x=layer.bounds.x,
+                y=layer.bounds.y,
+                width=layer.bounds.width,
+                height=layer.bounds.height,
+            )
+            for layer in layers
+        }
         return self.generate_manifest(
             timeline,
+            layer_bounds=layer_bounds,
             output_path=output_path,
             psd_path=file_path,
             layer_names=layer_names,

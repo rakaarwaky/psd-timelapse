@@ -42,7 +42,17 @@ class SourceDirectionVO:
     value: str = "top"
 
     def __post_init__(self) -> None:
-        valid = {"top", "bottom", "left", "right", "center"}
+        valid = {
+            "top",
+            "bottom",
+            "left",
+            "right",
+            "center",
+            "top-left",
+            "top-right",
+            "bottom-left",
+            "bottom-right",
+        }
         if self.value not in valid:
             raise ValueError(f"Invalid source direction: {self.value}")
 
@@ -61,14 +71,14 @@ class FrameRangeVO:
 
 @dataclass(frozen=True)
 class AnimatorLayerManifestVO:
-    """Animation keyframes plus metadata carried forward from Scripting."""
+    """Animation keyframes and mandatory metadata carried from Scripting."""
 
     layer_id: str
-    name: str = ""
-    animation_type: str = ""
-    source_direction: SourceDirectionVO | None = None
-    frame_range: FrameRangeVO | None = None
-    bounds: Rect2D | None = None
+    name: str
+    animation_type: str
+    source_direction: SourceDirectionVO
+    frame_range: FrameRangeVO
+    bounds: Rect2D
     motion_keyframes: list[MotionKeyframeVO] = field(default_factory=list)
     brush_keyframes: list[BrushKeyframeVO] = field(default_factory=list)
     drag_keyframes: list[DragKeyframeVO] = field(default_factory=list)
