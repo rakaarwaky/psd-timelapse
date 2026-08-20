@@ -52,21 +52,21 @@ After `COMPLETED`, `FAILED`, or `CANCELLED`, the controller may be invoked again
 
 ## 3. State and Error Contract
 
-| State | Meaning | New render allowed |
-|---|---|---:|
-| `IDLE` | No render has started | Yes |
-| `VALIDATING` to `ENCODING` | Active sequential render | No |
-| `COMPLETED` | Output is available | Yes |
-| `FAILED` | Render stopped with an error | Yes |
-| `CANCELLED` | Render stopped by caller | Yes |
+| State                          | Meaning                      | New render allowed |
+| ------------------------------ | ---------------------------- | -----------------: |
+| `IDLE`                       | No render has started        |                Yes |
+| `VALIDATING` to `ENCODING` | Active sequential render     |                 No |
+| `COMPLETED`                  | Output is available          |                Yes |
+| `FAILED`                     | Render stopped with an error |                Yes |
+| `CANCELLED`                  | Render stopped by caller     |                Yes |
 
-| Error scenario | Required behavior |
-|---|---|
-| Invalid input | Reject before planning and expose validation error |
-| Active render exists | Reject second request without mutating active state |
-| Encoding failure | Cancel encoder, remove partial output, transition to `FAILED` |
-| User cancellation | Remove partial output and transition to `CANCELLED` |
-| Logging failure | Preserve primary operation result and continue with safe fallback logging |
+| Error scenario       | Required behavior                                                         |
+| -------------------- | ------------------------------------------------------------------------- |
+| Invalid input        | Reject before planning and expose validation error                        |
+| Active render exists | Reject second request without mutating active state                       |
+| Encoding failure     | Cancel encoder, remove partial output, transition to`FAILED`            |
+| User cancellation    | Remove partial output and transition to`CANCELLED`                      |
+| Logging failure      | Preserve primary operation result and continue with safe fallback logging |
 
 ## 4. Non-functional Requirements
 
@@ -74,13 +74,13 @@ The controller shall be local-first, deterministic, observable, and testable wit
 
 ## 5. Acceptance Criteria
 
-| ID | Acceptance criterion |
-|---|---|
-| AC-001 | All documented states are observable in the P0 integration test |
-| AC-002 | A second render is rejected while the first is active |
-| AC-003 | Progress is monotonic and includes stage/current/total/message |
-| AC-004 | Cancellation removes partial output and exposes `CANCELLED` |
-| AC-005 | Failure exposes an actionable message and permits a later retry |
+| ID     | Acceptance criterion                                                        |
+| ------ | --------------------------------------------------------------------------- |
+| AC-001 | All documented states are observable in the P0 integration test             |
+| AC-002 | A second render is rejected while the first is active                       |
+| AC-003 | Progress is monotonic and includes stage/current/total/message              |
+| AC-004 | Cancellation removes partial output and exposes`CANCELLED`                |
+| AC-005 | Failure exposes an actionable message and permits a later retry             |
 | AC-006 | No queue, scheduler, distributed lock, or remote service is required for P0 |
 
 ## 6. Testing Strategy
@@ -89,8 +89,6 @@ Unit tests cover configuration defaults, state transitions, progress aggregation
 
 ## References
 
-[1]: ../../PRD.md "Product requirements for the sequential local controller"
-
-[2]: ../compositor/FRD.md "Compositor and encoding handoff contract"
-
-[3]: ../../tests/integration/test_p0_psd_to_mp4.py "P0 controller acceptance test"
+[1]: ../../PRD.md
+[2]: ../compositor/FRD.md
+[3]: ../../tests/integration/test_p0_psd_to_mp4.py
