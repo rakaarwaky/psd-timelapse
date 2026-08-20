@@ -1,3 +1,0 @@
-"""
-MCP Resources Package Initialization.
-"""

@@ -1,81 +1,96 @@
-"""Scripting DI container — wires all scripting module dependencies."""
+"""Dependency wiring for the single Scripting main-stream pipeline."""
 
-from typing import Optional
+from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
+from modules.scripting.src.agent_scripting_orchestrator import ScriptingOrchestrator
+from modules.scripting.src.capabilities_layer_classifier import LayerClassifier
+from modules.scripting.src.capabilities_psdtools_adapter import AdapterPsdTools
+from modules.scripting.src.capabilities_scripting_manifest_writer import (
+    AdapterScriptingManifestWriter,
+)
+from modules.scripting.src.capabilities_timeline_calculator import TimelineCalculator
+from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 
-from modules.scripting.src.agent_scripting_orchestrator import ScriptingAgent
-from modules.scripting.src.capabilities_layer_pipeline import (
-    classify_layer,
-    analyze_layer,
-)
-from modules.scripting.src.capabilities_narrative_pipeline import (
-    plan_narrative_from_layers,
-)
-from modules.scripting.src.capabilities_timeline_pipeline import create_timeline
-from modules.shared.src.scripting.contract_psd_reader_port import PsdInputPort
-from modules.scripting.src.infrastructure_psdtools_adapter import AdapterPsdTools
-from modules.scripting.src.capabilities_output_pipeline import save_manifest
-from modules.scripting.src.capabilities_validation import validate_module
-from modules.scripting.src.surface_scripting_command import ScriptingCommand
+
+def build_scripting_orchestrator(
+    psd_port: AdapterPsdTools,
+    layer_classifier: LayerClassifier,
+    timeline_calculator: TimelineCalculator,
+    manifest_writer: AdapterScriptingManifestWriter,
+) -> ScriptingOrchestrator:
+    """Build the only production Scripting agent orchestrator."""
+    return ScriptingOrchestrator(
+        psd_port=psd_port,
+        layer_classifier=layer_classifier,
+        timeline_calculator=timeline_calculator,
+        manifest_writer=manifest_writer,
+    )
+
+
+def build_scripting_feature() -> dict[str, object]:
+    """Build the production Scripting dependency graph."""
+    psd_port = AdapterPsdTools()
+    manifest_writer = AdapterScriptingManifestWriter()
+    orchestrator = build_scripting_orchestrator(
+        psd_port=psd_port,
+        layer_classifier=LayerClassifier(),
+        timeline_calculator=TimelineCalculator(),
+        manifest_writer=manifest_writer,
+    )
+    return {
+        "psd_port": psd_port,
+        "manifest_writer": manifest_writer,
+        "scripting_orchestrator": orchestrator,
+    }
 
 
 class ScriptingContainer:
-    """DI container for the scripting module.
+    """Own the dependencies for the single Scripting main stream."""
 
-    Wires infrastructure adapters, capability functions, agent orchestrator,
-    and surface command into a cohesive unit.
-    """
-
-    def __init__(self, psd_adapter: Optional[PsdInputPort] = None):
-        # Infrastructure
-        self._psd_adapter = psd_adapter or AdapterPsdTools()
-
-        # Capabilities (functions)
-        self._classify_layer = classify_layer
-        self._analyze_layer = analyze_layer
-        self._plan_narrative = plan_narrative_from_layers
-        self._create_timeline = create_timeline
-        self._save_manifest = save_manifest
-        self._validate_module = validate_module
-
-        # Agent orchestrator
-        self._orchestrator = ScriptingAgent()
-        self._orchestrator.wire(psd_input_port=self._psd_adapter)
-
-        # Surface
+    def __init__(self) -> None:
+        XDGPaths.ensure_dirs()
+        self._psd_port = AdapterPsdTools()
+        self._layer_classifier = LayerClassifier()
+        self._timeline_calculator = TimelineCalculator()
+        self._manifest_writer = AdapterScriptingManifestWriter()
+        self._orchestrator = build_scripting_orchestrator(
+            psd_port=self._psd_port,
+            layer_classifier=self._layer_classifier,
+            timeline_calculator=self._timeline_calculator,
+            manifest_writer=self._manifest_writer,
+        )
         self._command = ScriptingCommand(self._orchestrator)
 
     @property
-    def command(self) -> ScriptingCommand:
-        return self._command
-
-    @property
-    def orchestrator(self):
+    def orchestrator(self) -> ScriptingOrchestrator:
+        """Return the only Scripting agent."""
         return self._orchestrator
 
     @property
-    def psd_adapter(self) -> PsdInputPort:
-        return self._psd_adapter
+    def psd_port(self) -> AdapterPsdTools:
+        """Return the PSD input adapter used by the main stream."""
+        return self._psd_port
+
+    @property
+    def psd_adapter(self) -> AdapterPsdTools:
+        """Return the PSD adapter for compatibility with the root controller."""
+        return self._psd_port
+
+    @property
+    def manifest_writer(self) -> AdapterScriptingManifestWriter:
+        """Return the manifest writer used by the main stream."""
+        return self._manifest_writer
 
     @property
     def classify_layer(self):
-        return self._classify_layer
-
-    @property
-    def analyze_layer(self):
-        return self._analyze_layer
-
-    @property
-    def plan_narrative(self):
-        return self._plan_narrative
-
-    @property
-    def create_timeline(self):
-        return self._create_timeline
+        """Return the active single-layer classification capability."""
+        return self._layer_classifier.classify_layer
 
     @property
     def save_manifest(self):
-        return self._save_manifest
+        """Return the active manifest persistence operation."""
+        return self._manifest_writer.save_manifest
 
     @property
-    def validate_module(self):
-        return self._validate_module
+    def command(self) -> ScriptingCommand:
+        """Return the thin CLI surface over the main orchestrator."""
+        return self._command

@@ -1,6 +1,8 @@
 # PURPOSE: Common primitive types shared across all features
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import datetime, timezone
 from enum import Enum, StrEnum
 from typing import Optional
 from uuid import UUID, uuid4
@@ -21,11 +23,26 @@ class Uuid:
 class Timestamp:
     epoch_seconds: float = 0.0
 
+    @property
+    def value(self) -> datetime:
+        """Return the timestamp as an aware UTC datetime."""
+        return datetime.fromtimestamp(self.epoch_seconds, tz=timezone.utc)
+
     @classmethod
     def now(cls) -> "Timestamp":
         import time
 
         return cls(epoch_seconds=time.time())
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, object]) -> "Timestamp":
+        """Build a timestamp from the serialized timestamp mapping."""
+        raw_timestamp = data.get("timestamp", 0.0)
+        if isinstance(raw_timestamp, (int, float)):
+            return cls(epoch_seconds=float(raw_timestamp))
+        if isinstance(raw_timestamp, str):
+            return cls(epoch_seconds=datetime.fromisoformat(raw_timestamp).timestamp())
+        raise TypeError("timestamp must be an epoch number or ISO-8601 string")
 
 
 @dataclass(frozen=True)
@@ -120,6 +137,9 @@ class Vector2:
     y: float = 0.0
 
 
+Point2D = Vector2
+
+
 @dataclass(frozen=True)
 class Size:
     width: int = 0
@@ -161,6 +181,15 @@ class WorldCoordinate:
 class ViewportCoordinate:
     x: float = 0.0
     y: float = 0.0
+
+
+@dataclass(frozen=True)
+class CursorConfig:
+    """Default cursor configuration."""
+
+    default_size: float = 16.0
+    default_is_visible: bool = True
+    default_is_active: bool = False
 
 
 @dataclass(frozen=True)
@@ -244,6 +273,14 @@ class RevealStyle(Enum):
     ZOOM = "zoom"
 
 
+class SequencingStrategy(StrEnum):
+    """Select how a legacy compositor utility schedules its actions."""
+
+    SEQUENTIAL = "sequential"
+    PARALLEL = "parallel"
+    STAGGERED = "staggered"
+
+
 # ── Animation ──
 
 
@@ -290,9 +327,16 @@ class SystemHealthVO:
 # ── Layer ──
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, init=False)
 class LayerCount:
     value: int = 0
+
+    def __init__(self, value: int = 0, count: int | None = None) -> None:
+        object.__setattr__(self, "value", value if count is None else count)
+
+    @property
+    def count(self) -> int:
+        return self.value
 
 
 @dataclass(frozen=True)
@@ -376,6 +420,8 @@ class ValidationIssue:
 class PsdValidationResult:
     is_valid: bool = True
     issues: tuple = ()
+    compliance_level: object = None
+    details: dict = field(default_factory=dict)
 
 
 # ── Persistent Identity ──
@@ -579,3 +625,53 @@ class ToggleVO:
     """A boolean flag value object (exists, parents, enabled, ...)."""
 
     value: bool = False
+
+
+@dataclass(frozen=True)
+class Bounds:
+    """Spatial bounds of a layer or region within the canvas (FRD §2.1)."""
+
+    x: float = 0.0
+    y: float = 0.0
+    width: float = 0.0
+    height: float = 0.0
+    angle_degrees: float = 0.0  # orientation of the major axis (oriented extent)
+
+    @property
+    def area(self) -> float:
+        return float(self.width * self.height)
+
+
+@dataclass(frozen=True)
+class SourceVO:
+    """Configuration source path or identifier."""
+
+    value: str = ""
+
+
+@dataclass(frozen=True)
+class ConfigKeyVO:
+    """Configuration key identifier."""
+
+    value: str = ""
+
+
+@dataclass(frozen=True)
+class ConfigDataVO:
+    """Configuration data payload."""
+
+    data: dict = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class DirectionVO:
+    """Migration or operation direction (up/down)."""
+
+    value: str = "up"
+
+
+@dataclass(frozen=True)
+class MarkerVO:
+    """Time marker for elapsed time calculations."""
+
+    value: float = 0.0

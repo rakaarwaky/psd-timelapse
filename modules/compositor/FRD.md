@@ -1,154 +1,155 @@
-# Compositor Module — Feature Requirements Document
+# FRD — PSD Timelapse Compositor
 
-**Status:** Ready for Implementation
-**Architecture:** Agentic Engineering System (AES)
+## System Overview
 
----
+The PSD Timelapse Compositor converts one extracted PSD project into one 9:16 MP4 through a layered 2.5D scene pipeline. The compositor is controlled by one Agent Compositor Orchestrator. One pipeline run processes exactly one video, while independent subprocesses inside that run may execute concurrently when their dependencies allow it.
 
-## 1. Overview
+The scene contains independent planes for the Photoshop UI, extracted document canvas, mockup, design layers, cursor, and brush overlay. All planes use one shared Canvas Mapping result and are projected through one Camera Projection capability. Technical Rendering provides the shared rendering backend.
 
-### 1.1 Context
-The Compositor module assembles animation states into frame buffers. It handles layer blending, opacity, and visual effects.
-
-### 1.2 Responsibilities
-*   Composite layers with blend modes
-*   Apply opacity and visibility
-*   Render cursor overlays (brush/drag)
-*   Apply viewport transforms
-*   Generate RGBA frame buffers
-
-### 1.3 Ownership Boundaries
-
-| Action | Owner |
-| :--- | :--- |
-| PSD analysis | scripting |
-| Motion paths | animator |
-| **Layer compositing** | **compositor** |
-| Video encoding | rendering |
-| File I/O | system |
-
----
-
-## 2. Domain Model
-
-### 2.1 Shared Structures (Cross-Module)
-
-| Structure | Attributes | Used By |
-| :--- | :--- | :--- |
-| **Layer** | `id`, `name`, `bounds`, `opacity`, `visibility`, `z_index` | all |
-| **Animation State** | `layer_id`, `keyframes`, `path` | animator, compositor |
-| **Timeline** | `total_duration`, `fps`, `actions` | animator, rendering |
-
-### 2.2 Feature-Specific Structures (Compositor Only)
-
-| Structure | Attributes | Purpose |
-| :--- | :--- | :--- |
-| **Frame Buffer** | `pixels`, `width`, `height`, `format` | RGBA pixel data |
-| **Blend Mode** | `type`, `opacity` | Layer blending configuration |
-| **Cursor State** | `position`, `type`, `size` | Brush/drag cursor render |
-| **Viewport** | `x`, `y`, `width`, `height`, `zoom` | Output frame region |
-
-### 2.3 Constants
-
-**Shared:** `BRUSH`, `DRAG`, `FADE`
-
-**Feature-specific:** `NORMAL`, `MULTIPLY`, `SCREEN`, `OVERLAY`, `ADD`, `SUBTRACT`
-
----
-
-## 3. Contracts
-
-### 3.1 Ports (Outbound)
-*   **Image Processing Port:** Apply pixel operations. Implemented by infrastructure.
-
-### 3.2 Protocols (Inbound)
-*   **Layer Compositor:** Layers + State → Frame Buffer
-*   **Cursor Renderer:** Cursor State → Overlay Image
-*   **Viewport Transform:** Frame + Camera → Viewport Frame
-
-### 3.3 Aggregate (Facade)
-*   **Compositor Aggregate:** Animation States → Frame Buffer
-
----
-
-## 4. Functional Requirements
-
-### 4.1 Layer Compositing
-*   FR 1.1: Apply blend modes (Normal, Multiply, Screen, Overlay)
-*   FR 1.2: Handle layer opacity
-*   FR 1.3: Manage z-ordering
-
-### 4.2 Frame Assembly
-*   FR 2.1: Compose layers into RGBA frame buffer
-*   FR 2.2: Apply cursor overlay (brush/drag cursor)
-*   FR 2.3: Apply UI overlay
-
-### 4.3 Viewport
-*   FR 3.1: Handle camera-to-viewport transforms
-*   FR 3.2: Support multi-resolution output
-
----
-
-## 5. Output Flow
-
-```
-Compositor → FrameBuffer → Rendering → Video
+```text
+One PSD input
+     |
+     v
+Agent Compositor Orchestrator
+     |
+     v
+Canvas Mapping
+     |
+     +------------------+------------------+
+     |                  |                  |
+     v                  v                  v
+Interaction UI    Photoshop UI       Design Mockup
+     +------------------+------------------+
+                        |
+                        v
+                 Camera Projection
+                        |
+                        v
+                Technical Rendering
+                        |
+                        v
+             Sequential FFmpeg encoding
+                        |
+                        v
+                    One MP4
 ```
 
----
+The six capabilities are the only feature owners in the compositor. The orchestrator owns coordination and dependency order; it does not duplicate capability responsibilities.
 
-## 6. AES Compliance
+## Functional Requirements
 
-### 6.1 Naming (AES101/AES102)
-*   Pattern: `[layer]_[concept]_[suffix]`
-*   Capabilities/Infrastructure: flexible suffix (avoid forbidden list)
+### FR-001: Interaction UI Capability
 
-### 6.2 Imports (AES201)
-```
-taxonomy_*     → taxonomy_* only
-contract_*     → taxonomy_*, contract_*
-capabilities_* → taxonomy_*, contract_*
-infrastructure_* → taxonomy_*, contract_*
-agent_*        → taxonomy_*, contract_aggregate/port/protocol
-surface_*      → taxonomy_*, contract_aggregate_*
-root_*         → ALL layers
-```
+- **Description**: The Interaction UI capability renders and maps cursor UI, drag pointer UI, and brush ring UI for the active animation action in the 9:16 video coordinate system.
+- **Input**: Canvas Mapping, animator motion and brush data, layer bounds, action type (`DRAG` or `BRUSH`), frame index, output size, and interaction assets.
+- **Output**: A transparent per-frame interaction plane containing the cursor or brush UI, mapped position, tool size, action state, and visibility state.
+- **Business Rules**: Cursor UI is visible during active drag actions. Brush UI is visible during active brush actions. Positions must use Canvas Mapping. Brush size must follow the active brush tool and target object geometry. Interaction UI must not render artwork or Photoshop shell pixels. No fade animation may replace the declared drag or brush behavior.
+- **Edge Cases**: An action with no active frame produces an invisible transparent plane. Missing brush path data uses only the documented manifest directional fallback. A target with zero dimensions uses the configured minimum brush size.
+- **Error Handling**: Invalid action ranges, malformed animator keyframes, unsupported action types, or missing required assets produce a capability-owned validation error before frame rendering.
 
----
+### FR-002: Photoshop UI Capability
 
-## 7. Non-Functional Requirements
+- **Description**: The Photoshop UI capability renders the adaptive Photoshop shell around the document scene, including header, footer, left sidebar, right sidebar, document viewport, and Layers panel.
+- **Input**: Canvas Mapping, Photoshop UI assets, output size, extracted layer metadata, manifest layer order, active layer identity, and frame index.
+- **Output**: A transparent Photoshop shell plane and document viewport geometry at the configured 9:16 resolution.
+- **Business Rules**: Header, footer, sidebars, and icons must preserve their proportions. The document viewport must adapt to the output ratio and available Layers panel space. The Layers panel must display layers in the manifest-declared order from Scripting. The active layer state must follow the same action state as the current design plane. The viewport artwork area must remain transparent; the shell must not introduce a black matte.
+- **Edge Cases**: Missing optional decorative assets use the documented neutral UI asset fallback without changing the viewport geometry. A layer without an active action remains listed but is not highlighted.
+- **Error Handling**: Missing required shell assets, invalid output dimensions, invalid panel geometry, or inconsistent layer metadata produce a capability-owned UI validation error.
 
-| ID | Requirement |
-| :--- | :--- |
-| NFR-1 | Composite 1920x1080 frame < 50ms |
-| NFR-2 | Support 16 blend modes |
-| NFR-3 | Memory < 2GB for 4K frames |
+### FR-003: Design Mockup Capability
 
----
+- **Description**: The Design Mockup capability maps the extracted base/mockup and design layers into independent 2.5D scene planes and evaluates their motion, visibility, reveal, and clipping for each frame.
+- **Input**: Extracted PSD layer pixels, native layer bounds, Canvas Mapping, scripting manifest, animator manifest, frame index, texture workspace, and the manifest-declared layer order.
+- **Output**: Ordered independent scene planes following the manifest order, including native placement, motion transform, visibility, alpha, brush reveal mask, and clipping mask state.
+- **Business Rules**: Layer order is defined by the scripting manifest, which follows PSD bottom-to-top order. `DRAG` moves the full-alpha design from its declared start position to its native target. `BRUSH` reveals the design progressively using brush path, direction, pressure, and progress. A completed design remains visible unless the manifest says otherwise. Clipping begins only after the motion or reveal completes and progresses as a wipe against the base silhouette. The base silhouette, including its bottom edge, must not be cropped or clipped. Scene planes must preserve transparency and must not contain a black background.
+- **Edge Cases**: An extracted layer with empty alpha remains a valid transparent plane but cannot become the base silhouette. A design that extends outside the fixture artwork is clipped only during the declared post-action clipping phase. A missing optional mask uses the base alpha when the manifest requests silhouette clipping.
+- **Error Handling**: Missing layer identity, invalid native bounds, malformed motion keyframes, invalid brush data, or an invalid clipping interval produces a capability-owned design-mockup error and prevents dependent projection for that frame.
 
-## 8. Error Handling
+### FR-004: Canvas Mapping Capability
 
-| Scenario | Fallback |
-| :--- | :--- |
-| Invalid blend mode | Use NORMAL blend |
-| Missing layer data | Skip layer, continue |
-| Memory overflow | Downscale to fit |
+- **Description**: The Canvas Mapping capability creates the shared coordinate mapping consumed by Interaction UI, Photoshop UI, Design Mockup, Camera Projection, and Technical Rendering.
+- **Input**: Output dimensions, extracted scene bounds, extracted scene origin, UI asset geometry, and the configured 9:16 output ratio.
+- **Output**: An immutable Canvas Mapping contract containing output size, scene size, scene origin, adaptive document viewport, UI scale, scene fit scale, scene-to-output conversion, output-to-scene conversion, normalized-animator-delta conversion, scene-to-world conversion, and design clip bounds.
+- **Business Rules**: The default output is 1080×1920. Extracted layer bounds, not the PSD document canvas dimensions, define the scene bounds. Every other capability must use this mapping rather than defining a private coordinate formula. Relative layer placement must remain stable when output dimensions change. Animator spatial data is provided in Normalized Coordinates [0.0, 1.0] and scaled to pixels here. Clip bounds must cover the scene without clipping the full base silhouette.
+- **Edge Cases**: Empty extracted bounds, zero output dimensions, negative scene dimensions, or an invalid viewport leave the mapping invalid and block dependent capabilities. Non-default output sizes are supported when they retain a valid positive aspect ratio.
+- **Error Handling**: Invalid dimensions, invalid scene origin, non-finite scale values, or failed coordinate round-trip validation produce a capability-owned mapping error before stage-2 execution.
 
----
+### FR-005: Camera Projection Capability
 
-## 9. Acceptance Criteria
+- **Description**: The Camera Projection capability assembles all mapped planes and applies one deterministic perspective 3D camera to the complete scene for every frame.
+- **Input**: Canvas Mapping, Interaction UI output, Photoshop UI output, Design Mockup output, frame index, action focus state, camera transition parameters, and output size.
+- **Output**: An immutable projected SceneFrame containing every visible plane, one CameraState, transforms, z-depth, output dimensions, frame index, and design clip bounds.
+- **Business Rules**: The same camera must affect the canvas, mockup, design layers, Photoshop UI, cursor, and brush planes simultaneously. Camera motion must be deterministic and free of random vibration or duplicated transforms. During a brush action it may follow the active brush target with a close-up; when the active action changes it must transition to the next target. The camera must preserve the complete base artwork and required Photoshop shell regions in frame. No plane may be composited afterward in screen space to bypass the camera.
+- **Edge Cases**: No active action uses the neutral scene target. A missing optional focus target falls back to the mapped scene center. A requested zoom that would crop required content is clamped to a safe camera state.
+- **Error Handling**: Invalid focal length, invalid near/far clip range, non-finite camera coordinates, or an incomplete stage-2 result produces a capability-owned projection error and blocks Technical Rendering.
 
-*   AC-1: Each layer has at least one file with correct prefix
-*   AC-2: Zero forbidden suffixes in capabilities/infrastructure
-*   AC-3: Zero cross-layer import violations
-*   AC-4: 5 layers → Frame Buffer with correct z-ordering
-*   AC-5: Blend modes produce correct pixel output
-*   AC-6: Cursor overlay renders at correct position
+### FR-006: Technical Rendering Capability
 
-## See Also
+- **Description**: The Technical Rendering capability provides the common implementation used to render a complete projected SceneFrame into RGBA pixels.
+- **Input**: Projected SceneFrame, independent texture paths, model transforms, camera matrices, alpha and opacity values, design clip bounds, output dimensions, and rendering configuration.
+- **Output**: One RGBA frame at the exact configured output dimensions, suitable for sequential FFmpeg encoding.
+- **Business Rules**: The capability owns the headless ModernGL context, shaders, texture upload, UV orientation, alpha blending, depth testing, design-only clipping, framebuffer, and readback. The framebuffer clear color must be transparent `(0, 0, 0, 0)`. Independent planes must remain independent through rendering. Design clipping must not clip the base, Photoshop UI, canvas, cursor, or brush plane. Per-frame GPU resources must be released deterministically.
+- **Edge Cases**: A transparent texture is valid and must remain transparent. A plane marked invisible is skipped without changing other plane depth. A framebuffer readback must preserve the expected RGBA channel order and output size.
+- **Error Handling**: Missing texture, shader compilation failure, invalid framebuffer, unsupported ModernGL context, invalid SceneFrame, or failed readback produces a capability-owned rendering error.
 
-| Document | Role |
-|----------|------|
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Compositing pipeline, blend modes, viewport transforms, output specs |
-| [RULES_AES.md](RULES_AES.md) | Naming conventions, import boundaries, role rules (AES403/AES404) |
-| [AGENTS.md](AGENTS.md) | Module paths, testing commands |
+## API Contract
+
+| Operation | Input | Output | Description |
+|-----------|-------|--------|-------------|
+| `build_interaction_ui` | Canvas Mapping, action data, frame data | Transparent interaction plane | Render cursor or brush UI and determine visibility. |
+| `build_photoshop_ui` | Canvas Mapping, UI assets, layer metadata | Transparent Photoshop UI plane | Render adaptive shell and Layers panel. |
+| `build_design_mockup` | Extracted layers, manifests, Canvas Mapping, frame index | Ordered scene planes | Map motion, visibility, reveal, and clipping. |
+| `build_canvas_mapping` | Output size and extracted scene bounds | Canvas Mapping | Establish the shared coordinate system. |
+| `project_scene_frame` | Three stage-2 outputs and camera state | SceneFrame | Project all planes through one 3D camera. |
+| `render_scene_frame` | SceneFrame and rendering configuration | RGBA image | Render one frame through the common technical backend. |
+| `encode_frame` | One RGBA frame | Encoder state | Sequentially hand one rendered frame to FFmpeg. |
+
+## Integration Points
+
+- **3rd Party**: ModernGL provides the headless GPU rendering context. Pillow provides PSD layer image preparation, UI asset composition, alpha masks, and image serialization. FFmpeg encodes the ordered RGBA frames into one MP4.
+- **Internal**: The Agent Compositor Orchestrator controls dependency order and one-video execution. Scripting provides layer order and action metadata. Animator provides motion keyframes and brush data. Shared scene taxonomy provides SceneLayer, CameraState, and SceneFrame value objects.
+
+## Non-functional Requirements (Detailed)
+
+- **Performance**: The compositor processes one video sequentially, bounds temporary frame resources, and may parallelize only Interaction UI, Photoshop UI, and Design Mockup after Canvas Mapping within the same run.
+- **Determinism**: Identical PSD pixels, manifests, configuration, and frame index produce identical capability outputs and camera states.
+- **Rendering**: The renderer is headless-CI compatible and preserves exact output dimensions and alpha.
+- **Maintainability**: Each of the six capabilities has one owner, one implementation boundary, and one contract protocol. No capability may duplicate another capability's responsibility.
+- **Error isolation**: A failed dependency prevents only dependent stages from running and produces a structured error at the capability boundary.
+- **Sequential output**: Frames are encoded in monotonically increasing frame order. Multiple videos are not processed concurrently.
+
+## Test Scenarios / QA Checklist
+
+- [ ] Canvas Mapping round-trips representative scene and output points within tolerance.
+- [ ] Interaction UI shows the cursor during `DRAG`, the brush ring during `BRUSH`, and hides both outside their action ranges.
+- [ ] Photoshop UI renders proportional header, footer, sidebars, document viewport, and Layers panel at 1080×1920.
+- [ ] Design Mockup preserves manifest-declared order from Scripting, not a hardcoded fixture order.
+- [ ] The bottom-most PSD layer is treated as the base plane; upper layers follow in file order.
+- [ ] Brush reveal is progressive and follows the selected object-oriented direction.
+- [ ] Clipping starts after motion or reveal completion and appears as a wipe rather than a flicker.
+- [ ] Camera translation and zoom affect UI and artwork together without jitter.
+- [ ] Technical Rendering clears transparent, preserves alpha, and applies clipping only to design planes.
+- [ ] One orchestrator run rejects a concurrent second video.
+- [ ] FFmpeg receives frames in sequential order and produces one H.264 1080×1920 MP4 by default.
+
+## Assumptions & Constraints
+
+- One pipeline run receives exactly one PSD input.
+- The output ratio is 9:16 and the default output is 1080×1920 at 30 FPS.
+- The extracted PSD layer set contains one mockup and independent design layers; the compositor does not flatten them before scene assembly.
+- Animation types in this feature are limited to `DRAG` and `BRUSH`.
+- The Agent Orchestrator coordinates capabilities but does not replace their contracts or implement duplicate rendering logic.
+
+## Glossary
+
+- **Capability**: A single owned feature responsibility with one implementation boundary and one contract protocol.
+- **Scene plane**: An independent textured layer positioned in the 2.5D compositing scene.
+- **Canvas Mapping**: The shared conversion between extracted scene, output pixels, animator coordinates, and camera world coordinates.
+- **SceneFrame**: The complete set of visible scene planes and one camera state for one frame.
+- **DRAG**: Full-alpha layer motion from a declared start position to the native target anchor.
+- **BRUSH**: Progressive organic reveal driven by brush path, direction, pressure, and progress.
+- **Clipping wipe**: The post-action progressive transition that clips a design to the mockup silhouette.
+
+## Reference
+
+- Project PRD: `../../PRD.md`

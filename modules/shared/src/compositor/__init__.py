@@ -1,106 +1,87 @@
-"""
-Module: shared.compositor
+"""Shared compositor taxonomy and contract modules."""
 
-Purpose:
-    Shared types for the compositor feature (events, layer, UI, visual types, contracts).
-"""
-
-from .taxonomy_compositor_event import (
-    CompositingStartedEvent,
-    FrameCompositedEvent,
-    BlendModeAppliedEvent,
-    CursorOverlayAddedEvent,
-    CompositingCompletedEvent,
-    CompositingFailedEvent,
-)
-from .taxonomy_compositor_layer_vo import (
-    LayerName,
-    LayerCount,
-    LayerPosition,
-    LayerOpacity,
-    LayerVisibility,
-    LayerConfig,
-)
-from .taxonomy_compositor_layer_entity import VisualHierarchy, VisualLayer
-from .taxonomy_compositor_ui_vo import (
-    CursorStyle,
-    CursorTrailPoint,
-    OverlayType,
-    OverlayAnchor,
-    ColorTuple,
-    OverlayContent,
-    CursorConfig,
-    TrailConfig,
-    OverlayConfig,
-)
-from .taxonomy_compositor_ui_entity import (
+from modules.shared.src.compositor.contract_camera_projection_protocol import CameraProjectionProtocol
+from modules.shared.src.compositor.contract_canvas_mapping_protocol import CanvasMappingProtocol
+from modules.shared.src.compositor.contract_compositor_aggregate import CompositorAggregate
+from modules.shared.src.compositor.contract_design_mockup_protocol import DesignMockupProtocol
+from modules.shared.src.compositor.contract_interaction_ui_protocol import InteractionUIProtocol
+from modules.shared.src.compositor.contract_photoshop_ui_protocol import PhotoshopUIProtocol
+from modules.shared.src.compositor.contract_technical_rendering_protocol import TechnicalRenderingProtocol
+from modules.shared.src.compositor.taxonomy_compositor_entity import (
     CursorEntity,
-    UIOverlayEntity,
     OverlayStack,
+    UIOverlayEntity,
+    VisualHierarchy,
+    VisualLayer,
 )
-from .taxonomy_compositor_visual_vo import (
+from modules.shared.src.compositor.taxonomy_compositor_vo import (
     BlendMode,
     BorderValue,
-    ImageData,
+    CameraKeyframe,
+    CameraMotion,
+    CameraState,
+    CanvasMapping,
+    CanvasRect,
+    ColorTuple,
+    CursorStyle,
+    CursorTrailPoint,
+    FrameBuffer,
+    LayerCount,
+    LayerName,
+    LayerOpacity,
+    LayerPosition,
+    OverlayAnchor,
+    OverlayContent,
+    OverlayType,
     RenderPass,
-    ResolutionManager,
-    MotionBlur,
-    StaticOverlay,
-    UITheme,
-    VisibilityStateValue,
-    ZOrder,
+    Rotation3,
+    Scale3,
+    SceneFrame,
+    SceneLayer,
+    SceneLayerKind,
+    SceneTransform,
+    ScreenSpaceTransform,
+    Vector3,
 )
-from .contract_compositor_protocol import *
-from .contract_compositor_adapter_ports import *
-from .contract_ui_overlay_port import *
-from .contract_reveal_mask_port import *
-from .contract_draw_cursor_ui_port import *
-from .contract_draw_cursor_icon_port import *
-from .contract_brush_cursor_pos_port import *
-from .contract_image_processor_port import *
-from .contract_image_processing_adapter_port import *
 
 __all__ = [
-    # Events
-    "CompositingStartedEvent",
-    "FrameCompositedEvent",
-    "BlendModeAppliedEvent",
-    "CursorOverlayAddedEvent",
-    "CompositingCompletedEvent",
-    "CompositingFailedEvent",
-    # Layer VOs
-    "LayerName",
-    "LayerCount",
-    "LayerPosition",
-    "LayerOpacity",
-    "LayerVisibility",
-    "LayerConfig",
-    # Layer Entities
-    "VisualHierarchy",
-    "VisualLayer",
-    # UI VOs
-    "CursorStyle",
-    "CursorTrailPoint",
-    "OverlayType",
-    "OverlayAnchor",
-    "ColorTuple",
-    "OverlayContent",
-    "CursorConfig",
-    "TrailConfig",
-    "OverlayConfig",
-    # UI Entities
-    "CursorEntity",
-    "UIOverlayEntity",
-    "OverlayStack",
-    # Visual VOs
     "BlendMode",
     "BorderValue",
-    "ImageData",
+    "CameraKeyframe",
+    "CameraMotion",
+    "CameraProjectionProtocol",
+    "CameraState",
+    "CanvasMapping",
+    "CanvasMappingProtocol",
+    "CanvasRect",
+    "ColorTuple",
+    "CompositorAggregate",
+    "CursorEntity",
+    "CursorStyle",
+    "CursorTrailPoint",
+    "DesignMockupProtocol",
+    "FrameBuffer",
+    "InteractionUIProtocol",
+    "LayerCount",
+    "LayerName",
+    "LayerOpacity",
+    "LayerPosition",
+    "OverlayAnchor",
+    "OverlayContent",
+    "OverlayStack",
+    "OverlayType",
+    "PhotoshopUIProtocol",
     "RenderPass",
-    "ResolutionManager",
-    "MotionBlur",
-    "StaticOverlay",
-    "UITheme",
-    "VisibilityStateValue",
-    "ZOrder",
+    "Rotation3",
+    "Scale3",
+    "SceneFrame",
+    "SceneLayer",
+    "SceneLayerKind",
+    "SceneTransform",
+    "ScreenSpaceTransform",
+    "TechnicalRenderingProtocol",
+    "UIOverlayEntity",
+    "Vector3",
+    "VisualHierarchy",
+    "VisualLayer",
 ]

@@ -1,3 +1,0 @@
-"""
-MCP Tools Package Initialization.
-"""

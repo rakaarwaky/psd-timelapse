@@ -2,55 +2,17 @@
 Module: shared.system
 
 Purpose:
-    Shared types for the system feature (events, config, job management, protocols).
+    Shared adapter-port contracts for the system module's three concerns:
+    logging, job execution, and configuration management.
 """
 
-from .taxonomy_system_event import (
-    PhaseChangedEvent,
-    FrameCompletedEvent,
-    ProgressUpdatedEvent,
-    ETAUpdatedEvent,
-)
-from .taxonomy_system_config_vo import (
-    SystemConfig,
-    PipelineStage,
-    JobStatus,
-    JobMetadata,
-    PipelineMetrics,
-    JobManifest,
-)
-from .taxonomy_system_constant import *
-from .taxonomy_system_jobs_error import (
-    JobErrorCategory,
-    JobNotFoundError,
-    JobCancelledError,
-    InvalidJobStateError,
-    DuplicateJobError,
-    JobQueueFullError,
-)
-from .contract_system_protocol import *
-from .contract_system_adapter_ports import *
-from .contract_io_adapter_port import *
-from .contract_telemetry_adapter_port import *
+from .contract_logging_adapter_protocol import LoggingAdapterPort, TimePort
+from .contract_job_execution_protocol import JobExecutionPort
+from .contract_config_adapter_protocol import ConfigAdapterPort
 
 __all__ = [
-    # Events
-    "PhaseChangedEvent",
-    "FrameCompletedEvent",
-    "ProgressUpdatedEvent",
-    "ETAUpdatedEvent",
-    # Config VOs
-    "SystemConfig",
-    "PipelineStage",
-    "JobStatus",
-    "JobMetadata",
-    "PipelineMetrics",
-    "JobManifest",
-    # Jobs Errors
-    "JobErrorCategory",
-    "JobNotFoundError",
-    "JobCancelledError",
-    "InvalidJobStateError",
-    "DuplicateJobError",
-    "JobQueueFullError",
+    "LoggingAdapterPort",
+    "TimePort",
+    "JobExecutionPort",
+    "ConfigAdapterPort",
 ]

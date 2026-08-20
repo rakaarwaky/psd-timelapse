@@ -1,0 +1,207 @@
+"""PSD reader capability for the active Scripting main stream."""
+
+from __future__ import annotations
+
+import os
+from collections.abc import Iterable
+from typing import TYPE_CHECKING
+
+import numpy as np
+
+if TYPE_CHECKING:
+    from psd_tools.api.layers import Layer
+
+from modules.shared.src.common.taxonomy_layer_vo import LayerVO
+from modules.shared.src.common.taxonomy_base_vo import ZLayer
+from modules.shared.src.common.taxonomy_common_vo import Bounds, LayerId
+from modules.scripting.src.utility_scripting_psdtools_helpers import psd_tools_available
+from modules.shared.src.scripting.contract_psd_reader_protocol import PsdInputPort
+from modules.shared.src.scripting.taxonomy_scripting_vo import (
+    PsdFilePathVO,
+    PsdInfoVO,
+    PsdLayerDataVO,
+)
+
+
+class AdapterPsdTools(PsdInputPort):
+    """Read PSD metadata and ordered top-level visual layers."""
+
+    @staticmethod
+    def _resolve_path_str(file_path: object) -> str:
+        """Normalize a value object or string into a filesystem path."""
+        return str(getattr(file_path, "value", file_path))
+
+    @staticmethod
+    def _z_layer_for_index(idx: int, num_layers: int) -> ZLayer:
+        """Map psd-tools document order to the compositor's visual z-order."""
+        if num_layers == 1:
+            return ZLayer.MIDDLE
+        if idx == 0:
+            return ZLayer.BOTTOM
+        if idx == num_layers - 1:
+            return ZLayer.TOPMOST
+        return ZLayer.MIDDLE
+
+    def validate_psd(self, file_path: PsdFilePathVO | str) -> bool:
+        """Return whether one PSD-family file can be opened by psd-tools."""
+        path = self._resolve_path_str(file_path)
+        if not os.path.isfile(path) or not path.lower().endswith((".psd", ".psb", ".pdd")):
+            return False
+        if not psd_tools_available():
+            return False
+        try:
+            from psd_tools import PSDImage
+
+            return PSDImage.open(path) is not None
+        except Exception:
+            return False
+
+    def get_psd_info(self, file_path: PsdFilePathVO | str) -> PsdInfoVO:
+        """Return canvas dimensions and total layer count for one PSD."""
+        from psd_tools import PSDImage
+
+        path = self._resolve_path_str(file_path)
+        if not os.path.isfile(path):
+            raise FileNotFoundError(f"PSD file not found: {path}")
+        psd = PSDImage.open(path)
+        layer_count = len(list(psd.descendants()))
+        return PsdInfoVO(
+            has_layers=layer_count > 0,
+            width=int(psd.width),
+            height=int(psd.height),
+            layer_count=layer_count,
+        )
+
+    def load_psd_for_input(self, file_path: PsdFilePathVO | str) -> list[LayerVO]:
+        """Load the ordered top-level PSD layers for Scripting."""
+        dtos = self._load_psd(self._resolve_path_str(file_path))
+        top_level = [dto for dto in dtos if dto.parent_id is None]
+        return [
+            LayerVO(
+                layer_id=LayerId(dto.layer_id),
+                name=dto.name,
+                z_layer=self._z_layer_for_index(index, len(top_level)),
+                bounds=Bounds(
+                    x=float(dto.content_left),
+                    y=float(dto.content_top),
+                    width=float(dto.content_width),
+                    height=float(dto.content_height),
+                    angle_degrees=float(dto.oriented_angle),
+                ),
+            )
+            for index, dto in enumerate(top_level)
+        ]
+
+    def _load_psd(self, file_path: str) -> list[PsdLayerDataVO]:
+        """Parse one PSD into internal layer records used by the active path."""
+        from psd_tools import PSDImage
+
+        if not os.path.isfile(file_path):
+            raise FileNotFoundError(f"PSD file not found: {file_path}")
+        psd = PSDImage.open(file_path)
+        dtos: list[PsdLayerDataVO] = []
+        self._process_layers(psd, dtos, parent_id=None, depth=0)
+        return dtos
+
+    def _process_layers(
+        self,
+        parent_node: Iterable[Layer],
+        dtos: list[PsdLayerDataVO],
+        parent_id: str | None,
+        depth: int,
+    ) -> None:
+        """Extract geometry and hierarchy metadata for PSD layers."""
+        for index, layer in enumerate(parent_node):
+            layer_id = self._generate_layer_id(layer, index, depth)
+            left, top, width, height = self._extract_bbox(layer.bbox)
+            content_left, content_top, content_width, content_height = self._tight_content_bbox(layer)
+            if content_width == 0 or content_height == 0:
+                content_left, content_top, content_width, content_height = left, top, width, height
+            oriented_major, oriented_minor, oriented_angle = self._oriented_extent(layer)
+            if oriented_major == 0 or oriented_minor == 0:
+                oriented_major, oriented_minor, oriented_angle = float(content_width), float(content_height), 0.0
+
+            dto = PsdLayerDataVO(
+                name=layer.name or f"Layer_{layer_id}",
+                layer_id=layer_id,
+                is_visible=bool(layer.visible),
+                left=left,
+                top=top,
+                width=width,
+                height=height,
+                content_left=content_left,
+                content_top=content_top,
+                content_width=content_width,
+                content_height=content_height,
+                oriented_major=oriented_major,
+                oriented_minor=oriented_minor,
+                oriented_angle=oriented_angle,
+                opacity=int(layer.opacity),
+                blend_mode_key="norm",
+                parent_id=parent_id,
+                is_group=bool(layer.is_group()),
+                metadata={"depth": depth},
+            )
+            dtos.append(dto)
+            if layer.is_group():
+                self._process_layers(layer, dtos, parent_id=layer_id, depth=depth + 1)
+
+    @staticmethod
+    def _generate_layer_id(layer: object, index: int, depth: int) -> str:
+        """Return a stable PSD layer identifier."""
+        layer_id = getattr(layer, "layer_id", None)
+        if isinstance(layer_id, int) and layer_id >= 0:
+            return f"layer_{layer_id}"
+        return f"layer_{depth}_{index}"
+
+    @staticmethod
+    def _extract_bbox(bbox: tuple[int, int, int, int] | None) -> tuple[int, int, int, int]:
+        """Convert a PSD bounding box into left, top, width, and height."""
+        if bbox is None:
+            return 0, 0, 0, 0
+        left, top, right, bottom = bbox
+        return left, top, max(0, right - left), max(0, bottom - top)
+
+    @staticmethod
+    def _tight_content_bbox(layer: Layer) -> tuple[int, int, int, int]:
+        """Return the non-transparent content bounds in document coordinates."""
+        try:
+            image = layer.composite()
+            if image is None:
+                return 0, 0, 0, 0
+            rgba = image.convert("RGBA")
+            alpha = np.asarray(rgba)[:, :, 3]
+            rows = np.where(np.count_nonzero(alpha, axis=1) > 0)[0]
+            cols = np.where(np.count_nonzero(alpha, axis=0) > 0)[0]
+            if rows.size == 0 or cols.size == 0 or layer.bbox is None:
+                return 0, 0, 0, 0
+            base_left, base_top = layer.bbox[0], layer.bbox[1]
+            left, top = int(cols.min()), int(rows.min())
+            right, bottom = int(cols.max()) + 1, int(rows.max()) + 1
+            return base_left + left, base_top + top, right - left, bottom - top
+        except Exception:
+            return 0, 0, 0, 0
+
+    @staticmethod
+    def _oriented_extent(layer: Layer) -> tuple[float, float, float]:
+        """Return major extent, minor extent, and angle for inked pixels."""
+        try:
+            image = layer.composite()
+            if image is None:
+                return 0.0, 0.0, 0.0
+            alpha = np.asarray(image.convert("RGBA"))[:, :, 3]
+            ys, xs = np.where(alpha > 0)
+            if xs.size < 2:
+                return 0.0, 0.0, 0.0
+            points = np.column_stack([xs, ys]).astype(float)
+            covariance = np.cov(points.T)
+            _, vectors = np.linalg.eigh(covariance)
+            projected = points @ vectors
+            major = float(projected[:, 1].max() - projected[:, 1].min())
+            minor = float(projected[:, 0].max() - projected[:, 0].min())
+            angle = float(np.degrees(np.arctan2(vectors[1, 1], vectors[0, 1])) % 180)
+            if minor > major:
+                major, minor = minor, major
+            return major, minor, angle
+        except Exception:
+            return 0.0, 0.0, 0.0

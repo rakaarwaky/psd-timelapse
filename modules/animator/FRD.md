@@ -1,157 +1,77 @@
-# Animator Module — Feature Requirements Document
+# FRD — PSD Timelapse Animator
 
-**Status:** Ready for Implementation
-**Architecture:** Agentic Engineering System (AES)
+## System Overview
 
----
+The Animator module converts the Scripting manifest into deterministic animation data for the Compositor. It generates motion keyframes, brush pressure/path data. It is the sole owner of motion and temporal logic. It does not read PSD pixels, decide layer order, composite images, or encode MP4.
 
-## 1. Overview
-
-### 1.1 Context
-The Animator module converts timeline actions into animation states. It handles motion paths, keyframe interpolation, and camera movement.
-
-### 1.2 Responsibilities
-*   Generate Bezier motion paths
-*   Interpolate keyframes (position, zoom, opacity)
-*   Handle brush stroke animation (pixel reveal)
-*   Handle drag animation (layer repositioning)
-*   Execute camera pan/zoom transitions
-
-### 1.3 Ownership Boundaries
-
-| Action | Owner |
-| :--- | :--- |
-| PSD analysis & narrative | scripting |
-| **Motion paths & interpolation** | **animator** |
-| Layer compositing | compositor |
-| Video encoding | rendering |
-| File I/O | system |
-
----
-
-## 2. Domain Model
-
-### 2.1 Shared Structures (Cross-Module)
-
-| Structure | Attributes | Used By |
-| :--- | :--- | :--- |
-| **Layer** | `id`, `name`, `bounds`, `opacity`, `visibility`, `z_index` | all |
-| **Timeline Action** | `layer_id`, `start_time`, `duration`, `reveal_style` | animator, compositor |
-| **Timeline** | `total_duration`, `fps`, `actions` | animator, rendering |
-
-### 2.2 Feature-Specific Structures (Animator Only)
-
-| Structure | Attributes | Purpose |
-| :--- | :--- | :--- |
-| **Motion Path** | `points`, `easing`, `duration` | Bezier curve definition |
-| **Keyframe** | `time`, `position`, `zoom`, `opacity` | Single animation state |
-| **Animation State** | `layer_id`, `keyframes`, `path` | Complete layer animation |
-| **Camera State** | `position`, `zoom`, `focus_point` | Camera at specific time |
-| **Brush Stroke** | `mask`, `pressure`, `speed` | Pixel reveal parameters |
-
-### 2.3 Constants
-
-**Shared:** `BRUSH`, `DRAG`, `FADE`, `INSTANT`
-
-**Feature-specific:** `EASE_IN`, `EASE_OUT`, `EASE_IN_OUT`, `LINEAR`, `DEFAULT_SPEED`
-
----
-
-## 3. Contracts
-
-### 3.1 Ports (Outbound)
-*   **Image Processing Port:** Apply transforms to pixel data. Implemented by infrastructure.
-
-### 3.2 Protocols (Inbound)
-*   **Motion Generator:** Action + Context → Motion Path
-*   **Keyframe Interpolator:** Path + Time → Animation State
-*   **Camera Director:** Focus Points + Timeline → Camera States
-
-### 3.3 Aggregate (Facade)
-*   **Animator Aggregate:** Timeline + Layers → Animation States
-
----
-
-## 4. Functional Requirements
-
-### 4.1 Motion Generation
-*   FR 1.1: Generate cubic Bezier curves for motion paths
-*   FR 1.2: Support easing functions (ease-in, ease-out, linear)
-*   FR 1.3: Calculate path direction from layer orientation
-
-### 4.2 Brush Animation
-*   FR 2.1: Generate reveal mask from brush parameters
-*   FR 2.2: Animate pixel-by-pixel reveal with pressure simulation
-
-### 4.3 Drag Animation
-*   FR 2.3: Animate layer repositioning with smoothed paths
-
-### 4.4 Camera
-*   FR 3.1: Handle camera pan/zoom with Bezier paths
-*   FR 3.2: Coordinate camera with layer animations
-
----
-
-## 5. Output Flow
-
-```
-Animator → AnimationStates → Compositor → FrameBuffer → Rendering
+```text
+Scripting manifest → Animator manifest → Compositor
 ```
 
----
+## Functional Requirements
 
-## 6. AES Compliance
+### FR-001: Drag Path Animator
 
-### 6.1 Naming (AES101/AES102)
-*   Pattern: `[layer]_[concept]_[suffix]`
-*   Capabilities/Infrastructure: flexible suffix (avoid `_vo`, `_entity`, `_error`, `_event`, `_constant`, `_port`, `_protocol`, `_aggregate`)
+- **Description**: The Animator generates reproducible keyframes for each animated layer describing continuous movement.
+- **Input**: Scripting manifest layer coordinates, source directions, frame timing, and animation type (`DRAG`).
+- **Output**: `motion_keyframes` containing explicit per-frame positions in Base Canvas Coordinates (pixels).
+- **Business Rules**: Drag keyframes shall describe a continuous movement from the selected source direction to the layer's PSD-native destination. The final keyframe shall hold the target position for all later frames.
+- **Edge Cases**: An invalid path (e.g., NaN coordinates, self-intersecting beziers, or out-of-bounds control points) shall fall back to a valid linear path from the source edge.
+- **Error Handling**: Missing required keyframes must reconstruct from valid neighboring boundary states.
 
-### 6.2 Imports (AES201)
-```
-taxonomy_*     → taxonomy_* only
-contract_*     → taxonomy_*, contract_*
-capabilities_* → taxonomy_*, contract_*
-infrastructure_* → taxonomy_*, contract_*
-agent_*        → taxonomy_*, contract_aggregate/port/protocol
-surface_*      → taxonomy_*, contract_aggregate_*
-root_*         → ALL layers
-```
+### FR-002: Brush Path Animator
 
----
+- **Description**: The Animator generates reveal progress data for objects using the `BRUSH` action.
+- **Input**: Scripting manifest layer metadata, brush paths, and timing intervals.
+- **Output**: `brush_keyframes` containing brush path, size, pressure progression, and frame timing.
+- **Business Rules**: Pressure shall progress monotonically from unrevealed to fully revealed while the artwork alpha remains full (opacity is `1.0`).
+- **Edge Cases**: Missing or invalid brush path uses a valid directional fallback along the object's longest axis.
+- **Error Handling**: An unresolvable brush path reports a capability-owned validation error.
 
-## 7. Non-Functional Requirements
+### FR-003: Manifest Writer
 
-| ID | Requirement |
-| :--- | :--- |
-| NFR-1 | Interpolate 100 keyframes < 100ms |
-| NFR-2 | Support 60 FPS output |
-| NFR-3 | Memory < 1GB during animation |
+- **Description**: The Animator carries forward required layer metadata from Scripting.
+- **Input**: Scripting manifest.
+- **Output**: Animator manifest.
+- **Business Rules**: It shall preserve layer IDs, names, frame ranges, animation types, and source directions from Scripting. It shall not replace the Scripting manifest's layer ordering.
+- **Edge Cases**: Unknown layer metadata fields are ignored.
+- **Error Handling**: Schema mismatch between Scripting output and Animator expectation stops execution with a validation error.
 
----
+## API Contract
 
-## 8. Error Handling
+| Operation             | Input                                                                | Output                              | Description                                                      |
+| ----------------------- | ---------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------ |
+| `generate_drag_path`  | Scripting manifest layer coordinates, source direction, frame timing | `motion_keyframes` `List[Position]` | Generate reproducible continuous movement for`DRAG` layers.      |
+| `generate_brush_path` | Scripting manifest layer metadata, brush paths, timing intervals     | `brush_keyframes` `List[BrushData]` | Generate pressure progression and path data for`BRUSH` reveal.   |
+| `preserve_manifest`   | Scripting manifest                                                   | Animator manifest                   | Forward required layer metadata securely without altering order. |
 
-| Scenario | Fallback |
-| :--- | :--- |
-| Invalid motion path | Use linear interpolation |
-| Missing keyframes | Interpolate from neighbors |
-| Camera bounds exceeded | Clamp to canvas bounds |
+## Integration Points
 
----
+- **3rd Party**: None (The Animator is a pure logic module with no external side-effects).
+- **Internal**: **Scripting** provides the input manifest. **Compositor** consumes the generated `motion_keyframes` and `brush_keyframes`. Shared scene taxonomy provides `Position` and `BrushData` values.
 
-## 9. Acceptance Criteria
+## Non-functional Requirements (Detailed)
 
-*   AC-1: Each layer has at least one file with correct prefix
-*   AC-2: Zero forbidden suffixes in capabilities/infrastructure
-*   AC-3: Zero cross-layer import violations
-*   AC-4: 10 actions → AnimationStates with 10 entries
-*   AC-5: Brush animation produces valid reveal mask
-*   AC-6: Camera states have minimum 2 keyframes
+- Performance: Keyframe generation must be efficient and deterministic.
+- Security: None required (pure logic).
+- SLA: High availability for single video processing.
 
-## See Also
+## Test Scenarios / QA Checklist
 
-| Document | Role |
-|----------|------|
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Motion system (Bezier curves), animation types, World-Camera-Viewport model |
-| [RULES_AES.md](RULES_AES.md) | Naming conventions, import boundaries, role rules (AES403/AES404) |
-| [AGENTS.md](AGENTS.md) | Module paths, testing commands |
+- [ ] Drag keyframes settle at PSD-native base-canvas coordinates.
+- [ ] Brush keyframes output deterministic reveal pressure/path data.
+- [ ] Animator preserves scripting manifest layer order and metadata.
+
+## Assumptions & Constraints
+
+- Requires valid input manifest from Scripting module.
+
+## Glossary
+
+- **Base Canvas Coordinates**: Pixel coordinates of the base canvas.
+- **Motion Keyframes**: Per-frame positions.
+- **Brush Keyframes**: Brush path and pressure data per frame.
+
+## Reference
+
+- PRD: [../../PRD.md](../../PRD.md)

@@ -1,149 +1,409 @@
-# API Module — Feature Requirements Document
+# FRD — Web API Transport Module
 
-**Status:** Ready for Implementation
-**Architecture:** Agentic Engineering System (AES)
+**Status:** P1 internal local transport baseline; P2 Admin Dashboard consumer; P3 hosted SaaS Web extension.
 
----
+**Audience:** Engineers designing the web API transport used by Admin Dashboard and SaaS Web frontends.
 
-## 1. Overview
+## 1. System Overview
 
-### 1.1 Context
-The API module provides REST API and WebSocket for web dashboard integration. It handles HTTP endpoints and real-time communication.
+The Web API module is the transport boundary for web-based surfaces that operate the PSD Timelapse pipeline. It is intended to be shared by two frontend families:
 
-### 1.2 Responsibilities
-*   Provide REST endpoints (jobs, media, projects)
-*   Handle WebSocket connections
-*   Manage authentication (JWT)
-*   Handle file uploads/downloads
-*   Rate limiting
+1. **Admin Dashboard**
+   - Local admin dashboard in P2.
+   - May later be hosted as part of the P3 admin experience.
 
-### 1.3 Ownership Boundaries
+2. **SaaS Web**
+   - Hosted end-user web app in P3.
+   - Provides upload, job submission, progress, cancellation, and output retrieval for hosted users.
 
-| Action | Owner |
-| :--- | :--- |
-| **REST/WebSocket API** | **api** |
-| Business logic | delegated to capabilities modules |
-| Infrastructure | delegated to system module |
+The API module is a transport and delegation layer. It does not own PSD parsing, manifest planning, animation generation, compositing, rendering, or encoding business logic. It must delegate pipeline behavior to the authorized execution backend:
 
----
+- In the **local profile**, the API delegates to the sequential System controller.
+- In the **hosted profile**, the API delegates to the hosted job intake/queue/managed rendering service, which must preserve the same core pipeline contract.
 
-## 2. Domain Model
+The API must not create a second pipeline implementation, duplicate controller state, bypass validation rules, or introduce hidden rendering behavior.
 
-### 2.1 Shared Structures (Cross-Module)
+```text
+Admin Dashboard ─────┐
+                     ├──── Web API transport ──── authorized execution backend
+SaaS Web ────────────┘              |
+                                    ├─ local profile → sequential System controller
+                                    └─ hosted profile → auth/tenant/upload/queue/managed renderer
+```
 
-| Structure | Attributes | Used By |
-| :--- | :--- | :--- |
-| **Job** | `id`, `status`, `progress`, `result` | api, cli |
+## 2. Deployment Profiles
 
-### 2.2 Feature-Specific Structures (API Only)
+The same API contract may be exposed through different deployment profiles.
 
-| Structure | Attributes | Purpose |
-| :--- | :--- | :--- |
-| **Request** | `method`, `path`, `body`, `headers` | HTTP request |
-| **Response** | `status`, `body`, `headers` | HTTP response |
-| **WebSocket Message** | `type`, `data`, `timestamp` | Real-time update |
-| **Auth Token** | `user_id`, `role`, `expires` | JWT token |
+### 2.1 Local profile
 
-### 2.3 Constants
+Used by P1 internal transport and P2 local Admin Dashboard.
 
-**Feature-specific:** `API_VERSION`, `RATE_LIMIT`, `MAX_UPLOAD_SIZE`
+Constraints:
 
----
+- Local-only or localhost-bound transport.
+- Single-process, single active render job.
+- No mandatory JWT, user accounts, multi-tenancy, cloud storage, public API versioning, or rate limiting.
+- Input may be selected as a local PSD path.
+- Output metadata refers to local filesystem artifacts.
 
-## 3. Contracts
+### 2.2 Hosted profile
 
-### 3.1 Ports (Outbound)
-*   **Database Port:** CRUD operations. Implemented by infrastructure.
-*   **Storage Port:** File upload/download. Implemented by infrastructure.
-*   **Queue Port:** Job dispatch. Implemented by infrastructure.
+Used by P3 hosted SaaS Web and hosted admin experiences.
 
-### 3.2 Protocols (Inbound)
-*   **Route Handler:** Request → Response
-*   **WebSocket Handler:** Message → Broadcast
-*   **Auth Validator:** Token → User
+Constraints:
 
-### 3.3 Aggregate (Facade)
-*   **API Aggregate:** HTTP/WebSocket → Business logic coordination
+- Hosted HTTP transport.
+- Authenticated users and tenant-scoped resources.
+- Uploaded PSD assets instead of direct local filesystem paths.
+- Job submission may respect hosted queue or managed rendering policies.
+- Output artifacts are retrieved through tenant-scoped download metadata.
+- Public API versioning, auditability, and abuse protection may be introduced.
 
----
+The hosted profile must not alter the deterministic core pipeline contract established in P0.
+
+## 3. Scope
+
+The API module defines the shared transport contract for:
+
+- inspecting or validating input,
+- starting a render,
+- reading state and progress,
+- cancelling a render,
+- retrieving output metadata,
+- listing runs or jobs where supported by the profile.
+
+The exact transport mechanism may be HTTP/JSON polling, server-sent events, WebSocket notifications, or another implementation chosen by the frontend/platform team. The contract is behavior-first; transport technology is an implementation detail.
+
+Explicitly out of scope for P0/P1/P2:
+
+- public SaaS API publishing,
+- mandatory JWT or OAuth,
+- user accounts,
+- tenant isolation,
+- cloud object storage,
+- remote job queues,
+- billing enforcement,
+- multi-worker orchestration,
+- public API versioning,
+- external webhooks.
+
+These are P3 hosted-profile concerns and must not leak into the P0/P1/P2 local controller contract.
 
 ## 4. Functional Requirements
 
-### 4.1 Endpoints
-*   FR 1.1: `POST /api/v1/jobs` - Submit PSD
-*   FR 1.2: `GET /api/v1/jobs` - List jobs
-*   FR 1.3: `GET /api/v1/jobs/{id}` - Job status
-*   FR 1.4: `GET /api/v1/jobs/{id}/download` - Download video
-*   FR 1.5: `GET /api/v1/health` - Health check
+### FR-001: Shared operation contract
 
-### 4.2 WebSocket
-*   FR 2.1: `ws://host/ws/progress/{job_id}` - Progress updates
-*   FR 2.2: Send real-time progress events
+- **Description**: The API shall expose one consistent operation contract consumed by Admin Dashboard and SaaS Web frontends.
+- **Input**: API requests containing operation type, run/job identifier where applicable, input source, and profile-specific context.
+- **Output**: Structured result containing state, metadata, progress, output reference, or structured error.
+- **Business Rules**:
+  - All operations shall delegate to the authorized execution backend for the active profile.
+  - The API shall not calculate pipeline results, re-implement progress logic, or duplicate state-machine ownership.
+  - The API shall return machine-readable error identifiers and human-readable messages.
+  - The same core run states should be exposed across profiles unless a hosted-only state such as `QUEUED` is required by P3.
+- **Edge Cases**:
+  - An operation not supported by the active profile returns a structured unsupported-operation error.
+  - Malformed request payloads return validation errors without touching pipeline state.
+- **Error Handling**: Request validation errors are returned before delegation; backend errors are forwarded without losing their primary error identity.
 
-### 4.3 Authentication
-*   FR 3.1: JWT token validation
-*   FR 3.2: Rate limiting per user
+### FR-002: Inspect or validate input
 
-### 4.4 Storage
-*   FR 4.1: Handle file uploads (MinIO/local)
-*   FR 4.2: Handle file downloads
+- **Description**: The API shall allow a frontend to inspect or validate PSD input before starting a render.
+- **Input**:
+  - Local profile: one local PSD path.
+  - Hosted profile: uploaded PSD asset identifier.
+- **Output**: Input validation metadata, document summary, layer summary, or actionable validation error.
+- **Business Rules**:
+  - Inspection shall not start a render.
+  - Inspection shall not mutate active run state.
+  - Detailed PSD validation remains owned by Scripting; the API only transports the result.
+- **Edge Cases**:
+  - Missing local path.
+  - Unsupported extension.
+  - Uploaded asset not ready or not found.
+  - Corrupt PSD detected during validation.
+- **Error Handling**: Validation errors are returned as structured results and do not transition the controller into an active render state.
 
----
+### FR-003: Start one render
 
-## 5. Output Flow
+- **Description**: The API shall start one render or submit one render job depending on the active profile.
+- **Input**:
+  - Local profile: PSD path and basic output configuration.
+  - Hosted profile: uploaded PSD asset identifier, output configuration, tenant/user context, and optional idempotency key.
+- **Output**: Accepted run/job state, active-run conflict, or hosted queue acknowledgement.
+- **Business Rules**:
+  - Local profile shall start a render only when the System controller is idle or in a terminal state.
+  - A second local start request while a render is active shall return a conflict-style result without mutating the active run.
+  - Hosted profile may return `QUEUED` or accepted-submission status when hosted queue policies apply.
+  - The API shall not create a second local pipeline or bypass the single active job rule in the local profile.
+- **Edge Cases**:
+  - Active local render conflict.
+  - Missing input source.
+  - Invalid output configuration.
+  - Duplicate hosted submission with the same idempotency key.
+- **Error Handling**: Start failures return structured errors such as `INPUT_MISSING`, `CONFIG_INVALID`, `ACTIVE_JOB_CONFLICT`, or `UPLOAD_NOT_READY`.
 
+### FR-004: Read state and progress
+
+- **Description**: The API shall expose current run/job state and progress for frontend display.
+- **Input**: Run/job identifier or current-run selector for local profile.
+- **Output**: State, stage, current value, total value, percentage, message, terminal error if present, and profile-specific run metadata.
+- **Business Rules**:
+  - Progress shall mirror the execution backend state.
+  - The API shall not calculate a second progress model.
+  - Local progress shall align with System controller progress aggregation.
+  - Hosted progress may include hosted job states such as `QUEUED` before active rendering begins.
+- **Edge Cases**:
+  - Unknown run identifier.
+  - Run finished before progress polling.
+  - Hosted job queued but not yet active.
+- **Error Handling**: Unknown runs return not-found-style results; backend progress failures return sanitized actionable errors.
+
+### FR-005: Cancel one render
+
+- **Description**: The API shall forward cancellation requests to the execution backend.
+- **Input**: Run/job identifier or current-run selector.
+- **Output**: Resulting state after cancellation request.
+- **Business Rules**:
+  - The API shall not kill unrelated processes.
+  - The API shall not delete files outside the managed working/output paths owned by the execution backend.
+  - Local cancellation delegates to the System controller.
+  - Hosted cancellation delegates to the hosted job service and must respect tenant ownership.
+- **Edge Cases**:
+  - Cancel after completion returns terminal state.
+  - Cancel during cleanup returns cancellation-in-progress or terminal cancelled state.
+  - Hosted job is still queued and can be cancelled before execution.
+- **Error Handling**: Cancellation failures return structured errors while preserving the backend’s terminal state.
+
+### FR-006: Retrieve output metadata
+
+- **Description**: After completion, the API shall expose output metadata for the generated MP4.
+- **Input**: Completed run/job identifier.
+- **Output**: Output metadata containing local path, download metadata, file size if available, completion state, and profile-specific access information.
+- **Business Rules**:
+  - Output metadata shall be exposed only for completed runs/jobs.
+  - Local profile shall expose local output path or local download metadata.
+  - Hosted profile shall expose tenant-scoped download metadata.
+  - The API shall not fabricate a download link when output is unavailable.
+- **Edge Cases**:
+  - Run failed or cancelled.
+  - Output file missing after completion.
+  - Hosted output not yet published to download storage.
+- **Error Handling**: Output unavailability returns a terminal-state error or structured output-pending result, never a fake success.
+
+### FR-007: List runs or jobs
+
+- **Description**: The API may expose run/job listing for dashboard inspection.
+- **Input**: Profile-specific filter or pagination data.
+- **Output**: List of run/job summaries.
+- **Business Rules**:
+  - Local profile may expose current active run and local run history if implemented.
+  - Hosted profile shall expose only tenant-scoped jobs unless the caller has authorized admin access.
+  - Listing shall not mutate run state.
+- **Edge Cases**:
+  - No previous runs.
+  - Local history disabled or unavailable.
+  - Hosted tenant has no jobs.
+- **Error Handling**: Unauthorized listing attempts return structured authorization errors.
+
+### FR-008: Profile and security enforcement
+
+- **Description**: The API shall enforce the security rules of the active deployment profile.
+- **Input**: Request context, transport origin, profile configuration, and optional authentication data.
+- **Output**: Accepted request or structured security rejection.
+- **Business Rules**:
+  - Local profile shall remain local-only unless explicitly reconfigured by a later hosted deployment.
+  - Local profile shall not require JWT, accounts, or cloud credentials in P1/P2.
+  - Hosted profile shall authenticate callers and enforce tenant-scoped access.
+  - Hosted profile shall not expose another tenant’s runs, inputs, or outputs.
+- **Edge Cases**:
+  - Local request received by hosted profile without authentication.
+  - Hosted request missing tenant context.
+  - Cross-tenant run access attempt.
+- **Error Handling**: Security violations return structured unauthorized or forbidden errors and must not leak private run metadata.
+
+## 5. Contract Table
+
+| Operation | Input | Output | Local profile rule | Hosted profile rule |
+|---|---|---|---|---|
+| `inspect` | Local PSD path or uploaded asset | Validation metadata or error | No render starts | No job starts |
+| `upload` | PSD binary payload | Uploaded asset identifier | Optional/not required | Required before start |
+| `start` | Input source and output config | Accepted, conflict, or queued | One active local render | Tenant-scoped job submission |
+| `state` | Run/job identifier | State snapshot | Mirrors System controller | Mirrors hosted job service |
+| `progress` | Run/job identifier | Progress snapshot | No duplicate progress model | May include hosted queue state |
+| `cancel` | Run/job identifier | Resulting state | Delegates to controller | Delegates to hosted job service |
+| `output` | Completed run/job identifier | Output metadata | Local path/download metadata | Tenant-scoped download metadata |
+| `list_runs` | Optional filters | Run/job summaries | Optional local history | Tenant-scoped listing |
+
+## 6. Data Contract
+
+Recommended shared fields:
+
+| Field | Required meaning |
+|---|---|
+| `run_id` | Unique identifier for one render run or hosted job |
+| `profile` | Active transport profile: `local` or `hosted` |
+| `state` | Controller/job state exposed to the frontend |
+| `stage` | Active pipeline stage, when applicable |
+| `progress.current` | Current progress value |
+| `progress.total` | Total progress value |
+| `progress.percentage` | Monotonic percentage within the run |
+| `progress.message` | Human-readable progress message |
+| `error.code` | Structured error identifier |
+| `error.message` | Actionable error message |
+| `output.path` | Local output path for local profile |
+| `output.download` | Download metadata for hosted profile |
+| `created_at` | Run/job creation timestamp |
+| `updated_at` | Last state update timestamp |
+
+Hosted profile may add:
+
+| Field | Required meaning |
+|---|---|
+| `tenant_id` | Tenant owning the job |
+| `user_id` | User who submitted the job |
+| `queue_position` | Position in hosted queue, if queued |
+| `uploaded_asset_id` | Uploaded PSD asset reference |
+
+## 7. State Mapping
+
+The API should expose the core controller states:
+
+```text
+IDLE
+VALIDATING
+PLANNING
+ANIMATING
+COMPOSITING
+ENCODING
+COMPLETED
+FAILED
+CANCELLED
 ```
-Client → API → Modules → API → Client
+
+Hosted profile may additionally expose:
+
+```text
+QUEUED
+UPLOADING
+PENDING_OUTPUT
 ```
 
----
+Mapping rules:
 
-## 6. AES Compliance
-
-### 6.1 Naming (AES101/AES102)
-*   Pattern: `[layer]_[concept]_[suffix]`
-*   Surface: `_router`, `_controller` suffixes
-
-### 6.2 Imports (AES201)
-```
-surface_*      → taxonomy_*, contract_aggregate_*
-root_*         → ALL layers
-```
-
----
-
-## 7. Non-Functional Requirements
-
-| ID | Requirement |
-| :--- | :--- |
-| NFR-1 | API response < 500ms |
-| NFR-2 | WebSocket latency < 100ms |
-| NFR-3 | Support 100 concurrent connections |
-
----
+- `QUEUED` is hosted-only and represents a job waiting for a managed renderer.
+- Local profile shall not require `QUEUED`.
+- Terminal states remain `COMPLETED`, `FAILED`, and `CANCELLED`.
+- The API shall not silently convert backend failure states into success states.
 
 ## 8. Error Handling
 
-| Scenario | Fallback |
-| :--- | :--- |
-| Auth failed | Return 401 |
-| Rate limited | Return 429 |
-| Server error | Return 500 with error ID |
+| Scenario | Required behavior |
+|---|---|
+| Invalid local path | Return validation error without starting render |
+| Invalid uploaded asset | Return validation error without starting hosted job |
+| Active local render | Return conflict-style result and preserve active state |
+| Unknown run/job | Return not-found-style local or tenant-scoped result |
+| Controller failure | Return sanitized actionable error and preserve backend error context |
+| Hosted job failure | Return tenant-scoped error metadata |
+| Output unavailable | Return terminal-state error; do not fabricate download link |
+| Unauthorized hosted request | Return structured unauthorized error |
+| Cross-tenant access attempt | Return structured forbidden error without leaking private metadata |
+| Unsupported profile operation | Return structured unsupported-operation error |
 
----
+Recommended structured error identifiers:
+
+```text
+REQUEST_INVALID
+INPUT_MISSING
+INPUT_UNSUPPORTED
+UPLOAD_NOT_READY
+CONFIG_INVALID
+ACTIVE_JOB_CONFLICT
+RUN_NOT_FOUND
+JOB_NOT_FOUND
+STATE_CONFLICT
+CANCEL_FAILED
+OUTPUT_UNAVAILABLE
+CONTROLLER_ERROR
+UNAUTHORIZED
+FORBIDDEN
+TENANT_MISMATCH
+QUOTA_EXCEEDED
+UNSUPPORTED_OPERATION
+```
 
 ## 9. Acceptance Criteria
 
-*   AC-1: Health check returns 200
-*   AC-2: Job submission returns job ID
-*   AC-3: WebSocket sends progress events
-*   AC-4: Auth rejects invalid tokens
+| ID | Acceptance criterion |
+|---|---|
+| AC-001 | API operations delegate to one authorized execution backend per profile |
+| AC-002 | A second local start cannot create a second render |
+| AC-003 | Local progress mirrors System controller state without a duplicate state machine |
+| AC-004 | Cancel reaches the execution backend and exposes the resulting state |
+| AC-005 | Completed local output is available from the local machine |
+| AC-006 | No JWT, rate limiting, cloud storage, or public API contract is required for P1/P2 local profile |
+| AC-007 | Hosted profile requires authentication and tenant-scoped access |
+| AC-008 | Hosted profile does not expose one tenant’s jobs or outputs to another tenant |
+| AC-009 | Hosted job submission may return queued status without violating core pipeline determinism |
+| AC-010 | The API does not duplicate Scripting, Animator, Compositor, or System controller business logic |
 
-## See Also
+## 10. Non-functional Requirements
 
-| Document | Role |
-|----------|------|
-| [PRD.md](PRD.md) | API surface endpoints, WebSocket protocol, authentication requirements |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Surface layer — API routes, smart surfaces, WebSocket handlers, dependency direction |
-| [RULES_AES.md](RULES_AES.md) | Surface role rules (AES406), import boundaries (AES201), orphan detection (AES506) |
-| [AGENTS.md](AGENTS.md) | API entry commands, module paths |
+- **Delegation-first**: The API shall transport requests and results; it shall not own pipeline behavior.
+- **Determinism**: Identical pipeline input and backend state produce identical API-visible results.
+- **Local-first for P1/P2**: The local profile must operate without remote services.
+- **Observability**: API requests and delegated backend failures should produce structured logs and error identifiers.
+- **Security**: Hosted profile must enforce authentication, authorization, and tenant isolation. Local profile should remain local-only by default.
+- **Compatibility**: The same core operation contract should serve Admin Dashboard and SaaS Web without forcing P1/P2 to implement P3 concerns.
+- **Extensibility**: P3 features such as webhooks, public versioning, billing hooks, and queue metadata may be added without changing the core pipeline contract.
+
+## 11. Testing Strategy
+
+Contract tests shall verify:
+
+- delegation to a fake System controller in local profile,
+- active-run conflict handling,
+- progress propagation,
+- cancellation delegation,
+- terminal error propagation,
+- output metadata behavior,
+- local run listing if implemented.
+
+Hosted profile tests shall verify:
+
+- authentication enforcement,
+- tenant-scoped access,
+- uploaded asset handling,
+- queued job submission,
+- hosted output metadata,
+- cross-tenant isolation.
+
+Browser integration tests belong to the Admin Dashboard and SaaS Web phases and must not bypass the API or controller contracts.
+
+## 12. Assumptions & Constraints
+
+- Admin Dashboard and SaaS Web do not directly invoke Scripting, Animator, or Compositor internals.
+- The API is the transport boundary for web frontends.
+- Local P2 dashboard behavior remains local-first.
+- Hosted SaaS behavior is enabled only in P3.
+- The hosted profile may introduce queue and storage boundaries, but the core PSD-to-MP4 pipeline contract remains unchanged.
+
+## 13. Glossary
+
+- **Local profile**: API deployment mode for internal local transport and local Admin Dashboard.
+- **Hosted profile**: API deployment mode for hosted SaaS Web and hosted admin experiences.
+- **Run**: One logical render execution in the local controller.
+- **Job**: A hosted render submission that may be queued before becoming an active render.
+- **Transport boundary**: The API layer that carries requests and responses between frontends and the execution backend.
+- **Authorized execution backend**: The System controller in local profile or the hosted job service in hosted profile.
+
+## References
+
+- PRD: `../../PRD.md`
+- System FRD: `../system/FRD.md`
+- Scripting FRD: `../scripting/FRD.md`
+- Animator FRD: `../animator/FRD.md`
+- Compositor FRD: `../compositor/FRD.md`
+- README: `../../README.md`

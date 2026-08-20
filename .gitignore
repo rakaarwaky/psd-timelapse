@@ -30,16 +30,17 @@ package-lock.json
 logs/
 *.log
 
-# Qwen
+# ai
 .qwen/
 .kilo/
+.mimocode/
 
 # Storage/artifacts
 storage/
 artifacts/
 uploads/
 media/
-
+extracted_layers/   
 # OS
 .DS_Store
 Thumbs.db
@@ -49,3 +50,16 @@ Thumbs.db
 
 # Large binary files
 *.psd
+
+# Output (symlinked to XDG)
+manifest/
+
+.qwen-web/
+.agents/finding
+.agents/plan
+.agents/prompts
+graphify-out/
+.commandcode
+
+#Ignore vscode AI rules
+.github/instructions/codacy.instructions.md

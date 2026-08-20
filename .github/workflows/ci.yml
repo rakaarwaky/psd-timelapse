@@ -1,0 +1,186 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main, develop]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHON_VERSION: "3.14"
+  UV_VERSION: "latest"
+
+jobs:
+  test:
+    name: Tests (pytest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install ${{ env.PYTHON_VERSION }}
+
+      - name: Install project
+        run: uv sync --locked --python ${{ env.PYTHON_VERSION }}
+
+      - name: Install runtime and test dependencies
+        run: |
+          uv pip install --python .venv/bin/python \
+            psd-tools==1.11.1 \
+            numpy==2.4.2 \
+            Pillow==12.3.0 \
+            ffmpeg-python==0.2.0 \
+            psutil==7.2.2 \
+            pydantic==2.13.4 \
+            pydantic-settings==2.1.0 \
+            redis==7.2.0 \
+            rich==14.3.3 \
+            pytest==9.0.2 \
+            pytest-asyncio==0.21.1
+
+      - name: Run tests
+        run: uv run --python ${{ env.PYTHON_VERSION }} python -m pytest modules/ -q
+
+  lint:
+    name: Lint (ruff check + mypy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install ${{ env.PYTHON_VERSION }}
+
+      - name: Install project
+        run: uv sync --locked --python ${{ env.PYTHON_VERSION }}
+
+      - name: Install lint tools
+        run: uv pip install --python .venv/bin/python ruff==0.15.6 mypy==1.19.1
+
+      - name: Ruff check
+        run: uv run --python ${{ env.PYTHON_VERSION }} ruff check modules/
+
+      - name: Mypy check
+        run: uv run --python ${{ env.PYTHON_VERSION }} mypy --explicit-package-bases --ignore-missing-imports modules/scripting/src modules/shared/src
+
+  security:
+    name: Security (bandit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install ${{ env.PYTHON_VERSION }}
+
+      - name: Install project
+        run: uv sync --locked --python ${{ env.PYTHON_VERSION }}
+
+      - name: Install Bandit
+        run: uv pip install --python .venv/bin/python bandit==1.9.4
+
+      - name: Run Bandit and require zero findings
+        run: |
+          set +e
+          uv run --python ${{ env.PYTHON_VERSION }} bandit -q -r modules -f json > bandit-report.json
+          scan_status=$?
+          set -e
+          SCAN_STATUS="$scan_status" python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          findings = json.loads(Path("bandit-report.json").read_text()).get("results", [])
+          scan_status = int(os.environ["SCAN_STATUS"])
+          print(f"Bandit findings: {len(findings)}")
+          for finding in findings:
+              print(
+                  finding["test_id"],
+                  finding["filename"],
+                  finding["line_number"],
+                  finding["issue_text"],
+              )
+          if scan_status != 0 or findings:
+              raise SystemExit(1)
+          PY
+
+  self-lint:
+    name: Self-Lint (lint-arwaky-cli)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install lint-arwaky-cli
+        run: |
+          curl -fsSL https://github.com/rakaarwaky/lint-arwaky/releases/latest/download/lint-arwaky-cli \
+            -o "$RUNNER_TEMP/lint-arwaky-cli"
+          chmod +x "$RUNNER_TEMP/lint-arwaky-cli"
+          sudo mv "$RUNNER_TEMP/lint-arwaky-cli" /usr/local/bin/lint-arwaky-cli
+          lint-arwaky-cli version
+
+      - name: Run lint-arwaky and require zero violations
+        run: |
+          set +e
+          lint-arwaky-cli scan . --format json > lint-arwaky-report.json
+          scan_status=$?
+          set -e
+          SCAN_STATUS="$scan_status" python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          results = json.loads(Path("lint-arwaky-report.json").read_text()).get("results", [])
+          scan_status = int(os.environ["SCAN_STATUS"])
+          print(f"lint-arwaky findings: {len(results)}")
+          for result in results:
+              print(result["code"], result["file"], result["line"])
+          if scan_status != 0 or results:
+              raise SystemExit(1)
+          PY
+
+  build:
+    name: Build package
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [test, lint, security, self-lint]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: true
+
+      - name: Set up Python
+        run: uv python install ${{ env.PYTHON_VERSION }}
+
+      - name: Verify lockfile
+        run: uv lock --check
+
+      - name: Build source distribution and wheel
+        run: uv build

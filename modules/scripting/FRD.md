@@ -1,195 +1,113 @@
-# Scripting Module — Feature Requirements Document
+# FRD — Scripting
 
-**Status:** Ready for Implementation
-**Architecture:** Agentic Engineering System (AES)
+## System Overview
 
----
+The Scripting module is the planning stage of the sequential PSD-to-MP4 pipeline. It reads one PSD, validates the document, maps the top-level layer structure into domain objects, classifies each layer, computes timing, and writes the scripting manifest consumed by Animator.
 
-## 1. Overview
+The module does not render pixels, animate frames, encode video, or expose a public API. Its output is the single source of truth for layer identity, z-order, bounds, visibility, animation type, source direction, and visible frame range.
 
-### 1.1 Context
-
-The Scripting module acts as the "planning brain" of the PSD Timelapse pipeline. It transforms raw PSD layer data into a structured Animation Plan for downstream modules.
-
-### 1.2 Responsibilities
-
-* Parse PSD layer hierarchy into Domain Models
-* Classify layers (Background, Subject, Overlay, Text, Sketch)
-* Detect design narrative (buildup, climax, resolution)
-* Apply temperament for human-like timing variations
-* Generate Timeline with Camera Plan and Actions
-
-### 1.3 Ownership Boundaries
-
-| Action                   | Owner               |
-| :----------------------- | :------------------ |
-| PSD analysis & narrative | **scripting** |
-| Bezier motion paths      | animator            |
-| Layer compositing        | compositor          |
-| Video encoding           | rendering           |
-| File I/O for manifests   | system              |
-
----
-
-## 2. Domain Model
-
-*All data types use Value Objects (no primitives in contract signatures per AES402).*
-
-### 2.1 Shared Structures (Cross-Module)
-
-| Structure                 | Attributes                                                             | Used By                         |
-| :------------------------ | :--------------------------------------------------------------------- | :------------------------------ |
-| **Layer**           | `id`, `name`, `bounds`, `opacity`, `visibility`, `z_index` | animator, compositor, scripting |
-| **Bounds**          | `x`, `y`, `width`, `height`                                    | animator, compositor, system    |
-| **Document**        | `canvas_width`, `canvas_height`, `layers`                        | all modules                     |
-| **Timeline Action** | `layer_id`, `start_time`, `duration`, `reveal_style`           | animator, compositor            |
-| **Timeline**        | `total_duration`, `fps`, `actions`                               | animator, rendering             |
-
-### 2.2 Feature-Specific Structures (Scripting Only)
-
-| Structure                         | Attributes                                                         | Purpose                      |
-| :-------------------------------- | :----------------------------------------------------------------- | :--------------------------- |
-| **Complexity Metrics**      | `pixel_count`, `bound_area`, `child_count`, `mask_entropy` | Layer complexity calculation |
-| **Complexity Score**        | `value`, `metrics`                                             | Final complexity weight      |
-| **Classified Layer**        | `layer`, `category`, `complexity`                            | Layer with analysis results  |
-| **Design Narrative**        | `arc`, `temperament`, `focus_points`, `beats`              | Story structure              |
-| **Algorithmic Temperament** | `speed_multiplier`, `variance_tolerance`                       | Human-like timing            |
-| **Emotional Beat**          | `timing_offset`, `intensity`                                   | Pacing spikes                |
-| **Camera Keyframe**         | `position`, `zoom`, `easing`, `time`                       | Camera motion point          |
-| **Camera Plan**             | `keyframes`, `transition_type`                                 | Camera strategy              |
-
-### 2.3 Constants
-
-**Shared:** `BRUSH`, `DRAG`, `FADE`, `INSTANT`, `DEFAULT_FPS`, `MIN_LAYER_DURATION`, `MAX_LAYER_DURATION`
-
-**Feature-specific:** `BACKGROUND`, `SUBJECT`, `OVERLAY`, `TEXT`, `SKETCH`, `BUILDUP`, `CLIMAX`, `RESOLUTION`, `CAUTIOUS`, `DELIBERATE`, `CONFIDENT`, `RAPID`
-
----
-
-## 3. Contracts
-
-### 3.1 Ports (Outbound)
-
-* **PSD Reader Port:** File path → Document structure. Implemented by infrastructure.
-
-### 3.2 Protocols (Inbound)
-
-* **Layer Analyzer:** Layer + Document → Complexity Score
-* **Layer Classifier:** Document → Classified Layers
-* **Narrative Resolver:** Classified Layers → Design Narrative
-* **Timeline Builder:** Narrative + Classified Layers → Timeline
-
-### 3.3 Aggregate (Facade)
-
-* **Scripting Aggregate:** File path → Timeline. Hides orchestration from surface.
-
----
-
-## 4. Functional Requirements
-
-### 4.1 PSD Analysis
-
-* FR 1.1: Parse PSD via Reader Port, extract Document
-* FR 1.2: Validate integrity (>0 layers, valid structure)
-* FR 1.3: Calculate Complexity Metrics per layer
-* FR 1.4: Classify layers by name heuristics and position
-
-### 4.2 Narrative Intelligence
-
-* FR 2.1: Detect Narrative Arc from layer order
-* FR 2.2: Determine Temperament from complexity average
-* FR 2.3: Calculate Emotional Beat pacing
-* FR 2.4: Identify focus points for camera movement
-
-### 4.3 Timeline Generation
-
-* FR 3.1: Duration = complexity × temperament multiplier
-* FR 3.2: Assign Reveal Style by Layer Category
-* FR 3.3: Generate Camera Plan from focus points
-* FR 3.4: Sequence Timeline Actions with overlaps
-
-### 4.4 Agentic Behaviors
-
-* FR 4.1: Validate Timeline (no overlaps, no negative durations)
-* FR 4.2: Fallback to DELIBERATE temperament on narrative failure
-
----
-
-## 5. Output Flow
-
-```
-Scripting → Timeline → Animator → AnimationStates → Compositor → FrameBuffer → Rendering
+```text
+PSD file → ScriptingOrchestrator.orchestrate()
+          → parse → validate → classify → sequential timeline → manifest
 ```
 
----
+`ScriptingOrchestrator` is the only production agent entrypoint. `AdapterPsdTools`, `LayerPipeline`, and `AdapterScriptingManifestWriter` are the only capabilities in its root wiring. Legacy timeline planning, world loading, image extraction, and PSD validator surfaces are not part of this module.
 
-## 6. AES Compliance
+## Functional Requirements
 
-### 6.1 Naming (AES101/AES102)
+### FR-001: Read and validate one PSD
 
-* Pattern: `[layer]_[concept]_[suffix]`
-* Capabilities/Infrastructure: flexible suffix (avoid `_vo`, `_entity`, `_error`, `_event`, `_constant`, `_port`, `_protocol`, `_aggregate`)
-* Agent: `_orchestrator` only
-* Surface: `_command`, `_controller`, etc.
-* Root: `_container`, `_entry`
+- **Description**: The module shall accept one `.psd` input path, reject missing or unsupported files, and expose document dimensions, layer count, layer names, visibility, bounds, and top-level ordering derived from the PSD file's layer stack order.
+- **Input**: `.psd` file path.
+- **Output**: Document dimensions, layer count, layer names, visibility, bounds, and top-level ordering.
+- **Business Rules**: A corrupt document or layer without usable bounds shall stop the pipeline. The module shall not silently substitute a different fixture or input.
+- **Edge Cases**: Missing input, unsupported extension, empty PSD, invalid layer bounds.
+- **Error Handling**: Raise a file-not-found error, reject with accepted extensions, stop with validation error, stop with layer-specific validation error.
 
-### 6.2 Imports (AES201)
+### FR-002: Extract and Classify layers
 
-```
-taxonomy_*     → taxonomy_* only
-contract_*     → taxonomy_*, contract_*
-capabilities_* → taxonomy_*, contract_*
-infrastructure_* → taxonomy_*, contract_*
-agent_*        → taxonomy_*, contract_aggregate/port/protocol
-surface_*      → taxonomy_*, contract_aggregate_*
-root_*         → ALL layers
-```
+- **Description**: The module shall preserve the PSD bottom-to-top order and classify each layer to produce supported reveal styles (`NONE`, `BRUSH`, or `DRAG`).
+- **Input**: PSD top-level layers, geometry, and semantic layer names.
+- **Output**: Ordered list of top-level PSD layers with their animation type and source direction.
+- **Business Rules**: The background layer (`NONE`) shall remain visible for the whole render. Animated layers shall use sequential, non-overlapping visible ranges. Artwork classification and source direction must be deterministic.
+- **Edge Cases**: Empty layers, layers without bounds, unrecognized names.
+- **Error Handling**: Stop with validation error or fallback to deterministic defaults.
 
-### 6.3 Roles
+### FR-003: Calculate sequential timing
 
-* **Taxonomy:** Pure models, no logic (AES401)
-* **Contract:** Interfaces use VO types, no primitives (AES402)
-* **Capabilities:** Implement protocols, no I/O (AES403)
-* **Infrastructure:** Implement ports, no business logic (AES404)
-* **Agent:** Coordinate 2+ capabilities, no direct I/O (AES405)
+- **Description**: The module shall calculate each animated layer's start frame and duration.
+- **Input**: Animation type.
+- **Output**: Start frame, duration, and visible range.
+- **Business Rules**: The approved P0 durations are `DRAG = 3.0s`, `BRUSH = 2.5s`, and `NONE = 0.0s`. The timeline shall process one video sequentially and shall not create batch jobs, parallel workers, schedulers, or distributed locks.
+- **Edge Cases**: Layers without animations.
+- **Error Handling**: Raise validation error if timing cannot be calculated.
 
----
+### FR-004: Write a manifest
 
-## 7. Non-Functional Requirements
+- **Description**: The manifest writer shall persist valid JSON containing the PSD information and calculated layer metadata.
+- **Input**: PSD path, canvas dimensions, frame rate, total frames, layer metadata, animation type, source direction, visible range, and timing.
+- **Output**: JSON manifest file.
+- **Business Rules**: The manifest shall contain enough information for downstream stages to answer which layers are visible at a frame without re-reading PSD semantics.
+- **Edge Cases**: File permission issues, disk full.
+- **Error Handling**: Manifest write failure shall propagate to the controller.
 
-| ID    | Requirement                                |
-| :---- | :----------------------------------------- |
-| NFR-1 | 100MB PSD (50 layers) analysis < 5 seconds |
-| NFR-2 | Support up to 500 layers                   |
-| NFR-3 | Peak memory < 2GB                          |
-| NFR-4 | Capabilities layer: zero side-effects      |
+## API Contract
 
----
+| Operation | Input | Output | Description |
+|-----------|-------|--------|-------------|
+| `load_psd_for_input` | PSD file path | List of top-level `VisualLayer` | Reads PSD, maps top-level layer structure, preserves order |
+| `classify_layer` | `VisualLayer` | `ClassificationResult` | Determines deterministic animation style and source direction |
+| `calculate_duration` | `VisualLayer` | `Duration` | Calculates layer sequential reveal duration |
+| `save_manifest` | `CompositorManifest`, File path | Saved JSON File Path | Persists valid JSON containing layer metadata and timing |
 
-## 8. Error Handling
+### Data Contract
 
-| Scenario                   | Fallback                                       |
-| :------------------------- | :--------------------------------------------- |
-| Invalid/corrupt PSD        | Halt, propagate error to surface               |
-| 0 layers                   | Return empty Timeline                          |
-| Narrative resolution fails | Force DELIBERATE temperament, sequential order |
 
----
+| Field              | Required meaning                               |
+| -------------------- | ------------------------------------------------ |
+| `layers`           | Ordered list of top-level PSD layers           |
+| `name`             | Stable human-readable layer name               |
+| `z_index` / order  | Bottom-to-top compositing order                |
+| `bounds`           | PSD-native layer bounds                        |
+| `visible`          | Source visibility state                        |
+| `animation_type`   | `NONE`, `BRUSH`, or `DRAG`                     |
+| `source_direction` | Deterministic entry/reveal direction           |
+| `visible_range`    | Sequential frame interval for first visibility |
+| `duration`         | Reveal duration in frames or seconds           |
 
-## 9. Acceptance Criteria
+## Integration Points
 
-* AC-1: Each layer has at least one file with correct prefix
-* AC-2: Zero forbidden suffixes in capabilities/infrastructure
-* AC-3: Zero cross-layer import violations
-* AC-4: 5-layer PSD → Timeline with 5 actions
-* AC-5: Camera Plan has minimum 2 keyframes
-* AC-6: Temperament never null (fallback ensures)
-* AC-7: Root container resolves all dependencies (no orphans)
+- **3rd Party**: `psd-tools` (for parsing PSD).
+- **Internal**: `ScriptingOrchestrator` is the entrypoint. Outputs manifest for Animator.
 
-## See Also
+## Non-functional Requirements (Detailed)
 
-| Document                          | Role                                                                    |
-| --------------------------------- | ----------------------------------------------------------------------- |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Capability pipeline, World-Camera-Viewport model, output specifications |
-| [RULES_AES.md](RULES_AES.md)       | Naming conventions, import boundaries, orphan detection (AES501-506)    |
-| [AGENTS.md](AGENTS.md)             | Module paths, testing commands                                          |
+- Performance: Sequential timeline processing.
+- Security: Secure file reading, no arbitrary code execution from PSD.
+- SLA: Deterministic output for identical input and configuration.
+
+## Test Scenarios / QA Checklist
+
+- [ ] A multi-layer PSD fixture yields top-level layers in PSD bottom-to-top order in the manifest.
+- [ ] The bottom-most layer in the PSD becomes the first layer in the manifest sequence; each subsequent layer follows file order.
+- [ ] The base layer can be classified as `NONE` and remains visible throughout the timeline.
+- [ ] Animated layers have deterministic sequential, non-overlapping visible ranges.
+- [ ] Manifest preserves names, bounds, visibility, z-order, animation type, direction, and timing.
+- [ ] Re-running the same input produces the same classification and source directions.
+- [ ] Invalid input and invalid bounds fail with actionable errors.
+- [ ] `.psb` and `.pdd` inputs are rejected with a clear unsupported-extension message.
+
+## Assumptions & Constraints
+
+- Capability code shall remain side-effect free except for the explicit manifest writer.
+- Layer names and bounds must survive serialization without lossy normalization.
+
+## Glossary
+
+- **NONE**: No animation.
+- **BRUSH**: Reveal progressively.
+- **DRAG**: Move into place.
+
+## Reference
+
+- PRD: [../../PRD.md](../../PRD.md)

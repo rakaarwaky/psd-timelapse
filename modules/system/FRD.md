@@ -1,155 +1,294 @@
-# System Module — Feature Requirements Document
+# FRD — System Module
 
-**Status:** Ready for Implementation
-**Architecture:** Agentic Engineering System (AES)
+**Status:** P0 contract baseline — aligned with PRD v4.1
 
----
+**Audience:** Engineers and QA implementing the local sequential controller, run lifecycle, and cross-cutting services.
 
-## 1. Overview
+## System Overview
 
-### 1.1 Context
-The System module provides cross-cutting infrastructure services for all modules. It handles configuration, persistence, messaging, and filesystem operations.
+The System module owns the local sequential render controller and cross-cutting runtime services for one PSD-to-MP4 run. Its responsibilities are typed configuration, structured logging, local path management, run-state observability, progress aggregation, cancellation signaling, cleanup, and retry support after terminal states.
 
-### 1.2 Responsibilities
-*   Coordinate mapping (world, camera, viewport)
-*   Event bus and messaging
-*   Configuration management
-*   Filesystem operations
-*   Database persistence
-*   Job scheduling and queuing
+The System module coordinates the product-level pipeline stages exposed by the controller. It does not own PSD parsing, layer classification, manifest planning, motion keyframe generation, brush reveal generation, scene assembly, GPU rendering, or FFmpeg encoding.
 
-### 1.3 Ownership Boundaries
+- PSD parsing, validation, classification, timing, and scripting manifest ownership belong to **Scripting**.
+- Motion keyframes, brush keyframes, and animator manifest metadata preservation belong to **Animator**.
+- Canvas Mapping, Interaction UI, Photoshop UI, Design Mockup, Camera Projection, Technical Rendering, and sequential FFmpeg encoding belong to **Compositor**.
 
-| Action | Owner |
-| :--- | :--- |
-| PSD analysis | scripting |
-| Animation | animator |
-| Compositing | compositor |
-| Rendering | rendering |
-| **Infrastructure services** | **system** |
+Only one render job may be active at a time. Intra-run parallelism is permitted only as an implementation detail when it preserves the external job contract, determinism, output frame order, and completion order. The product deliberately does not require batch queues, parallel workers, scheduling, distributed locks, Redis, multi-tenant storage, or cloud coordination in P0/P1/P2.
 
----
-
-## 2. Domain Model
-
-### 2.1 Shared Structures (Cross-Module)
-
-| Structure | Attributes | Used By |
-| :--- | :--- | :--- |
-| **Layer** | `id`, `name`, `bounds`, `opacity`, `visibility`, `z_index` | all |
-| **Bounds** | `x`, `y`, `width`, `height` | all |
-
-### 2.2 Feature-Specific Structures (System Only)
-
-| Structure | Attributes | Purpose |
-| :--- | :--- | :--- |
-| **Config** | `key`, `value`, `source` | Configuration entry |
-| **Event** | `type`, `payload`, `timestamp` | Message event |
-| **Job** | `id`, `status`, `progress`, `result` | Task tracking |
-| **File Reference** | `path`, `size`, `checksum` | File metadata |
-
-### 2.3 Constants
-
-**Feature-specific:** `DEFAULT_CONFIG_PATH`, `MAX_RETRY_COUNT`, `QUEUE_TIMEOUT`
-
----
-
-## 3. Contracts
-
-### 3.1 Ports (Outbound)
-*   **Filesystem Port:** Read/write files. Implemented by infrastructure.
-*   **Database Port:** CRUD operations. Implemented by infrastructure.
-*   **Message Port:** Publish/subscribe events. Implemented by infrastructure.
-
-### 3.2 Protocols (Inbound)
-*   **Config Manager:** Key → Value
-*   **Event Dispatcher:** Event → Subscribers
-*   **Job Scheduler:** Task → Execution
-
-### 3.3 Aggregate (Facade)
-*   **System Aggregate:** Config + Events + Jobs coordination
-
----
-
-## 4. Functional Requirements
-
-### 4.1 Coordinate System
-*   FR 1.1: Map world coordinates to camera coordinates
-*   FR 1.2: Map camera coordinates to viewport coordinates
-
-### 4.2 Event System
-*   FR 2.1: Provide event bus for pub/sub
-*   FR 2.2: Support in-memory and Redis backends
-*   FR 2.3: Handle event dispatching
-
-### 4.3 Infrastructure Services
-*   FR 3.1: Manage configuration loading
-*   FR 3.2: Handle filesystem operations
-*   FR 3.3: Manage database connections
-*   FR 3.4: Handle job scheduling
-
----
-
-## 5. Output Flow
-
-```
-System provides services to all modules (cross-cutting)
+```text
+CLI / MCP / Dashboard request
+            ↓
+    System Controller
+config / logs / paths / state / progress / cancel
+            ↓
+Scripting → Animator → Compositor
+                         |
+                         +→ Technical Rendering / sequential FFmpeg encode
+            ↓
+terminal state + local MP4 + run evidence
 ```
 
----
+## Functional Requirements
 
-## 6. AES Compliance
+### FR-001: Load typed local configuration
 
-### 6.1 Naming (AES101/AES102)
-*   Pattern: `[layer]_[concept]_[suffix]`
-*   Capabilities/Infrastructure: flexible suffix (avoid forbidden list)
+- **Description**: The System module shall load and validate local configuration for a render run.
+- **Input**: Optional local config file, environment values, or caller-provided overrides.
+- **Output**: Typed `SystemConfig` containing output dimensions, frame rate, codec, quality, pixel format, local output paths, temporary workspace paths, log level, and cleanup policy.
+- **Business Rules**:
+  - The default output contract shall align with PRD and Compositor FRD: `1080×1920`, `30 FPS`, H.264, CRF `18`, and `yuv420p` unless explicitly overridden.
+  - Configuration loading shall not require a remote service.
+  - Invalid configuration shall fail before a render starts.
+- **Edge Cases**:
+  - Missing config file uses validated defaults.
+  - Unknown config fields are ignored or reported as non-fatal warnings, depending on repository policy.
+  - Invalid output dimensions, non-positive frame rate, unsupported codec, or unwritable output path are rejected.
+- **Error Handling**: Invalid configuration produces a structured configuration error and prevents transition into an active render state.
 
-### 6.2 Imports (AES201)
+### FR-002: Accept and reject render requests
+
+- **Description**: The controller shall accept render requests only when no other render is active.
+- **Input**: Render request containing at least a local PSD input path and optional output/configuration overrides.
+- **Output**: Accepted run handle or structured rejection.
+- **Business Rules**:
+  - A render may start only from `IDLE`, `COMPLETED`, `FAILED`, or `CANCELLED`.
+  - Only one active render job is allowed at any time.
+  - A second request while a render is active shall be rejected without mutating the active run state.
+  - The controller may perform lightweight request validation, such as missing path detection, but detailed PSD validation belongs to Scripting.
+- **Edge Cases**:
+  - Repeated request after a terminal state is allowed as a new run.
+  - Missing input path is rejected before planning.
+  - Unsupported file extension may be rejected early, with Scripting remaining the authoritative PSD validator.
+- **Error Handling**: Rejections shall return a clear state and structured error identifier, such as `ACTIVE_JOB_CONFLICT` or `INPUT_MISSING`.
+
+### FR-003: Represent process state
+
+- **Description**: The controller shall expose explicit product states for one render run.
+- **Input**: Stage lifecycle events from Scripting, Animator, Compositor, and controller-internal coordination.
+- **Output**: Observable controller state.
+- **Business Rules**:
+  - The controller shall expose the PRD-required states:
+
+    ```text
+    IDLE
+      → VALIDATING
+      → PLANNING
+      → ANIMATING
+      → COMPOSITING
+      → ENCODING
+      → COMPLETED
+    ```
+  - Failure transitions to `FAILED`.
+  - Caller cancellation transitions to `CANCELLED`.
+  - `PLANNING` corresponds to Scripting manifest generation.
+  - `ANIMATING` corresponds to Animator keyframe generation.
+  - `COMPOSITING` corresponds to Compositor scene assembly, projection, and frame rendering responsibilities.
+  - `ENCODING` corresponds to the Compositor Technical Rendering encoding subphase, including sequential FFmpeg frame handoff and MP4 finalization.
+  - The System module may expose `ENCODING` as a controller-visible state even though encoding implementation ownership remains inside the Compositor.
+- **Edge Cases**:
+  - Cancellation during any active state transitions to `CANCELLED` after cleanup.
+  - Failure during cleanup still results in a terminal state and must not leave the controller active.
+  - Invalid state transitions shall be ignored or logged, not silently accepted.
+- **Error Handling**: State corruption or invalid transition attempts produce structured controller errors and leave the controller in a safe terminal or idle state.
+
+### FR-004: Aggregate progress
+
+- **Description**: The controller shall aggregate progress from pipeline stages into one run-level progress snapshot.
+- **Input**: Stage progress events from Scripting, Animator, Compositor, and encoding activity reported by Compositor Technical Rendering.
+- **Output**: Progress snapshot containing stage, current value, total value, percentage, and human-readable message.
+- **Business Rules**:
+  - Overall progress percentage shall be monotonic within one render run.
+  - Progress shall be consumable by CLI, MCP, and local dashboard surfaces.
+  - Progress shall not duplicate business logic from Scripting, Animator, or Compositor.
+  - Progress may include sub-stage or capability labels when useful, but the external contract shall remain one run-level progress source.
+- **Edge Cases**:
+  - A stage that does not emit fine-grained progress may report coarse start/end progress.
+  - Missing progress details fall back to a valid generic stage message.
+  - Progress reporter failure shall not conceal or replace the primary render result.
+- **Error Handling**: Progress aggregation failures produce non-fatal warnings unless they prevent controller observability, in which case the run fails with a structured controller error.
+
+### FR-005: Provide structured logging and error context
+
+- **Description**: The System module shall emit structured logs for run lifecycle, stage transitions, errors, cancellation, cleanup, and final result.
+- **Input**: Runtime events from controller and pipeline stages.
+- **Output**: Structured log records.
+- **Business Rules**:
+  - Each log record shall include at least severity, stage or component, message, and run identifier.
+  - Logs may include input path, output path, frame index, stage name, error identifier, and timing context.
+  - Failure logs shall preserve the primary error identifier and enough context for diagnosis.
+  - Logging shall not execute remote calls in P0.
+- **Edge Cases**:
+  - Logging backend failure shall fall back to safe minimal logging and must not conceal the primary pipeline error.
+  - Sensitive local paths may be included because P0 is local-first, but secrets or credentials must never be logged.
+- **Error Handling**: A logging failure is secondary to the primary run result and shall be reported without replacing it.
+
+### FR-006: Handle cancellation and cleanup
+
+- **Description**: The controller shall support caller cancellation and deterministic cleanup for active runs.
+- **Input**: Cancel request from CLI, MCP, dashboard, or internal failure policy.
+- **Output**: Terminal `CANCELLED` state and cleaned local artifacts.
+- **Business Rules**:
+  - Cancellation shall be observed at sequential stage or frame boundaries.
+  - Upon cancellation, the controller shall stop starting new work, signal the active stage, request encoder cancellation when active, remove partial output, and expose `CANCELLED`.
+  - Partial MP4 output shall not remain as a valid completed artifact unless the configuration explicitly preserves failed/cancelled debug artifacts.
+  - Cleanup shall also remove temporary run state that could leak into a future run.
+- **Edge Cases**:
+  - Cancel after a terminal state is a no-op.
+  - Cleanup failure shall not hide the cancellation result; it shall be logged as a cleanup warning or secondary error.
+  - If cancellation occurs during encoding, the Compositor encoder boundary is notified through the controller cancellation signal.
+- **Error Handling**: Cancellation failures produce a structured cancellation error, but the controller must still reach a terminal state.
+
+### FR-007: Manage local output and run evidence
+
+- **Description**: The System module shall manage local output paths and run result evidence for one render.
+- **Input**: System configuration, run identifier, final MP4 path, manifest paths, and terminal state.
+- **Output**: Run result metadata containing state, output path, error information if failed, and final evidence references.
+- **Business Rules**:
+  - The final MP4 is exposed only when the run reaches `COMPLETED`.
+  - Failed or cancelled runs shall not expose partial MP4 output as a successful artifact by default.
+  - The System module owns local path conventions but does not own manifest contents or MP4 encoding implementation.
+  - Output artifacts shall be local filesystem artifacts in P0.
+- **Edge Cases**:
+  - Disk full, unwritable directory, or missing parent directory fails with a local output error.
+  - A completed run may be followed by a new run that creates new output artifacts without depending on previous temporary state.
+- **Error Handling**: Local output failures produce structured path or IO errors and prevent false success reporting.
+
+### FR-008: Support retry after terminal state
+
+- **Description**: After a terminal state, the controller shall allow a new render request.
+- **Input**: New or repeated PSD input path and optional configuration overrides.
+- **Output**: New run execution from `IDLE` or equivalent ready state.
+- **Business Rules**:
+  - After `COMPLETED`, `FAILED`, or `CANCELLED`, the controller may be invoked again.
+  - Temporary state from a prior run must not leak into the next run.
+  - A retry shall create a new logical run identity for logs, progress, and output evidence.
+  - The same input PSD may be reused for a retry.
+- **Edge Cases**:
+  - Retry after cancellation must not reuse partial output as valid input.
+  - Retry after failure should preserve previous logs/artifacts only according to configured retention policy.
+- **Error Handling**: If retry cannot start because the controller is still active or cleanup failed unsafely, the controller returns a structured rejection.
+
+## API Contract
+
+| Operation              | Input                                 | Output                                | Description                                                                    |
+| ---------------------- | ------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------ |
+| `load_system_config` | Optional local config source          | `SystemConfig`                      | Load and validate typed local configuration.                                   |
+| `start_render`       | PSD input path and optional overrides | `RunHandle` or structured rejection | Start one sequential render if no active job exists.                           |
+| `get_state`          | Optional run identifier               | Controller state                      | Return current controller state.                                               |
+| `get_progress`       | Optional run identifier               | Progress snapshot                     | Return stage, current value, total value, percentage, and message.             |
+| `cancel_render`      | Optional run identifier               | Cancellation result                   | Request cancellation and cleanup of the active render.                         |
+| `get_run_result`     | Optional run identifier               | Run result metadata                   | Return terminal state, output path, error identifier, and evidence references. |
+
+The System module’s API is a coordination contract. It must not expose operations that bypass Scripting validation, Animator determinism, or Compositor capability ownership.
+
+## State Contract
+
+| State           | Meaning                                                                 | New render allowed |
+| --------------- | ----------------------------------------------------------------------- | -----------------: |
+| `IDLE`        | No render has started or controller has been reset after terminal state |                Yes |
+| `VALIDATING`  | Input and pre-planning validation are active                            |                 No |
+| `PLANNING`    | Scripting manifest generation is active                                 |                 No |
+| `ANIMATING`   | Animator keyframe generation is active                                  |                 No |
+| `COMPOSITING` | Compositor scene assembly, projection, and frame rendering are active   |                 No |
+| `ENCODING`    | Compositor Technical Rendering sequential encode/finalization is active |                 No |
+| `COMPLETED`   | Output MP4 is available                                                 |                Yes |
+| `FAILED`      | Render stopped with an error                                            |                Yes |
+| `CANCELLED`   | Render stopped by caller                                                |                Yes |
+
+## Error Contract
+
+| Error scenario                       | Required behavior                                                                                   |
+| ------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| Invalid configuration                | Reject before render start and expose configuration error                                           |
+| Missing input                        | Reject before planning and expose input error                                                       |
+| Unsupported extension detected early | Reject with clear unsupported-extension message; Scripting remains authoritative for PSD validation |
+| Active render exists                 | Reject second request without mutating active state                                                 |
+| Scripting failure                    | Transition to`FAILED` with Scripting error context                                                |
+| Animator failure                     | Transition to`FAILED` with Animator error context                                                 |
+| Compositor failure                   | Transition to`FAILED` with Compositor capability error context                                    |
+| Encoding failure                     | Request encoder cancellation, remove partial output, transition to`FAILED`                        |
+| User cancellation                    | Remove partial output and transition to`CANCELLED`                                                |
+| Cleanup failure                      | Preserve primary terminal result and log secondary cleanup error                                    |
+| Logging failure                      | Preserve primary operation result and continue with safe fallback logging                           |
+
+Recommended structured error identifiers include:
+
+```text
+CONFIG_INVALID
+INPUT_MISSING
+INPUT_UNSUPPORTED
+ACTIVE_JOB_CONFLICT
+VALIDATION_FAILED
+PLANNING_FAILED
+ANIMATION_FAILED
+COMPOSITING_FAILED
+ENCODING_FAILED
+CANCELED_BY_CALLER
+CLEANUP_FAILED
+OUTPUT_UNAVAILABLE
 ```
-taxonomy_*     → taxonomy_* only
-contract_*     → taxonomy_*, contract_*
-capabilities_* → taxonomy_*, contract_*
-infrastructure_* → taxonomy_*, contract_*
-agent_*        → taxonomy_*, contract_aggregate/port/protocol
-surface_*      → taxonomy_*, contract_aggregate_*
-root_*         → ALL layers
-```
 
----
+## Integration Points
 
-## 7. Non-Functional Requirements
+- **3rd Party**: None required for P0 controller behavior. FFmpeg is used by the Compositor Technical Rendering capability, not directly by the System module.
+- **Internal**:
+  - **Scripting** provides PSD validation, classification, timing, and scripting manifest output.
+  - **Animator** provides motion/brush keyframes and animator manifest metadata preservation.
+  - **Compositor** provides Canvas Mapping, Interaction UI, Photoshop UI, Design Mockup, Camera Projection, Technical Rendering, and sequential FFmpeg encoding.
+  - **CLI**, **MCP**, and future **Dashboard** surfaces consume System controller state, progress, cancellation, and run result metadata.
+- **Shared taxonomy**: `ControllerState`, `ProgressSnapshot`, `RunResult`, `SystemConfig`, and structured error identifiers should be shared across surfaces to avoid duplicate state logic.
 
-| ID | Requirement |
-| :--- | :--- |
-| NFR-1 | Config load < 100ms |
-| NFR-2 | Event dispatch < 10ms |
-| NFR-3 | Database queries < 50ms |
+## Non-functional Requirements
 
----
+- **Local-first**: P0 controller behavior must work without remote services, Redis, cloud storage, or external schedulers.
+- **Determinism**: Identical input PSD, manifests, configuration, and controller state produce identical external run behavior and terminal result.
+- **Observability**: Every run emits structured logs, controller state, progress percentage, and final success/failure evidence.
+- **Reliability**: One active render job is enforced; active-run conflicts are rejected clearly.
+- **Testability**: State transitions, cancellation, retry, progress aggregation, and cleanup are unit-testable without a real GPU or real FFmpeg binary when using test doubles.
+- **Error isolation**: A failed pipeline stage produces a structured error at the controller boundary and does not leave the controller permanently active.
+- **Security**: The module shall not execute arbitrary code from PSD files and shall not require elevated privileges for local rendering.
+- **Maintainability**: The System module must not duplicate Scripting, Animator, or Compositor business logic.
 
-## 8. Error Handling
+## Test Scenarios / QA Checklist
 
-| Scenario | Fallback |
-| :--- | :--- |
-| Config missing | Use defaults |
-| Database unavailable | Cache in memory |
-| Event delivery fail | Retry with backoff |
+- [ ] Default configuration loads with PRD-aligned output defaults.
+- [ ] Invalid configuration is rejected before render start.
+- [ ] A render request with missing input path is rejected before planning.
+- [ ] All documented states are observable in a P0 integration test.
+- [ ] A second render is rejected while the first render is active.
+- [ ] Active-run rejection does not mutate or cancel the active run.
+- [ ] Progress is monotonic and includes stage, current value, total value, percentage, and message.
+- [ ] Progress can be consumed by CLI and future MCP/dashboard surfaces.
+- [ ] Cancellation removes partial output and exposes `CANCELLED`.
+- [ ] Failure exposes an actionable message, error identifier, and log context.
+- [ ] Encoding failure is reported as failure and does not leave partial MP4 as completed output.
+- [ ] Retry after `COMPLETED`, `FAILED`, or `CANCELLED` starts a clean new run.
+- [ ] Temporary state from a previous run does not leak into the next run.
+- [ ] No queue, scheduler, distributed lock, or remote service is required for P0.
+- [ ] `ENCODING` state is observable while Compositor Technical Rendering encoding is active, without System owning FFmpeg encoding logic.
 
----
+## Assumptions & Constraints
 
-## 9. Acceptance Criteria
+- The System module coordinates pipeline execution but does not replace module contracts.
+- Scripting, Animator, and Compositor expose deterministic capability results and structured errors.
+- The Compositor reports rendering and encoding progress sufficiently for controller aggregation.
+- P0 surfaces are local-only; remote multi-user behavior is deferred to P3.
+- Legacy queue, lock, scheduler, or distributed rendering code is not part of the P0 acceptance contract.
 
-*   AC-1: Each layer has at least one file with correct prefix
-*   AC-2: Zero forbidden suffixes in capabilities/infrastructure
-*   AC-3: Zero cross-layer import violations
-*   AC-4: Config load/save works
-*   AC-5: Event pub/sub works
-*   AC-6: Job scheduling works
+## Glossary
 
-## See Also
+- **Controller**: The System-owned sequential process controller for one local render run.
+- **Run**: One logical PSD-to-MP4 execution with a unique run identity.
+- **Terminal state**: `COMPLETED`, `FAILED`, or `CANCELLED`.
+- **Active state**: Any state from `VALIDATING` through `ENCODING`.
+- **Progress snapshot**: A point-in-time structured progress report.
+- **Run evidence**: Logs, state history, error identifiers, and output metadata explaining the final result.
 
-| Document | Role |
-|----------|------|
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Root layer wiring, cross-cutting infrastructure, dependency direction |
-| [RULES_AES.md](RULES_AES.md) | Naming conventions, import boundaries, role rules (AES404/AES505/AES506) |
-| [AGENTS.md](AGENTS.md) | Module paths, I/O and persistence commands |
+## References
+
+- PRD: `../../PRD.md`
+- Scripting FRD: `../scripting/FRD.md`
+- Animator FRD: `../animator/FRD.md`
+- Compositor FRD: `../compositor/FRD.md`
+- P0 integration test target: `../../tests/integration/test_p0_psd_to_mp4.py`

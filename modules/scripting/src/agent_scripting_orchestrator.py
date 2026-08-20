@@ -1,93 +1,204 @@
-"""Scripting agent orchestrator — implements ScriptingAggregate."""
+"""Single agent orchestrator for the active Scripting main stream."""
 
-from typing import List, Optional
 
-from modules.scripting.src.capabilities_layer_pipeline import classify_layer
-from modules.scripting.src.capabilities_narrative_pipeline import (
-    plan_narrative_from_layers,
+from modules.shared.src.common.taxonomy_layer_vo import LayerVO
+from modules.shared.src.common.taxonomy_common_vo import FrameRate
+from modules.shared.src.scripting.contract_layer_classifier_protocol import (
+    LayerClassifierProtocol,
 )
-from modules.scripting.src.capabilities_timeline_pipeline import create_timeline
-from modules.scripting.src.capabilities_output_pipeline import save_manifest
-from modules.shared.src.scripting.contract_psd_reader_port import PsdInputPort
-from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
-from modules.shared.src.scripting.taxonomy_scripting_psd_vo import (
+from modules.shared.src.scripting.contract_manifest_writer_protocol import (
+    ManifestWriterPort,
+)
+from modules.shared.src.scripting.contract_psd_reader_protocol import PsdInputPort
+from modules.shared.src.scripting.contract_timeline_calculator_protocol import (
+    TimelineCalculatorProtocol,
+)
+from modules.shared.src.scripting.taxonomy_scripting_entity import TimelineEntity
+from modules.shared.src.scripting.taxonomy_scripting_vo import (
+    ClassificationResult,
     LayerClassificationVO,
     ManifestPathVO,
     PsdFilePathVO,
     PsdInfoVO,
-    ProjectKeyVO,
+    TimelineAction,
     TimelineConfigVO,
 )
-from modules.shared.src.compositor.taxonomy_compositor_layer_entity import VisualLayer
-from modules.shared.src.scripting.taxonomy_scripting_shared_vo import Timeline
 
 
-class ScriptingAgent(ScriptingAggregate):
-    """Orchestrator for scripting workflows."""
+class ScriptingOrchestrator:
+    """Coordinate the only supported PSD-to-manifest Scripting pipeline."""
 
-    def __init__(self) -> None:
-        self._psd_input_port: Optional[PsdInputPort] = None
-
-    def wire(
-        self, psd_input_port: Optional[PsdInputPort] = None, **kwargs
+    def __init__(
+        self,
+        psd_port: PsdInputPort,
+        layer_classifier: LayerClassifierProtocol,
+        timeline_calculator: TimelineCalculatorProtocol,
+        manifest_writer: ManifestWriterPort,
     ) -> None:
-        self._psd_input_port = psd_input_port
+        self._psd_port = psd_port
+        self._layer_classifier = layer_classifier
+        self._timeline_calculator = timeline_calculator
+        self._manifest_writer = manifest_writer
 
     def parse_psd(
-        self,
-        _file_path: PsdFilePathVO,
-        _options: Optional[TimelineConfigVO] = None,
-    ) -> List[VisualLayer]:
-        layers: List[object] = []
-        if self._psd_input_port is not None:
-            try:
-                layers = list(self._psd_input_port.load_psd(_file_path))
-            except Exception:
-                layers = []
-        plan_narrative_from_layers(layers, fps=24, project_key="PSDTL")
-        create_timeline(layers)
-        return [layer for layer in layers if isinstance(layer, VisualLayer)]
+        self, file_path: PsdFilePathVO, options: TimelineConfigVO | None = None
+    ) -> list[LayerVO]:
+        """Read the ordered top-level layers from one PSD."""
+        del options
+        return list(self._psd_port.load_psd_for_input(file_path))
 
-    def classify_layers(
-        self, _layers: List[VisualLayer]
-    ) -> List[LayerClassificationVO]:
-        results: List[LayerClassificationVO] = []
-        for layer in _layers:
-            classification = classify_layer(layer)
+    def validate_psd(self, file_path: PsdFilePathVO) -> PsdInfoVO:
+        """Validate the input path and return PSD metadata before planning."""
+        if not self._psd_port.validate_psd(file_path):
+            raise ValueError(f"Invalid PSD input: {file_path.value}")
+        info = self._psd_port.get_psd_info(file_path)
+        if not info.has_layers:
+            raise ValueError(f"PSD contains no usable layers: {file_path.value}")
+        return info
+
+    @staticmethod
+    def _source_direction_for_layer(
+        layer: LayerVO, axis: str, previous: str | None
+    ) -> str:
+        """Choose a stable semantic source direction for one artwork layer."""
+        name = layer.name.display_name.lower()
+        if axis == "horizontal":
+            if "right" in name:
+                return "right"
+            if "left" in name:
+                return "left"
+            return "right" if previous == "left" else "left"
+        if axis == "vertical":
+            if "center" in name or "bottom" in name:
+                return "bottom"
+            if "top" in name:
+                return "top"
+            return "top" if previous == "bottom" else "bottom"
+        if previous == "bottom-left":
+            return "bottom-right"
+        return "bottom-left"
+
+    def classify_layers(self, layers: list[LayerVO]) -> list[LayerClassificationVO]:
+        """Classify ordered layers and attach deterministic semantic directions."""
+        last_source: dict[str, str] = {}
+        results: list[LayerClassificationVO] = []
+        for layer in layers:
+            classification: ClassificationResult = self._layer_classifier.classify_layer(layer)
+            if classification.reveal_style.value == "none":
+                results.append(
+                    LayerClassificationVO(
+                        category=classification.category,
+                        reveal_style=classification.reveal_style,
+                        reason=classification.reason,
+                        motion="",
+                        source_direction="",
+                    )
+                )
+                continue
+
+            motion = classification.motion or "vertical"
+            axis = motion if motion in {"horizontal", "vertical", "diagonal"} else "vertical"
+            previous = last_source.get(axis)
+            source_direction = classification.source_direction or self._source_direction_for_layer(
+                layer, axis, previous
+            )
+            last_source[axis] = source_direction
             results.append(
                 LayerClassificationVO(
                     category=classification.category,
                     reveal_style=classification.reveal_style,
                     reason=classification.reason,
-                    direction=classification.direction,
+                    motion=motion,
+                    source_direction=source_direction,
                 )
             )
         return results
 
-    def plan_narrative(
-        self, _layers: List[VisualLayer], _project_key: ProjectKeyVO = ProjectKeyVO()
-    ) -> object:
-        return plan_narrative_from_layers(
-            list(_layers), fps=24, project_key=_project_key.value
-        )
+    @staticmethod
+    def _canonical_layer_id(layer: LayerVO) -> str:
+        """Return a stable string layer identifier for manifest serialization."""
+        return str(layer.layer_id.value)
+
+    @staticmethod
+    def _canonical_layer_name(layer: LayerVO) -> str:
+        """Return a stable display name for manifest serialization."""
+        return layer.display_name
 
     def generate_timeline(
-        self,
-        _layers: List[VisualLayer],
-        _config: Optional[TimelineConfigVO] = None,
-    ) -> Timeline:
-        return create_timeline(list(_layers), config=_config)
+        self, layers: list[LayerVO], config: TimelineConfigVO | None = None
+    ) -> TimelineEntity:
+        """Build one sequential timeline from ordered layers."""
+        resolved_config = config or TimelineConfigVO()
+        ordered_layers = sorted(layers, key=lambda layer: layer.z_layer.value)
+        classifications = self.classify_layers(ordered_layers)
+        actions: list[TimelineAction] = []
+        current_time = 0.0
+
+        for layer, classification in zip(ordered_layers, classifications):
+            duration = 0.0
+            clip_duration = 0.0
+            if classification.reveal_style.value != "none":
+                duration = self._timeline_calculator.calculate_duration(classification.reveal_style).seconds
+                clip_duration = self._timeline_calculator._calculate_clip_duration(classification.reveal_style).seconds
+            actions.append(
+                TimelineAction(
+                    layer_id=self._canonical_layer_id(layer),
+                    start_time=current_time,
+                    duration=duration,
+                    reveal_style=classification.reveal_style,
+                    motion=classification.motion,
+                    source_direction=classification.source_direction,
+                    clip_duration=clip_duration,
+                )
+            )
+            current_time += duration + clip_duration
+
+        return TimelineEntity(
+            frame_rate=resolved_config.fps,
+            duration=current_time,
+            actions=actions,
+        )
 
     def generate_manifest(
-        self, _timeline: Timeline, _output_path: ManifestPathVO
+        self,
+        timeline: TimelineEntity,
+        output_path: ManifestPathVO | None = None,
+        psd_path: PsdFilePathVO | None = None,
+        layer_names: dict[str, str] | None = None,
     ) -> ManifestPathVO:
-        written = save_manifest(_timeline, _output_path.value)
-        return ManifestPathVO(value=written)
+        """Serialize one timeline manifest for Animator."""
+        resolved_psd_path = psd_path.value if psd_path is not None else None
+        manifest = self._manifest_writer.generate_manifest(
+            timeline,
+            fps=FrameRate(fps=timeline.frame_rate),
+            layer_names=layer_names,
+            psd_path=resolved_psd_path,
+        )
+        return ManifestPathVO(
+            value=self._manifest_writer.save_manifest(
+                manifest,
+                output_path or "manifest.json",
+                psd_path=resolved_psd_path,
+            ).value
+        )
 
-    def validate_psd(self, _file_path: PsdFilePathVO) -> PsdInfoVO:
-        if self._psd_input_port is not None:
-            try:
-                return self._psd_input_port.get_psd_info(_file_path)
-            except Exception:
-                return PsdInfoVO()
-        return PsdInfoVO()
+    def orchestrate(
+        self,
+        file_path: PsdFilePathVO,
+        options: TimelineConfigVO | None = None,
+        output_path: ManifestPathVO | None = None,
+    ) -> ManifestPathVO:
+        """Run parse, validation, classification, sequencing, and manifest write."""
+        layers = self.parse_psd(file_path, options)
+        self.validate_psd(file_path)
+        timeline = self.generate_timeline(layers, options)
+        layer_names = {
+            self._canonical_layer_id(layer): self._canonical_layer_name(layer)
+            for layer in layers
+        }
+        return self.generate_manifest(
+            timeline,
+            output_path=output_path,
+            psd_path=file_path,
+            layer_names=layer_names,
+        )

@@ -1,234 +1,344 @@
-# AES Architecture: Agentic Engineering System
+# Agentic Engineering System Architecture
 
-The **Agentic Engineering System (AES)** is a strictly layered, highly decoupled, and AI-native architectural pattern. It is designed to achieve maximum modularity, absolute testability, and extreme maintainability by enforcing rigid structural boundaries. Under the AES paradigm, technical details are isolated, domain models are protected, and dependencies are strictly inverted via abstract contracts. Furthermore, AES is specifically optimized for **Agentic workflows**, ensuring that AI agents and LLMs can easily navigate, understand, and modify the codebase without hallucinating architectural violations.
+## 1. Purpose
+
+The Agentic Engineering System is a layered, AI-native architecture pattern. It keeps domain models stable, business logic readable, technical detail isolated, and layer boundaries explicit enough for both humans and AI agents to modify the system safely.
 
 ---
 
-## Terminology
+## 2. Workspace Organization
 
-AES uses a unified vocabulary across languages (Python, TypeScript) to maintain consistent structural boundaries:
+The architecture supports multi-language workspaces.
 
-| Term                | Language        | Definition                                                                                        |
-| ------------------- | --------------- | ------------------------------------------------------------------------------------------------- |
-| **Workspace** | All             | The entire project root directory containing all configs and language-specific sub-projects.      |
-| `modules/`        | Python          | The directory containing all Python sub-projects, organized as independent python modules.        |
-| `packages/`       | TypeScript / JS | The directory containing all TypeScript/JavaScript packages, following npm workspace conventions. |
-| **Member**    | All             | A single, self-contained sub-project (module or package) inside the workspace.                    |
+| Term               | Meaning                                                           |
+| ------------------ | ----------------------------------------------------------------- |
+| Project Workspaces | Project root containing all configuration and language members    |
+| Workspace Member   | One self-contained crate, package, or module inside the workspace |
+| Crates directory   | Rust workspace members                                            |
+| Packages directory | TypeScript or JavaScript packages                                 |
+| Modules directory  | Python modules                                                    |
 
-## Core Pillars and Philosophy
+---
 
-### 1. Strict Layered Boundary Enforcement
+## 3. Naming Convention
 
-The codebase is divided into distinct horizontal and vertical boundaries. Layers can only communicate using downward-only dependency paths to prevent coupling and circular dependencies. Any violation of these import boundaries is caught at compile or lint time by static analysis checkers.
+File names must communicate three parts:
 
-### 2. Sibling Equivalence and Peer Layers
+1. Layer as prefix
+2. Concern as middle name
+3. Role as suffix
 
-Unlike traditional three-tier architectures, **Capabilities** and **Infrastructure** are horizontal peer layers.
+The parts are joined by underscores, followed by the normal file extension for the language.
 
-- Neither layer is above or below the other.
-- Neither layer can ever import from or know about the other.
-- Both layers depend downward on the **Contract** layer exclusively via Ports and Protocols.
+`layer_concern_role.rs/py/ts`
 
-### 3. Dependency Inversion
+---
 
-Higher-level orchestrating layers never import concrete implementations. Instead, they interact with implementations exclusively through interfaces declared in the Contract layer using Dependency Injection (e.g., Surfaces call `ServiceContainerAggregate`, not concrete Orchestrators).
+## 4. Vertical Slicing Folder Structure
 
-### 4. The 3-Structure Naming Philosophy (Layer Prefix + Vertical Slicing + Role Suffix)
+AI agents frequently make this mistake. Do NOT create `surface/`, `taxonomy/`,
+`contract/`, `capabilities/`, `utility/`, `agent/` folders. The correct structure
+groups files by feature, with layers as filenames, not directories.
 
-AES enforces a **Word File Naming Convention**: `[layer]_[concept]_[suffix]` or `[layer]_[concept1]_[concept2]_[suffix]`
+#### Features member
 
-1. **Layer (prefix)**: The architectural layer (e.g., `contract_`, `capabilities_`, `taxonomy_`).
-2. **Concept (middle)**: A single/multiple word defining the core concept (e.g., `compliance`, `import_rule`).
-3. **Role (suffix)**: Defines the architectural role (e.g., `_port`, `_protocol`, `_checker`).
+_Example feature crate `crates|packages|modules/<name-features>/`_
 
-_Example:_ `contract_compliance_port.rs` = layer=contract, concept=compliance, suffix=port.
-
-Files are organized into **feature crates** (vertical slicing) rather than layer directories. All seven layers coexist in each feature crate, distinguished by their file prefix.
-
-_Example feature crate `import-rules/` — all 7 layers in one crate:_
-
-```
-contract_import_parser_port.rs           ← contract layer
-contract_import_runner_aggregate.rs       ← contract layer
-capabilities_import_mandatory_checker.rs  ← capabilities layer
-capabilities_import_forbidden_checker.rs  ← capabilities layer
-capabilities_import_intent_checker.rs     ← capabilities layer
-capabilities_layer_detection_analyzer.rs  ← capabilities layer
-infrastructure_import_parser_adapter.rs   ← infrastructure layer
-agent_import_orchestrator.rs              ← agent layer
-taxonomy_import_rule_vo.rs                ← taxonomy layer
+```text
+surface_<concern>_<role>.rs/py/ts                ← surface layer
+utility_<concern>_<role>.rs/py/ts                ← utility layer
+capabilities_<concern>_<role>.rs/py/ts           ← capabilities layer
+agent_<concern>_orchestrator.rs/py/ts            ← agent layer
 ```
 
 Exceptions: `main.rs`, `lib.rs`, `mod.rs`, `__init__.py`, `index.ts`, `index.js`.
 
+#### Shared member
+
+`crates|packages|modules/shared/<common>or<domain-folder>`
+
+```text
+contract_<concern>_protocol.rs/py/ts             ← contract layer
+contract_<concern>_aggregate.rs/py/ts            ← contract layer
+taxonomy_<concern>_vo.rs/py/ts                   ← taxonomy layer
+taxonomy_<concern>_event.rs/py/ts                ← taxonomy layer
+taxonomy_<concern>_entity.rs/py/ts               ← taxonomy layer
+taxonomy_<concern>_constant.rs/py/ts             ← taxonomy layer
+```
+
+`shared` folder groups by domain. Use `shared/common/` for generic files.
+
+### General Workspace Layout
+
+```
+project-root/                             <- Project workspace root
+│
+├── crates|packages|modules/              <- workspace members
+│   ├── shared/                           <- SHARED: Taxonomy + Contract (all features)
+│   │   └── src/
+│   │       ├── taxonomy_<domain>_vo.rs/py/ts 
+│   │       ├── taxonomy_<domain>_entity.rs/py/ts 
+│   │       ├── taxonomy_<domain>_event.rs/py/ts 
+│   │       ├── taxonomy_<domain>_error.rs/py/ts 
+│   │       ├── taxonomy_<domain>_constant.rs/py/ts 
+│   │       ├── contract_<domain>_protocol.rs/py/ts 
+│   │       └── contract_<domain>_aggregate.rs/py/ts 
+│   │
+│   ├── <feature-a>/                      <- FEATURE: <feature-a description>
+│   │   └── src/
+│   │       ├── agent_<feature-a>_orchestrator.rs/py/ts         <- Agent
+│   │       ├── capabilities_<feature-a>_<role>.rs/py/ts        <- Capabilities
+│   │       ├── capabilities_<feature-a>_<role>.rs/py/ts        <- Capabilities
+│   │       ├── utility_<feature-a>_<role>.rs/py/ts             <- Utility
+│   │       ├── utility_<feature-a>_<role>.rs/py/ts             <- Utility
+│   │       ├── root_<feature-a>_container.rs/py/ts            <- Root
+│   │       └── lib.rs
+│   │
+│   ├── <feature-b>/                      <- FEATURE: <feature-b description>
+│   │   └── src/
+│   │       ├── agent_<feature-b>_orchestrator.rs/py/ts         <- Agent
+│   │       ├── capabilities_<feature-b>_<role>.rs/py/ts        <- Capabilities
+│   │       ├── utility_<feature-b>_<role>.rs/py/ts             <- Utility
+│   │       ├── root_<feature-b>_container.rs/py/ts             <- Root
+│   │       └── lib.rs
+│   │
+│   ├── <feature-c>/                      <- FEATURE: <feature-c description>
+│   │   └── src/
+│   │       ├── surface_<feature-c>_<role>.rs/py/ts             <- Surface
+│   │       └── lib.rs
+│   │
+│   └── ...
+│
+│
+├── Cargo.toml                    
+├── package.json
+└── pyproject.toml
+```
+
 ---
 
-## Layer Hierarchy (Dependency Direction)
+## 5. Taxonomy Layer
 
-```mermaid
-%%{init: {'theme': 'default'}}%%
-graph TD
-    subgraph ROOT["root_  ── Wiring Layer (wraps all layers)"]
-        direction TB
+### Purpose
 
-        S["surface_<br/>(CLI, MCP Server, API)"]
-        A["agent_<br/>(Orchestrators)"]
+Taxonomy is the domain foundation layer. It defines the stable language of the domain and must remain free from technical or behavioral concerns.
 
-        subgraph PEER["Peer Layers (no direct sibling import)"]
-            direction LR
-            C["capabilities_<br/>(Checkers, Analyzers)"]
-            I["infrastructure_<br/>(Adapters, Scanners)"]
-        end
+### Components
 
-        CT["contract_<br/>(Ports, Protocols, Aggregates)"]
-        T["taxonomy_<br/>(VOs, Entities, Errors, Events, Constants)"]
+| Role         | Meaning                               |
+| ------------ | ------------------------------------- |
+| Value object | Immutable data concept                |
+| Entity       | Stateful domain concept with identity |
+| Event        | Immutable domain fact                 |
+| Error        | Domain-level error                    |
+| Constant     | Compile-time literal value            |
 
-        S -->|"imports"| CT
-        S -->|"imports"| T
-        A -->|"imports"| CT
-        A -->|"imports"| T
-        C -->|"imports"| CT
-        C -->|"imports"| T
-        I -->|"imports"| CT
-        I -->|"imports"| T
-        CT -->|"imports"| T
-    end
+### Dependencies
 
-    ROOT_CONT["root_container<br/>(DI Wiring — instantiates & injects all)"]
-    ROOT_ENTRY["root_entry<br/>(Binary Bootstrap)"]
+Taxonomy depends on nothing.
 
-    ROOT_CONT -->|"wires"| ROOT
-    ROOT_ENTRY -->|"starts"| ROOT_CONT
-```
+### Special Rules
 
-## Layer Prefix Specifications
+- Value objects and Constants may use all primitive types.
+- Entities, Events, and Errors must use Value objects/Constants instead of primitive types (bool/str is an exception).
+- Constants must be compile-time values.
+- Taxonomy must not contain business rules, infrastructure, or imports from other layers.
 
-Files use the layer as a **file prefix** (not a directory): `[layer]_[concept]_[suffix].`or `[layer]_[concept1]_[concept2]_[suffix]` if needed All seven layers coexist in each feature crate, distinguished by their prefix.
+---
 
-| Layer Prefix        | Allowed Suffixes                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Allowed Imports                                                                                              | Semantic Role / Description                                                                       |
-| :------------------ | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------ |
-| `taxonomy_`       | `_vo`, `_entity`, `_event`, `_error`, `_constant`, `_utility`, `_helper`                                                                                                                                                                                                                                                                                                                                                                                                                | `taxonomy_` files only (outer imports trigger **AES201**).                                           | Pure domain models, value objects, domain events, errors, helpers, and compile-time constants.    |
-| `contract_`       | `_port`, `_protocol`, `_aggregate`                                                                                                                                                                                                                                                                                                                                                                                                                                                              | `taxonomy_`, `contract_`                                                                                 | Abstract interfaces: Outbound interface ports, inbound protocols, and facade aggregates.          |
-| `capabilities_`   | `_analyzer`, `_checker`, `_processor`, `_evaluator`, `_resolver`, `_validator`, `_formatter`, `_executor`, `_transformer`, `_calculator`, `_builder`, `_compiler`, `_classifier`, `_extractor`, `_reporter`, `_mapper`, `_filter`, `_collector`, `_comparator`, `_scorer`, `_inspector`, `_reviewer`, `_assessor`, `_auditor`                                                                                                                         | `taxonomy_`, `contract_`                                                                                 | Domain use-cases, business logic, and computations. Pure and agnostic of infrastructure.          |
-| `infrastructure_` | `_adapter`, `_provider`, `_scanner`, `_client`,`_lifespan`, `_wrapper`, `_tracer`, `_tracker`, `_variants`, `_detector`, `_patterns`, `_system`, `_repository`, `_cache`, `_loader`, `_writer`, `_reader`, `_driver`, `_connector`, `_gateway`, `_serializer`, `_encoder`, `_decoder`, `_fetcher`, `_watcher`, `_indexer`, `_dispatcher`, `_recorder`, `_proxy`, `_publisher`, `_subscriber`, `_listener`, `_poller`, `_streamer` | `taxonomy_`, `contract_`                                                                                 | Technical implementations, system adapters, library wraps, databases, CLI/network calls.          |
-| `agent_`          | `_orchestrator`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `taxonomy_`, `contract_`                                                                                | Coordinates multiple capabilities and infrastructure flows to execute pipelines/workflows.        |
-| `surface_`        | `_command`, `_controller`, `_page`, `_view`, `_component`, `_router`, `_layout`, `_hook`, `_store`, `_action`, `_screen`                                                                                                                                                                                                                                                                                                                                                        | Varies by surface role (see Surface layer details below).                                                    | Application entry points, UI components, CLI commands, controllers, and pages.                    |
-| `root_`           | `_container`, `_entry`                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | All layers (`taxonomy_`, `contract_`, `capabilities_`, `infrastructure_`, `agent_`, `surface_`). | App bootstrap, inline composition, and Dependency Injection wiring. Absolutely no business logic. |
+## 6. Contract Layer
 
-## Layer Specifications
+### Purpose
 
-#### 1. Taxonomy (`taxonomy_` prefix)
+Contract defines the public behavior of the system without exposing implementation. It allows callers to depend on stable interfaces instead of concrete logic.
 
-Pure domain models, value objects, and business entities.
+### Components
 
-##### Components
+| Role      | Meaning                                                                                           |
+| --------- | ------------------------------------------------------------------------------------------------- |
+| Protocol  | Interface defining inbound behavior. It is implemented by Capabilities and consumed by the Agent. |
+| Aggregate | Facade definition implemented by Agent, used by Surface to access feature behavior.               |
 
-- **Value Object (`_vo`)**: Immutable data containers. May use primitive types internally (**AES401** allows primitives in VO). _Ex: `taxonomy_import_rule_vo.rs`_
-- **Entity (`_entity`)**: Stateful domain concepts with unique IDs. _Ex: `taxonomy_governance_entity.rs`_
-- **Event (`_event`)**: Immutable domain fact snapshots. _Ex: `taxonomy_fix_applied_event.rs`_
-- **Error (`_error`)**: Domain-level exceptions. _Ex: `taxonomy_system_error.rs`_
-- **Constant (`_constant`)**: Compile-time literals only (**AES401**). _Ex: `taxonomy_layer_names_constant.rs`_
+### Dependencies
 
-#### 2. Contract (`contract_` prefix)
+Contract may depend on Taxonomy only.
 
-Interface definitions — _what_ can be done without _how_.
+### Special Rules
 
-##### Components
+- Protocol defines behavior only without implementation.
+- Aggregate hides Capabilities from Surface.
 
-- **Port (`_port`)**: Outbound interfaces implemented by Infrastructure. _Ex: `contract_system_port.rs`_
-- **Protocol (`_protocol`)**: Inbound interfaces implemented by Capabilities. _Ex: `contract_rule_protocol.rs`_
-- **Aggregate (`_aggregate`)**: Composition facades. _Ex: `contract_service_aggregate.rs`_
+---
 
-### 3. Capabilities (`capabilities_` prefix)
+## 7. Utility Layer
 
-Use-case logic. Entirely agnostic of infrastructure.
+### Purpose
 
-### 4. Infrastructure (`infrastructure_` prefix)
+Utility contains reusable low-level mechanics that can be shared cross capabilities. It exists so that Capabilities can remain clean.
 
-Technical implementations and external tool wrappers.
+### Role Naming
 
-#### 5. Agent (`agent_` prefix)
+Utility role suffixes are unlimited. The role name is chosen based on demand and must describe the technical responsibility and concern of the file.
 
-Orchestration and pipeline execution.
+### Dependencies
 
-#### 6. Surfaces (`surface_` prefix)
+Utility may depend only on Taxonomy.
 
-CLI and MCP server entry points.
+### Technical Concern Examples
 
-##### Components
+| Concern                 | Responsibility                                      |
+| ----------------------- | --------------------------------------------------- |
+| File discovery          | Walk directories, detect files, apply ignore        |
+| External tool execution | Run linters, compilers, formatters, analyzers       |
+| Parsing and matching    | Parse text, match patterns, extract structured data |
+| Path normalization      | Normalize paths across platforms                    |
+| System operations       | Handle process or environment mechanics             |
 
-- **Smart Surfaces (`command`/`controller`/`page`/`entry`)**: `taxonomy_` + `contract_aggregate_` only (AES201). Must NOT import capabilities/infrastructure/agent directly — use `ServiceContainerAggregate`.
-- **Utility Surfaces (`hook`/`store`/`action`/`screen`)**: `taxonomy_` only + passive surfaces. Must NOT import smart surfaces (AES406).
-- **Passive Surfaces (`component`/`view`/`layout`)**: `taxonomy_` only (AES406). No logic or orchestration.
+### Special Rules
 
-#### 7. Root (`root_` prefix)
+- Utility must use stateless standalone functions only.
+- Utility must not contain stateful objects, behavior definitions, or contract implementations.
+- Utility must not make business decisions.
+- Utility may perform technical operations if needed.
+- Utility must not implement any contract.
+- Utility role names may expand freely, but the layer must remain technical and standalone.
+- Utility must use stateless standalone functions only.
 
-Wiring layer. Responsible for Dependency Injection (DI) composition. No business logic is allowed here — only instantiation and wiring.
+---
 
-##### Components
+## 8. Capabilities Layer
 
-- **Container (`_container`)**: Per-feature DI container. Instantiates `infrastructure_*` and `capabilities_*` implementations, wires them behind `contract_*` traits, and exposes typed factory methods. Each feature crate owns exactly one `root_*_container`
-- **Entry (`_entry`)**: Binary entry point. Bootstraps the application by creating the `CompositionRoot` (the top-level root container that composes all feature containers) and starts the main loop. _Ex: `root_cli_main_entry root_mcp_main_entry`_
+### Purpose
 
+Capabilities contain the concrete implementation of the system's behavior. This layer encapsulates both **pure business logic** (computations, validations) and **external adaptations** (database access, third-party API calls, infrastructure mechanics). By hiding these implementations behind Contracts, the system keeps its behavior modular, swappable, and fully isolated from orchestration.
 
-### Example : Before/After Migration
+### Role Naming
 
-**BEFORE (flat, no layers):**
+Capabilities role suffixes are unlimited. The role name is chosen based on demand and must describe the technical responsibility and concern of the file.
 
-```
-src/
-  main.rs
-  user.rs          ← struct + business logic + DB calls
-  config.rs        ← struct + file I/O + validation
-  api.rs           ← HTTP handlers + business logic
-```
+### Dependencies
 
-**AFTER (AES 7-layer — feature-based vertical slicing):**
+- Capabilities may depend on Taxonomy, Contract, and Utility.
+- Capabilities must not depend on or import other Capabilities.
 
-```
-crates/
-├── shared/                        ← shared types (subfolders per feature)
-│   ├── src/
-│   │   ├── lib.rs
-│   │   ├── common/                ← shared across ALL features
-│   │   │   ├── taxonomy_common_vo.rs
-│   │   │   ├── contract_system_port.rs
-│   │   │   └── ...
-│   │   ├── user/                  ← shared types for user feature
-│   │   │   ├── taxonomy_user_vo.rs
-│   │   │   └── ...
-│   │   └── config/                ← shared types for config feature
-│   │       └── ...
-├── user/                          ← feature crate: user
-│   └── src/
-│       ├── taxonomy_user_vo.rs           ← User data structure
-│       ├── taxonomy_user_error.rs        ← User error types
-│       ├── contract_user_port.rs         ← User persistence interface
-│       ├── contract_user_protocol.rs     ← User business protocol
-│       ├── capabilities_user_checker.rs  ← User validation logic
-│       ├── infrastructure_user_adapter.rs  ← Database implementation
-│       ├── agent_user_orchestrator.rs    ← Coordinates user operations
-│       ├── surface_user_command.rs       ← CLI command for user
-│       ├── root_user_container.rs        ← DI wiring for user feature
-│       └── lib.rs
-├── config/                        ← feature crate: config
-│   └── src/
-│       ├── taxonomy_config_vo.rs         ← Config data structure
-│       ├── contract_config_port.rs       ← Config loading interface
-│       ├── capabilities_config_validator.rs ← Config validation logic
-│       ├── infrastructure_config_adapter.rs ← File system implementation
-│       └── lib.rs
-├── root_cli_main_entry.rs    ← CLI binary entry point (file, bukan directory)
-├── root_mcp_main_entry.rs    ← MCP server entry point
-├── root_tui_main_entry.rs    ← TUI entry point
-└── lib.rs                    ← workspace library root
-```
+### Concern Examples
 
-## See Also
+Capabilities generally handle two types of concerns:
 
-| Document                    | Role                                                                            |
-| --------------------------- | ------------------------------------------------------------------------------- |
-| [PRD.md](PRD.md)             | Strategic context — product vision, capability pipeline, output specifications |
-| [RULES_AES.md](RULES_AES.md) | Enforcement rules for naming, imports, and role boundaries defined here         |
-| [AGENTS.md](AGENTS.md)       | Operational conventions — paths, commands, module layout                       |
-| [SKILL.md](SKILL.md)         | lint-arwaky tool that validates this architecture                               |
+| Category                      | Concern        | Responsibility                                 |
+| ----------------------------- | -------------- | ---------------------------------------------- |
+| **Business Logic**      | Validation     | Check domain conditions or input correctness   |
+|                               | Computation    | Calculate scores, totals, or derived values    |
+|                               | Transformation | Map, filter, reduce, or reshape data           |
+|                               | Resolution     | Apply rules and decide outcomes                |
+|                               | Assessment     | Judge severity, compliance, grade, or quality  |
+| **External Adaptation** | Repository     | Fetch or persist domain entities to a database |
+|                               | Integration    | Communicate with third-party services or APIs  |
+|                               | Provider       | Generate data from external systems            |
+
+### Special Rules
+
+- **No Inter-Capability Dependency:** Capabilities must never import or call other Capabilities directly. They are standalone execution units.
+- **Pipeline Aggregation:** Multiple Capabilities (e.g., Capability A for data fetching, Capability B for business calculation) are designed to be composed into a sequential pipeline by the **Agent Layer**, not by themselves.
+- **Shared Logic Extraction (DRY):** If multiple Capabilities require the same technical mechanics or functions, that logic must be extracted into a reusable standalone function in the **Utility Layer**. Capabilities must not duplicate technical code (Don't Repeat Yourself).
+- **Contract Implementation:** Capabilities must implement the `protocol_` defined in the Contract Layer.
+- **State Ownership:** Capabilities are the owners of business and technical state within their execution scope.
+- **No Domain Definition:** Capabilities must not define domain models (Entities, Value Objects); they only consume Taxonomy.
+
+---
+
+## 9. Agent Layer
+
+### Purpose
+
+Agent coordinates multiple capabilities into executable flows. It controls sequence and movement, not business calculation.
+
+### Allowed Role
+
+The only Agent role is orchestrator.
+
+### Dependencies
+
+Agent may depend only on Taxonomy, Contract, and Utility.
+
+### Allowed Flow Control
+
+| Flow Type               | Purpose                                |
+| ----------------------- | -------------------------------------- |
+| Sequential execution    | Run steps in order                     |
+| Looping                 | Process multiple items or events       |
+| Branching               | Choose path based on result            |
+| Error handling          | Recover, abort, continue, or escalate  |
+| Timeout or cancellation | Stop long-running or asynchronous work |
+
+### Special Rules
+
+- Agent must depend on Contract, not concrete implementations.
+- Agent must not use and must be completely ignorant of Capabilities implementations.
+- Agent must not calculate business results.
+- Agent must not define domain models.
+
+---
+
+## 10. Surface Layer
+
+### Purpose
+
+Surface is the outer boundary of the system. It handles user-facing or external-facing interaction and translates it into architectural actions.
+
+### Allowed Roles
+
+Surface roles include:
+
+- command
+- controller
+- page
+- view
+- component
+- router
+- layout
+- hook
+- store
+- action
+- screen
+
+### Surface Groups
+
+| Group            | Roles                             | Allowed Dependencies                | Forbidden Dependencies                                     | Rule                                           |
+| ---------------- | --------------------------------- | ----------------------------------- | ---------------------------------------------------------- | ---------------------------------------------- |
+| Smart surfaces   | command, controller, page, router | Taxonomy, Contract Aggregate, Utility | Agent, Capabilities, Contract Protocol, Root              | May initiate feature behavior through aggregate |
+| Utility surfaces | hook, store, action, screen       | Taxonomy                            | Agent, Capabilities, Contract, Utility, Other surfaces, Root | Support smart surfaces, data/state only         |
+| Passive surfaces | component, view, layout           | Taxonomy                            | Agent, Contract, Capabilities, Other surfaces, Root        | Presentation-only, no logic or orchestration    |
+
+### Special Rules
+
+- Smart surfaces must consume Contract Aggregates to reach capabilities/agent.
+- Only smart surfaces may import Utility layer files.
+- Utility and passive surfaces must not import Capabilities, Contract, or Agent directly.
+- Surfaces must not contain business calculation or orchestration.
+
+---
+
+## 11. Root Layer
+
+### Purpose
+
+Root is the composition layer. It assembles the system by connecting concrete implementations to contracts and starting the application.
+
+### Components
+
+| Role      | Meaning                                                                           |
+| --------- | --------------------------------------------------------------------------------- |
+| Container | Wires one feature by connecting Capabilities to Contract protocols and aggregates |
+| Entry     | Bootstraps the application and composes feature containers                        |
+
+### Dependencies
+
+Root may depend on all layers.
+
+### Special Rules
+
+- Root may instantiate and wire components.
+- Root must not contain business logic.
+- Root must not contain orchestration policy.
+- Root must not contain technical parsing or user interface behavior.

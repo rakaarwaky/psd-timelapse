@@ -1,12 +1,15 @@
-"""Scripting module — AES-compliant exports."""
+"""Active Scripting pipeline exports."""
 
-from .capabilities_layer_pipeline import analyze_layer, classify_layer
-from .capabilities_narrative_pipeline import plan_narrative_from_layers
-from .capabilities_timeline_pipeline import create_timeline
+from .agent_scripting_orchestrator import ScriptingOrchestrator
+from .capabilities_layer_classifier import LayerClassifier
+from .capabilities_psdtools_adapter import AdapterPsdTools
+from .capabilities_scripting_manifest_writer import AdapterScriptingManifestWriter
+from .capabilities_timeline_calculator import TimelineCalculator
 
 __all__ = [
-    "create_timeline",
-    "analyze_layer",
-    "classify_layer",
-    "plan_narrative_from_layers",
+    "AdapterPsdTools",
+    "AdapterScriptingManifestWriter",
+    "LayerClassifier",
+    "ScriptingOrchestrator",
+    "TimelineCalculator",
 ]

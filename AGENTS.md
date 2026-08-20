@@ -1,89 +1,83 @@
 ---
 trigger: always
-description: "Single source of truth for PSD Timelapse. AES architecture, core mechanics, conventions, and agent instructions. Aligned with PRD v2.0.0."
+description: "PSD Timelapse operational guide. Commands, architecture, conventions. When ambiguity exists, PRD.md is the authority."
 ---
-# PSD Timelapse -- Agentic Engineering System (AES)
+# PSD Timelapse
 
-## CRITICAL INSTRUCTION
-
-Every action MUST reference this document. When ambiguity exists, PRD.md is the authority.
-This document is the operational contract — PRD.md is the strategic contract.
-
----
-
-## Project Identity
+## Quick Facts
 
 ```
 INPUT  = .psd (Adobe Photoshop layer tree)
-OUTPUT = .mp4 (H.264, 1920x1080, 30fps, CRF 18)
-PURPOSE = Transform static PSD into cinematic process video.
+OUTPUT = .mp4 (H.264, 1080x1920, 30fps, CRF 18)
+Python = >=3.14
 ```
 
-Core Insight:
-  Every PSD already contains the complete history in its layer structure.
-  We do not record the process -- we reconstruct it.
+## Pipeline
 
----
+```
+PSD → [Scripting] → [Animator] → [Compositor] → [System] → MP4
+       planning      motion       assembly    Log job queue
+```
 
-## Execution
+## Commands
 
 ### Tests
 
 ```bash
-# Per module
+# Single module
 cd modules/scripting && pytest
 
 # All modules
 pytest modules/
 
+# Single test file
+cd modules/scripting && pytest tests/unit/test_foo.py
+
 # Frontend
 cd packages/client-web && npm test
 ```
 
-### Linting
+### Lint (run AFTER code changes, not first)
 
 ```bash
-# AES compliance
-lint-arwaky-cli check modules/
+# AES compliance — checks naming, imports, roles, orphans
+lint-arwaky-cli scan modules/
+
+# Auto-fix
+lint-arwaky-cli fix modules/
+
+# Preview fixes without applying
+lint-arwaky-cli fix modules/ --dry-run
 
 # Python linting
 ruff check modules/ && mypy modules/
 ```
 
----
 
-## Important Paths
+The `.agents/skills/` directory contains guided workflows for common 
 
-| Purpose       | Path                        |
-| ------------- | --------------------------- |
-| Source Code   | `modules/`                |
-| Shared Types  | `modules/shared/src/`     |
-| Scripting     | `modules/scripting/src/`  |
-| Animator      | `modules/animator/src/`   |
-| Compositor    | `modules/compositor/src/` |
-| Rendering     | `modules/rendering/src/`  |
-| System        | `modules/system/src/`     |
-| CLI           | `modules/cli/src/`        |
-| MCP           | `modules/mcp/src/`        |
-| API           | `modules/api/src/`        |
-| Frontend      | `packages/client-web/`    |
-| Dev Dashboard | `packages/dev-web/`       |
-| Legacy Code   | `archive/`                |
-| Documentation | `docs/`                   |
-| Scripts       | `scripts/`                |
 
----
+| Category   | Skill                      | Use When                               |
+| ------------ | ---------------------------- | ---------------------------------------- |
+| Structure  | `fix-naming`               | File name doesn't follow AES pattern   |
+| Structure  | `fix-class-wrapping`       | File has module-level functions        |
+| Imports    | `fix-cross-import`         | Capabilities imports from capabilities |
+| Imports    | `fix-agent-di`             | Agent imports concrete classes         |
+| Imports    | `fix-surface-import`       | Surface imports capabilities           |
+| Quality    | `clean-bypass-comments`    | File has`noqa`, `type: ignore`         |
+| Quality    | `fix-magic-constant`       | Hardcoded values in code               |
+| Compliance | `module_logic_validator`   | After modifying any file               |
+| Compliance | `lint-arwaky-cli`          | Before committing                      |
+| Testing    | `create-module-test-suite` | Adding tests to module                 |
+
 
 ## See Also
 
-| Document                          | Role                                                                            |
-| --------------------------------- | ------------------------------------------------------------------------------- |
-| [PRD.md](PRD.md)                   | Strategic context — product vision, capability pipeline, output specifications |
-| [RULES_AES.md](RULES_AES.md)       | Naming conventions, import boundaries, AES101-AES506 enforcement                |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | 7-layer hierarchy, workspace structure, dependency direction, concrete examples |
-| [SKILL.md](SKILL.md)               | lint-arwaky CLI — enforces the rules defined in RULES_AES.md                   |
 
----
-
-*AGENT.md — Aligned with PRD {{ PRD_VERSION }} — Single source of truth for agent operations.*
-*Architect: Raka Arwaky — Vision, Architecture, Authority.*
+| Document                           | Role                                           |
+| ------------------------------------ | ------------------------------------------------ |
+| [PRD.md](PRD.md)                   | Product vision, feature matrix, output specs   |
+| [RULES_AES.md](RULES_AES.md)       | 24 AES rules (naming, imports, roles, orphans) |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | 7-layer hierarchy, dependency direction        |
+| [SKILL.md](SKILL.md)               | lint-arwaky CLI reference                      |
+| [README.md](README.md)             | Workspace structure, dev setup                 |

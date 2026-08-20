@@ -1,9 +1,66 @@
-# PURPOSE: Animation value objects: EasingCurve, ActionType
+# PURPOSE: Animator manifest value objects representing outputs.
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from typing import Dict, List
+from modules.shared.src.common.taxonomy_base_vo import CameraKeyframe
 
 
-# ── Brush Size ──
+@dataclass(frozen=True)
+class MotionKeyframeVO:
+    """Position and opacity keyframe for layer motion generation."""
+
+    frame: int
+    x: float
+    y: float
+    opacity: float
+
+
+@dataclass(frozen=True)
+class BrushKeyframeVO:
+    """Brush parameters keyframe for pixel reveal animation."""
+
+    frame: int
+    pressure: float
+    size: float
+    opacity: float
+
+
+@dataclass(frozen=True)
+class DragKeyframeVO:
+    """Offset/position keyframe for layer drag animation."""
+
+    frame: int
+    x: float
+    y: float
+
+
+@dataclass(frozen=True)
+class AnimatorLayerManifestVO:
+    """Group of animation keyframes associated with a specific layer."""
+
+    layer_id: str
+    motion_keyframes: List[MotionKeyframeVO] = field(default_factory=list)
+    brush_keyframes: List[BrushKeyframeVO] = field(default_factory=list)
+    drag_keyframes: List[DragKeyframeVO] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class AnimatorManifestVO:
+    """Root manifest combining overall animation configurations, layers, and camera."""
+
+    total_frames: int
+    fps: float
+    duration_seconds: float
+    layers: Dict[str, AnimatorLayerManifestVO] = field(default_factory=dict)
+    camera_keyframes: List[CameraKeyframe] = field(default_factory=list)
+
+    def to_json(self) -> str:
+        import json
+        from dataclasses import asdict
+        return json.dumps(asdict(self), indent=2)
+
+
+# ── Brush & Drag Property Value Objects ──
 
 
 @dataclass(frozen=True)
@@ -29,9 +86,6 @@ class BrushSize:
         return BrushSize(pixels=self.pixels * factor)
 
 
-# ── Brush Pressure ──
-
-
 @dataclass(frozen=True)
 class BrushPressure:
     """Brush pressure value (0.0 = lightest, 1.0 = heaviest)."""
@@ -51,9 +105,6 @@ class BrushPressure:
 
     def __mul__(self, factor: float) -> "BrushPressure":
         return BrushPressure(value=self.value * factor)
-
-
-# ── Brush Opacity ──
 
 
 @dataclass(frozen=True)
@@ -77,9 +128,6 @@ class BrushOpacity:
         """Blend two opacity values."""
         blended = self.value * (1 - factor) + other.value * factor
         return BrushOpacity(value=blended)
-
-
-# ── Drag Speed ──
 
 
 @dataclass(frozen=True)
@@ -111,9 +159,6 @@ class DragSpeed:
         return self.pixels_per_second * seconds
 
 
-# ── Drag Distance ──
-
-
 @dataclass(frozen=True)
 class DragDistance:
     """Total drag displacement (pixels)."""
@@ -126,9 +171,6 @@ class DragDistance:
     @property
     def is_zero(self) -> bool:
         return self.pixels < 0.5
-
-
-# ── Drag Offset ──
 
 
 @dataclass(frozen=True)
@@ -146,11 +188,61 @@ class DragOffset:
         return (x - self.dx, y - self.dy)
 
 
-__all__ = [
-    "BrushSize",
-    "BrushPressure",
-    "BrushOpacity",
-    "DragSpeed",
-    "DragDistance",
-    "DragOffset",
-]
+# ── Stubs for AnimateBrushProtocol abstract methods ──
+# These types were removed in commit 528cbdf but the protocol still
+# references them in abstract method signatures. Kept here as stubs
+# so the protocol can be imported without breaking the import graph.
+
+
+class BrushTool:
+    """Stub — original type removed during animator refactoring."""
+
+    pass
+
+
+@dataclass(frozen=True)
+class LayerAnimState:
+    """Stub — original type removed during animator refactoring."""
+
+    layer_id: str = ""
+    visible: bool = True
+    opacity: float = 1.0
+
+
+@dataclass(frozen=True)
+class BrushSize:
+    """Stub — brush tool size value object (pixels)."""
+
+    pixels: float = 10.0
+
+    @property
+    def radius(self) -> float:
+        return self.pixels / 2.0
+
+
+@dataclass(frozen=True)
+class ActionRefVO:
+    """Stub — generic action reference."""
+
+    ref: object = None
+
+
+@dataclass(frozen=True)
+class EntityRefVO:
+    """Stub — generic entity reference (opaque object wrapper)."""
+
+    ref: object = None
+
+
+@dataclass(frozen=True)
+class ProcessorRefVO:
+    """Stub — generic processor/handler reference."""
+
+    ref: object = None
+
+
+@dataclass(frozen=True)
+class SummaryDictVO:
+    """Stub — generic summary dictionary returned by entity-to-summary methods."""
+
+    data: dict = field(default_factory=dict)
