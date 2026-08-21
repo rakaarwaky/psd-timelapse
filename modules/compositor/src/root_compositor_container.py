@@ -35,6 +35,7 @@ from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
 from modules.shared.src.compositor.contract_technical_rendering_protocol import (
     TechnicalRenderingProtocol,
 )
+from modules.shared.src.compositor.taxonomy_compositor_vo import PsdToMp4Config
 from modules.shared.src.scripting.contract_scripting_aggregate import (
     IScriptingAggregate,
 )
@@ -47,6 +48,7 @@ class CompositorContainer:
         self,
         scripting: IScriptingAggregate | None = None,
         animator: AnimatorAggregate | None = None,
+        config: PsdToMp4Config | None = None,
     ) -> None:
         scripting_aggregate = scripting or ScriptingContainer().orchestrator
         animator_aggregate = animator or AnimatorContainer().orchestrator
@@ -59,6 +61,7 @@ class CompositorContainer:
             camera_projection=camera_projection,
         )
         technical_rendering = CapabilitiesTechnicalRendering()
+        render_config = config or PsdToMp4Config()
         self._scripting = scripting_aggregate
         self._animator = animator_aggregate
         self._canvas_mapping = canvas_mapping
@@ -84,6 +87,7 @@ class CompositorContainer:
             design_mockup=design_mockup,
             camera_projection=camera_projection,
             technical_rendering=technical_rendering,
+            config=render_config,
         )
 
     @property
@@ -140,9 +144,14 @@ class CompositorContainer:
 def build_compositor_feature(
     scripting: IScriptingAggregate | None = None,
     animator: AnimatorAggregate | None = None,
+    config: PsdToMp4Config | None = None,
 ) -> dict[str, object]:
     """Build the Compositor feature graph for an application entry point."""
-    container = CompositorContainer(scripting=scripting, animator=animator)
+    container = CompositorContainer(
+        scripting=scripting,
+        animator=animator,
+        config=config,
+    )
     return {
         "capabilities": container.capabilities,
         "compositor_orchestrator": container.orchestrator,

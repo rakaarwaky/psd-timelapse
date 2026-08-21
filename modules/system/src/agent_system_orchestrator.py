@@ -1,96 +1,398 @@
-"""
-Purpose: System agent — orchestrates config, logging, and job execution.
-"""
+"""Agent orchestration for one local sequential PSD-to-MP4 run."""
 
-from modules.shared.src.system.contract_system_aggregate import SystemAggregate
-from modules.shared.src.system.contract_config_adapter_protocol import ConfigAdapterPort
-from modules.shared.src.system.contract_logging_adapter_protocol import LoggingMonitorPort
-from modules.shared.src.system.contract_job_execution_protocol import JobExecutionPort
+from collections.abc import Callable
+from dataclasses import replace
+from threading import Event, RLock, Thread
+from time import monotonic, sleep
+
 from modules.shared.src.common.taxonomy_common_vo import (
-    CountVO, MessageVO, ToggleVO, SourceVO, ConfigKeyVO, ConfigDataVO,
+    Duration,
+    MessageVO,
+    Timestamp,
+    ToggleVO,
+    Uuid,
+)
+from modules.shared.src.common.taxonomy_pipeline_state_error import (
+    PipelineCancelledError,
+)
+from modules.shared.src.common.taxonomy_pipeline_state_vo import (
+    PipelineProgress,
+    PipelineStage,
+)
+from modules.shared.src.system.contract_system_aggregate import SystemAggregate
+from modules.shared.src.system.contract_system_pipeline_protocol import (
+    SystemPipelineProtocol,
+)
+from modules.shared.src.system.contract_system_services_protocol import (
+    SystemConfigurationProtocol,
+    SystemEvidenceProtocol,
+    SystemProgressProtocol,
+    SystemWorkspaceProtocol,
+)
+from modules.shared.src.system.taxonomy_system_error import (
+    SystemControllerError,
+    SystemErrorCode,
+)
+from modules.shared.src.system.taxonomy_system_vo import (
+    ProgressSnapshotVO,
+    RenderRequestVO,
+    RunErrorVO,
+    RunHandleVO,
+    RunPathsVO,
+    RunResultVO,
+    SystemConfigVO,
+    SystemPipelineResultVO,
 )
 
 
 class SystemOrchestrator(SystemAggregate):
-    """Cross-cutting infrastructure coordinator.
-
-    Coordinates configuration, logging, and job execution
-    via DI-injected protocol ports.
-    """
+    """Coordinate injected System services and upstream pipeline contracts."""
 
     def __init__(
         self,
-        config_port: ConfigAdapterPort | None = None,
-        logging_port: LoggingMonitorPort | None = None,
-        job_port: JobExecutionPort | None = None,
+        configuration: SystemConfigurationProtocol,
+        workspace: SystemWorkspaceProtocol,
+        progress: SystemProgressProtocol,
+        evidence: SystemEvidenceProtocol,
+        pipeline: SystemPipelineProtocol,
     ) -> None:
-        self._config_port: ConfigAdapterPort | None = None
-        self._logging_port: LoggingMonitorPort | None = None
-        self._job_port: JobExecutionPort | None = None
-        if any((config_port, logging_port, job_port)):
-            self.wire(config_port=config_port, logging_port=logging_port, job_port=job_port)
+        self._configuration = configuration
+        self._workspace = workspace
+        self._progress_service = progress
+        self._evidence = evidence
+        self._pipeline = pipeline
+        self._lock = RLock()
+        self._cancel_event = Event()
+        self._active_run_id: Uuid | None = None
+        self._last_run_id: Uuid | None = None
+        self._last_request: RenderRequestVO | None = None
+        self._last_paths: RunPathsVO | None = None
+        self._last_result: RunResultVO | None = None
+        self._last_snapshot: ProgressSnapshotVO | None = None
+        self._thread: Thread | None = None
+        self._state = PipelineStage.IDLE
 
-    def wire(
+    def load_config(self) -> SystemConfigVO:
+        """Return validated local configuration from the injected capability."""
+        return self._configuration.load()
+
+    def start_render(
         self,
-        config_port: ConfigAdapterPort | None = None,
-        logging_port: LoggingMonitorPort | None = None,
-        job_port: JobExecutionPort | None = None,
+        request: RenderRequestVO,
+        progress_callback: Callable[[ProgressSnapshotVO], None] | None = None,
+    ) -> RunHandleVO:
+        """Accept one request and execute it asynchronously through the pipeline."""
+        with self._lock:
+            if self._active_run_id is not None:
+                raise SystemControllerError(
+                    SystemErrorCode.ACTIVE_JOB_CONFLICT,
+                    MessageVO(value="A render is already active"),
+                    self._state,
+                )
+            run_id = Uuid()
+            try:
+                config = self._configuration.load()
+            except (OSError, TypeError, ValueError) as exc:
+                raise self._controller_error(
+                    SystemErrorCode.CONFIG_INVALID,
+                    PipelineStage.VALIDATING,
+                    exc,
+                ) from exc
+            try:
+                self._workspace.validate_input(request)
+                paths = self._workspace.prepare(run_id, request, config)
+                self._evidence.initialize(paths)
+            except (OSError, TypeError, ValueError) as exc:
+                raise self._controller_error(
+                    SystemErrorCode.INPUT_MISSING,
+                    PipelineStage.VALIDATING,
+                    exc,
+                ) from exc
+            self._active_run_id = run_id
+            self._last_run_id = run_id
+            self._last_request = request
+            self._last_paths = paths
+            self._last_result = None
+            self._cancel_event.clear()
+            self._state = PipelineStage.VALIDATING
+            self._emit_progress(
+                run_id,
+                PipelineProgress(
+                    stage=PipelineStage.VALIDATING,
+                    message="Validating PSD input",
+                ),
+                progress_callback,
+            )
+            self._thread = Thread(
+                target=self._execute,
+                args=(run_id, request, paths, config, progress_callback),
+                name=f"psd-timelapse-{run_id}",
+                daemon=True,
+            )
+            self._thread.start()
+            return RunHandleVO(
+                run_id=run_id,
+                state=PipelineStage.VALIDATING,
+                input_path=request.input_path,
+            )
+
+    def get_state(self, run_id: Uuid | None = None) -> PipelineStage:
+        """Return the current state for the active or most recent run."""
+        with self._lock:
+            if run_id is not None and run_id not in {
+                self._active_run_id,
+                self._last_run_id,
+            }:
+                return PipelineStage.IDLE
+            return self._state
+
+    def get_progress(self, run_id: Uuid | None = None) -> ProgressSnapshotVO:
+        """Return the most recent monotonic progress snapshot."""
+        with self._lock:
+            if self._last_snapshot is None:
+                if self._last_run_id is not None:
+                    raise RuntimeError("Progress snapshot unavailable")
+                idle_run_id = Uuid()
+                return self._progress_service.snapshot(
+                    idle_run_id,
+                    PipelineProgress(stage=PipelineStage.IDLE),
+                )
+            if run_id is None or run_id == self._last_snapshot.run_id:
+                return self._last_snapshot
+            raise KeyError(f"Unknown render run: {run_id}")
+
+    def cancel_render(self, run_id: Uuid | None = None) -> ToggleVO:
+        """Signal cancellation and propagate it to the active Compositor pipeline."""
+        with self._lock:
+            if self._active_run_id is None:
+                return ToggleVO(value=False)
+            if run_id is not None and run_id != self._active_run_id:
+                return ToggleVO(value=False)
+            self._cancel_event.set()
+            self._pipeline.cancel()
+            return ToggleVO(value=True)
+
+    def get_run_result(self, run_id: Uuid | None = None) -> RunResultVO | None:
+        """Return terminal evidence for the requested or most recent run."""
+        with self._lock:
+            if self._last_result is None:
+                return None
+            if run_id is not None and run_id != self._last_result.run_id:
+                return None
+            return self._last_result
+
+    def retry_render(
+        self,
+        run_id: Uuid | None = None,
+        progress_callback: Callable[[ProgressSnapshotVO], None] | None = None,
+    ) -> RunHandleVO:
+        """Start a clean new run using the most recent terminal request."""
+        with self._lock:
+            if self._active_run_id is not None:
+                raise SystemControllerError(
+                    SystemErrorCode.ACTIVE_JOB_CONFLICT,
+                    MessageVO(value="A render is already active"),
+                    self._state,
+                )
+            request = self._last_request
+            if request is None or (run_id is not None and run_id != self._last_run_id):
+                raise KeyError(f"Unknown render run: {run_id}")
+        return self.start_render(request, progress_callback)
+
+    def wait_for_completion(
+        self,
+        run_id: Uuid,
+        timeout: Duration | None = None,
+    ) -> RunResultVO:
+        """Wait for one run to reach a terminal result."""
+        deadline = None if timeout is None else monotonic() + timeout.seconds
+        while True:
+            result = self.get_run_result(run_id)
+            if result is not None and result.state in {
+                PipelineStage.COMPLETED,
+                PipelineStage.FAILED,
+                PipelineStage.CANCELLED,
+            }:
+                return result
+            if deadline is not None and monotonic() >= deadline:
+                raise TimeoutError(f"Render did not finish: {run_id}")
+            sleep(0.01)
+
+    def _execute(
+        self,
+        run_id: Uuid,
+        request: RenderRequestVO,
+        paths: RunPathsVO,
+        config: SystemConfigVO,
+        progress_callback: Callable[[ProgressSnapshotVO], None] | None,
     ) -> None:
-        """Inject protocol dependencies via DI."""
-        self._config_port = config_port
-        self._logging_port = logging_port
-        self._job_port = job_port
+        try:
+            self._ensure_not_cancelled()
+            pipeline_result: SystemPipelineResultVO = self._pipeline.render(
+                run_id,
+                replace(
+                    request,
+                    output_path=paths.output_path,
+                    workspace_path=paths.workspace_path,
+                ),
+                lambda snapshot: self._emit_progress(
+                    run_id, snapshot, progress_callback
+                ),
+            )
+            self._ensure_not_cancelled()
+            completed = RunResultVO(
+                run_id=run_id,
+                state=PipelineStage.COMPLETED,
+                input_path=request.input_path,
+                video_path=pipeline_result.video_path,
+                scripting_manifest_path=pipeline_result.scripting_manifest_path,
+                animator_manifest_path=pipeline_result.animator_manifest_path,
+                total_frames=pipeline_result.total_frames,
+                frame_rate=pipeline_result.frame_rate,
+                evidence_paths=(paths.log_path,),
+                ended_at=self._now(),
+            )
+            self._emit_stage(
+                run_id,
+                PipelineStage.COMPLETED,
+                "Sequential render completed",
+                progress_callback,
+            )
+            self._store_result(completed)
+        except PipelineCancelledError as exc:
+            self._finish_cancelled(
+                run_id, request, paths, config, progress_callback, exc
+            )
+        except (OSError, RuntimeError, TypeError, ValueError, KeyError) as exc:
+            if self._cancel_event.is_set():
+                self._finish_cancelled(
+                    run_id, request, paths, config, progress_callback, exc
+                )
+            else:
+                self._finish_failed(
+                    run_id, request, paths, config, progress_callback, exc
+                )
 
-    # ── Config ──────────────────────────────────────────────────────
+    def _emit_stage(
+        self,
+        run_id: Uuid,
+        stage: PipelineStage,
+        message: str,
+        progress_callback: Callable[[ProgressSnapshotVO], None] | None,
+    ) -> None:
+        self._emit_progress(
+            run_id,
+            PipelineProgress(stage=stage, message=message),
+            progress_callback,
+        )
 
-    def load_config(self, source: SourceVO = SourceVO()) -> ConfigDataVO:
-        if self._config_port is None:
-            raise RuntimeError("SystemAgent not wired: config_port is None")
-        return self._config_port.load(source)
+    def _emit_progress(
+        self,
+        run_id: Uuid,
+        progress: PipelineProgress,
+        progress_callback: Callable[[ProgressSnapshotVO], None] | None,
+    ) -> None:
+        snapshot = self._progress_service.snapshot(run_id, progress)
+        with self._lock:
+            self._state = progress.stage
+            self._last_snapshot = snapshot
+        self._evidence.record_progress(snapshot)
+        if callable(progress_callback):
+            progress_callback(snapshot)
 
-    def save_config(self, data: ConfigDataVO, source: SourceVO = SourceVO()) -> ToggleVO:
-        if self._config_port is None:
-            raise RuntimeError("SystemAgent not wired: config_port is None")
-        return self._config_port.save(data, source)
+    def _store_result(self, result: RunResultVO) -> None:
+        with self._lock:
+            self._last_result = result
+            self._state = result.state
+            self._active_run_id = None
+            self._thread = None
 
-    def get_config(self, key: ConfigKeyVO, default: object = None) -> object:
-        if self._config_port is None:
-            raise RuntimeError("SystemAgent not wired: config_port is None")
-        return self._config_port.get(key, default)
+    def _finish_cancelled(
+        self,
+        run_id: Uuid,
+        request: RenderRequestVO,
+        paths: RunPathsVO,
+        config: SystemConfigVO,
+        progress_callback: Callable[[ProgressSnapshotVO], None] | None,
+        exc: Exception,
+    ) -> None:
+        self._cleanup(paths, config)
+        error = RunErrorVO(
+            code=SystemErrorCode.CANCELED_BY_CALLER,
+            message=MessageVO(value=str(exc)),
+            stage=PipelineStage.CANCELLED,
+        )
+        result = RunResultVO(
+            run_id=run_id,
+            state=PipelineStage.CANCELLED,
+            input_path=request.input_path,
+            ended_at=self._now(),
+            error=error,
+            evidence_paths=(paths.log_path,),
+        )
+        self._evidence.record_error(run_id, error.message)
+        self._emit_stage(
+            run_id, PipelineStage.CANCELLED, "Render cancelled", progress_callback
+        )
+        self._store_result(result)
 
-    # ── Logging ─────────────────────────────────────────────────────
+    def _finish_failed(
+        self,
+        run_id: Uuid,
+        request: RenderRequestVO,
+        paths: RunPathsVO,
+        config: SystemConfigVO,
+        progress_callback: Callable[[ProgressSnapshotVO], None] | None,
+        exc: Exception,
+    ) -> None:
+        self._cleanup(paths, config)
+        stage = self.get_state(run_id)
+        error = RunErrorVO(
+            code=_error_code(stage),
+            message=MessageVO(value=str(exc)),
+            stage=stage,
+        )
+        result = RunResultVO(
+            run_id=run_id,
+            state=PipelineStage.FAILED,
+            input_path=request.input_path,
+            ended_at=self._now(),
+            error=error,
+            evidence_paths=(paths.log_path,),
+        )
+        self._evidence.record_error(run_id, error.message)
+        self._emit_stage(run_id, PipelineStage.FAILED, str(exc), progress_callback)
+        self._store_result(result)
 
-    def log_info(self, msg: MessageVO) -> ToggleVO:
-        if self._logging_port is None:
-            raise RuntimeError("SystemAgent not wired: logging_port is None")
-        return self._logging_port.info(msg)
+    def _cleanup(self, paths: RunPathsVO, config: SystemConfigVO) -> None:
+        if config.cleanup_on_failure:
+            self._workspace.cleanup(paths)
 
-    def log_warning(self, msg: MessageVO) -> ToggleVO:
-        if self._logging_port is None:
-            raise RuntimeError("SystemAgent not wired: logging_port is None")
-        return self._logging_port.warning(msg)
+    def _ensure_not_cancelled(self) -> None:
+        if self._cancel_event.is_set():
+            raise PipelineCancelledError("Sequential render cancelled")
 
-    def log_error(self, msg: MessageVO) -> ToggleVO:
-        if self._logging_port is None:
-            raise RuntimeError("SystemAgent not wired: logging_port is None")
-        return self._logging_port.error(msg)
+    @staticmethod
+    def _now() -> Timestamp:
+        return Timestamp.now()
 
-    def health_check(self) -> ToggleVO:
-        if self._logging_port is None:
-            raise RuntimeError("SystemAgent not wired: logging_port is None")
-        return self._logging_port.health_check()
-
-    # ── Job Execution ───────────────────────────────────────────────
-
-    def get_job_stats(self) -> ConfigDataVO:
-        if self._job_port is None:
-            raise RuntimeError("SystemAgent not wired: job_port is None")
-        return self._job_port.get_stats()
-
-    def get_pending_count(self) -> CountVO:
-        if self._job_port is None:
-            raise RuntimeError("SystemAgent not wired: job_port is None")
-        return self._job_port.get_pending_count()
+    @staticmethod
+    def _controller_error(
+        code: SystemErrorCode,
+        stage: PipelineStage,
+        exc: Exception,
+    ) -> SystemControllerError:
+        return SystemControllerError(code, MessageVO(value=str(exc)), stage)
 
 
 SystemAgent = SystemOrchestrator
+
+
+def _error_code(stage: PipelineStage) -> SystemErrorCode:
+    return {
+        PipelineStage.VALIDATING: SystemErrorCode.VALIDATION_FAILED,
+        PipelineStage.PLANNING: SystemErrorCode.PLANNING_FAILED,
+        PipelineStage.ANIMATING: SystemErrorCode.ANIMATION_FAILED,
+        PipelineStage.COMPOSITING: SystemErrorCode.COMPOSITING_FAILED,
+        PipelineStage.ENCODING: SystemErrorCode.ENCODING_FAILED,
+    }.get(stage, SystemErrorCode.ENCODING_FAILED)

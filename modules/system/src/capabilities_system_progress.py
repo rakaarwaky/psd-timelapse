@@ -1,0 +1,57 @@
+"""Monotonic progress aggregation for the local P0 controller."""
+
+from modules.shared.src.common.taxonomy_common_vo import Uuid
+from modules.shared.src.common.taxonomy_pipeline_state_vo import (
+    PipelineProgress,
+    PipelineStage,
+)
+from modules.shared.src.system.contract_system_services_protocol import (
+    SystemProgressProtocol,
+)
+from modules.shared.src.system.taxonomy_system_vo import ProgressSnapshotVO
+
+_STAGE_INDEX = {
+    PipelineStage.IDLE: 0,
+    PipelineStage.VALIDATING: 1,
+    PipelineStage.PLANNING: 2,
+    PipelineStage.ANIMATING: 3,
+    PipelineStage.COMPOSITING: 4,
+    PipelineStage.ENCODING: 5,
+    PipelineStage.COMPLETED: 6,
+    PipelineStage.FAILED: 6,
+    PipelineStage.CANCELLED: 6,
+}
+_STAGE_COUNT = 6
+
+
+class CapabilitiesSystemProgress(SystemProgressProtocol):
+    """Aggregate progress monotonically for each run identity."""
+
+    def __init__(self) -> None:
+        self._last_percent: dict[Uuid, float] = {}
+
+    def snapshot(
+        self,
+        run_id: Uuid,
+        progress: PipelineProgress,
+    ) -> ProgressSnapshotVO:
+        """Return a bounded snapshot that never regresses for a run."""
+        stage_percent = progress.percent
+        stage_index = _STAGE_INDEX[progress.stage]
+        overall_percent = ((stage_index + stage_percent / 100.0) / _STAGE_COUNT) * 100.0
+        if progress.stage is PipelineStage.COMPLETED:
+            overall_percent = 100.0
+        previous = self._last_percent.get(run_id, 0.0)
+        monotonic_percent = min(100.0, max(previous, overall_percent))
+        self._last_percent[run_id] = monotonic_percent
+        from modules.shared.src.common.taxonomy_common_vo import MessageVO
+
+        return ProgressSnapshotVO(
+            run_id=run_id,
+            progress=progress,
+            message=MessageVO(value=progress.message),
+            overall_percent=monotonic_percent,
+        )
+
+
+__all__ = ["CapabilitiesSystemProgress"]

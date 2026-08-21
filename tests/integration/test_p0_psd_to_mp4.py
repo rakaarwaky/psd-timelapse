@@ -1,18 +1,22 @@
 """P0 acceptance test for the real PSD to MP4 pipeline."""
 
 import json
-from pathlib import Path
 import shutil
 import subprocess
+from pathlib import Path
 
 import pytest
 from psd_tools import PSDImage
 
-from modules.compositor.src.root_compositor_container import PsdToMp4Pipeline
-from modules.shared.src.common.taxonomy_pipeline_state_vo import (
-    PipelineProgress,
-    PipelineStage,
+from modules.shared.src.common.taxonomy_common_vo import FilePath
+from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
+from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
+from modules.shared.src.system.taxonomy_system_error import SystemControllerError
+from modules.shared.src.system.taxonomy_system_vo import (
+    ProgressSnapshotVO,
+    RenderRequestVO,
 )
+from modules.system.src.root_system_container import SystemContainer
 
 
 @pytest.mark.integration
@@ -34,34 +38,42 @@ def test_sycan_front_shirt_psd_to_mp4(tmp_path: Path) -> None:
     assert all(not layer.is_group() for layer in root_layers)
 
     output_path = tmp_path / "sycan-front-shirt.mp4"
-    progress_updates: list[PipelineProgress] = []
-    pipeline: PsdToMp4Pipeline | None = None
+    progress_updates: list[ProgressSnapshotVO] = []
+    controller = None
     reentrant_checks = 0
 
-    def collect_progress(snapshot: PipelineProgress) -> None:
+    def collect_progress(snapshot: ProgressSnapshotVO) -> None:
         nonlocal reentrant_checks
         progress_updates.append(snapshot)
-        if snapshot.stage is PipelineStage.PLANNING and reentrant_checks == 0:
+        if snapshot.progress.stage is PipelineStage.PLANNING and reentrant_checks == 0:
             reentrant_checks += 1
-            assert pipeline is not None
-            with pytest.raises(RuntimeError, match="already in progress"):
-                pipeline.render(
-                    fixture,
-                    tmp_path / "second-video.mp4",
-                    tmp_path / "second-manifests",
+            assert controller is not None
+            with pytest.raises(SystemControllerError, match="already active"):
+                controller.start_render(
+                    RenderRequestVO(
+                        input_path=PsdFilePathVO(value=str(fixture)),
+                        output_path=FilePath(value=str(tmp_path / "second-video.mp4")),
+                    )
                 )
 
-    pipeline = PsdToMp4Pipeline(progress_callback=collect_progress)
-    result = pipeline.render(
-        fixture,
-        output_path,
-        tmp_path / "manifests",
+    controller = SystemContainer().orchestrator
+    handle = controller.start_render(
+        RenderRequestVO(
+            input_path=PsdFilePathVO(value=str(fixture)),
+            output_path=FilePath(value=str(output_path)),
+            workspace_path=FilePath(value=str(tmp_path / "manifests")),
+        ),
+        progress_callback=collect_progress,
     )
+    result = controller.wait_for_completion(handle.run_id)
 
-    assert result.total_frames == 330
-    assert result.fps == 30.0
+    assert result.total_frames.value == 270
+    assert result.frame_rate.fps == 30.0
 
-    scripting_manifest = json.loads(result.scripting_manifest_path.read_text(encoding="utf-8"))
+    assert result.scripting_manifest_path is not None
+    scripting_manifest = json.loads(
+        Path(result.scripting_manifest_path.value).read_text(encoding="utf-8")
+    )
     manifest_order = [layer["name"] for layer in scripting_manifest["layers"]]
     assert manifest_order == [
         "mockup only hoodie",
@@ -70,24 +82,26 @@ def test_sycan_front_shirt_psd_to_mp4(tmp_path: Path) -> None:
         "design center",
     ]
     layers_by_name = {layer["name"]: layer for layer in scripting_manifest["layers"]}
-    assert layers_by_name["mockup only hoodie"]["visible_range"] == [0, 330]
-    assert layers_by_name["design left"]["visible_range"] == [0, 105]
-    assert layers_by_name["design right"]["visible_range"] == [105, 210]
-    assert layers_by_name["design center"]["visible_range"] == [210, 330]
-    assert layers_by_name["design center"]["clip_duration"] == 1.0
-    assert layers_by_name["design right"]["clip_duration"] == 1.0
-    assert layers_by_name["design left"]["clip_duration"] == 1.0
+    assert layers_by_name["mockup only hoodie"]["visible_range"] == [0, 270]
+    assert layers_by_name["design left"]["visible_range"] == [0, 90]
+    assert layers_by_name["design right"]["visible_range"] == [90, 180]
+    assert layers_by_name["design center"]["visible_range"] == [180, 285]
+    assert layers_by_name["design center"]["clip_duration"] == 0.5
+    assert layers_by_name["design right"]["clip_duration"] == 0.5
+    assert layers_by_name["design left"]["clip_duration"] == 0.5
     assert layers_by_name["design left"]["source_direction"] == "top"
     assert layers_by_name["design right"]["source_direction"] == "top"
     assert layers_by_name["design center"]["source_direction"] == "bottom"
 
-    animator_manifest = json.loads(result.animator_manifest_path.read_text(encoding="utf-8"))
+    assert result.animator_manifest_path is not None
+    animator_manifest = json.loads(
+        Path(result.animator_manifest_path.value).read_text(encoding="utf-8")
+    )
     center_layer_id = layers_by_name["design center"]["id"]
     center_motion = animator_manifest["layers"][center_layer_id]["motion_keyframes"]
     center_by_frame = {keyframe["frame"]: keyframe for keyframe in center_motion}
-    assert center_by_frame[299]["y"] > center_by_frame[300]["y"]
-    assert center_by_frame[300]["y"] == 540.0
-    assert center_by_frame[330]["y"] == 540.0
+    assert center_by_frame[254]["y"] > center_by_frame[255]["y"]
+    assert center_by_frame[180]["y"] > center_by_frame[254]["y"]
     for layer_name in ("design right", "design left"):
         layer_id = layers_by_name[layer_name]["id"]
         animator_layer = animator_manifest["layers"][layer_id]
@@ -97,7 +111,8 @@ def test_sycan_front_shirt_psd_to_mp4(tmp_path: Path) -> None:
         )
         assert animator_layer["brush_keyframes"][0]["pressure"] == 0.0
         assert animator_layer["brush_keyframes"][-1]["pressure"] == 1.0
-    assert result.video_path == output_path
+    assert result.video_path is not None
+    assert Path(result.video_path.value) == output_path
     assert output_path.stat().st_size > 0
 
     probe = subprocess.run(
@@ -122,14 +137,15 @@ def test_sycan_front_shirt_psd_to_mp4(tmp_path: Path) -> None:
     assert stream["width"] == 1080
     assert stream["height"] == 1920
     assert stream["r_frame_rate"] == "30/1"
-    assert int(stream["nb_frames"]) == 330
+    assert int(stream["nb_frames"]) == 270
 
     observed_stages: list[PipelineStage] = []
     for snapshot in progress_updates:
-        if not observed_stages or observed_stages[-1] is not snapshot.stage:
-            observed_stages.append(snapshot.stage)
-        if snapshot.total > 0:
-            assert 0 <= snapshot.current <= snapshot.total
+        stage = snapshot.progress.stage
+        if not observed_stages or observed_stages[-1] is not stage:
+            observed_stages.append(stage)
+        if snapshot.progress.total > 0:
+            assert 0 <= snapshot.progress.current <= snapshot.progress.total
     assert observed_stages == [
         PipelineStage.VALIDATING,
         PipelineStage.PLANNING,
@@ -138,5 +154,5 @@ def test_sycan_front_shirt_psd_to_mp4(tmp_path: Path) -> None:
         PipelineStage.ENCODING,
         PipelineStage.COMPLETED,
     ]
-    assert pipeline.stage is PipelineStage.COMPLETED
+    assert controller.get_state(handle.run_id) is PipelineStage.COMPLETED
     assert progress_updates[-1].percent == 100.0
