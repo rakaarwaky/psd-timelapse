@@ -149,16 +149,23 @@ npm run build --workspace=@psd-timelapse/client
 
 ### CLI
 
+The local CLI is available through the installed `psd-timelapse` entrypoint or directly through `python modules/root_cli_main_entry.py`.
+
 ```bash
-psd-timelapse render input.psd --output output.mp4
+psd-timelapse system run input.psd --output output.mp4
 ```
 
 ### Diagnostic commands
 
 ```bash
-psd-timelapse inspect input.psd
-psd-timelapse classify input.psd
-psd-timelapse manifest input.psd --out manifest.json
+psd-timelapse scripting parse input.psd
+psd-timelapse scripting classify input.psd
+psd-timelapse scripting validate input.psd
+psd-timelapse scripting run-pipeline input.psd
+psd-timelapse animator input.psd
+psd-timelapse system status
+psd-timelapse system progress
+psd-timelapse system result
 ```
 
 ### Python API

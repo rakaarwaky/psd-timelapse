@@ -1,263 +1,205 @@
-"""
-Purpose: CLI main entry point — parses sys.argv and dispatches to module commands.
-"""
+"""Local command-line entrypoint for PSD Timelapse developer workflows."""
+
+from __future__ import annotations
 
 import json
 import os
 import sys
+from collections.abc import Sequence
+from pathlib import Path
 
-USAGE = """Usage: python modules/root_cli_main_entry.py <command> [args]
+from modules.cli.src.surface_cli_entry import (
+    AnimatorCommand,
+    ScriptingCommand,
+    SystemCommand,
+)
+
+USAGE = """Usage: psd-timelapse <command> [args]
 
 Commands:
-  scripting <parse|classify|validate|run-pipeline> <file.psd>
-  animator  <file.psd | manifest.json>
-  compositor <compose|load|info> <file.psd> [--output out.mp4] [--gpu]
-  system    <run|status|progress|cancel|result|retry|config> [args]
-  <file.psd>                   (default: run full pipeline)
+  scripting parse <file.psd>             Print ordered layer names
+  scripting classify <file.psd>          Print layer classifications
+  scripting validate <file.psd>          Print PSD dimensions and layer count
+  scripting run-pipeline <file.psd>      Generate a Scripting manifest
+  animator <file.psd|manifest.json>      Generate or inspect an Animator manifest
+  compositor compose <file.psd> [--output path]
+                                         Render a PSD to MP4 through System
+  system run <file.psd> [--output path]  Run the local sequential controller
+  system status                          Print local controller status
+  system progress [run-id]               Print current run progress
+  system cancel [run-id]                Cancel the active run
+  system result [run-id]                Print terminal run evidence
+  system retry [run-id]                 Retry the latest terminal run
+  system config                         Print local System configuration
+  <file.psd>                            Default shorthand for system run
+
+Options:
+  -h, --help                            Show this usage block
 """
 
 
-def _exit(msg: str, code: int = 1) -> None:
-    print(msg)
-    sys.exit(code)
+class CliUsageError(ValueError):
+    """Raised when command syntax or arguments are invalid."""
+
+
+class UnknownCommandError(CliUsageError):
+    """Raised when a command or subcommand is not registered."""
+
+    def __init__(self, command: str) -> None:
+        super().__init__(f"unknown-command: {command}")
 
 
 def _require_file(path: str) -> str:
-    if not os.path.exists(path):
-        _exit(f"Error: File not found: {path}")
+    """Return an existing regular file or raise a mapped missing-file error."""
+    if not os.path.isfile(path):
+        raise FileNotFoundError(path)
     return path
 
 
-def _print_json(obj: object) -> None:
-    print(json.dumps(obj, indent=2, default=str))
+def _print_json(value: object) -> None:
+    """Print JSON diagnostics with deterministic indentation."""
+    print(json.dumps(value, indent=2, default=str))
 
 
-# ── Scripting ────────────────────────────────────────────────────────
-
-
-def _cmd_scripting(args: list[str]) -> None:
+def _cmd_scripting(args: list[str]) -> int:
+    """Dispatch Scripting diagnostics through its aggregate surface."""
+    if len(args) != 2:
+        raise CliUsageError(
+            "Usage: scripting <parse|classify|validate|run-pipeline> <file.psd>"
+        )
+    subcommand, file_path = args
+    _require_file(file_path)
     from modules.scripting.src.root_scripting_container import ScriptingContainer
-    from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
+    from modules.shared.src.scripting.taxonomy_scripting_vo import PsdFilePathVO
 
-    if len(args) < 2:
-        _exit("Usage: scripting <parse|classify|validate|run-pipeline> <file.psd>")
-
-    subcommand, file_path_str = args[0], args[1]
-    _require_file(file_path_str)
-
-    container = ScriptingContainer()
-    cmd = container.orchestrator
-
-    file_path = PsdFilePathVO(value=file_path_str)
-
-    try:
-        if subcommand == "parse":
-            res = cmd.parse_psd(file_path)
-            _print_json([getattr(layer, "name", str(i)) for i, layer in enumerate(res)])
-        elif subcommand == "classify":
-            layers = cmd.parse_psd(file_path)
-            res = cmd.classify_layers(layers)
-            _print_json(
-                [
-                    {
-                        "category": c.category,
-                        "reveal_style": c.reveal_style,
-                        "reason": c.reason,
-                    }
-                    for c in res
-                ]
-            )
-        elif subcommand == "validate":
-            res = cmd.validate_psd(file_path)
-            _print_json(
-                {"width": res.width, "height": res.height, "layers": res.layer_count}
-            )
-        elif subcommand == "run-pipeline":
-            from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
-
-            scripting_cmd = ScriptingCommand(cmd)
-            scripting_cmd.run_pipeline(file_path)
-        else:
-            _exit(
-                f"Unknown scripting subcommand: {subcommand}\nAvailable: parse, classify, validate, run-pipeline"
-            )
-    except (KeyError, OSError, RuntimeError, TypeError, ValueError) as e:
-        _exit(f"Execution failed: {e}")
+    command = ScriptingCommand(ScriptingContainer().orchestrator)
+    psd_path = PsdFilePathVO(value=file_path)
+    if subcommand == "parse":
+        return command.run_parse(psd_path)
+    if subcommand == "classify":
+        return command.run_classify(psd_path)
+    if subcommand == "validate":
+        return command.run_validate(psd_path)
+    if subcommand == "run-pipeline":
+        return command.run_pipeline(psd_path)
+    raise UnknownCommandError(f"scripting {subcommand}")
 
 
-# ── Animator ─────────────────────────────────────────────────────────
-
-
-def _cmd_animator(args: list[str]) -> None:
+def _cmd_animator(args: list[str]) -> int:
+    """Dispatch Animator operations through typed aggregate surfaces."""
+    if len(args) != 1:
+        raise CliUsageError("Usage: animator <file.psd | manifest.json>")
+    file_path = _require_file(args[0])
     from modules.animator.src.root_animator_container import AnimatorContainer
     from modules.shared.src.common.taxonomy_common_vo import FilePath
 
-    if len(args) < 1:
-        _exit("Usage: animator <file.psd | manifest.json>")
+    command = AnimatorCommand(AnimatorContainer().orchestrator)
+    if Path(file_path).suffix.lower() == ".json":
+        return command.run_pipeline(FilePath(value=file_path))
 
-    file_path_str = args[0]
-    _require_file(file_path_str)
+    from modules.scripting.src.root_scripting_container import ScriptingContainer
+    from modules.shared.src.scripting.taxonomy_scripting_vo import PsdFilePathVO
 
-    container = AnimatorContainer()
-    orchestrator = container.orchestrator
-
-    try:
-        if file_path_str.endswith(".json") and "scripting-manifest" in os.path.basename(
-            file_path_str
-        ):
-            manifest = orchestrator.read_manifest(FilePath(value=file_path_str))
-            animator_manifest = orchestrator.calculate_timeline(manifest)
-            psd_path = FilePath(value=manifest.psd_path or file_path_str)
-            saved = orchestrator.write_manifest(animator_manifest, psd_path=psd_path)
-            _print_json({"success": True, "animator_manifest": saved.value})
-        else:
-            from modules.cli.src.surface_cli_animator_command import AnimatorCommand
-
-            animator_cmd = AnimatorCommand(orchestrator)
-            animator_cmd.run_pipeline()
-    except (KeyError, OSError, RuntimeError, TypeError, ValueError) as e:
-        _exit(f"Execution failed: {e}")
+    return command.run_psd_pipeline(
+        PsdFilePathVO(value=file_path),
+        scripting=ScriptingContainer().orchestrator,
+    )
 
 
-# ── System ──────────────────────────────────────────────────────────
-
-
-def _cmd_system(args: list[str]) -> None:
-    from modules.cli.src.surface_cli_system_command import SystemCommand
+def _cmd_system(args: list[str]) -> int:
+    """Dispatch System lifecycle operations through its aggregate surface."""
     from modules.system.src.root_system_container import SystemContainer
 
-    if len(args) < 1:
-        _exit("Usage: system <run|status|progress|cancel|result|retry|config> [args]")
-
-    subcommand = args[0]
-    cmd = SystemCommand(SystemContainer().orchestrator)
-
-    try:
-        if subcommand == "run":
-            if len(args) < 2:
-                _exit("Usage: system run <file.psd> [--output out.mp4]")
-            input_path = _require_file(args[1])
-            output_path = None
-            if "--output" in args[2:]:
-                output_index = args.index("--output")
-                if output_index + 1 >= len(args):
-                    _exit("Usage: system run <file.psd> [--output out.mp4]")
-                output_path = args[output_index + 1]
-            code = cmd.run_render(input_path, output_path)
-            if code:
-                sys.exit(code)
-        elif subcommand == "status":
-            cmd.run_status()
-        elif subcommand == "progress":
-            cmd.run_progress(args[1] if len(args) >= 2 else None)
-        elif subcommand == "cancel":
-            code = cmd.run_cancel(args[1] if len(args) >= 2 else None)
-            if code:
-                sys.exit(code)
-        elif subcommand == "result":
-            code = cmd.run_result(args[1] if len(args) >= 2 else None)
-            if code:
-                sys.exit(code)
-        elif subcommand == "retry":
-            code = cmd.run_retry(args[1] if len(args) >= 2 else None)
-            if code:
-                sys.exit(code)
-        elif subcommand == "config":
-            cmd.run_config()
-        else:
-            _exit(
-                f"Unknown system subcommand: {subcommand}\n"
-                "Available: run, status, progress, cancel, result, retry, config"
-            )
-    except (KeyError, OSError, RuntimeError, TypeError, ValueError) as e:
-        _exit(f"Execution failed: {e}")
-
-
-# ── Compositor ───────────────────────────────────────────────────────
-
-
-def _cmd_compositor(args: list[str]) -> None:
-    if len(args) < 2:
-        _exit(
-            "Usage: compositor <compose|load|info> <file.psd> [--output out.mp4] [--gpu]"
+    if not args:
+        raise CliUsageError(
+            "Usage: system <run|status|progress|cancel|result|retry|config> [args]"
         )
-
-    subcommand, file_path_str = args[0], args[1]
-    _require_file(file_path_str)
-
-    # Parse optional flags
-    output_path = "./output.mp4"
-    i = 2
-    while i < len(args):
-        if args[i] == "--output" and i + 1 < len(args):
-            output_path = args[i + 1]
-            i += 2
-        elif args[i] == "--gpu":
-            i += 1
-        else:
-            i += 1
-
-    try:
-        if subcommand == "compose":
-            from modules.cli.src.surface_cli_system_command import SystemCommand
-            from modules.system.src.root_system_container import SystemContainer
-
-            code = SystemCommand(SystemContainer().orchestrator).run_render(
-                file_path_str,
-                output_path,
-            )
-            if code:
-                sys.exit(code)
-            return
-
-        from modules.compositor.src.root_compositor_container import CompositorContainer
-
-        container = CompositorContainer()
-        orchestrator = container.orchestrator
-        if subcommand == "load":
-            from modules.cli.src.surface_cli_compositor_command import CompositorCommand
-
-            cmd = CompositorCommand(orchestrator)
-            cmd.run_load(file_path_str)
-        elif subcommand == "info":
-            from modules.cli.src.surface_cli_compositor_command import CompositorCommand
-
-            cmd = CompositorCommand(orchestrator)
-            cmd.run_info(file_path_str)
-        else:
-            _exit(
-                f"Unknown compositor subcommand: {subcommand}\nAvailable: compose, load, info"
-            )
-    except (KeyError, OSError, RuntimeError, TypeError, ValueError) as e:
-        _exit(f"Execution failed: {e}")
+    subcommand = args[0]
+    command = SystemCommand(SystemContainer().orchestrator)
+    if subcommand == "run":
+        if len(args) not in {2, 4}:
+            raise CliUsageError("Usage: system run <file.psd> [--output path]")
+        input_path = _require_file(args[1])
+        output_path = None
+        if len(args) == 4:
+            if args[2] != "--output":
+                raise CliUsageError("Usage: system run <file.psd> [--output path]")
+            output_path = args[3]
+        return command.run_render(input_path, output_path)
+    if subcommand == "status" and len(args) == 1:
+        return command.run_status()
+    if subcommand == "progress" and len(args) in {1, 2}:
+        return command.run_progress(args[1] if len(args) == 2 else None)
+    if subcommand == "cancel" and len(args) in {1, 2}:
+        return command.run_cancel(args[1] if len(args) == 2 else None)
+    if subcommand == "result" and len(args) in {1, 2}:
+        return command.run_result(args[1] if len(args) == 2 else None)
+    if subcommand == "retry" and len(args) in {1, 2}:
+        return command.run_retry(args[1] if len(args) == 2 else None)
+    if subcommand == "config" and len(args) == 1:
+        return command.run_config()
+    if subcommand not in {
+        "run",
+        "status",
+        "progress",
+        "cancel",
+        "result",
+        "retry",
+        "config",
+    }:
+        raise UnknownCommandError(f"system {subcommand}")
+    raise CliUsageError(f"Invalid arguments for system {subcommand}")
 
 
-# ── Main ─────────────────────────────────────────────────────────────
+def _cmd_compositor(args: list[str]) -> int:
+    """Route the supported Compositor command through the System controller."""
+    if not args or args[0] != "compose" or len(args) not in {2, 4}:
+        raise CliUsageError("Usage: compositor compose <file.psd> [--output path]")
+    input_path = _require_file(args[1])
+    from modules.system.src.root_system_container import SystemContainer
+
+    output_path = None
+    if len(args) == 4:
+        if args[2] != "--output":
+            raise CliUsageError("Usage: compositor compose <file.psd> [--output path]")
+        output_path = args[3]
+    return SystemCommand(SystemContainer().orchestrator).run_render(
+        input_path, output_path
+    )
 
 
-def main() -> None:
-    args = sys.argv[1:]
-
-    if not args or args[0] in ("-h", "--help"):
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run the local CLI and return a process-compatible status code."""
+    args = list(sys.argv[1:] if argv is None else argv)
+    if args and args[0] in {"-h", "--help"}:
         print(USAGE)
-        sys.exit(0)
-
-    command = args[0]
-
-    if command == "scripting":
-        _cmd_scripting(args[1:])
-    elif command == "animator":
-        _cmd_animator(args[1:])
-    elif command == "compositor":
-        _cmd_compositor(args[1:])
-    elif command == "system":
-        _cmd_system(args[1:])
-    elif os.path.exists(command) and command.lower().endswith(".psd"):
-        # Default: PSD file → run full pipeline through System controller
-        _cmd_system(["run", command])
-    else:
-        _exit(f"Unknown command: {command}\n\n{USAGE}")
+        return 0
+    if not args:
+        print(USAGE)
+        return 2
+    try:
+        command = args[0]
+        if command == "scripting":
+            return _cmd_scripting(args[1:])
+        if command == "animator":
+            return _cmd_animator(args[1:])
+        if command == "compositor":
+            return _cmd_compositor(args[1:])
+        if command == "system":
+            return _cmd_system(args[1:])
+        if os.path.isfile(command) and command.lower().endswith(".psd"):
+            return _cmd_system(["run", command])
+        raise UnknownCommandError(command)
+    except CliUsageError as exc:
+        print(f"Error: {exc}")
+        return 2
+    except FileNotFoundError as exc:
+        print(f"Error: missing-file - {exc}")
+        return 2
+    except (KeyError, OSError, RuntimeError, TypeError, ValueError) as exc:
+        print(f"Error: execution-failed - {exc}")
+        return 1
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
