@@ -12,7 +12,7 @@ Commands:
   scripting <parse|classify|validate|run-pipeline> <file.psd>
   animator  <file.psd | manifest.json>
   compositor <compose|load|info> <file.psd> [--output out.mp4] [--gpu]
-  system    <config get|load|save|status|jobs> [args]
+  system    <run|status|progress|cancel|result|retry|config> [args]
   <file.psd>                   (default: run full pipeline)
 """
 
@@ -123,44 +123,51 @@ def _cmd_animator(args: list[str]) -> None:
 
 
 def _cmd_system(args: list[str]) -> None:
+    from modules.cli.src.surface_cli_system_command import SystemCommand
     from modules.system.src.root_system_container import SystemContainer
 
     if len(args) < 1:
-        _exit("Usage: system <config get|load|save|status|jobs> [args]")
+        _exit("Usage: system <run|status|progress|cancel|result|retry|config> [args]")
 
     subcommand = args[0]
-    container = SystemContainer()
-    orchestrator = container.orchestrator
+    cmd = SystemCommand(SystemContainer().orchestrator)
 
     try:
-        if subcommand == "config":
+        if subcommand == "run":
             if len(args) < 2:
-                _exit("Usage: system config <get|load|save> [args]")
-            config_sub = args[1]
-            from modules.cli.src.surface_cli_system_command import SystemCommand
-
-            cmd = SystemCommand(orchestrator)
-            if config_sub == "get" and len(args) >= 3:
-                cmd.run_config_get(args[2])
-            elif config_sub == "load":
-                cmd.run_config_load()
-            elif config_sub == "save" and len(args) >= 4:
-                cmd.run_config_save(args[2], args[3])
-            else:
-                _exit("Usage: system config <get|load|save> [args]")
+                _exit("Usage: system run <file.psd> [--output out.mp4]")
+            input_path = _require_file(args[1])
+            output_path = None
+            if "--output" in args[2:]:
+                output_index = args.index("--output")
+                if output_index + 1 >= len(args):
+                    _exit("Usage: system run <file.psd> [--output out.mp4]")
+                output_path = args[output_index + 1]
+            code = cmd.run_render(input_path, output_path)
+            if code:
+                sys.exit(code)
         elif subcommand == "status":
-            from modules.cli.src.surface_cli_system_command import SystemCommand
-
-            cmd = SystemCommand(orchestrator)
             cmd.run_status()
-        elif subcommand == "jobs":
-            from modules.cli.src.surface_cli_system_command import SystemCommand
-
-            cmd = SystemCommand(orchestrator)
-            cmd.run_jobs()
+        elif subcommand == "progress":
+            cmd.run_progress(args[1] if len(args) >= 2 else None)
+        elif subcommand == "cancel":
+            code = cmd.run_cancel(args[1] if len(args) >= 2 else None)
+            if code:
+                sys.exit(code)
+        elif subcommand == "result":
+            code = cmd.run_result(args[1] if len(args) >= 2 else None)
+            if code:
+                sys.exit(code)
+        elif subcommand == "retry":
+            code = cmd.run_retry(args[1] if len(args) >= 2 else None)
+            if code:
+                sys.exit(code)
+        elif subcommand == "config":
+            cmd.run_config()
         else:
             _exit(
-                f"Unknown system subcommand: {subcommand}\nAvailable: config, status, jobs"
+                f"Unknown system subcommand: {subcommand}\n"
+                "Available: run, status, progress, cancel, result, retry, config"
             )
     except (KeyError, OSError, RuntimeError, TypeError, ValueError) as e:
         _exit(f"Execution failed: {e}")
@@ -192,20 +199,15 @@ def _cmd_compositor(args: list[str]) -> None:
 
     try:
         if subcommand == "compose":
-            from pathlib import Path
+            from modules.cli.src.surface_cli_system_command import SystemCommand
+            from modules.system.src.root_system_container import SystemContainer
 
-            from modules.compositor.src.root_compositor_container import (
-                CompositorContainer,
+            code = SystemCommand(SystemContainer().orchestrator).run_render(
+                file_path_str,
+                output_path,
             )
-
-            output = Path(output_path).expanduser().resolve()
-            work_dir = output.parent / f".{output.stem}-work"
-            result = CompositorContainer().orchestrator.render(
-                Path(file_path_str), output, work_dir
-            )
-            print(
-                f"Rendered {result.total_frames} frames at {result.fps:g} FPS to {result.video_path}"
-            )
+            if code:
+                sys.exit(code)
             return
 
         from modules.compositor.src.root_compositor_container import CompositorContainer
@@ -250,9 +252,9 @@ def main() -> None:
         _cmd_compositor(args[1:])
     elif command == "system":
         _cmd_system(args[1:])
-    elif os.path.exists(command) and command.lower().endswith((".psd", ".psb", ".pdd")):
-        # Default: PSD file → run full pipeline
-        _cmd_animator([command])
+    elif os.path.exists(command) and command.lower().endswith(".psd"):
+        # Default: PSD file → run full pipeline through System controller
+        _cmd_system(["run", command])
     else:
         _exit(f"Unknown command: {command}\n\n{USAGE}")
 

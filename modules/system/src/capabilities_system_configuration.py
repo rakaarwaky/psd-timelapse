@@ -1,0 +1,98 @@
+"""Local configuration capability for the P0 render controller."""
+
+import json
+from pathlib import Path
+
+from modules.shared.src.common.taxonomy_common_vo import (
+    FilePath,
+    FrameRate,
+    PixelDimension,
+)
+from modules.shared.src.system.contract_system_services_protocol import (
+    SystemConfigurationProtocol,
+)
+from modules.shared.src.system.taxonomy_system_vo import (
+    CodecVO,
+    CrfVO,
+    PixelFormatVO,
+    PresetVO,
+    SystemConfigVO,
+)
+
+
+class CapabilitiesSystemConfiguration(SystemConfigurationProtocol):
+    """Load typed local configuration from defaults and an optional JSON file."""
+
+    def __init__(self, config_path: FilePath | None = None) -> None:
+        self._config_path = config_path
+
+    def load(self) -> SystemConfigVO:
+        """Return validated defaults merged with supported local overrides."""
+        values: dict[str, object] = {}
+        if self._config_path is not None:
+            path = Path(self._config_path.value).expanduser()
+            if path.exists():
+                with path.open("r", encoding="utf-8") as handle:
+                    decoded = json.load(handle)
+                if not isinstance(decoded, dict):
+                    raise ValueError("System configuration must be a JSON object")
+                values = decoded
+        return self._build_config(values)
+
+    @staticmethod
+    def _build_config(values: dict[str, object]) -> SystemConfigVO:
+        """Build a typed configuration from validated primitive input data."""
+        width = _positive_int(values.get("width", 1080), "width")
+        height = _positive_int(values.get("height", 1920), "height")
+        fps = _positive_float(values.get("fps", 30.0), "fps")
+        crf = _non_negative_int(values.get("crf", 18), "crf")
+        return SystemConfigVO(
+            output_size=PixelDimension(width=width, height=height),
+            frame_rate=FrameRate(fps=fps),
+            codec=CodecVO(value=_string_value(values.get("codec", "libx264"), "codec")),
+            crf=CrfVO(value=crf),
+            preset=PresetVO(
+                value=_string_value(values.get("preset", "veryfast"), "preset")
+            ),
+            pixel_format=PixelFormatVO(
+                value=_string_value(
+                    values.get("pixel_format", "yuv420p"), "pixel_format"
+                )
+            ),
+            output_dir=FilePath(
+                value=_string_value(values.get("output_dir", "./output"), "output_dir")
+            ),
+            workspace_dir=FilePath(
+                value=_string_value(
+                    values.get("workspace_dir", "./.work"), "workspace_dir"
+                )
+            ),
+            cleanup_on_failure=bool(values.get("cleanup_on_failure", True)),
+        )
+
+
+def _string_value(value: object, name: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"{name} must be a non-empty string")
+    return value
+
+
+def _positive_int(value: object, name: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise ValueError(f"{name} must be a positive integer")
+    return value
+
+
+def _positive_float(value: object, name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
+        raise ValueError(f"{name} must be a positive number")
+    return float(value)
+
+
+def _non_negative_int(value: object, name: str) -> int:
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise ValueError(f"{name} must be a non-negative integer")
+    return value
+
+
+__all__ = ["CapabilitiesSystemConfiguration"]
