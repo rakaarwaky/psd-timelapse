@@ -18,6 +18,10 @@ lint-arwaky-cli = "lint_arwaky.cli:main"
 [tool.setuptools.packages.find]
 include = ["modules*"]
 
+[tool.pylint.design]
+max-attributes = 30
+max-args = 10
+
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests", "modules"]

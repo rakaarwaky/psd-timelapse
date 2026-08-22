@@ -11,7 +11,7 @@ from modules.shared.src.common.taxonomy_path_vo import (
     PsdFilePathVO,
 )
 
-FIXTURE = Path("tests/fixtures/psd-sycan/sycan-front-shirt.psd")
+FIXTURE = Path("fixtures/sycan-front-shirt.psd")
 
 
 class TestScriptingMainStream(unittest.TestCase):

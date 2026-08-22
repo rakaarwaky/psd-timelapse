@@ -7,15 +7,16 @@ from PIL import Image, ImageDraw
 from psd_tools import PSDImage
 
 from modules.compositor.src.capabilities_design_mockup import DesignMockupBuilder
-from modules.compositor.src.capabilities_interaction_ui import SceneInteractionOverlayBuilder
+from modules.compositor.src.capabilities_interaction_ui import (
+    SceneInteractionOverlayBuilder,
+)
 from modules.compositor.src.capabilities_photoshop_ui import (
     photoshop_document_rect,
     photoshop_safe_area_geometry,
     prepare_photoshop_ui_shell,
 )
 
-
-DEFAULT_PSD = Path("tests/fixtures/psd-sycan/sycan-front-shirt.psd")
+DEFAULT_PSD = Path("fixtures/sycan-front-shirt.psd")
 DEFAULT_MANIFEST = Path("/tmp/.psd-timelapse-centered-work/scripting-manifest-sycan-front-shirt.json")
 DEFAULT_OUTPUT_DIR = Path("/tmp/full-assembly-no-camera")
 OUTPUT_SIZE = (1080, 1920)
@@ -42,7 +43,7 @@ def load_manifests(path: Path) -> tuple[list[dict[str, object]], dict[str, objec
     layers = scripting.get("layers", [])
     animator_layers = animator.get("layers", {})
     if not isinstance(layers, list) or not isinstance(animator_layers, dict):
-        raise ValueError("Assembly manifests have invalid layer structures")
+        raise TypeError("Assembly manifests have invalid layer structures")
     return (
         layers,
         animator_layers,

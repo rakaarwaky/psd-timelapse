@@ -7,11 +7,13 @@ from pathlib import Path
 from PIL import Image
 from psd_tools import PSDImage
 
-from modules.compositor.src.capabilities_photoshop_ui import compose_photoshop_ui_frame, photoshop_document_rect
-
+from modules.compositor.src.capabilities_photoshop_ui import (
+    compose_photoshop_ui_frame,
+    photoshop_document_rect,
+)
 
 DEFAULT_MANIFEST = Path("/tmp/.psd-timelapse-centered-work/scripting-manifest-sycan-front-shirt.json")
-DEFAULT_PSD = Path("tests/fixtures/psd-sycan/sycan-front-shirt.psd")
+DEFAULT_PSD = Path("fixtures/sycan-front-shirt.psd")
 DEFAULT_OUTPUT_SIZE = (1080, 1920)
 
 
@@ -33,7 +35,7 @@ def load_manifest(manifest_path: Path) -> tuple[list[dict[str, object]], int]:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     layers = manifest.get("layers", [])
     if not isinstance(layers, list):
-        raise ValueError("Scripting manifest layers must be a list")
+        raise TypeError("Scripting manifest layers must be a list")
     total_frames = int(manifest.get("total_frames", 0))
     return layers, total_frames
 

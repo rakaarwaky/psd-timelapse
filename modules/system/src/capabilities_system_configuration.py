@@ -60,7 +60,9 @@ class CapabilitiesSystemConfiguration(SystemConfigurationProtocol):
                 )
             ),
             output_dir=FilePath(
-                value=_string_value(values.get("output_dir", "./output"), "output_dir")
+                value=_string_value(
+                    values.get("output_dir", "./.psdtimelapse/output"), "output_dir"
+                )
             ),
             workspace_dir=FilePath(
                 value=_string_value(
