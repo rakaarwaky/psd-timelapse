@@ -33,6 +33,7 @@ Commands:
   system result [run-id]                Print terminal run evidence
   system retry [run-id]                 Retry the latest terminal run
   system config                         Print local System configuration
+  init [target-dir]                     Initialize .psdtimelapse with XDG symlinks
   <file.psd>                            Default shorthand for system run
 
 Options:
@@ -180,6 +181,16 @@ def _cmd_compositor(args: list[str]) -> int:
     )
 
 
+def _cmd_init(args: list[str]) -> int:
+    """Initialize local .psdtimelapse workspace with XDG symlinks."""
+    if len(args) > 1:
+        raise CliUsageError("Usage: init [target-dir]")
+    target_dir = args[0] if args else None
+    from modules.system.src.root_system_container import SystemContainer
+
+    return SystemCommand(SystemContainer().orchestrator).run_init(target_dir)
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the local CLI and return a process-compatible status code."""
     args = list(sys.argv[1:] if argv is None else argv)
@@ -191,6 +202,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     try:
         command = args[0]
+        if command == "init":
+            return _cmd_init(args[1:])
         if command == "scripting":
             return _cmd_scripting(args[1:])
         if command == "animator":

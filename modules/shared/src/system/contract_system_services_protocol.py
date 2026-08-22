@@ -52,6 +52,11 @@ class SystemWorkspaceProtocol(ABC):
         """Remove temporary and unsuccessful output artifacts."""
         ...
 
+    @abstractmethod
+    def init_workspace(self, target_dir: FilePath | None = None) -> dict[str, str]:
+        """Initialize local .psdtimelapse directory with XDG symlinks."""
+        ...
+
 
 class SystemProgressProtocol(ABC):
     """Aggregate downstream progress into one monotonic run snapshot."""

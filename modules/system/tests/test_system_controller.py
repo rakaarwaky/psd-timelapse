@@ -85,6 +85,10 @@ class FakeWorkspace(SystemWorkspaceProtocol):
         self.cleaned = True
         return ToggleVO(value=True)
 
+    def init_workspace(self, target_dir: FilePath | None = None) -> dict[str, str]:
+        del target_dir
+        return {"workspace": "/tmp/.psdtimelapse"}
+
 
 class FakeEvidence(SystemEvidenceProtocol):
     def __init__(self) -> None:

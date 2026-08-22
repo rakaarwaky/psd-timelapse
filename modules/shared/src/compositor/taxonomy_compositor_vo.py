@@ -110,6 +110,7 @@ class SceneLayer:
     blend_mode: str = "normal"
     mask_texture_path: str | None = None
     visible: bool = True
+    image_data: object | None = None
 
     def __post_init__(self) -> None:
         if not self.layer_id.strip():

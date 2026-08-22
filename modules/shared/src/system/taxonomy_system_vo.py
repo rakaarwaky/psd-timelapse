@@ -142,7 +142,7 @@ class SystemConfigVO:
     preset: PresetVO = field(default_factory=PresetVO)
     pixel_format: PixelFormatVO = field(default_factory=PixelFormatVO)
     output_dir: FilePath = field(default_factory=lambda: FilePath(value="./output"))
-    workspace_dir: FilePath = field(default_factory=lambda: FilePath(value="./.work"))
+    workspace_dir: FilePath = field(default_factory=lambda: FilePath(value="./.psdtimelapse"))
     cleanup_on_failure: bool = True
 
     def __post_init__(self) -> None:

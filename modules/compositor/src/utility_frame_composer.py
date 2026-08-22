@@ -124,6 +124,24 @@ def apply_brush_reveal(
     return rendered
 
 
+_silhouette_alpha_cache: dict[tuple[int, tuple[int, int]], Image.Image] = {}
+
+
+def _get_cached_silhouette_alpha(
+    silhouette_image: Image.Image, target_size: tuple[int, int]
+) -> Image.Image:
+    key = (id(silhouette_image), target_size)
+    if key in _silhouette_alpha_cache:
+        return _silhouette_alpha_cache[key]
+    alpha = (
+        silhouette_image.convert("RGBA")
+        .getchannel("A")
+        .resize(target_size, Image.Resampling.LANCZOS)
+    )
+    _silhouette_alpha_cache[key] = alpha
+    return alpha
+
+
 def clip_brush_to_silhouette(
     image: Image.Image,
     destination: tuple[int, int],
@@ -155,11 +173,7 @@ def clip_brush_to_silhouette(
             draw.rectangle((0, 0, width, height - wipe_height), fill=0)
         else:
             draw.rectangle((0, wipe_height, width, height), fill=0)
-    silhouette_alpha = (
-        silhouette_image.convert("RGBA")
-        .getchannel("A")
-        .resize(image.size, Image.Resampling.LANCZOS)
-    )
+    silhouette_alpha = _get_cached_silhouette_alpha(silhouette_image, image.size)
     import numpy as np
 
     mask_arr = np.minimum(np.asarray(mask), np.asarray(silhouette_alpha))

@@ -47,7 +47,7 @@ def test_mapper_preserves_manifest_order_and_native_centers(tmp_path: Path) -> N
     assert design_mockup_layers[1].transform.position.x == 0.0
     assert design_mockup_layers[1].transform.position.y == 30.0
     assert design_mockup_layers[0].transform.position.z < design_mockup_layers[1].transform.position.z
-    assert Path(design_mockup_layers[1].texture_path).is_file()
+    assert design_mockup_layers[1].image_data is not None
 
 
 def test_infer_scene_space_uses_native_bounds() -> None:

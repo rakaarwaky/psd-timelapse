@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from enum import Enum, StrEnum
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from modules.shared.src.common.taxonomy_common_vo import (
     Bounds,
     Opacity,
 )
+from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     DEFAULT_FPS,
     VIDEO_HEIGHT,
@@ -46,10 +48,6 @@ class OutputPaths:
     @staticmethod
     def manifest_path(timestamp: str | None = None) -> Path:
         """Generate manifest path using XDG standard data directory."""
-        from datetime import UTC, datetime
-
-        from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
-
         ts = timestamp or datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
         return XDGPaths.data_dir() / "manifest" / f"scripting-manifest-{ts}.json"
 
@@ -93,6 +91,7 @@ class PsdLayerDataVO:
     oriented_angle: float = 0.0
 
     def __repr__(self) -> str:
+        """Return human-readable representation of PSD layer metadata."""
         return (
             f"PsdLayerDataVO({self.name}, id={self.layer_id}, "
             f"visible={self.is_visible}, {self.width}x{self.height})"
@@ -101,6 +100,8 @@ class PsdLayerDataVO:
 
 @dataclass
 class ProjectManifest:
+    """Serializable project manifest containing layered timeline metadata."""
+
     project_id: str = ""
     created_at: str = ""
     updated_at: str = ""
@@ -128,7 +129,8 @@ class LayerCountVO:
 
     value: int
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
+        """Validate that layer count is non-negative."""
         if self.value < 0:
             raise ValueError("LayerCountVO must be non-negative")
 
@@ -154,8 +156,9 @@ class CoverageRatioVO:
 
     value: float
 
-    def __post_init__(self):
-        if not (0.0 <= self.value <= 1.0):
+    def __post_init__(self) -> None:
+        """Validate coverage ratio bounds."""
+        if not 0.0 <= self.value <= 1.0:
             raise ValueError("CoverageRatioVO must be between 0.0 and 1.0")
 
 
@@ -165,7 +168,8 @@ class AspectRatioVO:
 
     value: float
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
+        """Validate positive aspect ratio."""
         if self.value <= 0:
             raise ValueError("AspectRatioVO must be positive")
 
@@ -178,6 +182,7 @@ class LayerNameVO:
 
     @property
     def display_name(self) -> str:
+        """Return the trimmed layer display name."""
         return self.value
 
 
@@ -237,6 +242,8 @@ class LayerVO:
 
 @dataclass
 class TimelineAction:
+    """Action representing a single layer animation in the timeline."""
+
     layer_id: str
     start_time: float
     duration: float
@@ -272,12 +279,15 @@ class TimelineActionsVO:
         return cls(values=tuple(actions))
 
     def __bool__(self) -> bool:
+        """Return True if collection contains actions."""
         return bool(self.values)
 
     def __iter__(self) -> Iterator[TimelineAction]:
+        """Iterate over timeline actions."""
         return iter(self.values)
 
     def __len__(self) -> int:
+        """Return number of timeline actions."""
         return len(self.values)
 
 

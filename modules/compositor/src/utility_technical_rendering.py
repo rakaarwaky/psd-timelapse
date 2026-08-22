@@ -71,10 +71,21 @@ def rotation_xyz(rotation: tuple[float, float, float]) -> np.ndarray:
     return z_matrix @ y_matrix @ x_matrix
 
 
-def load_texture_image(layer: SceneLayer) -> Image.Image:
-    from pathlib import Path
+_disk_texture_cache: dict[str, Image.Image] = {}
 
-    image = Image.open(Path(layer.texture_path)).convert("RGBA")
+
+def load_texture_image(layer: SceneLayer) -> Image.Image:
+    if getattr(layer, "image_data", None) is not None and isinstance(layer.image_data, Image.Image):
+        image = layer.image_data.convert("RGBA") if layer.image_data.mode != "RGBA" else layer.image_data.copy()
+    elif layer.texture_path in _disk_texture_cache:
+        image = _disk_texture_cache[layer.texture_path].copy()
+    else:
+        from pathlib import Path
+
+        loaded = Image.open(Path(layer.texture_path)).convert("RGBA")
+        _disk_texture_cache[layer.texture_path] = loaded
+        image = loaded.copy()
+
     if layer.mask_texture_path is not None:
         mask = Image.open(Path(layer.mask_texture_path)).convert("L")
         if mask.size != image.size:
@@ -167,17 +178,32 @@ def render_scene_software(scene_frame: object) -> Image.Image:
             screen_y = (1.0 - ndc_y) * 0.5 * height
             dst_points.append((float(screen_x), float(screen_y)))
 
+        xs = [p[0] for p in dst_points]
+        ys = [p[1] for p in dst_points]
+        min_x = max(0, int(np.floor(min(xs))))
+        min_y = max(0, int(np.floor(min(ys))))
+        max_x = min(width, int(np.ceil(max(xs))))
+        max_y = min(height, int(np.ceil(max(ys))))
+
+        if min_x >= max_x or min_y >= max_y:
+            continue
+
+        box_w = max_x - min_x
+        box_h = max_y - min_y
+        dst_points_box = [(p[0] - min_x, p[1] - min_y) for p in dst_points]
+
         try:
-            coeffs = find_perspective_coeffs(src_points, dst_points)
+            coeffs = find_perspective_coeffs(src_points, dst_points_box)
             warped = image.transform(
-                (width, height),
+                (box_w, box_h),
                 Image.Transform.PERSPECTIVE,
                 coeffs,
                 Image.Resampling.BILINEAR,
             )
-            canvas.alpha_composite(warped)
+            canvas.alpha_composite(warped, dest=(min_x, min_y))
         except (np.linalg.LinAlgError, OSError, TypeError, ValueError, ZeroDivisionError):
             continue
 
     return canvas
+
 

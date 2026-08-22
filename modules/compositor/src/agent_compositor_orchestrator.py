@@ -363,9 +363,13 @@ class CompositorOrchestrator(CompositorAggregate):
             background_texture_path = (
                 work_dir / "scene-textures" / "photoshop-workspace-background.png"
             )
-            Image.new(
+            background_image = Image.new(
                 "RGBA", (self._config.width, self._config.height), (38, 38, 38, 255)
-            ).save(background_texture_path)
+            )
+            from modules.compositor.src.utility_technical_rendering import (
+                _disk_texture_cache,
+            )
+            _disk_texture_cache[str(background_texture_path)] = background_image
             canvas_texture_path = work_dir / "scene-textures" / "document-canvas.png"
             document_canvas = Image.new(
                 "RGBA", (self._config.width, self._config.height), (0, 0, 0, 0)
@@ -375,8 +379,7 @@ class CompositorOrchestrator(CompositorAggregate):
                 runtime_document_rect,
                 fill=(83, 83, 83, 255),
             )
-            canvas_texture_path.parent.mkdir(parents=True, exist_ok=True)
-            document_canvas.save(canvas_texture_path)
+            _disk_texture_cache[str(canvas_texture_path)] = document_canvas
             encoder = self._scene_renderer
             encoder.start_recording(
                 str(output_path),
@@ -437,7 +440,10 @@ class CompositorOrchestrator(CompositorAggregate):
                     CanvasRect(*runtime_document_rect),
                     total_frames,
                 )
-                ui_shell.save(ui_path)
+                from modules.compositor.src.utility_technical_rendering import (
+                    _disk_texture_cache,
+                )
+                _disk_texture_cache[str(ui_path)] = ui_shell
                 interaction_path = self._interaction_ui.render_frame(
                     output_size=(self._config.width, self._config.height),
                     layer_images=layer_images,
@@ -457,6 +463,7 @@ class CompositorOrchestrator(CompositorAggregate):
                         name="Photoshop Workspace Background",
                         kind=SceneLayerKind.CANVAS,
                         texture_path=str(background_texture_path),
+                        image_data=background_image,
                         transform=SceneTransform(
                             position=Vector3(0.0, 0.0, -200.0),
                             scale=Scale3(background_scale, background_scale, 1.0),
@@ -468,6 +475,7 @@ class CompositorOrchestrator(CompositorAggregate):
                         name="Photoshop Document Canvas",
                         kind=SceneLayerKind.CANVAS,
                         texture_path=str(canvas_texture_path),
+                        image_data=document_canvas,
                         transform=SceneTransform(
                             position=Vector3(0.0, 0.0, -100.0),
                             scale=Scale3(canvas_scale, canvas_scale, 1.0),
@@ -480,6 +488,7 @@ class CompositorOrchestrator(CompositorAggregate):
                         name="Photoshop UI",
                         kind=SceneLayerKind.UI,
                         texture_path=str(ui_path),
+                        image_data=ui_shell,
                         transform=SceneTransform(
                             position=Vector3(0.0, 0.0, 31.0),
                             scale=Scale3(ui_scale, ui_scale, 1.0),

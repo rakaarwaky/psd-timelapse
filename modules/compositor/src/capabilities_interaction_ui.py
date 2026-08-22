@@ -200,9 +200,11 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
             ):
                 break
 
-        texture_dir.mkdir(parents=True, exist_ok=True)
         path = texture_dir / f"interaction-{frame_index:06d}.png"
-        overlay.save(path)
+        from modules.compositor.src.utility_technical_rendering import (
+            _disk_texture_cache,
+        )
+        _disk_texture_cache[str(path)] = overlay
         return path
 
     def _motion_delta(

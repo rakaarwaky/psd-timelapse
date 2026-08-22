@@ -72,5 +72,10 @@ class SystemAggregate(ABC):
         """Retry the most recent terminal run with a fresh identity."""
         ...
 
+    @abstractmethod
+    def init_workspace(self, target_dir: str | None = None) -> dict[str, str]:
+        """Initialize local .psdtimelapse workspace with XDG symlinks."""
+        ...
+
 
 __all__ = ["SystemAggregate"]

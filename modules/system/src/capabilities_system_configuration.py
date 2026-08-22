@@ -64,7 +64,7 @@ class CapabilitiesSystemConfiguration(SystemConfigurationProtocol):
             ),
             workspace_dir=FilePath(
                 value=_string_value(
-                    values.get("workspace_dir", "./.work"), "workspace_dir"
+                    values.get("workspace_dir", "./.psdtimelapse"), "workspace_dir"
                 )
             ),
             cleanup_on_failure=bool(values.get("cleanup_on_failure", True)),

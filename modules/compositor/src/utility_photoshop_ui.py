@@ -534,6 +534,26 @@ def _compose_photoshop_ui_frame(
     return shell
 
 
+_static_shell_cache: dict[tuple[int, int, tuple[int, int, int, int]], Image.Image] = {}
+
+
+def _get_static_shell_base(
+    output_size: tuple[int, int], document_rect: tuple[int, int, int, int]
+) -> Image.Image:
+    cache_key = (output_size[0], output_size[1], document_rect)
+    if cache_key in _static_shell_cache:
+        return _static_shell_cache[cache_key].copy()
+
+    shell = Image.new("RGBA", output_size, _PANEL_COLOR)
+    _draw_native_header(shell, output_size)
+    _draw_narrow_toolbars(shell, output_size)
+    alpha = shell.getchannel("A")
+    ImageDraw.Draw(alpha).rectangle(document_rect, fill=0)
+    shell.putalpha(alpha)
+    _static_shell_cache[cache_key] = shell
+    return shell.copy()
+
+
 def prepare_photoshop_ui_shell(
     layers: Sequence[Mapping[str, object]],
     layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
@@ -543,17 +563,15 @@ def prepare_photoshop_ui_shell(
     total_frames: int,
 ) -> Image.Image:
     """Render the Photoshop shell with its document viewport transparent."""
-    shell = _compose_photoshop_ui_frame(
-        Image.new("RGBA", output_size, (0, 0, 0, 0)),
+    shell = _get_static_shell_base(output_size, document_rect)
+    _draw_dynamic_layers_panel(
+        shell,
         output_size,
-        layers=held_ui_manifest(layers, total_frames),
-        layer_images=layer_images,
-        frame_index=frame_index,
-        active_layer_id=active_layer_id(layers, frame_index),
+        held_ui_manifest(layers, total_frames),
+        layer_images,
+        frame_index,
+        active_layer_id(layers, frame_index),
     )
-    alpha = shell.getchannel("A")
-    ImageDraw.Draw(alpha).rectangle(document_rect, fill=0)
-    shell.putalpha(alpha)
     return shell
 
 

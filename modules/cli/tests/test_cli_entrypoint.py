@@ -85,3 +85,15 @@ def test_root_pyproject_declares_installed_entrypoint() -> None:
     repository_root = Path(__file__).resolve().parents[3]
     pyproject = (repository_root / "pyproject.toml").read_text(encoding="utf-8")
     assert 'psd-timelapse = "modules.root_cli_main_entry:main"' in pyproject
+
+
+def test_init_dispatch_creates_workspace_and_symlinks(tmp_path: Path, capsys) -> None:
+    assert entrypoint.main(["init", str(tmp_path)]) == 0
+    output = capsys.readouterr().out
+    assert ".psdtimelapse" in output
+    assert (tmp_path / ".psdtimelapse").is_dir()
+    assert (tmp_path / ".psdtimelapse" / "manifests").is_symlink()
+    assert (tmp_path / ".psdtimelapse" / "log").is_symlink()
+    assert (tmp_path / ".psdtimelapse" / "output").is_symlink()
+    assert (tmp_path / ".gitignore").is_file()
+    assert ".psdtimelapse/" in (tmp_path / ".gitignore").read_text(encoding="utf-8")

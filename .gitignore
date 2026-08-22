@@ -64,6 +64,7 @@ graphify-out/
 .repowise/
 !.repowise/bot.yaml
 .work/
+.psdtimelapse/
 .claude/
 .codacy/tools-configs/
 .codacy/generated/
