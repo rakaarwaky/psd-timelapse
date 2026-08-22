@@ -5,8 +5,10 @@ import unittest
 from modules.scripting.src.capabilities_layer_classifier import LayerClassifier
 from modules.shared.src.common.taxonomy_base_vo import ZLayer
 from modules.shared.src.common.taxonomy_common_vo import Bounds, LayerId, Opacity
-from modules.shared.src.common.taxonomy_layer_vo import LayerVO
-from modules.shared.src.scripting.taxonomy_scripting_vo import RevealStyleVO
+from modules.shared.src.scripting.taxonomy_scripting_vo import (
+    LayerVO,
+    RevealStyleVO,
+)
 
 
 def _layer(width: float, height: float, z_layer: ZLayer = ZLayer.MIDDLE) -> LayerVO:

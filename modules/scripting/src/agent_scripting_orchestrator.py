@@ -3,7 +3,6 @@
 from collections.abc import Mapping
 
 from modules.shared.src.common.taxonomy_common_vo import FrameRate, Rect2D
-from modules.shared.src.common.taxonomy_layer_vo import LayerVO
 from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
 from modules.shared.src.scripting.contract_layer_classifier_protocol import (
     LayerClassifierProtocol,
@@ -20,6 +19,7 @@ from modules.shared.src.scripting.taxonomy_scripting_entity import TimelineEntit
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
     ClassificationResult,
     LayerClassificationVO,
+    LayerVO,
     PsdInfoVO,
     TimelineAction,
     TimelineConfigVO,

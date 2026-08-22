@@ -1,7 +1,9 @@
 from abc import ABC, abstractmethod
 
-from modules.shared.src.common.taxonomy_layer_vo import LayerVO
-from modules.shared.src.scripting.taxonomy_scripting_vo import ClassificationResult
+from modules.shared.src.scripting.taxonomy_scripting_vo import (
+    ClassificationResult,
+    LayerVO,
+)
 
 
 class LayerClassifierProtocol(ABC):

@@ -4,7 +4,13 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from modules.shared.src.common.taxonomy_common_vo import LayerId
+from modules.shared.src.common.taxonomy_base_vo import ZLayer
+from modules.shared.src.common.taxonomy_common_vo import (
+    BlendMode,
+    Bounds,
+    LayerId,
+    Opacity,
+)
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     DEFAULT_FPS,
     VIDEO_HEIGHT,
@@ -248,48 +254,25 @@ class BlendModeKeyVO:
 
 
 @dataclass(frozen=True)
-class Bounds:
-    x: float = 0.0
-    y: float = 0.0
-    width: float = 0.0
-    height: float = 0.0
+class LayerVO:
+    """Generic layer representation used within the scripting domain."""
 
-    @property
-    def area(self) -> float:
-        return float(self.width * self.height)
-
-
-@dataclass(frozen=True)
-class Layer:
-    id: LayerId | None = field(default=None)
-    name: str = "Layer"
+    layer_id: LayerId
+    name: str
     bounds: Bounds = field(default_factory=Bounds)
-    opacity: float = 1.0
-    visibility: bool = True
-    z_index: int = 0
-
-
-@dataclass(frozen=True)
-class Document:
-    canvas_width: int = VIDEO_WIDTH
-    canvas_height: int = VIDEO_HEIGHT
-    layers: list[Layer] = field(default_factory=list)
+    opacity: Opacity = field(default_factory=Opacity)
+    z_layer: ZLayer = ZLayer.MIDDLE
+    blend_mode: BlendMode = BlendMode.NORMAL
 
     @property
-    def is_valid(self) -> bool:
-        return self.canvas_width > 0 and self.canvas_height > 0 and len(self.layers) > 0
-
-
-@dataclass(frozen=True)
-class Timeline:
-    fps: float = DEFAULT_FPS
-    actions: list[TimelineAction] = field(default_factory=list)
+    def is_visible(self) -> bool:
+        """Check if layer is visible (opacity > 0)."""
+        return self.opacity.value > 0
 
     @property
-    def total_duration(self) -> float:
-        if not self.actions:
-            return 0.0
-        return max((a.start_time + a.duration for a in self.actions), default=0.0)
+    def display_name(self) -> str:
+        """Return the layer name, trimmed to 50 chars."""
+        return self.name.strip()[:50] if self.name else ""
 
 
 @dataclass
@@ -362,20 +345,18 @@ class SequencingStrategy(StrEnum):
 __all__ = [
     "AspectRatioVO",
     "BlendModeKeyVO",
-    "Bounds",
     "CanvasHeightVO",
     "CanvasWidthVO",
     "ClassificationReasonVO",
     "ClassificationResult",
     "CoverageRatioVO",
     "DirectionVO",
-    "Document",
     "ErrorMessageVO",
-    "Layer",
     "LayerClassificationVO",
     "LayerCountVO",
     "LayerNameMapVO",
     "LayerNameVO",
+    "LayerVO",
     "MotionPath",
     "Point2D",
     "ProjectKeyVO",
@@ -389,7 +370,6 @@ __all__ = [
     "SegmentIdVO",
     "SequenceIndexVO",
     "SequencingStrategy",
-    "Timeline",
     "TimelineAction",
     "TimelineActionsVO",
     "TimelineConfigVO",

@@ -21,9 +21,9 @@ from modules.shared.src.common.taxonomy_common_vo import (
     Opacity,
     Rect2D,
 )
-from modules.shared.src.common.taxonomy_layer_vo import LayerVO
 from modules.shared.src.scripting.taxonomy_scripting_entity import TimelineEntity
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
+    LayerVO,
     RevealStyleVO,
     TimelineAction,
 )

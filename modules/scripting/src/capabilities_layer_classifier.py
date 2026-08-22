@@ -1,7 +1,6 @@
 """Layer classification capability for the active Scripting pipeline."""
 
 from modules.shared.src.common.taxonomy_base_vo import ZLayer
-from modules.shared.src.common.taxonomy_layer_vo import LayerVO
 from modules.shared.src.scripting.contract_layer_classifier_protocol import (
     LayerClassifierProtocol,
 )
@@ -12,6 +11,7 @@ from modules.shared.src.scripting.taxonomy_scripting_constant import (
 )
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
     ClassificationResult,
+    LayerVO,
     RevealStyleVO,
 )
 
