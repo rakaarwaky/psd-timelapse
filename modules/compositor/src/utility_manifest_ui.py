@@ -3,7 +3,6 @@
 from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 
-from modules.shared.src.common.taxonomy_common_constant import (
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     CANVAS_CENTER_X,
     CANVAS_CENTER_Y,

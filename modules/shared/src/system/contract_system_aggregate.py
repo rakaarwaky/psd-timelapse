@@ -3,7 +3,6 @@
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 
-from modules.shared.src.common.taxonomy_common_vo import Duration, ToggleVO, Uuid
 from modules.shared.src.common.taxonomy_common_vo import Duration, Uuid
 from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineStage,

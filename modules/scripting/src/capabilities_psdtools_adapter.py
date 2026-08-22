@@ -12,8 +12,6 @@ if TYPE_CHECKING:
     from psd_tools.api.layers import Layer
 
 from modules.scripting.src.utility_scripting_psdtools_helpers import psd_tools_available
-from modules.shared.src.common.taxonomy_base_vo import ZLayer
-from modules.shared.src.common.taxonomy_common_vo import Bounds, LayerId
 from modules.shared.src.common.taxonomy_common_vo import Bounds
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.scripting.contract_psd_reader_protocol import PsdInputProtocol

@@ -13,11 +13,9 @@ from modules.scripting.src.capabilities_layer_classifier import LayerClassifier
 from modules.scripting.src.capabilities_scripting_manifest_writer import (
     AdapterScriptingManifestWriter,
 )
-from modules.shared.src.common.taxonomy_base_vo import ZLayer
 from modules.shared.src.common.taxonomy_common_vo import (
     Bounds,
     FrameRate,
-    LayerId,
     Opacity,
     Rect2D,
 )

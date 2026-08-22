@@ -20,7 +20,6 @@ from modules.shared.src.animator.taxonomy_animator_vo import (
     MotionKeyframeVO,
     SourceDirectionVO,
 )
-from modules.shared.src.common.taxonomy_common_vo import FilePath, FrameNumber
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_manifest_vo import CompositorManifest
 

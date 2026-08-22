@@ -13,7 +13,6 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     QualityPreset,
     SceneFrame,
 )
-from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
 
 
 class TechnicalRenderingProtocol(ABC):

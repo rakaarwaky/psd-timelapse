@@ -7,7 +7,6 @@ from modules.shared.src.animator.taxonomy_animator_vo import (
     FrameRangeVO,
     SourceDirectionVO,
 )
-from modules.shared.src.common.taxonomy_common_vo import FrameNumber, Rect2D
 from modules.shared.src.common.taxonomy_common_vo import Rect2D
 
 

@@ -2,8 +2,6 @@
 
 from dataclasses import dataclass, field
 
-from modules.shared.src.common.taxonomy_base_vo import CameraKeyframe
-from modules.shared.src.common.taxonomy_common_vo import FrameNumber, Rect2D
 from modules.shared.src.common.taxonomy_common_vo import Rect2D
 
 

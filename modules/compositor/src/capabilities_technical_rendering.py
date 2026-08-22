@@ -19,7 +19,6 @@ from modules.shared.src.common.taxonomy_common_vo import (
     Duration,
     FilePath,
     FrameCount,
-    QualityPreset,
 )
 from modules.shared.src.compositor.contract_technical_rendering_protocol import (
     TechnicalRenderingProtocol,

@@ -6,7 +6,6 @@ from pathlib import Path
 from modules.shared.src.common.taxonomy_common_vo import (
     FilePath,
     FrameRate,
-    PixelDimension,
 )
 from modules.shared.src.system.contract_system_services_protocol import (
     SystemConfigurationProtocol,
@@ -14,6 +13,7 @@ from modules.shared.src.system.contract_system_services_protocol import (
 from modules.shared.src.system.taxonomy_system_vo import (
     CodecVO,
     CrfVO,
+    PixelDimension,
     PixelFormatVO,
     PresetVO,
     SystemConfigVO,

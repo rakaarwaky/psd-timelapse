@@ -3,8 +3,6 @@
 import unittest
 
 from modules.scripting.src.capabilities_layer_classifier import LayerClassifier
-from modules.shared.src.common.taxonomy_base_vo import ZLayer
-from modules.shared.src.common.taxonomy_common_vo import Bounds, LayerId, Opacity
 from modules.shared.src.common.taxonomy_common_vo import Bounds, Opacity
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
     LayerId,
