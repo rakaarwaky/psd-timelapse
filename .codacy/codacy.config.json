@@ -5465,9 +5465,6 @@
           "patternId": "Prospector_pycodestyle"
         },
         {
-          "patternId": "Prospector_pydocstyle"
-        },
-        {
           "patternId": "Prospector_pyflakes"
         }
       ]

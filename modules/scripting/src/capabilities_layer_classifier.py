@@ -90,22 +90,7 @@ class LayerClassifier(LayerClassifierProtocol):
         name: str, aspect_ratio: float, angle: float, is_diagonal: bool
     ) -> ClassificationResult:
         if aspect_ratio >= HORIZONTAL_ASPECT_RATIO_THRESHOLD:
-            if is_diagonal:
-                source = "bottom-left" if angle <= 90.0 else "bottom-right"
-                return ClassificationResult(
-                    category=name,
-                    reveal_style=RevealStyleVO.BRUSH,
-                    reason="Diagonal elongated artwork",
-                    motion="diagonal",
-                    source_direction=source,
-                )
-            return ClassificationResult(
-                category=name,
-                reveal_style=RevealStyleVO.BRUSH,
-                reason="Horizontal elongated artwork",
-                motion="horizontal",
-                source_direction="left",
-            )
+            return LayerClassifier._horizontal_result(name, angle, is_diagonal)
         if aspect_ratio <= VERTICAL_ASPECT_RATIO_THRESHOLD and not is_diagonal:
             return ClassificationResult(
                 category=name,
@@ -115,6 +100,27 @@ class LayerClassifier(LayerClassifierProtocol):
                 source_direction="top",
             )
         return LayerClassifier._drag_result(name)
+
+    @staticmethod
+    def _horizontal_result(
+        name: str, angle: float, is_diagonal: bool
+    ) -> ClassificationResult:
+        if not is_diagonal:
+            return ClassificationResult(
+                category=name,
+                reveal_style=RevealStyleVO.BRUSH,
+                reason="Horizontal elongated artwork",
+                motion="horizontal",
+                source_direction="left",
+            )
+        source = "bottom-left" if angle <= 90.0 else "bottom-right"
+        return ClassificationResult(
+            category=name,
+            reveal_style=RevealStyleVO.BRUSH,
+            reason="Diagonal elongated artwork",
+            motion="diagonal",
+            source_direction=source,
+        )
 
     @staticmethod
     def _drag_result(name: str) -> ClassificationResult:
@@ -142,9 +148,9 @@ class LayerClassifier(LayerClassifierProtocol):
             return "top"
         return "top" if previous == "bottom" else "bottom"
 
-    @classmethod
+    @staticmethod
     def resolve_source_direction(
-        cls, layer: LayerVO, axis: str, previous: str | None
+        layer: LayerVO, axis: str, previous: str | None
     ) -> str:
         """Choose a stable semantic source direction for one artwork layer.
 
@@ -153,7 +159,7 @@ class LayerClassifier(LayerClassifierProtocol):
         """
         name = layer.display_name.lower()
         if axis == "horizontal":
-            return cls._resolve_horizontal_direction(name, previous)
+            return LayerClassifier._resolve_horizontal_direction(name, previous)
         if axis == "vertical":
-            return cls._resolve_vertical_direction(name, previous)
+            return LayerClassifier._resolve_vertical_direction(name, previous)
         return "bottom-right" if previous == "bottom-left" else "bottom-left"

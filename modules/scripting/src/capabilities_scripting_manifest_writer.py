@@ -22,6 +22,7 @@ from modules.shared.src.scripting.taxonomy_scripting_constant import (
 from modules.shared.src.scripting.taxonomy_scripting_entity import TimelineEntity
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
     LayerNameMapVO,
+    ManifestContextVO,
     OutputPaths,
     TimelineAction,
 )
@@ -49,85 +50,116 @@ class AdapterScriptingManifestWriter(ManifestWriterProtocol):
     ) -> CompositorManifest:
         """Generate a compositor manifest from a timeline."""
         fps_val = float(fps.fps) if fps is not None else float(DEFAULT_FPS)
-        names = (
-            layer_names.data if isinstance(layer_names, LayerNameMapVO) else layer_names
-        )
-        visibility = (
-            layer_visibility.data
-            if isinstance(layer_visibility, LayerNameMapVO)
-            else layer_visibility
-        )
         total_duration = timeline.total_duration
-        total_frames = int(total_duration * fps_val)
-
-        layer_actions: dict[str, list[TimelineAction]] = {}
-        for action in timeline.actions:
-            lid = str(action.layer_id)
-            if lid not in layer_actions:
-                layer_actions[lid] = []
-            layer_actions[lid].append(action)
-
+        context = ManifestContextVO(
+            fps=fps_val,
+            total_frames=int(total_duration * fps_val),
+            total_duration=total_duration,
+            names=self._raw_mapping(layer_names),
+            visibility=self._raw_mapping(layer_visibility),
+            layer_bounds=layer_bounds,
+        )
         layers = [
-            self._build_layer_manifest(
-                layer_id, actions, fps_val, total_frames, total_duration, names, visibility, layer_bounds
-            )
-            for layer_id, actions in layer_actions.items()
+            self._build_layer_manifest(layer_id, actions, context)
+            for layer_id, actions in self._actions_by_layer(
+                timeline.actions
+            ).items()
             if actions
         ]
 
         return CompositorManifest(
             psd_path=psd_path,
-            total_frames=total_frames,
-            fps=fps_val,
-            duration_seconds=total_duration,
+            total_frames=context.total_frames,
+            fps=context.fps,
+            duration_seconds=context.total_duration,
             layers=layers,
         )
+
+    @staticmethod
+    def _raw_mapping(
+        value: Mapping[str, object] | LayerNameMapVO | None,
+    ) -> Mapping[str, object] | None:
+        """Return the raw mapping behind optional name-map wrappers."""
+        return value.data if isinstance(value, LayerNameMapVO) else value
+
+    @staticmethod
+    def _actions_by_layer(
+        actions: list[TimelineAction],
+    ) -> dict[str, list[TimelineAction]]:
+        """Group timeline actions by their layer identifier."""
+        grouped: dict[str, list[TimelineAction]] = {}
+        for action in actions:
+            grouped.setdefault(str(action.layer_id), []).append(action)
+        return grouped
 
     def _build_layer_manifest(
         self,
         layer_id: str,
         actions: list[TimelineAction],
-        fps_val: float,
-        total_frames: int,
-        total_duration: float,
-        names: Mapping[str, str] | None,
-        visibility: Mapping[str, bool] | None,
-        layer_bounds: Mapping[str, Rect2D],
+        context: ManifestContextVO,
     ) -> LayerManifest:
         """Assemble one layer's manifest entry from its timeline actions."""
-        anim_type = actions[0].reveal_style.value.lower()
-        motion_type = getattr(actions[0], "motion", "")
-        source_direction_type = getattr(actions[0], "source_direction", "") or "center"
+        first = actions[0]
+        anim_type = first.reveal_style.value.lower()
         folder_name = layer_id.replace(" ", "_").replace("/", "_").lower()
-        layer_name = names.get(layer_id, layer_id) if names else layer_id
-
-        if anim_type == "none":
-            # Static layer (e.g. background): visible for the whole timeline.
-            start_frame, end_frame = 0, total_frames
-            layer_duration = total_duration
-            clip_duration = 0.0
-        else:
-            min_start = min(a.start_time for a in actions)
-            reveal_end = max(a.start_time + a.duration for a in actions)
-            clip_duration = max(
-                float(getattr(action, "clip_duration", 0.0)) for action in actions
-            )
-            max_end = reveal_end + clip_duration
-            start_frame = int(min_start * fps_val)
-            end_frame = int(max_end * fps_val)
-            layer_duration = reveal_end - min_start
+        start_frame, end_frame, layer_duration, clip_duration = (
+            self._static_window(context)
+            if anim_type == "none"
+            else self._animated_window(actions, context)
+        )
         return LayerManifest(
             id=layer_id,
-            name=layer_name,
-            bounds=layer_bounds[layer_id],
-            visible=bool(visibility.get(layer_id, True)) if visibility else True,
+            name=self._display_name(layer_id, context),
+            bounds=context.layer_bounds[layer_id],
+            visible=self._is_visible(layer_id, context),
             sequence_folder=f"{folder_name}/",
             animation_type=anim_type,
-            motion=motion_type,
-            source_direction=source_direction_type,
+            motion=getattr(first, "motion", ""),
+            source_direction=getattr(first, "source_direction", "") or "center",
             visible_range=(start_frame, end_frame),
             duration=round(layer_duration, 3),
             clip_duration=round(clip_duration, 3),
+        )
+
+    @staticmethod
+    def _display_name(layer_id: str, context: ManifestContextVO) -> str:
+        """Resolve the display name for one layer."""
+        return (
+            context.names.get(layer_id, layer_id) if context.names else layer_id
+        )
+
+    @staticmethod
+    def _is_visible(layer_id: str, context: ManifestContextVO) -> bool:
+        """Resolve the default visibility for one layer."""
+        return (
+            bool(context.visibility.get(layer_id, True))
+            if context.visibility
+            else True
+        )
+
+    @staticmethod
+    def _static_window(
+        context: ManifestContextVO,
+    ) -> tuple[int, int, float, float]:
+        """Return the full-timeline window used by static layers."""
+        return 0, context.total_frames, context.total_duration, 0.0
+
+    @staticmethod
+    def _animated_window(
+        actions: list[TimelineAction], context: ManifestContextVO
+    ) -> tuple[int, int, float, float]:
+        """Return the reveal window spanned by one animated layer's actions."""
+        min_start = min(action.start_time for action in actions)
+        reveal_end = max(action.start_time + action.duration for action in actions)
+        clip_duration = max(
+            float(getattr(action, "clip_duration", 0.0)) for action in actions
+        )
+        window_end = reveal_end + clip_duration
+        return (
+            int(min_start * context.fps),
+            int(window_end * context.fps),
+            reveal_end - min_start,
+            clip_duration,
         )
 
     def save_manifest(

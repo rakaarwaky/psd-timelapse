@@ -1,5 +1,6 @@
 """Integration tests for the single Scripting main-stream pipeline."""
 
+import itertools
 import json
 import tempfile
 import unittest
@@ -18,6 +19,7 @@ class TestScriptingMainStream(unittest.TestCase):
     """Verify PSD → manifest through the only Scripting agent."""
 
     def test_container_wires_one_orchestrator(self):
+        """Verify the container exposes exactly the P0 collaborators."""
         container = ScriptingContainer()
         self.assertIsNotNone(container.orchestrator)
         self.assertIsNotNone(container.psd_adapter)
@@ -26,6 +28,7 @@ class TestScriptingMainStream(unittest.TestCase):
         self.assertFalse(hasattr(container, "create_timeline"))
 
     def test_fixture_manifest_preserves_order_and_sequential_ranges(self):
+        """Verify layer order, sequential ranges, and animation categories."""
         container = ScriptingContainer()
         with tempfile.TemporaryDirectory() as directory:
             path = container.orchestrator.orchestrate(
@@ -40,7 +43,6 @@ class TestScriptingMainStream(unittest.TestCase):
         )
         ranges = [tuple(layer["visible_range"]) for layer in payload["layers"]]
         self.assertEqual(ranges[0][0], 0)
-        import itertools
 
         for previous, current in itertools.pairwise(ranges[1:]):
             self.assertEqual(previous[1], current[0])
@@ -50,6 +52,7 @@ class TestScriptingMainStream(unittest.TestCase):
         self.assertEqual(payload["layers"][0]["animation_type"], "none")
 
     def test_missing_input_fails_before_manifest_write(self):
+        """Verify a missing PSD input fails without writing the manifest."""
         container = ScriptingContainer()
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "manifest.json"

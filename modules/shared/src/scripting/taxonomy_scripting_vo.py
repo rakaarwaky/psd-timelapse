@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import Enum, StrEnum
@@ -12,6 +12,7 @@ from modules.shared.src.common.taxonomy_common_vo import (
     BlendMode,
     Bounds,
     Opacity,
+    Rect2D,
 )
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
@@ -257,6 +258,18 @@ class TimelineAction:
 
 
 @dataclass(frozen=True)
+class ManifestContextVO:
+    """Resolved timing and naming context for building one compositor manifest."""
+
+    fps: float = DEFAULT_FPS
+    total_frames: int = 0
+    total_duration: float = 0.0
+    names: Mapping[str, str] | None = None
+    visibility: Mapping[str, bool] | None = None
+    layer_bounds: Mapping[str, Rect2D] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
 class LayerNameMapVO:
     """Mapping of layer IDs to layer names."""
 
@@ -302,6 +315,7 @@ __all__ = [
     "LayerNameMapVO",
     "LayerNameVO",
     "LayerVO",
+    "ManifestContextVO",
     "OutputPaths",
     "ProjectManifest",
     "PsdInfoVO",
