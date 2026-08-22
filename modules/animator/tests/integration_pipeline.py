@@ -71,6 +71,7 @@ def test_manifest_reader_rejects_missing_bounds(tmp_path) -> None:
     }
     path = tmp_path / "manifest.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
+    manifest_path = FilePath(value=str(path))
 
     with pytest.raises(KeyError, match="bounds"):
-        ManifestWriter.read_scripting_manifest(FilePath(value=str(path)))
+        ManifestWriter.read_scripting_manifest(manifest_path)

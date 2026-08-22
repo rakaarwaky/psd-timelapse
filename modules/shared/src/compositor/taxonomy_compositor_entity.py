@@ -3,7 +3,6 @@
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 
-from modules.shared.src.common.taxonomy_base_entity import BaseEntity
 from modules.shared.src.common.taxonomy_base_vo import (
     CompositionOrder,
     ContentType,
@@ -46,7 +45,7 @@ type SerializationMap = dict
 
 
 @dataclass(kw_only=True)
-class VisualLayer(BaseEntity):
+class VisualLayer:
     """A layer in the visual composition hierarchy."""
 
     layer_id: LayerId
@@ -79,7 +78,7 @@ class VisualLayer(BaseEntity):
 
 
 @dataclass(kw_only=True)
-class VisualHierarchy(BaseEntity):
+class VisualHierarchy:
     """Manages rigid visual stacking hierarchy (Z-Index)."""
 
     hierarchy_id: HierarchyIdentifier
@@ -99,7 +98,7 @@ class VisualHierarchy(BaseEntity):
 
 
 @dataclass
-class CursorEntity(BaseEntity):
+class CursorEntity:
     """Runtime cursor entity managing position, visibility, style, and trail."""
 
     cursor_id: CursorIdentifier
@@ -161,7 +160,7 @@ class CursorEntity(BaseEntity):
 
 
 @dataclass
-class UIOverlayEntity(BaseEntity):
+class UIOverlayEntity:
     """Runtime UI overlay entity managing position, content, and visibility."""
 
     overlay_id: OverlayIdentifier
