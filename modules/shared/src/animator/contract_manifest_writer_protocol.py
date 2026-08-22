@@ -8,7 +8,7 @@ from modules.shared.src.common.taxonomy_manifest_vo import CompositorManifest
 
 
 class ManifestWriterProtocol(ABC):
-    """Port for Animator manifest persistence."""
+    """Protocol for Animator manifest persistence."""
 
     @staticmethod
     @abstractmethod

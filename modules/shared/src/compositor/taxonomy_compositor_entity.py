@@ -2,11 +2,23 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import TypeAlias
 
 from modules.shared.src.common.taxonomy_base_entity import BaseEntity
-from modules.shared.src.common.taxonomy_base_vo import CompositionOrder, ContentType, ZLayer
-from modules.shared.src.common.taxonomy_common_vo import BlendMode, Bounds, CursorConfig, LayerId, Opacity, Point2D, ViewportCoordinate, WorldCoordinate
+from modules.shared.src.common.taxonomy_base_vo import (
+    CompositionOrder,
+    ContentType,
+    ZLayer,
+)
+from modules.shared.src.common.taxonomy_common_vo import (
+    BlendMode,
+    Bounds,
+    CursorConfig,
+    LayerId,
+    Opacity,
+    Vector2,
+    ViewportCoordinate,
+    WorldCoordinate,
+)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CursorStyle,
     CursorTrailPoint,
@@ -20,14 +32,14 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 )
 
 # ── Type Aliases ──
-HierarchyIdentifier: TypeAlias = str
-CursorIdentifier: TypeAlias = str
-OverlayIdentifier: TypeAlias = str
-ToolType: TypeAlias = str
-OverlayText: TypeAlias = str
-FrameIndex: TypeAlias = int
-ViewportPixel: TypeAlias = int
-SerializationMap: TypeAlias = dict
+type HierarchyIdentifier = str
+type CursorIdentifier = str
+type OverlayIdentifier = str
+type ToolType = str
+type OverlayText = str
+type FrameIndex = int
+type ViewportPixel = int
+type SerializationMap = dict
 
 
 # ── Visual Layer & Hierarchy Entities ──
@@ -48,18 +60,10 @@ class VisualLayer(BaseEntity):
     children: Sequence[LayerId] = field(default_factory=list)
 
     @property
-    def id(self) -> LayerId:
-        return self.layer_id
-
-    @property
-    def z_index(self) -> ZLayer:
-        return self.z_layer
-
-    @property
-    def center(self) -> Point2D:
+    def center(self) -> Vector2:
         x = self.bounds.x + self.bounds.width / 2.0
         y = self.bounds.y + self.bounds.height / 2.0
-        return Point2D(x=x, y=y)
+        return Vector2(x=x, y=y)
 
     def to_dict(self) -> SerializationMap:
         return {

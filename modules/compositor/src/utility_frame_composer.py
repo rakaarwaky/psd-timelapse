@@ -210,17 +210,6 @@ def camera_target_for_layer(
     return center_x, center_y, 1.05
 
 
-# Existing Compositor callers use the former private helper spelling. Keep the
-# module-level aliases while migrating imports from the missing capability class.
-_find_silhouette_layer = find_silhouette_layer
-_manifest_motion_keyframe = manifest_motion_keyframe
-_manifest_brush_progress = manifest_brush_progress
-_manifest_clip_progress = manifest_clip_progress
-_apply_brush_reveal = apply_brush_reveal
-_clip_brush_to_silhouette = clip_brush_to_silhouette
-_active_camera_layer_index = active_camera_layer_index
-_camera_target_for_layer = camera_target_for_layer
-
 __all__ = [
     "active_camera_layer_index",
     "apply_brush_reveal",

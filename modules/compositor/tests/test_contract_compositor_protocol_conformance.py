@@ -19,14 +19,14 @@ from modules.shared.src.compositor.contract_technical_rendering_protocol import 
     TechnicalRenderingProtocol,
 )
 from modules.shared.src.scripting.contract_scripting_aggregate import (
-    IScriptingAggregate,
+    ScriptingAggregate,
 )
 
 
 def test_root_dependencies_are_assignable_to_declared_contracts() -> None:
     """Ensure root-resolved implementations satisfy every injected contract."""
     container = CompositorContainer()
-    scripting: IScriptingAggregate = container.scripting
+    scripting: ScriptingAggregate = container.scripting
     animator: AnimatorAggregate = container.animator
     canvas_mapping: CanvasMappingProtocol = container.canvas_mapping
     interaction_ui: InteractionUIProtocol = container.interaction_ui

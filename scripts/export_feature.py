@@ -168,32 +168,31 @@ def resolve_dependency_files(
 ) -> set[Path]:
     resolved: set[Path] = set()
     for comp in components:
-        if comp in module_to_files:
-            files = module_to_files[comp]
-            if len(files) == 1:
-                resolved.add(files[0])
-            else:
-                scored = _score_files(files, components)
-                scored.sort(key=lambda item: item[0], reverse=True)
-                if scored and scored[0][0] > 0:
-                    best_score = scored[0][0]
-                    resolved.update(f for score, f in scored if score == best_score)
-                else:
-                    resolved.add(files[0])
-
-        if comp in symbol_to_files:
-            files = symbol_to_files[comp]
-            if len(files) == 1:
-                resolved.add(files[0])
-            else:
-                scored = _score_files(files, components)
-                scored.sort(key=lambda item: item[0], reverse=True)
-                if scored and scored[0][0] > 0:
-                    best_score = scored[0][0]
-                    resolved.update(f for score, f in scored if score == best_score)
-                else:
-                    resolved.add(files[0])
+        resolved.update(_resolve_single_component(comp, module_to_files, components))
+        resolved.update(_resolve_single_component(comp, symbol_to_files, components))
     return resolved
+
+
+def _resolve_single_component(
+    comp: str,
+    lookup: dict[str, list[Path]],
+    components: list[str],
+) -> set[Path]:
+    """Resolve a single import component to its file(s) from a lookup dictionary."""
+    if comp not in lookup:
+        return set()
+
+    files = lookup[comp]
+    if len(files) == 1:
+        return {files[0]}
+
+    scored = _score_files(files, components)
+    scored.sort(key=lambda item: item[0], reverse=True)
+    if scored and scored[0][0] > 0:
+        best_score = scored[0][0]
+        return {f for score, f in scored if score == best_score}
+
+    return {files[0]}
 
 
 def _score_files(files: list[Path], components: list[str]) -> list[tuple[int, Path]]:

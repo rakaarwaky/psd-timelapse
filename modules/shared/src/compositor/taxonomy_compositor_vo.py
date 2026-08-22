@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from enum import Enum, StrEnum
-import math
-from typing import Dict, Optional, Tuple
 
 from modules.shared.src.common.taxonomy_common_vo import QualityPreset
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
@@ -18,7 +17,7 @@ from modules.shared.src.compositor.taxonomy_compositor_constant import (
     MIN_LAYERS_PANEL_HEIGHT,
 )
 
-ColorTuple = Tuple[int, int, int, int]
+ColorTuple = tuple[int, int, int, int]
 
 
 # ── 3D Scene & Camera VOs ──
@@ -539,8 +538,8 @@ class OverlayContent:
     text: str = ""
     font_size: int = 14
     color: ColorTuple = (255, 255, 255, 255)
-    icon: Optional[str] = None
-    data: Dict[str, object] = field(default_factory=dict)
+    icon: str | None = None
+    data: dict[str, object] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -598,6 +597,8 @@ __all__ = [
     "OverlayConfig",
     "OverlayContent",
     "OverlayType",
+    "PsdToMp4Config",
+    "PsdToMp4Result",
     "RenderPass",
     "Rotation3",
     "Scale3",
@@ -608,8 +609,6 @@ __all__ = [
     "ScreenSpaceTransform",
     "TrailConfig",
     "Vector3",
-    "PsdToMp4Config",
-    "PsdToMp4Result",
 ]
 
 @dataclass(frozen=True)
@@ -644,7 +643,7 @@ class EncodingConfig:
     pixel_format: str = "yuv420p"
 
     @classmethod
-    def from_quality(cls, quality: "QualityPreset", codec: str = "libx264") -> "EncodingConfig":
+    def from_quality(cls, quality: QualityPreset, codec: str = "libx264") -> EncodingConfig:
         """Create config from quality preset."""
         preset_map = {
             QualityPreset.LOW: ("low", 28),

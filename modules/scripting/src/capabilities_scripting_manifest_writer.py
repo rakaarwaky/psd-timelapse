@@ -7,24 +7,24 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 
 from modules.shared.src.common.taxonomy_common_vo import FilePath, FrameRate, Rect2D
+from modules.shared.src.common.taxonomy_manifest_vo import CompositorManifest
+from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO
 from modules.shared.src.common.taxonomy_xdg_paths_vo import OutputPaths, XDGPaths
 from modules.shared.src.scripting.contract_manifest_writer_protocol import (
-    ManifestWriterPort as _port_manifest_writer,
+    ManifestWriterProtocol,
 )
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     DEFAULT_FPS,
 )
 from modules.shared.src.scripting.taxonomy_scripting_entity import TimelineEntity
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
-    CompositorManifest,
     LayerManifest,
     LayerNameMapVO,
-    ManifestPathVO,
     TimelineAction,
 )
 
 
-class AdapterScriptingManifestWriter(_port_manifest_writer):
+class AdapterScriptingManifestWriter(ManifestWriterProtocol):
     """Infrastructure writer implementation for manifests and scripts.
 
     Handles low-level file write operations and directory creation.
@@ -64,49 +64,13 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
                 layer_actions[lid] = []
             layer_actions[lid].append(action)
 
-        layers = []
-        for layer_id, actions in layer_actions.items():
-            if not actions:
-                continue
-
-            anim_type = actions[0].reveal_style.value.lower() if actions else "drag"
-            motion_type = getattr(actions[0], "motion", "") if actions else ""
-            source_direction_type = (
-                getattr(actions[0], "source_direction", "") or "center"
+        layers = [
+            self._build_layer_manifest(
+                layer_id, actions, fps_val, total_frames, total_duration, names, visibility, layer_bounds
             )
-            folder_name = layer_id.replace(" ", "_").replace("/", "_").lower()
-            layer_name = names.get(layer_id, layer_id) if names else layer_id
-
-            if anim_type == "none":
-                # Static layer (e.g. background): visible for the whole timeline.
-                start_frame, end_frame = 0, total_frames
-                layer_duration = total_duration
-                clip_duration = 0.0
-            else:
-                min_start = min(a.start_time for a in actions)
-                reveal_end = max(a.start_time + a.duration for a in actions)
-                clip_duration = max(
-                    float(getattr(action, "clip_duration", 0.0)) for action in actions
-                )
-                max_end = reveal_end + clip_duration
-                start_frame = int(min_start * fps_val)
-                end_frame = int(max_end * fps_val)
-                layer_duration = reveal_end - min_start
-            layers.append(
-                LayerManifest(
-                    id=layer_id,
-                    name=layer_name,
-                    bounds=layer_bounds[layer_id],
-                    visible=bool(visibility.get(layer_id, True)) if visibility else True,
-                    sequence_folder=f"{folder_name}/",
-                    animation_type=anim_type,
-                    motion=motion_type,
-                    source_direction=source_direction_type,
-                    visible_range=(start_frame, end_frame),
-                    duration=round(layer_duration, 3),
-                    clip_duration=round(clip_duration, 3),
-                )
-            )
+            for layer_id, actions in layer_actions.items()
+            if actions
+        ]
 
         return CompositorManifest(
             psd_path=psd_path,
@@ -114,6 +78,53 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
             fps=fps_val,
             duration_seconds=total_duration,
             layers=layers,
+        )
+
+    def _build_layer_manifest(
+        self,
+        layer_id: str,
+        actions: list[TimelineAction],
+        fps_val: float,
+        total_frames: int,
+        total_duration: float,
+        names: Mapping[str, str] | None,
+        visibility: Mapping[str, bool] | None,
+        layer_bounds: Mapping[str, Rect2D],
+    ) -> LayerManifest:
+        """Assemble one layer's manifest entry from its timeline actions."""
+        anim_type = actions[0].reveal_style.value.lower()
+        motion_type = getattr(actions[0], "motion", "")
+        source_direction_type = getattr(actions[0], "source_direction", "") or "center"
+        folder_name = layer_id.replace(" ", "_").replace("/", "_").lower()
+        layer_name = names.get(layer_id, layer_id) if names else layer_id
+
+        if anim_type == "none":
+            # Static layer (e.g. background): visible for the whole timeline.
+            start_frame, end_frame = 0, total_frames
+            layer_duration = total_duration
+            clip_duration = 0.0
+        else:
+            min_start = min(a.start_time for a in actions)
+            reveal_end = max(a.start_time + a.duration for a in actions)
+            clip_duration = max(
+                float(getattr(action, "clip_duration", 0.0)) for action in actions
+            )
+            max_end = reveal_end + clip_duration
+            start_frame = int(min_start * fps_val)
+            end_frame = int(max_end * fps_val)
+            layer_duration = reveal_end - min_start
+        return LayerManifest(
+            id=layer_id,
+            name=layer_name,
+            bounds=layer_bounds[layer_id],
+            visible=bool(visibility.get(layer_id, True)) if visibility else True,
+            sequence_folder=f"{folder_name}/",
+            animation_type=anim_type,
+            motion=motion_type,
+            source_direction=source_direction_type,
+            visible_range=(start_frame, end_frame),
+            duration=round(layer_duration, 3),
+            clip_duration=round(clip_duration, 3),
         )
 
     def save_manifest(

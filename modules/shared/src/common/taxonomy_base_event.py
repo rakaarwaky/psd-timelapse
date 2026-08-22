@@ -1,80 +1,71 @@
 # PURPOSE: Base event types for domain event bus
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
-from uuid import UUID
+from datetime import UTC, datetime
 from enum import Enum, StrEnum
-from typing import Dict, Optional
+from uuid import UUID
 
 from .taxonomy_common_vo import (
-    Uuid,
     Timestamp,
-    FrameCount,
-    FrameNumber,
-    RevealStyle,
-    EasingType,
-    ZoomLevel,
-    LayerCount,
+    Uuid,
 )
-from .taxonomy_base_vo import ContentType
 from .taxonomy_event_constant import (
-    LIFECYCLEEVENTNAME_JOB_SUBMITTED,
-    LIFECYCLEEVENTNAME_JOB_STARTED,
-    LIFECYCLEEVENTNAME_JOB_COMPLETED,
-    LIFECYCLEEVENTNAME_JOB_FAILED,
-    LIFECYCLEEVENTNAME_JOB_CANCELLED,
-    PROGRESSEVENTNAME_PHASE_CHANGED,
-    PROGRESSEVENTNAME_FRAME_COMPLETED,
-    PROGRESSEVENTNAME_PROGRESS_UPDATED,
-    PROGRESSEVENTNAME_ETA_UPDATED,
-    SCRIPTINGEVENTNAME_PSD_PARSED,
-    SCRIPTINGEVENTNAME_LAYER_ANALYZED,
-    SCRIPTINGEVENTNAME_TIMELINE_GENERATED,
-    SCRIPTINGEVENTNAME_SCRIPTING_FAILED,
-    SCRIPTINGEVENTNAME_LAYER_CLASSIFIED,
-    ANIMATIONEVENTNAME_ANIMATION_STARTED,
     ANIMATIONEVENTNAME_ANIMATION_COMPLETED,
+    ANIMATIONEVENTNAME_ANIMATION_FAILED,
+    ANIMATIONEVENTNAME_ANIMATION_STARTED,
     ANIMATIONEVENTNAME_BRUSH_STROKE_ANIMATED,
     ANIMATIONEVENTNAME_DRAG_ANIMATED,
     ANIMATIONEVENTNAME_KEYFRAME_INTERPOLATED,
-    ANIMATIONEVENTNAME_ANIMATION_FAILED,
-    COMPOSITINGEVENTNAME_COMPOSITING_STARTED,
-    COMPOSITINGEVENTNAME_COMPOSITING_COMPLETED,
-    COMPOSITINGEVENTNAME_FRAME_COMPOSITED,
-    COMPOSITINGEVENTNAME_BLEND_MODE_APPLIED,
-    COMPOSITINGEVENTNAME_CURSOR_OVERLAY_ADDED,
-    COMPOSITINGEVENTNAME_UI_OVERLAY_ADDED,
-    COMPOSITINGEVENTNAME_COMPOSITING_FAILED,
-    CAMERAEVENTNAME_CAMERA_MOVED,
-    CAMERAEVENTNAME_ZOOM_CHANGED,
-    CAMERAEVENTNAME_VIEWPORT_UPDATED,
-    CAMERAEVENTNAME_CAMERA_PATH_COMPUTED,
     CAMERAEVENTNAME_CAMERA_FAILED,
-    TEMPERAMENTEVENTNAME_TEMPERAMENT_APPLIED,
-    TEMPERAMENTEVENTNAME_HESITATION_OCCURRED,
-    TEMPERAMENTEVENTNAME_VARIATION_ADDED,
-    TEMPERAMENTEVENTNAME_SPEED_CHANGED,
-    RENDERINGEVENTNAME_ENCODING_STARTED,
-    RENDERINGEVENTNAME_ENCODING_PROGRESS,
-    RENDERINGEVENTNAME_ENCODING_COMPLETED,
-    RENDERINGEVENTNAME_ENCODING_FAILED,
-    RENDERINGEVENTNAME_OUTPUT_GENERATED,
+    CAMERAEVENTNAME_CAMERA_MOVED,
+    CAMERAEVENTNAME_CAMERA_PATH_COMPUTED,
+    CAMERAEVENTNAME_VIEWPORT_UPDATED,
+    CAMERAEVENTNAME_ZOOM_CHANGED,
+    COMPOSITINGEVENTNAME_BLEND_MODE_APPLIED,
+    COMPOSITINGEVENTNAME_COMPOSITING_COMPLETED,
+    COMPOSITINGEVENTNAME_COMPOSITING_FAILED,
+    COMPOSITINGEVENTNAME_COMPOSITING_STARTED,
+    COMPOSITINGEVENTNAME_CURSOR_OVERLAY_ADDED,
+    COMPOSITINGEVENTNAME_FRAME_COMPOSITED,
+    COMPOSITINGEVENTNAME_UI_OVERLAY_ADDED,
+    DECISIONEVENTNAME_DECISION_OVERRIDDEN,
     DECISIONEVENTNAME_LAYER_CLASSIFIED,
     DECISIONEVENTNAME_NARRATIVE_PLANNED,
     DECISIONEVENTNAME_TIMELINE_ORDERED,
-    DECISIONEVENTNAME_DECISION_OVERRIDDEN,
-    HEALTHEVENTNAME_WARNING_RAISED,
-    HEALTHEVENTNAME_ERROR_OCCURRED,
-    HEALTHEVENTNAME_SYSTEM_RECOVERED,
-    HEALTHEVENTNAME_MEMORY_HIGH,
     HEALTHEVENTNAME_DISK_SPACE_LOW,
+    HEALTHEVENTNAME_ERROR_OCCURRED,
+    HEALTHEVENTNAME_MEMORY_HIGH,
+    HEALTHEVENTNAME_SYSTEM_RECOVERED,
+    HEALTHEVENTNAME_WARNING_RAISED,
+    LIFECYCLEEVENTNAME_JOB_CANCELLED,
+    LIFECYCLEEVENTNAME_JOB_COMPLETED,
+    LIFECYCLEEVENTNAME_JOB_FAILED,
+    LIFECYCLEEVENTNAME_JOB_STARTED,
+    LIFECYCLEEVENTNAME_JOB_SUBMITTED,
+    PROGRESSEVENTNAME_ETA_UPDATED,
+    PROGRESSEVENTNAME_FRAME_COMPLETED,
+    PROGRESSEVENTNAME_PHASE_CHANGED,
+    PROGRESSEVENTNAME_PROGRESS_UPDATED,
+    RENDERINGEVENTNAME_ENCODING_COMPLETED,
+    RENDERINGEVENTNAME_ENCODING_FAILED,
+    RENDERINGEVENTNAME_ENCODING_PROGRESS,
+    RENDERINGEVENTNAME_ENCODING_STARTED,
+    RENDERINGEVENTNAME_OUTPUT_GENERATED,
+    SCRIPTINGEVENTNAME_LAYER_ANALYZED,
+    SCRIPTINGEVENTNAME_LAYER_CLASSIFIED,
+    SCRIPTINGEVENTNAME_PSD_PARSED,
+    SCRIPTINGEVENTNAME_SCRIPTING_FAILED,
+    SCRIPTINGEVENTNAME_TIMELINE_GENERATED,
+    TEMPERAMENTEVENTNAME_HESITATION_OCCURRED,
+    TEMPERAMENTEVENTNAME_SPEED_CHANGED,
+    TEMPERAMENTEVENTNAME_TEMPERAMENT_APPLIED,
+    TEMPERAMENTEVENTNAME_VARIATION_ADDED,
 )
-
 
 # ── Event payload type aliases (decouple method scopes from raw primitives) ──
 
 EventTypeName = str
-EventData = Dict[str, object]
+EventData = dict[str, object]
 
 
 # ── Event Category ──
@@ -252,8 +243,8 @@ class EventPayload:
     severity: EventSeverity
     timestamp: Timestamp
     data: EventData
-    correlation_id: Optional[Uuid] = None
-    job_id: Optional[str] = None
+    correlation_id: Uuid | None = None
+    job_id: str | None = None
 
     @staticmethod
     def create(
@@ -264,7 +255,7 @@ class EventPayload:
         severity: EventSeverity = EventSeverity.INFO,
         correlation_id=None,
         job_id=None,
-    ) -> "EventPayload":
+    ) -> EventPayload:
         return EventPayload(
             event_id=Uuid(),
             event_type=event_type,
@@ -285,7 +276,7 @@ class EventPayload:
             "source": self.source.value,
             "severity": self.severity.value,
             "timestamp": datetime.fromtimestamp(
-                self.timestamp.epoch_seconds, tz=timezone.utc
+                self.timestamp.epoch_seconds, tz=UTC
             ).isoformat(),
             "data": self.data,
             "correlation_id": f"{self.correlation_id}" if self.correlation_id else None,
@@ -293,7 +284,7 @@ class EventPayload:
         }
 
     @classmethod
-    def from_dict(cls, data: EventData) -> "EventPayload":
+    def from_dict(cls, data: EventData) -> EventPayload:
         raw_timestamp = data.get("timestamp")
         raw_payload = data.get("data", {})
         if not isinstance(raw_timestamp, str):
@@ -328,17 +319,6 @@ class EventPayload:
             else None,
             job_id=raw_job_id,
         )
-
-
-# ── Event-Specific Value Objects (re-export from existing types) ──
-
-EventRevealStyle = RevealStyle
-EventEasingType = EasingType
-EventContentType = ContentType
-EventZoomLevel = ZoomLevel
-EventLayerCount = LayerCount
-EventFrameNumber = FrameNumber
-EventFrameCount = FrameCount
 
 
 # ── Additional Event Value Objects (unique to events) ──
@@ -621,7 +601,6 @@ class JobState:
     value: str
 
 
-@dataclass(frozen=True)
 class QualityPresetName(StrEnum):
     """Quality preset name value object."""
 
@@ -850,14 +829,12 @@ class ErrorContext:
     data: EventData = field(default_factory=dict)
 
 
-@dataclass(frozen=True)
 class BlendModeName(StrEnum):
     """Blend mode name value object."""
 
     value: str
 
 
-@dataclass(frozen=True)
 class CursorStyleName(StrEnum):
     """Cursor style name value object."""
 
@@ -865,77 +842,70 @@ class CursorStyleName(StrEnum):
 
 
 __all__ = [
-    "EventCategory",
-    "EventSeverity",
-    "EventSource",
-    "LifecycleEventName",
-    "ProgressEventName",
-    "ScriptingEventName",
+    "ActCount",
+    "ActionCount",
     "AnimationEventName",
-    "CompositingEventName",
+    "BlendCount",
+    "BlendModeName",
     "CameraEventName",
-    "TemperamentEventName",
-    "RenderingEventName",
+    "Codec",
+    "ComponentName",
+    "CompositingEventName",
+    "ConfidenceScore",
+    "Coordinate2D",
+    "CursorStyleName",
+    "DecisionCount",
     "DecisionEventName",
-    "HealthEventName",
-    "EventPayload",
-    "EventRevealStyle",
-    "EventEasingType",
-    "EventContentType",
-    "EventZoomLevel",
-    "EventLayerCount",
-    "EventFrameNumber",
-    "EventFrameCount",
-    "JobId",
-    "Filename",
-    "PhaseName",
-    "ErrorCode",
-    "ErrorMessage",
-    "OutputPath",
-    "TimelineId",
+    "DecisionType",
+    "Dimensions2D",
+    "DiskGB",
     "DurationMs",
     "DurationSeconds",
-    "FileSize",
-    "ActionCount",
-    "BlendCount",
-    "ProgressPercent",
+    "ErrorCategory",
+    "ErrorCode",
+    "ErrorContext",
+    "ErrorMessage",
     "EtaSeconds",
+    "EventCategory",
+    "EventPayload",
+    "EventSeverity",
+    "EventSource",
+    "FFmpegStderr",
+    "FilePathValue",
+    "FileSize",
+    "Filename",
     "Fps",
-    "RemainingFrames",
+    "FrameDuration",
     "FrameIndex",
-    "PathType",
+    "HealthEventName",
+    "IntensityValue",
+    "JobId",
+    "KeyframeCount",
+    "LayerNameValue",
+    "LifecycleEventName",
+    "MemoryMB",
     "NarrativeStyle",
-    "TemperamentName",
-    "Codec",
+    "OriginalValue",
+    "OutputPath",
+    "OverriddenValue",
+    "PathType",
+    "PhaseName",
+    "ProgressEventName",
+    "ProgressPercent",
     "QualityPresetName",
     "Reason",
-    "RecoveryAction",
-    "ComponentName",
-    "WarningMessage",
-    "StackTrace",
-    "FFmpegStderr",
-    "Coordinate2D",
-    "Dimensions2D",
-    "LayerNameValue",
-    "ReasonValue",
-    "MemoryMB",
-    "DiskGB",
-    "FilePathValue",
-    "ConfidenceScore",
-    "DecisionType",
-    "ActCount",
-    "DecisionCount",
-    "StrokeCount",
-    "KeyframeCount",
-    "ReasoningText",
-    "SpeedValue",
-    "IntensityValue",
-    "FrameDuration",
     "ReasonText",
-    "OriginalValue",
-    "OverriddenValue",
-    "ErrorCategory",
-    "ErrorContext",
-    "BlendModeName",
-    "CursorStyleName",
+    "ReasonValue",
+    "ReasoningText",
+    "RecoveryAction",
+    "RemainingFrames",
+    "RenderingEventName",
+    "ScriptingEventName",
+    "SpeedValue",
+    "StackTrace",
+    "StrokeCount",
+    "TemperamentEventName",
+    "TemperamentName",
+    "TimelineId",
+    "WarningMessage",
 ]

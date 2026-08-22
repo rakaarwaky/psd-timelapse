@@ -1,9 +1,3 @@
-from modules.shared.src.scripting.taxonomy_scripting_constant import (
-    DEFAULT_FPS,
-    VIDEO_HEIGHT,
-    VIDEO_WIDTH,
-)
-
 """Combined Scripting Taxonomy VOs."""
 
 from collections.abc import Iterable, Iterator
@@ -11,19 +5,11 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 
 from modules.shared.src.common.taxonomy_common_vo import LayerId, Rect2D
-from modules.shared.src.common.taxonomy_manifest_vo import (
-    CompositorManifest as _CommonCompositorManifest,
+from modules.shared.src.scripting.taxonomy_scripting_constant import (
+    DEFAULT_FPS,
+    VIDEO_HEIGHT,
+    VIDEO_WIDTH,
 )
-from modules.shared.src.common.taxonomy_path_vo import (
-    ManifestPathVO as _CommonManifestPathVO,
-)
-from modules.shared.src.common.taxonomy_path_vo import (
-    PsdFilePathVO as _CommonPsdFilePathVO,
-)
-
-CompositorManifest = _CommonCompositorManifest
-ManifestPathVO = _CommonManifestPathVO
-PsdFilePathVO = _CommonPsdFilePathVO
 
 
 @dataclass
@@ -447,7 +433,6 @@ __all__ = [
     "CanvasWidthVO",
     "ClassificationReasonVO",
     "ClassificationResult",
-    "CompositorManifest",
     "CoverageRatioVO",
     "DirectionVO",
     "Document",
@@ -458,12 +443,10 @@ __all__ = [
     "LayerManifest",
     "LayerNameMapVO",
     "LayerNameVO",
-    "ManifestPathVO",
     "MotionPath",
     "Point2D",
     "ProjectKeyVO",
     "ProjectManifest",
-    "PsdFilePathVO",
     "PsdInfoVO",
     "PsdLayerDataVO",
     "ReasonVO",

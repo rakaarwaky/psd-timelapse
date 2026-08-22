@@ -7,11 +7,11 @@ from collections.abc import Sequence
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_manifest_vo import CompositorManifest
-from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
-from modules.shared.src.scripting.taxonomy_scripting_vo import (
+from modules.shared.src.common.taxonomy_path_vo import (
     ManifestPathVO,
     PsdFilePathVO,
 )
+from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
 
 
 class AnimatorCommand:

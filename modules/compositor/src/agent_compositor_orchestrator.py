@@ -9,7 +9,10 @@ from threading import Lock
 from PIL import Image, ImageDraw
 from psd_tools import PSDImage
 
-import modules.compositor.src.utility_frame_composer as FrameComposer
+from modules.compositor.src.utility_frame_composer import (
+    active_camera_layer_index,
+    camera_target_for_layer,
+)
 from modules.compositor.src.utility_photoshop_ui import (
     photoshop_document_rect,
     photoshop_safe_area_geometry,
@@ -58,7 +61,7 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     Vector3,
 )
 from modules.shared.src.scripting.contract_scripting_aggregate import (
-    IScriptingAggregate,
+    ScriptingAggregate,
 )
 
 
@@ -71,7 +74,7 @@ class CompositorOrchestrator(CompositorAggregate):
 
     def __init__(
         self,
-        scripting: IScriptingAggregate,
+        scripting: ScriptingAggregate,
         animator: AnimatorAggregate,
         canvas_mapping: CanvasMappingProtocol,
         interaction_ui: InteractionUIProtocol,
@@ -90,7 +93,6 @@ class CompositorOrchestrator(CompositorAggregate):
         self._design_mockup = design_mockup
         self._camera_projection = camera_projection
         self._scene_renderer = technical_rendering
-        self._frame_composer = FrameComposer
 
         self._config = config or PsdToMp4Config()
         self._progress_callback = progress_callback
@@ -528,14 +530,14 @@ class CompositorOrchestrator(CompositorAggregate):
         scene_scale: float,
         camera_distance: float,
     ) -> CameraState:
-        active_index = FrameComposer._active_camera_layer_index(
+        active_index = active_camera_layer_index(
             manifest_layers, frame_index
         )
         if active_index is None:
             return CameraState(
                 position=Vector3(0.0, 0.0, camera_distance), target=Vector3()
             )
-        focus_x, focus_y, zoom = FrameComposer._camera_target_for_layer(
+        focus_x, focus_y, zoom = camera_target_for_layer(
             manifest_layers[active_index],
             layer_images,
             animator_layers,

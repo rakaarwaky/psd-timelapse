@@ -2,11 +2,9 @@
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum, StrEnum
-from typing import Optional
 from uuid import UUID, uuid4
-
 
 # ── Primitives ──
 
@@ -26,16 +24,16 @@ class Timestamp:
     @property
     def value(self) -> datetime:
         """Return the timestamp as an aware UTC datetime."""
-        return datetime.fromtimestamp(self.epoch_seconds, tz=timezone.utc)
+        return datetime.fromtimestamp(self.epoch_seconds, tz=UTC)
 
     @classmethod
-    def now(cls) -> "Timestamp":
+    def now(cls) -> Timestamp:
         import time
 
         return cls(epoch_seconds=time.time())
 
     @classmethod
-    def from_dict(cls, data: Mapping[str, object]) -> "Timestamp":
+    def from_dict(cls, data: Mapping[str, object]) -> Timestamp:
         """Build a timestamp from the serialized timestamp mapping."""
         raw_timestamp = data.get("timestamp", 0.0)
         if isinstance(raw_timestamp, (int, float)):
@@ -60,7 +58,6 @@ class ByteSize:
     bytes: int = 0
 
 
-@dataclass(frozen=True)
 class IdentityStatus(Enum):
     PENDING = "pending"
     RESOLVED = "resolved"
@@ -71,14 +68,14 @@ class IdentityStatus(Enum):
 class ResultBox:
     ok: bool = True
     value: object = None
-    error: Optional[str] = None
+    error: str | None = None
 
     @classmethod
-    def success(cls, value: object = None) -> "ResultBox":
+    def success(cls, value: object = None) -> ResultBox:
         return cls(ok=True, value=value)
 
     @classmethod
-    def failure(cls, error: str) -> "ResultBox":
+    def failure(cls, error: str) -> ResultBox:
         return cls(ok=False, error=error)
 
 
@@ -109,7 +106,7 @@ class Opacity:
     value: float = 1.0
 
     @classmethod
-    def full(cls) -> "Opacity":
+    def full(cls) -> Opacity:
         return cls(value=1.0)
 
 
@@ -135,9 +132,6 @@ class ColorMode(Enum):
 class Vector2:
     x: float = 0.0
     y: float = 0.0
-
-
-Point2D = Vector2
 
 
 @dataclass(frozen=True)
@@ -203,7 +197,7 @@ class DotsPerInch:
     value: float = 72.0
 
     @classmethod
-    def default_screen(cls) -> "DotsPerInch":
+    def default_screen(cls) -> DotsPerInch:
         return cls(value=72.0)
 
 
@@ -219,7 +213,7 @@ class PixelDimension:
     height: int = 0
 
     @classmethod
-    def zero(cls) -> "PixelDimension":
+    def zero(cls) -> PixelDimension:
         return cls(width=0, height=0)
 
 
@@ -521,9 +515,9 @@ class ContextStaticHUD:
     enabled: bool = False
 
 
-# ── Adapter Port Handle Value Objects ──
+# ── Adapter Protocol Handle Value Objects ──
 #
-# Low-level adapter ports (image libraries, arrays, video writers, etc.) move
+# Low-level adapter protocols (image libraries, arrays, video writers, etc.) move
 # opaque buffers and handles between infrastructure implementations. These are
 # represented as value objects so contracts never leak raw primitives into
 # method signatures.
@@ -566,7 +560,7 @@ class OverlayBufferVO:
 
 @dataclass(frozen=True)
 class CallbackVO:
-    """A callable handler used by subscription-style ports."""
+    """A callable handler used by subscription-style protocols."""
 
     handler: object = None
 

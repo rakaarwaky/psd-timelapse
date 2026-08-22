@@ -3,10 +3,8 @@
 # Linux XDG standard paths for PSD Timelapse.
 
 import os
+from datetime import UTC, datetime
 from pathlib import Path
-from datetime import datetime
-from typing import Optional
-
 
 # App name for XDG
 APP_NAME = "psd-timelapse"
@@ -20,8 +18,9 @@ def _get_xdg_dir(env_var: str, default_subdir: str) -> Path:
     return Path.home() / default_subdir
 
 
+# XDG Paths
 class XDGPaths:
-    """XDG Base Directory paths for PSD Timelapse."""
+    """Linux XDG Base Directory specification paths."""
 
     @staticmethod
     def config_dir() -> Path:
@@ -30,38 +29,38 @@ class XDGPaths:
 
     @staticmethod
     def data_dir() -> Path:
-        """~/.local/share/psd-timelapse/ - App data (manifest)."""
+        """~/.local/share/psd-timelapse/ - User data (manifests, outputs)."""
         return _get_xdg_dir("XDG_DATA_HOME", ".local/share") / APP_NAME
 
     @staticmethod
-    def videos_dir() -> Path:
-        """~/Videos/psd-timelapse/ - Video output (user-visible)."""
-        return _get_xdg_dir("XDG_VIDEOS_DIR", "Videos") / APP_NAME
-
-    @staticmethod
     def cache_dir() -> Path:
-        """~/.cache/psd-timelapse/ - Cache files."""
+        """~/.cache/psd-timelapse/ - Temporary rendered frames, intermediate files."""
         return _get_xdg_dir("XDG_CACHE_HOME", ".cache") / APP_NAME
 
     @staticmethod
     def state_dir() -> Path:
-        """~/.local/state/psd-timelapse/ - State files, logs."""
+        """~/.local/state/psd-timelapse/ - Logs, history."""
         return _get_xdg_dir("XDG_STATE_HOME", ".local/state") / APP_NAME
 
     @staticmethod
     def runtime_dir() -> Path:
-        """~/.run/psd-timelapse/ - Runtime files (PID, sockets)."""
-        return _get_xdg_dir("XDG_RUNTIME_DIR", ".run") / APP_NAME
+        """$XDG_RUNTIME_DIR/psd-timelapse/ - Sockets, PID files."""
+        return _get_xdg_dir("XDG_RUNTIME_DIR", "/tmp") / APP_NAME
+
+    @staticmethod
+    def videos_dir() -> Path:
+        """~/Videos/psd-timelapse/ - Default output directory for rendered MP4s."""
+        return _get_xdg_dir("XDG_VIDEOS_DIR", "Videos") / APP_NAME
 
     @staticmethod
     def ensure_dirs() -> None:
-        """Create all XDG directories if they don't exist."""
+        """Create all required XDG directories."""
         for dir_fn in [
             XDGPaths.config_dir,
             XDGPaths.data_dir,
-            XDGPaths.videos_dir,
             XDGPaths.cache_dir,
             XDGPaths.state_dir,
+            XDGPaths.videos_dir,
         ]:
             dir_fn().mkdir(parents=True, exist_ok=True)
 
@@ -71,9 +70,9 @@ class OutputPaths:
     """Output paths following XDG standard."""
 
     @staticmethod
-    def manifest_path(timestamp: Optional[str] = None) -> Path:
+    def manifest_path(timestamp: str | None = None) -> Path:
         """~/.local/share/psd-timelapse/manifest/scripting-manifest-<timestamp>.json"""
-        ts = timestamp or datetime.now().strftime("%Y%m%d_%H%M%S")
+        ts = timestamp or datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
         return XDGPaths.data_dir() / "manifest" / f"scripting-manifest-{ts}.json"
 
     @staticmethod

@@ -22,7 +22,7 @@ from modules.shared.src.compositor.contract_technical_rendering_protocol import 
     TechnicalRenderingProtocol,
 )
 from modules.shared.src.scripting.contract_scripting_aggregate import (
-    IScriptingAggregate,
+    ScriptingAggregate,
 )
 
 
@@ -31,7 +31,7 @@ def test_cli_composition_root_resolves_all_injected_dependencies() -> None:
     container = CompositorContainer()
 
     assert isinstance(container.orchestrator, CompositorAggregate)
-    assert isinstance(container.scripting, IScriptingAggregate)
+    assert isinstance(container.scripting, ScriptingAggregate)
     assert isinstance(container.animator, AnimatorAggregate)
     assert isinstance(container.canvas_mapping, CanvasMappingProtocol)
     assert isinstance(container.interaction_ui, InteractionUIProtocol)

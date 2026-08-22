@@ -385,9 +385,6 @@ class SystemOrchestrator(SystemAggregate):
         return SystemControllerError(code, MessageVO(value=str(exc)), stage)
 
 
-SystemAgent = SystemOrchestrator
-
-
 def _error_code(stage: PipelineStage) -> SystemErrorCode:
     return {
         PipelineStage.VALIDATING: SystemErrorCode.VALIDATION_FAILED,
@@ -396,3 +393,6 @@ def _error_code(stage: PipelineStage) -> SystemErrorCode:
         PipelineStage.COMPOSITING: SystemErrorCode.COMPOSITING_FAILED,
         PipelineStage.ENCODING: SystemErrorCode.ENCODING_FAILED,
     }.get(stage, SystemErrorCode.ENCODING_FAILED)
+
+
+__all__ = ["SystemOrchestrator"]

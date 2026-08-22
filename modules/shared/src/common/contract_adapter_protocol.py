@@ -1,28 +1,18 @@
-"""Shared adapter ports implemented by the active compositor capabilities."""
+"""Shared adapter protocols implemented by compositor and system capabilities."""
 
 from abc import ABC, abstractmethod
-from typing import TYPE_CHECKING
-
-if TYPE_CHECKING:
-    from .taxonomy_common_vo import CursorConfig
 
 from .taxonomy_base_event import EventPayload
 from .taxonomy_common_vo import (
     CallbackVO,
-    CursorConfig,
     EventNameVO,
-    FilePath,
-    FrameBufferVO,
-    FrameRate,
     MessageVO,
-    Resolution,
     ToggleVO,
-    QualityPreset,
 )
 
 
-class LoggerPort(ABC):
-    """Port implemented by adapters that emit structured log messages."""
+class LoggerProtocol(ABC):
+    """Protocol implemented by adapters that emit structured log messages."""
 
     @abstractmethod
     def info(self, msg: MessageVO) -> ToggleVO:
@@ -41,8 +31,8 @@ class LoggerPort(ABC):
         ...
 
 
-class NotificationPort(ABC):
-    """Port implemented by adapters that publish and subscribe to events."""
+class NotificationProtocol(ABC):
+    """Protocol implemented by adapters that publish and subscribe to events."""
 
     @abstractmethod
     def emit(self, event_name: EventNameVO, payload: EventPayload) -> ToggleVO:
@@ -53,8 +43,8 @@ class NotificationPort(ABC):
         ...
 
 
-class UIRendererPort(ABC):
-    """Port implemented by the Pillow UI renderer."""
+class UIRendererProtocol(ABC):
+    """Protocol implemented by the Pillow UI renderer."""
 
     cursor_config_type: type[object] = object
 
@@ -67,16 +57,16 @@ class UIRendererPort(ABC):
         ...
 
 
-class ImageProcessingPort(ABC):
-    """Port for image operations consumed by animator and compositor capabilities."""
+class ImageProcessingProtocol(ABC):
+    """Protocol for image operations consumed by animator and compositor capabilities."""
 
     @abstractmethod
     def process(self, image: object) -> object:
         ...
 
 
-class RendererPort(ABC):
-    """Port implemented by the Pillow frame renderer."""
+class RendererProtocol(ABC):
+    """Protocol implemented by the Pillow frame renderer."""
 
     @staticmethod
     @abstractmethod
@@ -85,9 +75,9 @@ class RendererPort(ABC):
 
 
 __all__ = [
-    "LoggerPort",
-    "NotificationPort",
-    "UIRendererPort",
-    "ImageProcessingPort",
-    "RendererPort",
+    "ImageProcessingProtocol",
+    "LoggerProtocol",
+    "NotificationProtocol",
+    "RendererProtocol",
+    "UIRendererProtocol",
 ]

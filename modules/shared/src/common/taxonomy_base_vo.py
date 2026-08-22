@@ -3,7 +3,6 @@
 from dataclasses import dataclass
 from enum import Enum
 
-
 # ── Actor State ──
 
 
@@ -88,11 +87,9 @@ class NarrativeMaskType(Enum):
     """Types of reveal mask strategies."""
 
     PIXEL = "pixel"
-    FULL_REVEAL = "pixel"
     VECTOR = "vector"
     GRAYSCALE_ALPHA = "grayscale_alpha"
     BRUSH_STROKE = "brush_stroke"
-    GRADUAL_REVEAL = "brush_stroke"
     STENCIL = "stencil"
     DEPTH_ALPHA = "depth_alpha"
 
@@ -214,17 +211,17 @@ class BrushState(Enum):
 
 __all__ = [
     "ActorState",
-    "ToolType",
-    "ContentType",
-    "ZLayer",
-    "CompositionOrder",
-    "NarrativeMaskType",
-    "CameraKeyframe",
-    "PlaybackState",
-    "BrushRevealMask",
-    "SemanticZoomIntent",
-    "TransitionEffect",
     "AnimatorSnapshot",
-    "DragState",
+    "BrushRevealMask",
     "BrushState",
+    "CameraKeyframe",
+    "CompositionOrder",
+    "ContentType",
+    "DragState",
+    "NarrativeMaskType",
+    "PlaybackState",
+    "SemanticZoomIntent",
+    "ToolType",
+    "TransitionEffect",
+    "ZLayer",
 ]

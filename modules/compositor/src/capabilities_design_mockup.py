@@ -5,7 +5,13 @@ from pathlib import Path
 
 from PIL import Image
 
-import modules.compositor.src.utility_frame_composer as FrameComposer
+from modules.compositor.src.utility_frame_composer import (
+    apply_brush_reveal,
+    clip_brush_to_silhouette,
+    find_silhouette_layer,
+    manifest_brush_progress,
+    manifest_clip_progress,
+)
 from modules.shared.src.compositor.contract_camera_projection_protocol import (
     CameraProjectionProtocol,
 )
@@ -44,10 +50,10 @@ class DesignMockupTextureBuilder:
         animation_type = str(manifest_layer.get("animation_type", "none")).lower()
         rendered = image.convert("RGBA")
         if animation_type == "brush":
-            progress = FrameComposer._manifest_brush_progress(
+            progress = manifest_brush_progress(
                 animator_layer, frame_index
             )
-            rendered = FrameComposer._apply_brush_reveal(
+            rendered = apply_brush_reveal(
                 rendered,
                 progress,
                 str(manifest_layer.get("motion", "vertical")),
@@ -55,10 +61,10 @@ class DesignMockupTextureBuilder:
                 max(rendered.width, rendered.height) * 0.08,
             )
         if animation_type in {"brush", "drag"} and silhouette_layer is not None:
-            clip_progress = FrameComposer._manifest_clip_progress(
+            clip_progress = manifest_clip_progress(
                 manifest_layer, frame_index
             )
-            rendered = FrameComposer._clip_brush_to_silhouette(
+            rendered = clip_brush_to_silhouette(
                 rendered,
                 destination,
                 silhouette_layer,
@@ -272,7 +278,7 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
             )
         )
         manifest_by_id = {str(item.get("id", "")): item for item in manifest_layers}
-        silhouette = FrameComposer._find_silhouette_layer(layer_images, manifest_layers)
+        silhouette = find_silhouette_layer(layer_images, manifest_layers)
         if silhouette is not None:
             silhouette_bbox, silhouette_image = silhouette
             silhouette = (

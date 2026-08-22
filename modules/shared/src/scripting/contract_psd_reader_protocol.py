@@ -6,8 +6,8 @@ from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.scripting.taxonomy_scripting_vo import PsdInfoVO
 
 
-class PsdInputPort(ABC):
-    """Contract for the PSD operations required by the active Scripting agent."""
+class PsdInputProtocol(ABC):
+    """Protocol for the PSD operations required by the active Scripting agent."""
 
     @abstractmethod
     def validate_psd(self, file_path: PsdFilePathVO) -> None:

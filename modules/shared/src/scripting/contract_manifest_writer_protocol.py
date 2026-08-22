@@ -1,4 +1,4 @@
-# PURPOSE: Manifest writer port — outbound interface for writing manifests/scripts.
+# PURPOSE: Manifest writer protocol — outbound interface for writing manifests/scripts.
 
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
@@ -10,8 +10,8 @@ from modules.shared.src.scripting.taxonomy_scripting_entity import TimelineEntit
 from modules.shared.src.scripting.taxonomy_scripting_vo import LayerNameMapVO
 
 
-class ManifestWriterPort(ABC):
-    """Port for persisting compositor manifests to disk."""
+class ManifestWriterProtocol(ABC):
+    """Protocol for persisting compositor manifests to disk."""
 
     @abstractmethod
     def generate_manifest(

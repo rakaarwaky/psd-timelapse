@@ -4,13 +4,14 @@ from collections.abc import Mapping
 
 from modules.shared.src.common.taxonomy_common_vo import FrameRate, Rect2D
 from modules.shared.src.common.taxonomy_layer_vo import LayerVO
+from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
 from modules.shared.src.scripting.contract_layer_classifier_protocol import (
     LayerClassifierProtocol,
 )
 from modules.shared.src.scripting.contract_manifest_writer_protocol import (
-    ManifestWriterPort,
+    ManifestWriterProtocol,
 )
-from modules.shared.src.scripting.contract_psd_reader_protocol import PsdInputPort
+from modules.shared.src.scripting.contract_psd_reader_protocol import PsdInputProtocol
 from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
 from modules.shared.src.scripting.contract_timeline_calculator_protocol import (
     TimelineCalculatorProtocol,
@@ -19,8 +20,6 @@ from modules.shared.src.scripting.taxonomy_scripting_entity import TimelineEntit
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
     ClassificationResult,
     LayerClassificationVO,
-    ManifestPathVO,
-    PsdFilePathVO,
     PsdInfoVO,
     TimelineAction,
     TimelineConfigVO,
@@ -32,12 +31,12 @@ class ScriptingOrchestrator(ScriptingAggregate):
 
     def __init__(
         self,
-        psd_port: PsdInputPort,
+        psd_adapter: PsdInputProtocol,
         layer_classifier: LayerClassifierProtocol,
         timeline_calculator: TimelineCalculatorProtocol,
-        manifest_writer: ManifestWriterPort,
+        manifest_writer: ManifestWriterProtocol,
     ) -> None:
-        self._psd_port = psd_port
+        self._psd_adapter = psd_adapter
         self._layer_classifier = layer_classifier
         self._timeline_calculator = timeline_calculator
         self._manifest_writer = manifest_writer
@@ -47,12 +46,12 @@ class ScriptingOrchestrator(ScriptingAggregate):
     ) -> list[LayerVO]:
         """Read the ordered top-level layers from one PSD."""
         del options
-        return list(self._psd_port.load_psd_for_input(file_path))
+        return list(self._psd_adapter.load_psd_for_input(file_path))
 
     def validate_psd(self, file_path: PsdFilePathVO) -> PsdInfoVO:
         """Validate the input path and return PSD metadata before planning."""
-        self._psd_port.validate_psd(file_path)
-        info = self._psd_port.get_psd_info(file_path)
+        self._psd_adapter.validate_psd(file_path)
+        info = self._psd_adapter.get_psd_info(file_path)
         if not info.has_layers:
             raise ValueError(f"PSD contains no usable layers: {file_path.value}")
         return info

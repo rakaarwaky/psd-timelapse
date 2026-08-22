@@ -70,7 +70,7 @@ def _cmd_scripting(args: list[str]) -> int:
     subcommand, file_path = args
     _require_file(file_path)
     from modules.scripting.src.root_scripting_container import ScriptingContainer
-    from modules.shared.src.scripting.taxonomy_scripting_vo import PsdFilePathVO
+    from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 
     command = ScriptingCommand(ScriptingContainer().orchestrator)
     psd_path = PsdFilePathVO(value=file_path)
@@ -98,7 +98,7 @@ def _cmd_animator(args: list[str]) -> int:
         return command.run_pipeline(FilePath(value=file_path))
 
     from modules.scripting.src.root_scripting_container import ScriptingContainer
-    from modules.shared.src.scripting.taxonomy_scripting_vo import PsdFilePathVO
+    from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 
     return command.run_psd_pipeline(
         PsdFilePathVO(value=file_path),

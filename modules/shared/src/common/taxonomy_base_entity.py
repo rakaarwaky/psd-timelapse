@@ -23,9 +23,9 @@ class BaseEntity(Protocol):
         ...
 
     @classmethod
-    def from_dict(cls, data) -> "BaseEntity":
+    def from_dict(cls, data) -> BaseEntity:
         """Reconstruct entity from dictionary."""
         ...
 
 
-__all__ = ["BaseEntity", "LIFECYCLEEVENTNAME_JOB_SUBMITTED"]
+__all__ = ["LIFECYCLEEVENTNAME_JOB_SUBMITTED", "BaseEntity"]

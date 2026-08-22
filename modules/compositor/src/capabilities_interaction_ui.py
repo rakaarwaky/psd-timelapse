@@ -3,7 +3,11 @@ from pathlib import Path
 
 from PIL import Image
 
-import modules.compositor.src.utility_frame_composer as FrameComposer
+from modules.compositor.src.utility_frame_composer import (
+    as_float,
+    manifest_brush_progress,
+    manifest_motion_keyframe,
+)
 from modules.compositor.src.utility_manifest_ui import (
     brush_cursor_position,
     brush_cursor_radius,
@@ -70,7 +74,7 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
             if not isinstance(candidate_image, Image.Image):
                 continue
             raw_image = candidate_image
-            keyframe = FrameComposer._manifest_motion_keyframe(
+            keyframe = manifest_motion_keyframe(
                 animator_layer, frame_index
             )
             if keyframe is None:
@@ -78,7 +82,7 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
             delta_x, delta_y = self._motion_delta(keyframe, scene_size)
             destination = (int(bbox[0] + delta_x), int(bbox[1] + delta_y))
             if animation_type == "brush":
-                progress = FrameComposer._manifest_brush_progress(
+                progress = manifest_brush_progress(
                     animator_layer, frame_index
                 )
                 point = brush_cursor_position(
@@ -91,7 +95,7 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
                 radius = brush_cursor_radius(
                     raw_image.size,
                     manifest_brush_size(
-                        animator_layer, frame_index, FrameComposer.as_float
+                        animator_layer, frame_index, as_float
                     ),
                 )
                 x, y = self._to_output(
@@ -133,8 +137,8 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
     def _motion_delta(
         self, keyframe: Mapping[str, object], scene_size: tuple[int, int]
     ) -> tuple[float, float]:
-        x = FrameComposer.as_float(keyframe.get("x"), default=0.5)
-        y = FrameComposer.as_float(keyframe.get("y"), default=0.5)
+        x = as_float(keyframe.get("x"), default=0.5)
+        y = as_float(keyframe.get("y"), default=0.5)
         return ((x - 0.5) * scene_size[0], (y - 0.5) * scene_size[1])
 
     def _to_output(

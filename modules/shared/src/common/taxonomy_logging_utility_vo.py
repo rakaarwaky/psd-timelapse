@@ -2,10 +2,10 @@
 
 import logging
 from collections.abc import Mapping
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
 from types import TracebackType
-from typing import Any, Dict, Optional
+from typing import Any
 
 ExcInfo = (
     bool
@@ -86,10 +86,10 @@ class Logger_Structured(logging.Logger):
         self.propagate = False
         self.setLevel(logging.INFO)
 
-    def _prepare_extra(self, extra: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    def _prepare_extra(self, extra: dict[str, Any] | None = None) -> dict[str, Any]:
         """Prepare structured log data"""
         structured_data = {
-            "timestamp": datetime.now(timezone.utc).isoformat() + "Z",
+            "timestamp": datetime.now(UTC).isoformat() + "Z",
             "logger": self.name,
             "service": "scheduling",
         }

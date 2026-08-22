@@ -1,9 +1,14 @@
 """Active shared contracts and taxonomy for PSD Timelapse Scripting."""
 
+from modules.shared.src.common.taxonomy_path_vo import (
+    ManifestPathVO,
+    PsdFilePathVO,
+)
+
 from .contract_layer_classifier_protocol import LayerClassifierProtocol
-from .contract_manifest_writer_protocol import ManifestWriterPort
-from .contract_psd_reader_protocol import PsdInputPort
-from .contract_scripting_aggregate import IScriptingAggregate, ScriptingAggregate
+from .contract_manifest_writer_protocol import ManifestWriterProtocol
+from .contract_psd_reader_protocol import PsdInputProtocol
+from .contract_scripting_aggregate import ScriptingAggregate
 from .contract_timeline_calculator_protocol import TimelineCalculatorProtocol
 from .taxonomy_scripting_constant import (
     DIAGONAL_ANGLE_TOLERANCE,
@@ -15,8 +20,6 @@ from .taxonomy_scripting_vo import (
     AspectRatioVO,
     ClassificationResult,
     LayerNameVO,
-    ManifestPathVO,
-    PsdFilePathVO,
     PsdInfoVO,
     RevealStyleVO,
     TimelineAction,
@@ -29,14 +32,13 @@ __all__ = [
     "VERTICAL_ASPECT_RATIO_THRESHOLD",
     "AspectRatioVO",
     "ClassificationResult",
-    "IScriptingAggregate",
     "LayerClassifierProtocol",
     "LayerNameVO",
     "ManifestPathVO",
-    "ManifestWriterPort",
+    "ManifestWriterProtocol",
     "PsdFilePathVO",
     "PsdInfoVO",
-    "PsdInputPort",
+    "PsdInputProtocol",
     "RevealStyleVO",
     "ScriptingAggregate",
     "TimelineAction",

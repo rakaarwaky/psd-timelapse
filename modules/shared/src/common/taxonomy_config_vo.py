@@ -1,9 +1,7 @@
 """Shared system configuration value objects and loader."""
 
 import logging
-import os
-import secrets
-from typing import Any, Dict, Literal, Optional
+from typing import Any, Literal
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -52,9 +50,9 @@ class PlatformConfig(BaseSettings):
     # Storage (MinIO/S3)
     STORAGE_DRIVER: Literal["local", "s3", "minio"] = "minio"
     STORAGE_LOCAL_ROOT: str = "./media/storage"
-    S3_ENDPOINT: Optional[str] = None
-    S3_ACCESS_KEY: Optional[str] = None
-    S3_SECRET_KEY: Optional[SecretStr] = None
+    S3_ENDPOINT: str | None = None
+    S3_ACCESS_KEY: str | None = None
+    S3_SECRET_KEY: SecretStr | None = None
     S3_BUCKET_NAME: str = "psd-timelapse"
     S3_USE_MINIO: bool = True
 
@@ -65,10 +63,10 @@ class PlatformConfig(BaseSettings):
     REDIS_HOST: str = "localhost"
     REDIS_PORT: int = 6379
     REDIS_DB: int = 0
-    REDIS_PASSWORD: Optional[SecretStr] = None
+    REDIS_PASSWORD: SecretStr | None = None
 
     # Scheduler
-    SCHEDULER_JOBS: Dict[str, Any] = {}
+    SCHEDULER_JOBS: dict[str, Any] = {}
 
     # Messaging
     MESSAGING_PUBSUB_HISTORY: int = 1000

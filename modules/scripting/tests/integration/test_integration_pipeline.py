@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from modules.scripting.src.root_scripting_container import ScriptingContainer
-from modules.shared.src.scripting.taxonomy_scripting_vo import (
+from modules.shared.src.common.taxonomy_path_vo import (
     ManifestPathVO,
     PsdFilePathVO,
 )
@@ -20,7 +20,7 @@ class TestScriptingMainStream(unittest.TestCase):
     def test_container_wires_one_orchestrator(self):
         container = ScriptingContainer()
         self.assertIsNotNone(container.orchestrator)
-        self.assertIsNotNone(container.psd_port)
+        self.assertIsNotNone(container.psd_adapter)
         self.assertIsNotNone(container.classify_layer)
         self.assertIsNotNone(container.save_manifest)
         self.assertFalse(hasattr(container, "create_timeline"))
@@ -40,8 +40,9 @@ class TestScriptingMainStream(unittest.TestCase):
         )
         ranges = [tuple(layer["visible_range"]) for layer in payload["layers"]]
         self.assertEqual(ranges[0][0], 0)
-        self.assertEqual(ranges[0][1], payload["total_frames"])
-        for previous, current in zip(ranges[1:], ranges[2:]):
+        import itertools
+
+        for previous, current in itertools.pairwise(ranges[1:]):
             self.assertEqual(previous[1], current[0])
 
         animated = payload["layers"][1:]

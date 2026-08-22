@@ -40,9 +40,12 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
     """Render independent textured planes through a real perspective camera."""
 
     def __init__(self, ffmpeg_path: str = "ffmpeg") -> None:
-        import moderngl
+        try:
+            import moderngl
 
-        self._moderngl = moderngl
+            self._moderngl = moderngl
+        except ImportError:
+            self._moderngl = None
         self._ffmpeg_path = ffmpeg_path
         self._process: asyncio.subprocess.Process | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
@@ -60,6 +63,8 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
     def render(
         self, scene_frame: SceneFrame, work_dir: Path | None = None
     ) -> Image.Image:
+        if self._moderngl is None:
+            raise RuntimeError("moderngl is required for GPU technical rendering")
         moderngl = self._moderngl
         width, height = scene_frame.output_size
         context = None
