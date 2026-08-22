@@ -11,7 +11,7 @@ from modules.compositor.src.utility_photoshop_ui import (
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import ScreenSpaceTransform
 
-FIXTURE_PSD = Path("tests/fixtures/psd-sycan/sycan-front-shirt.psd")
+FIXTURE_PSD = Path("fixtures/sycan-front-shirt.psd")
 
 
 def load_fixture_layers() -> dict[str, tuple[tuple[int, int, int, int], object]]:
