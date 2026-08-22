@@ -4,7 +4,7 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from modules.shared.src.common.taxonomy_common_vo import LayerId, Rect2D
+from modules.shared.src.common.taxonomy_common_vo import LayerId
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     DEFAULT_FPS,
     VIDEO_HEIGHT,
@@ -55,23 +55,6 @@ class PsdLayerDataVO:
             f"PsdLayerDataVO({self.name}, id={self.layer_id}, "
             f"visible={self.is_visible}, {self.width}x{self.height})"
         )
-
-
-@dataclass
-class LayerManifest:
-    id: str
-    name: str
-    bounds: Rect2D
-    visible: bool = True  # source-layer visibility from PSD (FRD criterion 6/7)
-    sequence_folder: str = ""
-    animation_type: str = ""
-    motion: str = ""  # "horizontal" | "vertical" | "diagonal" — FR 1.4, BRUSH & DRAG
-    source_direction: str = (
-        ""  # "top"|"bottom"|"left"|"right" | diagonal corners — BRUSH & DRAG
-    )
-    visible_range: tuple = (0, 0)
-    duration: float = 0.0  # reveal duration in seconds
-    clip_duration: float = 0.0  # post-reveal silhouette clip duration in seconds
 
 
 @dataclass
@@ -391,7 +374,6 @@ __all__ = [
     "Layer",
     "LayerClassificationVO",
     "LayerCountVO",
-    "LayerManifest",
     "LayerNameMapVO",
     "LayerNameVO",
     "MotionPath",

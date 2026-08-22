@@ -26,6 +26,8 @@ from modules.shared.src.common.taxonomy_pipeline_state_error import (
 from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,
+    PsdToMp4Config,
+    PsdToMp4Result,
 )
 from modules.shared.src.compositor.contract_camera_projection_protocol import (
     CameraProjectionProtocol,
@@ -51,8 +53,6 @@ from modules.shared.src.compositor.contract_technical_rendering_protocol import 
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
     CanvasRect,
-    PsdToMp4Config,
-    PsdToMp4Result,
     Scale3,
     SceneFrame,
     SceneLayer,

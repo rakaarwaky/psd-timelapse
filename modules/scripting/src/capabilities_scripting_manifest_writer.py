@@ -7,7 +7,10 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 
 from modules.shared.src.common.taxonomy_common_vo import FilePath, FrameRate, Rect2D
-from modules.shared.src.common.taxonomy_manifest_vo import CompositorManifest
+from modules.shared.src.common.taxonomy_manifest_vo import (
+    CompositorManifest,
+    LayerManifest,
+)
 from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO
 from modules.shared.src.common.taxonomy_xdg_paths_vo import OutputPaths, XDGPaths
 from modules.shared.src.scripting.contract_manifest_writer_protocol import (
@@ -18,7 +21,6 @@ from modules.shared.src.scripting.taxonomy_scripting_constant import (
 )
 from modules.shared.src.scripting.taxonomy_scripting_entity import TimelineEntity
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
-    LayerManifest,
     LayerNameMapVO,
     TimelineAction,
 )

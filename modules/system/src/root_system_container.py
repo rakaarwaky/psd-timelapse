@@ -2,7 +2,7 @@
 
 from modules.compositor.src.root_compositor_container import CompositorContainer
 from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.compositor.taxonomy_compositor_vo import PsdToMp4Config
+from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
 from modules.shared.src.system.contract_system_aggregate import SystemAggregate
 from modules.shared.src.system.contract_system_pipeline_protocol import (
     SystemPipelineProtocol,

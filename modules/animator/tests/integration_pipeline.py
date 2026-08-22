@@ -7,8 +7,10 @@ import pytest
 from modules.animator.src.capabilities_manifest_writer import ManifestWriter
 from modules.animator.src.root_animator_container import AnimatorContainer
 from modules.shared.src.common.taxonomy_common_vo import FilePath, Rect2D
-from modules.shared.src.common.taxonomy_manifest_vo import CompositorManifest
-from modules.shared.src.scripting.taxonomy_scripting_vo import LayerManifest
+from modules.shared.src.common.taxonomy_manifest_vo import (
+    CompositorManifest,
+    LayerManifest,
+)
 
 
 def _manifest() -> CompositorManifest:
