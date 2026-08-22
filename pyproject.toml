@@ -19,6 +19,7 @@ lint-arwaky-cli = "lint_arwaky.cli:main"
 include = ["modules*"]
 
 [tool.pytest.ini_options]
+pythonpath = ["."]
 testpaths = ["tests", "modules"]
 python_files = "test_*.py"
 markers = [

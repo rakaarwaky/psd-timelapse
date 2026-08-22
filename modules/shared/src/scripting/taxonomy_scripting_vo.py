@@ -2,13 +2,12 @@
 
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
-from enum import StrEnum
+from enum import Enum, StrEnum
+from pathlib import Path
 
-from modules.shared.src.common.taxonomy_base_vo import ZLayer
 from modules.shared.src.common.taxonomy_common_vo import (
     BlendMode,
     Bounds,
-    LayerId,
     Opacity,
 )
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
@@ -16,6 +15,41 @@ from modules.shared.src.scripting.taxonomy_scripting_constant import (
     VIDEO_HEIGHT,
     VIDEO_WIDTH,
 )
+
+
+class ZLayer(Enum):
+    """Z-order layer position."""
+
+    BOTTOM = -1
+    MIDDLE = 0
+    TOP = 1
+    TOPMOST = 2
+
+
+@dataclass(frozen=True)
+class LayerId:
+    """Unique identifier for a PSD layer."""
+
+    value: str = ""
+
+
+@dataclass(frozen=True)
+class OutputPaths:
+    """Standardized output paths for a PSD project."""
+
+    manifest: Path = field(default_factory=Path)
+    timeline: Path = field(default_factory=Path)
+    motion: Path = field(default_factory=Path)
+
+    @staticmethod
+    def manifest_path(timestamp: str | None = None) -> Path:
+        """Generate manifest path using XDG standard data directory."""
+        from datetime import UTC, datetime
+
+        from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+
+        ts = timestamp or datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
+        return XDGPaths.data_dir() / "manifest" / f"scripting-manifest-{ts}.json"
 
 
 @dataclass
@@ -354,10 +388,12 @@ __all__ = [
     "ErrorMessageVO",
     "LayerClassificationVO",
     "LayerCountVO",
+    "LayerId",
     "LayerNameMapVO",
     "LayerNameVO",
     "LayerVO",
     "MotionPath",
+    "OutputPaths",
     "Point2D",
     "ProjectKeyVO",
     "ProjectManifest",
@@ -374,4 +410,5 @@ __all__ = [
     "TimelineActionsVO",
     "TimelineConfigVO",
     "TimelineIdVO",
+    "ZLayer",
 ]

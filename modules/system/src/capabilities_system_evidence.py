@@ -14,8 +14,10 @@ from modules.shared.src.system.contract_system_services_protocol import (
     SystemEvidenceProtocol,
 )
 from modules.shared.src.system.taxonomy_system_vo import (
+    MessageVO,
     ProgressSnapshotVO,
     RunPathsVO,
+    ToggleVO,
 )
 
 

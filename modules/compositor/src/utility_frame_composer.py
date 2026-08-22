@@ -160,14 +160,11 @@ def clip_brush_to_silhouette(
         .getchannel("A")
         .resize(image.size, Image.Resampling.LANCZOS)
     )
-    mask_data = bytes(
-        min(alpha, silhouette_alpha_value)
-        for alpha, silhouette_alpha_value in zip(
-            mask.getdata(), silhouette_alpha.getdata()
-        )
-    )
+    import numpy as np
+
+    mask_arr = np.minimum(np.asarray(mask), np.asarray(silhouette_alpha))
     rendered = image.copy()
-    rendered.putalpha(Image.frombytes("L", image.size, mask_data))
+    rendered.putalpha(Image.fromarray(mask_arr.astype(np.uint8)))
     return rendered
 
 

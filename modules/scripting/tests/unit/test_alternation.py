@@ -8,6 +8,12 @@ from modules.scripting.src.capabilities_timeline_calculator import TimelineCalcu
 from modules.shared.src.common.taxonomy_base_vo import ZLayer
 from modules.shared.src.common.taxonomy_common_vo import Bounds, LayerId, Opacity
 from modules.shared.src.scripting.taxonomy_scripting_vo import LayerVO
+from modules.shared.src.common.taxonomy_common_vo import Bounds, Opacity
+from modules.shared.src.scripting.taxonomy_scripting_vo import (
+    LayerId,
+    LayerVO,
+    ZLayer,
+)
 
 
 def _make(name: str, width: float, height: float, z_layer: ZLayer, angle_degrees: float = 0.0) -> LayerVO:

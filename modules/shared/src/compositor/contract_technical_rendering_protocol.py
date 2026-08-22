@@ -8,7 +8,10 @@ from modules.shared.src.common.taxonomy_common_vo import (
     Duration,
     FilePath,
     FrameCount,
+)
+from modules.shared.src.compositor.taxonomy_compositor_vo import (
     QualityPreset,
+    SceneFrame,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
 

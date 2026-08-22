@@ -20,6 +20,7 @@ from modules.shared.src.system.contract_system_pipeline_protocol import (
 from modules.shared.src.system.taxonomy_system_vo import (
     RenderRequestVO,
     SystemPipelineResultVO,
+    ToggleVO,
 )
 
 

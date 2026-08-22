@@ -13,6 +13,7 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
     ClassificationResult,
     LayerVO,
     RevealStyleVO,
+    ZLayer,
 )
 
 

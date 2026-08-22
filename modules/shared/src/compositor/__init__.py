@@ -1,5 +1,6 @@
 """Shared compositor taxonomy and contract modules."""
 
+from modules.shared.src.common.taxonomy_common_vo import BlendMode
 from modules.shared.src.compositor.contract_camera_projection_protocol import (
     CameraProjectionProtocol,
 )
@@ -29,7 +30,6 @@ from modules.shared.src.compositor.taxonomy_compositor_entity import (
     VisualLayer,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
-    BlendMode,
     BorderValue,
     CameraKeyframe,
     CameraMotion,

@@ -3,10 +3,12 @@
 from modules.animator.src.capabilities_brush_path import BrushPathAnimator
 from modules.animator.src.capabilities_drag_path import DragPathAnimator
 from modules.shared.src.animator.taxonomy_animator_vo import (
+    FrameNumber,
     FrameRangeVO,
     SourceDirectionVO,
 )
 from modules.shared.src.common.taxonomy_common_vo import FrameNumber, Rect2D
+from modules.shared.src.common.taxonomy_common_vo import Rect2D
 
 
 def _frame_range() -> FrameRangeVO:

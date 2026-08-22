@@ -15,11 +15,13 @@ from modules.shared.src.animator.taxonomy_animator_vo import (
     AnimatorManifestVO,
     BrushKeyframeVO,
     DragKeyframeVO,
+    FrameNumber,
     FrameRangeVO,
     MotionKeyframeVO,
     SourceDirectionVO,
 )
 from modules.shared.src.common.taxonomy_common_vo import FilePath, FrameNumber
+from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_manifest_vo import CompositorManifest
 
 _NOT_WIRED_MESSAGE = "AnimatorOrchestrator is not wired"

@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass
 from enum import StrEnum
-from pathlib import Path
 
 
 class PipelineStage(StrEnum):
@@ -47,20 +46,8 @@ class PsdToMp4Config:
     codec: str = "libx264"
 
 
-@dataclass(frozen=True)
-class PsdToMp4Result:
-    """Artifacts emitted by the end-to-end pipeline."""
-
-    video_path: Path
-    scripting_manifest_path: Path
-    animator_manifest_path: Path
-    total_frames: int
-    fps: float
-
-
 __all__ = [
     "PipelineProgress",
     "PipelineStage",
     "PsdToMp4Config",
-    "PsdToMp4Result",
 ]

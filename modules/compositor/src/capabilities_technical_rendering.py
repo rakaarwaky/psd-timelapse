@@ -10,6 +10,7 @@ from modules.compositor.src.utility_technical_rendering import (
     load_texture_image,
     look_at,
     perspective,
+    render_scene_software,
     rotation_xyz,
     scale,
     translation,
@@ -30,6 +31,7 @@ from modules.shared.src.compositor.taxonomy_compositor_constant import (
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     EncodingConfig,
+    QualityPreset,
     SceneFrame,
     SceneLayerKind,
 )
@@ -64,7 +66,7 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
         self, scene_frame: SceneFrame, work_dir: Path | None = None
     ) -> Image.Image:
         if self._moderngl is None:
-            raise RuntimeError("moderngl is required for GPU technical rendering")
+            return render_scene_software(scene_frame)
         moderngl = self._moderngl
         width, height = scene_frame.output_size
         context = None

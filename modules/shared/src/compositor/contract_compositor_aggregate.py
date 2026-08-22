@@ -8,6 +8,7 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PsdToMp4Result,
 )
+from modules.shared.src.compositor.taxonomy_compositor_vo import PsdToMp4Result
 
 
 class CompositorAggregate(ABC):

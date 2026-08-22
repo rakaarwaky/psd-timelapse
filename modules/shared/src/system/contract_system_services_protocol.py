@@ -11,10 +11,12 @@ from modules.shared.src.common.taxonomy_common_vo import (
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineProgress
 from modules.shared.src.system.taxonomy_system_constant import DEFAULT_OUTPUT_WIDTH
 from modules.shared.src.system.taxonomy_system_vo import (
+    MessageVO,
     ProgressSnapshotVO,
     RenderRequestVO,
     RunPathsVO,
     SystemConfigVO,
+    ToggleVO,
 )
 
 

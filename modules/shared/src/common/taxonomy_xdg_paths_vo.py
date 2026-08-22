@@ -3,7 +3,6 @@
 # Linux XDG standard paths for PSD Timelapse.
 
 import os
-from datetime import UTC, datetime
 from pathlib import Path
 
 # App name for XDG
@@ -65,22 +64,6 @@ class XDGPaths:
             dir_fn().mkdir(parents=True, exist_ok=True)
 
 
-# Output paths
-class OutputPaths:
-    """Output paths following XDG standard."""
-
-    @staticmethod
-    def manifest_path(timestamp: str | None = None) -> Path:
-        """~/.local/share/psd-timelapse/manifest/scripting-manifest-<timestamp>.json"""
-        ts = timestamp or datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
-        return XDGPaths.data_dir() / "manifest" / f"scripting-manifest-{ts}.json"
-
-    @staticmethod
-    def video_dir() -> Path:
-        """~/Videos/psd-timelapse/ - Video output directory."""
-        return XDGPaths.videos_dir()
-
-    @staticmethod
-    def video_path(filename: str = "video.mp4") -> Path:
-        """~/Videos/psd-timelapse/<filename>"""
-        return OutputPaths.video_dir() / filename
+__all__ = [
+    "XDGPaths",
+]

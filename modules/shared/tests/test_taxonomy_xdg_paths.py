@@ -5,6 +5,8 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
 from modules.shared.src.common.taxonomy_xdg_paths_vo import OutputPaths, XDGPaths
+from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+from modules.shared.src.scripting.taxonomy_scripting_vo import OutputPaths
 
 
 class TestTaxonomyXdgPaths(unittest.TestCase):

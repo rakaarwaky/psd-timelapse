@@ -1,9 +1,10 @@
-# PURPOSE: Common primitive types shared across all features
-
 from collections.abc import Mapping
+"""Cross-module common primitive value objects."""
+
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from enum import Enum, StrEnum
+from enum import Enum
 from uuid import UUID, uuid4
 
 # ── Primitives ──
@@ -11,6 +12,8 @@ from uuid import UUID, uuid4
 
 @dataclass(frozen=True)
 class Uuid:
+    """Universally unique identifier value object."""
+
     value: UUID = field(default_factory=uuid4)
 
     def __str__(self) -> str:
@@ -20,17 +23,23 @@ class Uuid:
 @dataclass(frozen=True)
 class Timestamp:
     epoch_seconds: float = 0.0
+class FilePath:
+    """Filesystem path value object."""
 
     @property
     def value(self) -> datetime:
         """Return the timestamp as an aware UTC datetime."""
         return datetime.fromtimestamp(self.epoch_seconds, tz=UTC)
+    value: str = ""
 
     @classmethod
     def now(cls) -> Timestamp:
         import time
 
         return cls(epoch_seconds=time.time())
+@dataclass(frozen=True)
+class Duration:
+    """Time duration in seconds."""
 
     @classmethod
     def from_dict(cls, data: Mapping[str, object]) -> Timestamp:
@@ -41,22 +50,37 @@ class Timestamp:
         if isinstance(raw_timestamp, str):
             return cls(epoch_seconds=datetime.fromisoformat(raw_timestamp).timestamp())
         raise TypeError("timestamp must be an epoch number or ISO-8601 string")
+    seconds: float = 0.0
 
 
 @dataclass(frozen=True)
 class LayerId:
     value: str = ""
+class FrameCount:
+    """Number of total frames."""
+
+    value: int = 0
 
 
 @dataclass(frozen=True)
 class FilePath:
     value: str = ""
+class FrameRate:
+    """Frames per second configuration."""
+
+    fps: float = 30.0
 
 
 @dataclass(frozen=True)
 class ByteSize:
     bytes: int = 0
+class Rect2D:
+    """Two-dimensional rectangle geometry."""
 
+    x: float = 0.0
+    y: float = 0.0
+    width: float = 0.0
+    height: float = 0.0
 
 class IdentityStatus(Enum):
     PENDING = "pending"
@@ -69,33 +93,49 @@ class ResultBox:
     ok: bool = True
     value: object = None
     error: str | None = None
+class Bounds:
+    """Spatial bounds of a layer or region within the canvas."""
 
     @classmethod
     def success(cls, value: object = None) -> ResultBox:
         return cls(ok=True, value=value)
+    x: float = 0.0
+    y: float = 0.0
+    width: float = 0.0
+    height: float = 0.0
+    angle_degrees: float = 0.0
 
     @classmethod
     def failure(cls, error: str) -> ResultBox:
         return cls(ok=False, error=error)
+    @property
+    def area(self) -> float:
+        return float(self.width * self.height)
 
 
 # ── Visual ──
+class BlendMode(Enum):
+    """Photoshop layer blend modes."""
 
 
 class BlendMode(Enum):
     NORMAL = "normal"
-    MULTIPLY = "multiply"
-    SCREEN = "screen"
-    OVERLAY = "overlay"
+    DISSOLVE = "dissolve"
     DARKEN = "darken"
-    LIGHTEN = "lighten"
-    COLOR_DODGE = "color_dodge"
+    MULTIPLY = "multiply"
     COLOR_BURN = "color_burn"
-    HARD_LIGHT = "hard_light"
+    LINEAR_BURN = "linear_burn"
+    LIGHTEN = "lighten"
+    SCREEN = "screen"
+    COLOR_DODGE = "color_dodge"
+    LINEAR_DODGE = "linear_dodge"
+    OVERLAY = "overlay"
     SOFT_LIGHT = "soft_light"
+    HARD_LIGHT = "hard_light"
+    VIVID_LIGHT = "vivid_light"
     DIFFERENCE = "difference"
     EXCLUSION = "exclusion"
-    Hue = "hue"
+    HUE = "hue"
     SATURATION = "saturation"
     COLOR = "color"
     LUMINOSITY = "luminosity"
@@ -103,6 +143,8 @@ class BlendMode(Enum):
 
 @dataclass(frozen=True)
 class Opacity:
+    """Visual opacity scalar between 0.0 and 1.0."""
+
     value: float = 1.0
 
     @classmethod
@@ -116,6 +158,9 @@ class ColorTuple:
     g: int = 0
     b: int = 0
     a: int = 255
+
+    def to_tuple(self) -> tuple[int, int, int, int]:
+        return (self.r, self.g, self.b, self.a)
 
 
 class ColorMode(Enum):
@@ -377,19 +422,6 @@ class TimelineCapability(Enum):
 
 
 # ── Content ──
-
-
-class ContentType(Enum):
-    CONTENT = "content"
-    EFFECT = "effect"
-    ADJUSTMENT = "adjustment"
-    TEXT = "text"
-    SHAPE = "shape"
-    GROUP = "group"
-    PIXEL = "pixel"
-    VECTOR = "vector"
-    SMART_OBJECT = "smart_object"
-    BACKGROUND = "background"
 
 
 @dataclass(frozen=True)
@@ -669,3 +701,14 @@ class MarkerVO:
     """Time marker for elapsed time calculations."""
 
     value: float = 0.0
+__all__ = [
+    "BlendMode",
+    "Bounds",
+    "Duration",
+    "FilePath",
+    "FrameCount",
+    "FrameRate",
+    "Opacity",
+    "Rect2D",
+    "Uuid",
+]

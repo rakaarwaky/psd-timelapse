@@ -53,6 +53,7 @@ from modules.shared.src.compositor.contract_technical_rendering_protocol import 
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
     CanvasRect,
+    PsdToMp4Result,
     Scale3,
     SceneFrame,
     SceneLayer,

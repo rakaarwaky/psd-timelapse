@@ -8,11 +8,13 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from modules.cli.src.surface_cli_entry import (
-    AnimatorCommand,
-    ScriptingCommand,
-    SystemCommand,
-)
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from modules.cli.src.surface_cli_animator_command import AnimatorCommand
+from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
+from modules.cli.src.surface_cli_system_command import SystemCommand
 
 USAGE = """Usage: psd-timelapse <command> [args]
 

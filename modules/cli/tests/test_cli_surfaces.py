@@ -70,7 +70,7 @@ def test_animator_surface_uses_current_manifest_contract(capsys) -> None:
     )
     aggregate.read_manifest.return_value = manifest
     aggregate.calculate_timeline.return_value = SimpleNamespace(
-        actions=[], duration=1.0, frame_rate=30.0
+        layers={}, duration_seconds=1.0, fps=30.0
     )
     aggregate.write_manifest.return_value = FilePath(value="animator.json")
     aggregate.orchestrate.return_value = FilePath(value="animator.json")
