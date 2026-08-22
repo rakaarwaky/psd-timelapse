@@ -106,6 +106,36 @@ def _cmd_animator(args: list[str]) -> int:
     )
 
 
+def _parse_render_args(args: list[str], usage: str) -> tuple[str, str | None]:
+    if len(args) not in {2, 4}:
+        raise CliUsageError(usage)
+    input_path = _require_file(args[1])
+    output_path = None
+    if len(args) == 4:
+        if args[2] != "--output":
+            raise CliUsageError(usage)
+        output_path = args[3]
+    return input_path, output_path
+
+
+def _handle_system_unary(
+    command: SystemCommand, subcommand: str, args: list[str]
+) -> int:
+    if len(args) > 2:
+        raise CliUsageError(f"Invalid arguments for system {subcommand}")
+    job_id = args[1] if len(args) == 2 else None
+    handlers = {
+        "progress": command.run_progress,
+        "cancel": command.run_cancel,
+        "result": command.run_result,
+        "retry": command.run_retry,
+    }
+    handler = handlers.get(subcommand)
+    if handler is not None:
+        return handler(job_id)
+    raise UnknownCommandError(f"system {subcommand}")
+
+
 def _cmd_system(args: list[str]) -> int:
     """Dispatch System lifecycle operations through its aggregate surface."""
     from modules.system.src.root_system_container import SystemContainer
@@ -117,52 +147,32 @@ def _cmd_system(args: list[str]) -> int:
     subcommand = args[0]
     command = SystemCommand(SystemContainer().orchestrator)
     if subcommand == "run":
-        if len(args) not in {2, 4}:
-            raise CliUsageError("Usage: system run <file.psd> [--output path]")
-        input_path = _require_file(args[1])
-        output_path = None
-        if len(args) == 4:
-            if args[2] != "--output":
-                raise CliUsageError("Usage: system run <file.psd> [--output path]")
-            output_path = args[3]
+        input_path, output_path = _parse_render_args(
+            args, "Usage: system run <file.psd> [--output path]"
+        )
         return command.run_render(input_path, output_path)
-    if subcommand == "status" and len(args) == 1:
+    if subcommand == "status":
+        if len(args) != 1:
+            raise CliUsageError("Invalid arguments for system status")
         return command.run_status()
-    if subcommand == "progress" and len(args) in {1, 2}:
-        return command.run_progress(args[1] if len(args) == 2 else None)
-    if subcommand == "cancel" and len(args) in {1, 2}:
-        return command.run_cancel(args[1] if len(args) == 2 else None)
-    if subcommand == "result" and len(args) in {1, 2}:
-        return command.run_result(args[1] if len(args) == 2 else None)
-    if subcommand == "retry" and len(args) in {1, 2}:
-        return command.run_retry(args[1] if len(args) == 2 else None)
-    if subcommand == "config" and len(args) == 1:
+    if subcommand == "config":
+        if len(args) != 1:
+            raise CliUsageError("Invalid arguments for system config")
         return command.run_config()
-    if subcommand not in {
-        "run",
-        "status",
-        "progress",
-        "cancel",
-        "result",
-        "retry",
-        "config",
-    }:
-        raise UnknownCommandError(f"system {subcommand}")
-    raise CliUsageError(f"Invalid arguments for system {subcommand}")
+    if subcommand in {"progress", "cancel", "result", "retry"}:
+        return _handle_system_unary(command, subcommand, args)
+    raise UnknownCommandError(f"system {subcommand}")
 
 
 def _cmd_compositor(args: list[str]) -> int:
     """Route the supported Compositor command through the System controller."""
-    if not args or args[0] != "compose" or len(args) not in {2, 4}:
+    if not args or args[0] != "compose":
         raise CliUsageError("Usage: compositor compose <file.psd> [--output path]")
-    input_path = _require_file(args[1])
+    input_path, output_path = _parse_render_args(
+        args, "Usage: compositor compose <file.psd> [--output path]"
+    )
     from modules.system.src.root_system_container import SystemContainer
 
-    output_path = None
-    if len(args) == 4:
-        if args[2] != "--output":
-            raise CliUsageError("Usage: compositor compose <file.psd> [--output path]")
-        output_path = args[3]
     return SystemCommand(SystemContainer().orchestrator).run_render(
         input_path, output_path
     )

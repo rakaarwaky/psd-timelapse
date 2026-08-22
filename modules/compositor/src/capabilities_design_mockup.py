@@ -274,7 +274,6 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
                 animator_layers,
                 frame_index,
                 canvas_size,
-                scene_origin,
             )
         )
         manifest_by_id = {str(item.get("id", "")): item for item in manifest_layers}
@@ -348,7 +347,6 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         animator_layers: Mapping[str, object],
         frame_index: int,
         canvas_size: tuple[int, int],
-        scene_origin: tuple[int, int],
     ) -> Sequence[SceneLayer]:
         canvas_width, canvas_height = canvas_size
         manifest_by_id = {str(layer.get("id", "")): layer for layer in manifest_layers}

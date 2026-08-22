@@ -23,81 +23,32 @@ class ClassificationResult:
     source_direction: str = ""
 
 
+@dataclass
 class PsdLayerDataVO:
-    """Immutable data container for a single PSD layer."""
+    """Data container for a single PSD layer."""
 
-    __slots__ = (
-        "blend_mode_key",
-        "child_layers",
-        "content_height",
-        "content_left",
-        "content_top",
-        "content_width",
-        "effects",
-        "height",
-        "is_group",
-        "is_visible",
-        "layer_id",
-        "left",
-        "metadata",
-        "name",
-        "opacity",
-        "oriented_angle",
-        "oriented_major",
-        "oriented_minor",
-        "parent_id",
-        "raw_reference",
-        "top",
-        "width",
-    )
-
-    def __init__(
-        self,
-        name: str,
-        layer_id: str,
-        is_visible: bool,
-        left: int,
-        top: int,
-        width: int,
-        height: int,
-        opacity: int,
-        blend_mode_key: str,
-        parent_id: str | None = None,
-        is_group: bool = False,
-        child_layers: list[str] | None = None,
-        metadata: dict[str, object] | None = None,
-        effects: list[str] | None = None,
-        raw_reference: object | None = None,
-        content_left: int = 0,
-        content_top: int = 0,
-        content_width: int = 0,
-        content_height: int = 0,
-        oriented_major: float = 0.0,
-        oriented_minor: float = 0.0,
-        oriented_angle: float = 0.0,
-    ):
-        self.name = name
-        self.layer_id = layer_id
-        self.is_visible = is_visible
-        self.left = left
-        self.top = top
-        self.width = width
-        self.height = height
-        self.content_left = content_left
-        self.content_top = content_top
-        self.content_width = content_width
-        self.content_height = content_height
-        self.oriented_major = oriented_major
-        self.oriented_minor = oriented_minor
-        self.oriented_angle = oriented_angle
-        self.opacity = opacity
-        self.blend_mode_key = blend_mode_key
-        self.parent_id = parent_id
-        self.is_group = is_group
-        self.child_layers = list(child_layers) if child_layers else []
-        self.metadata = dict(metadata) if metadata else {}
-        self.effects = list(effects) if effects else []
-        self.raw_reference = raw_reference
+    name: str
+    layer_id: str
+    is_visible: bool
+    left: int
+    top: int
+    width: int
+    height: int
+    opacity: int
+    blend_mode_key: str
+    parent_id: str | None = None
+    is_group: bool = False
+    child_layers: list[str] = field(default_factory=list)
+    metadata: dict[str, object] = field(default_factory=dict)
+    effects: list[str] = field(default_factory=list)
+    raw_reference: object | None = None
+    content_left: int = 0
+    content_top: int = 0
+    content_width: int = 0
+    content_height: int = 0
+    oriented_major: float = 0.0
+    oriented_minor: float = 0.0
+    oriented_angle: float = 0.0
 
     def __repr__(self) -> str:
         return (

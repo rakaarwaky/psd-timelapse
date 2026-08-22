@@ -41,9 +41,9 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
 
     def __init__(self, ffmpeg_path: str = "ffmpeg") -> None:
         try:
-            import moderngl
+            import importlib
 
-            self._moderngl = moderngl
+            self._moderngl = importlib.import_module("moderngl")
         except ImportError:
             self._moderngl = None
         self._ffmpeg_path = ffmpeg_path
@@ -438,7 +438,7 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
                     self._loop.run_until_complete(
                         asyncio.wait_for(self._process.wait(), timeout=5)
                     )
-            except TimeoutError, OSError:
+            except OSError:
                 return
             finally:
                 self._process = None
@@ -455,7 +455,6 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
 
         self._frame_count = 0
         self._notify_progress("cancelled")
-        return
 
     def generate_black_video(
         self, path: str, width: int, height: int, duration: int = 1
@@ -530,10 +529,9 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
                 progress_info = self.get_progress()
                 progress_info["status"] = status
                 self._progress_callback(progress_info)
-            except TypeError, ValueError:
+            except (TypeError, ValueError):
                 # Callback may not accept the dict or value
                 return
-        return
 
     def _image_to_bytes(self, image: object) -> bytes:
         """Convert a PIL Image or numpy array to raw RGBA bytes."""

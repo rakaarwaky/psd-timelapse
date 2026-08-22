@@ -45,7 +45,7 @@ class XDGPaths:
     @staticmethod
     def runtime_dir() -> Path:
         """$XDG_RUNTIME_DIR/psd-timelapse/ - Sockets, PID files."""
-        return _get_xdg_dir("XDG_RUNTIME_DIR", "/tmp") / APP_NAME
+        return _get_xdg_dir("XDG_RUNTIME_DIR", ".local/run") / APP_NAME
 
     @staticmethod
     def videos_dir() -> Path:

@@ -127,8 +127,24 @@ class LayerClassifier(LayerClassifierProtocol):
         )
 
     @staticmethod
+    def _resolve_horizontal_direction(name: str, previous: str | None) -> str:
+        if "right" in name:
+            return "right"
+        if "left" in name:
+            return "left"
+        return "right" if previous == "left" else "left"
+
+    @staticmethod
+    def _resolve_vertical_direction(name: str, previous: str | None) -> str:
+        if "center" in name or "bottom" in name:
+            return "bottom"
+        if "top" in name:
+            return "top"
+        return "top" if previous == "bottom" else "bottom"
+
+    @classmethod
     def resolve_source_direction(
-        layer: LayerVO, axis: str, previous: str | None
+        cls, layer: LayerVO, axis: str, previous: str | None
     ) -> str:
         """Choose a stable semantic source direction for one artwork layer.
 
@@ -137,15 +153,7 @@ class LayerClassifier(LayerClassifierProtocol):
         """
         name = layer.display_name.lower()
         if axis == "horizontal":
-            if "right" in name:
-                return "right"
-            if "left" in name:
-                return "left"
-            return "right" if previous == "left" else "left"
+            return cls._resolve_horizontal_direction(name, previous)
         if axis == "vertical":
-            if "center" in name or "bottom" in name:
-                return "bottom"
-            if "top" in name:
-                return "top"
-            return "top" if previous == "bottom" else "bottom"
+            return cls._resolve_vertical_direction(name, previous)
         return "bottom-right" if previous == "bottom-left" else "bottom-left"

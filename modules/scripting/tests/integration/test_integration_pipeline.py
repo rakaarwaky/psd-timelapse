@@ -53,10 +53,12 @@ class TestScriptingMainStream(unittest.TestCase):
         container = ScriptingContainer()
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "manifest.json"
+            input_vo = PsdFilePathVO(value=str(Path(directory) / "missing.psd"))
+            output_vo = ManifestPathVO(value=str(output))
             with self.assertRaises(FileNotFoundError):
                 container.orchestrator.orchestrate(
-                    PsdFilePathVO(value=str(Path(directory) / "missing.psd")),
-                    output_path=ManifestPathVO(value=str(output)),
+                    input_vo,
+                    output_path=output_vo,
                 )
             self.assertFalse(output.exists())
 
