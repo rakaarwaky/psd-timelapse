@@ -1,0 +1,12 @@
+.venv/
+.kilo/
+.gemini/
+.agents/
+.qwen-web/
+node_modules/
+packages/
+dist/
+build/
+__pycache__/
+*.pyc
+tests/fixtures/

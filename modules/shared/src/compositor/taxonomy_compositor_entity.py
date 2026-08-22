@@ -77,14 +77,14 @@ class CursorConfig:
     default_is_active: bool = False
 
 # ── Type Aliases ──
-type HierarchyIdentifier = str
-type CursorIdentifier = str
-type OverlayIdentifier = str
-type ToolType = str
-type OverlayText = str
-type FrameIndex = int
-type ViewportPixel = int
-type SerializationMap = dict
+HierarchyIdentifier = str
+CursorIdentifier = str
+OverlayIdentifier = str
+ToolType = str
+OverlayText = str
+FrameIndex = int
+ViewportPixel = int
+SerializationMap = dict
 
 
 # ── Visual Layer & Hierarchy Entities ──

@@ -1,5 +1,7 @@
 """Combined Scripting Taxonomy VOs."""
 
+from __future__ import annotations
+
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass, field
 from enum import Enum, StrEnum
@@ -131,34 +133,6 @@ class LayerCountVO:
             raise ValueError("LayerCountVO must be non-negative")
 
 
-@dataclass(frozen=True)
-class CanvasWidthVO:
-    """Canvas width in pixels."""
-
-    value: int = VIDEO_WIDTH
-
-
-@dataclass(frozen=True)
-class CanvasHeightVO:
-    """Canvas height in pixels."""
-
-    value: int = VIDEO_HEIGHT
-
-
-@dataclass(frozen=True)
-class SequenceIndexVO:
-    """Position index within a sequence plan."""
-
-    value: int
-
-
-@dataclass(frozen=True)
-class SegmentIdVO:
-    """Unique identifier for a render segment."""
-
-    value: str
-
-
 class RevealStyleVO(StrEnum):
     """Reveal animation style (FRD §2.3 constants)."""
 
@@ -208,26 +182,6 @@ class LayerNameVO:
 
 
 @dataclass(frozen=True)
-class ClassificationReasonVO:
-    """Explanation for a layer classification decision."""
-
-    value: str
-
-
-@dataclass(frozen=True)
-class ProjectKeyVO:
-    """Project identifier matching pattern [A-Z]{4,8}."""
-
-    value: str
-
-    def __post_init__(self):
-        import re
-
-        if not re.match(r"^[A-Z]{4,8}$", self.value):
-            raise ValueError(f"ProjectKeyVO must match [A-Z]{{4,8}}, got: {self.value}")
-
-
-@dataclass(frozen=True)
 class TimelineConfigVO:
     """Configuration for timeline generation."""
 
@@ -236,20 +190,6 @@ class TimelineConfigVO:
     max_duration_seconds: float = 60.0
     canvas_width: int = VIDEO_WIDTH
     canvas_height: int = VIDEO_HEIGHT
-
-
-@dataclass(frozen=True)
-class ReasonVO:
-    """Reason for a scripting decision or error."""
-
-    value: str
-
-
-@dataclass(frozen=True)
-class ErrorMessageVO:
-    """Error message string value object."""
-
-    value: str
 
 
 @dataclass(frozen=True)
@@ -271,20 +211,6 @@ class LayerClassificationVO:
     reason: str = ""
     motion: str = ""  # "horizontal" | "vertical" — FR 1.4, BRUSH & DRAG
     source_direction: str = "top"  # "top"|"left"|"right"|"bottom" — BRUSH & DRAG
-
-
-@dataclass(frozen=True)
-class ScriptingTimelineVO:
-    """Opaque timeline produced by the scripting pipeline."""
-
-    value: object
-
-
-@dataclass(frozen=True)
-class BlendModeKeyVO:
-    """PSD blend mode key (e.g. 'normal', 'multiply')."""
-
-    value: str
 
 
 @dataclass(frozen=True)
@@ -323,19 +249,6 @@ class TimelineAction:
     clip_duration: float = 0.0  # post-reveal silhouette clip phase in seconds
 
 
-@dataclass
-class MotionPath:
-    keyframes: list = field(default_factory=list)
-
-
-@dataclass(frozen=True)
-class Point2D:
-    """2D point value object."""
-
-    x: float = 0.0
-    y: float = 0.0
-
-
 @dataclass(frozen=True)
 class LayerNameMapVO:
     """Mapping of layer IDs to layer names."""
@@ -368,44 +281,22 @@ class TimelineActionsVO:
         return len(self.values)
 
 
-class SequencingStrategy(StrEnum):
-    """Select how a legacy compositor utility schedules its actions."""
-
-    SEQUENTIAL = "sequential"
-    PARALLEL = "parallel"
-    STAGGERED = "staggered"
-
-
 __all__ = [
     "AspectRatioVO",
-    "BlendModeKeyVO",
-    "CanvasHeightVO",
-    "CanvasWidthVO",
-    "ClassificationReasonVO",
     "ClassificationResult",
     "CoverageRatioVO",
     "DirectionVO",
-    "ErrorMessageVO",
     "LayerClassificationVO",
     "LayerCountVO",
     "LayerId",
     "LayerNameMapVO",
     "LayerNameVO",
     "LayerVO",
-    "MotionPath",
     "OutputPaths",
-    "Point2D",
-    "ProjectKeyVO",
     "ProjectManifest",
     "PsdInfoVO",
     "PsdLayerDataVO",
-    "ReasonVO",
     "RevealStyleVO",
-    "ScriptingModuleNameVO",
-    "ScriptingTimelineVO",
-    "SegmentIdVO",
-    "SequenceIndexVO",
-    "SequencingStrategy",
     "TimelineAction",
     "TimelineActionsVO",
     "TimelineConfigVO",
