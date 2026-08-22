@@ -21,6 +21,7 @@ include = ["modules*"]
 [tool.pylint.design]
 max-attributes = 30
 max-args = 10
+max-positional-arguments = 10
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

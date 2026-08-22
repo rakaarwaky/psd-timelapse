@@ -55,8 +55,8 @@ class AdapterScriptingManifestWriter(ManifestWriterProtocol):
             fps=fps_val,
             total_frames=int(total_duration * fps_val),
             total_duration=total_duration,
-            names=self._raw_mapping(layer_names),
-            visibility=self._raw_mapping(layer_visibility),
+            names=self._name_mapping(layer_names),
+            visibility=self._visibility_mapping(layer_visibility),
             layer_bounds=layer_bounds,
         )
         layers = [
@@ -76,11 +76,22 @@ class AdapterScriptingManifestWriter(ManifestWriterProtocol):
         )
 
     @staticmethod
-    def _raw_mapping(
-        value: Mapping[str, object] | LayerNameMapVO | None,
-    ) -> Mapping[str, object] | None:
-        """Return the raw mapping behind optional name-map wrappers."""
-        return value.data if isinstance(value, LayerNameMapVO) else value
+    def _name_mapping(
+        value: Mapping[str, str] | LayerNameMapVO | None,
+    ) -> Mapping[str, str] | None:
+        """Return the raw name mapping behind optional wrappers."""
+        if isinstance(value, LayerNameMapVO):
+            return value.data
+        return value
+
+    @staticmethod
+    def _visibility_mapping(
+        value: Mapping[str, bool] | LayerNameMapVO | None,
+    ) -> Mapping[str, bool] | None:
+        """Return the raw visibility mapping behind optional wrappers."""
+        if isinstance(value, LayerNameMapVO):
+            return value.data
+        return value
 
     @staticmethod
     def _actions_by_layer(
@@ -173,39 +184,47 @@ class AdapterScriptingManifestWriter(ManifestWriterProtocol):
         Uses XDG data directory as default if no output_path specified:
         ~/.local/share/psd-timelapse/manifest/scripting-manifest-<timestamp>.json
         """
-        if output_path is None:
-            # Use XDG data directory as default
-            if psd_path:
-                psd_filename = os.path.splitext(os.path.basename(psd_path))[0]
-                file_path = str(
-                    XDGPaths.data_dir()
-                    / "manifest"
-                    / f"scripting-manifest-{psd_filename}.json"
-                )
-            else:
-                file_path = str(OutputPaths.manifest_path())
-        else:
-            path_val = (
-                output_path.value
-                if isinstance(output_path, (FilePath, ManifestPathVO))
-                else output_path
-            )
-            if os.path.isdir(path_val):
-                if psd_path:
-                    psd_filename = os.path.splitext(os.path.basename(psd_path))[0]
-                    file_path = os.path.join(
-                        path_val, f"scripting-manifest-{psd_filename}.json"
-                    )
-                else:
-                    timestamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
-                    file_path = os.path.join(
-                        path_val, f"scripting-manifest-{timestamp}.json"
-                    )
-            else:
-                file_path = path_val
+        file_path = self._resolve_output_file(output_path, psd_path)
 
         os.makedirs(os.path.dirname(file_path), exist_ok=True)
         with open(file_path, "w", encoding="utf-8") as fh:
             fh.write(manifest.to_json())
 
         return FilePath(value=file_path)
+
+    @classmethod
+    def _resolve_output_file(
+        cls,
+        output_path: FilePath | ManifestPathVO | str | None,
+        psd_path: str | None,
+    ) -> str:
+        """Resolve the concrete manifest destination path."""
+        if output_path is None:
+            return cls._default_manifest_file(psd_path)
+        path_val = (
+            output_path.value
+            if isinstance(output_path, (FilePath, ManifestPathVO))
+            else output_path
+        )
+        if os.path.isdir(path_val):
+            return cls._directory_manifest_file(path_val, psd_path)
+        return path_val
+
+    @staticmethod
+    def _default_manifest_file(psd_path: str | None) -> str:
+        """Return the XDG default manifest path for one PSD source."""
+        if psd_path:
+            stem = os.path.splitext(os.path.basename(psd_path))[0]
+            return str(
+                XDGPaths.data_dir() / "manifest" / f"scripting-manifest-{stem}.json"
+            )
+        return str(OutputPaths.manifest_path())
+
+    @staticmethod
+    def _directory_manifest_file(directory: str, psd_path: str | None) -> str:
+        """Return a manifest file path placed inside one directory."""
+        if psd_path:
+            stem = os.path.splitext(os.path.basename(psd_path))[0]
+            return os.path.join(directory, f"scripting-manifest-{stem}.json")
+        timestamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
+        return os.path.join(directory, f"scripting-manifest-{timestamp}.json")
