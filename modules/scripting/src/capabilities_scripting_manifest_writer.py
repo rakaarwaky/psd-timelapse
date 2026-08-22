@@ -42,11 +42,17 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
         fps: FrameRate | None = None,
         layer_names: Mapping[str, str] | LayerNameMapVO | None = None,
         psd_path: str | None = None,
+        layer_visibility: Mapping[str, bool] | None = None,
     ) -> CompositorManifest:
         """Generate a compositor manifest from a timeline."""
         fps_val = float(fps.fps) if fps is not None else float(DEFAULT_FPS)
         names = (
             layer_names.data if isinstance(layer_names, LayerNameMapVO) else layer_names
+        )
+        visibility = (
+            layer_visibility.data
+            if isinstance(layer_visibility, LayerNameMapVO)
+            else layer_visibility
         )
         total_duration = timeline.total_duration
         total_frames = int(total_duration * fps_val)
@@ -91,6 +97,7 @@ class AdapterScriptingManifestWriter(_port_manifest_writer):
                     id=layer_id,
                     name=layer_name,
                     bounds=layer_bounds[layer_id],
+                    visible=bool(visibility.get(layer_id, True)) if visibility else True,
                     sequence_folder=f"{folder_name}/",
                     animation_type=anim_type,
                     motion=motion_type,

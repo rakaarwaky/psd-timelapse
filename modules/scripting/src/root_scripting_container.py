@@ -1,6 +1,7 @@
 """Dependency wiring for the single Scripting main-stream pipeline."""
 
-from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
+from collections.abc import Callable
+
 from modules.scripting.src.agent_scripting_orchestrator import ScriptingOrchestrator
 from modules.scripting.src.capabilities_layer_classifier import LayerClassifier
 from modules.scripting.src.capabilities_psdtools_adapter import AdapterPsdTools
@@ -59,7 +60,6 @@ class ScriptingContainer:
             timeline_calculator=self._timeline_calculator,
             manifest_writer=self._manifest_writer,
         )
-        self._command = ScriptingCommand(self._orchestrator)
 
     @property
     def orchestrator(self) -> ScriptingOrchestrator:
@@ -82,16 +82,11 @@ class ScriptingContainer:
         return self._manifest_writer
 
     @property
-    def classify_layer(self):
+    def classify_layer(self) -> Callable[..., object]:
         """Return the active single-layer classification capability."""
         return self._layer_classifier.classify_layer
 
     @property
-    def save_manifest(self):
+    def save_manifest(self) -> Callable[..., object]:
         """Return the active manifest persistence operation."""
         return self._manifest_writer.save_manifest
-
-    @property
-    def command(self) -> ScriptingCommand:
-        """Return the thin CLI surface over the main orchestrator."""
-        return self._command

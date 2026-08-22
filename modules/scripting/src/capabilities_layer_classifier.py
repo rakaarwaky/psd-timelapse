@@ -96,3 +96,29 @@ class LayerClassifier(LayerClassifierProtocol):
             motion="vertical",
             source_direction="bottom" if "center" in name else "top",
         )
+
+    @staticmethod
+    def resolve_source_direction(
+        layer: LayerVO, axis: str, previous: str | None
+    ) -> str:
+        """Choose a stable semantic source direction for one artwork layer.
+
+        Falls back to a deterministic left/right or top/bottom alternation when
+        the layer name carries no explicit direction cue.
+        """
+        name = layer.display_name.lower()
+        if axis == "horizontal":
+            if "right" in name:
+                return "right"
+            if "left" in name:
+                return "left"
+            return "right" if previous == "left" else "left"
+        if axis == "vertical":
+            if "center" in name or "bottom" in name:
+                return "bottom"
+            if "top" in name:
+                return "top"
+            return "top" if previous == "bottom" else "bottom"
+        if previous == "bottom-left":
+            return "bottom-right"
+        return "bottom-left"

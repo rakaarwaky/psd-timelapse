@@ -39,7 +39,7 @@ class TestActiveScriptingContracts(unittest.TestCase):
         public_names = {
             name for name in dir(LayerClassifier) if not name.startswith("_")
         }
-        self.assertEqual(public_names, {"classify_layer"})
+        self.assertEqual(public_names, {"classify_layer", "resolve_source_direction"})
 
     def test_orchestrator_surface_contains_one_pipeline(self):
         for name in (

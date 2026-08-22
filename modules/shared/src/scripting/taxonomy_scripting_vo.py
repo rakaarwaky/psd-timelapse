@@ -125,6 +125,7 @@ class LayerManifest:
     id: str
     name: str
     bounds: Rect2D
+    visible: bool = True  # source-layer visibility from PSD (FRD criterion 6/7)
     sequence_folder: str = ""
     animation_type: str = ""
     motion: str = ""  # "horizontal" | "vertical" | "diagonal" — FR 1.4, BRUSH & DRAG

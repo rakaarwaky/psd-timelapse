@@ -23,7 +23,6 @@ class TestScriptingMainStream(unittest.TestCase):
         self.assertIsNotNone(container.psd_port)
         self.assertIsNotNone(container.classify_layer)
         self.assertIsNotNone(container.save_manifest)
-        self.assertIsNotNone(container.command)
         self.assertFalse(hasattr(container, "create_timeline"))
 
     def test_fixture_manifest_preserves_order_and_sequential_ranges(self):

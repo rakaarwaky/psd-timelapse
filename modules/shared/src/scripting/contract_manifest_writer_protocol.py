@@ -21,6 +21,7 @@ class ManifestWriterPort(ABC):
         fps: FrameRate | None = None,
         layer_names: Mapping[str, str] | LayerNameMapVO | None = None,
         psd_path: str | None = None,
+        layer_visibility: Mapping[str, bool] | None = None,
     ) -> CompositorManifest:
         """Generate a compositor manifest from a timeline."""
         ...

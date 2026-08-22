@@ -121,6 +121,11 @@ class AdapterPsdTools(PsdInputPort):
         for index, layer in enumerate(parent_node):
             layer_id = self._generate_layer_id(layer, index, depth)
             left, top, width, height = self._extract_bbox(layer.bbox)
+            if width == 0 or height == 0:
+                raise ValueError(
+                    f"Layer '{layer.name or layer_id}' has no usable bounds "
+                    f"(bbox={layer.bbox!r}); cannot continue."
+                )
             content_left, content_top, content_width, content_height = (
                 self._tight_content_bbox(layer)
             )

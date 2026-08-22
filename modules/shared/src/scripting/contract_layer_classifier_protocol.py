@@ -12,3 +12,11 @@ class LayerClassifierProtocol(ABC):
     def classify_layer(layer: LayerVO) -> ClassificationResult:
         """Classify one PSD layer as static, brush, or drag."""
         ...
+
+    @staticmethod
+    @abstractmethod
+    def resolve_source_direction(
+        layer: LayerVO, axis: str, previous: str | None
+    ) -> str:
+        """Choose a stable semantic source direction for one artwork layer."""
+        ...
