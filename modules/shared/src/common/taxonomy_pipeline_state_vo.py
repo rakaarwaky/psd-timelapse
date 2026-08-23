@@ -20,7 +20,7 @@ class PipelineStage(StrEnum):
 
 @dataclass(frozen=True)
 class PipelineProgress:
-    """Progress snapshot for dashboard and MCP consumers."""
+    """Progress snapshot for dashboard and API consumers."""
 
     stage: PipelineStage
     current: int = 0
