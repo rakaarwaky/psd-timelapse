@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
     CanvasMappingProtocol,
 )
@@ -28,7 +30,24 @@ class CapabilitiesCanvasMapping(CanvasMappingProtocol):
         width, height = output_size
         if width <= 0 or height <= 0:
             raise ValueError("CanvasMapping output_size must be positive")
-            
+
+        scene_width, scene_height = scene_size
+        if scene_width <= 0 or scene_height <= 0:
+            raise ValueError(
+                "CanvasMapping scene_size must be positive, got "
+                f"({scene_width}, {scene_height})"
+            )
+
+        origin_x, origin_y = scene_origin
+        if not all(
+            isinstance(value, (int, float)) and math.isfinite(value)
+            for value in (origin_x, origin_y)
+        ):
+            raise ValueError(
+                f"CanvasMapping scene_origin must be finite, "
+                f"got ({origin_x}, {origin_y})"
+            )
+
         return CanvasMapping.from_scene_bounds(
             output_size=output_size,
             scene_size=scene_size,

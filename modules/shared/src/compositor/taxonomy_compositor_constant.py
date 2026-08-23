@@ -101,3 +101,8 @@ __all__ = [
     "VIDEO_CODEC_H264",
     "VIDEO_CODEC_H265",
 ]
+
+# ── Camera Tuning ──
+CAMERA_DAMPING_FACTOR = 0.05
+CAMERA_ZOOM_MIN = 1.0
+CAMERA_ZOOM_MAX = 1.03

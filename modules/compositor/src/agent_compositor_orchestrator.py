@@ -18,6 +18,9 @@ from modules.compositor.src.utility_photoshop_ui import (
     photoshop_document_rect,
     photoshop_safe_area_geometry,
 )
+from modules.compositor.src.utility_technical_rendering import (
+    store_texture,
+)
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
@@ -50,6 +53,11 @@ from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
 )
 from modules.shared.src.compositor.contract_technical_rendering_protocol import (
     TechnicalRenderingProtocol,
+)
+from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    CAMERA_DAMPING_FACTOR,
+    CAMERA_ZOOM_MAX,
+    CAMERA_ZOOM_MIN,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
@@ -205,8 +213,12 @@ class CompositorOrchestrator(CompositorAggregate):
         source_path = psd_path.expanduser().resolve()
         if not source_path.is_file():
             raise FileNotFoundError(f"PSD input not found: {source_path}")
-        if source_path.suffix.lower() not in {".psd", ".psb", ".pdd"}:
-            raise ValueError(f"Unsupported PSD extension: {source_path.suffix}")
+        if source_path.suffix.lower() != ".psd":
+            raise ValueError(
+                f"Unsupported PSD extension: {source_path.suffix}. "
+                "Only .psd files are supported; "
+                ".psb and .pdd formats are not accepted."
+            )
         return source_path
 
     def _generate_manifests(
@@ -377,10 +389,7 @@ class CompositorOrchestrator(CompositorAggregate):
             background_image = Image.new(
                 "RGBA", (self._config.width, self._config.height), (38, 38, 38, 255)
             )
-            from modules.compositor.src.utility_technical_rendering import (
-                _disk_texture_cache,
-            )
-            _disk_texture_cache[str(background_texture_path)] = background_image
+            store_texture(str(background_texture_path), background_image)
             canvas_texture_path = work_dir / "scene-textures" / "document-canvas.png"
             document_canvas = Image.new(
                 "RGBA", (self._config.width, self._config.height), (0, 0, 0, 0)
@@ -390,7 +399,7 @@ class CompositorOrchestrator(CompositorAggregate):
                 runtime_document_rect,
                 fill=(83, 83, 83, 255),
             )
-            _disk_texture_cache[str(canvas_texture_path)] = document_canvas
+            store_texture(str(canvas_texture_path), document_canvas)
             encoder = self._scene_renderer
             encoder.start_recording(
                 str(output_path),
@@ -451,10 +460,7 @@ class CompositorOrchestrator(CompositorAggregate):
                     CanvasRect(*runtime_document_rect),
                     total_frames,
                 )
-                from modules.compositor.src.utility_technical_rendering import (
-                    _disk_texture_cache,
-                )
-                _disk_texture_cache[str(ui_path)] = ui_shell
+                store_texture(str(ui_path), ui_shell)
                 interaction_path = self._interaction_ui.render_frame(
                     output_size=(self._config.width, self._config.height),
                     layer_images=layer_images,
@@ -592,8 +598,12 @@ class CompositorOrchestrator(CompositorAggregate):
             (scene_size[1] / 2.0 - (focus_y - scene_origin[1])) * scene_scale,
             0.0,
         )
-        target = Vector3(raw_target.x * 0.05, raw_target.y * 0.05, 0.0)
-        limited_zoom = min(max(zoom, 1.0), 1.03)
+        target = Vector3(
+            raw_target.x * CAMERA_DAMPING_FACTOR,
+            raw_target.y * CAMERA_DAMPING_FACTOR,
+            0.0,
+        )
+        limited_zoom = min(max(zoom, CAMERA_ZOOM_MIN), CAMERA_ZOOM_MAX)
         return CameraState(
             position=Vector3(target.x, target.y, camera_distance / limited_zoom),
             target=target,
