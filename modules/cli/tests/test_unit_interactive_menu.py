@@ -9,6 +9,7 @@ import pytest
 
 from modules.cli.src.surface_cli_interactive_menu import InteractiveStudio
 from modules.root_cli_main_entry import main as classic_main
+from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.root_interactive_main_entry import (
     build_studio,
     run_studio,
@@ -20,7 +21,7 @@ from modules.root_interactive_main_entry import (
 
 def _studio() -> InteractiveStudio:
     return build_studio()
-from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
+
 
 FIXTURE = Path(__file__).resolve().parents[3] / "fixtures" / "sycan-front-shirt.psd"
 
