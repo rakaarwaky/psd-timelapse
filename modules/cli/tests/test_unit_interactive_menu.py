@@ -9,7 +9,6 @@ import pytest
 
 from modules.cli.src.surface_cli_interactive_menu import InteractiveStudio
 from modules.root_cli_main_entry import main as classic_main
-from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.root_interactive_main_entry import (
     build_studio,
     run_studio,
@@ -17,6 +16,7 @@ from modules.root_interactive_main_entry import (
 from modules.root_interactive_main_entry import (
     main as interactive_main,
 )
+from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 
 
 def _studio() -> InteractiveStudio:
