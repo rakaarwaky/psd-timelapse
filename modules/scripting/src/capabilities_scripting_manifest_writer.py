@@ -181,8 +181,9 @@ class AdapterScriptingManifestWriter(ManifestWriterProtocol):
     ) -> FilePath:
         """Create the scripting manifest file on disk and return its written path.
 
-        Uses XDG data directory as default if no output_path specified:
-        ~/.local/share/psd-timelapse/manifest/scripting-manifest-<timestamp>.json
+        Uses the per-PSD XDG layout when no output_path is specified:
+        ~/.local/share/psd-timelapse/<psd-stem>/manifest/scripting-manifest.json
+        Existing files with the same name are overwritten.
         """
         file_path = self._resolve_output_file(output_path, psd_path)
 
@@ -214,11 +215,18 @@ class AdapterScriptingManifestWriter(ManifestWriterProtocol):
 
     @staticmethod
     def _default_manifest_file(psd_path: str | None) -> str:
-        """Return the XDG default manifest path for one PSD source."""
+        """Return the XDG default manifest path for one PSD source.
+
+        Layout: <data_dir>/<psd-stem>/manifest/scripting-manifest.json
+        (per-PSD folder; the filename carries no stem because the parent
+        folder already identifies the PSD).
+        """
         if psd_path:
             stem = os.path.splitext(os.path.basename(psd_path))[0]
             return str(
-                XDGPaths.data_dir() / "manifest" / f"scripting-manifest-{stem}.json"
+                XDGPaths.psd_output_dir(stem)
+                / "manifest"
+                / "scripting-manifest.json"
             )
         return str(OutputPaths.manifest_path())
 

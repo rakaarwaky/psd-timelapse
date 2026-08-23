@@ -146,15 +146,20 @@ class ManifestWriter(ManifestWriterProtocol):
         output_path: FilePath | None = None,
         psd_path: FilePath | None = None,
     ) -> FilePath:
-        """Serialize and save animator manifest to disk."""
+        """Serialize and save animator manifest to disk.
+
+        Uses the per-PSD XDG layout when no output_path is specified:
+        ~/.local/share/psd-timelapse/<psd-stem>/manifest/animator-manifest.json
+        Existing files with the same name are overwritten.
+        """
         psd_value = psd_path.value if psd_path is not None else None
         if output_path is None or not output_path.value:
             if psd_value:
                 psd_filename = os.path.splitext(os.path.basename(psd_value))[0]
-                file_path = os.path.join(
-                    str(XDGPaths.data_dir()),
-                    "manifest",
-                    f"animator-manifest-{psd_filename}.json",
+                file_path = (
+                    XDGPaths.psd_output_dir(psd_filename)
+                    / "manifest"
+                    / "animator-manifest.json"
                 )
             else:
                 timestamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
