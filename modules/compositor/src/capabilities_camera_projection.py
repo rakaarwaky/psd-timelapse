@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
-from itertools import chain
 from dataclasses import dataclass
+from itertools import chain
 
 from modules.shared.src.compositor.contract_camera_projection_protocol import (
     CameraProjectionProtocol,
