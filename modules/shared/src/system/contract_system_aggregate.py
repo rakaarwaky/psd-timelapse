@@ -7,6 +7,7 @@ from modules.shared.src.common.taxonomy_common_vo import Duration, FilePath, Uui
 from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineStage,
 )
+from modules.shared.src.system.taxonomy_system_constant import WorkspaceInitResult
 from modules.shared.src.system.taxonomy_system_vo import (
     ProgressSnapshotVO,
     RenderRequestVO,
@@ -73,7 +74,7 @@ class SystemAggregate(ABC):
         ...
 
     @abstractmethod
-    def init_workspace(self, target_dir: FilePath | None = None) -> dict[str, str]:
+    def init_workspace(self, target_dir: FilePath | None = None) -> WorkspaceInitResult:
         """Initialize local .psdtimelapse workspace with XDG symlinks."""
         ...
 

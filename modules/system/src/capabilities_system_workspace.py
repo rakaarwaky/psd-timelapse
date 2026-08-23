@@ -7,6 +7,7 @@ from modules.shared.src.common.taxonomy_common_vo import FilePath, Uuid
 from modules.shared.src.system.contract_system_services_protocol import (
     SystemWorkspaceProtocol,
 )
+from modules.shared.src.system.taxonomy_system_constant import WorkspaceInitResult
 from modules.shared.src.system.taxonomy_system_vo import (
     RenderRequestVO,
     RunPathsVO,
@@ -69,7 +70,7 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
                     child.unlink(missing_ok=True)
         return ToggleVO(value=True)
 
-    def init_workspace(self, target_dir: FilePath | None = None) -> dict[str, str]:
+    def init_workspace(self, target_dir: FilePath | None = None) -> WorkspaceInitResult:
         """Initialize local .psdtimelapse directory with XDG symlinks."""
         import os
 

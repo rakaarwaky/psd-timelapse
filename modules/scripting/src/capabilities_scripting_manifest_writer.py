@@ -3,7 +3,7 @@ Purpose: Adapts manifest/script writing I/O — writes CompositorManifest and La
 """
 
 import os
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
 
 from modules.shared.src.common.taxonomy_common_vo import FilePath, FrameRate, Rect2D
@@ -95,7 +95,7 @@ class AdapterScriptingManifestWriter(ManifestWriterProtocol):
 
     @staticmethod
     def _actions_by_layer(
-        actions: list[TimelineAction],
+        actions: Iterable[TimelineAction],
     ) -> dict[str, list[TimelineAction]]:
         """Group timeline actions by their layer identifier."""
         grouped: dict[str, list[TimelineAction]] = {}

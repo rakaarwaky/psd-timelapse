@@ -30,6 +30,7 @@ from modules.shared.src.system.contract_system_services_protocol import (
     SystemEvidenceProtocol,
     SystemWorkspaceProtocol,
 )
+from modules.shared.src.system.taxonomy_system_constant import WorkspaceInitResult
 from modules.shared.src.system.taxonomy_system_error import (
     SystemControllerError,
     SystemErrorCode,
@@ -85,7 +86,7 @@ class FakeWorkspace(SystemWorkspaceProtocol):
         self.cleaned = True
         return ToggleVO(value=True)
 
-    def init_workspace(self, target_dir: FilePath | None = None) -> dict[str, str]:
+    def init_workspace(self, target_dir: FilePath | None = None) -> WorkspaceInitResult:
         del target_dir
         return {"workspace": "/tmp/.psdtimelapse"}
 

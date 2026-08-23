@@ -27,6 +27,7 @@ from modules.shared.src.system.contract_system_services_protocol import (
     SystemProgressProtocol,
     SystemWorkspaceProtocol,
 )
+from modules.shared.src.system.taxonomy_system_constant import WorkspaceInitResult
 from modules.shared.src.system.taxonomy_system_error import (
     SystemControllerError,
     SystemErrorCode,
@@ -200,7 +201,7 @@ class SystemOrchestrator(SystemAggregate):
                 raise KeyError(f"Unknown render run: {run_id}")
         return self.start_render(request, progress_callback)
 
-    def init_workspace(self, target_dir: FilePath | None = None) -> dict[str, str]:
+    def init_workspace(self, target_dir: FilePath | None = None) -> WorkspaceInitResult:
         """Initialize local .psdtimelapse workspace with XDG symlinks."""
         return self._workspace.init_workspace(target_dir)
 

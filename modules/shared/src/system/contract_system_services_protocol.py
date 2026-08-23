@@ -7,7 +7,10 @@ from modules.shared.src.common.taxonomy_common_vo import (
     Uuid,
 )
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineProgress
-from modules.shared.src.system.taxonomy_system_constant import DEFAULT_OUTPUT_WIDTH
+from modules.shared.src.system.taxonomy_system_constant import (
+    DEFAULT_OUTPUT_WIDTH,
+    WorkspaceInitResult,
+)
 from modules.shared.src.system.taxonomy_system_vo import (
     MessageVO,
     ProgressSnapshotVO,
@@ -53,7 +56,7 @@ class SystemWorkspaceProtocol(ABC):
         ...
 
     @abstractmethod
-    def init_workspace(self, target_dir: FilePath | None = None) -> dict[str, str]:
+    def init_workspace(self, target_dir: FilePath | None = None) -> WorkspaceInitResult:
         """Initialize local .psdtimelapse directory with XDG symlinks."""
         ...
 
