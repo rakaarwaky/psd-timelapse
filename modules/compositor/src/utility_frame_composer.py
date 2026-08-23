@@ -1,5 +1,6 @@
 """Stateless frame-composition helpers for Compositor capabilities."""
 
+from collections import OrderedDict
 from collections.abc import Mapping, Sequence
 
 from PIL import Image, ImageDraw
@@ -97,8 +98,12 @@ def apply_brush_reveal(
     source_direction: str,
     brush_size: float,
 ) -> Image.Image:
-    """Apply a directional alpha wipe to a brush-animated image."""
-    del motion, brush_size
+    """Apply a directional soft-edge brush reveal to a brush-animated image.
+
+    ``progress`` drives the reveal frontier; ``brush_size`` sets the
+    soft-edge radius at the frontier (FR-003 brush semantics).
+    """
+    del motion
     if progress >= 1.0:
         return image
     if progress <= 0.0:
@@ -107,31 +112,47 @@ def apply_brush_reveal(
     draw = ImageDraw.Draw(mask)
     width, height = image.size
     direction = source_direction.lower()
+    edge_radius = max(int(brush_size), 1)
     if direction in {"top", "bottom"}:
         reveal_height = int(height * progress)
         if direction == "top":
             draw.rectangle((0, 0, width, reveal_height), fill=255)
+            _soft_edge_horizontal(draw, width, height, reveal_height, edge_radius, True)
         else:
-            draw.rectangle((0, height - reveal_height, width, height), fill=255)
+            draw.rectangle(
+                (0, height - reveal_height, width, height), fill=255
+            )
+            _soft_edge_horizontal(
+                draw, width, height, height - reveal_height, edge_radius, False
+            )
     else:
         reveal_width = int(width * progress)
         if direction == "right":
             draw.rectangle((width - reveal_width, 0, width, height), fill=255)
+            _soft_edge_vertical(
+                draw, width, height, width - reveal_width, edge_radius, False
+            )
         else:
             draw.rectangle((0, 0, reveal_width, height), fill=255)
+            _soft_edge_vertical(draw, width, height, reveal_width, edge_radius, True)
     rendered = image.copy()
     rendered.putalpha(mask)
     return rendered
 
 
-_silhouette_alpha_cache: dict[tuple[int, tuple[int, int]], Image.Image] = {}
+_SILHOUETTE_CACHE_LIMIT = 32
+_silhouette_alpha_cache: OrderedDict[
+    tuple[tuple[int, int], tuple[int, int]], Image.Image
+] = OrderedDict()
 
 
 def _get_cached_silhouette_alpha(
     silhouette_image: Image.Image, target_size: tuple[int, int]
 ) -> Image.Image:
-    key = (id(silhouette_image), target_size)
+    # Keyed by geometry: one silhouette per run shares this cache safely.
+    key = (silhouette_image.size, target_size)
     if key in _silhouette_alpha_cache:
+        _silhouette_alpha_cache.move_to_end(key)
         return _silhouette_alpha_cache[key]
     alpha = (
         silhouette_image.convert("RGBA")
@@ -139,6 +160,9 @@ def _get_cached_silhouette_alpha(
         .resize(target_size, Image.Resampling.LANCZOS)
     )
     _silhouette_alpha_cache[key] = alpha
+    _silhouette_alpha_cache.move_to_end(key)
+    while len(_silhouette_alpha_cache) > _SILHOUETTE_CACHE_LIMIT:
+        _silhouette_alpha_cache.popitem(last=False)
     return alpha
 
 
@@ -219,6 +243,40 @@ def camera_target_for_layer(
         center_x = as_float(keyframe.get("x"), center_x)
         center_y = as_float(keyframe.get("y"), center_y)
     return center_x, center_y, 1.05
+
+
+
+
+def _soft_edge_horizontal(
+    draw: ImageDraw.ImageDraw,
+    width: int,
+    height: int,
+    y_frontier: int,
+    radius: int,
+    forward: bool,
+) -> None:
+    """Fade the brush frontier along X over ``radius`` pixels."""
+    for step in range(radius):
+        alpha = int(255 * (1.0 - step / radius))
+        y = y_frontier + step if forward else y_frontier - step
+        if 0 <= y < height:
+            draw.line([(0, y), (width, y)], fill=alpha)
+
+
+def _soft_edge_vertical(
+    draw: ImageDraw.ImageDraw,
+    width: int,
+    height: int,
+    x_frontier: int,
+    radius: int,
+    forward: bool,
+) -> None:
+    """Fade the brush frontier along Y over ``radius`` pixels."""
+    for step in range(radius):
+        alpha = int(255 * (1.0 - step / radius))
+        x = x_frontier + step if forward else x_frontier - step
+        if 0 <= x < width:
+            draw.line([(x, 0), (x, height)], fill=alpha)
 
 
 __all__ = [

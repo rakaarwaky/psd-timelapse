@@ -15,6 +15,9 @@ from modules.compositor.src.utility_manifest_ui import (
     draw_mouse_pointer_ui,
     manifest_brush_size,
 )
+from modules.compositor.src.utility_technical_rendering import (
+    store_texture,
+)
 from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
     CanvasMappingProtocol,
 )
@@ -201,10 +204,7 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
                 break
 
         path = texture_dir / f"interaction-{frame_index:06d}.png"
-        from modules.compositor.src.utility_technical_rendering import (
-            _disk_texture_cache,
-        )
-        _disk_texture_cache[str(path)] = overlay
+        store_texture(str(path), overlay)
         return path
 
     def _motion_delta(

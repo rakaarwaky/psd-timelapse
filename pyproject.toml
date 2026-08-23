@@ -58,3 +58,7 @@ exclude_lines = [
   "raise NotImplementedError",
   "pass",
 ]
+
+[[tool.mypy.overrides]]
+module = ["moderngl", "moderngl.*", "OpenGL", "OpenGL.*", "psd_tools", "psd_tools.*"]
+ignore_missing_imports = true

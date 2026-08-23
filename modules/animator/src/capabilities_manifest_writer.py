@@ -5,6 +5,7 @@ Purpose: Reads scripting manifest and writes animator manifests to disk as JSON.
 import json
 import os
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import cast
 
 from modules.shared.src.animator.contract_manifest_writer_protocol import (
@@ -123,7 +124,10 @@ class ManifestWriter(ManifestWriterProtocol):
                 str,
                 ManifestWriter._require_typed(payload, "source_direction", str),
             ),
-            visible_range=(int(visible_range[0]), int(visible_range[1])),
+            visible_range=(
+                int(cast(int, visible_range[0])),
+                int(cast(int, visible_range[1])),
+            ),
             duration=float(
                 cast(
                     int | float,
@@ -153,6 +157,7 @@ class ManifestWriter(ManifestWriterProtocol):
         Existing files with the same name are overwritten.
         """
         psd_value = psd_path.value if psd_path is not None else None
+        file_path: Path
         if output_path is None or not output_path.value:
             if psd_value:
                 psd_filename = os.path.splitext(os.path.basename(psd_value))[0]
@@ -163,26 +168,20 @@ class ManifestWriter(ManifestWriterProtocol):
                 )
             else:
                 timestamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
-                file_path = os.path.join(
-                    str(XDGPaths.data_dir()),
-                    "manifest",
-                    f"animator-manifest-{timestamp}.json",
+                file_path = Path(XDGPaths.data_dir()) / "manifest" / (
+                    f"animator-manifest-{timestamp}.json"
                 )
         else:
             path_val = output_path.value
             if os.path.isdir(path_val):
                 if psd_value:
                     psd_filename = os.path.splitext(os.path.basename(psd_value))[0]
-                    file_path = os.path.join(
-                        path_val, f"animator-manifest-{psd_filename}.json"
-                    )
+                    file_path = Path(path_val) / f"animator-manifest-{psd_filename}.json"
                 else:
                     timestamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
-                    file_path = os.path.join(
-                        path_val, f"animator-manifest-{timestamp}.json"
-                    )
+                    file_path = Path(path_val) / f"animator-manifest-{timestamp}.json"
             else:
-                file_path = path_val
+                file_path = Path(path_val)
 
         directory = os.path.dirname(file_path)
         if directory:
@@ -190,4 +189,4 @@ class ManifestWriter(ManifestWriterProtocol):
         with open(file_path, "w", encoding="utf-8") as f:
             f.write(manifest.to_json())
 
-        return FilePath(value=file_path)
+        return FilePath(value=str(file_path))

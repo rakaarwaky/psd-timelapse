@@ -12,6 +12,10 @@ from modules.compositor.src.utility_frame_composer import (
     manifest_brush_progress,
     manifest_clip_progress,
 )
+from modules.compositor.src.utility_technical_rendering import (
+    peek_texture,
+    store_texture,
+)
 from modules.shared.src.compositor.contract_camera_projection_protocol import (
     CameraProjectionProtocol,
 )
@@ -23,7 +27,7 @@ from modules.shared.src.compositor.contract_design_mockup_protocol import (
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
-    CanvasRect,
+    CanvasMapping,
     Scale3,
     SceneLayer,
     SceneLayerKind,
@@ -72,12 +76,9 @@ class DesignMockupTextureBuilder:
                 str(manifest_layer.get("motion", "vertical")),
                 str(manifest_layer.get("source_direction", "top")),
             )
-        from modules.compositor.src.utility_technical_rendering import (
-            _disk_texture_cache,
-        )
 
         texture_path = texture_dir / f"{layer_id}-{frame_index:06d}.png"
-        _disk_texture_cache[str(texture_path)] = rendered
+        store_texture(str(texture_path), rendered)
         return texture_path
 
 
@@ -129,10 +130,7 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
             image = raw_image.convert("RGBA")
             layer_id = str(manifest_layer.get("id", name))
             texture_path = texture_dir / f"{layer_id}.png"
-            from modules.compositor.src.utility_technical_rendering import (
-                _disk_texture_cache,
-            )
-            _disk_texture_cache[str(texture_path)] = image
+            store_texture(str(texture_path), image)
             left, top, right, bottom = (int(value) for value in bounds)
             center_x = (left + right) / 2.0
             center_y = (top + bottom) / 2.0
@@ -227,6 +225,7 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         camera_state: CameraState,
         output_size: tuple[int, int],
         document_rect: tuple[int, int, int, int],
+        mapping: CanvasMapping,
     ) -> Sequence[SceneLayer]:
         # Delegate mapping logic
         mapped = self._map_frame_with_reveals(
@@ -238,11 +237,6 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
             canvas_size,
             texture_dir,
             scene_origin,
-        )
-
-        # Build mapping from injected capability
-        mapping = self._canvas_mapping.build_canvas_mapping(
-            output_size, canvas_size, scene_origin, CanvasRect(*document_rect)
         )
 
         design_scene_scale = self._camera_projection.scene_scale_for_safe_zone(
@@ -274,9 +268,6 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         texture_dir: Path,
         scene_origin: tuple[int, int],
     ) -> Sequence[SceneLayer]:
-        from modules.compositor.src.utility_technical_rendering import (
-            _disk_texture_cache,
-        )
 
         mapped = list(
             self._map_frame(
@@ -338,7 +329,7 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
             else:
                 texture_path = Path(layer.texture_path)
 
-            image_data = _disk_texture_cache.get(str(texture_path))
+            image_data = peek_texture(str(texture_path))
             mapped[index] = SceneLayer(
                 layer.layer_id,
                 layer.name,
