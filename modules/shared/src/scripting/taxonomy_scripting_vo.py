@@ -206,6 +206,7 @@ class PsdInfoVO:
     width: int = 0
     height: int = 0
     layer_count: int = 0
+    top_level_count: int = 0
 
 
 @dataclass(frozen=True)
@@ -259,7 +260,7 @@ class TimelineAction:
 
 @dataclass(frozen=True)
 class ManifestContextVO:
-    """Resolved timing and naming context for building one compositor manifest."""
+    """Resolved timing and naming context for building one scripting manifest."""
 
     fps: float = DEFAULT_FPS
     total_frames: int = 0

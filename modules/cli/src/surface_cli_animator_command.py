@@ -6,7 +6,7 @@ from collections.abc import Sequence
 
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
 from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_manifest_vo import CompositorManifest
+from modules.shared.src.common.taxonomy_manifest_vo import ScriptingManifest
 from modules.shared.src.common.taxonomy_path_vo import (
     ManifestPathVO,
     PsdFilePathVO,
@@ -92,7 +92,7 @@ class AnimatorCommand:
         )
 
 
-def _manifest_psd_path(manifest: CompositorManifest) -> FilePath | None:
+def _manifest_psd_path(manifest: ScriptingManifest) -> FilePath | None:
     """Convert an optional manifest PSD path into the common path VO."""
     if not manifest.psd_path:
         return None

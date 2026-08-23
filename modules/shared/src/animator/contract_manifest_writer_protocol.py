@@ -4,7 +4,7 @@ from abc import ABC, abstractmethod
 
 from modules.shared.src.animator.taxonomy_animator_vo import AnimatorManifestVO
 from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_manifest_vo import CompositorManifest
+from modules.shared.src.common.taxonomy_manifest_vo import ScriptingManifest
 
 
 class ManifestWriterProtocol(ABC):
@@ -12,7 +12,7 @@ class ManifestWriterProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def read_scripting_manifest(file_path: FilePath) -> CompositorManifest:
+    def read_scripting_manifest(file_path: FilePath) -> ScriptingManifest:
         """Read one validated Scripting manifest."""
         ...
 

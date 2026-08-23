@@ -8,13 +8,13 @@ from modules.animator.src.capabilities_manifest_writer import ManifestWriter
 from modules.animator.src.root_animator_container import AnimatorContainer
 from modules.shared.src.common.taxonomy_common_vo import FilePath, Rect2D
 from modules.shared.src.common.taxonomy_manifest_vo import (
-    CompositorManifest,
     LayerManifest,
+    ScriptingManifest,
 )
 
 
-def _manifest() -> CompositorManifest:
-    return CompositorManifest(
+def _manifest() -> ScriptingManifest:
+    return ScriptingManifest(
         psd_path="artwork.psd",
         total_frames=30,
         fps=30.0,

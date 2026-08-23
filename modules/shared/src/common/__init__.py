@@ -21,7 +21,7 @@ from .taxonomy_common_vo import (
     Rect2D,
     Uuid,
 )
-from .taxonomy_manifest_vo import CompositorManifest, LayerManifest
+from .taxonomy_manifest_vo import LayerManifest, ScriptingManifest
 from .taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
 from .taxonomy_pipeline_state_error import PipelineCancelledError
 from .taxonomy_pipeline_state_vo import (
@@ -37,7 +37,6 @@ __all__ = [
     "DEFAULT_WIDTH",
     "BlendMode",
     "Bounds",
-    "CompositorManifest",
     "Duration",
     "FilePath",
     "FrameCount",
@@ -51,6 +50,7 @@ __all__ = [
     "PsdFilePathVO",
     "PsdToMp4Config",
     "Rect2D",
+    "ScriptingManifest",
     "Uuid",
     "XDGPaths",
 ]

@@ -73,3 +73,7 @@ graphify-out/
 .codacy/*.json
 .codacy/cli.sh
 .commandcode/
+# Git worktrees
+worktrees/
+# pytest-cov artifact
+.coverage

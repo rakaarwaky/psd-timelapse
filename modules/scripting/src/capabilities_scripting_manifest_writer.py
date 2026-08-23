@@ -1,5 +1,5 @@
 """
-Purpose: Adapts manifest/script writing I/O — writes CompositorManifest and LayerManifest to disk.
+Purpose: Adapts manifest/script writing I/O — writes ScriptingManifest and LayerManifest to disk.
 """
 
 import os
@@ -8,8 +8,8 @@ from datetime import UTC, datetime
 
 from modules.shared.src.common.taxonomy_common_vo import FilePath, FrameRate, Rect2D
 from modules.shared.src.common.taxonomy_manifest_vo import (
-    CompositorManifest,
     LayerManifest,
+    ScriptingManifest,
 )
 from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
@@ -47,8 +47,8 @@ class AdapterScriptingManifestWriter(ManifestWriterProtocol):
         layer_names: Mapping[str, str] | LayerNameMapVO | None = None,
         psd_path: str | None = None,
         layer_visibility: Mapping[str, bool] | None = None,
-    ) -> CompositorManifest:
-        """Generate a compositor manifest from a timeline."""
+    ) -> ScriptingManifest:
+        """Build a scripting manifest from a timeline."""
         fps_val = float(fps.fps) if fps is not None else float(DEFAULT_FPS)
         total_duration = timeline.total_duration
         context = ManifestContextVO(
@@ -67,7 +67,7 @@ class AdapterScriptingManifestWriter(ManifestWriterProtocol):
             if actions
         ]
 
-        return CompositorManifest(
+        return ScriptingManifest(
             psd_path=psd_path,
             total_frames=context.total_frames,
             fps=context.fps,
@@ -173,20 +173,22 @@ class AdapterScriptingManifestWriter(ManifestWriterProtocol):
             clip_duration,
         )
 
-    def save_manifest(
+    def create_scripting_manifest(
         self,
-        manifest: CompositorManifest,
+        manifest: ScriptingManifest,
         output_path: FilePath | ManifestPathVO | str | None = None,
         psd_path: str | None = None,
     ) -> FilePath:
-        """Persist a compositor manifest to disk and return the written path.
+        """Create the scripting manifest file on disk and return its written path.
 
         Uses XDG data directory as default if no output_path specified:
         ~/.local/share/psd-timelapse/manifest/scripting-manifest-<timestamp>.json
         """
         file_path = self._resolve_output_file(output_path, psd_path)
 
-        os.makedirs(os.path.dirname(file_path), exist_ok=True)
+        directory = os.path.dirname(file_path)
+        if directory:
+            os.makedirs(directory, exist_ok=True)
         with open(file_path, "w", encoding="utf-8") as fh:
             fh.write(manifest.to_json())
 

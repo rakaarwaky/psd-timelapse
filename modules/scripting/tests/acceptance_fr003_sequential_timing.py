@@ -1,0 +1,70 @@
+"""Acceptance test for FR-003: Calculate sequential timing.
+
+FRD reference: modules/scripting/FRD.md — FR-003.
+Business requirement: approved P0 durations (DRAG 3.0s, BRUSH 2.5s,
+NONE 0.0s), each animated reveal followed by a clip-mask hold, timeline
+advances by duration + clip_duration per animated layer, strictly
+sequential processing.
+"""
+
+import itertools
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from modules.scripting.src.root_scripting_container import ScriptingContainer
+from modules.shared.src.common.taxonomy_path_vo import (
+    ManifestPathVO,
+    PsdFilePathVO,
+)
+
+FIXTURE = Path(__file__).resolve().parents[3] / "fixtures" / "sycan-front-shirt.psd"
+
+
+class TestAcceptanceFR003SequentialTiming(unittest.TestCase):
+    """FR-003 acceptance: the produced timing honors P0 business rules."""
+
+    def setUp(self):
+        container = ScriptingContainer()
+        with tempfile.TemporaryDirectory() as directory:
+            path = container.orchestrator.orchestrate(
+                PsdFilePathVO(value=str(FIXTURE)),
+                output_path=ManifestPathVO(value=str(Path(directory) / "m.json")),
+            )
+            self.payload = json.loads(Path(path.value).read_text(encoding="utf-8"))
+
+    def test_fr003_p0_durations_and_clip_hold_per_layer(self):
+        # Animated layers honor P0 durations + clip hold; the static
+        # background spans the full window (no reveal, no hold).
+        expected = {
+            "mockup only hoodie": (9.5, 0.0),
+            "design left": (2.5, 0.5),
+            "design right": (2.5, 0.5),
+            "design center": (3.0, 0.5),
+        }
+        actual = {
+            layer["name"]: (layer["duration"], layer["clip_duration"])
+            for layer in self.payload["layers"]
+        }
+        self.assertEqual(actual, expected)
+
+    def test_fr003_timeline_advances_sequentially_in_frames(self):
+        fps = self.payload["fps"]
+        ranges = [tuple(layer["visible_range"]) for layer in self.payload["layers"]]
+        self.assertEqual(ranges[0], (0, self.payload["total_frames"]))
+        animated = ranges[1:]
+        self.assertEqual(animated[0][0], 0)
+        for (_, prev_end), (start, _) in itertools.pairwise(animated):
+            self.assertEqual(prev_end, start)
+        # visible_range spans reveal + clip hold: brush 3.0s, drag 3.5s
+        self.assertEqual(animated[1], (int(3.0 * fps), int(6.0 * fps)))
+        self.assertEqual(animated[2], (int(6.0 * fps), int(9.5 * fps)))
+
+    def test_fr003_total_frames_cover_full_timeline(self):
+        self.assertEqual(self.payload["duration_seconds"], 9.5)
+        self.assertEqual(self.payload["total_frames"], 285)
+
+
+if __name__ == "__main__":
+    unittest.main()
