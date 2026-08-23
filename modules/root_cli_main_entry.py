@@ -232,8 +232,10 @@ def _dispatch(args: list[str]) -> int:
         print(USAGE)
         return 0
     if not args:
-        print(USAGE)
-        return 2
+        # No arguments -> launch the interactive studio (guided mode).
+        from modules.root_interactive_main_entry import main as interactive
+
+        return interactive([])
     handler = _resolve_command_handler(args[0])
     return handler(args[1:])
 
