@@ -82,6 +82,6 @@ class ScriptingContainer:
         return self._layer_classifier.classify_layer
 
     @property
-    def save_manifest(self) -> Callable[..., object]:
+    def create_scripting_manifest(self) -> Callable[..., object]:
         """Return the active manifest persistence operation."""
-        return self._manifest_writer.save_manifest
+        return self._manifest_writer.create_scripting_manifest

@@ -1,4 +1,4 @@
-"""Cross-feature manifest value objects shared by scripting, compositor, and animator."""
+"""Scripting manifest value objects written by scripting and consumed downstream."""
 
 from dataclasses import dataclass, field
 
@@ -7,7 +7,7 @@ from modules.shared.src.common.taxonomy_common_vo import Rect2D
 
 @dataclass
 class LayerManifest:
-    """Individual layer manifest entry within a CompositorManifest."""
+    """Individual layer manifest entry within a ScriptingManifest."""
 
     id: str
     name: str
@@ -23,8 +23,8 @@ class LayerManifest:
 
 
 @dataclass
-class CompositorManifest:
-    """Cross-feature manifest containing sequential layer timeline information."""
+class ScriptingManifest:
+    """Sequential layer timeline manifest produced by the Scripting module."""
 
     psd_path: str | None = None
     total_frames: int = 0
@@ -39,4 +39,4 @@ class CompositorManifest:
         return json.dumps(asdict(self), indent=2)
 
 
-__all__ = ["CompositorManifest", "LayerManifest"]
+__all__ = ["LayerManifest", "ScriptingManifest"]

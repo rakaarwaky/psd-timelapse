@@ -174,9 +174,9 @@ class ScriptingOrchestrator(ScriptingAggregate):
             psd_path=resolved_psd_path,
         )
         return ManifestPathVO(
-            value=self._manifest_writer.save_manifest(
+            value=self._manifest_writer.create_scripting_manifest(
                 manifest,
-                output_path or "manifest.json",
+                output_path,
                 psd_path=resolved_psd_path,
             ).value
         )

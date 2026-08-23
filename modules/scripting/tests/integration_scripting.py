@@ -12,7 +12,7 @@ from modules.shared.src.common.taxonomy_path_vo import (
     PsdFilePathVO,
 )
 
-FIXTURE = Path("fixtures/sycan-front-shirt.psd")
+FIXTURE = Path(__file__).resolve().parents[3] / "fixtures" / "sycan-front-shirt.psd"
 
 
 class TestScriptingMainStream(unittest.TestCase):
@@ -24,7 +24,7 @@ class TestScriptingMainStream(unittest.TestCase):
         self.assertIsNotNone(container.orchestrator)
         self.assertIsNotNone(container.psd_adapter)
         self.assertIsNotNone(container.classify_layer)
-        self.assertIsNotNone(container.save_manifest)
+        self.assertIsNotNone(container.create_scripting_manifest)
         self.assertFalse(hasattr(container, "create_timeline"))
 
     def test_fixture_manifest_preserves_order_and_sequential_ranges(self):

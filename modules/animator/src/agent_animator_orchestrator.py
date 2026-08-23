@@ -21,7 +21,7 @@ from modules.shared.src.animator.taxonomy_animator_vo import (
     SourceDirectionVO,
 )
 from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_manifest_vo import CompositorManifest
+from modules.shared.src.common.taxonomy_manifest_vo import ScriptingManifest
 
 _NOT_WIRED_MESSAGE = "AnimatorOrchestrator is not wired"
 
@@ -52,13 +52,13 @@ class AnimatorOrchestrator(AnimatorAggregate):
         self._brush_animator = brush_animator
 
     # ─── Block 2: Aggregate Method Implementation ─────────────
-    def read_manifest(self, file_path: FilePath) -> CompositorManifest:
+    def read_manifest(self, file_path: FilePath) -> ScriptingManifest:
         """Read one typed, bounds-bearing Scripting manifest."""
         if self._manifest_writer is None:
             raise RuntimeError(_NOT_WIRED_MESSAGE)
         return self._manifest_writer.read_scripting_manifest(file_path)
 
-    def calculate_timeline(self, manifest: CompositorManifest) -> AnimatorManifestVO:
+    def calculate_timeline(self, manifest: ScriptingManifest) -> AnimatorManifestVO:
         """Generate geometry-aware keyframes while preserving layer metadata."""
         if self._drag_animator is None or self._brush_animator is None:
             raise RuntimeError(_NOT_WIRED_MESSAGE)

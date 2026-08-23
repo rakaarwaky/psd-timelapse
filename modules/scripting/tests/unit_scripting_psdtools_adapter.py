@@ -43,6 +43,9 @@ class _FakeLayer:
     def composite(self, *args, **kwargs):
         return self._img
 
+    def topil(self, *args, **kwargs):
+        return self._img
+
 
 class TestZLayerMapping(unittest.TestCase):
     """UT-PA-01 to UT-PA-05: document-order index -> visual ZLayer."""
@@ -135,8 +138,32 @@ class TestPsdLayerDataVOContentFields(unittest.TestCase):
         self.assertEqual(dto.content_height, 5)
 
 
-if __name__ == "__main__":
-    unittest.main()
+class TestNameSanitization(unittest.TestCase):
+    """Export-tool artifacts must be stripped once at the parse boundary."""
+
+    def test_ut_pa_30_null_bytes_and_edge_whitespace_removed(self):
+        """UT-PA-30: 'pants\\x00' -> 'pants' (real fixture artifact)."""
+        self.assertEqual(AdapterPsdTools._sanitize_name("pants\x00"), "pants")
+
+    def test_ut_pa_31_meaningful_content_preserved(self):
+        """UT-PA-31: case, inner spaces, and unicode survive untouched."""
+        self.assertEqual(
+            AdapterPsdTools._sanitize_name("Design Left 前景"),
+            "Design Left 前景",
+        )
+
+    def test_ut_pa_32_control_chars_and_trim(self):
+        """UT-PA-32: control range \\x00-\\x1f/\\x7f removed, edges trimmed."""
+        self.assertEqual(
+            AdapterPsdTools._sanitize_name("\x07 design \x1f center \x7f"),
+            "design  center",
+        )
+
+    def test_ut_pa_33_empty_falls_back_to_caller(self):
+        """UT-PA-33: empty/None sanitizes to '' so caller applies fallback."""
+        self.assertEqual(AdapterPsdTools._sanitize_name(None), "")
+        self.assertEqual(AdapterPsdTools._sanitize_name(""), "")
+        self.assertEqual(AdapterPsdTools._sanitize_name("\x00\x00"), "")
 
 
 class TestOrientedExtent(unittest.TestCase):
@@ -157,7 +184,7 @@ class TestOrientedExtent(unittest.TestCase):
         """UT-PA-20: a 10:1 streak rotated 45 deg -> AABB ~square, oriented ~10:1."""
         fake = type("L", (), {})()
         fake.bbox = (0, 0, 800, 800)
-        fake.composite = lambda *a, **k: self._rotated_streak_layer(45)
+        fake.topil = lambda *a, **k: self._rotated_streak_layer(45)
         adapter = AdapterPsdTools.__new__(AdapterPsdTools)
         major, minor, angle = adapter._oriented_extent(fake)
         self.assertGreater(major, 0)
@@ -169,7 +196,7 @@ class TestOrientedExtent(unittest.TestCase):
         """UT-PA-21: fully-inked square -> oriented ratio ~1."""
         fake = type("L", (), {})()
         fake.bbox = (0, 0, 200, 200)
-        fake.composite = lambda *a, **k: Image.new(
+        fake.topil = lambda *a, **k: Image.new(
             "RGBA", (200, 200), (255, 255, 255, 255)
         )
         adapter = AdapterPsdTools.__new__(AdapterPsdTools)
@@ -204,6 +231,26 @@ class TestPsdValidation(unittest.TestCase):
         adapter = AdapterPsdTools()
         with self.assertRaisesRegex(FileNotFoundError, "PSD file not found"):
             adapter.validate_psd("missing.psd")
+
+    def test_ut_pa_40_zero_bounds_layer_stops_with_actionable_error(self):
+        """UT-PA-40: a layer without usable bounds stops with a named error."""
+
+        class _ZeroBboxLayer:
+            name = "\x00bad\x00"
+            bbox = (10, 10, 10, 10)
+            visible = True
+            opacity = 255
+            layer_id = 7
+
+            def is_group(self):
+                return False
+
+        adapter = AdapterPsdTools()
+        with self.assertRaisesRegex(ValueError, "no usable bounds") as ctx:
+            adapter._process_layers(
+                [_ZeroBboxLayer()], [], parent_id=None, depth=0
+            )
+        self.assertIn("bad", str(ctx.exception))
 
 
 if __name__ == "__main__":

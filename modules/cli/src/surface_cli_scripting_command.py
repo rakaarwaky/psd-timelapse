@@ -29,11 +29,13 @@ class ScriptingCommand:
         return 0
 
     def run_validate(self, file_path: PsdFilePathVO) -> int:
-        """Print validated PSD dimensions and layer count."""
+        """Print validated PSD dimensions and layer counts."""
         info = self._orchestrator.validate_psd(file_path)
+        print(f"Validated {file_path.value}")
+        print(f"  Canvas : {info.width} x {info.height} px")
         print(
-            f"Validated {file_path.value}: "
-            f"{info.width}x{info.height}, {info.layer_count} layers"
+            f"  Layers : {info.top_level_count} top-level "
+            f"({info.layer_count} total including group children)"
         )
         return 0
 

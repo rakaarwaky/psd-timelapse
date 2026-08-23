@@ -21,7 +21,7 @@ class TestInfrastructureManifestWriter(unittest.TestCase):
         self.layer_bounds = {}
 
     def test_generate_manifest_with_psd_path(self):
-        """Should populate psd_path in CompositorManifest."""
+        """Should populate psd_path in ScriptingManifest."""
         psd_path = "/path/to/my_artwork.psd"
         manifest = self.writer.generate_manifest(
             self.timeline, layer_bounds=self.layer_bounds, psd_path=psd_path
@@ -34,7 +34,7 @@ class TestInfrastructureManifestWriter(unittest.TestCase):
         keys = list(json_data.keys())
         self.assertEqual(keys[0], "psd_path")
 
-    def test_save_manifest_with_psd_path_filename(self):
+    def test_create_scripting_manifest_with_psd_path_filename(self):
         """Should save manifest using PSD filename and overwrite existing file."""
         with tempfile.TemporaryDirectory() as tmpdir:
             psd_path = "/some/directory/cool_drawing.psd"
@@ -44,7 +44,7 @@ class TestInfrastructureManifestWriter(unittest.TestCase):
 
             # Save manifest using directory as output_path
             dest_dir = FilePath(value=tmpdir)
-            saved_path = self.writer.save_manifest(
+            saved_path = self.writer.create_scripting_manifest(
                 manifest, output_path=dest_dir, psd_path=psd_path
             )
 
@@ -62,7 +62,7 @@ class TestInfrastructureManifestWriter(unittest.TestCase):
                 self.timeline, layer_bounds=self.layer_bounds, psd_path=psd_path
             )
             new_manifest.total_frames = 999
-            saved_path_again = self.writer.save_manifest(
+            saved_path_again = self.writer.create_scripting_manifest(
                 new_manifest, output_path=dest_dir, psd_path=psd_path
             )
 

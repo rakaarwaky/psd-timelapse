@@ -13,8 +13,8 @@ from modules.shared.src.animator.contract_manifest_writer_protocol import (
 from modules.shared.src.animator.taxonomy_animator_vo import AnimatorManifestVO
 from modules.shared.src.common.taxonomy_common_vo import FilePath, Rect2D
 from modules.shared.src.common.taxonomy_manifest_vo import (
-    CompositorManifest,
     LayerManifest,
+    ScriptingManifest,
 )
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 
@@ -23,7 +23,7 @@ class ManifestWriter(ManifestWriterProtocol):
     """Capability for preserving manifest metadata and serializing animator data."""
 
     @staticmethod
-    def read_scripting_manifest(file_path: FilePath) -> CompositorManifest:
+    def read_scripting_manifest(file_path: FilePath) -> ScriptingManifest:
         """Read a scripting manifest from disk."""
         if not os.path.exists(file_path.value):
             raise FileNotFoundError(
@@ -32,7 +32,7 @@ class ManifestWriter(ManifestWriterProtocol):
         with open(file_path.value, "r", encoding="utf-8") as f:
             data = json.load(f)
         layers = [ManifestWriter._deserialize_layer(layer) for layer in data["layers"]]
-        return CompositorManifest(
+        return ScriptingManifest(
             psd_path=data.get("psd_path"),
             total_frames=data["total_frames"],
             fps=data["fps"],

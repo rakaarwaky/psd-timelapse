@@ -9,7 +9,7 @@ from modules.cli.src.surface_cli_animator_command import AnimatorCommand
 from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
 from modules.cli.src.surface_cli_system_command import SystemCommand
 from modules.shared.src.common.taxonomy_common_vo import FilePath, Uuid
-from modules.shared.src.common.taxonomy_manifest_vo import CompositorManifest
+from modules.shared.src.common.taxonomy_manifest_vo import ScriptingManifest
 from modules.shared.src.common.taxonomy_path_vo import (
     ManifestPathVO,
     PsdFilePathVO,
@@ -37,7 +37,7 @@ def test_scripting_surface_delegates_typed_operations(capsys) -> None:
         LayerClassificationVO(category="design", reason="fixture")
     ]
     aggregate.validate_psd.return_value = SimpleNamespace(
-        width=1080, height=1920, layer_count=2
+        width=1080, height=1920, layer_count=2, top_level_count=2
     )
     aggregate.orchestrate.return_value = ManifestPathVO(value="manifest.json")
     command = ScriptingCommand(aggregate)
@@ -50,7 +50,7 @@ def test_scripting_surface_delegates_typed_operations(capsys) -> None:
     output = capsys.readouterr().out
     assert "Background" in output
     assert "design" in output
-    assert "1080x1920" in output
+    assert "1080 x 1920 px" in output
     assert "manifest.json" in output
     aggregate.orchestrate.assert_called_once_with(
         psd_path,
@@ -61,7 +61,7 @@ def test_scripting_surface_delegates_typed_operations(capsys) -> None:
 
 def test_animator_surface_uses_current_manifest_contract(capsys) -> None:
     aggregate = Mock()
-    manifest = CompositorManifest(
+    manifest = ScriptingManifest(
         psd_path="fixture.psd",
         total_frames=30,
         fps=30.0,
