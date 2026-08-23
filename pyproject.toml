@@ -13,7 +13,6 @@ requires-python = ">=3.14"
 psd-timelapse = "modules.root_cli_main_entry:main"
 psd-api = "modules.root_api_main_entry:main"
 psd-mcp = "modules.root_mcp_main_entry:main"
-lint-arwaky-cli = "lint_arwaky.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["modules*"]
@@ -32,7 +31,16 @@ max-positional-arguments = 10
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests", "modules"]
-python_files = "test_*.py"
+python_files = [
+  "test_*.py",
+  "bench_*.py",
+  "contract_*.py",
+  "unit_*.py",
+  "integration_*.py",
+  "smoke_*.py",
+  "e2e_*.py",
+  "acceptance_*.py",
+]
 markers = [
   "integration: end-to-end tests that execute real external tools and fixtures",
 ]

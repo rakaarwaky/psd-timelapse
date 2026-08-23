@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
@@ -72,12 +73,14 @@ class AdapterPsdTools(PsdInputProtocol):
         if not os.path.isfile(path):
             raise FileNotFoundError(f"PSD file not found: {path}")
         psd = PSDImage.open(path)
+        top_level = list(psd)
         layer_count = len(list(psd.descendants()))
         return PsdInfoVO(
             has_layers=layer_count > 0,
             width=int(psd.width),
             height=int(psd.height),
             layer_count=layer_count,
+            top_level_count=len(top_level),
         )
 
     def load_psd_for_input(self, file_path: PsdFilePathVO | str) -> list[LayerVO]:
@@ -148,7 +151,7 @@ class AdapterPsdTools(PsdInputProtocol):
                 )
 
             dto = PsdLayerDataVO(
-                name=layer.name or f"Layer_{layer_id}",
+                name=self._sanitize_name(layer.name) or f"Layer_{layer_id}",
                 layer_id=layer_id,
                 is_visible=bool(layer.visible),
                 left=left,
@@ -181,6 +184,17 @@ class AdapterPsdTools(PsdInputProtocol):
         return f"layer_{depth}_{index}"
 
     @staticmethod
+    def _sanitize_name(raw: object) -> str:
+        """Strip export artifacts: control characters and edge whitespace.
+
+        Preserves meaningful content (case, unicode, inner spaces); removes
+        only non-printable padding such as the trailing null bytes emitted
+        by some PSD export tools.
+        """
+        name = str(raw) if raw else ""
+        return re.sub(r"[\x00-\x1f\x7f]", "", name).strip()
+
+    @staticmethod
     def _extract_bbox(
         bbox: tuple[int, int, int, int] | None,
     ) -> tuple[int, int, int, int]:
@@ -191,14 +205,28 @@ class AdapterPsdTools(PsdInputProtocol):
         return left, top, max(0, right - left), max(0, bottom - top)
 
     @staticmethod
+    def _layer_alpha(layer: Layer) -> np.ndarray | None:
+        """Return the layer's 8-bit alpha mask without a full RGBA composite.
+
+        psd-tools `topil()` rasterizes the layer (including its mask) far
+        cheaper than `composite()`, which flattens the entire layer stack.
+        Only the alpha channel is needed for content bounds and orientation.
+        """
+        try:
+            image = layer.topil()
+        except (AttributeError, IndexError, TypeError, ValueError):
+            return None
+        if image is None:
+            return None
+        return np.asarray(image.convert("RGBA"))[:, :, 3]
+
+    @staticmethod
     def _tight_content_bbox(layer: Layer) -> tuple[int, int, int, int]:
         """Return the non-transparent content bounds in document coordinates."""
         try:
-            image = layer.composite()
-            if image is None:
+            alpha = AdapterPsdTools._layer_alpha(layer)
+            if alpha is None:
                 return 0, 0, 0, 0
-            rgba = image.convert("RGBA")
-            alpha = np.asarray(rgba)[:, :, 3]
             rows = np.nonzero(np.count_nonzero(alpha, axis=1) > 0)[0]
             cols = np.nonzero(np.count_nonzero(alpha, axis=0) > 0)[0]
             if rows.size == 0 or cols.size == 0 or layer.bbox is None:
@@ -214,10 +242,9 @@ class AdapterPsdTools(PsdInputProtocol):
     def _oriented_extent(layer: Layer) -> tuple[float, float, float]:
         """Return major extent, minor extent, and angle for inked pixels."""
         try:
-            image = layer.composite()
-            if image is None:
+            alpha = AdapterPsdTools._layer_alpha(layer)
+            if alpha is None:
                 return 0.0, 0.0, 0.0
-            alpha = np.asarray(image.convert("RGBA"))[:, :, 3]
             ys, xs = np.nonzero(alpha > 0)
             if xs.size < 2:
                 return 0.0, 0.0, 0.0

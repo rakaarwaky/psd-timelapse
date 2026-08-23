@@ -41,6 +41,7 @@ cupy-cuda12x==14.2.0
 click==8.4.2
 loguru==0.7.3
 pytest-asyncio==1.4.0
+pytest-benchmark==5.2.3
 # External
 stripe==15.5.1
 sendgrid==6.12.5
