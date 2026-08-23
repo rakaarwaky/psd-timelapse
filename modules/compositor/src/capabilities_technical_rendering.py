@@ -5,7 +5,6 @@ import ctypes
 import os
 
 # subprocess drives the local FFmpeg binary via argument lists (no shell)
-import subprocess  # nosec B404
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
@@ -648,28 +647,6 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
                 f"FFmpeg not found at '{self._ffmpeg_path}'. "
                 "Install FFmpeg or provide the correct path."
             ) from exc
-
-    def _resolve_video_codec(self) -> str:
-        """Resolve the active H.264 encoder supported by local FFmpeg."""
-        if self._codec == "libx264":
-            try:
-                # ffmpeg_path comes from trusted local config; argument list form
-                proc = subprocess.run(  # nosec B603
-                    [self._ffmpeg_path, "-encoders"],
-                    capture_output=True,
-                    text=True,
-                    check=False,
-                    timeout=5,
-                )
-                if "libx264" in proc.stdout:
-                    return "libx264"
-                if "libopenh264" in proc.stdout:
-                    return "libopenh264"
-                if "h264_nvenc" in proc.stdout:
-                    return "h264_nvenc"
-            except (OSError, subprocess.SubprocessError):
-                return self._codec
-        return self._codec
 
     def _build_ffmpeg_command(self, size: tuple[int, int], fps: int) -> list[str]:
         """Build the FFmpeg command based on encoding config."""

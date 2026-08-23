@@ -1,3 +1,4 @@
+import subprocess  # nosec B404 — argument-list FFmpeg probe, no shell
 from collections import OrderedDict
 
 import numpy as np
@@ -248,3 +249,27 @@ def normalize_video_size(size: tuple[int, int] | object) -> tuple[int, int]:
             return int(d_width), int(d_height)
 
     raise TypeError(f"Unsupported size type for video recording: {type(size)!r}")
+
+
+def resolve_video_codec(ffmpeg_path: str, preferred: str) -> str:
+    """Resolve the active H.264 encoder supported by local FFmpeg."""
+    if preferred != "libx264":
+        return preferred
+    try:
+        # ffmpeg_path comes from trusted local config; argument list form
+        proc = subprocess.run(  # nosec B603
+            [ffmpeg_path, "-encoders"],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=5,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return preferred
+    if "libx264" in proc.stdout:
+        return "libx264"
+    if "libopenh264" in proc.stdout:
+        return "libopenh264"
+    if "h264_nvenc" in proc.stdout:
+        return "h264_nvenc"
+    return preferred
