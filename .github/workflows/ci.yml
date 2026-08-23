@@ -47,7 +47,8 @@ jobs:
             redis==7.2.0 \
             rich==14.3.3 \
             pytest==9.0.2 \
-            pytest-asyncio==0.21.1
+            pytest-asyncio==0.21.1 \
+            pytest-benchmark==5.2.3
 
       - name: Run tests
         run: uv run --python ${{ env.PYTHON_VERSION }} python -m pytest modules/ -q
