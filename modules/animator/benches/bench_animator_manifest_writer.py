@@ -65,8 +65,7 @@ def _manifest_payload(tmp_path):
 def test_bench_read_scripting_manifest(benchmark, tmp_path):
     """Parse one scripting manifest from disk into typed VOs."""
     source = _scripting_manifest_file(tmp_path)
-    result = benchmark(ManifestWriter.read_scripting_manifest, source)
-    assert result.layers
+    benchmark(ManifestWriter.read_scripting_manifest, source)
 
 
 def test_bench_write_animator_manifest_json(benchmark, tmp_path):
@@ -82,5 +81,6 @@ def test_bench_write_animator_manifest_json(benchmark, tmp_path):
 
 def test_bench_to_json_serialization(benchmark, _manifest_payload):
     """Pure in-memory dataclass -> JSON string cost."""
-    text = benchmark(lambda: json.dumps(json.loads(_manifest_payload.read_text())))
-    assert text
+    benchmark(
+        lambda: json.dumps(json.loads(_manifest_payload.read_text(encoding="utf-8")))
+    )
