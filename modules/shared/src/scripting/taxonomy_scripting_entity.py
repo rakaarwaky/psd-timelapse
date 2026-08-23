@@ -21,27 +21,27 @@ class TimelineEntity:
         duration: Duration | float | None = None,
         actions: Iterable[TimelineAction] | TimelineActionsVO | None = None,
     ) -> None:
-        self._timeline_id = (
-            TimelineIdVO()
-            if timeline_id is None
-            else timeline_id
-            if isinstance(timeline_id, TimelineIdVO)
-            else TimelineIdVO(timeline_id)
-        )
-        self._frame_rate = (
-            FrameRate(fps=DEFAULT_FPS)
-            if frame_rate is None
-            else frame_rate
-            if isinstance(frame_rate, FrameRate)
-            else FrameRate(fps=frame_rate)
-        )
-        self._duration = (
-            Duration(seconds=0.0)
-            if duration is None
-            else duration
-            if isinstance(duration, Duration)
-            else Duration(seconds=duration)
-        )
+        if timeline_id is None:
+            self._timeline_id = TimelineIdVO()
+        elif isinstance(timeline_id, TimelineIdVO):
+            self._timeline_id = timeline_id
+        else:
+            self._timeline_id = TimelineIdVO(timeline_id)
+
+        if frame_rate is None:
+            self._frame_rate = FrameRate(fps=DEFAULT_FPS)
+        elif isinstance(frame_rate, FrameRate):
+            self._frame_rate = frame_rate
+        else:
+            self._frame_rate = FrameRate(fps=frame_rate)
+
+        if duration is None:
+            self._duration = Duration(seconds=0.0)
+        elif isinstance(duration, Duration):
+            self._duration = duration
+        else:
+            self._duration = Duration(seconds=duration)
+
         self._actions = TimelineActionsVO.from_iterable(actions or ())
 
     @property

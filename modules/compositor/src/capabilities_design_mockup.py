@@ -5,7 +5,13 @@ from pathlib import Path
 
 from PIL import Image
 
-import modules.compositor.src.utility_frame_composer as FrameComposer
+from modules.compositor.src.utility_frame_composer import (
+    apply_brush_reveal,
+    clip_brush_to_silhouette,
+    find_silhouette_layer,
+    manifest_brush_progress,
+    manifest_clip_progress,
+)
 from modules.shared.src.compositor.contract_camera_projection_protocol import (
     CameraProjectionProtocol,
 )
@@ -44,10 +50,10 @@ class DesignMockupTextureBuilder:
         animation_type = str(manifest_layer.get("animation_type", "none")).lower()
         rendered = image.convert("RGBA")
         if animation_type == "brush":
-            progress = FrameComposer._manifest_brush_progress(
+            progress = manifest_brush_progress(
                 animator_layer, frame_index
             )
-            rendered = FrameComposer._apply_brush_reveal(
+            rendered = apply_brush_reveal(
                 rendered,
                 progress,
                 str(manifest_layer.get("motion", "vertical")),
@@ -55,10 +61,10 @@ class DesignMockupTextureBuilder:
                 max(rendered.width, rendered.height) * 0.08,
             )
         if animation_type in {"brush", "drag"} and silhouette_layer is not None:
-            clip_progress = FrameComposer._manifest_clip_progress(
+            clip_progress = manifest_clip_progress(
                 manifest_layer, frame_index
             )
-            rendered = FrameComposer._clip_brush_to_silhouette(
+            rendered = clip_brush_to_silhouette(
                 rendered,
                 destination,
                 silhouette_layer,
@@ -66,9 +72,12 @@ class DesignMockupTextureBuilder:
                 str(manifest_layer.get("motion", "vertical")),
                 str(manifest_layer.get("source_direction", "top")),
             )
-        texture_dir.mkdir(parents=True, exist_ok=True)
+        from modules.compositor.src.utility_technical_rendering import (
+            _disk_texture_cache,
+        )
+
         texture_path = texture_dir / f"{layer_id}-{frame_index:06d}.png"
-        rendered.save(texture_path)
+        _disk_texture_cache[str(texture_path)] = rendered
         return texture_path
 
 
@@ -120,7 +129,10 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
             image = raw_image.convert("RGBA")
             layer_id = str(manifest_layer.get("id", name))
             texture_path = texture_dir / f"{layer_id}.png"
-            image.save(texture_path)
+            from modules.compositor.src.utility_technical_rendering import (
+                _disk_texture_cache,
+            )
+            _disk_texture_cache[str(texture_path)] = image
             left, top, right, bottom = (int(value) for value in bounds)
             center_x = (left + right) / 2.0
             center_y = (top + bottom) / 2.0
@@ -131,6 +143,7 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
                     name=name,
                     kind=kind,
                     texture_path=str(texture_path),
+                    image_data=image,
                     transform=SceneTransform(
                         position=Vector3(
                             x=center_x - origin_x - canvas_width / 2.0,
@@ -261,6 +274,10 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         texture_dir: Path,
         scene_origin: tuple[int, int],
     ) -> Sequence[SceneLayer]:
+        from modules.compositor.src.utility_technical_rendering import (
+            _disk_texture_cache,
+        )
+
         mapped = list(
             self._map_frame(
                 base_layers,
@@ -268,11 +285,10 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
                 animator_layers,
                 frame_index,
                 canvas_size,
-                scene_origin,
             )
         )
         manifest_by_id = {str(item.get("id", "")): item for item in manifest_layers}
-        silhouette = FrameComposer._find_silhouette_layer(layer_images, manifest_layers)
+        silhouette = find_silhouette_layer(layer_images, manifest_layers)
         if silhouette is not None:
             silhouette_bbox, silhouette_image = silhouette
             silhouette = (
@@ -322,6 +338,7 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
             else:
                 texture_path = Path(layer.texture_path)
 
+            image_data = _disk_texture_cache.get(str(texture_path))
             mapped[index] = SceneLayer(
                 layer.layer_id,
                 layer.name,
@@ -332,6 +349,7 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
                 layer.blend_mode,
                 layer.mask_texture_path,
                 layer.visible,
+                image_data=image_data,
             )
         return tuple(mapped)
 
@@ -342,7 +360,6 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         animator_layers: Mapping[str, object],
         frame_index: int,
         canvas_size: tuple[int, int],
-        scene_origin: tuple[int, int],
     ) -> Sequence[SceneLayer]:
         canvas_width, canvas_height = canvas_size
         manifest_by_id = {str(layer.get("id", "")): layer for layer in manifest_layers}

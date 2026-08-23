@@ -10,14 +10,16 @@ from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
 from modules.cli.src.surface_cli_system_command import SystemCommand
 from modules.shared.src.common.taxonomy_common_vo import FilePath, Uuid
 from modules.shared.src.common.taxonomy_manifest_vo import CompositorManifest
+from modules.shared.src.common.taxonomy_path_vo import (
+    ManifestPathVO,
+    PsdFilePathVO,
+)
 from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,
 )
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
     LayerClassificationVO,
-    ManifestPathVO,
-    PsdFilePathVO,
 )
 from modules.shared.src.system.taxonomy_system_vo import (
     ProgressSnapshotVO,
@@ -68,7 +70,7 @@ def test_animator_surface_uses_current_manifest_contract(capsys) -> None:
     )
     aggregate.read_manifest.return_value = manifest
     aggregate.calculate_timeline.return_value = SimpleNamespace(
-        actions=[], duration=1.0, frame_rate=30.0
+        layers={}, duration_seconds=1.0, fps=30.0
     )
     aggregate.write_manifest.return_value = FilePath(value="animator.json")
     aggregate.orchestrate.return_value = FilePath(value="animator.json")

@@ -2,8 +2,25 @@
 
 from dataclasses import dataclass, field
 
-from modules.shared.src.common.taxonomy_base_vo import CameraKeyframe
-from modules.shared.src.common.taxonomy_common_vo import FrameNumber, Rect2D
+from modules.shared.src.common.taxonomy_common_vo import Rect2D
+
+
+@dataclass(frozen=True)
+class FrameNumber:
+    """Frame number index in timeline."""
+
+    value: int = 0
+
+
+@dataclass(frozen=True)
+class CameraKeyframe:
+    """A single camera keyframe."""
+
+    frame: int
+    center_x: float
+    center_y: float
+    zoom: float
+    action_hint: str = "hold"
 
 
 @dataclass(frozen=True)

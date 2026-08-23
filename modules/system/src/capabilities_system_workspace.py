@@ -3,14 +3,16 @@
 import shutil
 from pathlib import Path
 
-from modules.shared.src.common.taxonomy_common_vo import FilePath, ToggleVO, Uuid
+from modules.shared.src.common.taxonomy_common_vo import FilePath, Uuid
 from modules.shared.src.system.contract_system_services_protocol import (
     SystemWorkspaceProtocol,
 )
+from modules.shared.src.system.taxonomy_system_constant import WorkspaceInitResult
 from modules.shared.src.system.taxonomy_system_vo import (
     RenderRequestVO,
     RunPathsVO,
     SystemConfigVO,
+    ToggleVO,
 )
 
 
@@ -67,6 +69,66 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
                 else:
                     child.unlink(missing_ok=True)
         return ToggleVO(value=True)
+
+    def init_workspace(self, target_dir: FilePath | None = None) -> WorkspaceInitResult:
+        """Initialize local .psdtimelapse directory with XDG symlinks."""
+        import os
+
+        from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+
+        target_path = (
+            Path(target_dir.value).expanduser().resolve()
+            if target_dir is not None
+            else Path.cwd().resolve()
+        )
+
+        manifest_xdg = XDGPaths.data_dir() / "manifest"
+        log_xdg = XDGPaths.state_dir() / "log"
+        output_xdg = XDGPaths.videos_dir()
+
+        manifest_xdg.mkdir(parents=True, exist_ok=True)
+        log_xdg.mkdir(parents=True, exist_ok=True)
+        output_xdg.mkdir(parents=True, exist_ok=True)
+
+        dot_psd = target_path / ".psdtimelapse"
+        dot_psd.mkdir(parents=True, exist_ok=True)
+
+        links = {
+            "manifests": manifest_xdg,
+            "log": log_xdg,
+            "output": output_xdg,
+        }
+
+        created_links: dict[str, str] = {
+            "workspace": str(dot_psd),
+        }
+
+        for link_name, xdg_target in links.items():
+            link_path = dot_psd / link_name
+            if link_path.is_symlink() or link_path.exists():
+                if link_path.is_dir() and not link_path.is_symlink():
+                    shutil.rmtree(link_path, ignore_errors=True)
+                else:
+                    link_path.unlink(missing_ok=True)
+            try:
+                os.symlink(xdg_target, link_path, target_is_directory=True)
+            except OSError:
+                link_path.mkdir(parents=True, exist_ok=True)
+            created_links[link_name] = f"{link_path} -> {xdg_target}"
+
+        git_ignore = target_path / ".gitignore"
+        entry = ".psdtimelapse/"
+        if git_ignore.exists():
+            content = git_ignore.read_text(encoding="utf-8")
+            if entry not in content and ".psdtimelapse" not in content:
+                with git_ignore.open("a", encoding="utf-8") as f:
+                    f.write(f"\n{entry}\n")
+                created_links["gitignore"] = "updated with .psdtimelapse/"
+        else:
+            git_ignore.write_text(f"{entry}\n", encoding="utf-8")
+            created_links["gitignore"] = "created with .psdtimelapse/"
+
+        return created_links
 
 
 __all__ = ["CapabilitiesSystemWorkspace"]

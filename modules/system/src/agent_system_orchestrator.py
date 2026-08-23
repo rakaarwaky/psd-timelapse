@@ -7,9 +7,7 @@ from time import monotonic, sleep
 
 from modules.shared.src.common.taxonomy_common_vo import (
     Duration,
-    MessageVO,
-    Timestamp,
-    ToggleVO,
+    FilePath,
     Uuid,
 )
 from modules.shared.src.common.taxonomy_pipeline_state_error import (
@@ -29,11 +27,13 @@ from modules.shared.src.system.contract_system_services_protocol import (
     SystemProgressProtocol,
     SystemWorkspaceProtocol,
 )
+from modules.shared.src.system.taxonomy_system_constant import WorkspaceInitResult
 from modules.shared.src.system.taxonomy_system_error import (
     SystemControllerError,
     SystemErrorCode,
 )
 from modules.shared.src.system.taxonomy_system_vo import (
+    MessageVO,
     ProgressSnapshotVO,
     RenderRequestVO,
     RunErrorVO,
@@ -42,6 +42,8 @@ from modules.shared.src.system.taxonomy_system_vo import (
     RunResultVO,
     SystemConfigVO,
     SystemPipelineResultVO,
+    Timestamp,
+    ToggleVO,
 )
 
 
@@ -198,6 +200,10 @@ class SystemOrchestrator(SystemAggregate):
             if request is None or (run_id is not None and run_id != self._last_run_id):
                 raise KeyError(f"Unknown render run: {run_id}")
         return self.start_render(request, progress_callback)
+
+    def init_workspace(self, target_dir: FilePath | None = None) -> WorkspaceInitResult:
+        """Initialize local .psdtimelapse workspace with XDG symlinks."""
+        return self._workspace.init_workspace(target_dir)
 
     def wait_for_completion(
         self,
@@ -385,9 +391,6 @@ class SystemOrchestrator(SystemAggregate):
         return SystemControllerError(code, MessageVO(value=str(exc)), stage)
 
 
-SystemAgent = SystemOrchestrator
-
-
 def _error_code(stage: PipelineStage) -> SystemErrorCode:
     return {
         PipelineStage.VALIDATING: SystemErrorCode.VALIDATION_FAILED,
@@ -396,3 +399,6 @@ def _error_code(stage: PipelineStage) -> SystemErrorCode:
         PipelineStage.COMPOSITING: SystemErrorCode.COMPOSITING_FAILED,
         PipelineStage.ENCODING: SystemErrorCode.ENCODING_FAILED,
     }.get(stage, SystemErrorCode.ENCODING_FAILED)
+
+
+__all__ = ["SystemOrchestrator"]

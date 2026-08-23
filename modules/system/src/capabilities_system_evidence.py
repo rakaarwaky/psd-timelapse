@@ -6,16 +6,16 @@ from pathlib import Path
 
 from modules.shared.src.common.taxonomy_common_vo import (
     FilePath,
-    MessageVO,
-    ToggleVO,
     Uuid,
 )
 from modules.shared.src.system.contract_system_services_protocol import (
     SystemEvidenceProtocol,
 )
 from modules.shared.src.system.taxonomy_system_vo import (
+    MessageVO,
     ProgressSnapshotVO,
     RunPathsVO,
+    ToggleVO,
 )
 
 

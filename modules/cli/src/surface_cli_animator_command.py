@@ -7,11 +7,11 @@ from collections.abc import Sequence
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_manifest_vo import CompositorManifest
-from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
-from modules.shared.src.scripting.taxonomy_scripting_vo import (
+from modules.shared.src.common.taxonomy_path_vo import (
     ManifestPathVO,
     PsdFilePathVO,
 )
+from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
 
 
 class AnimatorCommand:
@@ -35,8 +35,8 @@ class AnimatorCommand:
         manifest = self._orchestrator.read_manifest(manifest_path)
         timeline = self._orchestrator.calculate_timeline(manifest)
         print(
-            f"Timeline: {len(timeline.actions)} actions, "
-            f"{timeline.duration:g} seconds at {timeline.frame_rate:g} FPS"
+            f"Timeline: {len(timeline.layers)} layers, "
+            f"{timeline.duration_seconds:g} seconds at {timeline.fps:g} FPS"
         )
         return 0
 

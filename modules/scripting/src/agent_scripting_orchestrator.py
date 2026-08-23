@@ -3,14 +3,14 @@
 from collections.abc import Mapping
 
 from modules.shared.src.common.taxonomy_common_vo import FrameRate, Rect2D
-from modules.shared.src.common.taxonomy_layer_vo import LayerVO
+from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
 from modules.shared.src.scripting.contract_layer_classifier_protocol import (
     LayerClassifierProtocol,
 )
 from modules.shared.src.scripting.contract_manifest_writer_protocol import (
-    ManifestWriterPort,
+    ManifestWriterProtocol,
 )
-from modules.shared.src.scripting.contract_psd_reader_protocol import PsdInputPort
+from modules.shared.src.scripting.contract_psd_reader_protocol import PsdInputProtocol
 from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
 from modules.shared.src.scripting.contract_timeline_calculator_protocol import (
     TimelineCalculatorProtocol,
@@ -19,8 +19,7 @@ from modules.shared.src.scripting.taxonomy_scripting_entity import TimelineEntit
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
     ClassificationResult,
     LayerClassificationVO,
-    ManifestPathVO,
-    PsdFilePathVO,
+    LayerVO,
     PsdInfoVO,
     TimelineAction,
     TimelineConfigVO,
@@ -32,12 +31,12 @@ class ScriptingOrchestrator(ScriptingAggregate):
 
     def __init__(
         self,
-        psd_port: PsdInputPort,
+        psd_adapter: PsdInputProtocol,
         layer_classifier: LayerClassifierProtocol,
         timeline_calculator: TimelineCalculatorProtocol,
-        manifest_writer: ManifestWriterPort,
+        manifest_writer: ManifestWriterProtocol,
     ) -> None:
-        self._psd_port = psd_port
+        self._psd_adapter = psd_adapter
         self._layer_classifier = layer_classifier
         self._timeline_calculator = timeline_calculator
         self._manifest_writer = manifest_writer
@@ -47,37 +46,21 @@ class ScriptingOrchestrator(ScriptingAggregate):
     ) -> list[LayerVO]:
         """Read the ordered top-level layers from one PSD."""
         del options
-        return list(self._psd_port.load_psd_for_input(file_path))
+        return list(self._psd_adapter.load_psd_for_input(file_path))
 
     def validate_psd(self, file_path: PsdFilePathVO) -> PsdInfoVO:
         """Validate the input path and return PSD metadata before planning."""
-        self._psd_port.validate_psd(file_path)
-        info = self._psd_port.get_psd_info(file_path)
+        self._psd_adapter.validate_psd(file_path)
+        info = self._psd_adapter.get_psd_info(file_path)
         if not info.has_layers:
             raise ValueError(f"PSD contains no usable layers: {file_path.value}")
         return info
 
-    @staticmethod
     def _source_direction_for_layer(
-        layer: LayerVO, axis: str, previous: str | None
+        self, layer: LayerVO, axis: str, previous: str | None
     ) -> str:
-        """Choose a stable semantic source direction for one artwork layer."""
-        name = layer.display_name.lower()
-        if axis == "horizontal":
-            if "right" in name:
-                return "right"
-            if "left" in name:
-                return "left"
-            return "right" if previous == "left" else "left"
-        if axis == "vertical":
-            if "center" in name or "bottom" in name:
-                return "bottom"
-            if "top" in name:
-                return "top"
-            return "top" if previous == "bottom" else "bottom"
-        if previous == "bottom-left":
-            return "bottom-right"
-        return "bottom-left"
+        """Delegate source-direction resolution to the classifier capability."""
+        return self._layer_classifier.resolve_source_direction(layer, axis, previous)
 
     def classify_layers(self, layers: list[LayerVO]) -> list[LayerClassificationVO]:
         """Classify ordered layers and attach deterministic semantic directions."""
@@ -178,6 +161,7 @@ class ScriptingOrchestrator(ScriptingAggregate):
         output_path: ManifestPathVO | None = None,
         psd_path: PsdFilePathVO | None = None,
         layer_names: Mapping[str, str] | None = None,
+        layer_visibility: Mapping[str, bool] | None = None,
     ) -> ManifestPathVO:
         """Serialize one timeline manifest for Animator."""
         resolved_psd_path = psd_path.value if psd_path is not None else None
@@ -186,6 +170,7 @@ class ScriptingOrchestrator(ScriptingAggregate):
             layer_bounds=layer_bounds,
             fps=FrameRate(fps=timeline.frame_rate),
             layer_names=layer_names,
+            layer_visibility=layer_visibility,
             psd_path=resolved_psd_path,
         )
         return ManifestPathVO(
@@ -203,8 +188,8 @@ class ScriptingOrchestrator(ScriptingAggregate):
         output_path: ManifestPathVO | None = None,
     ) -> ManifestPathVO:
         """Run parse, validation, classification, sequencing, and manifest write."""
-        layers = self.parse_psd(file_path, options)
         self.validate_psd(file_path)
+        layers = self.parse_psd(file_path, options)
         timeline = self.generate_timeline(layers, options)
         layer_names = {
             self._canonical_layer_id(layer): self._canonical_layer_name(layer)
@@ -219,10 +204,15 @@ class ScriptingOrchestrator(ScriptingAggregate):
             )
             for layer in layers
         }
+        layer_visibility = {
+            self._canonical_layer_id(layer): layer.is_visible
+            for layer in layers
+        }
         return self.generate_manifest(
             timeline,
             layer_bounds=layer_bounds,
             output_path=output_path,
             psd_path=file_path,
             layer_names=layer_names,
+            layer_visibility=layer_visibility,
         )

@@ -2,7 +2,6 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
-
 frames_dir = Path("/tmp/full-assembly-no-camera/frames")
 indices = [0, 52, 105, 157, 210, 240, 329]
 thumb_size = (216, 384)

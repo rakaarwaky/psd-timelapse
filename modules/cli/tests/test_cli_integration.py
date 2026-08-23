@@ -8,7 +8,7 @@ from pathlib import Path
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 ENTRYPOINT = REPOSITORY_ROOT / "modules/root_cli_main_entry.py"
-FIXTURE = REPOSITORY_ROOT / "tests/fixtures/psd-sycan/sycan-front-shirt.psd"
+FIXTURE = REPOSITORY_ROOT / "fixtures/sycan-front-shirt.psd"
 
 
 def _run_cli(*args: str) -> subprocess.CompletedProcess[str]:

@@ -8,8 +8,9 @@ from psd_tools import PSDImage
 
 from modules.compositor.src.capabilities_canvas_mapping import CanvasMapping
 from modules.compositor.src.capabilities_design_mockup import DesignMockupBuilder
-from modules.compositor.src.capabilities_photoshop_ui import photoshop_safe_area_geometry
-
+from modules.compositor.src.capabilities_photoshop_ui import (
+    photoshop_safe_area_geometry,
+)
 
 OUTPUT_SIZE = (1080, 1920)
 TILE_SIZE = 32
@@ -49,7 +50,7 @@ def checkerboard(size: tuple[int, int]) -> Image.Image:
 
 
 def _region_label(draw: ImageDraw.ImageDraw, rect: tuple[int, int, int, int], label: str, color: tuple[int, int, int, int]) -> None:
-    left, top, right, bottom = rect
+    left, top = rect[0], rect[1]
     label_width = max(120, len(label) * 12 + 18)
     label_height = 28
     draw.rounded_rectangle((left + 8, top + 8, left + 8 + label_width, top + 8 + label_height), radius=6, fill=(20, 20, 20, 220), outline=color, width=2)
@@ -76,7 +77,7 @@ def _dashed_line(draw: ImageDraw.ImageDraw, start: tuple[float, float], end: tup
         )
 
 
-def draw_grid(image: Image.Image, mapping: CanvasMapping, frame_index: int, fps: float) -> None:
+def draw_grid(image: Image.Image, frame_index: int, fps: float) -> None:
     """Draw safe areas derived from the runtime Photoshop UI geometry."""
     draw = ImageDraw.Draw(image, "RGBA")
     regions = photoshop_safe_area_geometry(OUTPUT_SIZE)
@@ -158,7 +159,7 @@ def place_design_mockup(
 
 def main() -> None:
     """Render the complete Design Mockup debug animation as PNG frames."""
-    root = Path("tests/fixtures/psd-sycan")
+    root = Path("fixtures")
     psd_path = root / "sycan-front-shirt.psd"
     manifest_path = Path("/tmp/.psd-timelapse-centered-work/scripting-manifest-sycan-front-shirt.json")
     output_dir = Path("/tmp/design-mockup-debug")
@@ -190,7 +191,7 @@ def main() -> None:
         )
         frame = checkerboard(OUTPUT_SIZE)
         place_design_mockup(frame, mapped_layers, mapping, scene_size, scene_origin)
-        draw_grid(frame, mapping, frame_index, fps)
+        draw_grid(frame, frame_index, fps)
         frame.save(frames_dir / f"frame-{frame_index:04d}.png")
 
     metadata = {

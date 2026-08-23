@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
-from modules.shared.src.scripting.taxonomy_scripting_vo import (
+from modules.shared.src.common.taxonomy_path_vo import (
     ManifestPathVO,
     PsdFilePathVO,
+)
+from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
+from modules.shared.src.scripting.taxonomy_scripting_vo import (
     TimelineConfigVO,
 )
 

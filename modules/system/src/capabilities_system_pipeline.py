@@ -7,7 +7,6 @@ from modules.shared.src.common.taxonomy_common_vo import (
     FilePath,
     FrameCount,
     FrameRate,
-    ToggleVO,
     Uuid,
 )
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineProgress
@@ -20,6 +19,7 @@ from modules.shared.src.system.contract_system_pipeline_protocol import (
 from modules.shared.src.system.taxonomy_system_vo import (
     RenderRequestVO,
     SystemPipelineResultVO,
+    ToggleVO,
 )
 
 

@@ -8,9 +8,11 @@ from modules.shared.src.common.taxonomy_common_vo import (
     Duration,
     FilePath,
     FrameCount,
-    QualityPreset,
 )
-from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
+from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    QualityPreset,
+    SceneFrame,
+)
 
 
 class TechnicalRenderingProtocol(ABC):

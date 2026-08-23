@@ -1,0 +1,8 @@
+{
+  "venvPath": ".",
+  "venv": ".venv",
+  "extraPaths": ["."],
+  "autoSearchPaths": true,
+  "typeCheckingMode": "basic",
+  "pythonVersion": "3.14"
+}

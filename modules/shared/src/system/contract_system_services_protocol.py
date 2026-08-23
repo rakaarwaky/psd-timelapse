@@ -4,17 +4,20 @@ from abc import ABC, abstractmethod
 
 from modules.shared.src.common.taxonomy_common_vo import (
     FilePath,
-    MessageVO,
-    ToggleVO,
     Uuid,
 )
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineProgress
-from modules.shared.src.system.taxonomy_system_constant import DEFAULT_OUTPUT_WIDTH
+from modules.shared.src.system.taxonomy_system_constant import (
+    DEFAULT_OUTPUT_WIDTH,
+    WorkspaceInitResult,
+)
 from modules.shared.src.system.taxonomy_system_vo import (
+    MessageVO,
     ProgressSnapshotVO,
     RenderRequestVO,
     RunPathsVO,
     SystemConfigVO,
+    ToggleVO,
 )
 
 
@@ -50,6 +53,11 @@ class SystemWorkspaceProtocol(ABC):
     @abstractmethod
     def cleanup(self, paths: RunPathsVO, preserve_debug: bool = False) -> ToggleVO:
         """Remove temporary and unsuccessful output artifacts."""
+        ...
+
+    @abstractmethod
+    def init_workspace(self, target_dir: FilePath | None = None) -> WorkspaceInitResult:
+        """Initialize local .psdtimelapse directory with XDG symlinks."""
         ...
 
 

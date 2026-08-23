@@ -12,18 +12,19 @@ if TYPE_CHECKING:
     from psd_tools.api.layers import Layer
 
 from modules.scripting.src.utility_scripting_psdtools_helpers import psd_tools_available
-from modules.shared.src.common.taxonomy_base_vo import ZLayer
-from modules.shared.src.common.taxonomy_common_vo import Bounds, LayerId
-from modules.shared.src.common.taxonomy_layer_vo import LayerVO
-from modules.shared.src.scripting.contract_psd_reader_protocol import PsdInputPort
+from modules.shared.src.common.taxonomy_common_vo import Bounds
+from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
+from modules.shared.src.scripting.contract_psd_reader_protocol import PsdInputProtocol
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
-    PsdFilePathVO,
+    LayerId,
+    LayerVO,
     PsdInfoVO,
     PsdLayerDataVO,
+    ZLayer,
 )
 
 
-class AdapterPsdTools(PsdInputPort):
+class AdapterPsdTools(PsdInputProtocol):
     """Read PSD metadata and ordered top-level visual layers."""
 
     @staticmethod
@@ -121,6 +122,11 @@ class AdapterPsdTools(PsdInputPort):
         for index, layer in enumerate(parent_node):
             layer_id = self._generate_layer_id(layer, index, depth)
             left, top, width, height = self._extract_bbox(layer.bbox)
+            if width == 0 or height == 0:
+                raise ValueError(
+                    f"Layer '{layer.name or layer_id}' has no usable bounds "
+                    f"(bbox={layer.bbox!r}); cannot continue."
+                )
             content_left, content_top, content_width, content_height = (
                 self._tight_content_bbox(layer)
             )
@@ -193,8 +199,8 @@ class AdapterPsdTools(PsdInputPort):
                 return 0, 0, 0, 0
             rgba = image.convert("RGBA")
             alpha = np.asarray(rgba)[:, :, 3]
-            rows = np.where(np.count_nonzero(alpha, axis=1) > 0)[0]
-            cols = np.where(np.count_nonzero(alpha, axis=0) > 0)[0]
+            rows = np.nonzero(np.count_nonzero(alpha, axis=1) > 0)[0]
+            cols = np.nonzero(np.count_nonzero(alpha, axis=0) > 0)[0]
             if rows.size == 0 or cols.size == 0 or layer.bbox is None:
                 return 0, 0, 0, 0
             base_left, base_top = layer.bbox[0], layer.bbox[1]
@@ -212,7 +218,7 @@ class AdapterPsdTools(PsdInputPort):
             if image is None:
                 return 0.0, 0.0, 0.0
             alpha = np.asarray(image.convert("RGBA"))[:, :, 3]
-            ys, xs = np.where(alpha > 0)
+            ys, xs = np.nonzero(alpha > 0)
             if xs.size < 2:
                 return 0.0, 0.0, 0.0
             points = np.column_stack([xs, ys]).astype(float)

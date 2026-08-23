@@ -11,8 +11,6 @@ from modules.shared.src.common.taxonomy_common_vo import (
     FilePath,
     FrameCount,
     FrameRate,
-    MessageVO,
-    ToggleVO,
     Uuid,
 )
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
@@ -32,16 +30,19 @@ from modules.shared.src.system.contract_system_services_protocol import (
     SystemEvidenceProtocol,
     SystemWorkspaceProtocol,
 )
+from modules.shared.src.system.taxonomy_system_constant import WorkspaceInitResult
 from modules.shared.src.system.taxonomy_system_error import (
     SystemControllerError,
     SystemErrorCode,
 )
 from modules.shared.src.system.taxonomy_system_vo import (
+    MessageVO,
     ProgressSnapshotVO,
     RenderRequestVO,
     RunPathsVO,
     SystemConfigVO,
     SystemPipelineResultVO,
+    ToggleVO,
 )
 from modules.system.src.agent_system_orchestrator import SystemOrchestrator
 from modules.system.src.capabilities_system_configuration import (
@@ -84,6 +85,10 @@ class FakeWorkspace(SystemWorkspaceProtocol):
         del paths, preserve_debug
         self.cleaned = True
         return ToggleVO(value=True)
+
+    def init_workspace(self, target_dir: FilePath | None = None) -> WorkspaceInitResult:
+        del target_dir
+        return {"workspace": "/tmp/.psdtimelapse"}
 
 
 class FakeEvidence(SystemEvidenceProtocol):

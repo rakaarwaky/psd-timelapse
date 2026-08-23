@@ -15,12 +15,15 @@ from modules.shared.src.animator.taxonomy_animator_vo import (
     AnimatorManifestVO,
     BrushKeyframeVO,
     DragKeyframeVO,
+    FrameNumber,
     FrameRangeVO,
     MotionKeyframeVO,
     SourceDirectionVO,
 )
-from modules.shared.src.common.taxonomy_common_vo import FilePath, FrameNumber
+from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_manifest_vo import CompositorManifest
+
+_NOT_WIRED_MESSAGE = "AnimatorOrchestrator is not wired"
 
 
 class AnimatorOrchestrator(AnimatorAggregate):
@@ -52,13 +55,13 @@ class AnimatorOrchestrator(AnimatorAggregate):
     def read_manifest(self, file_path: FilePath) -> CompositorManifest:
         """Read one typed, bounds-bearing Scripting manifest."""
         if self._manifest_writer is None:
-            raise RuntimeError("AnimatorOrchestrator is not wired")
+            raise RuntimeError(_NOT_WIRED_MESSAGE)
         return self._manifest_writer.read_scripting_manifest(file_path)
 
     def calculate_timeline(self, manifest: CompositorManifest) -> AnimatorManifestVO:
         """Generate geometry-aware keyframes while preserving layer metadata."""
         if self._drag_animator is None or self._brush_animator is None:
-            raise RuntimeError("AnimatorOrchestrator is not wired")
+            raise RuntimeError(_NOT_WIRED_MESSAGE)
 
         layers_keyframes: dict[str, AnimatorLayerManifestVO] = {}
         for layer in manifest.layers:
@@ -122,7 +125,7 @@ class AnimatorOrchestrator(AnimatorAggregate):
     ) -> FilePath:
         """Write one generated Animator manifest."""
         if self._manifest_writer is None:
-            raise RuntimeError("AnimatorOrchestrator is not wired")
+            raise RuntimeError(_NOT_WIRED_MESSAGE)
         return self._manifest_writer.save_manifest(
             animator_manifest,
             output_path=output_path,
@@ -152,6 +155,4 @@ class AnimatorOrchestrator(AnimatorAggregate):
         return "AnimatorOrchestrator()"
 
 
-AnimatorAgent = AnimatorOrchestrator
-
-__all__ = ["AnimatorAgent", "AnimatorOrchestrator"]
+__all__ = ["AnimatorOrchestrator"]

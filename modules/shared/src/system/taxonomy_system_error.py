@@ -1,9 +1,12 @@
-"""Structured domain errors for the local P0 System controller."""
+from __future__ import annotations
 
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
-from modules.shared.src.common.taxonomy_common_vo import MessageVO
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
+
+if TYPE_CHECKING:
+    from modules.shared.src.system.taxonomy_system_vo import MessageVO
 
 
 class SystemErrorCode(StrEnum):

@@ -5,8 +5,8 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import CameraState, Sc
 
 
 def normalize(vector: np.ndarray) -> np.ndarray:
-    length = np.linalg.norm(vector)
-    if length == 0.0:
+    length = float(np.linalg.norm(vector))
+    if length <= 1e-9:
         raise ValueError("Camera vector must not have zero length")
     return vector / length
 
@@ -71,10 +71,21 @@ def rotation_xyz(rotation: tuple[float, float, float]) -> np.ndarray:
     return z_matrix @ y_matrix @ x_matrix
 
 
-def load_texture_image(layer: SceneLayer) -> Image.Image:
-    from pathlib import Path
+_disk_texture_cache: dict[str, Image.Image] = {}
 
-    image = Image.open(Path(layer.texture_path)).convert("RGBA")
+
+def load_texture_image(layer: SceneLayer) -> Image.Image:
+    if getattr(layer, "image_data", None) is not None and isinstance(layer.image_data, Image.Image):
+        image = layer.image_data.convert("RGBA") if layer.image_data.mode != "RGBA" else layer.image_data.copy()
+    elif layer.texture_path in _disk_texture_cache:
+        image = _disk_texture_cache[layer.texture_path].copy()
+    else:
+        from pathlib import Path
+
+        loaded = Image.open(Path(layer.texture_path)).convert("RGBA")
+        _disk_texture_cache[layer.texture_path] = loaded
+        image = loaded.copy()
+
     if layer.mask_texture_path is not None:
         mask = Image.open(Path(layer.mask_texture_path)).convert("L")
         if mask.size != image.size:
@@ -83,5 +94,116 @@ def load_texture_image(layer: SceneLayer) -> Image.Image:
         image.putalpha(Image.fromarray(np.minimum(np.asarray(alpha), np.asarray(mask)).astype(np.uint8)))
     if layer.opacity < 1.0:
         alpha = image.getchannel("A")
-        image.putalpha(alpha.point(lambda value: round(value * layer.opacity)))
+        alpha_lut = [round(i * layer.opacity) for i in range(256)]
+        image.putalpha(alpha.point(alpha_lut))
     return image
+
+
+def find_perspective_coeffs(
+    src_points: list[tuple[float, float]],
+    dst_points: list[tuple[float, float]],
+) -> tuple[float, ...]:
+    matrix = []
+    for (src_x, src_y), (dst_x, dst_y) in zip(src_points, dst_points, strict=False):
+        matrix.append([dst_x, dst_y, 1, 0, 0, 0, -src_x * dst_x, -src_x * dst_y])
+        matrix.append([0, 0, 0, dst_x, dst_y, 1, -src_y * dst_x, -src_y * dst_y])
+    a_mat = np.array(matrix, dtype=np.float64)
+    b_vec = np.array([coord for pt in src_points for coord in pt], dtype=np.float64)
+    res = np.linalg.lstsq(a_mat, b_vec, rcond=None)[0]
+    return tuple(float(x) for x in res)
+
+
+def render_scene_software(scene_frame: object) -> Image.Image:
+    from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
+
+    if not isinstance(scene_frame, SceneFrame):
+        raise TypeError("scene_frame must be an instance of SceneFrame")
+
+    width, height = scene_frame.output_size
+    canvas = Image.new("RGBA", (width, height), (0, 0, 0, 0))
+
+    view = look_at(scene_frame.camera)
+    projection = perspective(scene_frame.camera, scene_frame.output_size)
+
+    for layer in scene_frame.layers:
+        if not layer.visible:
+            continue
+        image = load_texture_image(layer)
+        width_px, height_px = image.size
+        transform = layer.transform
+        model = (
+            translation(
+                (
+                    transform.position.x,
+                    transform.position.y,
+                    transform.position.z,
+                )
+            )
+            @ rotation_xyz(
+                (
+                    transform.rotation.x,
+                    transform.rotation.y,
+                    transform.rotation.z,
+                )
+            )
+            @ scale(
+                (
+                    width_px * transform.scale.x,
+                    height_px * transform.scale.y,
+                    transform.scale.z,
+                )
+            )
+        )
+        mvp = projection @ view @ model
+
+        corners_local = [
+            np.array([-0.5, 0.5, 0.0, 1.0], dtype=np.float32),
+            np.array([-0.5, -0.5, 0.0, 1.0], dtype=np.float32),
+            np.array([0.5, -0.5, 0.0, 1.0], dtype=np.float32),
+            np.array([0.5, 0.5, 0.0, 1.0], dtype=np.float32),
+        ]
+        src_points = [
+            (0.0, 0.0),
+            (0.0, float(height_px)),
+            (float(width_px), float(height_px)),
+            (float(width_px), 0.0),
+        ]
+        dst_points = []
+        for c in corners_local:
+            clip_p = mvp @ c
+            w_clip = clip_p[3] if abs(clip_p[3]) > 1e-6 else 1e-6
+            ndc_x = clip_p[0] / w_clip
+            ndc_y = clip_p[1] / w_clip
+            screen_x = (ndc_x + 1.0) * 0.5 * width
+            screen_y = (1.0 - ndc_y) * 0.5 * height
+            dst_points.append((float(screen_x), float(screen_y)))
+
+        xs = [p[0] for p in dst_points]
+        ys = [p[1] for p in dst_points]
+        min_x = max(0, int(np.floor(min(xs))))
+        min_y = max(0, int(np.floor(min(ys))))
+        max_x = min(width, int(np.ceil(max(xs))))
+        max_y = min(height, int(np.ceil(max(ys))))
+
+        if min_x >= max_x or min_y >= max_y:
+            continue
+
+        box_w = max_x - min_x
+        box_h = max_y - min_y
+        dst_points_box = [(p[0] - min_x, p[1] - min_y) for p in dst_points]
+
+        try:
+            coeffs = find_perspective_coeffs(src_points, dst_points_box)
+            warped = image.transform(
+                (box_w, box_h),
+                Image.Transform.PERSPECTIVE,
+                coeffs,
+                Image.Resampling.BILINEAR,
+            )
+            canvas.alpha_composite(warped, dest=(min_x, min_y))
+        except (np.linalg.LinAlgError, OSError, TypeError, ValueError, ZeroDivisionError):
+            continue
+
+    return canvas
+
+

@@ -44,7 +44,7 @@ class CapabilitiesSystemProgress(SystemProgressProtocol):
         previous = self._last_percent.get(run_id, 0.0)
         monotonic_percent = min(100.0, max(previous, overall_percent))
         self._last_percent[run_id] = monotonic_percent
-        from modules.shared.src.common.taxonomy_common_vo import MessageVO
+        from modules.shared.src.system.taxonomy_system_vo import MessageVO
 
         return ProgressSnapshotVO(
             run_id=run_id,

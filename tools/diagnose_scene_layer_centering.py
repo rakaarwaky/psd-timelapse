@@ -1,12 +1,11 @@
 from pathlib import Path
 
+from modules.compositor.src.capabilities_scene_layers import PsdSceneLayerMapper
 from psd_tools import PSDImage
 
 from modules.compositor.src.capabilities_canvas_mapping import CanvasMapping
-from modules.compositor.src.capabilities_scene_layers import PsdSceneLayerMapper
 
-
-psd_path = Path("tests/fixtures/psd-sycan/sycan-front-shirt.psd")
+psd_path = Path("fixtures/sycan-front-shirt.psd")
 psd = PSDImage.open(psd_path)
 layer_images = {}
 for layer in psd:

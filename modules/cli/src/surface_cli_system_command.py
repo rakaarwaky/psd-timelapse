@@ -111,6 +111,14 @@ class SystemCommand:
         )
         return 0
 
+    def run_init(self, target_dir: str | None = None) -> int:
+        """Initialize local .psdtimelapse workspace with XDG symlinks."""
+        result = self._orchestrator.init_workspace(
+            None if target_dir is None else FilePath(value=target_dir)
+        )
+        print(json.dumps(result, indent=2))
+        return 0
+
     @staticmethod
     def _print_result(result: RunResultVO) -> None:
         """Print a result VO as JSON without embedding controller logic."""

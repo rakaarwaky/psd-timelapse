@@ -4,7 +4,9 @@ from abc import ABC, abstractmethod
 from collections.abc import Callable
 from pathlib import Path
 
-from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineProgress
+from modules.shared.src.common.taxonomy_pipeline_state_vo import (
+    PipelineProgress,
+)
 from modules.shared.src.compositor.taxonomy_compositor_vo import PsdToMp4Result
 
 

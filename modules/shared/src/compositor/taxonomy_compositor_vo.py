@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from enum import Enum, StrEnum
-import math
-from typing import Dict, Optional, Tuple
+from pathlib import Path
 
-from modules.shared.src.common.taxonomy_common_vo import QualityPreset
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     CANONICAL_ANIMATOR_HEIGHT,
     CANONICAL_ANIMATOR_WIDTH,
@@ -18,7 +17,30 @@ from modules.shared.src.compositor.taxonomy_compositor_constant import (
     MIN_LAYERS_PANEL_HEIGHT,
 )
 
-ColorTuple = Tuple[int, int, int, int]
+ColorTuple = tuple[int, int, int, int]
+
+
+class QualityPreset(Enum):
+    """Quality preset options for video encoding."""
+
+    DRAFT = "draft"
+    LOW = "low"
+    PREVIEW = "preview"
+    MEDIUM = "medium"
+    HIGH = "high"
+    PRODUCTION = "production"
+    ULTRA = "ultra"
+
+
+@dataclass(frozen=True)
+class PsdToMp4Result:
+    """Artifacts emitted by the end-to-end pipeline."""
+
+    video_path: Path
+    scripting_manifest_path: Path
+    animator_manifest_path: Path
+    total_frames: int
+    fps: float
 
 
 # ── 3D Scene & Camera VOs ──
@@ -86,6 +108,7 @@ class SceneLayer:
     blend_mode: str = "normal"
     mask_texture_path: str | None = None
     visible: bool = True
+    image_data: object | None = None
 
     def __post_init__(self) -> None:
         if not self.layer_id.strip():
@@ -431,31 +454,6 @@ class LayerOpacity:
 # ── Visual & UI VOs ──
 
 
-class BlendMode(Enum):
-    """Photoshop blend modes."""
-
-    NORMAL = "normal"
-    DISSOLVE = "dissolve"
-    DARKEN = "darken"
-    MULTIPLY = "multiply"
-    COLOR_BURN = "color_burn"
-    LINEAR_BURN = "linear_burn"
-    LIGHTEN = "lighten"
-    SCREEN = "screen"
-    COLOR_DODGE = "color_dodge"
-    LINEAR_DODGE = "linear_dodge"
-    OVERLAY = "overlay"
-    SOFT_LIGHT = "soft_light"
-    HARD_LIGHT = "hard_light"
-    VIVID_LIGHT = "vivid_light"
-    DIFFERENCE = "difference"
-    EXCLUSION = "exclusion"
-    HUE = "hue"
-    SATURATION = "saturation"
-    COLOR = "color"
-    LUMINOSITY = "luminosity"
-
-
 @dataclass(frozen=True)
 class BorderValue:
     """Border configuration for visual elements."""
@@ -539,8 +537,8 @@ class OverlayContent:
     text: str = ""
     font_size: int = 14
     color: ColorTuple = (255, 255, 255, 255)
-    icon: Optional[str] = None
-    data: Dict[str, object] = field(default_factory=dict)
+    icon: str | None = None
+    data: dict[str, object] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -578,8 +576,29 @@ class OverlayConfig:
         return self.default_layer_order >= 100
 
 
+@dataclass(frozen=True)
+class EncodingConfig:
+    """Configuration for video encoding."""
+
+    codec: str = "libx264"
+    crf: int = 18
+    preset: str = "medium"
+    pixel_format: str = "yuv420p"
+
+    @classmethod
+    def from_quality(cls, quality: QualityPreset, codec: str = "libx264") -> EncodingConfig:
+        """Create config from quality preset."""
+        preset_map = {
+            QualityPreset.LOW: ("low", 28),
+            QualityPreset.MEDIUM: ("medium", 23),
+            QualityPreset.HIGH: ("high", 18),
+            QualityPreset.ULTRA: ("ultra", 0),
+        }
+        preset_name, crf = preset_map.get(quality, ("high", 18))
+        return cls(codec=codec, crf=crf, preset=preset_name)
+
+
 __all__ = [
-    "BlendMode",
     "BorderValue",
     "CameraKeyframe",
     "CameraMotion",
@@ -589,6 +608,7 @@ __all__ = [
     "ColorTuple",
     "CursorStyle",
     "CursorTrailPoint",
+    "EncodingConfig",
     "FrameBuffer",
     "LayerCount",
     "LayerName",
@@ -598,6 +618,8 @@ __all__ = [
     "OverlayConfig",
     "OverlayContent",
     "OverlayType",
+    "PsdToMp4Result",
+    "QualityPreset",
     "RenderPass",
     "Rotation3",
     "Scale3",
@@ -608,49 +630,4 @@ __all__ = [
     "ScreenSpaceTransform",
     "TrailConfig",
     "Vector3",
-    "PsdToMp4Config",
-    "PsdToMp4Result",
 ]
-
-@dataclass(frozen=True)
-class PsdToMp4Config:
-    """Canonical P0 render settings."""
-
-    width: int = 1080
-    height: int = 1920
-    crf: int = 18
-    preset: str = "veryfast"
-    codec: str = "libx264"
-
-
-@dataclass(frozen=True)
-class PsdToMp4Result:
-    """Artifacts emitted by the end-to-end pipeline."""
-
-    from pathlib import Path
-    
-    video_path: Path
-    scripting_manifest_path: Path
-    animator_manifest_path: Path
-    total_frames: int
-    fps: float
-
-@dataclass(frozen=True)
-class EncodingConfig:
-    """Configuration for video encoding."""
-    codec: str = "libx264"
-    crf: int = 18
-    preset: str = "medium"
-    pixel_format: str = "yuv420p"
-
-    @classmethod
-    def from_quality(cls, quality: "QualityPreset", codec: str = "libx264") -> "EncodingConfig":
-        """Create config from quality preset."""
-        preset_map = {
-            QualityPreset.LOW: ("low", 28),
-            QualityPreset.MEDIUM: ("medium", 23),
-            QualityPreset.HIGH: ("high", 18),
-            QualityPreset.ULTRA: ("ultra", 0),
-        }
-        preset_name, crf = preset_map.get(quality, ("high", 18))
-        return cls(codec=codec, crf=crf, preset=preset_name)

@@ -14,6 +14,7 @@ from modules.compositor.src.capabilities_technical_rendering import (
 )
 from modules.scripting.src.root_scripting_container import ScriptingContainer
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
+from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
 from modules.shared.src.compositor.contract_camera_projection_protocol import (
     CameraProjectionProtocol,
 )
@@ -35,9 +36,8 @@ from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
 from modules.shared.src.compositor.contract_technical_rendering_protocol import (
     TechnicalRenderingProtocol,
 )
-from modules.shared.src.compositor.taxonomy_compositor_vo import PsdToMp4Config
 from modules.shared.src.scripting.contract_scripting_aggregate import (
-    IScriptingAggregate,
+    ScriptingAggregate,
 )
 
 
@@ -46,7 +46,7 @@ class CompositorContainer:
 
     def __init__(
         self,
-        scripting: IScriptingAggregate | None = None,
+        scripting: ScriptingAggregate | None = None,
         animator: AnimatorAggregate | None = None,
         config: PsdToMp4Config | None = None,
     ) -> None:
@@ -91,7 +91,7 @@ class CompositorContainer:
         )
 
     @property
-    def scripting(self) -> IScriptingAggregate:
+    def scripting(self) -> ScriptingAggregate:
         """Return the injected Scripting aggregate."""
         return self._scripting
 
@@ -142,7 +142,7 @@ class CompositorContainer:
 
 
 def build_compositor_feature(
-    scripting: IScriptingAggregate | None = None,
+    scripting: ScriptingAggregate | None = None,
     animator: AnimatorAggregate | None = None,
     config: PsdToMp4Config | None = None,
 ) -> dict[str, object]:

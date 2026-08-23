@@ -2,8 +2,11 @@ from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from modules.shared.src.compositor.taxonomy_compositor_vo import CameraState, SceneLayer
-from modules.shared.src.compositor.taxonomy_compositor_vo import ScreenSpaceTransform
+from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    CameraState,
+    SceneLayer,
+    ScreenSpaceTransform,
+)
 
 
 class DesignMockupProtocol(ABC):

@@ -1,12 +1,27 @@
 """Shared compositor taxonomy and contract modules."""
 
-from modules.shared.src.compositor.contract_camera_projection_protocol import CameraProjectionProtocol
-from modules.shared.src.compositor.contract_canvas_mapping_protocol import CanvasMappingProtocol
-from modules.shared.src.compositor.contract_compositor_aggregate import CompositorAggregate
-from modules.shared.src.compositor.contract_design_mockup_protocol import DesignMockupProtocol
-from modules.shared.src.compositor.contract_interaction_ui_protocol import InteractionUIProtocol
-from modules.shared.src.compositor.contract_photoshop_ui_protocol import PhotoshopUIProtocol
-from modules.shared.src.compositor.contract_technical_rendering_protocol import TechnicalRenderingProtocol
+from modules.shared.src.common.taxonomy_common_vo import BlendMode
+from modules.shared.src.compositor.contract_camera_projection_protocol import (
+    CameraProjectionProtocol,
+)
+from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
+    CanvasMappingProtocol,
+)
+from modules.shared.src.compositor.contract_compositor_aggregate import (
+    CompositorAggregate,
+)
+from modules.shared.src.compositor.contract_design_mockup_protocol import (
+    DesignMockupProtocol,
+)
+from modules.shared.src.compositor.contract_interaction_ui_protocol import (
+    InteractionUIProtocol,
+)
+from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
+    PhotoshopUIProtocol,
+)
+from modules.shared.src.compositor.contract_technical_rendering_protocol import (
+    TechnicalRenderingProtocol,
+)
 from modules.shared.src.compositor.taxonomy_compositor_entity import (
     CursorEntity,
     OverlayStack,
@@ -15,7 +30,6 @@ from modules.shared.src.compositor.taxonomy_compositor_entity import (
     VisualLayer,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
-    BlendMode,
     BorderValue,
     CameraKeyframe,
     CameraMotion,

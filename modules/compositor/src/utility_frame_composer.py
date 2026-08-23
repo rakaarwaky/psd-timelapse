@@ -124,6 +124,24 @@ def apply_brush_reveal(
     return rendered
 
 
+_silhouette_alpha_cache: dict[tuple[int, tuple[int, int]], Image.Image] = {}
+
+
+def _get_cached_silhouette_alpha(
+    silhouette_image: Image.Image, target_size: tuple[int, int]
+) -> Image.Image:
+    key = (id(silhouette_image), target_size)
+    if key in _silhouette_alpha_cache:
+        return _silhouette_alpha_cache[key]
+    alpha = (
+        silhouette_image.convert("RGBA")
+        .getchannel("A")
+        .resize(target_size, Image.Resampling.LANCZOS)
+    )
+    _silhouette_alpha_cache[key] = alpha
+    return alpha
+
+
 def clip_brush_to_silhouette(
     image: Image.Image,
     destination: tuple[int, int],
@@ -155,19 +173,12 @@ def clip_brush_to_silhouette(
             draw.rectangle((0, 0, width, height - wipe_height), fill=0)
         else:
             draw.rectangle((0, wipe_height, width, height), fill=0)
-    silhouette_alpha = (
-        silhouette_image.convert("RGBA")
-        .getchannel("A")
-        .resize(image.size, Image.Resampling.LANCZOS)
-    )
-    mask_data = bytes(
-        min(alpha, silhouette_alpha_value)
-        for alpha, silhouette_alpha_value in zip(
-            mask.getdata(), silhouette_alpha.getdata()
-        )
-    )
+    silhouette_alpha = _get_cached_silhouette_alpha(silhouette_image, image.size)
+    import numpy as np
+
+    mask_arr = np.minimum(np.asarray(mask), np.asarray(silhouette_alpha))
     rendered = image.copy()
-    rendered.putalpha(Image.frombytes("L", image.size, mask_data))
+    rendered.putalpha(Image.fromarray(mask_arr.astype(np.uint8)))
     return rendered
 
 
@@ -209,17 +220,6 @@ def camera_target_for_layer(
         center_y = as_float(keyframe.get("y"), center_y)
     return center_x, center_y, 1.05
 
-
-# Existing Compositor callers use the former private helper spelling. Keep the
-# module-level aliases while migrating imports from the missing capability class.
-_find_silhouette_layer = find_silhouette_layer
-_manifest_motion_keyframe = manifest_motion_keyframe
-_manifest_brush_progress = manifest_brush_progress
-_manifest_clip_progress = manifest_clip_progress
-_apply_brush_reveal = apply_brush_reveal
-_clip_brush_to_silhouette = clip_brush_to_silhouette
-_active_camera_layer_index = active_camera_layer_index
-_camera_target_for_layer = camera_target_for_layer
 
 __all__ = [
     "active_camera_layer_index",

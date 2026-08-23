@@ -9,6 +9,7 @@ DEFAULT_PRESET = "veryfast"
 DEFAULT_PIXEL_FORMAT = "yuv420p"
 DEFAULT_OUTPUT_SUFFIX = ".mp4"
 SUPPORTED_INPUT_SUFFIX = ".psd"
+WorkspaceInitResult = dict[str, str]
 
 
 __all__ = [
@@ -21,4 +22,5 @@ __all__ = [
     "DEFAULT_PIXEL_FORMAT",
     "DEFAULT_PRESET",
     "SUPPORTED_INPUT_SUFFIX",
+    "WorkspaceInitResult",
 ]

@@ -1,6 +1,10 @@
-"""Immutable domain values for one local System render run."""
+"""System-layer value objects for configuration, runs, and run evidence."""
 
+from __future__ import annotations
+
+from collections.abc import Mapping
 from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from typing import Any
 
 from modules.shared.src.common.taxonomy_common_vo import (
@@ -8,9 +12,6 @@ from modules.shared.src.common.taxonomy_common_vo import (
     FilePath,
     FrameCount,
     FrameRate,
-    MessageVO,
-    PixelDimension,
-    Timestamp,
     Uuid,
 )
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
@@ -31,12 +32,67 @@ from modules.shared.src.system.taxonomy_system_error import SystemErrorCode
 
 
 @dataclass(frozen=True)
+class MessageVO:
+    """Human-readable string message."""
+
+    value: str = ""
+
+
+@dataclass(frozen=True)
+class Timestamp:
+    """Timestamp representing a point in time with UTC support."""
+
+    epoch_seconds: float = 0.0
+
+    @property
+    def value(self) -> datetime:
+        """Return the timestamp as an aware UTC datetime."""
+        return datetime.fromtimestamp(self.epoch_seconds, tz=UTC)
+
+    @classmethod
+    def now(cls) -> Timestamp:
+        """Return the current UTC wall-clock time."""
+        return cls(epoch_seconds=datetime.now(tz=UTC).timestamp())
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, object]) -> Timestamp:
+        """Build a timestamp from the serialized timestamp mapping."""
+        raw_timestamp = data.get("timestamp", 0.0)
+        if isinstance(raw_timestamp, (int, float)):
+            return cls(epoch_seconds=float(raw_timestamp))
+        if isinstance(raw_timestamp, str):
+            return cls(epoch_seconds=datetime.fromisoformat(raw_timestamp).timestamp())
+        raise TypeError("timestamp must be an epoch number or ISO-8601 string")
+
+
+@dataclass(frozen=True)
+class ToggleVO:
+    """Boolean flag toggle."""
+
+    value: bool = False
+
+
+@dataclass(frozen=True)
+class PixelDimension:
+    """Pixel dimension value."""
+
+    width: int = 0
+    height: int = 0
+
+    @classmethod
+    def zero(cls) -> PixelDimension:
+        """Return a dimension of zero width and height."""
+        return cls(width=0, height=0)
+
+
+@dataclass(frozen=True)
 class CodecVO:
     """Validated video codec identifier."""
 
     value: str = DEFAULT_CODEC
 
     def __post_init__(self) -> None:
+        """Reject empty codec identifiers."""
         if not self.value.strip():
             raise ValueError("codec is required")
 
@@ -48,6 +104,7 @@ class CrfVO:
     value: int = DEFAULT_CRF
 
     def __post_init__(self) -> None:
+        """Reject negative CRF values."""
         if self.value < 0:
             raise ValueError("CRF must be non-negative")
 
@@ -59,6 +116,7 @@ class PresetVO:
     value: str = DEFAULT_PRESET
 
     def __post_init__(self) -> None:
+        """Reject empty encoder preset identifiers."""
         if not self.value.strip():
             raise ValueError("preset is required")
 
@@ -70,6 +128,7 @@ class PixelFormatVO:
     value: str = DEFAULT_PIXEL_FORMAT
 
     def __post_init__(self) -> None:
+        """Enforce the P0 yuv420p pixel format."""
         if self.value != DEFAULT_PIXEL_FORMAT:
             raise ValueError("P0 requires yuv420p pixel format")
 
@@ -90,17 +149,34 @@ class SystemConfigVO:
     crf: CrfVO = field(default_factory=CrfVO)
     preset: PresetVO = field(default_factory=PresetVO)
     pixel_format: PixelFormatVO = field(default_factory=PixelFormatVO)
-    output_dir: FilePath = field(default_factory=lambda: FilePath(value="./output"))
-    workspace_dir: FilePath = field(default_factory=lambda: FilePath(value="./.work"))
+    output_dir: FilePath = field(
+        default_factory=lambda: FilePath(value="./.psdtimelapse/output")
+    )
+    workspace_dir: FilePath = field(
+        default_factory=lambda: FilePath(value="./.psdtimelapse")
+    )
     cleanup_on_failure: bool = True
 
     def __post_init__(self) -> None:
+        """Validate output geometry, encoding settings, and directories."""
+        self._validate_output()
+        self._validate_encoding()
+        self._validate_paths()
+
+    def _validate_output(self) -> None:
+        """Reject non-positive output dimensions and frame rates."""
         if self.output_size.width <= 0 or self.output_size.height <= 0:
             raise ValueError("output dimensions must be positive")
         if self.frame_rate.fps <= 0:
             raise ValueError("frame rate must be positive")
+
+    def _validate_encoding(self) -> None:
+        """Reject invalid codec, CRF, and preset combinations."""
         if not self.codec.value or self.crf.value < 0 or not self.preset.value:
             raise ValueError("encoding configuration is invalid")
+
+    def _validate_paths(self) -> None:
+        """Reject empty output and workspace directories."""
         if not self.output_dir.value.strip() or not self.workspace_dir.value.strip():
             raise ValueError("output and workspace directories are required")
 
@@ -114,6 +190,7 @@ class RenderRequestVO:
     workspace_path: FilePath | None = None
 
     def __post_init__(self) -> None:
+        """Require a non-empty PSD input path."""
         if not self.input_path.value.strip():
             raise ValueError("PSD input path is required")
         if not self.input_path.value.lower().endswith(".psd"):
@@ -130,6 +207,7 @@ class ProgressSnapshotVO:
     overall_percent: float = 0.0
 
     def __post_init__(self) -> None:
+        """Bound the overall percentage between 0 and 100."""
         if not 0.0 <= self.overall_percent <= 100.0:
             raise ValueError("overall progress must be between 0 and 100")
 
@@ -216,6 +294,8 @@ class RunEvidenceVO:
 __all__ = [
     "CodecVO",
     "CrfVO",
+    "MessageVO",
+    "PixelDimension",
     "PixelFormatVO",
     "PresetVO",
     "ProgressSnapshotVO",
@@ -227,4 +307,6 @@ __all__ = [
     "RunResultVO",
     "SystemConfigVO",
     "SystemPipelineResultVO",
+    "Timestamp",
+    "ToggleVO",
 ]

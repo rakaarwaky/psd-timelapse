@@ -7,8 +7,10 @@ import pytest
 from modules.animator.src.capabilities_manifest_writer import ManifestWriter
 from modules.animator.src.root_animator_container import AnimatorContainer
 from modules.shared.src.common.taxonomy_common_vo import FilePath, Rect2D
-from modules.shared.src.common.taxonomy_manifest_vo import CompositorManifest
-from modules.shared.src.scripting.taxonomy_scripting_vo import LayerManifest
+from modules.shared.src.common.taxonomy_manifest_vo import (
+    CompositorManifest,
+    LayerManifest,
+)
 
 
 def _manifest() -> CompositorManifest:
@@ -69,6 +71,7 @@ def test_manifest_reader_rejects_missing_bounds(tmp_path) -> None:
     }
     path = tmp_path / "manifest.json"
     path.write_text(json.dumps(payload), encoding="utf-8")
+    manifest_path = FilePath(value=str(path))
 
     with pytest.raises(KeyError, match="bounds"):
-        ManifestWriter.read_scripting_manifest(FilePath(value=str(path)))
+        ManifestWriter.read_scripting_manifest(manifest_path)

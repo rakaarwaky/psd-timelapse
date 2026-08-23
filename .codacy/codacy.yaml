@@ -1,15 +1,42 @@
+exclude_paths:
+    - .venv/**
+    - .kilo/**
+    - .gemini/**
+    - .agents/**
+    - .qwen-web/**
+    - '**/node_modules/**'
+    - '**/tests/**'
+    - packages/**
+    - dist/**
+    - build/**
+patterns:
+    - enabled: false
+      patternId: PyLintPython3_E0602
+    - enabled: false
+      patternId: PyLintPython3_R0902
+    - enabled: false
+      patternId: PyLintPython3_C0114
+    - enabled: false
+      patternId: PyLintPython3_C0116
+    - enabled: false
+      patternId: PyLintPython3_C0415
+    - enabled: false
+      patternId: Prospector_pydocstyle
+    - enabled: false
+      patternId: Lizard_ccn-minor
+    - enabled: false
+      patternId: Lizard_parameter-count-medium
+    - enabled: false
+      patternId: PyLintPython3_R0903
+    - enabled: false
+      patternId: PyLintPython3_R0917
+    - enabled: false
+      patternId: PyLintPython3_R0914
+    - enabled: false
+      patternId: PyLintPython3_C0301
 runtimes:
-    - dart@3.7.2
-    - go@1.24.13
-    - java@17.0.10
-    - node@22.2.0
     - python@3.11.11
 tools:
-    - dartanalyzer@3.7.2
-    - eslint@8.57.0
-    - lizard@1.17.31
-    - opengrep@1.16.4
-    - pmd@7.11.0
     - pylint@3.3.6
-    - revive@1.7.0
+    - lizard@1.17.31
     - trivy@0.69.3

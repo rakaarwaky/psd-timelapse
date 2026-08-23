@@ -6,7 +6,6 @@ from pathlib import Path
 from modules.shared.src.common.taxonomy_common_vo import (
     FilePath,
     FrameRate,
-    PixelDimension,
 )
 from modules.shared.src.system.contract_system_services_protocol import (
     SystemConfigurationProtocol,
@@ -14,6 +13,7 @@ from modules.shared.src.system.contract_system_services_protocol import (
 from modules.shared.src.system.taxonomy_system_vo import (
     CodecVO,
     CrfVO,
+    PixelDimension,
     PixelFormatVO,
     PresetVO,
     SystemConfigVO,
@@ -39,6 +39,10 @@ class CapabilitiesSystemConfiguration(SystemConfigurationProtocol):
                 values = decoded
         return self._build_config(values)
 
+    def reload(self) -> SystemConfigVO:
+        """Re-read configuration from the configured path."""
+        return self.load()
+
     @staticmethod
     def _build_config(values: dict[str, object]) -> SystemConfigVO:
         """Build a typed configuration from validated primitive input data."""
@@ -60,11 +64,13 @@ class CapabilitiesSystemConfiguration(SystemConfigurationProtocol):
                 )
             ),
             output_dir=FilePath(
-                value=_string_value(values.get("output_dir", "./output"), "output_dir")
+                value=_string_value(
+                    values.get("output_dir", "./.psdtimelapse/output"), "output_dir"
+                )
             ),
             workspace_dir=FilePath(
                 value=_string_value(
-                    values.get("workspace_dir", "./.work"), "workspace_dir"
+                    values.get("workspace_dir", "./.psdtimelapse"), "workspace_dir"
                 )
             ),
             cleanup_on_failure=bool(values.get("cleanup_on_failure", True)),

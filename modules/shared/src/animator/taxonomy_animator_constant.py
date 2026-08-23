@@ -1,5 +1,6 @@
 # PURPOSE: Animator domain constants (taxonomy layer).
 
+
 # --- Viewport Defaults ---
 DEFAULT_VIEWPORT_WIDTH = 1080
 DEFAULT_VIEWPORT_HEIGHT = 1920

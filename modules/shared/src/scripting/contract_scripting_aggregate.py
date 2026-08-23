@@ -4,12 +4,11 @@ from abc import ABC, abstractmethod
 from collections.abc import Mapping
 
 from modules.shared.src.common.taxonomy_common_vo import Rect2D
-from modules.shared.src.common.taxonomy_layer_vo import LayerVO
+from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
 from modules.shared.src.scripting.taxonomy_scripting_entity import TimelineEntity
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
     LayerClassificationVO,
-    ManifestPathVO,
-    PsdFilePathVO,
+    LayerVO,
     PsdInfoVO,
     TimelineConfigVO,
 )
@@ -64,5 +63,4 @@ class ScriptingAggregate(ABC):
         """Run parse, validation, classification, timing, and manifest writing."""
         ...
 
-
-IScriptingAggregate = ScriptingAggregate
+__all__ = ["ScriptingAggregate"]

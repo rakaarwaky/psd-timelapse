@@ -6,25 +6,26 @@ Rule (per product decision):
 - NONE  -> has no motion or source direction.
 """
 
+import dataclasses
 import unittest
 
 from modules.scripting.src.capabilities_layer_classifier import LayerClassifier
 from modules.scripting.src.capabilities_scripting_manifest_writer import (
     AdapterScriptingManifestWriter,
 )
-from modules.shared.src.common.taxonomy_base_vo import ZLayer
 from modules.shared.src.common.taxonomy_common_vo import (
     Bounds,
     FrameRate,
-    LayerId,
     Opacity,
     Rect2D,
 )
-from modules.shared.src.common.taxonomy_layer_vo import LayerVO
 from modules.shared.src.scripting.taxonomy_scripting_entity import TimelineEntity
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
+    LayerId,
+    LayerVO,
     RevealStyleVO,
     TimelineAction,
+    ZLayer,
 )
 
 
@@ -120,6 +121,40 @@ class TestManifestAxisEmission(unittest.TestCase):
             by_id["l1"]["bounds"],
             {"x": 10.0, "y": 20.0, "width": 100.0, "height": 80.0},
         )
+        # Source-layer visibility is preserved into the manifest (FRD 6/7).
+        self.assertTrue(by_id["l1"]["visible"])
+        self.assertTrue(by_id["l2"]["visible"])
+
+
+class TestManifestVisibilityEmission(unittest.TestCase):
+    """FRD criteria 6/7: source visibility survives into the manifest."""
+
+    def test_hidden_layer_emits_visible_false(self):
+        writer = AdapterScriptingManifestWriter()
+        hidden_layer = _make_visual_layer(layer_id="l9", width=100, height=100)
+        hidden_layer = dataclasses.replace(hidden_layer, opacity=Opacity(0.0))
+        timeline = TimelineEntity(
+            actions=[
+                TimelineAction(
+                    layer_id="l9",
+                    start_time=0.0,
+                    duration=2.0,
+                    reveal_style=RevealStyleVO.BRUSH,
+                    motion="horizontal",
+                    source_direction="left",
+                )
+            ]
+        )
+        manifest = writer.generate_manifest(
+            timeline,
+            layer_bounds={"l9": Rect2D(x=0.0, y=0.0, width=100.0, height=100.0)},
+            layer_visibility={"l9": hidden_layer.is_visible},
+            fps=FrameRate(fps=30.0),
+        )
+        import json
+
+        payload = json.loads(manifest.to_json())
+        self.assertFalse(payload["layers"][0]["visible"])
 
 
 if __name__ == "__main__":
