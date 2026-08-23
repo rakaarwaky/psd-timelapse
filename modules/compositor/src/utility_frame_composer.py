@@ -198,10 +198,10 @@ def clip_brush_to_silhouette(
         return image
     width, height = image.size
     clamped_progress = min(1.0, max(0.0, clip_progress))
+    full_clip = clamped_progress >= 1.0
 
-    if clamped_progress >= 1.0:
-        wipe_factor = 0.0
-    else:
+    wipe_factor: np.ndarray | None = None
+    if not full_clip:
         mask = Image.new("L", (width, height), 255)
         draw = ImageDraw.Draw(mask)
         direction = source_direction.lower()
@@ -243,7 +243,7 @@ def clip_brush_to_silhouette(
     sil_alpha = np.asarray(sil_mask, dtype=np.float32)
     clipped_alpha = np.minimum(curr_alpha, sil_alpha)
 
-    if isinstance(wipe_factor, float) and wipe_factor == 0.0:
+    if wipe_factor is None:
         blended_alpha = clipped_alpha.astype(np.uint8)
     else:
         blended_alpha = (
