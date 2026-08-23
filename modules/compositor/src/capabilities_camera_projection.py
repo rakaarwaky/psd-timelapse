@@ -86,7 +86,7 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
         pose = motion.sample(frame_index)
         target = Vector3(pose.pan_x, pose.pan_y, 0.0)
         distance = self.default_distance / pose.zoom
-        # Step 3: Convert tilt degrees into bounded pitch/yaw orientation.
+        # Step 7: Convert tilt degrees into bounded pitch/yaw orientation.
         pitch = math.radians(max(-89.0, min(89.0, pose.tilt_x_degrees)))
         yaw = math.radians(pose.tilt_y_degrees)
         horizontal_distance = distance * math.cos(pitch)
