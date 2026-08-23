@@ -31,6 +31,9 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     ScreenSpaceTransform,
     Vector3,
 )
+from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
+    DesignMockupFrameRequest,
+)
 
 _OUTPUT = (1080, 1920)
 _SCENE = (1254, 1298)
@@ -122,19 +125,20 @@ def test_bench_full_compositor_single_frame_pipeline(benchmark, tmp_path):
             _OUTPUT, _SCENE, _ORIGIN, CanvasRect(*_DOC_RECT)
         )
         design_planes = design_mockup.generate_design_mockup(
-            base_layers=base_layers,
-            layer_images=_LAYER_IMAGES,
-            manifest_layers=_MANIFEST_LAYERS,
-            animator_layers=_ANIMATOR_LAYERS,
-            frame_index=45,
-            canvas_size=_SCENE,
-            texture_dir=tex_dir,
-            scene_origin=_ORIGIN,
-            screen_transform=_SCREEN_TRANSFORM,
-            camera_state=camera_state,
-            output_size=_OUTPUT,
-            document_rect=_DOC_RECT,
-            mapping=frame_mapping,
+            DesignMockupFrameRequest(
+                base_layers=base_layers,
+                layer_images=_LAYER_IMAGES,
+                manifest_layers=_MANIFEST_LAYERS,
+                animator_layers=_ANIMATOR_LAYERS,
+                frame_index=45,
+                canvas_size=_SCENE,
+                texture_dir=tex_dir,
+                scene_origin=_ORIGIN,
+                screen_transform=_SCREEN_TRANSFORM,
+                camera_state=camera_state,
+                output_size=_OUTPUT,
+                mapping=frame_mapping,
+            )
         )
         ui_shell = photoshop_ui.generate_photoshop_ui(
             _MANIFEST_LAYERS,

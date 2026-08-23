@@ -17,6 +17,9 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     ScreenSpaceTransform,
     Vector3,
 )
+from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
+    DesignMockupFrameRequest,
+)
 
 _OUTPUT = (1080, 1920)
 _SCENE = (1254, 1298)
@@ -125,8 +128,7 @@ def test_bench_generate_design_mockup_frame(benchmark, tmp_path):
         _OUTPUT, _SCENE, _ORIGIN, CanvasRect(*_DOC_RECT)
     )
 
-    benchmark(
-        design_mockup.generate_design_mockup,
+    frame_request = DesignMockupFrameRequest(
         base_layers=base_layers,
         layer_images=_LAYER_IMAGES,
         manifest_layers=_MANIFEST_LAYERS,
@@ -138,7 +140,8 @@ def test_bench_generate_design_mockup_frame(benchmark, tmp_path):
         screen_transform=_SCREEN_TRANSFORM,
         camera_state=neutral_camera,
         output_size=_OUTPUT,
-        document_rect=_DOC_RECT,
         mapping=frame_mapping,
     )
+
+    benchmark(design_mockup.generate_design_mockup, frame_request)
 

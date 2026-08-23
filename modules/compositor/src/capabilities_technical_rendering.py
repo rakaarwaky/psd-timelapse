@@ -74,14 +74,17 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
         self, scene_frame: SceneFrame, work_dir: Path | None = None
     ) -> Image.Image:
         """Render independent textured planes through GPU EGL with automatic CPU fallback."""
+        # Step 1: Reuse the cached ModernGL context when available.
         del work_dir
         if getattr(self, "_moderngl", None) is not None:
             return render_scene_moderngl(scene_frame, self._moderngl)
+        # Step 2: Attempt GPU rendering once, then disable it on failure.
         if not getattr(self, "_gpu_failed", False):
             try:
                 return self._render_gpu(scene_frame)
             except (ImportError, RuntimeError, OSError, TypeError, ValueError):
                 self._gpu_failed = True
+        # Step 3: Fall back to the CPU software rasterizer.
         return render_scene_software(scene_frame)
 
     def start_recording(
@@ -99,9 +102,11 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
         config: EncodingConfig | None = None,
     ) -> None:
         """Start asynchronous FFmpeg recording child process."""
+        # Step 4: Refuse to start while another recording is active.
         if self._process is not None:
             raise RuntimeError("Recording already in progress. Call save() or cancel() first.")
 
+        # Step 5: Resolve the codec and encoding configuration.
         codec = resolve_ffmpeg_codec(self._ffmpeg_path, codec)
         if config is not None:
             self._encoding_config = config
@@ -115,6 +120,7 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
                 pixel_format="yuv420p",
             )
 
+        # Step 6: Normalize dimensions and prepare the output location.
         width = getattr(size, "width", None) or (size[0] if isinstance(size, tuple) else 1080)
         height = getattr(size, "height", None) or (size[1] if isinstance(size, tuple) else 1920)
         normalized_size = normalize_video_dimensions((int(width), int(height)))
@@ -128,6 +134,7 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
             except OSError:
                 pass
 
+        # Step 7: Reset the recording session state.
         self._output_path = abs_output_path
         self._size = normalized_size
         self._fps = fps
@@ -139,6 +146,7 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
         self._target_frame_count = target_frames
         self._aspect_ratio = aspect_ratio
 
+        # Step 8: Build the FFmpeg command arguments.
         cmd = build_ffmpeg_command_args(
             ffmpeg_path=self._ffmpeg_path,
             output_path=abs_output_path,
@@ -149,6 +157,7 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
             aspect_ratio=aspect_ratio,
         )
 
+        # Step 9: Spawn the async FFmpeg process and notify listeners.
         self._loop = asyncio.new_event_loop()
         try:
             self._process = self._loop.run_until_complete(
@@ -167,11 +176,14 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
 
     def add_frame(self, image: object) -> None:
         """Add a single frame to the video stream."""
+        # Step 10: Require an active recording stream.
         if self._process is None or self._process.stdin is None:
             raise RuntimeError("Recording not started. Call start_recording() first.")
 
+        # Step 11: Encode the Pillow frame into raw RGBA bytes.
         raw_bytes = image_to_raw_bytes(image)
 
+        # Step 12: Write the bytes to FFmpeg stdin, surfacing stderr on failure.
         try:
             self._process.stdin.write(raw_bytes)
             if self._loop is None:
@@ -193,15 +205,18 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
 
     def add_frames(self, images: Sequence[object]) -> None:
         """Add multiple frames sequentially."""
+        # Step 13: Write every frame in order through add_frame().
         for image in images:
             self.add_frame(image)
 
     def save(self) -> FilePath:
         """Finalize and save the video file."""
+        # Step 14: Require an active recording.
         if self._process is None:
             raise RuntimeError("No recording in progress.")
 
         try:
+            # Step 15: Announce finalization and close the stdin pipe.
             self._notify_progress("finalizing")
             proc = self._process
             if self._loop is None:
@@ -212,6 +227,7 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
                 except OSError as exc:
                     raise RuntimeError(f"FFmpeg stdin close failed: {exc}") from exc
 
+            # Step 16: Drain stderr and wait for FFmpeg to finish.
             stderr = b""
             try:
                 if proc.stderr is not None:
@@ -226,10 +242,12 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
                 self._loop.run_until_complete(proc.wait())
                 raise RuntimeError("FFmpeg encoding timed out after 300 seconds.") from exc
 
+            # Step 17: Fail loudly when FFmpeg exits with an error.
             if proc.returncode != 0:
                 error_msg = stderr.decode("utf-8", errors="replace")
                 raise RuntimeError(f"FFmpeg encoding failed: {error_msg}")
 
+            # Step 18: Notify completion and return the saved file path.
             self._notify_progress("completed")
             return FilePath(value=self._output_path)
         finally:
@@ -241,6 +259,7 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
 
     def cancel(self) -> None:
         """Cancel recording and clean up resources."""
+        # Step 19: Kill any running process and release GPU resources.
         if self._process is not None:
             try:
                 self._process.kill()
@@ -259,12 +278,14 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
         else:
             self._cleanup_egl_gpu()
 
+        # Step 20: Remove the partial output file when present.
         if self._output_path and os.path.exists(self._output_path):
             try:
                 os.remove(self._output_path)
             except OSError:
                 pass
 
+        # Step 21: Reset counters and notify cancellation.
         self._frame_count = 0
         self._notify_progress("cancelled")
 
@@ -272,6 +293,7 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
         self, path: str, width: int, height: int, duration: int = 1
     ) -> bool:
         """Generate a black video placeholder using FFmpeg."""
+        # Step 22: Build the FFmpeg lavfi black-source command.
         cmd = [
             self._ffmpeg_path,
             "-y",
@@ -290,6 +312,7 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
             path,
         ]
 
+        # Step 23: Run FFmpeg and report whether encoding succeeded.
         try:
             res = subprocess.run(
                 cmd,
@@ -304,17 +327,21 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
     @property
     def frame_count(self) -> FrameCount:
         """Get current number of frames recorded."""
+        # Step 24: Wrap the raw counter in the domain VO.
         return FrameCount(value=self._frame_count)
 
     @property
     def duration_seconds(self) -> Duration:
         """Get current video duration in seconds."""
+        # Step 25: Report zero duration when FPS is not set.
         if self._fps <= 0:
             return Duration(seconds=0.0)
+        # Step 26: Convert the recorded frame count into seconds.
         return Duration(seconds=self._frame_count / self._fps)
 
     def get_progress(self) -> dict[str, object]:
         """Get recording progress info."""
+        # Step 27: Collect the base recording metrics.
         progress: dict[str, object] = {
             "frame_count": self.frame_count.value,
             "duration": self.duration_seconds.seconds,
@@ -324,6 +351,7 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
             "output_path": self._output_path,
             "is_recording": self._process is not None,
         }
+        # Step 28: Attach target progress when a target is configured.
         if self._target_frame_count and self._target_frame_count > 0:
             progress["target_frames"] = self._target_frame_count
             progress["progress_percent"] = min(

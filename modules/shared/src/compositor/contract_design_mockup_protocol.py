@@ -3,7 +3,6 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
-    CameraState,
     SceneLayer,
     ScreenSpaceTransform,
 )
@@ -44,19 +43,6 @@ class DesignMockupProtocol(ABC):
 
     @abstractmethod
     def generate_design_mockup(
-        self,
-        base_layers: Sequence[SceneLayer],
-        layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
-        manifest_layers: Sequence[Mapping[str, object]],
-        animator_layers: Mapping[str, object],
-        frame_index: int,
-        canvas_size: tuple[int, int],
-        texture_dir: Path,
-        scene_origin: tuple[int, int],
-        screen_transform: ScreenSpaceTransform,
-        camera_state: CameraState,
-        output_size: tuple[int, int],
-        document_rect: tuple[int, int, int, int],
-        mapping: CanvasMapping | None = None,
+        self, request: DesignMockupFrameRequest
     ) -> Sequence[SceneLayer]:
         """Build ordered, scaled, anchored, independent design mockup planes for one frame."""

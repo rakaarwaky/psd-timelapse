@@ -10,11 +10,12 @@ from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import CanvasRect
 
-
+ 
+# ─── Block 1: Class Definition & Constructor ──────────────
 class CapabilitiesPhotoshopUI(PhotoshopUIProtocol):
     """Implement the Photoshop UI protocol through utility functions."""
 
-    # ─── Block 1: Class Definition & Constructor ──────────────
+  
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     def generate_photoshop_ui(
@@ -27,6 +28,8 @@ class CapabilitiesPhotoshopUI(PhotoshopUIProtocol):
         total_frames: int,
     ) -> Image.Image:
         """Render one transparent Photoshop shell frame."""
+        # Step 1: Delegate shell rendering to the stateless utility while
+        # rounding the document rect into integer pixel bounds.
         return prepare_photoshop_ui_shell(
             layers,
             layer_images,

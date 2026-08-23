@@ -1,6 +1,7 @@
 """Thin CLI surface over the local System controller aggregate."""
 
 import json
+from uuid import UUID
 
 from modules.shared.src.common.taxonomy_common_vo import FilePath, Uuid
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO

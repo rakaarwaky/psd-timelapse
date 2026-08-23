@@ -56,10 +56,14 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
         overlays: Sequence[UIOverlayEntity] | None = None,
     ) -> Path:
         """Render cursor/brush overlay and store it to the designated texture path."""
+        # Step 1: Drop the reserved overlays parameter for this run.
         del overlays
+        # Step 2: Build the shared canvas mapping for this compositor run.
         mapping = self._canvas_mapping.build_canvas_mapping(
             output_size, scene_size, scene_origin, CanvasRect(*document_rect)
         )
+        # Step 3: Prepare the transparent overlay, radius scale, and
+        # shared output parameters.
         overlay = Image.new("RGBA", output_size, (0, 0, 0, 0))
         radius_scale = (
             screen_transform.pixels_per_scene
@@ -68,6 +72,7 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
         )
         output_params = (output_size, document_rect, scene_size, scene_origin)
 
+        # Step 4: Render the first active manifest layer onto the overlay.
         for manifest in manifest_layers:
             if self._render_layer_overlay(
                 overlay,
@@ -81,6 +86,7 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
             ):
                 break
 
+        # Step 5: Store the overlay texture and return its path.
         path = texture_dir / f"interaction-{frame_index:06d}.png"
         store_texture(str(path), overlay)
         return path

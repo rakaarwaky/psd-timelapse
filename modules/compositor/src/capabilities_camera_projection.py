@@ -39,17 +39,20 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
         output_size: tuple[int, int],
     ) -> CameraState:
         """Return deterministic camera state driven by the active action state."""
+        # Step 1: Reject negative frames and non-positive output sizes.
         if frame_index < 0:
             raise ValueError("Frame index must not be negative")
         width, height = output_size
         if width <= 0 or height <= 0:
             raise ValueError(_OUTPUT_SIZE_ERROR)
+        # Step 2: Read and normalize pan targets and zoom from action state.
         raw_target_x = action_state.get("camera_target_x", 0.0)
         raw_target_y = action_state.get("camera_target_y", 0.0)
         raw_zoom = action_state.get("camera_zoom", 1.0)
         target_x = float(raw_target_x) if isinstance(raw_target_x, (int, float)) else 0.0
         target_y = float(raw_target_y) if isinstance(raw_target_y, (int, float)) else 0.0
         zoom = max(float(raw_zoom) if isinstance(raw_zoom, (int, float)) else 1.0, 0.1)
+        # Step 3: Derive camera distance and focal length from zoom.
         distance = self.default_distance / zoom
         raw_focal_length = action_state.get(
             "camera_focal_length", self.default_focal_length
@@ -60,6 +63,7 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
             else self.default_focal_length,
             1.0,
         )
+        # Step 4: Assemble the deterministic camera state.
         return CameraState(
             position=Vector3(target_x, target_y, distance),
             target=Vector3(target_x, target_y, 0.0),
@@ -75,11 +79,14 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
         output_size: tuple[int, int],
     ) -> CameraState:
         """Convert an interpolated pan/tilt/zoom pose into a perspective CameraState."""
+        # Step 5: Validate the output dimensions.
         if output_size[0] <= 0 or output_size[1] <= 0:
             raise ValueError(_OUTPUT_SIZE_ERROR)
+        # Step 6: Sample the interpolated pose and derive its orbit distance.
         pose = motion.sample(frame_index)
         target = Vector3(pose.pan_x, pose.pan_y, 0.0)
         distance = self.default_distance / pose.zoom
+        # Step 3: Convert tilt degrees into bounded pitch/yaw orientation.
         pitch = math.radians(max(-89.0, min(89.0, pose.tilt_x_degrees)))
         yaw = math.radians(pose.tilt_y_degrees)
         horizontal_distance = distance * math.cos(pitch)
@@ -88,6 +95,7 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
             distance * math.sin(pitch),
             horizontal_distance * math.cos(yaw),
         )
+        # Step 4: Orbit the camera around the target and assemble its state.
         return CameraState(
             position=target.add(offset),
             target=target,
@@ -105,11 +113,13 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
         plane_z: float,
     ) -> Vector3:
         """Intersect the camera ray through an output pixel with a world-Z plane."""
+        # Step 1: Validate output size and output point coordinates.
         width, height = output_size
         if width <= 0 or height <= 0:
             raise ValueError(_OUTPUT_SIZE_ERROR)
         if not all(math.isfinite(value) for value in output_point):
             raise ValueError("Output point must be finite")
+        # Step 2: Build the orthonormal camera basis vectors.
         forward = self._unit_vector(
             camera.target.x - camera.position.x,
             camera.target.y - camera.position.y,
@@ -125,6 +135,7 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
             right[2] * forward[0] - right[0] * forward[2],
             right[0] * forward[1] - right[1] * forward[0],
         )
+        # Step 3: Convert the output pixel into a camera-space ray direction.
         field_of_view = 2.0 * math.atan(36.0 / (2.0 * camera.focal_length))
         aspect = width / height
         ndc_x = 2.0 * output_point[0] / width - 1.0
@@ -136,11 +147,13 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
             forward[1] + right[1] * horizontal + corrected_up[1] * vertical,
             forward[2] + right[2] * horizontal + corrected_up[2] * vertical,
         )
+        # Step 4: Intersect the ray with the requested world-Z plane.
         if abs(direction[2]) <= 1e-9:
             raise ValueError("Camera ray is parallel to the requested plane")
         distance = (plane_z - camera.position.z) / direction[2]
         if distance <= 0.0:
             raise ValueError("Requested plane must be in front of the camera")
+        # Step 5: Return the world anchor point on the plane.
         return Vector3(
             camera.position.x + direction[0] * distance,
             camera.position.y + direction[1] * distance,
@@ -156,6 +169,7 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
         margin: float = 1.02,
     ) -> float:
         """Return the scale for an output-sized plane to cover the full camera viewport."""
+        # Step 1: Validate size, margin, and plane depth.
         width, height = output_size
         if width <= 0 or height <= 0:
             raise ValueError(_OUTPUT_SIZE_ERROR)
@@ -166,9 +180,11 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
         depth = camera.position.z - plane_z
         if depth <= 0.0:
             raise ValueError("Plane must be in front of the camera")
+        # Step 2: Measure the visible viewport extents at the plane depth.
         field_of_view = 2.0 * math.atan(36.0 / (2.0 * camera.focal_length))
         visible_height = 2.0 * depth * math.tan(field_of_view / 2.0)
         visible_width = visible_height * width / height
+        # Step 3: Expand coverage by plane-center offsets and safety margin.
         offset_x = abs(plane_center.x - camera.position.x)
         offset_y = abs(plane_center.y - camera.position.y)
         required_height = visible_height + 2.0 * offset_y
@@ -186,6 +202,7 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
         action_state: Mapping[str, object],
     ) -> SceneFrame:
         """Assemble all visible planes into one immutable projected SceneFrame."""
+        # Step 1: Collect projected layers from every capability plane.
         layers = tuple(
             chain(
                 self._extract_layers(design_mockup),
@@ -193,7 +210,9 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
                 self._extract_layers(interaction_ui),
             )
         )
+        # Step 2: Resolve the deterministic camera state for this frame.
         camera = self.camera_state(frame_index, action_state, output_size)
+        # Step 3: Assemble the immutable projected scene frame.
         return SceneFrame(
             layers=layers,
             camera=camera,

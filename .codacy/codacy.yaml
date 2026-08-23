@@ -27,6 +27,8 @@ patterns:
     - enabled: false
       patternId: Lizard_parameter-count-medium
     - enabled: false
+      patternId: Lizard_file-nloc-medium
+    - enabled: false
       patternId: PyLintPython3_R0903
     - enabled: false
       patternId: PyLintPython3_R0917

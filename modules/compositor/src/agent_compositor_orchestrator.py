@@ -61,6 +61,9 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneTransform,
     Vector3,
 )
+from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
+    DesignMockupFrameRequest,
+)
 from modules.shared.src.scripting.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
@@ -438,19 +441,20 @@ class CompositorOrchestrator(CompositorAggregate):
                     camera_distance,
                 )
                 frame_layers = self._design_mockup.generate_design_mockup(
-                    base_layers=design_mockup_layers,
-                    layer_images=layer_images,
-                    manifest_layers=manifest_layers,
-                    animator_layers=animator_layers,
-                    frame_index=frame_index,
-                    canvas_size=canvas_size,
-                    texture_dir=scene_tex_dir,
-                    scene_origin=scene_origin,
-                    screen_transform=screen_transform,
-                    camera_state=camera_state,
-                    output_size=output_dims,
-                    document_rect=runtime_document_rect,
-                    mapping=frame_mapping,
+                    DesignMockupFrameRequest(
+                        base_layers=design_mockup_layers,
+                        layer_images=layer_images,
+                        manifest_layers=manifest_layers,
+                        animator_layers=animator_layers,
+                        frame_index=frame_index,
+                        canvas_size=canvas_size,
+                        texture_dir=scene_tex_dir,
+                        scene_origin=scene_origin,
+                        screen_transform=screen_transform,
+                        camera_state=camera_state,
+                        output_size=output_dims,
+                        mapping=frame_mapping,
+                    )
                 )
                 background_scale = (
                     self._camera_projection.plane_scale_for_full_frame(
