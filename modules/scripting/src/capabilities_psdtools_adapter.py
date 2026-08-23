@@ -5,7 +5,7 @@ from __future__ import annotations
 import os
 import re
 from collections.abc import Iterable
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
@@ -24,11 +24,10 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
     ZLayer,
 )
 
+_PSD_OBJECT_CACHE: dict[tuple[str, float], Any] = {}
 
-_PSD_OBJECT_CACHE: dict[tuple[str, float], object] = {}
 
-
-def _cached_open_psd(file_path: str) -> object:
+def _cached_open_psd(file_path: str) -> Any:
     from psd_tools import PSDImage
 
     mtime = os.path.getmtime(file_path) if os.path.exists(file_path) else 0.0

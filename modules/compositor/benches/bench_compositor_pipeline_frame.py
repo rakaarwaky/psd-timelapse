@@ -1,6 +1,5 @@
 """Benchmark full single-frame assembly across all 6 Compositor capabilities."""
 
-from pathlib import Path
 from PIL import Image
 
 from modules.compositor.src.capabilities_camera_projection import (

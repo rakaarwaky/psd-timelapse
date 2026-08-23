@@ -4,6 +4,7 @@ from pathlib import Path
 
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
+    CanvasMapping,
     SceneLayer,
     ScreenSpaceTransform,
 )
@@ -54,5 +55,6 @@ class DesignMockupProtocol(ABC):
         camera_state: CameraState,
         output_size: tuple[int, int],
         document_rect: tuple[int, int, int, int],
+        mapping: CanvasMapping | None = None,
     ) -> Sequence[SceneLayer]:
         """Build ordered, scaled, anchored, independent design mockup planes for one frame."""

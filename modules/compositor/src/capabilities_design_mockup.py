@@ -36,7 +36,6 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     Vector3,
 )
 
-
 _REVEAL_CACHE: dict[tuple[str, float, float, tuple[int, int]], Image.Image] = {}
 
 
@@ -97,6 +96,7 @@ class DesignMockupTextureBuilder:
 class CapabilitiesDesignMockup(DesignMockupProtocol):
     """Create renderer-ready design mockup planes from the canonical scripting manifest."""
 
+    # ─── Block 1: Class Definition & Constructor ──────────────
     def __init__(
         self,
         canvas_mapping: CanvasMappingProtocol,
@@ -105,6 +105,7 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         self._canvas_mapping = canvas_mapping
         self._camera_projection = camera_projection
 
+    # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     def infer_scene_space(
         self, layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]]
     ) -> tuple[tuple[int, int], tuple[int, int]]:
@@ -237,7 +238,7 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         camera_state: CameraState,
         output_size: tuple[int, int],
         document_rect: tuple[int, int, int, int],
-        mapping: CanvasMapping,
+        mapping: CanvasMapping | None = None,
     ) -> Sequence[SceneLayer]:
         # Delegate mapping logic
         mapped = self._map_frame_with_reveals(
@@ -251,9 +252,19 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
             scene_origin,
         )
 
+        ui_scale = (
+            mapping.ui_scale
+            if mapping is not None
+            else self._canvas_mapping.build_canvas_mapping(
+                output_size,
+                canvas_size,
+                scene_origin,
+            ).ui_scale
+        )
+
         design_scene_scale = self._camera_projection.scene_scale_for_safe_zone(
             screen_transform.pixels_per_scene,
-            mapping.ui_scale,
+            ui_scale,
             camera_state,
         )
         scaled = self._scale_design_mockup_layers(mapped, design_scene_scale)
@@ -268,6 +279,10 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
             for layer in scaled
         }
         return self._anchor_layers(scaled, anchors_by_z)
+
+    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    def __repr__(self) -> str:
+        return "CapabilitiesDesignMockup()"
 
     def _map_frame_with_reveals(
         self,

@@ -23,7 +23,8 @@ def load_fixture_layers() -> dict[str, tuple[tuple[int, int, int, int], object]]
         if image is None or layer.bbox is None:
             continue
         name = str(layer.name).split("\x00", 1)[0]
-        layers[name] = (tuple(int(value) for value in layer.bbox), image.convert("RGBA"))
+        bbox = (int(layer.bbox[0]), int(layer.bbox[1]), int(layer.bbox[2]), int(layer.bbox[3]))
+        layers[name] = (bbox, image.convert("RGBA"))
     return layers
 
 

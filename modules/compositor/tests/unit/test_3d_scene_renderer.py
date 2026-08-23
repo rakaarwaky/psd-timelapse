@@ -62,7 +62,9 @@ def test_scene_renderer_composites_independent_depth_layers(tmp_path: Path) -> N
     bbox = _nontransparent_bbox(frame)
     assert bbox[0] < bbox[2]
     assert bbox[1] < bbox[3]
-    assert frame.getpixel((160, 120))[:3] != (20, 30, 40)
+    pixel = frame.getpixel((160, 120))
+    assert isinstance(pixel, tuple)
+    assert pixel[:3] != (20, 30, 40)
 
 
 def test_camera_translation_projects_the_complete_scene(tmp_path: Path) -> None:

@@ -1,7 +1,10 @@
+"""Project every independent compositor plane through one perspective camera."""
+
 from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
+from itertools import chain
 from dataclasses import dataclass
 
 from modules.shared.src.compositor.contract_camera_projection_protocol import (
@@ -17,27 +20,18 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 )
 
 _DEFAULT_PLANE_CENTER = Vector3()
-
-
-def _unit_vector(x: float, y: float, z: float) -> tuple[float, float, float]:
-    length = math.sqrt(x * x + y * y + z * z)
-    if length <= 1e-12:
-        raise ValueError("Camera basis vector must not have zero length")
-    return x / length, y / length, z / length
-
-
-def _lerp(start: float, end: float, progress: float) -> float:
-    """Linearly interpolate one scalar value."""
-    return start + (end - start) * progress
+_OUTPUT_SIZE_ERROR = "Output size must be positive"
 
 
 @dataclass(frozen=True)
 class CapabilitiesCameraProjection(CameraProjectionProtocol):
     """Project every independent compositor plane through one perspective camera."""
 
+    # ─── Block 1: Class Definition & Constructor ──────────────
     default_distance: float = 1800.0
     default_focal_length: float = 52.0
 
+    # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     def camera_state(
         self,
         frame_index: int,
@@ -49,7 +43,7 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
             raise ValueError("Frame index must not be negative")
         width, height = output_size
         if width <= 0 or height <= 0:
-            raise ValueError("Output size must be positive")
+            raise ValueError(_OUTPUT_SIZE_ERROR)
         raw_target_x = action_state.get("camera_target_x", 0.0)
         raw_target_y = action_state.get("camera_target_y", 0.0)
         raw_zoom = action_state.get("camera_zoom", 1.0)
@@ -82,7 +76,7 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
     ) -> CameraState:
         """Convert an interpolated pan/tilt/zoom pose into a perspective CameraState."""
         if output_size[0] <= 0 or output_size[1] <= 0:
-            raise ValueError("Output size must be positive")
+            raise ValueError(_OUTPUT_SIZE_ERROR)
         pose = motion.sample(frame_index)
         target = Vector3(pose.pan_x, pose.pan_y, 0.0)
         distance = self.default_distance / pose.zoom
@@ -113,15 +107,15 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
         """Intersect the camera ray through an output pixel with a world-Z plane."""
         width, height = output_size
         if width <= 0 or height <= 0:
-            raise ValueError("Output size must be positive")
+            raise ValueError(_OUTPUT_SIZE_ERROR)
         if not all(math.isfinite(value) for value in output_point):
             raise ValueError("Output point must be finite")
-        forward = _unit_vector(
+        forward = self._unit_vector(
             camera.target.x - camera.position.x,
             camera.target.y - camera.position.y,
             camera.target.z - camera.position.z,
         )
-        right = _unit_vector(
+        right = self._unit_vector(
             forward[1] * camera.up.z - forward[2] * camera.up.y,
             forward[2] * camera.up.x - forward[0] * camera.up.z,
             forward[0] * camera.up.y - forward[1] * camera.up.x,
@@ -137,7 +131,7 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
         ndc_y = 1.0 - 2.0 * output_point[1] / height
         horizontal = ndc_x * math.tan(field_of_view / 2.0) * aspect
         vertical = ndc_y * math.tan(field_of_view / 2.0)
-        direction = _unit_vector(
+        direction = self._unit_vector(
             forward[0] + right[0] * horizontal + corrected_up[0] * vertical,
             forward[1] + right[1] * horizontal + corrected_up[1] * vertical,
             forward[2] + right[2] * horizontal + corrected_up[2] * vertical,
@@ -178,15 +172,10 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
         plane_center: Vector3 | None = None,
         margin: float = 1.02,
     ) -> float:
-        """Return the scale for an output-sized plane to cover the full camera viewport.
-
-        UI, canvas, and interaction textures are output-sized planes. Their scale
-        must be derived from the perspective frustum at their own Z depth; fitting
-        them to the extracted PSD scene size leaves a visible matte around the frame.
-        """
+        """Return the scale for an output-sized plane to cover the full camera viewport."""
         width, height = output_size
         if width <= 0 or height <= 0:
-            raise ValueError("Output size must be positive")
+            raise ValueError(_OUTPUT_SIZE_ERROR)
         if plane_center is None:
             plane_center = _DEFAULT_PLANE_CENTER
         if margin < 1.0:
@@ -214,10 +203,12 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
         action_state: Mapping[str, object],
     ) -> SceneFrame:
         """Assemble all visible planes into one immutable projected SceneFrame."""
-        layers = (
-            self._extract_layers(design_mockup)
-            + self._extract_layers(photoshop_ui)
-            + self._extract_layers(interaction_ui)
+        layers = tuple(
+            chain(
+                self._extract_layers(design_mockup),
+                self._extract_layers(photoshop_ui),
+                self._extract_layers(interaction_ui),
+            )
         )
         camera = self.camera_state(frame_index, action_state, output_size)
         return SceneFrame(
@@ -228,11 +219,22 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
             clip_bounds=mapping.clip_bounds_world(),
         )
 
+    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    def __repr__(self) -> str:
+        return f"CapabilitiesCameraProjection(default_distance={self.default_distance}, default_focal_length={self.default_focal_length})"
+
     @staticmethod
-    def _extract_layers(value: object) -> tuple[SceneLayer, ...]:
+    def _unit_vector(x: float, y: float, z: float) -> tuple[float, float, float]:
+        length = math.sqrt(x * x + y * y + z * z)
+        if length <= 1e-12:
+            raise ValueError("Camera basis vector must not have zero length")
+        return x / length, y / length, z / length
+
+    @staticmethod
+    def _extract_layers(value: object) -> list[SceneLayer]:
         """Normalize a capability result into immutable design mockup planes."""
         if isinstance(value, SceneLayer):
-            return (value,)
+            return [value]
         if isinstance(value, Sequence) and not isinstance(
             value, (str, bytes, bytearray)
         ):
@@ -240,13 +242,13 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
         else:
             candidate = getattr(value, "layers", ())
             if not isinstance(candidate, Sequence):
-                return ()
+                return []
             layers = tuple(candidate)
         if not all(isinstance(layer, SceneLayer) for layer in layers):
             raise TypeError(
                 "Camera Projection inputs must contain projected plane values"
             )
-        return layers
+        return list(layers)
 
 
 __all__ = [

@@ -5,6 +5,7 @@ import os
 import subprocess
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from typing import Any
 
 from PIL import Image
 
@@ -51,11 +52,12 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
         self._gl_vbo: object | None = None
         self._gl_ebo: object | None = None
         self._gl_size: tuple[int, int] = (0, 0)
+        self._moderngl: object | None = None
         self._gpu_initialized: bool = False
         self._gpu_failed: bool = False
         self._gpu_texture_cache: dict[str, int] = {}
         self._gpu_texture_sizes: dict[str, tuple[int, int]] = {}
-        self._process: asyncio.subprocess.Process | None = None
+        self._process: Any | None = None
         self._loop: asyncio.AbstractEventLoop | None = None
         self._output_path: str = ""
         self._size: tuple[int, int] = (0, 0)
@@ -104,9 +106,6 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
         if config is not None:
             self._encoding_config = config
         else:
-            actual_quality = (
-                quality if isinstance(quality, QualityPreset) else QualityPreset.MEDIUM
-            )
             actual_crf = crf if crf is not None else 18
             actual_preset = preset if preset is not None else "medium"
             self._encoding_config = EncodingConfig(
@@ -134,7 +133,9 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
         self._fps = fps
         self._codec = codec
         self._frame_count = 0
-        self._progress_callback = progress_callback
+        self._progress_callback = (
+            progress_callback if callable(progress_callback) else None
+        )
         self._target_frame_count = target_frames
         self._aspect_ratio = aspect_ratio
 
@@ -337,7 +338,7 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
                 progress_info = self.get_progress()
                 progress_info["status"] = status
                 self._progress_callback(progress_info)
-            except Exception:
+            except (TypeError, ValueError, RuntimeError, OSError):
                 return
 
     # ─── Block 3: Internal GPU / EGL Helpers ─────────────────
@@ -585,7 +586,7 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
         glUniformMatrix4fv(view_loc, 1, GL_TRUE, view)
         glUniformMatrix4fv(proj_loc, 1, GL_TRUE, projection)
         glClearColor(0.0, 0.0, 0.0, 0.0)
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT)
+        glClear(int(GL_COLOR_BUFFER_BIT) | int(GL_DEPTH_BUFFER_BIT))
 
         if not hasattr(self, "_gpu_texture_cache") or self._gpu_texture_cache is None:
             self._gpu_texture_cache = {}
@@ -656,6 +657,8 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
 
         glFinish()
         pixels = glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE)
+        if not isinstance(pixels, bytes):
+            raise TypeError("glReadPixels did not return raw RGBA pixel data")
         image = Image.frombytes("RGBA", (width, height), pixels)
         return image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
 

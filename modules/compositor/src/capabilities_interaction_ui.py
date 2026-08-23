@@ -1,3 +1,5 @@
+"""Interaction UI capability to generate cursor and brush overlay planes."""
+
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -34,8 +36,58 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 class CapabilitiesInteractionUI(InteractionUIProtocol):
     """Build cursor and brush UI as a transparent texture plane per frame."""
 
+    # ─── Block 1: Class Definition & Constructor ──────────────
     def __init__(self, canvas_mapping: CanvasMappingProtocol) -> None:
         self._canvas_mapping = canvas_mapping
+
+    # ─── Block 2: Public Contract (domain protocol ONLY) ─────
+    def generate_interaction_ui(
+        self,
+        output_size: tuple[int, int],
+        layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
+        manifest_layers: Sequence[Mapping[str, object]],
+        animator_layers: Mapping[str, object],
+        frame_index: int,
+        texture_dir: Path,
+        scene_size: tuple[int, int],
+        scene_origin: tuple[int, int],
+        document_rect: tuple[int, int, int, int],
+        screen_transform: ScreenSpaceTransform | None = None,
+        overlays: Sequence[UIOverlayEntity] | None = None,
+    ) -> Path:
+        """Render cursor/brush overlay and store it to the designated texture path."""
+        del overlays
+        mapping = self._canvas_mapping.build_canvas_mapping(
+            output_size, scene_size, scene_origin, CanvasRect(*document_rect)
+        )
+        overlay = Image.new("RGBA", output_size, (0, 0, 0, 0))
+        radius_scale = (
+            screen_transform.pixels_per_scene
+            if screen_transform is not None
+            else mapping.ui_scale
+        )
+        output_params = (output_size, document_rect, scene_size, scene_origin)
+
+        for manifest in manifest_layers:
+            if self._render_layer_overlay(
+                overlay,
+                manifest,
+                layer_images,
+                animator_layers,
+                frame_index,
+                output_params,
+                screen_transform,
+                radius_scale,
+            ):
+                break
+
+        path = texture_dir / f"interaction-{frame_index:06d}.png"
+        store_texture(str(path), overlay)
+        return path
+
+    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    def __repr__(self) -> str:
+        return "CapabilitiesInteractionUI()"
 
     def _is_manifest_layer_active(
         self, manifest: Mapping[str, object], frame_index: int
@@ -164,48 +216,6 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
                 screen_transform,
             )
         return True
-
-    def generate_interaction_ui(
-        self,
-        output_size: tuple[int, int],
-        layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
-        manifest_layers: Sequence[Mapping[str, object]],
-        animator_layers: Mapping[str, object],
-        frame_index: int,
-        texture_dir: Path,
-        scene_size: tuple[int, int],
-        scene_origin: tuple[int, int],
-        document_rect: tuple[int, int, int, int],
-        screen_transform: ScreenSpaceTransform | None = None,
-        overlays: Sequence[UIOverlayEntity] | None = None,
-    ) -> Path:
-        mapping = self._canvas_mapping.build_canvas_mapping(
-            output_size, scene_size, scene_origin, CanvasRect(*document_rect)
-        )
-        overlay = Image.new("RGBA", output_size, (0, 0, 0, 0))
-        radius_scale = (
-            screen_transform.pixels_per_scene
-            if screen_transform is not None
-            else mapping.ui_scale
-        )
-        output_params = (output_size, document_rect, scene_size, scene_origin)
-
-        for manifest in manifest_layers:
-            if self._render_layer_overlay(
-                overlay,
-                manifest,
-                layer_images,
-                animator_layers,
-                frame_index,
-                output_params,
-                screen_transform,
-                radius_scale,
-            ):
-                break
-
-        path = texture_dir / f"interaction-{frame_index:06d}.png"
-        store_texture(str(path), overlay)
-        return path
 
     def _motion_delta(
         self, keyframe: Mapping[str, object], scene_size: tuple[int, int]

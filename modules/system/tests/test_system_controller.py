@@ -282,7 +282,7 @@ def test_prepare_uses_per_psd_xdg_layout(tmp_path, monkeypatch) -> None:
 
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     request = RenderRequestVO(
-        input_path=FilePath(value="art/sycan-pants.psd"),
+        input_path=PsdFilePathVO(value="art/sycan-pants.psd"),
         output_path=None,
     )
     config = SystemConfigVO(

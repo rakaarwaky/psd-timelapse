@@ -1,6 +1,5 @@
 """Benchmark suite for Interaction UI capability operations."""
 
-from pathlib import Path
 from PIL import Image
 
 from modules.compositor.src.capabilities_canvas_mapping import (

@@ -24,11 +24,16 @@ def _make(name: str, width: float, height: float, z_layer: ZLayer, angle_degrees
     )
 
 
+from unittest.mock import MagicMock
+
+
 class TestDeterministicDirections(unittest.TestCase):
     """Verify the only active Scripting direction rules."""
 
     def setUp(self) -> None:
-        self.agent = ScriptingOrchestrator(object(), LayerClassifier(), TimelineCalculator(), object())
+        self.agent = ScriptingOrchestrator(
+            MagicMock(), LayerClassifier(), TimelineCalculator(), MagicMock()
+        )
 
     def test_background_is_static_and_semantic_directions_are_stable(self):
         layers = [

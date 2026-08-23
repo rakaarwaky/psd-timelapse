@@ -27,7 +27,7 @@ def resolve_ffmpeg_codec(ffmpeg_path: str, requested_codec: str) -> str:
             check=False,
         )
         output = res.stdout
-    except Exception:
+    except (OSError, subprocess.SubprocessError):
         return requested_codec
 
     has_vaapi = os.path.exists("/dev/dri/renderD128")

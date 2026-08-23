@@ -348,8 +348,18 @@ class CompositorOrchestrator(CompositorAggregate):
                 runtime_document_rect,
                 layer_images,
                 manifest_layers,
-                tuple(float(value) for value in document_safe),
-                tuple(float(value) for value in runtime_document_rect),
+                (
+                    float(document_safe[0]),
+                    float(document_safe[1]),
+                    float(document_safe[2]),
+                    float(document_safe[3]),
+                ),
+                (
+                    float(runtime_document_rect[0]),
+                    float(runtime_document_rect[1]),
+                    float(runtime_document_rect[2]),
+                    float(runtime_document_rect[3]),
+                ),
             )
             frame_mapping = self._canvas_mapping.build_canvas_mapping(
                 (self._config.width, self._config.height),
@@ -358,7 +368,7 @@ class CompositorOrchestrator(CompositorAggregate):
                 document_rect=CanvasRect(*runtime_document_rect),
             )
             camera_distance = 1500.0
-            scene_fit_scale = frame_mapping.scene_scale
+            scene_fit_scale = frame_mapping.scene_fit_scale
 
             background_image = Image.new(
                 "RGBA",

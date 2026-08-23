@@ -593,14 +593,14 @@ def prepare_photoshop_ui_shell(
     """Render the Photoshop shell with its document viewport transparent."""
     held = held_ui_manifest(layers, total_frames)
     active_id = active_layer_id(layers, frame_index)
-    vis_states = tuple(
-        bool(
-            isinstance(layer.get("visible_range"), (list, tuple))
-            and len(layer.get("visible_range", ())) == 2
-            and int(layer["visible_range"][0]) <= frame_index <= int(layer["visible_range"][1])
-        )
-        for layer in held
-    )
+    vis_list: list[bool] = []
+    for layer in held:
+        vr = layer.get("visible_range")
+        if isinstance(vr, (list, tuple)) and len(vr) == 2:
+            vis_list.append(int(vr[0]) <= frame_index <= int(vr[1]))
+        else:
+            vis_list.append(False)
+    vis_states = tuple(vis_list)
     cache_key = (output_size, document_rect, active_id, vis_states)
     if cache_key in _DYNAMIC_SHELL_CACHE:
         return _DYNAMIC_SHELL_CACHE[cache_key].copy()

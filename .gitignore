@@ -52,6 +52,8 @@ Thumbs.db
 # Large binary files
 *.psd
 !fixtures/*.psd
+*.mp4
+!fixtures/*.mp4
 
 # Output (symlinked to XDG)
 manifest/

@@ -3,7 +3,6 @@
 import json
 from collections.abc import Mapping
 from pathlib import Path
-
 from typing import TextIO
 
 from modules.shared.src.common.taxonomy_common_vo import (
