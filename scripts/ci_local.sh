@@ -52,18 +52,22 @@ step_mypy() {
 }
 
 bandit_zero_findings() {
-    bandit -q -r modules -f json -x "*/tests/*" >"$REPORT_DIR/bandit-report.json"
+    local report="$REPORT_DIR/bandit-report.json"
+    set +e
+    bandit -q -r modules -f json -x "*/tests/*" >"$report"
     local scan_status=$?
-    $PYTHON_BIN - "$scan_status" <<'PY'
+    set -e
+    [ -s "$report" ] || { echo "missing bandit report"; return 1; }
+    SCAN_STATUS="$scan_status" REPORT="$report" $PYTHON_BIN - <<'PY'
 import json
-import sys
+import os
 from pathlib import Path
 
-findings = json.loads(Path(sys.argv[2] if len(sys.argv) > 2 else "bandit-report.json").read_text()).get("results", [])
+findings = json.loads(Path(os.environ["REPORT"]).read_text()).get("results", [])
 print(f"Bandit findings: {len(findings)}")
 for finding in findings:
     print(finding["test_id"], finding["filename"], finding["line_number"], finding["issue_text"])
-raise SystemExit(1 if findings else 0)
+raise SystemExit(1 if findings or int(os.environ["SCAN_STATUS"]) != 0 else 0)
 PY
 }
 
