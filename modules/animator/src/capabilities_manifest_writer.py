@@ -64,7 +64,7 @@ class ManifestWriter(ManifestWriterProtocol):
         )
 
     @staticmethod
-    def save_manifest(
+    def create_animator_manifest(
         manifest: AnimatorManifestVO,
         output_path: FilePath | None = None,
         psd_path: FilePath | None = None,

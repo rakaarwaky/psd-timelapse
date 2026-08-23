@@ -126,7 +126,7 @@ class AnimatorOrchestrator(AnimatorAggregate):
         """Write one generated Animator manifest."""
         if self._manifest_writer is None:
             raise RuntimeError(_NOT_WIRED_MESSAGE)
-        return self._manifest_writer.save_manifest(
+        return self._manifest_writer.create_animator_manifest(
             animator_manifest,
             output_path=output_path,
             psd_path=psd_path,

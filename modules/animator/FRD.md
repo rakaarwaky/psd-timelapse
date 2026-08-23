@@ -39,16 +39,30 @@ Scripting manifest → Animator manifest → Compositor
 
 ## API Contract
 
-| Operation             | Input                                                                | Output                              | Description                                                      |
-| ----------------------- | ---------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------ |
-| `generate_drag_path`  | Scripting manifest layer coordinates, source direction, frame timing | `motion_keyframes` `List[Position]` | Generate reproducible continuous movement for`DRAG` layers.      |
-| `generate_brush_path` | Scripting manifest layer metadata, brush paths, timing intervals     | `brush_keyframes` `List[BrushData]` | Generate pressure progression and path data for`BRUSH` reveal.   |
-| `preserve_manifest`   | Scripting manifest                                                   | Animator manifest                   | Forward required layer metadata securely without altering order. |
+Agent operations (`AnimatorOrchestrator`):
+
+| Operation | Input | Output | Description |
+|-----------|-------|--------|-------------|
+| `read_manifest` | Scripting manifest file path (`FilePath`) | `ScriptingManifest` | Reads and validates one bounds-bearing Scripting manifest |
+| `calculate_timeline` | `ScriptingManifest` | `AnimatorManifestVO`: `total_frames`, `fps`, `duration_seconds`, `layers` (keyed by layer id), `camera_keyframes` | Generates keyframes per layer while preserving metadata and order |
+| `write_manifest` | `AnimatorManifestVO`, output path, source PSD path (optional) | Saved JSON file path | Persists the Animator manifest for downstream stages |
+| `orchestrate` | Manifest path, output path, PSD path | Saved JSON file path | Runs read → calculate → write in order |
+
+Capability operations:
+
+| Operation | Input | Output | Description |
+|-----------|-------|--------|-------------|
+| `generate_drag_path` | `SourceDirectionVO`, target `Rect2D` bounds, reveal `FrameRangeVO` | `motion_keyframes` + `drag_keyframes` (per-frame: `frame`, `x`, `y`) | Reproducible eased movement from source edge to PSD-native center |
+| `generate_brush_path` | Layer `Rect2D` bounds, reveal `FrameRangeVO` | `motion_keyframes` + `brush_keyframes` (`frame`, `pressure`, `size`, `opacity`) | Longest-axis sweep with monotonic pressure progression |
+| `read_scripting_manifest` | `FilePath` | `ScriptingManifest` with `LayerManifest`: `id`, `name`, `bounds`, `visible_range`, `animation_type`, `motion`, `source_direction`, `duration`, `clip_duration` | Deserializes and validates the scripting manifest |
+| `create_animator_manifest` | `AnimatorManifestVO`, output path, PSD path | JSON file path; layer entries carry carried-forward metadata plus `motion_keyframes`, `brush_keyframes`, `drag_keyframes` | Serializes one Animator manifest to disk |
+
+Each animator layer entry (`AnimatorLayerManifestVO`) contains: `layer_id`, `name`, `animation_type`, `source_direction`, `frame_range`, `bounds`, `motion_keyframes`, `brush_keyframes`, `drag_keyframes`.
 
 ## Integration Points
 
 - **3rd Party**: None (The Animator is a pure logic module with no external side-effects).
-- **Internal**: **Scripting** provides the input manifest. **Compositor** consumes the generated `motion_keyframes` and `brush_keyframes`. Shared scene taxonomy provides `Position` and `BrushData` values.
+- **Internal**: **Scripting** provides the input manifest. **Compositor** consumes the generated Animator manifest. The manifest VO `AnimatorManifestVO` is defined in shared taxonomy (`modules/shared/src/animator/taxonomy_animator_vo.py`) — Animator depends on shared, not on downstream modules.
 
 ## Non-functional Requirements (Detailed)
 
@@ -69,8 +83,9 @@ Scripting manifest → Animator manifest → Compositor
 ## Glossary
 
 - **Base Canvas Coordinates**: Pixel coordinates of the base canvas.
-- **Motion Keyframes**: Per-frame positions.
-- **Brush Keyframes**: Brush path and pressure data per frame.
+- **Motion Keyframes**: Per-frame positions (`MotionKeyframeVO`: `frame`, `x`, `y`, `opacity`).
+- **Brush Keyframes**: Brush reveal data per frame (`BrushKeyframeVO`: `frame`, `pressure`, `size`, `opacity`).
+- **Drag Keyframes**: Per-frame drag positions (`DragKeyframeVO`: `frame`, `x`, `y`).
 
 ## Reference
 
