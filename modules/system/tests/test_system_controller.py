@@ -264,3 +264,38 @@ def test_system_root_does_not_require_redis() -> None:
     container = SystemContainer(pipeline=FakePipeline())
     assert isinstance(container.orchestrator, SystemAggregate)
     assert isinstance(container.pipeline, SystemPipelineProtocol)
+
+
+def test_prepare_uses_per_psd_xdg_layout(tmp_path, monkeypatch) -> None:
+    """Outputs follow <data_dir>/<stem>/{manifest/,log/,<stem>.mp4}."""
+    from pathlib import Path
+
+    from modules.shared.src.common.taxonomy_common_vo import FilePath, Uuid
+    from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+    from modules.shared.src.system.taxonomy_system_vo import (
+        RenderRequestVO,
+        SystemConfigVO,
+    )
+    from modules.system.src.capabilities_system_workspace import (
+        CapabilitiesSystemWorkspace,
+    )
+
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    request = RenderRequestVO(
+        input_path=FilePath(value="art/sycan-pants.psd"),
+        output_path=None,
+    )
+    config = SystemConfigVO(
+        workspace_dir=FilePath(value=str(tmp_path / "ws")),
+        output_dir=FilePath(value=str(tmp_path / "legacy-out")),
+    )
+    paths = CapabilitiesSystemWorkspace().prepare(
+        Uuid(), request, config
+    )
+
+    psd_dir = XDGPaths.psd_output_dir("sycan-pants")
+    log_path = Path(paths.log_path.value)
+    assert Path(paths.output_path.value) == psd_dir / "sycan-pants.mp4"
+    assert log_path.parent == psd_dir / "log"
+    assert log_path.suffix == ".jsonl"
+    assert (psd_dir / "log").is_dir()

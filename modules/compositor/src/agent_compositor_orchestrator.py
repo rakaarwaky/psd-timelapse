@@ -2,6 +2,7 @@
 
 import json
 import math
+import shutil
 from collections.abc import Callable
 from pathlib import Path
 from threading import Lock
@@ -28,6 +29,7 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineStage,
     PsdToMp4Config,
 )
+from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 from modules.shared.src.compositor.contract_camera_projection_protocol import (
     CameraProjectionProtocol,
 )
@@ -241,6 +243,9 @@ class CompositorOrchestrator(CompositorAggregate):
         )
         scripting_manifest = json.loads(
             scripting_manifest_path.read_text(encoding="utf-8")
+        )
+        self._archive_manifests(
+            source_path, scripting_manifest_path, animator_manifest_path
         )
         total_frames = int(animator_manifest["total_frames"])
         fps = float(animator_manifest["fps"])
@@ -598,6 +603,23 @@ class CompositorOrchestrator(CompositorAggregate):
         field_of_view = 2.0 * math.atan(36.0 / (2.0 * 52.0))
         visible_height = max(canvas_height, canvas_width / aspect)
         return visible_height / (2.0 * math.tan(field_of_view / 2.0)) * 1.1
+
+    @staticmethod
+    def _archive_manifests(
+        source_path: Path,
+        scripting_manifest_path: Path,
+        animator_manifest_path: Path,
+    ) -> None:
+        """Copy run manifests into the per-PSD XDG manifest folder."""
+        manifests_dir = (
+            XDGPaths.psd_output_dir(source_path.stem) / "manifest"
+        )
+        manifests_dir.mkdir(parents=True, exist_ok=True)
+        for source_name, archived_name in (
+            (scripting_manifest_path, "scripting-manifest.json"),
+            (animator_manifest_path, "animator-manifest.json"),
+        ):
+            shutil.copyfile(source_name, manifests_dir / archived_name)
 
     @staticmethod
     def _load_root_layers(

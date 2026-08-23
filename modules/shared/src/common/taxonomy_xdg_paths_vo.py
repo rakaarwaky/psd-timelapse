@@ -52,6 +52,15 @@ class XDGPaths:
         return _get_xdg_dir("XDG_VIDEOS_DIR", "Videos") / APP_NAME
 
     @staticmethod
+    def psd_output_dir(psd_stem: str) -> Path:
+        """<data_dir>/<psd-stem>/ - Per-PSD output root.
+
+        Layout: manifest/ (scripting + animator JSON), log/ (<run-id>.jsonl),
+        and the rendered <psd-stem>.mp4 at the folder root.
+        """
+        return XDGPaths.data_dir() / psd_stem
+
+    @staticmethod
     def ensure_dirs() -> None:
         """Create all required XDG directories."""
         for dir_fn in [

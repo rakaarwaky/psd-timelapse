@@ -34,3 +34,13 @@ class TestTaxonomyXdgPaths(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    def test_psd_output_dir_layout(self):
+        """Per-PSD output root lives directly under the XDG data dir."""
+        psd_dir = XDGPaths.psd_output_dir("sycan-pants")
+        self.assertEqual(
+            psd_dir,
+            XDGPaths.data_dir() / "sycan-pants",
+        )
+        # expected substructure created by writers/workspace, not here
+        self.assertEqual(psd_dir.name, "sycan-pants")

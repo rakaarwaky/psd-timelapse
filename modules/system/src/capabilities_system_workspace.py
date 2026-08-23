@@ -1,9 +1,11 @@
 """Local filesystem capability for System run workspaces and cleanup."""
 
+import os
 import shutil
 from pathlib import Path
 
 from modules.shared.src.common.taxonomy_common_vo import FilePath, Uuid
+from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 from modules.shared.src.system.contract_system_services_protocol import (
     SystemWorkspaceProtocol,
 )
@@ -34,19 +36,28 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
         request: RenderRequestVO,
         config: SystemConfigVO,
     ) -> RunPathsVO:
-        """Create deterministic workspace, output, and JSONL evidence paths."""
+        """Create deterministic workspace, output, and JSONL evidence paths.
+
+        Outputs follow the per-PSD XDG layout:
+        <data_dir>/<psd-stem>/manifest/ · <psd_dir>/log/<run-id>.jsonl ·
+        <psd_dir>/<stem>.mp4
+        """
         workspace_root = Path(config.workspace_dir.value).expanduser()
         workspace_path = workspace_root / str(run_id)
         workspace_path.mkdir(parents=True, exist_ok=True)
 
+        psd_stem = Path(request.input_path.value).stem
+        psd_dir = XDGPaths.psd_output_dir(psd_stem)
+
         if request.output_path is None:
-            output_root = Path(config.output_dir.value).expanduser()
-            output_path = output_root / f"{Path(request.input_path.value).stem}.mp4"
+            output_path = psd_dir / f"{psd_stem}.mp4"
         else:
             output_path = Path(request.output_path.value).expanduser()
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
-        log_path = workspace_path / "run-evidence.jsonl"
+        log_dir = psd_dir / "log"
+        log_dir.mkdir(parents=True, exist_ok=True)
+        log_path = log_dir / f"{run_id}.jsonl"
         return RunPathsVO(
             run_id=run_id,
             output_path=FilePath(value=str(output_path.resolve())),
@@ -55,15 +66,16 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
         )
 
     def cleanup(self, paths: RunPathsVO, preserve_debug: bool = False) -> ToggleVO:
-        """Remove unsuccessful output and isolated temporary workspace."""
+        """Remove unsuccessful output and isolated temporary workspace.
+
+        Run evidence lives in the per-PSD log folder (not the temp
+        workspace), so it survives cleanup by construction.
+        """
         workspace_path = Path(paths.workspace_path.value)
         output_path = Path(paths.output_path.value)
         if not preserve_debug:
             output_path.unlink(missing_ok=True)
-            evidence_path = workspace_path / "run-evidence.jsonl"
             for child in workspace_path.iterdir():
-                if child == evidence_path:
-                    continue
                 if child.is_dir():
                     shutil.rmtree(child, ignore_errors=True)
                 else:
@@ -71,50 +83,34 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
         return ToggleVO(value=True)
 
     def init_workspace(self, target_dir: FilePath | None = None) -> WorkspaceInitResult:
-        """Initialize local .psdtimelapse directory with XDG symlinks."""
-        import os
-
-        from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
-
+        """Initialize local .psdtimelapse directory with an XDG runs symlink."""
         target_path = (
             Path(target_dir.value).expanduser().resolve()
             if target_dir is not None
             else Path.cwd().resolve()
         )
 
-        manifest_xdg = XDGPaths.data_dir() / "manifest"
-        log_xdg = XDGPaths.state_dir() / "log"
-        output_xdg = XDGPaths.videos_dir()
-
-        manifest_xdg.mkdir(parents=True, exist_ok=True)
-        log_xdg.mkdir(parents=True, exist_ok=True)
-        output_xdg.mkdir(parents=True, exist_ok=True)
+        data_xdg = XDGPaths.data_dir()
+        data_xdg.mkdir(parents=True, exist_ok=True)
 
         dot_psd = target_path / ".psdtimelapse"
         dot_psd.mkdir(parents=True, exist_ok=True)
-
-        links = {
-            "manifests": manifest_xdg,
-            "log": log_xdg,
-            "output": output_xdg,
-        }
 
         created_links: dict[str, str] = {
             "workspace": str(dot_psd),
         }
 
-        for link_name, xdg_target in links.items():
-            link_path = dot_psd / link_name
-            if link_path.is_symlink() or link_path.exists():
-                if link_path.is_dir() and not link_path.is_symlink():
-                    shutil.rmtree(link_path, ignore_errors=True)
-                else:
-                    link_path.unlink(missing_ok=True)
-            try:
-                os.symlink(xdg_target, link_path, target_is_directory=True)
-            except OSError:
-                link_path.mkdir(parents=True, exist_ok=True)
-            created_links[link_name] = f"{link_path} -> {xdg_target}"
+        link_path = dot_psd / "runs"
+        if link_path.is_symlink() or link_path.exists():
+            if link_path.is_dir() and not link_path.is_symlink():
+                shutil.rmtree(link_path, ignore_errors=True)
+            else:
+                link_path.unlink(missing_ok=True)
+        try:
+            os.symlink(data_xdg, link_path, target_is_directory=True)
+        except OSError:
+            link_path.mkdir(parents=True, exist_ok=True)
+        created_links["runs"] = f"{link_path} -> {data_xdg}"
 
         git_ignore = target_path / ".gitignore"
         entry = ".psdtimelapse/"
