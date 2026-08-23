@@ -1,9 +1,24 @@
 """Stateless frame-composition helpers for Compositor capabilities."""
 
+import shutil
 from collections import OrderedDict
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageDraw
+from psd_tools import PSDImage
+
+from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    CAMERA_DAMPING_FACTOR,
+    CAMERA_ZOOM_MAX,
+    CAMERA_ZOOM_MIN,
+)
+from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    CameraState,
+    Vector3,
+)
 
 
 def as_float(value: object, default: float = 0.0) -> float:
@@ -135,8 +150,13 @@ def apply_brush_reveal(
         else:
             draw.rectangle((0, 0, reveal_width, height), fill=255)
             _soft_edge_vertical(draw, width, height, reveal_width, edge_radius, True)
-    rendered = image.copy()
-    rendered.putalpha(mask)
+    orig_rgba = image.convert("RGBA")
+    orig_alpha = orig_rgba.getchannel("A")
+    mask_np = np.asarray(mask, dtype=np.float32) / 255.0
+    orig_np = np.asarray(orig_alpha, dtype=np.float32)
+    final_alpha = (mask_np * orig_np).astype(np.uint8)
+    rendered = orig_rgba.copy()
+    rendered.putalpha(Image.fromarray(final_alpha, mode="L"))
     return rendered
 
 
@@ -176,7 +196,7 @@ def clip_brush_to_silhouette(
 ) -> Image.Image:
     """Clip an animated layer against a static silhouette during its hold phase."""
     del destination, motion
-    if clip_progress >= 1.0 or silhouette_layer is None:
+    if clip_progress <= 0.0 or silhouette_layer is None:
         return image
     _, silhouette_image = silhouette_layer
     if not isinstance(silhouette_image, Image.Image):
@@ -185,24 +205,28 @@ def clip_brush_to_silhouette(
     mask = Image.new("L", (width, height), 255)
     draw = ImageDraw.Draw(mask)
     direction = source_direction.lower()
+    clamped_progress = min(1.0, max(0.0, clip_progress))
     if direction in {"left", "right"}:
-        wipe_width = int(width * clip_progress)
+        wipe_width = int(width * clamped_progress)
         if direction == "left":
-            draw.rectangle((0, 0, width - wipe_width, height), fill=0)
+            draw.rectangle((width - wipe_width, 0, width, height), fill=0)
         else:
-            draw.rectangle((wipe_width, 0, width, height), fill=0)
+            draw.rectangle((0, 0, wipe_width, height), fill=0)
     else:
-        wipe_height = int(height * clip_progress)
+        wipe_height = int(height * clamped_progress)
         if direction == "top":
-            draw.rectangle((0, 0, width, height - wipe_height), fill=0)
+            draw.rectangle((0, height - wipe_height, width, height), fill=0)
         else:
-            draw.rectangle((0, wipe_height, width, height), fill=0)
+            draw.rectangle((0, 0, width, wipe_height), fill=0)
     silhouette_alpha = _get_cached_silhouette_alpha(silhouette_image, image.size)
-    import numpy as np
+    curr_alpha = np.asarray(image.getchannel("A"), dtype=np.float32)
+    sil_alpha = np.asarray(silhouette_alpha, dtype=np.float32)
+    wipe_factor = np.asarray(mask, dtype=np.float32) / 255.0
 
-    mask_arr = np.minimum(np.asarray(mask), np.asarray(silhouette_alpha))
+    clipped_alpha = np.minimum(curr_alpha, sil_alpha)
+    blended_alpha = (curr_alpha * wipe_factor + clipped_alpha * (1.0 - wipe_factor)).astype(np.uint8)
     rendered = image.copy()
-    rendered.putalpha(Image.fromarray(mask_arr.astype(np.uint8)))
+    rendered.putalpha(Image.fromarray(blended_alpha, mode="L"))
     return rendered
 
 
@@ -279,13 +303,100 @@ def _soft_edge_vertical(
             draw.line([(x, 0), (x, height)], fill=alpha)
 
 
+def compute_frame_camera_state(
+    manifest_layers: Sequence[Mapping[str, object]],
+    layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
+    animator_layers: Mapping[str, object],
+    frame_index: int,
+    scene_size: tuple[int, int],
+    scene_origin: tuple[int, int],
+    scene_scale: float,
+    camera_distance: float,
+) -> CameraState:
+    """Compute camera target and position for the active frame."""
+    active_index = active_camera_layer_index(manifest_layers, frame_index)
+    if active_index is None:
+        return CameraState(
+            position=Vector3(0.0, 0.0, camera_distance), target=Vector3()
+        )
+    focus_x, focus_y, zoom = camera_target_for_layer(
+        manifest_layers[active_index],
+        layer_images,
+        animator_layers,
+        frame_index,
+        scene_size,
+    )
+    raw_target = Vector3(
+        (focus_x - scene_origin[0] - scene_size[0] / 2.0) * scene_scale,
+        (scene_size[1] / 2.0 - (focus_y - scene_origin[1])) * scene_scale,
+        0.0,
+    )
+    target = Vector3(
+        raw_target.x * CAMERA_DAMPING_FACTOR,
+        raw_target.y * CAMERA_DAMPING_FACTOR,
+        0.0,
+    )
+    limited_zoom = min(max(zoom, CAMERA_ZOOM_MIN), CAMERA_ZOOM_MAX)
+    return CameraState(
+        position=Vector3(target.x, target.y, camera_distance / limited_zoom),
+        target=target,
+    )
+
+
+def archive_run_manifests(
+    source_path: Path,
+    scripting_manifest_path: Path,
+    animator_manifest_path: Path,
+) -> None:
+    """Copy run manifests into the per-PSD XDG manifest folder."""
+    manifests_dir = XDGPaths.psd_output_dir(source_path.stem) / "manifest"
+    manifests_dir.mkdir(parents=True, exist_ok=True)
+    for source_name, archived_name in (
+        (scripting_manifest_path, "scripting-manifest.json"),
+        (animator_manifest_path, "animator-manifest.json"),
+    ):
+        shutil.copyfile(source_name, manifests_dir / archived_name)
+
+
+_ROOT_LAYERS_CACHE: dict[
+    tuple[str, float], dict[str, tuple[tuple[int, int, int, int], object]]
+] = {}
+
+
+def load_psd_root_layers(
+    source_path: Path,
+) -> dict[str, tuple[tuple[int, int, int, int], object]]:
+    """Extract RGB composite images and bounding boxes from root PSD layers."""
+    mtime = source_path.stat().st_mtime if source_path.is_file() else 0.0
+    cache_key = (str(source_path.resolve()), mtime)
+    if cache_key in _ROOT_LAYERS_CACHE:
+        return _ROOT_LAYERS_CACHE[cache_key]
+
+    psd = PSDImage.open(source_path)
+    result: dict[str, tuple[tuple[int, int, int, int], object]] = {}
+    for layer in psd:
+        image = layer.composite()
+        if image is None:
+            raise ValueError(f"PSD layer is empty: {layer.name!r}")
+        bbox = layer.bbox
+        if bbox is None:
+            raise ValueError(f"PSD layer has no bounds: {layer.name!r}")
+        name = str(layer.name).split("\x00", 1)[0]
+        result[name] = (bbox, image.convert("RGBA"))
+    _ROOT_LAYERS_CACHE[cache_key] = result
+    return result
+
+
 __all__ = [
     "active_camera_layer_index",
     "apply_brush_reveal",
+    "archive_run_manifests",
     "as_float",
     "camera_target_for_layer",
     "clip_brush_to_silhouette",
+    "compute_frame_camera_state",
     "find_silhouette_layer",
+    "load_psd_root_layers",
     "manifest_brush_progress",
     "manifest_clip_progress",
     "manifest_motion_keyframe",

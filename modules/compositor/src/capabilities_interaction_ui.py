@@ -165,7 +165,7 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
             )
         return True
 
-    def render_frame(
+    def generate_interaction_ui(
         self,
         output_size: tuple[int, int],
         layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],

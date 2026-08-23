@@ -19,6 +19,12 @@ class CompositorAggregate(ABC):
         """Return whether one video pipeline is currently executing."""
         ...
 
+    @property
+    @abstractmethod
+    def stage(self) -> PipelineStage:
+        """Return the active pipeline stage."""
+        ...
+
     @abstractmethod
     def set_progress_callback(
         self, callback: Callable[[PipelineProgress], None]

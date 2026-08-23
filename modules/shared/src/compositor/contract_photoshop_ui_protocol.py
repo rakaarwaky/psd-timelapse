@@ -12,7 +12,7 @@ class PhotoshopUIProtocol(ABC):
     """Generate one transparent Photoshop shell frame."""
 
     @abstractmethod
-    def render_frame(
+    def generate_photoshop_ui(
         self,
         layers: Sequence[Mapping[str, object]],
         layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],

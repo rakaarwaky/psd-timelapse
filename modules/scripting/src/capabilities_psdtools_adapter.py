@@ -25,6 +25,21 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
 )
 
 
+_PSD_OBJECT_CACHE: dict[tuple[str, float], object] = {}
+
+
+def _cached_open_psd(file_path: str) -> object:
+    from psd_tools import PSDImage
+
+    mtime = os.path.getmtime(file_path) if os.path.exists(file_path) else 0.0
+    key = (file_path, mtime)
+    if key in _PSD_OBJECT_CACHE:
+        return _PSD_OBJECT_CACHE[key]
+    psd = PSDImage.open(file_path)
+    _PSD_OBJECT_CACHE[key] = psd
+    return psd
+
+
 class AdapterPsdTools(PsdInputProtocol):
     """Read PSD metadata and ordered top-level visual layers."""
 
@@ -56,9 +71,7 @@ class AdapterPsdTools(PsdInputProtocol):
         if not psd_tools_available():
             raise RuntimeError("psd-tools dependency is not installed.")
         try:
-            from psd_tools import PSDImage
-
-            if PSDImage.open(path) is None:
+            if _cached_open_psd(path) is None:
                 raise ValueError(f"Corrupt or empty PSD document: {path}")
         except FileNotFoundError, RuntimeError, ValueError:
             raise
@@ -67,12 +80,10 @@ class AdapterPsdTools(PsdInputProtocol):
 
     def get_psd_info(self, file_path: PsdFilePathVO | str) -> PsdInfoVO:
         """Return canvas dimensions and total layer count for one PSD."""
-        from psd_tools import PSDImage
-
         path = self._resolve_path_str(file_path)
         if not os.path.isfile(path):
             raise FileNotFoundError(f"PSD file not found: {path}")
-        psd = PSDImage.open(path)
+        psd = _cached_open_psd(path)
         top_level = list(psd)
         layer_count = len(list(psd.descendants()))
         return PsdInfoVO(
@@ -105,11 +116,9 @@ class AdapterPsdTools(PsdInputProtocol):
 
     def _load_psd(self, file_path: str) -> list[PsdLayerDataVO]:
         """Parse one PSD into internal layer records used by the active path."""
-        from psd_tools import PSDImage
-
         if not os.path.isfile(file_path):
             raise FileNotFoundError(f"PSD file not found: {file_path}")
-        psd = PSDImage.open(file_path)
+        psd = _cached_open_psd(file_path)
         dtos: list[PsdLayerDataVO] = []
         self._process_layers(psd, dtos, parent_id=None, depth=0)
         return dtos

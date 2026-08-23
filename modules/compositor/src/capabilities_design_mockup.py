@@ -37,6 +37,9 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 )
 
 
+_REVEAL_CACHE: dict[tuple[str, float, float, tuple[int, int]], Image.Image] = {}
+
+
 class DesignMockupTextureBuilder:
     """Build per-frame brush-reveal and silhouette-clipping textures for Design Mockup."""
 
@@ -52,30 +55,39 @@ class DesignMockupTextureBuilder:
         texture_dir: Path,
     ) -> Path:
         animation_type = str(manifest_layer.get("animation_type", "none")).lower()
-        rendered = image.convert("RGBA")
-        if animation_type == "brush":
-            progress = manifest_brush_progress(
-                animator_layer, frame_index
-            )
-            rendered = apply_brush_reveal(
-                rendered,
-                progress,
-                str(manifest_layer.get("motion", "vertical")),
-                str(manifest_layer.get("source_direction", "top")),
-                max(rendered.width, rendered.height) * 0.08,
-            )
-        if animation_type in {"brush", "drag"} and silhouette_layer is not None:
-            clip_progress = manifest_clip_progress(
-                manifest_layer, frame_index
-            )
-            rendered = clip_brush_to_silhouette(
-                rendered,
-                destination,
-                silhouette_layer,
-                clip_progress,
-                str(manifest_layer.get("motion", "vertical")),
-                str(manifest_layer.get("source_direction", "top")),
-            )
+        progress = (
+            manifest_brush_progress(animator_layer, frame_index)
+            if animation_type == "brush"
+            else 1.0
+        )
+        clip_progress = (
+            manifest_clip_progress(manifest_layer, frame_index)
+            if animation_type in {"brush", "drag"} and silhouette_layer is not None
+            else 1.0
+        )
+        cache_key = (layer_id, round(progress, 3), round(clip_progress, 3), destination)
+        if cache_key in _REVEAL_CACHE:
+            rendered = _REVEAL_CACHE[cache_key]
+        else:
+            rendered = image.convert("RGBA")
+            if animation_type == "brush":
+                rendered = apply_brush_reveal(
+                    rendered,
+                    progress,
+                    str(manifest_layer.get("motion", "vertical")),
+                    str(manifest_layer.get("source_direction", "top")),
+                    max(rendered.width, rendered.height) * 0.08,
+                )
+            if animation_type in {"brush", "drag"} and silhouette_layer is not None:
+                rendered = clip_brush_to_silhouette(
+                    rendered,
+                    destination,
+                    silhouette_layer,
+                    clip_progress,
+                    str(manifest_layer.get("motion", "vertical")),
+                    str(manifest_layer.get("source_direction", "top")),
+                )
+            _REVEAL_CACHE[cache_key] = rendered
 
         texture_path = texture_dir / f"{layer_id}-{frame_index:06d}.png"
         store_texture(str(texture_path), rendered)
@@ -211,7 +223,7 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
             source_bounds, safe_rect, fit_factor=0.92
         )
 
-    def build_frame_layers(
+    def generate_design_mockup(
         self,
         base_layers: Sequence[SceneLayer],
         layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
@@ -305,7 +317,7 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
             bbox = layer_data[0]
             keyframe = self._keyframe(animator_layer, frame_index)
             delta_x, delta_y = (
-                self._animator_delta(keyframe, canvas_size[0], canvas_size[1])
+                self._animator_delta(manifest, keyframe)
                 if keyframe
                 else (0.0, 0.0)
             )
@@ -352,7 +364,7 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         frame_index: int,
         canvas_size: tuple[int, int],
     ) -> Sequence[SceneLayer]:
-        canvas_width, canvas_height = canvas_size
+        del canvas_size
         manifest_by_id = {str(layer.get("id", "")): layer for layer in manifest_layers}
         mapped: list[SceneLayer] = []
         for layer in base_layers:
@@ -372,9 +384,7 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
             keyframe = self._keyframe(animator_layer, frame_index)
             position = layer.transform.position
             if keyframe is not None:
-                delta_x, delta_y = self._animator_delta(
-                    keyframe, canvas_width, canvas_height
-                )
+                delta_x, delta_y = self._animator_delta(manifest, keyframe)
                 position = Vector3(
                     position.x + delta_x, position.y - delta_y, position.z
                 )
@@ -484,13 +494,24 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         return start_frame <= frame_index <= end_frame
 
     def _animator_delta(
-        self, keyframe: Mapping[str, object], canvas_width: int, canvas_height: int
+        self,
+        manifest_layer: Mapping[str, object],
+        keyframe: Mapping[str, object],
     ) -> tuple[float, float]:
-        raw_x = keyframe.get("x", 0.5)
-        raw_y = keyframe.get("y", 0.5)
-        x = float(raw_x) if isinstance(raw_x, (int, float)) else 0.5
-        y = float(raw_y) if isinstance(raw_y, (int, float)) else 0.5
-        return ((x - 0.5) * canvas_width, (y - 0.5) * canvas_height)
+        animation_type = str(manifest_layer.get("animation_type", "none")).lower()
+        if animation_type != "drag":
+            return (0.0, 0.0)
+        bounds = manifest_layer.get("bounds", {})
+        if isinstance(bounds, Mapping):
+            center_x = float(bounds.get("x", 0.0)) + float(bounds.get("width", 0.0)) / 2.0
+            center_y = float(bounds.get("y", 0.0)) + float(bounds.get("height", 0.0)) / 2.0
+        else:
+            center_x, center_y = 0.0, 0.0
+        raw_x = keyframe.get("x", center_x)
+        raw_y = keyframe.get("y", center_y)
+        x = float(raw_x) if isinstance(raw_x, (int, float)) else center_x
+        y = float(raw_y) if isinstance(raw_y, (int, float)) else center_y
+        return (x - center_x, y - center_y)
 
     def _keyframe(
         self, animator_layer: Mapping[str, object], frame_index: int

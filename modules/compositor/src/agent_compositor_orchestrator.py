@@ -1,22 +1,20 @@
 """Dependency-aware single-video agent for the six-capability compositor."""
 
 import json
-import math
 import shutil
 from collections.abc import Callable
 from pathlib import Path
 from threading import Lock
 
-from PIL import Image, ImageDraw
-from psd_tools import PSDImage
+from PIL import Image
 
 from modules.compositor.src.utility_frame_composer import (
-    active_camera_layer_index,
-    camera_target_for_layer,
+    archive_run_manifests,
+    compute_frame_camera_state,
+    load_psd_root_layers,
 )
 from modules.compositor.src.utility_photoshop_ui import (
     photoshop_document_rect,
-    photoshop_safe_area_geometry,
 )
 from modules.compositor.src.utility_technical_rendering import (
     store_texture,
@@ -32,7 +30,6 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineStage,
     PsdToMp4Config,
 )
-from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 from modules.shared.src.compositor.contract_camera_projection_protocol import (
     CameraProjectionProtocol,
 )
@@ -54,13 +51,7 @@ from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
 from modules.shared.src.compositor.contract_technical_rendering_protocol import (
     TechnicalRenderingProtocol,
 )
-from modules.shared.src.compositor.taxonomy_compositor_constant import (
-    CAMERA_DAMPING_FACTOR,
-    CAMERA_ZOOM_MAX,
-    CAMERA_ZOOM_MIN,
-)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
-    CameraState,
     CanvasRect,
     PsdToMp4Result,
     Scale3,
@@ -82,6 +73,7 @@ class CompositorOrchestrator(CompositorAggregate):
     to produce the final video artifact.
     """
 
+    # ─── Block 1: Class Definition & Constructor ──────────────
     def __init__(
         self,
         scripting: ScriptingAggregate,
@@ -93,7 +85,6 @@ class CompositorOrchestrator(CompositorAggregate):
         camera_projection: CameraProjectionProtocol,
         technical_rendering: TechnicalRenderingProtocol,
         config: PsdToMp4Config | None = None,
-        progress_callback: Callable[[PipelineProgress], None] | None = None,
     ) -> None:
         self._scripting = scripting
         self._animator = animator
@@ -103,47 +94,67 @@ class CompositorOrchestrator(CompositorAggregate):
         self._design_mockup = design_mockup
         self._camera_projection = camera_projection
         self._scene_renderer = technical_rendering
-
         self._config = config or PsdToMp4Config()
-        self._progress_callback = progress_callback
+
+        self._active = False
+        self._cancel_requested = False
         self._stage = PipelineStage.IDLE
         self._progress = PipelineProgress(stage=PipelineStage.IDLE)
-        self._cancel_requested = False
-
+        self._progress_callback: Callable[[PipelineProgress], None] | None = None
         self._run_lock = Lock()
-        self._active = False
 
+    # ─── Block 2: Aggregate Method Implementation ─────────────
     @property
     def active(self) -> bool:
-        """Return whether one video pipeline is currently executing."""
-        return self._active
+        """Return whether the pipeline currently processes a video."""
+        with self._run_lock:
+            return self._active
 
     @property
     def stage(self) -> PipelineStage:
-        """Return the current sequential pipeline stage."""
-        return self._stage
-
-    @property
-    def progress(self) -> PipelineProgress:
-        """Return the latest progress snapshot."""
-        return self._progress
+        """Return the current pipeline stage."""
+        with self._run_lock:
+            return self._stage
 
     def set_progress_callback(
         self, callback: Callable[[PipelineProgress], None]
     ) -> None:
-        """Register a progress callback."""
+        """Register the progress callback for pipeline stage events."""
         self._progress_callback = callback
 
     def cancel(self) -> None:
-        """Request cancellation at the next safe sequential boundary."""
-        if self._stage in {
-            PipelineStage.VALIDATING,
-            PipelineStage.PLANNING,
-            PipelineStage.ANIMATING,
-            PipelineStage.COMPOSITING,
-            PipelineStage.ENCODING,
-        }:
-            self._cancel_requested = True
+        """Signal that the active render must stop at the next safe boundary."""
+        self._cancel_requested = True
+        self._emit_progress(
+            PipelineStage.CANCELLED,
+            message="Cancel requested by caller",
+        )
+
+    def render(
+        self, psd_path: Path, output_path: Path, work_dir: Path
+    ) -> PsdToMp4Result:
+        """Run one PSD through scripting, animator, compositor, and encoder."""
+        self._acquire_run()
+        try:
+            return self._execute_render(psd_path, output_path, work_dir)
+        finally:
+            self._release_run()
+
+    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    def __repr__(self) -> str:
+        return f"CompositorOrchestrator(active={self._active}, stage={self._stage.value})"
+
+    def _acquire_run(self) -> None:
+        """Atomically reserve the agent for one video."""
+        with self._run_lock:
+            if self._active:
+                raise RuntimeError("A compositor pipeline already processes one video")
+            self._active = True
+
+    def _release_run(self) -> None:
+        """Release the single-video reservation after success or failure."""
+        with self._run_lock:
+            self._active = False
 
     def _emit_progress(
         self,
@@ -186,28 +197,6 @@ class CompositorOrchestrator(CompositorAggregate):
         total = int(raw_total) if isinstance(raw_total, (int, float)) else 0
         status = str(info.get("status", "encoding"))
         self._emit_progress(PipelineStage.ENCODING, current, total, status)
-
-    def _acquire_run(self) -> None:
-        """Atomically reserve the agent for one video."""
-        with self._run_lock:
-            if self._active:
-                raise RuntimeError("A compositor pipeline already processes one video")
-            self._active = True
-
-    def _release_run(self) -> None:
-        """Release the single-video reservation after success or failure."""
-        with self._run_lock:
-            self._active = False
-
-    def render(
-        self, psd_path: Path, output_path: Path, work_dir: Path
-    ) -> PsdToMp4Result:
-        """Run one PSD through scripting, animator, compositor, and encoder."""
-        self._acquire_run()
-        try:
-            return self._execute_render(psd_path, output_path, work_dir)
-        finally:
-            self._release_run()
 
     def _validate_psd_source(self, psd_path: Path) -> Path:
         source_path = psd_path.expanduser().resolve()
@@ -262,7 +251,7 @@ class CompositorOrchestrator(CompositorAggregate):
                 f"Pipeline manifest is not valid JSON "
                 f"({error.msg}, line {error.lineno})"
             ) from error
-        self._archive_manifests(
+        archive_run_manifests(
             source_path, scripting_manifest_path, animator_manifest_path
         )
         total_frames = int(animator_manifest["total_frames"])
@@ -298,19 +287,20 @@ class CompositorOrchestrator(CompositorAggregate):
             PipelineStage.ENCODING,
         }
         if self._stage in active_stages:
-            raise RuntimeError("A sequential render is already in progress")
+            raise RuntimeError("Pipeline already running")
 
         source_path = self._validate_psd_source(psd_path)
+        output_path = output_path.expanduser().resolve()
+        work_dir = work_dir.expanduser().resolve()
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        work_dir.mkdir(parents=True, exist_ok=True)
+        (work_dir / "scene-textures").mkdir(parents=True, exist_ok=True)
         self._cancel_requested = False
+        self._emit_progress(PipelineStage.VALIDATING, message="Validating PSD input")
+        self._ensure_not_cancelled(None, output_path)
+
         encoder: TechnicalRenderingProtocol | None = None
         try:
-            self._emit_progress(
-                PipelineStage.VALIDATING, message="Validating PSD input"
-            )
-            work_dir.mkdir(parents=True, exist_ok=True)
-            output_path.parent.mkdir(parents=True, exist_ok=True)
-            self._ensure_not_cancelled(None, output_path)
-
             (
                 scripting_manifest_path,
                 animator_manifest_path,
@@ -327,8 +317,7 @@ class CompositorOrchestrator(CompositorAggregate):
             )
             manifest_layers = scripting_manifest["layers"]
             animator_layers = animator_manifest["layers"]
-            psd = PSDImage.open(source_path)
-            layer_images = self._load_root_layers(psd)
+            layer_images = load_psd_root_layers(source_path)
             canvas_size, scene_origin = self._design_mockup.infer_scene_space(
                 layer_images
             )
@@ -348,64 +337,48 @@ class CompositorOrchestrator(CompositorAggregate):
                 scene_origin,
                 document_rect=CanvasRect(*runtime_document_rect),
             )
-            document_geometry = photoshop_safe_area_geometry(
-                (self._config.width, self._config.height)
+            document_safe = (
+                runtime_document_rect[0] + 12,
+                runtime_document_rect[1] + 12,
+                runtime_document_rect[2] - 12,
+                runtime_document_rect[3] - 12,
             )
-            document_safe = document_geometry["document_safe"]
-            document_viewport = document_geometry["document_viewport"]
             screen_transform = self._design_mockup.adaptive_safe_zone_transform(
                 (self._config.width, self._config.height),
                 runtime_document_rect,
                 layer_images,
                 manifest_layers,
-                (
-                    float(document_safe[0]),
-                    float(document_safe[1]),
-                    float(document_safe[2]),
-                    float(document_safe[3]),
-                ),
-                (
-                    float(document_viewport[0]),
-                    float(document_viewport[1]),
-                    float(document_viewport[2]),
-                    float(document_viewport[3]),
-                ),
-            )
-            camera_distance = self._camera_distance(
-                canvas_size, (self._config.width, self._config.height)
-            )
-            neutral_camera = CameraState(
-                position=Vector3(0.0, 0.0, camera_distance),
-                target=Vector3(),
+                tuple(float(value) for value in document_safe),
+                tuple(float(value) for value in runtime_document_rect),
             )
             frame_mapping = self._canvas_mapping.build_canvas_mapping(
                 (self._config.width, self._config.height),
                 canvas_size,
                 scene_origin,
-                CanvasRect(*runtime_document_rect),
+                document_rect=CanvasRect(*runtime_document_rect),
             )
-            scene_fit_scale = self._camera_projection.scene_scale_for_safe_zone(
-                screen_transform.pixels_per_scene,
-                mapping.ui_scale,
-                neutral_camera,
+            camera_distance = 1500.0
+            scene_fit_scale = frame_mapping.scene_scale
+
+            background_image = Image.new(
+                "RGBA",
+                (self._config.width, self._config.height),
+                (38, 38, 38, 255),
             )
             background_texture_path = (
-                work_dir / "scene-textures" / "photoshop-workspace-background.png"
-            )
-            background_image = Image.new(
-                "RGBA", (self._config.width, self._config.height), (38, 38, 38, 255)
+                work_dir / "scene-textures" / "photoshop-background.png"
             )
             store_texture(str(background_texture_path), background_image)
-            canvas_texture_path = work_dir / "scene-textures" / "document-canvas.png"
             document_canvas = Image.new(
-                "RGBA", (self._config.width, self._config.height), (0, 0, 0, 0)
+                "RGBA",
+                (self._config.width, self._config.height),
+                (83, 83, 83, 255),
             )
-            document_canvas_draw = ImageDraw.Draw(document_canvas)
-            document_canvas_draw.rectangle(
-                runtime_document_rect,
-                fill=(83, 83, 83, 255),
+            canvas_texture_path = (
+                work_dir / "scene-textures" / "photoshop-canvas.png"
             )
             store_texture(str(canvas_texture_path), document_canvas)
+
             encoder = self._scene_renderer
             encoder.start_recording(
                 str(output_path),
@@ -419,9 +392,32 @@ class CompositorOrchestrator(CompositorAggregate):
                 target_frames=total_frames,
                 aspect_ratio="9:16",
             )
+            ui_scale = mapping.ui_scale
+            canvas_scale = (
+                ui_scale * (camera_distance + 100.0) / (camera_distance - 31.0)
+            )
+            interaction_scale = ui_scale
+            clip_bounds = mapping.clip_bounds_world()
+            output_dims = (self._config.width, self._config.height)
+            doc_canvas_rect = CanvasRect(*runtime_document_rect)
+            scene_tex_dir = work_dir / "scene-textures"
+
+            canvas_layer = SceneLayer(
+                layer_id="document-canvas",
+                name="Photoshop Document Canvas",
+                kind=SceneLayerKind.CANVAS,
+                texture_path=str(canvas_texture_path),
+                image_data=document_canvas,
+                transform=SceneTransform(
+                    position=Vector3(0.0, 0.0, -100.0),
+                    scale=Scale3(canvas_scale, canvas_scale, 1.0),
+                ),
+                visible=True,
+            )
+
             for frame_index in range(total_frames):
                 self._ensure_not_cancelled(encoder, output_path)
-                camera_state = self._camera_state_for_frame(
+                camera_state = compute_frame_camera_state(
                     manifest_layers,
                     layer_images,
                     animator_layers,
@@ -431,56 +427,49 @@ class CompositorOrchestrator(CompositorAggregate):
                     scene_fit_scale,
                     camera_distance,
                 )
-                frame_layers = self._design_mockup.build_frame_layers(
+                frame_layers = self._design_mockup.generate_design_mockup(
                     base_layers=design_mockup_layers,
                     layer_images=layer_images,
                     manifest_layers=manifest_layers,
                     animator_layers=animator_layers,
                     frame_index=frame_index,
                     canvas_size=canvas_size,
-                    texture_dir=work_dir / "scene-textures",
+                    texture_dir=scene_tex_dir,
                     scene_origin=scene_origin,
                     screen_transform=screen_transform,
                     camera_state=camera_state,
-                    output_size=(self._config.width, self._config.height),
+                    output_size=output_dims,
                     document_rect=runtime_document_rect,
                     mapping=frame_mapping,
                 )
                 background_scale = (
                     self._camera_projection.plane_scale_for_full_frame(
-                        (self._config.width, self._config.height),
+                        output_dims,
                         camera_state,
                         plane_z=-200.0,
                     )
                 )
-                ui_scale = mapping.ui_scale
-                canvas_scale = (
-                    ui_scale * (camera_distance + 100.0) / (camera_distance - 31.0)
-                )
-                interaction_scale = ui_scale
-                ui_path = work_dir / "scene-textures" / f"ui-{frame_index:06d}.png"
-                ui_shell = self._photoshop_ui.render_frame(
+                ui_path = scene_tex_dir / f"ui-{frame_index:06d}.png"
+                ui_shell = self._photoshop_ui.generate_photoshop_ui(
                     manifest_layers,
                     layer_images,
                     frame_index,
-                    (self._config.width, self._config.height),
-                    CanvasRect(*runtime_document_rect),
+                    output_dims,
+                    doc_canvas_rect,
                     total_frames,
                 )
-                store_texture(str(ui_path), ui_shell)
-                interaction_path = self._interaction_ui.render_frame(
-                    output_size=(self._config.width, self._config.height),
+                interaction_path = self._interaction_ui.generate_interaction_ui(
+                    output_size=output_dims,
                     layer_images=layer_images,
                     manifest_layers=manifest_layers,
                     animator_layers=animator_layers,
                     frame_index=frame_index,
-                    texture_dir=work_dir / "scene-textures",
+                    texture_dir=scene_tex_dir,
                     scene_size=canvas_size,
                     scene_origin=scene_origin,
                     document_rect=runtime_document_rect,
                     screen_transform=screen_transform,
                 )
-                clip_bounds = mapping.clip_bounds_world()
                 layers_tuple = (
                     SceneLayer(
                         layer_id="photoshop-workspace-background",
@@ -494,18 +483,7 @@ class CompositorOrchestrator(CompositorAggregate):
                         ),
                         visible=True,
                     ),
-                    SceneLayer(
-                        layer_id="document-canvas",
-                        name="Photoshop Document Canvas",
-                        kind=SceneLayerKind.CANVAS,
-                        texture_path=str(canvas_texture_path),
-                        image_data=document_canvas,
-                        transform=SceneTransform(
-                            position=Vector3(0.0, 0.0, -100.0),
-                            scale=Scale3(canvas_scale, canvas_scale, 1.0),
-                        ),
-                        visible=True,
-                    ),
+                    canvas_layer,
                     *frame_layers,
                     SceneLayer(
                         layer_id="photoshop-ui",
@@ -535,19 +513,19 @@ class CompositorOrchestrator(CompositorAggregate):
                     SceneFrame(
                         layers=layers_tuple,
                         camera=camera_state,
-                        output_size=(self._config.width, self._config.height),
+                        output_size=output_dims,
                         frame_index=frame_index,
                         clip_bounds=clip_bounds,
                     )
                 )
                 encoder.add_frame(frame)
-                self._emit_progress(
-                    PipelineStage.ENCODING,
-                    frame_index + 1,
-                    total_frames,
-                    "Encoding frame",
-                )
-
+                if (frame_index + 1) % 10 == 0 or frame_index + 1 == total_frames:
+                    self._emit_progress(
+                        PipelineStage.ENCODING,
+                        frame_index + 1,
+                        total_frames,
+                        "Encoding frame",
+                    )
             self._ensure_not_cancelled(encoder, output_path)
             encoder.save()
             if not output_path.is_file() or output_path.stat().st_size == 0:
@@ -577,91 +555,6 @@ class CompositorOrchestrator(CompositorAggregate):
             raise
         finally:
             shutil.rmtree(work_dir / "scene-textures", ignore_errors=True)
-
-    @staticmethod
-    def _camera_state_for_frame(
-        manifest_layers: list[dict[str, object]],
-        layer_images: dict[str, tuple[tuple[int, int, int, int], object]],
-        animator_layers: dict[str, object],
-        frame_index: int,
-        scene_size: tuple[int, int],
-        scene_origin: tuple[int, int],
-        scene_scale: float,
-        camera_distance: float,
-    ) -> CameraState:
-        active_index = active_camera_layer_index(
-            manifest_layers, frame_index
-        )
-        if active_index is None:
-            return CameraState(
-                position=Vector3(0.0, 0.0, camera_distance), target=Vector3()
-            )
-        focus_x, focus_y, zoom = camera_target_for_layer(
-            manifest_layers[active_index],
-            layer_images,
-            animator_layers,
-            frame_index,
-            scene_size,
-        )
-        raw_target = Vector3(
-            (focus_x - scene_origin[0] - scene_size[0] / 2.0) * scene_scale,
-            (scene_size[1] / 2.0 - (focus_y - scene_origin[1])) * scene_scale,
-            0.0,
-        )
-        target = Vector3(
-            raw_target.x * CAMERA_DAMPING_FACTOR,
-            raw_target.y * CAMERA_DAMPING_FACTOR,
-            0.0,
-        )
-        limited_zoom = min(max(zoom, CAMERA_ZOOM_MIN), CAMERA_ZOOM_MAX)
-        return CameraState(
-            position=Vector3(target.x, target.y, camera_distance / limited_zoom),
-            target=target,
-        )
-
-    @staticmethod
-    def _camera_distance(
-        canvas_size: tuple[int, int], output_size: tuple[int, int]
-    ) -> float:
-        canvas_width, canvas_height = canvas_size
-        output_width, output_height = output_size
-        aspect = output_width / output_height
-        field_of_view = 2.0 * math.atan(36.0 / (2.0 * 52.0))
-        visible_height = max(canvas_height, canvas_width / aspect)
-        return visible_height / (2.0 * math.tan(field_of_view / 2.0)) * 1.1
-
-    @staticmethod
-    def _archive_manifests(
-        source_path: Path,
-        scripting_manifest_path: Path,
-        animator_manifest_path: Path,
-    ) -> None:
-        """Copy run manifests into the per-PSD XDG manifest folder."""
-        manifests_dir = (
-            XDGPaths.psd_output_dir(source_path.stem) / "manifest"
-        )
-        manifests_dir.mkdir(parents=True, exist_ok=True)
-        for source_name, archived_name in (
-            (scripting_manifest_path, "scripting-manifest.json"),
-            (animator_manifest_path, "animator-manifest.json"),
-        ):
-            shutil.copyfile(source_name, manifests_dir / archived_name)
-
-    @staticmethod
-    def _load_root_layers(
-        psd: PSDImage,
-    ) -> dict[str, tuple[tuple[int, int, int, int], object]]:
-        result: dict[str, tuple[tuple[int, int, int, int], object]] = {}
-        for layer in psd:
-            image = layer.composite()
-            if image is None:
-                raise ValueError(f"PSD layer is empty: {layer.name!r}")
-            bbox = layer.bbox
-            if bbox is None:
-                raise ValueError(f"PSD layer has no bounds: {layer.name!r}")
-            name = str(layer.name).split("\x00", 1)[0]
-            result[name] = (bbox, image.convert("RGBA"))
-        return result
 
 
 __all__ = ["CompositorOrchestrator"]

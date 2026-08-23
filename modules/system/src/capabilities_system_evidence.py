@@ -4,6 +4,8 @@ import json
 from collections.abc import Mapping
 from pathlib import Path
 
+from typing import TextIO
+
 from modules.shared.src.common.taxonomy_common_vo import (
     FilePath,
     Uuid,
@@ -24,13 +26,15 @@ class CapabilitiesSystemEvidence(SystemEvidenceProtocol):
 
     def __init__(self) -> None:
         self._paths: dict[Uuid, FilePath] = {}
+        self._handles: dict[Uuid, TextIO] = {}
 
     def initialize(self, paths: RunPathsVO) -> ToggleVO:
         """Create or truncate the run evidence file."""
         evidence_path = Path(paths.log_path.value)
         evidence_path.parent.mkdir(parents=True, exist_ok=True)
-        evidence_path.write_text("", encoding="utf-8")
+        handle = evidence_path.open("w", encoding="utf-8", buffering=1)
         self._paths[paths.run_id] = paths.log_path
+        self._handles[paths.run_id] = handle
         return ToggleVO(value=True)
 
     def record_progress(self, snapshot: ProgressSnapshotVO) -> ToggleVO:
@@ -56,11 +60,19 @@ class CapabilitiesSystemEvidence(SystemEvidenceProtocol):
         return self._paths.get(run_id)
 
     def _append(self, run_id: Uuid, record: Mapping[str, object]) -> None:
+        handle = self._handles.get(run_id)
+        if handle is not None:
+            try:
+                handle.write(json.dumps(record, sort_keys=True) + "\n")
+                handle.flush()
+                return
+            except (OSError, ValueError):
+                pass
         evidence_path = self._paths.get(run_id)
         if evidence_path is None:
             return
-        with Path(evidence_path.value).open("a", encoding="utf-8") as handle:
-            handle.write(json.dumps(record, sort_keys=True) + "\n")
+        with Path(evidence_path.value).open("a", encoding="utf-8") as file_handle:
+            file_handle.write(json.dumps(record, sort_keys=True) + "\n")
 
 
 __all__ = ["CapabilitiesSystemEvidence"]

@@ -40,7 +40,7 @@ class DesignMockupProtocol(ABC):
         """Fit the extracted mockup alpha silhouette inside the Photoshop safe area."""
 
     @abstractmethod
-    def build_frame_layers(
+    def generate_design_mockup(
         self,
         base_layers: Sequence[SceneLayer],
         layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],

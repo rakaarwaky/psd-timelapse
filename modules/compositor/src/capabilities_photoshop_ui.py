@@ -17,7 +17,7 @@ class CapabilitiesPhotoshopUI(PhotoshopUIProtocol):
     # ─── Block 1: Class Definition & Constructor ──────────────
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────
-    def render_frame(
+    def generate_photoshop_ui(
         self,
         layers: Sequence[Mapping[str, object]],
         layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],

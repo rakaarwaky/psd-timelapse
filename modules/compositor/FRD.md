@@ -96,15 +96,15 @@ The six capabilities are the only feature owners in the compositor. The orchestr
 
 Capability operations (real implementations):
 
-| Operation | Owner | Input | Output | Description |
-|-----------|-------|-------|--------|-------------|
-| `build_canvas_mapping` | `CapabilitiesCanvasMapping` | Output size and extracted scene bounds | Canvas Mapping | Establish the shared coordinate system. |
-| `render_frame` | `CapabilitiesInteractionUI` | Canvas Mapping, animator action data, frame index | Transparent interaction plane | Render cursor or brush UI and determine visibility. |
-| `render_frame` | `CapabilitiesPhotoshopUI` | Canvas Mapping, UI assets, layer metadata | Transparent Photoshop UI plane | Render adaptive shell and Layers panel. |
-| `map_layers` / `infer_scene_space` | `CapabilitiesDesignMockup` | Extracted layers, manifests, Canvas Mapping, frame index | Ordered scene planes | Map motion, visibility, reveal, and clipping. |
-| `project_frame` | `CapabilitiesCameraProjection` | Stage-2 plane outputs and camera state | SceneFrame | Project all planes through one 3D camera. |
-| `render` | `CapabilitiesTechnicalRendering` | SceneFrame and rendering configuration | RGBA image | Render one frame through the common technical backend. |
-| FFmpeg encoding | Agent-owned encoder (`start_recording` / frame write loop) | One RGBA frame per call | H.264 MP4 at the configured output path | Sequentially hands rendered frames to FFmpeg. |
+| Operation                   | Owner                                                        | Input                                                    | Output                                  | Description                                            |
+| --------------------------- | ------------------------------------------------------------ | -------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------ |
+| `build_canvas_mapping`    | `CapabilitiesCanvasMapping`                                | Output size and extracted scene bounds                   | Canvas Mapping                          | Establish the shared coordinate system.                |
+| `generate_interaction_ui` | `CapabilitiesInteractionUI`                                | Canvas Mapping, animator action data, frame index        | Transparent interaction plane (PNG)     | Render cursor or brush UI and determine visibility.    |
+| `generate_photoshop_ui`   | `CapabilitiesPhotoshopUI`                                  | Canvas Mapping, UI assets, layer metadata                | Transparent Photoshop UI plane (Image)  | Render adaptive shell and Layers panel.                |
+| `generate_design_mockup`   | `CapabilitiesDesignMockup`                                 | Extracted layers, manifests, Canvas Mapping, frame index | Ordered scene planes                    | Map motion, visibility, reveal, and clipping.          |
+| `project_frame`           | `CapabilitiesCameraProjection`                             | Stage-2 plane outputs and camera state                   | SceneFrame                              | Project all planes through one 3D camera.              |
+| `render`                  | `CapabilitiesTechnicalRendering`                           | SceneFrame and rendering configuration                   | RGBA image                              | Render one frame through the common technical backend. |
+| FFmpeg encoding             | Agent-owned encoder (`start_recording` / frame write loop) | One RGBA frame per call                                  | H.264 MP4 at the configured output path | Sequentially hands rendered frames to FFmpeg.          |
 
 ## Integration Points
 

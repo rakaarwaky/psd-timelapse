@@ -1,5 +1,4 @@
-"""Photoshop-like shell composition for rendered PSD frames."""
-
+import functools
 from collections import OrderedDict
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -88,6 +87,7 @@ def photoshop_safe_area_geometry(
     }
 
 
+@functools.lru_cache(maxsize=64)
 def _font(
     size: int, bold: bool = False
 ) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
@@ -104,11 +104,25 @@ def _asset_path(*parts: str) -> Path:
     return Path(__file__).resolve().parents[3] / "assets" / Path(*parts)
 
 
+@functools.lru_cache(maxsize=128)
 def _load_icon(category: str, name: str, size: tuple[int, int]) -> Image.Image:
     path = _asset_path("ui_icons", category, name)
     if not path.is_file():
         raise FileNotFoundError(f"Photoshop UI icon is missing: {path}")
-    return Image.open(path).convert("RGBA").resize(size, Image.Resampling.LANCZOS)
+    return Image.open(path).convert("RGBA").resize(size, Image.Resampling.BILINEAR)
+
+
+_THUMBNAIL_CACHE: dict[tuple[int, int, int], Image.Image] = {}
+
+
+def _get_layer_thumbnail(raw_image: Image.Image, thumb_w: int, thumb_h: int) -> Image.Image:
+    cache_key = (id(raw_image), thumb_w, thumb_h)
+    cached = _THUMBNAIL_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
+    thumbnail = raw_image.convert("RGBA").resize((thumb_w, thumb_h), Image.Resampling.BILINEAR)
+    _THUMBNAIL_CACHE[cache_key] = thumbnail
+    return thumbnail
 
 
 def _paste_icon(
@@ -292,13 +306,8 @@ def _draw_narrow_toolbars(shell: Image.Image, output_size: tuple[int, int]) -> N
         _paste_icon(shell, icon, (sidebar_x, y))
 
 
-def _draw_dynamic_layers_panel(
-    shell: Image.Image,
-    output_size: tuple[int, int],
-    layers: Sequence[Mapping[str, object]],
-    layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
-    frame_index: int,
-    active_layer_id: str | None,
+def _draw_static_layers_panel(
+    shell: Image.Image, output_size: tuple[int, int]
 ) -> None:
     panel_left, panel_top, panel_right, panel_bottom = _layers_panel_bounds(output_size)
     draw = ImageDraw.Draw(shell, "RGBA")
@@ -369,7 +378,39 @@ def _draw_dynamic_layers_panel(
         fill=_MUTED_COLOR,
     )
 
-    rows_top = controls_top + controls_height
+    footer_top = panel_bottom - max(62, round(64 * output_size[1] / _REFERENCE_SIZE[1]))
+    draw.line(
+        (panel_left, footer_top, panel_right, footer_top), fill=_BORDER_COLOR, width=2
+    )
+    footer_icons = (
+        ("icon_link.png", panel_left + 28),
+        ("icon_fx.png", panel_left + 92),
+        ("icon_mask.png", panel_left + 156),
+        ("icon_folder.png", panel_right - 250),
+        ("icon_+.png", panel_right - 172),
+        ("icon_delete.png", panel_right - 94),
+    )
+    footer_icon_size = max(18, round(output_size[0] * 0.022))
+    footer_y = footer_top + (panel_bottom - footer_top - footer_icon_size) // 2
+    for icon_name, icon_x in footer_icons:
+        icon = _load_icon("layers", icon_name, (footer_icon_size, footer_icon_size))
+        _paste_icon(shell, icon, (icon_x, footer_y))
+
+
+def _draw_dynamic_layers_panel(
+    shell: Image.Image,
+    output_size: tuple[int, int],
+    layers: Sequence[Mapping[str, object]],
+    layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
+    frame_index: int,
+    active_layer_id: str | None,
+) -> None:
+    panel_left, panel_top, panel_right, panel_bottom = _layers_panel_bounds(output_size)
+    draw = ImageDraw.Draw(shell, "RGBA")
+    tab_height = max(34, round(36 * output_size[1] / _REFERENCE_SIZE[1]))
+    controls_height = max(92, round(112 * output_size[1] / _REFERENCE_SIZE[1]))
+    rows_top = panel_top + tab_height + controls_height
+
     visible_layers = list(reversed(layers))
     row_height = max(54, round(_LAYER_ROW_HEIGHT * output_size[1] / _REFERENCE_SIZE[1]))
     name_font = _font(max(14, round(16 * output_size[0] / _REFERENCE_SIZE[0])))
@@ -411,11 +452,8 @@ def _draw_dynamic_layers_panel(
         if layer_data is not None:
             raw_image = layer_data[1]
             if isinstance(raw_image, Image.Image):
-                thumbnail = (
-                    raw_image.copy()
-                    .convert("RGBA")
-                    .resize((thumb_size - 4, thumb_size - 4), Image.Resampling.LANCZOS)
-                )
+                thumb_target = max(1, thumb_size - 4)
+                thumbnail = _get_layer_thumbnail(raw_image, thumb_target, thumb_target)
                 _paste_icon(
                     shell,
                     thumbnail,
@@ -430,24 +468,6 @@ def _draw_dynamic_layers_panel(
             font=name_font,
             fill=_TEXT_COLOR if is_visible else _MUTED_COLOR,
         )
-
-    footer_top = panel_bottom - max(62, round(64 * output_size[1] / _REFERENCE_SIZE[1]))
-    draw.line(
-        (panel_left, footer_top, panel_right, footer_top), fill=_BORDER_COLOR, width=2
-    )
-    footer_icons = (
-        ("icon_link.png", panel_left + 28),
-        ("icon_fx.png", panel_left + 92),
-        ("icon_mask.png", panel_left + 156),
-        ("icon_folder.png", panel_right - 250),
-        ("icon_+.png", panel_right - 172),
-        ("icon_delete.png", panel_right - 94),
-    )
-    footer_icon_size = max(18, round(output_size[0] * 0.022))
-    footer_y = footer_top + (panel_bottom - footer_top - footer_icon_size) // 2
-    for icon_name, icon_x in footer_icons:
-        icon = _load_icon("layers", icon_name, (footer_icon_size, footer_icon_size))
-        _paste_icon(shell, icon, (icon_x, footer_y))
 
 
 def held_ui_manifest(
@@ -551,11 +571,15 @@ def _get_static_shell_base(
     shell = Image.new("RGBA", output_size, _PANEL_COLOR)
     _draw_native_header(shell, output_size)
     _draw_narrow_toolbars(shell, output_size)
+    _draw_static_layers_panel(shell, output_size)
     alpha = shell.getchannel("A")
     ImageDraw.Draw(alpha).rectangle(document_rect, fill=0)
     shell.putalpha(alpha)
     _static_shell_cache[cache_key] = shell
     return shell.copy()
+
+
+_DYNAMIC_SHELL_CACHE: dict[tuple[tuple[int, int], tuple[int, int, int, int], str | None, tuple[bool, ...]], Image.Image] = {}
 
 
 def prepare_photoshop_ui_shell(
@@ -567,16 +591,31 @@ def prepare_photoshop_ui_shell(
     total_frames: int,
 ) -> Image.Image:
     """Render the Photoshop shell with its document viewport transparent."""
+    held = held_ui_manifest(layers, total_frames)
+    active_id = active_layer_id(layers, frame_index)
+    vis_states = tuple(
+        bool(
+            isinstance(layer.get("visible_range"), (list, tuple))
+            and len(layer.get("visible_range", ())) == 2
+            and int(layer["visible_range"][0]) <= frame_index <= int(layer["visible_range"][1])
+        )
+        for layer in held
+    )
+    cache_key = (output_size, document_rect, active_id, vis_states)
+    if cache_key in _DYNAMIC_SHELL_CACHE:
+        return _DYNAMIC_SHELL_CACHE[cache_key].copy()
+
     shell = _get_static_shell_base(output_size, document_rect)
     _draw_dynamic_layers_panel(
         shell,
         output_size,
-        held_ui_manifest(layers, total_frames),
+        held,
         layer_images,
         frame_index,
-        active_layer_id(layers, frame_index),
+        active_id,
     )
-    return shell
+    _DYNAMIC_SHELL_CACHE[cache_key] = shell
+    return shell.copy()
 
 
 __all__ = [
