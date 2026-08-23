@@ -79,5 +79,6 @@ The `.agents/skills/` directory contains guided workflows for common
 | [PRD.md](PRD.md)                   | Product vision, feature matrix, output specs   |
 | [RULES_AES.md](RULES_AES.md)       | 24 AES rules (naming, imports, roles, orphans) |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 7-layer hierarchy, dependency direction        |
+| [DEBUGGING.md](DEBUGGING.md)       | Diagnostic commands, safe-area and geometry debug |
 | [SKILL.md](SKILL.md)               | lint-arwaky CLI reference                      |
 | [README.md](README.md)             | Workspace structure, dev setup                 |
