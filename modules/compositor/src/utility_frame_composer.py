@@ -17,6 +17,9 @@ from modules.shared.src.compositor.taxonomy_compositor_constant import (
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
+    Scale3,
+    SceneLayer,
+    SceneTransform,
     Vector3,
 )
 
@@ -418,8 +421,77 @@ def load_psd_root_layers(
     return result
 
 
+def scale_scene_layers(
+    layers: Sequence[SceneLayer], scale: float
+) -> tuple[SceneLayer, ...]:
+    """Scale every scene plane position and size into world units."""
+    if scale <= 0.0:
+        raise ValueError("Scene scale must be positive")
+    return tuple(
+        SceneLayer(
+            layer_id=layer.layer_id,
+            name=layer.name,
+            kind=layer.kind,
+            texture_path=layer.texture_path,
+            transform=SceneTransform(
+                position=Vector3(
+                    layer.transform.position.x * scale,
+                    layer.transform.position.y * scale,
+                    layer.transform.position.z,
+                ),
+                rotation=layer.transform.rotation,
+                scale=Scale3(
+                    layer.transform.scale.x * scale,
+                    layer.transform.scale.y * scale,
+                    layer.transform.scale.z,
+                ),
+            ),
+            opacity=layer.opacity,
+            blend_mode=layer.blend_mode,
+            mask_texture_path=layer.mask_texture_path,
+            visible=layer.visible,
+        )
+        for layer in layers
+    )
+
+
+def anchor_scene_layers(
+    layers: Sequence[SceneLayer], anchors_by_z: Mapping[float, Vector3]
+) -> tuple[SceneLayer, ...]:
+    """Anchor every scaled plane to its depth-specific camera anchor."""
+    anchored: list[SceneLayer] = []
+    for layer in layers:
+        anchor = anchors_by_z.get(layer.transform.position.z)
+        if anchor is None:
+            raise ValueError(
+                f"Missing camera anchor for layer depth {layer.transform.position.z}"
+            )
+        position = layer.transform.position
+        anchored.append(
+            SceneLayer(
+                layer.layer_id,
+                layer.name,
+                layer.kind,
+                layer.texture_path,
+                SceneTransform(
+                    position=Vector3(
+                        position.x + anchor.x, position.y + anchor.y, position.z
+                    ),
+                    rotation=layer.transform.rotation,
+                    scale=layer.transform.scale,
+                ),
+                layer.opacity,
+                layer.blend_mode,
+                layer.mask_texture_path,
+                layer.visible,
+            )
+        )
+    return tuple(anchored)
+
+
 __all__ = [
     "active_camera_layer_index",
+    "anchor_scene_layers",
     "apply_brush_reveal",
     "archive_run_manifests",
     "as_float",
@@ -431,4 +503,5 @@ __all__ = [
     "manifest_brush_progress",
     "manifest_clip_progress",
     "manifest_motion_keyframe",
+    "scale_scene_layers",
 ]

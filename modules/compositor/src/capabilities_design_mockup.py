@@ -9,7 +9,11 @@ from modules.compositor.src.utility_design_mockup_texture import (
     animation_type_of,
     render_layer_texture,
 )
-from modules.compositor.src.utility_frame_composer import find_silhouette_layer
+from modules.compositor.src.utility_frame_composer import (
+    anchor_scene_layers,
+    find_silhouette_layer,
+    scale_scene_layers,
+)
 from modules.compositor.src.utility_technical_rendering import (
     peek_texture,
     store_texture,
@@ -24,7 +28,6 @@ from modules.shared.src.compositor.contract_design_mockup_protocol import (
     DesignMockupProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
-    Scale3,
     SceneLayer,
     SceneLayerKind,
     SceneTransform,
@@ -54,7 +57,7 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         self._canvas_mapping = canvas_mapping
         self._camera_projection = camera_projection
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ─────
+    # ─── Block 2: Public Contract ─────
     def infer_scene_space(
         self, layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]]
     ) -> tuple[tuple[int, int], tuple[int, int]]:
@@ -76,9 +79,9 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         scene_origin: tuple[int, int],
     ) -> Sequence[SceneLayer]:
         """Create base scene layers from extracted mockup planes."""
-        # Step 1: Ensure the texture output directory exists.
+        # Step 4: Ensure the texture output directory exists.
         texture_dir.mkdir(parents=True, exist_ok=True)
-        # Step 2: Build one validated plane per manifest layer.
+        # Step 5: Build one validated plane per manifest layer.
         return tuple(
             self._plane_layer(
                 manifest_layer,
@@ -101,18 +104,18 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         document_viewport: tuple[float, float, float, float],
     ) -> ScreenSpaceTransform:
         """Fit the extracted mockup alpha silhouette inside the Photoshop safe area."""
-        # Step 1: Reject empty manifest layers.
+        # Step 6: Reject empty manifest layers.
         if not manifest_layers:
             raise ValueError(
                 "Cannot calculate Design Mockup safe zone without manifest layers"
             )
-        # Step 2: Validate the document viewport placement.
+        # Step 7: Validate the document viewport placement.
         self._validate_document_viewport(document_rect, document_viewport)
-        # Step 3: Measure the mockup alpha footprint in native space.
+        # Step 8: Measure the mockup alpha footprint in native space.
         source_bounds = self._mockup_source_bounds(layer_images, manifest_layers)
-        # Step 4: Shrink the document safe rect by the adaptive margin.
+        # Step 9: Shrink the document safe rect by the adaptive margin.
         safe_rect = self._inset_safe_rect(output_size, document_safe_rect)
-        # Step 5: Fit the source bounds into the safe rect.
+        # Step 10: Fit the source bounds into the safe rect.
         return ScreenSpaceTransform.from_source_bounds(
             source_bounds, safe_rect, fit_factor=_SAFE_RECT_FIT_FACTOR
         )
@@ -121,13 +124,13 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         self, request: DesignMockupFrameRequest
     ) -> Sequence[SceneLayer]:
         """Build ordered, scaled, anchored, independent design mockup planes for one frame."""
-        # Step 1: Map base planes with per-frame reveal textures.
+        # Step 11: Map base planes with per-frame reveal textures.
         mapped = self._map_frame_with_reveals(request)
-        # Step 2: Scale the planes into the safe-zone world scale.
+        # Step 12: Scale the planes into the safe-zone world scale.
         scaled = self._scale_design_mockup_layers(
             mapped, self._design_scene_scale(request)
         )
-        # Step 3: Anchor every depth to the screen-space target center.
+        # Step 13: Anchor every depth to the screen-space target center.
         anchors_by_z = {
             layer.transform.position.z: self._camera_projection.world_anchor_for_output_point(
                 request.output_size,
