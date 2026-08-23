@@ -8,6 +8,7 @@ import os
 import subprocess  # nosec B404
 from dataclasses import replace
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 from PIL import Image
@@ -15,6 +16,7 @@ from PIL import Image
 from modules.compositor.src.utility_technical_rendering import (
     load_texture_image,
     look_at,
+    normalize_video_size,
     perspective,
     render_scene_software,
     rotation_xyz,
@@ -56,9 +58,20 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
     _gl_size: tuple[int, int] = (0, 0)
     _gpu_initialized: bool = False
     _gpu_failed: bool = False
-    _moderngl: object | None = None
+    _moderngl: Any = None
     _gpu_texture_cache: dict[str, int] | None = None
     _gpu_texture_sizes: dict[str, tuple[int, int]] | None = None
+    _process: asyncio.subprocess.Process | None = None
+    _loop: asyncio.AbstractEventLoop | None = None
+    _output_path: str = ""
+    _size: tuple[int, int] = (0, 0)
+    _fps: int = DEFAULT_FPS
+    _codec: str = "libx264"
+    _frame_count: int = 0
+    _encoding_config: EncodingConfig | None = None
+    _progress_callback: object | None = None
+    _target_frame_count: int | None = None
+    _aspect_ratio: str | None = None
 
     def __init__(self, ffmpeg_path: str = "ffmpeg") -> None:
         try:
@@ -600,7 +613,7 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
             encoding_config = replace(encoding_config, preset=preset)
         self._encoding_config = encoding_config
 
-        normalized_size = self._normalize_size(size)
+        normalized_size = normalize_video_size(size)
 
         self._output_path = output_path
         self._size = normalized_size
@@ -635,25 +648,6 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
                 f"FFmpeg not found at '{self._ffmpeg_path}'. "
                 "Install FFmpeg or provide the correct path."
             ) from exc
-
-    def _normalize_size(self, size: tuple[int, int] | object) -> tuple[int, int]:
-        """Normalize size input to (width, height) tuple."""
-        if isinstance(size, tuple) and len(size) == 2:
-            return int(size[0]), int(size[1])
-
-        width = getattr(size, "width", None)
-        height = getattr(size, "height", None)
-        if width is not None and height is not None:
-            return int(width), int(height)
-
-        dimensions = getattr(size, "dimensions", None)
-        if dimensions is not None:
-            d_width = getattr(dimensions, "width", None)
-            d_height = getattr(dimensions, "height", None)
-            if d_width is not None and d_height is not None:
-                return int(d_width), int(d_height)
-
-        raise TypeError(f"Unsupported size type for video recording: {type(size)!r}")
 
     def _resolve_video_codec(self) -> str:
         """Resolve the active H.264 encoder supported by local FFmpeg."""

@@ -207,3 +207,23 @@ def render_scene_software(scene_frame: object) -> Image.Image:
     return canvas
 
 
+
+
+def normalize_video_size(size: tuple[int, int] | object) -> tuple[int, int]:
+    """Normalize a size given as tuple, attribute pair, or nested dimensions."""
+    if isinstance(size, tuple) and len(size) == 2:
+        return int(size[0]), int(size[1])
+
+    width = getattr(size, "width", None)
+    height = getattr(size, "height", None)
+    if width is not None and height is not None:
+        return int(width), int(height)
+
+    dimensions = getattr(size, "dimensions", None)
+    if dimensions is not None:
+        d_width = getattr(dimensions, "width", None)
+        d_height = getattr(dimensions, "height", None)
+        if d_width is not None and d_height is not None:
+            return int(d_width), int(d_height)
+
+    raise TypeError(f"Unsupported size type for video recording: {type(size)!r}")

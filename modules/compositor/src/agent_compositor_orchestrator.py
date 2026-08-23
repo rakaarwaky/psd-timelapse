@@ -238,12 +238,18 @@ class CompositorOrchestrator(CompositorAggregate):
         )
         self._ensure_not_cancelled(None, output_path)
 
-        animator_manifest = json.loads(
-            animator_manifest_path.read_text(encoding="utf-8")
-        )
-        scripting_manifest = json.loads(
-            scripting_manifest_path.read_text(encoding="utf-8")
-        )
+        try:
+            animator_manifest = json.loads(
+                animator_manifest_path.read_text(encoding="utf-8")
+            )
+            scripting_manifest = json.loads(
+                scripting_manifest_path.read_text(encoding="utf-8")
+            )
+        except json.JSONDecodeError as error:
+            raise ValueError(
+                f"Pipeline manifest is not valid JSON "
+                f"({error.msg}, line {error.lineno})"
+            ) from error
         self._archive_manifests(
             source_path, scripting_manifest_path, animator_manifest_path
         )
