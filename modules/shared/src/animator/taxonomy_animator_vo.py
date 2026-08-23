@@ -1,6 +1,7 @@
 # PURPOSE: Animator manifest value objects representing outputs.
 
-from dataclasses import dataclass, field
+import json
+from dataclasses import asdict, dataclass, field
 
 from modules.shared.src.common.taxonomy_common_vo import Rect2D
 
@@ -96,6 +97,7 @@ class AnimatorLayerManifestVO:
     source_direction: SourceDirectionVO
     frame_range: FrameRangeVO
     bounds: Rect2D
+    visible: bool = True
     motion_keyframes: list[MotionKeyframeVO] = field(default_factory=list)
     brush_keyframes: list[BrushKeyframeVO] = field(default_factory=list)
     drag_keyframes: list[DragKeyframeVO] = field(default_factory=list)
@@ -112,9 +114,6 @@ class AnimatorManifestVO:
     camera_keyframes: list[CameraKeyframe] = field(default_factory=list)
 
     def to_json(self) -> str:
-        import json
-        from dataclasses import asdict
-
         return json.dumps(asdict(self), indent=2)
 
 

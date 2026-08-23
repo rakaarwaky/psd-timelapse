@@ -2,10 +2,14 @@
 
 import math
 
+from modules.animator.src.utility_animator_easing import silk_ease
 from modules.shared.src.animator.contract_drag_path_protocol import (
     DragPathGeneratorProtocol,
 )
 from modules.shared.src.animator.taxonomy_animator_constant import (
+    DRAG_ARC_DISTANCE_RATIO,
+    DRAG_MIN_SANITIZED_DIMENSION,
+    MIN_REVEAL_FRAME_SPAN,
     OPACITY_FULL,
     PATH_MARGIN,
 )
@@ -31,6 +35,12 @@ class DragPathAnimator(DragPathGeneratorProtocol):
         frame_range: FrameRangeVO,
     ) -> tuple[list[MotionKeyframeVO], list[DragKeyframeVO]]:
         """Generate motion and drag keyframes ending at the target bounds center."""
+        linear_fallback = not DragPathAnimator._is_valid_bounds(target_bounds)
+        if linear_fallback:
+            # FR-001 edge case: fall back to a valid linear path from the
+            # source edge using sanitized coordinates.
+            target_bounds = DragPathAnimator._sanitize_bounds(target_bounds)
+
         target_x, target_y = DragPathAnimator._center(target_bounds)
         start_x, start_y = DragPathAnimator._source_point(
             source_direction,
@@ -38,21 +48,28 @@ class DragPathAnimator(DragPathGeneratorProtocol):
             target_x,
             target_y,
         )
-        duration = max(1, frame_range.end.value - frame_range.start.value)
+        duration = max(
+            MIN_REVEAL_FRAME_SPAN,
+            frame_range.end.value - frame_range.start.value,
+        )
         motion_keyframes: list[MotionKeyframeVO] = []
         drag_keyframes: list[DragKeyframeVO] = []
 
         for frame in range(frame_range.start.value, frame_range.end.value + 1):
             progress = (frame - frame_range.start.value) / duration
-            eased = DragPathAnimator._silk_ease(progress)
-            x, y = DragPathAnimator._apply_arc(
-                start_x,
-                start_y,
-                target_x,
-                target_y,
-                eased,
-                source_direction.value,
-            )
+            eased = silk_ease(progress)
+            if linear_fallback:
+                x = start_x + (target_x - start_x) * eased
+                y = start_y + (target_y - start_y) * eased
+            else:
+                x, y = DragPathAnimator._apply_arc(
+                    start_x,
+                    start_y,
+                    target_x,
+                    target_y,
+                    eased,
+                    source_direction.value,
+                )
             drag_keyframes.append(DragKeyframeVO(frame=frame, x=x, y=y))
             motion_keyframes.append(
                 MotionKeyframeVO(frame=frame, x=x, y=y, opacity=OPACITY_FULL)
@@ -60,6 +77,33 @@ class DragPathAnimator(DragPathGeneratorProtocol):
         return motion_keyframes, drag_keyframes
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    @staticmethod
+    def _is_valid_bounds(bounds: Rect2D) -> bool:
+        """Check that all bound values are finite and dimensions are positive."""
+        values = (bounds.x, bounds.y, bounds.width, bounds.height)
+        return (
+            all(math.isfinite(value) for value in values)
+            and bounds.width > 0
+            and bounds.height > 0
+        )
+
+    @staticmethod
+    def _sanitize_bounds(bounds: Rect2D) -> Rect2D:
+        """Clamp non-finite values to origin and dimensions to a minimum."""
+        def finite_or_zero(value: float) -> float:
+            return value if math.isfinite(value) else 0.0
+
+        return Rect2D(
+            x=finite_or_zero(bounds.x),
+            y=finite_or_zero(bounds.y),
+            width=max(
+                finite_or_zero(bounds.width), DRAG_MIN_SANITIZED_DIMENSION
+            ),
+            height=max(
+                finite_or_zero(bounds.height), DRAG_MIN_SANITIZED_DIMENSION
+            ),
+        )
+
     @staticmethod
     def _center(bounds: Rect2D) -> tuple[float, float]:
         return bounds.x + bounds.width / 2.0, bounds.y + bounds.height / 2.0
@@ -89,29 +133,8 @@ class DragPathAnimator(DragPathGeneratorProtocol):
             return bounds.x - margin, bounds.y + bounds.height + margin
         if value == "bottom-right":
             return bounds.x + bounds.width + margin, bounds.y + bounds.height + margin
+        # "center": no entrance offset — the layer settles in place.
         return target_x, target_y
-
-    @staticmethod
-    def _silk_ease(progress: float) -> float:
-        clamped = min(max(progress, 0.0), 1.0)
-        if clamped <= 0.0:
-            return 0.0
-        if clamped >= 1.0:
-            return 1.0
-        low, high = 0.0, 1.0
-        for _ in range(16):
-            midpoint = (low + high) / 2.0
-            x = DragPathAnimator._cubic_bezier_axis(midpoint, 0.45, 0.15)
-            if x < clamped:
-                low = midpoint
-            else:
-                high = midpoint
-        return DragPathAnimator._cubic_bezier_axis((low + high) / 2.0, 0.05, 1.0)
-
-    @staticmethod
-    def _cubic_bezier_axis(t: float, p1: float, p2: float) -> float:
-        inverse = 1.0 - t
-        return 3.0 * inverse * inverse * t * p1 + 3.0 * inverse * t * t * p2 + t * t * t
 
     @staticmethod
     def _apply_arc(
@@ -124,7 +147,8 @@ class DragPathAnimator(DragPathGeneratorProtocol):
     ) -> tuple[float, float]:
         arc_strength = min(
             PATH_MARGIN / 2.0,
-            math.hypot(target_x - start_x, target_y - start_y) * 0.1,
+            math.hypot(target_x - start_x, target_y - start_y)
+                * DRAG_ARC_DISTANCE_RATIO,
         )
         arc = math.sin(math.pi * progress) * arc_strength
         x = start_x + (target_x - start_x) * progress

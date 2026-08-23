@@ -24,47 +24,124 @@ class ManifestWriter(ManifestWriterProtocol):
 
     @staticmethod
     def read_scripting_manifest(file_path: FilePath) -> ScriptingManifest:
-        """Read a scripting manifest from disk."""
-        if not os.path.exists(file_path.value):
+        """Read a scripting manifest from disk, validating its schema."""
+        try:
+            with open(file_path.value, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except FileNotFoundError as error:
             raise FileNotFoundError(
                 f"Scripting manifest not found at {file_path.value}"
+            ) from error
+        except json.JSONDecodeError as error:
+            raise ValueError(
+                f"Scripting manifest is not valid JSON: {file_path.value} "
+                f"({error.msg}, line {error.lineno})"
+            ) from error
+        try:
+            layers = [
+                ManifestWriter._deserialize_layer(layer)
+                for layer in data["layers"]
+            ]
+            return ScriptingManifest(
+                psd_path=data.get("psd_path"),
+                total_frames=data["total_frames"],
+                fps=data["fps"],
+                duration_seconds=data["duration_seconds"],
+                layers=layers,
             )
-        with open(file_path.value, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        layers = [ManifestWriter._deserialize_layer(layer) for layer in data["layers"]]
-        return ScriptingManifest(
-            psd_path=data.get("psd_path"),
-            total_frames=data["total_frames"],
-            fps=data["fps"],
-            duration_seconds=data["duration_seconds"],
-            layers=layers,
-        )
+        except (KeyError, TypeError) as error:
+            raise ValueError(
+                f"Scripting manifest schema mismatch in {file_path.value}: "
+                f"missing or malformed field {error}"
+            ) from error
+
+    @staticmethod
+    def _require_typed(
+        payload: dict[str, object], key: str, expected: type | tuple[type, ...]
+    ) -> object:
+        """Fetch one field and enforce its runtime type (FR-003 schema gate)."""
+        if key not in payload:
+            raise KeyError(key)
+        value = payload[key]
+        if isinstance(value, bool) or not isinstance(value, expected):
+            expected_name = (
+                " or ".join(item.__name__ for item in expected)
+                if isinstance(expected, tuple)
+                else expected.__name__
+            )
+            raise TypeError(
+                f"Manifest layer field '{key}' must be {expected_name}, "
+                f"got {type(value).__name__}"
+            )
+        return value
 
     @staticmethod
     def _deserialize_layer(payload: dict[str, object]) -> LayerManifest:
         """Reconstruct one mandatory bounds-bearing Scripting layer."""
-        bounds_payload = payload["bounds"]
-        if not isinstance(bounds_payload, dict):
-            raise TypeError("Manifest layer bounds must be an object")
-        visible_range = payload["visible_range"]
-        if not isinstance(visible_range, list) or len(visible_range) != 2:
-            raise TypeError("Manifest layer visible_range must contain two frames")
-        typed_range = cast(list[int], visible_range)
+        bounds_payload = cast(
+            dict[str, object],
+            ManifestWriter._require_typed(payload, "bounds", dict),
+        )
+        for numeric_key in ("x", "y", "width", "height"):
+            ManifestWriter._require_typed(
+                bounds_payload, numeric_key, (int, float)
+            )
+
+        visible_range = cast(
+            list[object],
+            ManifestWriter._require_typed(payload, "visible_range", list),
+        )
+        if len(visible_range) != 2:
+            raise TypeError(
+                "Manifest layer visible_range must contain two frames"
+            )
+        for frame in visible_range:
+            ManifestWriter._require_typed(
+                {"frame": frame}, "frame", int
+            )
+
         return LayerManifest(
-            id=cast(str, payload["id"]),
-            name=cast(str, payload["name"]),
-            bounds=Rect2D(**cast(dict[str, float], bounds_payload)),
-            sequence_folder=cast(str, payload["sequence_folder"]),
-            animation_type=cast(str, payload["animation_type"]),
-            motion=cast(str, payload["motion"]),
-            source_direction=cast(str, payload["source_direction"]),
-            visible_range=(typed_range[0], typed_range[1]),
-            duration=cast(float, payload["duration"]),
-            clip_duration=cast(float, payload["clip_duration"]),
+            id=cast(str, ManifestWriter._require_typed(payload, "id", str)),
+            name=cast(str, ManifestWriter._require_typed(payload, "name", str)),
+            bounds=Rect2D(
+                x=float(cast(int | float, bounds_payload["x"])),
+                y=float(cast(int | float, bounds_payload["y"])),
+                width=float(cast(int | float, bounds_payload["width"])),
+                height=float(cast(int | float, bounds_payload["height"])),
+            ),
+            visible=bool(payload.get("visible", True)),
+            sequence_folder=cast(
+                str,
+                ManifestWriter._require_typed(payload, "sequence_folder", str),
+            ),
+            animation_type=cast(
+                str,
+                ManifestWriter._require_typed(payload, "animation_type", str),
+            ),
+            motion=cast(str, ManifestWriter._require_typed(payload, "motion", str)),
+            source_direction=cast(
+                str,
+                ManifestWriter._require_typed(payload, "source_direction", str),
+            ),
+            visible_range=(int(visible_range[0]), int(visible_range[1])),
+            duration=float(
+                cast(
+                    int | float,
+                    ManifestWriter._require_typed(payload, "duration", (int, float)),
+                )
+            ),
+            clip_duration=float(
+                cast(
+                    int | float,
+                    ManifestWriter._require_typed(
+                        payload, "clip_duration", (int, float)
+                    ),
+                )
+            ),
         )
 
     @staticmethod
-    def save_manifest(
+    def create_animator_manifest(
         manifest: AnimatorManifestVO,
         output_path: FilePath | None = None,
         psd_path: FilePath | None = None,
@@ -102,7 +179,9 @@ class ManifestWriter(ManifestWriterProtocol):
             else:
                 file_path = path_val
 
-        os.makedirs(os.path.dirname(file_path), exist_ok=True)
+        directory = os.path.dirname(file_path)
+        if directory:
+            os.makedirs(directory, exist_ok=True)
         with open(file_path, "w", encoding="utf-8") as f:
             f.write(manifest.to_json())
 

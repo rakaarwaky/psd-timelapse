@@ -13,16 +13,16 @@ Scripting manifest → Animator manifest → Compositor
 ### FR-001: Drag Path Animator
 
 - **Description**: The Animator generates reproducible keyframes for each animated layer describing continuous movement.
-- **Input**: Scripting manifest layer coordinates, source directions, frame timing, and animation type (`DRAG`).
+- **Input**: Scripting manifest layer coordinates, source direction, and frame timing.
 - **Output**: `motion_keyframes` containing explicit per-frame positions in Base Canvas Coordinates (pixels).
 - **Business Rules**: Drag keyframes shall describe a continuous movement from the selected source direction to the layer's PSD-native destination. The final keyframe shall hold the target position for all later frames.
-- **Edge Cases**: An invalid path (e.g., NaN coordinates, self-intersecting beziers, or out-of-bounds control points) shall fall back to a valid linear path from the source edge.
+- **Edge Cases**: Invalid bounds (NaN/non-finite coordinates, zero or negative dimensions) shall fall back to a sanitized linear path from the source edge.
 - **Error Handling**: Missing required keyframes must reconstruct from valid neighboring boundary states.
 
 ### FR-002: Brush Path Animator
 
 - **Description**: The Animator generates reveal progress data for objects using the `BRUSH` action.
-- **Input**: Scripting manifest layer metadata, brush paths, and timing intervals.
+- **Input**: Scripting manifest layer metadata (layer bounds) and reveal timing intervals; brush paths are always generated internally along the layer's longest axis.
 - **Output**: `brush_keyframes` containing brush path, size, pressure progression, and frame timing.
 - **Business Rules**: Pressure shall progress monotonically from unrevealed to fully revealed while the artwork alpha remains full (opacity is `1.0`).
 - **Edge Cases**: Missing or invalid brush path uses a valid directional fallback along the object's longest axis.
@@ -39,16 +39,30 @@ Scripting manifest → Animator manifest → Compositor
 
 ## API Contract
 
-| Operation             | Input                                                                | Output                              | Description                                                      |
-| ----------------------- | ---------------------------------------------------------------------- | ------------------------------------- | ------------------------------------------------------------------ |
-| `generate_drag_path`  | Scripting manifest layer coordinates, source direction, frame timing | `motion_keyframes` `List[Position]` | Generate reproducible continuous movement for`DRAG` layers.      |
-| `generate_brush_path` | Scripting manifest layer metadata, brush paths, timing intervals     | `brush_keyframes` `List[BrushData]` | Generate pressure progression and path data for`BRUSH` reveal.   |
-| `preserve_manifest`   | Scripting manifest                                                   | Animator manifest                   | Forward required layer metadata securely without altering order. |
+Agent operations (`AnimatorOrchestrator`):
+
+| Operation | Input | Output | Description |
+|-----------|-------|--------|-------------|
+| `read_manifest` | Scripting manifest file path (`FilePath`) | `ScriptingManifest` | Reads and validates one bounds-bearing Scripting manifest |
+| `calculate_timeline` | `ScriptingManifest` | `AnimatorManifestVO`: `total_frames`, `fps`, `duration_seconds`, `layers` (keyed by layer id), `camera_keyframes` | Generates keyframes per layer while preserving metadata and order |
+| `write_manifest` | `AnimatorManifestVO`, output path, source PSD path (optional) | Saved JSON file path | Persists the Animator manifest for downstream stages |
+| `orchestrate` | Manifest path, output path, PSD path | Saved JSON file path | Runs read → calculate → write in order |
+
+Capability operations:
+
+| Operation | Input | Output | Description |
+|-----------|-------|--------|-------------|
+| `generate_drag_path` | `SourceDirectionVO`, target `Rect2D` bounds, reveal `FrameRangeVO` | `motion_keyframes` + `drag_keyframes` (per-frame: `frame`, `x`, `y`) | Reproducible eased movement from source edge to PSD-native center |
+| `generate_brush_path` | Layer `Rect2D` bounds, reveal `FrameRangeVO` | `motion_keyframes` + `brush_keyframes` (`frame`, `pressure`, `size`, `opacity`) | Longest-axis sweep with monotonic pressure progression |
+| `read_scripting_manifest` | `FilePath` | `ScriptingManifest` with `LayerManifest`: `id`, `name`, `bounds`, `visible_range`, `animation_type`, `motion`, `source_direction`, `duration`, `clip_duration` | Deserializes and validates the scripting manifest |
+| `create_animator_manifest` | `AnimatorManifestVO`, output path, PSD path | JSON file path; layer entries carry carried-forward metadata plus `motion_keyframes`, `brush_keyframes`, `drag_keyframes` | Serializes one Animator manifest to disk |
+
+Each animator layer entry (`AnimatorLayerManifestVO`) contains: `layer_id`, `name`, `animation_type`, `source_direction`, `frame_range`, `bounds`, `motion_keyframes`, `brush_keyframes`, `drag_keyframes`.
 
 ## Integration Points
 
 - **3rd Party**: None (The Animator is a pure logic module with no external side-effects).
-- **Internal**: **Scripting** provides the input manifest. **Compositor** consumes the generated `motion_keyframes` and `brush_keyframes`. Shared scene taxonomy provides `Position` and `BrushData` values.
+- **Internal**: **Scripting** provides the input manifest. **Compositor** consumes the generated Animator manifest. The manifest VO `AnimatorManifestVO` is defined in shared taxonomy (`modules/shared/src/animator/taxonomy_animator_vo.py`) — Animator depends on shared, not on downstream modules.
 
 ## Non-functional Requirements (Detailed)
 
@@ -58,9 +72,9 @@ Scripting manifest → Animator manifest → Compositor
 
 ## Test Scenarios / QA Checklist
 
-- [ ] Drag keyframes settle at PSD-native base-canvas coordinates.
-- [ ] Brush keyframes output deterministic reveal pressure/path data.
-- [ ] Animator preserves scripting manifest layer order and metadata.
+- [x] Drag keyframes settle at PSD-native base-canvas coordinates.
+- [x] Brush keyframes output deterministic reveal pressure/path data.
+- [x] Animator preserves scripting manifest layer order and metadata.
 
 ## Assumptions & Constraints
 
@@ -69,8 +83,9 @@ Scripting manifest → Animator manifest → Compositor
 ## Glossary
 
 - **Base Canvas Coordinates**: Pixel coordinates of the base canvas.
-- **Motion Keyframes**: Per-frame positions.
-- **Brush Keyframes**: Brush path and pressure data per frame.
+- **Motion Keyframes**: Per-frame positions (`MotionKeyframeVO`: `frame`, `x`, `y`, `opacity`).
+- **Brush Keyframes**: Brush reveal data per frame (`BrushKeyframeVO`: `frame`, `pressure`, `size`, `opacity`).
+- **Drag Keyframes**: Per-frame drag positions (`DragKeyframeVO`: `frame`, `x`, `y`).
 
 ## Reference
 

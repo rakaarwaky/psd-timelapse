@@ -73,5 +73,63 @@ def test_manifest_reader_rejects_missing_bounds(tmp_path) -> None:
     path.write_text(json.dumps(payload), encoding="utf-8")
     manifest_path = FilePath(value=str(path))
 
-    with pytest.raises(KeyError, match="bounds"):
+    with pytest.raises(ValueError, match="bounds"):
         ManifestWriter.read_scripting_manifest(manifest_path)
+
+
+def test_hidden_layer_visibility_propagates_to_animator_manifest() -> None:
+    manifest = _manifest()
+    hidden = LayerManifest(
+        id="layer_2",
+        name="Hidden",
+        bounds=Rect2D(x=0.0, y=0.0, width=10.0, height=10.0),
+        sequence_folder="layer_2/",
+        animation_type="none",
+        motion="",
+        source_direction="center",
+        visible_range=(0, 30),
+        duration=0.0,
+        clip_duration=0.0,
+        visible=False,
+    )
+    manifest.layers.append(hidden)
+
+    result = AnimatorContainer().orchestrator.calculate_timeline(manifest)
+
+    assert result.layers["layer_1"].visible is True
+    assert result.layers["layer_2"].visible is False
+
+
+def test_manifest_reader_rejects_wrong_field_types(tmp_path) -> None:
+    """FR-003 schema gate: wrong-typed fields stop with actionable errors."""
+    base = {
+        "psd_path": "artwork.psd",
+        "total_frames": 30,
+        "fps": 30.0,
+        "duration_seconds": 1.0,
+        "layers": [
+            {
+                "id": "layer_1",
+                "name": "Hero",
+                "bounds": {"x": 0, "y": 0, "width": 10, "height": 10},
+                "sequence_folder": "layer_1/",
+                "animation_type": "drag",
+                "motion": "horizontal",
+                "source_direction": "left",
+                "visible_range": [0, 30],
+                "duration": 1.0,
+                "clip_duration": 0.0,
+            }
+        ],
+    }
+
+    numeric_id = json.loads(json.dumps(base))
+    numeric_id["layers"][0]["id"] = 123
+    bool_width = json.loads(json.dumps(base))
+    bool_width["layers"][0]["bounds"]["width"] = True
+
+    for label, payload in (("numeric id", numeric_id), ("bool width", bool_width)):
+        path = tmp_path / f"{label.replace(' ', '_')}.json"
+        path.write_text(json.dumps(payload), encoding="utf-8")
+        with pytest.raises(ValueError, match="must be"):
+            ManifestWriter.read_scripting_manifest(FilePath(value=str(path)))

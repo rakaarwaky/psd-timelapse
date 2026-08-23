@@ -1,5 +1,8 @@
 """Coordinate the Scripting-to-Animator manifest transformation."""
 
+from modules.animator.src.utility_animator_timeline import (
+    compute_reveal_frame_range,
+)
 from modules.shared.src.animator.contract_animate_brush_protocol import (
     AnimateBrushProtocol,
 )
@@ -40,17 +43,6 @@ class AnimatorOrchestrator(AnimatorAggregate):
         self._drag_animator = drag_animator
         self._brush_animator = brush_animator
 
-    def wire(
-        self,
-        manifest_writer: ManifestWriterProtocol,
-        drag_animator: DragPathGeneratorProtocol,
-        brush_animator: AnimateBrushProtocol,
-    ) -> None:
-        """Inject protocol dependencies via dependency injection."""
-        self._manifest_writer = manifest_writer
-        self._drag_animator = drag_animator
-        self._brush_animator = brush_animator
-
     # ─── Block 2: Aggregate Method Implementation ─────────────
     def read_manifest(self, file_path: FilePath) -> ScriptingManifest:
         """Read one typed, bounds-bearing Scripting manifest."""
@@ -66,14 +58,18 @@ class AnimatorOrchestrator(AnimatorAggregate):
         layers_keyframes: dict[str, AnimatorLayerManifestVO] = {}
         for layer in manifest.layers:
             full_start, full_end = layer.visible_range
-            clip_frame_count = round(layer.clip_duration * manifest.fps)
-            reveal_end = max(full_start, full_end - clip_frame_count)
+            reveal_start, reveal_end = compute_reveal_frame_range(
+                full_start,
+                full_end,
+                layer.clip_duration,
+                manifest.fps,
+            )
             full_frame_range = FrameRangeVO(
                 start=FrameNumber(value=full_start),
                 end=FrameNumber(value=full_end),
             )
             reveal_frame_range = FrameRangeVO(
-                start=FrameNumber(value=full_start),
+                start=FrameNumber(value=reveal_start),
                 end=FrameNumber(value=reveal_end),
             )
             source_direction = SourceDirectionVO(value=layer.source_direction)
@@ -96,6 +92,13 @@ class AnimatorOrchestrator(AnimatorAggregate):
                         reveal_frame_range,
                     )
                 )
+            elif layer.animation_type == "none":
+                pass  # static layer: metadata only, no keyframes
+            else:
+                raise ValueError(
+                    f"Unsupported animation type for layer {layer.id}: "
+                    f"{layer.animation_type!r}"
+                )
 
             layers_keyframes[layer.id] = AnimatorLayerManifestVO(
                 layer_id=layer.id,
@@ -104,6 +107,7 @@ class AnimatorOrchestrator(AnimatorAggregate):
                 source_direction=source_direction,
                 frame_range=full_frame_range,
                 bounds=layer.bounds,
+                visible=layer.visible,
                 motion_keyframes=motion_keyframes,
                 brush_keyframes=brush_keyframes,
                 drag_keyframes=drag_keyframes,
@@ -126,7 +130,7 @@ class AnimatorOrchestrator(AnimatorAggregate):
         """Write one generated Animator manifest."""
         if self._manifest_writer is None:
             raise RuntimeError(_NOT_WIRED_MESSAGE)
-        return self._manifest_writer.save_manifest(
+        return self._manifest_writer.create_animator_manifest(
             animator_manifest,
             output_path=output_path,
             psd_path=psd_path,
