@@ -3,7 +3,9 @@
 import asyncio
 import ctypes
 import os
-import subprocess  # nosec B404 - required for local FFmpeg invocation with list args
+
+# subprocess drives the local FFmpeg binary via argument lists (no shell)
+import subprocess  # nosec B404
 from dataclasses import replace
 from pathlib import Path
 
@@ -657,7 +659,8 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
         """Resolve the active H.264 encoder supported by local FFmpeg."""
         if self._codec == "libx264":
             try:
-                proc = subprocess.run(  # nosec B603 - ffmpeg path from trusted local config, list args without shell
+                # ffmpeg_path comes from trusted local config; argument list form
+                proc = subprocess.run(  # nosec B603
                     [self._ffmpeg_path, "-encoders"],
                     capture_output=True,
                     text=True,

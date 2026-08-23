@@ -18,6 +18,12 @@ lint-arwaky-cli = "lint_arwaky.cli:main"
 [tool.setuptools.packages.find]
 include = ["modules*"]
 
+[tool.ruff.lint.per-file-ignores]
+# Root entrypoint bootstraps sys.path before feature imports so the file stays
+# directly executable (`python modules/root_cli_main_entry.py`); RULES_AES
+# exempts root entry files from standard module structure.
+"modules/root_cli_main_entry.py" = ["E402"]
+
 [tool.pylint.design]
 max-attributes = 30
 max-args = 10
