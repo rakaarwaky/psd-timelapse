@@ -24,6 +24,11 @@ include = ["modules*"]
 "modules/root_cli_main_entry.py" = ["E402"]
 "modules/root_api_main_entry.py" = ["E402"]
 
+[tool.pylint.messages_control]
+disable = [
+  "wrong-import-position",
+]
+
 [tool.pylint.design]
 max-attributes = 30
 max-args = 10

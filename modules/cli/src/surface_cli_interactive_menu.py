@@ -153,7 +153,7 @@ class InteractiveStudio:
             self._current_psd = psd
         return psd
 
-    def _render_menu(self) -> str:
+    def render_menu(self) -> str:
         psd = self._current_psd.value if self._current_psd else "(not set)"
         print(BANNER)
         print(f" PSD file : {psd}")

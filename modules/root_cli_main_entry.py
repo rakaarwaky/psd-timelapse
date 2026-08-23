@@ -14,6 +14,7 @@ if str(_REPO_ROOT) not in sys.path:
 
 from modules.animator.src.root_animator_container import AnimatorContainer
 from modules.cli.src.surface_cli_animator_command import AnimatorCommand
+from modules.cli.src.surface_cli_debug_command import DebugCommand
 from modules.cli.src.surface_cli_interactive_menu import InteractiveStudio
 from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
 from modules.cli.src.surface_cli_system_command import SystemCommand
@@ -30,8 +31,13 @@ Commands:
   scripting validate <file.psd>          Print PSD dimensions and layer count
   scripting run-pipeline <file.psd>      Generate a Scripting manifest
   animator <file.psd|manifest.json>      Generate or inspect an Animator manifest
+  compositor inspect <file.psd> [--json] Print scene coordinate metrics
   compositor compose <file.psd> [--output path]
                                          Render a PSD to MP4 through System
+  debug inspect <file.psd> [--json]      Print 2.5D scene geometry metrics
+  debug mockup <file.psd> [options]      Render mockup safe-zone debug frame(s)
+  debug ui <file.psd> [options]          Render transparent Photoshop UI shell
+  debug cursor <file.psd> [options]      Render cursor trail and brush ring
   system run <file.psd> [--output path]  Run the local sequential controller
   system status                          Print local controller status
   system progress [run-id]               Print current run progress
@@ -182,15 +188,107 @@ def _cmd_system(args: list[str]) -> int:
 
 
 def _cmd_compositor(args: list[str]) -> int:
-    """Route the supported Compositor command through the System controller."""
-    if not args or args[0] != "compose":
+    """Route Compositor commands through System controller or Debug inspector."""
+    if not args or args[0] not in {"compose", "inspect"}:
         raise CliUsageError("Usage: compositor compose <file.psd> [--output path]")
+    if args[0] == "inspect":
+        if len(args) < 2:
+            raise CliUsageError("Usage: compositor inspect <file.psd> [--json]")
+        file_path = _require_file(args[1])
+        json_out = "--json" in args[2:]
+        return DebugCommand().run_inspect(PsdFilePathVO(value=file_path), json_output=json_out)
     input_path, output_path = _parse_render_args(
         args, "Usage: compositor compose <file.psd> [--output path]"
     )
     return SystemCommand(SystemContainer().orchestrator).run_render(
         input_path, output_path
     )
+
+
+def _cmd_debug(args: list[str]) -> int:
+    """Dispatch visual debugging, safe-area auditing, and geometry inspection."""
+    if not args:
+        raise CliUsageError(
+            "Usage: debug <inspect|mockup|ui|cursor> <file.psd> [options]"
+        )
+    subcommand = args[0]
+    subargs = args[1:]
+    debug_cmd = DebugCommand()
+
+    if subcommand == "inspect":
+        if not subargs:
+            raise CliUsageError("Usage: debug inspect <file.psd> [--json]")
+        file_path = _require_file(subargs[0])
+        json_out = "--json" in subargs
+        return debug_cmd.run_inspect(PsdFilePathVO(value=file_path), json_output=json_out)
+
+    if subcommand == "ui":
+        if not subargs:
+            raise CliUsageError("Usage: debug ui <file.psd> [--frame index] [--output path]")
+        file_path = _require_file(subargs[0])
+        frame_idx = 0
+        output_path: Path | None = None
+        i = 1
+        while i < len(subargs):
+            if subargs[i] == "--frame" and i + 1 < len(subargs):
+                frame_idx = int(subargs[i + 1])
+                i += 2
+            elif subargs[i] == "--output" and i + 1 < len(subargs):
+                output_path = Path(subargs[i + 1])
+                i += 2
+            else:
+                i += 1
+        return debug_cmd.run_ui(
+            PsdFilePathVO(value=file_path), frame_index=frame_idx, output_path=output_path
+        )
+
+    if subcommand == "mockup":
+        if not subargs:
+            raise CliUsageError(
+                "Usage: debug mockup <file.psd> [--frame index] [--output-dir dir] [--contact-sheet]"
+            )
+        file_path = _require_file(subargs[0])
+        mockup_frame_idx: int | None = None
+        mockup_out_dir: Path | None = None
+        contact_sheet = "--contact-sheet" in subargs
+        i = 1
+        while i < len(subargs):
+            if subargs[i] == "--frame" and i + 1 < len(subargs):
+                mockup_frame_idx = int(subargs[i + 1])
+                i += 2
+            elif subargs[i] == "--output-dir" and i + 1 < len(subargs):
+                mockup_out_dir = Path(subargs[i + 1])
+                i += 2
+            else:
+                i += 1
+        return debug_cmd.run_mockup(
+            PsdFilePathVO(value=file_path),
+            frame_index=mockup_frame_idx,
+            output_dir=mockup_out_dir,
+            contact_sheet=contact_sheet,
+        )
+
+    if subcommand == "cursor":
+        if not subargs:
+            raise CliUsageError("Usage: debug cursor <file.psd> [--frame index] [--output-dir dir]")
+        file_path = _require_file(subargs[0])
+        cursor_frame_idx: int | None = None
+        cursor_out_dir: Path | None = None
+        i = 1
+        while i < len(subargs):
+            if subargs[i] == "--frame" and i + 1 < len(subargs):
+                cursor_frame_idx = int(subargs[i + 1])
+                i += 2
+            elif subargs[i] == "--output-dir" and i + 1 < len(subargs):
+                cursor_out_dir = Path(subargs[i + 1])
+                i += 2
+            else:
+                i += 1
+        return debug_cmd.run_cursor(
+            PsdFilePathVO(value=file_path), frame_index=cursor_frame_idx, output_dir=cursor_out_dir
+        )
+
+    raise UnknownCommandError(f"debug {subcommand}")
 
 
 def _cmd_init(args: list[str]) -> int:
@@ -208,6 +306,7 @@ def _cli_handlers() -> dict[str, Callable[[list[str]], int]]:
         "scripting": _cmd_scripting,
         "animator": _cmd_animator,
         "compositor": _cmd_compositor,
+        "debug": _cmd_debug,
         "system": _cmd_system,
     }
 
@@ -245,7 +344,7 @@ def run_studio() -> int:
     print(" Type a number to choose an option. Press Ctrl+C to exit.\n")
     while True:
         try:
-            choice = studio._render_menu()
+            choice = studio.render_menu()
         except StopIteration:
             break
         result = studio.run_once(choice)
