@@ -327,6 +327,23 @@ class CanvasMapping:
             0.0,
         )
 
+    def safe_zone_world_scale(
+        self,
+        pixels_per_scene: float,
+        camera: CameraState,
+        reference_plane_z: float = 31.0,
+    ) -> float:
+        """Calculate world scale so native scene units match the Photoshop document safe zone."""
+        if pixels_per_scene <= 0.0:
+            raise ValueError("Safe-zone pixels-per-scene must be positive")
+        depth = camera.position.z - reference_plane_z
+        if depth <= 0.0:
+            raise ValueError("Reference plane must be in front of the camera")
+        field_of_view = 2.0 * math.atan(36.0 / (2.0 * camera.focal_length))
+        focal = 1.0 / math.tan(field_of_view / 2.0)
+        pixels_per_world_unit = (focal * self.output_height) / (2.0 * depth)
+        return pixels_per_scene / pixels_per_world_unit
+
     def clip_bounds_world(self) -> tuple[float, float, float, float]:
         return (
             (self.document_rect.left - self.output_width / 2.0) * self.ui_scale,

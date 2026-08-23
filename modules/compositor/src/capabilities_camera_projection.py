@@ -147,26 +147,6 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
             plane_z,
         )
 
-    def scene_scale_for_safe_zone(
-        self,
-        pixels_per_scene: float,
-        ui_scale: float,
-        camera: CameraState,
-        reference_plane_z: float = 31.0,
-    ) -> float:
-        """Map native scene units to the Photoshop safe-zone plane at camera depth."""
-        if pixels_per_scene <= 0.0:
-            raise ValueError("Safe-zone pixels-per-scene must be positive")
-        if ui_scale <= 0.0:
-            raise ValueError("UI scale must be positive")
-        depth = camera.position.z - reference_plane_z
-        if depth <= 0.0:
-            raise ValueError("Reference plane must be in front of the camera")
-        field_of_view = 2.0 * math.atan(36.0 / (2.0 * camera.focal_length))
-        focal = 1.0 / math.tan(field_of_view / 2.0)
-        pixels_per_world_unit = (focal * 1920.0) / (2.0 * depth)
-        return pixels_per_scene / pixels_per_world_unit
-
     def plane_scale_for_full_frame(
         self,
         output_size: tuple[int, int],

@@ -252,19 +252,17 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
             scene_origin,
         )
 
-        ui_scale = (
-            mapping.ui_scale
+        canvas_map = (
+            mapping
             if mapping is not None
             else self._canvas_mapping.build_canvas_mapping(
                 output_size,
                 canvas_size,
                 scene_origin,
-            ).ui_scale
+            )
         )
-
-        design_scene_scale = self._camera_projection.scene_scale_for_safe_zone(
+        design_scene_scale = canvas_map.safe_zone_world_scale(
             screen_transform.pixels_per_scene,
-            ui_scale,
             camera_state,
         )
         scaled = self._scale_design_mockup_layers(mapped, design_scene_scale)

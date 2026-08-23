@@ -77,13 +77,15 @@ def test_bench_project_frame_multi_layer(benchmark):
 
 
 def test_bench_camera_projection_anchoring_and_scaling(benchmark):
-    """Benchmark world anchor and safe zone scale calculations."""
+    """Benchmark world anchor and full frame scale calculations."""
     cam = CapabilitiesCameraProjection()
+    mapping_cap = CapabilitiesCanvasMapping()
+    mapping = mapping_cap.build_canvas_mapping(_OUTPUT, _SCENE, _ORIGIN, _DOC_RECT)
     camera_state = CameraState(position=Vector3(0.0, 0.0, 1500.0), target=Vector3())
 
     def _run():
         a = cam.world_anchor_for_output_point(_OUTPUT, (540.0, 960.0), camera_state, 10.0)
-        s = cam.scene_scale_for_safe_zone(0.65, 1.0, camera_state)
+        s = mapping.safe_zone_world_scale(0.65, camera_state)
         p = cam.plane_scale_for_full_frame(_OUTPUT, camera_state, -200.0)
         return a, s, p
 
