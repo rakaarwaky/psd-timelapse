@@ -22,6 +22,7 @@ include = ["modules*"]
 # directly executable (`python modules/root_cli_main_entry.py`); RULES_AES
 # exempts root entry files from standard module structure.
 "modules/root_cli_main_entry.py" = ["E402"]
+"modules/root_api_main_entry.py" = ["E402"]
 
 [tool.pylint.design]
 max-attributes = 30

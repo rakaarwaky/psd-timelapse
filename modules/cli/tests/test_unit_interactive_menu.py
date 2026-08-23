@@ -87,9 +87,14 @@ def test_missing_and_wrong_extension_reprompt(monkeypatch, tmp_path: Path) -> No
 
 def test_classic_no_args_launches_interactive(monkeypatch) -> None:
     called = {"count": 0}
+
+    def _fake_run_studio() -> int:
+        called["count"] += 1
+        return 0
+
     monkeypatch.setattr(
         "modules.root_interactive_main_entry.run_studio",
-        lambda: called.__setitem__("count", called["count"] + 1) or 0,
+        _fake_run_studio,
     )
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
