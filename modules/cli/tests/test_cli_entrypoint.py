@@ -17,10 +17,18 @@ def test_help_returns_zero_and_contains_actual_commands(capsys) -> None:
     assert "system run" in output
 
 
-def test_missing_command_prints_usage_and_returns_two(capsys) -> None:
-    assert entrypoint.main([]) == 2
-    output = capsys.readouterr().out
-    assert "Usage: psd-timelapse" in output
+def test_no_args_launches_interactive_studio(monkeypatch) -> None:
+    called = {"count": 0}
+
+    def fake_studio() -> int:
+        called["count"] += 1
+        return 0
+
+    monkeypatch.setattr(
+        "modules.root_interactive_main_entry.run_studio", fake_studio
+    )
+    assert entrypoint.main([]) == 0
+    assert called["count"] == 1
 
 
 def test_unknown_command_is_deterministic(capsys) -> None:
