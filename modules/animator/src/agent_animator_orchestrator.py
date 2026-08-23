@@ -43,17 +43,6 @@ class AnimatorOrchestrator(AnimatorAggregate):
         self._drag_animator = drag_animator
         self._brush_animator = brush_animator
 
-    def wire(
-        self,
-        manifest_writer: ManifestWriterProtocol,
-        drag_animator: DragPathGeneratorProtocol,
-        brush_animator: AnimateBrushProtocol,
-    ) -> None:
-        """Inject protocol dependencies via dependency injection."""
-        self._manifest_writer = manifest_writer
-        self._drag_animator = drag_animator
-        self._brush_animator = brush_animator
-
     # ─── Block 2: Aggregate Method Implementation ─────────────
     def read_manifest(self, file_path: FilePath) -> ScriptingManifest:
         """Read one typed, bounds-bearing Scripting manifest."""

@@ -1,6 +1,7 @@
 """Scripting manifest value objects written by scripting and consumed downstream."""
 
-from dataclasses import dataclass, field
+import json
+from dataclasses import asdict, dataclass, field
 
 from modules.shared.src.common.taxonomy_common_vo import Rect2D
 
@@ -33,9 +34,6 @@ class ScriptingManifest:
     layers: list[LayerManifest] = field(default_factory=list)
 
     def to_json(self) -> str:
-        import json
-        from dataclasses import asdict
-
         return json.dumps(asdict(self), indent=2)
 
 

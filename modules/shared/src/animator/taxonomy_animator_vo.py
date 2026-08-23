@@ -1,6 +1,7 @@
 # PURPOSE: Animator manifest value objects representing outputs.
 
-from dataclasses import dataclass, field
+import json
+from dataclasses import asdict, dataclass, field
 
 from modules.shared.src.common.taxonomy_common_vo import Rect2D
 
@@ -113,9 +114,6 @@ class AnimatorManifestVO:
     camera_keyframes: list[CameraKeyframe] = field(default_factory=list)
 
     def to_json(self) -> str:
-        import json
-        from dataclasses import asdict
-
         return json.dumps(asdict(self), indent=2)
 
 

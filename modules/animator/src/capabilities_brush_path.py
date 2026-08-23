@@ -9,6 +9,7 @@ from modules.shared.src.animator.contract_animate_brush_protocol import (
 from modules.shared.src.animator.taxonomy_animator_constant import (
     BRUSH_SIZE_BASE,
     BRUSH_SIZE_PROGRESS_SCALE,
+    MIN_REVEAL_FRAME_SPAN,
     OPACITY_FULL,
 )
 from modules.shared.src.animator.taxonomy_animator_vo import (
@@ -35,7 +36,9 @@ class BrushPathAnimator(AnimateBrushProtocol):
         start_x, start_y, end_x, end_y = BrushPathAnimator._sweep_endpoints(
             layer_bounds
         )
-        duration = max(1, frame_range.end.value - frame_range.start.value)
+        duration = max(
+            MIN_REVEAL_FRAME_SPAN, frame_range.end.value - frame_range.start.value
+        )
         motion_keyframes: list[MotionKeyframeVO] = []
         brush_keyframes: list[BrushKeyframeVO] = []
 

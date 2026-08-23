@@ -7,6 +7,9 @@ from modules.shared.src.animator.contract_drag_path_protocol import (
     DragPathGeneratorProtocol,
 )
 from modules.shared.src.animator.taxonomy_animator_constant import (
+    DRAG_ARC_DISTANCE_RATIO,
+    DRAG_MIN_SANITIZED_DIMENSION,
+    MIN_REVEAL_FRAME_SPAN,
     OPACITY_FULL,
     PATH_MARGIN,
 )
@@ -45,7 +48,10 @@ class DragPathAnimator(DragPathGeneratorProtocol):
             target_x,
             target_y,
         )
-        duration = max(1, frame_range.end.value - frame_range.start.value)
+        duration = max(
+            MIN_REVEAL_FRAME_SPAN,
+            frame_range.end.value - frame_range.start.value,
+        )
         motion_keyframes: list[MotionKeyframeVO] = []
         drag_keyframes: list[DragKeyframeVO] = []
 
@@ -90,8 +96,12 @@ class DragPathAnimator(DragPathGeneratorProtocol):
         return Rect2D(
             x=finite_or_zero(bounds.x),
             y=finite_or_zero(bounds.y),
-            width=max(finite_or_zero(bounds.width), 1.0),
-            height=max(finite_or_zero(bounds.height), 1.0),
+            width=max(
+                finite_or_zero(bounds.width), DRAG_MIN_SANITIZED_DIMENSION
+            ),
+            height=max(
+                finite_or_zero(bounds.height), DRAG_MIN_SANITIZED_DIMENSION
+            ),
         )
 
     @staticmethod
@@ -137,7 +147,8 @@ class DragPathAnimator(DragPathGeneratorProtocol):
     ) -> tuple[float, float]:
         arc_strength = min(
             PATH_MARGIN / 2.0,
-            math.hypot(target_x - start_x, target_y - start_y) * 0.1,
+            math.hypot(target_x - start_x, target_y - start_y)
+                * DRAG_ARC_DISTANCE_RATIO,
         )
         arc = math.sin(math.pi * progress) * arc_strength
         x = start_x + (target_x - start_x) * progress

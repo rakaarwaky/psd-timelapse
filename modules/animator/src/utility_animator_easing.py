@@ -1,9 +1,12 @@
 """Shared silk-ease curve used by Animator path capabilities."""
 
-LOW_CONTROL = 0.45
-HIGH_CONTROL = 0.15
-RETURN_LOW_CONTROL = 0.05
-RETURN_HIGH_CONTROL = 1.0
+from modules.shared.src.animator.taxonomy_animator_constant import (
+    SILK_EASE_BISECTION_ITERATIONS,
+    SILK_EASE_HIGH_CONTROL,
+    SILK_EASE_LOW_CONTROL,
+    SILK_EASE_RETURN_HIGH_CONTROL,
+    SILK_EASE_RETURN_LOW_CONTROL,
+)
 
 
 def cubic_bezier_axis(t: float, p1: float, p2: float) -> float:
@@ -24,15 +27,19 @@ def silk_ease(progress: float) -> float:
     if clamped >= 1.0:
         return 1.0
     low, high = 0.0, 1.0
-    for _ in range(16):
+    for _ in range(SILK_EASE_BISECTION_ITERATIONS):
         midpoint = (low + high) / 2.0
-        x = cubic_bezier_axis(midpoint, LOW_CONTROL, HIGH_CONTROL)
+        x = cubic_bezier_axis(
+            midpoint, SILK_EASE_LOW_CONTROL, SILK_EASE_HIGH_CONTROL
+        )
         if x < clamped:
             low = midpoint
         else:
             high = midpoint
     return cubic_bezier_axis(
-        (low + high) / 2.0, RETURN_LOW_CONTROL, RETURN_HIGH_CONTROL
+        (low + high) / 2.0,
+        SILK_EASE_RETURN_LOW_CONTROL,
+        SILK_EASE_RETURN_HIGH_CONTROL,
     )
 
 
