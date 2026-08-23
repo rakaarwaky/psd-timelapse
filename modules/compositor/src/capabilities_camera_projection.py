@@ -162,7 +162,10 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
         depth = camera.position.z - reference_plane_z
         if depth <= 0.0:
             raise ValueError("Reference plane must be in front of the camera")
-        return pixels_per_scene * ui_scale * camera.position.z / depth
+        field_of_view = 2.0 * math.atan(36.0 / (2.0 * camera.focal_length))
+        focal = 1.0 / math.tan(field_of_view / 2.0)
+        pixels_per_world_unit = (focal * 1920.0) / (2.0 * depth)
+        return pixels_per_scene / pixels_per_world_unit
 
     def plane_scale_for_full_frame(
         self,

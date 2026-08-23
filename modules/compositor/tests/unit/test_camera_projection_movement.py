@@ -77,7 +77,7 @@ def test_scene_scale_matches_safe_zone_at_reference_plane_depth() -> None:
 
     scale = capability.scene_scale_for_safe_zone(0.5531738437001595, 1.1611111111111112, camera)
 
-    assert scale == pytest.approx(0.6628444750219777)
+    assert scale == pytest.approx(0.20100954545454552)
 
 
 def test_output_plane_scale_covers_perspective_viewport() -> None:
