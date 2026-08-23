@@ -105,7 +105,7 @@ jobs:
       - name: Run Bandit and require zero findings
         run: |
           set +e
-          uv run --python ${{ env.PYTHON_VERSION }} bandit -q -r modules -f json -x "modules/*/tests" > bandit-report.json
+          uv run --python ${{ env.PYTHON_VERSION }} bandit -q -r modules -f json -x "*/tests/*" > bandit-report.json
           scan_status=$?
           set -e
           SCAN_STATUS="$scan_status" python - <<'PY'

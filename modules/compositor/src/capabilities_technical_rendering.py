@@ -3,7 +3,7 @@
 import asyncio
 import ctypes
 import os
-import subprocess
+import subprocess  # nosec B404 - required for local FFmpeg invocation with list args
 from dataclasses import replace
 from pathlib import Path
 
@@ -101,7 +101,7 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
         if not self._gpu_failed:
             try:
                 return self._render_gpu(scene_frame)
-            except (RuntimeError, OSError, TypeError, ValueError):
+            except (ImportError, RuntimeError, OSError, TypeError, ValueError):
                 self._gpu_failed = True
         return render_scene_software(scene_frame)
 
@@ -657,7 +657,7 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
         """Resolve the active H.264 encoder supported by local FFmpeg."""
         if self._codec == "libx264":
             try:
-                proc = subprocess.run(
+                proc = subprocess.run(  # nosec B603 - ffmpeg path from trusted local config, list args without shell
                     [self._ffmpeg_path, "-encoders"],
                     capture_output=True,
                     text=True,

@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 from enum import Enum, StrEnum
+from pathlib import Path
 
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     CANONICAL_ANIMATOR_HEIGHT,
@@ -29,9 +30,6 @@ class QualityPreset(Enum):
     HIGH = "high"
     PRODUCTION = "production"
     ULTRA = "ultra"
-
-
-from pathlib import Path
 
 
 @dataclass(frozen=True)
