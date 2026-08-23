@@ -814,8 +814,10 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
             if proc.stdin:
                 try:
                     proc.stdin.close()
-                except OSError:
-                    return FilePath(value=self._output_path)
+                except OSError as exc:
+                    raise RuntimeError(
+                        f"FFmpeg stdin close failed: {exc}"
+                    ) from exc
 
             stderr = b""
             try:
@@ -941,13 +943,20 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
         return progress
 
     def _notify_progress(self, status: str) -> None:
-        """Notify progress callback if set."""
+        """Notify progress callback if set. Never propagates callback errors."""
         if callable(self._progress_callback):
             try:
                 progress_info = self.get_progress()
                 progress_info["status"] = status
                 self._progress_callback(progress_info)
-            except (TypeError, ValueError):
+            except (
+                AttributeError,
+                KeyError,
+                OSError,
+                RuntimeError,
+                TypeError,
+                ValueError,
+            ):
                 # Callback may not accept the dict or value
                 return
 
@@ -967,7 +976,11 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
         if isinstance(image, np.ndarray):
             arr = image
             if len(arr.shape) == 3:
-                h, w = arr.shape[0], arr.shape[1]
+                h, w, channels = arr.shape
+                if channels != 4:
+                    raise ValueError(
+                        f"Expected 4-channel RGBA array, got {channels} channels"
+                    )
             else:
                 raise ValueError(f"Expected 3D array (H, W, C), got shape {arr.shape}")
             if (w, h) != self._size:

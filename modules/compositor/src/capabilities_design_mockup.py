@@ -27,7 +27,7 @@ from modules.shared.src.compositor.contract_design_mockup_protocol import (
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
-    CanvasRect,
+    CanvasMapping,
     Scale3,
     SceneLayer,
     SceneLayerKind,
@@ -225,6 +225,7 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         camera_state: CameraState,
         output_size: tuple[int, int],
         document_rect: tuple[int, int, int, int],
+        mapping: CanvasMapping,
     ) -> Sequence[SceneLayer]:
         # Delegate mapping logic
         mapped = self._map_frame_with_reveals(
@@ -236,11 +237,6 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
             canvas_size,
             texture_dir,
             scene_origin,
-        )
-
-        # Build mapping from injected capability
-        mapping = self._canvas_mapping.build_canvas_mapping(
-            output_size, canvas_size, scene_origin, CanvasRect(*document_rect)
         )
 
         design_scene_scale = self._camera_projection.scene_scale_for_safe_zone(

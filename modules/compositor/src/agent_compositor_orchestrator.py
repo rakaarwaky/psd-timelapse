@@ -378,6 +378,12 @@ class CompositorOrchestrator(CompositorAggregate):
                 position=Vector3(0.0, 0.0, camera_distance),
                 target=Vector3(),
             )
+            frame_mapping = self._canvas_mapping.build_canvas_mapping(
+                (self._config.width, self._config.height),
+                canvas_size,
+                scene_origin,
+                CanvasRect(*runtime_document_rect),
+            )
             scene_fit_scale = self._camera_projection.scene_scale_for_safe_zone(
                 screen_transform.pixels_per_scene,
                 mapping.ui_scale,
@@ -438,6 +444,7 @@ class CompositorOrchestrator(CompositorAggregate):
                     camera_state=camera_state,
                     output_size=(self._config.width, self._config.height),
                     document_rect=runtime_document_rect,
+                    mapping=frame_mapping,
                 )
                 background_scale = (
                     self._camera_projection.plane_scale_for_full_frame(
@@ -565,8 +572,11 @@ class CompositorOrchestrator(CompositorAggregate):
         except Exception as exc:
             if encoder is not None:
                 encoder.cancel()
+            shutil.rmtree(work_dir / "scene-textures", ignore_errors=True)
             self._emit_progress(PipelineStage.FAILED, message=str(exc))
             raise
+        finally:
+            shutil.rmtree(work_dir / "scene-textures", ignore_errors=True)
 
     @staticmethod
     def _camera_state_for_frame(

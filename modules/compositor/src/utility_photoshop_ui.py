@@ -1,5 +1,6 @@
 """Photoshop-like shell composition for rendered PSD frames."""
 
+from collections import OrderedDict
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -534,7 +535,10 @@ def _compose_photoshop_ui_frame(
     return shell
 
 
-_static_shell_cache: dict[tuple[int, int, tuple[int, int, int, int]], Image.Image] = {}
+_STATIC_SHELL_CACHE_LIMIT = 16
+_static_shell_cache: OrderedDict[
+    tuple[int, int, tuple[int, int, int, int]], Image.Image
+] = OrderedDict()
 
 
 def _get_static_shell_base(

@@ -1,5 +1,6 @@
 """Stateless frame-composition helpers for Compositor capabilities."""
 
+from collections import OrderedDict
 from collections.abc import Mapping, Sequence
 
 from PIL import Image, ImageDraw
@@ -139,14 +140,19 @@ def apply_brush_reveal(
     return rendered
 
 
-_silhouette_alpha_cache: dict[tuple[int, tuple[int, int]], Image.Image] = {}
+_SILHOUETTE_CACHE_LIMIT = 32
+_silhouette_alpha_cache: OrderedDict[
+    tuple[tuple[int, int], tuple[int, int]], Image.Image
+] = OrderedDict()
 
 
 def _get_cached_silhouette_alpha(
     silhouette_image: Image.Image, target_size: tuple[int, int]
 ) -> Image.Image:
-    key = (id(silhouette_image), target_size)
+    # Keyed by geometry: one silhouette per run shares this cache safely.
+    key = (silhouette_image.size, target_size)
     if key in _silhouette_alpha_cache:
+        _silhouette_alpha_cache.move_to_end(key)
         return _silhouette_alpha_cache[key]
     alpha = (
         silhouette_image.convert("RGBA")
@@ -154,6 +160,9 @@ def _get_cached_silhouette_alpha(
         .resize(target_size, Image.Resampling.LANCZOS)
     )
     _silhouette_alpha_cache[key] = alpha
+    _silhouette_alpha_cache.move_to_end(key)
+    while len(_silhouette_alpha_cache) > _SILHOUETTE_CACHE_LIMIT:
+        _silhouette_alpha_cache.popitem(last=False)
     return alpha
 
 
@@ -236,17 +245,6 @@ def camera_target_for_layer(
     return center_x, center_y, 1.05
 
 
-__all__ = [
-    "active_camera_layer_index",
-    "apply_brush_reveal",
-    "as_float",
-    "camera_target_for_layer",
-    "clip_brush_to_silhouette",
-    "find_silhouette_layer",
-    "manifest_brush_progress",
-    "manifest_clip_progress",
-    "manifest_motion_keyframe",
-]
 
 
 def _soft_edge_horizontal(
@@ -279,3 +277,16 @@ def _soft_edge_vertical(
         x = x_frontier + step if forward else x_frontier - step
         if 0 <= x < width:
             draw.line([(x, 0), (x, height)], fill=alpha)
+
+
+__all__ = [
+    "active_camera_layer_index",
+    "apply_brush_reveal",
+    "as_float",
+    "camera_target_for_layer",
+    "clip_brush_to_silhouette",
+    "find_silhouette_layer",
+    "manifest_brush_progress",
+    "manifest_clip_progress",
+    "manifest_motion_keyframe",
+]
