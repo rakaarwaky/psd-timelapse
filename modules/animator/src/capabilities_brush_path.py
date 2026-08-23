@@ -1,5 +1,7 @@
 """Generate deterministic, PSD-native brush reveal keyframes."""
 
+import math
+
 from modules.animator.src.utility_animator_easing import silk_ease
 from modules.shared.src.animator.contract_animate_brush_protocol import (
     AnimateBrushProtocol,
@@ -29,6 +31,7 @@ class BrushPathAnimator(AnimateBrushProtocol):
         frame_range: FrameRangeVO,
     ) -> tuple[list[MotionKeyframeVO], list[BrushKeyframeVO]]:
         """Generate a monotonic brush reveal path over the layer geometry."""
+        BrushPathAnimator._validate_bounds(layer_bounds)
         start_x, start_y, end_x, end_y = BrushPathAnimator._sweep_endpoints(
             layer_bounds
         )
@@ -55,6 +58,21 @@ class BrushPathAnimator(AnimateBrushProtocol):
         return motion_keyframes, brush_keyframes
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    @staticmethod
+    def _validate_bounds(bounds: Rect2D) -> None:
+        """Raise when the sweep path cannot be resolved (FR-002 error case)."""
+        values = (bounds.x, bounds.y, bounds.width, bounds.height)
+        if not all(math.isfinite(value) for value in values):
+            raise ValueError(
+                "Unresolvable brush path: non-finite bound values "
+                f"({bounds.x}, {bounds.y}, {bounds.width}, {bounds.height})."
+            )
+        if bounds.width <= 0 and bounds.height <= 0:
+            raise ValueError(
+                "Unresolvable brush path: zero-dimension bounds "
+                f"({bounds.width}x{bounds.height}); cannot determine sweep axis."
+            )
+
     @staticmethod
     def _sweep_endpoints(bounds: Rect2D) -> tuple[float, float, float, float]:
         center_x = bounds.x + bounds.width / 2.0

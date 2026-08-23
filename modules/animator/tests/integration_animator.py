@@ -75,3 +75,26 @@ def test_manifest_reader_rejects_missing_bounds(tmp_path) -> None:
 
     with pytest.raises(ValueError, match="bounds"):
         ManifestWriter.read_scripting_manifest(manifest_path)
+
+
+def test_hidden_layer_visibility_propagates_to_animator_manifest() -> None:
+    manifest = _manifest()
+    hidden = LayerManifest(
+        id="layer_2",
+        name="Hidden",
+        bounds=Rect2D(x=0.0, y=0.0, width=10.0, height=10.0),
+        sequence_folder="layer_2/",
+        animation_type="none",
+        motion="",
+        source_direction="center",
+        visible_range=(0, 30),
+        duration=0.0,
+        clip_duration=0.0,
+        visible=False,
+    )
+    manifest.layers.append(hidden)
+
+    result = AnimatorContainer().orchestrator.calculate_timeline(manifest)
+
+    assert result.layers["layer_1"].visible is True
+    assert result.layers["layer_2"].visible is False

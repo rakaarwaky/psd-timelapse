@@ -1,5 +1,8 @@
 """Coordinate the Scripting-to-Animator manifest transformation."""
 
+from modules.animator.src.utility_animator_timeline import (
+    compute_reveal_frame_range,
+)
 from modules.shared.src.animator.contract_animate_brush_protocol import (
     AnimateBrushProtocol,
 )
@@ -66,14 +69,18 @@ class AnimatorOrchestrator(AnimatorAggregate):
         layers_keyframes: dict[str, AnimatorLayerManifestVO] = {}
         for layer in manifest.layers:
             full_start, full_end = layer.visible_range
-            clip_frame_count = round(layer.clip_duration * manifest.fps)
-            reveal_end = max(full_start, full_end - clip_frame_count)
+            reveal_start, reveal_end = compute_reveal_frame_range(
+                full_start,
+                full_end,
+                layer.clip_duration,
+                manifest.fps,
+            )
             full_frame_range = FrameRangeVO(
                 start=FrameNumber(value=full_start),
                 end=FrameNumber(value=full_end),
             )
             reveal_frame_range = FrameRangeVO(
-                start=FrameNumber(value=full_start),
+                start=FrameNumber(value=reveal_start),
                 end=FrameNumber(value=reveal_end),
             )
             source_direction = SourceDirectionVO(value=layer.source_direction)
@@ -96,6 +103,13 @@ class AnimatorOrchestrator(AnimatorAggregate):
                         reveal_frame_range,
                     )
                 )
+            elif layer.animation_type == "none":
+                pass  # static layer: metadata only, no keyframes
+            else:
+                raise ValueError(
+                    f"Unsupported animation type for layer {layer.id}: "
+                    f"{layer.animation_type!r}"
+                )
 
             layers_keyframes[layer.id] = AnimatorLayerManifestVO(
                 layer_id=layer.id,
@@ -104,6 +118,7 @@ class AnimatorOrchestrator(AnimatorAggregate):
                 source_direction=source_direction,
                 frame_range=full_frame_range,
                 bounds=layer.bounds,
+                visible=layer.visible,
                 motion_keyframes=motion_keyframes,
                 brush_keyframes=brush_keyframes,
                 drag_keyframes=drag_keyframes,

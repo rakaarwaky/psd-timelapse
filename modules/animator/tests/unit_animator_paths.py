@@ -45,3 +45,39 @@ def test_brush_sweeps_along_longest_axis_with_monotonic_pressure() -> None:
     assert [item.pressure for item in brush] == sorted(item.pressure for item in brush)
     assert brush[0].pressure == 0.0
     assert brush[-1].pressure == 1.0
+
+
+def test_drag_invalid_bounds_fall_back_to_linear_path() -> None:
+    """FR-001 edge case: NaN/negative bounds sanitize into a linear path."""
+    import math
+
+    bounds = Rect2D(x=float("nan"), y=0.0, width=-5.0, height=10.0)
+    motion, drag = DragPathAnimator.generate_drag_path(
+        SourceDirectionVO("left"), bounds, _frame_range()
+    )
+
+    assert all(math.isfinite(k.x) and math.isfinite(k.y) for k in drag)
+    assert all(math.isfinite(k.x) and math.isfinite(k.y) for k in motion)
+    # linear fallback: no arc — midpoint y stays on the straight line
+    assert drag[1].y == (drag[0].y + drag[-1].y) / 2
+
+
+def test_brush_zero_dimension_bounds_raise_capability_error() -> None:
+    """FR-002 error case: zero-dimension bounds cannot resolve a sweep axis."""
+    import pytest
+
+    with pytest.raises(ValueError, match="Unresolvable brush path"):
+        BrushPathAnimator.generate_brush_path(
+            Rect2D(x=0.0, y=0.0, width=0.0, height=0.0), _frame_range()
+        )
+
+
+def test_brush_non_finite_bounds_raise_capability_error() -> None:
+    """FR-002 error case: non-finite bound values are rejected."""
+    import pytest
+
+    with pytest.raises(ValueError, match="non-finite"):
+        BrushPathAnimator.generate_brush_path(
+            Rect2D(x=float("nan"), y=0.0, width=10.0, height=10.0),
+            _frame_range(),
+        )

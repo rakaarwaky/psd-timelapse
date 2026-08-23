@@ -13,16 +13,16 @@ Scripting manifest → Animator manifest → Compositor
 ### FR-001: Drag Path Animator
 
 - **Description**: The Animator generates reproducible keyframes for each animated layer describing continuous movement.
-- **Input**: Scripting manifest layer coordinates, source directions, frame timing, and animation type (`DRAG`).
+- **Input**: Scripting manifest layer coordinates, source direction, and frame timing.
 - **Output**: `motion_keyframes` containing explicit per-frame positions in Base Canvas Coordinates (pixels).
 - **Business Rules**: Drag keyframes shall describe a continuous movement from the selected source direction to the layer's PSD-native destination. The final keyframe shall hold the target position for all later frames.
-- **Edge Cases**: An invalid path (e.g., NaN coordinates, self-intersecting beziers, or out-of-bounds control points) shall fall back to a valid linear path from the source edge.
+- **Edge Cases**: Invalid bounds (NaN/non-finite coordinates, zero or negative dimensions) shall fall back to a sanitized linear path from the source edge.
 - **Error Handling**: Missing required keyframes must reconstruct from valid neighboring boundary states.
 
 ### FR-002: Brush Path Animator
 
 - **Description**: The Animator generates reveal progress data for objects using the `BRUSH` action.
-- **Input**: Scripting manifest layer metadata, brush paths, and timing intervals.
+- **Input**: Scripting manifest layer metadata (layer bounds) and reveal timing intervals; brush paths are always generated internally along the layer's longest axis.
 - **Output**: `brush_keyframes` containing brush path, size, pressure progression, and frame timing.
 - **Business Rules**: Pressure shall progress monotonically from unrevealed to fully revealed while the artwork alpha remains full (opacity is `1.0`).
 - **Edge Cases**: Missing or invalid brush path uses a valid directional fallback along the object's longest axis.

@@ -96,6 +96,7 @@ class AnimatorLayerManifestVO:
     source_direction: SourceDirectionVO
     frame_range: FrameRangeVO
     bounds: Rect2D
+    visible: bool = True
     motion_keyframes: list[MotionKeyframeVO] = field(default_factory=list)
     brush_keyframes: list[BrushKeyframeVO] = field(default_factory=list)
     drag_keyframes: list[DragKeyframeVO] = field(default_factory=list)

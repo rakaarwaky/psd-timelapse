@@ -69,6 +69,7 @@ class ManifestWriter(ManifestWriterProtocol):
             id=cast(str, payload["id"]),
             name=cast(str, payload["name"]),
             bounds=Rect2D(**cast(dict[str, float], bounds_payload)),
+            visible=bool(payload.get("visible", True)),
             sequence_folder=cast(str, payload["sequence_folder"]),
             animation_type=cast(str, payload["animation_type"]),
             motion=cast(str, payload["motion"]),

@@ -32,6 +32,12 @@ class DragPathAnimator(DragPathGeneratorProtocol):
         frame_range: FrameRangeVO,
     ) -> tuple[list[MotionKeyframeVO], list[DragKeyframeVO]]:
         """Generate motion and drag keyframes ending at the target bounds center."""
+        linear_fallback = not DragPathAnimator._is_valid_bounds(target_bounds)
+        if linear_fallback:
+            # FR-001 edge case: fall back to a valid linear path from the
+            # source edge using sanitized coordinates.
+            target_bounds = DragPathAnimator._sanitize_bounds(target_bounds)
+
         target_x, target_y = DragPathAnimator._center(target_bounds)
         start_x, start_y = DragPathAnimator._source_point(
             source_direction,
@@ -46,14 +52,18 @@ class DragPathAnimator(DragPathGeneratorProtocol):
         for frame in range(frame_range.start.value, frame_range.end.value + 1):
             progress = (frame - frame_range.start.value) / duration
             eased = silk_ease(progress)
-            x, y = DragPathAnimator._apply_arc(
-                start_x,
-                start_y,
-                target_x,
-                target_y,
-                eased,
-                source_direction.value,
-            )
+            if linear_fallback:
+                x = start_x + (target_x - start_x) * eased
+                y = start_y + (target_y - start_y) * eased
+            else:
+                x, y = DragPathAnimator._apply_arc(
+                    start_x,
+                    start_y,
+                    target_x,
+                    target_y,
+                    eased,
+                    source_direction.value,
+                )
             drag_keyframes.append(DragKeyframeVO(frame=frame, x=x, y=y))
             motion_keyframes.append(
                 MotionKeyframeVO(frame=frame, x=x, y=y, opacity=OPACITY_FULL)
@@ -61,6 +71,29 @@ class DragPathAnimator(DragPathGeneratorProtocol):
         return motion_keyframes, drag_keyframes
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    @staticmethod
+    def _is_valid_bounds(bounds: Rect2D) -> bool:
+        """Check that all bound values are finite and dimensions are positive."""
+        values = (bounds.x, bounds.y, bounds.width, bounds.height)
+        return (
+            all(math.isfinite(value) for value in values)
+            and bounds.width > 0
+            and bounds.height > 0
+        )
+
+    @staticmethod
+    def _sanitize_bounds(bounds: Rect2D) -> Rect2D:
+        """Clamp non-finite values to origin and dimensions to a minimum."""
+        def finite_or_zero(value: float) -> float:
+            return value if math.isfinite(value) else 0.0
+
+        return Rect2D(
+            x=finite_or_zero(bounds.x),
+            y=finite_or_zero(bounds.y),
+            width=max(finite_or_zero(bounds.width), 1.0),
+            height=max(finite_or_zero(bounds.height), 1.0),
+        )
+
     @staticmethod
     def _center(bounds: Rect2D) -> tuple[float, float]:
         return bounds.x + bounds.width / 2.0, bounds.y + bounds.height / 2.0
@@ -90,6 +123,7 @@ class DragPathAnimator(DragPathGeneratorProtocol):
             return bounds.x - margin, bounds.y + bounds.height + margin
         if value == "bottom-right":
             return bounds.x + bounds.width + margin, bounds.y + bounds.height + margin
+        # "center": no entrance offset — the layer settles in place.
         return target_x, target_y
 
     @staticmethod
