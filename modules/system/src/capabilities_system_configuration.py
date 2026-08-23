@@ -39,6 +39,10 @@ class CapabilitiesSystemConfiguration(SystemConfigurationProtocol):
                 values = decoded
         return self._build_config(values)
 
+    def reload(self) -> SystemConfigVO:
+        """Re-read configuration from the configured path."""
+        return self.load()
+
     @staticmethod
     def _build_config(values: dict[str, object]) -> SystemConfigVO:
         """Build a typed configuration from validated primitive input data."""
