@@ -14,6 +14,7 @@ from modules.compositor.src.utility_photoshop_ui import (
     photoshop_document_rect,
     photoshop_safe_area_geometry,
 )
+from modules.compositor.src.utility_technical_rendering import load_texture_image
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CanvasRect,
     SceneLayer,
@@ -294,12 +295,9 @@ def render_mockup_debug_frame(
     for layer in mapped_layers:
         if not layer.visible:
             continue
-        image: Image.Image
-        if layer.image_data is not None and isinstance(layer.image_data, Image.Image):
-            image = layer.image_data
-        elif layer.texture_path:
-            image = Image.open(layer.texture_path).convert("RGBA")
-        else:
+        try:
+            image = load_texture_image(layer)
+        except (KeyError, OSError, TypeError, ValueError):
             continue
         position = layer.transform.position
         absolute_center = (

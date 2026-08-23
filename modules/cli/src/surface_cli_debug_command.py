@@ -26,6 +26,7 @@ from modules.compositor.src.utility_frame_composer import (
 from modules.compositor.src.utility_photoshop_ui import (
     photoshop_document_rect,
 )
+from modules.compositor.src.utility_technical_rendering import load_texture_image
 from modules.scripting.src.root_scripting_container import ScriptingContainer
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_path_vo import (
@@ -296,12 +297,9 @@ class DebugCommand:
         for layer in mockup_layers:
             if not layer.visible:
                 continue
-            image: Image.Image
-            if layer.image_data is not None and isinstance(layer.image_data, Image.Image):
-                image = layer.image_data
-            elif layer.texture_path and Path(layer.texture_path).exists():
-                image = Image.open(layer.texture_path).convert("RGBA")
-            else:
+            try:
+                image = load_texture_image(layer)
+            except (KeyError, OSError, TypeError, ValueError):
                 continue
             position = layer.transform.position
             absolute_center = (
