@@ -7,6 +7,7 @@ from time import monotonic, sleep
 
 from modules.shared.src.common.taxonomy_common_vo import (
     Duration,
+    FilePath,
     Uuid,
 )
 from modules.shared.src.common.taxonomy_pipeline_state_error import (
@@ -199,12 +200,9 @@ class SystemOrchestrator(SystemAggregate):
                 raise KeyError(f"Unknown render run: {run_id}")
         return self.start_render(request, progress_callback)
 
-    def init_workspace(self, target_dir: str | None = None) -> dict[str, str]:
+    def init_workspace(self, target_dir: FilePath | None = None) -> dict[str, str]:
         """Initialize local .psdtimelapse workspace with XDG symlinks."""
-        from modules.shared.src.common.taxonomy_common_vo import FilePath
-
-        path_vo = FilePath(value=target_dir) if target_dir is not None else None
-        return self._workspace.init_workspace(path_vo)
+        return self._workspace.init_workspace(target_dir)
 
     def wait_for_completion(
         self,

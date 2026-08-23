@@ -72,6 +72,7 @@ def _cmd_scripting(args: list[str]) -> int:
         )
     subcommand, file_path = args
     _require_file(file_path)
+    from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
     from modules.scripting.src.root_scripting_container import ScriptingContainer
     from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 
@@ -94,6 +95,7 @@ def _cmd_animator(args: list[str]) -> int:
         raise CliUsageError("Usage: animator <file.psd | manifest.json>")
     file_path = _require_file(args[0])
     from modules.animator.src.root_animator_container import AnimatorContainer
+    from modules.cli.src.surface_cli_animator_command import AnimatorCommand
     from modules.shared.src.common.taxonomy_common_vo import FilePath
 
     command = AnimatorCommand(AnimatorContainer().orchestrator)
@@ -141,6 +143,7 @@ def _handle_system_unary(
 
 def _cmd_system(args: list[str]) -> int:
     """Dispatch System lifecycle operations through its aggregate surface."""
+    from modules.cli.src.surface_cli_system_command import SystemCommand
     from modules.system.src.root_system_container import SystemContainer
 
     if not args:
@@ -174,6 +177,7 @@ def _cmd_compositor(args: list[str]) -> int:
     input_path, output_path = _parse_render_args(
         args, "Usage: compositor compose <file.psd> [--output path]"
     )
+    from modules.cli.src.surface_cli_system_command import SystemCommand
     from modules.system.src.root_system_container import SystemContainer
 
     return SystemCommand(SystemContainer().orchestrator).run_render(
@@ -186,6 +190,7 @@ def _cmd_init(args: list[str]) -> int:
     if len(args) > 1:
         raise CliUsageError("Usage: init [target-dir]")
     target_dir = args[0] if args else None
+    from modules.cli.src.surface_cli_system_command import SystemCommand
     from modules.system.src.root_system_container import SystemContainer
 
     return SystemCommand(SystemContainer().orchestrator).run_init(target_dir)

@@ -3,7 +3,7 @@
 from abc import ABC, abstractmethod
 from collections.abc import Callable
 
-from modules.shared.src.common.taxonomy_common_vo import Duration, Uuid
+from modules.shared.src.common.taxonomy_common_vo import Duration, FilePath, Uuid
 from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineStage,
 )
@@ -73,7 +73,7 @@ class SystemAggregate(ABC):
         ...
 
     @abstractmethod
-    def init_workspace(self, target_dir: str | None = None) -> dict[str, str]:
+    def init_workspace(self, target_dir: FilePath | None = None) -> dict[str, str]:
         """Initialize local .psdtimelapse workspace with XDG symlinks."""
         ...
 

@@ -113,7 +113,9 @@ class SystemCommand:
 
     def run_init(self, target_dir: str | None = None) -> int:
         """Initialize local .psdtimelapse workspace with XDG symlinks."""
-        result = self._orchestrator.init_workspace(target_dir)
+        result = self._orchestrator.init_workspace(
+            None if target_dir is None else FilePath(value=target_dir)
+        )
         print(json.dumps(result, indent=2))
         return 0
 
