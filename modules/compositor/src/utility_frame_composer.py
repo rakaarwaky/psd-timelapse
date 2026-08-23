@@ -375,9 +375,15 @@ def load_psd_root_layers(
     psd = PSDImage.open(source_path)
     result: dict[str, tuple[tuple[int, int, int, int], object]] = {}
     for layer in psd:
-        image = layer.composite()
+        try:
+            image = layer.composite()
+        except (ImportError, OSError, RuntimeError, ValueError):
+            image = layer.topil() if hasattr(layer, "topil") else None
         if image is None:
-            raise ValueError(f"PSD layer is empty: {layer.name!r}")
+            if hasattr(layer, "topil"):
+                image = layer.topil()
+            if image is None:
+                raise ValueError(f"PSD layer is empty: {layer.name!r}")
         bbox = layer.bbox
         if bbox is None:
             raise ValueError(f"PSD layer has no bounds: {layer.name!r}")

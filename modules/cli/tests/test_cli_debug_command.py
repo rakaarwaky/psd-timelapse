@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-import io
 from pathlib import Path
 
-from modules.cli.src.surface_cli_debug_command import DebugCommand
 import modules.root_cli_main_entry as entrypoint
+from modules.cli.src.surface_cli_debug_command import DebugCommand
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 
 FIXTURE_PSD = Path(__file__).resolve().parents[3] / "fixtures" / "sycan-front-shirt.psd"
