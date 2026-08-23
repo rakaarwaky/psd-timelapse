@@ -17,7 +17,7 @@ The System module coordinates the product-level pipeline stages exposed by the c
 Only one render job may be active at a time. Intra-run parallelism is permitted only as an implementation detail when it preserves the external job contract, determinism, output frame order, and completion order. The product deliberately does not require batch queues, parallel workers, scheduling, distributed locks, Redis, multi-tenant storage, or cloud coordination in P0/P1/P2.
 
 ```text
-CLI / MCP / Dashboard request
+CLI / Web API / Dashboard request
             ↓
     System Controller
 config / logs / paths / state / progress / cancel
@@ -99,7 +99,7 @@ terminal state + local MP4 + run evidence
 - **Output**: Progress snapshot containing stage, current value, total value, percentage, and human-readable message.
 - **Business Rules**:
   - Overall progress percentage shall be monotonic within one render run.
-  - Progress shall be consumable by CLI, MCP, and local dashboard surfaces.
+  - Progress shall be consumable by CLI, Web API, and local dashboard surfaces.
   - Progress shall not duplicate business logic from Scripting, Animator, or Compositor.
   - Progress may include sub-stage or capability labels when useful, but the external contract shall remain one run-level progress source.
 - **Edge Cases**:
@@ -126,7 +126,7 @@ terminal state + local MP4 + run evidence
 ### FR-006: Handle cancellation and cleanup
 
 - **Description**: The controller shall support caller cancellation and deterministic cleanup for active runs.
-- **Input**: Cancel request from CLI, MCP, dashboard, or internal failure policy.
+- **Input**: Cancel request from CLI, Web API, dashboard, or internal failure policy.
 - **Output**: Terminal `CANCELLED` state and cleaned local artifacts.
 - **Business Rules**:
   - Cancellation shall be observed at sequential stage or frame boundaries.
@@ -236,7 +236,7 @@ OUTPUT_UNAVAILABLE
   - **Scripting** provides PSD validation, classification, timing, and scripting manifest output.
   - **Animator** provides motion/brush keyframes and animator manifest metadata preservation.
   - **Compositor** provides Canvas Mapping, Interaction UI, Photoshop UI, Design Mockup, Camera Projection, Technical Rendering, and sequential FFmpeg encoding.
-  - **CLI**, **MCP**, and future **Dashboard** surfaces consume System controller state, progress, cancellation, and run result metadata.
+  - **CLI**, **Web API**, and future **Dashboard** surfaces consume System controller state, progress, cancellation, and run result metadata.
 - **Shared taxonomy**: `ControllerState`, `ProgressSnapshot`, `RunResult`, `SystemConfig`, and structured error identifiers should be shared across surfaces to avoid duplicate state logic.
 
 ## Non-functional Requirements
@@ -259,7 +259,7 @@ OUTPUT_UNAVAILABLE
 - [ ] A second render is rejected while the first render is active.
 - [ ] Active-run rejection does not mutate or cancel the active run.
 - [ ] Progress is monotonic and includes stage, current value, total value, percentage, and message.
-- [ ] Progress can be consumed by CLI and future MCP/dashboard surfaces.
+- [ ] Progress can be consumed by CLI and Web API / dashboard surfaces.
 - [ ] Cancellation removes partial output and exposes `CANCELLED`.
 - [ ] Failure exposes an actionable message, error identifier, and log context.
 - [ ] Encoding failure is reported as failure and does not leave partial MP4 as completed output.

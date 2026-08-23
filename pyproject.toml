@@ -12,7 +12,6 @@ requires-python = ">=3.14"
 [project.scripts]
 psd-timelapse = "modules.root_cli_main_entry:main"
 psd-api = "modules.root_api_main_entry:main"
-psd-mcp = "modules.root_mcp_main_entry:main"
 
 [tool.setuptools.packages.find]
 include = ["modules*"]

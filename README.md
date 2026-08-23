@@ -65,7 +65,7 @@ The pipeline is designed to run deterministically on a local machine, be operabl
 - **Cursor & brush overlay** — shows the design process, not just the result
 - **H.264 MP4 output** — 1080×1920, 30 FPS, yuv420p by default
 - **Local-first** — no cloud, no accounts, no queue required for P0
-- **AI-agent operable** — MCP tools, skills, machine-readable contracts
+- **Automated & headless** — Web API, CLI automation, machine-readable contracts
 - **SaaS-ready** — hosted dashboard, multi-tenant, queued rendering in P3
 
 ---
@@ -104,7 +104,7 @@ psd-timelapse-engine/
 | Tier         | Audience                       | Surface             | Status                    |
 | ------------ | ------------------------------ | ------------------- | ------------------------- |
 | **P0** | Developer / power user         | Local CLI           | ✅ Core pipeline complete |
-| **P1** | AI agent / automation engineer | MCP + skills        | 🔧 In progress            |
+| **P1** | Integration engineer / backend | Web API (REST/WS)   | 🔧 In progress            |
 | **P2** | Product owner / admin          | Local web dashboard | 📋 Planned                |
 | **P3** | End-user / customer            | Hosted SaaS web app | 🗓 Future                 |
 
@@ -200,24 +200,14 @@ print(result.output_path)
 
 ---
 
-## 🤖 AI Agent Integration (P1)
+## 🌐 Web API Surface (P1)
 
-PSD Timelapse Engine is designed to be operable by autonomous AI agents.
+PSD Timelapse Engine exposes a typed HTTP / WebSocket API for frontend and headless service integrations.
 
 ```bash
-# MCP server
-psd-timelapse mcp serve
-
-# Available tools
-# - inspect_psd
-# - validate_psd
-# - start_render
-# - read_progress
-# - cancel_render
-# - get_output_metadata
+# Start Web API server
+psd-api --port 8000
 ```
-
-See [docs/AGENT.md](docs/AGENT.md) for skill files, error taxonomy, and retry guidance.
 
 ---
 
@@ -247,7 +237,7 @@ See [TEST.md](docs/TEST.md) for full testing strategy and golden-frame baselines
 ```text
 ┌─────────────────────────────────────────────────────────────┐
 │                        Surface Layer                         │
-│   CLI  ·  MCP  ·  Dashboard (TS)  ·  SaaS Client (TS)       │
+│   CLI  ·  Web API  ·  Dashboard (TS)  ·  SaaS Client (TS)   │
 └────────────────────────────┬────────────────────────────────┘
                              │
 ┌────────────────────────────▼────────────────────────────────┐
