@@ -15,6 +15,8 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 
 # ─── Block 1: Class Definition & Constructor ──────────────
 class CapabilitiesCanvasMapping(CanvasMappingProtocol):
+    """Create the shared 9:16 canvas mapping for one compositor run."""
+
     def __init__(self) -> None:
         pass
 
@@ -27,27 +29,9 @@ class CapabilitiesCanvasMapping(CanvasMappingProtocol):
         document_rect: CanvasRect | None = None,
     ) -> CanvasMapping:
         """Create the shared 9:16 mapping for one compositor run."""
-        width, height = output_size
-        if width <= 0 or height <= 0:
-            raise ValueError("CanvasMapping output_size must be positive")
-
-        scene_width, scene_height = scene_size
-        if scene_width <= 0 or scene_height <= 0:
-            raise ValueError(
-                "CanvasMapping scene_size must be positive, got "
-                f"({scene_width}, {scene_height})"
-            )
-
-        origin_x, origin_y = scene_origin
-        if not all(
-            isinstance(value, (int, float)) and math.isfinite(value)
-            for value in (origin_x, origin_y)
-        ):
-            raise ValueError(
-                f"CanvasMapping scene_origin must be finite, "
-                f"got ({origin_x}, {origin_y})"
-            )
-
+        self._validate_output_size(output_size)
+        self._validate_scene_size(scene_size)
+        self._validate_scene_origin(scene_origin)
         return CanvasMapping.from_scene_bounds(
             output_size=output_size,
             scene_size=scene_size,
@@ -61,4 +45,35 @@ class CapabilitiesCanvasMapping(CanvasMappingProtocol):
 
     @classmethod
     def create_default(cls) -> CapabilitiesCanvasMapping:
+        """Return a CanvasMapping capability with default configuration."""
         return cls()
+
+    @staticmethod
+    def _validate_output_size(output_size: tuple[int, int]) -> None:
+        """Reject non-positive output dimensions."""
+        width, height = output_size
+        if width <= 0 or height <= 0:
+            raise ValueError("CanvasMapping output_size must be positive")
+
+    @staticmethod
+    def _validate_scene_size(scene_size: tuple[int, int]) -> None:
+        """Reject non-positive scene dimensions."""
+        scene_width, scene_height = scene_size
+        if scene_width <= 0 or scene_height <= 0:
+            raise ValueError(
+                "CanvasMapping scene_size must be positive, got "
+                f"({scene_width}, {scene_height})"
+            )
+
+    @staticmethod
+    def _validate_scene_origin(scene_origin: tuple[float, float]) -> None:
+        """Reject non-finite origin coordinates."""
+        origin_x, origin_y = scene_origin
+        if not all(
+            isinstance(value, (int, float)) and math.isfinite(value)
+            for value in (origin_x, origin_y)
+        ):
+            raise ValueError(
+                f"CanvasMapping scene_origin must be finite, "
+                f"got ({origin_x}, {origin_y})"
+            )

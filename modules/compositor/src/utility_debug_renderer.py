@@ -63,18 +63,19 @@ def _region_label(
     rect: tuple[int, int, int, int],
     label: str,
     color: tuple[int, int, int, int],
+    offset: tuple[int, int] = (8, 8),
 ) -> None:
-    left, top = rect[0], rect[1]
-    label_width = max(120, len(label) * 12 + 18)
+    left, top = rect[0] + offset[0], rect[1] + offset[1]
+    label_width = max(120, len(label) * 11 + 22)
     label_height = 28
     draw.rounded_rectangle(
-        (left + 8, top + 8, left + 8 + label_width, top + 8 + label_height),
+        (left, top, left + label_width, top + label_height),
         radius=6,
-        fill=(20, 20, 20, 220),
+        fill=(20, 20, 20, 230),
         outline=color,
         width=2,
     )
-    draw.text((left + 17, top + 14), label, fill=color)
+    draw.text((left + 10, top + 7), label, fill=color)
 
 
 def _dashed_line(
@@ -179,25 +180,25 @@ def draw_safe_area_grid(
         width=5,
     )
 
-    _region_label(draw, header, "HEADER SAFE AREA", (255, 110, 110, 255))
-    _region_label(draw, left_toolbar, "LEFT TOOLBAR", (70, 150, 255, 255))
-    _region_label(draw, right_toolbar, "RIGHT SIDEBAR", (170, 100, 255, 255))
-    _region_label(draw, document, "DOCUMENT VIEWPORT", (250, 190, 20, 255))
-    _region_label(draw, document_safe, "DESIGN SAFE AREA", (40, 220, 120, 255))
-    _region_label(draw, layers_panel, "LAYERS PANEL / FOOTER", (180, 120, 255, 255))
+    _region_label(draw, header, "HEADER SAFE AREA", (255, 110, 110, 255), offset=(8, 70))
+    _region_label(draw, left_toolbar, "LEFT TOOLBAR", (70, 150, 255, 255), offset=(8, 20))
+    _region_label(draw, right_toolbar, "RIGHT SIDEBAR", (170, 100, 255, 255), offset=(8, 20))
+    _region_label(draw, document, "DOCUMENT VIEWPORT", (250, 190, 20, 255), offset=(10, 10))
+    _region_label(draw, document_safe, "DESIGN SAFE AREA", (40, 220, 120, 255), offset=(10, 48))
+    _region_label(draw, layers_panel, "LAYERS PANEL / FOOTER", (180, 120, 255, 255), offset=(8, 8))
 
     label = (
         f"DESIGN MOCKUP DEBUG | frame {frame_index} | "
         f"{frame_index / max(1.0, fps):.2f}s | safe-area grid"
     )
     draw.rounded_rectangle(
-        (16, 16, 610, 60),
+        (16, 16, 610, 56),
         radius=8,
         fill=(20, 20, 20, 230),
         outline=(255, 255, 255, 220),
         width=2,
     )
-    draw.text((28, 28), label, fill=(255, 255, 255, 255))
+    draw.text((26, 26), label, fill=(255, 255, 255, 255))
 
 
 def render_debug_contact_sheet(

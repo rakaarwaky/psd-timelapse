@@ -162,23 +162,18 @@ def apply_brush_reveal(
 
 _SILHOUETTE_CACHE_LIMIT = 32
 _silhouette_alpha_cache: OrderedDict[
-    tuple[tuple[int, int], tuple[int, int]], Image.Image
+    int, Image.Image
 ] = OrderedDict()
 
 
 def _get_cached_silhouette_alpha(
-    silhouette_image: Image.Image, target_size: tuple[int, int]
+    silhouette_image: Image.Image,
 ) -> Image.Image:
-    # Keyed by geometry: one silhouette per run shares this cache safely.
-    key = (silhouette_image.size, target_size)
+    key = id(silhouette_image)
     if key in _silhouette_alpha_cache:
         _silhouette_alpha_cache.move_to_end(key)
         return _silhouette_alpha_cache[key]
-    alpha = (
-        silhouette_image.convert("RGBA")
-        .getchannel("A")
-        .resize(target_size, Image.Resampling.LANCZOS)
-    )
+    alpha = silhouette_image.convert("RGBA").getchannel("A")
     _silhouette_alpha_cache[key] = alpha
     _silhouette_alpha_cache.move_to_end(key)
     while len(_silhouette_alpha_cache) > _SILHOUETTE_CACHE_LIMIT:
@@ -195,36 +190,66 @@ def clip_brush_to_silhouette(
     source_direction: str,
 ) -> Image.Image:
     """Clip an animated layer against a static silhouette during its hold phase."""
-    del destination, motion
+    del motion
     if clip_progress <= 0.0 or silhouette_layer is None:
         return image
-    _, silhouette_image = silhouette_layer
+    silhouette_bbox, silhouette_image = silhouette_layer
     if not isinstance(silhouette_image, Image.Image):
         return image
     width, height = image.size
-    mask = Image.new("L", (width, height), 255)
-    draw = ImageDraw.Draw(mask)
-    direction = source_direction.lower()
     clamped_progress = min(1.0, max(0.0, clip_progress))
-    if direction in {"left", "right"}:
-        wipe_width = int(width * clamped_progress)
-        if direction == "left":
-            draw.rectangle((width - wipe_width, 0, width, height), fill=0)
-        else:
-            draw.rectangle((0, 0, wipe_width, height), fill=0)
-    else:
-        wipe_height = int(height * clamped_progress)
-        if direction == "top":
-            draw.rectangle((0, height - wipe_height, width, height), fill=0)
-        else:
-            draw.rectangle((0, 0, width, wipe_height), fill=0)
-    silhouette_alpha = _get_cached_silhouette_alpha(silhouette_image, image.size)
-    curr_alpha = np.asarray(image.getchannel("A"), dtype=np.float32)
-    sil_alpha = np.asarray(silhouette_alpha, dtype=np.float32)
-    wipe_factor = np.asarray(mask, dtype=np.float32) / 255.0
 
+    if clamped_progress >= 1.0:
+        wipe_factor = 0.0
+    else:
+        mask = Image.new("L", (width, height), 255)
+        draw = ImageDraw.Draw(mask)
+        direction = source_direction.lower()
+        if direction in {"left", "right"}:
+            wipe_width = int(width * clamped_progress)
+            if direction == "left":
+                draw.rectangle((0, 0, wipe_width, height), fill=0)
+            else:
+                draw.rectangle((width - wipe_width, 0, width, height), fill=0)
+        else:
+            wipe_height = int(height * clamped_progress)
+            if direction == "top":
+                draw.rectangle((0, 0, width, wipe_height), fill=0)
+            else:
+                draw.rectangle((0, height - wipe_height, width, height), fill=0)
+        wipe_factor = np.asarray(mask, dtype=np.float32) / 255.0
+
+    sil_full_alpha = _get_cached_silhouette_alpha(silhouette_image)
+    crop_left = destination[0] - silhouette_bbox[0]
+    crop_top = destination[1] - silhouette_bbox[1]
+    crop_right = crop_left + width
+    crop_bottom = crop_top + height
+
+    sil_mask = Image.new("L", (width, height), 0)
+    sil_w, sil_h = sil_full_alpha.size
+    intersect_left = max(0, crop_left)
+    intersect_top = max(0, crop_top)
+    intersect_right = min(sil_w, crop_right)
+    intersect_bottom = min(sil_h, crop_bottom)
+    if intersect_right > intersect_left and intersect_bottom > intersect_top:
+        piece = sil_full_alpha.crop(
+            (intersect_left, intersect_top, intersect_right, intersect_bottom)
+        )
+        paste_x = intersect_left - crop_left
+        paste_y = intersect_top - crop_top
+        sil_mask.paste(piece, (paste_x, paste_y))
+
+    curr_alpha = np.asarray(image.getchannel("A"), dtype=np.float32)
+    sil_alpha = np.asarray(sil_mask, dtype=np.float32)
     clipped_alpha = np.minimum(curr_alpha, sil_alpha)
-    blended_alpha = (curr_alpha * wipe_factor + clipped_alpha * (1.0 - wipe_factor)).astype(np.uint8)
+
+    if isinstance(wipe_factor, float) and wipe_factor == 0.0:
+        blended_alpha = clipped_alpha.astype(np.uint8)
+    else:
+        blended_alpha = (
+            curr_alpha * wipe_factor + clipped_alpha * (1.0 - wipe_factor)
+        ).astype(np.uint8)
+
     rendered = image.copy()
     rendered.putalpha(Image.fromarray(blended_alpha, mode="L"))
     return rendered
