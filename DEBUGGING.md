@@ -1,38 +1,38 @@
 # PSD Timelapse — Debugging & Diagnostics Guide
 
-Dokumen ini menjelaskan alur kerja, perintah CLI, dan metodologi diagnostik untuk memecahkan masalah rendering, geometri layer, area aman (*safe zones*), dan pergerakan kursor pada pipeline PSD-to-MP4.
+This document outlines the workflow, CLI commands, and diagnostic methodology for troubleshooting rendering, layer geometry, safe zones, and cursor motion issues in the PSD-to-MP4 pipeline.
 
 ---
 
-## 🛠️ Ringkasan Perintah Debug CLI
+## 🛠️ CLI Diagnostic Commands Overview
 
-Semua fitur diagnostik dapat dijalankan langsung melalui CLI `psd-timelapse` atau alias cepat `psd`:
+All diagnostic features can be executed directly using the `psd-timelapse` CLI or the `psd` shorthand alias:
 
-| Perintah | Opsi Tambahan | Fungsi Utama |
+| Command | Options | Primary Function |
 |---|---|---|
-| `psd-timelapse compositor inspect <file.psd>` | `--json` | Menghitung metrik geometri 2.5D, rasio skala fit, viewport rect, dan posisi 3D tiap layer. |
-| `psd-timelapse debug inspect <file.psd>` | `--json` | Format JSON / ringkasan terformat dari diagnostik geometri scene space. |
-| `psd-timelapse debug mockup <file.psd>` | `--frame <idx>`, `--output-dir <dir>`, `--contact-sheet` | Merender visual debug frame dengan safe-area grid Photoshop, outline panel, dan strip contact sheet. |
-| `psd-timelapse debug ui <file.psd>` | `--frame <idx>`, `--output <path>` | Merender satu frame transparan dari Photoshop UI shell (layers panel, toolbars, active layer highlight). |
-| `psd-timelapse debug cursor <file.psd>` | `--frame <idx>`, `--output-dir <dir>` | Merender animasi kursor mouse dan *brush ring* di atas background checkerboard transparan. |
+| `psd-timelapse compositor inspect <file.psd>` | `--json` | Calculates 2.5D geometry metrics, fitting scale ratios, viewport bounds, and 3D layer positions. |
+| `psd-timelapse debug inspect <file.psd>` | `--json` | Structured JSON or formatted summary of scene space geometry diagnostics. |
+| `psd-timelapse debug mockup <file.psd>` | `--frame <idx>`, `--output-dir <dir>`, `--contact-sheet` | Renders visual debug frames with Photoshop safe-area grid overlays, panel outlines, and contact sheet strips. |
+| `psd-timelapse debug ui <file.psd>` | `--frame <idx>`, `--output <path>` | Renders a single transparent Photoshop UI shell frame (layers panel, toolbars, active layer highlight). |
+| `psd-timelapse debug cursor <file.psd>` | `--frame <idx>`, `--output-dir <dir>` | Renders isolated cursor pointer and brush ring overlay animations against a neutral checkerboard background. |
 
 ---
 
-## 🔍 Alur Kerja Diagnosis Masalah (Debugging Workflows)
+## 🔍 Diagnostic Workflows
 
-### 1. Menyelidiki Layer Terpotong atau Posisi Salah (*Geometry & Clipping*)
+### 1. Investigating Clipped Layers or Misaligned Positions (*Geometry & Clipping*)
 
-**Gejala Masalah:**
-- Gambar artwork bergeser dari posisi baju/hoodie.
-- Desain terpotong (*clipped*) secara tidak wajar di pinggir kanvas dokumen.
-- Skala kanvas terlalu kecil atau terlalu besar.
+**Symptom:**
+- Artwork shifted away from the t-shirt/hoodie mockup center.
+- Artwork abruptly clipped at the edge of the document canvas.
+- Canvas fitting scale is disproportionate or distorted.
 
-**Langkah Diagnosis:**
+**Diagnostic Command:**
 ```bash
 psd-timelapse compositor inspect fixtures/sycan-front-shirt.psd
 ```
 
-**Output Contoh:**
+**Example Output:**
 ```text
 === PSD Scene Geometry Diagnostics: sycan-front-shirt.psd ===
   Scene Size        : 1254 x 1298 px
@@ -48,89 +48,89 @@ psd-timelapse compositor inspect fixtures/sycan-front-shirt.psd
     - design center        bounds=(406, 482, 1152, 1156) alpha=(0, 0, 746, 674) world=(5.164, -66.393, 0.0)
 ```
 
-**Poin Pemeriksaan:**
-1. **`world` coordinate**: Layer latar / template utama (`mockup only hoodie`) harus selalu memiliki posisi world di `(0.0, 0.0, 0.0)` sebagai acuan centering.
-2. **`World Clip Bounds`**: Nilai `[-left, -top, right, bottom]` membatasi jendela proyeksi orthographic di viewport dokumen.
-3. **`alpha_bbox`**: Jika `alpha_bbox` bernilai `None`, layer tersebut kosong atau sepenuhnya transparan.
+**Inspection Checklist:**
+1. **`world` coordinate**: The base template layer (`mockup only hoodie`) must always sit at `(0.0, 0.0, 0.0)` as the reference center.
+2. **`World Clip Bounds`**: The `[-left, -top, right, bottom]` bounds constrain the orthographic projection inside the document viewport.
+3. **`alpha_bbox`**: If `alpha_bbox` is `None`, the layer is empty or fully transparent.
 
 ---
 
-### 2. Memeriksa Area Aman & Tumpang Tindih UI (*Safe-Area Auditing*)
+### 2. Auditing Safe Areas & UI Overlaps (*Safe-Area Auditing*)
 
-**Gejala Masalah:**
-- Gambar artwork terpotong oleh panel tool Photoshop atau tertutup oleh header navigasi atas.
+**Symptom:**
+- Artwork design gets occluded by Photoshop toolbars or upper menu header.
 
-**Langkah Diagnosis:**
+**Diagnostic Command:**
 ```bash
-# Render frame ke-50 ke folder debug
+# Render frame 50 into the debug directory
 psd-timelapse debug mockup fixtures/sycan-front-shirt.psd --frame 50 --output-dir /tmp/debug-mockup
 ```
 
-**Arti Warna Garis Overlay pada Gambar (`frame-0050.png`):**
+**Overlay Line & Region Legend (`frame-0050.png`):**
 
-| Warna & Garis | Label Wilayah | Fungsi / Batasan |
+| Line Style & Color | Region Label | Description / Constraint |
 |---|---|---|
-| 🟩 **Garis Putus Hijau** | `DESIGN SAFE AREA` | **Area Aman Desain Utama.** Seluruh artwork kaos dan detail penting harus berada di dalam kotak ini. |
-| 🟨 **Garis Kuning Tebal** | `DOCUMENT VIEWPORT` | Batas viewport dokumen kanvas Photoshop yang aktif. |
-| 🟥 **Garis Merah Atas** | `HEADER SAFE AREA` | Area judul, menu bar, dan tab Photoshop. Objek tidak boleh menabrak area ini. |
-| 🟦 **Garis Biru Sisi Kiri** | `LEFT TOOLBAR` | Toolbar Photoshop (kuas, selection, move tool). |
-| 🟪 **Garis Ungu Sisi Kanan** | `RIGHT SIDEBAR` / `LAYERS PANEL` | Panel layer, warna, dan riwayat di sebelah kanan. |
-| 🔴 **Garis Silang Merah** | *Center Crosshair* | Titik tengah matematis dari dokumen viewport. |
+| 🟩 **Green Dashed Box** | `DESIGN SAFE AREA` | **Primary Design Safe Area.** All important t-shirt graphics must remain inside this box. |
+| 🟨 **Solid Yellow Box** | `DOCUMENT VIEWPORT` | Active Photoshop canvas document viewport boundaries. |
+| 🟥 **Red Top Box** | `HEADER SAFE AREA` | Photoshop title bar, menu bar, and document tabs. |
+| 🟦 **Blue Left Box** | `LEFT TOOLBAR` | Photoshop vertical tool palette (brush, marquee, move tools). |
+| 🟪 **Purple Right Box** | `RIGHT SIDEBAR` / `LAYERS PANEL` | Layer stack, color swatches, and history dock. |
+| 🔴 **Red Crosshairs** | *Center Crosshair* | Mathematical center of the active document viewport. |
 
 ---
 
-### 3. Memeriksa Progresi Transisi Animasi Cepat (*Contact Sheet*)
+### 3. Rapid Animation Progression Audit (*Contact Sheet*)
 
-**Gejala Masalah:**
-- Ingin melihat urutan munculnya layer tanpa harus menunggu encoding video MP4 selesai dan memutarnya berulang-ulang.
+**Symptom:**
+- Need to verify layer reveal sequencing (brush stroke or drag-and-drop) without waiting for full MP4 encoding or scrubbing video players.
 
-**Langkah Diagnosis:**
+**Diagnostic Command:**
 ```bash
 psd-timelapse debug mockup fixtures/sycan-front-shirt.psd --output-dir /tmp/debug-mockup --contact-sheet
 ```
 
-**Hasil:**
-- File `/tmp/debug-mockup/contact-sheet.png` dihasilkan.
-- Menampilkan strip thumbnail horizontal 5 frame kunci (`frame 0`, `frame 71`, `frame 142`, `frame 213`, `frame 284`).
-- Memudahkan review visual cepat terhadap efek *brush reveal* atau *drag-and-drop*.
+**Outcome:**
+- Generates `/tmp/debug-mockup/contact-sheet.png`.
+- Displays a horizontal strip of keyframe snapshots (`frame 0`, `frame 71`, `frame 142`, `frame 213`, `frame 284`).
+- Instantly verify layer reveal ordering and timing progression in a single image.
 
 ---
 
-### 4. Menyelidiki Posisi & Radius Kuas Kursor (*Cursor Motion*)
+### 4. Verifying Cursor Motion & Brush Ring Precision (*Cursor Motion*)
 
-**Gejala Masalah:**
-- Kursor mouse menggambar di luar area layer atau ukuran lingkaran kuas (*brush ring*) terlalu besar/kecil.
+**Symptom:**
+- Cursor paints off-target or brush ring radius is improperly scaled.
 
-**Langkah Diagnosis:**
+**Diagnostic Command:**
 ```bash
 psd-timelapse debug cursor fixtures/sycan-front-shirt.psd --frame 50 --output-dir /tmp/debug-cursor
 ```
 
-**Hasil:**
-- Menghasilkan `/tmp/debug-cursor/cursor-frame-0050.png`.
-- Menampilkan layer kursor pointer dan brush circle di atas latar checkerboard netral untuk memeriksa presisi koordinat `(X, Y)` dan ukuran radius kuas pada frame tersebut.
+**Outcome:**
+- Generates `/tmp/debug-cursor/cursor-frame-0050.png`.
+- Renders the cursor pointer icon and circular brush ring on a neutral checkerboard background to inspect `(X, Y)` position alignment and radius scaling.
 
 ---
 
-### 5. Memeriksa Antarmuka Shell UI Photoshop (*UI Shell*)
+### 5. Inspecting Photoshop Shell & Layer Selection (*UI Shell*)
 
-**Gejala Masalah:**
-- Ikon mata (*visibility icon*) layer di panel kanan tidak menyala sesuai jadwal, atau nama layer aktif tidak ter-highlight warna biru.
+**Symptom:**
+- Layer visibility eye icons or active layer highlight states are incorrect in the sidebar.
 
-**Langkah Diagnosis:**
+**Diagnostic Command:**
 ```bash
 psd-timelapse debug ui fixtures/sycan-front-shirt.psd --frame 50 --output /tmp/test-ui.png
 ```
 
-**Hasil:**
-- Menghasilkan gambar PNG murni dari shell antarmuka Photoshop untuk frame tersebut.
-- Memeriksa rendering daftar layer di panel kanan pada frame ke-50.
+**Outcome:**
+- Produces an isolated, transparent PNG of the complete Photoshop UI shell.
+- Inspects panel layout, layer item visibility, and active layer selection styling at frame 50.
 
 ---
 
-## 🏛️ Arsitektur & Letak Modul
+## 🏛️ Architecture & Module Organization
 
-Semua fungsi debug mengikuti arsitektur **AES (Agentic Engineering System)**:
+All debugging utilities adhere to the **Agentic Engineering System (AES)** standard:
 
 ```
 modules/
