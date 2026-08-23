@@ -14,6 +14,7 @@ if str(_REPO_ROOT) not in sys.path:
 
 from modules.animator.src.root_animator_container import AnimatorContainer
 from modules.cli.src.surface_cli_animator_command import AnimatorCommand
+from modules.cli.src.surface_cli_interactive_menu import InteractiveStudio
 from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
 from modules.cli.src.surface_cli_system_command import SystemCommand
 from modules.scripting.src.root_scripting_container import ScriptingContainer
@@ -227,15 +228,40 @@ def _resolve_command_handler(command: str) -> Callable[[list[str]], int]:
     raise UnknownCommandError(command)
 
 
+def build_studio() -> InteractiveStudio:
+    """Compose the interactive studio from feature containers."""
+    scripting_orchestrator = ScriptingContainer().orchestrator
+    return InteractiveStudio(
+        scripting_command=ScriptingCommand(scripting_orchestrator),
+        animator_command=AnimatorCommand(AnimatorContainer().orchestrator),
+        system_command=SystemCommand(SystemContainer().orchestrator),
+        scripting_orchestrator=scripting_orchestrator,
+    )
+
+
+def run_studio() -> int:
+    """Run the interactive loop until the user exits."""
+    studio = build_studio()
+    print(" Type a number to choose an option. Press Ctrl+C to exit.\n")
+    while True:
+        try:
+            choice = studio._render_menu()
+        except StopIteration:
+            break
+        result = studio.run_once(choice)
+        if result is None:
+            print("Goodbye!")
+            break
+    return 0
+
+
 def _dispatch(args: list[str]) -> int:
     if args and args[0] in _HELP_FLAGS:
         print(USAGE)
         return 0
     if not args:
         # No arguments -> launch the interactive studio (guided mode).
-        from modules.root_interactive_main_entry import main as interactive
-
-        return interactive([])
+        return run_studio()
     handler = _resolve_command_handler(args[0])
     return handler(args[1:])
 

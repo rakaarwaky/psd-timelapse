@@ -25,7 +25,7 @@ def test_no_args_launches_interactive_studio(monkeypatch) -> None:
         return 0
 
     monkeypatch.setattr(
-        "modules.root_interactive_main_entry.run_studio", fake_studio
+        "modules.root_cli_main_entry.run_studio", fake_studio
     )
     assert entrypoint.main([]) == 0
     assert called["count"] == 1
