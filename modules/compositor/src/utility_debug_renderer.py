@@ -14,9 +14,13 @@ from modules.compositor.src.utility_photoshop_ui import (
     photoshop_document_rect,
     photoshop_safe_area_geometry,
 )
-from modules.compositor.src.utility_technical_rendering import load_texture_image
+from modules.compositor.src.utility_technical_rendering import (
+    render_scene_software,
+)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    CameraState,
     CanvasRect,
+    SceneFrame,
     SceneLayer,
 )
 
@@ -274,53 +278,22 @@ def inspect_psd_scene_geometry(
 
 
 def render_mockup_debug_frame(
-    layer_images: Mapping[str, tuple[tuple[int, int, int, int], Any]],
     mapped_layers: Sequence[SceneLayer],
+    camera_state: CameraState,
     frame_index: int,
-    total_frames: int,
     output_size: tuple[int, int] = (1080, 1920),
     fps: float = 30.0,
 ) -> Image.Image:
-    """Render one debug frame combining checkerboard, mockup planes, and safe grid."""
-    output = checkerboard(output_size)
-    scene_size, scene_origin = infer_scene_bounds(layer_images)
-    doc_rect = photoshop_document_rect(output_size)
-    mapping = CanvasMapping.from_scene_bounds(
-        output_size,
-        scene_size,
-        scene_origin,
-        document_rect=CanvasRect(*doc_rect),
+    """Render one debug frame combining checkerboard, 3D MVP projected mockup planes, and safe grid."""
+    scene_frame = SceneFrame(
+        frame_index=frame_index,
+        layers=tuple(mapped_layers),
+        camera=camera_state,
+        output_size=output_size,
     )
-    scene_width, scene_height = scene_size
-    for layer in mapped_layers:
-        if not layer.visible:
-            continue
-        try:
-            image = load_texture_image(layer)
-        except (KeyError, OSError, TypeError, ValueError):
-            continue
-        position = layer.transform.position
-        absolute_center = (
-            scene_origin[0] + scene_width / 2.0 + position.x,
-            scene_origin[1] + scene_height / 2.0 - position.y,
-        )
-        output_center = mapping.scene_to_output(absolute_center)
-        target_size = (
-            max(1, round(image.width * mapping.document_rect.width / scene_width)),
-            max(1, round(image.height * mapping.document_rect.height / scene_height)),
-        )
-        resized = image.resize(target_size, Image.Resampling.LANCZOS)
-        destination = (
-            round(output_center[0] - resized.width / 2.0),
-            round(output_center[1] - resized.height / 2.0),
-        )
-        output.alpha_composite(resized, dest=destination)
-        ImageDraw.Draw(output).text(
-            (destination[0] + 8, destination[1] + 8),
-            layer.name,
-            fill=(255, 255, 0, 255),
-        )
-
+    rendered_3d = render_scene_software(scene_frame)
+    output = checkerboard(output_size)
+    output.alpha_composite(rendered_3d)
     draw_safe_area_grid(output, output_size, frame_index=frame_index, fps=fps)
     return output
 

@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
 
 from PIL import Image
 
@@ -26,7 +25,9 @@ from modules.compositor.src.utility_frame_composer import (
 from modules.compositor.src.utility_photoshop_ui import (
     photoshop_document_rect,
 )
-from modules.compositor.src.utility_technical_rendering import load_texture_image
+from modules.compositor.src.utility_technical_rendering import (
+    render_scene_software,
+)
 from modules.scripting.src.root_scripting_container import ScriptingContainer
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_path_vo import (
@@ -34,7 +35,9 @@ from modules.shared.src.common.taxonomy_path_vo import (
     PsdFilePathVO,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    CameraState,
     CanvasRect,
+    SceneFrame,
     SceneLayer,
 )
 
@@ -194,7 +197,7 @@ class DebugCommand:
                 mapping=mapping,
             )
             frame_img = self._composite_debug_frame(
-                layer_images, mockup_layers, idx, scene_size, scene_origin, doc_rect, mapping, fps
+                mockup_layers, cam, idx, fps
             )
             frame_out = out_dir / f"frame-{idx:04d}.png"
             frame_img.save(frame_out)
@@ -283,39 +286,19 @@ class DebugCommand:
 
     def _composite_debug_frame(
         self,
-        layer_images: Mapping[str, tuple[tuple[int, int, int, int], Any]],
         mockup_layers: Sequence[SceneLayer],
+        camera_state: CameraState,
         frame_index: int,
-        scene_size: tuple[int, int],
-        scene_origin: tuple[int, int],
-        doc_rect: tuple[int, int, int, int],
-        mapping: CanvasMapping,
         fps: float,
     ) -> Image.Image:
+        scene_frame = SceneFrame(
+            frame_index=frame_index,
+            layers=tuple(mockup_layers),
+            camera=camera_state,
+            output_size=(1080, 1920),
+        )
+        rendered_3d = render_scene_software(scene_frame)
         output = checkerboard((1080, 1920))
-        scene_width, scene_height = scene_size
-        for layer in mockup_layers:
-            if not layer.visible:
-                continue
-            try:
-                image = load_texture_image(layer)
-            except (KeyError, OSError, TypeError, ValueError):
-                continue
-            position = layer.transform.position
-            absolute_center = (
-                scene_origin[0] + scene_width / 2.0 + position.x,
-                scene_origin[1] + scene_height / 2.0 - position.y,
-            )
-            output_center = mapping.scene_to_output(absolute_center)
-            target_size = (
-                max(1, round(image.width * mapping.document_rect.width / scene_width)),
-                max(1, round(image.height * mapping.document_rect.height / scene_height)),
-            )
-            resized = image.resize(target_size, Image.Resampling.LANCZOS)
-            destination = (
-                round(output_center[0] - resized.width / 2.0),
-                round(output_center[1] - resized.height / 2.0),
-            )
-            output.alpha_composite(resized, dest=destination)
+        output.alpha_composite(rendered_3d)
         draw_safe_area_grid(output, (1080, 1920), frame_index=frame_index, fps=fps)
         return output
