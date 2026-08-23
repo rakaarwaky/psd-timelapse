@@ -2,6 +2,7 @@
 
 import math
 
+from modules.animator.src.utility_animator_easing import silk_ease
 from modules.shared.src.animator.contract_drag_path_protocol import (
     DragPathGeneratorProtocol,
 )
@@ -44,7 +45,7 @@ class DragPathAnimator(DragPathGeneratorProtocol):
 
         for frame in range(frame_range.start.value, frame_range.end.value + 1):
             progress = (frame - frame_range.start.value) / duration
-            eased = DragPathAnimator._silk_ease(progress)
+            eased = silk_ease(progress)
             x, y = DragPathAnimator._apply_arc(
                 start_x,
                 start_y,
@@ -90,28 +91,6 @@ class DragPathAnimator(DragPathGeneratorProtocol):
         if value == "bottom-right":
             return bounds.x + bounds.width + margin, bounds.y + bounds.height + margin
         return target_x, target_y
-
-    @staticmethod
-    def _silk_ease(progress: float) -> float:
-        clamped = min(max(progress, 0.0), 1.0)
-        if clamped <= 0.0:
-            return 0.0
-        if clamped >= 1.0:
-            return 1.0
-        low, high = 0.0, 1.0
-        for _ in range(16):
-            midpoint = (low + high) / 2.0
-            x = DragPathAnimator._cubic_bezier_axis(midpoint, 0.45, 0.15)
-            if x < clamped:
-                low = midpoint
-            else:
-                high = midpoint
-        return DragPathAnimator._cubic_bezier_axis((low + high) / 2.0, 0.05, 1.0)
-
-    @staticmethod
-    def _cubic_bezier_axis(t: float, p1: float, p2: float) -> float:
-        inverse = 1.0 - t
-        return 3.0 * inverse * inverse * t * p1 + 3.0 * inverse * t * t * p2 + t * t * t
 
     @staticmethod
     def _apply_arc(

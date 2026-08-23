@@ -72,9 +72,9 @@ Each animator layer entry (`AnimatorLayerManifestVO`) contains: `layer_id`, `nam
 
 ## Test Scenarios / QA Checklist
 
-- [ ] Drag keyframes settle at PSD-native base-canvas coordinates.
-- [ ] Brush keyframes output deterministic reveal pressure/path data.
-- [ ] Animator preserves scripting manifest layer order and metadata.
+- [x] Drag keyframes settle at PSD-native base-canvas coordinates.
+- [x] Brush keyframes output deterministic reveal pressure/path data.
+- [x] Animator preserves scripting manifest layer order and metadata.
 
 ## Assumptions & Constraints
 

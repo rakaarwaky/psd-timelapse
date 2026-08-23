@@ -1,5 +1,6 @@
 """Generate deterministic, PSD-native brush reveal keyframes."""
 
+from modules.animator.src.utility_animator_easing import silk_ease
 from modules.shared.src.animator.contract_animate_brush_protocol import (
     AnimateBrushProtocol,
 )
@@ -37,7 +38,7 @@ class BrushPathAnimator(AnimateBrushProtocol):
 
         for frame in range(frame_range.start.value, frame_range.end.value + 1):
             progress = (frame - frame_range.start.value) / duration
-            eased = BrushPathAnimator._silk_ease(progress)
+            eased = silk_ease(progress)
             x = start_x + (end_x - start_x) * eased
             y = start_y + (end_y - start_y) * eased
             brush_keyframes.append(
@@ -61,28 +62,6 @@ class BrushPathAnimator(AnimateBrushProtocol):
         if bounds.width >= bounds.height:
             return bounds.x, center_y, bounds.x + bounds.width, center_y
         return center_x, bounds.y, center_x, bounds.y + bounds.height
-
-    @staticmethod
-    def _silk_ease(progress: float) -> float:
-        clamped = min(max(progress, 0.0), 1.0)
-        if clamped <= 0.0:
-            return 0.0
-        if clamped >= 1.0:
-            return 1.0
-        low, high = 0.0, 1.0
-        for _ in range(16):
-            midpoint = (low + high) / 2.0
-            x = BrushPathAnimator._cubic_bezier_axis(midpoint, 0.45, 0.15)
-            if x < clamped:
-                low = midpoint
-            else:
-                high = midpoint
-        return BrushPathAnimator._cubic_bezier_axis((low + high) / 2.0, 0.05, 1.0)
-
-    @staticmethod
-    def _cubic_bezier_axis(t: float, p1: float, p2: float) -> float:
-        inverse = 1.0 - t
-        return 3.0 * inverse * inverse * t * p1 + 3.0 * inverse * t * t * p2 + t * t * t
 
 
 __all__ = ["BrushPathAnimator"]

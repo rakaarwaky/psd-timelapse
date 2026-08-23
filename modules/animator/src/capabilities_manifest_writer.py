@@ -24,21 +24,36 @@ class ManifestWriter(ManifestWriterProtocol):
 
     @staticmethod
     def read_scripting_manifest(file_path: FilePath) -> ScriptingManifest:
-        """Read a scripting manifest from disk."""
+        """Read a scripting manifest from disk, validating its schema."""
         if not os.path.exists(file_path.value):
             raise FileNotFoundError(
                 f"Scripting manifest not found at {file_path.value}"
             )
         with open(file_path.value, "r", encoding="utf-8") as f:
-            data = json.load(f)
-        layers = [ManifestWriter._deserialize_layer(layer) for layer in data["layers"]]
-        return ScriptingManifest(
-            psd_path=data.get("psd_path"),
-            total_frames=data["total_frames"],
-            fps=data["fps"],
-            duration_seconds=data["duration_seconds"],
-            layers=layers,
-        )
+            try:
+                data = json.load(f)
+            except json.JSONDecodeError as error:
+                raise ValueError(
+                    f"Scripting manifest is not valid JSON: {file_path.value} "
+                    f"({error.msg}, line {error.lineno})"
+                ) from error
+        try:
+            layers = [
+                ManifestWriter._deserialize_layer(layer)
+                for layer in data["layers"]
+            ]
+            return ScriptingManifest(
+                psd_path=data.get("psd_path"),
+                total_frames=data["total_frames"],
+                fps=data["fps"],
+                duration_seconds=data["duration_seconds"],
+                layers=layers,
+            )
+        except (KeyError, TypeError) as error:
+            raise ValueError(
+                f"Scripting manifest schema mismatch in {file_path.value}: "
+                f"missing or malformed field {error}"
+            ) from error
 
     @staticmethod
     def _deserialize_layer(payload: dict[str, object]) -> LayerManifest:

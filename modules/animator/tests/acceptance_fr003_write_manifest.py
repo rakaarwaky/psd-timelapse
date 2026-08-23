@@ -119,7 +119,7 @@ class TestAcceptanceFR003ManifestWriter(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "broken.json"
             path.write_text(json.dumps(broken), encoding="utf-8")
-            with self.assertRaises(KeyError):
+            with self.assertRaisesRegex(ValueError, "bounds"):
                 ManifestWriter.read_scripting_manifest(FilePath(value=str(path)))
 
 
