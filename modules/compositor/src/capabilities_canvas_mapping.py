@@ -20,7 +20,7 @@ class CapabilitiesCanvasMapping(CanvasMappingProtocol):
     def __init__(self) -> None:
         pass
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ──
+    # ─── Block 2: Public Contract  ──
     def build_canvas_mapping(
         self,
         output_size: tuple[int, int],
@@ -29,9 +29,13 @@ class CapabilitiesCanvasMapping(CanvasMappingProtocol):
         document_rect: CanvasRect | None = None,
     ) -> CanvasMapping:
         """Create the shared 9:16 mapping for one compositor run."""
+        # Step 1: Reject non-positive output dimensions.
         self._validate_output_size(output_size)
+        # Step 2: Reject non-positive scene dimensions.
         self._validate_scene_size(scene_size)
+        # Step 3: Reject non-finite scene origin coordinates.
         self._validate_scene_origin(scene_origin)
+        # Step 4: Build the shared mapping from validated bounds.
         return CanvasMapping.from_scene_bounds(
             output_size=output_size,
             scene_size=scene_size,

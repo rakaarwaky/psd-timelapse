@@ -4,9 +4,11 @@ from pathlib import Path
 
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
-    CanvasMapping,
     SceneLayer,
     ScreenSpaceTransform,
+)
+from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
+    DesignMockupFrameRequest,
 )
 
 
