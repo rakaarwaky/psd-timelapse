@@ -177,7 +177,10 @@ class CompositorOrchestrator(CompositorAggregate):
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
     def __repr__(self) -> str:
-        return f"CompositorOrchestrator(active={self._active}, stage={self._stage.value})"
+        return (
+            f"CompositorOrchestrator(active={self._active}, "
+            f"stage={self._stage.value})"
+        )
 
     def _acquire_run(self) -> None:
         """Atomically reserve the agent for one video."""
@@ -278,7 +281,9 @@ class CompositorOrchestrator(CompositorAggregate):
         (
             scripting_manifest,
             animator_manifest,
-        ) = self._parse_generated_manifests(scripting_manifest_path, animator_manifest_path)
+        ) = self._parse_generated_manifests(
+            scripting_manifest_path, animator_manifest_path
+        )
         archive_run_manifests(
             source_path, scripting_manifest_path, animator_manifest_path
         )

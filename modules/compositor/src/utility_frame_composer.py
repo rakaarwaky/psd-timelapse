@@ -226,8 +226,8 @@ def _build_wipe_mask(
     height: int,
     progress: float,
     source_direction: str,
-) -> np.ndarray | None:
-    """Build a wipe factor array for directional clipping, or None if full clip."""
+) -> np.ndarray:
+    """Build a directional wipe factor array for partial clipping."""
     mask = Image.new("L", (width, height), 255)
     draw = ImageDraw.Draw(mask)
     direction = source_direction.lower()
@@ -302,11 +302,11 @@ def _compose_silhouette_alpha(
     width, height = image.size
     sil_mask = _build_silhouette_mask(width, height, destination, silhouette_bbox, sil_full_alpha)
     curr_alpha = np.asarray(image.getchannel("A"), dtype=np.float32)
-    sil_alpha = np.asarray(sil_mask, dtype=np.float32)
-    clipped_alpha = np.minimum(curr_alpha, sil_alpha)
-    blended_alpha = _blend_alpha_with_wipe(curr_alpha, clipped_alpha, wipe_factor)
+    clipped_alpha = np.minimum(curr_alpha, np.asarray(sil_mask, dtype=np.float32))
     rendered = image.copy()
-    rendered.putalpha(Image.fromarray(blended_alpha, mode="L"))
+    rendered.putalpha(Image.fromarray(
+        _blend_alpha_with_wipe(curr_alpha, clipped_alpha, wipe_factor), mode="L"
+    ))
     return rendered
 
 
@@ -326,15 +326,15 @@ def clip_brush_to_silhouette(
     if not isinstance(silhouette_image, Image.Image):
         return image
     width, height = image.size
-    clamped_progress = min(1.0, max(0.0, clip_progress))
-    full_clip = clamped_progress >= 1.0
-
     wipe_factor = None
-    if not full_clip:
+    clamped_progress = min(1.0, max(0.0, clip_progress))
+    if clamped_progress < 1.0:
         wipe_factor = _build_wipe_mask(width, height, clamped_progress, source_direction)
 
     sil_full_alpha = _get_cached_silhouette_alpha(silhouette_image)
-    return _compose_silhouette_alpha(image, destination, silhouette_bbox, sil_full_alpha, wipe_factor)
+    return _compose_silhouette_alpha(
+        image, destination, silhouette_bbox, sil_full_alpha, wipe_factor
+    )
 
 
 def _is_animated_layer_active(
