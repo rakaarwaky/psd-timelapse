@@ -374,10 +374,8 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         if self._animation_type_of(manifest) in ANIMATED_TEXTURE_TYPES:
             texture_path = self._render_layer_texture(
                 request,
-                layer.layer_id,
                 raw_image,
                 manifest,
-                animator_layer,
                 silhouette,
                 destination,
             )
@@ -589,14 +587,17 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
     def _render_layer_texture(
         self,
         request: DesignMockupFrameRequest,
-        layer_id: str,
         image: Image.Image,
         manifest_layer: Mapping[str, object],
-        animator_layer: Mapping[str, object],
         silhouette_layer: tuple[tuple[int, int, int, int], object] | None,
         destination: tuple[int, int],
     ) -> Path:
         """Render and store the animated reveal texture for one layer frame."""
+        layer_id = str(manifest_layer.get("id", ""))
+        raw_animator = request.animator_layers.get(layer_id)
+        animator_layer: Mapping[str, object] = (
+            raw_animator if isinstance(raw_animator, Mapping) else {}
+        )
         progress = self._brush_progress(
             manifest_layer, animator_layer, request.frame_index
         )

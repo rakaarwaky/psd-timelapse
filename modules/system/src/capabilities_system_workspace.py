@@ -95,18 +95,21 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
 
     @staticmethod
     def _resolve_target_path(target_dir: FilePath | None) -> Path:
+        """Resolve the workspace target dir, defaulting to the CWD."""
         if target_dir is not None:
             return Path(target_dir.value).expanduser().resolve()
         return Path.cwd().resolve()
 
     @staticmethod
     def _ensure_data_dir() -> Path:
+        """Create and return the XDG data directory."""
         data_xdg = XDGPaths.data_dir()
         data_xdg.mkdir(parents=True, exist_ok=True)
         return data_xdg
 
     @staticmethod
     def _ensure_dot_psd_link(target_path: Path, data_xdg: Path) -> None:
+        """Point .psdtimelapse at the XDG data dir, falling back to a dir."""
         dot_psd = target_path / ".psdtimelapse"
         CapabilitiesSystemWorkspace._remove_existing_path(dot_psd)
         try:
@@ -116,6 +119,7 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
 
     @staticmethod
     def _remove_existing_path(path: Path) -> None:
+        """Delete any existing symlink, file, or directory tree at path."""
         if not path.is_symlink() and not path.exists():
             return
         if path.is_dir() and not path.is_symlink():
@@ -125,6 +129,7 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
 
     @staticmethod
     def _ensure_gitignore(target_path: Path) -> dict[str, str]:
+        """Ignore .psdtimelapse in .gitignore and report created links."""
         dot_psd = target_path / ".psdtimelapse"
         created_links: dict[str, str] = {
             "workspace": f"{dot_psd} -> {XDGPaths.data_dir()}",

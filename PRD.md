@@ -418,12 +418,12 @@ Acceptance criteria:
 
 ## References
 
-[1]: README.md
-[2]: ARCHITECTURE.md
-[3]: modules/scripting/FRD.md
-[4]: modules/animator/FRD.md
-[5]: modules/compositor/FRD.md
-[6]: modules/renderer/FRD.md
-[7]: modules/system/FRD.md
-[8]: modules/api/FRD.md
-[9]: TEST.md
+- [README](README.md)
+- [ARCHITECTURE](ARCHITECTURE.md)
+- [Scripting FRD](modules/scripting/FRD.md)
+- [Animator FRD](modules/animator/FRD.md)
+- [Compositor FRD](modules/compositor/FRD.md)
+- [Renderer FRD](modules/renderer/FRD.md)
+- [System FRD](modules/system/FRD.md)
+- [API FRD](modules/api/FRD.md)
+- [TEST](TEST.md)

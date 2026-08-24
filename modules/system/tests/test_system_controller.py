@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import tempfile
+from pathlib import Path
 from threading import Event
 from time import sleep
 
@@ -49,21 +51,36 @@ from modules.system.src.capabilities_system_configuration import (
     CapabilitiesSystemConfiguration,
 )
 from modules.system.src.capabilities_system_progress import CapabilitiesSystemProgress
+from modules.system.src.capabilities_system_workspace import (
+    CapabilitiesSystemWorkspace,
+)
+from modules.system.src.root_system_container import SystemContainer
+
+
+def _placeholder_path(name: str) -> FilePath:
+    """Return a writable temp-dir path placeholder for fake results."""
+    return FilePath(value=str(Path(tempfile.gettempdir()) / name))
 
 
 class FakeConfiguration(SystemConfigurationProtocol):
+    """In-memory configuration service returning a fixed default config."""
+
     def __init__(self) -> None:
         self.config = SystemConfigVO()
 
     def load(self) -> SystemConfigVO:
+        """Return the stored configuration."""
         return self.config
 
 
 class FakeWorkspace(SystemWorkspaceProtocol):
+    """In-memory workspace service that only records cleanup state."""
+
     def __init__(self) -> None:
         self.cleaned = False
 
     def validate_input(self, request: RenderRequestVO) -> ToggleVO:
+        """Accept every requested input."""
         del request
         return ToggleVO(value=True)
 
@@ -73,50 +90,61 @@ class FakeWorkspace(SystemWorkspaceProtocol):
         request: RenderRequestVO,
         config: SystemConfigVO,
     ) -> RunPathsVO:
+        """Return placeholder run paths derived from the request."""
         del config
         return RunPathsVO(
             run_id=run_id,
-            output_path=request.output_path or FilePath(value="/tmp/result.mp4"),
-            workspace_path=request.workspace_path or FilePath(value="/tmp/work"),
-            log_path=FilePath(value="/tmp/run-evidence.jsonl"),
+            output_path=request.output_path or _placeholder_path("result.mp4"),
+            workspace_path=request.workspace_path or _placeholder_path("work"),
+            log_path=_placeholder_path("run-evidence.jsonl"),
         )
 
     def cleanup(self, paths: RunPathsVO, preserve_debug: bool = False) -> ToggleVO:
+        """Record that cleanup ran and report success."""
         del paths, preserve_debug
         self.cleaned = True
         return ToggleVO(value=True)
 
     def init_workspace(self, target_dir: FilePath | None = None) -> WorkspaceInitResult:
+        """Report a temp-dir-based workspace location."""
         del target_dir
-        return {"workspace": "/tmp/.psdtimelapse"}
+        return {"workspace": str(Path(tempfile.gettempdir()) / ".psdtimelapse")}
 
 
 class FakeEvidence(SystemEvidenceProtocol):
+    """In-memory evidence sink collecting snapshots and errors."""
+
     def __init__(self) -> None:
         self.initialized = False
         self.snapshots: list[ProgressSnapshotVO] = []
         self.errors: list[MessageVO] = []
 
     def initialize(self, paths: RunPathsVO) -> ToggleVO:
+        """Record initialization and report success."""
         del paths
         self.initialized = True
         return ToggleVO(value=True)
 
     def record_progress(self, snapshot: ProgressSnapshotVO) -> ToggleVO:
+        """Store one progress snapshot."""
         self.snapshots.append(snapshot)
         return ToggleVO(value=True)
 
     def record_error(self, run_id: Uuid, message: MessageVO) -> ToggleVO:
+        """Store one error message."""
         del run_id
         self.errors.append(message)
         return ToggleVO(value=True)
 
     def log_path(self, run_id: Uuid) -> FilePath | None:
+        """Return a stable temp-dir evidence log path."""
         del run_id
-        return FilePath(value="/tmp/run-evidence.jsonl")
+        return _placeholder_path("run-evidence.jsonl")
 
 
 class FakePipeline(SystemPipelineProtocol):
+    """Scripted pipeline simulating success, failure, and slow cancel runs."""
+
     def __init__(self, slow: bool = False, fail_once: bool = False) -> None:
         self.slow = slow
         self.fail_once = fail_once
@@ -126,9 +154,11 @@ class FakePipeline(SystemPipelineProtocol):
 
     @property
     def active(self) -> bool:
+        """Whether the pipeline started and has not been cancelled."""
         return self.started.is_set() and not self.cancelled.is_set()
 
-    def render(self, run_id, request, progress_callback):
+    def render(self, _run_id, request, progress_callback):
+        """Emit scripted progress and return placeholder render artifacts."""
         del request
         self.calls += 1
         self.started.set()
@@ -155,25 +185,28 @@ class FakePipeline(SystemPipelineProtocol):
             )
         )
         return SystemPipelineResultVO(
-            video_path=FilePath(value="/tmp/result.mp4"),
-            scripting_manifest_path=FilePath(value="/tmp/scripting.json"),
-            animator_manifest_path=FilePath(value="/tmp/animator.json"),
+            video_path=_placeholder_path("result.mp4"),
+            scripting_manifest_path=_placeholder_path("scripting.json"),
+            animator_manifest_path=_placeholder_path("animator.json"),
             total_frames=FrameCount(value=2),
             frame_rate=FrameRate(fps=30.0),
         )
 
     def cancel(self) -> ToggleVO:
+        """Signal cancellation and report success."""
         self.cancelled.set()
         return ToggleVO(value=True)
 
 
 def _request() -> RenderRequestVO:
+    """Build a minimal render request pointing at a fixture PSD."""
     return RenderRequestVO(input_path=PsdFilePathVO(value="fixture.psd"))
 
 
 def _controller(
     pipeline: FakePipeline,
 ) -> tuple[SystemOrchestrator, FakeWorkspace, FakeEvidence]:
+    """Wire a controller with fakes and return it with its collaborators."""
     workspace = FakeWorkspace()
     evidence = FakeEvidence()
     controller = SystemOrchestrator(
@@ -187,6 +220,7 @@ def _controller(
 
 
 def test_system_protocols_and_default_configuration() -> None:
+    """Default config satisfies the protocol and matches P0 output specs."""
     configuration = CapabilitiesSystemConfiguration()
     assert isinstance(configuration, SystemConfigurationProtocol)
     config = configuration.load()
@@ -197,6 +231,7 @@ def test_system_protocols_and_default_configuration() -> None:
 
 
 def test_progress_is_monotonic() -> None:
+    """Later-stage snapshots never regress below earlier percentages."""
     progress = CapabilitiesSystemProgress()
     run_id = Uuid()
     high = progress.snapshot(
@@ -212,6 +247,7 @@ def test_progress_is_monotonic() -> None:
 
 
 def test_controller_rejects_second_active_run() -> None:
+    """A second start while one run is active raises ACTIVE_JOB_CONFLICT."""
     controller, _, _ = _controller(FakePipeline(slow=True))
     handle = controller.start_render(_request())
     with pytest.raises(SystemControllerError) as error:
@@ -224,6 +260,7 @@ def test_controller_rejects_second_active_run() -> None:
 
 
 def test_controller_cancellation_cleans_partial_output() -> None:
+    """Cancelling an active run cleans partial output and records an error."""
     controller, workspace, evidence = _controller(FakePipeline(slow=True))
     handle = controller.start_render(_request())
     sleep(0.02)
@@ -235,6 +272,7 @@ def test_controller_cancellation_cleans_partial_output() -> None:
 
 
 def test_controller_retry_uses_fresh_run_identity() -> None:
+    """Retrying a failed run issues a fresh run id and completes."""
     controller, _, _ = _controller(FakePipeline(fail_once=True))
     first = controller.start_render(_request())
     failed = controller.wait_for_completion(first.run_id)
@@ -247,20 +285,21 @@ def test_controller_retry_uses_fresh_run_identity() -> None:
 
 
 def test_controller_implements_system_aggregate() -> None:
+    """Controller and pipeline satisfy their aggregate/protocol contracts."""
     controller, _, _ = _controller(FakePipeline())
     assert isinstance(controller, SystemAggregate)
     assert isinstance(FakePipeline(), SystemPipelineProtocol)
 
 
 def test_controller_reports_idle_before_first_run() -> None:
+    """Controller reports IDLE state and progress before any run starts."""
     controller, _, _ = _controller(FakePipeline())
     assert controller.get_state() is PipelineStage.IDLE
     assert controller.get_progress().progress.stage is PipelineStage.IDLE
 
 
 def test_system_root_does_not_require_redis() -> None:
-    from modules.system.src.root_system_container import SystemContainer
-
+    """Composition root wires the controller without Redis dependencies."""
     container = SystemContainer(pipeline=FakePipeline())
     assert isinstance(container.orchestrator, SystemAggregate)
     assert isinstance(container.pipeline, SystemPipelineProtocol)
@@ -268,17 +307,6 @@ def test_system_root_does_not_require_redis() -> None:
 
 def test_prepare_uses_per_psd_xdg_layout(tmp_path, monkeypatch) -> None:
     """Outputs follow <data_dir>/<stem>/{manifest/,log/,<stem>.mp4}."""
-    from pathlib import Path
-
-    from modules.shared.src.common.taxonomy_common_vo import FilePath, Uuid
-    from modules.shared.src.system.taxonomy_system_vo import (
-        RenderRequestVO,
-        SystemConfigVO,
-    )
-    from modules.system.src.capabilities_system_workspace import (
-        CapabilitiesSystemWorkspace,
-    )
-
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     request = RenderRequestVO(
         input_path=PsdFilePathVO(value="art/sycan-pants.psd"),

@@ -1,7 +1,7 @@
 """Dependency-aware agent generating the immutable scene-frame stream."""
 
 import json
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import replace
 from pathlib import Path
 from threading import Lock
@@ -40,6 +40,7 @@ from modules.shared.src.compositor.taxonomy_compositor_constant import (
     DEFAULT_CAMERA_DISTANCE,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    CameraState,
     CanvasMapping,
     CanvasRect,
     CompositedSceneVO,
@@ -473,6 +474,34 @@ class CompositorOrchestrator(CompositorAggregate):
         self, scene: CompositedSceneVO, frame_index: int
     ) -> SceneFrame:
         """Compose the ordered plane stack for one scene frame descriptor."""
+        # Step 1: Resolve the per-frame camera and design mockup planes.
+        camera_state, frame_layers = self._resolve_camera_and_design_planes(
+            scene, frame_index
+        )
+        # Step 2: Rescale the static background plane for the animated framing.
+        background_plane = self._scaled_background_plane(scene, camera_state)
+        # Step 3: Render and wrap the UI shell and interaction overlay planes.
+        ui_layer, interaction_layer = self._build_frame_overlays(scene, frame_index)
+        # Step 4: Assemble the ordered plane stack into the immutable descriptor.
+        return SceneFrame(
+            layers=(
+                background_plane,
+                scene.canvas_plane,
+                *with_inline_pixels(frame_layers),
+                ui_layer,
+                interaction_layer,
+            ),
+            camera=camera_state,
+            output_size=scene.output_size,
+            frame_index=frame_index,
+            clip_bounds=scene.clip_bounds,
+        )
+
+    def _resolve_camera_and_design_planes(
+        self, scene: CompositedSceneVO, frame_index: int
+    ) -> tuple[CameraState, Sequence[SceneLayer]]:
+        """Resolve the frame camera state and its design mockup planes."""
+        # Step 1: Compute the animated camera state for this frame.
         camera_state = compute_frame_camera_state(
             scene.manifest_layers,
             scene.layer_images,
@@ -483,6 +512,7 @@ class CompositorOrchestrator(CompositorAggregate):
             scene.scene_fit_scale,
             scene.camera_distance,
         )
+        # Step 2: Map the design mockup planes against the resolved camera.
         frame_layers = self._design_mockup.generate_design_mockup(
             DesignMockupFrameRequest(
                 base_layers=scene.design_mockup_layers,
@@ -499,11 +529,31 @@ class CompositorOrchestrator(CompositorAggregate):
                 mapping=scene.mapping,
             )
         )
+        return camera_state, frame_layers
+
+    def _scaled_background_plane(
+        self, scene: CompositedSceneVO, camera_state: CameraState
+    ) -> SceneLayer:
+        """Rescale the static background plane to cover the projected frame."""
+        # Step 1: Compute the full-frame background scale at its fixed depth.
         background_scale = self._camera_projection.plane_scale_for_full_frame(
             scene.output_size,
             camera_state,
             plane_z=-200.0,
         )
+        # Step 2: Return the background plane re-scaled uniformly on X/Y.
+        return replace(
+            scene.background_plane,
+            transform=self._scaled_plane_transform(
+                scene.background_plane.transform, background_scale
+            ),
+        )
+
+    def _build_frame_overlays(
+        self, scene: CompositedSceneVO, frame_index: int
+    ) -> tuple[SceneLayer, SceneLayer]:
+        """Render and wrap the Photoshop UI shell and interaction overlays."""
+        # Step 1: Generate the Photoshop UI shell texture for this frame.
         ui_shell = self._photoshop_ui.generate_photoshop_ui(
             scene.manifest_layers,
             scene.layer_images,
@@ -512,25 +562,12 @@ class CompositorOrchestrator(CompositorAggregate):
             scene.doc_canvas_rect,
             scene.total_frames,
         )
+        # Step 2: Generate the cursor/brush interaction overlay texture.
         interaction_path = self._build_interaction_overlay(scene, frame_index)
-        background_plane = replace(
-            scene.background_plane,
-            transform=self._scaled_plane_transform(
-                scene.background_plane.transform, background_scale
-            ),
-        )
-        return SceneFrame(
-            layers=(
-                background_plane,
-                scene.canvas_plane,
-                *with_inline_pixels(frame_layers),
-                self._make_ui_layer(scene, ui_shell, frame_index),
-                self._make_interaction_layer(scene, interaction_path),
-            ),
-            camera=camera_state,
-            output_size=scene.output_size,
-            frame_index=frame_index,
-            clip_bounds=scene.clip_bounds,
+        # Step 3: Wrap both overlay textures into ordered scene planes.
+        return (
+            self._make_ui_layer(scene, ui_shell, frame_index),
+            self._make_interaction_layer(scene, interaction_path),
         )
 
     def _build_interaction_overlay(
@@ -585,8 +622,9 @@ class CompositorOrchestrator(CompositorAggregate):
         transform: SceneTransform, scale: float
     ) -> SceneTransform:
         """Return the plane transform re-scaled uniformly on X/Y."""
-        return replace(
-            transform,
+        return SceneTransform(
+            position=transform.position,
+            rotation=transform.rotation,
             scale=Scale3(scale, scale, transform.scale.z),
         )
 
