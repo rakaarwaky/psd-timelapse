@@ -124,20 +124,15 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
         plane_z: float,
     ) -> Vector3:
         """Intersect the camera ray through an output pixel with a world-Z plane."""
-        width, height = output_size
-        if width <= 0 or height <= 0:
-            raise ValueError(_OUTPUT_SIZE_ERROR)
-        if not all(math.isfinite(value) for value in output_point):
-            raise ValueError("Output point must be finite")
+        width, height = self._validate_output_size(output_size)
+        self._validate_output_point(output_point)
         forward, right, corrected_up = self._build_camera_basis(camera)
         direction = self._ray_direction(
             forward, right, corrected_up, camera.focal_length, width, height, output_point
         )
-        if abs(direction[2]) <= 1e-9:
-            raise ValueError("Camera ray is parallel to the requested plane")
+        self._validate_ray_direction(direction)
         distance = (plane_z - camera.position.z) / direction[2]
-        if distance <= 0.0:
-            raise ValueError("Requested plane must be in front of the camera")
+        self._validate_plane_distance(distance)
         return Vector3(
             camera.position.x + direction[0] * distance,
             camera.position.y + direction[1] * distance,
@@ -196,16 +191,10 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
         margin: float = 1.02,
     ) -> float:
         """Return the scale for an output-sized plane to cover the full camera viewport."""
-        width, height = output_size
-        if width <= 0 or height <= 0:
-            raise ValueError(_OUTPUT_SIZE_ERROR)
-        if plane_center is None:
-            plane_center = _DEFAULT_PLANE_CENTER
-        if margin < 1.0:
-            raise ValueError("Full-frame plane margin must be at least one")
-        depth = camera.position.z - plane_z
-        if depth <= 0.0:
-            raise ValueError("Plane must be in front of the camera")
+        width, height = self._validate_output_size(output_size)
+        plane_center = self._resolve_plane_center(plane_center)
+        self._validate_margin(margin)
+        depth = self._validate_plane_depth(camera, plane_z)
         visible_height, visible_width = self._visible_viewport_size(
             camera, width, height, depth
         )
@@ -281,20 +270,60 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
             raise TypeError(
                 "Camera Projection inputs must contain projected plane values"
             )
-        return list(layers)
+        return layers
 
     @staticmethod
-    def _coerce_to_layer_sequence(value: object) -> tuple[SceneLayer, ...]:
+    def _coerce_to_layer_sequence(value: object) -> list[SceneLayer]:
         if isinstance(value, SceneLayer):
-            return (value,)
+            return [value]
         if isinstance(value, Sequence) and not isinstance(
             value, (str, bytes, bytearray)
         ):
-            return tuple(value)
+            return list(value)
         candidate = getattr(value, "layers", ())
         if isinstance(candidate, Sequence):
-            return tuple(candidate)
-        return ()
+            return list(candidate)
+        return []
+
+    @staticmethod
+    def _validate_output_size(output_size: tuple[int, int]) -> tuple[int, int]:
+        width, height = output_size
+        if width <= 0 or height <= 0:
+            raise ValueError(_OUTPUT_SIZE_ERROR)
+        return width, height
+
+    @staticmethod
+    def _validate_output_point(output_point: tuple[float, float]) -> None:
+        if not all(math.isfinite(value) for value in output_point):
+            raise ValueError("Output point must be finite")
+
+    @staticmethod
+    def _validate_ray_direction(direction: tuple[float, float, float]) -> None:
+        if abs(direction[2]) <= 1e-9:
+            raise ValueError("Camera ray is parallel to the requested plane")
+
+    @staticmethod
+    def _validate_plane_distance(distance: float) -> None:
+        if distance <= 0.0:
+            raise ValueError("Requested plane must be in front of the camera")
+
+    @staticmethod
+    def _resolve_plane_center(plane_center: Vector3 | None) -> Vector3:
+        if plane_center is None:
+            return _DEFAULT_PLANE_CENTER
+        return plane_center
+
+    @staticmethod
+    def _validate_margin(margin: float) -> None:
+        if margin < 1.0:
+            raise ValueError("Full-frame plane margin must be at least one")
+
+    @staticmethod
+    def _validate_plane_depth(camera: CameraState, plane_z: float) -> float:
+        depth = camera.position.z - plane_z
+        if depth <= 0.0:
+            raise ValueError("Plane must be in front of the camera")
+        return depth
 
 
 __all__ = [

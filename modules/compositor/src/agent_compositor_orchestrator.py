@@ -72,28 +72,6 @@ class _SceneLayout(TypedDict):
 
 
 @dataclass(frozen=True)
-class _RenderManifests:
-    """Bundled manifest paths, payloads, and timing for one render session."""
-
-    scripting_manifest_path: Path
-    animator_manifest_path: Path
-    scripting_manifest: dict
-    animator_manifest: dict
-    total_frames: int
-    fps: float
-
-
-@dataclass(frozen=True)
-class _RenderTextures:
-    """Persisted static textures for background and document canvas."""
-
-    background_texture_path: Path
-    background_image: Image.Image
-    canvas_texture_path: Path
-    document_canvas: Image.Image
-
-
-@dataclass(frozen=True)
 class _RenderSessionContext:
     """Run-static assets, geometry, and metrics for one render pipeline."""
 
@@ -304,12 +282,7 @@ class CompositorOrchestrator(CompositorAggregate):
         archive_run_manifests(
             source_path, scripting_manifest_path, animator_manifest_path
         )
-        total_frames = int(animator_manifest["total_frames"])
-        fps = float(animator_manifest["fps"])
-        if total_frames <= 0 or fps <= 0:
-            raise ValueError(
-                "Animator manifest must contain positive frame count and FPS"
-            )
+        total_frames, fps = self._validate_manifest_timing(animator_manifest)
         return (
             scripting_manifest_path,
             animator_manifest_path,
@@ -318,6 +291,18 @@ class CompositorOrchestrator(CompositorAggregate):
             total_frames,
             fps,
         )
+
+    def _validate_manifest_timing(
+        self, animator_manifest: dict
+    ) -> tuple[int, float]:
+        """Extract and validate frame count and FPS from animator manifest."""
+        total_frames = int(animator_manifest["total_frames"])
+        fps = float(animator_manifest["fps"])
+        if total_frames <= 0 or fps <= 0:
+            raise ValueError(
+                "Animator manifest must contain positive frame count and FPS"
+            )
+        return total_frames, fps
 
     @staticmethod
     def _parse_generated_manifests(
@@ -422,25 +407,18 @@ class CompositorOrchestrator(CompositorAggregate):
         layout = self._build_scene_layout(
             source_path, work_dir, scripting_manifest["layers"]
         )
-        manifests = _RenderManifests(
-            scripting_manifest_path=scripting_manifest_path,
-            animator_manifest_path=animator_manifest_path,
-            scripting_manifest=scripting_manifest,
-            animator_manifest=animator_manifest,
-            total_frames=total_frames,
-            fps=fps,
-        )
-        base_textures = self._store_base_textures(work_dir)
-        textures = _RenderTextures(
-            background_texture_path=base_textures.background_texture_path,
-            background_image=base_textures.background_image,
-            canvas_texture_path=base_textures.canvas_texture_path,
-            document_canvas=base_textures.document_canvas,
-        )
+        textures = self._store_base_textures(work_dir)
         return self._assemble_render_session(
             source_path,
             work_dir,
-            manifests,
+            (
+                scripting_manifest_path,
+                animator_manifest_path,
+                scripting_manifest,
+                animator_manifest,
+                total_frames,
+                fps,
+            ),
             layout,
             textures,
         )
@@ -449,24 +427,30 @@ class CompositorOrchestrator(CompositorAggregate):
         self,
         source_path: Path,
         work_dir: Path,
-        manifests: _RenderManifests,
+        manifests: tuple[Path, Path, dict, dict, int, float],
         layout: _SceneLayout,
-        textures: _RenderTextures,
+        textures: tuple[Path, Image.Image, Path, Image.Image],
     ) -> _RenderSessionContext:
         """Build the render session context from prepared assets."""
+        (
+            background_texture_path,
+            background_image,
+            canvas_texture_path,
+            document_canvas,
+        ) = textures
         mapping = layout["frame_mapping"]
         ui_scale = mapping.ui_scale
         camera_distance = 1500.0
         return _RenderSessionContext(
             source_path=source_path,
-            scripting_manifest_path=manifests.scripting_manifest_path,
-            animator_manifest_path=manifests.animator_manifest_path,
-            total_frames=manifests.total_frames,
-            fps=manifests.fps,
+            scripting_manifest_path=manifests[0],
+            animator_manifest_path=manifests[1],
+            total_frames=manifests[4],
+            fps=manifests[5],
             output_dims=(self._config.width, self._config.height),
             scene_tex_dir=work_dir / "scene-textures",
-            manifest_layers=manifests.scripting_manifest["layers"],
-            animator_layers=manifests.animator_manifest["layers"],
+            manifest_layers=manifests[2]["layers"],
+            animator_layers=manifests[3]["layers"],
             layer_images=layout["layer_images"],
             canvas_size=layout["canvas_size"],
             scene_origin=layout["scene_origin"],
@@ -481,10 +465,10 @@ class CompositorOrchestrator(CompositorAggregate):
             canvas_scale=ui_scale * (camera_distance + 100.0) / (camera_distance - 31.0),
             interaction_scale=ui_scale,
             clip_bounds=mapping.clip_bounds_world(),
-            background_texture_path=textures.background_texture_path,
-            background_image=textures.background_image,
-            canvas_texture_path=textures.canvas_texture_path,
-            document_canvas=textures.document_canvas,
+            background_texture_path=background_texture_path,
+            background_image=background_image,
+            canvas_texture_path=canvas_texture_path,
+            document_canvas=document_canvas,
         )
 
     def _build_scene_layout(
@@ -586,11 +570,11 @@ class CompositorOrchestrator(CompositorAggregate):
             work_dir / "scene-textures" / "photoshop-canvas.png"
         )
         store_texture(str(canvas_texture_path), document_canvas)
-        return _RenderTextures(
-            background_texture_path=background_texture_path,
-            background_image=background_image,
-            canvas_texture_path=canvas_texture_path,
-            document_canvas=document_canvas,
+        return (
+            background_texture_path,
+            background_image,
+            canvas_texture_path,
+            document_canvas,
         )
 
     def _recording_request(
