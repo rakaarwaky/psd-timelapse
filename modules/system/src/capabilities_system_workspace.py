@@ -83,15 +83,26 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
 
     def init_workspace(self, target_dir: FilePath | None = None) -> WorkspaceInitResult:
         """Initialize local .psdtimelapse symlink directly pointing to XDG data dir."""
-        target_path = (
-            Path(target_dir.value).expanduser().resolve()
-            if target_dir is not None
-            else Path.cwd().resolve()
-        )
+        target_path = self._resolve_target_path(target_dir)
+        data_xdg = self._ensure_data_dir()
+        self._ensure_dot_psd_link(target_path, data_xdg)
+        created_links = self._ensure_gitignore(target_path)
+        return created_links
 
+    @staticmethod
+    def _resolve_target_path(target_dir: FilePath | None) -> Path:
+        if target_dir is not None:
+            return Path(target_dir.value).expanduser().resolve()
+        return Path.cwd().resolve()
+
+    @staticmethod
+    def _ensure_data_dir() -> Path:
         data_xdg = XDGPaths.data_dir()
         data_xdg.mkdir(parents=True, exist_ok=True)
+        return data_xdg
 
+    @staticmethod
+    def _ensure_dot_psd_link(target_path: Path, data_xdg: Path) -> None:
         dot_psd = target_path / ".psdtimelapse"
         if dot_psd.is_symlink() or dot_psd.exists():
             if dot_psd.is_dir() and not dot_psd.is_symlink():
@@ -103,10 +114,12 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
         except OSError:
             dot_psd.mkdir(parents=True, exist_ok=True)
 
+    @staticmethod
+    def _ensure_gitignore(target_path: Path) -> dict[str, str]:
+        dot_psd = target_path / ".psdtimelapse"
         created_links: dict[str, str] = {
-            "workspace": f"{dot_psd} -> {data_xdg}",
+            "workspace": f"{dot_psd} -> {XDGPaths.data_dir()}",
         }
-
         git_ignore = target_path / ".gitignore"
         entry = ".psdtimelapse"
         if git_ignore.exists():
@@ -118,7 +131,6 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
         else:
             git_ignore.write_text(f"{entry}\n", encoding="utf-8")
             created_links["gitignore"] = "created with .psdtimelapse"
-
         return created_links
 
 
