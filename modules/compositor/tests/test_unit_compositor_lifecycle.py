@@ -7,6 +7,7 @@ import pytest
 from modules.compositor.src.capabilities_technical_rendering import (
     CapabilitiesTechnicalRendering,
 )
+from modules.compositor.src.utility_gpu_rasterizer import render_scene_moderngl
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
     SceneFrame,
@@ -102,9 +103,12 @@ def _scene() -> SceneFrame:
 
 
 def test_render_releases_modern_gl_resources_when_shader_setup_fails() -> None:
-    capability = object.__new__(CapabilitiesTechnicalRendering)
     fake_gl = _FakeModernGL()
-    capability._moderngl = fake_gl
+
+    def render_fn(frame: SceneFrame):
+        return render_scene_moderngl(frame, fake_gl)
+
+    capability = CapabilitiesTechnicalRendering(render_fn=render_fn)
 
     with pytest.raises(RuntimeError, match="shader compilation failed"):
         capability.render(_scene())
@@ -113,7 +117,7 @@ def test_render_releases_modern_gl_resources_when_shader_setup_fails() -> None:
 
 
 def test_cancel_kills_and_waits_for_ffmpeg_process() -> None:
-    capability = object.__new__(CapabilitiesTechnicalRendering)
+    capability = CapabilitiesTechnicalRendering()
     process = _FakeProcess()
     loop = asyncio.new_event_loop()
     capability._process = process

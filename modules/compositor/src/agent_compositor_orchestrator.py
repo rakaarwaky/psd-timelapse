@@ -3,6 +3,7 @@
 import json
 import shutil
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from threading import Lock
 
@@ -53,6 +54,7 @@ from modules.shared.src.compositor.contract_technical_rendering_protocol import 
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CanvasRect,
+    EncodingConfig,
     PsdToMp4Result,
     Scale3,
     SceneFrame,
@@ -67,6 +69,23 @@ from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
 from modules.shared.src.scripting.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
+
+
+@dataclass(frozen=True)
+class _RecordingParams:
+    """Bundle of recording options the orchestrator passes to its encoder."""
+
+    output_path: str
+    size: tuple[int, int]
+    fps: int
+    codec: str
+    quality: str
+    crf: int
+    preset: str
+    progress_callback: Callable[[dict[str, object]], None]
+    target_frames: int
+    aspect_ratio: str
+    config: EncodingConfig | None = None
 
 
 class CompositorOrchestrator(CompositorAggregate):
@@ -394,16 +413,18 @@ class CompositorOrchestrator(CompositorAggregate):
 
             encoder = self._scene_renderer
             encoder.start_recording(
-                str(output_path),
-                (self._config.width, self._config.height),
-                fps=int(fps),
-                codec=self._config.codec,
-                quality="medium",
-                crf=self._config.crf,
-                preset=self._config.preset,
-                progress_callback=self._on_encoder_progress,
-                target_frames=total_frames,
-                aspect_ratio="9:16",
+                _RecordingParams(
+                    output_path=str(output_path),
+                    size=(self._config.width, self._config.height),
+                    fps=int(fps),
+                    codec=self._config.codec,
+                    quality="medium",
+                    crf=self._config.crf,
+                    preset=self._config.preset,
+                    progress_callback=self._on_encoder_progress,
+                    target_frames=total_frames,
+                    aspect_ratio="9:16",
+                )
             )
             ui_scale = mapping.ui_scale
             canvas_scale = (

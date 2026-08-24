@@ -363,15 +363,19 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         destination = self._plane_destination(
             manifest, layer_data[0], request.scene_origin, keyframe
         )
-        texture_path = self._animated_texture_path(
-            request,
-            layer,
-            manifest,
-            animator_layer,
-            raw_image,
-            silhouette,
-            destination,
-        )
+        if animation_type_of(manifest) in _ANIMATED_TEXTURE_TYPES:
+            texture_path = render_layer_texture(
+                layer.layer_id,
+                raw_image,
+                manifest,
+                animator_layer,
+                request.frame_index,
+                silhouette,
+                destination,
+                request.texture_dir,
+            )
+        else:
+            texture_path = Path(layer.texture_path)
         return SceneLayer(
             layer.layer_id,
             layer.name,
@@ -390,30 +394,6 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         if not isinstance(raw_image, Image.Image):
             raise TypeError(f"Layer {name!r} is not a Pillow image")
         return raw_image
-
-    def _animated_texture_path(
-        self,
-        request: DesignMockupFrameRequest,
-        layer: SceneLayer,
-        manifest: Mapping[str, object],
-        animator_layer: Mapping[str, object],
-        raw_image: Image.Image,
-        silhouette: tuple[tuple[int, int, int, int], object] | None,
-        destination: tuple[int, int],
-    ) -> Path:
-        """Render an animated reveal texture, or reuse the static plane texture."""
-        if animation_type_of(manifest) not in _ANIMATED_TEXTURE_TYPES:
-            return Path(layer.texture_path)
-        return render_layer_texture(
-            layer.layer_id,
-            raw_image,
-            manifest,
-            animator_layer,
-            request.frame_index,
-            silhouette,
-            destination,
-            request.texture_dir,
-        )
 
     def _plane_destination(
         self,
@@ -510,67 +490,13 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         self, layers: Sequence[SceneLayer], scale: float
     ) -> Sequence[SceneLayer]:
         """Scale every plane's position and size into world units."""
-        if scale <= 0.0:
-            raise ValueError("Scene scale must be positive")
-        return tuple(
-            SceneLayer(
-                layer_id=layer.layer_id,
-                name=layer.name,
-                kind=layer.kind,
-                texture_path=layer.texture_path,
-                transform=SceneTransform(
-                    position=Vector3(
-                        layer.transform.position.x * scale,
-                        layer.transform.position.y * scale,
-                        layer.transform.position.z,
-                    ),
-                    rotation=layer.transform.rotation,
-                    scale=Scale3(
-                        layer.transform.scale.x * scale,
-                        layer.transform.scale.y * scale,
-                        layer.transform.scale.z,
-                    ),
-                ),
-                opacity=layer.opacity,
-                blend_mode=layer.blend_mode,
-                mask_texture_path=layer.mask_texture_path,
-                visible=layer.visible,
-            )
-            for layer in layers
-        )
+        return scale_scene_layers(layers, scale)
 
     def _anchor_layers(
         self, layers: Sequence[SceneLayer], anchors_by_z: Mapping[float, Vector3]
     ) -> Sequence[SceneLayer]:
         """Anchor every scaled plane to its depth-specific camera anchor."""
-        anchored: list[SceneLayer] = []
-        for layer in layers:
-            anchor = anchors_by_z.get(layer.transform.position.z)
-            if anchor is None:
-                raise ValueError(
-                    f"Missing camera anchor for layer depth {layer.transform.position.z}"
-                )
-            position = layer.transform.position
-            anchored.append(
-                SceneLayer(
-                    layer_id=layer.layer_id,
-                    name=layer.name,
-                    kind=layer.kind,
-                    texture_path=layer.texture_path,
-                    transform=SceneTransform(
-                        position=Vector3(
-                            position.x + anchor.x, position.y + anchor.y, position.z
-                        ),
-                        rotation=layer.transform.rotation,
-                        scale=layer.transform.scale,
-                    ),
-                    opacity=layer.opacity,
-                    blend_mode=layer.blend_mode,
-                    mask_texture_path=layer.mask_texture_path,
-                    visible=layer.visible,
-                )
-            )
-        return tuple(anchored)
+        return anchor_scene_layers(layers, anchors_by_z)
 
     def _is_visible(
         self,
@@ -624,17 +550,23 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
             return float(raw_value)
         return default
 
-    def _keyframe(
-        self, animator_layer: Mapping[str, object], frame_index: int
-    ) -> Mapping[str, object] | None:
-        """Select the latest animator keyframe at or before a frame."""
+    def _validated_motion_keyframes(
+        self, animator_layer: Mapping[str, object]
+    ) -> Sequence[object]:
+        """Return the validated motion keyframe sequence for one animator layer."""
         raw_keyframes = animator_layer.get("motion_keyframes", [])
         if not isinstance(raw_keyframes, Sequence) or isinstance(
             raw_keyframes, (str, bytes)
         ):
             raise TypeError("Animator motion_keyframes must be a sequence")
+        return raw_keyframes
+
+    def _keyframe(
+        self, animator_layer: Mapping[str, object], frame_index: int
+    ) -> Mapping[str, object] | None:
+        """Select the latest animator keyframe at or before a frame."""
         selected: Mapping[str, object] | None = None
-        for raw_keyframe in raw_keyframes:
+        for raw_keyframe in self._validated_motion_keyframes(animator_layer):
             if not isinstance(raw_keyframe, Mapping):
                 raise TypeError("Animator keyframe must be a mapping")
             if int(raw_keyframe.get("frame", 0)) > frame_index:

@@ -1,5 +1,10 @@
 """Composition root for the Compositor feature."""
 
+from collections.abc import Callable
+from typing import TYPE_CHECKING
+
+from PIL import Image
+
 from modules.animator.src.root_animator_container import AnimatorContainer
 from modules.compositor.src.agent_compositor_orchestrator import CompositorOrchestrator
 from modules.compositor.src.capabilities_camera_projection import (
@@ -40,6 +45,25 @@ from modules.shared.src.scripting.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
 
+if TYPE_CHECKING:
+    from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
+
+
+def _select_renderer_callables() -> tuple[
+    Callable[[SceneFrame], Image.Image] | None,
+    Callable[[], None] | None,
+]:
+    """Detect the raster backend once and return (render_fn, release_fn)."""
+    try:
+        from modules.compositor.src.utility_gpu_rasterizer import release as gpu_release
+        from modules.compositor.src.utility_gpu_rasterizer import (
+            render_frame as gpu_render_frame,
+        )
+    except ImportError:
+        return None, None
+
+    return gpu_render_frame, gpu_release
+
 
 class CompositorContainer:
     """Wire Compositor capabilities and upstream feature aggregates."""
@@ -60,7 +84,11 @@ class CompositorContainer:
             canvas_mapping=canvas_mapping,
             camera_projection=camera_projection,
         )
-        technical_rendering = CapabilitiesTechnicalRendering()
+        render_fn, release_fn = _select_renderer_callables()
+        technical_rendering = CapabilitiesTechnicalRendering(
+            render_fn=render_fn,
+            release_fn=release_fn,
+        )
         render_config = config or PsdToMp4Config()
         self._scripting = scripting_aggregate
         self._animator = animator_aggregate

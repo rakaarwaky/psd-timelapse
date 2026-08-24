@@ -1,18 +1,35 @@
 from abc import ABC, abstractmethod
 from pathlib import Path
+from typing import Protocol
 
 from PIL import Image
 
-from modules.shared.src.common.taxonomy_common_constant import DEFAULT_FPS
 from modules.shared.src.common.taxonomy_common_vo import (
     Duration,
     FilePath,
     FrameCount,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    EncodingConfig,
     QualityPreset,
     SceneFrame,
 )
+
+
+class RecordingRequestSpec(Protocol):
+    """Structural shape every recording-request data bundle must satisfy."""
+
+    output_path: str
+    size: tuple[int, int] | object
+    fps: int
+    codec: str
+    quality: QualityPreset | str
+    crf: int | None
+    preset: str | None
+    progress_callback: object | None
+    target_frames: int | None
+    aspect_ratio: str | None
+    config: EncodingConfig | None
 
 
 class TechnicalRenderingProtocol(ABC):
@@ -23,19 +40,7 @@ class TechnicalRenderingProtocol(ABC):
         """Render one complete projected scene frame into RGBA pixels."""
 
     @abstractmethod
-    def start_recording(
-        self,
-        output_path: str,
-        size: tuple[int, int] | object,
-        fps: int = DEFAULT_FPS,
-        codec: str = "libx264",
-        quality: QualityPreset | str = QualityPreset.MEDIUM,
-        crf: int | None = None,
-        preset: str | None = None,
-        progress_callback: object | None = None,
-        target_frames: int | None = None,
-        aspect_ratio: str | None = None,
-    ) -> None: ...
+    def start_recording(self, request: RecordingRequestSpec) -> None: ...
 
     @abstractmethod
     def add_frame(self, image: object) -> None: ...

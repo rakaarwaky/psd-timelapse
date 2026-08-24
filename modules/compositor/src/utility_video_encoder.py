@@ -195,3 +195,70 @@ def image_to_raw_bytes(image: object) -> bytes:
     if isinstance(image, np.ndarray):
         return image.tobytes()
     raise TypeError(f"Unsupported image type: {type(image)}")
+
+
+def resolve_encoding_config(
+    codec: str,
+    config: EncodingConfig | None,
+    crf: int | None,
+    preset: str | None,
+) -> EncodingConfig:
+    """Return the effective encoding configuration for a recording session."""
+    if config is not None:
+        return config
+    actual_crf = crf if crf is not None else 18
+    actual_preset = preset if preset is not None else "medium"
+    return EncodingConfig(
+        codec=codec,
+        crf=actual_crf,
+        preset=actual_preset,
+        pixel_format="yuv420p",
+    )
+
+
+def normalize_recording_size(size: tuple[int, int] | object) -> tuple[int, int]:
+    """Coerce a size tuple or width/height object into even video dimensions."""
+    width = getattr(size, "width", None) or (size[0] if isinstance(size, tuple) else 1080)
+    height = getattr(size, "height", None) or (size[1] if isinstance(size, tuple) else 1920)
+    return normalize_video_dimensions((int(width), int(height)))
+
+
+def prepare_output_file(output_path: str) -> str:
+    """Create the output directory and clear any stale file at the path."""
+    abs_output_path = os.path.abspath(output_path)
+    output_dir = os.path.dirname(abs_output_path)
+    if output_dir:
+        os.makedirs(output_dir, exist_ok=True)
+    if os.path.exists(abs_output_path):
+        try:
+            os.remove(abs_output_path)
+        except OSError:
+            pass
+    return abs_output_path
+
+
+def build_black_video_command_args(
+    ffmpeg_path: str,
+    path: str,
+    width: int,
+    height: int,
+    duration: int = 1,
+) -> list[str]:
+    """Build FFmpeg lavfi arguments producing a black placeholder video."""
+    return [
+        ffmpeg_path,
+        "-y",
+        "-f",
+        "lavfi",
+        "-i",
+        f"color=c=black:s={width}x{height}:d={duration}",
+        "-vcodec",
+        "mpeg4",
+        "-pix_fmt",
+        "yuv420p",
+        "-b:v",
+        "2M",
+        "-t",
+        str(duration),
+        path,
+    ]

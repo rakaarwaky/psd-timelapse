@@ -1,8 +1,93 @@
 """GPU-accelerated offscreen 2.5D plane rasterization via EGL and OpenGL."""
 
+import ctypes
+import os
 from typing import Any
 
 import numpy as np
+from OpenGL.EGL import (
+    EGL_ALPHA_SIZE,
+    EGL_BLUE_SIZE,
+    EGL_DEFAULT_DISPLAY,
+    EGL_DEPTH_SIZE,
+    EGL_GREEN_SIZE,
+    EGL_HEIGHT,
+    EGL_NO_CONTEXT,
+    EGL_NO_SURFACE,
+    EGL_NONE,
+    EGL_OPENGL_API,
+    EGL_OPENGL_BIT,
+    EGL_PBUFFER_BIT,
+    EGL_RED_SIZE,
+    EGL_RENDERABLE_TYPE,
+    EGL_SURFACE_TYPE,
+    EGL_WIDTH,
+    EGLConfig,
+    EGLint,
+    eglBindAPI,
+    eglChooseConfig,
+    eglCreateContext,
+    eglCreatePbufferSurface,
+    eglDestroyContext,
+    eglDestroySurface,
+    eglGetDisplay,
+    eglInitialize,
+    eglMakeCurrent,
+)
+from OpenGL.GL import (
+    GL_ARRAY_BUFFER,
+    GL_BLEND,
+    GL_COLOR_BUFFER_BIT,
+    GL_DEPTH_BUFFER_BIT,
+    GL_DEPTH_TEST,
+    GL_ELEMENT_ARRAY_BUFFER,
+    GL_FALSE,
+    GL_FLOAT,
+    GL_FRAGMENT_SHADER,
+    GL_LINEAR,
+    GL_ONE_MINUS_SRC_ALPHA,
+    GL_RGBA,
+    GL_SRC_ALPHA,
+    GL_STATIC_DRAW,
+    GL_TEXTURE_2D,
+    GL_TEXTURE_MAG_FILTER,
+    GL_TEXTURE_MIN_FILTER,
+    GL_TRIANGLES,
+    GL_TRUE,
+    GL_UNSIGNED_BYTE,
+    GL_UNSIGNED_INT,
+    GL_VERTEX_SHADER,
+    glBindBuffer,
+    glBindTexture,
+    glBindVertexArray,
+    glBlendFunc,
+    glBufferData,
+    glClear,
+    glClearColor,
+    glDeleteBuffers,
+    glDeleteProgram,
+    glDeleteTextures,
+    glDeleteVertexArrays,
+    glDrawElements,
+    glEnable,
+    glEnableVertexAttribArray,
+    glFinish,
+    glGenBuffers,
+    glGenTextures,
+    glGenVertexArrays,
+    glGetAttribLocation,
+    glGetUniformLocation,
+    glReadPixels,
+    glTexImage2D,
+    glTexParameteri,
+    glUniform1i,
+    glUniform4f,
+    glUniformMatrix4fv,
+    glUseProgram,
+    glVertexAttribPointer,
+    glViewport,
+    shaders,
+)
 from PIL import Image
 
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
@@ -114,13 +199,11 @@ def load_layer_texture(layer: SceneLayer) -> Image.Image:
             if layer.image_data.mode != "RGBA"
             else layer.image_data.copy()
         )
-    if layer.texture_path:
-        import os
-        if os.path.exists(layer.texture_path):
-            try:
-                return Image.open(layer.texture_path).convert("RGBA")
-            except (OSError, ValueError):
-                pass
+    if layer.texture_path and os.path.exists(layer.texture_path):
+        try:
+            return Image.open(layer.texture_path).convert("RGBA")
+        except (OSError, ValueError):
+            pass
     return Image.new("RGBA", (1, 1), (0, 0, 0, 0))
 
 
@@ -132,6 +215,20 @@ def release_gl_resource(resource: object | None) -> None:
             release()
         except (AttributeError, RuntimeError):
             return
+
+
+def shader_uniform_locations(program: object) -> dict[str, Any]:
+    """Resolve every shader uniform location used by the compositor pipeline."""
+
+    names = (
+        "view",
+        "projection",
+        "model",
+        "clip_enabled",
+        "clip_bounds",
+        "source_texture",
+    )
+    return {name: glGetUniformLocation(program, name) for name in names}
 
 
 def render_scene_moderngl(
@@ -227,4 +324,276 @@ def render_scene_moderngl(
             context,
         ):
             release_gl_resource(resource)
+
+
+# ─── Module-level EGL/OpenGL pipeline state ─────────────────
+_DISPLAY: object | None = None
+_CONTEXT: object | None = None
+_SURFACE: object | None = None
+_PROGRAM: object | None = None
+_VAO: object | None = None
+_VBO: object | None = None
+_EBO: object | None = None
+_SIZE: tuple[int, int] = (0, 0)
+_INITIALIZED: bool = False
+_TEXTURE_CACHE: dict[str, int] = {}
+_TEXTURE_SIZES: dict[str, tuple[int, int]] = {}
+
+
+def init_pipeline(width: int, height: int) -> bool:
+    """Initialize the offscreen EGL context and shader pipeline once."""
+    global _CONTEXT, _DISPLAY, _EBO, _PROGRAM, _SIZE, _SURFACE, _VBO, _VAO
+    global _INITIALIZED
+
+
+    if _INITIALIZED and _SIZE == (width, height):
+        return True
+    release()
+
+    try:
+        display = eglGetDisplay(EGL_DEFAULT_DISPLAY)
+        if not eglInitialize(display, None, None):
+            return False
+
+        attrib_list = (EGLint * 15)(
+            EGL_SURFACE_TYPE,
+            EGL_PBUFFER_BIT,
+            EGL_RENDERABLE_TYPE,
+            EGL_OPENGL_BIT,
+            EGL_RED_SIZE,
+            8,
+            EGL_GREEN_SIZE,
+            8,
+            EGL_BLUE_SIZE,
+            8,
+            EGL_ALPHA_SIZE,
+            8,
+            EGL_DEPTH_SIZE,
+            24,
+            EGL_NONE,
+        )
+        configs = (EGLConfig * 1)()
+        num_configs = EGLint()
+        eglBindAPI(EGL_OPENGL_API)
+        if (
+            not eglChooseConfig(display, attrib_list, configs, 1, num_configs)
+            or num_configs.value == 0
+        ):
+            return False
+
+        ctx = eglCreateContext(display, configs[0], EGL_NO_CONTEXT, None)
+        if ctx == EGL_NO_CONTEXT:
+            return False
+
+        pbuf_attribs = (EGLint * 5)(
+            EGL_WIDTH, width, EGL_HEIGHT, height, EGL_NONE
+        )
+        surface = eglCreatePbufferSurface(display, configs[0], pbuf_attribs)
+        if surface == EGL_NO_SURFACE:
+            return False
+        if not eglMakeCurrent(display, surface, surface, ctx):
+            return False
+
+        program = shaders.compileProgram(
+            shaders.compileShader(VERTEX_SHADER, GL_VERTEX_SHADER),
+            shaders.compileShader(FRAGMENT_SHADER, GL_FRAGMENT_SHADER),
+        )
+        vao, vbo, ebo = _create_quad_buffers(program)
+
+        _DISPLAY = display
+        _CONTEXT = ctx
+        _SURFACE = surface
+        _PROGRAM = program
+        _VAO = vao
+        _VBO = vbo
+        _EBO = ebo
+        _SIZE = (width, height)
+        _INITIALIZED = True
+        return True
+    except (RuntimeError, OSError, TypeError, ValueError, ImportError):
+        release()
+        return False
+
+
+def render_frame(scene_frame: SceneFrame) -> Image.Image:
+    """Render one scene frame through the persistent EGL pipeline."""
+    width, height = scene_frame.output_size
+    if not init_pipeline(width, height):
+        raise RuntimeError("GPU EGL initialization failed")
+
+    eglMakeCurrent(_DISPLAY, _SURFACE, _SURFACE, _CONTEXT)
+    glViewport(0, 0, width, height)
+    glEnable(GL_BLEND)
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+    glEnable(GL_DEPTH_TEST)
+
+    glUseProgram(_PROGRAM)
+    glBindVertexArray(_VAO)
+
+    view = look_at(scene_frame.camera)
+    projection = perspective(scene_frame.camera, scene_frame.output_size)
+    locations = shader_uniform_locations(_PROGRAM)
+
+    glUniform1i(locations["source_texture"], 0)
+    glUniformMatrix4fv(locations["view"], 1, GL_TRUE, view)
+    glUniformMatrix4fv(locations["projection"], 1, GL_TRUE, projection)
+    glClearColor(0.0, 0.0, 0.0, 0.0)
+    glClear(int(GL_COLOR_BUFFER_BIT) | int(GL_DEPTH_BUFFER_BIT))
+
+    textures_to_delete: list[int] = []
+    try:
+        for layer in scene_frame.layers:
+            if not layer.visible:
+                continue
+            texture_size = _bind_layer_texture(layer, textures_to_delete)
+            _draw_scene_layer(scene_frame, layer, locations, texture_size)
+    finally:
+        if textures_to_delete:
+            glDeleteTextures(textures_to_delete)
+
+    glFinish()
+    pixels = glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE)
+    if not isinstance(pixels, bytes):
+        raise TypeError("glReadPixels did not return raw RGBA pixel data")
+    image = Image.frombytes("RGBA", (width, height), pixels)
+    return image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+
+
+def release() -> None:
+    """Release cached textures, GL objects, and the EGL context safely."""
+    global _CONTEXT, _EBO, _PROGRAM, _SURFACE, _VBO, _VAO
+    global _INITIALIZED
+
+    if _TEXTURE_CACHE:
+        try:
+            glDeleteTextures(list(_TEXTURE_CACHE.values()))
+        except (RuntimeError, OSError, TypeError, ValueError):
+            pass
+        _TEXTURE_CACHE.clear()
+        _TEXTURE_SIZES.clear()
+
+    for handle, deleter in (
+        (_VAO, glDeleteVertexArrays),
+        (_VBO, glDeleteBuffers),
+        (_EBO, glDeleteBuffers),
+        (_PROGRAM, glDeleteProgram),
+    ):
+        if handle is not None:
+            try:
+                deleter(1, [handle]) if deleter is not glDeleteProgram else deleter(handle)
+            except (RuntimeError, OSError, TypeError, ValueError):
+                pass
+
+    _VAO = None
+    _VBO = None
+    _EBO = None
+    _PROGRAM = None
+
+    if _CONTEXT is not None and _DISPLAY is not None:
+        try:
+            eglMakeCurrent(_DISPLAY, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT)
+            if _SURFACE is not None:
+                eglDestroySurface(_DISPLAY, _SURFACE)
+            eglDestroyContext(_DISPLAY, _CONTEXT)
+        except (RuntimeError, OSError, TypeError, ValueError):
+            pass
+        _SURFACE = None
+        _CONTEXT = None
+
+    _INITIALIZED = False
+
+
+def _create_quad_buffers(program: object) -> tuple[object, object, object]:
+    """Compile the fullscreen quad VAO/VBO/EBO bound to one shader program."""
+    vertices = np.array(
+        [
+            -0.5, -0.5, 0.0, 0.0, 0.0,
+             0.5, -0.5, 0.0, 1.0, 0.0,
+             0.5,  0.5, 0.0, 1.0, 1.0,
+            -0.5,  0.5, 0.0, 0.0, 1.0,
+        ],
+        dtype=np.float32,
+    )
+    indices = np.array([0, 1, 2, 0, 2, 3], dtype=np.uint32)
+
+    vao = glGenVertexArrays(1)
+    glBindVertexArray(vao)
+    vbo = glGenBuffers(1)
+    glBindBuffer(GL_ARRAY_BUFFER, vbo)
+    glBufferData(GL_ARRAY_BUFFER, vertices.nbytes, vertices, GL_STATIC_DRAW)
+    ebo = glGenBuffers(1)
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo)
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.nbytes, indices, GL_STATIC_DRAW)
+
+    pos_loc = glGetAttribLocation(program, "in_position")
+    uv_loc = glGetAttribLocation(program, "in_uv")
+    glEnableVertexAttribArray(pos_loc)
+    glVertexAttribPointer(pos_loc, 3, GL_FLOAT, GL_FALSE, 5 * 4, ctypes.c_void_p(0))
+    glEnableVertexAttribArray(uv_loc)
+    glVertexAttribPointer(
+        uv_loc, 2, GL_FLOAT, GL_FALSE, 5 * 4, ctypes.c_void_p(3 * 4)
+    )
+    return vao, vbo, ebo
+
+
+def _bind_layer_texture(
+    layer: SceneLayer, textures_to_delete: list[int]
+) -> tuple[int, int]:
+    """Bind the cached layer texture or upload it, returning its pixel size."""
+    cache_key = None
+    if layer.image_data is not None:
+        cache_key = f"{layer.layer_id}_{id(layer.image_data)}"
+    elif layer.texture_path:
+        cache_key = f"{layer.layer_id}_{layer.texture_path}"
+
+    if cache_key and cache_key in _TEXTURE_CACHE:
+        glBindTexture(GL_TEXTURE_2D, _TEXTURE_CACHE[cache_key])
+        return _TEXTURE_SIZES[cache_key]
+
+    image = load_layer_texture(layer)
+    tex = glGenTextures(1)
+    glBindTexture(GL_TEXTURE_2D, tex)
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+    glTexImage2D(
+        GL_TEXTURE_2D,
+        0,
+        GL_RGBA,
+        image.width,
+        image.height,
+        0,
+        GL_RGBA,
+        GL_UNSIGNED_BYTE,
+        image.tobytes(),
+    )
+    if cache_key:
+        _TEXTURE_CACHE[cache_key] = tex
+        _TEXTURE_SIZES[cache_key] = image.size
+    else:
+        textures_to_delete.append(tex)
+    return image.size
+
+
+def _draw_scene_layer(
+    scene_frame: SceneFrame,
+    layer: SceneLayer,
+    locations: dict[str, Any],
+    texture_size: tuple[int, int],
+) -> None:
+    """Upload per-layer model matrices and draw its textured quad."""
+    t = layer.transform
+    width_px, height_px = texture_size
+    model = (
+        translation((t.position.x, t.position.y, t.position.z))
+        @ rotation_xyz((t.rotation.x, t.rotation.y, t.rotation.z))
+        @ scale((width_px * t.scale.x, height_px * t.scale.y, t.scale.z))
+    )
+    glUniformMatrix4fv(locations["model"], 1, GL_TRUE, model)
+    clip_enabled = int(
+        scene_frame.clip_bounds is not None and layer.kind is SceneLayerKind.DESIGN
+    )
+    glUniform1i(locations["clip_enabled"], clip_enabled)
+    if scene_frame.clip_bounds is not None:
+        glUniform4f(locations["clip_bounds"], *scene_frame.clip_bounds)
+    glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, None)
 
