@@ -2,6 +2,7 @@
 
 import os
 import shutil
+from datetime import UTC, datetime
 from pathlib import Path
 
 from modules.shared.src.common.taxonomy_common_vo import FilePath, Uuid
@@ -43,10 +44,13 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
         <psd_dir>/<stem>.mp4
         """
         workspace_root = Path(config.workspace_dir.value).expanduser()
-        workspace_path = workspace_root / str(run_id)
+        psd_stem = Path(request.input_path.value).stem
+        timestamp = (
+            datetime.now(UTC).astimezone().strftime("%Y%m%d-%H%M%S")
+        )
+        workspace_path = workspace_root / f"{psd_stem}-{timestamp}"
         workspace_path.mkdir(parents=True, exist_ok=True)
 
-        psd_stem = Path(request.input_path.value).stem
         psd_dir = XDGPaths.psd_output_dir(psd_stem)
 
         if request.output_path is None:
