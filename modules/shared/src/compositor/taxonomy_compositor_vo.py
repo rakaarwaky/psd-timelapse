@@ -272,7 +272,7 @@ class ScreenSpaceTransform:
         )
 
     def native_size_to_output(self, size: tuple[int, int]) -> tuple[int, int]:
-        """Scale a native texture size using the same transform as its cursor/artwork."""
+        """Scale a native texture size using the same cursor/artwork transform."""
         return (
             max(1, round(size[0] * self.pixels_per_scene)),
             max(1, round(size[1] * self.pixels_per_scene)),
@@ -348,8 +348,10 @@ class CanvasMapping:
         """Convert animator coordinates to scene delta."""
         scene_width, scene_height = self.scene_size
         return (
-            (point[0] - CANONICAL_ANIMATOR_WIDTH / 2.0) * scene_width / CANONICAL_ANIMATOR_WIDTH,
-            (point[1] - CANONICAL_ANIMATOR_HEIGHT / 2.0) * scene_height / CANONICAL_ANIMATOR_HEIGHT,
+            (point[0] - CANONICAL_ANIMATOR_WIDTH / 2.0)
+            * scene_width / CANONICAL_ANIMATOR_WIDTH,
+            (point[1] - CANONICAL_ANIMATOR_HEIGHT / 2.0)
+            * scene_height / CANONICAL_ANIMATOR_HEIGHT,
         )
 
     def scene_to_output(self, point: tuple[float, float]) -> tuple[float, float]:
@@ -392,7 +394,7 @@ class CanvasMapping:
         camera: CameraState,
         reference_plane_z: float = 31.0,
     ) -> float:
-        """Calculate world scale so native scene units match the Photoshop document safe zone."""
+        """World scale mapping native scene units to the Photoshop safe zone."""
         if pixels_per_scene <= 0.0:
             raise ValueError("Safe-zone pixels-per-scene must be positive")
         depth = camera.position.z - reference_plane_z
@@ -692,7 +694,9 @@ class EncodingConfig:
     pixel_format: str = "yuv420p"
 
     @classmethod
-    def from_quality(cls, quality: QualityPreset, codec: str = "libx264") -> EncodingConfig:
+    def from_quality(
+        cls, quality: QualityPreset, codec: str = "libx264"
+    ) -> EncodingConfig:
         """Create config from quality preset."""
         preset_map = {
             QualityPreset.LOW: ("low", 28),

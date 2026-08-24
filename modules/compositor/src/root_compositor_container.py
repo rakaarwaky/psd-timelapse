@@ -1,5 +1,7 @@
 """Composition root for the Compositor feature."""
 
+from __future__ import annotations
+
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
@@ -46,6 +48,17 @@ from modules.shared.src.scripting.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
 
+try:
+    from modules.compositor.src.utility_gpu_rasterizer import (
+        release as _gpu_release,
+    )
+    from modules.compositor.src.utility_gpu_rasterizer import (
+        render_frame as _gpu_render_frame,
+    )
+except ImportError:
+    _gpu_release = None
+    _gpu_render_frame = None
+
 if TYPE_CHECKING:
     from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
 
@@ -55,15 +68,7 @@ def _select_renderer_callables() -> tuple[
     Callable[[], None] | None,
 ]:
     """Detect the raster backend once and return (render_fn, release_fn)."""
-    try:
-        from modules.compositor.src.utility_gpu_rasterizer import release as gpu_release
-        from modules.compositor.src.utility_gpu_rasterizer import (
-            render_frame as gpu_render_frame,
-        )
-    except ImportError:
-        return None, None
-
-    return gpu_render_frame, gpu_release
+    return _gpu_render_frame, _gpu_release
 
 
 class CompositorContainer:
@@ -77,6 +82,54 @@ class CompositorContainer:
     ) -> None:
         scripting_aggregate = scripting or ScriptingContainer().orchestrator
         animator_aggregate = animator or AnimatorContainer().orchestrator
+        (
+            canvas_mapping,
+            camera_projection,
+            interaction_ui,
+            photoshop_ui,
+            design_mockup,
+            technical_rendering,
+        ) = self._create_capabilities()
+        render_config = config or PsdToMp4Config()
+        self._scripting = scripting_aggregate
+        self._animator = animator_aggregate
+        self._canvas_mapping = canvas_mapping
+        self._interaction_ui = interaction_ui
+        self._photoshop_ui = photoshop_ui
+        self._design_mockup = design_mockup
+        self._camera_projection = camera_projection
+        self._technical_rendering = technical_rendering
+        self._capabilities = self._wire_capabilities(
+            canvas_mapping=canvas_mapping,
+            interaction_ui=interaction_ui,
+            photoshop_ui=photoshop_ui,
+            design_mockup=design_mockup,
+            camera_projection=camera_projection,
+            technical_rendering=technical_rendering,
+        )
+        dependencies = CompositorDependencies(
+            scripting=scripting_aggregate,
+            animator=animator_aggregate,
+            canvas_mapping=canvas_mapping,
+            interaction_ui=interaction_ui,
+            photoshop_ui=photoshop_ui,
+            design_mockup=design_mockup,
+            camera_projection=camera_projection,
+            technical_rendering=technical_rendering,
+            config=render_config,
+        )
+        self._orchestrator = self._build_orchestrator(dependencies)
+
+    @staticmethod
+    def _create_capabilities() -> tuple[
+        CapabilitiesCanvasMapping,
+        CapabilitiesCameraProjection,
+        CapabilitiesInteractionUI,
+        CapabilitiesPhotoshopUI,
+        CapabilitiesDesignMockup,
+        CapabilitiesTechnicalRendering,
+    ]:
+        """Instantiate all capability collaborators."""
         canvas_mapping = CapabilitiesCanvasMapping()
         camera_projection = CapabilitiesCameraProjection()
         interaction_ui = CapabilitiesInteractionUI(canvas_mapping=canvas_mapping)
@@ -90,16 +143,27 @@ class CompositorContainer:
             render_fn=render_fn,
             release_fn=release_fn,
         )
-        render_config = config or PsdToMp4Config()
-        self._scripting = scripting_aggregate
-        self._animator = animator_aggregate
-        self._canvas_mapping = canvas_mapping
-        self._interaction_ui = interaction_ui
-        self._photoshop_ui = photoshop_ui
-        self._design_mockup = design_mockup
-        self._camera_projection = camera_projection
-        self._technical_rendering = technical_rendering
-        self._capabilities: dict[str, object] = {
+        return (
+            canvas_mapping,
+            camera_projection,
+            interaction_ui,
+            photoshop_ui,
+            design_mockup,
+            technical_rendering,
+        )
+
+    @staticmethod
+    def _wire_capabilities(
+        *,
+        canvas_mapping: CapabilitiesCanvasMapping,
+        interaction_ui: CapabilitiesInteractionUI,
+        photoshop_ui: CapabilitiesPhotoshopUI,
+        design_mockup: CapabilitiesDesignMockup,
+        camera_projection: CapabilitiesCameraProjection,
+        technical_rendering: CapabilitiesTechnicalRendering,
+    ) -> dict[str, object]:
+        """Collect wired capability instances into a lookup dict."""
+        return {
             "canvas_mapping": canvas_mapping,
             "interaction_ui": interaction_ui,
             "photoshop_ui": photoshop_ui,
@@ -107,19 +171,13 @@ class CompositorContainer:
             "camera_projection": camera_projection,
             "technical_rendering": technical_rendering,
         }
-        self._orchestrator = CompositorOrchestrator(
-            CompositorDependencies(
-                scripting=scripting_aggregate,
-                animator=animator_aggregate,
-                canvas_mapping=canvas_mapping,
-                interaction_ui=interaction_ui,
-                photoshop_ui=photoshop_ui,
-                design_mockup=design_mockup,
-                camera_projection=camera_projection,
-                technical_rendering=technical_rendering,
-                config=render_config,
-            )
-        )
+
+    @staticmethod
+    def _build_orchestrator(
+        dependencies: CompositorDependencies,
+    ) -> CompositorOrchestrator:
+        """Assemble the Compositor aggregate from wired dependencies."""
+        return CompositorOrchestrator(dependencies)
 
     @property
     def scripting(self) -> ScriptingAggregate:

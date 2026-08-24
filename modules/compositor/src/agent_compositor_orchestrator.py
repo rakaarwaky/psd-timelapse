@@ -39,11 +39,12 @@ from modules.shared.src.compositor.contract_technical_rendering_protocol import 
     TechnicalRenderingProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    CameraState,
     CanvasMapping,
     CanvasRect,
-    EncodingConfig,
     InteractionFrameContext,
     PsdToMp4Result,
+    RecordingParams,
     Scale3,
     SceneFrame,
     SceneLayer,
@@ -63,11 +64,33 @@ class _SceneLayout(TypedDict):
     layer_images: dict[str, tuple[tuple[int, int, int, int], object]]
     canvas_size: tuple[int, int]
     scene_origin: tuple[int, int]
-    design_mockup_layers: tuple[SceneLayer, ...]
+    design_mockup_layers: Sequence[SceneLayer]
     runtime_document_rect: tuple[int, int, int, int]
     mapping: CanvasMapping
     frame_mapping: CanvasMapping
-    screen_transform: ScreenSpaceTransform | None
+    screen_transform: ScreenSpaceTransform
+
+
+@dataclass(frozen=True)
+class _RenderManifests:
+    """Bundled manifest paths, payloads, and timing for one render session."""
+
+    scripting_manifest_path: Path
+    animator_manifest_path: Path
+    scripting_manifest: dict
+    animator_manifest: dict
+    total_frames: int
+    fps: float
+
+
+@dataclass(frozen=True)
+class _RenderTextures:
+    """Persisted static textures for background and document canvas."""
+
+    background_texture_path: Path
+    background_image: Image.Image
+    canvas_texture_path: Path
+    document_canvas: Image.Image
 
 
 @dataclass(frozen=True)
@@ -86,11 +109,11 @@ class _RenderSessionContext:
     layer_images: dict[str, tuple[tuple[int, int, int, int], object]]
     canvas_size: tuple[int, int]
     scene_origin: tuple[int, int]
-    design_mockup_layers: tuple[SceneLayer, ...]
+    design_mockup_layers: Sequence[SceneLayer]
     runtime_document_rect: tuple[int, int, int, int]
     doc_canvas_rect: CanvasRect
     frame_mapping: CanvasMapping
-    screen_transform: ScreenSpaceTransform | None
+    screen_transform: ScreenSpaceTransform
     camera_distance: float
     scene_fit_scale: float
     ui_scale: float
@@ -399,21 +422,51 @@ class CompositorOrchestrator(CompositorAggregate):
         layout = self._build_scene_layout(
             source_path, work_dir, scripting_manifest["layers"]
         )
-        textures = self._store_base_textures(work_dir)
+        manifests = _RenderManifests(
+            scripting_manifest_path=scripting_manifest_path,
+            animator_manifest_path=animator_manifest_path,
+            scripting_manifest=scripting_manifest,
+            animator_manifest=animator_manifest,
+            total_frames=total_frames,
+            fps=fps,
+        )
+        base_textures = self._store_base_textures(work_dir)
+        textures = _RenderTextures(
+            background_texture_path=base_textures.background_texture_path,
+            background_image=base_textures.background_image,
+            canvas_texture_path=base_textures.canvas_texture_path,
+            document_canvas=base_textures.document_canvas,
+        )
+        return self._assemble_render_session(
+            source_path,
+            work_dir,
+            manifests,
+            layout,
+            textures,
+        )
+
+    def _assemble_render_session(
+        self,
+        source_path: Path,
+        work_dir: Path,
+        manifests: _RenderManifests,
+        layout: _SceneLayout,
+        textures: _RenderTextures,
+    ) -> _RenderSessionContext:
+        """Build the render session context from prepared assets."""
         mapping = layout["frame_mapping"]
         ui_scale = mapping.ui_scale
         camera_distance = 1500.0
-
         return _RenderSessionContext(
             source_path=source_path,
-            scripting_manifest_path=scripting_manifest_path,
-            animator_manifest_path=animator_manifest_path,
-            total_frames=total_frames,
-            fps=fps,
+            scripting_manifest_path=manifests.scripting_manifest_path,
+            animator_manifest_path=manifests.animator_manifest_path,
+            total_frames=manifests.total_frames,
+            fps=manifests.fps,
             output_dims=(self._config.width, self._config.height),
             scene_tex_dir=work_dir / "scene-textures",
-            manifest_layers=scripting_manifest["layers"],
-            animator_layers=animator_manifest["layers"],
+            manifest_layers=manifests.scripting_manifest["layers"],
+            animator_layers=manifests.animator_manifest["layers"],
             layer_images=layout["layer_images"],
             canvas_size=layout["canvas_size"],
             scene_origin=layout["scene_origin"],
@@ -428,10 +481,10 @@ class CompositorOrchestrator(CompositorAggregate):
             canvas_scale=ui_scale * (camera_distance + 100.0) / (camera_distance - 31.0),
             interaction_scale=ui_scale,
             clip_bounds=mapping.clip_bounds_world(),
-            background_texture_path=textures[0],
-            background_image=textures[1],
-            canvas_texture_path=textures[2],
-            document_canvas=textures[3],
+            background_texture_path=textures.background_texture_path,
+            background_image=textures.background_image,
+            canvas_texture_path=textures.canvas_texture_path,
+            document_canvas=textures.document_canvas,
         )
 
     def _build_scene_layout(
@@ -484,7 +537,7 @@ class CompositorOrchestrator(CompositorAggregate):
         runtime_document_rect: tuple[int, int, int, int],
         layer_images: dict[str, tuple[tuple[int, int, int, int], object]],
         manifest_layers: list[dict],
-    ) -> ScreenSpaceTransform | None:
+    ) -> ScreenSpaceTransform:
         """Build the adaptive safe-zone transform from the document safe area."""
         document_safe = (
             runtime_document_rect[0] + 12,
@@ -497,13 +550,23 @@ class CompositorOrchestrator(CompositorAggregate):
             runtime_document_rect,
             layer_images,
             manifest_layers,
-            tuple(float(v) for v in document_safe),
-            tuple(float(v) for v in runtime_document_rect),
+            (
+                float(document_safe[0]),
+                float(document_safe[1]),
+                float(document_safe[2]),
+                float(document_safe[3]),
+            ),
+            (
+                float(runtime_document_rect[0]),
+                float(runtime_document_rect[1]),
+                float(runtime_document_rect[2]),
+                float(runtime_document_rect[3]),
+            ),
         )
 
     def _store_base_textures(
         self, work_dir: Path
-    ) -> tuple[Path, Image.Image, Path, Image.Image]:
+    ) -> _RenderTextures:
         """Persist static background and document-canvas textures."""
         background_image = Image.new(
             "RGBA",
@@ -523,18 +586,18 @@ class CompositorOrchestrator(CompositorAggregate):
             work_dir / "scene-textures" / "photoshop-canvas.png"
         )
         store_texture(str(canvas_texture_path), document_canvas)
-        return (
-            background_texture_path,
-            background_image,
-            canvas_texture_path,
-            document_canvas,
+        return _RenderTextures(
+            background_texture_path=background_texture_path,
+            background_image=background_image,
+            canvas_texture_path=canvas_texture_path,
+            document_canvas=document_canvas,
         )
 
     def _recording_request(
         self, session: _RenderSessionContext, output_path: str
-    ) -> _RecordingParams:
+    ) -> RecordingParams:
         """Bundle encoder options for one sequential recording session."""
-        return _RecordingParams(
+        return RecordingParams(
             output_path=output_path,
             size=session.output_dims,
             fps=int(session.fps),
@@ -611,7 +674,7 @@ class CompositorOrchestrator(CompositorAggregate):
     def _frame_layer_stack(
         self,
         session: _RenderSessionContext,
-        camera_state: object,
+        camera_state: CameraState,
         frame_layers: Sequence[SceneLayer],
         frame_index: int,
     ) -> tuple[SceneLayer, ...]:
