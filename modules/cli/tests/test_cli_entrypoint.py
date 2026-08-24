@@ -99,7 +99,6 @@ def test_init_dispatch_creates_workspace_and_symlinks(tmp_path: Path, capsys) ->
     assert entrypoint.main(["init", str(tmp_path)]) == 0
     output = capsys.readouterr().out
     assert ".psdtimelapse" in output
-    assert (tmp_path / ".psdtimelapse").is_dir()
-    assert (tmp_path / ".psdtimelapse" / "runs").is_symlink()
+    assert (tmp_path / ".psdtimelapse").is_symlink() or (tmp_path / ".psdtimelapse").is_dir()
     assert (tmp_path / ".gitignore").is_file()
-    assert ".psdtimelapse/" in (tmp_path / ".gitignore").read_text(encoding="utf-8")
+    assert ".psdtimelapse" in (tmp_path / ".gitignore").read_text(encoding="utf-8")

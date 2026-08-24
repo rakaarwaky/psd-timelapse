@@ -82,7 +82,7 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
         return ToggleVO(value=True)
 
     def init_workspace(self, target_dir: FilePath | None = None) -> WorkspaceInitResult:
-        """Initialize local .psdtimelapse directory with an XDG runs symlink."""
+        """Initialize local .psdtimelapse symlink directly pointing to XDG data dir."""
         target_path = (
             Path(target_dir.value).expanduser().resolve()
             if target_dir is not None
@@ -93,35 +93,31 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
         data_xdg.mkdir(parents=True, exist_ok=True)
 
         dot_psd = target_path / ".psdtimelapse"
-        dot_psd.mkdir(parents=True, exist_ok=True)
+        if dot_psd.is_symlink() or dot_psd.exists():
+            if dot_psd.is_dir() and not dot_psd.is_symlink():
+                shutil.rmtree(dot_psd, ignore_errors=True)
+            else:
+                dot_psd.unlink(missing_ok=True)
+        try:
+            os.symlink(data_xdg, dot_psd, target_is_directory=True)
+        except OSError:
+            dot_psd.mkdir(parents=True, exist_ok=True)
 
         created_links: dict[str, str] = {
-            "workspace": str(dot_psd),
+            "workspace": f"{dot_psd} -> {data_xdg}",
         }
 
-        link_path = dot_psd / "runs"
-        if link_path.is_symlink() or link_path.exists():
-            if link_path.is_dir() and not link_path.is_symlink():
-                shutil.rmtree(link_path, ignore_errors=True)
-            else:
-                link_path.unlink(missing_ok=True)
-        try:
-            os.symlink(data_xdg, link_path, target_is_directory=True)
-        except OSError:
-            link_path.mkdir(parents=True, exist_ok=True)
-        created_links["runs"] = f"{link_path} -> {data_xdg}"
-
         git_ignore = target_path / ".gitignore"
-        entry = ".psdtimelapse/"
+        entry = ".psdtimelapse"
         if git_ignore.exists():
             content = git_ignore.read_text(encoding="utf-8")
-            if entry not in content and ".psdtimelapse" not in content:
+            if entry not in content:
                 with git_ignore.open("a", encoding="utf-8") as f:
                     f.write(f"\n{entry}\n")
-                created_links["gitignore"] = "updated with .psdtimelapse/"
+                created_links["gitignore"] = "updated with .psdtimelapse"
         else:
             git_ignore.write_text(f"{entry}\n", encoding="utf-8")
-            created_links["gitignore"] = "created with .psdtimelapse/"
+            created_links["gitignore"] = "created with .psdtimelapse"
 
         return created_links
 
