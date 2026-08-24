@@ -10,27 +10,30 @@ The CLI is a thin local surface over the existing Scripting, Animator, and Syste
 
 ## 2. Supported Commands
 
-The executable entrypoint is `python modules/root_cli_main_entry.py` or the installed `psd-timelapse` script.
+The executable entrypoint is `python modules/root_cli_main_entry.py` or the installed `psd-timelapse` console script.
 
-| Command | Purpose |
-|---|---|
-| `--help` | Print the complete usage block. |
-| `scripting parse <file.psd>` | Print ordered parsed layer names. |
-| `scripting classify <file.psd>` | Print layer classifications and reveal styles. |
-| `scripting validate <file.psd>` | Print PSD dimensions and layer count. |
-| `scripting run-pipeline <file.psd>` | Run Scripting manifest generation. |
-| `animator <file.psd\|manifest.json>` | Generate an Animator manifest from a PSD or an existing Scripting manifest. |
-| `compositor compose <file.psd> [--output path]` | Invoke the System controller for a complete local PSD-to-MP4 render. |
-| `system run <file.psd> [--output path]` | Start and wait for one local sequential render. |
-| `system status` | Print local System state and current progress. |
-| `system progress [run-id]` | Print one run's progress snapshot. |
-| `system cancel [run-id]` | Cancel the active run. |
-| `system result [run-id]` | Print terminal run evidence. |
-| `system retry [run-id]` | Retry the latest terminal run. |
-| `system config` | Print validated local configuration. |
-| `<file.psd>` | Use the default System render shorthand. |
+Format: `psd-timelapse <command> [args] [--flags]`
 
-The former queue-oriented `system config get|load|save`, `system jobs`, and stale Compositor `load`, `info`, and timeline commands are removed as part of the non-backward-compatible migration. No dead compatibility surface is retained.
+| Command | Purpose | Flags / Options |
+|---|---|---|
+| `--help`, `-h` | Print the complete usage block. | — |
+| `render <file.psd>` | Full pipeline render (PSD -> MP4) through System controller. | `-o, --output <path>`, `--fps <int>`, `--crf <int>` |
+| `inspect <file.psd>` | Inspect PSD structure, layer list, classification, and geometry. | `-l, --layers`, `-c, --classify`, `-g, --geometry`, `-j, --json` |
+| `manifest <file.psd>` | Generate Scripting and Animator manifests. | `-s, --stage <all\|scripting\|animator>`, `-o, --output <path>` |
+| `debug mockup <file.psd>` | Render safe-area mockup audit frames. | `-f, --frame <int>`, `-o, --output-dir <dir>`, `--contact-sheet` |
+| `debug ui <file.psd>` | Render transparent Photoshop UI shell frame. | `-f, --frame <int>`, `-o, --output <path>` |
+| `debug cursor <file.psd>` | Render cursor trail and brush ring frame. | `-f, --frame <int>`, `-o, --output-dir <dir>` |
+| `debug inspect <file.psd>` | Print 2.5D scene geometry metrics. | `-j, --json` |
+| `job status` | Print local controller state and current progress. | — |
+| `job progress [run-id]` | Print one run's progress snapshot. | — |
+| `job cancel [run-id]` | Cancel the active run. | — |
+| `job result [run-id]` | Print terminal run evidence. | — |
+| `job retry [run-id]` | Retry the latest terminal run. | — |
+| `job config` | Print validated local configuration. | — |
+| `init [target-dir]` | Initialize `.psdtimelapse` direct symlink to XDG data directory. | — |
+| `studio` | Launch interactive terminal studio (TUI). | — |
+
+Legacy module-prefixed commands (`system run`, `scripting parse`, `compositor compose`) are forwarded to the new verbs for backward compatibility.
 
 ## 3. Functional Requirements
 

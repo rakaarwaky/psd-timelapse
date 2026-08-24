@@ -398,3 +398,38 @@ class DebugCommand:
         regions = photoshop_safe_area_geometry(output_size)
         draw_safe_area_grid(output, regions, frame_index=frame_index, fps=fps)
         return output
+
+    def run_inspect(
+        self,
+        file_path: PsdFilePathVO,
+        as_json: bool = False,
+    ) -> int:
+        """Print 2.5D scene geometry metrics and safe-zone camera coordinate mapping."""
+        psd_path = Path(file_path.value)
+        layer_images = load_psd_root_layers(psd_path)
+        scene_size, scene_origin = infer_scene_bounds(layer_images)
+        doc_rect = photoshop_document_rect((1080, 1920))
+        data = {
+            "file": file_path.value,
+            "scene_size": {"width": scene_size[0], "height": scene_size[1]},
+            "scene_origin": {"x": scene_origin[0], "y": scene_origin[1]},
+            "document_rect": {
+                "x": doc_rect[0],
+                "y": doc_rect[1],
+                "width": doc_rect[2],
+                "height": doc_rect[3],
+            },
+            "output_size": {"width": 1080, "height": 1920},
+        }
+        if as_json:
+            print(json.dumps(data, indent=2))
+        else:
+            print(f"2.5D Scene Geometry for {file_path.value}:")
+            print(f"  Scene Size   : {scene_size[0]} x {scene_size[1]} px")
+            print(f"  Scene Origin : ({scene_origin[0]}, {scene_origin[1]})")
+            print(
+                f"  Doc Rect     : ({doc_rect[0]}, {doc_rect[1]}) "
+                f"{doc_rect[2]} x {doc_rect[3]} px"
+            )
+            print("  Output Size  : 1080 x 1920 px")
+        return 0

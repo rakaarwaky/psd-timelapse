@@ -13,9 +13,11 @@ def test_help_returns_zero_and_contains_actual_commands(capsys) -> None:
     """--help exits 0 and lists available commands."""
     assert entrypoint.main(["--help"]) == 0
     output = capsys.readouterr().out
-    assert "scripting parse" in output
-    assert "animator" in output
-    assert "system run" in output
+    assert "render <file.psd>" in output
+    assert "inspect <file.psd>" in output
+    assert "manifest <file.psd>" in output
+    assert "debug" in output
+    assert "job" in output
 
 
 def test_no_args_launches_interactive_studio(monkeypatch) -> None:
@@ -35,48 +37,54 @@ def test_no_args_launches_interactive_studio(monkeypatch) -> None:
 
 def test_unknown_command_is_deterministic(capsys) -> None:
     """Unknown commands produce a stable error message."""
-    assert entrypoint.main(["legacy-compose"]) == 2
+    assert entrypoint.main(["legacy-unknown"]) == 2
     output = capsys.readouterr().out
     assert "unknown-command" in output
 
 
-def test_removed_compositor_commands_are_rejected(capsys) -> None:
-    """Removed compositor commands return usage hint."""
-    assert entrypoint.main(["compositor", "load", "fixture.psd"]) == 2
-    output = capsys.readouterr().out
-    assert "Usage: compositor compose" in output
-
-
 def test_missing_file_fails_before_dispatch(capsys) -> None:
     """Missing input file reports error before dispatch."""
-    assert entrypoint.main(["scripting", "parse", "missing.psd"]) == 2
+    assert entrypoint.main(["render", "missing.psd"]) == 2
     output = capsys.readouterr().out
     assert "missing-file" in output
 
 
-def test_scripting_dispatch_delegates_to_command_surface(monkeypatch) -> None:
-    """Scripting args are forwarded to the command surface."""
+def test_render_dispatch_delegates_to_system_command(monkeypatch) -> None:
+    """Render args are forwarded to the command surface."""
     called: list[list[str]] = []
 
-    def fake_scripting(args: list[str]) -> int:
+    def fake_render(args: list[str]) -> int:
         called.append(args)
         return 0
 
-    monkeypatch.setattr(entrypoint, "_cmd_scripting", fake_scripting)
-    assert entrypoint.main(["scripting", "parse", "fixture.psd"]) == 0
-    assert called == [["parse", "fixture.psd"]]
+    monkeypatch.setattr(entrypoint, "_cmd_render", fake_render)
+    assert entrypoint.main(["render", "fixture.psd"]) == 0
+    assert called == [["fixture.psd"]]
 
 
-def test_system_dispatch_delegates_to_command_surface(monkeypatch) -> None:
-    """System args are forwarded to the command surface."""
+def test_inspect_dispatch_delegates_to_inspect_command(monkeypatch) -> None:
+    """Inspect args are forwarded to inspect handler."""
     called: list[list[str]] = []
 
-    def fake_system(args: list[str]) -> int:
+    def fake_inspect(args: list[str]) -> int:
         called.append(args)
         return 0
 
-    monkeypatch.setattr(entrypoint, "_cmd_system", fake_system)
-    assert entrypoint.main(["system", "status"]) == 0
+    monkeypatch.setattr(entrypoint, "_cmd_inspect", fake_inspect)
+    assert entrypoint.main(["inspect", "fixture.psd", "-l"]) == 0
+    assert called == [["fixture.psd", "-l"]]
+
+
+def test_job_dispatch_delegates_to_job_command(monkeypatch) -> None:
+    """Job args are forwarded to job handler."""
+    called: list[list[str]] = []
+
+    def fake_job(args: list[str]) -> int:
+        called.append(args)
+        return 0
+
+    monkeypatch.setattr(entrypoint, "_cmd_job", fake_job)
+    assert entrypoint.main(["job", "status"]) == 0
     assert called == [["status"]]
 
 
