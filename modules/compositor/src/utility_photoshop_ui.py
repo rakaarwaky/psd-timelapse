@@ -8,12 +8,28 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
-    DOCUMENT_BOTTOM_RATIO,
-    DOCUMENT_LEFT_RATIO,
-    DOCUMENT_RIGHT_RATIO,
-    DOCUMENT_TOP_RATIO,
+    ACCENT_COLOR,
+    BORDER_COLOR,
+    CANVAS_COLOR,
+    DOCUMENT_FILL_SCALE,
+    DOCUMENT_RECT,
+    LAYER_ROW_HEIGHT,
     LAYERS_PANEL_WIDTH_RATIO,
+    LEFT_TOOLBAR_ICONS,
+    LEFT_TOOLBAR_RIGHT,
+    LEFT_TOOLBAR_YS,
     MIN_LAYERS_PANEL_HEIGHT,
+    MUTED_COLOR,
+    PANEL_COLOR,
+    REFERENCE_SIZE,
+    RIGHT_TOOLBAR_LEFT,
+    SELECTED_COLOR,
+    SIDEBAR_ICONS,
+    SIDEBAR_YS,
+    STATIC_SHELL_CACHE_LIMIT,
+    TEXT_COLOR,
+    TOOLBAR_COLOR,
+    WORKSPACE_TOP,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     clean_layer_name,
@@ -24,60 +40,12 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     validate_visible_range,
 )
 
-_REFERENCE_SIZE = (706, 1600)
-_REFERENCE_PANEL_HEIGHT = max(
-    round(MIN_LAYERS_PANEL_HEIGHT),
-    round(_REFERENCE_SIZE[0] * LAYERS_PANEL_WIDTH_RATIO),
-)
-_DOCUMENT_RECT = (
-    round(_REFERENCE_SIZE[0] * DOCUMENT_LEFT_RATIO),
-    round(_REFERENCE_SIZE[1] * DOCUMENT_TOP_RATIO),
-    round(_REFERENCE_SIZE[0] * DOCUMENT_RIGHT_RATIO),
-    round(_REFERENCE_SIZE[1] * DOCUMENT_BOTTOM_RATIO),
-)
-_WORKSPACE_TOP = 83
-_LEFT_TOOLBAR_RIGHT = 58
-_RIGHT_TOOLBAR_LEFT = 648
-_CANVAS_COLOR = (83, 83, 83, 255)
-_PANEL_COLOR = (38, 38, 38, 255)
-_TOOLBAR_COLOR = (43, 43, 43, 255)
-_BORDER_COLOR = (62, 62, 62, 255)
-_TEXT_COLOR = (224, 224, 224, 255)
-_MUTED_COLOR = (149, 149, 149, 255)
-_ACCENT_COLOR = (38, 128, 235, 255)
-_SELECTED_COLOR = (61, 61, 61, 255)
-_LAYER_ROW_HEIGHT = 66
-_DOCUMENT_FILL_SCALE = 1.54
-_LEFT_TOOLBAR_ICONS = (
-    "icon_move.png",
-    "icon_marquee.png",
-    "icon_lasso.png",
-    "icon_wand.png",
-    "icon_crop.png",
-    "icon_brush.png",
-    "icon_eraser.png",
-    "icon_gradient.png",
-    "icon_eyedropper.png",
-    "icon_text.png",
-    "icon_hand.png",
-    "icon_zoom.png",
-    "icon_mac_cursor.png",
-)
-_LEFT_TOOLBAR_YS = (112, 187, 262, 337, 412, 487, 562, 637, 712, 787, 862, 937, 1012)
-_SIDEBAR_ICONS = (
-    "icon_layer.png",
-    "icon_setting.png",
-    "icon_color_palette.png",
-    "icon_history.png",
-)
-_SIDEBAR_YS = (112, 180, 248, 316)
-
 
 def _scale_rect(
     rect: tuple[int, int, int, int], output_size: tuple[int, int]
 ) -> tuple[int, int, int, int]:
-    scale_x = output_size[0] / _REFERENCE_SIZE[0]
-    scale_y = output_size[1] / _REFERENCE_SIZE[1]
+    scale_x = output_size[0] / REFERENCE_SIZE[0]
+    scale_y = output_size[1] / REFERENCE_SIZE[1]
     return (
         round(rect[0] * scale_x),
         round(rect[1] * scale_y),
@@ -88,7 +56,7 @@ def _scale_rect(
 
 def photoshop_document_rect(output_size: tuple[int, int]) -> tuple[int, int, int, int]:
     """Return the adaptive Photoshop document viewport above the Layers panel."""
-    left, top, right, _ = _scale_rect(_DOCUMENT_RECT, output_size)
+    left, top, right, _ = _scale_rect(DOCUMENT_RECT, output_size)
     _, panel_top, _, _ = _layers_panel_bounds(output_size)
     return left, top, right, panel_top
 
@@ -108,10 +76,10 @@ def photoshop_safe_area_geometry(
     validate_positive_size(output_size, "Photoshop UI output size must be positive")
     width, height = output_size
     header_height = max(64, round(width * 0.074))
-    workspace_top = round(_WORKSPACE_TOP * height / _REFERENCE_SIZE[1])
+    workspace_top = round(WORKSPACE_TOP * height / REFERENCE_SIZE[1])
     _, panel_top, _, panel_bottom = _layers_panel_bounds(output_size)
-    left_toolbar_right = round(_LEFT_TOOLBAR_RIGHT * width / _REFERENCE_SIZE[0])
-    right_toolbar_left = round(_RIGHT_TOOLBAR_LEFT * width / _REFERENCE_SIZE[0])
+    left_toolbar_right = round(LEFT_TOOLBAR_RIGHT * width / REFERENCE_SIZE[0])
+    right_toolbar_left = round(RIGHT_TOOLBAR_LEFT * width / REFERENCE_SIZE[0])
     document_left, document_top, document_right, document_bottom = (
         photoshop_document_rect(output_size)
     )
@@ -190,7 +158,7 @@ def _draw_header_chrome(
     draw.rectangle((0, 0, output_size[0], header_height), fill=(30, 30, 30, 255))
     draw.line(
         (0, header_height - 1, output_size[0], header_height - 1),
-        fill=_BORDER_COLOR,
+        fill=BORDER_COLOR,
         width=2,
     )
 
@@ -310,7 +278,7 @@ def _draw_window_controls(
     for separator in (control_left + segment_width, control_left + segment_width * 2):
         draw.line(
             (separator, control_top + 8, separator, control_bottom - 8),
-            fill=_BORDER_COLOR,
+            fill=BORDER_COLOR,
             width=2,
         )
     undo_center = control_left + segment_width // 2
@@ -332,7 +300,7 @@ def _draw_native_header(shell: Image.Image, output_size: tuple[int, int]) -> Non
         (round(output_size[0] * 0.095), round(header_height * 0.34)),
         "Menu  ⌄",
         font=header_font,
-        fill=_TEXT_COLOR,
+        fill=TEXT_COLOR,
     )
     control_left = round(output_size[0] * 0.64)
     control_top = round(header_height * 0.12)
@@ -341,8 +309,8 @@ def _draw_native_header(shell: Image.Image, output_size: tuple[int, int]) -> Non
     draw.rounded_rectangle(
         (control_left, control_top, control_right, control_bottom),
         radius=8,
-        fill=_PANEL_COLOR,
-        outline=_BORDER_COLOR,
+        fill=PANEL_COLOR,
+        outline=BORDER_COLOR,
         width=2,
     )
     icon_half = max(12, round(output_size[0] * 0.014))
@@ -365,36 +333,36 @@ def _toolbar_icon_column(
     x = left + (right - left - icon_size) // 2
     for name, reference_y in zip(icons, ys):
         icon = _load_icon(category, name, (icon_size, icon_size))
-        y = round(reference_y * output_size[1] / _REFERENCE_SIZE[1])
+        y = round(reference_y * output_size[1] / REFERENCE_SIZE[1])
         _paste_icon(shell, icon, (x, y))
 
 
 def _draw_narrow_toolbars(shell: Image.Image, output_size: tuple[int, int]) -> None:
     draw = ImageDraw.Draw(shell, "RGBA")
     workspace_left, workspace_top, workspace_right, _ = _scale_rect(
-        (0, _WORKSPACE_TOP, _REFERENCE_SIZE[0], _REFERENCE_SIZE[1]), output_size
+        (0, WORKSPACE_TOP, REFERENCE_SIZE[0], REFERENCE_SIZE[1]), output_size
     )
     _, _, _, workspace_bottom = _layers_panel_bounds(output_size)
     draw.rectangle(
         (workspace_left, workspace_top, workspace_right, workspace_bottom),
-        fill=_CANVAS_COLOR,
+        fill=CANVAS_COLOR,
     )
     left, top, right, _ = _scale_rect(
-        (0, _WORKSPACE_TOP, _LEFT_TOOLBAR_RIGHT, _REFERENCE_SIZE[1]), output_size
+        (0, WORKSPACE_TOP, LEFT_TOOLBAR_RIGHT, REFERENCE_SIZE[1]), output_size
     )
-    draw.rectangle((left, top, right, workspace_bottom), fill=_TOOLBAR_COLOR)
+    draw.rectangle((left, top, right, workspace_bottom), fill=TOOLBAR_COLOR)
     right_left, _, right_right, _ = _scale_rect(
-        (_RIGHT_TOOLBAR_LEFT, _WORKSPACE_TOP, _REFERENCE_SIZE[0], _REFERENCE_SIZE[1]),
+        (RIGHT_TOOLBAR_LEFT, WORKSPACE_TOP, REFERENCE_SIZE[0], REFERENCE_SIZE[1]),
         output_size,
     )
-    draw.rectangle((right_left, top, right_right, workspace_bottom), fill=_PANEL_COLOR)
+    draw.rectangle((right_left, top, right_right, workspace_bottom), fill=PANEL_COLOR)
     _toolbar_icon_column(
         shell,
         output_size,
         left,
         right,
-        _LEFT_TOOLBAR_ICONS,
-        _LEFT_TOOLBAR_YS,
+        LEFT_TOOLBAR_ICONS,
+        LEFT_TOOLBAR_YS,
         max(16, round(output_size[0] * 0.026)),
         "toolbar",
     )
@@ -407,8 +375,8 @@ def _draw_narrow_toolbars(shell: Image.Image, output_size: tuple[int, int]) -> N
         output_size,
         sidebar_x,
         sidebar_x + sidebar_size,
-        _SIDEBAR_ICONS,
-        _SIDEBAR_YS,
+        SIDEBAR_ICONS,
+        SIDEBAR_YS,
         sidebar_size,
         "sidebar",
     )
@@ -430,16 +398,16 @@ def _draw_panel_tabs(
         fill=(50, 50, 50, 255),
     )
     draw.text(
-        (panel_left + 24, panel_top + 10), "Layers", font=text_font, fill=_TEXT_COLOR
+        (panel_left + 24, panel_top + 10), "Layers", font=text_font, fill=TEXT_COLOR
     )
     draw.text(
         (panel_left + 150, panel_top + 10),
         "Channels",
         font=text_font,
-        fill=_MUTED_COLOR,
+        fill=MUTED_COLOR,
     )
     draw.text(
-        (panel_left + 285, panel_top + 10), "Paths", font=text_font, fill=_MUTED_COLOR
+        (panel_left + 285, panel_top + 10), "Paths", font=text_font, fill=MUTED_COLOR
     )
     draw.line(
         (
@@ -448,7 +416,7 @@ def _draw_panel_tabs(
             panel_left + 155,
             panel_top + tab_height - 3,
         ),
-        fill=_ACCENT_COLOR,
+        fill=ACCENT_COLOR,
         width=max(2, round(output_size[0] / 540)),
     )
     _draw_panel_controls_row(
@@ -467,10 +435,10 @@ def _draw_panel_controls_row(
 ) -> None:
     """Draw the blend-mode, opacity and lock controls under the tabs."""
     controls_top = panel_top + tab_height
-    controls_height = max(92, round(112 * output_size[1] / _REFERENCE_SIZE[1]))
+    controls_height = max(92, round(112 * output_size[1] / REFERENCE_SIZE[1]))
     draw.rectangle(
         (panel_left, controls_top, panel_right, controls_top + controls_height),
-        fill=_PANEL_COLOR,
+        fill=PANEL_COLOR,
     )
     draw.rounded_rectangle(
         (panel_left + 22, controls_top + 18, panel_left + 590, controls_top + 58),
@@ -482,22 +450,22 @@ def _draw_panel_controls_row(
         (panel_left + 38, controls_top + 28),
         "Normal",
         font=small_font,
-        fill=_TEXT_COLOR,
+        fill=TEXT_COLOR,
     )
     draw.text(
         (panel_left + 645, controls_top + 28),
         "OPACITY",
         font=small_font,
-        fill=_MUTED_COLOR,
+        fill=MUTED_COLOR,
     )
     draw.text(
-        (panel_left + 800, controls_top + 28), "100%", font=small_font, fill=_TEXT_COLOR
+        (panel_left + 800, controls_top + 28), "100%", font=small_font, fill=TEXT_COLOR
     )
     draw.text(
         (panel_left + 24, controls_top + 73),
         "Lock:   ▦   ◇   ✥   ▣",
         font=small_font,
-        fill=_MUTED_COLOR,
+        fill=MUTED_COLOR,
     )
 
 
@@ -512,9 +480,9 @@ def _draw_panel_footer(
     output_size: tuple[int, int],
 ) -> None:
     """Stroke the footer divider and paste the footer action icons."""
-    footer_top = panel_bottom - max(62, round(64 * output_size[1] / _REFERENCE_SIZE[1]))
+    footer_top = panel_bottom - max(62, round(64 * output_size[1] / REFERENCE_SIZE[1]))
     draw.line(
-        (panel_left, footer_top, panel_right, footer_top), fill=_BORDER_COLOR, width=2
+        (panel_left, footer_top, panel_right, footer_top), fill=BORDER_COLOR, width=2
     )
     footer_icons = (
         ("icon_link.png", panel_left + 28),
@@ -535,11 +503,11 @@ def _draw_static_layers_panel(
     panel_left, panel_top, panel_right, panel_bottom = _layers_panel_bounds(output_size)
     draw = ImageDraw.Draw(shell, "RGBA")
     draw.rectangle(
-        (panel_left, panel_top, panel_right, panel_bottom), fill=_PANEL_COLOR
+        (panel_left, panel_top, panel_right, panel_bottom), fill=PANEL_COLOR
     )
-    tab_height = max(34, round(36 * output_size[1] / _REFERENCE_SIZE[1]))
-    text_font = _font(max(14, round(15 * output_size[0] / _REFERENCE_SIZE[0])))
-    small_font = _font(max(12, round(12 * output_size[0] / _REFERENCE_SIZE[0])))
+    tab_height = max(34, round(36 * output_size[1] / REFERENCE_SIZE[1]))
+    text_font = _font(max(14, round(15 * output_size[0] / REFERENCE_SIZE[0])))
+    small_font = _font(max(12, round(12 * output_size[0] / REFERENCE_SIZE[0])))
     _draw_panel_tabs(
         draw,
         panel_left,
@@ -551,7 +519,7 @@ def _draw_static_layers_panel(
         output_size,
     )
     footer_icon_size = max(18, round(output_size[0] * 0.022))
-    footer_top = panel_bottom - max(62, round(64 * output_size[1] / _REFERENCE_SIZE[1]))
+    footer_top = panel_bottom - max(62, round(64 * output_size[1] / REFERENCE_SIZE[1]))
     footer_y = footer_top + (panel_bottom - footer_top - footer_icon_size) // 2
     _draw_panel_footer(
         shell,
@@ -616,7 +584,7 @@ def _draw_layer_row(
     if is_active:
         draw.rectangle(
             (panel_left, row_top, panel_right, row_top + row_height),
-            fill=_SELECTED_COLOR,
+            fill=SELECTED_COLOR,
         )
     draw.line(
         (panel_left, row_top + row_height, panel_right, row_top + row_height),
@@ -629,7 +597,7 @@ def _draw_layer_row(
             panel_left + 38,
             row_top + (row_height - 18) // 2 + 16,
         ),
-        outline=_TEXT_COLOR if is_visible else _MUTED_COLOR,
+        outline=TEXT_COLOR if is_visible else MUTED_COLOR,
         width=2,
     )
     thumb_x = panel_left + 72
@@ -643,7 +611,7 @@ def _draw_layer_row(
         (thumb_x + thumb_size + 24, row_top + (row_height - 20) // 2),
         layer_name,
         font=name_font,
-        fill=_TEXT_COLOR if is_visible else _MUTED_COLOR,
+        fill=TEXT_COLOR if is_visible else MUTED_COLOR,
     )
 
 
@@ -656,11 +624,11 @@ def _draw_dynamic_layers_panel(
     active_id: str | None,
 ) -> None:
     panel_left, panel_top, panel_right, panel_bottom = _layers_panel_bounds(output_size)
-    row_height = max(54, round(_LAYER_ROW_HEIGHT * output_size[1] / _REFERENCE_SIZE[1]))
+    row_height = max(54, round(LAYER_ROW_HEIGHT * output_size[1] / REFERENCE_SIZE[1]))
     rows_top = (
         panel_top
-        + max(34, round(36 * output_size[1] / _REFERENCE_SIZE[1]))
-        + max(92, round(112 * output_size[1] / _REFERENCE_SIZE[1]))
+        + max(34, round(36 * output_size[1] / REFERENCE_SIZE[1]))
+        + max(92, round(112 * output_size[1] / REFERENCE_SIZE[1]))
     )
     for index, layer in enumerate(reversed(layers)):
         row_top = rows_top + index * row_height
@@ -673,8 +641,8 @@ def _draw_dynamic_layers_panel(
             (panel_left, panel_right, row_top, row_height),
             _is_layer_visible(layer.get("visible_range", [0, 0]), frame_index),
             layer.get("id") == active_id,
-            max(32, round(42 * output_size[0] / _REFERENCE_SIZE[0])),
-            _font(max(14, round(16 * output_size[0] / _REFERENCE_SIZE[0]))),
+            max(32, round(42 * output_size[0] / REFERENCE_SIZE[0])),
+            _font(max(14, round(16 * output_size[0] / REFERENCE_SIZE[0]))),
             layer_images,
         )
 
@@ -720,7 +688,7 @@ def _fit_document_into_viewport(
     target_height = bottom - top
     document_scale = (
         min(target_width / document.width, target_height / document.height)
-        * _DOCUMENT_FILL_SCALE
+        * DOCUMENT_FILL_SCALE
     )
     resized = document.resize(
         (
@@ -748,11 +716,11 @@ def _compose_photoshop_ui_frame(
     if document.mode != "RGBA":
         document = document.convert("RGBA")
     validate_positive_size(output_size, "Photoshop UI output size must be positive")
-    shell = Image.new("RGBA", output_size, _PANEL_COLOR)
+    shell = Image.new("RGBA", output_size, PANEL_COLOR)
     _draw_native_header(shell, output_size)
     _draw_narrow_toolbars(shell, output_size)
     document_rect = photoshop_document_rect(output_size)
-    ImageDraw.Draw(shell, "RGBA").rectangle(document_rect, fill=_CANVAS_COLOR)
+    ImageDraw.Draw(shell, "RGBA").rectangle(document_rect, fill=CANVAS_COLOR)
     resized, destination = _fit_document_into_viewport(document, document_rect)
     shell.alpha_composite(resized, dest=destination)
     _draw_dynamic_layers_panel(
@@ -766,7 +734,6 @@ def _compose_photoshop_ui_frame(
     return shell
 
 
-_STATIC_SHELL_CACHE_LIMIT = 16
 _static_shell_cache: OrderedDict[
     tuple[int, int, tuple[int, int, int, int]], Image.Image
 ] = OrderedDict()
@@ -780,14 +747,14 @@ def _get_static_shell_base(
     if cached is not None:
         return cached.copy()
 
-    shell = Image.new("RGBA", output_size, _PANEL_COLOR)
+    shell = Image.new("RGBA", output_size, PANEL_COLOR)
     _draw_native_header(shell, output_size)
     _draw_narrow_toolbars(shell, output_size)
     _draw_static_layers_panel(shell, output_size)
     alpha = shell.getchannel("A")
     ImageDraw.Draw(alpha).rectangle(document_rect, fill=0)
     shell.putalpha(alpha)
-    lru_store(_static_shell_cache, cache_key, shell, _STATIC_SHELL_CACHE_LIMIT)
+    lru_store(_static_shell_cache, cache_key, shell, STATIC_SHELL_CACHE_LIMIT)
     return shell.copy()
 
 

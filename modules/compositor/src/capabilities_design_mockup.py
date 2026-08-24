@@ -30,7 +30,11 @@ from modules.shared.src.compositor.contract_design_mockup_protocol import (
 )
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     ANIMATED_TEXTURE_TYPES,
+    REVEAL_CACHE_LIMIT,
     SAFE_ZONE_FIT_FACTOR,
+    SAFE_ZONE_MARGIN_PX,
+    SAFE_ZONE_MARGIN_RATIO,
+    SCENE_DEPTH_STEP,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneLayer,
@@ -47,11 +51,6 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
 )
-
-_SAFE_ZONE_MARGIN_PX = 24
-_SAFE_ZONE_MARGIN_RATIO = 0.04
-_SCENE_DEPTH_STEP = 10
-_REVEAL_CACHE_LIMIT = 512
 
 _REVEAL_CACHE: OrderedDict[tuple[str, float, float, tuple[int, int]], Image.Image] = (
     OrderedDict()
@@ -230,7 +229,7 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         return Vector3(
             x=center_x - origin_x - canvas_width / 2.0,
             y=canvas_height / 2.0 - (center_y - origin_y),
-            z=float(z_index * _SCENE_DEPTH_STEP),
+            z=float(z_index * SCENE_DEPTH_STEP),
         )
 
     def _validate_document_viewport(
@@ -289,7 +288,7 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
     ) -> tuple[float, float, float, float]:
         """Shrink the document safe rect by an output-proportional extra margin."""
         margin = max(
-            _SAFE_ZONE_MARGIN_PX, round(output_size[0] * _SAFE_ZONE_MARGIN_RATIO)
+            SAFE_ZONE_MARGIN_PX, round(output_size[0] * SAFE_ZONE_MARGIN_RATIO)
         )
         safe_rect = (
             document_safe_rect[0] + margin,
@@ -610,7 +609,7 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
             rendered = self._apply_reveal_effects(
                 image, manifest_layer, silhouette_layer, destination, progress, clipped
             )
-            lru_store(_REVEAL_CACHE, cache_key, rendered, _REVEAL_CACHE_LIMIT)
+            lru_store(_REVEAL_CACHE, cache_key, rendered, REVEAL_CACHE_LIMIT)
         texture_path = request.texture_dir / f"{layer_id}-{request.frame_index:06d}.png"
         store_texture(str(texture_path), rendered)
         return texture_path

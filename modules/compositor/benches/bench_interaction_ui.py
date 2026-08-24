@@ -67,7 +67,10 @@ _ANIMATOR_LAYERS: dict[str, object] = {
 }
 
 _LAYER_IMAGES: dict[str, tuple[tuple[int, int, int, int], object]] = {
-    "mockup only hoodie": ((145, 80, 1399, 1378), Image.new("RGBA", (1254, 1298), (200, 180, 50, 255))),
+    "mockup only hoodie": (
+        (145, 80, 1399, 1378),
+        Image.new("RGBA", (1254, 1298), (200, 180, 50, 255)),
+    ),
     "design left": ((160, 756, 290, 1040), Image.new("RGBA", (130, 284), (255, 0, 0, 255))),
     "design center": ((406, 482, 1152, 1156), Image.new("RGBA", (746, 674), (0, 255, 0, 255))),
 }
@@ -110,4 +113,3 @@ def _frame_context(tex_dir) -> InteractionFrameContext:
         document_rect=_DOC_RECT,
         screen_transform=_SCREEN_TRANSFORM,
     )
-

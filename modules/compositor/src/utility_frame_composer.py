@@ -109,12 +109,12 @@ def manifest_clip_progress(
 
 def _reveal_axis(direction: str) -> str:
     """Return the frontier axis for a brush source direction."""
-    return _REVEAL_AXIS_Y if direction in {"top", "bottom"} else _REVEAL_AXIS_X
+    return REVEAL_AXIS_Y if direction in {"top", "bottom"} else REVEAL_AXIS_X
 
 
 def _axis_spans(width: int, height: int, axis: str) -> tuple[int, int]:
     """Return the (frontier_span, cross_span) pair for a reveal axis."""
-    return (height, width) if axis == _REVEAL_AXIS_Y else (width, height)
+    return (height, width) if axis == REVEAL_AXIS_Y else (width, height)
 
 
 def _compute_soft_edge_offset(frontier: int, step: int, forward: bool) -> int:
@@ -130,7 +130,7 @@ def _soft_edge_line(
     axis: str,
 ) -> None:
     """Draw a single soft-edge line at ``offset`` along ``axis``."""
-    if axis == _REVEAL_AXIS_Y:
+    if axis == REVEAL_AXIS_Y:
         draw.line([(0, offset), (cross, offset)], fill=alpha)
     else:
         draw.line([(offset, 0), (offset, cross)], fill=alpha)
@@ -166,7 +166,7 @@ def _reveal_rectangle(
     end = frontier if forward else span
     rectangle = (
         (0, start, cross, end)
-        if axis == _REVEAL_AXIS_Y
+        if axis == REVEAL_AXIS_Y
         else (start, 0, end, cross)
     )
     return rectangle
@@ -248,7 +248,7 @@ def _get_cached_silhouette_alpha(
     if cached is not None:
         return cached
     alpha = silhouette_image.convert("RGBA").getchannel("A")
-    lru_store(_silhouette_alpha_cache, key, alpha, _SILHOUETTE_CACHE_LIMIT)
+    lru_store(_silhouette_alpha_cache, key, alpha, SILHOUETTE_CACHE_LIMIT)
     return alpha
 
 

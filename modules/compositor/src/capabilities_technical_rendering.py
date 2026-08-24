@@ -28,13 +28,12 @@ from modules.shared.src.compositor.contract_technical_rendering_protocol import 
 )
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     DEFAULT_FPS,
+    FFMPEG_LOOP_UNAVAILABLE,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     EncodingConfig,
     SceneFrame,
 )
-
-_FFMPEG_LOOP_UNAVAILABLE = "FFmpeg event loop is not available"
 
 
 class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
@@ -165,7 +164,7 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
             # Step 15: Announce finalization and close the stdin pipe.
             self._notify_progress("finalizing")
             if self._loop is None:
-                raise RuntimeError(_FFMPEG_LOOP_UNAVAILABLE)
+                raise RuntimeError(FFMPEG_LOOP_UNAVAILABLE)
             self._close_stdin(proc)
 
             # Step 16: Drain stderr and wait for FFmpeg to finish.
@@ -295,7 +294,7 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
         try:
             process.stdin.write(raw_bytes)
             if self._loop is None:
-                raise RuntimeError(_FFMPEG_LOOP_UNAVAILABLE)
+                raise RuntimeError(FFMPEG_LOOP_UNAVAILABLE)
             self._loop.run_until_complete(process.stdin.drain())
         except OSError as exc:
             raise RuntimeError(
@@ -328,7 +327,7 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
         """Drain stderr and wait for FFmpeg exit under a hard timeout."""
         loop = self._loop
         if loop is None:
-            raise RuntimeError(_FFMPEG_LOOP_UNAVAILABLE)
+            raise RuntimeError(FFMPEG_LOOP_UNAVAILABLE)
         stderr = b""
         try:
             if proc.stderr is not None:
