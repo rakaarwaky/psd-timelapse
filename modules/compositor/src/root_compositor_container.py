@@ -28,6 +28,7 @@ from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
 )
 from modules.shared.src.compositor.contract_compositor_aggregate import (
     CompositorAggregate,
+    CompositorDependencies,
 )
 from modules.shared.src.compositor.contract_design_mockup_protocol import (
     DesignMockupProtocol,
@@ -107,15 +108,17 @@ class CompositorContainer:
             "technical_rendering": technical_rendering,
         }
         self._orchestrator = CompositorOrchestrator(
-            scripting=scripting_aggregate,
-            animator=animator_aggregate,
-            canvas_mapping=canvas_mapping,
-            interaction_ui=interaction_ui,
-            photoshop_ui=photoshop_ui,
-            design_mockup=design_mockup,
-            camera_projection=camera_projection,
-            technical_rendering=technical_rendering,
-            config=render_config,
+            CompositorDependencies(
+                scripting=scripting_aggregate,
+                animator=animator_aggregate,
+                canvas_mapping=canvas_mapping,
+                interaction_ui=interaction_ui,
+                photoshop_ui=photoshop_ui,
+                design_mockup=design_mockup,
+                camera_projection=camera_projection,
+                technical_rendering=technical_rendering,
+                config=render_config,
+            )
         )
 
     @property

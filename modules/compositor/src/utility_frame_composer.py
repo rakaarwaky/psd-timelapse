@@ -184,6 +184,59 @@ def _get_cached_silhouette_alpha(
     return alpha
 
 
+def _build_wipe_mask(
+    width: int,
+    height: int,
+    progress: float,
+    source_direction: str,
+) -> np.ndarray | None:
+    """Build a wipe factor array for directional clipping, or None if full clip."""
+    mask = Image.new("L", (width, height), 255)
+    draw = ImageDraw.Draw(mask)
+    direction = source_direction.lower()
+    if direction in {"left", "right"}:
+        wipe_width = int(width * progress)
+        if direction == "left":
+            draw.rectangle((0, 0, wipe_width, height), fill=0)
+        else:
+            draw.rectangle((width - wipe_width, 0, width, height), fill=0)
+    else:
+        wipe_height = int(height * progress)
+        if direction == "top":
+            draw.rectangle((0, 0, width, wipe_height), fill=0)
+        else:
+            draw.rectangle((0, height - wipe_height, width, height), fill=0)
+    return np.asarray(mask, dtype=np.float32) / 255.0
+
+
+def _build_silhouette_mask(
+    width: int,
+    height: int,
+    destination: tuple[int, int],
+    silhouette_bbox: tuple[int, int, int, int],
+    sil_full_alpha: Image.Image,
+) -> Image.Image:
+    """Crop the silhouette alpha to the destination region."""
+    sil_mask = Image.new("L", (width, height), 0)
+    sil_w, sil_h = sil_full_alpha.size
+    crop_left = destination[0] - silhouette_bbox[0]
+    crop_top = destination[1] - silhouette_bbox[1]
+    crop_right = crop_left + width
+    crop_bottom = crop_top + height
+    intersect_left = max(0, crop_left)
+    intersect_top = max(0, crop_top)
+    intersect_right = min(sil_w, crop_right)
+    intersect_bottom = min(sil_h, crop_bottom)
+    if intersect_right > intersect_left and intersect_bottom > intersect_top:
+        piece = sil_full_alpha.crop(
+            (intersect_left, intersect_top, intersect_right, intersect_bottom)
+        )
+        paste_x = intersect_left - crop_left
+        paste_y = intersect_top - crop_top
+        sil_mask.paste(piece, (paste_x, paste_y))
+    return sil_mask
+
+
 def clip_brush_to_silhouette(
     image: Image.Image,
     destination: tuple[int, int],
@@ -203,44 +256,14 @@ def clip_brush_to_silhouette(
     clamped_progress = min(1.0, max(0.0, clip_progress))
     full_clip = clamped_progress >= 1.0
 
-    wipe_factor: np.ndarray | None = None
+    wipe_factor = None
     if not full_clip:
-        mask = Image.new("L", (width, height), 255)
-        draw = ImageDraw.Draw(mask)
-        direction = source_direction.lower()
-        if direction in {"left", "right"}:
-            wipe_width = int(width * clamped_progress)
-            if direction == "left":
-                draw.rectangle((0, 0, wipe_width, height), fill=0)
-            else:
-                draw.rectangle((width - wipe_width, 0, width, height), fill=0)
-        else:
-            wipe_height = int(height * clamped_progress)
-            if direction == "top":
-                draw.rectangle((0, 0, width, wipe_height), fill=0)
-            else:
-                draw.rectangle((0, height - wipe_height, width, height), fill=0)
-        wipe_factor = np.asarray(mask, dtype=np.float32) / 255.0
+        wipe_factor = _build_wipe_mask(width, height, clamped_progress, source_direction)
 
     sil_full_alpha = _get_cached_silhouette_alpha(silhouette_image)
-    crop_left = destination[0] - silhouette_bbox[0]
-    crop_top = destination[1] - silhouette_bbox[1]
-    crop_right = crop_left + width
-    crop_bottom = crop_top + height
-
-    sil_mask = Image.new("L", (width, height), 0)
-    sil_w, sil_h = sil_full_alpha.size
-    intersect_left = max(0, crop_left)
-    intersect_top = max(0, crop_top)
-    intersect_right = min(sil_w, crop_right)
-    intersect_bottom = min(sil_h, crop_bottom)
-    if intersect_right > intersect_left and intersect_bottom > intersect_top:
-        piece = sil_full_alpha.crop(
-            (intersect_left, intersect_top, intersect_right, intersect_bottom)
-        )
-        paste_x = intersect_left - crop_left
-        paste_y = intersect_top - crop_top
-        sil_mask.paste(piece, (paste_x, paste_y))
+    sil_mask = _build_silhouette_mask(
+        width, height, destination, silhouette_bbox, sil_full_alpha
+    )
 
     curr_alpha = np.asarray(image.getchannel("A"), dtype=np.float32)
     sil_alpha = np.asarray(sil_mask, dtype=np.float32)
@@ -391,6 +414,31 @@ _ROOT_LAYERS_CACHE: dict[
 ] = {}
 
 
+def _try_get_layer_image(layer) -> Image.Image | None:
+    """Return a composite image for a PSD layer, falling back to topil()."""
+    try:
+        image = layer.composite()
+    except (ImportError, OSError, RuntimeError, ValueError):
+        image = layer.topil() if hasattr(layer, "topil") else None
+    if image is None:
+        image = layer.topil() if hasattr(layer, "topil") else None
+    return image
+
+
+def _process_psd_layer(
+    layer,
+) -> tuple[str, tuple[tuple[int, int, int, int], Image.Image]]:
+    """Extract name, bbox, and RGBA image from a PSD layer."""
+    image = _try_get_layer_image(layer)
+    if image is None:
+        raise ValueError(f"PSD layer is empty: {layer.name!r}")
+    bbox = layer.bbox
+    if bbox is None:
+        raise ValueError(f"PSD layer has no bounds: {layer.name!r}")
+    name = str(layer.name).split("\x00", 1)[0]
+    return name, (bbox, image.convert("RGBA"))
+
+
 def load_psd_root_layers(
     source_path: Path,
 ) -> dict[str, tuple[tuple[int, int, int, int], object]]:
@@ -403,20 +451,8 @@ def load_psd_root_layers(
     psd = PSDImage.open(source_path)
     result: dict[str, tuple[tuple[int, int, int, int], object]] = {}
     for layer in psd:
-        try:
-            image = layer.composite()
-        except (ImportError, OSError, RuntimeError, ValueError):
-            image = layer.topil() if hasattr(layer, "topil") else None
-        if image is None:
-            if hasattr(layer, "topil"):
-                image = layer.topil()
-            if image is None:
-                raise ValueError(f"PSD layer is empty: {layer.name!r}")
-        bbox = layer.bbox
-        if bbox is None:
-            raise ValueError(f"PSD layer has no bounds: {layer.name!r}")
-        name = str(layer.name).split("\x00", 1)[0]
-        result[name] = (bbox, image.convert("RGBA"))
+        name, data = _process_psd_layer(layer)
+        result[name] = data
     _ROOT_LAYERS_CACHE[cache_key] = result
     return result
 

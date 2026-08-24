@@ -1,3 +1,5 @@
+"""Camera projection protocol for compositor."""
+
 from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 
@@ -11,6 +13,7 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 
 
 class CameraProjectionProtocol(ABC):
+    """Camera projection protocol for compositor."""
     @abstractmethod
     def camera_state_from_motion(
         self,

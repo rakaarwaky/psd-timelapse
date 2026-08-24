@@ -9,7 +9,10 @@ from modules.compositor.src.utility_photoshop_ui import (
     photoshop_document_rect,
     photoshop_safe_area_geometry,
 )
-from modules.shared.src.compositor.taxonomy_compositor_vo import ScreenSpaceTransform
+from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    InteractionFrameContext,
+    ScreenSpaceTransform,
+)
 
 FIXTURE_PSD = Path("fixtures/sycan-front-shirt.psd")
 
@@ -64,13 +67,17 @@ def test_interaction_ui_uses_shared_safe_zone_transform() -> None:
     native_point = (500.0, 700.0)
 
     expected = transform.native_to_output(native_point)
-    actual = CapabilitiesInteractionUI(MagicMock())._to_output(
-        native_point,
-        (1080, 1920),
-        (100, 200, 980, 1400),
-        (800, 1000),
-        (100, 200),
-        transform,
+    context = InteractionFrameContext(
+        output_size=(1080, 1920),
+        scene_size=(800, 1000),
+        scene_origin=(100, 200),
+        document_rect=(100, 200, 980, 1400),
+        texture_dir=Path("."),
+        layer_images={},
+        manifest_layers=[],
+        animator_layers={},
+        screen_transform=transform,
     )
+    actual = CapabilitiesInteractionUI(MagicMock())._to_output(native_point, context)
 
     assert actual == expected

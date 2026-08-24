@@ -461,46 +461,70 @@ def render_frame(scene_frame: SceneFrame) -> Image.Image:
 
 def release() -> None:
     """Release cached textures, GL objects, and the EGL context safely."""
-    global _CONTEXT, _EBO, _PROGRAM, _SURFACE, _VBO, _VAO
     global _INITIALIZED
 
-    if _TEXTURE_CACHE:
-        try:
-            glDeleteTextures(list(_TEXTURE_CACHE.values()))
-        except (RuntimeError, OSError, TypeError, ValueError):
-            pass
-        _TEXTURE_CACHE.clear()
-        _TEXTURE_SIZES.clear()
+    _release_texture_cache()
+    _release_quad_buffers()
+    _release_egl_context()
 
+    _INITIALIZED = False
+
+
+def _release_texture_cache() -> None:
+    """Delete cached textures and clear texture maps."""
+    if not _TEXTURE_CACHE:
+        return
+    try:
+        glDeleteTextures(list(_TEXTURE_CACHE.values()))
+    except (RuntimeError, OSError, TypeError, ValueError):
+        pass
+    _TEXTURE_CACHE.clear()
+    _TEXTURE_SIZES.clear()
+
+
+def _release_quad_buffers() -> None:
+    """Delete VAO, VBO, EBO, and shader program."""
+    global _VAO, _VBO, _EBO, _PROGRAM
     for handle, deleter in (
         (_VAO, glDeleteVertexArrays),
         (_VBO, glDeleteBuffers),
         (_EBO, glDeleteBuffers),
         (_PROGRAM, glDeleteProgram),
     ):
-        if handle is not None:
-            try:
-                deleter(1, [handle]) if deleter is not glDeleteProgram else deleter(handle)
-            except (RuntimeError, OSError, TypeError, ValueError):
-                pass
-
+        _delete_gl_resource(handle, deleter)
     _VAO = None
     _VBO = None
     _EBO = None
     _PROGRAM = None
 
-    if _CONTEXT is not None and _DISPLAY is not None:
-        try:
-            eglMakeCurrent(_DISPLAY, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT)
-            if _SURFACE is not None:
-                eglDestroySurface(_DISPLAY, _SURFACE)
-            eglDestroyContext(_DISPLAY, _CONTEXT)
-        except (RuntimeError, OSError, TypeError, ValueError):
-            pass
-        _SURFACE = None
-        _CONTEXT = None
 
-    _INITIALIZED = False
+def _delete_gl_resource(handle: object | None, deleter) -> None:
+    """Safely call a GL deleter with the correct signature."""
+    if handle is None:
+        return
+    try:
+        if deleter is glDeleteProgram:
+            deleter(handle)
+        else:
+            deleter(1, [handle])
+    except (RuntimeError, OSError, TypeError, ValueError):
+        pass
+
+
+def _release_egl_context() -> None:
+    """Unbind, destroy surface, and destroy EGL context."""
+    global _CONTEXT, _SURFACE
+    if _CONTEXT is None or _DISPLAY is None:
+        return
+    try:
+        eglMakeCurrent(_DISPLAY, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT)
+        if _SURFACE is not None:
+            eglDestroySurface(_DISPLAY, _SURFACE)
+        eglDestroyContext(_DISPLAY, _CONTEXT)
+    except (RuntimeError, OSError, TypeError, ValueError):
+        pass
+    _SURFACE = None
+    _CONTEXT = None
 
 
 def _create_quad_buffers(program: object) -> tuple[object, object, object]:

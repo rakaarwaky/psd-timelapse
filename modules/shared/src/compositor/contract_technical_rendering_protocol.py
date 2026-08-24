@@ -19,17 +19,38 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 class RecordingRequestSpec(Protocol):
     """Structural shape every recording-request data bundle must satisfy."""
 
-    output_path: str
-    size: tuple[int, int] | object
-    fps: int
-    codec: str
-    quality: QualityPreset | str
-    crf: int | None
-    preset: str | None
-    progress_callback: object | None
-    target_frames: int | None
-    aspect_ratio: str | None
-    config: EncodingConfig | None
+    @property
+    def output_path(self) -> str: ...
+
+    @property
+    def size(self) -> tuple[int, int] | object: ...
+
+    @property
+    def fps(self) -> int: ...
+
+    @property
+    def codec(self) -> str: ...
+
+    @property
+    def quality(self) -> QualityPreset | str: ...
+
+    @property
+    def crf(self) -> int | None: ...
+
+    @property
+    def preset(self) -> str | None: ...
+
+    @property
+    def progress_callback(self) -> object: ...
+
+    @property
+    def target_frames(self) -> int | None: ...
+
+    @property
+    def aspect_ratio(self) -> str | None: ...
+
+    @property
+    def config(self) -> EncodingConfig | None: ...
 
 
 class TechnicalRenderingProtocol(ABC):

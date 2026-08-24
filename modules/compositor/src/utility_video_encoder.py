@@ -1,7 +1,7 @@
 """FFmpeg video encoder utility with stateless helper functions and hardware acceleration."""
 
 import os
-import subprocess
+import subprocess  # nosec B404 - argument-list FFmpeg invocation only, no shell
 
 import numpy as np
 from PIL import Image
@@ -20,7 +20,7 @@ def normalize_video_dimensions(size: tuple[int, int]) -> tuple[int, int]:
 def resolve_ffmpeg_codec(ffmpeg_path: str, requested_codec: str) -> str:
     """Detect available hardware/software codecs and choose the best candidate."""
     try:
-        res = subprocess.run(
+        res = subprocess.run(  # nosec B603 - fixed argv probe, no shell
             [ffmpeg_path, "-encoders"],
             capture_output=True,
             text=True,
@@ -30,20 +30,84 @@ def resolve_ffmpeg_codec(ffmpeg_path: str, requested_codec: str) -> str:
     except (OSError, subprocess.SubprocessError):
         return requested_codec
 
-    has_vaapi = os.path.exists("/dev/dri/renderD128")
-    candidates = [
-        requested_codec,
-        "h264_vaapi" if has_vaapi else None,
-        "libx264",
-        "libopenh264",
-        "h264_amf",
-        "h264_nvenc",
-        "mpeg4",
+    candidates = [requested_codec]
+    if os.path.exists("/dev/dri/renderD128"):
+        candidates.append("h264_vaapi")
+    candidates += ["libx264", "libopenh264", "h264_amf", "h264_nvenc", "mpeg4"]
+    return next((c for c in candidates if c in output), requested_codec)
+
+
+def _input_args(
+    ffmpeg_path: str,
+    size: tuple[int, int],
+    fps: int,
+    *,
+    vaapi_device: bool = False,
+) -> list[str]:
+    """Build the rawvideo input section shared by every encoder path."""
+    width, height = normalize_video_dimensions(size)
+    head = [ffmpeg_path, "-y", "-threads", "0", "-loglevel", "error"]
+    if vaapi_device:
+        head += ["-vaapi_device", "/dev/dri/renderD128"]
+    return [
+        *head,
+        "-f",
+        "rawvideo",
+        "-vcodec",
+        "rawvideo",
+        "-s",
+        f"{width}x{height}",
+        "-pix_fmt",
+        "rgba",
+        "-r",
+        str(fps),
+        "-i",
+        "-",
     ]
-    for c in candidates:
-        if c and c in output:
-            return c
-    return requested_codec
+
+
+def _vaapi_output_args() -> list[str]:
+    """Build VAAPI-specific filter and encoder arguments."""
+    return [
+        "-vf",
+        "format=nv12,hwupload",
+        "-c:v",
+        "h264_vaapi",
+        "-b:v",
+        "8M",
+        "-maxrate",
+        "12M",
+        "-bufsize",
+        "16M",
+    ]
+
+
+def _quality_args(codec: str, config: EncodingConfig) -> list[str]:
+    """Build preset/crf arguments for encoders that honor them."""
+    if codec in ("libx264", "libx265", "mpeg4"):
+        return ["-preset", config.preset, "-crf", str(config.crf)]
+    return []
+
+
+def _codec_output_args(codec: str, config: EncodingConfig) -> list[str]:
+    """Build encoder arguments for the selected software codec."""
+    args = ["-c:v", codec]
+    if codec == "libopenh264":
+        return [*args, "-pix_fmt", "yuv420p"]
+    if codec == "libvpx-vp9":
+        return [*args, "-crf", str(config.crf), "-b:v", "0", "-pix_fmt", "yuv420p"]
+    return [
+        *args,
+        *_quality_args(codec, config),
+        "-pix_fmt",
+        config.pixel_format,
+    ]
+
+
+def _faststart_args(codec: str) -> list[str]:
+    """Enable faststart for codecs that support a movable moov atom."""
+    faststart_codecs = {"libx264", "libopenh264", "mpeg4", "libx265", "h264_nvenc", "h264_vaapi"}
+    return ["-movflags", "+faststart"] if codec in faststart_codecs else []
 
 
 def build_ffmpeg_command_args(
@@ -56,129 +120,15 @@ def build_ffmpeg_command_args(
     aspect_ratio: str | None = None,
 ) -> list[str]:
     """Build FFmpeg command line arguments for rawvideo stdin streaming."""
-    width, height = normalize_video_dimensions(size)
-
-    if codec == "h264_vaapi":
-        cmd = [
-            ffmpeg_path,
-            "-y",
-            "-threads",
-            "0",
-            "-loglevel",
-            "error",
-            "-vaapi_device",
-            "/dev/dri/renderD128",
-            "-f",
-            "rawvideo",
-            "-vcodec",
-            "rawvideo",
-            "-s",
-            f"{width}x{height}",
-            "-pix_fmt",
-            "rgba",
-            "-r",
-            str(fps),
-            "-i",
-            "-",
-            "-vf",
-            "format=nv12,hwupload",
-            "-c:v",
-            "h264_vaapi",
-            "-b:v",
-            "8M",
-            "-maxrate",
-            "12M",
-            "-bufsize",
-            "16M",
-        ]
+    is_vaapi = codec == "h264_vaapi"
+    cmd = _input_args(ffmpeg_path, size, fps, vaapi_device=is_vaapi)
+    if is_vaapi:
+        cmd += _vaapi_output_args()
     else:
-        cmd = [
-            ffmpeg_path,
-            "-y",
-            "-threads",
-            "0",
-            "-loglevel",
-            "error",
-            "-f",
-            "rawvideo",
-            "-vcodec",
-            "rawvideo",
-            "-s",
-            f"{width}x{height}",
-            "-pix_fmt",
-            "rgba",
-            "-r",
-            str(fps),
-            "-i",
-            "-",
-        ]
-
-        if codec == "libx264":
-            cmd.extend(
-                [
-                    "-c:v",
-                    "libx264",
-                    "-preset",
-                    config.preset,
-                    "-crf",
-                    str(config.crf),
-                    "-pix_fmt",
-                    config.pixel_format,
-                ]
-            )
-        elif codec == "libopenh264":
-            cmd.extend(
-                [
-                    "-c:v",
-                    "libopenh264",
-                    "-pix_fmt",
-                    "yuv420p",
-                ]
-            )
-        elif codec in ("libx265", "mpeg4"):
-            cmd.extend(
-                [
-                    "-c:v",
-                    codec,
-                    "-preset",
-                    config.preset,
-                    "-crf",
-                    str(config.crf),
-                    "-pix_fmt",
-                    config.pixel_format,
-                ]
-            )
-            if codec == "libx265":
-                cmd.extend(["-tag:v", "hvc1"])
-        elif codec == "libvpx-vp9":
-            cmd.extend(
-                [
-                    "-c:v",
-                    "libvpx-vp9",
-                    "-crf",
-                    str(config.crf),
-                    "-b:v",
-                    "0",
-                    "-pix_fmt",
-                    "yuv420p",
-                ]
-            )
-        else:
-            cmd.extend(
-                [
-                    "-c:v",
-                    codec,
-                    "-pix_fmt",
-                    config.pixel_format,
-                ]
-            )
-
-    if codec in ("libx264", "libopenh264", "mpeg4", "libx265", "h264_nvenc", "h264_vaapi"):
-        cmd.extend(["-movflags", "+faststart"])
-
+        cmd += _codec_output_args(codec, config)
+    cmd += _faststart_args(codec)
     if aspect_ratio:
-        cmd.extend(["-aspect", aspect_ratio])
-
+        cmd += ["-aspect", aspect_ratio]
     cmd.append(output_path)
     return cmd
 

@@ -23,6 +23,7 @@ from modules.compositor.src.capabilities_technical_rendering import (
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
     CanvasRect,
+    InteractionFrameContext,
     Scale3,
     SceneFrame,
     SceneLayer,
@@ -148,17 +149,19 @@ def test_bench_full_compositor_single_frame_pipeline(benchmark, tmp_path):
             CanvasRect(*_DOC_RECT),
             285,
         )
-        interaction_path = interaction_ui.generate_interaction_ui(
+        interaction_context = InteractionFrameContext(
             output_size=_OUTPUT,
             layer_images=_LAYER_IMAGES,
             manifest_layers=_MANIFEST_LAYERS,
             animator_layers=_ANIMATOR_LAYERS,
-            frame_index=45,
             texture_dir=tex_dir,
             scene_size=_SCENE,
             scene_origin=_ORIGIN,
             document_rect=_DOC_RECT,
             screen_transform=_SCREEN_TRANSFORM,
+        )
+        interaction_path = interaction_ui.generate_interaction_ui(
+            interaction_context, 45
         )
         layers_tuple = (
             SceneLayer(

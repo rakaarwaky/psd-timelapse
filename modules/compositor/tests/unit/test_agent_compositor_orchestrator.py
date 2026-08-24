@@ -9,20 +9,23 @@ import pytest
 from modules.compositor.src.agent_compositor_orchestrator import CompositorOrchestrator
 from modules.shared.src.compositor.contract_compositor_aggregate import (
     CompositorAggregate,
+    CompositorDependencies,
 )
 
 
 def _orchestrator() -> CompositorOrchestrator:
     """Build an agent with protocol-shaped test doubles."""
     return CompositorOrchestrator(
-        scripting=MagicMock(),
-        animator=MagicMock(),
-        canvas_mapping=MagicMock(),
-        interaction_ui=MagicMock(),
-        photoshop_ui=MagicMock(),
-        design_mockup=MagicMock(),
-        camera_projection=MagicMock(),
-        technical_rendering=MagicMock(),
+        CompositorDependencies(
+            scripting=MagicMock(),
+            animator=MagicMock(),
+            canvas_mapping=MagicMock(),
+            interaction_ui=MagicMock(),
+            photoshop_ui=MagicMock(),
+            design_mockup=MagicMock(),
+            camera_projection=MagicMock(),
+            technical_rendering=MagicMock(),
+        )
     )
 
 

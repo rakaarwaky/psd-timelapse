@@ -1,25 +1,19 @@
+"""Interaction UI protocol for cursor and brush overlay generation."""
+
 from abc import ABC, abstractmethod
-from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from modules.shared.src.compositor.taxonomy_compositor_entity import UIOverlayEntity
-from modules.shared.src.compositor.taxonomy_compositor_vo import ScreenSpaceTransform
+from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    InteractionFrameContext,
+)
 
 
 class InteractionUIProtocol(ABC):
     @abstractmethod
     def generate_interaction_ui(
-        self,
-        output_size: tuple[int, int],
-        layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
-        manifest_layers: Sequence[Mapping[str, object]],
-        animator_layers: Mapping[str, object],
-        frame_index: int,
-        texture_dir: Path,
-        scene_size: tuple[int, int],
-        scene_origin: tuple[int, int],
-        document_rect: tuple[int, int, int, int],
-        screen_transform: ScreenSpaceTransform | None = None,
-        overlays: Sequence[UIOverlayEntity] | None = None,
+        self, context: InteractionFrameContext, frame_index: int
     ) -> Path:
-        """Render one transparent cursor/brush result using the shared 9:16 transform."""
+        """Render one transparent cursor/brush overlay into ``context.texture_dir``."""
+
+
+__all__ = ["InteractionUIProtocol"]

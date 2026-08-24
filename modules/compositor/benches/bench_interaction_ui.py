@@ -8,7 +8,10 @@ from modules.compositor.src.capabilities_canvas_mapping import (
 from modules.compositor.src.capabilities_interaction_ui import (
     CapabilitiesInteractionUI,
 )
-from modules.shared.src.compositor.taxonomy_compositor_vo import ScreenSpaceTransform
+from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    InteractionFrameContext,
+    ScreenSpaceTransform,
+)
 
 _OUTPUT = (1080, 1920)
 _SCENE = (1500, 1500)
@@ -79,20 +82,9 @@ def test_bench_generate_interaction_ui_brush_frame(benchmark, tmp_path):
     canvas_mapping = CapabilitiesCanvasMapping()
     interaction_ui = CapabilitiesInteractionUI(canvas_mapping)
     tex_dir = tmp_path / "textures_brush"
+    context = _frame_context(tex_dir)
 
-    benchmark(
-        interaction_ui.generate_interaction_ui,
-        output_size=_OUTPUT,
-        layer_images=_LAYER_IMAGES,
-        manifest_layers=_MANIFEST_LAYERS,
-        animator_layers=_ANIMATOR_LAYERS,
-        frame_index=45,
-        texture_dir=tex_dir,
-        scene_size=_SCENE,
-        scene_origin=_ORIGIN,
-        document_rect=_DOC_RECT,
-        screen_transform=_SCREEN_TRANSFORM,
-    )
+    benchmark(interaction_ui.generate_interaction_ui, context, 45)
 
 
 def test_bench_generate_interaction_ui_drag_frame(benchmark, tmp_path):
@@ -100,14 +92,18 @@ def test_bench_generate_interaction_ui_drag_frame(benchmark, tmp_path):
     canvas_mapping = CapabilitiesCanvasMapping()
     interaction_ui = CapabilitiesInteractionUI(canvas_mapping)
     tex_dir = tmp_path / "textures_drag"
+    context = _frame_context(tex_dir)
 
-    benchmark(
-        interaction_ui.generate_interaction_ui,
+    benchmark(interaction_ui.generate_interaction_ui, context, 135)
+
+
+def _frame_context(tex_dir) -> InteractionFrameContext:
+    """Build the run-static interaction context shared by both benches."""
+    return InteractionFrameContext(
         output_size=_OUTPUT,
         layer_images=_LAYER_IMAGES,
         manifest_layers=_MANIFEST_LAYERS,
         animator_layers=_ANIMATOR_LAYERS,
-        frame_index=135,
         texture_dir=tex_dir,
         scene_size=_SCENE,
         scene_origin=_ORIGIN,

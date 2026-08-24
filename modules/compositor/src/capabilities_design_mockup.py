@@ -127,9 +127,7 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         # Step 11: Map base planes with per-frame reveal textures.
         mapped = self._map_frame_with_reveals(request)
         # Step 12: Scale the planes into the safe-zone world scale.
-        scaled = self._scale_design_mockup_layers(
-            mapped, self._design_scene_scale(request)
-        )
+        scaled = scale_scene_layers(mapped, self._design_scene_scale(request))
         # Step 13: Anchor every depth to the screen-space target center.
         anchors_by_z = {
             layer.transform.position.z: self._camera_projection.world_anchor_for_output_point(
@@ -140,7 +138,7 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
             )
             for layer in scaled
         }
-        return self._anchor_layers(scaled, anchors_by_z)
+        return anchor_scene_layers(scaled, anchors_by_z)
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
     def __repr__(self) -> str:
@@ -486,18 +484,6 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
             opacity,
         )
 
-    def _scale_design_mockup_layers(
-        self, layers: Sequence[SceneLayer], scale: float
-    ) -> Sequence[SceneLayer]:
-        """Scale every plane's position and size into world units."""
-        return scale_scene_layers(layers, scale)
-
-    def _anchor_layers(
-        self, layers: Sequence[SceneLayer], anchors_by_z: Mapping[float, Vector3]
-    ) -> Sequence[SceneLayer]:
-        """Anchor every scaled plane to its depth-specific camera anchor."""
-        return anchor_scene_layers(layers, anchors_by_z)
-
     def _is_visible(
         self,
         manifest_layer: Mapping[str, object],
@@ -521,34 +507,17 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         """Return the drag displacement relative to the manifest bounds center."""
         if animation_type_of(manifest_layer) != "drag":
             return (0.0, 0.0)
-        center_x, center_y = self._bounds_center(manifest_layer)
-        x = self._numeric_field(keyframe, "x", center_x)
-        y = self._numeric_field(keyframe, "y", center_y)
-        return (x - center_x, y - center_y)
-
-    def _bounds_center(
-        self, manifest_layer: Mapping[str, object]
-    ) -> tuple[float, float]:
-        """Return the center of the manifest layer bounds, defaulting to origin."""
         bounds = manifest_layer.get("bounds", {})
-        if not isinstance(bounds, Mapping):
-            return (0.0, 0.0)
-        return (
-            float(bounds.get("x", 0.0)) + float(bounds.get("width", 0.0)) / 2.0,
-            float(bounds.get("y", 0.0)) + float(bounds.get("height", 0.0)) / 2.0,
-        )
-
-    def _numeric_field(
-        self,
-        keyframe: Mapping[str, object],
-        field: str,
-        default: float,
-    ) -> float:
-        """Read a numeric keyframe field with a deterministic fallback."""
-        raw_value = keyframe.get(field, default)
-        if isinstance(raw_value, (int, float)):
-            return float(raw_value)
-        return default
+        if isinstance(bounds, Mapping):
+            center_x = float(bounds.get("x", 0.0)) + float(bounds.get("width", 0.0)) / 2.0
+            center_y = float(bounds.get("y", 0.0)) + float(bounds.get("height", 0.0)) / 2.0
+        else:
+            center_x, center_y = 0.0, 0.0
+        raw_x = keyframe.get("x", center_x)
+        raw_y = keyframe.get("y", center_y)
+        x = float(raw_x) if isinstance(raw_x, (int, float)) else center_x
+        y = float(raw_y) if isinstance(raw_y, (int, float)) else center_y
+        return (x - center_x, y - center_y)
 
     def _validated_motion_keyframes(
         self, animator_layer: Mapping[str, object]

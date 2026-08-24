@@ -25,7 +25,7 @@ class TimelineCalculator(TimelineCalculatorProtocol):
         return Duration(seconds=DRAG_DURATION)
 
     @staticmethod
-    def _calculate_clip_duration(reveal_style: RevealStyleVO) -> Duration:
+    def calculate_clip_duration(reveal_style: RevealStyleVO) -> Duration:
         """Return the post-reveal silhouette clip duration for animated layers."""
         if reveal_style in {RevealStyleVO.BRUSH, RevealStyleVO.DRAG}:
             return Duration(seconds=CLIP_MASK_DURATION_SECONDS)

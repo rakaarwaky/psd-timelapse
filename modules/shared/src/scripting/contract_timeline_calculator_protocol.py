@@ -15,6 +15,6 @@ class TimelineCalculatorProtocol(ABC):
 
     @staticmethod
     @abstractmethod
-    def _calculate_clip_duration(reveal_style: RevealStyleVO) -> Duration:
+    def calculate_clip_duration(reveal_style: RevealStyleVO) -> Duration:
         """Calculate the post-reveal silhouette clip duration internally."""
         ...

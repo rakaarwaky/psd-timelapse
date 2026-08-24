@@ -38,6 +38,7 @@ from modules.shared.src.common.taxonomy_path_vo import (
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
     CanvasRect,
+    InteractionFrameContext,
     SceneFrame,
     SceneLayer,
     ScreenSpaceTransform,
@@ -338,19 +339,19 @@ class DebugCommand:
     ) -> None:
         """Composite each cursor overlay onto a checkerboard background and save it."""
         layer_images, scene_size, scene_origin, doc_rect, screen_transform = assets
+        context = InteractionFrameContext(
+            output_size=(1080, 1920),
+            layer_images=layer_images,
+            manifest_layers=manifest_layers,
+            animator_layers=animator_layers,
+            texture_dir=tex_dir,
+            scene_size=scene_size,
+            scene_origin=scene_origin,
+            document_rect=doc_rect,
+            screen_transform=screen_transform,
+        )
         for idx in target_indices:
-            cursor_path = self._interaction_ui.generate_interaction_ui(
-                output_size=(1080, 1920),
-                layer_images=layer_images,
-                manifest_layers=manifest_layers,
-                animator_layers=animator_layers,
-                frame_index=idx,
-                texture_dir=tex_dir,
-                scene_size=scene_size,
-                scene_origin=scene_origin,
-                document_rect=doc_rect,
-                screen_transform=screen_transform,
-            )
+            cursor_path = self._interaction_ui.generate_interaction_ui(context, idx)
             bg = checkerboard((1080, 1920))
             if cursor_path and Path(cursor_path).exists():
                 overlay = Image.open(cursor_path).convert("RGBA")

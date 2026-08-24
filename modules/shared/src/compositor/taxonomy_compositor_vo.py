@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum, StrEnum
 from pathlib import Path
@@ -43,6 +44,23 @@ class PsdToMp4Result:
     fps: float
 
 
+@dataclass(frozen=True)
+class RecordingParams:
+    """Bundle of recording options an orchestrator passes to its encoder."""
+
+    output_path: str
+    size: tuple[int, int]
+    fps: int
+    codec: str
+    quality: str
+    crf: int
+    preset: str
+    progress_callback: Callable[[dict[str, object]], None]
+    target_frames: int
+    aspect_ratio: str
+    config: EncodingConfig | None = None
+
+
 # ── 3D Scene & Camera VOs ──
 
 
@@ -55,6 +73,7 @@ class Vector3:
     z: float = 0.0
 
     def add(self, other: Vector3) -> Vector3:
+        """Return vector sum of this vector and another."""
         return Vector3(self.x + other.x, self.y + other.y, self.z + other.z)
 
 
@@ -160,10 +179,22 @@ class SceneFrame:
 
 @dataclass(frozen=True)
 class CanvasRect:
+    """Axis-aligned rectangle in canvas coordinates."""
+
     left: float
     top: float
     right: float
     bottom: float
+
+    @property
+    def width(self) -> float:
+        """Width of the rectangle."""
+        return self.right - self.left
+
+    @property
+    def height(self) -> float:
+        """Height of the rectangle."""
+        return self.bottom - self.top
 
     @property
     def width(self) -> float:
@@ -207,6 +238,7 @@ class ScreenSpaceTransform:
 
     @property
     def source_center(self) -> tuple[float, float]:
+        """Center point of the source bounds."""
         return (
             (self.source_bounds[0] + self.source_bounds[2]) / 2.0,
             (self.source_bounds[1] + self.source_bounds[3]) / 2.0,
@@ -214,6 +246,7 @@ class ScreenSpaceTransform:
 
     @property
     def target_center(self) -> tuple[float, float]:
+        """Center point of the target safe rectangle."""
         return (
             (self.safe_rect[0] + self.safe_rect[2]) / 2.0,
             (self.safe_rect[1] + self.safe_rect[3]) / 2.0,
@@ -253,6 +286,7 @@ class CanvasMapping:
         scene_origin: tuple[int, int],
         document_rect: CanvasRect | None = None,
     ) -> CanvasMapping:
+        """Create mapping from scene bounds with optional document rectangle."""
         width, height = output_size
         panel_height = max(MIN_LAYERS_PANEL_HEIGHT, width * LAYERS_PANEL_WIDTH_RATIO)
         resolved_document_rect = document_rect or CanvasRect(
@@ -270,14 +304,17 @@ class CanvasMapping:
 
     @property
     def output_width(self) -> int:
+        """Width of the output frame."""
         return self.output_size[0]
 
     @property
     def output_height(self) -> int:
+        """Height of the output frame."""
         return self.output_size[1]
 
     @property
     def ui_scale(self) -> float:
+        """Scale factor for UI elements."""
         scene_width, scene_height = self.scene_size
         aspect = self.output_width / self.output_height
         visible_height = max(scene_height, scene_width / aspect)
@@ -285,6 +322,7 @@ class CanvasMapping:
 
     @property
     def scene_fit_scale(self) -> float:
+        """Scale factor to fit the scene in the output."""
         scene_width, scene_height = self.scene_size
         return min(
             self.document_rect.width * self.ui_scale / max(scene_width, 1),
@@ -293,9 +331,11 @@ class CanvasMapping:
 
     @property
     def canvas_scale(self) -> float:
+        """Alias for UI scale."""
         return self.ui_scale
 
     def animator_delta(self, point: tuple[float, float]) -> tuple[float, float]:
+        """Convert animator coordinates to scene delta."""
         scene_width, scene_height = self.scene_size
         return (
             (point[0] - CANONICAL_ANIMATOR_WIDTH / 2.0) * scene_width / CANONICAL_ANIMATOR_WIDTH,
@@ -303,6 +343,7 @@ class CanvasMapping:
         )
 
     def scene_to_output(self, point: tuple[float, float]) -> tuple[float, float]:
+        """Map scene coordinates to output coordinates."""
         origin_x, origin_y = self.scene_origin
         scene_width, scene_height = self.scene_size
         return (
@@ -311,6 +352,7 @@ class CanvasMapping:
         )
 
     def output_to_scene(self, point: tuple[float, float]) -> Vector3:
+        """Map output coordinates to scene coordinates."""
         origin_x, origin_y = self.scene_origin
         return Vector3(
             origin_x + (point[0] - self.document_rect.left) / max(self.document_rect.width, 1.0) * self.scene_size[0],
@@ -319,6 +361,7 @@ class CanvasMapping:
         )
 
     def scene_to_world(self, point: tuple[float, float]) -> Vector3:
+        """Map scene coordinates to world coordinates."""
         scene_width, scene_height = self.scene_size
         origin_x, origin_y = self.scene_origin
         return Vector3(
@@ -345,6 +388,7 @@ class CanvasMapping:
         return pixels_per_scene / pixels_per_world_unit
 
     def clip_bounds_world(self) -> tuple[float, float, float, float]:
+        """Clip bounds in world coordinates."""
         return (
             (self.document_rect.left - self.output_width / 2.0) * self.ui_scale,
             (self.output_height / 2.0 - self.document_rect.bottom) * self.ui_scale,
@@ -440,6 +484,7 @@ class LayerName:
 
     @property
     def display_name(self) -> str:
+        """Display name truncated to 50 characters."""
         return self.value.strip()[:50]
 
 
@@ -559,6 +604,22 @@ class OverlayContent:
 
 
 @dataclass(frozen=True)
+class InteractionFrameContext:
+    """Run-static context for rendering cursor/brush interaction overlays."""
+
+    output_size: tuple[int, int]
+    scene_size: tuple[int, int]
+    scene_origin: tuple[int, int]
+    document_rect: tuple[int, int, int, int]
+    texture_dir: Path
+    layer_images: dict[str, tuple[tuple[int, int, int, int], object]]
+    manifest_layers: list[dict[str, object]]
+    animator_layers: dict[str, object]
+    screen_transform: ScreenSpaceTransform | None = None
+    canvas_mapping: CanvasMapping | None = None
+
+
+@dataclass(frozen=True)
 class TrailConfig:
     """Default cursor trail configuration."""
 
@@ -568,6 +629,7 @@ class TrailConfig:
 
     @property
     def is_disabled(self) -> bool:
+        """Whether the trail is disabled."""
         return self.max_length <= 0 or self.fade_speed <= 0.0
 
 
@@ -590,6 +652,7 @@ class OverlayConfig:
 
     @property
     def is_top_layer(self) -> bool:
+        """Whether this is a top-layer overlay."""
         return self.default_layer_order >= 100
 
 
@@ -627,6 +690,7 @@ __all__ = [
     "CursorTrailPoint",
     "EncodingConfig",
     "FrameBuffer",
+    "InteractionFrameContext",
     "LayerCount",
     "LayerName",
     "LayerOpacity",
@@ -637,6 +701,7 @@ __all__ = [
     "OverlayType",
     "PsdToMp4Result",
     "QualityPreset",
+    "RecordingParams",
     "RenderPass",
     "Rotation3",
     "Scale3",

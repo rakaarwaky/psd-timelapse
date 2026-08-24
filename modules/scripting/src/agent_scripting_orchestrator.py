@@ -71,27 +71,13 @@ class ScriptingOrchestrator(ScriptingAggregate):
                 self._layer_classifier.classify_layer(layer)
             )
             if classification.reveal_style.value == "none":
-                results.append(
-                    LayerClassificationVO(
-                        category=classification.category,
-                        reveal_style=classification.reveal_style,
-                        reason=classification.reason,
-                        motion="",
-                        source_direction="",
-                    )
-                )
+                results.append(self._empty_direction_result(classification))
                 continue
 
             motion = classification.motion or "vertical"
-            axis = (
-                motion
-                if motion in {"horizontal", "vertical", "diagonal"}
-                else "vertical"
-            )
-            previous = last_source.get(axis)
-            source_direction = (
-                classification.source_direction
-                or self._source_direction_for_layer(layer, axis, previous)
+            axis = self._axis_for_motion(motion)
+            source_direction = self._resolve_source_direction(
+                classification, layer, axis, last_source
             )
             last_source[axis] = source_direction
             results.append(
@@ -104,6 +90,40 @@ class ScriptingOrchestrator(ScriptingAggregate):
                 )
             )
         return results
+
+    @staticmethod
+    def _empty_direction_result(
+        classification: ClassificationResult,
+    ) -> LayerClassificationVO:
+        """Build a classification result without any directional metadata."""
+        return LayerClassificationVO(
+            category=classification.category,
+            reveal_style=classification.reveal_style,
+            reason=classification.reason,
+            motion="",
+            source_direction="",
+        )
+
+    @staticmethod
+    def _axis_for_motion(motion: str) -> str:
+        """Normalize a motion label into one of the supported axes."""
+        return motion if motion in {"horizontal", "vertical", "diagonal"} else "vertical"
+
+    def _resolve_source_direction(
+        self,
+        classification: ClassificationResult,
+        layer: LayerVO,
+        axis: str,
+        last_source: dict[str, str],
+    ) -> str:
+        """Resolve and remember the source direction for one layer axis."""
+        previous = last_source.get(axis)
+        source_direction = (
+            classification.source_direction
+            or self._source_direction_for_layer(layer, axis, previous)
+        )
+        last_source[axis] = source_direction
+        return source_direction
 
     @staticmethod
     def _canonical_layer_id(layer: LayerVO) -> str:
@@ -132,7 +152,7 @@ class ScriptingOrchestrator(ScriptingAggregate):
                 duration = self._timeline_calculator.calculate_duration(
                     classification.reveal_style
                 ).seconds
-                clip_duration = self._timeline_calculator._calculate_clip_duration(
+                clip_duration = self._timeline_calculator.calculate_clip_duration(
                     classification.reveal_style
                 ).seconds
             actions.append(
