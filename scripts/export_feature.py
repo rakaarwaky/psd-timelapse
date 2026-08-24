@@ -530,7 +530,6 @@ def _language_for(path: Path) -> str:
 
 
 def _resolve_export_target(
-    workspace_root: Path,
     docs_finding_dir: Path,
     selected_module: str,
     safe_version: str,
@@ -572,7 +571,7 @@ def _export_once() -> None:
     )
 
     output_path = _resolve_export_target(
-        workspace_root, docs_finding_dir, selected_module, safe_version
+        docs_finding_dir, selected_module, safe_version
     )
     print(f"Writing export to {output_path}...")
     write_markdown(

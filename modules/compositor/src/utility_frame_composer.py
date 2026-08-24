@@ -45,19 +45,12 @@ def find_silhouette_layer(
     return None
 
 
-def manifest_motion_keyframe(
-    animator_layer: object, frame_index: int
+def _select_keyframe_at_frame(
+    keyframes: Sequence[object], frame_index: int
 ) -> Mapping[str, object] | None:
-    """Select the latest Animator motion keyframe at a frame."""
-    if not isinstance(animator_layer, Mapping):
-        return None
-    raw_keyframes = animator_layer.get("motion_keyframes", [])
-    if not isinstance(raw_keyframes, Sequence) or isinstance(
-        raw_keyframes, (str, bytes)
-    ):
-        return None
+    """Select the latest keyframe at or before frame_index."""
     selected: Mapping[str, object] | None = None
-    for keyframe in raw_keyframes:
+    for keyframe in keyframes:
         if not isinstance(keyframe, Mapping):
             continue
         if int(as_float(keyframe.get("frame"), 0.0)) <= frame_index:
@@ -67,21 +60,34 @@ def manifest_motion_keyframe(
     return selected
 
 
+def _get_keyframes_from_layer(
+    animator_layer: object, key: str
+) -> Sequence[object] | None:
+    """Extract a valid keyframe sequence from an animator layer."""
+    if not isinstance(animator_layer, Mapping):
+        return None
+    raw_keyframes = animator_layer.get(key, [])
+    if not isinstance(raw_keyframes, Sequence) or isinstance(raw_keyframes, (str, bytes)):
+        return None
+    return raw_keyframes
+
+
+def manifest_motion_keyframe(
+    animator_layer: object, frame_index: int
+) -> Mapping[str, object] | None:
+    """Select the latest Animator motion keyframe at a frame."""
+    raw_keyframes = _get_keyframes_from_layer(animator_layer, "motion_keyframes")
+    if raw_keyframes is None:
+        return None
+    return _select_keyframe_at_frame(raw_keyframes, frame_index)
+
+
 def manifest_brush_progress(animator_layer: object, frame_index: int) -> float:
     """Return the active brush pressure/progress at a frame."""
-    if not isinstance(animator_layer, Mapping):
+    raw_keyframes = _get_keyframes_from_layer(animator_layer, "brush_keyframes")
+    if not raw_keyframes:
         return 1.0
-    raw_keyframes = animator_layer.get("brush_keyframes", [])
-    if not isinstance(raw_keyframes, Sequence) or not raw_keyframes:
-        return 1.0
-    selected: Mapping[str, object] | None = None
-    for keyframe in raw_keyframes:
-        if not isinstance(keyframe, Mapping):
-            continue
-        if int(as_float(keyframe.get("frame"), 0.0)) <= frame_index:
-            selected = keyframe
-        else:
-            break
+    selected = _select_keyframe_at_frame(raw_keyframes, frame_index)
     if selected is None:
         return 0.0
     return min(
@@ -89,14 +95,22 @@ def manifest_brush_progress(animator_layer: object, frame_index: int) -> float:
     )
 
 
+def _validate_visible_range(visible_range: object) -> tuple[int, int] | None:
+    """Validate and extract start/end frames from a visible range."""
+    if not isinstance(visible_range, (list, tuple)) or len(visible_range) != 2:
+        return None
+    return int(visible_range[0]), int(visible_range[1])
+
+
 def manifest_clip_progress(
     manifest_layer: Mapping[str, object], frame_index: int, fps: float = 30.0
 ) -> float:
     """Return post-reveal silhouette clip progress for a manifest layer."""
     visible_range = manifest_layer.get("visible_range", [0, 0])
-    if not isinstance(visible_range, (list, tuple)) or len(visible_range) != 2:
+    validated = _validate_visible_range(visible_range)
+    if validated is None:
         return 1.0
-    start_frame, end_frame = int(visible_range[0]), int(visible_range[1])
+    start_frame, end_frame = validated
     clip_duration = as_float(manifest_layer.get("clip_duration"), 0.0)
     if clip_duration <= 0.0:
         return 1.0
@@ -107,6 +121,54 @@ def manifest_clip_progress(
     if frame_index >= end_frame:
         return 1.0
     return (frame_index - reveal_end_frame) / max(clip_frames, 1)
+
+
+def _draw_horizontal_reveal(
+    draw: ImageDraw.ImageDraw,
+    width: int,
+    height: int,
+    progress: float,
+    edge_radius: int,
+    from_top: bool,
+) -> None:
+    """Draw a horizontal brush reveal with soft edge."""
+    reveal_height = int(height * progress)
+    if from_top:
+        draw.rectangle((0, 0, width, reveal_height), fill=255)
+        _soft_edge_horizontal(draw, width, height, reveal_height, edge_radius, True)
+    else:
+        draw.rectangle((0, height - reveal_height, width, height), fill=255)
+        _soft_edge_horizontal(draw, width, height, height - reveal_height, edge_radius, False)
+
+
+def _draw_vertical_reveal(
+    draw: ImageDraw.ImageDraw,
+    width: int,
+    height: int,
+    progress: float,
+    edge_radius: int,
+    from_left: bool,
+) -> None:
+    """Draw a vertical brush reveal with soft edge."""
+    reveal_width = int(width * progress)
+    if from_left:
+        draw.rectangle((0, 0, reveal_width, height), fill=255)
+        _soft_edge_vertical(draw, width, height, reveal_width, edge_radius, True)
+    else:
+        draw.rectangle((width - reveal_width, 0, width, height), fill=255)
+        _soft_edge_vertical(draw, width, height, width - reveal_width, edge_radius, False)
+
+
+def _apply_mask_to_image(image: Image.Image, mask: Image.Image) -> Image.Image:
+    """Apply an alpha mask to an RGBA image."""
+    orig_rgba = image.convert("RGBA")
+    orig_alpha = orig_rgba.getchannel("A")
+    mask_np = np.asarray(mask, dtype=np.float32) / 255.0
+    orig_np = np.asarray(orig_alpha, dtype=np.float32)
+    final_alpha = (mask_np * orig_np).astype(np.uint8)
+    rendered = orig_rgba.copy()
+    rendered.putalpha(Image.fromarray(final_alpha, mode="L"))
+    return rendered
 
 
 def apply_brush_reveal(
@@ -132,35 +194,10 @@ def apply_brush_reveal(
     direction = source_direction.lower()
     edge_radius = max(int(brush_size), 1)
     if direction in {"top", "bottom"}:
-        reveal_height = int(height * progress)
-        if direction == "top":
-            draw.rectangle((0, 0, width, reveal_height), fill=255)
-            _soft_edge_horizontal(draw, width, height, reveal_height, edge_radius, True)
-        else:
-            draw.rectangle(
-                (0, height - reveal_height, width, height), fill=255
-            )
-            _soft_edge_horizontal(
-                draw, width, height, height - reveal_height, edge_radius, False
-            )
+        _draw_horizontal_reveal(draw, width, height, progress, edge_radius, direction == "top")
     else:
-        reveal_width = int(width * progress)
-        if direction == "right":
-            draw.rectangle((width - reveal_width, 0, width, height), fill=255)
-            _soft_edge_vertical(
-                draw, width, height, width - reveal_width, edge_radius, False
-            )
-        else:
-            draw.rectangle((0, 0, reveal_width, height), fill=255)
-            _soft_edge_vertical(draw, width, height, reveal_width, edge_radius, True)
-    orig_rgba = image.convert("RGBA")
-    orig_alpha = orig_rgba.getchannel("A")
-    mask_np = np.asarray(mask, dtype=np.float32) / 255.0
-    orig_np = np.asarray(orig_alpha, dtype=np.float32)
-    final_alpha = (mask_np * orig_np).astype(np.uint8)
-    rendered = orig_rgba.copy()
-    rendered.putalpha(Image.fromarray(final_alpha, mode="L"))
-    return rendered
+        _draw_vertical_reveal(draw, width, height, progress, edge_radius, direction == "left")
+    return _apply_mask_to_image(image, mask)
 
 
 _SILHOUETTE_CACHE_LIMIT = 32
@@ -209,6 +246,25 @@ def _build_wipe_mask(
     return np.asarray(mask, dtype=np.float32) / 255.0
 
 
+def _paste_silhouette_piece(
+    sil_mask: Image.Image,
+    sil_full_alpha: Image.Image,
+    crop_left: int,
+    crop_top: int,
+) -> None:
+    """Paste the intersecting silhouette region onto the mask."""
+    sil_w, sil_h = sil_full_alpha.size
+    intersect_left = max(0, crop_left)
+    intersect_top = max(0, crop_top)
+    intersect_right = min(sil_w, crop_left + sil_mask.width)
+    intersect_bottom = min(sil_h, crop_top + sil_mask.height)
+    if intersect_right > intersect_left and intersect_bottom > intersect_top:
+        piece = sil_full_alpha.crop(
+            (intersect_left, intersect_top, intersect_right, intersect_bottom)
+        )
+        sil_mask.paste(piece, (intersect_left - crop_left, intersect_top - crop_top))
+
+
 def _build_silhouette_mask(
     width: int,
     height: int,
@@ -218,23 +274,21 @@ def _build_silhouette_mask(
 ) -> Image.Image:
     """Crop the silhouette alpha to the destination region."""
     sil_mask = Image.new("L", (width, height), 0)
-    sil_w, sil_h = sil_full_alpha.size
     crop_left = destination[0] - silhouette_bbox[0]
     crop_top = destination[1] - silhouette_bbox[1]
-    crop_right = crop_left + width
-    crop_bottom = crop_top + height
-    intersect_left = max(0, crop_left)
-    intersect_top = max(0, crop_top)
-    intersect_right = min(sil_w, crop_right)
-    intersect_bottom = min(sil_h, crop_bottom)
-    if intersect_right > intersect_left and intersect_bottom > intersect_top:
-        piece = sil_full_alpha.crop(
-            (intersect_left, intersect_top, intersect_right, intersect_bottom)
-        )
-        paste_x = intersect_left - crop_left
-        paste_y = intersect_top - crop_top
-        sil_mask.paste(piece, (paste_x, paste_y))
+    _paste_silhouette_piece(sil_mask, sil_full_alpha, crop_left, crop_top)
     return sil_mask
+
+
+def _blend_alpha_with_wipe(
+    curr_alpha: np.ndarray,
+    clipped_alpha: np.ndarray,
+    wipe_factor: np.ndarray | None,
+) -> np.ndarray:
+    """Blend current alpha with clipped alpha using optional wipe factor."""
+    if wipe_factor is None:
+        return clipped_alpha.astype(np.uint8)
+    return (curr_alpha * wipe_factor + clipped_alpha * (1.0 - wipe_factor)).astype(np.uint8)
 
 
 def clip_brush_to_silhouette(
@@ -268,17 +322,25 @@ def clip_brush_to_silhouette(
     curr_alpha = np.asarray(image.getchannel("A"), dtype=np.float32)
     sil_alpha = np.asarray(sil_mask, dtype=np.float32)
     clipped_alpha = np.minimum(curr_alpha, sil_alpha)
-
-    if wipe_factor is None:
-        blended_alpha = clipped_alpha.astype(np.uint8)
-    else:
-        blended_alpha = (
-            curr_alpha * wipe_factor + clipped_alpha * (1.0 - wipe_factor)
-        ).astype(np.uint8)
+    blended_alpha = _blend_alpha_with_wipe(curr_alpha, clipped_alpha, wipe_factor)
 
     rendered = image.copy()
     rendered.putalpha(Image.fromarray(blended_alpha, mode="L"))
     return rendered
+
+
+def _is_animated_layer_active(
+    layer: Mapping[str, object], frame_index: int
+) -> bool:
+    """Check if an animated layer is active at the given frame."""
+    if str(layer.get("animation_type", "none")).lower() not in {"brush", "drag"}:
+        return False
+    visible_range = layer.get("visible_range", [0, 0])
+    validated = _validate_visible_range(visible_range)
+    if validated is None:
+        return False
+    start_frame, end_frame = validated
+    return start_frame <= frame_index <= end_frame
 
 
 def active_camera_layer_index(
@@ -286,13 +348,7 @@ def active_camera_layer_index(
 ) -> int | None:
     """Return the first animated layer active at a frame."""
     for index, layer in enumerate(manifest_layers):
-        if str(layer.get("animation_type", "none")).lower() not in {"brush", "drag"}:
-            continue
-        visible_range = layer.get("visible_range", [0, 0])
-        if not isinstance(visible_range, (list, tuple)) or len(visible_range) != 2:
-            continue
-        start_frame, end_frame = int(visible_range[0]), int(visible_range[1])
-        if start_frame <= frame_index <= end_frame:
+        if _is_animated_layer_active(layer, frame_index):
             return index
     return None
 

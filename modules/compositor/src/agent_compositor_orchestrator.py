@@ -550,7 +550,7 @@ class CompositorOrchestrator(CompositorAggregate):
 
     def _store_base_textures(
         self, work_dir: Path
-    ) -> _RenderTextures:
+    ) -> tuple[Path, Image.Image, Path, Image.Image]:
         """Persist static background and document-canvas textures."""
         background_image = Image.new(
             "RGBA",
