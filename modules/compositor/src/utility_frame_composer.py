@@ -9,10 +9,8 @@ import numpy as np
 from PIL import Image, ImageDraw
 from psd_tools import PSDImage
 
-from modules.compositor.src.utility_lru_cache import lru_lookup, lru_store
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
-    ANIMATED_TEXTURE_TYPES,
     CAMERA_DAMPING_FACTOR,
     CAMERA_ZOOM_MAX,
     CAMERA_ZOOM_MIN,
@@ -23,14 +21,14 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneLayer,
     SceneTransform,
     Vector3,
+    as_float,
+    clean_layer_name,
+    is_layer_active_at_frame,
+    lru_lookup,
+    lru_store,
+    select_keyframe_at_frame,
+    validate_visible_range,
 )
-
-
-def as_float(value: object, default: float = 0.0) -> float:
-    """Convert a value to float, returning a deterministic default on failure."""
-    if isinstance(value, (int, float)):
-        return float(value)
-    return default
 
 
 def find_silhouette_layer(
@@ -45,26 +43,6 @@ def find_silhouette_layer(
         if name in layer_images:
             return layer_images[name]
     return None
-
-
-def clean_layer_name(raw: object) -> str:
-    """Strip null-suffixed PSD layer names to their display form."""
-    return str(raw).split("\x00", 1)[0]
-
-
-def select_keyframe_at_frame(
-    keyframes: Sequence[object], frame_index: int
-) -> Mapping[str, object] | None:
-    """Select the latest keyframe at or before frame_index."""
-    selected: Mapping[str, object] | None = None
-    for keyframe in keyframes:
-        if not isinstance(keyframe, Mapping):
-            continue
-        if int(as_float(keyframe.get("frame"), 0.0)) <= frame_index:
-            selected = keyframe
-        else:
-            break
-    return selected
 
 
 def _get_keyframes_from_layer(
@@ -105,13 +83,6 @@ def manifest_brush_progress(animator_layer: object, frame_index: int) -> float:
     )
 
 
-def validate_visible_range(visible_range: object) -> tuple[int, int] | None:
-    """Validate and extract start/end frames from a visible range."""
-    if not isinstance(visible_range, (list, tuple)) or len(visible_range) != 2:
-        return None
-    return int(visible_range[0]), int(visible_range[1])
-
-
 def manifest_clip_progress(
     manifest_layer: Mapping[str, object], frame_index: int, fps: float = 30.0
 ) -> float:
@@ -142,6 +113,30 @@ def _reveal_axis(direction: str) -> str:
     return _REVEAL_AXIS_Y if direction in {"top", "bottom"} else _REVEAL_AXIS_X
 
 
+def _axis_spans(width: int, height: int, axis: str) -> tuple[int, int]:
+    """Return the (frontier_span, cross_span) pair for a reveal axis."""
+    return (height, width) if axis == _REVEAL_AXIS_Y else (width, height)
+
+
+def _compute_soft_edge_offset(frontier: int, step: int, forward: bool) -> int:
+    """Return the pixel offset for one soft-edge step."""
+    return frontier + step if forward else frontier - step
+
+
+def _soft_edge_line(
+    draw: ImageDraw.ImageDraw,
+    offset: int,
+    alpha: int,
+    cross: int,
+    axis: str,
+) -> None:
+    """Draw a single soft-edge line at ``offset`` along ``axis``."""
+    if axis == _REVEAL_AXIS_Y:
+        draw.line([(0, offset), (cross, offset)], fill=alpha)
+    else:
+        draw.line([(offset, 0), (offset, cross)], fill=alpha)
+
+
 def _soft_edge(
     draw: ImageDraw.ImageDraw,
     width: int,
@@ -152,16 +147,30 @@ def _soft_edge(
     axis: str,
 ) -> None:
     """Fade the brush frontier over ``radius`` pixels along ``axis``."""
-    span, cross = (height, width) if axis == _REVEAL_AXIS_Y else (width, height)
+    span, cross = _axis_spans(width, height, axis)
     for step in range(radius):
         alpha = int(255 * (1.0 - step / radius))
-        offset = frontier + step if forward else frontier - step
-        if not 0 <= offset < span:
-            continue
-        if axis == _REVEAL_AXIS_Y:
-            draw.line([(0, offset), (cross, offset)], fill=alpha)
-        else:
-            draw.line([(offset, 0), (offset, cross)], fill=alpha)
+        offset = _compute_soft_edge_offset(frontier, step, forward)
+        if 0 <= offset < span:
+            _soft_edge_line(draw, offset, alpha, cross, axis)
+
+
+def _reveal_rectangle(
+    span: int,
+    cross: int,
+    frontier: int,
+    forward: bool,
+    axis: str,
+) -> tuple[int, int, int, int]:
+    """Return the filled reveal rectangle for one axis direction."""
+    start = 0 if forward else span - frontier
+    end = frontier if forward else span
+    rectangle = (
+        (0, start, cross, end)
+        if axis == _REVEAL_AXIS_Y
+        else (start, 0, end, cross)
+    )
+    return rectangle
 
 
 def _draw_reveal(
@@ -174,14 +183,9 @@ def _draw_reveal(
     axis: str,
 ) -> None:
     """Draw a directional brush reveal along ``axis`` with a soft edge."""
-    span, cross = (height, width) if axis == _REVEAL_AXIS_Y else (width, height)
+    span, cross = _axis_spans(width, height, axis)
     frontier = int(span * progress)
-    start = 0 if forward else span - frontier
-    end = frontier if forward else span
-    rectangle = (
-        (0, start, cross, end) if axis == _REVEAL_AXIS_Y else (start, 0, end, cross)
-    )
-    draw.rectangle(rectangle, fill=255)
+    draw.rectangle(_reveal_rectangle(span, cross, frontier, forward, axis), fill=255)
     soft_frontier = frontier if forward else span - frontier
     _soft_edge(draw, width, height, soft_frontier, edge_radius, forward, axis)
 
@@ -370,20 +374,6 @@ def clip_brush_to_silhouette(
     return _compose_silhouette_alpha(
         image, destination, silhouette_bbox, sil_full_alpha, wipe_factor
     )
-
-
-def is_layer_active_at_frame(
-    manifest_layer: Mapping[str, object], frame_index: int
-) -> bool:
-    """Check whether an animated layer is inside its visible window at a frame."""
-    animation_type = str(manifest_layer.get("animation_type", "none")).lower()
-    if animation_type not in ANIMATED_TEXTURE_TYPES:
-        return False
-    validated = validate_visible_range(manifest_layer.get("visible_range", [0, 0]))
-    if validated is None:
-        return False
-    start_frame, end_frame = validated
-    return start_frame <= frame_index <= end_frame
 
 
 def find_active_animated_layer(
@@ -605,19 +595,14 @@ __all__ = [
     "anchor_scene_layers",
     "apply_brush_reveal",
     "archive_run_manifests",
-    "as_float",
     "camera_target_for_layer",
-    "clean_layer_name",
     "clip_brush_to_silhouette",
     "compute_frame_camera_state",
     "find_active_animated_layer",
     "find_silhouette_layer",
-    "is_layer_active_at_frame",
     "load_psd_root_layers",
     "manifest_brush_progress",
     "manifest_clip_progress",
     "manifest_motion_keyframe",
     "scale_scene_layers",
-    "select_keyframe_at_frame",
-    "validate_visible_range",
 ]

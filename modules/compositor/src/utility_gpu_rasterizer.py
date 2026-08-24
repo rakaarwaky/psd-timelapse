@@ -90,13 +90,6 @@ from OpenGL.GL import (
 )
 from PIL import Image
 
-from modules.compositor.src.utility_scene_math import (
-    look_at,
-    perspective,
-    rotation_xyz,
-    scale,
-    translation,
-)
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     FRAGMENT_SHADER,
     VERTEX_SHADER,
@@ -105,34 +98,55 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneFrame,
     SceneLayer,
     SceneLayerKind,
+    look_at,
+    perspective,
+    rotation_xyz,
+    scale,
+    translation,
 )
 
 
-def load_layer_texture(layer: SceneLayer) -> Image.Image:
-    if getattr(layer, "image_data", None) is not None and isinstance(
+def _layer_image_from_memory(layer: SceneLayer) -> Image.Image | None:
+    """Return the layer's embedded image converted to RGBA, or None."""
+    if getattr(layer, "image_data", None) is None or not isinstance(
         layer.image_data, Image.Image
     ):
-        return (
-            layer.image_data.convert("RGBA")
-            if layer.image_data.mode != "RGBA"
-            else layer.image_data.copy()
-        )
-    if layer.texture_path and os.path.exists(layer.texture_path):
-        try:
-            return Image.open(layer.texture_path).convert("RGBA")
-        except (OSError, ValueError):
-            pass
-    return Image.new("RGBA", (1, 1), (0, 0, 0, 0))
+        return None
+    return (
+        layer.image_data.convert("RGBA")
+        if layer.image_data.mode != "RGBA"
+        else layer.image_data.copy()
+    )
+
+
+def _layer_image_from_disk(layer: SceneLayer) -> Image.Image | None:
+    """Return the layer's texture file as RGBA, or None when unavailable."""
+    if not layer.texture_path or not os.path.exists(layer.texture_path):
+        return None
+    try:
+        return Image.open(layer.texture_path).convert("RGBA")
+    except (OSError, ValueError):
+        return None
+
+
+def load_layer_texture(layer: SceneLayer) -> Image.Image:
+    """Resolve a layer's RGBA image from embedded data, path, or blank pixel."""
+    image = _layer_image_from_memory(layer)
+    if image is None:
+        image = _layer_image_from_disk(layer)
+    if image is None:
+        return Image.new("RGBA", (1, 1), (0, 0, 0, 0))
+    return image
 
 
 def release_gl_resource(resource: object | None) -> None:
     """Safely release ModernGL OpenGL resources."""
-    release = getattr(resource, "release", None)
-    if callable(release):
+    releaser = getattr(resource, "release", None)
+    if callable(releaser):
         try:
-            release()
+            releaser()
         except (AttributeError, RuntimeError):
-            return
+            pass
 
 
 def shader_uniform_locations(program: object) -> dict[str, Any]:
@@ -153,25 +167,21 @@ def render_scene_moderngl(
     scene_frame: SceneFrame, moderngl: Any
 ) -> Image.Image:
     """Render scene frame using standalone ModernGL context."""
-    width, height = scene_frame.output_size
-    context = None
-    color = None
-    depth = None
-    framebuffer = None
-    program = None
-    vertex_buffer = None
-    index_buffer = None
-    vertex_array = None
-    textures: list[object] = []
+    to_cleanup: list[object] = []
     try:
         context = moderngl.create_standalone_context(require=330)
-        color = context.texture((width, height), 4)
-        depth = context.depth_renderbuffer((width, height))
+        color = context.texture(
+            (scene_frame.output_size[0], scene_frame.output_size[1]), 4
+        )
+        depth = context.depth_renderbuffer(scene_frame.output_size)
         framebuffer = context.framebuffer(
             color_attachments=[color], depth_attachment=depth
         )
+        to_cleanup.extend([framebuffer, depth, color, context])
         framebuffer.use()
-        context.viewport = (0, 0, width, height)
+        context.viewport = (
+            0, 0, scene_frame.output_size[0], scene_frame.output_size[1]
+        )
         context.enable(moderngl.BLEND | moderngl.DEPTH_TEST)
         context.blend_func = (moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA)
         framebuffer.clear(0.0, 0.0, 0.0, 0.0, depth=1.0)
@@ -179,158 +189,168 @@ def render_scene_moderngl(
             vertex_shader=VERTEX_SHADER,
             fragment_shader=FRAGMENT_SHADER,
         )
-        vertices = np.array(
-            [
-                -0.5, -0.5, 0.0, 0.0, 0.0,
-                 0.5, -0.5, 0.0, 1.0, 0.0,
-                 0.5,  0.5, 0.0, 1.0, 1.0,
-                -0.5,  0.5, 0.0, 0.0, 1.0,
-            ],
-            dtype=np.float32,
+        vertex_array, vertex_buffer, index_buffer = _build_quad_geometry(
+            context, program
         )
-        indices = np.array([0, 1, 2, 0, 2, 3], dtype=np.uint32)
-        vertex_buffer = context.buffer(vertices.tobytes())
-        index_buffer = context.buffer(indices.tobytes())
-        vertex_array = context.vertex_array(
-            program,
-            [(vertex_buffer, "3f 2f", "in_position", "in_uv")],
-            index_buffer,
+        to_cleanup.extend([vertex_array, vertex_buffer, index_buffer, program])
+        program["view"].write(look_at(scene_frame.camera).T.tobytes())
+        program["projection"].write(
+            perspective(scene_frame.camera, scene_frame.output_size).T.tobytes()
         )
-        view = look_at(scene_frame.camera)
-        proj = perspective(scene_frame.camera, scene_frame.output_size)
-        program["view"].write(view.T.tobytes())
-        program["projection"].write(proj.T.tobytes())
         if scene_frame.clip_bounds is not None:
             program["clip_bounds"].value = scene_frame.clip_bounds
 
-        for layer in scene_frame.layers:
-            if not layer.visible:
-                continue
-            image = load_layer_texture(layer)
-            texture = context.texture(image.size, 4, image.tobytes())
-            textures.append(texture)
-            texture.filter = (moderngl.LINEAR, moderngl.LINEAR)
-            texture.use(0)
-            width_px, height_px = image.size
-            transform = layer.transform
-            model = (
-                translation((transform.position.x, transform.position.y, transform.position.z))
-                @ rotation_xyz((transform.rotation.x, transform.rotation.y, transform.rotation.z))
-                @ scale((width_px * transform.scale.x, height_px * transform.scale.y, transform.scale.z))
-            )
-            program["model"].write(model.T.tobytes())
-            program["clip_enabled"].value = int(
-                scene_frame.clip_bounds is not None and layer.kind is SceneLayerKind.DESIGN
-            )
-            program["source_texture"].value = 0
-            vertex_array.render(moderngl.TRIANGLES)
+        _render_moderngl_layers(
+            moderngl, context, program, vertex_array, scene_frame, to_cleanup
+        )
 
         pixels = framebuffer.read(components=4, alignment=1)
-        image = Image.frombytes("RGBA", (width, height), pixels)
+        image = Image.frombytes("RGBA", scene_frame.output_size, pixels)
         return image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
     finally:
-        for resource in reversed(textures):
-            release_gl_resource(resource)
-        for resource in (
-            vertex_array,
-            index_buffer,
-            vertex_buffer,
-            program,
-            framebuffer,
-            depth,
-            color,
-            context,
-        ):
-            release_gl_resource(resource)
+        for res in to_cleanup:
+            release_gl_resource(res)
 
 
 # ─── Module-level EGL/OpenGL pipeline state ─────────────────
-_DISPLAY: object | None = None
-_CONTEXT: object | None = None
-_SURFACE: object | None = None
-_PROGRAM: object | None = None
-_VAO: object | None = None
-_VBO: object | None = None
-_EBO: object | None = None
-_SIZE: tuple[int, int] = (0, 0)
-_INITIALIZED: bool = False
+_PIPELINE: dict[str, object] = {
+    "display": None,
+    "context": None,
+    "surface": None,
+    "program": None,
+    "vao": None,
+    "vbo": None,
+    "ebo": None,
+    "size": (0, 0),
+    "initialized": False,
+}
 _TEXTURE_CACHE: dict[str, int] = {}
 _TEXTURE_SIZES: dict[str, tuple[int, int]] = {}
 
 
 def init_pipeline(width: int, height: int) -> bool:
     """Initialize the offscreen EGL context and shader pipeline once."""
-    global _CONTEXT, _DISPLAY, _EBO, _PROGRAM, _SIZE, _SURFACE, _VBO, _VAO
-    global _INITIALIZED
-
-
-    if _INITIALIZED and _SIZE == (width, height):
+    if _PIPELINE["initialized"] and _PIPELINE["size"] == (width, height):
         return True
     release()
 
+    if not _setup_egl_context(width, height):
+        return False
+
     try:
-        display = eglGetDisplay(EGL_DEFAULT_DISPLAY)
-        if not eglInitialize(display, None, None):
-            return False
-
-        attrib_list = (EGLint * 15)(
-            EGL_SURFACE_TYPE,
-            EGL_PBUFFER_BIT,
-            EGL_RENDERABLE_TYPE,
-            EGL_OPENGL_BIT,
-            EGL_RED_SIZE,
-            8,
-            EGL_GREEN_SIZE,
-            8,
-            EGL_BLUE_SIZE,
-            8,
-            EGL_ALPHA_SIZE,
-            8,
-            EGL_DEPTH_SIZE,
-            24,
-            EGL_NONE,
-        )
-        configs = (EGLConfig * 1)()
-        num_configs = EGLint()
-        eglBindAPI(EGL_OPENGL_API)
-        if (
-            not eglChooseConfig(display, attrib_list, configs, 1, num_configs)
-            or num_configs.value == 0
-        ):
-            return False
-
-        ctx = eglCreateContext(display, configs[0], EGL_NO_CONTEXT, None)
-        if ctx == EGL_NO_CONTEXT:
-            return False
-
-        pbuf_attribs = (EGLint * 5)(
-            EGL_WIDTH, width, EGL_HEIGHT, height, EGL_NONE
-        )
-        surface = eglCreatePbufferSurface(display, configs[0], pbuf_attribs)
-        if surface == EGL_NO_SURFACE:
-            return False
-        if not eglMakeCurrent(display, surface, surface, ctx):
-            return False
-
-        program = shaders.compileProgram(
-            shaders.compileShader(VERTEX_SHADER, GL_VERTEX_SHADER),
-            shaders.compileShader(FRAGMENT_SHADER, GL_FRAGMENT_SHADER),
-        )
-        vao, vbo, ebo = _create_quad_buffers(program)
-
-        _DISPLAY = display
-        _CONTEXT = ctx
-        _SURFACE = surface
-        _PROGRAM = program
-        _VAO = vao
-        _VBO = vbo
-        _EBO = ebo
-        _SIZE = (width, height)
-        _INITIALIZED = True
-        return True
+        _compile_gl_pipeline()
     except (RuntimeError, OSError, TypeError, ValueError, ImportError):
         release()
         return False
+
+    _PIPELINE["size"] = (width, height)
+    _PIPELINE["initialized"] = True
+    return True
+
+
+def _create_egl_display() -> object | None:
+    """Create and initialize the default EGL display, or None on failure."""
+    display = eglGetDisplay(EGL_DEFAULT_DISPLAY)
+    if not eglInitialize(display, None, None):
+        return None
+    return display
+
+
+def _choose_egl_config(display: object) -> object | None:
+    """Bind the OpenGL API and choose one RGBA8888/depth-24 EGL config."""
+    attrib_list = (EGLint * 15)(
+        EGL_SURFACE_TYPE,
+        EGL_PBUFFER_BIT,
+        EGL_RENDERABLE_TYPE,
+        EGL_OPENGL_BIT,
+        EGL_RED_SIZE,
+        8,
+        EGL_GREEN_SIZE,
+        8,
+        EGL_BLUE_SIZE,
+        8,
+        EGL_ALPHA_SIZE,
+        8,
+        EGL_DEPTH_SIZE,
+        24,
+        EGL_NONE,
+    )
+    configs = (EGLConfig * 1)()
+    num_configs = EGLint()
+    eglBindAPI(EGL_OPENGL_API)
+    if (
+        not eglChooseConfig(display, attrib_list, configs, 1, num_configs)
+        or num_configs.value == 0
+    ):
+        return None
+    return configs[0]
+
+
+def _create_egl_surface(
+    display: object, config: object, width: int, height: int
+) -> object | None:
+    """Create the pbuffer surface for the requested pipeline size."""
+    pbuf_attribs = (EGLint * 5)(
+        EGL_WIDTH, width, EGL_HEIGHT, height, EGL_NONE
+    )
+    surface = eglCreatePbufferSurface(display, config, pbuf_attribs)
+    if surface == EGL_NO_SURFACE:
+        return None
+    return surface
+
+
+def _bind_egl_context(display: object, surface: object) -> object | None:
+    """Create the EGL context, make it current, and return it, or None."""
+    ctx = eglCreateContext(display, surface, EGL_NO_CONTEXT, None)
+    if ctx == EGL_NO_CONTEXT:
+        return None
+    if not eglMakeCurrent(display, surface, surface, ctx):
+        return None
+    return ctx
+
+
+def _wire_egl_pipeline(width: int, height: int) -> bool:
+    """Resolve display, config, surface, and context into _PIPELINE."""
+    display = _create_egl_display()
+    if display is None:
+        return False
+    config = _choose_egl_config(display)
+    if config is None:
+        return False
+    surface = _create_egl_surface(display, config, width, height)
+    if surface is None:
+        return False
+    ctx = _bind_egl_context(display, surface)
+    if ctx is None:
+        return False
+
+    _PIPELINE["display"] = display
+    _PIPELINE["context"] = ctx
+    _PIPELINE["surface"] = surface
+    return True
+
+
+def _setup_egl_context(width: int, height: int) -> bool:
+    """Create the EGL stack safely, releasing on unexpected errors."""
+    try:
+        return _wire_egl_pipeline(width, height)
+    except (RuntimeError, OSError, TypeError, ValueError, ImportError):
+        release()
+        return False
+
+
+def _compile_gl_pipeline() -> None:
+    """Compile the shader program and quad buffers into _PIPELINE."""
+    program = shaders.compileProgram(
+        shaders.compileShader(VERTEX_SHADER, GL_VERTEX_SHADER),
+        shaders.compileShader(FRAGMENT_SHADER, GL_FRAGMENT_SHADER),
+    )
+    vao, vbo, ebo = _create_quad_buffers(program)
+
+    _PIPELINE["program"] = program
+    _PIPELINE["vao"] = vao
+    _PIPELINE["vbo"] = vbo
+    _PIPELINE["ebo"] = ebo
 
 
 def render_frame(scene_frame: SceneFrame) -> Image.Image:
@@ -339,18 +359,24 @@ def render_frame(scene_frame: SceneFrame) -> Image.Image:
     if not init_pipeline(width, height):
         raise RuntimeError("GPU EGL initialization failed")
 
-    eglMakeCurrent(_DISPLAY, _SURFACE, _SURFACE, _CONTEXT)
+    display = _PIPELINE["display"]
+    surface = _PIPELINE["surface"]
+    context = _PIPELINE["context"]
+    program = _PIPELINE["program"]
+    vao = _PIPELINE["vao"]
+
+    eglMakeCurrent(display, surface, surface, context)
     glViewport(0, 0, width, height)
     glEnable(GL_BLEND)
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
     glEnable(GL_DEPTH_TEST)
 
-    glUseProgram(_PROGRAM)
-    glBindVertexArray(_VAO)
+    glUseProgram(program)
+    glBindVertexArray(vao)
 
     view = look_at(scene_frame.camera)
     projection = perspective(scene_frame.camera, scene_frame.output_size)
-    locations = shader_uniform_locations(_PROGRAM)
+    locations = shader_uniform_locations(program)
 
     glUniform1i(locations["source_texture"], 0)
     glUniformMatrix4fv(locations["view"], 1, GL_TRUE, view)
@@ -359,6 +385,22 @@ def render_frame(scene_frame: SceneFrame) -> Image.Image:
     glClear(int(GL_COLOR_BUFFER_BIT) | int(GL_DEPTH_BUFFER_BIT))
 
     textures_to_delete: list[int] = []
+    _upload_and_draw_layers(scene_frame, locations, textures_to_delete)
+
+    glFinish()
+    pixels = glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE)
+    if not isinstance(pixels, bytes):
+        raise TypeError("glReadPixels did not return raw RGBA pixel data")
+    image = Image.frombytes("RGBA", (width, height), pixels)
+    return image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+
+
+def _upload_and_draw_layers(
+    scene_frame: SceneFrame,
+    locations: dict[str, Any],
+    textures_to_delete: list[int],
+) -> None:
+    """Bind every visible layer texture, draw it, then free transient ones."""
     try:
         for layer in scene_frame.layers:
             if not layer.visible:
@@ -369,23 +411,14 @@ def render_frame(scene_frame: SceneFrame) -> Image.Image:
         if textures_to_delete:
             glDeleteTextures(textures_to_delete)
 
-    glFinish()
-    pixels = glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE)
-    if not isinstance(pixels, bytes):
-        raise TypeError("glReadPixels did not return raw RGBA pixel data")
-    image = Image.frombytes("RGBA", (width, height), pixels)
-    return image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-
 
 def release() -> None:
     """Release cached textures, GL objects, and the EGL context safely."""
-    global _INITIALIZED
-
     _release_texture_cache()
     _release_quad_buffers()
     _release_egl_context()
 
-    _INITIALIZED = False
+    _PIPELINE["initialized"] = False
 
 
 def _release_texture_cache() -> None:
@@ -402,18 +435,17 @@ def _release_texture_cache() -> None:
 
 def _release_quad_buffers() -> None:
     """Delete VAO, VBO, EBO, and shader program."""
-    global _VAO, _VBO, _EBO, _PROGRAM
     for handle, deleter in (
-        (_VAO, glDeleteVertexArrays),
-        (_VBO, glDeleteBuffers),
-        (_EBO, glDeleteBuffers),
-        (_PROGRAM, glDeleteProgram),
+        (_PIPELINE["vao"], glDeleteVertexArrays),
+        (_PIPELINE["vbo"], glDeleteBuffers),
+        (_PIPELINE["ebo"], glDeleteBuffers),
+        (_PIPELINE["program"], glDeleteProgram),
     ):
         _delete_gl_resource(handle, deleter)
-    _VAO = None
-    _VBO = None
-    _EBO = None
-    _PROGRAM = None
+    _PIPELINE["vao"] = None
+    _PIPELINE["vbo"] = None
+    _PIPELINE["ebo"] = None
+    _PIPELINE["program"] = None
 
 
 def _delete_gl_resource(handle: object | None, deleter) -> None:
@@ -431,32 +463,55 @@ def _delete_gl_resource(handle: object | None, deleter) -> None:
 
 def _release_egl_context() -> None:
     """Unbind, destroy surface, and destroy EGL context."""
-    global _CONTEXT, _SURFACE
-    if _CONTEXT is None or _DISPLAY is None:
+    display = _PIPELINE["display"]
+    context = _PIPELINE["context"]
+    surface = _PIPELINE["surface"]
+    if context is None or display is None:
         return
     try:
-        eglMakeCurrent(_DISPLAY, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT)
-        if _SURFACE is not None:
-            eglDestroySurface(_DISPLAY, _SURFACE)
-        eglDestroyContext(_DISPLAY, _CONTEXT)
+        eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT)
+        if surface is not None:
+            eglDestroySurface(display, surface)
+        eglDestroyContext(display, context)
     except (RuntimeError, OSError, TypeError, ValueError):
         pass
-    _SURFACE = None
-    _CONTEXT = None
+    _PIPELINE["surface"] = None
+    _PIPELINE["context"] = None
 
 
-def _create_quad_buffers(program: object) -> tuple[object, object, object]:
-    """Compile the fullscreen quad VAO/VBO/EBO bound to one shader program."""
+def _quad_geometry_arrays() -> tuple[np.ndarray, np.ndarray]:
+    """Return the shared fullscreen-quad vertex and index arrays."""
     vertices = np.array(
         [
             -0.5, -0.5, 0.0, 0.0, 0.0,
-             0.5, -0.5, 0.0, 1.0, 0.0,
-             0.5,  0.5, 0.0, 1.0, 1.0,
-            -0.5,  0.5, 0.0, 0.0, 1.0,
+            0.5, -0.5, 0.0, 1.0, 0.0,
+            0.5, 0.5, 0.0, 1.0, 1.0,
+            -0.5, 0.5, 0.0, 0.0, 1.0,
         ],
         dtype=np.float32,
     )
     indices = np.array([0, 1, 2, 0, 2, 3], dtype=np.uint32)
+    return vertices, indices
+
+
+def _build_quad_geometry(
+    context: Any, program: Any
+) -> tuple[object, object, object]:
+    """Create the ModernGL quad vertex array with its backing buffers."""
+    vertices, indices = _quad_geometry_arrays()
+    vertex_buffer = context.buffer(vertices.tobytes())
+    index_buffer = context.buffer(indices.tobytes())
+    vertex_array = context.vertex_array(
+        program,
+        [(vertex_buffer, "3f 2f", "in_position", "in_uv")],
+        index_buffer,
+    )
+    return vertex_array, vertex_buffer, index_buffer
+
+
+def _create_quad_buffers(program: object) -> tuple[object, object, object]:
+    """Compile the fullscreen quad VAO/VBO/EBO bound to one shader program."""
+    vertices, indices = _quad_geometry_arrays()
 
     vao = glGenVertexArrays(1)
     glBindVertexArray(vao)
@@ -482,11 +537,7 @@ def _bind_layer_texture(
     layer: SceneLayer, textures_to_delete: list[int]
 ) -> tuple[int, int]:
     """Bind the cached layer texture or upload it, returning its pixel size."""
-    cache_key = None
-    if layer.image_data is not None:
-        cache_key = f"{layer.layer_id}_{id(layer.image_data)}"
-    elif layer.texture_path:
-        cache_key = f"{layer.layer_id}_{layer.texture_path}"
+    cache_key = _texture_cache_key(layer)
 
     if cache_key and cache_key in _TEXTURE_CACHE:
         glBindTexture(GL_TEXTURE_2D, _TEXTURE_CACHE[cache_key])
@@ -516,6 +567,15 @@ def _bind_layer_texture(
     return image.size
 
 
+def _texture_cache_key(layer: SceneLayer) -> str | None:
+    """Build the dedupe key from embedded image data or the texture path."""
+    if layer.image_data is not None:
+        return f"{layer.layer_id}_{id(layer.image_data)}"
+    if layer.texture_path:
+        return f"{layer.layer_id}_{layer.texture_path}"
+    return None
+
+
 def _draw_scene_layer(
     scene_frame: SceneFrame,
     layer: SceneLayer,
@@ -523,19 +583,51 @@ def _draw_scene_layer(
     texture_size: tuple[int, int],
 ) -> None:
     """Upload per-layer model matrices and draw its textured quad."""
-    t = layer.transform
-    width_px, height_px = texture_size
-    model = (
-        translation((t.position.x, t.position.y, t.position.z))
-        @ rotation_xyz((t.rotation.x, t.rotation.y, t.rotation.z))
-        @ scale((width_px * t.scale.x, height_px * t.scale.y, t.scale.z))
-    )
+    model = _layer_model_matrix(layer, texture_size[0], texture_size[1])
     glUniformMatrix4fv(locations["model"], 1, GL_TRUE, model)
-    clip_enabled = int(
-        scene_frame.clip_bounds is not None and layer.kind is SceneLayerKind.DESIGN
+    glUniform1i(
+        locations["clip_enabled"],
+        int(scene_frame.clip_bounds is not None and layer.kind is SceneLayerKind.DESIGN),
     )
-    glUniform1i(locations["clip_enabled"], clip_enabled)
     if scene_frame.clip_bounds is not None:
         glUniform4f(locations["clip_bounds"], *scene_frame.clip_bounds)
     glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, None)
 
+
+def _layer_model_matrix(
+    layer: SceneLayer, width_px: int, height_px: int
+) -> np.ndarray:
+    """Build the model matrix for one layer."""
+    t = layer.transform
+    return (
+        translation((t.position.x, t.position.y, t.position.z))
+        @ rotation_xyz((t.rotation.x, t.rotation.y, t.rotation.z))
+        @ scale((width_px * t.scale.x, height_px * t.scale.y, t.scale.z))
+    )
+
+
+def _render_moderngl_layers(
+    moderngl: Any,
+    context: Any,
+    program: Any,
+    vertex_array: Any,
+    scene_frame: SceneFrame,
+    to_cleanup: list[object],
+) -> None:
+    """Upload, transform, and draw every visible layer quad."""
+    for layer in scene_frame.layers:
+        if not layer.visible:
+            continue
+        image = load_layer_texture(layer)
+        texture = context.texture(image.size, 4, image.tobytes())
+        to_cleanup.append(texture)
+        texture.filter = (moderngl.LINEAR, moderngl.LINEAR)
+        texture.use(0)
+        width_px, height_px = image.size
+        model = _layer_model_matrix(layer, width_px, height_px)
+        program["model"].write(model.T.tobytes())
+        program["clip_enabled"].value = int(
+            scene_frame.clip_bounds is not None and layer.kind is SceneLayerKind.DESIGN
+        )
+        program["source_texture"].value = 0
+        vertex_array.render(moderngl.TRIANGLES)

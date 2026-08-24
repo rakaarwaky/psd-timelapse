@@ -396,7 +396,5 @@ class DebugCommand:
         output = checkerboard(output_size)
         output.alpha_composite(rendered_3d)
         regions = photoshop_safe_area_geometry(output_size)
-        draw_safe_area_grid(
-            output, regions, output_size, frame_index=frame_index, fps=fps
-        )
+        draw_safe_area_grid(output, regions, frame_index=frame_index, fps=fps)
         return output

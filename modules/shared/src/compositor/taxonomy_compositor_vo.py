@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Callable
+from collections import OrderedDict
+from collections.abc import Callable, Hashable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum, StrEnum
 from pathlib import Path
+
+import numpy as np
 
 from modules.shared.src.common.taxonomy_common_vo import (
     FilePath,
@@ -14,6 +17,7 @@ from modules.shared.src.common.taxonomy_common_vo import (
     FrameRate,
 )
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    ANIMATED_TEXTURE_TYPES,
     CANONICAL_ANIMATOR_HEIGHT,
     CANONICAL_ANIMATOR_WIDTH,
     DEFAULT_CAMERA_DISTANCE,
@@ -33,6 +37,174 @@ def validate_positive_size(size: tuple[float, float], message: str) -> None:
     """Reject a size whose width or height is not strictly positive."""
     if size[0] <= 0 or size[1] <= 0:
         raise ValueError(message)
+
+
+# ─── Shared stateless helpers (DRY home for cross-utility logic) ────────────
+# AES §7 forbids utility→utility imports, so pure helpers reused by multiple
+# utilities live in taxonomy (the shared base layer every layer may import).
+
+
+def as_float(value: object, default: float = 0.0) -> float:
+    """Convert a value to float, returning a deterministic default on failure."""
+    if isinstance(value, (int, float)):
+        return float(value)
+    return default
+
+
+def clean_layer_name(raw: object) -> str:
+    """Strip null-suffixed PSD layer names to their display form."""
+    return str(raw).split("\x00", 1)[0]
+
+
+def select_keyframe_at_frame(
+    keyframes: Sequence[object], frame_index: int
+) -> Mapping[str, object] | None:
+    """Select the latest keyframe at or before frame_index."""
+    selected: Mapping[str, object] | None = None
+    for keyframe in keyframes:
+        if not isinstance(keyframe, Mapping):
+            continue
+        if int(as_float(keyframe.get("frame"), 0.0)) <= frame_index:
+            selected = keyframe
+        else:
+            break
+    return selected
+
+
+def validate_visible_range(visible_range: object) -> tuple[int, int] | None:
+    """Validate and extract start/end frames from a visible range."""
+    if not isinstance(visible_range, (list, tuple)) or len(visible_range) != 2:
+        return None
+    return int(visible_range[0]), int(visible_range[1])
+
+
+def is_layer_active_at_frame(
+    manifest_layer: Mapping[str, object], frame_index: int
+) -> bool:
+    """Check whether an animated layer is inside its visible window at a frame."""
+    animation_type = str(manifest_layer.get("animation_type", "none")).lower()
+    if animation_type not in ANIMATED_TEXTURE_TYPES:
+        return False
+    validated = validate_visible_range(manifest_layer.get("visible_range", [0, 0]))
+    if validated is None:
+        return False
+    start_frame, end_frame = validated
+    return start_frame <= frame_index <= end_frame
+
+
+def lru_lookup[KeyT: Hashable, ValueT](
+    cache: OrderedDict[KeyT, ValueT], key: KeyT
+) -> ValueT | None:
+    """Return the cached value and refresh its recency, or None when absent."""
+    value = cache.get(key)
+    if value is not None:
+        cache.move_to_end(key)
+    return value
+
+
+def lru_store[KeyT: Hashable, ValueT](
+    cache: OrderedDict[KeyT, ValueT],
+    key: KeyT,
+    value: ValueT,
+    limit: int,
+) -> None:
+    """Insert or refresh an entry, evicting least-recently-used items beyond limit."""
+    cache[key] = value
+    cache.move_to_end(key)
+    while len(cache) > limit:
+        cache.popitem(last=False)
+
+
+def normalize(vector: np.ndarray) -> np.ndarray:
+    """Return a unit vector for *vector*, raising on near-zero length."""
+    length = float(np.linalg.norm(vector))
+    if length <= 1e-9:
+        raise ValueError("Camera vector must not have zero length")
+    return vector / length
+
+
+def look_at(camera: CameraState) -> np.ndarray:
+    """Build a 4x4 view matrix placing the camera at *camera*."""
+    position = np.array(
+        [camera.position.x, camera.position.y, camera.position.z], dtype=np.float32
+    )
+    target = np.array(
+        [camera.target.x, camera.target.y, camera.target.z], dtype=np.float32
+    )
+    up = np.array([camera.up.x, camera.up.y, camera.up.z], dtype=np.float32)
+    forward = normalize(target - position)
+    right = normalize(np.cross(forward, up))
+    corrected_up = np.cross(right, forward)
+    matrix = np.eye(4, dtype=np.float32)
+    matrix[0, :3] = right
+    matrix[1, :3] = corrected_up
+    matrix[2, :3] = -forward
+    matrix[:3, 3] = -matrix[:3, :3] @ position
+    return matrix
+
+
+def perspective(camera: CameraState, output_size: tuple[int, int]) -> np.ndarray:
+    """Build a 4x4 perspective projection matrix for *camera* and *output_size*."""
+    width, height = output_size
+    aspect = width / height
+    field_of_view = 2.0 * np.arctan(36.0 / (2.0 * camera.focal_length))
+    focal = 1.0 / np.tan(field_of_view / 2.0)
+    near = camera.near_clip
+    far = camera.far_clip
+    matrix = np.zeros((4, 4), dtype=np.float32)
+    matrix[0, 0] = focal / aspect
+    matrix[1, 1] = focal
+    matrix[2, 2] = (far + near) / (near - far)
+    matrix[2, 3] = (2.0 * far * near) / (near - far)
+    matrix[3, 2] = -1.0
+    return matrix
+
+
+def translation(position: tuple[float, float, float]) -> np.ndarray:
+    """Build a 4x4 translation matrix from *position*."""
+    matrix = np.eye(4, dtype=np.float32)
+    matrix[:3, 3] = np.array(position, dtype=np.float32)
+    return matrix
+
+
+def scale(scale_vec: tuple[float, float, float]) -> np.ndarray:
+    """Build a 4x4 non-uniform scale matrix from *scale_vec*."""
+    matrix = np.eye(4, dtype=np.float32)
+    matrix[0, 0], matrix[1, 1], matrix[2, 2] = scale_vec
+    return matrix
+
+
+def rotation_xyz(rotation: tuple[float, float, float]) -> np.ndarray:
+    """Build a 4x4 rotation matrix from Euler angles *rotation* (degrees, XYZ order)."""
+    rx, ry, rz = np.deg2rad(rotation)
+    x_matrix = np.array(
+        [
+            [1, 0, 0, 0],
+            [0, np.cos(rx), -np.sin(rx), 0],
+            [0, np.sin(rx), np.cos(rx), 0],
+            [0, 0, 0, 1],
+        ],
+        dtype=np.float32,
+    )
+    y_matrix = np.array(
+        [
+            [np.cos(ry), 0, np.sin(ry), 0],
+            [0, 1, 0, 0],
+            [-np.sin(ry), 0, np.cos(ry), 0],
+            [0, 0, 0, 1],
+        ],
+        dtype=np.float32,
+    )
+    z_matrix = np.array(
+        [
+            [np.cos(rz), -np.sin(rz), 0, 0],
+            [np.sin(rz), np.cos(rz), 0, 0],
+            [0, 0, 1, 0],
+            [0, 0, 0, 1],
+        ],
+        dtype=np.float32,
+    )
+    return z_matrix @ y_matrix @ x_matrix
 
 
 class QualityPreset(Enum):
@@ -770,5 +942,18 @@ __all__ = [
     "ScreenSpaceTransform",
     "TrailConfig",
     "Vector3",
+    "as_float",
+    "clean_layer_name",
+    "is_layer_active_at_frame",
+    "look_at",
+    "lru_lookup",
+    "lru_store",
+    "normalize",
+    "perspective",
+    "rotation_xyz",
+    "scale",
+    "select_keyframe_at_frame",
+    "translation",
     "validate_positive_size",
+    "validate_visible_range",
 ]

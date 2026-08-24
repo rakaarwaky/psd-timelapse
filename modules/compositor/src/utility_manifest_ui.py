@@ -3,7 +3,11 @@
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
-from modules.compositor.src.utility_frame_composer import select_keyframe_at_frame
+from PIL import Image, ImageDraw
+
+from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    select_keyframe_at_frame,
+)
 
 _BRUSH_OBJECT_RADIUS_SCALE = 0.28
 _BRUSH_MIN_RADIUS = 8.0
@@ -26,12 +30,33 @@ def manifest_brush_size(
 
 
 def brush_cursor_radius(
-    image_size: tuple[int, int], manifest_brush_size: float
+    image_size: tuple[int, int], brush_size: float
 ) -> float:
     """Scale the brush ring to the artwork, never below the tool size."""
     object_radius = max(image_size) * _BRUSH_OBJECT_RADIUS_SCALE
-    tool_radius = max(manifest_brush_size, 2.0) / 2.0
+    tool_radius = max(brush_size, 2.0) / 2.0
     return max(object_radius, tool_radius, _BRUSH_MIN_RADIUS)
+
+
+def _brush_local_position(
+    width: int,
+    height: int,
+    progress: float,
+    direction: str,
+) -> tuple[float, float]:
+    """Return local cursor offset from top-left for an already-resolved direction."""
+    normalized_progress = min(max(progress, 0.0), 1.0)
+    local_x = width * normalized_progress
+    local_y = height / 2.0
+    if direction == "left":
+        local_x = width * (1.0 - normalized_progress)
+    elif direction == "top":
+        local_x = width / 2.0
+        local_y = height * normalized_progress
+    elif direction == "bottom":
+        local_x = width / 2.0
+        local_y = height * (1.0 - normalized_progress)
+    return local_x, local_y
 
 
 def brush_cursor_position(
@@ -43,27 +68,15 @@ def brush_cursor_position(
 ) -> tuple[float, float]:
     """Return the brush-ring position at the reveal frontier."""
     width, height = image_size
-    normalized_progress = min(max(progress, 0.0), 1.0)
     direction = source_direction.lower() or (
         "top" if motion.lower() == "vertical" else "left"
     )
-    local_x = width * normalized_progress
-    local_y = height / 2.0
-    if direction == "left":
-        local_x = width * (1.0 - normalized_progress)
-    elif direction == "top":
-        local_x = width / 2.0
-        local_y = height * normalized_progress
-    elif direction == "bottom":
-        local_x = width / 2.0
-        local_y = height * (1.0 - normalized_progress)
+    local_x, local_y = _brush_local_position(width, height, progress, direction)
     return destination[0] + local_x, destination[1] + local_y
 
 
 def draw_brush_cursor_ui(canvas: object, x: float, y: float, radius: float) -> object:
     """Draw a high-contrast brush ring with a small center mark."""
-    from PIL import Image, ImageDraw
-
     if not isinstance(canvas, Image.Image):
         raise TypeError("Brush UI requires a Pillow canvas")
     draw = ImageDraw.Draw(canvas, "RGBA")
@@ -85,8 +98,6 @@ def draw_brush_cursor_ui(canvas: object, x: float, y: float, radius: float) -> o
 
 def draw_mouse_pointer_ui(canvas: object, x: float, y: float) -> object:
     """Draw the supplied macOS pointer asset at the active drag position."""
-    from PIL import Image
-
     if not isinstance(canvas, Image.Image):
         raise TypeError("Mouse pointer UI requires a Pillow canvas")
     cursor_path = Path(__file__).resolve().parents[3] / "assets" / "macos_cursor.png"

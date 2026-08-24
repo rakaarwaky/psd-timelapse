@@ -18,8 +18,16 @@ def infer_scene_bounds(
     if not layer_images:
         raise ValueError("Cannot infer scene space without extracted layers")
     bounds = [
-        tuple(int(value) for value in data[0]) for data in layer_images.values()
+        (int(data[0][0]), int(data[0][1]), int(data[0][2]), int(data[0][3]))
+        for data in layer_images.values()
     ]
+    return _bounds_size_and_origin(bounds)
+
+
+def _bounds_size_and_origin(
+    bounds: list[tuple[int, int, int, int]],
+) -> tuple[tuple[int, int], tuple[int, int]]:
+    """Return size and origin from a list of bounding boxes."""
     left = min(item[0] for item in bounds)
     top = min(item[1] for item in bounds)
     right = max(item[2] for item in bounds)
@@ -87,24 +95,18 @@ def _dashed_line(
         )
 
 
-def draw_safe_area_grid(
-    image: Image.Image,
+def _draw_output_regions(
+    draw: ImageDraw.ImageDraw,
     regions: Mapping[str, tuple[int, int, int, int]],
-    output_size: tuple[int, int] = (1080, 1920),
-    frame_index: int = 0,
-    fps: float = 30.0,
 ) -> None:
-    """Draw safe areas and alignment grid from precomputed Photoshop UI geometry."""
-    draw = ImageDraw.Draw(image, "RGBA")
+    """Draw the main Photoshop UI region rectangles."""
     output = regions["output"]
     header = regions["header"]
     workspace = regions["workspace"]
     left_toolbar = regions["left_toolbar"]
     right_toolbar = regions["right_toolbar"]
     document = regions["document_viewport"]
-    document_safe = regions["document_safe"]
     layers_panel = regions["layers_panel"]
-
     draw.rectangle(output, outline=(255, 255, 255, 255), width=8)
     draw.rectangle(header, outline=(255, 110, 110, 255), width=4)
     draw.rectangle(workspace, outline=(90, 190, 255, 255), width=3)
@@ -113,6 +115,12 @@ def draw_safe_area_grid(
     draw.rectangle(document, outline=(250, 190, 20, 255), width=6)
     draw.rectangle(layers_panel, outline=(180, 120, 255, 255), width=4)
 
+
+def _draw_dashed_safe_bounds(
+    draw: ImageDraw.ImageDraw,
+    document_safe: tuple[int, int, int, int],
+) -> None:
+    """Draw the dashed document-safe rectangle."""
     _dashed_line(
         draw,
         (document_safe[0], document_safe[1]),
@@ -142,6 +150,12 @@ def draw_safe_area_grid(
         3,
     )
 
+
+def _draw_safe_grid_lines(
+    draw: ImageDraw.ImageDraw,
+    document_safe: tuple[int, int, int, int],
+) -> None:
+    """Draw the safe-area alignment grid."""
     safe_left, safe_top, safe_right, safe_bottom = document_safe
     for division in range(1, SAFE_GRID_DIVISIONS):
         fraction = division / SAFE_GRID_DIVISIONS
@@ -150,6 +164,12 @@ def draw_safe_area_grid(
         _dashed_line(draw, (x, safe_top), (x, safe_bottom), (40, 150, 220, 220), 2)
         _dashed_line(draw, (safe_left, y), (safe_right, y), (40, 150, 220, 220), 2)
 
+
+def _draw_center_lines(
+    draw: ImageDraw.ImageDraw,
+    document: tuple[int, int, int, int],
+) -> None:
+    """Draw center alignment crosshair inside the document viewport."""
     center_x = (document[0] + document[2]) / 2.0
     center_y = (document[1] + document[3]) / 2.0
     draw.line(
@@ -163,6 +183,18 @@ def draw_safe_area_grid(
         width=5,
     )
 
+
+def _draw_region_labels(
+    draw: ImageDraw.ImageDraw,
+    regions: Mapping[str, tuple[int, int, int, int]],
+) -> None:
+    """Draw text labels for each Photoshop UI region."""
+    header = regions["header"]
+    left_toolbar = regions["left_toolbar"]
+    right_toolbar = regions["right_toolbar"]
+    document = regions["document_viewport"]
+    document_safe = regions["document_safe"]
+    layers_panel = regions["layers_panel"]
     _region_label(draw, header, "HEADER SAFE AREA", (255, 110, 110, 255), offset=(8, 70))
     _region_label(draw, left_toolbar, "LEFT TOOLBAR", (70, 150, 255, 255), offset=(8, 20))
     _region_label(draw, right_toolbar, "RIGHT SIDEBAR", (170, 100, 255, 255), offset=(8, 20))
@@ -170,6 +202,13 @@ def draw_safe_area_grid(
     _region_label(draw, document_safe, "DESIGN SAFE AREA", (40, 220, 120, 255), offset=(10, 48))
     _region_label(draw, layers_panel, "LAYERS PANEL / FOOTER", (180, 120, 255, 255), offset=(8, 8))
 
+
+def _draw_debug_info(
+    draw: ImageDraw.ImageDraw,
+    frame_index: int,
+    fps: float,
+) -> None:
+    """Draw the frame-info debug overlay."""
     label = (
         f"DESIGN MOCKUP DEBUG | frame {frame_index} | "
         f"{frame_index / max(1.0, fps):.2f}s | safe-area grid"
@@ -182,6 +221,22 @@ def draw_safe_area_grid(
         width=2,
     )
     draw.text((26, 26), label, fill=(255, 255, 255, 255))
+
+
+def draw_safe_area_grid(
+    image: Image.Image,
+    regions: Mapping[str, tuple[int, int, int, int]],
+    frame_index: int = 0,
+    fps: float = 30.0,
+) -> None:
+    """Draw safe areas and alignment grid from precomputed Photoshop UI geometry."""
+    draw = ImageDraw.Draw(image, "RGBA")
+    _draw_output_regions(draw, regions)
+    _draw_dashed_safe_bounds(draw, regions["document_safe"])
+    _draw_safe_grid_lines(draw, regions["document_safe"])
+    _draw_center_lines(draw, regions["document_viewport"])
+    _draw_region_labels(draw, regions)
+    _draw_debug_info(draw, frame_index, fps)
 
 
 def render_debug_contact_sheet(

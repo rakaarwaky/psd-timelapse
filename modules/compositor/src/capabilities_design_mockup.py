@@ -9,16 +9,12 @@ from PIL import Image
 from modules.compositor.src.utility_frame_composer import (
     anchor_scene_layers,
     apply_brush_reveal,
-    clean_layer_name,
     clip_brush_to_silhouette,
     find_silhouette_layer,
     manifest_brush_progress,
     manifest_clip_progress,
     scale_scene_layers,
-    select_keyframe_at_frame,
-    validate_visible_range,
 )
-from modules.compositor.src.utility_lru_cache import lru_lookup, lru_store
 from modules.compositor.src.utility_technical_rendering import (
     peek_texture,
     store_texture,
@@ -42,6 +38,11 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneTransform,
     ScreenSpaceTransform,
     Vector3,
+    clean_layer_name,
+    lru_lookup,
+    lru_store,
+    select_keyframe_at_frame,
+    validate_visible_range,
 )
 from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
@@ -373,14 +374,13 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         )
         if self._animation_type_of(manifest) in ANIMATED_TEXTURE_TYPES:
             texture_path = self._render_layer_texture(
+                request,
                 layer.layer_id,
                 raw_image,
                 manifest,
                 animator_layer,
-                request.frame_index,
                 silhouette,
                 destination,
-                request.texture_dir,
             )
         else:
             texture_path = Path(layer.texture_path)
@@ -589,19 +589,20 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
 
     def _render_layer_texture(
         self,
+        request: DesignMockupFrameRequest,
         layer_id: str,
         image: Image.Image,
         manifest_layer: Mapping[str, object],
         animator_layer: Mapping[str, object],
-        frame_index: int,
         silhouette_layer: tuple[tuple[int, int, int, int], object] | None,
         destination: tuple[int, int],
-        texture_dir: Path,
     ) -> Path:
         """Render and store the animated reveal texture for one layer frame."""
-        progress = self._brush_progress(manifest_layer, animator_layer, frame_index)
+        progress = self._brush_progress(
+            manifest_layer, animator_layer, request.frame_index
+        )
         clipped = self._clip_progress(
-            manifest_layer, frame_index, silhouette_layer is not None
+            manifest_layer, request.frame_index, silhouette_layer is not None
         )
         cache_key = (layer_id, round(progress, 3), round(clipped, 3), destination)
         rendered = lru_lookup(_REVEAL_CACHE, cache_key)
@@ -610,7 +611,7 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
                 image, manifest_layer, silhouette_layer, destination, progress, clipped
             )
             lru_store(_REVEAL_CACHE, cache_key, rendered, _REVEAL_CACHE_LIMIT)
-        texture_path = texture_dir / f"{layer_id}-{frame_index:06d}.png"
+        texture_path = request.texture_dir / f"{layer_id}-{request.frame_index:06d}.png"
         store_texture(str(texture_path), rendered)
         return texture_path
 

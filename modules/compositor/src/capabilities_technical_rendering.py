@@ -71,26 +71,31 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
         del work_dir
         return self._render_fn(scene_frame)
 
-    def start_recording(self, request: RecordingRequestSpec) -> None:
-        """Start asynchronous FFmpeg recording child process."""
-        # Step 4: Refuse to start while another recording is active.
-        if self._process is not None:
-            raise RuntimeError("Recording already in progress. Call save() or cancel() first.")
-
-        # Step 5: Resolve the codec and encoding configuration.
+    def _resolve_recording_config(
+        self, request: RecordingRequestSpec
+    ) -> tuple[str, tuple[int, int], str, EncodingConfig]:
+        """Resolve codec, normalized size, output path, and encoding config."""
         codec = resolve_ffmpeg_codec(self._ffmpeg_path, request.codec.value)
-        self._encoding_config = resolve_encoding_config(
+        encoding_config = resolve_encoding_config(
             codec,
             request.config,
             request.crf.value if request.crf is not None else None,
             request.preset.value if request.preset is not None else None,
         )
-
-        # Step 6: Normalize dimensions and prepare the output location.
+        self._encoding_config = encoding_config
         normalized_size = normalize_recording_size(request.size)
         abs_output_path = prepare_output_file(request.output_path.value)
+        return codec, normalized_size, abs_output_path, encoding_config
 
-        # Step 7: Reset the recording session state.
+    def _apply_recording_session_state(
+        self,
+        request: RecordingRequestSpec,
+        codec: str,
+        normalized_size: tuple[int, int],
+        abs_output_path: str,
+        encoding_config: EncodingConfig,
+    ) -> Sequence[str]:
+        """Apply session state and build the FFmpeg command arguments."""
         self._output_path = abs_output_path
         self._size = normalized_size
         self._fps = int(request.fps.fps)
@@ -109,19 +114,26 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
             if request.aspect_ratio is not None
             else None
         )
-
-        # Step 8: Build the FFmpeg command arguments.
-        cmd = build_ffmpeg_command_args(
+        return build_ffmpeg_command_args(
             ffmpeg_path=self._ffmpeg_path,
             output_path=abs_output_path,
             size=normalized_size,
             fps=self._fps,
             codec=codec,
-            config=self._encoding_config,
+            config=encoding_config,
             aspect_ratio=self._aspect_ratio,
         )
 
-        # Step 9: Spawn the async FFmpeg process and notify listeners.
+    def start_recording(self, request: RecordingRequestSpec) -> None:
+        """Start asynchronous FFmpeg recording child process."""
+        if self._process is not None:
+            raise RuntimeError("Recording already in progress. Call save() or cancel() first.")
+        codec, normalized_size, abs_output_path, encoding_config = (
+            self._resolve_recording_config(request)
+        )
+        cmd = self._apply_recording_session_state(
+            request, codec, normalized_size, abs_output_path, encoding_config
+        )
         self._process = self._spawn_ffmpeg_process(cmd)
 
     def add_frame(self, image: object) -> None:

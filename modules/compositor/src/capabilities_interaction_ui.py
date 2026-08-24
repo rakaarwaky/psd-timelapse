@@ -7,9 +7,6 @@ from pathlib import Path
 from PIL import Image
 
 from modules.compositor.src.utility_frame_composer import (
-    as_float,
-    clean_layer_name,
-    is_layer_active_at_frame,
     manifest_brush_progress,
     manifest_motion_keyframe,
 )
@@ -32,6 +29,9 @@ from modules.shared.src.compositor.contract_interaction_ui_protocol import (
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CanvasRect,
     InteractionFrameContext,
+    as_float,
+    clean_layer_name,
+    is_layer_active_at_frame,
 )
 
 
