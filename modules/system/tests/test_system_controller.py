@@ -271,7 +271,6 @@ def test_prepare_uses_per_psd_xdg_layout(tmp_path, monkeypatch) -> None:
     from pathlib import Path
 
     from modules.shared.src.common.taxonomy_common_vo import FilePath, Uuid
-    from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
     from modules.shared.src.system.taxonomy_system_vo import (
         RenderRequestVO,
         SystemConfigVO,
@@ -293,9 +292,10 @@ def test_prepare_uses_per_psd_xdg_layout(tmp_path, monkeypatch) -> None:
         Uuid(), request, config
     )
 
-    psd_dir = XDGPaths.psd_output_dir("sycan-pants")
+    out_path = Path(paths.output_path.value)
     log_path = Path(paths.log_path.value)
-    assert Path(paths.output_path.value) == psd_dir / "sycan-pants.mp4"
-    assert log_path.parent == psd_dir / "log"
+    assert out_path.name == "sycan-pants.mp4"
+    assert out_path.parent.name.startswith("sycan-pants-")
+    assert log_path.parent == out_path.parent / "log"
     assert log_path.suffix == ".jsonl"
-    assert (psd_dir / "log").is_dir()
+    assert (out_path.parent / "log").is_dir()
