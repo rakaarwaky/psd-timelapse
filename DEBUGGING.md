@@ -142,6 +142,6 @@ modules/
 ├── compositor/
 │   └── src/
 │       ├── capabilities_scene_inspection.py   # Capability: PSD scene geometry diagnostics
-│       └── utility_debug_renderer.py          # Stateless Utility: Grid, checkerboard, math
+│       └── utility_debug_visualizer.py        # Stateless Utility: Grid, checkerboard, math
 └── root_cli_main_entry.py                   # Canonical CLI entrypoint (psd & psd-timelapse)
 ```

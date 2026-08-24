@@ -9,7 +9,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from modules.compositor.src.utility_debug_renderer import (
+from modules.compositor.src.utility_debug_visualizer import (
     checkerboard,
     draw_safe_area_grid,
     infer_scene_bounds,
