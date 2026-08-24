@@ -2,6 +2,7 @@
 
 import os
 import shutil
+from datetime import UTC, datetime
 from pathlib import Path
 
 from modules.shared.src.common.taxonomy_common_vo import FilePath, Uuid
@@ -38,23 +39,25 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
     ) -> RunPathsVO:
         """Create deterministic workspace, output, and JSONL evidence paths.
 
-        Outputs follow the per-PSD XDG layout:
-        <data_dir>/<psd-stem>/manifest/ · <psd_dir>/log/<run-id>.jsonl ·
-        <psd_dir>/<stem>.mp4
+        Outputs follow the per-PSD timestamped XDG layout:
+        <data_dir>/<psd-stem>-<detik-menit-jam-tanggal-bulan-tahun>/
         """
         psd_stem = Path(request.input_path.value).stem
-        psd_dir = XDGPaths.psd_output_dir(psd_stem)
+        timestamp = (
+            datetime.now(UTC).astimezone().strftime("%S-%M-%H-%d-%m-%Y")
+        )
+        run_dir = XDGPaths.data_dir() / f"{psd_stem}-{timestamp}"
 
-        workspace_path = psd_dir / "manifest"
+        workspace_path = run_dir / "manifest"
         workspace_path.mkdir(parents=True, exist_ok=True)
 
         if request.output_path is None:
-            output_path = psd_dir / f"{psd_stem}.mp4"
+            output_path = run_dir / f"{psd_stem}.mp4"
         else:
             output_path = Path(request.output_path.value).expanduser()
         output_path.parent.mkdir(parents=True, exist_ok=True)
 
-        log_dir = psd_dir / "log"
+        log_dir = run_dir / "log"
         log_dir.mkdir(parents=True, exist_ok=True)
         log_path = log_dir / f"{run_id}.jsonl"
         return RunPathsVO(
