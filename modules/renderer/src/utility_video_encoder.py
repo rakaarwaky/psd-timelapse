@@ -6,7 +6,15 @@ import subprocess  # nosec B404 - argument-list FFmpeg invocation only, no shell
 import numpy as np
 from PIL import Image
 
-from modules.shared.src.compositor.taxonomy_compositor_vo import EncodingConfig
+from modules.shared.src.renderer.taxonomy_renderer_constant import (
+    CRF_CAPABLE_CODECS,
+    DEFAULT_PIXEL_FORMAT,
+    FALLBACK_CRF,
+    FALLBACK_PRESET,
+    FASTSTART_CODECS,
+    VAAPI_DEVICE_PATH,
+)
+from modules.shared.src.renderer.taxonomy_renderer_vo import EncodingConfig
 
 
 def normalize_video_dimensions(size: tuple[int, int]) -> tuple[int, int]:
@@ -31,7 +39,7 @@ def resolve_ffmpeg_codec(ffmpeg_path: str, requested_codec: str) -> str:
         return requested_codec
 
     candidates = [requested_codec]
-    if os.path.exists("/dev/dri/renderD128"):
+    if os.path.exists(VAAPI_DEVICE_PATH):
         candidates.append("h264_vaapi")
     candidates += ["libx264", "libopenh264", "h264_amf", "h264_nvenc", "mpeg4"]
     return next((c for c in candidates if c in output), requested_codec)
@@ -48,7 +56,7 @@ def _input_args(
     width, height = normalize_video_dimensions(size)
     head = [ffmpeg_path, "-y", "-threads", "0", "-loglevel", "error"]
     if vaapi_device:
-        head += ["-vaapi_device", "/dev/dri/renderD128"]
+        head += ["-vaapi_device", VAAPI_DEVICE_PATH]
     return [
         *head,
         "-f",
@@ -84,7 +92,7 @@ def _vaapi_output_args() -> list[str]:
 
 def _quality_args(codec: str, config: EncodingConfig) -> list[str]:
     """Build preset/crf arguments for encoders that honor them."""
-    if codec in ("libx264", "libx265", "mpeg4"):
+    if codec in CRF_CAPABLE_CODECS:
         return ["-preset", config.preset, "-crf", str(config.crf)]
     return []
 
@@ -93,21 +101,23 @@ def _codec_output_args(codec: str, config: EncodingConfig) -> list[str]:
     """Build encoder arguments for the selected software codec."""
     args = ["-c:v", codec]
     if codec == "libopenh264":
-        return [*args, "-pix_fmt", "yuv420p"]
+        return [*args, "-pix_fmt", DEFAULT_PIXEL_FORMAT]
     if codec == "libvpx-vp9":
-        return [*args, "-crf", str(config.crf), "-b:v", "0", "-pix_fmt", "yuv420p"]
+        return [
+            *args,
+            "-crf",
+            str(config.crf),
+            "-b:v",
+            "0",
+            "-pix_fmt",
+            DEFAULT_PIXEL_FORMAT,
+        ]
     return [
         *args,
         *_quality_args(codec, config),
         "-pix_fmt",
         config.pixel_format,
     ]
-
-
-def _faststart_args(codec: str) -> list[str]:
-    """Enable faststart for codecs that support a movable moov atom."""
-    faststart_codecs = {"libx264", "libopenh264", "mpeg4", "libx265", "h264_nvenc", "h264_vaapi"}
-    return ["-movflags", "+faststart"] if codec in faststart_codecs else []
 
 
 def build_ffmpeg_command_args(
@@ -126,7 +136,8 @@ def build_ffmpeg_command_args(
         cmd += _vaapi_output_args()
     else:
         cmd += _codec_output_args(codec, config)
-    cmd += _faststart_args(codec)
+    if codec in FASTSTART_CODECS:
+        cmd += ["-movflags", "+faststart"]
     if aspect_ratio:
         cmd += ["-aspect", aspect_ratio]
     cmd.append(output_path)
@@ -156,13 +167,13 @@ def resolve_encoding_config(
     """Return the effective encoding configuration for a recording session."""
     if config is not None:
         return config
-    actual_crf = crf if crf is not None else 18
-    actual_preset = preset if preset is not None else "medium"
+    actual_crf = crf if crf is not None else FALLBACK_CRF
+    actual_preset = preset if preset is not None else FALLBACK_PRESET
     return EncodingConfig(
         codec=codec,
         crf=actual_crf,
         preset=actual_preset,
-        pixel_format="yuv420p",
+        pixel_format=DEFAULT_PIXEL_FORMAT,
     )
 
 
@@ -205,7 +216,7 @@ def build_black_video_command_args(
         "-vcodec",
         "mpeg4",
         "-pix_fmt",
-        "yuv420p",
+        DEFAULT_PIXEL_FORMAT,
         "-b:v",
         "2M",
         "-t",

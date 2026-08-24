@@ -1,0 +1,283 @@
+"""Dependency-aware agent driving rasterization and encoding for one video."""
+
+from collections.abc import Callable, Iterator
+from pathlib import Path
+from threading import Lock
+
+from modules.shared.src.common.taxonomy_common_vo import FilePath
+from modules.shared.src.common.taxonomy_pipeline_state_error import (
+    PipelineCancelledError,
+)
+from modules.shared.src.common.taxonomy_pipeline_state_vo import (
+    PipelineProgress,
+    PipelineStage,
+    PsdToMp4Config,
+)
+from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
+from modules.shared.src.renderer.contract_renderer_aggregate import (
+    RendererAggregate,
+    RendererDependencies,
+)
+from modules.shared.src.renderer.contract_video_encoder_protocol import (
+    VideoEncoderProtocol,
+)
+from modules.shared.src.renderer.taxonomy_renderer_constant import (
+    PROGRESS_REPORT_INTERVAL,
+)
+from modules.shared.src.renderer.taxonomy_renderer_vo import (
+    AspectRatio,
+    RecordingParams,
+    RenderDeviceConfigVO,
+    RenderResultVO,
+)
+
+
+class RendererOrchestrator(RendererAggregate):
+    """Rasterize a scene stream and encode one sequential MP4 output."""
+
+    # ─── Block 1: Class Definition & Constructor ──────────────
+    def __init__(self, dependencies: RendererDependencies) -> None:
+        self._render_context = dependencies.render_context
+        self._surface_manager = dependencies.surface_manager
+        self._rasterizer = dependencies.frame_rasterizer
+        self._encoder = dependencies.video_encoder
+        self._active = False
+        self._cancel_requested = False
+        self._progress_callback: Callable[[PipelineProgress], None] | None = None
+        self._run_lock = Lock()
+
+    # ─── Block 2: Aggregate Method Implementation ─────────────
+    @property
+    def active(self) -> bool:
+        """Return whether one video pipeline is currently executing."""
+        with self._run_lock:
+            return self._active
+
+    def set_progress_callback(
+        self, callback: Callable[[PipelineProgress], None]
+    ) -> None:
+        """Register a progress callback for rasterization and encoding events."""
+        self._progress_callback = callback
+
+    def cancel(self) -> None:
+        """Request cancellation at the next safe sequential frame boundary."""
+        self._cancel_requested = True
+
+    def render_video(
+        self,
+        frames: Iterator[SceneFrame],
+        total_frames: int,
+        fps: float,
+        output_path: Path,
+        config: PsdToMp4Config | None = None,
+        progress_callback: Callable[[PipelineProgress], None] | None = None,
+    ) -> RenderResultVO:
+        """Rasterize the scene stream and encode one sequential MP4 output."""
+        # Step 1: Reserve this agent exclusively for the new video.
+        self._acquire_run()
+        try:
+            # Step 2: Execute the sequential rasterization/encoding pipeline.
+            return self._execute_render(
+                frames, total_frames, fps, output_path, config, progress_callback
+            )
+        finally:
+            # Step 3: Release the reservation after success or failure.
+            self._release_run()
+
+    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    def __repr__(self) -> str:
+        return f"RendererOrchestrator(active={self._active})"
+
+    def _acquire_run(self) -> None:
+        """Atomically reserve the agent for one video."""
+        with self._run_lock:
+            if self._active:
+                raise RuntimeError("A renderer pipeline already processes one video")
+            self._active = True
+
+    def _release_run(self) -> None:
+        """Release the single-video reservation after success or failure."""
+        with self._run_lock:
+            self._active = False
+
+    def _execute_render(
+        self,
+        frames: Iterator[SceneFrame],
+        total_frames: int,
+        fps: float,
+        output_path: Path,
+        config: PsdToMp4Config | None,
+        progress_callback: Callable[[PipelineProgress], None] | None,
+    ) -> RenderResultVO:
+        """Run acquire/rasterize/stream/finalize sequentially for one output."""
+        if progress_callback is not None:
+            self.set_progress_callback(progress_callback)
+        resolved_output = output_path.expanduser().resolve()
+        render_config = config or PsdToMp4Config()
+        self._cancel_requested = False
+        self._emit_progress(
+            PipelineStage.ENCODING,
+            message="Acquiring render context",
+        )
+        self._render_context.acquire_session(
+            RenderDeviceConfigVO(
+                width=render_config.width, height=render_config.height
+            )
+        )
+        try:
+            return self._run_encoding_loop(
+                frames, total_frames, fps, resolved_output, render_config
+            )
+        except PipelineCancelledError:
+            raise
+        except Exception as exc:
+            self._fail_render(exc)
+            raise
+
+    def _run_encoding_loop(
+        self,
+        frames: Iterator[SceneFrame],
+        total_frames: int,
+        fps: float,
+        resolved_output: Path,
+        render_config: PsdToMp4Config,
+    ) -> RenderResultVO:
+        """Stream every rasterized frame into the encoder and finalize."""
+        encoder: VideoEncoderProtocol | None = None
+        try:
+            encoder = self._encoder
+            encoder.start_recording(
+                self._recording_request(
+                    render_config, resolved_output, total_frames, fps
+                )
+            )
+            encoded_count = self._stream_frames(
+                frames, encoder, total_frames, resolved_output
+            )
+            self._finalize_encoding(encoder, resolved_output)
+            self._emit_progress(
+                PipelineStage.COMPLETED,
+                current=encoded_count,
+                total=total_frames,
+                message="Render completed",
+            )
+            return RenderResultVO(
+                video_path=resolved_output,
+                total_frames=encoded_count,
+                fps=fps,
+            )
+        except PipelineCancelledError:
+            if encoder is not None:
+                encoder.cancel()
+            raise
+        except Exception:
+            if encoder is not None:
+                encoder.cancel()
+            raise
+
+    def _stream_frames(
+        self,
+        frames: Iterator[SceneFrame],
+        encoder: VideoEncoderProtocol,
+        total_frames: int,
+        resolved_output: Path,
+    ) -> int:
+        """Rasterize and hand off every scene frame, honoring cancellation."""
+        encoded_count = 0
+        for scene_frame in frames:
+            self._ensure_not_cancelled(encoder, resolved_output)
+            raw = self._rasterizer.rasterize(scene_frame)
+            encoder.add_frame(raw.data)
+            encoded_count += 1
+            if (
+                encoded_count % PROGRESS_REPORT_INTERVAL == 0
+                or encoded_count == total_frames
+            ):
+                self._emit_progress(
+                    PipelineStage.ENCODING,
+                    encoded_count,
+                    total_frames,
+                    "Encoding frame",
+                )
+        return encoded_count
+
+    def _recording_request(
+        self,
+        render_config: PsdToMp4Config,
+        resolved_output: Path,
+        total_frames: int,
+        fps: float,
+    ) -> RecordingParams:
+        """Bundle encoder options for one sequential recording session."""
+        return RecordingParams(
+            output_path=FilePath(value=str(resolved_output)),
+            size=(render_config.width, render_config.height),
+            fps=fps,
+            codec=render_config.codec,
+            quality="medium",
+            crf=render_config.crf,
+            preset=render_config.preset,
+            progress_callback=self._on_encoder_progress,
+            target_frames=total_frames,
+            aspect_ratio=AspectRatio(),
+        )
+
+    def _finalize_encoding(
+        self, encoder: VideoEncoderProtocol, resolved_output: Path
+    ) -> None:
+        """Seal the encoding and verify FFmpeg produced a non-empty video."""
+        self._ensure_not_cancelled(encoder, resolved_output)
+        encoder.save()
+        if not resolved_output.is_file() or resolved_output.stat().st_size == 0:
+            raise RuntimeError(
+                f"FFmpeg did not produce a non-empty video: {resolved_output}"
+            )
+
+    def _ensure_not_cancelled(
+        self, encoder: VideoEncoderProtocol, output_path: Path
+    ) -> None:
+        """Raise and clean up when a cancellation was requested."""
+        if not self._cancel_requested:
+            return
+        encoder.cancel()
+        output_path.unlink(missing_ok=True)
+        self._emit_progress(
+            PipelineStage.CANCELLED,
+            message="Sequential render cancelled by the caller",
+        )
+        raise PipelineCancelledError("Sequential render cancelled")
+
+    def _fail_render(self, exc: Exception) -> None:
+        """Release raster resources and report the pipeline failure."""
+        self._rasterizer.release()
+        self._surface_manager.release()
+        self._render_context.release_session()
+        self._emit_progress(PipelineStage.FAILED, message=str(exc))
+
+    def _on_encoder_progress(self, info: object) -> None:
+        """Adapt FFmpeg progress into the shared sequential progress value."""
+        if not isinstance(info, dict):
+            return
+        raw_current = info.get("frame_count", 0)
+        raw_total = info.get("target_frames", 0)
+        current = int(raw_current) if isinstance(raw_current, (int, float)) else 0
+        total = int(raw_total) if isinstance(raw_total, (int, float)) else 0
+        status = str(info.get("status", "encoding"))
+        self._emit_progress(PipelineStage.ENCODING, current, total, status)
+
+    def _emit_progress(
+        self,
+        stage: PipelineStage,
+        current: int = 0,
+        total: int = 0,
+        message: str = "",
+    ) -> None:
+        """Forward one progress snapshot to the registered callback."""
+        if self._progress_callback is None:
+            return
+        self._progress_callback(
+            PipelineProgress(stage=stage, current=current, total=total, message=message)
+        )
+
+
+__all__ = ["RendererOrchestrator"]

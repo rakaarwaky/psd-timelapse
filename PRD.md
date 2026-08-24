@@ -89,13 +89,18 @@ Scripting: parse, validate, classify, sequence, duration, scripting manifest
   ↓
 Animator: preserve manifest metadata, drag motion keyframes, brush reveal keyframes
   ↓
-Compositor:
+Compositor (scene graph):
   Canvas Mapping
     → Interaction UI
     → Photoshop UI
     → Design Mockup
     → Camera Projection
-    → Technical Rendering
+    → immutable Iterator[SceneFrame] stream
+  ↓
+Renderer (rasterization & encoding):
+  Render Context & Driver
+    → Texture & Surface Cache
+    → Frame Rasterizer
     → sequential FFmpeg encode
   ↓
 One MP4
@@ -117,7 +122,7 @@ IDLE
 
 On error or cancellation, the controller transitions to `FAILED` or `CANCELLED`. Only one processing job is allowed to be active. New inputs must be rejected when the controller is in a state other than `IDLE`, `COMPLETED`, `FAILED`, or `CANCELLED`.
 
-**Implementation note — encoding ownership:** Per `modules/compositor/FRD.md`, H.264 MP4 encoding is a capability of the Compositor module's Technical Rendering capability. The PRD does not define a separate `Rendering` pipeline stage or a `modules/rendering/` module. This is an implementation-ownership clarification and does not alter any P0–P3 tier contract, priority, or acceptance criterion.
+**Implementation note — encoding ownership:** Per `modules/renderer/FRD.md`, H.264 MP4 encoding is owned by the Renderer module's Video Encoder capability. The Compositor outputs an immutable `Iterator[SceneFrame]` stream; it does not rasterize pixels or encode video.
 
 **Implementation note — intra-run parallelism:** The Compositor may build Interaction UI, Photoshop UI, and Design Mockup concurrently after Canvas Mapping when dependencies allow. Frame projection, rendering, encoding, and external job completion order must remain sequential and deterministic.
 
@@ -172,16 +177,22 @@ Acceptance criteria:
 
 ### P0.3 Compositor and visual correctness
 
-The Compositor converts one extracted PSD project into one 9:16 MP4 through a layered 2.5D scene pipeline. It is controlled by one Agent Compositor Orchestrator. One pipeline run processes exactly one video.
+The Compositor converts one extracted PSD project into an immutable `Iterator[SceneFrame]` scene stream consumed by the Renderer. It is controlled by one Agent Compositor Orchestrator. One pipeline run processes exactly one video.
 
-The Compositor has six capability owners:
+The Compositor has five capability owners:
 
 1. **Canvas Mapping** — creates the shared coordinate mapping used by all other Compositor capabilities.
 2. **Interaction UI** — renders cursor UI, drag pointer UI, and brush ring UI for the active animation action.
 3. **Photoshop UI** — renders the adaptive Photoshop shell, including header, footer, sidebars, document viewport, and Layers panel.
 4. **Design Mockup** — maps extracted base/mockup and design layers into independent scene planes and evaluates motion, visibility, reveal, and clipping.
-5. **Camera Projection** — assembles mapped planes and applies one deterministic perspective camera to the complete scene.
-6. **Technical Rendering** — renders projected scene frames into RGBA pixels and sequentially feeds FFmpeg for H.264 encoding.
+5. **Camera Projection** — assembles all mapped planes and applies one deterministic perspective camera to produce final frame descriptors.
+
+The Renderer has four capability owners:
+
+1. **Render Context & Driver** — initializes and manages the graphics compute context (headless ModernGL/GPU with CPU software fallback) and shader compilation.
+2. **Texture & Surface Cache** — manages texture allocations in GPU VRAM or CPU RAM, including LRU caching and texture handle binding.
+3. **Frame Rasterizer** — executes multi-pass framebuffer drawing with alpha blending and scissor/design clipping, then reads back raw RGBA pixels.
+4. **Video Encoder** — streams raw frames sequentially into FFmpeg and finalizes one H.264 MP4 container.
 
 The Compositor does not flatten the extracted PSD layer set before scene assembly. It preserves the manifest-declared order from Scripting.
 
@@ -213,18 +224,18 @@ Acceptance criteria:
 - The camera preserves the complete base artwork and required Photoshop shell regions in frame.
 - A requested zoom that would crop required content is clamped to a safe camera state.
 - No plane is composited afterward in screen space to bypass the camera.
-- Technical Rendering clears the framebuffer to transparent `(0, 0, 0, 0)`, preserves alpha, and applies clipping only to design planes where required.
-- Technical Rendering releases per-frame GPU resources deterministically.
-- FFmpeg receives frames in sequential order and produces one H.264 1080×1920 MP4 by default.
+- The Compositor emits `SceneFrame` descriptors deterministically in monotonically increasing frame order.
 
 P0 visual correctness is defined by z-order, visibility, alpha compositing, reveal, clipping, camera projection, and transparency. PSD blend-mode emulation beyond normal alpha compositing is not a P0 acceptance gate unless added by a future FRD.
 
-### P0.4 Technical Rendering and video encoding
+### P0.4 Renderer rasterization and video encoding
 
-The Compositor's Technical Rendering capability produces H.264 MP4 output. The default output is 1080×1920, 30 FPS, CRF 18, and yuv420p pixel format. It accepts the projected RGBA frame from the Compositor, feeds frames to FFmpeg in order, emits progress to the controller, and cleans up temporary resources upon completion, failure, or cancellation.
+The Renderer module produces H.264 MP4 output from the Compositor's `SceneFrame` stream. The default output is 1080×1920, 30 FPS, CRF 18, and yuv420p pixel format. It rasterizes each projected scene frame into raw RGBA pixels (GPU with automatic CPU fallback), feeds frames to FFmpeg in order, emits progress to the controller, and cleans up temporary resources upon completion, failure, or cancellation.
 
 Acceptance criteria:
 
+- The framebuffer clears to transparent `(0, 0, 0, 0)`, preserves alpha, and applies clipping only to design planes where required.
+- Per-frame GPU resources are released deterministically.
 - A real PSD fixture produces a valid MP4 that passes ffprobe.
 - The frame count, frame rate, resolution, codec, and pixel format match the configuration.
 - Output frames have the exact configured output dimensions.
@@ -355,7 +366,8 @@ Acceptance criteria:
 | Design Mockup plane order, visibility, reveal, and clipping |    P0    | Mandatory              |
 | Camera projection pan/zoom/focus/clamp                      |    P0    | Mandatory              |
 | Layer z-order, alpha compositing, and transparency          |    P0    | Mandatory              |
-| Technical Rendering and H.264 MP4 encoding                  |    P0    | Mandatory              |
+| Frame rasterization (GPU with CPU fallback)                 |    P0    | Mandatory              |
+| H.264 MP4 encoding                                          |    P0    | Mandatory              |
 | Progress and cancellation                                   |    P0    | Mandatory              |
 | Sequential one-video controller                             |    P0    | Mandatory              |
 | Local CLI surface                                           |    P0    | Mandatory              |
@@ -371,7 +383,7 @@ Acceptance criteria:
 | JWT/rate limiting in P0/P1/P2                               | Removed | Not required before P3 |
 | Cloud deployment in P0/P1/P2                                | Removed | Not required before P3 |
 
-**Encoding note:** H.264 MP4 encoding is implemented within the Compositor module as the Technical Rendering capability. There is no separate `modules/rendering/` module and no standalone `Rendering` pipeline stage.
+**Encoding note:** H.264 MP4 encoding is implemented within the Renderer module (`modules/renderer/`) as the Video Encoder capability. The Compositor owns scene composition only and emits an immutable `Iterator[SceneFrame]` stream; it does not rasterize pixels or encode video.
 
 **Motion note:** The Animator contract is defined by deterministic keyframe generation, fallback behavior, and manifest preservation. Specific interpolation techniques such as Bezier or easing curves are implementation details only when they satisfy the Animator FRD's determinism and fallback requirements.
 
@@ -382,7 +394,7 @@ Acceptance criteria:
 | Order | Work package                              | Mandatory output                                                                                                            |
 | ----: | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 |     1 | Baseline branch and P0 pipeline contracts | Green quality gates; CLI-only P0 surface                                                                                    |
-|     2 | P0 integration hardening                  | Official PSD → Scripting → Animator → Compositor Canvas Mapping/UI/Design/Camera/Technical Rendering encode → MP4 tests |
+|     2 | P0 integration hardening                  | Official PSD → Scripting → Animator → Compositor scene graph → Renderer rasterize/encode → MP4 tests |
 |     3 | P0 acceptance tests                       | Scripting, Animator, Compositor, controller, and CLI tests                                                                  |
 |     4 | P1 local Web API module                   | REST and WebSocket endpoints, stage progress streaming, cancellation, and artifact download                                |
 |     5 | P1 CLI automation & JSON diagnostics      | Deterministic JSON outputs, machine-readable errors, automated pipeline runner                                              |
@@ -392,7 +404,7 @@ Acceptance criteria:
 
 ## 12. Definition of Done
 
-- P0 is complete when one user can run one PSD through the local CLI, the pipeline processes all stages sequentially, Scripting produces a valid manifest, Animator preserves manifest order and produces deterministic keyframes, the Compositor's six capabilities produce a correct MP4, output MP4 meets specifications, progress and cancellation work, errors are explainable through logs, a second process is rejected when the first is active, and all test/lint/type/security/build gates pass.
+- P0 is complete when one user can run one PSD through the local CLI, the pipeline processes all stages sequentially, Scripting produces a valid manifest, Animator preserves manifest order and produces deterministic keyframes, the Compositor's five capabilities produce a correct scene stream and the Renderer's four capabilities produce a correct MP4, output MP4 meets specifications, progress and cancellation work, errors are explainable through logs, a second process is rejected when the first is active, and all test/lint/type/security/build gates pass.
 - P1 is complete when a client or frontend can operate the same pipeline through the local Web API and CLI automation with deterministic outcomes, structured errors, and real-time progress events.
 - P2 is complete when the product owner can operate the local dashboard for control, logs, progress, and output management without remote services.
 - P3 is complete when the project is hosted, multi-user upload is supported, job execution is managed, and public integration points are versioned and billed separately from core pipeline logic.
@@ -411,6 +423,7 @@ Acceptance criteria:
 [3]: modules/scripting/FRD.md
 [4]: modules/animator/FRD.md
 [5]: modules/compositor/FRD.md
-[6]: modules/system/FRD.md
-[7]: modules/api/FRD.md
-[8]: TEST.md
+[6]: modules/renderer/FRD.md
+[7]: modules/system/FRD.md
+[8]: modules/api/FRD.md
+[9]: TEST.md

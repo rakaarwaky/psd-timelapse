@@ -1,6 +1,7 @@
 """Composition root for the local P0 System controller."""
 
 from modules.compositor.src.root_compositor_container import CompositorContainer
+from modules.renderer.src.root_renderer_container import RendererContainer
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
 from modules.shared.src.system.contract_system_aggregate import SystemAggregate
@@ -43,17 +44,18 @@ class SystemContainer:
         self._evidence = evidence or CapabilitiesSystemEvidence()
         if pipeline is None:
             config = self._configuration.load()
-            compositor = CompositorContainer(
-                config=PsdToMp4Config(
-                    width=config.output_size.width,
-                    height=config.output_size.height,
-                    crf=config.crf.value,
-                    preset=config.preset.value,
-                    codec=config.codec.value,
-                )
+            render_config = PsdToMp4Config(
+                width=config.output_size.width,
+                height=config.output_size.height,
+                crf=config.crf.value,
+                preset=config.preset.value,
+                codec=config.codec.value,
             )
+            compositor = CompositorContainer(config=render_config)
+            renderer = RendererContainer()
             self._pipeline: SystemPipelineProtocol = CapabilitiesSystemPipeline(
-                compositor.orchestrator
+                compositor.orchestrator,
+                renderer.orchestrator,
             )
         else:
             self._pipeline = pipeline

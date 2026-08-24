@@ -17,8 +17,9 @@ from modules.compositor.src.capabilities_interaction_ui import (
 from modules.compositor.src.capabilities_photoshop_ui import (
     CapabilitiesPhotoshopUI,
 )
-from modules.compositor.src.capabilities_technical_rendering import (
-    CapabilitiesTechnicalRendering,
+from modules.compositor.src.utility_texture_registry import with_inline_pixels
+from modules.renderer.src.capabilities_frame_rasterizer import (
+    CapabilitiesFrameRasterizer,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
@@ -111,7 +112,7 @@ def test_bench_full_compositor_single_frame_pipeline(benchmark, tmp_path):
     design_mockup = CapabilitiesDesignMockup(canvas_mapping, camera_projection)
     photoshop_ui = CapabilitiesPhotoshopUI()
     interaction_ui = CapabilitiesInteractionUI(canvas_mapping)
-    technical_rendering = CapabilitiesTechnicalRendering(camera_projection)
+    frame_rasterizer = CapabilitiesFrameRasterizer()
 
     tex_dir = tmp_path / "e2e_textures"
     base_layers = design_mockup.map_layers(
@@ -202,13 +203,13 @@ def test_bench_full_compositor_single_frame_pipeline(benchmark, tmp_path):
             ),
         )
         scene_frame = SceneFrame(
-            layers=layers_tuple,
+            layers=tuple(with_inline_pixels(layers_tuple)),
             camera=camera_state,
             output_size=_OUTPUT,
             frame_index=45,
             clip_bounds=frame_mapping.clip_bounds_world(),
         )
-        rendered_image = technical_rendering.render(scene_frame)
+        rendered_image = frame_rasterizer.rasterize(scene_frame)
         return rendered_image
 
     benchmark(_render_full_frame)

@@ -24,12 +24,11 @@ def _orchestrator() -> CompositorOrchestrator:
             photoshop_ui=MagicMock(),
             design_mockup=MagicMock(),
             camera_projection=MagicMock(),
-            technical_rendering=MagicMock(),
         )
     )
 
 
-def test_orchestrator_implements_render_aggregate() -> None:
+def test_orchestrator_implements_compositor_aggregate() -> None:
     orchestrator = _orchestrator()
 
     assert isinstance(orchestrator, CompositorAggregate)
@@ -37,21 +36,20 @@ def test_orchestrator_implements_render_aggregate() -> None:
     assert orchestrator.stage.value == "idle"
 
 
-def test_render_reserves_and_releases_single_run(
+def test_prepare_scene_reserves_and_releases_single_run(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     orchestrator = _orchestrator()
     expected = object()
 
-    def execute(_psd_path: Path, _output_path: Path, _work_dir: Path) -> object:
+    def execute(_psd_path: Path, _work_dir: Path) -> object:
         assert orchestrator.active is True
         return expected
 
-    monkeypatch.setattr(orchestrator, "_execute_render", execute)
+    monkeypatch.setattr(orchestrator, "_execute_preparation", execute)
 
-    result = orchestrator.render(
+    result = orchestrator.prepare_scene(
         tmp_path / "input.psd",
-        tmp_path / "output.mp4",
         tmp_path / "work",
     )
 
@@ -68,19 +66,18 @@ def test_orchestrator_rejects_second_video_while_first_is_active(
     worker_error: list[BaseException] = []
 
     def blocking_execute(
-        _psd_path: Path, _output_path: Path, _work_dir: Path
+        _psd_path: Path, _work_dir: Path
     ) -> object:
         started.set()
         release.wait(timeout=5.0)
         return object()
 
-    monkeypatch.setattr(orchestrator, "_execute_render", blocking_execute)
+    monkeypatch.setattr(orchestrator, "_execute_preparation", blocking_execute)
 
     def run_first() -> None:
         try:
-            orchestrator.render(
+            orchestrator.prepare_scene(
                 tmp_path / "first.psd",
-                tmp_path / "first.mp4",
                 tmp_path / "first-work",
             )
         except RuntimeError as error:
@@ -90,9 +87,8 @@ def test_orchestrator_rejects_second_video_while_first_is_active(
     thread.start()
     assert started.wait(timeout=5.0)
     with pytest.raises(RuntimeError, match="already processes one video"):
-        orchestrator.render(
+        orchestrator.prepare_scene(
             tmp_path / "second.psd",
-            tmp_path / "second.mp4",
             tmp_path / "second-work",
         )
     release.set()

@@ -19,9 +19,6 @@ from modules.shared.src.compositor.contract_interaction_ui_protocol import (
 from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
     PhotoshopUIProtocol,
 )
-from modules.shared.src.compositor.contract_technical_rendering_protocol import (
-    TechnicalRenderingProtocol,
-)
 from modules.shared.src.compositor.taxonomy_compositor_entity import (
     CursorEntity,
     OverlayStack,
@@ -37,6 +34,7 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CanvasMapping,
     CanvasRect,
     ColorTuple,
+    CompositedSceneVO,
     CursorStyle,
     CursorTrailPoint,
     FrameBuffer,
@@ -69,6 +67,7 @@ __all__ = [
     "CanvasMappingProtocol",
     "CanvasRect",
     "ColorTuple",
+    "CompositedSceneVO",
     "CompositorAggregate",
     "CursorEntity",
     "CursorStyle",
@@ -93,7 +92,6 @@ __all__ = [
     "SceneLayerKind",
     "SceneTransform",
     "ScreenSpaceTransform",
-    "TechnicalRenderingProtocol",
     "UIOverlayEntity",
     "Vector3",
     "VisualHierarchy",

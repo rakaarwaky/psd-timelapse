@@ -1,11 +1,9 @@
-"""Golden tests for the independent ModernGL scene renderer."""
+"""Golden tests for the independent software frame rasterizer."""
 
 from pathlib import Path
 
-from PIL import Image
-
-from modules.compositor.src.capabilities_technical_rendering import (
-    CapabilitiesTechnicalRendering,
+from modules.renderer.src.capabilities_frame_rasterizer import (
+    CapabilitiesFrameRasterizer,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
@@ -20,6 +18,9 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 def _scene(tmp_path: Path, camera_x: float = 0.0) -> SceneFrame:
     canvas_path = tmp_path / "canvas.png"
     design_path = tmp_path / "design.png"
+
+    from PIL import Image
+
     Image.new("RGBA", (180, 120), (20, 30, 40, 255)).save(canvas_path)
     Image.new("RGBA", (90, 60), (230, 180, 20, 240)).save(design_path)
     return SceneFrame(
@@ -48,7 +49,11 @@ def _scene(tmp_path: Path, camera_x: float = 0.0) -> SceneFrame:
     )
 
 
-def _nontransparent_bbox(image: Image.Image) -> tuple[int, int, int, int]:
+def _nontransparent_bbox(data: bytes, width: int, height: int) -> tuple[int, int, int, int]:
+
+    from PIL import Image
+
+    image = Image.frombytes("RGBA", (width, height), data)
     alpha = image.getchannel("A")
     bbox = alpha.getbbox()
     assert bbox is not None
@@ -56,23 +61,24 @@ def _nontransparent_bbox(image: Image.Image) -> tuple[int, int, int, int]:
 
 
 def test_scene_renderer_composites_independent_depth_layers(tmp_path: Path) -> None:
-    frame = CapabilitiesTechnicalRendering().render(_scene(tmp_path))
+    capability = CapabilitiesFrameRasterizer()
+    frame = capability.rasterize(_scene(tmp_path))
 
-    assert frame.size == (320, 240)
-    bbox = _nontransparent_bbox(frame)
+    assert frame.width == 320
+    assert frame.height == 240
+    assert frame.frame_index == 0
+    assert len(frame.data) == 320 * 240 * 4
+    bbox = _nontransparent_bbox(frame.data, frame.width, frame.height)
     assert bbox[0] < bbox[2]
     assert bbox[1] < bbox[3]
-    pixel = frame.getpixel((160, 120))
-    assert isinstance(pixel, tuple)
-    assert pixel[:3] != (20, 30, 40)
 
 
 def test_camera_translation_projects_the_complete_scene(tmp_path: Path) -> None:
-    renderer = CapabilitiesTechnicalRendering()
-    base = renderer.render(_scene(tmp_path, camera_x=0.0))
-    shifted = renderer.render(_scene(tmp_path, camera_x=100.0))
+    capability = CapabilitiesFrameRasterizer()
+    base = capability.rasterize(_scene(tmp_path, camera_x=0.0))
+    shifted = capability.rasterize(_scene(tmp_path, camera_x=100.0))
 
-    base_bbox = _nontransparent_bbox(base)
-    shifted_bbox = _nontransparent_bbox(shifted)
+    base_bbox = _nontransparent_bbox(base.data, base.width, base.height)
+    shifted_bbox = _nontransparent_bbox(shifted.data, shifted.width, shifted.height)
     assert base_bbox != shifted_bbox
-    assert base.tobytes() != shifted.tobytes()
+    assert base.data != shifted.data

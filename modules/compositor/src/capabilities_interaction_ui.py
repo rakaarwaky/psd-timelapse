@@ -17,7 +17,7 @@ from modules.compositor.src.utility_manifest_ui import (
     draw_mouse_pointer_ui,
     manifest_brush_size,
 )
-from modules.compositor.src.utility_technical_rendering import (
+from modules.compositor.src.utility_texture_registry import (
     store_texture,
 )
 from modules.shared.src.compositor.contract_canvas_mapping_protocol import (

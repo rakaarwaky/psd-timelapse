@@ -15,7 +15,7 @@ from modules.compositor.src.utility_frame_composer import (
     manifest_clip_progress,
     scale_scene_layers,
 )
-from modules.compositor.src.utility_technical_rendering import (
+from modules.compositor.src.utility_texture_registry import (
     peek_texture,
     store_texture,
 )

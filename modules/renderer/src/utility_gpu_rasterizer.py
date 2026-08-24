@@ -90,9 +90,6 @@ from OpenGL.GL import (
 )
 from PIL import Image
 
-from modules.compositor.src.utility_technical_rendering import (
-    load_texture_image,
-)
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     FRAGMENT_SHADER,
     VERTEX_SHADER,
@@ -103,18 +100,20 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneLayerKind,
     look_at,
     perspective,
-    rotation_xyz,
-    scale,
-    translation,
+)
+from modules.shared.src.renderer.taxonomy_renderer_vo import (
+    blank_texture,
+    layer_model_matrix,
+    resolve_layer_pixels,
 )
 
 
 def load_layer_texture(layer: SceneLayer) -> Image.Image:
     """Resolve a layer's RGBA image from embedded data, store, path, or blank pixel."""
     try:
-        return load_texture_image(layer)
+        return resolve_layer_pixels(layer)
     except (OSError, ValueError):
-        return Image.new("RGBA", (1, 1), (0, 0, 0, 0))
+        return blank_texture()
 
 
 def release_gl_resource(resource: object | None) -> None:
@@ -579,7 +578,7 @@ def _draw_scene_layer(
     texture_size: tuple[int, int],
 ) -> None:
     """Upload per-layer model matrices and draw its textured quad."""
-    model = _layer_model_matrix(layer, texture_size[0], texture_size[1])
+    model = layer_model_matrix(layer, texture_size[0], texture_size[1])
     glUniformMatrix4fv(locations["model"], 1, GL_TRUE, model)
     glUniform1i(
         locations["clip_enabled"],
@@ -588,18 +587,6 @@ def _draw_scene_layer(
     if scene_frame.clip_bounds is not None:
         glUniform4f(locations["clip_bounds"], *scene_frame.clip_bounds)
     glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, None)
-
-
-def _layer_model_matrix(
-    layer: SceneLayer, width_px: int, height_px: int
-) -> np.ndarray:
-    """Build the model matrix for one layer."""
-    t = layer.transform
-    return (
-        translation((t.position.x, t.position.y, t.position.z))
-        @ rotation_xyz((t.rotation.x, t.rotation.y, t.rotation.z))
-        @ scale((width_px * t.scale.x, height_px * t.scale.y, t.scale.z))
-    )
 
 
 def _render_moderngl_layers(
@@ -620,7 +607,7 @@ def _render_moderngl_layers(
         texture.filter = (moderngl.LINEAR, moderngl.LINEAR)
         texture.use(0)
         width_px, height_px = image.size
-        model = _layer_model_matrix(layer, width_px, height_px)
+        model = layer_model_matrix(layer, width_px, height_px)
         program["model"].write(model.T.tobytes())
         program["clip_enabled"].value = int(
             scene_frame.clip_bounds is not None and layer.kind is SceneLayerKind.DESIGN

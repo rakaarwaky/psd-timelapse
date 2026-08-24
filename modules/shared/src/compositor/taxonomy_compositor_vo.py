@@ -4,18 +4,13 @@ from __future__ import annotations
 
 import math
 from collections import OrderedDict
-from collections.abc import Callable, Hashable, Mapping, Sequence
+from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum, StrEnum
 from pathlib import Path
 
 import numpy as np
 
-from modules.shared.src.common.taxonomy_common_vo import (
-    FilePath,
-    FrameCount,
-    FrameRate,
-)
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     ANIMATED_TEXTURE_TYPES,
     CANONICAL_ANIMATOR_HEIGHT,
@@ -28,7 +23,6 @@ from modules.shared.src.compositor.taxonomy_compositor_constant import (
     MIN_LAYERS_PANEL_HEIGHT,
     SAFE_ZONE_FIT_FACTOR,
 )
-from modules.shared.src.system.taxonomy_system_vo import CodecVO, CrfVO, PresetVO
 
 ColorTuple = tuple[int, int, int, int]
 
@@ -205,58 +199,6 @@ def rotation_xyz(rotation: tuple[float, float, float]) -> np.ndarray:
         dtype=np.float32,
     )
     return z_matrix @ y_matrix @ x_matrix
-
-
-class QualityPreset(Enum):
-    """Quality preset options for video encoding."""
-
-    DRAFT = "draft"
-    LOW = "low"
-    PREVIEW = "preview"
-    MEDIUM = "medium"
-    HIGH = "high"
-    PRODUCTION = "production"
-    ULTRA = "ultra"
-
-
-@dataclass(frozen=True)
-class PsdToMp4Result:
-    """Artifacts emitted by the end-to-end pipeline."""
-
-    video_path: Path
-    scripting_manifest_path: Path
-    animator_manifest_path: Path
-    total_frames: int
-    fps: float
-
-
-@dataclass(frozen=True)
-class AspectRatio:
-    """Video aspect ratio expressed as a width:height label."""
-
-    value: str = "9:16"
-
-    def __post_init__(self) -> None:
-        """Reject empty aspect ratio labels."""
-        if not self.value.strip():
-            raise ValueError("aspect ratio is required")
-
-
-@dataclass(frozen=True)
-class RecordingParams:
-    """Bundle of recording options an orchestrator passes to its encoder."""
-
-    output_path: FilePath
-    size: tuple[int, int]
-    fps: FrameRate
-    codec: CodecVO
-    quality: str
-    crf: CrfVO
-    preset: PresetVO
-    progress_callback: Callable[[dict[str, object]], None]
-    target_frames: FrameCount
-    aspect_ratio: AspectRatio
-    config: EncodingConfig | None = None
 
 
 # ── 3D Scene & Camera VOs ──
@@ -884,31 +826,47 @@ class OverlayConfig:
 
 
 @dataclass(frozen=True)
-class EncodingConfig:
-    """Configuration for video encoding."""
+class CompositedSceneVO:
+    """Immutable run-static scene description produced by ``prepare_scene``."""
 
-    codec: str = "libx264"
-    crf: int = 18
-    preset: str = "medium"
-    pixel_format: str = "yuv420p"
+    source_path: Path
+    scripting_manifest_path: Path
+    animator_manifest_path: Path
+    total_frames: int
+    fps: float
+    output_size: tuple[int, int]
+    scene_tex_dir: Path
+    manifest_layers: list[dict[str, object]]
+    animator_layers: dict[str, object]
+    layer_images: dict[str, tuple[tuple[int, int, int, int], object]]
+    canvas_size: tuple[int, int]
+    scene_origin: tuple[int, int]
+    design_mockup_layers: tuple[SceneLayer, ...]
+    background_plane: SceneLayer
+    canvas_plane: SceneLayer
+    runtime_document_rect: tuple[int, int, int, int]
+    doc_canvas_rect: CanvasRect
+    screen_transform: ScreenSpaceTransform
+    mapping: CanvasMapping
+    camera_distance: float
+    scene_fit_scale: float
+    ui_scale: float
+    canvas_scale: float
+    interaction_scale: float
+    clip_bounds: tuple[float, float, float, float] | None
 
-    @classmethod
-    def from_quality(
-        cls, quality: QualityPreset, codec: str = "libx264"
-    ) -> EncodingConfig:
-        """Create config from quality preset."""
-        preset_map = {
-            QualityPreset.LOW: ("low", 28),
-            QualityPreset.MEDIUM: ("medium", 23),
-            QualityPreset.HIGH: ("high", 18),
-            QualityPreset.ULTRA: ("ultra", 0),
-        }
-        preset_name, crf = preset_map.get(quality, ("high", 18))
-        return cls(codec=codec, crf=crf, preset=preset_name)
+    def __post_init__(self) -> None:
+        """Validate timeline and output invariants for one composited scene."""
+        validate_positive_size(
+            self.output_size, "Composited scene output size must be positive"
+        )
+        if self.total_frames <= 0:
+            raise ValueError("Composited scene requires a positive frame count")
+        if self.fps <= 0:
+            raise ValueError("Composited scene requires a positive frame rate")
 
 
 __all__ = [
-    "AspectRatio",
     "BorderValue",
     "CameraKeyframe",
     "CameraMotion",
@@ -916,9 +874,9 @@ __all__ = [
     "CanvasMapping",
     "CanvasRect",
     "ColorTuple",
+    "CompositedSceneVO",
     "CursorStyle",
     "CursorTrailPoint",
-    "EncodingConfig",
     "FrameBuffer",
     "InteractionFrameContext",
     "LayerCount",
@@ -929,9 +887,6 @@ __all__ = [
     "OverlayConfig",
     "OverlayContent",
     "OverlayType",
-    "PsdToMp4Result",
-    "QualityPreset",
-    "RecordingParams",
     "RenderPass",
     "Rotation3",
     "Scale3",
