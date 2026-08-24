@@ -196,14 +196,6 @@ class CanvasRect:
         """Height of the rectangle."""
         return self.bottom - self.top
 
-    @property
-    def width(self) -> float:
-        return self.right - self.left
-
-    @property
-    def height(self) -> float:
-        return self.bottom - self.top
-
 
 @dataclass(frozen=True)
 class ScreenSpaceTransform:
@@ -220,21 +212,39 @@ class ScreenSpaceTransform:
         safe_rect: tuple[float, float, float, float],
         fit_factor: float = 0.92,
     ) -> ScreenSpaceTransform:
-        if fit_factor <= 0.0 or fit_factor > 1.0:
-            raise ValueError("Safe-zone fit factor must be greater than zero and no greater than one")
+        """Create transform from source bounds and safe rectangle."""
+        cls._validate_fit_factor(fit_factor)
         source_width = source_bounds[2] - source_bounds[0]
         source_height = source_bounds[3] - source_bounds[1]
         safe_width = safe_rect[2] - safe_rect[0]
         safe_height = safe_rect[3] - safe_rect[1]
-        if source_width <= 0.0 or source_height <= 0.0:
-            raise ValueError("Source bounds must have positive dimensions")
-        if safe_width <= 0.0 or safe_height <= 0.0:
-            raise ValueError("Safe rectangle must have positive dimensions")
+        cls._validate_source_dimensions(source_width, source_height)
+        cls._validate_safe_dimensions(safe_width, safe_height)
         return cls(
             source_bounds=source_bounds,
             safe_rect=safe_rect,
-            pixels_per_scene=min(safe_width / source_width, safe_height / source_height) * fit_factor,
+            pixels_per_scene=min(
+                safe_width / source_width, safe_height / source_height
+            ) * fit_factor,
         )
+
+    @staticmethod
+    def _validate_fit_factor(fit_factor: float) -> None:
+        """Ensure fit factor is within valid range."""
+        if fit_factor <= 0.0 or fit_factor > 1.0:
+            raise ValueError("Fit factor must be in (0.0, 1.0]")
+
+    @staticmethod
+    def _validate_source_dimensions(width: float, height: float) -> None:
+        """Ensure source bounds have positive dimensions."""
+        if width <= 0.0 or height <= 0.0:
+            raise ValueError("Source bounds must have positive dimensions")
+
+    @staticmethod
+    def _validate_safe_dimensions(width: float, height: float) -> None:
+        """Ensure safe rectangle has positive dimensions."""
+        if width <= 0.0 or height <= 0.0:
+            raise ValueError("Safe rectangle must have positive dimensions")
 
     @property
     def source_center(self) -> tuple[float, float]:
@@ -347,16 +357,22 @@ class CanvasMapping:
         origin_x, origin_y = self.scene_origin
         scene_width, scene_height = self.scene_size
         return (
-            self.document_rect.left + (point[0] - origin_x) / max(scene_width, 1) * self.document_rect.width,
-            self.document_rect.top + (point[1] - origin_y) / max(scene_height, 1) * self.document_rect.height,
+            self.document_rect.left
+            + (point[0] - origin_x) / max(scene_width, 1) * self.document_rect.width,
+            self.document_rect.top
+            + (point[1] - origin_y) / max(scene_height, 1) * self.document_rect.height,
         )
 
     def output_to_scene(self, point: tuple[float, float]) -> Vector3:
         """Map output coordinates to scene coordinates."""
         origin_x, origin_y = self.scene_origin
         return Vector3(
-            origin_x + (point[0] - self.document_rect.left) / max(self.document_rect.width, 1.0) * self.scene_size[0],
-            origin_y + (point[1] - self.document_rect.top) / max(self.document_rect.height, 1.0) * self.scene_size[1],
+            origin_x
+            + (point[0] - self.document_rect.left)
+            / max(self.document_rect.width, 1.0) * self.scene_size[0],
+            origin_y
+            + (point[1] - self.document_rect.top)
+            / max(self.document_rect.height, 1.0) * self.scene_size[1],
             0.0,
         )
 
@@ -447,26 +463,36 @@ class CameraMotion:
             return self.keyframes[0]
         if frame_index >= self.keyframes[-1].frame_index:
             return self.keyframes[-1]
+        return self._interpolate_keyframe(frame_index)
 
+    def _interpolate_keyframe(self, frame_index: int) -> CameraKeyframe:
+        """Interpolate camera parameters between keyframes."""
         for index in range(len(self.keyframes) - 1):
             start = self.keyframes[index]
             end = self.keyframes[index + 1]
             if start.frame_index <= frame_index <= end.frame_index:
-                span = float(end.frame_index - start.frame_index)
-                if span <= 0.0:
-                    fraction = 0.0
-                else:
-                    fraction = float(frame_index - start.frame_index) / span
-                return CameraKeyframe(
-                    frame_index=frame_index,
-                    pan_x=start.pan_x + (end.pan_x - start.pan_x) * fraction,
-                    pan_y=start.pan_y + (end.pan_y - start.pan_y) * fraction,
-                    tilt_x_degrees=start.tilt_x_degrees + (end.tilt_x_degrees - start.tilt_x_degrees) * fraction,
-                    tilt_y_degrees=start.tilt_y_degrees + (end.tilt_y_degrees - start.tilt_y_degrees) * fraction,
-                    zoom=start.zoom + (end.zoom - start.zoom) * fraction,
-                )
-
+                return self._interpolate_pair(start, end, frame_index)
         return CameraKeyframe(frame_index=frame_index)
+
+    def _interpolate_pair(
+        self,
+        start: CameraKeyframe,
+        end: CameraKeyframe,
+        frame_index: int,
+    ) -> CameraKeyframe:
+        """Linearly interpolate between two camera keyframes."""
+        span = float(end.frame_index - start.frame_index)
+        fraction = 0.0 if span <= 0.0 else float(frame_index - start.frame_index) / span
+        return CameraKeyframe(
+            frame_index=frame_index,
+            pan_x=start.pan_x + (end.pan_x - start.pan_x) * fraction,
+            pan_y=start.pan_y + (end.pan_y - start.pan_y) * fraction,
+            tilt_x_degrees=start.tilt_x_degrees
+            + (end.tilt_x_degrees - start.tilt_x_degrees) * fraction,
+            tilt_y_degrees=start.tilt_y_degrees
+            + (end.tilt_y_degrees - start.tilt_y_degrees) * fraction,
+            zoom=start.zoom + (end.zoom - start.zoom) * fraction,
+        )
 
 
 # ── Layer VOs ──

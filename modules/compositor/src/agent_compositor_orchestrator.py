@@ -426,6 +426,7 @@ class CompositorOrchestrator(CompositorAggregate):
             scene_fit_scale=layout["frame_mapping"].scene_fit_scale,
             ui_scale=ui_scale,
             canvas_scale=ui_scale * (camera_distance + 100.0) / (camera_distance - 31.0),
+            interaction_scale=ui_scale,
             clip_bounds=mapping.clip_bounds_world(),
             background_texture_path=textures[0],
             background_image=textures[1],
