@@ -291,6 +291,25 @@ def _blend_alpha_with_wipe(
     return (curr_alpha * wipe_factor + clipped_alpha * (1.0 - wipe_factor)).astype(np.uint8)
 
 
+def _compose_silhouette_alpha(
+    image: Image.Image,
+    destination: tuple[int, int],
+    silhouette_bbox: tuple[int, int, int, int],
+    sil_full_alpha: Image.Image,
+    wipe_factor: np.ndarray | None,
+) -> Image.Image:
+    """Compose the silhouette-masked alpha onto the image."""
+    width, height = image.size
+    sil_mask = _build_silhouette_mask(width, height, destination, silhouette_bbox, sil_full_alpha)
+    curr_alpha = np.asarray(image.getchannel("A"), dtype=np.float32)
+    sil_alpha = np.asarray(sil_mask, dtype=np.float32)
+    clipped_alpha = np.minimum(curr_alpha, sil_alpha)
+    blended_alpha = _blend_alpha_with_wipe(curr_alpha, clipped_alpha, wipe_factor)
+    rendered = image.copy()
+    rendered.putalpha(Image.fromarray(blended_alpha, mode="L"))
+    return rendered
+
+
 def clip_brush_to_silhouette(
     image: Image.Image,
     destination: tuple[int, int],
@@ -315,18 +334,7 @@ def clip_brush_to_silhouette(
         wipe_factor = _build_wipe_mask(width, height, clamped_progress, source_direction)
 
     sil_full_alpha = _get_cached_silhouette_alpha(silhouette_image)
-    sil_mask = _build_silhouette_mask(
-        width, height, destination, silhouette_bbox, sil_full_alpha
-    )
-
-    curr_alpha = np.asarray(image.getchannel("A"), dtype=np.float32)
-    sil_alpha = np.asarray(sil_mask, dtype=np.float32)
-    clipped_alpha = np.minimum(curr_alpha, sil_alpha)
-    blended_alpha = _blend_alpha_with_wipe(curr_alpha, clipped_alpha, wipe_factor)
-
-    rendered = image.copy()
-    rendered.putalpha(Image.fromarray(blended_alpha, mode="L"))
-    return rendered
+    return _compose_silhouette_alpha(image, destination, silhouette_bbox, sil_full_alpha, wipe_factor)
 
 
 def _is_animated_layer_active(

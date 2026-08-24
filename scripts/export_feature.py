@@ -571,7 +571,9 @@ def _export_once() -> None:
     )
 
     output_path = _resolve_export_target(
-        docs_finding_dir, selected_module, safe_version
+        docs_finding_dir=docs_finding_dir,
+        selected_module=selected_module,
+        safe_version=safe_version,
     )
     print(f"Writing export to {output_path}...")
     write_markdown(
