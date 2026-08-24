@@ -14,7 +14,8 @@
 |---|---|
 | `modules/scripting` | PSD parsing, validation, classification, manifest order/timing |
 | `modules/animator` | Motion paths, easing, brush/drag keyframes |
-| `modules/compositor` | Canvas mapping, camera projection, z-order, blend, cursor/UI overlay, frame assembly, H.264 encoding |
+| `modules/compositor` | Canvas mapping, camera projection, z-order, blend, cursor/UI overlay, SceneFrame stream generation |
+| `modules/renderer` | Render context/backend fallback, surface cache, rasterization, H.264 encoding lifecycle |
 | `modules/system` | Config, state transitions, progress, cancellation, re-entrancy, XDG workspace init |
 | `modules/cli` | Command delegation, init symlinks, and error handling |
 | `modules/api` | Transport delegation, active-run conflict, progress/cancel/output metadata |

@@ -1,76 +1,18 @@
-"""CPU-side scene rasterization and texture-store utilities."""
-
-from collections import OrderedDict
-from pathlib import Path
+"""CPU software rasterizer for 2.5D scene frames."""
 
 import numpy as np
 from PIL import Image
 
-from modules.shared.src.compositor.taxonomy_compositor_constant import (
-    TEXTURE_STORE_LIMIT,
-)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneFrame,
     SceneLayer,
     look_at,
-    lru_lookup,
-    lru_store,
     perspective,
-    rotation_xyz,
-    scale,
-    translation,
 )
-
-_texture_store: OrderedDict[str, Image.Image] = OrderedDict()
-
-
-def store_texture(path_str: str, image: Image.Image) -> None:
-    """Register one rendered frame texture under its virtual path."""
-    lru_store(_texture_store, path_str, image, TEXTURE_STORE_LIMIT)
-
-
-def peek_texture(path_str: str) -> Image.Image | None:
-    """Return a stored texture copy, or None when absent."""
-    image = lru_lookup(_texture_store, path_str)
-    if image is not None:
-        return image.copy()
-    return None
-
-
-def _load_base_layer_image(layer: SceneLayer) -> Image.Image:
-    """Resolve the RGBA base image from inline data, cache, or disk."""
-    if getattr(layer, "image_data", None) is not None and isinstance(
-        layer.image_data, Image.Image
-    ):
-        if layer.image_data.mode != "RGBA":
-            return layer.image_data.convert("RGBA")
-        return layer.image_data.copy()
-    if (cached := lru_lookup(_texture_store, layer.texture_path)) is not None:
-        return cached.copy()
-    loaded = Image.open(Path(layer.texture_path)).convert("RGBA")
-    store_texture(layer.texture_path, loaded)
-    return loaded.copy()
-
-
-def _apply_mask_and_opacity(image: Image.Image, layer: SceneLayer) -> Image.Image:
-    """Composite the layer mask into alpha, then scale alpha by opacity."""
-    if layer.mask_texture_path is not None:
-        mask = Image.open(Path(layer.mask_texture_path)).convert("L")
-        if mask.size != image.size:
-            mask = mask.resize(image.size, Image.Resampling.LANCZOS)
-        alpha = image.getchannel("A")
-        merged = np.minimum(np.asarray(alpha), np.asarray(mask)).astype(np.uint8)
-        image.putalpha(Image.fromarray(merged))
-    if layer.opacity < 1.0:
-        alpha_lut = [round(i * layer.opacity) for i in range(256)]
-        image.putalpha(image.getchannel("A").point(alpha_lut))
-    return image
-
-
-def load_texture_image(layer: SceneLayer) -> Image.Image:
-    """Load one layer texture with mask compositing and opacity applied."""
-    image = _load_base_layer_image(layer)
-    return _apply_mask_and_opacity(image, layer)
+from modules.shared.src.renderer.taxonomy_renderer_vo import (
+    layer_model_matrix,
+    resolve_layer_pixels,
+)
 
 
 def find_perspective_coeffs(
@@ -86,24 +28,6 @@ def find_perspective_coeffs(
     b_vec = np.array([coord for pt in src_points for coord in pt], dtype=np.float64)
     res = np.linalg.lstsq(a_mat, b_vec, rcond=None)[0]
     return tuple(float(x) for x in res)
-
-
-def _layer_model_matrix(layer: SceneLayer, width_px: int, height_px: int) -> np.ndarray:
-    """Build the translation @ rotation @ scale model matrix for one layer."""
-    transform = layer.transform
-    return (
-        translation((transform.position.x, transform.position.y, transform.position.z))
-        @ rotation_xyz(
-            (transform.rotation.x, transform.rotation.y, transform.rotation.z)
-        )
-        @ scale(
-            (
-                width_px * transform.scale.x,
-                height_px * transform.scale.y,
-                transform.scale.z,
-            )
-        )
-    )
 
 
 def _layer_bounding_box(
@@ -184,9 +108,9 @@ def _rasterize_visible_layer(
     height: int,
 ) -> None:
     """Project, clip, and warp one visible layer onto the canvas."""
-    image = load_texture_image(layer)
+    image = resolve_layer_pixels(layer)
     width_px, height_px = image.size
-    mvp = projection @ view @ _layer_model_matrix(layer, width_px, height_px)
+    mvp = projection @ view @ layer_model_matrix(layer, width_px, height_px)
     dst_points, bbox = _project_layer_corners(mvp, width, height)
     if bbox is None:
         return

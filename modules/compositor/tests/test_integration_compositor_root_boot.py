@@ -18,9 +18,6 @@ from modules.shared.src.compositor.contract_interaction_ui_protocol import (
 from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
     PhotoshopUIProtocol,
 )
-from modules.shared.src.compositor.contract_technical_rendering_protocol import (
-    TechnicalRenderingProtocol,
-)
 from modules.shared.src.scripting.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
@@ -38,4 +35,3 @@ def test_cli_composition_root_resolves_all_injected_dependencies() -> None:
     assert isinstance(container.photoshop_ui, PhotoshopUIProtocol)
     assert isinstance(container.design_mockup, DesignMockupProtocol)
     assert isinstance(container.camera_projection, CameraProjectionProtocol)
-    assert isinstance(container.technical_rendering, TechnicalRenderingProtocol)

@@ -4,10 +4,11 @@ import asyncio
 
 import pytest
 
-from modules.compositor.src.capabilities_technical_rendering import (
-    CapabilitiesTechnicalRendering,
+from modules.renderer.src.capabilities_frame_rasterizer import (
+    CapabilitiesFrameRasterizer,
 )
-from modules.compositor.src.utility_gpu_rasterizer import render_scene_moderngl
+from modules.renderer.src.capabilities_video_encoder import CapabilitiesVideoEncoder
+from modules.renderer.src.utility_gpu_rasterizer import render_scene_moderngl
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
     SceneFrame,
@@ -102,22 +103,30 @@ def _scene() -> SceneFrame:
     )
 
 
-def test_render_releases_modern_gl_resources_when_shader_setup_fails() -> None:
+def test_rasterize_releases_modern_gl_resources_when_shader_setup_fails() -> None:
     fake_gl = _FakeModernGL()
 
-    def render_fn(frame: SceneFrame):
-        return render_scene_moderngl(frame, fake_gl)
-
-    capability = CapabilitiesTechnicalRendering(render_fn=render_fn)
+    capability = CapabilitiesFrameRasterizer(
+        render_fn=lambda frame: render_scene_moderngl(frame, fake_gl)
+    )
 
     with pytest.raises(RuntimeError, match="shader compilation failed"):
-        capability.render(_scene())
+        capability.rasterize(_scene())
 
     assert fake_gl.context.released == ["framebuffer", "depth", "color", "context"]
 
 
+def test_rasterize_release_invokes_injected_release_fn() -> None:
+    released: list[bool] = []
+    capability = CapabilitiesFrameRasterizer(release_fn=lambda: released.append(True))
+
+    capability.release()
+
+    assert released == [True]
+
+
 def test_cancel_kills_and_waits_for_ffmpeg_process() -> None:
-    capability = CapabilitiesTechnicalRendering()
+    capability = CapabilitiesVideoEncoder()
     process = _FakeProcess()
     loop = asyncio.new_event_loop()
     capability._process = process

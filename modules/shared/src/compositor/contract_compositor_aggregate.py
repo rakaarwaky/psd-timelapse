@@ -1,7 +1,7 @@
 """Public aggregate contract for the Compositor pipeline."""
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -26,10 +26,10 @@ from modules.shared.src.compositor.contract_interaction_ui_protocol import (
 from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
     PhotoshopUIProtocol,
 )
-from modules.shared.src.compositor.contract_technical_rendering_protocol import (
-    TechnicalRenderingProtocol,
+from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    CompositedSceneVO,
+    SceneFrame,
 )
-from modules.shared.src.compositor.taxonomy_compositor_vo import PsdToMp4Result
 from modules.shared.src.scripting.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
@@ -46,12 +46,11 @@ class CompositorDependencies:
     photoshop_ui: PhotoshopUIProtocol
     design_mockup: DesignMockupProtocol
     camera_projection: CameraProjectionProtocol
-    technical_rendering: TechnicalRenderingProtocol
     config: PsdToMp4Config | None = None
 
 
 class CompositorAggregate(ABC):
-    """Aggregate interface for one sequential PSD-to-MP4 render."""
+    """Aggregate interface for one sequential scene-graph generation run."""
 
     @property
     @abstractmethod
@@ -78,11 +77,14 @@ class CompositorAggregate(ABC):
         ...
 
     @abstractmethod
-    def render(
-        self, psd_path: Path, output_path: Path, work_dir: Path
-    ) -> PsdToMp4Result:
-        """Execute one PSD video through the declared dependency stages."""
+    def prepare_scene(self, psd_path: Path, work_dir: Path) -> CompositedSceneVO:
+        """Plan manifests and resolve the run-static scene description."""
+        ...
+
+    @abstractmethod
+    def iter_frames(self, scene: CompositedSceneVO) -> Iterator[SceneFrame]:
+        """Yield immutable frame descriptors on demand in monotonic order."""
         ...
 
 
-__all__ = ["CompositorAggregate"]
+__all__ = ["CompositorAggregate", "CompositorDependencies"]

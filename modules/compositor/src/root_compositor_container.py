@@ -2,11 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from typing import TYPE_CHECKING
-
-from PIL import Image
-
 from modules.animator.src.root_animator_container import AnimatorContainer
 from modules.compositor.src.agent_compositor_orchestrator import CompositorOrchestrator
 from modules.compositor.src.capabilities_camera_projection import (
@@ -16,9 +11,6 @@ from modules.compositor.src.capabilities_canvas_mapping import CapabilitiesCanva
 from modules.compositor.src.capabilities_design_mockup import CapabilitiesDesignMockup
 from modules.compositor.src.capabilities_interaction_ui import CapabilitiesInteractionUI
 from modules.compositor.src.capabilities_photoshop_ui import CapabilitiesPhotoshopUI
-from modules.compositor.src.capabilities_technical_rendering import (
-    CapabilitiesTechnicalRendering,
-)
 from modules.scripting.src.root_scripting_container import ScriptingContainer
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
@@ -41,37 +33,9 @@ from modules.shared.src.compositor.contract_interaction_ui_protocol import (
 from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
     PhotoshopUIProtocol,
 )
-from modules.shared.src.compositor.contract_technical_rendering_protocol import (
-    TechnicalRenderingProtocol,
-)
 from modules.shared.src.scripting.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
-
-_gpu_release: Callable[[], None] | None
-_gpu_render_frame: Callable[[SceneFrame], Image.Image] | None
-
-try:
-    from modules.compositor.src.utility_gpu_rasterizer import (
-        release as _gpu_release,
-    )
-    from modules.compositor.src.utility_gpu_rasterizer import (
-        render_frame as _gpu_render_frame,
-    )
-except ImportError:
-    _gpu_release = None
-    _gpu_render_frame = None
-
-if TYPE_CHECKING:
-    from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
-
-
-def _select_renderer_callables() -> tuple[
-    Callable[[SceneFrame], Image.Image] | None,
-    Callable[[], None] | None,
-]:
-    """Detect the raster backend once and return (render_fn, release_fn)."""
-    return _gpu_render_frame, _gpu_release
 
 
 class CompositorContainer:
@@ -91,7 +55,6 @@ class CompositorContainer:
             interaction_ui,
             photoshop_ui,
             design_mockup,
-            technical_rendering,
         ) = self._create_capabilities()
         render_config = config or PsdToMp4Config()
         self._scripting = scripting_aggregate
@@ -101,14 +64,12 @@ class CompositorContainer:
         self._photoshop_ui = photoshop_ui
         self._design_mockup = design_mockup
         self._camera_projection = camera_projection
-        self._technical_rendering = technical_rendering
         self._capabilities = self._wire_capabilities(
             canvas_mapping=canvas_mapping,
             interaction_ui=interaction_ui,
             photoshop_ui=photoshop_ui,
             design_mockup=design_mockup,
             camera_projection=camera_projection,
-            technical_rendering=technical_rendering,
         )
         dependencies = CompositorDependencies(
             scripting=scripting_aggregate,
@@ -118,7 +79,6 @@ class CompositorContainer:
             photoshop_ui=photoshop_ui,
             design_mockup=design_mockup,
             camera_projection=camera_projection,
-            technical_rendering=technical_rendering,
             config=render_config,
         )
         self._orchestrator = self._build_orchestrator(dependencies)
@@ -130,7 +90,6 @@ class CompositorContainer:
         CapabilitiesInteractionUI,
         CapabilitiesPhotoshopUI,
         CapabilitiesDesignMockup,
-        CapabilitiesTechnicalRendering,
     ]:
         """Instantiate all capability collaborators."""
         canvas_mapping = CapabilitiesCanvasMapping()
@@ -141,18 +100,12 @@ class CompositorContainer:
             canvas_mapping=canvas_mapping,
             camera_projection=camera_projection,
         )
-        render_fn, release_fn = _select_renderer_callables()
-        technical_rendering = CapabilitiesTechnicalRendering(
-            render_fn=render_fn,
-            release_fn=release_fn,
-        )
         return (
             canvas_mapping,
             camera_projection,
             interaction_ui,
             photoshop_ui,
             design_mockup,
-            technical_rendering,
         )
 
     @staticmethod
@@ -163,7 +116,6 @@ class CompositorContainer:
         photoshop_ui: CapabilitiesPhotoshopUI,
         design_mockup: CapabilitiesDesignMockup,
         camera_projection: CapabilitiesCameraProjection,
-        technical_rendering: CapabilitiesTechnicalRendering,
     ) -> dict[str, object]:
         """Collect wired capability instances into a lookup dict."""
         return {
@@ -172,7 +124,6 @@ class CompositorContainer:
             "photoshop_ui": photoshop_ui,
             "design_mockup": design_mockup,
             "camera_projection": camera_projection,
-            "technical_rendering": technical_rendering,
         }
 
     @staticmethod
@@ -216,11 +167,6 @@ class CompositorContainer:
     def camera_projection(self) -> CameraProjectionProtocol:
         """Return the injected Camera Projection capability."""
         return self._camera_projection
-
-    @property
-    def technical_rendering(self) -> TechnicalRenderingProtocol:
-        """Return the injected Technical Rendering capability."""
-        return self._technical_rendering
 
     @property
     def orchestrator(self) -> CompositorAggregate:

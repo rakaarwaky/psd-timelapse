@@ -77,7 +77,8 @@ psd-timelapse-engine/
 ├── modules/
 │   ├── scripting/        # PSD parse, classify, timeline, manifest
 │   ├── animator/         # Motion keyframes, brush reveal, manifest forward
-│   ├── compositor/       # Canvas mapping, UI, design, camera, render, encode
+│   ├── compositor/       # Canvas mapping, UI, design, camera → SceneFrame stream
+│   ├── renderer/         # Render context, surface cache, rasterization, FFmpeg encode
 │   ├── system/           # Sequential controller, config, logs, progress, cancel
 │   └── api/              # Web API transport (local + hosted profiles)
 ├── packages/
@@ -192,7 +193,8 @@ print(result.output_path)
 | -------------- | ----------------------------------------------------- | ------------------------------- |
 | `scripting`  | PSD parsing, classification, timeline, manifest       | [FRD](modules/scripting/FRD.md)  |
 | `animator`   | Motion keyframes, brush reveal, manifest forward      | [FRD](modules/animator/FRD.md)   |
-| `compositor` | Canvas mapping, UI planes, camera, rendering, encode  | [FRD](modules/compositor/FRD.md) |
+| `compositor` | Canvas mapping, UI planes, design mockup, camera → scene stream | [FRD](modules/compositor/FRD.md) |
+| `renderer`   | Render context, surface cache, rasterization, H.264 encode | [FRD](modules/renderer/FRD.md)    |
 | `system`     | Sequential controller, config, logs, progress, cancel | [FRD](modules/system/FRD.md)     |
 | `api`        | Web API transport for dashboard & client              | [FRD](modules/api/FRD.md)        |
 | `dashboard`  | Local admin dashboard                                 | [FRD](packages/dashboard/FRD.md) |

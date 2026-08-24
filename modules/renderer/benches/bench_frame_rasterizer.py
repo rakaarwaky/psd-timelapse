@@ -1,12 +1,9 @@
-"""Benchmark suite for Technical Rendering capability operations."""
+"""Benchmark suite for Frame Rasterizer capability operations."""
 
 from PIL import Image
 
-from modules.compositor.src.capabilities_camera_projection import (
-    CapabilitiesCameraProjection,
-)
-from modules.compositor.src.capabilities_technical_rendering import (
-    CapabilitiesTechnicalRendering,
+from modules.renderer.src.capabilities_frame_rasterizer import (
+    CapabilitiesFrameRasterizer,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
@@ -49,11 +46,9 @@ def _build_sample_scene_frame(layer_count: int = 5) -> SceneFrame:
     )
 
 
-def test_bench_technical_rendering_render_frame_software(benchmark):
-    """Benchmark full technical render pass of 5 composite planes to RGBA image."""
-    camera_projection = CapabilitiesCameraProjection()
-    renderer = CapabilitiesTechnicalRendering(camera_projection)
+def test_bench_frame_rasterizer_software_pass(benchmark):
+    """Benchmark full software raster pass of 5 composite planes to raw RGBA."""
+    rasterizer = CapabilitiesFrameRasterizer()
     scene_frame = _build_sample_scene_frame(5)
 
-    benchmark(renderer.render, scene_frame)
-
+    benchmark(rasterizer.rasterize, scene_frame)

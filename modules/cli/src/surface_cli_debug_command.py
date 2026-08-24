@@ -23,7 +23,8 @@ from modules.compositor.src.utility_photoshop_ui import (
     photoshop_document_rect,
     photoshop_safe_area_geometry,
 )
-from modules.compositor.src.utility_technical_rendering import (
+from modules.compositor.src.utility_texture_registry import with_inline_pixels
+from modules.renderer.src.utility_software_rasterizer import (
     render_scene_software,
 )
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
@@ -387,7 +388,7 @@ class DebugCommand:
     ) -> Image.Image:
         scene_frame = SceneFrame(
             frame_index=frame_index,
-            layers=tuple(mockup_layers),
+            layers=tuple(with_inline_pixels(mockup_layers)),
             camera=camera_state,
             output_size=(1080, 1920),
         )

@@ -15,9 +15,6 @@ from modules.shared.src.compositor.contract_interaction_ui_protocol import (
 from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
     PhotoshopUIProtocol,
 )
-from modules.shared.src.compositor.contract_technical_rendering_protocol import (
-    TechnicalRenderingProtocol,
-)
 from modules.shared.src.scripting.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
@@ -33,7 +30,6 @@ def test_root_dependencies_are_assignable_to_declared_contracts() -> None:
     photoshop_ui: PhotoshopUIProtocol = container.photoshop_ui
     design_mockup: DesignMockupProtocol = container.design_mockup
     camera_projection: CameraProjectionProtocol = container.camera_projection
-    technical_rendering: TechnicalRenderingProtocol = container.technical_rendering
 
     assert all(
         (
@@ -44,6 +40,5 @@ def test_root_dependencies_are_assignable_to_declared_contracts() -> None:
             photoshop_ui,
             design_mockup,
             camera_projection,
-            technical_rendering,
         )
     )
