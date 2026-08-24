@@ -5,15 +5,35 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from modules.compositor.src.utility_frame_composer import clean_layer_name
+from modules.compositor.src.utility_frame_composer import (
+    clean_layer_name,
+    is_layer_active_at_frame,
+    validate_visible_range,
+)
 from modules.compositor.src.utility_lru_cache import lru_lookup, lru_store
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    DOCUMENT_BOTTOM_RATIO,
+    DOCUMENT_LEFT_RATIO,
+    DOCUMENT_RIGHT_RATIO,
+    DOCUMENT_TOP_RATIO,
     LAYERS_PANEL_WIDTH_RATIO,
     MIN_LAYERS_PANEL_HEIGHT,
 )
+from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    validate_positive_size,
+)
 
 _REFERENCE_SIZE = (706, 1600)
-_DOCUMENT_RECT = (70, 215, 636, 895)
+_REFERENCE_PANEL_HEIGHT = max(
+    round(MIN_LAYERS_PANEL_HEIGHT),
+    round(_REFERENCE_SIZE[0] * LAYERS_PANEL_WIDTH_RATIO),
+)
+_DOCUMENT_RECT = (
+    round(_REFERENCE_SIZE[0] * DOCUMENT_LEFT_RATIO),
+    round(_REFERENCE_SIZE[1] * DOCUMENT_TOP_RATIO),
+    round(_REFERENCE_SIZE[0] * DOCUMENT_RIGHT_RATIO),
+    round(_REFERENCE_SIZE[1] * DOCUMENT_BOTTOM_RATIO),
+)
 _WORKSPACE_TOP = 83
 _LEFT_TOOLBAR_RIGHT = 58
 _RIGHT_TOOLBAR_LEFT = 648
@@ -50,7 +70,10 @@ def photoshop_document_rect(output_size: tuple[int, int]) -> tuple[int, int, int
 
 
 def _layers_panel_bounds(output_size: tuple[int, int]) -> tuple[int, int, int, int]:
-    panel_height = max(MIN_LAYERS_PANEL_HEIGHT, round(output_size[0] * LAYERS_PANEL_WIDTH_RATIO))
+    panel_height = max(
+        round(MIN_LAYERS_PANEL_HEIGHT),
+        round(output_size[0] * LAYERS_PANEL_WIDTH_RATIO),
+    )
     return 0, output_size[1] - panel_height, output_size[0], output_size[1]
 
 
@@ -58,8 +81,7 @@ def photoshop_safe_area_geometry(
     output_size: tuple[int, int],
 ) -> dict[str, tuple[int, int, int, int]]:
     """Return runtime Photoshop shell regions for safe-area diagnostics."""
-    if output_size[0] <= 0 or output_size[1] <= 0:
-        raise ValueError("Photoshop UI output size must be positive")
+    validate_positive_size(output_size, "Photoshop UI output size must be positive")
     width, height = output_size
     header_height = max(64, round(width * 0.074))
     workspace_top = round(_WORKSPACE_TOP * height / _REFERENCE_SIZE[1])
@@ -426,11 +448,10 @@ def _draw_dynamic_layers_panel(
         if row_top >= panel_bottom - row_height:
             break
         layer_name = clean_layer_name(layer.get("name", "Layer"))
-        visible_range = layer.get("visible_range", [0, 0])
+        validated_range = validate_visible_range(layer.get("visible_range", [0, 0]))
         is_visible = (
-            isinstance(visible_range, (list, tuple))
-            and len(visible_range) == 2
-            and int(visible_range[0]) <= frame_index <= int(visible_range[1])
+            validated_range is not None
+            and validated_range[0] <= frame_index <= validated_range[1]
         )
         if layer.get("id") == active_layer_id:
             draw.rectangle(
@@ -484,11 +505,13 @@ def held_ui_manifest(
     for layer in layers:
         copy = dict(layer)
         if copy.get("hold_after_animation", True) is True:
-            visible_range = copy.get("visible_range", [0, total_frames - 1])
-            if isinstance(visible_range, (list, tuple)) and len(visible_range) == 2:
+            validated_range = validate_visible_range(
+                copy.get("visible_range", [0, total_frames - 1])
+            )
+            if validated_range is not None:
                 copy["visible_range"] = [
-                    int(visible_range[0]),
-                    max(total_frames - 1, int(visible_range[1])),
+                    validated_range[0],
+                    max(total_frames - 1, validated_range[1]),
                 ]
         held.append(copy)
     return tuple(held)
@@ -500,16 +523,9 @@ def active_layer_id(
     """Return the active animated layer for Photoshop panel highlighting."""
     active: str | None = None
     for layer in layers:
-        animation_type = str(layer.get("animation_type", "none")).lower()
-        visible_range = layer.get("visible_range", [0, -1])
-        if (
-            animation_type not in {"brush", "drag"}
-            or not isinstance(visible_range, (list, tuple))
-            or len(visible_range) != 2
-        ):
+        if not is_layer_active_at_frame(layer, frame_index):
             continue
-        if int(visible_range[0]) <= frame_index <= int(visible_range[1]):
-            active = str(layer.get("id", "")) or active
+        active = str(layer.get("id", "")) or active
     return active
 
 
@@ -524,8 +540,7 @@ def _compose_photoshop_ui_frame(
     """Place a composed PSD document inside a narrow, PSD-aware Photoshop shell."""
     if document.mode != "RGBA":
         document = document.convert("RGBA")
-    if output_size[0] <= 0 or output_size[1] <= 0:
-        raise ValueError("Photoshop UI output size must be positive")
+    validate_positive_size(output_size, "Photoshop UI output size must be positive")
     shell = Image.new("RGBA", output_size, _PANEL_COLOR)
     _draw_native_header(shell, output_size)
     _draw_narrow_toolbars(shell, output_size)
@@ -602,11 +617,11 @@ def prepare_photoshop_ui_shell(
     active_id = active_layer_id(layers, frame_index)
     vis_list: list[bool] = []
     for layer in held:
-        vr = layer.get("visible_range")
-        if isinstance(vr, (list, tuple)) and len(vr) == 2:
-            vis_list.append(int(vr[0]) <= frame_index <= int(vr[1]))
-        else:
-            vis_list.append(False)
+        validated_range = validate_visible_range(layer.get("visible_range"))
+        vis_list.append(
+            validated_range is not None
+            and validated_range[0] <= frame_index <= validated_range[1]
+        )
     vis_states = tuple(vis_list)
     cache_key = (output_size, document_rect, active_id, vis_states)
     if cache_key in _DYNAMIC_SHELL_CACHE:

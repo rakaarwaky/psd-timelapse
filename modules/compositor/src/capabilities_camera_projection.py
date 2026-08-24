@@ -10,6 +10,9 @@ from itertools import chain
 from modules.shared.src.compositor.contract_camera_projection_protocol import (
     CameraProjectionProtocol,
 )
+from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    DEFAULT_CAMERA_DISTANCE,
+)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraMotion,
     CameraState,
@@ -17,6 +20,7 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneFrame,
     SceneLayer,
     Vector3,
+    validate_positive_size,
 )
 
 _DEFAULT_PLANE_CENTER = Vector3()
@@ -28,7 +32,7 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
     """Project every independent compositor plane through one perspective camera."""
 
     # ─── Block 1: Class Definition & Constructor ──────────────
-    default_distance: float = 1800.0
+    default_distance: float = DEFAULT_CAMERA_DISTANCE
     default_focal_length: float = 52.0
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────
@@ -41,9 +45,7 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
         """Return deterministic camera state driven by the active action state."""
         if frame_index < 0:
             raise ValueError("Frame index must not be negative")
-        width, height = output_size
-        if width <= 0 or height <= 0:
-            raise ValueError(_OUTPUT_SIZE_ERROR)
+        validate_positive_size(output_size, _OUTPUT_SIZE_ERROR)
         target_x, target_y = self._camera_target(action_state)
         zoom = max(self._camera_zoom(action_state), 0.1)
         distance = self.default_distance / zoom
@@ -91,8 +93,7 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
     ) -> CameraState:
         """Convert an interpolated pan/tilt/zoom pose into a perspective CameraState."""
         # Step 5: Validate the output dimensions.
-        if output_size[0] <= 0 or output_size[1] <= 0:
-            raise ValueError(_OUTPUT_SIZE_ERROR)
+        validate_positive_size(output_size, _OUTPUT_SIZE_ERROR)
         # Step 6: Sample the interpolated pose and derive its orbit distance.
         pose = motion.sample(frame_index)
         target = Vector3(pose.pan_x, pose.pan_y, 0.0)
@@ -287,9 +288,8 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
 
     @staticmethod
     def _validate_output_size(output_size: tuple[int, int]) -> tuple[int, int]:
+        validate_positive_size(output_size, _OUTPUT_SIZE_ERROR)
         width, height = output_size
-        if width <= 0 or height <= 0:
-            raise ValueError(_OUTPUT_SIZE_ERROR)
         return width, height
 
     @staticmethod

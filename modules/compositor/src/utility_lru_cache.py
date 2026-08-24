@@ -4,7 +4,9 @@ from collections import OrderedDict
 from collections.abc import Hashable
 
 
-def lru_lookup(cache: OrderedDict, key: Hashable) -> object | None:
+def lru_lookup[KeyT: Hashable, ValueT](
+    cache: OrderedDict[KeyT, ValueT], key: KeyT
+) -> ValueT | None:
     """Return the cached value and refresh its recency, or None when absent."""
     value = cache.get(key)
     if value is not None:
@@ -12,7 +14,12 @@ def lru_lookup(cache: OrderedDict, key: Hashable) -> object | None:
     return value
 
 
-def lru_store(cache: OrderedDict, key: Hashable, value: object, limit: int) -> None:
+def lru_store[KeyT: Hashable, ValueT](
+    cache: OrderedDict[KeyT, ValueT],
+    key: KeyT,
+    value: ValueT,
+    limit: int,
+) -> None:
     """Insert or refresh an entry, evicting least-recently-used items beyond limit."""
     cache[key] = value
     cache.move_to_end(key)

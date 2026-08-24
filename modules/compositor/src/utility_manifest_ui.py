@@ -3,6 +3,8 @@
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
+from modules.compositor.src.utility_frame_composer import select_keyframe_at_frame
+
 _BRUSH_OBJECT_RADIUS_SCALE = 0.28
 _BRUSH_MIN_RADIUS = 8.0
 _MOUSE_POINTER_SIZE = 96
@@ -17,15 +19,9 @@ def manifest_brush_size(
     raw_keyframes = animator_layer.get("brush_keyframes", [])
     if not isinstance(raw_keyframes, list) or not raw_keyframes:
         return 10.0
-    selected: Mapping[str, object] = raw_keyframes[0]
-    for keyframe in raw_keyframes:
-        if not isinstance(keyframe, Mapping):
-            continue
-        keyframe_frame = int(as_float(keyframe.get("frame"), default=0.0))
-        if keyframe_frame <= frame_index:
-            selected = keyframe
-        else:
-            break
+    selected = select_keyframe_at_frame(raw_keyframes, frame_index)
+    if selected is None:
+        selected = raw_keyframes[0]
     return max(as_float(selected.get("size"), default=10.0), 2.0)
 
 

@@ -10,6 +10,7 @@ from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CanvasMapping,
     CanvasRect,
+    validate_positive_size,
 )
 
 
@@ -55,9 +56,7 @@ class CapabilitiesCanvasMapping(CanvasMappingProtocol):
     @staticmethod
     def _validate_output_size(output_size: tuple[int, int]) -> None:
         """Reject non-positive output dimensions."""
-        width, height = output_size
-        if width <= 0 or height <= 0:
-            raise ValueError("CanvasMapping output_size must be positive")
+        validate_positive_size(output_size, "CanvasMapping output_size must be positive")
 
     @staticmethod
     def _validate_scene_size(scene_size: tuple[int, int]) -> None:

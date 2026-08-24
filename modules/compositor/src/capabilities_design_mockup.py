@@ -15,6 +15,8 @@ from modules.compositor.src.utility_frame_composer import (
     manifest_brush_progress,
     manifest_clip_progress,
     scale_scene_layers,
+    select_keyframe_at_frame,
+    validate_visible_range,
 )
 from modules.compositor.src.utility_lru_cache import lru_lookup, lru_store
 from modules.compositor.src.utility_technical_rendering import (
@@ -30,16 +32,16 @@ from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
 from modules.shared.src.compositor.contract_design_mockup_protocol import (
     DesignMockupProtocol,
 )
+from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    ANIMATED_TEXTURE_TYPES,
+    SAFE_ZONE_FIT_FACTOR,
+)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneLayer,
     SceneLayerKind,
     SceneTransform,
     ScreenSpaceTransform,
     Vector3,
-)
-from modules.shared.src.compositor.taxonomy_compositor_constant import (
-    ANIMATED_TEXTURE_TYPES,
-    SAFE_ZONE_FIT_FACTOR,
 )
 from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
@@ -467,10 +469,10 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
 
     def _visible_range(self, manifest: Mapping[str, object]) -> tuple[int, int]:
         """Read and validate the manifest layer's visible frame window."""
-        visible_range = manifest.get("visible_range", [0, 0])
-        if not isinstance(visible_range, (list, tuple)) or len(visible_range) != 2:
+        validated = validate_visible_range(manifest.get("visible_range", [0, 0]))
+        if validated is None:
             raise ValueError("Manifest layer visible_range must contain two values")
-        return int(visible_range[0]), int(visible_range[1])
+        return validated
 
     def _keyframed_motion(
         self,
@@ -542,14 +544,11 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         self, animator_layer: Mapping[str, object], frame_index: int
     ) -> Mapping[str, object] | None:
         """Select the latest animator keyframe at or before a frame."""
-        selected: Mapping[str, object] | None = None
-        for raw_keyframe in self._validated_motion_keyframes(animator_layer):
+        raw_keyframes = self._validated_motion_keyframes(animator_layer)
+        for raw_keyframe in raw_keyframes:
             if not isinstance(raw_keyframe, Mapping):
                 raise TypeError("Animator keyframe must be a mapping")
-            if int(raw_keyframe.get("frame", 0)) > frame_index:
-                break
-            selected = raw_keyframe
-        return selected
+        return select_keyframe_at_frame(raw_keyframes, frame_index)
 
     def _kind_for_manifest(
         self, manifest_layer: Mapping[str, object], z_index: int
@@ -605,12 +604,12 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
             manifest_layer, frame_index, silhouette_layer is not None
         )
         cache_key = (layer_id, round(progress, 3), round(clipped, 3), destination)
-        rendered = _REVEAL_CACHE.get(cache_key)
+        rendered = lru_lookup(_REVEAL_CACHE, cache_key)
         if rendered is None:
             rendered = self._apply_reveal_effects(
                 image, manifest_layer, silhouette_layer, destination, progress, clipped
             )
-            self._cache_rendered_texture(cache_key, rendered)
+            lru_store(_REVEAL_CACHE, cache_key, rendered, _REVEAL_CACHE_LIMIT)
         texture_path = texture_dir / f"{layer_id}-{frame_index:06d}.png"
         store_texture(str(texture_path), rendered)
         return texture_path
@@ -669,16 +668,6 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
             str(manifest_layer.get("motion", "vertical")),
             str(manifest_layer.get("source_direction", "top")),
         )
-
-    def _cache_rendered_texture(
-        self,
-        cache_key: tuple[str, float, float, tuple[int, int]],
-        rendered: Image.Image,
-    ) -> None:
-        """Store a rendered reveal texture in the bounded LRU cache."""
-        if len(_REVEAL_CACHE) >= _REVEAL_CACHE_LIMIT:
-            _REVEAL_CACHE.pop(next(iter(_REVEAL_CACHE)))
-        _REVEAL_CACHE[cache_key] = rendered
 
 
 __all__ = ["CapabilitiesDesignMockup"]

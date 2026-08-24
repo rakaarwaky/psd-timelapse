@@ -13,7 +13,6 @@ from modules.compositor.src.utility_scene_math import (
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import SceneLayer
 
-
 _TEXTURE_STORE_LIMIT = 512
 _texture_store: OrderedDict[str, Image.Image] = OrderedDict()
 

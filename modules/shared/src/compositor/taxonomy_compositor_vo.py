@@ -263,8 +263,9 @@ class ScreenSpaceTransform:
     @staticmethod
     def _validate_source_dimensions(width: float, height: float) -> None:
         """Ensure source bounds have positive dimensions."""
-        if width <= 0.0 or height <= 0.0:
-            raise ValueError("Source bounds must have positive dimensions")
+        validate_positive_size(
+            (width, height), "Source bounds must have positive dimensions"
+        )
 
     @staticmethod
     def _validate_safe_dimensions(width: float, height: float) -> None:

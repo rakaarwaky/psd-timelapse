@@ -42,6 +42,9 @@ from modules.shared.src.compositor.contract_compositor_aggregate import (
 from modules.shared.src.compositor.contract_technical_rendering_protocol import (
     TechnicalRenderingProtocol,
 )
+from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    DEFAULT_CAMERA_DISTANCE,
+)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     AspectRatio,
     CameraState,
@@ -61,9 +64,6 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
 )
-from modules.shared.src.compositor.taxonomy_compositor_constant import (
-    DEFAULT_CAMERA_DISTANCE,
-)
 from modules.shared.src.system.taxonomy_system_vo import CodecVO, CrfVO, PresetVO
 
 
@@ -75,7 +75,7 @@ class _SceneLayout(TypedDict):
     scene_origin: tuple[int, int]
     design_mockup_layers: Sequence[SceneLayer]
     runtime_document_rect: tuple[int, int, int, int]
-    mapping: CanvasMapping
+    frame_mapping: CanvasMapping
     screen_transform: ScreenSpaceTransform
 
 
@@ -99,6 +99,7 @@ class _RenderSessionContext:
     runtime_document_rect: tuple[int, int, int, int]
     doc_canvas_rect: CanvasRect
     screen_transform: ScreenSpaceTransform
+    mapping: CanvasMapping
     camera_distance: float
     scene_fit_scale: float
     ui_scale: float
@@ -452,7 +453,7 @@ class CompositorOrchestrator(CompositorAggregate):
             canvas_texture_path,
             document_canvas,
         ) = textures
-        mapping = layout["mapping"]
+        mapping = layout["frame_mapping"]
         ui_scale = mapping.ui_scale
         camera_distance = DEFAULT_CAMERA_DISTANCE
         return _RenderSessionContext(
@@ -472,8 +473,9 @@ class CompositorOrchestrator(CompositorAggregate):
             runtime_document_rect=layout["runtime_document_rect"],
             doc_canvas_rect=CanvasRect(*layout["runtime_document_rect"]),
             screen_transform=layout["screen_transform"],
+            mapping=mapping,
             camera_distance=camera_distance,
-            scene_fit_scale=layout["mapping"].scene_fit_scale,
+            scene_fit_scale=mapping.scene_fit_scale,
             ui_scale=ui_scale,
             canvas_scale=ui_scale
             * (camera_distance + 100.0)
@@ -505,7 +507,7 @@ class CompositorOrchestrator(CompositorAggregate):
         runtime_document_rect = photoshop_document_rect(
             (self._config.width, self._config.height)
         )
-        mapping = self._canvas_mapping.build_canvas_mapping(
+        frame_mapping = self._canvas_mapping.build_canvas_mapping(
             (self._config.width, self._config.height),
             canvas_size,
             scene_origin,
@@ -520,7 +522,7 @@ class CompositorOrchestrator(CompositorAggregate):
             scene_origin=scene_origin,
             design_mockup_layers=design_mockup_layers,
             runtime_document_rect=runtime_document_rect,
-            mapping=mapping,
+            frame_mapping=frame_mapping,
             screen_transform=screen_transform,
         )
 
@@ -716,63 +718,75 @@ class CompositorOrchestrator(CompositorAggregate):
         self, session: _RenderSessionContext, background_scale: float
     ) -> SceneLayer:
         """Build the Photoshop workspace background plane."""
-        return SceneLayer(
+        return self._make_plane(
             layer_id="photoshop-workspace-background",
             name="Photoshop Workspace Background",
             kind=SceneLayerKind.CANVAS,
-            texture_path=str(session.background_texture_path),
+            texture_path=session.background_texture_path,
+            z=-200.0,
+            scale=background_scale,
             image_data=session.background_image,
-            transform=SceneTransform(
-                position=Vector3(0.0, 0.0, -200.0),
-                scale=Scale3(background_scale, background_scale, 1.0),
-            ),
-            visible=True,
         )
 
     def _make_canvas_layer(self, session: _RenderSessionContext) -> SceneLayer:
         """Build the Photoshop document canvas plane."""
-        return SceneLayer(
+        return self._make_plane(
             layer_id="document-canvas",
             name="Photoshop Document Canvas",
             kind=SceneLayerKind.CANVAS,
-            texture_path=str(session.canvas_texture_path),
+            texture_path=session.canvas_texture_path,
+            z=-100.0,
+            scale=session.canvas_scale,
             image_data=session.document_canvas,
-            transform=SceneTransform(
-                position=Vector3(0.0, 0.0, -100.0),
-                scale=Scale3(session.canvas_scale, session.canvas_scale, 1.0),
-            ),
-            visible=True,
         )
 
     def _make_ui_layer(
         self, session: _RenderSessionContext, ui_shell: object, frame_index: int
     ) -> SceneLayer:
         """Build the Photoshop UI shell plane."""
-        return SceneLayer(
+        return self._make_plane(
             layer_id="photoshop-ui",
             name="Photoshop UI",
             kind=SceneLayerKind.UI,
-            texture_path=str(session.scene_tex_dir / f"ui-{frame_index:06d}.png"),
+            texture_path=session.scene_tex_dir / f"ui-{frame_index:06d}.png",
+            z=31.0,
+            scale=session.ui_scale,
             image_data=ui_shell,
-            transform=SceneTransform(
-                position=Vector3(0.0, 0.0, 31.0),
-                scale=Scale3(session.ui_scale, session.ui_scale, 1.0),
-            ),
-            visible=True,
         )
 
     def _make_interaction_layer(
         self, session: _RenderSessionContext, interaction_path: Path
     ) -> SceneLayer:
         """Build the cursor and brush interaction overlay plane."""
-        return SceneLayer(
+        return self._make_plane(
             layer_id="interaction-overlay",
             name="Cursor and Brush UI",
             kind=SceneLayerKind.CURSOR,
-            texture_path=str(interaction_path),
+            texture_path=interaction_path,
+            z=100.0,
+            scale=session.interaction_scale,
+        )
+
+    def _make_plane(
+        self,
+        layer_id: str,
+        name: str,
+        kind: SceneLayerKind,
+        texture_path: object,
+        z: float,
+        scale: float,
+        image_data: object | None = None,
+    ) -> SceneLayer:
+        """Build one axis-aligned scene plane at the origin for depth ``z``."""
+        return SceneLayer(
+            layer_id=layer_id,
+            name=name,
+            kind=kind,
+            texture_path=str(texture_path),
+            image_data=image_data,
             transform=SceneTransform(
-                position=Vector3(0.0, 0.0, 100.0),
-                scale=Scale3(session.interaction_scale, session.interaction_scale, 1.0),
+                position=Vector3(0.0, 0.0, z),
+                scale=Scale3(scale, scale, 1.0),
             ),
             visible=True,
         )

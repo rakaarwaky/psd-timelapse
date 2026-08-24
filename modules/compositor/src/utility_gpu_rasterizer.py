@@ -92,7 +92,6 @@ from PIL import Image
 
 from modules.compositor.src.utility_scene_math import (
     look_at,
-    normalize,
     perspective,
     rotation_xyz,
     scale,
@@ -103,7 +102,6 @@ from modules.shared.src.compositor.taxonomy_compositor_constant import (
     VERTEX_SHADER,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
-    CameraState,
     SceneFrame,
     SceneLayer,
     SceneLayerKind,
