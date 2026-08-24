@@ -6,6 +6,9 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    TEXTURE_STORE_LIMIT,
+)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneFrame,
     SceneLayer,
@@ -18,13 +21,12 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     translation,
 )
 
-_TEXTURE_STORE_LIMIT = 512
 _texture_store: OrderedDict[str, Image.Image] = OrderedDict()
 
 
 def store_texture(path_str: str, image: Image.Image) -> None:
     """Register one rendered frame texture under its virtual path."""
-    lru_store(_texture_store, path_str, image, _TEXTURE_STORE_LIMIT)
+    lru_store(_texture_store, path_str, image, TEXTURE_STORE_LIMIT)
 
 
 def peek_texture(path_str: str) -> Image.Image | None:

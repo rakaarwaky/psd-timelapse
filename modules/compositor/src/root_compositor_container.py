@@ -48,6 +48,9 @@ from modules.shared.src.scripting.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
 
+_gpu_release: Callable[[], None] | None
+_gpu_render_frame: Callable[[SceneFrame], Image.Image] | None
+
 try:
     from modules.compositor.src.utility_gpu_rasterizer import (
         release as _gpu_release,

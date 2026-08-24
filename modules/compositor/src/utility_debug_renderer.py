@@ -7,8 +7,10 @@ from typing import Any
 
 from PIL import Image, ImageDraw
 
-TILE_SIZE = 32
-SAFE_GRID_DIVISIONS = 4
+from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    SAFE_GRID_DIVISIONS,
+    TILE_SIZE,
+)
 
 
 def infer_scene_bounds(

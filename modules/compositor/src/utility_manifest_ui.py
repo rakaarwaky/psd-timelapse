@@ -5,13 +5,14 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw
 
+from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    BRUSH_MIN_RADIUS,
+    BRUSH_OBJECT_RADIUS_SCALE,
+    MOUSE_POINTER_SIZE,
+)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     select_keyframe_at_frame,
 )
-
-_BRUSH_OBJECT_RADIUS_SCALE = 0.28
-_BRUSH_MIN_RADIUS = 8.0
-_MOUSE_POINTER_SIZE = 96
 
 
 def manifest_brush_size(
@@ -33,9 +34,9 @@ def brush_cursor_radius(
     image_size: tuple[int, int], brush_size: float
 ) -> float:
     """Scale the brush ring to the artwork, never below the tool size."""
-    object_radius = max(image_size) * _BRUSH_OBJECT_RADIUS_SCALE
+    object_radius = max(image_size) * BRUSH_OBJECT_RADIUS_SCALE
     tool_radius = max(brush_size, 2.0) / 2.0
-    return max(object_radius, tool_radius, _BRUSH_MIN_RADIUS)
+    return max(object_radius, tool_radius, BRUSH_MIN_RADIUS)
 
 
 def _brush_local_position(
@@ -80,7 +81,7 @@ def draw_brush_cursor_ui(canvas: object, x: float, y: float, radius: float) -> o
     if not isinstance(canvas, Image.Image):
         raise TypeError("Brush UI requires a Pillow canvas")
     draw = ImageDraw.Draw(canvas, "RGBA")
-    visible_radius = max(radius, _BRUSH_MIN_RADIUS)
+    visible_radius = max(radius, BRUSH_MIN_RADIUS)
     bounds = (
         int(x - visible_radius),
         int(y - visible_radius),
@@ -105,7 +106,7 @@ def draw_mouse_pointer_ui(canvas: object, x: float, y: float) -> object:
         return canvas
     cursor = Image.open(cursor_path).convert("RGBA")
     cursor = cursor.resize(
-        (_MOUSE_POINTER_SIZE, _MOUSE_POINTER_SIZE), Image.Resampling.LANCZOS
+        (MOUSE_POINTER_SIZE, MOUSE_POINTER_SIZE), Image.Resampling.LANCZOS
     )
     canvas.alpha_composite(cursor, dest=(int(x), int(y)))
     return canvas

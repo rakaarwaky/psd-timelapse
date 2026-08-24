@@ -1,7 +1,6 @@
 """GPU-accelerated offscreen 2.5D plane rasterization via EGL and OpenGL."""
 
 import ctypes
-import os
 from typing import Any
 
 import numpy as np
@@ -34,6 +33,7 @@ from OpenGL.EGL import (
     eglInitialize,
     eglMakeCurrent,
 )
+from OpenGL.error import Error as _GLError
 from OpenGL.GL import (
     GL_ARRAY_BUFFER,
     GL_BLEND,
@@ -90,6 +90,9 @@ from OpenGL.GL import (
 )
 from PIL import Image
 
+from modules.compositor.src.utility_technical_rendering import (
+    load_texture_image,
+)
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     FRAGMENT_SHADER,
     VERTEX_SHADER,
@@ -106,37 +109,12 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 )
 
 
-def _layer_image_from_memory(layer: SceneLayer) -> Image.Image | None:
-    """Return the layer's embedded image converted to RGBA, or None."""
-    if getattr(layer, "image_data", None) is None or not isinstance(
-        layer.image_data, Image.Image
-    ):
-        return None
-    return (
-        layer.image_data.convert("RGBA")
-        if layer.image_data.mode != "RGBA"
-        else layer.image_data.copy()
-    )
-
-
-def _layer_image_from_disk(layer: SceneLayer) -> Image.Image | None:
-    """Return the layer's texture file as RGBA, or None when unavailable."""
-    if not layer.texture_path or not os.path.exists(layer.texture_path):
-        return None
-    try:
-        return Image.open(layer.texture_path).convert("RGBA")
-    except (OSError, ValueError):
-        return None
-
-
 def load_layer_texture(layer: SceneLayer) -> Image.Image:
-    """Resolve a layer's RGBA image from embedded data, path, or blank pixel."""
-    image = _layer_image_from_memory(layer)
-    if image is None:
-        image = _layer_image_from_disk(layer)
-    if image is None:
+    """Resolve a layer's RGBA image from embedded data, store, path, or blank pixel."""
+    try:
+        return load_texture_image(layer)
+    except (OSError, ValueError):
         return Image.new("RGBA", (1, 1), (0, 0, 0, 0))
-    return image
 
 
 def release_gl_resource(resource: object | None) -> None:
@@ -239,7 +217,15 @@ def init_pipeline(width: int, height: int) -> bool:
 
     try:
         _compile_gl_pipeline()
-    except (RuntimeError, OSError, TypeError, ValueError, ImportError):
+    except (
+        RuntimeError,
+        OSError,
+        TypeError,
+        ValueError,
+        ImportError,
+        AttributeError,
+        _GLError,
+    ):
         release()
         return False
 
@@ -299,9 +285,11 @@ def _create_egl_surface(
     return surface
 
 
-def _bind_egl_context(display: object, surface: object) -> object | None:
+def _bind_egl_context(
+    display: object, config: object, surface: object
+) -> object | None:
     """Create the EGL context, make it current, and return it, or None."""
-    ctx = eglCreateContext(display, surface, EGL_NO_CONTEXT, None)
+    ctx = eglCreateContext(display, config, EGL_NO_CONTEXT, None)
     if ctx == EGL_NO_CONTEXT:
         return None
     if not eglMakeCurrent(display, surface, surface, ctx):
@@ -320,7 +308,7 @@ def _wire_egl_pipeline(width: int, height: int) -> bool:
     surface = _create_egl_surface(display, config, width, height)
     if surface is None:
         return False
-    ctx = _bind_egl_context(display, surface)
+    ctx = _bind_egl_context(display, config, surface)
     if ctx is None:
         return False
 
@@ -334,7 +322,15 @@ def _setup_egl_context(width: int, height: int) -> bool:
     """Create the EGL stack safely, releasing on unexpected errors."""
     try:
         return _wire_egl_pipeline(width, height)
-    except (RuntimeError, OSError, TypeError, ValueError, ImportError):
+    except (
+        RuntimeError,
+        OSError,
+        TypeError,
+        ValueError,
+        ImportError,
+        AttributeError,
+        _GLError,
+    ):
         release()
         return False
 

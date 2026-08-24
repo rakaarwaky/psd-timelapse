@@ -18,7 +18,7 @@ _SCENE = (1500, 1500)
 _ORIGIN = (60, 210)
 _DOC_RECT = (60, 180, 960, 1680)
 
-_MANIFEST_LAYERS = [
+_MANIFEST_LAYERS: list[dict[str, object]] = [
     {
         "id": "layer_0_0",
         "name": "mockup only hoodie",
@@ -43,7 +43,7 @@ _MANIFEST_LAYERS = [
     },
 ]
 
-_ANIMATOR_LAYERS = {
+_ANIMATOR_LAYERS: dict[str, object] = {
     "layer_0_1": {
         "brush_keyframes": [
             {"frame": f, "pressure": float(f) / 90.0, "size": 32.0, "opacity": 1.0}
@@ -66,7 +66,7 @@ _ANIMATOR_LAYERS = {
     },
 }
 
-_LAYER_IMAGES = {
+_LAYER_IMAGES: dict[str, tuple[tuple[int, int, int, int], object]] = {
     "mockup only hoodie": ((145, 80, 1399, 1378), Image.new("RGBA", (1254, 1298), (200, 180, 50, 255))),
     "design left": ((160, 756, 290, 1040), Image.new("RGBA", (130, 284), (255, 0, 0, 255))),
     "design center": ((406, 482, 1152, 1156), Image.new("RGBA", (746, 674), (0, 255, 0, 255))),

@@ -37,7 +37,12 @@ MAX_CONTENT_SCALE: Final = 1.0
 
 # ── Scene & Safe Zone ──
 SAFE_ZONE_FIT_FACTOR: Final = 0.92
+SAFE_ZONE_MARGIN_PX: Final = 24
+SAFE_ZONE_MARGIN_RATIO: Final = 0.04
 DEFAULT_CAMERA_DISTANCE: Final = 1800.0
+
+# ── Scene Depth ──
+SCENE_DEPTH_STEP: Final = 10
 
 # ── Animation Types ──
 ANIMATED_TEXTURE_TYPES: Final = frozenset({"brush", "drag"})
@@ -83,12 +88,107 @@ void main() {
 }
 """
 
+# ── Camera Tuning ──
+CAMERA_DAMPING_FACTOR: Final = 0.05
+CAMERA_ZOOM_MIN: Final = 1.0
+CAMERA_ZOOM_MAX: Final = 1.03
+
+# ── Debug Renderer ──
+TILE_SIZE: Final = 32
+SAFE_GRID_DIVISIONS: Final = 4
+
+# ── Manifest UI ──
+BRUSH_OBJECT_RADIUS_SCALE: Final = 0.28
+BRUSH_MIN_RADIUS: Final = 8.0
+MOUSE_POINTER_SIZE: Final = 96
+
+# ── Texture Store ──
+TEXTURE_STORE_LIMIT: Final = 512
+
+# ── Brush Reveal & Caches ──
+REVEAL_AXIS_Y: Final = "y"
+REVEAL_AXIS_X: Final = "x"
+SILHOUETTE_CACHE_LIMIT: Final = 32
+REVEAL_CACHE_LIMIT: Final = 512
+
+# ── Photoshop UI Shell (reference space) ──
+REFERENCE_SIZE: Final = (706, 1600)
+DOCUMENT_RECT: Final = (
+    round(REFERENCE_SIZE[0] * DOCUMENT_LEFT_RATIO),
+    round(REFERENCE_SIZE[1] * DOCUMENT_TOP_RATIO),
+    round(REFERENCE_SIZE[0] * DOCUMENT_RIGHT_RATIO),
+    round(REFERENCE_SIZE[1] * DOCUMENT_BOTTOM_RATIO),
+)
+WORKSPACE_TOP: Final = 83
+LEFT_TOOLBAR_RIGHT: Final = 58
+RIGHT_TOOLBAR_LEFT: Final = 648
+CANVAS_COLOR: Final = (83, 83, 83, 255)
+PANEL_COLOR: Final = (38, 38, 38, 255)
+TOOLBAR_COLOR: Final = (43, 43, 43, 255)
+BORDER_COLOR: Final = (62, 62, 62, 255)
+TEXT_COLOR: Final = (224, 224, 224, 255)
+MUTED_COLOR: Final = (149, 149, 149, 255)
+ACCENT_COLOR: Final = (38, 128, 235, 255)
+SELECTED_COLOR: Final = (61, 61, 61, 255)
+LAYER_ROW_HEIGHT: Final = 66
+DOCUMENT_FILL_SCALE: Final = 1.54
+LEFT_TOOLBAR_ICONS: Final = (
+    "icon_move.png",
+    "icon_marquee.png",
+    "icon_lasso.png",
+    "icon_wand.png",
+    "icon_crop.png",
+    "icon_brush.png",
+    "icon_eraser.png",
+    "icon_gradient.png",
+    "icon_eyedropper.png",
+    "icon_text.png",
+    "icon_hand.png",
+    "icon_zoom.png",
+    "icon_mac_cursor.png",
+)
+LEFT_TOOLBAR_YS: Final = (
+    112,
+    187,
+    262,
+    337,
+    412,
+    487,
+    562,
+    637,
+    712,
+    787,
+    862,
+    937,
+    1012,
+)
+SIDEBAR_ICONS: Final = (
+    "icon_layer.png",
+    "icon_setting.png",
+    "icon_color_palette.png",
+    "icon_history.png",
+)
+SIDEBAR_YS: Final = (112, 180, 248, 316)
+STATIC_SHELL_CACHE_LIMIT: Final = 16
+
+# ── FFmpeg Messages ──
+FFMPEG_LOOP_UNAVAILABLE: Final = "FFmpeg event loop is not available"
+OUTPUT_SIZE_ERROR: Final = "Output size must be positive"
+
 __all__ = [
+    "ACCENT_COLOR",
     "ANIMATED_TEXTURE_TYPES",
+    "BORDER_COLOR",
+    "BRUSH_MIN_RADIUS",
+    "BRUSH_OBJECT_RADIUS_SCALE",
+    "CAMERA_DAMPING_FACTOR",
+    "CAMERA_ZOOM_MAX",
+    "CAMERA_ZOOM_MIN",
     "CANONICAL_ANIMATOR_HEIGHT",
     "CANONICAL_ANIMATOR_WIDTH",
     "CANVAS_CENTER_X",
     "CANVAS_CENTER_Y",
+    "CANVAS_COLOR",
     "DEFAULT_CAMERA_DISTANCE",
     "DEFAULT_CRF",
     "DEFAULT_CURSOR_OPACITY",
@@ -98,23 +198,47 @@ __all__ = [
     "DEFAULT_MEMORY_LIMIT_MB",
     "DEFAULT_WIDTH",
     "DOCUMENT_BOTTOM_RATIO",
+    "DOCUMENT_FILL_SCALE",
     "DOCUMENT_LEFT_RATIO",
+    "DOCUMENT_RECT",
     "DOCUMENT_RIGHT_RATIO",
     "DOCUMENT_TOP_RATIO",
+    "FFMPEG_LOOP_UNAVAILABLE",
     "FRAGMENT_SHADER",
     "LAYERS_PANEL_WIDTH_RATIO",
+    "LAYER_ROW_HEIGHT",
+    "LEFT_TOOLBAR_ICONS",
+    "LEFT_TOOLBAR_RIGHT",
+    "LEFT_TOOLBAR_YS",
     "MAX_CONTENT_SCALE",
     "MIN_CONTENT_SCALE",
     "MIN_LAYERS_PANEL_HEIGHT",
+    "MOUSE_POINTER_SIZE",
+    "MUTED_COLOR",
+    "OUTPUT_SIZE_ERROR",
+    "PANEL_COLOR",
     "PIXEL_FORMAT_RGBA",
     "PIXEL_FORMAT_YUV420P",
+    "REFERENCE_SIZE",
+    "REVEAL_AXIS_X",
+    "REVEAL_AXIS_Y",
+    "REVEAL_CACHE_LIMIT",
+    "SAFE_GRID_DIVISIONS",
     "SAFE_ZONE_FIT_FACTOR",
+    "SAFE_ZONE_MARGIN_PX",
+    "SAFE_ZONE_MARGIN_RATIO",
+    "SCENE_DEPTH_STEP",
+    "SELECTED_COLOR",
+    "SIDEBAR_ICONS",
+    "SIDEBAR_YS",
+    "SILHOUETTE_CACHE_LIMIT",
+    "STATIC_SHELL_CACHE_LIMIT",
+    "TEXTURE_STORE_LIMIT",
+    "TEXT_COLOR",
+    "TILE_SIZE",
+    "TOOLBAR_COLOR",
     "VERTEX_SHADER",
     "VIDEO_CODEC_H264",
     "VIDEO_CODEC_H265",
+    "WORKSPACE_TOP",
 ]
-
-# ── Camera Tuning ──
-CAMERA_DAMPING_FACTOR = 0.05
-CAMERA_ZOOM_MIN = 1.0
-CAMERA_ZOOM_MAX = 1.03

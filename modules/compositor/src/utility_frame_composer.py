@@ -14,6 +14,9 @@ from modules.shared.src.compositor.taxonomy_compositor_constant import (
     CAMERA_DAMPING_FACTOR,
     CAMERA_ZOOM_MAX,
     CAMERA_ZOOM_MIN,
+    REVEAL_AXIS_X,
+    REVEAL_AXIS_Y,
+    SILHOUETTE_CACHE_LIMIT,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
@@ -102,10 +105,6 @@ def manifest_clip_progress(
     if frame_index >= end_frame:
         return 1.0
     return (frame_index - reveal_end_frame) / max(clip_frames, 1)
-
-
-_REVEAL_AXIS_Y = "y"
-_REVEAL_AXIS_X = "x"
 
 
 def _reveal_axis(direction: str) -> str:
@@ -236,7 +235,6 @@ def apply_brush_reveal(
     return _apply_mask_to_image(image, mask)
 
 
-_SILHOUETTE_CACHE_LIMIT = 32
 _silhouette_alpha_cache: OrderedDict[
     int, Image.Image
 ] = OrderedDict()
