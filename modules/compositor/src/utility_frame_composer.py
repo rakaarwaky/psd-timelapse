@@ -67,7 +67,10 @@ def _get_keyframes_from_layer(
     if not isinstance(animator_layer, Mapping):
         return None
     raw_keyframes = animator_layer.get(key, [])
-    if not isinstance(raw_keyframes, Sequence) or isinstance(raw_keyframes, (str, bytes)):
+    if (
+        not isinstance(raw_keyframes, Sequence)
+        or isinstance(raw_keyframes, (str, bytes))
+    ):
         return None
     return raw_keyframes
 
@@ -138,7 +141,9 @@ def _draw_horizontal_reveal(
         _soft_edge_horizontal(draw, width, height, reveal_height, edge_radius, True)
     else:
         draw.rectangle((0, height - reveal_height, width, height), fill=255)
-        _soft_edge_horizontal(draw, width, height, height - reveal_height, edge_radius, False)
+        _soft_edge_horizontal(
+            draw, width, height, height - reveal_height, edge_radius, False
+        )
 
 
 def _draw_vertical_reveal(
@@ -156,7 +161,9 @@ def _draw_vertical_reveal(
         _soft_edge_vertical(draw, width, height, reveal_width, edge_radius, True)
     else:
         draw.rectangle((width - reveal_width, 0, width, height), fill=255)
-        _soft_edge_vertical(draw, width, height, width - reveal_width, edge_radius, False)
+        _soft_edge_vertical(
+            draw, width, height, width - reveal_width, edge_radius, False
+        )
 
 
 def _apply_mask_to_image(image: Image.Image, mask: Image.Image) -> Image.Image:
@@ -194,9 +201,13 @@ def apply_brush_reveal(
     direction = source_direction.lower()
     edge_radius = max(int(brush_size), 1)
     if direction in {"top", "bottom"}:
-        _draw_horizontal_reveal(draw, width, height, progress, edge_radius, direction == "top")
+        _draw_horizontal_reveal(
+            draw, width, height, progress, edge_radius, direction == "top"
+        )
     else:
-        _draw_vertical_reveal(draw, width, height, progress, edge_radius, direction == "left")
+        _draw_vertical_reveal(
+            draw, width, height, progress, edge_radius, direction == "left"
+        )
     return _apply_mask_to_image(image, mask)
 
 
@@ -288,7 +299,9 @@ def _blend_alpha_with_wipe(
     """Blend current alpha with clipped alpha using optional wipe factor."""
     if wipe_factor is None:
         return clipped_alpha.astype(np.uint8)
-    return (curr_alpha * wipe_factor + clipped_alpha * (1.0 - wipe_factor)).astype(np.uint8)
+    return (
+        curr_alpha * wipe_factor + clipped_alpha * (1.0 - wipe_factor)
+    ).astype(np.uint8)
 
 
 def _compose_silhouette_alpha(
@@ -300,7 +313,9 @@ def _compose_silhouette_alpha(
 ) -> Image.Image:
     """Compose the silhouette-masked alpha onto the image."""
     width, height = image.size
-    sil_mask = _build_silhouette_mask(width, height, destination, silhouette_bbox, sil_full_alpha)
+    sil_mask = _build_silhouette_mask(
+        width, height, destination, silhouette_bbox, sil_full_alpha
+    )
     curr_alpha = np.asarray(image.getchannel("A"), dtype=np.float32)
     clipped_alpha = np.minimum(curr_alpha, np.asarray(sil_mask, dtype=np.float32))
     rendered = image.copy()
@@ -329,7 +344,9 @@ def clip_brush_to_silhouette(
     wipe_factor = None
     clamped_progress = min(1.0, max(0.0, clip_progress))
     if clamped_progress < 1.0:
-        wipe_factor = _build_wipe_mask(width, height, clamped_progress, source_direction)
+        wipe_factor = _build_wipe_mask(
+            width, height, clamped_progress, source_direction
+        )
 
     sil_full_alpha = _get_cached_silhouette_alpha(silhouette_image)
     return _compose_silhouette_alpha(

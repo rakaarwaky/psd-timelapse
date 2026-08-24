@@ -328,7 +328,9 @@ class CompositorOrchestrator(CompositorAggregate):
             ) from error
         manifest_layers = scripting_manifest.get("layers")
         animator_layers = animator_manifest.get("layers")
-        if not isinstance(manifest_layers, list) or not isinstance(animator_layers, dict):
+        if not isinstance(manifest_layers, list) or not isinstance(
+            animator_layers, dict
+        ):
             raise TypeError("Pipeline manifests have incompatible layer structures")
         return scripting_manifest, animator_manifest
 
@@ -467,7 +469,9 @@ class CompositorOrchestrator(CompositorAggregate):
             camera_distance=camera_distance,
             scene_fit_scale=layout["frame_mapping"].scene_fit_scale,
             ui_scale=ui_scale,
-            canvas_scale=ui_scale * (camera_distance + 100.0) / (camera_distance - 31.0),
+            canvas_scale=ui_scale
+            * (camera_distance + 100.0)
+            / (camera_distance - 31.0),
             interaction_scale=ui_scale,
             clip_bounds=mapping.clip_bounds_world(),
             background_texture_path=background_texture_path,
