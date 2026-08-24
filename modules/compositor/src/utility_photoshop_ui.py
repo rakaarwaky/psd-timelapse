@@ -5,10 +5,16 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
+from modules.compositor.src.utility_frame_composer import clean_layer_name
+from modules.compositor.src.utility_lru_cache import lru_lookup, lru_store
+from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    LAYERS_PANEL_WIDTH_RATIO,
+    MIN_LAYERS_PANEL_HEIGHT,
+)
+
 _REFERENCE_SIZE = (706, 1600)
 _DOCUMENT_RECT = (70, 215, 636, 895)
 _WORKSPACE_TOP = 83
-_LAYERS_PANEL_WIDTH_RATIO = 0.52
 _LEFT_TOOLBAR_RIGHT = 58
 _RIGHT_TOOLBAR_LEFT = 648
 _CANVAS_COLOR = (83, 83, 83, 255)
@@ -44,7 +50,7 @@ def photoshop_document_rect(output_size: tuple[int, int]) -> tuple[int, int, int
 
 
 def _layers_panel_bounds(output_size: tuple[int, int]) -> tuple[int, int, int, int]:
-    panel_height = max(420, round(output_size[0] * _LAYERS_PANEL_WIDTH_RATIO))
+    panel_height = max(MIN_LAYERS_PANEL_HEIGHT, round(output_size[0] * LAYERS_PANEL_WIDTH_RATIO))
     return 0, output_size[1] - panel_height, output_size[0], output_size[1]
 
 
@@ -419,7 +425,7 @@ def _draw_dynamic_layers_panel(
         row_top = rows_top + index * row_height
         if row_top >= panel_bottom - row_height:
             break
-        layer_name = str(layer.get("name", "Layer")).split("\x00", 1)[0]
+        layer_name = clean_layer_name(layer.get("name", "Layer"))
         visible_range = layer.get("visible_range", [0, 0])
         is_visible = (
             isinstance(visible_range, (list, tuple))
@@ -565,8 +571,9 @@ def _get_static_shell_base(
     output_size: tuple[int, int], document_rect: tuple[int, int, int, int]
 ) -> Image.Image:
     cache_key = (output_size[0], output_size[1], document_rect)
-    if cache_key in _static_shell_cache:
-        return _static_shell_cache[cache_key].copy()
+    cached = lru_lookup(_static_shell_cache, cache_key)
+    if cached is not None:
+        return cached.copy()
 
     shell = Image.new("RGBA", output_size, _PANEL_COLOR)
     _draw_native_header(shell, output_size)
@@ -575,7 +582,7 @@ def _get_static_shell_base(
     alpha = shell.getchannel("A")
     ImageDraw.Draw(alpha).rectangle(document_rect, fill=0)
     shell.putalpha(alpha)
-    _static_shell_cache[cache_key] = shell
+    lru_store(_static_shell_cache, cache_key, shell, _STATIC_SHELL_CACHE_LIMIT)
     return shell.copy()
 
 

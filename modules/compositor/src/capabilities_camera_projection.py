@@ -327,6 +327,5 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
 
 
 __all__ = [
-    "CameraMotion",
     "CapabilitiesCameraProjection",
 ]

@@ -21,7 +21,11 @@ from modules.compositor.src.utility_photoshop_ui import (
 from modules.compositor.src.utility_technical_rendering import (
     store_texture,
 )
-from modules.shared.src.common.taxonomy_common_vo import FilePath
+from modules.shared.src.common.taxonomy_common_vo import (
+    FilePath,
+    FrameCount,
+    FrameRate,
+)
 from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
 from modules.shared.src.common.taxonomy_pipeline_state_error import (
     PipelineCancelledError,
@@ -39,6 +43,7 @@ from modules.shared.src.compositor.contract_technical_rendering_protocol import 
     TechnicalRenderingProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    AspectRatio,
     CameraState,
     CanvasMapping,
     CanvasRect,
@@ -56,6 +61,10 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
 )
+from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    DEFAULT_CAMERA_DISTANCE,
+)
+from modules.shared.src.system.taxonomy_system_vo import CodecVO, CrfVO, PresetVO
 
 
 class _SceneLayout(TypedDict):
@@ -67,7 +76,6 @@ class _SceneLayout(TypedDict):
     design_mockup_layers: Sequence[SceneLayer]
     runtime_document_rect: tuple[int, int, int, int]
     mapping: CanvasMapping
-    frame_mapping: CanvasMapping
     screen_transform: ScreenSpaceTransform
 
 
@@ -90,7 +98,6 @@ class _RenderSessionContext:
     design_mockup_layers: Sequence[SceneLayer]
     runtime_document_rect: tuple[int, int, int, int]
     doc_canvas_rect: CanvasRect
-    frame_mapping: CanvasMapping
     screen_transform: ScreenSpaceTransform
     camera_distance: float
     scene_fit_scale: float
@@ -445,9 +452,9 @@ class CompositorOrchestrator(CompositorAggregate):
             canvas_texture_path,
             document_canvas,
         ) = textures
-        mapping = layout["frame_mapping"]
+        mapping = layout["mapping"]
         ui_scale = mapping.ui_scale
-        camera_distance = 1500.0
+        camera_distance = DEFAULT_CAMERA_DISTANCE
         return _RenderSessionContext(
             source_path=source_path,
             scripting_manifest_path=manifests[0],
@@ -464,10 +471,9 @@ class CompositorOrchestrator(CompositorAggregate):
             design_mockup_layers=layout["design_mockup_layers"],
             runtime_document_rect=layout["runtime_document_rect"],
             doc_canvas_rect=CanvasRect(*layout["runtime_document_rect"]),
-            frame_mapping=mapping,
             screen_transform=layout["screen_transform"],
             camera_distance=camera_distance,
-            scene_fit_scale=layout["frame_mapping"].scene_fit_scale,
+            scene_fit_scale=layout["mapping"].scene_fit_scale,
             ui_scale=ui_scale,
             canvas_scale=ui_scale
             * (camera_distance + 100.0)
@@ -508,12 +514,6 @@ class CompositorOrchestrator(CompositorAggregate):
         screen_transform = self._compute_safe_zone_transform(
             runtime_document_rect, layer_images, manifest_layers
         )
-        frame_mapping = self._canvas_mapping.build_canvas_mapping(
-            (self._config.width, self._config.height),
-            canvas_size,
-            scene_origin,
-            document_rect=CanvasRect(*runtime_document_rect),
-        )
         return _SceneLayout(
             layer_images=layer_images,
             canvas_size=canvas_size,
@@ -521,7 +521,6 @@ class CompositorOrchestrator(CompositorAggregate):
             design_mockup_layers=design_mockup_layers,
             runtime_document_rect=runtime_document_rect,
             mapping=mapping,
-            frame_mapping=frame_mapping,
             screen_transform=screen_transform,
         )
 
@@ -591,16 +590,16 @@ class CompositorOrchestrator(CompositorAggregate):
     ) -> RecordingParams:
         """Bundle encoder options for one sequential recording session."""
         return RecordingParams(
-            output_path=output_path,
+            output_path=FilePath(value=output_path),
             size=session.output_dims,
-            fps=int(session.fps),
-            codec=self._config.codec,
+            fps=FrameRate(fps=session.fps),
+            codec=CodecVO(value=self._config.codec),
             quality="medium",
-            crf=self._config.crf,
-            preset=self._config.preset,
+            crf=CrfVO(value=self._config.crf),
+            preset=PresetVO(value=self._config.preset),
             progress_callback=self._on_encoder_progress,
-            target_frames=session.total_frames,
-            aspect_ratio="9:16",
+            target_frames=FrameCount(value=session.total_frames),
+            aspect_ratio=AspectRatio(),
         )
 
     def _render_frame_loop(
@@ -649,7 +648,7 @@ class CompositorOrchestrator(CompositorAggregate):
                 screen_transform=session.screen_transform,
                 camera_state=camera_state,
                 output_size=session.output_dims,
-                mapping=session.frame_mapping,
+                mapping=session.mapping,
             )
         )
         return self._scene_renderer.render(

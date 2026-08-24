@@ -8,17 +8,31 @@ from dataclasses import dataclass, field
 from enum import Enum, StrEnum
 from pathlib import Path
 
+from modules.shared.src.common.taxonomy_common_vo import (
+    FilePath,
+    FrameCount,
+    FrameRate,
+)
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     CANONICAL_ANIMATOR_HEIGHT,
     CANONICAL_ANIMATOR_WIDTH,
+    DEFAULT_CAMERA_DISTANCE,
     DOCUMENT_LEFT_RATIO,
     DOCUMENT_RIGHT_RATIO,
     DOCUMENT_TOP_RATIO,
     LAYERS_PANEL_WIDTH_RATIO,
     MIN_LAYERS_PANEL_HEIGHT,
+    SAFE_ZONE_FIT_FACTOR,
 )
+from modules.shared.src.system.taxonomy_system_vo import CodecVO, CrfVO, PresetVO
 
 ColorTuple = tuple[int, int, int, int]
+
+
+def validate_positive_size(size: tuple[float, float], message: str) -> None:
+    """Reject a size whose width or height is not strictly positive."""
+    if size[0] <= 0 or size[1] <= 0:
+        raise ValueError(message)
 
 
 class QualityPreset(Enum):
@@ -45,19 +59,31 @@ class PsdToMp4Result:
 
 
 @dataclass(frozen=True)
+class AspectRatio:
+    """Video aspect ratio expressed as a width:height label."""
+
+    value: str = "9:16"
+
+    def __post_init__(self) -> None:
+        """Reject empty aspect ratio labels."""
+        if not self.value.strip():
+            raise ValueError("aspect ratio is required")
+
+
+@dataclass(frozen=True)
 class RecordingParams:
     """Bundle of recording options an orchestrator passes to its encoder."""
 
-    output_path: str
+    output_path: FilePath
     size: tuple[int, int]
-    fps: int
-    codec: str
+    fps: FrameRate
+    codec: CodecVO
     quality: str
-    crf: int
-    preset: str
+    crf: CrfVO
+    preset: PresetVO
     progress_callback: Callable[[dict[str, object]], None]
-    target_frames: int
-    aspect_ratio: str
+    target_frames: FrameCount
+    aspect_ratio: AspectRatio
     config: EncodingConfig | None = None
 
 
@@ -142,7 +168,7 @@ class SceneLayer:
 class CameraState:
     """Perspective camera state used for one rendered frame."""
 
-    position: Vector3 = Vector3(0.0, 0.0, 1800.0)
+    position: Vector3 = Vector3(0.0, 0.0, DEFAULT_CAMERA_DISTANCE)
     target: Vector3 = Vector3()
     up: Vector3 = Vector3(0.0, 1.0, 0.0)
     focal_length: float = 52.0
@@ -167,9 +193,9 @@ class SceneFrame:
     clip_bounds: tuple[float, float, float, float] | None = None
 
     def __post_init__(self) -> None:
-        width, height = self.output_size
-        if width <= 0 or height <= 0:
-            raise ValueError("Scene frame output size must be positive")
+        validate_positive_size(
+            self.output_size, "Scene frame output size must be positive"
+        )
         if self.frame_index < 0:
             raise ValueError("Scene frame index must not be negative")
 
@@ -210,7 +236,7 @@ class ScreenSpaceTransform:
         cls,
         source_bounds: tuple[float, float, float, float],
         safe_rect: tuple[float, float, float, float],
-        fit_factor: float = 0.92,
+        fit_factor: float = SAFE_ZONE_FIT_FACTOR,
     ) -> ScreenSpaceTransform:
         """Create transform from source bounds and safe rectangle."""
         cls._validate_fit_factor(fit_factor)
@@ -709,6 +735,7 @@ class EncodingConfig:
 
 
 __all__ = [
+    "AspectRatio",
     "BorderValue",
     "CameraKeyframe",
     "CameraMotion",
@@ -742,4 +769,5 @@ __all__ = [
     "ScreenSpaceTransform",
     "TrailConfig",
     "Vector3",
+    "validate_positive_size",
 ]

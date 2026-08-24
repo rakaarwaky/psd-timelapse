@@ -1,19 +1,22 @@
 """Map PSD extraction artifacts into independent 2.5D design mockup planes."""
 
+from collections import OrderedDict
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from PIL import Image
 
-from modules.compositor.src.utility_design_mockup_texture import (
-    animation_type_of,
-    render_layer_texture,
-)
 from modules.compositor.src.utility_frame_composer import (
     anchor_scene_layers,
+    apply_brush_reveal,
+    clean_layer_name,
+    clip_brush_to_silhouette,
     find_silhouette_layer,
+    manifest_brush_progress,
+    manifest_clip_progress,
     scale_scene_layers,
 )
+from modules.compositor.src.utility_lru_cache import lru_lookup, lru_store
 from modules.compositor.src.utility_technical_rendering import (
     peek_texture,
     store_texture,
@@ -34,15 +37,22 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     ScreenSpaceTransform,
     Vector3,
 )
+from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    ANIMATED_TEXTURE_TYPES,
+    SAFE_ZONE_FIT_FACTOR,
+)
 from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
 )
 
-_SAFE_RECT_FIT_FACTOR = 0.92
 _SAFE_ZONE_MARGIN_PX = 24
 _SAFE_ZONE_MARGIN_RATIO = 0.04
 _SCENE_DEPTH_STEP = 10
-_ANIMATED_TEXTURE_TYPES = frozenset({"brush", "drag"})
+_REVEAL_CACHE_LIMIT = 512
+
+_REVEAL_CACHE: OrderedDict[tuple[str, float, float, tuple[int, int]], Image.Image] = (
+    OrderedDict()
+)
 
 
 class CapabilitiesDesignMockup(DesignMockupProtocol):
@@ -117,7 +127,7 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         safe_rect = self._inset_safe_rect(output_size, document_safe_rect)
         # Step 10: Fit the source bounds into the safe rect.
         return ScreenSpaceTransform.from_source_bounds(
-            source_bounds, safe_rect, fit_factor=_SAFE_RECT_FIT_FACTOR
+            source_bounds, safe_rect, fit_factor=SAFE_ZONE_FIT_FACTOR
         )
 
     def generate_design_mockup(
@@ -164,7 +174,7 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         texture_dir: Path,
     ) -> SceneLayer:
         """Build one static scene plane centered on its native bounds."""
-        name = str(manifest_layer.get("name", "")).split("\x00", 1)[0]
+        name = clean_layer_name(manifest_layer.get("name", ""))
         layer_data = layer_images.get(name)
         if layer_data is None:
             raise ValueError(f"Manifest layer {name!r} is missing from PSD")
@@ -238,10 +248,10 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
     ) -> tuple[float, float, float, float]:
         """Union the static mockup layer's alpha bbox with its native offset."""
         manifest_layer = next(
-            (item for item in manifest_layers if animation_type_of(item) == "none"),
+            (item for item in manifest_layers if self._animation_type_of(item) == "none"),
             manifest_layers[0],
         )
-        mockup_name = str(manifest_layer.get("name", "")).split("\x00", 1)[0]
+        mockup_name = clean_layer_name(manifest_layer.get("name", ""))
         layer_data = layer_images.get(mockup_name)
         if layer_data is None:
             raise ValueError(f"Mockup layer {mockup_name!r} is missing from PSD")
@@ -351,9 +361,7 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
     ) -> SceneLayer | None:
         """Rebuild one plane with its frame texture, or None when data is missing."""
         animator_layer = request.animator_layers.get(layer.layer_id, {})
-        layer_data = request.layer_images.get(
-            str(manifest.get("name", "")).split("\x00", 1)[0]
-        )
+        layer_data = request.layer_images.get(clean_layer_name(manifest.get("name", "")))
         if layer_data is None or not isinstance(animator_layer, Mapping):
             return None
         raw_image = self._validated_raw_image(layer.name, layer_data[1])
@@ -361,8 +369,8 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         destination = self._plane_destination(
             manifest, layer_data[0], request.scene_origin, keyframe
         )
-        if animation_type_of(manifest) in _ANIMATED_TEXTURE_TYPES:
-            texture_path = render_layer_texture(
+        if self._animation_type_of(manifest) in ANIMATED_TEXTURE_TYPES:
+            texture_path = self._render_layer_texture(
                 layer.layer_id,
                 raw_image,
                 manifest,
@@ -505,7 +513,7 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         keyframe: Mapping[str, object],
     ) -> tuple[float, float]:
         """Return the drag displacement relative to the manifest bounds center."""
-        if animation_type_of(manifest_layer) != "drag":
+        if self._animation_type_of(manifest_layer) != "drag":
             return (0.0, 0.0)
         bounds = manifest_layer.get("bounds", {})
         if isinstance(bounds, Mapping):
@@ -547,9 +555,130 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         self, manifest_layer: Mapping[str, object], z_index: int
     ) -> SceneLayerKind:
         """Classify a plane as mockup, canvas, or design artwork."""
-        if z_index == 0 or animation_type_of(manifest_layer) == "none":
+        if z_index == 0 or self._animation_type_of(manifest_layer) == "none":
             return SceneLayerKind.MOCKUP if z_index == 0 else SceneLayerKind.CANVAS
         return SceneLayerKind.DESIGN
+
+    def _animation_type_of(self, manifest_layer: Mapping[str, object]) -> str:
+        """Return the lowercase animation type declared by a manifest layer."""
+        return str(manifest_layer.get("animation_type", "none")).lower()
+
+    def _brush_progress(
+        self,
+        manifest_layer: Mapping[str, object],
+        animator_layer: Mapping[str, object],
+        frame_index: int,
+    ) -> float:
+        """Return brush reveal progress, or full progress for non-brush layers."""
+        if self._animation_type_of(manifest_layer) != "brush":
+            return 1.0
+        return manifest_brush_progress(animator_layer, frame_index)
+
+    def _clip_progress(
+        self,
+        manifest_layer: Mapping[str, object],
+        frame_index: int,
+        has_silhouette: bool,
+    ) -> float:
+        """Return silhouette clip progress for animated layers with a silhouette."""
+        if (
+            self._animation_type_of(manifest_layer) in ANIMATED_TEXTURE_TYPES
+            and has_silhouette
+        ):
+            return manifest_clip_progress(manifest_layer, frame_index)
+        return 1.0
+
+    def _render_layer_texture(
+        self,
+        layer_id: str,
+        image: Image.Image,
+        manifest_layer: Mapping[str, object],
+        animator_layer: Mapping[str, object],
+        frame_index: int,
+        silhouette_layer: tuple[tuple[int, int, int, int], object] | None,
+        destination: tuple[int, int],
+        texture_dir: Path,
+    ) -> Path:
+        """Render and store the animated reveal texture for one layer frame."""
+        progress = self._brush_progress(manifest_layer, animator_layer, frame_index)
+        clipped = self._clip_progress(
+            manifest_layer, frame_index, silhouette_layer is not None
+        )
+        cache_key = (layer_id, round(progress, 3), round(clipped, 3), destination)
+        rendered = _REVEAL_CACHE.get(cache_key)
+        if rendered is None:
+            rendered = self._apply_reveal_effects(
+                image, manifest_layer, silhouette_layer, destination, progress, clipped
+            )
+            self._cache_rendered_texture(cache_key, rendered)
+        texture_path = texture_dir / f"{layer_id}-{frame_index:06d}.png"
+        store_texture(str(texture_path), rendered)
+        return texture_path
+
+    def _apply_reveal_effects(
+        self,
+        image: Image.Image,
+        manifest_layer: Mapping[str, object],
+        silhouette_layer: tuple[tuple[int, int, int, int], object] | None,
+        destination: tuple[int, int],
+        progress: float,
+        clipped: float,
+    ) -> Image.Image:
+        """Apply directional brush reveal followed by silhouette clipping."""
+        revealed = self._brush_reveal(image.convert("RGBA"), manifest_layer, progress)
+        return self._silhouette_clip(
+            revealed, manifest_layer, silhouette_layer, destination, clipped
+        )
+
+    def _brush_reveal(
+        self,
+        image: Image.Image,
+        manifest_layer: Mapping[str, object],
+        progress: float,
+    ) -> Image.Image:
+        """Reveal the layer along its motion direction while it animates as a brush."""
+        if self._animation_type_of(manifest_layer) != "brush":
+            return image
+        return apply_brush_reveal(
+            image,
+            progress,
+            str(manifest_layer.get("motion", "vertical")),
+            str(manifest_layer.get("source_direction", "top")),
+            max(image.width, image.height) * 0.08,
+        )
+
+    def _silhouette_clip(
+        self,
+        image: Image.Image,
+        manifest_layer: Mapping[str, object],
+        silhouette_layer: tuple[tuple[int, int, int, int], object] | None,
+        destination: tuple[int, int],
+        clipped: float,
+    ) -> Image.Image:
+        """Clip the revealed layer against the mockup silhouette during brush or drag."""
+        if (
+            self._animation_type_of(manifest_layer) not in ANIMATED_TEXTURE_TYPES
+            or silhouette_layer is None
+        ):
+            return image
+        return clip_brush_to_silhouette(
+            image,
+            destination,
+            silhouette_layer,
+            clipped,
+            str(manifest_layer.get("motion", "vertical")),
+            str(manifest_layer.get("source_direction", "top")),
+        )
+
+    def _cache_rendered_texture(
+        self,
+        cache_key: tuple[str, float, float, tuple[int, int]],
+        rendered: Image.Image,
+    ) -> None:
+        """Store a rendered reveal texture in the bounded LRU cache."""
+        if len(_REVEAL_CACHE) >= _REVEAL_CACHE_LIMIT:
+            _REVEAL_CACHE.pop(next(iter(_REVEAL_CACHE)))
+        _REVEAL_CACHE[cache_key] = rendered
 
 
 __all__ = ["CapabilitiesDesignMockup"]

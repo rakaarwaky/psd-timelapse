@@ -4,7 +4,6 @@ import asyncio
 import os
 import subprocess  # nosec B404 - argument-list FFmpeg invocation only, no shell
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
 
@@ -32,28 +31,10 @@ from modules.shared.src.compositor.taxonomy_compositor_constant import (
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     EncodingConfig,
-    QualityPreset,
     SceneFrame,
 )
 
 _FFMPEG_LOOP_UNAVAILABLE = "FFmpeg event loop is not available"
-
-
-@dataclass(frozen=True)
-class RecordingRequest:
-    """Immutable bundle of every option for one recording session."""
-
-    output_path: str
-    size: tuple[int, int] | object
-    fps: int = DEFAULT_FPS
-    codec: str = "libx264"
-    quality: QualityPreset | str = QualityPreset.MEDIUM
-    crf: int | None = None
-    preset: str | None = None
-    progress_callback: object | None = None
-    target_frames: int | None = None
-    aspect_ratio: str | None = None
-    config: EncodingConfig | None = None
 
 
 class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
@@ -97,36 +78,47 @@ class CapabilitiesTechnicalRendering(TechnicalRenderingProtocol):
             raise RuntimeError("Recording already in progress. Call save() or cancel() first.")
 
         # Step 5: Resolve the codec and encoding configuration.
-        codec = resolve_ffmpeg_codec(self._ffmpeg_path, request.codec)
+        codec = resolve_ffmpeg_codec(self._ffmpeg_path, request.codec.value)
         self._encoding_config = resolve_encoding_config(
-            codec, request.config, request.crf, request.preset
+            codec,
+            request.config,
+            request.crf.value if request.crf is not None else None,
+            request.preset.value if request.preset is not None else None,
         )
 
         # Step 6: Normalize dimensions and prepare the output location.
         normalized_size = normalize_recording_size(request.size)
-        abs_output_path = prepare_output_file(request.output_path)
+        abs_output_path = prepare_output_file(request.output_path.value)
 
         # Step 7: Reset the recording session state.
         self._output_path = abs_output_path
         self._size = normalized_size
-        self._fps = request.fps
+        self._fps = int(request.fps.fps)
         self._codec = codec
         self._frame_count = 0
         self._progress_callback = self._coerce_progress_callback(
             request.progress_callback
         )
-        self._target_frame_count = request.target_frames
-        self._aspect_ratio = request.aspect_ratio
+        self._target_frame_count = (
+            request.target_frames.value
+            if request.target_frames is not None
+            else None
+        )
+        self._aspect_ratio = (
+            request.aspect_ratio.value
+            if request.aspect_ratio is not None
+            else None
+        )
 
         # Step 8: Build the FFmpeg command arguments.
         cmd = build_ffmpeg_command_args(
             ffmpeg_path=self._ffmpeg_path,
             output_path=abs_output_path,
             size=normalized_size,
-            fps=request.fps,
+            fps=self._fps,
             codec=codec,
             config=self._encoding_config,
-            aspect_ratio=request.aspect_ratio,
+            aspect_ratio=self._aspect_ratio,
         )
 
         # Step 9: Spawn the async FFmpeg process and notify listeners.

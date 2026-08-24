@@ -8,6 +8,8 @@ from PIL import Image
 
 from modules.compositor.src.utility_frame_composer import (
     as_float,
+    clean_layer_name,
+    is_layer_active_at_frame,
     manifest_brush_progress,
     manifest_motion_keyframe,
 )
@@ -78,17 +80,6 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
             return context.canvas_mapping.ui_scale
         return 1.0
 
-    def _is_manifest_layer_active(
-        self, manifest: Mapping[str, object], frame_index: int
-    ) -> bool:
-        animation_type = str(manifest.get("animation_type", "none")).lower()
-        if animation_type not in {"brush", "drag"}:
-            return False
-        visible_range = manifest.get("visible_range", [0, -1])
-        if not isinstance(visible_range, (list, tuple)) or len(visible_range) != 2:
-            return False
-        return int(visible_range[0]) <= frame_index <= int(visible_range[1])
-
     def _animator_layer_for(
         self, context: InteractionFrameContext, manifest: Mapping[str, object]
     ) -> Mapping[str, object] | None:
@@ -101,7 +92,7 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
     def _layer_image_for(
         self, context: InteractionFrameContext, manifest: Mapping[str, object]
     ) -> tuple[tuple[int, int, int, int], Image.Image] | None:
-        layer_name = str(manifest.get("name", "")).split("\x00", 1)[0]
+        layer_name = clean_layer_name(manifest.get("name", ""))
         layer_data = context.layer_images.get(layer_name)
         if layer_data is None:
             return None
@@ -123,7 +114,7 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
         Mapping[str, object],
     ] | None:
         """Resolve every asset required to draw one overlay, or None."""
-        if not self._is_manifest_layer_active(manifest, frame_index):
+        if not is_layer_active_at_frame(manifest, frame_index):
             return None
         animator_layer = self._animator_layer_for(context, manifest)
         image_info = self._layer_image_for(context, manifest)

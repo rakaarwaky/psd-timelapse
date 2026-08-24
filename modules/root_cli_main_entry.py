@@ -18,6 +18,7 @@ from modules.cli.src.surface_cli_debug_command import DebugCommand
 from modules.cli.src.surface_cli_interactive_menu import InteractiveStudio
 from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
 from modules.cli.src.surface_cli_system_command import SystemCommand
+from modules.compositor.src.root_compositor_container import CompositorContainer
 from modules.scripting.src.root_scripting_container import ScriptingContainer
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
@@ -187,16 +188,22 @@ def _cmd_system(args: list[str]) -> int:
     return handler(SystemCommand(SystemContainer().orchestrator), args)
 
 
+def build_debug_command() -> DebugCommand:
+    """Compose the debug command from feature containers."""
+    compositor = CompositorContainer()
+    return DebugCommand(
+        scripting=ScriptingContainer().orchestrator,
+        animator=AnimatorContainer().orchestrator,
+        design_mockup=compositor.design_mockup,
+        photoshop_ui=compositor.photoshop_ui,
+        interaction_ui=compositor.interaction_ui,
+    )
+
+
 def _cmd_compositor(args: list[str]) -> int:
-    """Route Compositor commands through System controller or Debug inspector."""
-    if not args or args[0] not in {"compose", "inspect"}:
+    """Route Compositor commands through the System controller."""
+    if not args or args[0] != "compose":
         raise CliUsageError("Usage: compositor compose <file.psd> [--output path]")
-    if args[0] == "inspect":
-        if len(args) < 2:
-            raise CliUsageError("Usage: compositor inspect <file.psd> [--json]")
-        file_path = _require_file(args[1])
-        json_out = "--json" in args[2:]
-        return DebugCommand().run_inspect(PsdFilePathVO(value=file_path), json_output=json_out)
     input_path, output_path = _parse_render_args(
         args, "Usage: compositor compose <file.psd> [--output path]"
     )
@@ -206,21 +213,14 @@ def _cmd_compositor(args: list[str]) -> int:
 
 
 def _cmd_debug(args: list[str]) -> int:
-    """Dispatch visual debugging, safe-area auditing, and geometry inspection."""
+    """Dispatch visual debugging and safe-area auditing."""
     if not args:
         raise CliUsageError(
-            "Usage: debug <inspect|mockup|ui|cursor> <file.psd> [options]"
+            "Usage: debug <mockup|ui|cursor> <file.psd> [options]"
         )
     subcommand = args[0]
     subargs = args[1:]
-    debug_cmd = DebugCommand()
-
-    if subcommand == "inspect":
-        if not subargs:
-            raise CliUsageError("Usage: debug inspect <file.psd> [--json]")
-        file_path = _require_file(subargs[0])
-        json_out = "--json" in subargs
-        return debug_cmd.run_inspect(PsdFilePathVO(value=file_path), json_output=json_out)
+    debug_cmd = build_debug_command()
 
     if subcommand == "ui":
         if not subargs:

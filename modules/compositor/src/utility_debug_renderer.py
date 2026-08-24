@@ -1,28 +1,11 @@
-"""Stateless debug rendering, geometric inspection, and contact sheet utilities."""
+"""Stateless debug rendering primitives for checkerboards and safe-area grids."""
 
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from pathlib import Path
 from typing import Any
 
 from PIL import Image, ImageDraw
-
-from modules.compositor.src.capabilities_canvas_mapping import CanvasMapping
-from modules.compositor.src.utility_frame_composer import load_psd_root_layers
-from modules.compositor.src.utility_photoshop_ui import (
-    photoshop_document_rect,
-    photoshop_safe_area_geometry,
-)
-from modules.compositor.src.utility_technical_rendering import (
-    render_scene_software,
-)
-from modules.shared.src.compositor.taxonomy_compositor_vo import (
-    CameraState,
-    CanvasRect,
-    SceneFrame,
-    SceneLayer,
-)
 
 TILE_SIZE = 32
 SAFE_GRID_DIVISIONS = 4
@@ -106,13 +89,13 @@ def _dashed_line(
 
 def draw_safe_area_grid(
     image: Image.Image,
+    regions: Mapping[str, tuple[int, int, int, int]],
     output_size: tuple[int, int] = (1080, 1920),
     frame_index: int = 0,
     fps: float = 30.0,
 ) -> None:
-    """Draw safe areas and alignment grid derived from Photoshop UI geometry."""
+    """Draw safe areas and alignment grid from precomputed Photoshop UI geometry."""
     draw = ImageDraw.Draw(image, "RGBA")
-    regions = photoshop_safe_area_geometry(output_size)
     output = regions["output"]
     header = regions["header"]
     workspace = regions["workspace"]
@@ -229,72 +212,9 @@ def render_debug_contact_sheet(
     return sheet
 
 
-def inspect_psd_scene_geometry(
-    psd_path: Path,
-    output_size: tuple[int, int] = (1080, 1920),
-) -> dict[str, Any]:
-    """Compute and structure complete scene space geometry metrics for one PSD."""
-    layer_images = load_psd_root_layers(psd_path)
-    scene_size, scene_origin = infer_scene_bounds(layer_images)
-    doc_rect = photoshop_document_rect(output_size)
-    mapping = CanvasMapping.from_scene_bounds(
-        output_size,
-        scene_size,
-        scene_origin,
-        document_rect=CanvasRect(*doc_rect),
-    )
-    layer_diagnostics: list[dict[str, Any]] = []
-    for name, (bounds, raw_image) in layer_images.items():
-        image = raw_image if isinstance(raw_image, Image.Image) else Image.new("RGBA", (1, 1))
-        alpha_bbox = image.getchannel("A").getbbox()
-        center_x = bounds[0] + (bounds[2] - bounds[0]) / 2.0
-        center_y = bounds[1] + (bounds[3] - bounds[1]) / 2.0
-        world_center = mapping.scene_to_world((center_x, center_y))
-        layer_diagnostics.append(
-            {
-                "name": name,
-                "source_bounds": bounds,
-                "image_size": image.size,
-                "alpha_bbox": alpha_bbox,
-                "world_position": (
-                    round(world_center.x, 3),
-                    round(world_center.y, 3),
-                    round(world_center.z, 3),
-                ),
-            }
-        )
-
-    return {
-        "psd_path": str(psd_path),
-        "output_size": output_size,
-        "scene_size": scene_size,
-        "scene_origin": scene_origin,
-        "document_rect": doc_rect,
-        "scene_fit_scale": round(mapping.scene_fit_scale, 5),
-        "ui_scale": round(mapping.ui_scale, 5),
-        "clip_bounds_world": [round(v, 3) for v in mapping.clip_bounds_world()],
-        "layers_count": len(layer_images),
-        "layers": layer_diagnostics,
-    }
-
-
-def render_mockup_debug_frame(
-    mapped_layers: Sequence[SceneLayer],
-    camera_state: CameraState,
-    frame_index: int,
-    output_size: tuple[int, int] = (1080, 1920),
-    fps: float = 30.0,
-) -> Image.Image:
-    """Render one debug frame combining checkerboard, 3D MVP projected mockup planes, and safe grid."""
-    scene_frame = SceneFrame(
-        frame_index=frame_index,
-        layers=tuple(mapped_layers),
-        camera=camera_state,
-        output_size=output_size,
-    )
-    rendered_3d = render_scene_software(scene_frame)
-    output = checkerboard(output_size)
-    output.alpha_composite(rendered_3d)
-    draw_safe_area_grid(output, output_size, frame_index=frame_index, fps=fps)
-    return output
-
+__all__ = [
+    "checkerboard",
+    "draw_safe_area_grid",
+    "infer_scene_bounds",
+    "render_debug_contact_sheet",
+]

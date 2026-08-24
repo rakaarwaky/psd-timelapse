@@ -1,77 +1,17 @@
-import subprocess  # nosec B404 — argument-list FFmpeg probe, no shell
 from collections import OrderedDict
 
 import numpy as np
 from PIL import Image
 
-from modules.shared.src.compositor.taxonomy_compositor_vo import CameraState, SceneLayer
-
-
-def normalize(vector: np.ndarray) -> np.ndarray:
-    length = float(np.linalg.norm(vector))
-    if length <= 1e-9:
-        raise ValueError("Camera vector must not have zero length")
-    return vector / length
-
-
-def look_at(camera: CameraState) -> np.ndarray:
-    position = np.array([camera.position.x, camera.position.y, camera.position.z], dtype=np.float32)
-    target = np.array([camera.target.x, camera.target.y, camera.target.z], dtype=np.float32)
-    up = np.array([camera.up.x, camera.up.y, camera.up.z], dtype=np.float32)
-    forward = normalize(target - position)
-    right = normalize(np.cross(forward, up))
-    corrected_up = np.cross(right, forward)
-    matrix = np.eye(4, dtype=np.float32)
-    matrix[0, :3] = right
-    matrix[1, :3] = corrected_up
-    matrix[2, :3] = -forward
-    matrix[:3, 3] = -matrix[:3, :3] @ position
-    return matrix
-
-
-def perspective(camera: CameraState, output_size: tuple[int, int]) -> np.ndarray:
-    width, height = output_size
-    aspect = width / height
-    field_of_view = 2.0 * np.arctan(36.0 / (2.0 * camera.focal_length))
-    focal = 1.0 / np.tan(field_of_view / 2.0)
-    near = camera.near_clip
-    far = camera.far_clip
-    matrix = np.zeros((4, 4), dtype=np.float32)
-    matrix[0, 0] = focal / aspect
-    matrix[1, 1] = focal
-    matrix[2, 2] = (far + near) / (near - far)
-    matrix[2, 3] = (2.0 * far * near) / (near - far)
-    matrix[3, 2] = -1.0
-    return matrix
-
-
-def translation(position: tuple[float, float, float]) -> np.ndarray:
-    matrix = np.eye(4, dtype=np.float32)
-    matrix[:3, 3] = np.array(position, dtype=np.float32)
-    return matrix
-
-
-def scale(scale_vec: tuple[float, float, float]) -> np.ndarray:
-    matrix = np.eye(4, dtype=np.float32)
-    matrix[0, 0], matrix[1, 1], matrix[2, 2] = scale_vec
-    return matrix
-
-
-def rotation_xyz(rotation: tuple[float, float, float]) -> np.ndarray:
-    rx, ry, rz = np.deg2rad(rotation)
-    x_matrix = np.array(
-        [[1, 0, 0, 0], [0, np.cos(rx), -np.sin(rx), 0], [0, np.sin(rx), np.cos(rx), 0], [0, 0, 0, 1]],
-        dtype=np.float32,
-    )
-    y_matrix = np.array(
-        [[np.cos(ry), 0, np.sin(ry), 0], [0, 1, 0, 0], [-np.sin(ry), 0, np.cos(ry), 0], [0, 0, 0, 1]],
-        dtype=np.float32,
-    )
-    z_matrix = np.array(
-        [[np.cos(rz), -np.sin(rz), 0, 0], [np.sin(rz), np.cos(rz), 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]],
-        dtype=np.float32,
-    )
-    return z_matrix @ y_matrix @ x_matrix
+from modules.compositor.src.utility_lru_cache import lru_lookup, lru_store
+from modules.compositor.src.utility_scene_math import (
+    look_at,
+    perspective,
+    rotation_xyz,
+    scale,
+    translation,
+)
+from modules.shared.src.compositor.taxonomy_compositor_vo import SceneLayer
 
 
 _TEXTURE_STORE_LIMIT = 512
@@ -80,17 +20,13 @@ _texture_store: OrderedDict[str, Image.Image] = OrderedDict()
 
 def store_texture(path_str: str, image: Image.Image) -> None:
     """Register one rendered frame texture under its virtual path."""
-    _texture_store[path_str] = image
-    _texture_store.move_to_end(path_str)
-    while len(_texture_store) > _TEXTURE_STORE_LIMIT:
-        _texture_store.popitem(last=False)
+    lru_store(_texture_store, path_str, image, _TEXTURE_STORE_LIMIT)
 
 
 def peek_texture(path_str: str) -> Image.Image | None:
     """Return a stored texture copy, or None when absent."""
-    image = _texture_store.get(path_str)
+    image = lru_lookup(_texture_store, path_str)
     if image is not None:
-        _texture_store.move_to_end(path_str)
         return image.copy()
     return None
 
@@ -98,9 +34,8 @@ def peek_texture(path_str: str) -> Image.Image | None:
 def load_texture_image(layer: SceneLayer) -> Image.Image:
     if getattr(layer, "image_data", None) is not None and isinstance(layer.image_data, Image.Image):
         image = layer.image_data.convert("RGBA") if layer.image_data.mode != "RGBA" else layer.image_data.copy()
-    elif layer.texture_path in _texture_store:
-        image = _texture_store[layer.texture_path].copy()
-        _texture_store.move_to_end(layer.texture_path)
+    elif (cached := lru_lookup(_texture_store, layer.texture_path)) is not None:
+        image = cached.copy()
     else:
         from pathlib import Path
 
@@ -227,49 +162,3 @@ def render_scene_software(scene_frame: object) -> Image.Image:
             continue
 
     return canvas
-
-
-
-
-def normalize_video_size(size: tuple[int, int] | object) -> tuple[int, int]:
-    """Normalize a size given as tuple, attribute pair, or nested dimensions."""
-    if isinstance(size, tuple) and len(size) == 2:
-        return int(size[0]), int(size[1])
-
-    width = getattr(size, "width", None)
-    height = getattr(size, "height", None)
-    if width is not None and height is not None:
-        return int(width), int(height)
-
-    dimensions = getattr(size, "dimensions", None)
-    if dimensions is not None:
-        d_width = getattr(dimensions, "width", None)
-        d_height = getattr(dimensions, "height", None)
-        if d_width is not None and d_height is not None:
-            return int(d_width), int(d_height)
-
-    raise TypeError(f"Unsupported size type for video recording: {type(size)!r}")
-
-
-def resolve_video_codec(ffmpeg_path: str, preferred: str) -> str:
-    """Resolve the active H.264 encoder supported by local FFmpeg."""
-    if preferred != "libx264":
-        return preferred
-    try:
-        # ffmpeg_path comes from trusted local config; argument list form
-        proc = subprocess.run(  # nosec B603
-            [ffmpeg_path, "-encoders"],
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=5,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return preferred
-    if "libx264" in proc.stdout:
-        return "libx264"
-    if "libopenh264" in proc.stdout:
-        return "libopenh264"
-    if "h264_nvenc" in proc.stdout:
-        return "h264_nvenc"
-    return preferred

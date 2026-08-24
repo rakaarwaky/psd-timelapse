@@ -9,14 +9,10 @@ from pathlib import Path
 
 from PIL import Image
 
-from modules.animator.src.root_animator_container import AnimatorContainer
-from modules.compositor.src.capabilities_canvas_mapping import CanvasMapping
-from modules.compositor.src.root_compositor_container import CompositorContainer
 from modules.compositor.src.utility_debug_renderer import (
     checkerboard,
     draw_safe_area_grid,
     infer_scene_bounds,
-    inspect_psd_scene_geometry,
     render_debug_contact_sheet,
 )
 from modules.compositor.src.utility_frame_composer import (
@@ -25,18 +21,29 @@ from modules.compositor.src.utility_frame_composer import (
 )
 from modules.compositor.src.utility_photoshop_ui import (
     photoshop_document_rect,
+    photoshop_safe_area_geometry,
 )
 from modules.compositor.src.utility_technical_rendering import (
     render_scene_software,
 )
-from modules.scripting.src.root_scripting_container import ScriptingContainer
+from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_path_vo import (
     ManifestPathVO,
     PsdFilePathVO,
 )
+from modules.shared.src.compositor.contract_design_mockup_protocol import (
+    DesignMockupProtocol,
+)
+from modules.shared.src.compositor.contract_interaction_ui_protocol import (
+    InteractionUIProtocol,
+)
+from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
+    PhotoshopUIProtocol,
+)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
+    CanvasMapping,
     CanvasRect,
     InteractionFrameContext,
     SceneFrame,
@@ -46,45 +53,25 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
 )
+from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
 
 
 class DebugCommand:
     """Smart CLI surface orchestrating visual debug rendering and geometric diagnostics."""
 
-    def __init__(self) -> None:
-        self._scripting = ScriptingContainer().orchestrator
-        self._animator = AnimatorContainer().orchestrator
-        compositor = CompositorContainer()
-        self._design_mockup = compositor.design_mockup
-        self._photoshop_ui = compositor.photoshop_ui
-        self._interaction_ui = compositor.interaction_ui
-
-    def run_inspect(
-        self, file_path: PsdFilePathVO, json_output: bool = False
-    ) -> int:
-        """Inspect and print complete 2.5D coordinate space and bounding box metrics."""
-        psd_path = Path(file_path.value)
-        diagnostics = inspect_psd_scene_geometry(psd_path)
-        if json_output:
-            print(json.dumps(diagnostics, indent=2))
-            return 0
-
-        print(f"=== PSD Scene Geometry Diagnostics: {psd_path.name} ===")
-        scene_size = diagnostics["scene_size"]
-        scene_origin = diagnostics["scene_origin"]
-        print(f"  Scene Size        : {scene_size[0]} x {scene_size[1]} px")
-        print(f"  Scene Origin      : ({scene_origin[0]}, {scene_origin[1]})")
-        print(f"  Document Viewport : {diagnostics['document_rect']}")
-        print(f"  Scene Fit Scale   : {diagnostics['scene_fit_scale']}")
-        print(f"  UI Scale          : {diagnostics['ui_scale']}")
-        print(f"  World Clip Bounds : {diagnostics['clip_bounds_world']}")
-        print(f"  Extracted Layers  : {diagnostics['layers_count']}")
-        for layer in diagnostics["layers"]:
-            print(
-                f"    - {layer['name']:<25} bounds={layer['source_bounds']} "
-                f"alpha={layer['alpha_bbox']} world={layer['world_position']}"
-            )
-        return 0
+    def __init__(
+        self,
+        scripting: ScriptingAggregate,
+        animator: AnimatorAggregate,
+        design_mockup: DesignMockupProtocol,
+        photoshop_ui: PhotoshopUIProtocol,
+        interaction_ui: InteractionUIProtocol,
+    ) -> None:
+        self._scripting = scripting
+        self._animator = animator
+        self._design_mockup = design_mockup
+        self._photoshop_ui = photoshop_ui
+        self._interaction_ui = interaction_ui
 
     def run_ui(
         self,
@@ -405,7 +392,11 @@ class DebugCommand:
             output_size=(1080, 1920),
         )
         rendered_3d = render_scene_software(scene_frame)
-        output = checkerboard((1080, 1920))
+        output_size = (1080, 1920)
+        output = checkerboard(output_size)
         output.alpha_composite(rendered_3d)
-        draw_safe_area_grid(output, (1080, 1920), frame_index=frame_index, fps=fps)
+        regions = photoshop_safe_area_geometry(output_size)
+        draw_safe_area_grid(
+            output, regions, output_size, frame_index=frame_index, fps=fps
+        )
         return output

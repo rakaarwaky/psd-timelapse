@@ -154,6 +154,5 @@ class SystemCommand:
 
 
 def _uuid(value: str) -> Uuid:
-    from uuid import UUID
 
     return Uuid(value=UUID(value))

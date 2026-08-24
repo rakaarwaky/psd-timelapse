@@ -9,8 +9,10 @@ import numpy as np
 from PIL import Image, ImageDraw
 from psd_tools import PSDImage
 
+from modules.compositor.src.utility_lru_cache import lru_lookup, lru_store
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    ANIMATED_TEXTURE_TYPES,
     CAMERA_DAMPING_FACTOR,
     CAMERA_ZOOM_MAX,
     CAMERA_ZOOM_MIN,
@@ -39,13 +41,18 @@ def find_silhouette_layer(
     for layer in manifest_layers:
         if str(layer.get("animation_type", "none")).lower() != "none":
             continue
-        name = str(layer.get("name", "")).split("\x00", 1)[0]
+        name = clean_layer_name(layer.get("name", ""))
         if name in layer_images:
             return layer_images[name]
     return None
 
 
-def _select_keyframe_at_frame(
+def clean_layer_name(raw: object) -> str:
+    """Strip null-suffixed PSD layer names to their display form."""
+    return str(raw).split("\x00", 1)[0]
+
+
+def select_keyframe_at_frame(
     keyframes: Sequence[object], frame_index: int
 ) -> Mapping[str, object] | None:
     """Select the latest keyframe at or before frame_index."""
@@ -82,7 +89,7 @@ def manifest_motion_keyframe(
     raw_keyframes = _get_keyframes_from_layer(animator_layer, "motion_keyframes")
     if raw_keyframes is None:
         return None
-    return _select_keyframe_at_frame(raw_keyframes, frame_index)
+    return select_keyframe_at_frame(raw_keyframes, frame_index)
 
 
 def manifest_brush_progress(animator_layer: object, frame_index: int) -> float:
@@ -90,7 +97,7 @@ def manifest_brush_progress(animator_layer: object, frame_index: int) -> float:
     raw_keyframes = _get_keyframes_from_layer(animator_layer, "brush_keyframes")
     if not raw_keyframes:
         return 1.0
-    selected = _select_keyframe_at_frame(raw_keyframes, frame_index)
+    selected = select_keyframe_at_frame(raw_keyframes, frame_index)
     if selected is None:
         return 0.0
     return min(
@@ -98,7 +105,7 @@ def manifest_brush_progress(animator_layer: object, frame_index: int) -> float:
     )
 
 
-def _validate_visible_range(visible_range: object) -> tuple[int, int] | None:
+def validate_visible_range(visible_range: object) -> tuple[int, int] | None:
     """Validate and extract start/end frames from a visible range."""
     if not isinstance(visible_range, (list, tuple)) or len(visible_range) != 2:
         return None
@@ -110,7 +117,7 @@ def manifest_clip_progress(
 ) -> float:
     """Return post-reveal silhouette clip progress for a manifest layer."""
     visible_range = manifest_layer.get("visible_range", [0, 0])
-    validated = _validate_visible_range(visible_range)
+    validated = validate_visible_range(visible_range)
     if validated is None:
         return 1.0
     start_frame, end_frame = validated
@@ -126,44 +133,57 @@ def manifest_clip_progress(
     return (frame_index - reveal_end_frame) / max(clip_frames, 1)
 
 
-def _draw_horizontal_reveal(
+_REVEAL_AXIS_Y = "y"
+_REVEAL_AXIS_X = "x"
+
+
+def _reveal_axis(direction: str) -> str:
+    """Return the frontier axis for a brush source direction."""
+    return _REVEAL_AXIS_Y if direction in {"top", "bottom"} else _REVEAL_AXIS_X
+
+
+def _soft_edge(
+    draw: ImageDraw.ImageDraw,
+    width: int,
+    height: int,
+    frontier: int,
+    radius: int,
+    forward: bool,
+    axis: str,
+) -> None:
+    """Fade the brush frontier over ``radius`` pixels along ``axis``."""
+    span, cross = (height, width) if axis == _REVEAL_AXIS_Y else (width, height)
+    for step in range(radius):
+        alpha = int(255 * (1.0 - step / radius))
+        offset = frontier + step if forward else frontier - step
+        if not 0 <= offset < span:
+            continue
+        if axis == _REVEAL_AXIS_Y:
+            draw.line([(0, offset), (cross, offset)], fill=alpha)
+        else:
+            draw.line([(offset, 0), (offset, cross)], fill=alpha)
+
+
+def _draw_reveal(
     draw: ImageDraw.ImageDraw,
     width: int,
     height: int,
     progress: float,
     edge_radius: int,
-    from_top: bool,
+    forward: bool,
+    axis: str,
 ) -> None:
-    """Draw a horizontal brush reveal with soft edge."""
-    reveal_height = int(height * progress)
-    if from_top:
-        draw.rectangle((0, 0, width, reveal_height), fill=255)
-        _soft_edge_horizontal(draw, width, height, reveal_height, edge_radius, True)
-    else:
-        draw.rectangle((0, height - reveal_height, width, height), fill=255)
-        _soft_edge_horizontal(
-            draw, width, height, height - reveal_height, edge_radius, False
-        )
-
-
-def _draw_vertical_reveal(
-    draw: ImageDraw.ImageDraw,
-    width: int,
-    height: int,
-    progress: float,
-    edge_radius: int,
-    from_left: bool,
-) -> None:
-    """Draw a vertical brush reveal with soft edge."""
-    reveal_width = int(width * progress)
-    if from_left:
-        draw.rectangle((0, 0, reveal_width, height), fill=255)
-        _soft_edge_vertical(draw, width, height, reveal_width, edge_radius, True)
-    else:
-        draw.rectangle((width - reveal_width, 0, width, height), fill=255)
-        _soft_edge_vertical(
-            draw, width, height, width - reveal_width, edge_radius, False
-        )
+    """Draw a directional brush reveal along ``axis`` with a soft edge."""
+    span, cross = (height, width) if axis == _REVEAL_AXIS_Y else (width, height)
+    frontier = int(span * progress)
+    start = 0 if forward else span - frontier
+    end = frontier if forward else span
+    rectangle = (
+        (0, start, cross, end) if axis == _REVEAL_AXIS_Y else (start, 0, end, cross)
+    )
+    draw.rectangle(rectangle, fill=255)
+    soft_frontier = frontier if forward else span - frontier
+    _soft_edge(draw, width, height, soft_frontier, edge_radius, forward, axis)
 
 
 def _apply_mask_to_image(image: Image.Image, mask: Image.Image) -> Image.Image:
@@ -200,14 +220,15 @@ def apply_brush_reveal(
     width, height = image.size
     direction = source_direction.lower()
     edge_radius = max(int(brush_size), 1)
-    if direction in {"top", "bottom"}:
-        _draw_horizontal_reveal(
-            draw, width, height, progress, edge_radius, direction == "top"
-        )
-    else:
-        _draw_vertical_reveal(
-            draw, width, height, progress, edge_radius, direction == "left"
-        )
+    _draw_reveal(
+        draw,
+        width,
+        height,
+        progress,
+        edge_radius,
+        direction in {"top", "left"},
+        _reveal_axis(direction),
+    )
     return _apply_mask_to_image(image, mask)
 
 
@@ -221,14 +242,11 @@ def _get_cached_silhouette_alpha(
     silhouette_image: Image.Image,
 ) -> Image.Image:
     key = id(silhouette_image)
-    if key in _silhouette_alpha_cache:
-        _silhouette_alpha_cache.move_to_end(key)
-        return _silhouette_alpha_cache[key]
+    cached = lru_lookup(_silhouette_alpha_cache, key)
+    if cached is not None:
+        return cached
     alpha = silhouette_image.convert("RGBA").getchannel("A")
-    _silhouette_alpha_cache[key] = alpha
-    _silhouette_alpha_cache.move_to_end(key)
-    while len(_silhouette_alpha_cache) > _SILHOUETTE_CACHE_LIMIT:
-        _silhouette_alpha_cache.popitem(last=False)
+    lru_store(_silhouette_alpha_cache, key, alpha, _SILHOUETTE_CACHE_LIMIT)
     return alpha
 
 
@@ -354,28 +372,36 @@ def clip_brush_to_silhouette(
     )
 
 
-def _is_animated_layer_active(
-    layer: Mapping[str, object], frame_index: int
+def is_layer_active_at_frame(
+    manifest_layer: Mapping[str, object], frame_index: int
 ) -> bool:
-    """Check if an animated layer is active at the given frame."""
-    if str(layer.get("animation_type", "none")).lower() not in {"brush", "drag"}:
+    """Check whether an animated layer is inside its visible window at a frame."""
+    animation_type = str(manifest_layer.get("animation_type", "none")).lower()
+    if animation_type not in ANIMATED_TEXTURE_TYPES:
         return False
-    visible_range = layer.get("visible_range", [0, 0])
-    validated = _validate_visible_range(visible_range)
+    validated = validate_visible_range(manifest_layer.get("visible_range", [0, 0]))
     if validated is None:
         return False
     start_frame, end_frame = validated
     return start_frame <= frame_index <= end_frame
 
 
+def find_active_animated_layer(
+    manifest_layers: Sequence[Mapping[str, object]], frame_index: int
+) -> tuple[int, Mapping[str, object]] | None:
+    """Return the index and mapping of the first animated layer active at a frame."""
+    for index, layer in enumerate(manifest_layers):
+        if is_layer_active_at_frame(layer, frame_index):
+            return index, layer
+    return None
+
+
 def active_camera_layer_index(
     manifest_layers: Sequence[Mapping[str, object]], frame_index: int
 ) -> int | None:
     """Return the first animated layer active at a frame."""
-    for index, layer in enumerate(manifest_layers):
-        if _is_animated_layer_active(layer, frame_index):
-            return index
-    return None
+    found = find_active_animated_layer(manifest_layers, frame_index)
+    return None if found is None else found[0]
 
 
 def camera_target_for_layer(
@@ -386,7 +412,7 @@ def camera_target_for_layer(
     scene_size: tuple[int, int],
 ) -> tuple[float, float, float]:
     """Compute a camera target from native layer geometry and active motion."""
-    name = str(manifest_layer.get("name", "")).split("\x00", 1)[0]
+    name = clean_layer_name(manifest_layer.get("name", ""))
     layer_data = layer_images.get(name)
     if layer_data is None:
         return scene_size[0] / 2.0, scene_size[1] / 2.0, 1.0
@@ -401,38 +427,6 @@ def camera_target_for_layer(
     return center_x, center_y, 1.05
 
 
-
-
-def _soft_edge_horizontal(
-    draw: ImageDraw.ImageDraw,
-    width: int,
-    height: int,
-    y_frontier: int,
-    radius: int,
-    forward: bool,
-) -> None:
-    """Fade the brush frontier along X over ``radius`` pixels."""
-    for step in range(radius):
-        alpha = int(255 * (1.0 - step / radius))
-        y = y_frontier + step if forward else y_frontier - step
-        if 0 <= y < height:
-            draw.line([(0, y), (width, y)], fill=alpha)
-
-
-def _soft_edge_vertical(
-    draw: ImageDraw.ImageDraw,
-    width: int,
-    height: int,
-    x_frontier: int,
-    radius: int,
-    forward: bool,
-) -> None:
-    """Fade the brush frontier along Y over ``radius`` pixels."""
-    for step in range(radius):
-        alpha = int(255 * (1.0 - step / radius))
-        x = x_frontier + step if forward else x_frontier - step
-        if 0 <= x < width:
-            draw.line([(x, 0), (x, height)], fill=alpha)
 
 
 def compute_frame_camera_state(
@@ -516,7 +510,7 @@ def _process_psd_layer(
     bbox = layer.bbox
     if bbox is None:
         raise ValueError(f"PSD layer has no bounds: {layer.name!r}")
-    name = str(layer.name).split("\x00", 1)[0]
+    name = clean_layer_name(layer.name)
     return name, (bbox, image.convert("RGBA"))
 
 
@@ -613,12 +607,17 @@ __all__ = [
     "archive_run_manifests",
     "as_float",
     "camera_target_for_layer",
+    "clean_layer_name",
     "clip_brush_to_silhouette",
     "compute_frame_camera_state",
+    "find_active_animated_layer",
     "find_silhouette_layer",
+    "is_layer_active_at_frame",
     "load_psd_root_layers",
     "manifest_brush_progress",
     "manifest_clip_progress",
     "manifest_motion_keyframe",
     "scale_scene_layers",
+    "select_keyframe_at_frame",
+    "validate_visible_range",
 ]

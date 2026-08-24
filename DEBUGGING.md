@@ -141,6 +141,7 @@ modules/
 │       └── test_cli_debug_command.py         # Automated acceptance & unit tests
 ├── compositor/
 │   └── src/
-│       └── utility_debug_renderer.py        # Stateless Utility: Grid, checkerboard, math
+│       ├── capabilities_scene_inspection.py   # Capability: PSD scene geometry diagnostics
+│       └── utility_debug_renderer.py          # Stateless Utility: Grid, checkerboard, math
 └── root_cli_main_entry.py                   # Canonical CLI entrypoint (psd & psd-timelapse)
 ```

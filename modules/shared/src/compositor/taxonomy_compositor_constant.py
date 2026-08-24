@@ -34,6 +34,13 @@ DEFAULT_CURSOR_SIZE: Final = 20
 MIN_CONTENT_SCALE: Final = 0.01
 MAX_CONTENT_SCALE: Final = 1.0
 
+# ── Scene & Safe Zone ──
+SAFE_ZONE_FIT_FACTOR: Final = 0.92
+DEFAULT_CAMERA_DISTANCE: Final = 1800.0
+
+# ── Animation Types ──
+ANIMATED_TEXTURE_TYPES: Final = frozenset({"brush", "drag"})
+
 # ── Video Codec ──
 VIDEO_CODEC_H264: Final = "libx264"
 VIDEO_CODEC_H265: Final = "libx265"
@@ -76,10 +83,12 @@ void main() {
 """
 
 __all__ = [
+    "ANIMATED_TEXTURE_TYPES",
     "CANONICAL_ANIMATOR_HEIGHT",
     "CANONICAL_ANIMATOR_WIDTH",
     "CANVAS_CENTER_X",
     "CANVAS_CENTER_Y",
+    "DEFAULT_CAMERA_DISTANCE",
     "DEFAULT_CRF",
     "DEFAULT_CURSOR_OPACITY",
     "DEFAULT_CURSOR_SIZE",
@@ -97,6 +106,7 @@ __all__ = [
     "MIN_LAYERS_PANEL_HEIGHT",
     "PIXEL_FORMAT_RGBA",
     "PIXEL_FORMAT_YUV420P",
+    "SAFE_ZONE_FIT_FACTOR",
     "VERTEX_SHADER",
     "VIDEO_CODEC_H264",
     "VIDEO_CODEC_H265",
