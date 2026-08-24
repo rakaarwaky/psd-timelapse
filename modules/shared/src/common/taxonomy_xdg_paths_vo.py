@@ -1,6 +1,7 @@
-# PURPOSE: XDG Base Directory paths (taxonomy layer).
-#
-# Linux XDG standard paths for PSD Timelapse.
+"""XDG Base Directory paths (taxonomy layer).
+
+Linux XDG standard paths for PSD Timelapse.
+"""
 
 import os
 from pathlib import Path

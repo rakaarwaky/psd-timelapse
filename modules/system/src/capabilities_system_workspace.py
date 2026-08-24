@@ -34,7 +34,7 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
         self,
         run_id: Uuid,
         request: RenderRequestVO,
-        config: SystemConfigVO,
+        _config: SystemConfigVO,
     ) -> RunPathsVO:
         """Create deterministic workspace, output, and JSONL evidence paths.
 
