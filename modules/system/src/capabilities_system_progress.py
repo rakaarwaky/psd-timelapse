@@ -24,7 +24,7 @@ _STAGE_INDEX = {
 _STAGE_COUNT = 6
 
 
-class CapabilitiesSystemProgress(SystemProgressProtocol):
+class CapabilitiesSystemProgress(SystemProgressProtocol):  # pylint: disable=too-few-public-methods
     """Aggregate progress monotonically for each run identity."""
 
     def __init__(self) -> None:
@@ -50,6 +50,10 @@ class CapabilitiesSystemProgress(SystemProgressProtocol):
             message=MessageVO(value=progress.message),
             overall_percent=monotonic_percent,
         )
+
+    def reset(self, run_id: Uuid) -> None:
+        """Forget monotonic tracking for one finished run identity."""
+        self._last_percent.pop(run_id, None)
 
 
 __all__ = ["CapabilitiesSystemProgress"]

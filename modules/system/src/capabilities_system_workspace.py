@@ -35,13 +35,14 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
         self,
         run_id: Uuid,
         request: RenderRequestVO,
-        _config: SystemConfigVO,
+        config: SystemConfigVO,
     ) -> RunPathsVO:
         """Create deterministic workspace, output, and JSONL evidence paths.
 
         Outputs follow the per-PSD timestamped XDG layout:
         <data_dir>/<psd-stem>-<detik-menit-jam-tanggal-bulan-tahun>/
         """
+        del config
         psd_stem = Path(request.input_path.value).stem
         timestamp = (
             datetime.now(UTC).astimezone().strftime("%S-%M-%H-%d-%m-%Y")
@@ -107,15 +108,20 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
     @staticmethod
     def _ensure_dot_psd_link(target_path: Path, data_xdg: Path) -> None:
         dot_psd = target_path / ".psdtimelapse"
-        if dot_psd.is_symlink() or dot_psd.exists():
-            if dot_psd.is_dir() and not dot_psd.is_symlink():
-                shutil.rmtree(dot_psd, ignore_errors=True)
-            else:
-                dot_psd.unlink(missing_ok=True)
+        CapabilitiesSystemWorkspace._remove_existing_path(dot_psd)
         try:
             os.symlink(data_xdg, dot_psd, target_is_directory=True)
         except OSError:
             dot_psd.mkdir(parents=True, exist_ok=True)
+
+    @staticmethod
+    def _remove_existing_path(path: Path) -> None:
+        if not path.is_symlink() and not path.exists():
+            return
+        if path.is_dir() and not path.is_symlink():
+            shutil.rmtree(path, ignore_errors=True)
+        else:
+            path.unlink(missing_ok=True)
 
     @staticmethod
     def _ensure_gitignore(target_path: Path) -> dict[str, str]:
