@@ -276,10 +276,28 @@ header "4. Installing Dependencies into XDG Environment"
 
 if [[ -f "$REPO_ROOT/requirements.txt" ]]; then
     info "Installing dependencies from requirements.txt..."
+    INSTALL_OK=0
     if [[ "$USE_UV" -eq 1 ]]; then
-        uv pip install --python "$VENV_PYTHON" -r "$REPO_ROOT/requirements.txt"
+        if uv pip install --python "$VENV_PYTHON" -r "$REPO_ROOT/requirements.txt"; then
+            INSTALL_OK=1
+        fi
     else
-        "$VENV_PYTHON" -m pip install -r "$REPO_ROOT/requirements.txt"
+        if "$VENV_PYTHON" -m pip install -r "$REPO_ROOT/requirements.txt"; then
+            INSTALL_OK=1
+        fi
+    fi
+
+    if [[ "$INSTALL_OK" -eq 0 ]]; then
+        warn "Full requirements installation had a build warning (e.g. optional C-extension like moderngl without system headers)."
+        info "Installing core requirements (PyOpenGL/EGL and CPU rasterization backend active)..."
+        TMP_REQ="$(mktemp)"
+        grep -v "moderngl" "$REPO_ROOT/requirements.txt" > "$TMP_REQ"
+        if [[ "$USE_UV" -eq 1 ]]; then
+            uv pip install --python "$VENV_PYTHON" -r "$TMP_REQ"
+        else
+            "$VENV_PYTHON" -m pip install -r "$TMP_REQ"
+        fi
+        rm -f "$TMP_REQ"
     fi
     success "Core requirements installed"
 fi
