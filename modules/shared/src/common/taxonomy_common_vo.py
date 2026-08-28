@@ -1,5 +1,7 @@
 """Cross-module common primitive value objects."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass, field
 from enum import Enum
 from uuid import UUID, uuid4
