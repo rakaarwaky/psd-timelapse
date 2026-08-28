@@ -202,7 +202,6 @@ Utility may depend only on Taxonomy.
 - Utility may perform technical operations if needed.
 - Utility must not implement any contract.
 - Utility role names may expand freely, but the layer must remain technical and standalone.
-- Utility must use stateless standalone functions only.
 
 ---
 

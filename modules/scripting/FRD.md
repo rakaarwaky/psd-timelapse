@@ -95,4 +95,7 @@ PSD file → ScriptingOrchestrator.orchestrate()
 
 ## Reference
 
-- PRD: [../../PRD.md](../../PRD.md)
+- [Project PRD](../../PRD.md)
+- [Animator FRD](../animator/FRD.md)
+- [Shared FRD](../shared/FRD.md)
+- [System FRD](../system/FRD.md)

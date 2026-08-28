@@ -4,8 +4,8 @@
 
 - Primary runner: `pytest`
 - Module tests: run unit and contract test suites inside each `modules/*` package (`pytest modules/`)
-- End-to-End Rendering: executed directly via CLI tool (`psd-timelapse fixtures/<file>.psd`)
-- Frontend: run from `packages/client-web` with `npm test` when the dashboard frontend exists
+- End-to-End Rendering: executed directly via CLI tool (`psd-timelapse render fixtures/<file>.psd`)
+- Frontend: run from `packages/dashboard` or `packages/client` with `npm test`
 - P0 acceptance is end-to-end: one `.psd` in, one `.mp4` out, through the sequential controller
 
 ## Module Test Map
@@ -38,14 +38,14 @@
 pytest modules/
 
 # CLI End-to-End Render Test
-python3 modules/root_cli_main_entry.py fixtures/sycan-front-shirt.psd
+python3 modules/root_cli_main_entry.py render fixtures/sycan-front-shirt.psd
 
 # Initialize workspace with XDG symlinks
 python3 modules/root_cli_main_entry.py init
 
 # Lint & type checking
 ruff check modules/
-mypy --explicit-package-bases --ignore-missing-imports modules/scripting/src modules/shared/src
+mypy modules/
 lint-arwaky-cli scan modules/
 ```
 
@@ -61,3 +61,5 @@ lint-arwaky-cli scan modules/
 - PRD: [PRD.md](PRD.md)
 - README: [README.md](README.md)
 - Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
+- Debugging: [DEBUGGING.md](DEBUGGING.md)
+- AES Rules: [.agents/rules/RULES_AES.md](.agents/rules/RULES_AES.md)

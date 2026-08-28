@@ -136,12 +136,13 @@ All debugging utilities adhere to the **Agentic Engineering System (AES)** stand
 modules/
 ├── cli/
 │   ├── src/
-│   │   └── surface_cli_debug_command.py     # Smart Surface: DebugCommand
+│   │   └── surface_cli_debug_command.py     # Smart Surface: DebugCommand (mockup, ui, cursor, inspect)
 │   └── tests/
 │       └── test_cli_debug_command.py         # Automated acceptance & unit tests
 ├── compositor/
 │   └── src/
-│       ├── capabilities_scene_inspection.py   # Capability: PSD scene geometry diagnostics
-│       └── utility_debug_visualizer.py        # Stateless Utility: Grid, checkerboard, math
+│       ├── utility_debug_visualizer.py        # Stateless Utility: Grid, checkerboard, contact sheet
+│       └── utility_frame_composer.py          # Stateless Utility: Frame camera state, root layer loader
 └── root_cli_main_entry.py                   # Canonical CLI entrypoint (psd & psd-timelapse)
 ```
+

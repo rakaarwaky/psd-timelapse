@@ -89,4 +89,8 @@ Each animator layer entry (`AnimatorLayerManifestVO`) contains: `layer_id`, `nam
 
 ## Reference
 
-- PRD: [../../PRD.md](../../PRD.md)
+- [Project PRD](../../PRD.md)
+- [Scripting FRD](../scripting/FRD.md)
+- [Compositor FRD](../compositor/FRD.md)
+- [Shared FRD](../shared/FRD.md)
+- [System FRD](../system/FRD.md)

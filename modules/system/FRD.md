@@ -97,12 +97,12 @@ terminal state + local MP4 + run evidence
 ### FR-004: Aggregate progress
 
 - **Description**: The controller shall aggregate progress from pipeline stages into one run-level progress snapshot.
-- **Input**: Stage progress events from Scripting, Animator, Compositor, and encoding activity reported by Compositor Technical Rendering.
+- **Input**: Stage progress events from Scripting, Animator, Compositor, and rasterization/encoding activity reported by Renderer Video Encoder.
 - **Output**: Progress snapshot containing stage, current value, total value, percentage, and human-readable message.
 - **Business Rules**:
   - Overall progress percentage shall be monotonic within one render run.
   - Progress shall be consumable by CLI, Web API, and local dashboard surfaces.
-  - Progress shall not duplicate business logic from Scripting, Animator, or Compositor.
+  - Progress shall not duplicate business logic from Scripting, Animator, Compositor, or Renderer.
   - Progress may include sub-stage or capability labels when useful, but the external contract shall remain one run-level progress source.
 - **Edge Cases**:
   - A stage that does not emit fine-grained progress may report coarse start/end progress.
@@ -296,4 +296,4 @@ OUTPUT_UNAVAILABLE
 - Animator FRD: `../animator/FRD.md`
 - Compositor FRD: `../compositor/FRD.md`
 - Renderer FRD: `../renderer/FRD.md`
-- P0 integration test target: `../../tests/integration/test_p0_psd_to_mp4.py`
+- Test strategy: `../../TEST.md`

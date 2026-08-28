@@ -150,5 +150,9 @@ Out of scope: pixel rasterization, GPU context management, texture VRAM manageme
 
 ## Reference
 
-- Project PRD: `../../PRD.md`
-- Renderer FRD: `../renderer/FRD.md`
+- [Project PRD](../../PRD.md)
+- [Renderer FRD](../renderer/FRD.md)
+- [Shared FRD](../shared/FRD.md)
+- [Scripting FRD](../scripting/FRD.md)
+- [Animator FRD](../animator/FRD.md)
+- [System FRD](../system/FRD.md)

@@ -1,299 +1,272 @@
-# FRD — SaaS Web Client Module
+# FRD — Admin Dashboard Module
 
-**Status:** P3 hosted SaaS web client; TypeScript frontend; consumes the Python API hosted profile.
+**Status:** P2 local admin dashboard; TypeScript frontend; consumes the Python API local profile.
 
-**Audience:** Engineers and QA implementing the hosted SaaS web client and its integration with the Python API hosted profile.
+**Audience:** Engineers and QA implementing the local Admin Dashboard UI and its integration with the Python API.
 
 ## 1. System Overview
 
-The SaaS Web Client module is the hosted frontend used by end-user customers to upload PSD files, submit render jobs, monitor progress, cancel jobs, and download generated MP4 outputs. It is implemented in TypeScript and communicates with the Python API hosted profile.
+The Admin Dashboard module is the local web frontend used by a product owner or admin to operate one local PSD Timelapse render. It is implemented in TypeScript and runs in the browser. It communicates only with the Python API local profile and must not directly invoke Scripting, Animator, Compositor, Renderer, FFmpeg, ModernGL, or local pipeline internals.
 
-The client is not a rendering engine. It does not execute pipeline logic in the browser. It does not directly call Scripting, Animator, Compositor, FFmpeg, or storage internals. It is a transport and presentation layer for hosted jobs managed by the Python API and the hosted execution backend.
+The dashboard is a control and observability surface. It allows the admin to inspect input, configure basic output options, start one render, monitor state and progress, view errors, cancel an active render, and retrieve the final MP4 output.
 
 ```text
-Browser SaaS Web Client (TypeScript)
-            ↓ HTTPS/JSON + upload
-Python API hosted profile
+Browser Admin Dashboard (TypeScript)
+            ↓ HTTP/JSON
+Python API local profile
             ↓ delegate
-Auth / tenant / upload / queue / managed renderer
+System Controller → Scripting → Animator → Compositor → Renderer
             ↓
-core PSD-to-MP4 pipeline contract
-            ↓
-job state / progress / output metadata / MP4 download
+state / progress / logs / output metadata / MP4
 ```
 
-The client supports hosted SaaS behavior such as authentication, tenant-scoped job lists, upload progress, queued jobs, and secure output retrieval.
+The dashboard does not own pipeline state. It mirrors the state exposed by the Python API and the System controller.
 
 ## 2. Scope
 
-The SaaS Web Client is in scope for P3.
+The Admin Dashboard is in scope for P2.
 
 Included:
 
-- hosted web application implemented in TypeScript,
-- user authentication session handling,
-- tenant-scoped workspace,
-- PSD upload,
-- job submission,
-- job list and job detail,
-- queued and active job progress,
-- cancellation,
-- retry or resubmission,
-- output download,
-- hosted error and quota handling.
+- local dashboard UI built with TypeScript,
+- connection to Python API local profile,
+- input selection or upload for one local PSD,
+- basic output configuration,
+- start, cancel, retry,
+- state and progress display,
+- error and log display,
+- local output metadata and download access.
 
-Explicitly out of scope for the client itself:
+Explicitly out of scope for P2:
 
-- pipeline business logic,
-- PSD parsing,
-- animation generation,
-- compositing,
-- encoding,
-- tenant database ownership,
-- billing calculation,
-- direct object-storage administration.
-
-Billing, quota, and entitlement enforcement may be exposed through API responses, but the client must not be the source of truth for those rules.
+- public SaaS hosting,
+- mandatory JWT or OAuth,
+- multi-user accounts,
+- multi-tenant isolation,
+- cloud object storage,
+- public API versioning,
+- billing,
+- remote job queues,
+- batch processing.
 
 ## 3. Functional Requirements
 
-### FR-001: Authentication and session
+### FR-001: Dashboard shell and local API status
 
-- **Description**: The client shall allow users to authenticate and maintain a session for API calls.
-- **Input**: User credentials or identity provider redirect/session.
-- **Output**: Authenticated session/token used for hosted API requests.
+- **Description**: The dashboard shall show the connection status of the local Python API and the current controller state.
+- **Input**: API health/state endpoint responses.
+- **Output**: Visible API status, controller state, and active run summary.
 - **Business Rules**:
-  - The client shall attach authentication information to hosted API requests.
-  - It shall handle unauthorized and forbidden responses gracefully.
-  - It shall not store secrets or service credentials in browser-accessible storage.
+  - The dashboard shall poll or request state from the Python API.
+  - It shall not assume the pipeline is active if the API is unreachable.
+  - It shall display clear offline or disconnected state when the Python API cannot be reached.
 - **Edge Cases**:
-  - Session expired.
-  - Token refresh failure.
-  - User logs out from another device.
-- **Error Handling**: Unauthorized responses redirect or prompt re-authentication; forbidden responses show tenant/permission errors.
+  - Python API not started.
+  - API temporarily unavailable.
+  - Controller state changed outside the dashboard, for example through CLI.
+- **Error Handling**: Connection failures shall be displayed as actionable local API errors.
 
-### FR-002: Tenant workspace
+### FR-002: Input selection and inspection
 
-- **Description**: The client shall display the authenticated user's tenant workspace.
-- **Input**: Authenticated session and tenant context from API.
-- **Output**: Workspace home with job list, usage hints, and primary actions.
+- **Description**: The dashboard shall allow the admin to select or upload one local PSD and inspect it before rendering.
+- **Input**: Local file selection, browser upload, or local path input depending on the local deployment model.
+- **Output**: PSD inspection result, validation metadata, layer summary, or validation error.
 - **Business Rules**:
-  - The client shall display only tenant-scoped data returned by the API.
-  - It shall not request or display another tenant's jobs.
-  - It may show user identity, tenant name, and job history.
-- **Edge Cases**:
-  - User belongs to multiple tenants, if supported by API.
-  - Tenant has no previous jobs.
-  - Tenant quota or entitlement data unavailable.
-- **Error Handling**: Tenant context failures shall force re-authentication or show a forbidden/tenant error.
-
-### FR-003: PSD upload
-
-- **Description**: The client shall allow users to upload one PSD file per job submission flow.
-- **Input**: PSD file selected by drag-drop or file picker.
-- **Output**: Uploaded asset identifier and upload status.
-- **Business Rules**:
-  - The client shall validate basic file type and size before upload when possible.
-  - Upload shall be delegated to the hosted API upload endpoint.
-  - The client shall show upload progress and upload failure states.
+  - The dashboard shall delegate inspection to the Python API.
+  - It shall not parse PSD files directly in the browser.
+  - It shall not start a render from an invalid or uninspected input.
 - **Edge Cases**:
   - Unsupported extension.
-  - File too large.
-  - Network interruption.
-  - Duplicate upload attempts.
-- **Error Handling**: Upload errors shall be actionable and shall not create a job unless the API confirms the uploaded asset is valid.
+  - Missing file.
+  - Corrupt PSD.
+  - File too large for local upload, if upload mode is used.
+- **Error Handling**: Inspection errors shall be shown as actionable validation messages.
 
-### FR-004: Job creation and submission
+### FR-003: Basic output configuration
 
-- **Description**: The client shall submit a render job using an uploaded PSD asset and selected output options.
-- **Input**: Uploaded asset identifier, output configuration, optional idempotency key.
-- **Output**: Created job, queued state, accepted state, or submission error.
+- **Description**: The dashboard shall expose basic output configuration options supported by the local API.
+- **Input**: Admin-selected output options.
+- **Output**: Configuration payload sent to the Python API when starting a render.
 - **Business Rules**:
-  - The client shall not start rendering locally.
-  - The client shall rely on the API for queue and execution policy decisions.
-  - The client may show `QUEUED` when the hosted backend has accepted but not started the job.
+  - The dashboard shall use API-provided defaults when available.
+  - It shall not expose unsafe or unsupported configuration options.
+  - The default output contract should align with PRD and Compositor/Renderer defaults: `1080×1920`, `30 FPS`, H.264, CRF `18`, and `yuv420p`, unless changed by configuration.
 - **Edge Cases**:
-  - Uploaded asset expired.
-  - Output configuration invalid.
-  - Quota exceeded.
-  - Duplicate submission from double-click.
-- **Error Handling**: Submission errors shall show structured API error codes and preserve uploaded asset state where useful.
+  - Missing config endpoint.
+  - Invalid admin-entered value.
+  - Unsupported override rejected by API.
+- **Error Handling**: Invalid configuration shall be shown before start and shall not create an active render.
 
-### FR-005: Job list
+### FR-004: Start one render
 
-- **Description**: The client shall display tenant-scoped job history and active jobs.
-- **Input**: Job list endpoint responses.
-- **Output**: List of jobs with state, creation time, progress summary, and output availability.
+- **Description**: The dashboard shall start one local render through the Python API.
+- **Input**: Valid inspected input and basic output configuration.
+- **Output**: Accepted render state, active-run conflict, or start error.
 - **Business Rules**:
-  - The list shall refresh or poll for state changes.
-  - The client shall not mutate job state from the list view except through explicit API actions.
-  - The list shall respect pagination or filtering provided by the API.
+  - Start shall be enabled only when the controller is idle or in a terminal state and input is valid.
+  - Start shall be disabled while a render is active.
+  - The dashboard shall not create a second render if the API returns an active-run conflict.
 - **Edge Cases**:
-  - No jobs.
-  - Many jobs requiring pagination.
-  - Job state changes while list is visible.
-- **Error Handling**: List fetch failures show retryable error state.
+  - User clicks start twice quickly.
+  - Another surface, such as CLI, already started a render.
+  - Input becomes invalid before start.
+- **Error Handling**: Start failures shall show structured API error codes and messages.
 
-### FR-006: Job detail and progress
+### FR-005: State and progress display
 
-- **Description**: The client shall show detailed status for one selected job.
-- **Input**: Job identifier.
-- **Output**: Job state, stage, progress, queued position if applicable, error details, and output status.
+- **Description**: The dashboard shall display the current state and progress of the active or most recent render.
+- **Input**: State and progress responses from the Python API.
+- **Output**: Stage, percentage, progress message, state badge, and terminal error when present.
 - **Business Rules**:
-  - Progress shall mirror hosted API state.
-  - The client shall not calculate pipeline progress locally.
-  - The client may poll or use server-push mechanisms if provided by the API.
+  - Progress shall mirror the API/System controller state.
+  - The dashboard shall not calculate a separate progress model.
+  - Progress percentage shall be displayed as reported by the API.
 - **Edge Cases**:
-  - Job is queued.
-  - Job completed between polls.
-  - Job failed with actionable error.
-  - Job was cancelled.
-- **Error Handling**: Progress fetch failures show stale state warning or retry control.
+  - Run finishes between polling intervals.
+  - Progress endpoint temporarily fails.
+  - Terminal state reached while dashboard is open.
+- **Error Handling**: Progress fetch failures shall show a non-fatal warning and retry, unless the run has already terminated.
 
-### FR-007: Cancel job
+### FR-006: Error and log display
 
-- **Description**: The client shall allow cancellation of queued or active jobs when permitted by the API.
-- **Input**: Cancel action for one job.
-- **Output**: Resulting job state.
+- **Description**: The dashboard shall display errors and available run diagnostics from the Python API.
+- **Input**: API error payloads, run result metadata, and optional log endpoints.
+- **Output**: Human-readable error panel with error code and context.
 - **Business Rules**:
-  - Cancel shall delegate to the hosted API.
-  - The client shall not assume cancellation succeeded until API confirms terminal or cancelling state.
-  - Cancel may be unavailable for completed jobs.
+  - The dashboard shall not conceal controller or pipeline errors.
+  - It shall display actionable messages returned by the API.
+  - It may show structured log entries if the API exposes them.
 - **Edge Cases**:
-  - Job completes before cancel request.
-  - Job is already cancelled.
-  - Cancel request fails due to permission or state conflict.
-- **Error Handling**: Cancellation errors shall display the API-provided reason.
+  - No logs available.
+  - Error context is large.
+  - Secondary cleanup error appears after primary failure.
+- **Error Handling**: The primary error shall remain visible even if log fetching fails.
 
-### FR-008: Retry or resubmit
+### FR-007: Cancel active render
 
-- **Description**: The client shall allow users to retry or resubmit failed/cancelled jobs when allowed.
-- **Input**: Previous job metadata or uploaded asset reference.
-- **Output**: New job submission.
+- **Description**: The dashboard shall allow the admin to cancel the active render.
+- **Input**: Cancel action from the UI.
+- **Output**: Resulting state after cancellation request.
 - **Business Rules**:
-  - Retry shall create a new hosted job unless the API defines another supported retry mechanism.
-  - The client shall not alter the original terminal job state.
-  - The client may prefill output configuration from the previous job.
+  - Cancel shall be visible only when a render is active or cancellation is allowed by the API.
+  - The dashboard shall delegate cancellation to the Python API.
+  - It shall not kill browser-side timers as a substitute for API cancellation.
 - **Edge Cases**:
-  - Uploaded asset no longer available.
-  - Previous job failed due to invalid PSD.
-  - User quota no longer allows retry.
-- **Error Handling**: Retry errors shall be handled as normal job submission errors.
+  - Cancel after render already completed.
+  - Cancel while API is offline.
+  - Cancel during cleanup.
+- **Error Handling**: Cancellation failures shall show an actionable error and preserve the latest known state.
 
-### FR-009: Output retrieval
+### FR-008: Output retrieval and download
 
-- **Description**: The client shall allow users to retrieve completed MP4 output.
-- **Input**: Completed job identifier.
-- **Output**: Download action or secure output metadata.
+- **Description**: After completion, the dashboard shall expose the generated MP4 output.
+- **Input**: Completed run state and output metadata from the Python API.
+- **Output**: Local download action, local path display, or output metadata.
 - **Business Rules**:
-  - Output shall be available only for completed jobs.
-  - The client shall use tenant-scoped output endpoints or URLs.
-  - The client shall not expose another tenant’s output.
+  - Output shall be shown only when the run is completed.
+  - The dashboard shall not fabricate a download link for failed or cancelled runs.
+  - The output remains local in P2.
 - **Edge Cases**:
-  - Output expired.
-  - Output pending publication.
-  - Download interrupted.
-- **Error Handling**: Output unavailability shall show a clear message and retry option where appropriate.
+  - Output file missing after completion.
+  - Browser cannot directly download a local filesystem path without an API-provided file endpoint.
+  - Output was cleaned up externally.
+- **Error Handling**: Missing output shall show a terminal-state error or output-unavailable message.
 
-### FR-010: Hosted error, quota, and entitlement states
+### FR-009: Retry after terminal state
 
-- **Description**: The client shall display hosted-specific failures returned by the API.
-- **Input**: API error responses and account/tenant metadata.
-- **Output**: User-visible error, quota warning, or entitlement restriction.
+- **Description**: The dashboard shall allow a new render after `COMPLETED`, `FAILED`, or `CANCELLED`.
+- **Input**: Previous input/config or newly selected input.
+- **Output**: New render start request.
 - **Business Rules**:
-  - The client shall not bypass quota or entitlement errors.
-  - It shall show actionable messages for common hosted failures.
-  - Billing-related decisions are owned by backend services, not the client.
+  - Retry shall create a new logical run through the API.
+  - The dashboard shall not reuse partial output as valid final output.
+  - Previous error state shall not block a new run unless the API still reports active state.
 - **Edge Cases**:
-  - Quota exceeded.
-  - Tenant disabled.
-  - Upload storage limit reached.
-  - Concurrent hosted job limit reached.
-- **Error Handling**: Hosted errors shall be shown with structured codes and guidance, such as upgrade, retry, or contact support.
+  - Retry with same PSD.
+  - Retry after cancellation.
+  - Retry after configuration error.
+- **Error Handling**: Retry failures follow the normal start error handling contract.
 
 ## 4. API Integration Contract
 
-The client consumes the Python API hosted profile. Exact route naming may follow the API module implementation, but the client requires the following operations.
+The dashboard consumes the Python API local profile. Exact route naming may follow the API module implementation, but the dashboard requires the following operations.
 
-| Operation | Recommended API shape | Client behavior |
+| Operation | Recommended API shape | Dashboard behavior |
 |---|---|---|
-| Session/user | `GET /api/v1/me` | Show authenticated user/tenant |
-| Upload PSD | `POST /api/v1/uploads` | Upload PSD and get uploaded asset ID |
-| Create job | `POST /api/v1/jobs` | Submit render job |
-| List jobs | `GET /api/v1/jobs` | Show tenant-scoped job list |
-| Job detail | `GET /api/v1/jobs/{id}` | Show selected job state |
-| Job progress | `GET /api/v1/jobs/{id}/progress` | Poll or subscribe to progress |
-| Cancel job | `POST /api/v1/jobs/{id}/cancel` | Cancel queued/active job |
-| Job output | `GET /api/v1/jobs/{id}/output` | Retrieve completed output metadata |
-| Retry/resubmit | `POST /api/v1/jobs/{id}/retry` or new job creation | Create a new job from previous context |
+| Health/state | `GET /api/local/state` | Show API status and controller state |
+| Config defaults | `GET /api/local/config` | Load default output configuration |
+| Inspect input | `POST /api/local/inspect` | Validate PSD before start |
+| Start render | `POST /api/local/start` | Start one local render |
+| Progress | `GET /api/local/progress` | Poll state and progress |
+| Cancel | `POST /api/local/cancel` | Cancel active render |
+| Output | `GET /api/local/output` | Retrieve output metadata or download |
+| Run history | `GET /api/local/runs` | Optional local run list/history |
 
-Expected hosted error payload shape:
+Expected error payload shape:
 
 ```json
 {
   "error": {
-    "code": "QUOTA_EXCEEDED",
-    "message": "Your tenant has exceeded the allowed number of active jobs."
+    "code": "ACTIVE_JOB_CONFLICT",
+    "message": "A render is already active."
   }
 }
 ```
 
-The client shall use HTTPS for all hosted API communication.
+The dashboard shall treat API error codes as the primary machine-readable source and the message as the human-readable explanation.
 
 ## 5. Non-functional Requirements
 
-- **Language**: The client shall be implemented in TypeScript.
-- **Hosting**: The client is intended for hosted deployment in P3.
-- **Security**: The client shall not store sensitive backend secrets. Tokens/session data must be handled securely.
-- **Tenant isolation**: The client shall only present data authorized for the current tenant/user.
-- **Resilience**: Network failures shall not corrupt job state or duplicate submissions.
-- **Performance**: Uploads, job lists, and progress polling should remain responsive for typical SaaS usage.
-- **Accessibility**: Core flows including upload, start, cancel, and download should be keyboard-accessible and screen-reader friendly.
-- **Observability**: Client-side errors and API error codes should be surfaced clearly for users and support diagnostics.
-- **Determinism boundary**: The client does not affect pipeline determinism except through user-submitted input and configuration.
+- **Language**: The dashboard shall be implemented in TypeScript.
+- **Architecture**: The dashboard shall be a frontend-only application that communicates with the Python API.
+- **Local-first**: P2 dashboard operation shall work without remote accounts or cloud services.
+- **Determinism**: The dashboard shall not alter pipeline determinism; it only sends requests and displays results.
+- **Observability**: The dashboard shall show state, progress, errors, and output status clearly.
+- **Resilience**: Temporary API failures shall not corrupt UI state or duplicate render requests.
+- **Security**: The dashboard shall not store secrets in browser storage. Local API access should remain localhost-bound by default.
+- **Accessibility**: Controls for start, cancel, retry, and download should be keyboard-accessible and clearly labeled.
 
 ## 6. Acceptance Criteria
 
 | ID | Acceptance criterion |
 |---|---|
-| AC-001 | Hosted user can authenticate and access tenant workspace |
-| AC-002 | User can upload a PSD through the client |
-| AC-003 | User can submit a render job through the hosted API |
-| AC-004 | Queued and active job states are visible |
-| AC-005 | Progress mirrors hosted API state |
-| AC-006 | User can cancel a queued or active job when allowed |
-| AC-007 | Completed output can be downloaded through tenant-scoped access |
-| AC-008 | Client does not expose another tenant's jobs or outputs |
-| AC-009 | Client handles quota, upload, and permission errors with actionable messages |
-| AC-010 | Client does not implement pipeline, encoding, or tenant authorization logic itself |
+| AC-001 | Admin can run one local render from the dashboard until MP4 is available |
+| AC-002 | Start is disabled while a render is active |
+| AC-003 | A second start request cannot create a second render |
+| AC-004 | Progress mirrors Python API/System controller state |
+| AC-005 | Cancel reaches the Python API and the resulting state is shown |
+| AC-006 | Errors display actionable messages with API error codes |
+| AC-007 | Completed output can be downloaded or accessed locally |
+| AC-008 | Dashboard works without JWT, accounts, or cloud storage in P2 |
+| AC-009 | Dashboard does not directly call Scripting, Animator, Compositor, or Renderer internals |
+| AC-010 | Retry after terminal state starts a clean new run through the API |
 
 ## 7. Testing Strategy
 
-- Unit/component tests cover authentication states, upload flow, job list, job detail, cancel/retry actions, and error banners.
-- Contract tests use a mocked hosted Python API to verify request payloads, auth headers, tenant-scoped responses, and error handling.
-- Integration tests verify the client against a hosted-style API test environment.
-- End-to-end tests may cover login → upload → job → progress → output, but must not bypass the hosted API.
-- Tenant isolation tests verify that UI cannot access unauthorized job identifiers through normal flows.
+- Unit/component tests cover UI state rendering, start/cancel/retry buttons, progress display, and error panels.
+- Contract tests use a mocked Python API to verify request payloads, error handling, polling, and state transitions.
+- Integration tests run against a local Python API and a test PSD fixture.
+- Browser end-to-end tests may cover the full local flow, but must not bypass the Python API.
 
 ## 8. Assumptions & Constraints
 
-- The Python API hosted profile exists and implements authentication, tenant context, uploads, queue/job state, and output metadata.
-- The client is not responsible for managed rendering workers.
-- P3 backend may introduce queue, storage, billing, and entitlement boundaries.
-- The core PSD-to-MP4 pipeline contract remains unchanged from P0.
-- Real-time updates are optional; polling is acceptable unless the API provides push notifications.
+- The Python API local profile is available and implements the API module contract.
+- The dashboard does not own PSD validation or rendering logic.
+- Browser file access is limited; local file handling may require upload to the local Python API or explicit local path support.
+- P2 remains local-only. Hosted SaaS behavior belongs to the Client module and P3.
 
 ## 9. Glossary
 
-- **Hosted profile**: Python API deployment mode for SaaS Web and hosted admin experiences.
-- **Job**: A hosted render submission that may be queued before becoming active.
-- **Uploaded asset**: A server-side reference to a user-uploaded PSD file.
-- **Tenant**: The isolated organizational or account scope in hosted mode.
-- **Output metadata**: Information needed to retrieve the completed MP4.
+- **Local profile**: Python API deployment mode for local dashboard and local controller operation.
+- **Run**: One local render execution managed by the System controller.
+- **Terminal state**: `COMPLETED`, `FAILED`, or `CANCELLED`.
+- **Output metadata**: Information describing the final MP4 artifact.
 
 ## 10. References
 
 - PRD: `../../PRD.md`
-- API FRD: `../api/FRD.md`
-- System FRD: `../system/FRD.md`
-- Dashboard FRD: `../dashboard/FRD.md`
+- API FRD: `../../modules/api/FRD.md`
+- System FRD: `../../modules/system/FRD.md`
+- Compositor FRD: `../../modules/compositor/FRD.md`
+- Renderer FRD: `../../modules/renderer/FRD.md`
+- Client PRD: `../client/PRD.md`

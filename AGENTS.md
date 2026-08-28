@@ -15,8 +15,9 @@ Python = >=3.14
 ## Pipeline
 
 ```
-PSD → [Scripting] → [Animator] → [Compositor] → [System] → MP4
-       planning      motion       assembly    Log job queue
+PSD → [Scripting] → [Animator] → [Compositor] → [Renderer] → MP4
+       planning      motion       scene graph    raster/encode
+                 (orchestrated by System Controller)
 ```
 
 ## Commands
@@ -34,7 +35,7 @@ pytest modules/
 cd modules/scripting && pytest tests/unit/test_foo.py
 
 # Frontend
-cd packages/client-web && npm test
+cd packages/dashboard && npm test
 ```
 
 ### Lint (run AFTER code changes, not first)
@@ -53,32 +54,37 @@ lint-arwaky-cli fix modules/ --dry-run
 ruff check modules/ && mypy modules/
 ```
 
+The `.agents/skills/` directory contains guided workflows for common development tasks:
 
-The `.agents/skills/` directory contains guided workflows for common 
-
-
-| Category   | Skill                      | Use When                               |
-| ------------ | ---------------------------- | ---------------------------------------- |
-| Structure  | `fix-naming`               | File name doesn't follow AES pattern   |
-| Structure  | `fix-class-wrapping`       | File has module-level functions        |
-| Imports    | `fix-cross-import`         | Capabilities imports from capabilities |
-| Imports    | `fix-agent-di`             | Agent imports concrete classes         |
-| Imports    | `fix-surface-import`       | Surface imports capabilities           |
-| Quality    | `clean-bypass-comments`    | File has`noqa`, `type: ignore`         |
-| Quality    | `fix-magic-constant`       | Hardcoded values in code               |
-| Compliance | `module_logic_validator`   | After modifying any file               |
-| Compliance | `lint-arwaky-cli`          | Before committing                      |
-| Testing    | `create-module-test-suite` | Adding tests to module                 |
-
+| Category   | Skill                        | Use When                                        |
+| ---------- | ---------------------------- | ----------------------------------------------- |
+| Creation   | `create-taxonomy-python`     | Creating domain VOs, entities, errors, events   |
+| Creation   | `create-contract-python`     | Creating pure ABC protocols or aggregates       |
+| Creation   | `create-utility-python`      | Creating stateless standalone functions         |
+| Creation   | `create-capabilities-python` | Creating business logic or external adapters    |
+| Creation   | `create-agent-python`        | Creating orchestrator agent layer files         |
+| Creation   | `create-surface-python`      | Creating smart, utility, or passive surfaces    |
+| Creation   | `create-root-python`         | Creating container or entry composition root    |
+| Testing    | `create-test-python`         | Adding unit, contract, integration, or E2E tests|
+| Docs       | `add-docs-python`            | Adding docstrings, type hints, PRD/FRD docs     |
+| Quality    | `fix-bypass-python`          | Resolving `type: ignore` or `noqa` bypasses     |
+| Quality    | `cleanup-consolidate-python` | Dead code cleanup and module consolidation      |
+| Compliance | `lint-arwaky-python`         | Validating AES compliance and layer rules       |
+| Review     | `role-architect`             | Architectural review (7-layer AES boundaries)   |
+| Review     | `role-business-analyst`      | Requirements, flow, testability, FRD trace      |
+| Review     | `role-tech-lead`             | Security, performance, error handling, SOLID    |
+| Review     | `role-quality-analysis`      | QA verification before merge                    |
+| Execution  | `role-fullstack-developer`   | Plan implementation and verification            |
 
 ## See Also
 
-
-| Document                           | Role                                           |
-| ------------------------------------ | ------------------------------------------------ |
-| [PRD.md](PRD.md)                   | Product vision, feature matrix, output specs   |
-| [RULES_AES.md](RULES_AES.md)       | 24 AES rules (naming, imports, roles, orphans) |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | 7-layer hierarchy, dependency direction        |
+| Document                           | Role                                              |
+| ---------------------------------- | ------------------------------------------------- |
+| [PRD.md](PRD.md)                   | Product vision, feature matrix, output specs      |
+| [RULES_AES.md](.agents/rules/RULES_AES.md) | 24 AES rules (naming, imports, roles, orphans)|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | 7-layer hierarchy, dependency direction           |
 | [DEBUGGING.md](DEBUGGING.md)       | Diagnostic commands, safe-area and geometry debug |
-| [SKILL.md](SKILL.md)               | lint-arwaky CLI reference                      |
-| [README.md](README.md)             | Workspace structure, dev setup                 |
+| [TEST.md](TEST.md)                 | Testing guide & acceptance matrix                 |
+| [SKILL.md](SKILL.md)               | lint-arwaky CLI reference                         |
+| [README.md](README.md)             | Workspace structure, dev setup                    |
+

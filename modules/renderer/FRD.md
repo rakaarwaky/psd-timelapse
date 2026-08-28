@@ -127,5 +127,9 @@ Capability operations (real implementations):
 
 ## Reference
 
-- Project PRD: `../../PRD.md`
-- Compositor FRD: `../compositor/FRD.md`
+- [Project PRD](../../PRD.md)
+- [Compositor FRD](../compositor/FRD.md)
+- [Shared FRD](../shared/FRD.md)
+- [Scripting FRD](../scripting/FRD.md)
+- [Animator FRD](../animator/FRD.md)
+- [System FRD](../system/FRD.md)
