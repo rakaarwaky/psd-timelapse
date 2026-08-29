@@ -13,6 +13,7 @@ from modules.shared.src.compositor.taxonomy_compositor_constant import (
     CANVAS_COLOR,
     DOCUMENT_FILL_SCALE,
     DOCUMENT_RECT,
+    DYNAMIC_SHELL_CACHE_LIMIT,
     LAYER_ROW_HEIGHT,
     LAYERS_PANEL_WIDTH_RATIO,
     LEFT_TOOLBAR_ICONS,
@@ -28,6 +29,7 @@ from modules.shared.src.compositor.taxonomy_compositor_constant import (
     SIDEBAR_YS,
     STATIC_SHELL_CACHE_LIMIT,
     TEXT_COLOR,
+    THUMBNAIL_CACHE_LIMIT,
     TOOLBAR_COLOR,
     WORKSPACE_TOP,
 )
@@ -111,10 +113,8 @@ def photoshop_safe_area_geometry(
 def _font(
     size: int, bold: bool = False
 ) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    filename = "InterVariable.ttf"
-    if bold:
-        filename = "InterVariable.ttf"
-    path = Path(__file__).resolve().parents[3] / "assets" / "fonts" / filename
+    del bold
+    path = Path(__file__).resolve().parents[3] / "assets" / "fonts" / "InterVariable.ttf"
     if path.is_file():
         return ImageFont.truetype(str(path), size=size)
     return ImageFont.load_default()
@@ -132,17 +132,17 @@ def _load_icon(category: str, name: str, size: tuple[int, int]) -> Image.Image:
     return Image.open(path).convert("RGBA").resize(size, Image.Resampling.BILINEAR)
 
 
-_THUMBNAIL_CACHE: dict[tuple[int, int, int], Image.Image] = {}
+_THUMBNAIL_CACHE: OrderedDict[tuple[int, int, int], Image.Image] = OrderedDict()
 
 
 def _get_layer_thumbnail(raw_image: Image.Image, thumb_w: int, thumb_h: int) -> Image.Image:
     cache_key = (id(raw_image), thumb_w, thumb_h)
-    cached = _THUMBNAIL_CACHE.get(cache_key)
+    cached = lru_lookup(_THUMBNAIL_CACHE, cache_key)
     if cached is not None:
-        return cached
+        return cached.copy()
     thumbnail = raw_image.convert("RGBA").resize((thumb_w, thumb_h), Image.Resampling.BILINEAR)
-    _THUMBNAIL_CACHE[cache_key] = thumbnail
-    return thumbnail
+    lru_store(_THUMBNAIL_CACHE, cache_key, thumbnail, THUMBNAIL_CACHE_LIMIT)
+    return thumbnail.copy()
 
 
 def _paste_icon(
@@ -728,7 +728,7 @@ def _compose_photoshop_ui_frame(
 
 
 _static_shell_cache: OrderedDict[
-    tuple[int, int, tuple[int, int, int, int]], Image.Image
+    tuple[int, int], Image.Image
 ] = OrderedDict()
 
 
@@ -749,10 +749,10 @@ def _get_static_shell_base(
     return shell.copy()
 
 
-_DYNAMIC_SHELL_CACHE: dict[
+_DYNAMIC_SHELL_CACHE: OrderedDict[
     tuple[tuple[int, int], tuple[int, int, int, int], str | None, tuple[bool, ...]],
     Image.Image,
-] = {}
+] = OrderedDict()
 
 
 def prepare_photoshop_ui_shell(
@@ -770,8 +770,9 @@ def prepare_photoshop_ui_shell(
         _is_layer_visible(layer.get("visible_range"), frame_index) for layer in held
     )
     cache_key = (output_size, document_rect, active_id, vis_states)
-    if cache_key in _DYNAMIC_SHELL_CACHE:
-        return _DYNAMIC_SHELL_CACHE[cache_key].copy()
+    cached = lru_lookup(_DYNAMIC_SHELL_CACHE, cache_key)
+    if cached is not None:
+        return cached.copy()
 
     shell = _get_static_shell_base(output_size, document_rect)
     _draw_dynamic_layers_panel(
@@ -782,7 +783,7 @@ def prepare_photoshop_ui_shell(
         frame_index,
         active_id,
     )
-    _DYNAMIC_SHELL_CACHE[cache_key] = shell
+    lru_store(_DYNAMIC_SHELL_CACHE, cache_key, shell, DYNAMIC_SHELL_CACHE_LIMIT)
     return shell.copy()
 
 

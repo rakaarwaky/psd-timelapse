@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 from modules.animator.src.root_animator_container import AnimatorContainer
-from modules.compositor.src.agent_compositor_orchestrator import CompositorOrchestrator
+from modules.compositor.src.agent_compositor_orchestrator import (
+    CompositorDependencies,
+    CompositorOrchestrator,
+)
 from modules.compositor.src.capabilities_camera_projection import (
     CapabilitiesCameraProjection,
 )
@@ -22,7 +25,6 @@ from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
 )
 from modules.shared.src.compositor.contract_compositor_aggregate import (
     CompositorAggregate,
-    CompositorDependencies,
 )
 from modules.shared.src.compositor.contract_design_mockup_protocol import (
     DesignMockupProtocol,
@@ -94,12 +96,9 @@ class CompositorContainer:
         """Instantiate all capability collaborators."""
         canvas_mapping = CapabilitiesCanvasMapping()
         camera_projection = CapabilitiesCameraProjection()
-        interaction_ui = CapabilitiesInteractionUI(canvas_mapping=canvas_mapping)
+        interaction_ui = CapabilitiesInteractionUI()
         photoshop_ui = CapabilitiesPhotoshopUI()
-        design_mockup = CapabilitiesDesignMockup(
-            canvas_mapping=canvas_mapping,
-            camera_projection=camera_projection,
-        )
+        design_mockup = CapabilitiesDesignMockup()
         return (
             canvas_mapping,
             camera_projection,

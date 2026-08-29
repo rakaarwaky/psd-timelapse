@@ -1,13 +1,14 @@
 """Interaction UI capability to generate cursor and brush overlay planes."""
 
 from collections.abc import Mapping
-from dataclasses import replace
 from pathlib import Path
 
 from PIL import Image
 
-from modules.compositor.src.utility_frame_composer import (
+from modules.compositor.src.utility_brush_reveal import (
     manifest_brush_progress,
+)
+from modules.compositor.src.utility_camera_framing import (
     manifest_motion_keyframe,
 )
 from modules.compositor.src.utility_manifest_ui import (
@@ -20,9 +21,6 @@ from modules.compositor.src.utility_manifest_ui import (
 from modules.compositor.src.utility_texture_registry import (
     store_texture,
 )
-from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
-    CanvasMappingProtocol,
-)
 from modules.shared.src.compositor.contract_interaction_ui_protocol import (
     InteractionUIProtocol,
 )
@@ -31,7 +29,6 @@ from modules.shared.src.compositor.taxonomy_compositor_entity import (
     UIOverlayEntity,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
-    CanvasRect,
     InteractionFrameContext,
     as_float,
     clean_layer_name,
@@ -43,8 +40,8 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 class CapabilitiesInteractionUI(InteractionUIProtocol):
     """Build cursor and brush UI as a transparent texture plane per frame."""
 
-    def __init__(self, canvas_mapping: CanvasMappingProtocol) -> None:
-        self._canvas_mapping = canvas_mapping
+    def __init__(self) -> None:
+        pass
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     def generate_interaction_ui(
@@ -55,16 +52,9 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
         overlay_entity: UIOverlayEntity | None = None,
     ) -> Path:
         """Render cursor/brush overlay and store it to the designated texture path."""
-        # Step 1: Build the shared canvas mapping for this compositor run.
-        mapping = self._canvas_mapping.build_canvas_mapping(
-            context.output_size,
-            context.scene_size,
-            context.scene_origin,
-            CanvasRect(*context.document_rect),
-        )
-        # Step 2: Bind the mapping into an immutable derived context and
-        # prepare the transparent overlay canvas.
-        context = replace(context, canvas_mapping=mapping)
+        del cursor, overlay_entity
+        if context.canvas_mapping is None:
+            raise ValueError("InteractionFrameContext.canvas_mapping is required")
         overlay = Image.new("RGBA", context.output_size, (0, 0, 0, 0))
         # Step 3: Render the first active manifest layer onto the overlay.
         for manifest in context.manifest_layers:

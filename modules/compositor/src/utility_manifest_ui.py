@@ -1,5 +1,6 @@
 """Stateless manifest UI drawing helpers."""
 
+import functools
 from collections.abc import Callable, Mapping
 from pathlib import Path
 
@@ -97,16 +98,24 @@ def draw_brush_cursor_ui(canvas: object, x: float, y: float, radius: float) -> o
     return canvas
 
 
+@functools.lru_cache(maxsize=4)
+def _load_mouse_cursor() -> Image.Image | None:
+    """Load and resize the macOS cursor asset once."""
+    cursor_path = Path(__file__).resolve().parents[3] / "assets" / "macos_cursor.png"
+    if not cursor_path.is_file():
+        return None
+    cursor = Image.open(cursor_path).convert("RGBA")
+    return cursor.resize(
+        (MOUSE_POINTER_SIZE, MOUSE_POINTER_SIZE), Image.Resampling.LANCZOS
+    )
+
+
 def draw_mouse_pointer_ui(canvas: object, x: float, y: float) -> object:
     """Draw the supplied macOS pointer asset at the active drag position."""
     if not isinstance(canvas, Image.Image):
         raise TypeError("Mouse pointer UI requires a Pillow canvas")
-    cursor_path = Path(__file__).resolve().parents[3] / "assets" / "macos_cursor.png"
-    if not cursor_path.is_file():
+    cursor = _load_mouse_cursor()
+    if cursor is None:
         return canvas
-    cursor = Image.open(cursor_path).convert("RGBA")
-    cursor = cursor.resize(
-        (MOUSE_POINTER_SIZE, MOUSE_POINTER_SIZE), Image.Resampling.LANCZOS
-    )
     canvas.alpha_composite(cursor, dest=(int(x), int(y)))
     return canvas

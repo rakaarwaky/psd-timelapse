@@ -2,18 +2,13 @@
 
 import json
 from collections.abc import Callable, Iterator, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from threading import Lock
 from typing import TypedDict
 
 from PIL import Image
 
-from modules.compositor.src.utility_frame_composer import (
-    archive_run_manifests,
-    compute_frame_camera_state,
-    load_psd_root_layers,
-)
 from modules.compositor.src.utility_photoshop_ui import (
     photoshop_document_rect,
 )
@@ -21,6 +16,9 @@ from modules.compositor.src.utility_texture_registry import (
     peek_texture,
     store_texture,
     with_inline_pixels,
+)
+from modules.shared.src.animator.contract_animator_aggregate import (
+    AnimatorAggregate,
 )
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
@@ -32,12 +30,29 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineStage,
     PsdToMp4Config,
 )
+from modules.shared.src.compositor.contract_camera_projection_protocol import (
+    CameraProjectionProtocol,
+)
+from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
+    CanvasMappingProtocol,
+)
 from modules.shared.src.compositor.contract_compositor_aggregate import (
     CompositorAggregate,
-    CompositorDependencies,
+)
+from modules.shared.src.compositor.contract_design_mockup_protocol import (
+    DesignMockupProtocol,
+)
+from modules.shared.src.compositor.contract_interaction_ui_protocol import (
+    InteractionUIProtocol,
+)
+from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
+    PhotoshopUIProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    CANVAS_COLOR,
     DEFAULT_CAMERA_DISTANCE,
+    DOCUMENT_SAFE_INSET_PX,
+    PANEL_COLOR,
 )
 from modules.shared.src.compositor.taxonomy_compositor_error import CompositorError
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
@@ -57,9 +72,26 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
 )
+from modules.shared.src.scripting.contract_scripting_aggregate import (
+    ScriptingAggregate,
+)
 
 _SCENE_TEXTURE_DIR = "scene-textures"
 _PROGRESS_REPORT_INTERVAL = 10
+
+
+@dataclass(frozen=True)
+class CompositorDependencies:
+    """Wiring bundle of every collaborator one Compositor aggregate needs."""
+
+    scripting: ScriptingAggregate
+    animator: AnimatorAggregate
+    canvas_mapping: CanvasMappingProtocol
+    interaction_ui: InteractionUIProtocol
+    photoshop_ui: PhotoshopUIProtocol
+    design_mockup: DesignMockupProtocol
+    camera_projection: CameraProjectionProtocol
+    config: PsdToMp4Config | None = None
 
 
 class _SceneLayout(TypedDict):
@@ -269,7 +301,7 @@ class CompositorOrchestrator(CompositorAggregate):
         scripting_manifest, animator_manifest = self._parse_generated_manifests(
             scripting_manifest_path, animator_manifest_path
         )
-        archive_run_manifests(
+        self._design_mockup.archive_manifests(
             source_path,
             scripting_manifest_path,
             animator_manifest_path,
@@ -328,7 +360,7 @@ class CompositorOrchestrator(CompositorAggregate):
         manifest_layers: list[dict],
     ) -> _SceneLayout:
         """Resolve scene geometry, mappings, planes, and safe-zone transform."""
-        layer_images = load_psd_root_layers(source_path)
+        layer_images = self._design_mockup.load_psd_root_layers(source_path)
         canvas_size, scene_origin = self._design_mockup.infer_scene_space(layer_images)
         design_mockup_layers = self._design_mockup.map_layers(
             layer_images,
@@ -367,10 +399,10 @@ class CompositorOrchestrator(CompositorAggregate):
     ) -> ScreenSpaceTransform:
         """Build the adaptive safe-zone transform from the document safe area."""
         document_safe = (
-            runtime_document_rect[0] + 12,
-            runtime_document_rect[1] + 12,
-            runtime_document_rect[2] - 12,
-            runtime_document_rect[3] - 12,
+            runtime_document_rect[0] + DOCUMENT_SAFE_INSET_PX,
+            runtime_document_rect[1] + DOCUMENT_SAFE_INSET_PX,
+            runtime_document_rect[2] - DOCUMENT_SAFE_INSET_PX,
+            runtime_document_rect[3] - DOCUMENT_SAFE_INSET_PX,
         )
         return self._design_mockup.adaptive_safe_zone_transform(
             (self._config.width, self._config.height),
@@ -441,7 +473,7 @@ class CompositorOrchestrator(CompositorAggregate):
         background_image = Image.new(
             "RGBA",
             (self._config.width, self._config.height),
-            (38, 38, 38, 255),
+            PANEL_COLOR,
         )
         background_texture_path = (
             work_dir / _SCENE_TEXTURE_DIR / "photoshop-background.png"
@@ -450,7 +482,7 @@ class CompositorOrchestrator(CompositorAggregate):
         document_canvas = Image.new(
             "RGBA",
             (self._config.width, self._config.height),
-            (83, 83, 83, 255),
+            CANVAS_COLOR,
         )
         canvas_texture_path = work_dir / _SCENE_TEXTURE_DIR / "photoshop-canvas.png"
         store_texture(str(canvas_texture_path), document_canvas)
@@ -512,7 +544,7 @@ class CompositorOrchestrator(CompositorAggregate):
     ) -> tuple[CameraState, Sequence[SceneLayer]]:
         """Resolve the frame camera state and its design mockup planes."""
         # Step 1: Compute the animated camera state for this frame.
-        camera_state = compute_frame_camera_state(
+        camera_state = self._camera_projection.compute_frame_camera_state(
             scene.manifest_layers,
             scene.layer_images,
             scene.animator_layers,
@@ -617,6 +649,7 @@ class CompositorOrchestrator(CompositorAggregate):
             scene_origin=scene.scene_origin,
             document_rect=scene.runtime_document_rect,
             screen_transform=scene.screen_transform,
+            canvas_mapping=scene.mapping,
         )
         return self._interaction_ui.generate_interaction_ui(
             interaction_context, frame_index
@@ -705,4 +738,4 @@ class CompositorOrchestrator(CompositorAggregate):
         )
 
 
-__all__ = ["CompositorOrchestrator"]
+__all__ = ["CompositorDependencies", "CompositorOrchestrator"]

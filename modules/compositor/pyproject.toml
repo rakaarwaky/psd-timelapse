@@ -9,8 +9,11 @@ description = "Compositor capability: layer composition, blending, cursor overla
 requires-python = ">=3.14"
 dependencies = [
     "psd-timelapse-shared",
+    "psd-timelapse-scripting",
+    "psd-timelapse-animator",
     "Pillow",
     "numpy>=2.0,<3",
+    "psd-tools",
 ]
 
 [tool.setuptools.packages.find]

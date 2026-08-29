@@ -7,6 +7,12 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from itertools import chain
 
+from modules.compositor.src.utility_camera_framing import (
+    compute_frame_camera_state as _compute_cam,
+)
+from modules.compositor.src.utility_camera_framing import (
+    world_anchor_for_output_point as _world_anchor,
+)
 from modules.shared.src.compositor.contract_camera_projection_protocol import (
     CameraProjectionProtocol,
 )
@@ -58,6 +64,29 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
             far_clip=max(distance * 20.0, 10000.0),
         )
 
+    def compute_frame_camera_state(
+        self,
+        manifest_layers: Sequence[Mapping[str, object]],
+        layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
+        animator_layers: Mapping[str, object],
+        frame_index: int,
+        scene_size: tuple[int, int],
+        scene_origin: tuple[int, int],
+        scene_scale: float,
+        camera_distance: float,
+    ) -> CameraState:
+        """Compute the dynamic tracking camera state for a frame."""
+        return _compute_cam(
+            manifest_layers,
+            layer_images,
+            animator_layers,
+            frame_index,
+            scene_size,
+            scene_origin,
+            scene_scale,
+            camera_distance,
+        )
+
     def camera_state_from_motion(
         self,
         frame_index: int,
@@ -98,20 +127,7 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
         plane_z: float,
     ) -> Vector3:
         """Intersect the camera ray through an output pixel with a world-Z plane."""
-        width, height = self._validate_output_size(output_size)
-        self._validate_output_point(output_point)
-        forward, right, corrected_up = self._build_camera_basis(camera)
-        direction = self._ray_direction(
-            forward, right, corrected_up, camera.focal_length, width, height, output_point
-        )
-        self._validate_ray_direction(direction)
-        distance = (plane_z - camera.position.z) / direction[2]
-        self._validate_plane_distance(distance)
-        return Vector3(
-            camera.position.x + direction[0] * distance,
-            camera.position.y + direction[1] * distance,
-            plane_z,
-        )
+        return _world_anchor(output_size, output_point, camera, plane_z)
 
     def plane_scale_for_full_frame(
         self,

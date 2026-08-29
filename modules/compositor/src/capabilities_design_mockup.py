@@ -6,24 +6,27 @@ from pathlib import Path
 
 from PIL import Image
 
-from modules.compositor.src.utility_frame_composer import (
-    anchor_scene_layers,
+from modules.compositor.src.utility_brush_reveal import (
     apply_brush_reveal,
     clip_brush_to_silhouette,
-    find_silhouette_layer,
     manifest_brush_progress,
     manifest_clip_progress,
+)
+from modules.compositor.src.utility_camera_framing import (
+    anchor_scene_layers,
     scale_scene_layers,
+    world_anchor_for_output_point,
+)
+from modules.compositor.src.utility_manifest_archive import (
+    archive_run_manifests,
+)
+from modules.compositor.src.utility_psd_loader import (
+    find_silhouette_layer,
+    load_psd_root_layers,
 )
 from modules.compositor.src.utility_texture_registry import (
     peek_texture,
     store_texture,
-)
-from modules.shared.src.compositor.contract_camera_projection_protocol import (
-    CameraProjectionProtocol,
-)
-from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
-    CanvasMappingProtocol,
 )
 from modules.shared.src.compositor.contract_design_mockup_protocol import (
     DesignMockupProtocol,
@@ -61,13 +64,8 @@ _REVEAL_CACHE: OrderedDict[tuple[str, float, float, tuple[int, int]], Image.Imag
 class CapabilitiesDesignMockup(DesignMockupProtocol):
     """Create renderer-ready design mockup planes from the canonical scripting manifest."""
 
-    def __init__(
-        self,
-        canvas_mapping: CanvasMappingProtocol,
-        camera_projection: CameraProjectionProtocol,
-    ) -> None:
-        self._canvas_mapping = canvas_mapping
-        self._camera_projection = camera_projection
+    def __init__(self) -> None:
+        pass
 
     # ─── Block 2: Public Contract ─────
     def infer_scene_space(
@@ -142,7 +140,7 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         scaled = scale_scene_layers(mapped, self._design_scene_scale(request))
         # Step 13: Anchor every depth to the screen-space target center.
         anchors_by_z = {
-            layer.transform.position.z: self._camera_projection.world_anchor_for_output_point(
+            layer.transform.position.z: world_anchor_for_output_point(
                 request.output_size,
                 request.screen_transform.target_center,
                 request.camera_state,
@@ -151,6 +149,27 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
             for layer in scaled
         }
         return anchor_scene_layers(scaled, anchors_by_z)
+
+    def load_psd_root_layers(
+        self, psd_path: Path
+    ) -> dict[str, tuple[tuple[int, int, int, int], object]]:
+        """Extract root layers and bounding boxes from a PSD document."""
+        return load_psd_root_layers(psd_path)
+
+    def archive_manifests(
+        self,
+        source_path: Path,
+        scripting_manifest_path: Path,
+        animator_manifest_path: Path,
+        target_dir: Path | None = None,
+    ) -> None:
+        """Archive run manifests into XDG or workspace storage."""
+        archive_run_manifests(
+            source_path,
+            scripting_manifest_path,
+            animator_manifest_path,
+            target_dir,
+        )
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
     def __repr__(self) -> str:
@@ -302,16 +321,7 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
 
     def _design_scene_scale(self, request: DesignMockupFrameRequest) -> float:
         """Resolve the world scale that fits the scene inside the screen transform."""
-        canvas_map = (
-            request.mapping
-            if request.mapping is not None
-            else self._canvas_mapping.build_canvas_mapping(
-                request.output_size,
-                request.canvas_size,
-                request.scene_origin,
-            )
-        )
-        return canvas_map.safe_zone_world_scale(
+        return request.mapping.safe_zone_world_scale(
             request.screen_transform.pixels_per_scene,
             request.camera_state,
         )
