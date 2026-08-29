@@ -431,7 +431,7 @@ class CompositorOrchestrator(CompositorAggregate):
             ui_scale=ui_scale,
             canvas_scale=canvas_scale,
             interaction_scale=ui_scale,
-            clip_bounds=mapping.clip_bounds_world(),
+            clip_bounds=None,
         )
 
     def _store_base_planes(

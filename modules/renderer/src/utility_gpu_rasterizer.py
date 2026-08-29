@@ -135,8 +135,6 @@ def shader_uniform_locations(program: object) -> dict[str, Any]:
         "view",
         "projection",
         "model",
-        "clip_enabled",
-        "clip_bounds",
         "source_texture",
     )
     return {name: glGetUniformLocation(program, name) for name in names}
@@ -176,8 +174,6 @@ def render_scene_moderngl(
         program["projection"].write(
             perspective(scene_frame.camera, scene_frame.output_size).T.tobytes()
         )
-        if scene_frame.clip_bounds is not None:
-            program["clip_bounds"].value = scene_frame.clip_bounds
 
         _render_moderngl_layers(
             moderngl, context, program, vertex_array, scene_frame, to_cleanup
@@ -633,14 +629,9 @@ def _draw_scene_layer(
     texture_size: tuple[int, int],
 ) -> None:
     """Upload per-layer model matrices and draw its textured quad."""
+    del scene_frame
     model = layer_model_matrix(layer, texture_size[0], texture_size[1])
     glUniformMatrix4fv(locations["model"], 1, GL_TRUE, model)
-    glUniform1i(
-        locations["clip_enabled"],
-        int(scene_frame.clip_bounds is not None and layer.kind is SceneLayerKind.DESIGN),
-    )
-    if scene_frame.clip_bounds is not None:
-        glUniform4f(locations["clip_bounds"], *scene_frame.clip_bounds)
     glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, None)
 
 
@@ -664,8 +655,5 @@ def _render_moderngl_layers(
         width_px, height_px = image.size
         model = layer_model_matrix(layer, width_px, height_px)
         program["model"].write(model.T.tobytes())
-        program["clip_enabled"].value = int(
-            scene_frame.clip_bounds is not None and layer.kind is SceneLayerKind.DESIGN
-        )
         program["source_texture"].value = 0
         vertex_array.render(moderngl.TRIANGLES)

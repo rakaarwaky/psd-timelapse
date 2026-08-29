@@ -3,12 +3,11 @@ import os
 import re
 import tempfile
 from pathlib import Path
-from uuid import uuid4
 
 os.environ["XDG_DATA_HOME"] = tempfile.mkdtemp(prefix="xdg-")
-from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 from modules.shared.src.common.taxonomy_common_vo import Uuid
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
+from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 from modules.shared.src.system.taxonomy_system_vo import RenderRequestVO, SystemConfigVO
 from modules.system.src.capabilities_system_workspace import CapabilitiesSystemWorkspace
 

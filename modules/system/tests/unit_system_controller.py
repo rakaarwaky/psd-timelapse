@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import tempfile
 import re
+import tempfile
 from pathlib import Path
 from threading import Event
 from time import sleep

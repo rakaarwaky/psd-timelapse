@@ -162,7 +162,7 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
             camera=camera,
             output_size=output_size,
             frame_index=frame_index,
-            clip_bounds=mapping.clip_bounds_world(),
+            clip_bounds=None,
         )
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────────

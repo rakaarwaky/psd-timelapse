@@ -1,5 +1,6 @@
 """Stateless frame-composition helpers for Compositor capabilities."""
 
+import math
 import shutil
 from collections import OrderedDict
 from collections.abc import Mapping, Sequence
@@ -66,11 +67,122 @@ def _get_keyframes_from_layer(
 def manifest_motion_keyframe(
     animator_layer: object, frame_index: int
 ) -> Mapping[str, object] | None:
-    """Select the latest Animator motion keyframe at a frame."""
+    """Select the nearest Animator motion keyframe at a frame, clamped to range."""
     raw_keyframes = _get_keyframes_from_layer(animator_layer, "motion_keyframes")
-    if raw_keyframes is None:
+    if not raw_keyframes:
         return None
-    return select_keyframe_at_frame(raw_keyframes, frame_index)
+    first_kf = raw_keyframes[0]
+    if isinstance(first_kf, Mapping) and frame_index < as_float(first_kf.get("frame"), 0.0):
+        return first_kf
+    last_kf = raw_keyframes[-1]
+    if isinstance(last_kf, Mapping) and frame_index > as_float(last_kf.get("frame"), 0.0):
+        return last_kf
+    for kf in reversed(raw_keyframes):
+        if isinstance(kf, Mapping) and as_float(kf.get("frame"), 0.0) <= frame_index:
+            return kf
+    return first_kf if isinstance(first_kf, Mapping) else None
+
+
+def camera_target_for_layer(
+    manifest_layer: Mapping[str, object],
+    layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
+    animator_layers: Mapping[str, object],
+    frame_index: int,
+    scene_size: tuple[int, int],
+) -> tuple[float, float, float]:
+    """Compute a camera target from native layer geometry and active motion."""
+    name = clean_layer_name(manifest_layer.get("name", ""))
+    layer_data = layer_images.get(name)
+    if layer_data is None:
+        return scene_size[0] / 2.0, scene_size[1] / 2.0, 1.0
+    bounds, _ = layer_data
+    center_x = (bounds[0] + bounds[2]) / 2.0
+    center_y = (bounds[1] + bounds[3]) / 2.0
+    animator_layer = animator_layers.get(str(manifest_layer.get("id", name)), {})
+    keyframe = manifest_motion_keyframe(animator_layer, frame_index)
+    if keyframe:
+        center_x = as_float(keyframe.get("x"), center_x)
+        center_y = as_float(keyframe.get("y"), center_y)
+    return center_x, center_y, 1.05
+
+
+def _layer_transition_weights(
+    manifest_layers: Sequence[Mapping[str, object]],
+    frame_index: int,
+    transition_frames: int = 16,
+) -> dict[int, float]:
+    """Compute blending weights between adjacent animated layers across transitions."""
+    animated: list[tuple[int, int, int]] = []
+    for idx, layer in enumerate(manifest_layers):
+        if str(layer.get("animation_type", "none")).lower() != "none":
+            raw_vr = layer.get("visible_range")
+            vr = raw_vr if isinstance(raw_vr, (list, tuple)) and len(raw_vr) == 2 else [0, 999999]
+            animated.append((idx, int(vr[0]), int(vr[1])))
+    if not animated:
+        return {}
+    for i in range(len(animated) - 1):
+        curr_idx, _, c_end = animated[i]
+        next_idx, _, _ = animated[i + 1]
+        boundary = c_end
+        trans_start = boundary - transition_frames // 2
+        trans_end = boundary + transition_frames // 2
+        if trans_start <= frame_index <= trans_end and trans_end > trans_start:
+            t = (frame_index - trans_start) / (trans_end - trans_start)
+            w_next = 0.5 * (1.0 - math.cos(math.pi * t))
+            w_curr = 1.0 - w_next
+            return {curr_idx: w_curr, next_idx: w_next}
+    for idx, start, end in animated:
+        if start <= frame_index <= end:
+            return {idx: 1.0}
+    return {animated[-1][0]: 1.0}
+
+
+def compute_frame_camera_state(
+    manifest_layers: Sequence[Mapping[str, object]],
+    layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
+    animator_layers: Mapping[str, object],
+    frame_index: int,
+    scene_size: tuple[int, int],
+    scene_origin: tuple[int, int],
+    scene_scale: float,
+    camera_distance: float,
+) -> CameraState:
+    """Compute camera target and position for the active frame with smooth transitions."""
+    weights = _layer_transition_weights(manifest_layers, frame_index)
+    if not weights:
+        return CameraState(
+            position=Vector3(0.0, 0.0, camera_distance), target=Vector3()
+        )
+    total_focus_x = 0.0
+    total_focus_y = 0.0
+    total_zoom = 0.0
+    for idx, weight in weights.items():
+        fx, fy, zoom = camera_target_for_layer(
+            manifest_layers[idx],
+            layer_images,
+            animator_layers,
+            frame_index,
+            scene_size,
+        )
+        total_focus_x += fx * weight
+        total_focus_y += fy * weight
+        total_zoom += zoom * weight
+
+    raw_target = Vector3(
+        (total_focus_x - scene_origin[0] - scene_size[0] / 2.0) * scene_scale,
+        (scene_size[1] / 2.0 - (total_focus_y - scene_origin[1])) * scene_scale,
+        0.0,
+    )
+    target = Vector3(
+        raw_target.x * CAMERA_DAMPING_FACTOR,
+        raw_target.y * CAMERA_DAMPING_FACTOR,
+        0.0,
+    )
+    limited_zoom = min(max(total_zoom, CAMERA_ZOOM_MIN), CAMERA_ZOOM_MAX)
+    return CameraState(
+        position=Vector3(target.x, target.y, camera_distance / limited_zoom),
+        target=target,
+    )
 
 
 def manifest_brush_progress(animator_layer: object, frame_index: int) -> float:
@@ -392,69 +504,7 @@ def active_camera_layer_index(
     return None if found is None else found[0]
 
 
-def camera_target_for_layer(
-    manifest_layer: Mapping[str, object],
-    layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
-    animator_layers: Mapping[str, object],
-    frame_index: int,
-    scene_size: tuple[int, int],
-) -> tuple[float, float, float]:
-    """Compute a camera target from native layer geometry and active motion."""
-    name = clean_layer_name(manifest_layer.get("name", ""))
-    layer_data = layer_images.get(name)
-    if layer_data is None:
-        return scene_size[0] / 2.0, scene_size[1] / 2.0, 1.0
-    bounds, _ = layer_data
-    center_x = (bounds[0] + bounds[2]) / 2.0
-    center_y = (bounds[1] + bounds[3]) / 2.0
-    animator_layer = animator_layers.get(str(manifest_layer.get("id", name)), {})
-    keyframe = manifest_motion_keyframe(animator_layer, frame_index)
-    if keyframe:
-        center_x = as_float(keyframe.get("x"), center_x)
-        center_y = as_float(keyframe.get("y"), center_y)
-    return center_x, center_y, 1.05
 
-
-
-
-def compute_frame_camera_state(
-    manifest_layers: Sequence[Mapping[str, object]],
-    layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
-    animator_layers: Mapping[str, object],
-    frame_index: int,
-    scene_size: tuple[int, int],
-    scene_origin: tuple[int, int],
-    scene_scale: float,
-    camera_distance: float,
-) -> CameraState:
-    """Compute camera target and position for the active frame."""
-    active_index = active_camera_layer_index(manifest_layers, frame_index)
-    if active_index is None:
-        return CameraState(
-            position=Vector3(0.0, 0.0, camera_distance), target=Vector3()
-        )
-    focus_x, focus_y, zoom = camera_target_for_layer(
-        manifest_layers[active_index],
-        layer_images,
-        animator_layers,
-        frame_index,
-        scene_size,
-    )
-    raw_target = Vector3(
-        (focus_x - scene_origin[0] - scene_size[0] / 2.0) * scene_scale,
-        (scene_size[1] / 2.0 - (focus_y - scene_origin[1])) * scene_scale,
-        0.0,
-    )
-    target = Vector3(
-        raw_target.x * CAMERA_DAMPING_FACTOR,
-        raw_target.y * CAMERA_DAMPING_FACTOR,
-        0.0,
-    )
-    limited_zoom = min(max(zoom, CAMERA_ZOOM_MIN), CAMERA_ZOOM_MAX)
-    return CameraState(
-        position=Vector3(target.x, target.y, camera_distance / limited_zoom),
-        target=target,
-    )
 
 
 def archive_run_manifests(

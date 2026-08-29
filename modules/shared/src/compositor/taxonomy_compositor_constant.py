@@ -89,15 +89,10 @@ void main() {
 FRAGMENT_SHADER: Final = """
 #version 330
 uniform sampler2D source_texture;
-uniform int clip_enabled;
-uniform vec4 clip_bounds;
 in vec2 uv;
 in vec2 world_xy;
 out vec4 frag_color;
 void main() {
-    if (clip_enabled == 1 && (world_xy.x < clip_bounds.x || world_xy.x > clip_bounds.z || world_xy.y < clip_bounds.y || world_xy.y > clip_bounds.w)) {
-        discard;
-    }
     frag_color = texture(source_texture, uv);
 }
 """
