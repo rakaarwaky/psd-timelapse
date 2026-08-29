@@ -286,7 +286,7 @@ class CameraState:
     target: Vector3 = Vector3()
     up: Vector3 = Vector3(0.0, 1.0, 0.0)
     focal_length: float = 52.0
-    near_clip: float = 0.1
+    near_clip: float = 10.0
     far_clip: float = 10000.0
 
     def __post_init__(self) -> None:

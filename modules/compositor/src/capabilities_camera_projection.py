@@ -54,7 +54,7 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
             position=Vector3(target_x, target_y, distance),
             target=Vector3(target_x, target_y, 0.0),
             focal_length=focal_length,
-            near_clip=0.1,
+            near_clip=10.0,
             far_clip=max(distance * 20.0, 10000.0),
         )
 
@@ -86,7 +86,7 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
             target=target,
             up=Vector3(0.0, math.cos(pitch), math.sin(pitch)),
             focal_length=self.default_focal_length,
-            near_clip=0.1,
+            near_clip=10.0,
             far_clip=max(distance * 20.0, 10000.0),
         )
 

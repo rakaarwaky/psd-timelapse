@@ -56,8 +56,7 @@ SAFE_ZONE_MARGIN_RATIO: Final = 0.04
 DEFAULT_CAMERA_DISTANCE: Final = 1800.0
 
 # ── Scene Depth ──
-SCENE_DEPTH_STEP: Final = 10
-
+SCENE_DEPTH_STEP: Final = 1.0
 # ── Animation Types ──
 ANIMATED_TEXTURE_TYPES: Final = frozenset({"brush", "drag"})
 
@@ -93,7 +92,11 @@ in vec2 uv;
 in vec2 world_xy;
 out vec4 frag_color;
 void main() {
-    frag_color = texture(source_texture, uv);
+    vec4 tex = texture(source_texture, uv);
+    if (tex.a <= 0.0) {
+        discard;
+    }
+    frag_color = tex;
 }
 """
 

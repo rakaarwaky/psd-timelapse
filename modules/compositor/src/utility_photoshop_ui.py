@@ -1,4 +1,4 @@
-"""Photoshop shell UI renderer for compositor frames."""
+"""Photoshop shell UI  compositor."""
 
 import functools
 from collections import OrderedDict
@@ -339,14 +339,7 @@ def _toolbar_icon_column(
 
 def _draw_narrow_toolbars(shell: Image.Image, output_size: tuple[int, int]) -> None:
     draw = ImageDraw.Draw(shell, "RGBA")
-    workspace_left, workspace_top, workspace_right, _ = _scale_rect(
-        (0, WORKSPACE_TOP, REFERENCE_SIZE[0], REFERENCE_SIZE[1]), output_size
-    )
     _, _, _, workspace_bottom = _layers_panel_bounds(output_size)
-    draw.rectangle(
-        (workspace_left, workspace_top, workspace_right, workspace_bottom),
-        fill=CANVAS_COLOR,
-    )
     left, top, right, _ = _scale_rect(
         (0, WORKSPACE_TOP, LEFT_TOOLBAR_RIGHT, REFERENCE_SIZE[1]), output_size
     )
@@ -742,18 +735,16 @@ _static_shell_cache: OrderedDict[
 def _get_static_shell_base(
     output_size: tuple[int, int], document_rect: tuple[int, int, int, int]
 ) -> Image.Image:
-    cache_key = (output_size[0], output_size[1], document_rect)
+    del document_rect
+    cache_key = (output_size[0], output_size[1])
     cached = lru_lookup(_static_shell_cache, cache_key)
     if cached is not None:
         return cached.copy()
 
-    shell = Image.new("RGBA", output_size, PANEL_COLOR)
+    shell = Image.new("RGBA", output_size, (0, 0, 0, 0))
     _draw_native_header(shell, output_size)
     _draw_narrow_toolbars(shell, output_size)
     _draw_static_layers_panel(shell, output_size)
-    alpha = shell.getchannel("A")
-    ImageDraw.Draw(alpha).rectangle(document_rect, fill=0)
-    shell.putalpha(alpha)
     lru_store(_static_shell_cache, cache_key, shell, STATIC_SHELL_CACHE_LIMIT)
     return shell.copy()
 
