@@ -141,8 +141,11 @@ modules/
 │       └── test_cli_debug_command.py         # Automated acceptance & unit tests
 ├── compositor/
 │   └── src/
+│       ├── utility_brush_reveal.py            # Stateless Utility: Soft-edge brush reveal, silhouette clip
+│       ├── utility_camera_framing.py          # Stateless Utility: Camera targeting, zoom, layer weights
 │       ├── utility_debug_visualizer.py        # Stateless Utility: Grid, checkerboard, contact sheet
-│       └── utility_frame_composer.py          # Stateless Utility: Frame camera state, root layer loader
+│       ├── utility_manifest_archive.py        # Stateless Utility: Manifest backup to XDG storage
+│       └── utility_psd_loader.py              # Stateless Utility: Root layer loader, silhouette discovery
 └── root_cli_main_entry.py                   # Canonical CLI entrypoint (psd & psd-timelapse)
 ```
 

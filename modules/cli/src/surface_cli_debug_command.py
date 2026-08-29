@@ -9,19 +9,21 @@ from pathlib import Path
 
 from PIL import Image
 
+from modules.compositor.src.utility_camera_framing import (
+    compute_frame_camera_state,
+)
 from modules.compositor.src.utility_debug_visualizer import (
     checkerboard,
     draw_safe_area_grid,
     infer_scene_bounds,
     render_debug_contact_sheet,
 )
-from modules.compositor.src.utility_frame_composer import (
-    compute_frame_camera_state,
-    load_psd_root_layers,
-)
 from modules.compositor.src.utility_photoshop_ui import (
     photoshop_document_rect,
     photoshop_safe_area_geometry,
+)
+from modules.compositor.src.utility_psd_loader import (
+    load_psd_root_layers,
 )
 from modules.compositor.src.utility_texture_registry import with_inline_pixels
 from modules.renderer.src.utility_software_rasterizer import (
@@ -107,7 +109,10 @@ class DebugCommand:
             CanvasRect(*doc_rect),
             total_frames,
         )
-        ui_image.save(out)
+        if isinstance(ui_image, Image.Image):
+            ui_image.save(out)
+        else:
+            raise TypeError("Generated Photoshop UI frame is not a PIL Image")
         print(f"Photoshop UI shell frame {frame_index} saved to: {out}")
         return 0
 
