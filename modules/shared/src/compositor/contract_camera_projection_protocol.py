@@ -64,4 +64,21 @@ class CameraProjectionProtocol(ABC):
         action_state: Mapping[str, object],
         output_size: tuple[int, int],
     ) -> CameraState:
-        """Return a deterministic perspective camera state for one frame."""
+        """Return a camera state constructed directly from action state."""
+
+    @abstractmethod
+    def compute_frame_camera_state(
+        self,
+        manifest_layers: Sequence[Mapping[str, object]],
+        layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
+        animator_layers: Mapping[str, object],
+        frame_index: int,
+        scene_size: tuple[int, int],
+        scene_origin: tuple[int, int],
+        scene_scale: float,
+        camera_distance: float,
+    ) -> CameraState:
+        """Compute the dynamic tracking camera state for a frame."""
+
+
+__all__ = ["CameraProjectionProtocol"]

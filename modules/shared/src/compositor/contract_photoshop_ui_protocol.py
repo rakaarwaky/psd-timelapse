@@ -3,8 +3,6 @@
 from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 
-from PIL import Image
-
 from modules.shared.src.compositor.taxonomy_compositor_vo import CanvasRect
 
 
@@ -20,7 +18,7 @@ class PhotoshopUIProtocol(ABC):
         output_size: tuple[int, int],
         document_rect: CanvasRect,
         total_frames: int,
-    ) -> Image.Image:
+    ) -> object:
         """Render one Photoshop shell from compositor layer state."""
         ...
 

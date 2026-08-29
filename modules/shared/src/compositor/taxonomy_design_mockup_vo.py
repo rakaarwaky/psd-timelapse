@@ -31,7 +31,7 @@ class DesignMockupFrameRequest:
     screen_transform: ScreenSpaceTransform
     camera_state: CameraState
     output_size: tuple[int, int]
-    mapping: CanvasMapping | None = None
+    mapping: CanvasMapping
 
 
 __all__ = ["DesignMockupFrameRequest", "LayerImageMap"]

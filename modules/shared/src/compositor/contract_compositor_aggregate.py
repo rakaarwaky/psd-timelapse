@@ -2,51 +2,16 @@
 
 from abc import ABC, abstractmethod
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass
 from pathlib import Path
 
-from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
 from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,
-    PsdToMp4Config,
-)
-from modules.shared.src.compositor.contract_camera_projection_protocol import (
-    CameraProjectionProtocol,
-)
-from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
-    CanvasMappingProtocol,
-)
-from modules.shared.src.compositor.contract_design_mockup_protocol import (
-    DesignMockupProtocol,
-)
-from modules.shared.src.compositor.contract_interaction_ui_protocol import (
-    InteractionUIProtocol,
-)
-from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
-    PhotoshopUIProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CompositedSceneVO,
     SceneFrame,
 )
-from modules.shared.src.scripting.contract_scripting_aggregate import (
-    ScriptingAggregate,
-)
-
-
-@dataclass(frozen=True)
-class CompositorDependencies:
-    """Wiring bundle of every collaborator one Compositor aggregate needs."""
-
-    scripting: ScriptingAggregate
-    animator: AnimatorAggregate
-    canvas_mapping: CanvasMappingProtocol
-    interaction_ui: InteractionUIProtocol
-    photoshop_ui: PhotoshopUIProtocol
-    design_mockup: DesignMockupProtocol
-    camera_projection: CameraProjectionProtocol
-    config: PsdToMp4Config | None = None
 
 
 class CompositorAggregate(ABC):
@@ -87,4 +52,5 @@ class CompositorAggregate(ABC):
         ...
 
 
-__all__ = ["CompositorAggregate", "CompositorDependencies"]
+__all__ = ["CompositorAggregate"]
+
