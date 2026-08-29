@@ -102,12 +102,12 @@ from modules.shared.src.compositor.taxonomy_compositor_constant import (
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneFrame,
     SceneLayer,
-    look_at,
-    perspective,
 )
 from modules.shared.src.renderer.taxonomy_renderer_vo import (
     blank_texture,
     layer_model_matrix,
+    look_at,
+    perspective,
     resolve_layer_pixels,
 )
 
@@ -376,7 +376,7 @@ def _create_quad_buffers(program: object) -> tuple[object, object, object]:
 
 def _build_quad_geometry(
     context: Any, program: Any
-) -> tuple[object, object, object]:
+) -> tuple[Any, Any, Any]:
     """Create the ModernGL quad vertex array with its backing buffers."""
     vertices, indices = _quad_geometry_arrays()
     vertex_buffer = context.buffer(vertices.tobytes())

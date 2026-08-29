@@ -6,11 +6,11 @@ from PIL import Image
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneFrame,
     SceneLayer,
-    look_at,
-    perspective,
 )
 from modules.shared.src.renderer.taxonomy_renderer_vo import (
     layer_model_matrix,
+    look_at,
+    perspective,
     resolve_layer_pixels,
 )
 
