@@ -40,11 +40,11 @@ max-positional-arguments = 10
 pythonpath = ["."]
 testpaths = ["tests", "modules"]
 python_files = [
-  "test_*.py",
   "bench_*.py",
   "contract_*.py",
   "unit_*.py",
   "integration_*.py",
+  "regression_*.py",
   "smoke_*.py",
   "e2e_*.py",
   "acceptance_*.py",

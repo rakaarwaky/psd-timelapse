@@ -465,25 +465,38 @@ class CanvasMapping:
 
     @property
     def ui_scale(self) -> float:
-        """Scale factor for UI elements."""
-        scene_width, scene_height = self.scene_size
-        aspect = self.output_width / self.output_height
-        visible_height = max(scene_height, scene_width / aspect)
-        return visible_height / self.output_height
+        """World scale factor for UI elements."""
+        default_camera = CameraState(
+            position=Vector3(0.0, 0.0, DEFAULT_CAMERA_DISTANCE),
+            focal_length=52.0,
+        )
+        return self.safe_zone_world_scale(1.0, default_camera, reference_plane_z=31.0)
 
     @property
     def scene_fit_scale(self) -> float:
         """Scale factor to fit the scene in the output."""
         scene_width, scene_height = self.scene_size
         return min(
-            self.document_rect.width * self.ui_scale / max(scene_width, 1),
-            self.document_rect.height * self.ui_scale / max(scene_height, 1),
+            self.document_rect.width / max(scene_width, 1),
+            self.document_rect.height / max(scene_height, 1),
         ) * 0.92
 
     @property
     def canvas_scale(self) -> float:
         """Alias for UI scale."""
         return self.ui_scale
+
+    def output_plane_world_scale(
+        self,
+        camera: CameraState | None = None,
+        plane_z: float = 31.0,
+    ) -> float:
+        """World scale mapping output-sized (9:16) texture units to camera projection."""
+        cam = camera or CameraState(
+            position=Vector3(0.0, 0.0, DEFAULT_CAMERA_DISTANCE),
+            focal_length=52.0,
+        )
+        return self.safe_zone_world_scale(1.0, cam, reference_plane_z=plane_z)
 
     def animator_delta(self, point: tuple[float, float]) -> tuple[float, float]:
         """Convert animator coordinates to scene delta."""
@@ -546,13 +559,16 @@ class CanvasMapping:
         pixels_per_world_unit = (focal * self.output_height) / (2.0 * depth)
         return pixels_per_scene / pixels_per_world_unit
 
-    def clip_bounds_world(self) -> tuple[float, float, float, float]:
+    def clip_bounds_world(
+        self, camera: CameraState | None = None
+    ) -> tuple[float, float, float, float]:
         """Clip bounds in world coordinates."""
+        scale = self.output_plane_world_scale(camera, plane_z=31.0)
         return (
-            (self.document_rect.left - self.output_width / 2.0) * self.ui_scale,
-            (self.output_height / 2.0 - self.document_rect.bottom) * self.ui_scale,
-            (self.document_rect.right - self.output_width / 2.0) * self.ui_scale,
-            (self.output_height / 2.0 - self.document_rect.top) * self.ui_scale,
+            (self.document_rect.left - self.output_width / 2.0) * scale,
+            (self.output_height / 2.0 - self.document_rect.bottom) * scale,
+            (self.document_rect.right - self.output_width / 2.0) * scale,
+            (self.output_height / 2.0 - self.document_rect.top) * scale,
         )
 
 

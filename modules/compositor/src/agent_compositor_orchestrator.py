@@ -401,7 +401,7 @@ class CompositorOrchestrator(CompositorAggregate):
         mapping = layout["frame_mapping"]
         ui_scale = mapping.ui_scale
         camera_distance = DEFAULT_CAMERA_DISTANCE
-        canvas_scale = ui_scale * (camera_distance + 100.0) / (camera_distance - 31.0)
+        canvas_scale = mapping.output_plane_world_scale(plane_z=-100.0)
         background_plane, canvas_plane = self._store_base_planes(
             work_dir, canvas_scale
         )
@@ -483,13 +483,19 @@ class CompositorOrchestrator(CompositorAggregate):
         )
         # Step 2: Rescale the static background plane for the animated framing.
         background_plane = self._scaled_background_plane(scene, camera_state)
-        # Step 3: Render and wrap the UI shell and interaction overlay planes.
-        ui_layer, interaction_layer = self._build_frame_overlays(scene, frame_index)
-        # Step 4: Assemble the ordered plane stack into the immutable descriptor.
+        # Step 3: Rescale and position the document canvas plane locked to camera.
+        canvas_plane = self._scaled_camera_locked_plane(
+            scene.canvas_plane, scene, camera_state, plane_z=-100.0
+        )
+        # Step 4: Render and wrap the UI shell and interaction overlay planes.
+        ui_layer, interaction_layer = self._build_frame_overlays(
+            scene, frame_index, camera_state
+        )
+        # Step 5: Assemble the ordered plane stack into the immutable descriptor.
         return SceneFrame(
             layers=(
                 background_plane,
-                scene.canvas_plane,
+                canvas_plane,
                 *with_inline_pixels(frame_layers),
                 ui_layer,
                 interaction_layer,
@@ -552,8 +558,31 @@ class CompositorOrchestrator(CompositorAggregate):
             ),
         )
 
+    def _scaled_camera_locked_plane(
+        self,
+        plane: SceneLayer,
+        scene: CompositedSceneVO,
+        camera_state: CameraState,
+        plane_z: float,
+    ) -> SceneLayer:
+        """Rescale and position a screen-space plane locked to the perspective camera."""
+        scale = scene.mapping.output_plane_world_scale(camera_state, plane_z=plane_z)
+        return replace(
+            plane,
+            transform=SceneTransform(
+                position=Vector3(
+                    camera_state.position.x, camera_state.position.y, plane_z
+                ),
+                rotation=plane.transform.rotation,
+                scale=Scale3(scale, scale, plane.transform.scale.z),
+            ),
+        )
+
     def _build_frame_overlays(
-        self, scene: CompositedSceneVO, frame_index: int
+        self,
+        scene: CompositedSceneVO,
+        frame_index: int,
+        camera_state: CameraState,
     ) -> tuple[SceneLayer, SceneLayer]:
         """Render and wrap the Photoshop UI shell and interaction overlays."""
         # Step 1: Generate the Photoshop UI shell texture for this frame.
@@ -569,8 +598,8 @@ class CompositorOrchestrator(CompositorAggregate):
         interaction_path = self._build_interaction_overlay(scene, frame_index)
         # Step 3: Wrap both overlay textures into ordered scene planes.
         return (
-            self._make_ui_layer(scene, ui_shell, frame_index),
-            self._make_interaction_layer(scene, interaction_path),
+            self._make_ui_layer(scene, ui_shell, frame_index, camera_state),
+            self._make_interaction_layer(scene, interaction_path, camera_state),
         )
 
     def _build_interaction_overlay(
@@ -593,31 +622,50 @@ class CompositorOrchestrator(CompositorAggregate):
         )
 
     def _make_ui_layer(
-        self, scene: CompositedSceneVO, ui_shell: object, frame_index: int
+        self,
+        scene: CompositedSceneVO,
+        ui_shell: object,
+        frame_index: int,
+        camera_state: CameraState,
     ) -> SceneLayer:
         """Build the Photoshop UI shell plane."""
-        return self._make_plane(
+        scale = scene.mapping.output_plane_world_scale(camera_state, plane_z=31.0)
+        return SceneLayer(
             layer_id="photoshop-ui",
             name="Photoshop UI",
             kind=SceneLayerKind.UI,
-            texture_path=scene.scene_tex_dir / f"ui-{frame_index:06d}.png",
-            z=31.0,
-            scale=scene.ui_scale,
+            texture_path=str(scene.scene_tex_dir / f"ui-{frame_index:06d}.png"),
             image_data=ui_shell,
+            transform=SceneTransform(
+                position=Vector3(
+                    camera_state.position.x, camera_state.position.y, 31.0
+                ),
+                scale=Scale3(scale, scale, 1.0),
+            ),
+            visible=True,
         )
 
     def _make_interaction_layer(
-        self, scene: CompositedSceneVO, interaction_path: Path
+        self,
+        scene: CompositedSceneVO,
+        interaction_path: Path,
+        camera_state: CameraState,
     ) -> SceneLayer:
         """Build the cursor and brush interaction overlay plane."""
-        return self._make_plane(
+        scale = scene.mapping.output_plane_world_scale(camera_state, plane_z=100.0)
+        return SceneLayer(
             layer_id="interaction-overlay",
             name="Cursor and Brush UI",
             kind=SceneLayerKind.CURSOR,
-            texture_path=interaction_path,
-            z=100.0,
-            scale=scene.interaction_scale,
+            texture_path=str(interaction_path),
             image_data=peek_texture(str(interaction_path)),
+            transform=SceneTransform(
+                position=Vector3(
+                    camera_state.position.x, camera_state.position.y, 100.0
+                ),
+                scale=Scale3(scale, scale, 1.0),
+            ),
+            visible=True,
         )
 
     @staticmethod
