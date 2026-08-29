@@ -610,11 +610,19 @@ def _bind_layer_texture(
 
 
 def _texture_cache_key(layer: SceneLayer) -> str | None:
-    """Build the dedupe key from embedded image data or the texture path."""
-    if layer.image_data is not None:
-        return f"{layer.layer_id}_{id(layer.image_data)}"
+    """Build the dedupe key from the texture path or embedded image data.
+
+    Animated layers produce a unique ``texture_path`` per frame (containing
+    the frame index), so the path is the most reliable cache key.  Falling
+    back to ``id(image_data)`` is only used for static layers that have no
+    texture path.  Using ``id()`` for animated layers caused cache
+    collisions when LRU-recycled Image objects reused memory addresses,
+    resulting in frozen or flickering frames.
+    """
     if layer.texture_path:
         return f"{layer.layer_id}_{layer.texture_path}"
+    if layer.image_data is not None:
+        return f"{layer.layer_id}_{id(layer.image_data)}"
     return None
 
 
