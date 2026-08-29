@@ -16,10 +16,9 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
 )
 
 
+# ─── Block 1: Class Definition & Constructor ──────────────
 class LayerClassifier(LayerClassifierProtocol):
     """Classify one PSD layer to determine its animation type and direction (FR-002)."""
-
-    # ─── Block 1: Class Definition & Constructor ──────────────
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     @staticmethod

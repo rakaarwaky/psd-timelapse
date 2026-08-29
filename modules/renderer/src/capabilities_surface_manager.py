@@ -20,10 +20,10 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
 )
 
 
+# ─── Block 1: Class Definition & Constructor ──────────────
 class CapabilitiesSurfaceManager(SurfaceManagerProtocol):
     """Resolve layer textures into pixels with an LRU surface cache."""
 
-    # ─── Block 1: Class Definition & Constructor ──────────────
     def __init__(self, cache_limit: int = TEXTURE_STORE_LIMIT) -> None:
         self._cache_limit = cache_limit
         self._pixel_cache: OrderedDict[str, Image.Image] = OrderedDict()

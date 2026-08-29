@@ -12,10 +12,10 @@ from modules.shared.src.renderer.contract_frame_rasterizer_protocol import (
 from modules.shared.src.renderer.taxonomy_renderer_vo import FrameBufferBytesVO
 
 
+# ─── Block 1: Class Definition & Constructor ──────────────
 class CapabilitiesFrameRasterizer(FrameRasterizerProtocol):
     """Rasterize composed scene frames through an injected backend function."""
 
-    # ─── Block 1: Class Definition & Constructor ──────────────
     def __init__(
         self,
         render_fn: Callable[[SceneFrame], Image.Image] | None = None,

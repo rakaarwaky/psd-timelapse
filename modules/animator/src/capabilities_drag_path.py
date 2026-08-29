@@ -22,10 +22,9 @@ from modules.shared.src.animator.taxonomy_animator_vo import (
 from modules.shared.src.common.taxonomy_common_vo import Rect2D
 
 
+# ─── Block 1: Class Definition & Constructor ──────────────
 class DragPathAnimator(DragPathGeneratorProtocol):
     """Generate eased drag paths from a source edge to PSD-native bounds."""
-
-    # ─── Block 1: Class Definition & Constructor ──────────────
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     @staticmethod

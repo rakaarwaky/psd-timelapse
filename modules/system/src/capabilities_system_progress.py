@@ -24,10 +24,10 @@ _STAGE_INDEX = {
 _STAGE_COUNT = 6
 
 
+# ─── Block 1: Class Definition & Constructor ──────────────
 class CapabilitiesSystemProgress(SystemProgressProtocol):
     """Aggregate progress monotonically for each run identity."""
 
-    # ─── Block 1: Class Definition & Constructor ──────────────
     def __init__(self) -> None:
         self._last_percent: dict[Uuid, float] = {}
 

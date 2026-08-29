@@ -27,10 +27,10 @@ from modules.shared.src.renderer.taxonomy_renderer_constant import (
 from modules.shared.src.renderer.taxonomy_renderer_vo import RecordingParams
 
 
+# ─── Block 1: Class Definition & Constructor ──────────────
 class CapabilitiesVideoEncoder(VideoEncoderProtocol):
     """Stream raw RGBA frames sequentially into an FFmpeg subprocess pipe."""
 
-    # ─── Block 1: Class Definition & Constructor ──────────────
     def __init__(self, ffmpeg_path: str = "ffmpeg") -> None:
         self._ffmpeg_path = ffmpeg_path
         self._process: Any | None = None

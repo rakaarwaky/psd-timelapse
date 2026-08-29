@@ -20,10 +20,9 @@ from modules.shared.src.animator.taxonomy_animator_vo import (
 from modules.shared.src.common.taxonomy_common_vo import Rect2D
 
 
+# ─── Block 1: Class Definition & Constructor ──────────────
 class BrushPathAnimator(AnimateBrushProtocol):
     """Generate a longest-axis brush sweep within PSD-native layer bounds."""
-
-    # ─── Block 1: Class Definition & Constructor ──────────────
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     @staticmethod

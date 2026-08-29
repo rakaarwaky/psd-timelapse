@@ -57,10 +57,10 @@ _REVEAL_CACHE: OrderedDict[tuple[str, float, float, tuple[int, int]], Image.Imag
 )
 
 
+# ─── Block 1: Class Definition & Constructor ──────────────
 class CapabilitiesDesignMockup(DesignMockupProtocol):
     """Create renderer-ready design mockup planes from the canonical scripting manifest."""
 
-    # ─── Block 1: Class Definition & Constructor ──────────────
     def __init__(
         self,
         canvas_mapping: CanvasMappingProtocol,

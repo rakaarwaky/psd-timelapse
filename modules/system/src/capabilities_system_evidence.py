@@ -20,10 +20,10 @@ from modules.shared.src.system.taxonomy_system_vo import (
 )
 
 
+# ─── Block 1: Class Definition & Constructor ──────────────
 class CapabilitiesSystemEvidence(SystemEvidenceProtocol):
     """Write lifecycle evidence as newline-delimited JSON records."""
 
-    # ─── Block 1: Class Definition & Constructor ──────────────
     def __init__(self) -> None:
         self._paths: dict[Uuid, FilePath] = {}
         self._handles: dict[Uuid, TextIO] = {}

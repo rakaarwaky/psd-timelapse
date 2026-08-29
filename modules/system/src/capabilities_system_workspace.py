@@ -23,10 +23,9 @@ from modules.shared.src.system.taxonomy_system_vo import (
 from modules.system.src.utility_orphan_cleanup import prune_orphan_runs
 
 
+# ─── Block 1: Class Definition & Constructor ──────────────
 class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
     """Validate local PSD input and manage one isolated run directory."""
-
-    # ─── Block 1: Class Definition & Constructor ──────────────
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     def validate_input(self, request: RenderRequestVO) -> ToggleVO:

@@ -24,10 +24,10 @@ from modules.shared.src.system.taxonomy_system_vo import (
 )
 
 
+# ─── Block 1: Class Definition & Constructor ──────────────
 class CapabilitiesSystemPipeline(SystemPipelineProtocol):
     """Delegate one System run to the Compositor and Renderer aggregates."""
 
-    # ─── Block 1: Class Definition & Constructor ──────────────
     def __init__(
         self, compositor: CompositorAggregate, renderer: RendererAggregate
     ) -> None:

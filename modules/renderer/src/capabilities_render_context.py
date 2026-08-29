@@ -13,10 +13,10 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
 )
 
 
+# ─── Block 1: Class Definition & Constructor ──────────────
 class CapabilitiesRenderContext(RenderContextProtocol):
     """Resolve and manage the graphics compute context (GPU or CPU fallback)."""
 
-    # ─── Block 1: Class Definition & Constructor ──────────────
     def __init__(self, device_config: RenderDeviceConfigVO | None = None) -> None:
         self._device_config = device_config or RenderDeviceConfigVO()
         self._session: RenderSessionVO | None = None

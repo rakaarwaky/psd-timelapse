@@ -39,10 +39,10 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 )
 
 
+# ─── Block 1: Class Definition & Constructor ──────────────
 class CapabilitiesInteractionUI(InteractionUIProtocol):
     """Build cursor and brush UI as a transparent texture plane per frame."""
 
-    # ─── Block 1: Class Definition & Constructor ──────────────
     def __init__(self, canvas_mapping: CanvasMappingProtocol) -> None:
         self._canvas_mapping = canvas_mapping
 

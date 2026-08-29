@@ -26,10 +26,10 @@ from modules.shared.src.system.taxonomy_system_vo import (
 )
 
 
+# ─── Block 1: Class Definition & Constructor ──────────────
 class CapabilitiesSystemConfiguration(SystemConfigurationProtocol):
     """Load typed local configuration from defaults and an optional JSON file."""
 
-    # ─── Block 1: Class Definition & Constructor ──────────────
     def __init__(self, config_path: FilePath | None = None) -> None:
         self._config_path = config_path
 

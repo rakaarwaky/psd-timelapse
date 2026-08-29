@@ -51,10 +51,9 @@ def _cached_open_psd(file_path: str) -> Any:
     return psd
 
 
+# ─── Block 1: Class Definition & Constructor ──────────────
 class AdapterPsdTools(PsdInputProtocol):
     """Read PSD metadata and ordered top-level visual layers."""
-
-    # ─── Block 1: Class Definition & Constructor ──────────────
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     def validate_psd(self, file_path: PsdFilePathVO | str) -> None:

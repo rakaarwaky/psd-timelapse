@@ -12,10 +12,9 @@ from modules.shared.src.scripting.taxonomy_scripting_constant import (
 from modules.shared.src.scripting.taxonomy_scripting_vo import RevealStyleVO
 
 
+# ─── Block 1: Class Definition & Constructor ──────────────
 class TimelineCalculator(TimelineCalculatorProtocol):
     """Calculate the sequential duration for a layer based on its animation style (FR-003)."""
-
-    # ─── Block 1: Class Definition & Constructor ──────────────
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     @staticmethod
