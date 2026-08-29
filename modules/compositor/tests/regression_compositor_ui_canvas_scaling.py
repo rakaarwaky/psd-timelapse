@@ -6,13 +6,13 @@ from unittest.mock import MagicMock
 import numpy as np
 import pytest
 
-from modules.compositor.src.agent_compositor_orchestrator import CompositorOrchestrator
+from modules.compositor.src.agent_compositor_orchestrator import (
+    CompositorDependencies,
+    CompositorOrchestrator,
+)
 from modules.compositor.src.root_compositor_container import CompositorContainer
 from modules.renderer.src.utility_software_rasterizer import render_scene_software
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
-from modules.shared.src.compositor.contract_compositor_aggregate import (
-    CompositorDependencies,
-)
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     DEFAULT_CAMERA_DISTANCE,
 )
@@ -113,6 +113,9 @@ def test_orchestrator_locks_ui_and_interaction_planes_to_camera(
     design_mockup.generate_design_mockup.return_value = ()
     camera_projection = MagicMock()
     camera_projection.plane_scale_for_full_frame.return_value = 1.0
+    camera_projection.compute_frame_camera_state.return_value = CameraState(
+        position=Vector3(0.0, 0.0, DEFAULT_CAMERA_DISTANCE), target=Vector3()
+    )
     photoshop_ui = MagicMock()
     photoshop_ui.generate_photoshop_ui.return_value = None
     interaction_ui = MagicMock()

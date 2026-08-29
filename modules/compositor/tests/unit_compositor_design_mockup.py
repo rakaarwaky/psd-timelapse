@@ -1,7 +1,6 @@
 """Tests for PSD layer to 2.5D scene mapping."""
 
 from pathlib import Path
-from unittest.mock import MagicMock
 
 import pytest
 from PIL import Image
@@ -11,11 +10,8 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import SceneLayerKind
 
 
 def _builder() -> CapabilitiesDesignMockup:
-    """Create the capability with protocol-shaped collaborators."""
-    return CapabilitiesDesignMockup(
-        canvas_mapping=MagicMock(),
-        camera_projection=MagicMock(),
-    )
+    """Create the capability."""
+    return CapabilitiesDesignMockup()
 
 
 def test_mapper_preserves_manifest_order_and_native_centers(tmp_path: Path) -> None:

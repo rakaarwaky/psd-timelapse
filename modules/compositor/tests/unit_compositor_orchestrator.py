@@ -6,10 +6,12 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from modules.compositor.src.agent_compositor_orchestrator import CompositorOrchestrator
+from modules.compositor.src.agent_compositor_orchestrator import (
+    CompositorDependencies,
+    CompositorOrchestrator,
+)
 from modules.shared.src.compositor.contract_compositor_aggregate import (
     CompositorAggregate,
-    CompositorDependencies,
 )
 
 

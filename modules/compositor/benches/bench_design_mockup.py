@@ -2,9 +2,6 @@
 
 from PIL import Image
 
-from modules.compositor.src.capabilities_camera_projection import (
-    CapabilitiesCameraProjection,
-)
 from modules.compositor.src.capabilities_canvas_mapping import (
     CapabilitiesCanvasMapping,
 )
@@ -91,17 +88,13 @@ _SCREEN_TRANSFORM = ScreenSpaceTransform.from_source_bounds(
 
 def test_bench_infer_scene_space(benchmark):
     """Benchmark infer_scene_space from layer bounding boxes."""
-    canvas_mapping = CapabilitiesCanvasMapping()
-    camera_projection = CapabilitiesCameraProjection()
-    design_mockup = CapabilitiesDesignMockup(canvas_mapping, camera_projection)
+    design_mockup = CapabilitiesDesignMockup()
     benchmark(design_mockup.infer_scene_space, _LAYER_IMAGES)
 
 
 def test_bench_map_layers_base(benchmark, tmp_path):
     """Benchmark initial 2.5D plane extraction and texture writing."""
-    canvas_mapping = CapabilitiesCanvasMapping()
-    camera_projection = CapabilitiesCameraProjection()
-    design_mockup = CapabilitiesDesignMockup(canvas_mapping, camera_projection)
+    design_mockup = CapabilitiesDesignMockup()
     tex_dir = tmp_path / "base_textures"
 
     benchmark(
@@ -117,8 +110,7 @@ def test_bench_map_layers_base(benchmark, tmp_path):
 def test_bench_generate_design_mockup_frame(benchmark, tmp_path):
     """Benchmark per-frame design mockup generation (motion, reveal, clip, camera anchor)."""
     canvas_mapping = CapabilitiesCanvasMapping()
-    camera_projection = CapabilitiesCameraProjection()
-    design_mockup = CapabilitiesDesignMockup(canvas_mapping, camera_projection)
+    design_mockup = CapabilitiesDesignMockup()
     tex_dir = tmp_path / "frame_textures"
     base_layers = design_mockup.map_layers(
         _LAYER_IMAGES, _MANIFEST_LAYERS, _SCENE, tex_dir, _ORIGIN

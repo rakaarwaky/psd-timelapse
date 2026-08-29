@@ -2,9 +2,6 @@
 
 from PIL import Image
 
-from modules.compositor.src.capabilities_camera_projection import (
-    CapabilitiesCameraProjection,
-)
 from modules.compositor.src.capabilities_canvas_mapping import (
     CapabilitiesCanvasMapping,
 )
@@ -108,10 +105,9 @@ _SCREEN_TRANSFORM = ScreenSpaceTransform.from_source_bounds(
 def test_bench_full_compositor_single_frame_pipeline(benchmark, tmp_path):
     """Benchmark full per-frame pipeline (Mapping + Design + UI + Projection + Rendering)."""
     canvas_mapping = CapabilitiesCanvasMapping()
-    camera_projection = CapabilitiesCameraProjection()
-    design_mockup = CapabilitiesDesignMockup(canvas_mapping, camera_projection)
+    design_mockup = CapabilitiesDesignMockup()
     photoshop_ui = CapabilitiesPhotoshopUI()
-    interaction_ui = CapabilitiesInteractionUI(canvas_mapping)
+    interaction_ui = CapabilitiesInteractionUI()
     frame_rasterizer = CapabilitiesFrameRasterizer()
 
     tex_dir = tmp_path / "e2e_textures"
@@ -160,6 +156,7 @@ def test_bench_full_compositor_single_frame_pipeline(benchmark, tmp_path):
             scene_origin=_ORIGIN,
             document_rect=_DOC_RECT,
             screen_transform=_SCREEN_TRANSFORM,
+            canvas_mapping=frame_mapping,
         )
         interaction_path = interaction_ui.generate_interaction_ui(
             interaction_context, 45

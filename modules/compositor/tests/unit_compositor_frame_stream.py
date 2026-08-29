@@ -5,12 +5,13 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from modules.compositor.src.agent_compositor_orchestrator import CompositorOrchestrator
-from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
-from modules.shared.src.compositor.contract_compositor_aggregate import (
+from modules.compositor.src.agent_compositor_orchestrator import (
     CompositorDependencies,
+    CompositorOrchestrator,
 )
+from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    CameraState,
     CanvasMapping,
     CanvasRect,
     CompositedSceneVO,
@@ -18,6 +19,7 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneLayer,
     SceneLayerKind,
     ScreenSpaceTransform,
+    Vector3,
 )
 
 
@@ -88,6 +90,9 @@ def _orchestrator(tmp_path: Path) -> CompositorOrchestrator:
     design_mockup.generate_design_mockup.return_value = ()
     camera_projection = MagicMock()
     camera_projection.plane_scale_for_full_frame.return_value = 1.0
+    camera_projection.compute_frame_camera_state.return_value = CameraState(
+        position=Vector3(0.0, 0.0, 450.0), target=Vector3()
+    )
     photoshop_ui = MagicMock()
     photoshop_ui.generate_photoshop_ui.return_value = None
     return CompositorOrchestrator(

@@ -1,5 +1,4 @@
 from pathlib import Path
-from unittest.mock import MagicMock
 
 from psd_tools import PSDImage
 
@@ -40,10 +39,7 @@ def test_adaptive_safe_zone_contains_design_mockup_silhouette() -> None:
     document_rect = photoshop_document_rect(output_size)
     geometry = photoshop_safe_area_geometry(output_size)
 
-    transform = CapabilitiesDesignMockup(
-        canvas_mapping=MagicMock(),
-        camera_projection=MagicMock(),
-    ).adaptive_safe_zone_transform(
+    transform = CapabilitiesDesignMockup().adaptive_safe_zone_transform(
         output_size,
         document_rect,
         layer_images,
@@ -78,6 +74,6 @@ def test_interaction_ui_uses_shared_safe_zone_transform() -> None:
         animator_layers={},
         screen_transform=transform,
     )
-    actual = CapabilitiesInteractionUI(MagicMock())._to_output(native_point, context)
+    actual = CapabilitiesInteractionUI()._to_output(native_point, context)
 
     assert actual == expected

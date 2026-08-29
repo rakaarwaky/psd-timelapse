@@ -9,6 +9,7 @@ from modules.compositor.src.capabilities_interaction_ui import (
     CapabilitiesInteractionUI,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    CanvasRect,
     InteractionFrameContext,
     ScreenSpaceTransform,
 )
@@ -82,8 +83,7 @@ _SCREEN_TRANSFORM = ScreenSpaceTransform.from_source_bounds(
 
 def test_bench_generate_interaction_ui_brush_frame(benchmark, tmp_path):
     """Benchmark Interaction UI rendering for active brush tool frame."""
-    canvas_mapping = CapabilitiesCanvasMapping()
-    interaction_ui = CapabilitiesInteractionUI(canvas_mapping)
+    interaction_ui = CapabilitiesInteractionUI()
     tex_dir = tmp_path / "textures_brush"
     context = _frame_context(tex_dir)
 
@@ -92,8 +92,7 @@ def test_bench_generate_interaction_ui_brush_frame(benchmark, tmp_path):
 
 def test_bench_generate_interaction_ui_drag_frame(benchmark, tmp_path):
     """Benchmark Interaction UI rendering for active drag cursor frame."""
-    canvas_mapping = CapabilitiesCanvasMapping()
-    interaction_ui = CapabilitiesInteractionUI(canvas_mapping)
+    interaction_ui = CapabilitiesInteractionUI()
     tex_dir = tmp_path / "textures_drag"
     context = _frame_context(tex_dir)
 
@@ -102,6 +101,9 @@ def test_bench_generate_interaction_ui_drag_frame(benchmark, tmp_path):
 
 def _frame_context(tex_dir) -> InteractionFrameContext:
     """Build the run-static interaction context shared by both benches."""
+    mapping = CapabilitiesCanvasMapping().build_canvas_mapping(
+        _OUTPUT, _SCENE, _ORIGIN, CanvasRect(*_DOC_RECT)
+    )
     return InteractionFrameContext(
         output_size=_OUTPUT,
         layer_images=_LAYER_IMAGES,
@@ -112,4 +114,5 @@ def _frame_context(tex_dir) -> InteractionFrameContext:
         scene_origin=_ORIGIN,
         document_rect=_DOC_RECT,
         screen_transform=_SCREEN_TRANSFORM,
+        canvas_mapping=mapping,
     )
