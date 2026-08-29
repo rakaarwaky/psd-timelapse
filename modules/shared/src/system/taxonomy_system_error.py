@@ -9,6 +9,26 @@ if TYPE_CHECKING:
     from modules.shared.src.system.taxonomy_system_vo import MessageVO
 
 
+class SystemError(Exception):
+    """Base exception for all System domain errors."""
+
+
+class JobNotFoundError(SystemError, KeyError):
+    """Raised when looking up a non-existent or unknown run_id."""
+
+
+class JobConflictError(SystemError, RuntimeError):
+    """Raised when attempting to execute while another job is active."""
+
+
+class WorkspacePreparationError(SystemError, OSError):
+    """Raised when preparing run workspace or directories fails."""
+
+
+class SystemConfigError(SystemError, ValueError):
+    """Raised when system settings or overrides are invalid."""
+
+
 class SystemErrorCode(StrEnum):
     """Machine-readable P0 controller error identifiers."""
 
@@ -41,4 +61,12 @@ class SystemControllerError(RuntimeError):
         super().__init__(message.value)
 
 
-__all__ = ["SystemControllerError", "SystemErrorCode"]
+__all__ = [
+    "JobConflictError",
+    "JobNotFoundError",
+    "SystemConfigError",
+    "SystemControllerError",
+    "SystemError",
+    "SystemErrorCode",
+    "WorkspacePreparationError",
+]

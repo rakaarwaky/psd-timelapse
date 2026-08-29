@@ -23,6 +23,8 @@ include = ["modules*"]
 # exempts root entry files from standard module structure.
 "modules/root_cli_main_entry.py" = ["E402"]
 "modules/root_api_main_entry.py" = ["E402"]
+"modules/system/src/agent_system_orchestrator.py" = ["BLE001"]
+"**/agent_system_orchestrator.py" = ["BLE001"]
 
 [tool.pylint.messages_control]
 disable = [

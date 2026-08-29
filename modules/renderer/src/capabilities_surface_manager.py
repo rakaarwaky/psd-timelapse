@@ -16,6 +16,7 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
     lru_lookup,
     lru_store,
     resolve_layer_pixels,
+    surface_cache_key,
 )
 
 
@@ -58,11 +59,7 @@ class CapabilitiesSurfaceManager(SurfaceManagerProtocol):
     @staticmethod
     def _cache_key(layer: SceneLayer) -> str | None:
         """Build the dedupe key from embedded image data or the texture path."""
-        if layer.image_data is not None:
-            return f"{layer.layer_id}_{id(layer.image_data)}"
-        if layer.texture_path:
-            return f"{layer.layer_id}_{layer.texture_path}"
-        return None
+        return surface_cache_key(layer)
 
     def __repr__(self) -> str:
         return (

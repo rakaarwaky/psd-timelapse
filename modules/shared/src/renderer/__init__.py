@@ -19,6 +19,15 @@ from modules.shared.src.renderer.taxonomy_renderer_constant import (
     ENCODING_TIMEOUT_SECONDS,
     RENDER_TEXTURE_CACHE_LIMIT,
 )
+from modules.shared.src.renderer.taxonomy_renderer_error import (
+    CodecSelectionError,
+    GpuContextBindError,
+    GpuInitializationError,
+    RasterizationError,
+    RendererError,
+    SurfaceManagementError,
+    VideoEncodingError,
+)
 from modules.shared.src.renderer.taxonomy_renderer_vo import (
     AspectRatio,
     EncodingConfig,
@@ -38,10 +47,14 @@ __all__ = [
     "ENCODING_TIMEOUT_SECONDS",
     "RENDER_TEXTURE_CACHE_LIMIT",
     "AspectRatio",
+    "CodecSelectionError",
     "EncodingConfig",
     "FrameBufferBytesVO",
     "FrameRasterizerProtocol",
+    "GpuContextBindError",
+    "GpuInitializationError",
     "QualityPresetVO",
+    "RasterizationError",
     "RecordingParams",
     "RenderBackendKind",
     "RenderContextProtocol",
@@ -50,8 +63,11 @@ __all__ = [
     "RenderResultVO",
     "RenderSessionVO",
     "RendererAggregate",
+    "RendererError",
     "SurfaceHandleVO",
+    "SurfaceManagementError",
     "SurfaceManagerProtocol",
     "VideoEncoderProtocol",
+    "VideoEncodingError",
     "resolve_layer_pixels",
 ]

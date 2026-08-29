@@ -32,15 +32,21 @@ class TestTaxonomyXdgPaths(unittest.TestCase):
         )
 
 
-if __name__ == "__main__":
-    unittest.main()
-
     def test_psd_output_dir_layout(self):
-        """Per-PSD output root lives directly under the XDG data dir."""
-        psd_dir = XDGPaths.psd_output_dir("sycan-pants")
+        """Per-PSD output root lives directly under the XDG data dir with timestamp."""
+        psd_dir = XDGPaths.psd_output_dir("sycan-pants", timestamp="00-00-12-29-08-2026")
         self.assertEqual(
             psd_dir,
-            XDGPaths.data_dir() / "sycan-pants",
+            XDGPaths.data_dir() / "sycan-pants-00-00-12-29-08-2026",
         )
-        # expected substructure created by writers/workspace, not here
-        self.assertEqual(psd_dir.name, "sycan-pants")
+        self.assertTrue(psd_dir.name.startswith("sycan-pants-"))
+
+    def test_psd_output_dir_default_timestamp(self):
+        """Per-PSD output root generates a timestamp when omitted."""
+        psd_dir = XDGPaths.psd_output_dir("sycan-pants")
+        self.assertTrue(psd_dir.name.startswith("sycan-pants-"))
+        self.assertEqual(psd_dir.parent, XDGPaths.data_dir())
+
+
+if __name__ == "__main__":
+    unittest.main()

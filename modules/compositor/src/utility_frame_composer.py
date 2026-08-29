@@ -461,15 +461,23 @@ def archive_run_manifests(
     source_path: Path,
     scripting_manifest_path: Path,
     animator_manifest_path: Path,
+    target_dir: Path | None = None,
 ) -> None:
     """Copy run manifests into the per-PSD XDG manifest folder."""
-    manifests_dir = XDGPaths.psd_output_dir(source_path.stem) / "manifest"
+    if target_dir is not None:
+        manifests_dir = (
+            target_dir if target_dir.name == "manifest" else target_dir / "manifest"
+        )
+    else:
+        manifests_dir = XDGPaths.psd_output_dir(source_path.stem) / "manifest"
     manifests_dir.mkdir(parents=True, exist_ok=True)
     for source_name, archived_name in (
         (scripting_manifest_path, "scripting-manifest.json"),
         (animator_manifest_path, "animator-manifest.json"),
     ):
-        shutil.copyfile(source_name, manifests_dir / archived_name)
+        target_file = manifests_dir / archived_name
+        if source_name.resolve() != target_file.resolve():
+            shutil.copyfile(source_name, target_file)
 
 
 _ROOT_LAYERS_CACHE: dict[
@@ -477,14 +485,63 @@ _ROOT_LAYERS_CACHE: dict[
 ] = {}
 
 
+def _composite_group_fallback(group) -> Image.Image | None:
+    """Manually alpha composite visible child layers of a group if aggdraw/composite fails."""
+    bbox = getattr(group, "bbox", None)
+    if not bbox:
+        return None
+    w, h = int(bbox[2] - bbox[0]), int(bbox[3] - bbox[1])
+    if w <= 0 or h <= 0:
+        return None
+    group_img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    descendants = getattr(group, "descendants", None)
+    if not callable(descendants):
+        return group_img
+    for sub in descendants():
+        if getattr(sub, "is_group", lambda: False)():
+            continue
+        if not getattr(sub, "visible", True):
+            continue
+        sub_img = None
+        try:
+            sub_img = sub.composite()
+        except (OSError, RuntimeError, TypeError, ValueError, ImportError):
+            if hasattr(sub, "topil"):
+                try:
+                    sub_img = sub.topil()
+                except (OSError, RuntimeError, TypeError, ValueError, ImportError):
+                    sub_img = None
+        if sub_img is not None:
+            sub_rgba = sub_img.convert("RGBA")
+            sub_left = getattr(sub, "left", bbox[0])
+            sub_top = getattr(sub, "top", bbox[1])
+            offset_x = int(sub_left - bbox[0])
+            offset_y = int(sub_top - bbox[1])
+            if (
+                offset_x >= 0
+                and offset_y >= 0
+                and offset_x + sub_rgba.width <= w
+                and offset_y + sub_rgba.height <= h
+            ):
+                group_img.alpha_composite(sub_rgba, (offset_x, offset_y))
+            else:
+                group_img.paste(sub_rgba, (offset_x, offset_y), sub_rgba)
+    return group_img
+
+
 def _try_get_layer_image(layer) -> Image.Image | None:
     """Return a composite image for a PSD layer, falling back to topil()."""
     try:
         image = layer.composite()
     except (ImportError, OSError, RuntimeError, ValueError):
-        image = layer.topil() if hasattr(layer, "topil") else None
-    if image is None:
-        image = layer.topil() if hasattr(layer, "topil") else None
+        image = None
+    if image is None and hasattr(layer, "topil"):
+        try:
+            image = layer.topil()
+        except (ImportError, OSError, RuntimeError, ValueError):
+            image = None
+    if image is None and getattr(layer, "is_group", lambda: False)():
+        image = _composite_group_fallback(layer)
     return image
 
 

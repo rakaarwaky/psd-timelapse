@@ -4,6 +4,14 @@ from .contract_animate_brush_protocol import AnimateBrushProtocol
 from .contract_animator_aggregate import AnimatorAggregate
 from .contract_drag_path_protocol import DragPathGeneratorProtocol
 from .contract_manifest_writer_protocol import ManifestWriterProtocol
+from .taxonomy_animator_error import (
+    AnimatorError,
+    AnimatorManifestError,
+    BrushPathError,
+    DragPathError,
+    KeyframeInterpolationError,
+    TrajectoryGenerationError,
+)
 from .taxonomy_animator_vo import (
     AnimatorLayerManifestVO,
     AnimatorManifestVO,
@@ -23,19 +31,25 @@ from .taxonomy_animator_vo import (
 __all__ = [
     "AnimateBrushProtocol",
     "AnimatorAggregate",
+    "AnimatorError",
     "AnimatorLayerManifestVO",
+    "AnimatorManifestError",
     "AnimatorManifestVO",
     "BrushKeyframeVO",
     "BrushOpacity",
+    "BrushPathError",
     "BrushPressure",
     "BrushSize",
     "DragDistance",
     "DragKeyframeVO",
     "DragOffset",
+    "DragPathError",
     "DragPathGeneratorProtocol",
     "DragSpeed",
     "FrameRangeVO",
+    "KeyframeInterpolationError",
     "ManifestWriterProtocol",
     "MotionKeyframeVO",
     "SourceDirectionVO",
+    "TrajectoryGenerationError",
 ]

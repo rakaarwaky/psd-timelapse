@@ -1,6 +1,7 @@
 """GPU-accelerated offscreen 2.5D plane rasterization via EGL and OpenGL."""
 
 import ctypes
+import threading
 from typing import Any
 
 import numpy as np
@@ -22,6 +23,7 @@ from OpenGL.EGL import (
     EGL_SURFACE_TYPE,
     EGL_WIDTH,
     EGLConfig,
+    EGLError,
     EGLint,
     eglBindAPI,
     eglChooseConfig,
@@ -200,9 +202,52 @@ _PIPELINE: dict[str, object] = {
     "ebo": None,
     "size": (0, 0),
     "initialized": False,
+    "bound_thread_id": None,
 }
 _TEXTURE_CACHE: dict[str, int] = {}
 _TEXTURE_SIZES: dict[str, tuple[int, int]] = {}
+
+
+def _egl_make_current(display: object, surface: object, ctx: object) -> bool:
+    """Safely call eglMakeCurrent, catching EGLError / _GLError / Exception."""
+    try:
+        res = eglMakeCurrent(display, surface, surface, ctx)
+        return bool(res)
+    except (_GLError, EGLError, OSError, RuntimeError, TypeError, ValueError):
+        return False
+
+
+def _release_current_thread_binding() -> None:
+    """Unbind EGL context from the current thread."""
+    display = _PIPELINE.get("display")
+    if display is not None:
+        _egl_make_current(display, EGL_NO_SURFACE, EGL_NO_CONTEXT)
+    _PIPELINE["bound_thread_id"] = None
+
+
+def unbind() -> None:
+    """Exported helper to unbind the active context from the current thread."""
+    _release_current_thread_binding()
+
+
+def _bind_pipeline_current() -> bool:
+    """Make the EGL context current on the calling thread if not already bound."""
+    current_tid = threading.get_ident()
+    if _PIPELINE.get("bound_thread_id") == current_tid:
+        return True
+
+    display = _PIPELINE.get("display")
+    surface = _PIPELINE.get("surface")
+    context = _PIPELINE.get("context")
+
+    if display is None or surface is None or context is None:
+        return False
+
+    if not _egl_make_current(display, surface, context):
+        return False
+
+    _PIPELINE["bound_thread_id"] = current_tid
+    return True
 
 
 def init_pipeline(width: int, height: int) -> bool:
@@ -230,6 +275,7 @@ def init_pipeline(width: int, height: int) -> bool:
 
     _PIPELINE["size"] = (width, height)
     _PIPELINE["initialized"] = True
+    _release_current_thread_binding()
     return True
 
 
@@ -354,13 +400,12 @@ def render_frame(scene_frame: SceneFrame) -> Image.Image:
     if not init_pipeline(width, height):
         raise RuntimeError("GPU EGL initialization failed")
 
-    display = _PIPELINE["display"]
-    surface = _PIPELINE["surface"]
-    context = _PIPELINE["context"]
+    if not _bind_pipeline_current():
+        raise RuntimeError("GPU EGL context bind failed")
+
     program = _PIPELINE["program"]
     vao = _PIPELINE["vao"]
 
-    eglMakeCurrent(display, surface, surface, context)
     glViewport(0, 0, width, height)
     glEnable(GL_BLEND)
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
@@ -409,11 +454,13 @@ def _upload_and_draw_layers(
 
 def release() -> None:
     """Release cached textures, GL objects, and the EGL context safely."""
+    _release_current_thread_binding()
     _release_texture_cache()
     _release_quad_buffers()
     _release_egl_context()
 
     _PIPELINE["initialized"] = False
+    _PIPELINE["bound_thread_id"] = None
 
 
 def _release_texture_cache() -> None:

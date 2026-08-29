@@ -126,7 +126,7 @@ def test_release_and_rebind_on_worker_thread() -> None:
         try:
             _bind_pipeline_current()
             worker_ok.append(True)
-        except Exception as exc:
+        except Exception:
             worker_ok.append(False)
             raise
 
@@ -208,7 +208,7 @@ def test_renderer_container_probe_then_worker_render_succeeds() -> None:
             img = fn(sf)
             worker_ok.append(True)
             assert img.size == (320, 240)
-        except Exception as exc:
+        except Exception:
             worker_ok.append(False)
             raise
 
@@ -233,7 +233,10 @@ def test_orchestrator_catches_broad_exception_via_clean_failed() -> None:
     exception (a plain ``Exception`` subclass that is not in the original
     catch tuple).
     """
-    from modules.shared.src.common.taxonomy_common_vo import Uuid
+    from collections.abc import Callable
+
+    from modules.shared.src.common.taxonomy_common_vo import FilePath, Uuid
+    from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
     from modules.shared.src.common.taxonomy_pipeline_state_vo import (
         PipelineProgress,
         PipelineStage,
@@ -242,7 +245,12 @@ def test_orchestrator_catches_broad_exception_via_clean_failed() -> None:
         RenderRequestVO,
         SystemPipelineResultVO,
     )
-    from collections.abc import Callable
+    from modules.system.src.capabilities_system_configuration import (
+        CapabilitiesSystemConfiguration,
+    )
+    from modules.system.src.capabilities_system_progress import (
+        CapabilitiesSystemProgress,
+    )
 
     # Build a real orchestrator with a pipeline that raises an EGLError-like
     # exception (not OSError/RuntimeError/TypeError/ValueError/KeyError).
@@ -264,15 +272,6 @@ def test_orchestrator_catches_broad_exception_via_clean_failed() -> None:
 
         def cancel(self) -> ToggleVO:
             return ToggleVO(value=True)
-
-    from modules.system.src.capabilities_system_configuration import (
-        CapabilitiesSystemConfiguration,
-    )
-    from modules.system.src.capabilities_system_progress import (
-        CapabilitiesSystemProgress,
-    )
-    from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
-    from modules.shared.src.common.taxonomy_common_vo import FilePath
 
     controller = SystemOrchestrator(
         configuration=CapabilitiesSystemConfiguration(),

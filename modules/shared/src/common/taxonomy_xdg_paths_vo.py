@@ -4,6 +4,7 @@ Linux XDG standard paths for PSD Timelapse.
 """
 
 import os
+from datetime import UTC, datetime
 from pathlib import Path
 
 # App name for XDG
@@ -53,13 +54,14 @@ class XDGPaths:
         return _get_xdg_dir("XDG_VIDEOS_DIR", "Videos") / APP_NAME
 
     @staticmethod
-    def psd_output_dir(psd_stem: str) -> Path:
-        """<data_dir>/<psd-stem>/ - Per-PSD output root.
+    def psd_output_dir(psd_stem: str, timestamp: str | None = None) -> Path:
+        """<data_dir>/<psd-stem>-<timestamp>/ - Per-PSD output root.
 
         Layout: manifest/ (scripting + animator JSON), log/ (<run-id>.jsonl),
         and the rendered <psd-stem>.mp4 at the folder root.
         """
-        return XDGPaths.data_dir() / psd_stem
+        ts = timestamp or datetime.now(UTC).astimezone().strftime("%S-%M-%H-%d-%m-%Y")
+        return XDGPaths.data_dir() / f"{psd_stem}-{ts}"
 
     @staticmethod
     def ensure_dirs() -> None:

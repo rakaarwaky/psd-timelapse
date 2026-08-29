@@ -16,6 +16,14 @@ from .taxonomy_scripting_constant import (
     VERTICAL_ASPECT_RATIO_THRESHOLD,
 )
 from .taxonomy_scripting_entity import TimelineEntity
+from .taxonomy_scripting_error import (
+    LayerClassificationError,
+    PsdParseError,
+    PsdValidationError,
+    ScriptingError,
+    ScriptingManifestError,
+    TimelineCalculationError,
+)
 from .taxonomy_scripting_vo import (
     AspectRatioVO,
     ClassificationResult,
@@ -33,6 +41,7 @@ __all__ = [
     "VERTICAL_ASPECT_RATIO_THRESHOLD",
     "AspectRatioVO",
     "ClassificationResult",
+    "LayerClassificationError",
     "LayerClassifierProtocol",
     "LayerNameVO",
     "LayerVO",
@@ -41,9 +50,14 @@ __all__ = [
     "PsdFilePathVO",
     "PsdInfoVO",
     "PsdInputProtocol",
+    "PsdParseError",
+    "PsdValidationError",
     "RevealStyleVO",
     "ScriptingAggregate",
+    "ScriptingError",
+    "ScriptingManifestError",
     "TimelineAction",
+    "TimelineCalculationError",
     "TimelineCalculatorProtocol",
     "TimelineConfigVO",
     "TimelineEntity",

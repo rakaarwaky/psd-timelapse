@@ -10,6 +10,15 @@ Scope:
 """
 
 from .taxonomy_common_constant import DEFAULT_FPS, DEFAULT_HEIGHT, DEFAULT_WIDTH
+from .taxonomy_common_error import (
+    CommonDomainError,
+    ConfigurationError,
+    DomainValidationError,
+    PipelineCancelledError,
+    PipelineTimeoutError,
+    ResourceConflictError,
+    ResourceNotFoundError,
+)
 from .taxonomy_common_vo import (
     BlendMode,
     Bounds,
@@ -23,7 +32,6 @@ from .taxonomy_common_vo import (
 )
 from .taxonomy_manifest_vo import LayerManifest, ScriptingManifest
 from .taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
-from .taxonomy_pipeline_state_error import PipelineCancelledError
 from .taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,
@@ -37,6 +45,9 @@ __all__ = [
     "DEFAULT_WIDTH",
     "BlendMode",
     "Bounds",
+    "CommonDomainError",
+    "ConfigurationError",
+    "DomainValidationError",
     "Duration",
     "FilePath",
     "FrameCount",
@@ -47,9 +58,12 @@ __all__ = [
     "PipelineCancelledError",
     "PipelineProgress",
     "PipelineStage",
+    "PipelineTimeoutError",
     "PsdFilePathVO",
     "PsdToMp4Config",
     "Rect2D",
+    "ResourceConflictError",
+    "ResourceNotFoundError",
     "ScriptingManifest",
     "Uuid",
     "XDGPaths",

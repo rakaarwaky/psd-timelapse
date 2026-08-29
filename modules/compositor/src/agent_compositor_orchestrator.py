@@ -269,7 +269,10 @@ class CompositorOrchestrator(CompositorAggregate):
             scripting_manifest_path, animator_manifest_path
         )
         archive_run_manifests(
-            source_path, scripting_manifest_path, animator_manifest_path
+            source_path,
+            scripting_manifest_path,
+            animator_manifest_path,
+            target_dir=work_dir,
         )
         total_frames, fps = self._validate_manifest_timing(animator_manifest)
         return (

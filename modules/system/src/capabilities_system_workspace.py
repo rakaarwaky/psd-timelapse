@@ -47,7 +47,7 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
         timestamp = (
             datetime.now(UTC).astimezone().strftime("%S-%M-%H-%d-%m-%Y")
         )
-        run_dir = XDGPaths.data_dir() / f"{psd_stem}-{timestamp}"
+        run_dir = XDGPaths.psd_output_dir(psd_stem, timestamp=timestamp)
 
         workspace_path = run_dir / "manifest"
         workspace_path.mkdir(parents=True, exist_ok=True)

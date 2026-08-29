@@ -230,11 +230,7 @@ class LayerVO:
     opacity: Opacity = field(default_factory=Opacity)
     z_layer: ZLayer = ZLayer.MIDDLE
     blend_mode: BlendMode = BlendMode.NORMAL
-
-    @property
-    def is_visible(self) -> bool:
-        """Check if layer is visible (opacity > 0)."""
-        return self.opacity.value > 0
+    is_visible: bool = True
 
     @property
     def display_name(self) -> str:

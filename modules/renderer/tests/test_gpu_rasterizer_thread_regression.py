@@ -6,13 +6,22 @@ into EGL_BAD_ACCESS in P0/CRITICAL issue t_2bfab5bc.
 
 import threading
 
+import pytest
 from OpenGL.error import Error as _GLError
 
 from modules.renderer.src.root_renderer_container import RendererContainer
+from modules.renderer.src.utility_gpu_rasterizer import release
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
     SceneFrame,
 )
+
+
+@pytest.fixture(autouse=True)
+def _reset_pipeline() -> object:
+    release()
+    yield
+    release()
 
 
 def _scene() -> SceneFrame:

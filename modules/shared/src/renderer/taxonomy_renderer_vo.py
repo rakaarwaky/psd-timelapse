@@ -234,6 +234,15 @@ def resolve_layer_pixels(layer: SceneLayer) -> Image.Image:
     return apply_mask_and_opacity(base, layer)
 
 
+def surface_cache_key(layer: SceneLayer) -> str | None:
+    """Build the dedupe key from embedded image data or the texture path."""
+    if getattr(layer, "image_data", None) is not None:
+        return f"{layer.layer_id}_{id(layer.image_data)}"
+    if getattr(layer, "texture_path", None):
+        return f"{layer.layer_id}_{layer.texture_path}"
+    return None
+
+
 __all__ = [
     "AspectRatio",
     "EncodingConfig",
@@ -250,4 +259,5 @@ __all__ = [
     "blank_texture",
     "layer_model_matrix",
     "resolve_layer_pixels",
+    "surface_cache_key",
 ]

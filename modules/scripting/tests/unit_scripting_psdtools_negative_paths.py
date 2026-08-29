@@ -168,8 +168,9 @@ class TestPsdObjectCacheBounded(unittest.TestCase):
         Uses copies of a real fixture (distinct paths, distinct mtimes) so the
         open actually succeeds and exercises the eviction path, not parse errors.
         """
-        import modules.scripting.src.capabilities_psdtools_adapter as m
         import tempfile
+
+        import modules.scripting.src.capabilities_psdtools_adapter as m
 
         m._PSD_OBJECT_CACHE_MAX_SIZE = 4
         tmpdir = Path(tempfile.mkdtemp(prefix="psd-cache-"))

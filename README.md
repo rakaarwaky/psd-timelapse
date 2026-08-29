@@ -93,30 +93,35 @@ See [PRD.md](PRD.md) for full tier contracts and acceptance criteria.
 
 ---
 
-## 🛠 Installation
+## 🛠 Installation (Strict XDG)
 
-### Prerequisites
+PSD Timelapse strictly adheres to the Linux **XDG Base Directory Specification**. No virtual environments, caches, or state files pollute the project directory.
 
-- Python >= 3.14
-- Node.js 18+ (for Dashboard/Client)
-- FFmpeg installed and available on `$PATH`
-- GPU with ModernGL support (recommended, automatic CPU fallback available)
+| Resource | Path / Variable | Default Location |
+| :--- | :--- | :--- |
+| **Virtualenv & Data** | `$XDG_DATA_HOME/psd-timelapse/venv` | `~/.local/share/psd-timelapse/venv` |
+| **CLI Binaries** | `$XDG_BIN_HOME` | `~/.local/bin` |
+| **Configuration** | `$XDG_CONFIG_HOME/psd-timelapse` | `~/.config/psd-timelapse` |
+| **Cache** | `$XDG_CACHE_HOME/psd-timelapse` | `~/.cache/psd-timelapse` |
+| **State & Logs** | `$XDG_STATE_HOME/psd-timelapse` | `~/.local/state/psd-timelapse` |
+| **Video Outputs** | `$XDG_VIDEOS_DIR` | `~/Videos/psd-timelapse` |
 
-### CLI (P0)
-
-```bash
-pip install psd-timelapse
-```
-
-### Development
+### Automated Setup
 
 ```bash
+# Clone the repository
 git clone https://github.com/rakaarwaky/psd-timelapse.git
 cd psd-timelapse
 
-# Python backend
-uv sync
-pytest modules/
+# Run automated XDG installer (installs into ~/.local/share and links ~/.local/bin)
+./scripts/install.sh --dev
+```
+
+### Running Tests
+
+```bash
+# Test all modules via XDG environment
+~/.local/share/psd-timelapse/venv/bin/pytest modules/
 
 # Frontend (Dashboard & Client)
 cd packages/dashboard && npm test

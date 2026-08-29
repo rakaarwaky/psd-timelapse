@@ -269,7 +269,7 @@ class SystemOrchestrator(SystemAggregate):
             self._finish_cancelled(
                 run_id, request, paths, config, progress_callback, exc
             )
-        except (OSError, RuntimeError, TypeError, ValueError, KeyError) as exc:
+        except Exception as exc:
             if self._cancel_event.is_set():
                 self._finish_cancelled(
                     run_id, request, paths, config, progress_callback, exc

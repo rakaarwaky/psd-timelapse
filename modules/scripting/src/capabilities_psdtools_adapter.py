@@ -13,9 +13,10 @@ if TYPE_CHECKING:
     from psd_tools.api.layers import Layer
 
 from modules.scripting.src.utility_scripting_psdtools_helpers import psd_tools_available
-from modules.shared.src.common.taxonomy_common_vo import Bounds
+from modules.shared.src.common.taxonomy_common_vo import Bounds, Opacity
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.scripting.contract_psd_reader_protocol import PsdInputProtocol
+from modules.shared.src.scripting.taxonomy_scripting_error import PsdParseError
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
     LayerId,
     LayerVO,
@@ -25,6 +26,7 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
 )
 
 _PSD_OBJECT_CACHE: dict[tuple[str, float], Any] = {}
+_PSD_OBJECT_CACHE_MAX_SIZE: int = 16
 
 
 def _cached_open_psd(file_path: str) -> Any:
@@ -34,7 +36,17 @@ def _cached_open_psd(file_path: str) -> Any:
     key = (file_path, mtime)
     if key in _PSD_OBJECT_CACHE:
         return _PSD_OBJECT_CACHE[key]
-    psd = PSDImage.open(file_path)
+    try:
+        psd = PSDImage.open(file_path)
+    except (FileNotFoundError, RuntimeError):
+        raise
+    except Exception as error:
+        raise PsdParseError(f"Invalid or corrupt PSD input: {file_path}") from error
+
+    if len(_PSD_OBJECT_CACHE) >= _PSD_OBJECT_CACHE_MAX_SIZE:
+        oldest_key = next(iter(_PSD_OBJECT_CACHE))
+        _PSD_OBJECT_CACHE.pop(oldest_key, None)
+
     _PSD_OBJECT_CACHE[key] = psd
     return psd
 
@@ -71,11 +83,11 @@ class AdapterPsdTools(PsdInputProtocol):
             raise RuntimeError("psd-tools dependency is not installed.")
         try:
             if _cached_open_psd(path) is None:
-                raise ValueError(f"Corrupt or empty PSD document: {path}")
-        except FileNotFoundError, RuntimeError, ValueError:
+                raise PsdParseError(f"Invalid or corrupt PSD input: {path}")
+        except (FileNotFoundError, RuntimeError, ValueError):
             raise
         except Exception as error:
-            raise ValueError(f"Invalid or corrupt PSD input: {path}") from error
+            raise PsdParseError(f"Invalid or corrupt PSD input: {path}") from error
 
     def get_psd_info(self, file_path: PsdFilePathVO | str) -> PsdInfoVO:
         """Return canvas dimensions and total layer count for one PSD."""
@@ -109,6 +121,8 @@ class AdapterPsdTools(PsdInputProtocol):
                     height=float(dto.content_height),
                     angle_degrees=float(dto.oriented_angle),
                 ),
+                opacity=Opacity(dto.opacity / 255.0),
+                is_visible=dto.is_visible,
             )
             for index, dto in enumerate(top_level)
         ]
@@ -124,7 +138,7 @@ class AdapterPsdTools(PsdInputProtocol):
 
     def _process_layers(
         self,
-        parent_node: Iterable[Layer],
+        parent_node: Iterable[Any],
         dtos: list[PsdLayerDataVO],
         parent_id: str | None,
         depth: int,

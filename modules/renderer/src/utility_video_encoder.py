@@ -25,6 +25,32 @@ def normalize_video_dimensions(size: tuple[int, int]) -> tuple[int, int]:
     return (norm_w, norm_h)
 
 
+def _probe_codec(ffmpeg_path: str, codec: str) -> bool:
+    """Check if the codec can be initialized by ffmpeg."""
+    try:
+        cmd = [
+            ffmpeg_path,
+            "-y",
+            "-threads",
+            "0",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "nullsrc=s=64x64:d=0.04",
+            "-c:v",
+            codec,
+            "-f",
+            "null",
+            "-",
+        ]
+        res = subprocess.run(cmd, capture_output=True, check=False)  # nosec B603
+        return res.returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
 def resolve_ffmpeg_codec(ffmpeg_path: str, requested_codec: str) -> str:
     """Detect available hardware/software codecs and choose the best candidate."""
     try:
@@ -42,7 +68,10 @@ def resolve_ffmpeg_codec(ffmpeg_path: str, requested_codec: str) -> str:
     if os.path.exists(VAAPI_DEVICE_PATH):
         candidates.append("h264_vaapi")
     candidates += ["libx264", "libopenh264", "h264_amf", "h264_nvenc", "mpeg4"]
-    return next((c for c in candidates if c in output), requested_codec)
+    for c in candidates:
+        if c in output and _probe_codec(ffmpeg_path, c):
+            return c
+    return requested_codec
 
 
 def _input_args(

@@ -132,7 +132,7 @@ class TestManifestVisibilityEmission(unittest.TestCase):
     def test_hidden_layer_emits_visible_false(self):
         writer = AdapterScriptingManifestWriter()
         hidden_layer = _make_visual_layer(layer_id="l9", width=100, height=100)
-        hidden_layer = dataclasses.replace(hidden_layer, opacity=Opacity(0.0))
+        hidden_layer = dataclasses.replace(hidden_layer, is_visible=False, opacity=Opacity(0.0))
         timeline = TimelineEntity(
             actions=[
                 TimelineAction(

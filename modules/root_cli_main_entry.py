@@ -20,6 +20,10 @@ from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
 from modules.cli.src.surface_cli_system_command import SystemCommand
 from modules.compositor.src.root_compositor_container import CompositorContainer
 from modules.scripting.src.root_scripting_container import ScriptingContainer
+from modules.shared.src.cli.taxonomy_cli_error import (
+    CliUsageError,
+    UnknownCommandError,
+)
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
 from modules.system.src.root_system_container import SystemContainer
@@ -53,17 +57,6 @@ Flags:
 """
 
 _HELP_FLAGS = frozenset({"-h", "--help"})
-
-
-class CliUsageError(ValueError):
-    """Raised when command syntax or arguments are invalid."""
-
-
-class UnknownCommandError(CliUsageError):
-    """Raised when a command or subcommand is not registered."""
-
-    def __init__(self, command: str) -> None:
-        super().__init__(f"unknown-command: {command}")
 
 
 def _require_file(path: str) -> str:
