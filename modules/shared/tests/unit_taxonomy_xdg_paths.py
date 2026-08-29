@@ -34,10 +34,12 @@ class TestTaxonomyXdgPaths(unittest.TestCase):
 
     def test_psd_output_dir_layout(self):
         """Per-PSD output root lives directly under the XDG data dir with timestamp."""
-        psd_dir = XDGPaths.psd_output_dir("sycan-pants", timestamp="00-00-12-29-08-2026")
+        psd_dir = XDGPaths.psd_output_dir(
+            "sycan-pants", timestamp="2026-08-29_10h51m06s"
+        )
         self.assertEqual(
             psd_dir,
-            XDGPaths.data_dir() / "sycan-pants-00-00-12-29-08-2026",
+            XDGPaths.data_dir() / "sycan-pants-2026-08-29_10h51m06s",
         )
         self.assertTrue(psd_dir.name.startswith("sycan-pants-"))
 

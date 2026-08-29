@@ -39,6 +39,7 @@ class AdapterScriptingManifestWriter(ManifestWriterProtocol):
         """Initialize with XDG directories."""
         XDGPaths.ensure_dirs()
 
+    # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     def generate_manifest(
         self,
         timeline: TimelineEntity,
@@ -75,6 +76,29 @@ class AdapterScriptingManifestWriter(ManifestWriterProtocol):
             layers=layers,
         )
 
+    def create_scripting_manifest(
+        self,
+        manifest: ScriptingManifest,
+        output_path: FilePath | ManifestPathVO | str | None = None,
+        psd_path: str | None = None,
+    ) -> FilePath:
+        """Create the scripting manifest file on disk and return its written path.
+
+        Uses the per-PSD XDG layout when no output_path is specified:
+        ~/.local/share/psd-timelapse/<psd-stem>/manifest/scripting-manifest.json
+        Existing files with the same name are overwritten.
+        """
+        file_path = self._resolve_output_file(output_path, psd_path)
+
+        directory = os.path.dirname(file_path)
+        if directory:
+            os.makedirs(directory, exist_ok=True)
+        with open(file_path, "w", encoding="utf-8") as fh:
+            fh.write(manifest.to_json())
+
+        return FilePath(value=file_path)
+
+    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
     @staticmethod
     def _name_mapping(
         value: Mapping[str, str] | LayerNameMapVO | None,
@@ -173,27 +197,7 @@ class AdapterScriptingManifestWriter(ManifestWriterProtocol):
             clip_duration,
         )
 
-    def create_scripting_manifest(
-        self,
-        manifest: ScriptingManifest,
-        output_path: FilePath | ManifestPathVO | str | None = None,
-        psd_path: str | None = None,
-    ) -> FilePath:
-        """Create the scripting manifest file on disk and return its written path.
-
-        Uses the per-PSD XDG layout when no output_path is specified:
-        ~/.local/share/psd-timelapse/<psd-stem>/manifest/scripting-manifest.json
-        Existing files with the same name are overwritten.
-        """
-        file_path = self._resolve_output_file(output_path, psd_path)
-
-        directory = os.path.dirname(file_path)
-        if directory:
-            os.makedirs(directory, exist_ok=True)
-        with open(file_path, "w", encoding="utf-8") as fh:
-            fh.write(manifest.to_json())
-
-        return FilePath(value=file_path)
+        
 
     @classmethod
     def _resolve_output_file(

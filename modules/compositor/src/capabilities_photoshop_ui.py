@@ -11,10 +11,10 @@ from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
 from modules.shared.src.compositor.taxonomy_compositor_vo import CanvasRect
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
 class CapabilitiesPhotoshopUI(PhotoshopUIProtocol):
     """Implement the Photoshop UI protocol through utility functions."""
 
+    # ─── Block 1: Class Definition & Constructor ──────────────
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     def generate_photoshop_ui(

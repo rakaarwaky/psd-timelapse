@@ -19,6 +19,9 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
 class LayerClassifier(LayerClassifierProtocol):
     """Classify one PSD layer to determine its animation type and direction (FR-002)."""
 
+    # ─── Block 1: Class Definition & Constructor ──────────────
+
+    # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     @staticmethod
     def classify_layer(layer: LayerVO) -> ClassificationResult:
         """Return the deterministic animation contract for one layer."""
@@ -43,6 +46,23 @@ class LayerClassifier(LayerClassifierProtocol):
             name, aspect_ratio, angle, is_diagonal
         )
 
+    @staticmethod
+    def resolve_source_direction(
+        layer: LayerVO, axis: str, previous: str | None
+    ) -> str:
+        """Choose a stable semantic source direction for one artwork layer.
+
+        Falls back to a deterministic left/right or top/bottom alternation when
+        the layer name carries no explicit direction cue.
+        """
+        name = layer.display_name.lower()
+        if axis == "horizontal":
+            return LayerClassifier._resolve_horizontal_direction(name, previous)
+        if axis == "vertical":
+            return LayerClassifier._resolve_vertical_direction(name, previous)
+        return "bottom-right" if previous == "bottom-left" else "bottom-left"
+
+    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
     @staticmethod
     def _background_result() -> ClassificationResult:
         return ClassificationResult(
@@ -148,18 +168,4 @@ class LayerClassifier(LayerClassifierProtocol):
             return "top"
         return "top" if previous == "bottom" else "bottom"
 
-    @staticmethod
-    def resolve_source_direction(
-        layer: LayerVO, axis: str, previous: str | None
-    ) -> str:
-        """Choose a stable semantic source direction for one artwork layer.
-
-        Falls back to a deterministic left/right or top/bottom alternation when
-        the layer name carries no explicit direction cue.
-        """
-        name = layer.display_name.lower()
-        if axis == "horizontal":
-            return LayerClassifier._resolve_horizontal_direction(name, previous)
-        if axis == "vertical":
-            return LayerClassifier._resolve_vertical_direction(name, previous)
-        return "bottom-right" if previous == "bottom-left" else "bottom-left"
+__all__ = ["LayerClassifier"]

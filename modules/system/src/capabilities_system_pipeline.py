@@ -27,12 +27,14 @@ from modules.shared.src.system.taxonomy_system_vo import (
 class CapabilitiesSystemPipeline(SystemPipelineProtocol):
     """Delegate one System run to the Compositor and Renderer aggregates."""
 
+    # ─── Block 1: Class Definition & Constructor ──────────────
     def __init__(
         self, compositor: CompositorAggregate, renderer: RendererAggregate
     ) -> None:
         self._compositor = compositor
         self._renderer = renderer
 
+    # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     @property
     def active(self) -> bool:
         """Return whether Compositor or Renderer is processing one video."""
@@ -80,6 +82,10 @@ class CapabilitiesSystemPipeline(SystemPipelineProtocol):
         self._compositor.cancel()
         self._renderer.cancel()
         return ToggleVO(value=True)
+
+    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    def __repr__(self) -> str:
+        return "CapabilitiesSystemPipeline()"
 
 
 __all__ = ["CapabilitiesSystemPipeline"]

@@ -54,22 +54,9 @@ def _cached_open_psd(file_path: str) -> Any:
 class AdapterPsdTools(PsdInputProtocol):
     """Read PSD metadata and ordered top-level visual layers."""
 
-    @staticmethod
-    def _resolve_path_str(file_path: object) -> str:
-        """Normalize a value object or string into a filesystem path."""
-        return str(getattr(file_path, "value", file_path))
+    # ─── Block 1: Class Definition & Constructor ──────────────
 
-    @staticmethod
-    def _z_layer_for_index(idx: int, num_layers: int) -> ZLayer:
-        """Map psd-tools document order to the compositor's visual z-order."""
-        if num_layers == 1:
-            return ZLayer.MIDDLE
-        if idx == 0:
-            return ZLayer.BOTTOM
-        if idx == num_layers - 1:
-            return ZLayer.TOPMOST
-        return ZLayer.MIDDLE
-
+    # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     def validate_psd(self, file_path: PsdFilePathVO | str) -> None:
         """Validate one PSD input and raise an actionable error on failure."""
         path = self._resolve_path_str(file_path)
@@ -126,6 +113,23 @@ class AdapterPsdTools(PsdInputProtocol):
             )
             for index, dto in enumerate(top_level)
         ]
+
+    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    @staticmethod
+    def _resolve_path_str(file_path: object) -> str:
+        """Normalize a value object or string into a filesystem path."""
+        return str(getattr(file_path, "value", file_path))
+
+    @staticmethod
+    def _z_layer_for_index(idx: int, num_layers: int) -> ZLayer:
+        """Map psd-tools document order to the compositor's visual z-order."""
+        if num_layers == 1:
+            return ZLayer.MIDDLE
+        if idx == 0:
+            return ZLayer.BOTTOM
+        if idx == num_layers - 1:
+            return ZLayer.TOPMOST
+        return ZLayer.MIDDLE
 
     def _load_psd(self, file_path: str) -> list[PsdLayerDataVO]:
         """Parse one PSD into internal layer records used by the active path."""

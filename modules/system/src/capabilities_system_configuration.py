@@ -29,9 +29,11 @@ from modules.shared.src.system.taxonomy_system_vo import (
 class CapabilitiesSystemConfiguration(SystemConfigurationProtocol):
     """Load typed local configuration from defaults and an optional JSON file."""
 
+    # ─── Block 1: Class Definition & Constructor ──────────────
     def __init__(self, config_path: FilePath | None = None) -> None:
         self._config_path = config_path
 
+    # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     def load(self) -> SystemConfigVO:
         """Return validated defaults merged with supported local overrides."""
         values: dict[str, object] = {}
@@ -51,62 +53,64 @@ class CapabilitiesSystemConfiguration(SystemConfigurationProtocol):
         """Re-read configuration from the configured path."""
         return self.load()
 
+    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
     @staticmethod
     def _build_config(values: dict[str, object]) -> SystemConfigVO:
         """Build a typed configuration from validated primitive input data."""
-        width = _positive_int(values.get("width", DEFAULT_WIDTH), "width")
-        height = _positive_int(values.get("height", DEFAULT_HEIGHT), "height")
-        fps = _positive_float(values.get("fps", DEFAULT_FRAME_RATE), "fps")
-        crf = _non_negative_int(values.get("crf", 18), "crf")
+        cls = CapabilitiesSystemConfiguration
+        width = cls._positive_int(values.get("width", DEFAULT_WIDTH), "width")
+        height = cls._positive_int(values.get("height", DEFAULT_HEIGHT), "height")
+        fps = cls._positive_float(values.get("fps", DEFAULT_FRAME_RATE), "fps")
+        crf = cls._non_negative_int(values.get("crf", 18), "crf")
         return SystemConfigVO(
             output_size=PixelDimension(width=width, height=height),
             frame_rate=FrameRate(fps=fps),
-            codec=CodecVO(value=_string_value(values.get("codec", "libx264"), "codec")),
+            codec=CodecVO(value=cls._string_value(values.get("codec", "libx264"), "codec")),
             crf=CrfVO(value=crf),
             preset=PresetVO(
-                value=_string_value(values.get("preset", "veryfast"), "preset")
+                value=cls._string_value(values.get("preset", "veryfast"), "preset")
             ),
             pixel_format=PixelFormatVO(
-                value=_string_value(
+                value=cls._string_value(
                     values.get("pixel_format", "yuv420p"), "pixel_format"
                 )
             ),
             output_dir=FilePath(
-                value=_string_value(
+                value=cls._string_value(
                     values.get("output_dir", "./.psdtimelapse/output"), "output_dir"
                 )
             ),
             workspace_dir=FilePath(
-                value=_string_value(
+                value=cls._string_value(
                     values.get("workspace_dir", "./.psdtimelapse"), "workspace_dir"
                 )
             ),
             cleanup_on_failure=bool(values.get("cleanup_on_failure", True)),
         )
 
+    @staticmethod
+    def _string_value(value: object, name: str) -> str:
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{name} must be a non-empty string")
+        return value
 
-def _string_value(value: object, name: str) -> str:
-    if not isinstance(value, str) or not value.strip():
-        raise ValueError(f"{name} must be a non-empty string")
-    return value
+    @staticmethod
+    def _positive_int(value: object, name: str) -> int:
+        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+            raise ValueError(f"{name} must be a positive integer")
+        return value
 
+    @staticmethod
+    def _positive_float(value: object, name: str) -> float:
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
+            raise ValueError(f"{name} must be a positive number")
+        return float(value)
 
-def _positive_int(value: object, name: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-        raise ValueError(f"{name} must be a positive integer")
-    return value
-
-
-def _positive_float(value: object, name: str) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
-        raise ValueError(f"{name} must be a positive number")
-    return float(value)
-
-
-def _non_negative_int(value: object, name: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-        raise ValueError(f"{name} must be a non-negative integer")
-    return value
+    @staticmethod
+    def _non_negative_int(value: object, name: str) -> int:
+        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+            raise ValueError(f"{name} must be a non-negative integer")
+        return value
 
 
 __all__ = ["CapabilitiesSystemConfiguration"]

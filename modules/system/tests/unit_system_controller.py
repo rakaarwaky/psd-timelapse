@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import tempfile
+import re
 from pathlib import Path
 from threading import Event
 from time import sleep
@@ -306,7 +307,7 @@ def test_system_root_does_not_require_redis() -> None:
 
 
 def test_prepare_uses_per_psd_xdg_layout(tmp_path, monkeypatch) -> None:
-    """Outputs follow <data_dir>/<stem>/{manifest/,log/,<stem>.mp4}."""
+    """Outputs follow <data_dir>/<stem>-<YYYY-MM-DD_HHhMMmSSs>/{manifest/,log/,<stem>.mp4}."""
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     request = RenderRequestVO(
         input_path=PsdFilePathVO(value="art/sycan-pants.psd"),
@@ -323,7 +324,35 @@ def test_prepare_uses_per_psd_xdg_layout(tmp_path, monkeypatch) -> None:
     out_path = Path(paths.output_path.value)
     log_path = Path(paths.log_path.value)
     assert out_path.name == "sycan-pants.mp4"
-    assert out_path.parent.name.startswith("sycan-pants-")
+    # New ISO-like run-folder timestamp: <stem>-<YYYY-MM-DD_HHhMMmSSs>
+    assert re.fullmatch(
+        r"sycan-pants-\d{4}-\d{2}-\d{2}_\d{2}h\d{2}m\d{2}s", out_path.parent.name
+    )
     assert log_path.parent == out_path.parent / "log"
     assert log_path.suffix == ".jsonl"
     assert (out_path.parent / "log").is_dir()
+
+
+def test_init_workspace_creates_psd_and_venv_symlinks(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """init_workspace links .psdtimelapse and .venv to XDG targets."""
+    xdg_data = tmp_path / "share"
+    monkeypatch.setenv("XDG_DATA_HOME", str(xdg_data))
+    venv_dir = xdg_data / "psd-timelapse" / "venv"
+    venv_dir.mkdir(parents=True)
+
+    target_dir = tmp_path / "project"
+    target_dir.mkdir()
+
+    res = CapabilitiesSystemWorkspace().init_workspace(
+        FilePath(value=str(target_dir))
+    )
+    assert "workspace" in res
+    assert "venv" in res
+    assert (target_dir / ".psdtimelapse").is_symlink()
+    assert (target_dir / ".venv").is_symlink()
+    assert (target_dir / ".gitignore").is_file()
+    gitignore_content = (target_dir / ".gitignore").read_text()
+    assert ".psdtimelapse" in gitignore_content
+    assert ".venv" in gitignore_content

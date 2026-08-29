@@ -23,6 +23,7 @@ from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 class ManifestWriter(ManifestWriterProtocol):
     """Capability for preserving manifest metadata and serializing animator data."""
 
+    # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     @staticmethod
     def read_scripting_manifest(file_path: FilePath) -> ScriptingManifest:
         """Read a scripting manifest from disk, validating its schema."""
@@ -56,6 +57,7 @@ class ManifestWriter(ManifestWriterProtocol):
                 f"missing or malformed field {error}"
             ) from error
 
+    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
     @staticmethod
     def _require_typed(
         payload: dict[str, object], key: str, expected: type | tuple[type, ...]

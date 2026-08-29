@@ -23,10 +23,12 @@ from modules.shared.src.system.taxonomy_system_vo import (
 class CapabilitiesSystemEvidence(SystemEvidenceProtocol):
     """Write lifecycle evidence as newline-delimited JSON records."""
 
+    # ─── Block 1: Class Definition & Constructor ──────────────
     def __init__(self) -> None:
         self._paths: dict[Uuid, FilePath] = {}
         self._handles: dict[Uuid, TextIO] = {}
 
+    # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     def initialize(self, paths: RunPathsVO) -> ToggleVO:
         """Create or truncate the run evidence file."""
         evidence_path = Path(paths.log_path.value)
@@ -58,6 +60,7 @@ class CapabilitiesSystemEvidence(SystemEvidenceProtocol):
         """Return the evidence path for a known run."""
         return self._paths.get(run_id)
 
+    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
     def _append(self, run_id: Uuid, record: Mapping[str, object]) -> None:
         handle = self._handles.get(run_id)
         if handle is not None:

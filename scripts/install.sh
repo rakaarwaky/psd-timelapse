@@ -225,11 +225,9 @@ echo "  - State  : $XDG_STATE_DIR"
 echo "  - Videos : $XDG_VIDEOS_DIR"
 echo "  - Bin    : $BIN_DIR"
 
-# Ensure no in-tree .venv exists in project root (strict XDG isolation)
+# Clean old in-tree .venv before setup
 if [[ -e "$REPO_ROOT/.venv" ]] || [[ -L "$REPO_ROOT/.venv" ]]; then
-    info "Removing in-tree .venv from project root (strictly using XDG: $VENV_DIR)..."
     rm -rf "$REPO_ROOT/.venv"
-    success "Project root kept clean; virtual environment lives strictly in XDG ($VENV_DIR)"
 fi
 
 # ==============================================================================
@@ -364,15 +362,26 @@ if [[ "$CREATE_SYMLINKS" -eq 1 ]]; then
 fi
 
 # ==============================================================================
-# 6. Workspace Initialization (.psdtimelapse/runs -> XDG Data)
+# 6. Workspace Initialization (.psdtimelapse -> XDG Data, .venv -> XDG Venv)
 # ==============================================================================
 header "6. Initializing Workspace Symlink"
 
 CLI_EXEC="$VENV_DIR/bin/psd-timelapse"
 if [[ -f "$CLI_EXEC" ]]; then
-    info "Initializing workspace symlink (.psdtimelapse/runs -> XDG Data)..."
+    info "Initializing workspace symlink (.psdtimelapse -> XDG Data)..."
     "$CLI_EXEC" init "$REPO_ROOT" >/dev/null 2>&1 || true
-    success "Local workspace initialized (.psdtimelapse/runs linked to XDG Data)"
+    success "Local workspace initialized (.psdtimelapse linked to XDG Data)"
+fi
+
+# Ensure in-tree .venv is a symlink pointing to XDG venv for tools/IDEs/agents
+rm -rf "$REPO_ROOT/.venv"
+ln -sf "$VENV_DIR" "$REPO_ROOT/.venv"
+success "In-tree .venv symlinked -> $VENV_DIR"
+
+# Write UV_PROJECT_ENVIRONMENT to .env if not already present
+if [[ ! -f "$REPO_ROOT/.env" ]] || ! grep -q "UV_PROJECT_ENVIRONMENT" "$REPO_ROOT/.env"; then
+    echo "UV_PROJECT_ENVIRONMENT=\"$VENV_DIR\"" >> "$REPO_ROOT/.env"
+    success ".env updated with UV_PROJECT_ENVIRONMENT"
 fi
 
 # ==============================================================================

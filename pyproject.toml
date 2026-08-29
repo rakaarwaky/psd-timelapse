@@ -17,6 +17,9 @@ psd-api = "modules.root_api_main_entry:main"
 [tool.setuptools.packages.find]
 include = ["modules*"]
 
+[tool.ruff.lint]
+ignore = ["EXE002"]
+
 [tool.ruff.lint.per-file-ignores]
 # Root entrypoint bootstraps sys.path before feature imports so the file stays
 # directly executable (`python modules/root_cli_main_entry.py`); RULES_AES

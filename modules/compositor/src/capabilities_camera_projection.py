@@ -58,33 +58,6 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
             far_clip=max(distance * 20.0, 10000.0),
         )
 
-    @staticmethod
-    def _camera_target(action_state: Mapping[str, object]) -> tuple[float, float]:
-        raw_target_x = action_state.get("camera_target_x", 0.0)
-        raw_target_y = action_state.get("camera_target_y", 0.0)
-        x = float(raw_target_x) if isinstance(raw_target_x, (int, float)) else 0.0
-        y = float(raw_target_y) if isinstance(raw_target_y, (int, float)) else 0.0
-        return x, y
-
-    @staticmethod
-    def _camera_zoom(action_state: Mapping[str, object]) -> float:
-        raw_zoom = action_state.get("camera_zoom", 1.0)
-        return float(raw_zoom) if isinstance(raw_zoom, (int, float)) else 1.0
-
-    @staticmethod
-    def _camera_focal_length(
-        action_state: Mapping[str, object],
-        default_focal_length: float = 52.0,
-    ) -> float:
-        raw_focal_length = action_state.get(
-            "camera_focal_length", default_focal_length
-        )
-        return (
-            float(raw_focal_length)
-            if isinstance(raw_focal_length, (int, float))
-            else default_focal_length
-        )
-
     def camera_state_from_motion(
         self,
         frame_index: int,
@@ -140,6 +113,92 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
             plane_z,
         )
 
+    def plane_scale_for_full_frame(
+        self,
+        output_size: tuple[int, int],
+        camera: CameraState,
+        plane_z: float,
+        plane_center: Vector3 | None = None,
+        margin: float = 1.02,
+    ) -> float:
+        """Return the scale for an output-sized plane to cover the full camera viewport."""
+        width, height = self._validate_output_size(output_size)
+        plane_center = self._resolve_plane_center(plane_center)
+        self._validate_margin(margin)
+        depth = self._validate_plane_depth(camera, plane_z)
+        visible_height, visible_width = self._visible_viewport_size(
+            camera, width, height, depth
+        )
+        offset_x = abs(plane_center.x - camera.position.x)
+        offset_y = abs(plane_center.y - camera.position.y)
+        required_height = visible_height + 2.0 * offset_y
+        required_width = visible_width + 2.0 * offset_x
+        return max(required_height / height, required_width / width) * margin
+
+    def project_frame(
+        self,
+        mapping: CanvasMapping,
+        photoshop_ui: object,
+        interaction_ui: object,
+        design_mockup: Sequence[object],
+        frame_index: int,
+        output_size: tuple[int, int],
+        action_state: Mapping[str, object],
+    ) -> SceneFrame:
+        """Assemble all visible planes into one immutable projected SceneFrame."""
+        # Step 17: Collect projected layers from every capability plane.
+        layers = tuple(
+            chain(
+                self._extract_layers(design_mockup),
+                self._extract_layers(photoshop_ui),
+                self._extract_layers(interaction_ui),
+            )
+        )
+        # Step 18: Resolve the deterministic camera state for this frame.
+        camera = self.camera_state(frame_index, action_state, output_size)
+        # Step 19: Assemble the immutable projected scene frame.
+        return SceneFrame(
+            layers=layers,
+            camera=camera,
+            output_size=output_size,
+            frame_index=frame_index,
+            clip_bounds=mapping.clip_bounds_world(),
+        )
+
+    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    def __repr__(self) -> str:
+        return (
+            f"CapabilitiesCameraProjection(default_distance={self.default_distance}, "
+            f"default_focal_length={self.default_focal_length})"
+        )
+
+    @staticmethod
+    def _camera_target(action_state: Mapping[str, object]) -> tuple[float, float]:
+        raw_target_x = action_state.get("camera_target_x", 0.0)
+        raw_target_y = action_state.get("camera_target_y", 0.0)
+        x = float(raw_target_x) if isinstance(raw_target_x, (int, float)) else 0.0
+        y = float(raw_target_y) if isinstance(raw_target_y, (int, float)) else 0.0
+        return x, y
+
+    @staticmethod
+    def _camera_zoom(action_state: Mapping[str, object]) -> float:
+        raw_zoom = action_state.get("camera_zoom", 1.0)
+        return float(raw_zoom) if isinstance(raw_zoom, (int, float)) else 1.0
+
+    @staticmethod
+    def _camera_focal_length(
+        action_state: Mapping[str, object],
+        default_focal_length: float = 52.0,
+    ) -> float:
+        raw_focal_length = action_state.get(
+            "camera_focal_length", default_focal_length
+        )
+        return (
+            float(raw_focal_length)
+            if isinstance(raw_focal_length, (int, float))
+            else default_focal_length
+        )
+
     @staticmethod
     def _build_camera_basis(
         camera: CameraState,
@@ -183,28 +242,6 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
             forward[2] + right[2] * horizontal + corrected_up[2] * vertical,
         )
 
-    def plane_scale_for_full_frame(
-        self,
-        output_size: tuple[int, int],
-        camera: CameraState,
-        plane_z: float,
-        plane_center: Vector3 | None = None,
-        margin: float = 1.02,
-    ) -> float:
-        """Return the scale for an output-sized plane to cover the full camera viewport."""
-        width, height = self._validate_output_size(output_size)
-        plane_center = self._resolve_plane_center(plane_center)
-        self._validate_margin(margin)
-        depth = self._validate_plane_depth(camera, plane_z)
-        visible_height, visible_width = self._visible_viewport_size(
-            camera, width, height, depth
-        )
-        offset_x = abs(plane_center.x - camera.position.x)
-        offset_y = abs(plane_center.y - camera.position.y)
-        required_height = visible_height + 2.0 * offset_y
-        required_width = visible_width + 2.0 * offset_x
-        return max(required_height / height, required_width / width) * margin
-
     @staticmethod
     def _visible_viewport_size(
         camera: CameraState,
@@ -216,43 +253,6 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
         visible_height = 2.0 * depth * math.tan(field_of_view / 2.0)
         visible_width = visible_height * width / height
         return visible_height, visible_width
-
-    def project_frame(
-        self,
-        mapping: CanvasMapping,
-        photoshop_ui: object,
-        interaction_ui: object,
-        design_mockup: Sequence[object],
-        frame_index: int,
-        output_size: tuple[int, int],
-        action_state: Mapping[str, object],
-    ) -> SceneFrame:
-        """Assemble all visible planes into one immutable projected SceneFrame."""
-        # Step 17: Collect projected layers from every capability plane.
-        layers = tuple(
-            chain(
-                self._extract_layers(design_mockup),
-                self._extract_layers(photoshop_ui),
-                self._extract_layers(interaction_ui),
-            )
-        )
-        # Step 18: Resolve the deterministic camera state for this frame.
-        camera = self.camera_state(frame_index, action_state, output_size)
-        # Step 19: Assemble the immutable projected scene frame.
-        return SceneFrame(
-            layers=layers,
-            camera=camera,
-            output_size=output_size,
-            frame_index=frame_index,
-            clip_bounds=mapping.clip_bounds_world(),
-        )
-
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
-    def __repr__(self) -> str:
-        return (
-            f"CapabilitiesCameraProjection(default_distance={self.default_distance}, "
-            f"default_focal_length={self.default_focal_length})"
-        )
 
     @staticmethod
     def _unit_vector(x: float, y: float, z: float) -> tuple[float, float, float]:

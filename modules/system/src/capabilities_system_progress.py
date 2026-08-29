@@ -24,12 +24,14 @@ _STAGE_INDEX = {
 _STAGE_COUNT = 6
 
 
-class CapabilitiesSystemProgress(SystemProgressProtocol):  # pylint: disable=too-few-public-methods
+class CapabilitiesSystemProgress(SystemProgressProtocol):
     """Aggregate progress monotonically for each run identity."""
 
+    # ─── Block 1: Class Definition & Constructor ──────────────
     def __init__(self) -> None:
         self._last_percent: dict[Uuid, float] = {}
 
+    # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     def snapshot(
         self,
         run_id: Uuid,
@@ -54,6 +56,10 @@ class CapabilitiesSystemProgress(SystemProgressProtocol):  # pylint: disable=too
     def reset(self, run_id: Uuid) -> None:
         """Forget monotonic tracking for one finished run identity."""
         self._last_percent.pop(run_id, None)
+
+    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    def __repr__(self) -> str:
+        return f"CapabilitiesSystemProgress(tracks={len(self._last_percent)})"
 
 
 __all__ = ["CapabilitiesSystemProgress"]

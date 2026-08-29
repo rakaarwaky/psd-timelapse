@@ -1,6 +1,7 @@
 """XDG Base Directory paths (taxonomy layer).
 
 Linux XDG standard paths for PSD Timelapse.
+
 """
 
 import os
@@ -9,6 +10,9 @@ from pathlib import Path
 
 # App name for XDG
 APP_NAME = "psd-timelapse"
+
+# Run-folder timestamp format (ISO-like readable): 2026-08-29_10h51m06s
+RUN_FOLDER_TIMESTAMP_FORMAT = "%Y-%m-%d_%Hh%Mm%Ss"
 
 
 def _get_xdg_dir(env_var: str, default_subdir: str) -> Path:
@@ -32,6 +36,11 @@ class XDGPaths:
     def data_dir() -> Path:
         """~/.local/share/psd-timelapse/ - User data (manifests, outputs)."""
         return _get_xdg_dir("XDG_DATA_HOME", ".local/share") / APP_NAME
+
+    @staticmethod
+    def venv_dir() -> Path:
+        """~/.local/share/psd-timelapse/venv/ - Isolated Python virtual environment."""
+        return XDGPaths.data_dir() / "venv"
 
     @staticmethod
     def cache_dir() -> Path:
@@ -60,7 +69,9 @@ class XDGPaths:
         Layout: manifest/ (scripting + animator JSON), log/ (<run-id>.jsonl),
         and the rendered <psd-stem>.mp4 at the folder root.
         """
-        ts = timestamp or datetime.now(UTC).astimezone().strftime("%S-%M-%H-%d-%m-%Y")
+        ts = timestamp or datetime.now(UTC).astimezone().strftime(
+            RUN_FOLDER_TIMESTAMP_FORMAT
+        )
         return XDGPaths.data_dir() / f"{psd_stem}-{ts}"
 
     @staticmethod
