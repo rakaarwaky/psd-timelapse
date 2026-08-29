@@ -35,3 +35,8 @@ class ManifestWriterProtocol(ABC):
     ) -> FilePath:
         """Create the scripting manifest file on disk and return its written path."""
         ...
+
+
+ScriptingManifestWriterProtocol = ManifestWriterProtocol
+
+__all__ = ["ManifestWriterProtocol", "ScriptingManifestWriterProtocol"]

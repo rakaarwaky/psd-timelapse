@@ -14,7 +14,7 @@ class CliUsageError(CliError, ValueError):
 class UnknownCommandError(CliUsageError):
     """Raised when an unknown or unsupported CLI command is invoked."""
 
-    def __init__(self, command: str) -> None:
+    def __init__(self, command: object = "") -> None:
         super().__init__(f"unknown-command: {command}")
 
 

@@ -7,10 +7,6 @@ class CommonDomainError(Exception):
     """Base exception for cross-cutting domain errors."""
 
 
-class PipelineCancelledError(RuntimeError):
-    """Raised when a running sequential render pipeline is cancelled."""
-
-
 class ConfigurationError(CommonDomainError, ValueError):
     """Raised when application or pipeline configuration is invalid."""
 
@@ -35,7 +31,6 @@ __all__ = [
     "CommonDomainError",
     "ConfigurationError",
     "DomainValidationError",
-    "PipelineCancelledError",
     "PipelineTimeoutError",
     "ResourceConflictError",
     "ResourceNotFoundError",

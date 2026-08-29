@@ -24,6 +24,7 @@ from modules.shared.src.renderer.contract_video_encoder_protocol import (
 from modules.shared.src.renderer.taxonomy_renderer_constant import (
     PROGRESS_REPORT_INTERVAL,
 )
+from modules.shared.src.renderer.taxonomy_renderer_error import RendererError
 from modules.shared.src.renderer.taxonomy_renderer_vo import (
     AspectRatio,
     RecordingParams,
@@ -92,7 +93,7 @@ class RendererOrchestrator(RendererAggregate):
         """Atomically reserve the agent for one video."""
         with self._run_lock:
             if self._active:
-                raise RuntimeError("A renderer pipeline already processes one video")
+                raise RendererError("A renderer pipeline already processes one video")
             self._active = True
 
     def _release_run(self) -> None:

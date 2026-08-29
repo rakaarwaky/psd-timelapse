@@ -1,17 +1,34 @@
 # PURPOSE: Animator domain constants (taxonomy layer).
 
+from modules.shared.src.common.taxonomy_common_constant import (
+    CANVAS_CENTER_X as _CANVAS_CENTER_X,
+)
+from modules.shared.src.common.taxonomy_common_constant import (
+    CANVAS_CENTER_Y as _CANVAS_CENTER_Y,
+)
+from modules.shared.src.common.taxonomy_common_constant import (
+    DEFAULT_FPS as _DEFAULT_FPS,
+)
+from modules.shared.src.common.taxonomy_common_constant import (
+    DEFAULT_FRAME_RATE as _DEFAULT_FRAME_RATE,
+)
+from modules.shared.src.common.taxonomy_common_constant import (
+    DEFAULT_HEIGHT as _DEFAULT_HEIGHT,
+)
+from modules.shared.src.common.taxonomy_common_constant import (
+    DEFAULT_WIDTH as _DEFAULT_WIDTH,
+)
 
 # --- Viewport Defaults ---
-DEFAULT_VIEWPORT_WIDTH = 1080
-DEFAULT_VIEWPORT_HEIGHT = 1920
+DEFAULT_VIEWPORT_WIDTH = _DEFAULT_WIDTH
+DEFAULT_VIEWPORT_HEIGHT = _DEFAULT_HEIGHT
 DEFAULT_VIEWPORT_DEPTH = 0
 DEFAULT_VIEWPORT_UNIT = "px"
 DEFAULT_WORLD_ID = "runtime-world"
-DEFAULT_CAMERA_WORLD_ID = "cam_world"
 
 # --- Canvas Center (1920x1080) ---
-CANVAS_CENTER_X = 960.0
-CANVAS_CENTER_Y = 540.0
+CANVAS_CENTER_X = _CANVAS_CENTER_X
+CANVAS_CENTER_Y = _CANVAS_CENTER_Y
 
 # --- Off-Screen Positions ---
 OFFSCREEN_LEFT = -500.0
@@ -20,7 +37,7 @@ OFFSCREEN_TOP = -500.0
 OFFSCREEN_BOTTOM = 1580.0
 
 # --- Animation Timing ---
-DEFAULT_FPS = 30
+DEFAULT_FPS = _DEFAULT_FPS
 DEFAULT_MIN_REVEAL_SECONDS = 0.5
 DEFAULT_MAX_REVEAL_SECONDS = 8.0
 DEFAULT_HOLD_SECONDS = 0.2
@@ -58,24 +75,8 @@ COMPLEXITY_DEFAULT_SCORE = 0.1
 COMPLEXITY_PAINT_THRESHOLD = 0.6
 COMPLEXITY_DRAG_THRESHOLD = 0.3
 
-# --- Camera Zoom ---
-ZOOM_DETAIL_CAP = 4.0
-ZOOM_DETAIL_FACTOR = 1.3
-ZOOM_IN_CAP = 2.5
-ZOOM_IN_FACTOR = 1.5
-ZOOM_PAN_FACTOR = 2.0
-ZOOM_DETAIL_LEVEL = 2.0
-ZOOM_OVERVIEW_LEVEL = 0.5
-ZOOM_DEFAULT_LEVEL = 1.0
-CAMERA_CONTEXT_INTERVAL = 5
-
-# --- Camera Motion Blur ---
-MOTION_BLUR_SPEED_DIVISOR = 50.0
-MOTION_BLUR_THRESHOLD = 5.0
-
 # --- Coverage Thresholds ---
 COVERAGE_DETAIL_THRESHOLD = 0.05
-COVERAGE_ZOOM_THRESHOLD = 0.2
 COVERAGE_WIDE_THRESHOLD = 0.8
 
 # --- Aspect Ratios ---
@@ -113,7 +114,7 @@ OPACITY_FULL = 1.0
 OPACITY_ZERO = 0.0
 
 # --- Manifest ---
-DEFAULT_MANIFEST_FPS = 30.0
+DEFAULT_MANIFEST_FPS = _DEFAULT_FRAME_RATE
 MASK_FRAME_INDEX = "frame_index"
 
 # ── Silk Easing (bezier controls) ──

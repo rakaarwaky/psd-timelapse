@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 
-class CompositorError(Exception):
+class CompositorError(RuntimeError):
     """Base exception for all Compositor domain errors."""
 
 

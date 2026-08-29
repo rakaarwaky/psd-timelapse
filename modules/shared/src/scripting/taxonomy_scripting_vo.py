@@ -111,13 +111,6 @@ class ProjectManifest:
 
 
 @dataclass(frozen=True)
-class ScriptingModuleNameVO:
-    """Scripting module identifier."""
-
-    value: str = "scripting"
-
-
-@dataclass(frozen=True)
 class TimelineIdVO:
     """Stable identifier for one generated timeline."""
 

@@ -44,7 +44,7 @@ Agent operations (`AnimatorOrchestrator`):
 | Operation | Input | Output | Description |
 |-----------|-------|--------|-------------|
 | `read_manifest` | Scripting manifest file path (`FilePath`) | `ScriptingManifest` | Reads and validates one bounds-bearing Scripting manifest |
-| `calculate_timeline` | `ScriptingManifest` | `AnimatorManifestVO`: `total_frames`, `fps`, `duration_seconds`, `layers` (keyed by layer id), `camera_keyframes` | Generates keyframes per layer while preserving metadata and order |
+| `calculate_timeline` | `ScriptingManifest` | `AnimatorManifestVO`: `total_frames`, `fps`, `duration_seconds`, `layers` (keyed by layer id) | Generates keyframes per layer while preserving metadata and order |
 | `write_manifest` | `AnimatorManifestVO`, output path, source PSD path (optional) | Saved JSON file path | Persists the Animator manifest for downstream stages |
 | `orchestrate` | Manifest path, output path, PSD path | Saved JSON file path | Runs read → calculate → write in order |
 

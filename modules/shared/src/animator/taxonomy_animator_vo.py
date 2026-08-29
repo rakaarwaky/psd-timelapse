@@ -14,17 +14,6 @@ class FrameNumber:
 
 
 @dataclass(frozen=True)
-class CameraKeyframe:
-    """A single camera keyframe."""
-
-    frame: int
-    center_x: float
-    center_y: float
-    zoom: float
-    action_hint: str = "hold"
-
-
-@dataclass(frozen=True)
 class MotionKeyframeVO:
     """Position and opacity keyframe for layer motion generation."""
 
@@ -105,13 +94,13 @@ class AnimatorLayerManifestVO:
 
 @dataclass(frozen=True)
 class AnimatorManifestVO:
-    """Root manifest combining overall animation configurations, layers, and camera."""
+    """Root manifest combining overall animation configurations and layers."""
 
     total_frames: int
     fps: float
     duration_seconds: float
     layers: dict[str, AnimatorLayerManifestVO] = field(default_factory=dict)
-    camera_keyframes: list[CameraKeyframe] = field(default_factory=list)
+    camera_keyframes: list[object] = field(default_factory=list)
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), indent=2)

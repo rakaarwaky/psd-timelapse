@@ -26,6 +26,10 @@ from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
 from modules.shared.src.compositor.contract_interaction_ui_protocol import (
     InteractionUIProtocol,
 )
+from modules.shared.src.compositor.taxonomy_compositor_entity import (
+    CursorEntity,
+    UIOverlayEntity,
+)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CanvasRect,
     InteractionFrameContext,
@@ -44,7 +48,11 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     def generate_interaction_ui(
-        self, context: InteractionFrameContext, frame_index: int
+        self,
+        context: InteractionFrameContext,
+        frame_index: int,
+        cursor: CursorEntity | None = None,
+        overlay_entity: UIOverlayEntity | None = None,
     ) -> Path:
         """Render cursor/brush overlay and store it to the designated texture path."""
         # Step 1: Build the shared canvas mapping for this compositor run.

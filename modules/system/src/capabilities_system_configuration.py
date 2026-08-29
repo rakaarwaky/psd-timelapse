@@ -3,6 +3,12 @@
 import json
 from pathlib import Path
 
+from modules.shared.src.common.taxonomy_common_constant import (
+    DEFAULT_FRAME_RATE,
+    DEFAULT_HEIGHT,
+    DEFAULT_WIDTH,
+)
+from modules.shared.src.common.taxonomy_common_error import ConfigurationError
 from modules.shared.src.common.taxonomy_common_vo import (
     FilePath,
     FrameRate,
@@ -35,7 +41,9 @@ class CapabilitiesSystemConfiguration(SystemConfigurationProtocol):
                 with path.open("r", encoding="utf-8") as handle:
                     decoded = json.load(handle)
                 if not isinstance(decoded, dict):
-                    raise ValueError("System configuration must be a JSON object")
+                    raise ConfigurationError(
+                        "System configuration must be a JSON object"
+                    )
                 values = decoded
         return self._build_config(values)
 
@@ -46,9 +54,9 @@ class CapabilitiesSystemConfiguration(SystemConfigurationProtocol):
     @staticmethod
     def _build_config(values: dict[str, object]) -> SystemConfigVO:
         """Build a typed configuration from validated primitive input data."""
-        width = _positive_int(values.get("width", 1080), "width")
-        height = _positive_int(values.get("height", 1920), "height")
-        fps = _positive_float(values.get("fps", 30.0), "fps")
+        width = _positive_int(values.get("width", DEFAULT_WIDTH), "width")
+        height = _positive_int(values.get("height", DEFAULT_HEIGHT), "height")
+        fps = _positive_float(values.get("fps", DEFAULT_FRAME_RATE), "fps")
         crf = _non_negative_int(values.get("crf", 18), "crf")
         return SystemConfigVO(
             output_size=PixelDimension(width=width, height=height),

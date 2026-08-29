@@ -1,8 +1,10 @@
-"""
-Purpose: Shared scripting business constants — FPS, durations, project keys, and video dimensions.
-"""
+from modules.shared.src.common.taxonomy_common_constant import (
+    DEFAULT_FRAME_RATE,
+    DEFAULT_HEIGHT,
+    DEFAULT_WIDTH,
+)
 
-FPS = 30.0
+FPS = DEFAULT_FRAME_RATE
 MANIFEST_HEADER = "manifest"
 PROJECT_KEY_PATTERN = r"^[A-Z]{4,8}$"
 DEFAULT_PROJECT_KEY = "PSDTL"
@@ -22,9 +24,9 @@ VERTICAL_ASPECT_RATIO_THRESHOLD = 1.0 / 2.0
 # A layer is considered "diagonal" (and thus not a clean BRUSH axis) when its
 # oriented major-axis angle is within this many degrees of 45° or 135°.
 DIAGONAL_ANGLE_TOLERANCE = 22.5
-VIDEO_WIDTH = 1080
-VIDEO_HEIGHT = 1920
-DEFAULT_FPS = 30.0
+VIDEO_WIDTH = DEFAULT_WIDTH
+VIDEO_HEIGHT = DEFAULT_HEIGHT
+DEFAULT_FPS = DEFAULT_FRAME_RATE
 
 # ── Render Backend (library-choice config) ──
 RENDER_BACKEND_PILLOW = "pillow"

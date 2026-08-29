@@ -6,7 +6,10 @@ from modules.shared.src.common.taxonomy_path_vo import (
 )
 
 from .contract_layer_classifier_protocol import LayerClassifierProtocol
-from .contract_manifest_writer_protocol import ManifestWriterProtocol
+from .contract_manifest_writer_protocol import (
+    ManifestWriterProtocol,
+    ScriptingManifestWriterProtocol,
+)
 from .contract_psd_reader_protocol import PsdInputProtocol
 from .contract_scripting_aggregate import ScriptingAggregate
 from .contract_timeline_calculator_protocol import TimelineCalculatorProtocol
@@ -56,6 +59,7 @@ __all__ = [
     "ScriptingAggregate",
     "ScriptingError",
     "ScriptingManifestError",
+    "ScriptingManifestWriterProtocol",
     "TimelineAction",
     "TimelineCalculationError",
     "TimelineCalculatorProtocol",

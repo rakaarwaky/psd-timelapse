@@ -1,17 +1,31 @@
-"""Compositor module constants — all domain values in one place."""
-
 from typing import Final
+
+from modules.shared.src.common.taxonomy_common_constant import (
+    CANVAS_CENTER_X as _CANVAS_CENTER_X,
+)
+from modules.shared.src.common.taxonomy_common_constant import (
+    CANVAS_CENTER_Y as _CANVAS_CENTER_Y,
+)
+from modules.shared.src.common.taxonomy_common_constant import (
+    DEFAULT_FPS as _DEFAULT_FPS,
+)
+from modules.shared.src.common.taxonomy_common_constant import (
+    DEFAULT_HEIGHT as _DEFAULT_HEIGHT,
+)
+from modules.shared.src.common.taxonomy_common_constant import (
+    DEFAULT_WIDTH as _DEFAULT_WIDTH,
+)
 
 # ── Memory ──
 DEFAULT_MEMORY_LIMIT_MB: Final = 512
 
 # ── Resolution ──
-DEFAULT_WIDTH: Final = 1080
-DEFAULT_HEIGHT: Final = 1920
+DEFAULT_WIDTH: Final = _DEFAULT_WIDTH
+DEFAULT_HEIGHT: Final = _DEFAULT_HEIGHT
 CANONICAL_ANIMATOR_WIDTH: Final = 1920.0
 CANONICAL_ANIMATOR_HEIGHT: Final = 1080.0
-CANVAS_CENTER_X: Final = 960.0
-CANVAS_CENTER_Y: Final = 540.0
+CANVAS_CENTER_X: Final = _CANVAS_CENTER_X
+CANVAS_CENTER_Y: Final = _CANVAS_CENTER_Y
 
 # ── Canvas Ratios ──
 DOCUMENT_LEFT_RATIO: Final = 0.10
@@ -22,7 +36,7 @@ LAYERS_PANEL_WIDTH_RATIO: Final = 0.52
 MIN_LAYERS_PANEL_HEIGHT: Final = 420.0
 
 # ── Frame Rate ──
-DEFAULT_FPS: Final = 30
+DEFAULT_FPS: Final = _DEFAULT_FPS
 
 # ── CRF (Quality) ──
 DEFAULT_CRF: Final = 23
@@ -171,8 +185,7 @@ SIDEBAR_ICONS: Final = (
 SIDEBAR_YS: Final = (112, 180, 248, 316)
 STATIC_SHELL_CACHE_LIMIT: Final = 16
 
-# ── FFmpeg Messages ──
-FFMPEG_LOOP_UNAVAILABLE: Final = "FFmpeg event loop is not available"
+# ── Messages ──
 OUTPUT_SIZE_ERROR: Final = "Output size must be positive"
 
 __all__ = [
@@ -203,7 +216,6 @@ __all__ = [
     "DOCUMENT_RECT",
     "DOCUMENT_RIGHT_RATIO",
     "DOCUMENT_TOP_RATIO",
-    "FFMPEG_LOOP_UNAVAILABLE",
     "FRAGMENT_SHADER",
     "LAYERS_PANEL_WIDTH_RATIO",
     "LAYER_ROW_HEIGHT",

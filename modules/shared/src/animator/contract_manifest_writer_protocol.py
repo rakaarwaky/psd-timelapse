@@ -25,3 +25,8 @@ class ManifestWriterProtocol(ABC):
     ) -> FilePath:
         """Persist one Animator manifest."""
         ...
+
+
+AnimatorManifestWriterProtocol = ManifestWriterProtocol
+
+__all__ = ["AnimatorManifestWriterProtocol", "ManifestWriterProtocol"]

@@ -20,10 +20,13 @@ from modules.shared.src.common.taxonomy_common_error import (
     CommonDomainError,
     ConfigurationError,
     DomainValidationError,
-    PipelineCancelledError,
     PipelineTimeoutError,
     ResourceConflictError,
     ResourceNotFoundError,
+)
+from modules.shared.src.common.taxonomy_pipeline_state_error import (
+    PipelineCancelledError,
+    PipelineStateError,
 )
 from modules.shared.src.compositor.taxonomy_compositor_error import (
     CameraProjectionError,
@@ -64,6 +67,7 @@ class TestTaxonomyErrors(unittest.TestCase):
 
     def test_common_errors(self):
         self.assertTrue(issubclass(PipelineCancelledError, RuntimeError))
+        self.assertTrue(issubclass(PipelineStateError, CommonDomainError))
         self.assertTrue(issubclass(ConfigurationError, CommonDomainError))
         self.assertTrue(issubclass(DomainValidationError, CommonDomainError))
         self.assertTrue(issubclass(ResourceNotFoundError, CommonDomainError))
@@ -102,10 +106,15 @@ class TestTaxonomyErrors(unittest.TestCase):
         self.assertTrue(issubclass(SurfaceManagementError, RendererError))
 
     def test_system_errors(self):
+        self.assertTrue(issubclass(SystemError, CommonDomainError))
         self.assertTrue(issubclass(JobNotFoundError, SystemError))
+        self.assertTrue(issubclass(JobNotFoundError, ResourceNotFoundError))
         self.assertTrue(issubclass(JobConflictError, SystemError))
+        self.assertTrue(issubclass(JobConflictError, ResourceConflictError))
         self.assertTrue(issubclass(WorkspacePreparationError, SystemError))
+        self.assertTrue(issubclass(WorkspacePreparationError, ResourceNotFoundError))
         self.assertTrue(issubclass(SystemConfigError, SystemError))
+        self.assertTrue(issubclass(SystemConfigError, ConfigurationError))
 
     def test_cli_errors(self):
         self.assertTrue(issubclass(CliUsageError, CliError))

@@ -20,12 +20,17 @@ from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
 from modules.cli.src.surface_cli_system_command import SystemCommand
 from modules.compositor.src.root_compositor_container import CompositorContainer
 from modules.scripting.src.root_scripting_container import ScriptingContainer
+from modules.shared.src.animator.taxonomy_animator_error import AnimatorError
 from modules.shared.src.cli.taxonomy_cli_error import (
+    CliError,
     CliUsageError,
     UnknownCommandError,
 )
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
+from modules.shared.src.common.taxonomy_pipeline_state_error import PipelineStateError
+from modules.shared.src.compositor.taxonomy_compositor_error import CompositorError
+from modules.shared.src.renderer.taxonomy_renderer_error import RendererError
 from modules.system.src.root_system_container import SystemContainer
 
 USAGE = """Usage: psd-timelapse <command> [args] [--flags]
@@ -553,7 +558,18 @@ def main(argv: Sequence[str] | None = None) -> int:
     except FileNotFoundError as exc:
         print(f"Error: missing-file - {exc}")
         return 2
-    except (KeyError, OSError, RuntimeError, TypeError, ValueError) as exc:
+    except (
+        CliError,
+        AnimatorError,
+        CompositorError,
+        RendererError,
+        PipelineStateError,
+        KeyError,
+        OSError,
+        RuntimeError,
+        TypeError,
+        ValueError,
+    ) as exc:
         print(f"Error: execution-failed - {exc}")
         return 1
 

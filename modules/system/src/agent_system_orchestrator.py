@@ -12,6 +12,7 @@ from modules.shared.src.common.taxonomy_common_vo import (
 )
 from modules.shared.src.common.taxonomy_pipeline_state_error import (
     PipelineCancelledError,
+    PipelineStateError,
 )
 from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineProgress,
@@ -153,7 +154,7 @@ class SystemOrchestrator(SystemAggregate):
         with self._lock:
             if self._last_snapshot is None:
                 if self._last_run_id is not None:
-                    raise RuntimeError("Progress snapshot unavailable")
+                    raise PipelineStateError("Progress snapshot unavailable")
                 idle_run_id = Uuid()
                 return self._progress_service.snapshot(
                     idle_run_id,

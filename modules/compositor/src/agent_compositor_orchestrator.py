@@ -39,6 +39,7 @@ from modules.shared.src.compositor.contract_compositor_aggregate import (
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     DEFAULT_CAMERA_DISTANCE,
 )
+from modules.shared.src.compositor.taxonomy_compositor_error import CompositorError
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
     CanvasMapping,
@@ -153,7 +154,7 @@ class CompositorOrchestrator(CompositorAggregate):
         """Atomically reserve the agent for one scene preparation."""
         with self._run_lock:
             if self._active:
-                raise RuntimeError("A compositor pipeline already processes one video")
+                raise CompositorError("A compositor pipeline already processes one video")
             self._active = True
 
     def _release_run(self) -> None:

@@ -1,8 +1,18 @@
 """Literal constants for the local P0 System controller."""
 
-DEFAULT_OUTPUT_WIDTH = 1080
-DEFAULT_OUTPUT_HEIGHT = 1920
-DEFAULT_FRAME_RATE = 30.0
+from modules.shared.src.common.taxonomy_common_constant import (
+    DEFAULT_FRAME_RATE as _DEFAULT_FRAME_RATE,
+)
+from modules.shared.src.common.taxonomy_common_constant import (
+    DEFAULT_OUTPUT_HEIGHT as _DEFAULT_OUTPUT_HEIGHT,
+)
+from modules.shared.src.common.taxonomy_common_constant import (
+    DEFAULT_OUTPUT_WIDTH as _DEFAULT_OUTPUT_WIDTH,
+)
+
+DEFAULT_OUTPUT_WIDTH = _DEFAULT_OUTPUT_WIDTH
+DEFAULT_OUTPUT_HEIGHT = _DEFAULT_OUTPUT_HEIGHT
+DEFAULT_FRAME_RATE = _DEFAULT_FRAME_RATE
 DEFAULT_CODEC = "libx264"
 DEFAULT_CRF = 18
 DEFAULT_PRESET = "veryfast"

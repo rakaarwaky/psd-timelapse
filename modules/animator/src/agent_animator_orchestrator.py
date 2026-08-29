@@ -13,6 +13,10 @@ from modules.shared.src.animator.contract_drag_path_protocol import (
 from modules.shared.src.animator.contract_manifest_writer_protocol import (
     ManifestWriterProtocol,
 )
+from modules.shared.src.animator.taxonomy_animator_error import (
+    AnimatorError,
+    TrajectoryGenerationError,
+)
 from modules.shared.src.animator.taxonomy_animator_vo import (
     AnimatorLayerManifestVO,
     AnimatorManifestVO,
@@ -47,13 +51,13 @@ class AnimatorOrchestrator(AnimatorAggregate):
     def read_manifest(self, file_path: FilePath) -> ScriptingManifest:
         """Read one typed, bounds-bearing Scripting manifest."""
         if self._manifest_writer is None:
-            raise RuntimeError(_NOT_WIRED_MESSAGE)
+            raise AnimatorError(_NOT_WIRED_MESSAGE)
         return self._manifest_writer.read_scripting_manifest(file_path)
 
     def calculate_timeline(self, manifest: ScriptingManifest) -> AnimatorManifestVO:
         """Generate geometry-aware keyframes while preserving layer metadata."""
         if self._drag_animator is None or self._brush_animator is None:
-            raise RuntimeError(_NOT_WIRED_MESSAGE)
+            raise AnimatorError(_NOT_WIRED_MESSAGE)
 
         layers_keyframes: dict[str, AnimatorLayerManifestVO] = {}
         for layer in manifest.layers:
@@ -95,7 +99,7 @@ class AnimatorOrchestrator(AnimatorAggregate):
             elif layer.animation_type == "none":
                 pass  # static layer: metadata only, no keyframes
             else:
-                raise ValueError(
+                raise TrajectoryGenerationError(
                     f"Unsupported animation type for layer {layer.id}: "
                     f"{layer.animation_type!r}"
                 )
@@ -129,7 +133,7 @@ class AnimatorOrchestrator(AnimatorAggregate):
     ) -> FilePath:
         """Write one generated Animator manifest."""
         if self._manifest_writer is None:
-            raise RuntimeError(_NOT_WIRED_MESSAGE)
+            raise AnimatorError(_NOT_WIRED_MESSAGE)
         return self._manifest_writer.create_animator_manifest(
             animator_manifest,
             output_path=output_path,
