@@ -20,6 +20,7 @@ from modules.shared.src.common.taxonomy_manifest_vo import (
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 
 
+# ─── Block 1: Class Definition & Constructor ──────────────
 class ManifestWriter(ManifestWriterProtocol):
     """Capability for preserving manifest metadata and serializing animator data."""
 
