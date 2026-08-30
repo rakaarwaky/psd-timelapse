@@ -35,10 +35,6 @@ class AdapterScriptingManifestWriter(ManifestWriterProtocol):
     Uses XDG Base Directory Specification for Linux compliance.
     """
 
-    def __init__(self):
-        """Initialize with XDG directories."""
-        XDGPaths.ensure_dirs()
-
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     def generate_manifest(
         self,
@@ -110,11 +106,9 @@ class AdapterScriptingManifestWriter(ManifestWriterProtocol):
 
     @staticmethod
     def _visibility_mapping(
-        value: Mapping[str, bool] | LayerNameMapVO | None,
+        value: Mapping[str, bool] | None,
     ) -> Mapping[str, bool] | None:
-        """Return the raw visibility mapping behind optional wrappers."""
-        if isinstance(value, LayerNameMapVO):
-            return value.data
+        """Return the raw visibility mapping."""
         return value
 
     @staticmethod

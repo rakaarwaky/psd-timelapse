@@ -10,14 +10,24 @@ from modules.scripting.src.capabilities_scripting_manifest_writer import (
 )
 from modules.scripting.src.capabilities_timeline_calculator import TimelineCalculator
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+from modules.shared.src.scripting.contract_layer_classifier_protocol import (
+    LayerClassifierProtocol,
+)
+from modules.shared.src.scripting.contract_manifest_writer_protocol import (
+    ManifestWriterProtocol,
+)
+from modules.shared.src.scripting.contract_psd_reader_protocol import PsdInputProtocol
 from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
+from modules.shared.src.scripting.contract_timeline_calculator_protocol import (
+    TimelineCalculatorProtocol,
+)
 
 
 def build_scripting_orchestrator(
-    psd_adapter: AdapterPsdTools,
-    layer_classifier: LayerClassifier,
-    timeline_calculator: TimelineCalculator,
-    manifest_writer: AdapterScriptingManifestWriter,
+    psd_adapter: PsdInputProtocol,
+    layer_classifier: LayerClassifierProtocol,
+    timeline_calculator: TimelineCalculatorProtocol,
+    manifest_writer: ManifestWriterProtocol,
 ) -> ScriptingAggregate:
     """Build the only production Scripting agent orchestrator."""
     return ScriptingOrchestrator(

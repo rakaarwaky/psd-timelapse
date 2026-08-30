@@ -49,6 +49,7 @@ class ScriptingAggregate(ABC):
         output_path: ManifestPathVO | None = None,
         psd_path: PsdFilePathVO | None = None,
         layer_names: Mapping[str, str] | None = None,
+        layer_visibility: Mapping[str, bool] | None = None,
     ) -> ManifestPathVO:
         """Serialize one timeline manifest."""
         ...

@@ -79,7 +79,6 @@ class ScriptingOrchestrator(ScriptingAggregate):
             source_direction = self._resolve_source_direction(
                 classification, layer, axis, last_source
             )
-            last_source[axis] = source_direction
             results.append(
                 LayerClassificationVO(
                     category=classification.category,
