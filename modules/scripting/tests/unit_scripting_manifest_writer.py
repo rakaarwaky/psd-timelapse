@@ -9,6 +9,7 @@ from modules.scripting.src.capabilities_scripting_manifest_writer import (
     AdapterScriptingManifestWriter,
 )
 from modules.shared.src.common.taxonomy_common_vo import FilePath
+from modules.shared.src.common.taxonomy_manifest_vo import ScriptingManifest
 from modules.shared.src.scripting.taxonomy_scripting_entity import TimelineEntity
 
 
@@ -58,10 +59,13 @@ class TestInfrastructureManifestWriter(unittest.TestCase):
             self.assertEqual(data["psd_path"], psd_path)
 
             # Test overwrite
-            new_manifest = self.writer.generate_manifest(
-                self.timeline, layer_bounds=self.layer_bounds, psd_path=psd_path
+            new_manifest = ScriptingManifest(
+                psd_path=psd_path,
+                total_frames=999,
+                fps=30.0,
+                duration_seconds=0.0,
+                layers=(),
             )
-            new_manifest.total_frames = 999
             saved_path_again = self.writer.create_scripting_manifest(
                 new_manifest, output_path=dest_dir, psd_path=psd_path
             )

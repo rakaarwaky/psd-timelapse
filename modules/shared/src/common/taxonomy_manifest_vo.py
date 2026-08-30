@@ -1,12 +1,13 @@
 """Scripting manifest value objects written by scripting and consumed downstream."""
 
 import json
-from dataclasses import asdict, dataclass, field
+from collections.abc import Iterable
+from dataclasses import asdict, dataclass
 
 from modules.shared.src.common.taxonomy_common_vo import Rect2D
 
 
-@dataclass
+@dataclass(frozen=True)
 class LayerManifest:
     """Individual layer manifest entry within a ScriptingManifest."""
 
@@ -23,7 +24,7 @@ class LayerManifest:
     clip_duration: float = 0.0
 
 
-@dataclass
+@dataclass(frozen=True)
 class ScriptingManifest:
     """Sequential layer timeline manifest produced by the Scripting module."""
 
@@ -31,7 +32,21 @@ class ScriptingManifest:
     total_frames: int = 0
     fps: float = 30.0
     duration_seconds: float = 0.0
-    layers: list[LayerManifest] = field(default_factory=list)
+    layers: tuple[LayerManifest, ...] = ()
+
+    def __init__(
+        self,
+        psd_path: str | None = None,
+        total_frames: int = 0,
+        fps: float = 30.0,
+        duration_seconds: float = 0.0,
+        layers: Iterable[LayerManifest] = (),
+    ) -> None:
+        object.__setattr__(self, "psd_path", psd_path)
+        object.__setattr__(self, "total_frames", total_frames)
+        object.__setattr__(self, "fps", fps)
+        object.__setattr__(self, "duration_seconds", duration_seconds)
+        object.__setattr__(self, "layers", tuple(layers))
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), indent=2)

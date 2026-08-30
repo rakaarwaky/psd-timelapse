@@ -1,7 +1,6 @@
 """XDG Base Directory paths (taxonomy layer).
 
 Linux XDG standard paths for PSD Timelapse.
-
 """
 
 import os
@@ -88,5 +87,7 @@ class XDGPaths:
 
 
 __all__ = [
+    "APP_NAME",
+    "RUN_FOLDER_TIMESTAMP_FORMAT",
     "XDGPaths",
 ]
