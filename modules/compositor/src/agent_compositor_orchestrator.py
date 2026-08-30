@@ -56,6 +56,7 @@ from modules.shared.src.compositor.taxonomy_compositor_constant import (
     DOCUMENT_SAFE_INSET_PX,
     UI_OVERSCAN_MARGIN,
     UI_PARALLAX_FACTOR,
+    UI_ZOOM_FACTOR,
 )
 from modules.shared.src.compositor.taxonomy_compositor_error import CompositorError
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
@@ -585,13 +586,18 @@ class CompositorOrchestrator(CompositorAggregate):
         plane_z: float,
     ) -> SceneLayer:
         """Rescale and position a screen-space plane locked to the perspective camera."""
-        scale = scene.mapping.output_plane_world_scale(camera_state, plane_z=plane_z)
+        base_scale = scene.mapping.output_plane_world_scale(
+            camera_state, plane_z=plane_z
+        )
+        cam_zoom_ratio = scene.camera_distance / max(1.0, camera_state.position.z)
+        ui_zoom = 1.0 + (cam_zoom_ratio - 1.0) * UI_ZOOM_FACTOR
+        scale = base_scale * ui_zoom
+        pos_x = camera_state.position.x * (1.0 - UI_PARALLAX_FACTOR)
+        pos_y = camera_state.position.y * (1.0 - UI_PARALLAX_FACTOR)
         return replace(
             plane,
             transform=SceneTransform(
-                position=Vector3(
-                    camera_state.position.x, camera_state.position.y, plane_z
-                ),
+                position=Vector3(pos_x, pos_y, plane_z),
                 rotation=plane.transform.rotation,
                 scale=Scale3(scale, scale, plane.transform.scale.z),
             ),
@@ -648,11 +654,13 @@ class CompositorOrchestrator(CompositorAggregate):
         frame_index: int,
         camera_state: CameraState,
     ) -> SceneLayer:
-        """Build the Photoshop UI shell plane with optional parallax factor."""
-        scale = (
-            scene.mapping.output_plane_world_scale(camera_state, plane_z=31.0)
-            * UI_OVERSCAN_MARGIN
+        """Build the Photoshop UI shell plane with optional parallax and zoom factors."""
+        base_scale = scene.mapping.output_plane_world_scale(
+            camera_state, plane_z=31.0
         )
+        cam_zoom_ratio = scene.camera_distance / max(1.0, camera_state.position.z)
+        ui_zoom = 1.0 + (cam_zoom_ratio - 1.0) * UI_ZOOM_FACTOR
+        scale = base_scale * UI_OVERSCAN_MARGIN * ui_zoom
         pos_x = camera_state.position.x * (1.0 - UI_PARALLAX_FACTOR)
         pos_y = camera_state.position.y * (1.0 - UI_PARALLAX_FACTOR)
         return SceneLayer(

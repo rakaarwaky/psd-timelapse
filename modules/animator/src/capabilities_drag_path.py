@@ -2,7 +2,11 @@
 
 import math
 
-from modules.animator.src.utility_animator_easing import silk_ease
+from modules.animator.src.utility_animator_easing import (
+    back_ease_out,
+    natural_arc,
+    silk_ease,
+)
 from modules.shared.src.animator.contract_drag_path_protocol import (
     DragPathGeneratorProtocol,
 )
@@ -60,7 +64,8 @@ class DragPathAnimator(DragPathGeneratorProtocol):
             else:
                 progress = (frame - frame_range.start.value) / duration
             eased = silk_ease(progress)
-            if linear_fallback:
+
+            if linear_fallback or source_direction.value in {"top", "bottom", "center"}:
                 x = start_x + (target_x - start_x) * eased
                 y = start_y + (target_y - start_y) * eased
             else:
@@ -117,24 +122,24 @@ class DragPathAnimator(DragPathGeneratorProtocol):
         target_x: float,
         target_y: float,
     ) -> tuple[float, float]:
-        margin = max(PATH_MARGIN, bounds.width, bounds.height)
+        margin = max(1750.0, bounds.width * 2.2, bounds.height * 2.2)
         value = direction.value
         if value == "left":
-            return bounds.x - margin, target_y
+            return target_x - margin, target_y
         if value == "right":
-            return bounds.x + bounds.width + margin, target_y
+            return target_x + margin, target_y
         if value == "top":
-            return target_x, bounds.y - margin
+            return target_x, target_y - margin
         if value == "bottom":
-            return target_x, bounds.y + bounds.height + margin
+            return target_x, target_y + margin
         if value == "top-left":
-            return bounds.x - margin, bounds.y - margin
+            return target_x - margin, target_y - margin
         if value == "top-right":
-            return bounds.x + bounds.width + margin, bounds.y - margin
+            return target_x + margin, target_y - margin
         if value == "bottom-left":
-            return bounds.x - margin, bounds.y + bounds.height + margin
+            return target_x - margin, target_y + margin
         if value == "bottom-right":
-            return bounds.x + bounds.width + margin, bounds.y + bounds.height + margin
+            return target_x + margin, target_y + margin
         # "center": no entrance offset — the layer settles in place.
         return target_x, target_y
 
@@ -152,7 +157,7 @@ class DragPathAnimator(DragPathGeneratorProtocol):
             math.hypot(target_x - start_x, target_y - start_y)
                 * DRAG_ARC_DISTANCE_RATIO,
         )
-        arc = math.sin(math.pi * progress) * arc_strength
+        arc = natural_arc(progress) * arc_strength
         x = start_x + (target_x - start_x) * progress
         y = start_y + (target_y - start_y) * progress
         if source in {"left", "right"}:

@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 
+from modules.animator.src.utility_animator_easing import silk_ease
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     CAMERA_ZOOM_MAX,
     CAMERA_ZOOM_MIN,
@@ -70,15 +71,24 @@ def camera_target_for_layer(
     bounds, _ = layer_data
     center_x = (bounds[0] + bounds[2]) / 2.0
     center_y = (bounds[1] + bounds[3]) / 2.0
-    animator_layer = animator_layers.get(str(manifest_layer.get("id", name)), {})
-    keyframe = manifest_motion_keyframe(animator_layer, frame_index)
-    if keyframe:
-        center_x = as_float(keyframe.get("x"), center_x)
-        center_y = as_float(keyframe.get("y"), center_y)
-
     anim_type = str(manifest_layer.get("animation_type", "none")).lower()
     if anim_type == "none":
         return center_x, center_y, 1.0
+
+    if anim_type == "brush":
+        animator_layer = animator_layers.get(str(manifest_layer.get("id", name)), {})
+        keyframe = manifest_motion_keyframe(animator_layer, frame_index)
+        if keyframe:
+            center_x = as_float(keyframe.get("x"), center_x)
+            center_y = as_float(keyframe.get("y"), center_y)
+    elif anim_type == "drag":
+        raw_vr = manifest_layer.get("visible_range")
+        if isinstance(raw_vr, (list, tuple)) and len(raw_vr) == 2:
+            v_start, v_end = int(raw_vr[0]), int(raw_vr[1])
+            duration = max(1, v_end - v_start)
+            prog = min(1.0, max(0.0, (frame_index - v_start) / duration))
+            start_focus_y = center_y + 300.0
+            center_y = start_focus_y + (center_y - start_focus_y) * silk_ease(prog)
 
     layer_w = float(bounds[2] - bounds[0])
     layer_h = float(bounds[3] - bounds[1])
@@ -103,7 +113,7 @@ def camera_target_for_layer(
 def _layer_transition_weights(
     manifest_layers: Sequence[Mapping[str, object]],
     frame_index: int,
-    transition_frames: int = 24,
+    transition_frames: int = 15,
 ) -> dict[int, float]:
     """Compute blending weights between adjacent animated layers across transitions."""
     animated: list[tuple[int, int, int]] = []
@@ -115,11 +125,10 @@ def _layer_transition_weights(
     if not animated:
         return {}
     for i in range(len(animated) - 1):
-        curr_idx, _, c_end = animated[i]
+        curr_idx, _, curr_end = animated[i]
         next_idx, _, _ = animated[i + 1]
-        boundary = c_end
-        trans_start = boundary - transition_frames // 2
-        trans_end = boundary + transition_frames // 2
+        trans_end = curr_end
+        trans_start = max(0, curr_end - transition_frames)
         if trans_start <= frame_index <= trans_end and trans_end > trans_start:
             t = (frame_index - trans_start) / (trans_end - trans_start)
             w_next = 0.5 * (1.0 - math.cos(math.pi * t))
@@ -145,6 +154,40 @@ def compute_frame_camera_state(
     focal_length: float = 52.0,
 ) -> CameraState:
     """Compute camera target and position for the active frame with smooth transitions."""
+    animated: list[tuple[int, int, int]] = []
+    for idx, layer in enumerate(manifest_layers):
+        if str(layer.get("animation_type", "none")).lower() != "none":
+            raw_vr = layer.get("visible_range")
+            vr = raw_vr if isinstance(raw_vr, (list, tuple)) and len(raw_vr) == 2 else [0, 999999]
+            animated.append((idx, int(vr[0]), int(vr[1])))
+
+    if animated and frame_index < animated[0][1]:
+        first_start = animated[0][1]
+        if first_start > 0:
+            target_cam = compute_frame_camera_state(
+                manifest_layers,
+                layer_images,
+                animator_layers,
+                first_start,
+                scene_size,
+                scene_origin,
+                scene_scale,
+                camera_distance,
+                target_center,
+                output_size,
+                focal_length,
+            )
+            t = max(0.0, min(1.0, frame_index / first_start))
+            ease = 0.5 * (1.0 - math.cos(math.pi * t))
+            cur_x = target_cam.position.x * ease
+            cur_y = target_cam.position.y * ease
+            cur_z = camera_distance * (1.0 - ease) + target_cam.position.z * ease
+            return CameraState(
+                position=Vector3(cur_x, cur_y, cur_z),
+                target=Vector3(cur_x, cur_y, 0.0),
+                focal_length=focal_length,
+            )
+
     weights = _layer_transition_weights(manifest_layers, frame_index)
     if not weights:
         return CameraState(

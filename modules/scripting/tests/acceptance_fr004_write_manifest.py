@@ -61,9 +61,10 @@ class TestAcceptanceFR004WriteManifest(unittest.TestCase):
     def test_fr004_visibility_answerable_per_frame_without_psd(self):
         by_id = {layer["id"]: layer for layer in self.payload["layers"]}
         probes = {
-            "frame 0: bg + first brush": (0, {"layer_0_0", "layer_0_1"}),
+            "frame 0: bg only during intro": (0, {"layer_0_0"}),
+            "frame 45: bg + first brush": (45, {"layer_0_0", "layer_0_1"}),
             "frame 150: bg + second brush": (150, {"layer_0_0", "layer_0_2"}),
-            "frame 200: bg + drag": (200, {"layer_0_0", "layer_0_3"}),
+            "frame 240: bg + drag": (240, {"layer_0_0", "layer_0_3"}),
         }
         for label, (frame, expected) in probes.items():
             visible = {

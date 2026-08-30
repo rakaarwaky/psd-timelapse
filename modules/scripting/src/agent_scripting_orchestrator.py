@@ -15,6 +15,9 @@ from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingA
 from modules.shared.src.scripting.contract_timeline_calculator_protocol import (
     TimelineCalculatorProtocol,
 )
+from modules.shared.src.scripting.taxonomy_scripting_constant import (
+    INTRO_DURATION,
+)
 from modules.shared.src.scripting.taxonomy_scripting_entity import TimelineEntity
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
     ClassificationResult,
@@ -142,7 +145,8 @@ class ScriptingOrchestrator(ScriptingAggregate):
         ordered_layers = sorted(layers, key=lambda layer: layer.z_layer.value)
         classifications = self.classify_layers(ordered_layers)
         actions: list[TimelineAction] = []
-        current_time = 0.0
+        has_animated = any(c.reveal_style.value != "none" for c in classifications)
+        current_time = INTRO_DURATION if has_animated else 0.0
 
         for layer, classification in zip(ordered_layers, classifications):
             duration = 0.0
