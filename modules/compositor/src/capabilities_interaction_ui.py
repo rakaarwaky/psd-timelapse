@@ -24,10 +24,6 @@ from modules.compositor.src.utility_texture_registry import (
 from modules.shared.src.compositor.contract_interaction_ui_protocol import (
     InteractionUIProtocol,
 )
-from modules.shared.src.compositor.taxonomy_compositor_entity import (
-    CursorEntity,
-    UIOverlayEntity,
-)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     InteractionFrameContext,
     as_float,
@@ -48,11 +44,8 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
         self,
         context: InteractionFrameContext,
         frame_index: int,
-        cursor: CursorEntity | None = None,
-        overlay_entity: UIOverlayEntity | None = None,
     ) -> Path:
         """Render cursor/brush overlay and store it to the designated texture path."""
-        del cursor, overlay_entity
         if context.canvas_mapping is None:
             raise ValueError("InteractionFrameContext.canvas_mapping is required")
         overlay = Image.new("RGBA", context.output_size, (0, 0, 0, 0))

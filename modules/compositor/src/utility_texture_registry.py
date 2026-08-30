@@ -18,9 +18,10 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 _texture_store: OrderedDict[str, Image.Image] = OrderedDict()
 
 
-def store_texture(path_str: str, image: Image.Image) -> None:
+def store_texture(path_str: str, image: object) -> None:
     """Register one rendered frame texture under its virtual path."""
-    lru_store(_texture_store, path_str, image, TEXTURE_STORE_LIMIT)
+    if isinstance(image, Image.Image):
+        lru_store(_texture_store, path_str, image, TEXTURE_STORE_LIMIT)
 
 
 def peek_texture(path_str: str) -> Image.Image | None:

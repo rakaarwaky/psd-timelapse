@@ -3,10 +3,6 @@
 from abc import ABC, abstractmethod
 from pathlib import Path
 
-from modules.shared.src.compositor.taxonomy_compositor_entity import (
-    CursorEntity,
-    UIOverlayEntity,
-)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     InteractionFrameContext,
 )
@@ -18,10 +14,8 @@ class InteractionUIProtocol(ABC):
         self,
         context: InteractionFrameContext,
         frame_index: int,
-        cursor: CursorEntity | None = None,
-        overlay_entity: UIOverlayEntity | None = None,
     ) -> Path:
         """Render one transparent cursor/brush overlay into ``context.texture_dir``."""
 
 
-__all__ = ["CursorEntity", "InteractionUIProtocol", "UIOverlayEntity"]
+__all__ = ["InteractionUIProtocol"]

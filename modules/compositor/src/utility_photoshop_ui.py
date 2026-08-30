@@ -33,6 +33,9 @@ from modules.shared.src.compositor.taxonomy_compositor_constant import (
     TOOLBAR_COLOR,
     WORKSPACE_TOP,
 )
+from modules.shared.src.compositor.taxonomy_compositor_error import (
+    PhotoshopUiAssetError,
+)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     clean_layer_name,
     is_layer_active_at_frame,
@@ -128,7 +131,7 @@ def _asset_path(*parts: str) -> Path:
 def _load_icon(category: str, name: str, size: tuple[int, int]) -> Image.Image:
     path = _asset_path("ui_icons", category, name)
     if not path.is_file():
-        raise FileNotFoundError(f"Photoshop UI icon is missing: {path}")
+        raise PhotoshopUiAssetError(f"Photoshop UI icon is missing: {path}")
     return Image.open(path).convert("RGBA").resize(size, Image.Resampling.BILINEAR)
 
 
@@ -170,7 +173,7 @@ def _paste_header_logo(
     logo_box = max(34, round(output_size[0] * 0.042))
     logo_path = _asset_path("ui_icons", "header", "Ps_logo.png")
     if not logo_path.is_file():
-        raise FileNotFoundError(f"Photoshop logo asset is missing: {logo_path}")
+        raise PhotoshopUiAssetError(f"Photoshop logo asset is missing: {logo_path}")
     logo = Image.open(logo_path).convert("RGBA")
     logo.thumbnail((logo_box - 10, logo_box - 10), Image.Resampling.LANCZOS)
     logo_frame = Image.new("RGBA", (logo_box, logo_box), (0, 30, 54, 255))

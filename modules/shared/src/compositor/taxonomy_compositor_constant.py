@@ -38,9 +38,6 @@ MIN_LAYERS_PANEL_HEIGHT: Final = 420.0
 # ── Frame Rate ──
 DEFAULT_FPS: Final = _DEFAULT_FPS
 
-# ── CRF (Quality) ──
-DEFAULT_CRF: Final = 23
-
 # ── Cursor ──
 DEFAULT_CURSOR_OPACITY: Final = 0.8
 DEFAULT_CURSOR_SIZE: Final = 20
@@ -59,48 +56,9 @@ DEFAULT_CAMERA_TRANSITION_FRAMES: Final = 24
 
 # ── Scene Depth ──
 SCENE_DEPTH_STEP: Final = 1.0
+
 # ── Animation Types ──
 ANIMATED_TEXTURE_TYPES: Final = frozenset({"brush", "drag"})
-
-# ── Video Codec ──
-VIDEO_CODEC_H264: Final = "libx264"
-VIDEO_CODEC_H265: Final = "libx265"
-
-# ── Pixel Format ──
-PIXEL_FORMAT_YUV420P: Final = "yuv420p"
-PIXEL_FORMAT_RGBA: Final = "rgba"
-
-# ── Shaders ──
-VERTEX_SHADER: Final = """
-#version 330
-in vec3 in_position;
-in vec2 in_uv;
-uniform mat4 model;
-uniform mat4 view;
-uniform mat4 projection;
-out vec2 uv;
-out vec2 world_xy;
-void main() {
-    uv = vec2(in_uv.x, 1.0 - in_uv.y);
-    world_xy = (model * vec4(in_position, 1.0)).xy;
-    gl_Position = projection * view * model * vec4(in_position, 1.0);
-}
-"""
-
-FRAGMENT_SHADER: Final = """
-#version 330
-uniform sampler2D source_texture;
-in vec2 uv;
-in vec2 world_xy;
-out vec4 frag_color;
-void main() {
-    vec4 tex = texture(source_texture, uv);
-    if (tex.a <= 0.0) {
-        discard;
-    }
-    frag_color = tex;
-}
-"""
 
 # ── Camera Tuning ──
 CAMERA_DAMPING_FACTOR: Final = 0.85
@@ -212,7 +170,6 @@ __all__ = [
     "CANVAS_COLOR",
     "DEFAULT_CAMERA_DISTANCE",
     "DEFAULT_CAMERA_TRANSITION_FRAMES",
-    "DEFAULT_CRF",
     "DEFAULT_CURSOR_OPACITY",
     "DEFAULT_CURSOR_SIZE",
     "DEFAULT_FPS",
@@ -227,7 +184,6 @@ __all__ = [
     "DOCUMENT_SAFE_INSET_PX",
     "DOCUMENT_TOP_RATIO",
     "DYNAMIC_SHELL_CACHE_LIMIT",
-    "FRAGMENT_SHADER",
     "LAYERS_PANEL_WIDTH_RATIO",
     "LAYER_ROW_HEIGHT",
     "LEFT_TOOLBAR_ICONS",
@@ -240,8 +196,6 @@ __all__ = [
     "MUTED_COLOR",
     "OUTPUT_SIZE_ERROR",
     "PANEL_COLOR",
-    "PIXEL_FORMAT_RGBA",
-    "PIXEL_FORMAT_YUV420P",
     "REFERENCE_SIZE",
     "REVEAL_AXIS_X",
     "REVEAL_AXIS_Y",
@@ -263,8 +217,5 @@ __all__ = [
     "TOOLBAR_COLOR",
     "UI_OVERSCAN_MARGIN",
     "UI_PARALLAX_FACTOR",
-    "VERTEX_SHADER",
-    "VIDEO_CODEC_H264",
-    "VIDEO_CODEC_H265",
     "WORKSPACE_TOP",
 ]

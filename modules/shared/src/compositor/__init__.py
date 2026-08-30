@@ -19,13 +19,6 @@ from modules.shared.src.compositor.contract_interaction_ui_protocol import (
 from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
     PhotoshopUIProtocol,
 )
-from modules.shared.src.compositor.taxonomy_compositor_entity import (
-    CursorEntity,
-    OverlayStack,
-    UIOverlayEntity,
-    VisualHierarchy,
-    VisualLayer,
-)
 from modules.shared.src.compositor.taxonomy_compositor_error import (
     CameraProjectionError,
     CompositorError,
@@ -79,7 +72,6 @@ __all__ = [
     "CompositedSceneVO",
     "CompositorAggregate",
     "CompositorError",
-    "CursorEntity",
     "CursorStyle",
     "CursorTrailPoint",
     "DesignMockupProtocol",
@@ -93,7 +85,6 @@ __all__ = [
     "MockupLayerError",
     "OverlayAnchor",
     "OverlayContent",
-    "OverlayStack",
     "OverlayType",
     "PhotoshopUIProtocol",
     "PhotoshopUiAssetError",
@@ -106,8 +97,5 @@ __all__ = [
     "SceneLayerKind",
     "SceneTransform",
     "ScreenSpaceTransform",
-    "UIOverlayEntity",
     "Vector3",
-    "VisualHierarchy",
-    "VisualLayer",
 ]

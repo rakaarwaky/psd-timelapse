@@ -17,9 +17,6 @@ from modules.compositor.src.utility_camera_framing import (
     scale_scene_layers,
     world_anchor_for_output_point,
 )
-from modules.compositor.src.utility_manifest_archive import (
-    archive_run_manifests,
-)
 from modules.compositor.src.utility_psd_loader import (
     find_silhouette_layer,
     load_psd_root_layers,
@@ -164,21 +161,6 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
     ) -> dict[str, tuple[tuple[int, int, int, int], object]]:
         """Extract root layers and bounding boxes from a PSD document."""
         return load_psd_root_layers(psd_path)
-
-    def archive_manifests(
-        self,
-        source_path: Path,
-        scripting_manifest_path: Path,
-        animator_manifest_path: Path,
-        target_dir: Path | None = None,
-    ) -> None:
-        """Archive run manifests into XDG or workspace storage."""
-        archive_run_manifests(
-            source_path,
-            scripting_manifest_path,
-            animator_manifest_path,
-            target_dir,
-        )
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
     def __repr__(self) -> str:

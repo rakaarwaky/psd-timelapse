@@ -53,15 +53,5 @@ class DesignMockupProtocol(ABC):
     ) -> dict[str, tuple[tuple[int, int, int, int], object]]:
         """Extract root layers and bounding boxes from a PSD document."""
 
-    @abstractmethod
-    def archive_manifests(
-        self,
-        source_path: Path,
-        scripting_manifest_path: Path,
-        animator_manifest_path: Path,
-        target_dir: Path | None = None,
-    ) -> None:
-        """Archive run manifests into XDG or workspace storage."""
-
 
 __all__ = ["DesignMockupProtocol"]

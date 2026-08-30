@@ -7,10 +7,13 @@ from pathlib import Path
 from threading import Lock
 from typing import TypedDict
 
-from PIL import Image
-
+from modules.compositor.src.utility_manifest_archive import archive_run_manifests
 from modules.compositor.src.utility_photoshop_ui import (
     photoshop_document_rect,
+)
+from modules.compositor.src.utility_scene_planes import (
+    build_document_canvas_plane,
+    build_workspace_background_plane,
 )
 from modules.compositor.src.utility_texture_registry import (
     peek_texture,
@@ -49,10 +52,8 @@ from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
     PhotoshopUIProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
-    CANVAS_COLOR,
     DEFAULT_CAMERA_DISTANCE,
     DOCUMENT_SAFE_INSET_PX,
-    PANEL_COLOR,
     UI_OVERSCAN_MARGIN,
     UI_PARALLAX_FACTOR,
 )
@@ -303,7 +304,7 @@ class CompositorOrchestrator(CompositorAggregate):
         scripting_manifest, animator_manifest = self._parse_generated_manifests(
             scripting_manifest_path, animator_manifest_path
         )
-        self._design_mockup.archive_manifests(
+        archive_run_manifests(
             source_path,
             scripting_manifest_path,
             animator_manifest_path,
@@ -472,40 +473,14 @@ class CompositorOrchestrator(CompositorAggregate):
         self, work_dir: Path, canvas_scale: float
     ) -> tuple[SceneLayer, SceneLayer]:
         """Persist and wrap the static background and document-canvas planes."""
-        background_image = Image.new(
-            "RGBA",
-            (self._config.width, self._config.height),
-            PANEL_COLOR,
+        texture_dir = work_dir / _SCENE_TEXTURE_DIR
+        output_size = (self._config.width, self._config.height)
+        background_plane = build_workspace_background_plane(texture_dir, output_size)
+        store_texture(background_plane.texture_path, background_plane.image_data)
+        canvas_plane = build_document_canvas_plane(
+            texture_dir, output_size, canvas_scale
         )
-        background_texture_path = (
-            work_dir / _SCENE_TEXTURE_DIR / "photoshop-background.png"
-        )
-        store_texture(str(background_texture_path), background_image)
-        document_canvas = Image.new(
-            "RGBA",
-            (self._config.width, self._config.height),
-            CANVAS_COLOR,
-        )
-        canvas_texture_path = work_dir / _SCENE_TEXTURE_DIR / "photoshop-canvas.png"
-        store_texture(str(canvas_texture_path), document_canvas)
-        background_plane = self._make_plane(
-            layer_id="photoshop-workspace-background",
-            name="Photoshop Workspace Background",
-            kind=SceneLayerKind.CANVAS,
-            texture_path=background_texture_path,
-            z=-200.0,
-            scale=1.0,
-            image_data=background_image,
-        )
-        canvas_plane = self._make_plane(
-            layer_id="document-canvas",
-            name="Photoshop Document Canvas",
-            kind=SceneLayerKind.CANVAS,
-            texture_path=canvas_texture_path,
-            z=-100.0,
-            scale=canvas_scale,
-            image_data=document_canvas,
-        )
+        store_texture(canvas_plane.texture_path, canvas_plane.image_data)
         return background_plane, canvas_plane
 
     def _build_scene_frame(
