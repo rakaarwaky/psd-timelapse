@@ -13,6 +13,11 @@ from modules.shared.src.animator.contract_drag_path_protocol import (
 from modules.shared.src.animator.contract_manifest_writer_protocol import (
     ManifestWriterProtocol,
 )
+from modules.shared.src.animator.taxonomy_animator_constant import (
+    ANIMATION_TYPE_BRUSH,
+    ANIMATION_TYPE_DRAG,
+    ANIMATION_TYPE_NONE,
+)
 from modules.shared.src.animator.taxonomy_animator_error import (
     AnimatorError,
     TrajectoryGenerationError,
@@ -81,14 +86,14 @@ class AnimatorOrchestrator(AnimatorAggregate):
             brush_keyframes: list[BrushKeyframeVO] = []
             drag_keyframes: list[DragKeyframeVO] = []
 
-            if layer.animation_type == "brush":
+            if layer.animation_type == ANIMATION_TYPE_BRUSH:
                 motion_keyframes, brush_keyframes = (
                     self._brush_animator.generate_brush_path(
                         layer.bounds,
                         reveal_frame_range,
                     )
                 )
-            elif layer.animation_type == "drag":
+            elif layer.animation_type == ANIMATION_TYPE_DRAG:
                 motion_keyframes, drag_keyframes = (
                     self._drag_animator.generate_drag_path(
                         source_direction,
@@ -96,7 +101,7 @@ class AnimatorOrchestrator(AnimatorAggregate):
                         reveal_frame_range,
                     )
                 )
-            elif layer.animation_type == "none":
+            elif layer.animation_type == ANIMATION_TYPE_NONE:
                 pass  # static layer: metadata only, no keyframes
             else:
                 raise TrajectoryGenerationError(

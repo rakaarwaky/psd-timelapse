@@ -22,6 +22,7 @@ class ManifestWriterProtocol(ABC):
         manifest: AnimatorManifestVO,
         output_path: FilePath | None = None,
         psd_path: FilePath | None = None,
+        run_timestamp: str | None = None,
     ) -> FilePath:
         """Persist one Animator manifest."""
         ...

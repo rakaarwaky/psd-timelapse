@@ -11,6 +11,7 @@ from typing import cast
 from modules.shared.src.animator.contract_manifest_writer_protocol import (
     ManifestWriterProtocol,
 )
+from modules.shared.src.animator.taxonomy_animator_error import AnimatorManifestError
 from modules.shared.src.animator.taxonomy_animator_vo import AnimatorManifestVO
 from modules.shared.src.common.taxonomy_common_vo import FilePath, Rect2D
 from modules.shared.src.common.taxonomy_manifest_vo import (
@@ -32,11 +33,11 @@ class ManifestWriter(ManifestWriterProtocol):
             with open(file_path.value, "r", encoding="utf-8") as f:
                 data = json.load(f)
         except FileNotFoundError as error:
-            raise FileNotFoundError(
+            raise AnimatorManifestError(
                 f"Scripting manifest not found at {file_path.value}"
             ) from error
         except json.JSONDecodeError as error:
-            raise ValueError(
+            raise AnimatorManifestError(
                 f"Scripting manifest is not valid JSON: {file_path.value} "
                 f"({error.msg}, line {error.lineno})"
             ) from error
@@ -53,7 +54,7 @@ class ManifestWriter(ManifestWriterProtocol):
                 layers=layers,
             )
         except (KeyError, TypeError) as error:
-            raise ValueError(
+            raise AnimatorManifestError(
                 f"Scripting manifest schema mismatch in {file_path.value}: "
                 f"missing or malformed field {error}"
             ) from error
@@ -152,11 +153,12 @@ class ManifestWriter(ManifestWriterProtocol):
         manifest: AnimatorManifestVO,
         output_path: FilePath | None = None,
         psd_path: FilePath | None = None,
+        run_timestamp: str | None = None,
     ) -> FilePath:
         """Serialize and save animator manifest to disk.
 
         Uses the per-PSD XDG layout when no output_path is specified:
-        ~/.local/share/psd-timelapse/<psd-stem>/manifest/animator-manifest.json
+        ~/.local/share/psd-timelapse/<psd-stem>-<run-timestamp>/manifest/animator-manifest.json
         Existing files with the same name are overwritten.
         """
         psd_value = psd_path.value if psd_path is not None else None
@@ -165,12 +167,12 @@ class ManifestWriter(ManifestWriterProtocol):
             if psd_value:
                 psd_filename = os.path.splitext(os.path.basename(psd_value))[0]
                 file_path = (
-                    XDGPaths.psd_output_dir(psd_filename)
+                    XDGPaths.psd_output_dir(psd_filename, timestamp=run_timestamp)
                     / "manifest"
                     / "animator-manifest.json"
                 )
             else:
-                timestamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
+                timestamp = run_timestamp or datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
                 file_path = Path(XDGPaths.data_dir()) / "manifest" / (
                     f"animator-manifest-{timestamp}.json"
                 )
@@ -181,7 +183,7 @@ class ManifestWriter(ManifestWriterProtocol):
                     psd_filename = os.path.splitext(os.path.basename(psd_value))[0]
                     file_path = Path(path_val) / f"animator-manifest-{psd_filename}.json"
                 else:
-                    timestamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
+                    timestamp = run_timestamp or datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
                     file_path = Path(path_val) / f"animator-manifest-{timestamp}.json"
             else:
                 file_path = Path(path_val)

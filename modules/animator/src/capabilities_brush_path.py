@@ -12,6 +12,7 @@ from modules.shared.src.animator.taxonomy_animator_constant import (
     MIN_REVEAL_FRAME_SPAN,
     OPACITY_FULL,
 )
+from modules.shared.src.animator.taxonomy_animator_error import BrushPathError
 from modules.shared.src.animator.taxonomy_animator_vo import (
     BrushKeyframeVO,
     FrameRangeVO,
@@ -42,7 +43,10 @@ class BrushPathAnimator(AnimateBrushProtocol):
         brush_keyframes: list[BrushKeyframeVO] = []
 
         for frame in range(frame_range.start.value, frame_range.end.value + 1):
-            progress = (frame - frame_range.start.value) / duration
+            if frame == frame_range.end.value:
+                progress = 1.0
+            else:
+                progress = (frame - frame_range.start.value) / duration
             eased = silk_ease(progress)
             x = start_x + (end_x - start_x) * eased
             y = start_y + (end_y - start_y) * eased
@@ -65,12 +69,12 @@ class BrushPathAnimator(AnimateBrushProtocol):
         """Raise when the sweep path cannot be resolved (FR-002 error case)."""
         values = (bounds.x, bounds.y, bounds.width, bounds.height)
         if not all(math.isfinite(value) for value in values):
-            raise ValueError(
+            raise BrushPathError(
                 "Unresolvable brush path: non-finite bound values "
                 f"({bounds.x}, {bounds.y}, {bounds.width}, {bounds.height})."
             )
         if bounds.width <= 0 and bounds.height <= 0:
-            raise ValueError(
+            raise BrushPathError(
                 "Unresolvable brush path: zero-dimension bounds "
                 f"({bounds.width}x{bounds.height}); cannot determine sweep axis."
             )

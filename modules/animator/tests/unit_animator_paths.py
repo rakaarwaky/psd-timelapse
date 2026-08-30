@@ -1,7 +1,12 @@
 """Unit tests for geometry-aware Animator path capabilities."""
 
+import math
+
+import pytest
+
 from modules.animator.src.capabilities_brush_path import BrushPathAnimator
 from modules.animator.src.capabilities_drag_path import DragPathAnimator
+from modules.shared.src.animator.taxonomy_animator_error import BrushPathError
 from modules.shared.src.animator.taxonomy_animator_vo import (
     FrameNumber,
     FrameRangeVO,
@@ -49,8 +54,6 @@ def test_brush_sweeps_along_longest_axis_with_monotonic_pressure() -> None:
 
 def test_drag_invalid_bounds_fall_back_to_linear_path() -> None:
     """FR-001 edge case: NaN/negative bounds sanitize into a linear path."""
-    import math
-
     bounds = Rect2D(x=float("nan"), y=0.0, width=-5.0, height=10.0)
     motion, drag = DragPathAnimator.generate_drag_path(
         SourceDirectionVO("left"), bounds, _frame_range()
@@ -64,9 +67,7 @@ def test_drag_invalid_bounds_fall_back_to_linear_path() -> None:
 
 def test_brush_zero_dimension_bounds_raise_capability_error() -> None:
     """FR-002 error case: zero-dimension bounds cannot resolve a sweep axis."""
-    import pytest
-
-    with pytest.raises(ValueError, match="Unresolvable brush path"):
+    with pytest.raises(BrushPathError, match="Unresolvable brush path"):
         BrushPathAnimator.generate_brush_path(
             Rect2D(x=0.0, y=0.0, width=0.0, height=0.0), _frame_range()
         )
@@ -74,10 +75,35 @@ def test_brush_zero_dimension_bounds_raise_capability_error() -> None:
 
 def test_brush_non_finite_bounds_raise_capability_error() -> None:
     """FR-002 error case: non-finite bound values are rejected."""
-    import pytest
-
-    with pytest.raises(ValueError, match="non-finite"):
+    with pytest.raises(BrushPathError, match="non-finite"):
         BrushPathAnimator.generate_brush_path(
             Rect2D(x=float("nan"), y=0.0, width=10.0, height=10.0),
             _frame_range(),
         )
+
+
+def test_brush_zero_span_frame_range_clamps_to_full_pressure() -> None:
+    """DF-1: Zero-span reveal window must end fully revealed at 1.0 pressure."""
+    bounds = Rect2D(x=100.0, y=200.0, width=500.0, height=100.0)
+    zero_span = FrameRangeVO(start=FrameNumber(15), end=FrameNumber(15))
+    motion, brush = BrushPathAnimator.generate_brush_path(bounds, zero_span)
+
+    assert len(brush) == 1
+    assert brush[0].frame == 15
+    assert brush[0].pressure == 1.0
+    assert (motion[0].x, motion[0].y) == (600.0, 250.0)
+
+
+def test_drag_zero_span_frame_range_clamps_to_target_center() -> None:
+    """DF-1: Zero-span drag window must settle exactly at PSD-native center."""
+    bounds = Rect2D(x=300.0, y=400.0, width=200.0, height=100.0)
+    zero_span = FrameRangeVO(start=FrameNumber(15), end=FrameNumber(15))
+    motion, drag = DragPathAnimator.generate_drag_path(
+        SourceDirectionVO("left"), bounds, zero_span
+    )
+
+    assert len(drag) == 1
+    assert drag[0].frame == 15
+    assert drag[0].x == 400.0
+    assert drag[0].y == 450.0
+    assert (motion[0].x, motion[0].y) == (400.0, 450.0)

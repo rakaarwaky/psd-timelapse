@@ -78,7 +78,7 @@ def test_manifest_reader_rejects_missing_bounds(tmp_path) -> None:
 
 
 def test_hidden_layer_visibility_propagates_to_animator_manifest() -> None:
-    manifest = _manifest()
+    manifest_base = _manifest()
     hidden = LayerManifest(
         id="layer_2",
         name="Hidden",
@@ -92,7 +92,13 @@ def test_hidden_layer_visibility_propagates_to_animator_manifest() -> None:
         clip_duration=0.0,
         visible=False,
     )
-    manifest.layers.append(hidden)
+    manifest = ScriptingManifest(
+        psd_path=manifest_base.psd_path,
+        total_frames=manifest_base.total_frames,
+        fps=manifest_base.fps,
+        duration_seconds=manifest_base.duration_seconds,
+        layers=(*manifest_base.layers, hidden),
+    )
 
     result = AnimatorContainer().orchestrator.calculate_timeline(manifest)
 

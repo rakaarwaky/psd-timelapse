@@ -55,7 +55,10 @@ class DragPathAnimator(DragPathGeneratorProtocol):
         drag_keyframes: list[DragKeyframeVO] = []
 
         for frame in range(frame_range.start.value, frame_range.end.value + 1):
-            progress = (frame - frame_range.start.value) / duration
+            if frame == frame_range.end.value:
+                progress = 1.0
+            else:
+                progress = (frame - frame_range.start.value) / duration
             eased = silk_ease(progress)
             if linear_fallback:
                 x = start_x + (target_x - start_x) * eased
