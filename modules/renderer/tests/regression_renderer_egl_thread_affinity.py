@@ -20,6 +20,7 @@ The fix:
    any unexpected GL/EGL error into a clean FAILED record.
 """
 
+import os
 import threading
 from unittest.mock import MagicMock, patch
 
@@ -309,3 +310,39 @@ def test_orchestrator_catches_broad_exception_via_clean_failed() -> None:
     )
     assert result.error is not None
     assert "EGL_BAD_ACCESS" in str(result.error.message.value)
+
+
+# ─── Regression: headless surfaceless EGL platform selection (BUG 1/2) ──
+
+
+def test_probe_backend_resolves_gpu_on_headless_surfaceless() -> None:
+    """On a headless box without DISPLAY/Wayland, the surfaceless EGL platform
+    must be selected so ``eglGetDisplay(EGL_DEFAULT_DISPLAY)`` initialises and
+    PyOpenGL's contextdata resolves the EGL context. Regression for
+    t_4b3807da: without EGL_PLATFORM=surfaceless + PYOPENGL_PLATFORM=egl the
+    probe degraded to CPU and GL calls raised "Attempt to retrieve context
+    when no valid context".
+    """
+    assert os.environ.get("EGL_PLATFORM") in (None, "surfaceless"), (
+        "EGL_PLATFORM must be surfaceless (or unset) for the headless path"
+    )
+    assert os.environ.get("PYOPENGL_PLATFORM") in (None, "egl"), (
+        "PYOPENGL_PLATFORM must be egl (or unset) for the headless path"
+    )
+    release()
+    backend = CapabilitiesRenderContext().probe_backend()
+    assert backend is RenderBackendKind.GPU, (
+        f"headless surfaceless probe must resolve to GPU, got {backend}"
+    )
+
+
+def test_init_pipeline_compiles_quad_buffers_on_surfaceless() -> None:
+    """``init_pipeline`` must compile the shader + quad VAO/VBO/EBO (the
+    glVertexAttribPointer path that previously raised on missing PyOpenGL
+    context tracking). Locked down by t_4b3807da.
+    """
+    release()
+    assert init_pipeline(320, 240)
+    assert _PIPELINE["program"] is not None
+    assert _PIPELINE["vao"] is not None
+    assert _PIPELINE["vbo"] is not None

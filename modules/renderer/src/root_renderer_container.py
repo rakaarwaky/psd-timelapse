@@ -50,12 +50,33 @@ except ImportError:
     _gpu_render_frame = None
 
 
+from modules.renderer.src.utility_software_rasterizer import (
+    render_scene_software,
+)
+
+
 def _select_raster_backend() -> tuple[
     Callable[[SceneFrame], Image.Image] | None,
     Callable[[], None] | None,
 ]:
-    """Detect the raster backend once and return (render_fn, release_fn)."""
-    return _gpu_render_frame, _gpu_release
+    """Detect the raster backend once and return (render_fn, release_fn).
+
+    GPU rasterization is the default. When the EGL/ModernGL pipeline cannot be
+    initialised (headless CI, missing EGL platform, no GPU device), fall back to
+    the CPU software rasterizer so rendering still succeeds.
+    """
+    if _gpu_render_frame is not None:
+        try:
+            from modules.renderer.src.utility_gpu_rasterizer import (
+                init_pipeline,
+            )
+
+            if init_pipeline(320, 240):
+                return _gpu_render_frame, _gpu_release
+        except (ImportError, RuntimeError, OSError, ValueError):
+            pass
+
+    return render_scene_software, (lambda: None)
 
 
 class RendererContainer:

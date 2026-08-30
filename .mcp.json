@@ -4,7 +4,7 @@
       "command": "repowise",
       "args": [
         "mcp",
-        "/home/raka/SharedData/projects/psd-timelapse",
+        "/home/raka/projects/psd-timelapse",
         "--transport",
         "stdio"
       ],

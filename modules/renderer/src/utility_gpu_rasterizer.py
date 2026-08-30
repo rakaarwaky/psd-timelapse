@@ -1,6 +1,30 @@
-"""GPU-accelerated offscreen 2.5D plane rasterization via EGL and OpenGL."""
+"""GPU-accelerated offscreen 2.5D plane rasterization via EGL and OpenGL.
+
+Headless/surfaceless fixes (BUG1/BUG2):
+  BUG1: legacy eglGetDisplay(EGL_DEFAULT_DISPLAY)+eglInitialize fails on
+    headless boxes with EGL_NOT_INITIALIZED. Force surfaceless via
+    EGL_PLATFORM=surfaceless before PyOpenGL loads the EGL driver.
+  BUG2: after eglMakeCurrent, PyOpenGL's contextdata isn't aware of the
+    current EGL context, so glVertexAttribPointer raises "Attempt to
+    retrieve context when no valid context". Set PYOPENGL_PLATFORM=egl
+    so PyOpenGL uses the egl platform plugin whose GetCurrentContext
+    returns eglGetCurrentContext().
+Both env vars are set here before any OpenGL import so they take effect
+during platform loading.
+"""
 
 from __future__ import annotations
+
+import os
+
+# Headless EGL platform selection — must happen before importing OpenGL.*
+# EGL_PLATFORM=surfaceless lets eglGetDisplay(EGL_DEFAULT_DISPLAY) succeed
+# on systems without DISPLAY/Wayland. setdefault preserves user choice.
+os.environ.setdefault("EGL_PLATFORM", "surfaceless")
+# PYOPENGL_PLATFORM=egl selects the EGL platform plugin, whose
+# GetCurrentContext calls eglGetCurrentContext(), so PyOpenGL's
+# contextdata sees the native EGL context and GL wrappers resolve.
+os.environ.setdefault("PYOPENGL_PLATFORM", "egl")
 
 import ctypes
 import threading
@@ -228,7 +252,15 @@ def _bind_pipeline_current() -> bool:
 
 
 def _create_egl_display() -> object | None:
-    """Create and initialize the default EGL display, or None on failure."""
+    """Create and initialize the headless EGL display, or None on failure.
+
+    On headless systems without a DISPLAY/Wayland, the default display
+    selection fails with EGL_NOT_INITIALIZED. Force the surfaceless
+    platform via the EGL_PLATFORM environment variable before obtaining
+    the display, so eglGetDisplay(EGL_DEFAULT_DISPLAY) resolves to a
+    valid surfaceless display.
+    """
+    os.environ.setdefault("EGL_PLATFORM", "surfaceless")
     display = eglGetDisplay(EGL_DEFAULT_DISPLAY)
     if not eglInitialize(display, None, None):
         return None
@@ -287,7 +319,27 @@ def _bind_egl_context(
         return None
     if not eglMakeCurrent(display, surface, surface, ctx):
         return None
+
+    # Register the EGL context with PyOpenGL's contextdata so GL wrappers
+    # (e.g. glVertexAttribPointer's pointer keeper) can resolve the current
+    # context on headless systems. The PyOpenGL egl platform plugin exposes
+    # this through the PYOPENGL_PLATFORM=egl selection at module load time;
+    # this call is a belt-and-suspenders fallback for any runtime changes.
+    _register_pyopengl_context(ctx)
     return ctx
+
+
+def _register_pyopengl_context(ctx: object) -> None:
+    """Register the current EGL context in PyOpenGL's contextdata store."""
+    try:
+        from OpenGL.contextdata import setValue
+
+        context_id = getattr(ctx, "address", None)
+        if context_id is None:
+            return
+        setValue("egl_context_id", context_id)
+    except (ImportError, AttributeError, TypeError, ValueError):
+        pass
 
 
 def _wire_egl_pipeline(width: int, height: int) -> bool:
