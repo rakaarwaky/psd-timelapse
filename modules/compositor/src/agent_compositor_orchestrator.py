@@ -53,6 +53,8 @@ from modules.shared.src.compositor.taxonomy_compositor_constant import (
     DEFAULT_CAMERA_DISTANCE,
     DOCUMENT_SAFE_INSET_PX,
     PANEL_COLOR,
+    UI_OVERSCAN_MARGIN,
+    UI_PARALLAX_FACTOR,
 )
 from modules.shared.src.compositor.taxonomy_compositor_error import CompositorError
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
@@ -671,8 +673,13 @@ class CompositorOrchestrator(CompositorAggregate):
         frame_index: int,
         camera_state: CameraState,
     ) -> SceneLayer:
-        """Build the Photoshop UI shell plane."""
-        scale = scene.mapping.output_plane_world_scale(camera_state, plane_z=31.0)
+        """Build the Photoshop UI shell plane with optional parallax factor."""
+        scale = (
+            scene.mapping.output_plane_world_scale(camera_state, plane_z=31.0)
+            * UI_OVERSCAN_MARGIN
+        )
+        pos_x = camera_state.position.x * (1.0 - UI_PARALLAX_FACTOR)
+        pos_y = camera_state.position.y * (1.0 - UI_PARALLAX_FACTOR)
         return SceneLayer(
             layer_id="photoshop-ui",
             name="Photoshop UI",
@@ -680,9 +687,7 @@ class CompositorOrchestrator(CompositorAggregate):
             texture_path=str(scene.scene_tex_dir / f"ui-{frame_index:06d}.png"),
             image_data=ui_shell,
             transform=SceneTransform(
-                position=Vector3(
-                    camera_state.position.x, camera_state.position.y, 31.0
-                ),
+                position=Vector3(pos_x, pos_y, 31.0),
                 scale=Scale3(scale, scale, 1.0),
             ),
             visible=True,

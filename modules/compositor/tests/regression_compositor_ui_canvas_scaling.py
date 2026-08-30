@@ -143,12 +143,22 @@ def test_orchestrator_locks_ui_and_interaction_planes_to_camera(
         canvas_plane = layer_map["document-canvas"]
         cursor_plane = layer_map["interaction-overlay"]
 
-        # UI plane must follow camera position and have correct world scale at z=31.0
-        assert ui_plane.transform.position.x == frame.camera.position.x
-        assert ui_plane.transform.position.y == frame.camera.position.y
+        from modules.shared.src.compositor.taxonomy_compositor_constant import (
+            UI_OVERSCAN_MARGIN,
+            UI_PARALLAX_FACTOR,
+        )
+
+        # UI plane position and scale accounting for UI_PARALLAX_FACTOR
+        assert ui_plane.transform.position.x == pytest.approx(
+            frame.camera.position.x * (1.0 - UI_PARALLAX_FACTOR)
+        )
+        assert ui_plane.transform.position.y == pytest.approx(
+            frame.camera.position.y * (1.0 - UI_PARALLAX_FACTOR)
+        )
         assert ui_plane.transform.position.z == 31.0
-        expected_ui_scale = mapping.output_plane_world_scale(
-            frame.camera, plane_z=31.0
+        expected_ui_scale = (
+            mapping.output_plane_world_scale(frame.camera, plane_z=31.0)
+            * UI_OVERSCAN_MARGIN
         )
         assert ui_plane.transform.scale.x == pytest.approx(expected_ui_scale)
 
