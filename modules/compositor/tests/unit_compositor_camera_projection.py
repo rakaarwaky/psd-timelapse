@@ -120,3 +120,96 @@ def test_camera_motion_rejects_invalid_keyframes() -> None:
         CameraMotion((CameraKeyframe(frame_index=10), CameraKeyframe(frame_index=0)))
     with pytest.raises(ValueError, match="unique"):
         CameraMotion((CameraKeyframe(frame_index=0), CameraKeyframe(frame_index=0)))
+
+
+def test_compute_frame_camera_state_amplifies_layer_pan_onto_screen() -> None:
+    """FR-005 camera feel: layer-to-layer focus shifts must translate to a
+    clearly visible on-screen pan (>= ~15% of the 1080px output width)."""
+    from modules.compositor.src.utility_camera_framing import (
+        compute_frame_camera_state,
+    )
+    from modules.shared.src.compositor.taxonomy_compositor_constant import (
+        CAMERA_PAN_BOUND,
+    )
+
+    scene_size = (1500, 1500)
+    scene_origin = (0, 0)
+    scene_scale = 0.6324082934609251  # matches sycan-front-shirt fixture fit
+    camera_distance = 1800.0
+
+    # Two animated layers whose focus points sit on opposite sides of the scene.
+    left = {
+        "id": "L",
+        "name": "design left",
+        "animation_type": "drag",
+        "visible_range": [0, 99],
+    }
+    right = {
+        "id": "R",
+        "name": "design right",
+        "animation_type": "drag",
+        "visible_range": [180, 284],
+    }
+    # bounds centered far to the left / right of the scene center (750, 750).
+    layer_images = {
+        "design left": ((0, 300, 200, 500), None),
+        "design right": ((1300, 300, 1500, 500), None),
+    }
+    # Frame 0 -> left active; frame 200 -> right active (no blend weight).
+    manifest = [left, right]
+    animator = {
+        "L": {"motion_keyframes": [{"frame": 0, "x": 100, "y": 400}]},
+        "R": {"motion_keyframes": [{"frame": 180, "x": 1400, "y": 400}]},
+    }
+
+    state_left = compute_frame_camera_state(
+        manifest, layer_images, animator, 0, scene_size, scene_origin, scene_scale, camera_distance
+    )
+    state_right = compute_frame_camera_state(
+        manifest, layer_images, animator, 200, scene_size, scene_origin, scene_scale, camera_distance
+    )
+
+    # Screen-space pan = target offset (world) * px-per-world-unit at the plane.
+    # With focal 52mm, output height 1920, depth = 1800 - plane_z, the pan bound
+    # (CAMERA_PAN_BOUND) must project to >= ~160px on the 1080px-wide output.
+    px_per_world_unit = 2.1765461456559327  # measured at z=1, focal 52, height 1920
+    screen_pan_px = abs(state_right.target.x - state_left.target.x) * px_per_world_unit
+
+    assert state_left.target.x < -10.0
+    assert state_right.target.x > 10.0
+    assert screen_pan_px >= 160.0
+    assert abs(state_left.target.x) <= CAMERA_PAN_BOUND
+    assert abs(state_right.target.x) <= CAMERA_PAN_BOUND
+
+
+def test_compute_frame_camera_state_zooms_in_for_small_action_layers() -> None:
+    """Action close-up: a small brush/drag target must pull the camera
+    meaningfully closer (distance drops well below the nominal distance)."""
+    from modules.compositor.src.utility_camera_framing import (
+        compute_frame_camera_state,
+    )
+
+    scene_size = (1500, 1500)
+    scene_origin = (0, 0)
+    scene_scale = 0.6324082934609251
+    camera_distance = 1800.0
+
+    layer = {
+        "id": "S",
+        "name": "brush small",
+        "animation_type": "brush",
+        "visible_range": [0, 284],
+    }
+    # A tiny layer (40x40) -> small relative size -> large zoom -> close-up.
+    layer_images = {"brush small": ((730, 730, 770, 770), None)}
+    animator = {
+        "S": {"motion_keyframes": [{"frame": 0, "x": 750, "y": 750}]}
+    }
+
+    state = compute_frame_camera_state(
+        [layer], layer_images, animator, 0, scene_size, scene_origin, scene_scale, camera_distance
+    )
+
+    # Close-up: camera distance must drop by at least 30% vs nominal.
+    assert state.position.z < camera_distance * 0.7
+    assert state.position.z < 1400.0

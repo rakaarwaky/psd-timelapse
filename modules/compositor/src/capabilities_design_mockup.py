@@ -33,6 +33,7 @@ from modules.shared.src.compositor.contract_design_mockup_protocol import (
 )
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     ANIMATED_TEXTURE_TYPES,
+    DEFAULT_CAMERA_DISTANCE,
     REVEAL_CACHE_LIMIT,
     SAFE_ZONE_FIT_FACTOR,
     SAFE_ZONE_MARGIN_PX,
@@ -40,6 +41,7 @@ from modules.shared.src.compositor.taxonomy_compositor_constant import (
     SCENE_DEPTH_STEP,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    CameraState,
     SceneLayer,
     SceneLayerKind,
     SceneTransform,
@@ -136,14 +138,21 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         """Build ordered, scaled, anchored, independent design mockup planes for one frame."""
         # Step 11: Map base planes with per-frame reveal textures.
         mapped = self._map_frame_with_reveals(request)
-        # Step 12: Scale the planes into the safe-zone world scale.
+        # Step 12: Scale the planes into the safe-zone world scale, using the
+        #          *canonical* camera so the design keeps a stable world size
+        #          that the visible per-frame camera can actually zoom/pull-back.
         scaled = scale_scene_layers(mapped, self._design_scene_scale(request))
-        # Step 13: Anchor every depth to the screen-space target center.
+        # Step 13: Anchor every depth to the screen-space target center, again
+        #          using the canonical camera.  Anchoring to the animated camera
+        #          per-frame cancels the zoom (the plane world-scale compensates
+        #          for the camera distance), leaving the artwork screen-locked.
+        #          A canonical anchor keeps the design in the output frame while
+        #          letting the camera's zoom/pan produce visible parallax.
         anchors_by_z = {
             layer.transform.position.z: world_anchor_for_output_point(
                 request.output_size,
                 request.screen_transform.target_center,
-                request.camera_state,
+                self._reference_camera(request),
                 layer.transform.position.z,
             )
             for layer in scaled
@@ -320,10 +329,35 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         return safe_rect
 
     def _design_scene_scale(self, request: DesignMockupFrameRequest) -> float:
-        """Resolve the world scale that fits the scene inside the screen transform."""
+        """Resolve the world scale that fits the scene inside the screen transform.
+
+        Uses the canonical camera instead of the per-frame animated camera so the
+        design keeps a stable world size.  The animated camera's zoom/pan then
+        becomes a *visible* parallax cue rather than being cancelled by a matching
+        per-frame world scale.  The canonical camera sits at the safe neutral
+        distance with the default focal length, matching CanvasMapping defaults.
+        """
+        ref_camera = self._reference_camera(request)
         return request.mapping.safe_zone_world_scale(
             request.screen_transform.pixels_per_scene,
-            request.camera_state,
+            ref_camera,
+        )
+
+    @staticmethod
+    def _reference_camera(request: DesignMockupFrameRequest) -> CameraState:
+        """Build the canonical, frame-independent camera used to size/anchor design planes.
+
+        A stable anchor keeps the design inside the output safe zone while letting
+        the visible per-frame camera move (zoom/pan) the artwork on screen.  This is
+        the same camera the CanvasMapping references for its world scale, so the
+        design neither drifts nor crops when the action camera pulls in for a close-up.
+        """
+        return CameraState(
+            position=Vector3(0.0, 0.0, DEFAULT_CAMERA_DISTANCE),
+            target=Vector3(0.0, 0.0, 0.0),
+            focal_length=52.0,
+            near_clip=10.0,
+            far_clip=40000.0,
         )
 
     def _map_frame_with_reveals(

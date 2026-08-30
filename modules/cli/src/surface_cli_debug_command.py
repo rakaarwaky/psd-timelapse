@@ -316,10 +316,20 @@ class DebugCommand:
         layer_images = load_psd_root_layers(psd_path)
         scene_size, scene_origin = infer_scene_bounds(layer_images)
         doc_rect = photoshop_document_rect((1080, 1920))
+        mapping = CanvasMapping.from_scene_bounds(
+            (1080, 1920), scene_size, scene_origin, document_rect=CanvasRect(*doc_rect)
+        )
         screen_transform = self._safe_zone_screen_transform(
             layer_images, manifest_layers, doc_rect
         )
-        return layer_images, scene_size, scene_origin, doc_rect, screen_transform
+        return (
+            layer_images,
+            scene_size,
+            scene_origin,
+            doc_rect,
+            screen_transform,
+            mapping,
+        )
 
     def _render_cursor_frames(
         self,
@@ -331,7 +341,14 @@ class DebugCommand:
         out_dir: Path,
     ) -> None:
         """Composite each cursor overlay onto a checkerboard background and save it."""
-        layer_images, scene_size, scene_origin, doc_rect, screen_transform = assets
+        (
+            layer_images,
+            scene_size,
+            scene_origin,
+            doc_rect,
+            screen_transform,
+            mapping,
+        ) = assets
         context = InteractionFrameContext(
             output_size=(1080, 1920),
             layer_images=layer_images,
@@ -342,6 +359,7 @@ class DebugCommand:
             scene_origin=scene_origin,
             document_rect=doc_rect,
             screen_transform=screen_transform,
+            canvas_mapping=mapping,
         )
         for idx in target_indices:
             cursor_path = self._interaction_ui.generate_interaction_ui(context, idx)

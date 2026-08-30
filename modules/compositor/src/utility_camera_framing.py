@@ -6,7 +6,6 @@ import math
 from collections.abc import Mapping, Sequence
 
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
-    CAMERA_DAMPING_FACTOR,
     CAMERA_ZOOM_MAX,
     CAMERA_ZOOM_MIN,
 )
@@ -77,12 +76,27 @@ def camera_target_for_layer(
         center_x = as_float(keyframe.get("x"), center_x)
         center_y = as_float(keyframe.get("y"), center_y)
 
+    anim_type = str(manifest_layer.get("animation_type", "none")).lower()
+    if anim_type == "none":
+        return center_x, center_y, 1.0
+
     layer_w = float(bounds[2] - bounds[0])
     layer_h = float(bounds[3] - bounds[1])
     diag = math.hypot(layer_w, layer_h)
     scene_diag = math.hypot(float(scene_size[0]), float(scene_size[1]))
     rel_size = diag / max(scene_diag, 1.0)
-    zoom = 1.15 + max(0.0, min(0.35, (0.5 - rel_size) * 0.8))
+    
+    # Active action layers (brush or drag) maintain dynamic tracking zoom
+    zoom = 1.6 + max(0.0, min(0.7, (0.5 - rel_size) * 2.0))
+
+    raw_vr = manifest_layer.get("visible_range")
+    if isinstance(raw_vr, (list, tuple)) and len(raw_vr) == 2:
+        end_frame = int(raw_vr[1])
+        # Smooth zoom out at the end of the video timeline
+        if frame_index > end_frame - 15:
+            t = min(1.0, max(0.0, (frame_index - (end_frame - 15)) / 15.0))
+            zoom = zoom * (1.0 - t) + 1.0 * t
+
     return center_x, center_y, zoom
 
 
@@ -126,12 +140,17 @@ def compute_frame_camera_state(
     scene_origin: tuple[int, int],
     scene_scale: float,
     camera_distance: float,
+    target_center: tuple[float, float] = (540.0, 808.5),
+    output_size: tuple[int, int] = (1080, 1920),
+    focal_length: float = 52.0,
 ) -> CameraState:
     """Compute camera target and position for the active frame with smooth transitions."""
     weights = _layer_transition_weights(manifest_layers, frame_index)
     if not weights:
         return CameraState(
-            position=Vector3(0.0, 0.0, camera_distance), target=Vector3()
+            position=Vector3(0.0, 0.0, camera_distance),
+            target=Vector3(),
+            focal_length=focal_length,
         )
     total_focus_x = 0.0
     total_focus_y = 0.0
@@ -148,20 +167,36 @@ def compute_frame_camera_state(
         total_focus_y += fy * weight
         total_zoom += zoom * weight
 
-    raw_target = Vector3(
-        (total_focus_x - scene_origin[0] - scene_size[0] / 2.0) * scene_scale,
-        (scene_size[1] / 2.0 - (total_focus_y - scene_origin[1])) * scene_scale,
-        0.0,
-    )
-    target = Vector3(
-        raw_target.x * CAMERA_DAMPING_FACTOR,
-        raw_target.y * CAMERA_DAMPING_FACTOR,
-        0.0,
-    )
     limited_zoom = min(max(total_zoom, CAMERA_ZOOM_MIN), CAMERA_ZOOM_MAX)
+    cz = camera_distance / limited_zoom
+
+    focal_px = (focal_length / 36.0) * output_size[1]
+
+    dx = total_focus_x - scene_origin[0] - scene_size[0] / 2.0
+    dy = scene_size[1] / 2.0 - (total_focus_y - scene_origin[1])
+
+    anchor_y = (output_size[1] / 2.0 - target_center[1]) / focal_px * camera_distance
+    anchor_x = (target_center[0] - output_size[0] / 2.0) / focal_px * camera_distance
+
+    layer_world_x = dx * scene_scale + anchor_x
+    layer_world_y = dy * scene_scale + anchor_y
+
+    target_cx = layer_world_x - (target_center[0] - output_size[0] / 2.0) * cz / focal_px
+    target_cy = layer_world_y - (output_size[1] / 2.0 - target_center[1]) * cz / focal_px
+
+    zoom_t = min(1.0, max(0.0, (limited_zoom - 1.0) / 0.5))
+    pan_x = target_cx * zoom_t
+    pan_y = target_cy * zoom_t
+
+    target = Vector3(pan_x, pan_y, 0.0)
     return CameraState(
-        position=Vector3(target.x, target.y, camera_distance / limited_zoom),
+        position=Vector3(
+            pan_x,
+            pan_y,
+            cz,
+        ),
         target=target,
+        focal_length=focal_length,
     )
 
 

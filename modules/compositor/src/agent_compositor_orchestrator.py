@@ -543,6 +543,15 @@ class CompositorOrchestrator(CompositorAggregate):
         self, scene: CompositedSceneVO, frame_index: int
     ) -> tuple[CameraState, Sequence[SceneLayer]]:
         """Resolve the frame camera state and its design mockup planes."""
+        ref_cam = CameraState(
+            position=Vector3(0.0, 0.0, scene.camera_distance),
+            target=Vector3(0.0, 0.0, 0.0),
+            focal_length=52.0,
+        )
+        design_scale = scene.mapping.safe_zone_world_scale(
+            scene.screen_transform.pixels_per_scene,
+            ref_cam,
+        )
         # Step 1: Compute the animated camera state for this frame.
         camera_state = self._camera_projection.compute_frame_camera_state(
             scene.manifest_layers,
@@ -551,7 +560,7 @@ class CompositorOrchestrator(CompositorAggregate):
             frame_index,
             scene.canvas_size,
             scene.scene_origin,
-            scene.scene_fit_scale,
+            design_scale,
             scene.camera_distance,
         )
         # Step 2: Map the design mockup planes against the resolved camera.
