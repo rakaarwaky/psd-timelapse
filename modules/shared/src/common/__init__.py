@@ -9,7 +9,12 @@ Scope:
     belong in their respective shared/src/<feature>/ directories.
 """
 
-from .taxonomy_common_constant import DEFAULT_FPS, DEFAULT_HEIGHT, DEFAULT_WIDTH
+from .taxonomy_common_constant import (
+    APP_NAME,
+    DEFAULT_FPS,
+    DEFAULT_HEIGHT,
+    DEFAULT_WIDTH,
+)
 from .taxonomy_common_error import (
     CommonDomainError,
     ConfigurationError,
@@ -43,6 +48,7 @@ from .taxonomy_pipeline_state_vo import (
 from .taxonomy_xdg_paths_vo import XDGPaths
 
 __all__ = [
+    "APP_NAME",
     "DEFAULT_FPS",
     "DEFAULT_HEIGHT",
     "DEFAULT_WIDTH",

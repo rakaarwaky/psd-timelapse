@@ -2,6 +2,9 @@
 
 from typing import Final
 
+# ── Application Identity ──
+APP_NAME: Final = "psd-timelapse"
+
 # ── Resolution ──
 DEFAULT_WIDTH: Final = 1080
 DEFAULT_HEIGHT: Final = 1920
@@ -20,6 +23,7 @@ DEFAULT_FRAME_RATE: Final = 30.0
 FPS: Final = 30.0
 
 __all__ = [
+    "APP_NAME",
     "CANVAS_CENTER_X",
     "CANVAS_CENTER_Y",
     "DEFAULT_FPS",
