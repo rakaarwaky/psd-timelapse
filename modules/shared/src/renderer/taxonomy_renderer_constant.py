@@ -28,6 +28,38 @@ CRF_CAPABLE_CODECS: Final[frozenset[str]] = frozenset(
     {"libx264", "libx265", "mpeg4"}
 )
 
+# ── OpenGL Shaders ──
+VERTEX_SHADER: Final = """
+#version 330
+in vec3 in_position;
+in vec2 in_uv;
+uniform mat4 model;
+uniform mat4 view;
+uniform mat4 projection;
+out vec2 uv;
+out vec2 world_xy;
+void main() {
+    uv = vec2(in_uv.x, 1.0 - in_uv.y);
+    world_xy = (model * vec4(in_position, 1.0)).xy;
+    gl_Position = projection * view * model * vec4(in_position, 1.0);
+}
+"""
+
+FRAGMENT_SHADER: Final = """
+#version 330
+uniform sampler2D source_texture;
+in vec2 uv;
+in vec2 world_xy;
+out vec4 frag_color;
+void main() {
+    vec4 tex = texture(source_texture, uv);
+    if (tex.a <= 0.0) {
+        discard;
+    }
+    frag_color = tex;
+}
+"""
+
 __all__ = [
     "CANCEL_WAIT_TIMEOUT_SECONDS",
     "CRF_CAPABLE_CODECS",
@@ -38,7 +70,9 @@ __all__ = [
     "FASTSTART_CODECS",
     "FFMPEG_EVENT_LOOP_UNAVAILABLE",
     "FFMPEG_TIMEOUT_MESSAGE",
+    "FRAGMENT_SHADER",
     "PROGRESS_REPORT_INTERVAL",
     "RENDER_TEXTURE_CACHE_LIMIT",
     "VAAPI_DEVICE_PATH",
+    "VERTEX_SHADER",
 ]

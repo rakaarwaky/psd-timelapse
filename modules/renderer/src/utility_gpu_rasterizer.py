@@ -119,13 +119,13 @@ from OpenGL.GL import (
 )
 from PIL import Image
 
-from modules.shared.src.compositor.taxonomy_compositor_constant import (
-    FRAGMENT_SHADER,
-    VERTEX_SHADER,
-)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneFrame,
     SceneLayer,
+)
+from modules.shared.src.renderer.taxonomy_renderer_constant import (
+    FRAGMENT_SHADER,
+    VERTEX_SHADER,
 )
 from modules.shared.src.renderer.taxonomy_renderer_vo import (
     blank_texture,
