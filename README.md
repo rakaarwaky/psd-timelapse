@@ -113,8 +113,11 @@ PSD Timelapse strictly adheres to the Linux **XDG Base Directory Specification**
 git clone https://github.com/rakaarwaky/psd-timelapse.git
 cd psd-timelapse
 
-# Run automated XDG installer (installs into ~/.local/share and links ~/.local/bin)
-./scripts/install.sh --dev
+# Run automated XDG installer (installs standalone snapshot into ~/.local/share and links ~/.local/bin)
+./scripts/install.sh
+
+# Or install in editable mode for active development:
+./scripts/install.sh --editable --dev
 ```
 
 ### Running Tests

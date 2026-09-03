@@ -45,6 +45,7 @@ XDG_VIDEOS_DIR="${XDG_VIDEOS_DIR:-$HOME/Videos}/psd-timelapse"
 
 # Configuration variables & Defaults
 DEV_MODE=0
+EDITABLE_MODE=0
 REINSTALL=0
 CREATE_SYMLINKS=1
 CHECK_ONLY=0
@@ -61,6 +62,7 @@ Usage:
 
 Options:
   --dev             Install developer & test dependencies (pytest, ruff, mypy, bandit, etc.)
+  --editable        Install in editable mode (-e) so code changes take effect immediately
   --reinstall       Clean existing XDG installation and reinstall completely from scratch
   --no-symlink      Do not create symlinks in ~/.local/bin
   --bin-dir <path>  Target directory for CLI symlinks (default: $XDG_BIN_HOME or ~/.local/bin)
@@ -77,7 +79,8 @@ XDG Base Directory Layout:
   Videos       : $XDG_VIDEOS_DIR  -> ~/Videos/psd-timelapse
 
 Examples:
-  ./scripts/install.sh                # Install PSD Timelapse into XDG paths
+  ./scripts/install.sh                # Install PSD Timelapse standalone into XDG venv
+  ./scripts/install.sh --editable     # Install in editable mode for active development
   ./scripts/install.sh --reinstall    # Purge old install and reinstall cleanly
   ./scripts/install.sh --dev          # Install with developer tools
 EOF
@@ -89,6 +92,10 @@ while [[ $# -gt 0 ]]; do
     case "$1" in
         --dev)
             DEV_MODE=1
+            shift
+            ;;
+        --editable)
+            EDITABLE_MODE=1
             shift
             ;;
         --reinstall|--clean)
@@ -318,11 +325,18 @@ if [[ "$DEV_MODE" -eq 1 ]]; then
     success "Development tools installed"
 fi
 
-info "Installing PSD Timelapse package into XDG environment..."
-if [[ "$USE_UV" -eq 1 ]]; then
-    uv pip install --python "$VENV_PYTHON" -e "$REPO_ROOT"
+if [[ "$EDITABLE_MODE" -eq 1 ]]; then
+    info "Installing PSD Timelapse package in editable mode (-e)..."
+    INSTALL_TARGET=("-e" "$REPO_ROOT")
 else
-    "$VENV_PYTHON" -m pip install -e "$REPO_ROOT"
+    info "Installing PSD Timelapse package into XDG environment (standalone snapshot)..."
+    INSTALL_TARGET=("$REPO_ROOT")
+fi
+
+if [[ "$USE_UV" -eq 1 ]]; then
+    uv pip install --python "$VENV_PYTHON" "${INSTALL_TARGET[@]}"
+else
+    "$VENV_PYTHON" -m pip install "${INSTALL_TARGET[@]}"
 fi
 success "PSD Timelapse engine installed successfully"
 
