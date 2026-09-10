@@ -99,12 +99,15 @@ class XDGPaths:
         """Create and return runtime_dir() with mode 0700, or None if unset.
 
         The XDG spec requires the runtime directory to be private (0700);
-        it is never created under $HOME as a fallback.
+        it is never created under $HOME as a fallback. mkdir's mode is
+        ignored for pre-existing directories, so the permission is enforced
+        with an explicit chmod to tighten any inherited group/world access.
         """
         runtime = XDGPaths.runtime_dir()
         if runtime is None:
             return None
         runtime.mkdir(mode=0o700, parents=True, exist_ok=True)
+        os.chmod(runtime, 0o700)
         return runtime
 
     @staticmethod

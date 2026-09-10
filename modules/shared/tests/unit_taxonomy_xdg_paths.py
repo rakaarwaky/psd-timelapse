@@ -80,6 +80,28 @@ class TestRuntimeDirSpecContract(unittest.TestCase):
             mode = stat.S_IMODE(created.stat().st_mode)
             self.assertEqual(mode, 0o700)
 
+    def test_runtime_dir_pre_existing_world_readable_is_tightened(self):
+        """A pre-existing 0755 app dir is tightened to 0700, not returned as-is.
+
+        Path.mkdir(mode=...) is a no-op for permissions when the directory
+        already exists; ensure_runtime_dir() must chmod explicitly so the
+        XDG privacy contract (0700) holds even for inherited directories.
+        """
+        with TemporaryDirectory() as tmp:
+            runtime_root = Path(tmp) / "run"
+            app_dir = runtime_root / "psd-timelapse"
+            app_dir.mkdir(mode=0o755, parents=True)
+            self.assertEqual(stat.S_IMODE(app_dir.stat().st_mode), 0o755)
+            with patch.dict(
+                os.environ, {"XDG_RUNTIME_DIR": str(runtime_root)}, clear=True
+            ):
+                returned = XDGPaths.ensure_runtime_dir()
+            self.assertEqual(returned, app_dir)
+            mode = stat.S_IMODE(app_dir.stat().st_mode)
+            self.assertEqual(
+                mode, 0o700, "pre-existing world-readable runtime dir must be 0700"
+            )
+
 
 class TestNoNonSpecEnvReads(unittest.TestCase):
     """The non-spec user-dir variable must not drive any default output."""
