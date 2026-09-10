@@ -1,86 +1,82 @@
 """Map PSD extraction artifacts into independent 2.5D design mockup planes."""
 
+from collections import OrderedDict
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from PIL import Image
 
-from modules.shared.src.compositor.contract_camera_projection_protocol import CameraProjectionProtocol
-from modules.shared.src.compositor.contract_canvas_mapping_protocol import CanvasMappingProtocol
-from modules.shared.src.compositor.contract_design_mockup_protocol import DesignMockupProtocol
-from modules.shared.src.compositor.taxonomy_compositor_vo import ScreenSpaceTransform, CanvasRect
-from modules.compositor.src.capabilities_frame_composer import FrameComposer
-from modules.shared.src.compositor.taxonomy_scene_camera_vo import (
+from modules.compositor.src.utility_brush_reveal import (
+    apply_brush_reveal,
+    clip_brush_to_silhouette,
+    manifest_brush_progress,
+    manifest_clip_progress,
+)
+from modules.compositor.src.utility_camera_framing import (
+    anchor_scene_layers,
+    scale_scene_layers,
+    world_anchor_for_output_point,
+)
+from modules.compositor.src.utility_psd_loader import (
+    find_silhouette_layer,
+    load_psd_root_layers,
+)
+from modules.compositor.src.utility_texture_registry import (
+    peek_texture,
+    store_texture,
+)
+from modules.shared.src.compositor.contract_design_mockup_protocol import (
+    DesignMockupProtocol,
+)
+from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    ANIMATED_TEXTURE_TYPES,
+    DEFAULT_CAMERA_DISTANCE,
+    REVEAL_CACHE_LIMIT,
+    SAFE_ZONE_FIT_FACTOR,
+    SAFE_ZONE_MARGIN_PX,
+    SAFE_ZONE_MARGIN_RATIO,
+    SCENE_DEPTH_STEP,
+)
+from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
-    Scale3,
     SceneLayer,
     SceneLayerKind,
     SceneTransform,
+    ScreenSpaceTransform,
     Vector3,
+    clean_layer_name,
+    lru_lookup,
+    lru_store,
+    select_keyframe_at_frame,
+    validate_visible_range,
+)
+from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
+    DesignMockupFrameRequest,
+)
+
+_REVEAL_CACHE: OrderedDict[tuple[str, float, float, tuple[int, int]], Image.Image] = (
+    OrderedDict()
 )
 
 
-class DesignMockupTextureBuilder:
-    """Build per-frame brush-reveal and silhouette-clipping textures for Design Mockup."""
-
-    @staticmethod
-    def write_layer_texture(
-        layer_id: str,
-        image: Image.Image,
-        manifest_layer: Mapping[str, object],
-        animator_layer: Mapping[str, object],
-        frame_index: int,
-        silhouette_layer: tuple[tuple[int, int, int, int], object] | None,
-        destination: tuple[int, int],
-        texture_dir: Path,
-    ) -> Path:
-        animation_type = str(manifest_layer.get("animation_type", "none")).lower()
-        rendered = image.convert("RGBA")
-        if animation_type == "brush":
-            progress = FrameComposer._manifest_brush_progress(animator_layer, frame_index)
-            rendered = FrameComposer._apply_brush_reveal(
-                rendered,
-                progress,
-                str(manifest_layer.get("motion", "vertical")),
-                str(manifest_layer.get("source_direction", "top")),
-                max(rendered.width, rendered.height) * 0.08,
-            )
-        if animation_type in {"brush", "drag"} and silhouette_layer is not None:
-            clip_progress = FrameComposer._manifest_clip_progress(manifest_layer, frame_index)
-            rendered = FrameComposer._clip_brush_to_silhouette(
-                rendered,
-                destination,
-                silhouette_layer,
-                clip_progress,
-                str(manifest_layer.get("motion", "vertical")),
-                str(manifest_layer.get("source_direction", "top")),
-            )
-        texture_dir.mkdir(parents=True, exist_ok=True)
-        texture_path = texture_dir / f"{layer_id}-{frame_index:06d}.png"
-        rendered.save(texture_path)
-        return texture_path
-
+# ─── Block 1: Class Definition & Constructor ──────────────
 class CapabilitiesDesignMockup(DesignMockupProtocol):
     """Create renderer-ready design mockup planes from the canonical scripting manifest."""
 
-    def __init__(
-        self,
-        canvas_mapping: CanvasMappingProtocol,
-        camera_projection: CameraProjectionProtocol,
-    ) -> None:
-        self._canvas_mapping = canvas_mapping
-        self._camera_projection = camera_projection
+    def __init__(self) -> None:
+        pass
 
+    # ─── Block 2: Public Contract ─────
     def infer_scene_space(
         self, layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]]
     ) -> tuple[tuple[int, int], tuple[int, int]]:
+        """Derive scene size and origin from extracted layer bounds."""
+        # Step 1: Reject empty extraction results.
         if not layer_images:
             raise ValueError("Cannot infer scene space without extracted layers")
-        bounds = [tuple(int(value) for value in data[0]) for data in layer_images.values()]
-        left = min(item[0] for item in bounds)
-        top = min(item[1] for item in bounds)
-        right = max(item[2] for item in bounds)
-        bottom = max(item[3] for item in bounds)
+        # Step 2: Union the bounds of every extracted layer.
+        left, top, right, bottom = self._union_bounds(layer_images)
+        # Step 3: Return the scene size and its top-left origin.
         return (right - left, bottom - top), (left, top)
 
     def map_layers(
@@ -91,43 +87,21 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         texture_dir: Path,
         scene_origin: tuple[int, int],
     ) -> Sequence[SceneLayer]:
+        """Create base scene layers from extracted mockup planes."""
+        # Step 4: Ensure the texture output directory exists.
         texture_dir.mkdir(parents=True, exist_ok=True)
-        canvas_width, canvas_height = canvas_size
-        origin_x, origin_y = scene_origin
-        design_mockup_layers: list[SceneLayer] = []
-        for z_index, manifest_layer in enumerate(manifest_layers):
-            name = str(manifest_layer.get("name", "")).split("\x00", 1)[0]
-            layer_data = layer_images.get(name)
-            if layer_data is None:
-                raise ValueError(f"Manifest layer {name!r} is missing from PSD")
-            bounds, raw_image = layer_data
-            if not isinstance(raw_image, Image.Image):
-                raise TypeError(f"Layer {name!r} is not a Pillow image")
-            image = raw_image.convert("RGBA")
-            layer_id = str(manifest_layer.get("id", name))
-            texture_path = texture_dir / f"{layer_id}.png"
-            image.save(texture_path)
-            left, top, right, bottom = (int(value) for value in bounds)
-            center_x = (left + right) / 2.0
-            center_y = (top + bottom) / 2.0
-            kind = self._kind_for_manifest(manifest_layer, z_index)
-            design_mockup_layers.append(
-                SceneLayer(
-                    layer_id=layer_id,
-                    name=name,
-                    kind=kind,
-                    texture_path=str(texture_path),
-                    transform=SceneTransform(
-                        position=Vector3(
-                            x=center_x - origin_x - canvas_width / 2.0,
-                            y=canvas_height / 2.0 - (center_y - origin_y),
-                            z=float(z_index * 10),
-                        )
-                    ),
-                    visible=True,
-                )
+        # Step 5: Build one validated plane per manifest layer.
+        return tuple(
+            self._plane_layer(
+                manifest_layer,
+                z_index,
+                layer_images,
+                canvas_size,
+                scene_origin,
+                texture_dir,
             )
-        return tuple(design_mockup_layers)
+            for z_index, manifest_layer in enumerate(manifest_layers)
+        )
 
     def adaptive_safe_zone_transform(
         self,
@@ -138,243 +112,419 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         document_safe_rect: tuple[float, float, float, float],
         document_viewport: tuple[float, float, float, float],
     ) -> ScreenSpaceTransform:
+        """Fit the extracted mockup alpha silhouette inside the Photoshop safe area."""
+        # Step 6: Reject empty manifest layers.
         if not manifest_layers:
-            raise ValueError("Cannot calculate Design Mockup safe zone without manifest layers")
-        if tuple(float(value) for value in document_rect) != document_viewport:
-            raise ValueError("Design Mockup placement must use the Photoshop runtime document viewport")
-        mockup_manifest = next(
-            (item for item in manifest_layers if str(item.get("animation_type", "none")).lower() == "none"),
-            manifest_layers[0],
+            raise ValueError(
+                "Cannot calculate Design Mockup safe zone without manifest layers"
+            )
+        # Step 7: Validate the document viewport placement.
+        self._validate_document_viewport(document_rect, document_viewport)
+        # Step 8: Measure the mockup alpha footprint in native space.
+        source_bounds = self._mockup_source_bounds(layer_images, manifest_layers)
+        # Step 9: Shrink the document safe rect by the adaptive margin.
+        safe_rect = self._inset_safe_rect(output_size, document_safe_rect)
+        # Step 10: Fit the source bounds into the safe rect.
+        return ScreenSpaceTransform.from_source_bounds(
+            source_bounds, safe_rect, fit_factor=SAFE_ZONE_FIT_FACTOR
         )
-        mockup_name = str(mockup_manifest.get("name", "")).split("\x00", 1)[0]
-        layer_data = layer_images.get(mockup_name)
-        if layer_data is None:
-            raise ValueError(f"Mockup layer {mockup_name!r} is missing from PSD")
-        native_bounds, raw_image = layer_data
-        if not isinstance(raw_image, Image.Image):
-            raise TypeError(f"Mockup layer {mockup_name!r} is not a Pillow image")
-        alpha_bbox = raw_image.getchannel("A").getbbox()
-        if alpha_bbox is None:
-            raise ValueError(f"Mockup layer {mockup_name!r} has no visible alpha pixels")
-        alpha_left, alpha_top, alpha_right, alpha_bottom = alpha_bbox
-        source_bounds = (
-            native_bounds[0] + alpha_left,
-            native_bounds[1] + alpha_top,
-            native_bounds[0] + alpha_right,
-            native_bounds[1] + alpha_bottom,
-        )
-        extra_margin = max(24, round(output_size[0] * 0.04))
-        safe_rect = (
-            document_safe_rect[0] + extra_margin,
-            document_safe_rect[1] + extra_margin,
-            document_safe_rect[2] - extra_margin,
-            document_safe_rect[3] - extra_margin,
-        )
-        if safe_rect[2] <= safe_rect[0] or safe_rect[3] <= safe_rect[1]:
-            raise ValueError("Photoshop Design Mockup safe area is not large enough")
-        return ScreenSpaceTransform.from_source_bounds(source_bounds, safe_rect, fit_factor=0.92)
 
-    def build_frame_layers(
-        self,
-        base_layers: Sequence[SceneLayer],
-        layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
-        manifest_layers: Sequence[Mapping[str, object]],
-        animator_layers: Mapping[str, object],
-        frame_index: int,
-        canvas_size: tuple[int, int],
-        texture_dir: Path,
-        scene_origin: tuple[int, int],
-        screen_transform: ScreenSpaceTransform,
-        camera_state: CameraState,
-        output_size: tuple[int, int],
-        document_rect: tuple[int, int, int, int],
+    def generate_design_mockup(
+        self, request: DesignMockupFrameRequest
     ) -> Sequence[SceneLayer]:
-        # Delegate mapping logic
-        mapped = self._map_frame_with_reveals(
-            base_layers, layer_images, manifest_layers, animator_layers, frame_index, canvas_size, texture_dir, scene_origin
-        )
-        
-        # Build mapping from injected capability
-        mapping = self._canvas_mapping.build_canvas_mapping(
-            output_size, canvas_size, scene_origin, CanvasRect(*document_rect)
-        )
-        
-        design_scene_scale = self._camera_projection.scene_scale_for_safe_zone(
-            screen_transform.pixels_per_scene,
-            mapping.ui_scale,
-            camera_state,
-        )
-        scaled = self._scale_design_mockup_layers(mapped, design_scene_scale)
-        
+        """Build ordered, scaled, anchored, independent design mockup planes for one frame."""
+        # Step 11: Map base planes with per-frame reveal textures.
+        mapped = self._map_frame_with_reveals(request)
+        # Step 12: Scale the planes into the safe-zone world scale, using the
+        #          *canonical* camera so the design keeps a stable world size
+        #          that the visible per-frame camera can actually zoom/pull-back.
+        scaled = scale_scene_layers(mapped, self._design_scene_scale(request))
+        # Step 13: Anchor every depth to the screen-space target center, again
+        #          using the canonical camera.  Anchoring to the animated camera
+        #          per-frame cancels the zoom (the plane world-scale compensates
+        #          for the camera distance), leaving the artwork screen-locked.
+        #          A canonical anchor keeps the design in the output frame while
+        #          letting the camera's zoom/pan produce visible parallax.
         anchors_by_z = {
-            layer.transform.position.z: self._camera_projection.world_anchor_for_output_point(
-                output_size,
-                screen_transform.target_center,
-                camera_state,
+            layer.transform.position.z: world_anchor_for_output_point(
+                request.output_size,
+                request.screen_transform.target_center,
+                self._reference_camera(request),
                 layer.transform.position.z,
             )
             for layer in scaled
         }
-        return self._anchor_layers(scaled, anchors_by_z)
+        return anchor_scene_layers(scaled, anchors_by_z)
 
-    def _map_frame_with_reveals(
+    def load_psd_root_layers(
+        self, psd_path: Path
+    ) -> dict[str, tuple[tuple[int, int, int, int], object]]:
+        """Extract root layers and bounding boxes from a PSD document."""
+        return load_psd_root_layers(psd_path)
+
+    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    def __repr__(self) -> str:
+        return "CapabilitiesDesignMockup()"
+
+    def _union_bounds(
+        self, layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]]
+    ) -> tuple[int, int, int, int]:
+        """Return the union of every extracted layer bounding box."""
+        corners = [
+            tuple(int(value) for value in data[0]) for data in layer_images.values()
+        ]
+        lefts, tops, rights, bottoms = zip(*corners, strict=True)
+        return min(lefts), min(tops), max(rights), max(bottoms)
+
+    def _plane_layer(
         self,
-        base_layers: Sequence[SceneLayer],
+        manifest_layer: Mapping[str, object],
+        z_index: int,
         layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
-        manifest_layers: Sequence[Mapping[str, object]],
-        animator_layers: Mapping[str, object],
-        frame_index: int,
         canvas_size: tuple[int, int],
+        scene_origin: tuple[int, int],
         texture_dir: Path,
-        scene_origin: tuple[int, int],
-    ) -> Sequence[SceneLayer]:
-        mapped = list(self._map_frame(base_layers, manifest_layers, animator_layers, frame_index, canvas_size, scene_origin))
-        manifest_by_id = {str(item.get("id", "")): item for item in manifest_layers}
-        silhouette = FrameComposer._find_silhouette_layer(layer_images, manifest_layers)
-        if silhouette is not None:
-            silhouette_bbox, silhouette_image = silhouette
-            silhouette = (
-                (
-                    silhouette_bbox[0] - scene_origin[0],
-                    silhouette_bbox[1] - scene_origin[1],
-                    silhouette_bbox[2] - scene_origin[0],
-                    silhouette_bbox[3] - scene_origin[1],
-                ),
-                silhouette_image,
-            )
-        for index, layer in enumerate(mapped):
-            manifest = manifest_by_id[layer.layer_id]
-            animator_layer = animator_layers.get(layer.layer_id, {})
-            layer_data = layer_images.get(str(manifest.get("name", "")).split("\x00", 1)[0])
-            if layer_data is None or not isinstance(animator_layer, Mapping):
-                continue
-            raw_image = layer_data[1]
-            if not isinstance(raw_image, Image.Image):
-                raise TypeError(f"Layer {layer.name!r} is not a Pillow image")
-            bbox = layer_data[0]
-            keyframe = self._keyframe(animator_layer, frame_index)
-            delta_x, delta_y = self._animator_delta(keyframe, canvas_size[0], canvas_size[1]) if keyframe else (0.0, 0.0)
-            destination = (int(bbox[0] - scene_origin[0] + delta_x), int(bbox[1] - scene_origin[1] + delta_y))
-            
-            animation_type = str(manifest.get("animation_type", "none")).lower()
-            if animation_type in {"brush", "drag"}:
-                texture_path = DesignMockupTextureBuilder.write_layer_texture(
-                    layer.layer_id, raw_image, manifest, animator_layer, frame_index, silhouette, destination, texture_dir
+    ) -> SceneLayer:
+        """Build one static scene plane centered on its native bounds."""
+        name = clean_layer_name(manifest_layer.get("name", ""))
+        layer_data = layer_images.get(name)
+        if layer_data is None:
+            raise ValueError(f"Manifest layer {name!r} is missing from PSD")
+        layer_id = str(manifest_layer.get("id", name))
+        image, texture_path = self._stored_plane_image(
+            name, layer_id, layer_data, texture_dir
+        )
+        return SceneLayer(
+            layer_id=layer_id,
+            name=name,
+            kind=self._kind_for_manifest(manifest_layer, z_index),
+            texture_path=str(texture_path),
+            image_data=image,
+            transform=SceneTransform(
+                position=self._scene_position(
+                    layer_data[0], z_index, canvas_size, scene_origin
                 )
-            else:
-                texture_path = Path(layer.texture_path)
-                
-            mapped[index] = SceneLayer(
-                layer.layer_id, layer.name, layer.kind, str(texture_path), layer.transform, layer.opacity, layer.blend_mode, layer.mask_texture_path, layer.visible
-            )
-        return tuple(mapped)
-
-    def _map_frame(
-        self,
-        base_layers: Sequence[SceneLayer],
-        manifest_layers: Sequence[Mapping[str, object]],
-        animator_layers: Mapping[str, object],
-        frame_index: int,
-        canvas_size: tuple[int, int],
-        scene_origin: tuple[int, int],
-    ) -> Sequence[SceneLayer]:
-        canvas_width, canvas_height = canvas_size
-        manifest_by_id = {str(layer.get("id", "")): layer for layer in manifest_layers}
-        mapped: list[SceneLayer] = []
-        for layer in base_layers:
-            manifest = manifest_by_id.get(layer.layer_id)
-            if manifest is None:
-                raise ValueError(f"Design mockup plane {layer.layer_id!r} is missing from manifest")
-            visible_range = manifest.get("visible_range", [0, 0])
-            if not isinstance(visible_range, (list, tuple)) or len(visible_range) != 2:
-                raise ValueError("Manifest layer visible_range must contain two values")
-            start_frame, end_frame = int(visible_range[0]), int(visible_range[1])
-            visible = self._is_visible(manifest, start_frame, end_frame, frame_index)
-            animator_layer = animator_layers.get(layer.layer_id, {})
-            if not isinstance(animator_layer, Mapping):
-                raise TypeError(f"Animator layer {layer.layer_id!r} must be a mapping")
-            keyframe = self._keyframe(animator_layer, frame_index)
-            position = layer.transform.position
-            if keyframe is not None:
-                delta_x, delta_y = self._animator_delta(keyframe, canvas_width, canvas_height)
-                position = Vector3(position.x + delta_x, position.y - delta_y, position.z)
-                opacity = float(keyframe.get("opacity", layer.opacity))
-            else:
-                opacity = layer.opacity
-            mapped.append(
-                SceneLayer(
-                    layer_id=layer.layer_id,
-                    name=layer.name,
-                    kind=layer.kind,
-                    texture_path=layer.texture_path,
-                    transform=SceneTransform(position=position, rotation=layer.transform.rotation, scale=layer.transform.scale),
-                    opacity=max(0.0, min(1.0, opacity)),
-                    blend_mode=layer.blend_mode,
-                    mask_texture_path=layer.mask_texture_path,
-                    visible=visible and layer.visible,
-                )
-            )
-        return tuple(mapped)
-
-    def _scale_design_mockup_layers(self, layers: Sequence[SceneLayer], scale: float) -> Sequence[SceneLayer]:
-        if scale <= 0.0:
-            raise ValueError("Scene scale must be positive")
-        return tuple(
-            SceneLayer(
-                layer_id=layer.layer_id,
-                name=layer.name,
-                kind=layer.kind,
-                texture_path=layer.texture_path,
-                transform=SceneTransform(
-                    position=Vector3(
-                        layer.transform.position.x * scale,
-                        layer.transform.position.y * scale,
-                        layer.transform.position.z,
-                    ),
-                    rotation=layer.transform.rotation,
-                    scale=Scale3(
-                        layer.transform.scale.x * scale,
-                        layer.transform.scale.y * scale,
-                        layer.transform.scale.z,
-                    ),
-                ),
-                opacity=layer.opacity,
-                blend_mode=layer.blend_mode,
-                mask_texture_path=layer.mask_texture_path,
-                visible=layer.visible,
-            )
-            for layer in layers
+            ),
+            visible=True,
         )
 
-    def _anchor_layers(self, layers: Sequence[SceneLayer], anchors_by_z: Mapping[float, Vector3]) -> Sequence[SceneLayer]:
-        anchored: list[SceneLayer] = []
-        for layer in layers:
-            anchor = anchors_by_z.get(layer.transform.position.z)
-            if anchor is None:
-                raise ValueError(f"Missing camera anchor for layer depth {layer.transform.position.z}")
-            position = layer.transform.position
-            anchored.append(
-                SceneLayer(
-                    layer_id=layer.layer_id,
-                    name=layer.name,
-                    kind=layer.kind,
-                    texture_path=layer.texture_path,
-                    transform=SceneTransform(
-                        position=Vector3(position.x + anchor.x, position.y + anchor.y, position.z),
-                        rotation=layer.transform.rotation,
-                        scale=layer.transform.scale,
-                    ),
-                    opacity=layer.opacity,
-                    blend_mode=layer.blend_mode,
-                    mask_texture_path=layer.mask_texture_path,
-                    visible=layer.visible,
-                )
+    def _stored_plane_image(
+        self,
+        name: str,
+        layer_id: str,
+        layer_data: tuple[tuple[int, int, int, int], object],
+        texture_dir: Path,
+    ) -> tuple[Image.Image, Path]:
+        """Validate a raw layer entry and persist its RGBA base texture."""
+        raw_image = layer_data[1]
+        if not isinstance(raw_image, Image.Image):
+            raise TypeError(f"Layer {name!r} is not a Pillow image")
+        image = raw_image.convert("RGBA")
+        texture_path = texture_dir / f"{layer_id}.png"
+        store_texture(str(texture_path), image)
+        return image, texture_path
+
+    def _scene_position(
+        self,
+        bounds: tuple[int, int, int, int],
+        z_index: int,
+        canvas_size: tuple[int, int],
+        scene_origin: tuple[int, int],
+    ) -> Vector3:
+        """Convert native bounds into a centered scene-space position."""
+        canvas_width, canvas_height = canvas_size
+        origin_x, origin_y = scene_origin
+        center_x = (int(bounds[0]) + int(bounds[2])) / 2.0
+        center_y = (int(bounds[1]) + int(bounds[3])) / 2.0
+        return Vector3(
+            x=center_x - origin_x - canvas_width / 2.0,
+            y=canvas_height / 2.0 - (center_y - origin_y),
+            z=float(z_index * SCENE_DEPTH_STEP),
+        )
+
+    def _validate_document_viewport(
+        self,
+        document_rect: tuple[int, int, int, int],
+        document_viewport: tuple[float, float, float, float],
+    ) -> None:
+        """Reject placements that do not use the Photoshop runtime viewport."""
+        if tuple(float(value) for value in document_rect) != document_viewport:
+            raise ValueError(
+                "Design Mockup placement must use the Photoshop runtime document viewport"
             )
-        return tuple(anchored)
+
+    def _mockup_source_bounds(
+        self,
+        layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
+        manifest_layers: Sequence[Mapping[str, object]],
+    ) -> tuple[float, float, float, float]:
+        """Union the static mockup layer's alpha bbox with its native offset."""
+        manifest_layer = next(
+            (item for item in manifest_layers if self._animation_type_of(item) == "none"),
+            manifest_layers[0],
+        )
+        mockup_name = clean_layer_name(manifest_layer.get("name", ""))
+        layer_data = layer_images.get(mockup_name)
+        if layer_data is None:
+            raise ValueError(f"Mockup layer {mockup_name!r} is missing from PSD")
+        native_bounds, raw_image = layer_data
+        alpha_left, alpha_top, alpha_right, alpha_bottom = self._visible_alpha_bbox(
+            mockup_name, raw_image
+        )
+        return (
+            float(native_bounds[0] + alpha_left),
+            float(native_bounds[1] + alpha_top),
+            float(native_bounds[0] + alpha_right),
+            float(native_bounds[1] + alpha_bottom),
+        )
+
+    def _visible_alpha_bbox(
+        self, mockup_name: str, raw_image: object
+    ) -> tuple[int, int, int, int]:
+        """Return the visible alpha bounding box of the mockup layer image."""
+        if not isinstance(raw_image, Image.Image):
+            raise TypeError(f"Mockup layer {mockup_name!r} is not a Pillow image")
+        alpha_bbox = raw_image.getchannel("A").getbbox()
+        if alpha_bbox is None:
+            raise ValueError(
+                f"Mockup layer {mockup_name!r} has no visible alpha pixels"
+            )
+        return alpha_bbox
+
+    def _inset_safe_rect(
+        self,
+        output_size: tuple[int, int],
+        document_safe_rect: tuple[float, float, float, float],
+    ) -> tuple[float, float, float, float]:
+        """Shrink the document safe rect by an output-proportional extra margin."""
+        margin = max(
+            SAFE_ZONE_MARGIN_PX, round(output_size[0] * SAFE_ZONE_MARGIN_RATIO)
+        )
+        safe_rect = (
+            document_safe_rect[0] + margin,
+            document_safe_rect[1] + margin,
+            document_safe_rect[2] - margin,
+            document_safe_rect[3] - margin,
+        )
+        if safe_rect[2] <= safe_rect[0] or safe_rect[3] <= safe_rect[1]:
+            raise ValueError("Photoshop Design Mockup safe area is not large enough")
+        return safe_rect
+
+    def _design_scene_scale(self, request: DesignMockupFrameRequest) -> float:
+        """Resolve the world scale that fits the scene inside the screen transform.
+
+        Uses the canonical camera instead of the per-frame animated camera so the
+        design keeps a stable world size.  The animated camera's zoom/pan then
+        becomes a *visible* parallax cue rather than being cancelled by a matching
+        per-frame world scale.  The canonical camera sits at the safe neutral
+        distance with the default focal length, matching CanvasMapping defaults.
+        """
+        ref_camera = self._reference_camera(request)
+        return request.mapping.safe_zone_world_scale(
+            request.screen_transform.pixels_per_scene,
+            ref_camera,
+        )
+
+    @staticmethod
+    def _reference_camera(request: DesignMockupFrameRequest) -> CameraState:
+        """Build the canonical, frame-independent camera used to size/anchor design planes.
+
+        A stable anchor keeps the design inside the output safe zone while letting
+        the visible per-frame camera move (zoom/pan) the artwork on screen.  This is
+        the same camera the CanvasMapping references for its world scale, so the
+        design neither drifts nor crops when the action camera pulls in for a close-up.
+        """
+        return CameraState(
+            position=Vector3(0.0, 0.0, DEFAULT_CAMERA_DISTANCE),
+            target=Vector3(0.0, 0.0, 0.0),
+            focal_length=52.0,
+            near_clip=10.0,
+            far_clip=40000.0,
+        )
+
+    def _map_frame_with_reveals(
+        self, request: DesignMockupFrameRequest
+    ) -> Sequence[SceneLayer]:
+        """Map base planes for one frame and refresh animated reveal textures."""
+        mapped = list(self._map_frame(request))
+        manifest_by_id = {
+            str(item.get("id", "")): item for item in request.manifest_layers
+        }
+        silhouette = self._scene_silhouette(request)
+        for index, layer in enumerate(mapped):
+            updated = self._revealed_plane_layer(
+                request, layer, manifest_by_id[layer.layer_id], silhouette
+            )
+            if updated is not None:
+                mapped[index] = updated
+        return tuple(mapped)
+
+    def _scene_silhouette(
+        self, request: DesignMockupFrameRequest
+    ) -> tuple[tuple[int, int, int, int], object] | None:
+        """Shift the silhouette layer bounds into scene space."""
+        silhouette = find_silhouette_layer(
+            request.layer_images, request.manifest_layers
+        )
+        if silhouette is None:
+            return None
+        (left, top, right, bottom), silhouette_image = silhouette
+        origin_x, origin_y = request.scene_origin
+        return (
+            (
+                left - origin_x,
+                top - origin_y,
+                right - origin_x,
+                bottom - origin_y,
+            ),
+            silhouette_image,
+        )
+
+    def _revealed_plane_layer(
+        self,
+        request: DesignMockupFrameRequest,
+        layer: SceneLayer,
+        manifest: Mapping[str, object],
+        silhouette: tuple[tuple[int, int, int, int], object] | None,
+    ) -> SceneLayer | None:
+        """Rebuild one plane with its frame texture, or None when data is missing."""
+        animator_layer = request.animator_layers.get(layer.layer_id, {})
+        layer_data = request.layer_images.get(clean_layer_name(manifest.get("name", "")))
+        if layer_data is None or not isinstance(animator_layer, Mapping):
+            return None
+        raw_image = self._validated_raw_image(layer.name, layer_data[1])
+        keyframe = self._keyframe(animator_layer, request.frame_index)
+        destination = self._plane_destination(
+            manifest, layer_data[0], request.scene_origin, keyframe
+        )
+        if self._animation_type_of(manifest) in ANIMATED_TEXTURE_TYPES:
+            texture_path = self._render_layer_texture(
+                request,
+                raw_image,
+                manifest,
+                silhouette,
+                destination,
+            )
+        else:
+            texture_path = Path(layer.texture_path)
+        return SceneLayer(
+            layer.layer_id,
+            layer.name,
+            layer.kind,
+            str(texture_path),
+            layer.transform,
+            layer.opacity,
+            layer.blend_mode,
+            layer.mask_texture_path,
+            layer.visible,
+            image_data=peek_texture(str(texture_path)),
+        )
+
+    def _validated_raw_image(self, name: str, raw_image: object) -> Image.Image:
+        """Ensure the extracted layer payload is a Pillow image."""
+        if not isinstance(raw_image, Image.Image):
+            raise TypeError(f"Layer {name!r} is not a Pillow image")
+        return raw_image
+
+    def _plane_destination(
+        self,
+        manifest: Mapping[str, object],
+        bounds: tuple[int, int, int, int],
+        scene_origin: tuple[int, int],
+        keyframe: Mapping[str, object] | None,
+    ) -> tuple[int, int]:
+        """Place the layer's native top-left inside the scene with motion applied."""
+        delta_x, delta_y = (
+            self._animator_delta(manifest, keyframe) if keyframe else (0.0, 0.0)
+        )
+        origin_x, origin_y = scene_origin
+        return (
+            int(bounds[0] - origin_x + delta_x),
+            int(bounds[1] - origin_y + delta_y),
+        )
+
+    def _map_frame(self, request: DesignMockupFrameRequest) -> Sequence[SceneLayer]:
+        """Apply visibility windows and motion deltas to the base planes."""
+        manifest_by_id = {
+            str(item.get("id", "")): item for item in request.manifest_layers
+        }
+        return tuple(
+            self._base_plane_layer(layer, manifest_by_id, request)
+            for layer in request.base_layers
+        )
+
+    def _base_plane_layer(
+        self,
+        layer: SceneLayer,
+        manifest_by_id: Mapping[str, Mapping[str, object]],
+        request: DesignMockupFrameRequest,
+    ) -> SceneLayer:
+        """Rebuild one base plane with its frame visibility and motion state."""
+        manifest = manifest_by_id.get(layer.layer_id)
+        if manifest is None:
+            raise ValueError(
+                f"Design mockup plane {layer.layer_id!r} is missing from manifest"
+            )
+        start_frame, end_frame = self._visible_range(manifest)
+        visible = self._is_visible(
+            manifest, start_frame, end_frame, request.frame_index
+        )
+        animator_layer = request.animator_layers.get(layer.layer_id, {})
+        if not isinstance(animator_layer, Mapping):
+            raise TypeError(f"Animator layer {layer.layer_id!r} must be a mapping")
+        keyframe = self._keyframe(animator_layer, request.frame_index)
+        position, opacity = self._keyframed_motion(layer, manifest, keyframe)
+        return SceneLayer(
+            layer_id=layer.layer_id,
+            name=layer.name,
+            kind=layer.kind,
+            texture_path=layer.texture_path,
+            transform=SceneTransform(
+                position=position,
+                rotation=layer.transform.rotation,
+                scale=layer.transform.scale,
+            ),
+            opacity=max(0.0, min(1.0, opacity)),
+            blend_mode=layer.blend_mode,
+            mask_texture_path=layer.mask_texture_path,
+            visible=visible and layer.visible,
+        )
+
+    def _visible_range(self, manifest: Mapping[str, object]) -> tuple[int, int]:
+        """Read and validate the manifest layer's visible frame window."""
+        validated = validate_visible_range(manifest.get("visible_range", [0, 0]))
+        if validated is None:
+            raise ValueError("Manifest layer visible_range must contain two values")
+        return validated
+
+    def _keyframed_motion(
+        self,
+        layer: SceneLayer,
+        manifest: Mapping[str, object],
+        keyframe: Mapping[str, object] | None,
+    ) -> tuple[Vector3, float]:
+        """Offset a plane by its drag keyframe and adopt the keyframe opacity."""
+        position = layer.transform.position
+        opacity = layer.opacity
+        if keyframe is None:
+            return position, opacity
+        delta_x, delta_y = self._animator_delta(manifest, keyframe)
+        raw_opacity = keyframe.get("opacity", opacity)
+        if isinstance(raw_opacity, (int, float)):
+            opacity = float(raw_opacity)
+        return (
+            Vector3(position.x + delta_x, position.y - delta_y, position.z),
+            opacity,
+        )
 
     def _is_visible(
-        self, manifest_layer: Mapping[str, object], start_frame: int, end_frame: int, frame_index: int
+        self,
+        manifest_layer: Mapping[str, object],
+        start_frame: int,
+        end_frame: int,
+        frame_index: int,
     ) -> bool:
+        """Decide visibility using the hold-after-animation policy."""
         hold_after_animation = manifest_layer.get("hold_after_animation", True)
         if not isinstance(hold_after_animation, bool):
             raise TypeError("Manifest hold_after_animation must be boolean")
@@ -382,29 +532,169 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
             return frame_index >= start_frame
         return start_frame <= frame_index <= end_frame
 
-    def _animator_delta(self, keyframe: Mapping[str, object], canvas_width: int, canvas_height: int) -> tuple[float, float]:
-        x = float(keyframe.get("x", 0.5))
-        y = float(keyframe.get("y", 0.5))
-        return ((x - 0.5) * canvas_width, (y - 0.5) * canvas_height)
+    def _animator_delta(
+        self,
+        manifest_layer: Mapping[str, object],
+        keyframe: Mapping[str, object],
+    ) -> tuple[float, float]:
+        """Return the drag displacement relative to the manifest bounds center."""
+        if self._animation_type_of(manifest_layer) != "drag":
+            return (0.0, 0.0)
+        bounds = manifest_layer.get("bounds", {})
+        if isinstance(bounds, Mapping):
+            center_x = float(bounds.get("x", 0.0)) + float(bounds.get("width", 0.0)) / 2.0
+            center_y = float(bounds.get("y", 0.0)) + float(bounds.get("height", 0.0)) / 2.0
+        else:
+            center_x, center_y = 0.0, 0.0
+        raw_x = keyframe.get("x", center_x)
+        raw_y = keyframe.get("y", center_y)
+        x = float(raw_x) if isinstance(raw_x, (int, float)) else center_x
+        y = float(raw_y) if isinstance(raw_y, (int, float)) else center_y
+        return (x - center_x, y - center_y)
 
-    def _keyframe(self, animator_layer: Mapping[str, object], frame_index: int) -> Mapping[str, object] | None:
+    def _validated_motion_keyframes(
+        self, animator_layer: Mapping[str, object]
+    ) -> Sequence[object]:
+        """Return the validated motion keyframe sequence for one animator layer."""
         raw_keyframes = animator_layer.get("motion_keyframes", [])
-        if not isinstance(raw_keyframes, Sequence) or isinstance(raw_keyframes, (str, bytes)):
+        if not isinstance(raw_keyframes, Sequence) or isinstance(
+            raw_keyframes, (str, bytes)
+        ):
             raise TypeError("Animator motion_keyframes must be a sequence")
-        selected: Mapping[str, object] | None = None
+        return raw_keyframes
+
+    def _keyframe(
+        self, animator_layer: Mapping[str, object], frame_index: int
+    ) -> Mapping[str, object] | None:
+        """Select the latest animator keyframe at or before a frame."""
+        raw_keyframes = self._validated_motion_keyframes(animator_layer)
         for raw_keyframe in raw_keyframes:
             if not isinstance(raw_keyframe, Mapping):
                 raise TypeError("Animator keyframe must be a mapping")
-            if int(raw_keyframe.get("frame", 0)) <= frame_index:
-                selected = raw_keyframe
-            else:
-                break
-        return selected
+        return select_keyframe_at_frame(raw_keyframes, frame_index)
 
-    def _kind_for_manifest(self, manifest_layer: Mapping[str, object], z_index: int) -> SceneLayerKind:
-        animation_type = str(manifest_layer.get("animation_type", "none")).lower()
-        if z_index == 0 or animation_type == "none":
+    def _kind_for_manifest(
+        self, manifest_layer: Mapping[str, object], z_index: int
+    ) -> SceneLayerKind:
+        """Classify a plane as mockup, canvas, or design artwork."""
+        if z_index == 0 or self._animation_type_of(manifest_layer) == "none":
             return SceneLayerKind.MOCKUP if z_index == 0 else SceneLayerKind.CANVAS
         return SceneLayerKind.DESIGN
 
-__all__ = ["CapabilitiesDesignMockup", "DesignMockupTextureBuilder"]
+    def _animation_type_of(self, manifest_layer: Mapping[str, object]) -> str:
+        """Return the lowercase animation type declared by a manifest layer."""
+        return str(manifest_layer.get("animation_type", "none")).lower()
+
+    def _brush_progress(
+        self,
+        manifest_layer: Mapping[str, object],
+        animator_layer: Mapping[str, object],
+        frame_index: int,
+    ) -> float:
+        """Return brush reveal progress, or full progress for non-brush layers."""
+        if self._animation_type_of(manifest_layer) != "brush":
+            return 1.0
+        return manifest_brush_progress(animator_layer, frame_index)
+
+    def _clip_progress(
+        self,
+        manifest_layer: Mapping[str, object],
+        frame_index: int,
+        has_silhouette: bool,
+    ) -> float:
+        """Return silhouette clip progress for animated layers with a silhouette."""
+        if (
+            self._animation_type_of(manifest_layer) in ANIMATED_TEXTURE_TYPES
+            and has_silhouette
+        ):
+            return manifest_clip_progress(manifest_layer, frame_index)
+        return 1.0
+
+    def _render_layer_texture(
+        self,
+        request: DesignMockupFrameRequest,
+        image: Image.Image,
+        manifest_layer: Mapping[str, object],
+        silhouette_layer: tuple[tuple[int, int, int, int], object] | None,
+        destination: tuple[int, int],
+    ) -> Path:
+        """Render and store the animated reveal texture for one layer frame."""
+        layer_id = str(manifest_layer.get("id", ""))
+        raw_animator = request.animator_layers.get(layer_id)
+        animator_layer: Mapping[str, object] = (
+            raw_animator if isinstance(raw_animator, Mapping) else {}
+        )
+        progress = self._brush_progress(
+            manifest_layer, animator_layer, request.frame_index
+        )
+        clipped = self._clip_progress(
+            manifest_layer, request.frame_index, silhouette_layer is not None
+        )
+        cache_key = (layer_id, round(progress, 3), round(clipped, 3), destination)
+        rendered = lru_lookup(_REVEAL_CACHE, cache_key)
+        if rendered is None:
+            rendered = self._apply_reveal_effects(
+                image, manifest_layer, silhouette_layer, destination, progress, clipped
+            )
+            lru_store(_REVEAL_CACHE, cache_key, rendered, REVEAL_CACHE_LIMIT)
+        texture_path = request.texture_dir / f"{layer_id}-{request.frame_index:06d}.png"
+        store_texture(str(texture_path), rendered)
+        return texture_path
+
+    def _apply_reveal_effects(
+        self,
+        image: Image.Image,
+        manifest_layer: Mapping[str, object],
+        silhouette_layer: tuple[tuple[int, int, int, int], object] | None,
+        destination: tuple[int, int],
+        progress: float,
+        clipped: float,
+    ) -> Image.Image:
+        """Apply directional brush reveal followed by silhouette clipping."""
+        revealed = self._brush_reveal(image.convert("RGBA"), manifest_layer, progress)
+        return self._silhouette_clip(
+            revealed, manifest_layer, silhouette_layer, destination, clipped
+        )
+
+    def _brush_reveal(
+        self,
+        image: Image.Image,
+        manifest_layer: Mapping[str, object],
+        progress: float,
+    ) -> Image.Image:
+        """Reveal the layer along its motion direction while it animates as a brush."""
+        if self._animation_type_of(manifest_layer) != "brush":
+            return image
+        return apply_brush_reveal(
+            image,
+            progress,
+            str(manifest_layer.get("motion", "vertical")),
+            str(manifest_layer.get("source_direction", "top")),
+            max(image.width, image.height) * 0.08,
+        )
+
+    def _silhouette_clip(
+        self,
+        image: Image.Image,
+        manifest_layer: Mapping[str, object],
+        silhouette_layer: tuple[tuple[int, int, int, int], object] | None,
+        destination: tuple[int, int],
+        clipped: float,
+    ) -> Image.Image:
+        """Clip the revealed layer against the mockup silhouette during brush or drag."""
+        if (
+            self._animation_type_of(manifest_layer) not in ANIMATED_TEXTURE_TYPES
+            or silhouette_layer is None
+        ):
+            return image
+        return clip_brush_to_silhouette(
+            image,
+            destination,
+            silhouette_layer,
+            clipped,
+            str(manifest_layer.get("motion", "vertical")),
+            str(manifest_layer.get("source_direction", "top")),
+        )
+
+
+__all__ = ["CapabilitiesDesignMockup"]

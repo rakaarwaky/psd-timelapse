@@ -1,6 +1,9 @@
 from abc import ABC, abstractmethod
 
-from modules.shared.src.compositor.taxonomy_compositor_vo import CanvasMapping, CanvasRect
+from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    CanvasMapping,
+    CanvasRect,
+)
 
 
 class CanvasMappingProtocol(ABC):

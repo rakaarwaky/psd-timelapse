@@ -12,19 +12,21 @@ The System module coordinates the product-level pipeline stages exposed by the c
 
 - PSD parsing, validation, classification, timing, and scripting manifest ownership belong to **Scripting**.
 - Motion keyframes, brush keyframes, and animator manifest metadata preservation belong to **Animator**.
-- Canvas Mapping, Interaction UI, Photoshop UI, Design Mockup, Camera Projection, Technical Rendering, and sequential FFmpeg encoding belong to **Compositor**.
+- Canvas Mapping, Interaction UI, Photoshop UI, Design Mockup, Camera Projection, and scene stream generation belong to **Compositor**.
+- Render context management, texture/surface caching, frame rasterization, and sequential FFmpeg encoding belong to **Renderer**.
 
 Only one render job may be active at a time. Intra-run parallelism is permitted only as an implementation detail when it preserves the external job contract, determinism, output frame order, and completion order. The product deliberately does not require batch queues, parallel workers, scheduling, distributed locks, Redis, multi-tenant storage, or cloud coordination in P0/P1/P2.
 
 ```text
-CLI / MCP / Dashboard request
+CLI / Web API / Dashboard request
             ↓
     System Controller
 config / logs / paths / state / progress / cancel
             ↓
-Scripting → Animator → Compositor
-                         |
-                         +→ Technical Rendering / sequential FFmpeg encode
+Scripting → Animator → Compositor → Renderer
+                          |             |
+        scene stream (Iterator[SceneFrame])
+                                        +→ sequential FFmpeg encode
             ↓
 terminal state + local MP4 + run evidence
 ```
@@ -83,9 +85,9 @@ terminal state + local MP4 + run evidence
   - Caller cancellation transitions to `CANCELLED`.
   - `PLANNING` corresponds to Scripting manifest generation.
   - `ANIMATING` corresponds to Animator keyframe generation.
-  - `COMPOSITING` corresponds to Compositor scene assembly, projection, and frame rendering responsibilities.
-  - `ENCODING` corresponds to the Compositor Technical Rendering encoding subphase, including sequential FFmpeg frame handoff and MP4 finalization.
-  - The System module may expose `ENCODING` as a controller-visible state even though encoding implementation ownership remains inside the Compositor.
+  - `COMPOSITING` corresponds to Compositor scene assembly and `SceneFrame` stream generation responsibilities.
+  - `ENCODING` corresponds to the Renderer rasterization/encoding subphase, including sequential FFmpeg frame handoff and MP4 finalization.
+  - The System module may expose `ENCODING` as a controller-visible state even though rasterization and encoding implementation ownership remains inside the Renderer.
 - **Edge Cases**:
   - Cancellation during any active state transitions to `CANCELLED` after cleanup.
   - Failure during cleanup still results in a terminal state and must not leave the controller active.
@@ -95,12 +97,12 @@ terminal state + local MP4 + run evidence
 ### FR-004: Aggregate progress
 
 - **Description**: The controller shall aggregate progress from pipeline stages into one run-level progress snapshot.
-- **Input**: Stage progress events from Scripting, Animator, Compositor, and encoding activity reported by Compositor Technical Rendering.
+- **Input**: Stage progress events from Scripting, Animator, Compositor, and rasterization/encoding activity reported by Renderer Video Encoder.
 - **Output**: Progress snapshot containing stage, current value, total value, percentage, and human-readable message.
 - **Business Rules**:
   - Overall progress percentage shall be monotonic within one render run.
-  - Progress shall be consumable by CLI, MCP, and local dashboard surfaces.
-  - Progress shall not duplicate business logic from Scripting, Animator, or Compositor.
+  - Progress shall be consumable by CLI, Web API, and local dashboard surfaces.
+  - Progress shall not duplicate business logic from Scripting, Animator, Compositor, or Renderer.
   - Progress may include sub-stage or capability labels when useful, but the external contract shall remain one run-level progress source.
 - **Edge Cases**:
   - A stage that does not emit fine-grained progress may report coarse start/end progress.
@@ -126,7 +128,7 @@ terminal state + local MP4 + run evidence
 ### FR-006: Handle cancellation and cleanup
 
 - **Description**: The controller shall support caller cancellation and deterministic cleanup for active runs.
-- **Input**: Cancel request from CLI, MCP, dashboard, or internal failure policy.
+- **Input**: Cancel request from CLI, Web API, dashboard, or internal failure policy.
 - **Output**: Terminal `CANCELLED` state and cleaned local artifacts.
 - **Business Rules**:
   - Cancellation shall be observed at sequential stage or frame boundaries.
@@ -136,7 +138,7 @@ terminal state + local MP4 + run evidence
 - **Edge Cases**:
   - Cancel after a terminal state is a no-op.
   - Cleanup failure shall not hide the cancellation result; it shall be logged as a cleanup warning or secondary error.
-  - If cancellation occurs during encoding, the Compositor encoder boundary is notified through the controller cancellation signal.
+  - If cancellation occurs during encoding, the Renderer encoder boundary is notified through the controller cancellation signal.
 - **Error Handling**: Cancellation failures produce a structured cancellation error, but the controller must still reach a terminal state.
 
 ### FR-007: Manage local output and run evidence
@@ -190,8 +192,8 @@ The System module’s API is a coordination contract. It must not expose operati
 | `VALIDATING`  | Input and pre-planning validation are active                            |                 No |
 | `PLANNING`    | Scripting manifest generation is active                                 |                 No |
 | `ANIMATING`   | Animator keyframe generation is active                                  |                 No |
-| `COMPOSITING` | Compositor scene assembly, projection, and frame rendering are active   |                 No |
-| `ENCODING`    | Compositor Technical Rendering sequential encode/finalization is active |                 No |
+| `COMPOSITING` | Compositor scene assembly and frame stream generation are active        |                 No |
+| `ENCODING`    | Renderer rasterization/sequential encode/finalization is active         |                 No |
 | `COMPLETED`   | Output MP4 is available                                                 |                Yes |
 | `FAILED`      | Render stopped with an error                                            |                Yes |
 | `CANCELLED`   | Render stopped by caller                                                |                Yes |
@@ -207,6 +209,7 @@ The System module’s API is a coordination contract. It must not expose operati
 | Scripting failure                    | Transition to`FAILED` with Scripting error context                                                |
 | Animator failure                     | Transition to`FAILED` with Animator error context                                                 |
 | Compositor failure                   | Transition to`FAILED` with Compositor capability error context                                    |
+| Renderer/rasterization failure       | Transition to`FAILED` with Renderer capability error context                                      |
 | Encoding failure                     | Request encoder cancellation, remove partial output, transition to`FAILED`                        |
 | User cancellation                    | Remove partial output and transition to`CANCELLED`                                                |
 | Cleanup failure                      | Preserve primary terminal result and log secondary cleanup error                                    |
@@ -231,12 +234,13 @@ OUTPUT_UNAVAILABLE
 
 ## Integration Points
 
-- **3rd Party**: None required for P0 controller behavior. FFmpeg is used by the Compositor Technical Rendering capability, not directly by the System module.
+- **3rd Party**: None required for P0 controller behavior. FFmpeg is used by the Renderer Video Encoder capability, not directly by the System module.
 - **Internal**:
   - **Scripting** provides PSD validation, classification, timing, and scripting manifest output.
   - **Animator** provides motion/brush keyframes and animator manifest metadata preservation.
-  - **Compositor** provides Canvas Mapping, Interaction UI, Photoshop UI, Design Mockup, Camera Projection, Technical Rendering, and sequential FFmpeg encoding.
-  - **CLI**, **MCP**, and future **Dashboard** surfaces consume System controller state, progress, cancellation, and run result metadata.
+  - **Compositor** provides Canvas Mapping, Interaction UI, Photoshop UI, Design Mockup, Camera Projection, and the immutable `Iterator[SceneFrame]` scene stream.
+  - **Renderer** provides render context management, texture/surface caching, frame rasterization, and sequential FFmpeg encoding.
+  - **CLI**, **Web API**, and future **Dashboard** surfaces consume System controller state, progress, cancellation, and run result metadata.
 - **Shared taxonomy**: `ControllerState`, `ProgressSnapshot`, `RunResult`, `SystemConfig`, and structured error identifiers should be shared across surfaces to avoid duplicate state logic.
 
 ## Non-functional Requirements
@@ -259,20 +263,20 @@ OUTPUT_UNAVAILABLE
 - [ ] A second render is rejected while the first render is active.
 - [ ] Active-run rejection does not mutate or cancel the active run.
 - [ ] Progress is monotonic and includes stage, current value, total value, percentage, and message.
-- [ ] Progress can be consumed by CLI and future MCP/dashboard surfaces.
+- [ ] Progress can be consumed by CLI and Web API / dashboard surfaces.
 - [ ] Cancellation removes partial output and exposes `CANCELLED`.
 - [ ] Failure exposes an actionable message, error identifier, and log context.
 - [ ] Encoding failure is reported as failure and does not leave partial MP4 as completed output.
 - [ ] Retry after `COMPLETED`, `FAILED`, or `CANCELLED` starts a clean new run.
 - [ ] Temporary state from a previous run does not leak into the next run.
 - [ ] No queue, scheduler, distributed lock, or remote service is required for P0.
-- [ ] `ENCODING` state is observable while Compositor Technical Rendering encoding is active, without System owning FFmpeg encoding logic.
+- [ ] `ENCODING` state is observable while Renderer rasterization/encoding is active, without System owning FFmpeg encoding logic.
 
 ## Assumptions & Constraints
 
 - The System module coordinates pipeline execution but does not replace module contracts.
-- Scripting, Animator, and Compositor expose deterministic capability results and structured errors.
-- The Compositor reports rendering and encoding progress sufficiently for controller aggregation.
+- Scripting, Animator, Compositor, and Renderer expose deterministic capability results and structured errors.
+- The Compositor and Renderer report scene-generation and rasterization/encoding progress sufficiently for controller aggregation.
 - P0 surfaces are local-only; remote multi-user behavior is deferred to P3.
 - Legacy queue, lock, scheduler, or distributed rendering code is not part of the P0 acceptance contract.
 
@@ -291,4 +295,5 @@ OUTPUT_UNAVAILABLE
 - Scripting FRD: `../scripting/FRD.md`
 - Animator FRD: `../animator/FRD.md`
 - Compositor FRD: `../compositor/FRD.md`
-- P0 integration test target: `../../tests/integration/test_p0_psd_to_mp4.py`
+- Renderer FRD: `../renderer/FRD.md`
+- Test strategy: `../../TEST.md`

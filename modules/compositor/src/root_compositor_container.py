@@ -1,107 +1,199 @@
-"""Dependency-injection container and root execution pipeline for the compositor module."""
+"""Composition root for the Compositor feature."""
 
-import json
-import math
-from collections.abc import Callable
-from dataclasses import dataclass
-from pathlib import Path
-
-from PIL import Image, ImageDraw
-from psd_tools import PSDImage
+from __future__ import annotations
 
 from modules.animator.src.root_animator_container import AnimatorContainer
-from modules.compositor.src.agent_compositor_orchestrator import CompositorOrchestrator, VideoRunRequest
-from modules.compositor.src.capabilities_camera_projection import CameraProjectionCapability
+from modules.compositor.src.agent_compositor_orchestrator import (
+    CompositorDependencies,
+    CompositorOrchestrator,
+)
+from modules.compositor.src.capabilities_camera_projection import (
+    CapabilitiesCameraProjection,
+)
 from modules.compositor.src.capabilities_canvas_mapping import CapabilitiesCanvasMapping
-from modules.shared.src.compositor.taxonomy_compositor_vo import CanvasRect
 from modules.compositor.src.capabilities_design_mockup import CapabilitiesDesignMockup
-from modules.compositor.src.capabilities_frame_composer import FrameComposer
-from modules.compositor.src.capabilities_interaction_ui import (
-    CapabilitiesInteractionUI,
-)
-from modules.compositor.src.capabilities_photoshop_ui import (
-    compose_photoshop_ui_frame,
-    photoshop_document_rect,
-    photoshop_safe_area_geometry,
-    prepare_photoshop_ui_shell,
-)
-from modules.compositor.src.capabilities_technical_rendering import (
-    CapabilitiesTechnicalRendering,
-)
+from modules.compositor.src.capabilities_interaction_ui import CapabilitiesInteractionUI
+from modules.compositor.src.capabilities_photoshop_ui import CapabilitiesPhotoshopUI
 from modules.scripting.src.root_scripting_container import ScriptingContainer
-from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_pipeline_state_error import (
-    PipelineCancelledError,
-)
-from modules.shared.src.compositor import (
+from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
+from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
+from modules.shared.src.compositor.contract_camera_projection_protocol import (
     CameraProjectionProtocol,
+)
+from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
     CanvasMappingProtocol,
+)
+from modules.shared.src.compositor.contract_compositor_aggregate import (
+    CompositorAggregate,
+)
+from modules.shared.src.compositor.contract_design_mockup_protocol import (
     DesignMockupProtocol,
+)
+from modules.shared.src.compositor.contract_interaction_ui_protocol import (
     InteractionUIProtocol,
+)
+from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
     PhotoshopUIProtocol,
-    TechnicalRenderingProtocol,
 )
-from modules.shared.src.common.taxonomy_pipeline_state_vo import (
-    PipelineProgress,
-    PipelineStage,
+from modules.shared.src.scripting.contract_scripting_aggregate import (
+    ScriptingAggregate,
 )
-from modules.shared.src.compositor.taxonomy_scene_camera_vo import (
-    CameraState,
-    Scale3,
-    SceneFrame,
-    SceneLayer,
-    SceneLayerKind,
-    SceneTransform,
-    Vector3,
-)
-from modules.shared.src.scripting.taxonomy_scripting_vo import (
-    ManifestPathVO,
-    PsdFilePathVO,
-)
-
-
-def build_compositor_feature() -> dict[str, object]:
-    """Build one six-capability compositor graph for one video run."""
-    canvas_mapping = CapabilitiesCanvasMapping()
-    camera_projection = CameraProjectionCapability()
-    capabilities = {
-        "canvas_mapping": canvas_mapping,
-        "interaction_ui": CapabilitiesInteractionUI(canvas_mapping=canvas_mapping),
-        "photoshop_ui": compose_photoshop_ui_frame,
-        "design_mockup": CapabilitiesDesignMockup(canvas_mapping=canvas_mapping, camera_projection=camera_projection),
-        "camera_projection": camera_projection,
-        "technical_rendering": CapabilitiesTechnicalRendering,
-    }
-    orchestrator = CompositorOrchestrator(capabilities=capabilities)
-    return {"capabilities": capabilities, "compositor_orchestrator": orchestrator}
 
 
 class CompositorContainer:
-    """Own the six capability bindings and one sequential orchestrator."""
+    """Wire Compositor capabilities and upstream feature aggregates."""
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        scripting: ScriptingAggregate | None = None,
+        animator: AnimatorAggregate | None = None,
+        config: PsdToMp4Config | None = None,
+    ) -> None:
+        scripting_aggregate = scripting or ScriptingContainer().orchestrator
+        animator_aggregate = animator or AnimatorContainer().orchestrator
+        (
+            canvas_mapping,
+            camera_projection,
+            interaction_ui,
+            photoshop_ui,
+            design_mockup,
+        ) = self._create_capabilities()
+        render_config = config or PsdToMp4Config()
+        self._scripting = scripting_aggregate
+        self._animator = animator_aggregate
+        self._canvas_mapping = canvas_mapping
+        self._interaction_ui = interaction_ui
+        self._photoshop_ui = photoshop_ui
+        self._design_mockup = design_mockup
+        self._camera_projection = camera_projection
+        self._capabilities = self._wire_capabilities(
+            canvas_mapping=canvas_mapping,
+            interaction_ui=interaction_ui,
+            photoshop_ui=photoshop_ui,
+            design_mockup=design_mockup,
+            camera_projection=camera_projection,
+        )
+        dependencies = CompositorDependencies(
+            scripting=scripting_aggregate,
+            animator=animator_aggregate,
+            canvas_mapping=canvas_mapping,
+            interaction_ui=interaction_ui,
+            photoshop_ui=photoshop_ui,
+            design_mockup=design_mockup,
+            camera_projection=camera_projection,
+            config=render_config,
+        )
+        self._orchestrator = self._build_orchestrator(dependencies)
+
+    @staticmethod
+    def _create_capabilities() -> tuple[
+        CapabilitiesCanvasMapping,
+        CapabilitiesCameraProjection,
+        CapabilitiesInteractionUI,
+        CapabilitiesPhotoshopUI,
+        CapabilitiesDesignMockup,
+    ]:
+        """Instantiate all capability collaborators."""
         canvas_mapping = CapabilitiesCanvasMapping()
-        camera_projection = CameraProjectionCapability()
-        self._capabilities = {
-            "canvas_mapping": canvas_mapping,
-            "interaction_ui": CapabilitiesInteractionUI(canvas_mapping=canvas_mapping),
-            "photoshop_ui": compose_photoshop_ui_frame,
-            "design_mockup": CapabilitiesDesignMockup(canvas_mapping=canvas_mapping, camera_projection=camera_projection),
-            "camera_projection": camera_projection,
-            "technical_rendering": CapabilitiesTechnicalRendering,
-        }
-        self._orchestrator = CompositorOrchestrator(
-            capabilities=self._capabilities,
+        camera_projection = CapabilitiesCameraProjection()
+        interaction_ui = CapabilitiesInteractionUI()
+        photoshop_ui = CapabilitiesPhotoshopUI()
+        design_mockup = CapabilitiesDesignMockup()
+        return (
+            canvas_mapping,
+            camera_projection,
+            interaction_ui,
+            photoshop_ui,
+            design_mockup,
         )
 
+    @staticmethod
+    def _wire_capabilities(
+        *,
+        canvas_mapping: CapabilitiesCanvasMapping,
+        interaction_ui: CapabilitiesInteractionUI,
+        photoshop_ui: CapabilitiesPhotoshopUI,
+        design_mockup: CapabilitiesDesignMockup,
+        camera_projection: CapabilitiesCameraProjection,
+    ) -> dict[str, object]:
+        """Collect wired capability instances into a lookup dict."""
+        return {
+            "canvas_mapping": canvas_mapping,
+            "interaction_ui": interaction_ui,
+            "photoshop_ui": photoshop_ui,
+            "design_mockup": design_mockup,
+            "camera_projection": camera_projection,
+        }
+
+    @staticmethod
+    def _build_orchestrator(
+        dependencies: CompositorDependencies,
+    ) -> CompositorOrchestrator:
+        """Assemble the Compositor aggregate from wired dependencies."""
+        return CompositorOrchestrator(dependencies)
+
     @property
-    def orchestrator(self) -> CompositorOrchestrator:
-        """Return the single agent orchestrator."""
+    def scripting(self) -> ScriptingAggregate:
+        """Return the injected Scripting aggregate."""
+        return self._scripting
+
+    @property
+    def animator(self) -> AnimatorAggregate:
+        """Return the injected Animator aggregate."""
+        return self._animator
+
+    @property
+    def canvas_mapping(self) -> CanvasMappingProtocol:
+        """Return the injected canvas-mapping capability."""
+        return self._canvas_mapping
+
+    @property
+    def interaction_ui(self) -> InteractionUIProtocol:
+        """Return the injected Interaction UI capability."""
+        return self._interaction_ui
+
+    @property
+    def photoshop_ui(self) -> PhotoshopUIProtocol:
+        """Return the injected Photoshop UI capability."""
+        return self._photoshop_ui
+
+    @property
+    def design_mockup(self) -> DesignMockupProtocol:
+        """Return the injected Design Mockup capability."""
+        return self._design_mockup
+
+    @property
+    def camera_projection(self) -> CameraProjectionProtocol:
+        """Return the injected Camera Projection capability."""
+        return self._camera_projection
+
+    @property
+    def orchestrator(self) -> CompositorAggregate:
+        """Return the Compositor aggregate."""
         return self._orchestrator
 
     @property
     def capabilities(self) -> dict[str, object]:
-        """Return the six capability bindings."""
+        """Return the wired capability instances."""
         return dict(self._capabilities)
 
 
+def build_compositor_feature(
+    scripting: ScriptingAggregate | None = None,
+    animator: AnimatorAggregate | None = None,
+    config: PsdToMp4Config | None = None,
+) -> dict[str, object]:
+    """Build the Compositor feature graph for an application entry point."""
+    container = CompositorContainer(
+        scripting=scripting,
+        animator=animator,
+        config=config,
+    )
+    return {
+        "capabilities": container.capabilities,
+        "compositor_orchestrator": container.orchestrator,
+        "container": container,
+    }
+
+
+__all__ = ["CompositorContainer", "build_compositor_feature"]

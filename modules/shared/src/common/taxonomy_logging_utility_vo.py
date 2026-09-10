@@ -1,172 +1,104 @@
-"""Shared structured logging utility for infrastructure adapters."""
+"""App-level structured logging utility (taxonomy layer).
+
+Writes rotating log records to the XDG state directory
+(``XDGPaths.state_dir()/psd-timelapse.log``, 5 MB x 3 backups).
+
+Design contract:
+- File output only. Console (stdout/stderr) is owned by the CLI/API
+  surfaces; this module never attaches a stream handler, so console
+  output stays byte-identical.
+- ``PSD_TL_LOG_FILE=0`` disables the file handler entirely (NullHandler
+  fallback keeps ``logging`` calls cheap and side-effect free).
+- Per-run JSONL evidence (``<data_dir>/<stem>-<ts>/log/<run-id>.jsonl``)
+  is a separate PRD Observability artifact and is NOT handled here.
+"""
 
 import logging
-from collections.abc import Mapping
-from datetime import datetime, timezone
-from enum import Enum
-from types import TracebackType
-from typing import Any, Dict, Optional
+import os
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
 
-ExcInfo = (
-    bool
-    | BaseException
-    | tuple[type[BaseException], BaseException, TracebackType | None]
-    | tuple[None, None, None]
-    | None
-)
+from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 
-try:
-    from pythonjsonlogger import jsonlogger
-except ModuleNotFoundError:  # pragma: no cover - optional dependency fallback
-    jsonlogger = None
+# ─── Logging constants ───
+LOGGER_NAME = "psd_timelapse"
+LOG_FILE_NAME = "psd-timelapse.log"
+LOG_FILE_MAX_BYTES = 5 * 1024 * 1024
+LOG_FILE_BACKUP_COUNT = 3
+LOG_FILE_ENV_VAR = "PSD_TL_LOG_FILE"
+LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
+
+_LOGGERS: dict[str, Logger_Structured] = {}
 
 
-class LogLevel(str, Enum):
-    """Standard log levels."""
-
-    ERROR = "ERROR"
-    WARN = "WARN"
-    INFO = "INFO"
-    DEBUG = "DEBUG"
+def log_file_path() -> Path:
+    """Return the app-level rotating log path under the XDG state dir."""
+    return XDGPaths.state_dir() / LOG_FILE_NAME
 
 
-class LogEvent(str, Enum):
-    """Generic log events that can be used across domains."""
-
-    # Domain-agnostic events
-    EVENT_START = "EVENT_START"
-    EVENT_COMPLETE = "EVENT_COMPLETE"
-    EVENT_FAILED = "EVENT_FAILED"
-    VALIDATION_PASSED = "VALIDATION_PASSED"
-    VALIDATION_FAILED = "VALIDATION_FAILED"
-
-    # System events
-    SYSTEM_STARTUP = "SYSTEM_STARTUP"
-    SYSTEM_SHUTDOWN = "SYSTEM_SHUTDOWN"
-    SYSTEM_HEALTH_CHECK = "SYSTEM_HEALTH_CHECK"
-    SYSTEM_ERROR = "SYSTEM_ERROR"
-    SYSTEM_WARNING = "SYSTEM_WARNING"
-    SYSTEM_INFO = "SYSTEM_INFO"
-    SYSTEM_DEBUG = "SYSTEM_DEBUG"
-
-    # Resource events
-    RESOURCE_CREATED = "RESOURCE_CREATED"
-    RESOURCE_UPDATED = "RESOURCE_UPDATED"
-    RESOURCE_DELETED = "RESOURCE_DELETED"
-    RESOURCE_READ = "RESOURCE_READ"
-
-    # API events
-    API_REQUEST = "API_REQUEST"
-    API_RESPONSE = "API_RESPONSE"
-    API_ERROR = "API_ERROR"
+def file_logging_enabled() -> bool:
+    """Return True unless PSD_TL_LOG_FILE=0 disables file logging."""
+    return os.environ.get(LOG_FILE_ENV_VAR, "1") != "0"
 
 
 class Logger_Structured(logging.Logger):
-    """Enhanced logger with structured JSON output"""
+    """Application logger writing only to the XDG state rotating file."""
 
-    def __init__(self, name: str):
+    def __init__(
+        self,
+        name: str = LOGGER_NAME,
+        log_file: Path | None = None,
+        max_bytes: int = LOG_FILE_MAX_BYTES,
+        backup_count: int = LOG_FILE_BACKUP_COUNT,
+    ) -> None:
         super().__init__(name)
-
-        if jsonlogger is not None:
-            formatter = jsonlogger.JsonFormatter(
-                "%(asctime)s %(name)s %(levelname)s %(message)s",
-                json_ensure_ascii=False,
-            )
-        else:
-            formatter = logging.Formatter(
-                "%(asctime)s %(name)s %(levelname)s %(message)s"
-            )
-
-        # Console handler
-        console_handler = logging.StreamHandler()
-        console_handler.setFormatter(formatter)
-
-        if not self.handlers:
-            self.addHandler(console_handler)
         self.propagate = False
         self.setLevel(logging.INFO)
+        if self.handlers:
+            return
+        handler = self._build_handler(log_file, max_bytes, backup_count)
+        # Always end with at least one handler so calls never hit the root.
+        self.addHandler(handler if handler is not None else logging.NullHandler())
 
-    def _prepare_extra(self, extra: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-        """Prepare structured log data"""
-        structured_data = {
-            "timestamp": datetime.now(timezone.utc).isoformat() + "Z",
-            "logger": self.name,
-            "service": "scheduling",
-        }
+    @staticmethod
+    def _build_handler(
+        log_file: Path | None,
+        max_bytes: int,
+        backup_count: int,
+    ) -> RotatingFileHandler | None:
+        """Create the rotating file handler, or None when disabled/unwritable."""
+        if not file_logging_enabled():
+            return None
+        path = log_file if log_file is not None else log_file_path()
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            handler = RotatingFileHandler(
+                path, maxBytes=max_bytes, backupCount=backup_count, encoding="utf-8"
+            )
+        except OSError:
+            return None
+        handler.setFormatter(logging.Formatter(LOG_FORMAT))
+        return handler
 
-        if extra:
-            structured_data.update(extra)
 
-        return structured_data
+def get_logger(name: str = LOGGER_NAME) -> Logger_Structured:
+    """Return the shared app logger, creating its file handler once."""
+    logger = _LOGGERS.get(name)
+    if logger is None:
+        logger = Logger_Structured(name)
+        _LOGGERS[name] = logger
+    return logger
 
-    def info(
-        self,
-        msg: object,
-        *args: object,
-        exc_info: ExcInfo = None,
-        stack_info: bool = False,
-        stacklevel: int = 1,
-        extra: Mapping[str, object] | None = None,
-    ) -> None:
-        super().info(
-            msg,
-            *args,
-            exc_info=exc_info,
-            stack_info=stack_info,
-            stacklevel=stacklevel,
-            extra=self._prepare_extra(dict(extra) if extra is not None else None),
-        )
 
-    def error(
-        self,
-        msg: object,
-        *args: object,
-        exc_info: ExcInfo = None,
-        stack_info: bool = False,
-        stacklevel: int = 1,
-        extra: Mapping[str, object] | None = None,
-    ) -> None:
-        super().error(
-            msg,
-            *args,
-            exc_info=exc_info,
-            stack_info=stack_info,
-            stacklevel=stacklevel,
-            extra=self._prepare_extra(dict(extra) if extra is not None else None),
-        )
-
-    def warning(
-        self,
-        msg: object,
-        *args: object,
-        exc_info: ExcInfo = None,
-        stack_info: bool = False,
-        stacklevel: int = 1,
-        extra: Mapping[str, object] | None = None,
-    ) -> None:
-        super().warning(
-            msg,
-            *args,
-            exc_info=exc_info,
-            stack_info=stack_info,
-            stacklevel=stacklevel,
-            extra=self._prepare_extra(dict(extra) if extra is not None else None),
-        )
-
-    def debug(
-        self,
-        msg: object,
-        *args: object,
-        exc_info: ExcInfo = None,
-        stack_info: bool = False,
-        stacklevel: int = 1,
-        extra: Mapping[str, object] | None = None,
-    ) -> None:
-        super().debug(
-            msg,
-            *args,
-            exc_info=exc_info,
-            stack_info=stack_info,
-            stacklevel=stacklevel,
-            extra=self._prepare_extra(dict(extra) if extra is not None else None),
-        )
+__all__ = [
+    "LOGGER_NAME",
+    "LOG_FILE_BACKUP_COUNT",
+    "LOG_FILE_ENV_VAR",
+    "LOG_FILE_MAX_BYTES",
+    "LOG_FILE_NAME",
+    "LOG_FORMAT",
+    "Logger_Structured",
+    "file_logging_enabled",
+    "get_logger",
+    "log_file_path",
+]

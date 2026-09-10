@@ -1,224 +1,582 @@
-"""
-Purpose: CLI main entry point — parses sys.argv and dispatches to module commands.
-"""
+"""Local command-line entrypoint for PSD Timelapse developer workflows."""
+
+from __future__ import annotations
 
 import json
 import os
 import sys
+from collections.abc import Callable, Sequence
+from pathlib import Path
 
-USAGE = """Usage: python modules/root_cli_main_entry.py <command> [args]
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from modules.animator.src.root_animator_container import AnimatorContainer
+from modules.cli.src.surface_cli_animator_command import AnimatorCommand
+from modules.cli.src.surface_cli_debug_command import DebugCommand
+from modules.cli.src.surface_cli_interactive_menu import InteractiveStudio
+from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
+from modules.cli.src.surface_cli_system_command import SystemCommand
+from modules.compositor.src.root_compositor_container import CompositorContainer
+from modules.scripting.src.root_scripting_container import ScriptingContainer
+from modules.shared.src.animator.taxonomy_animator_error import AnimatorError
+from modules.shared.src.cli.taxonomy_cli_error import (
+    CliError,
+    CliUsageError,
+    UnknownCommandError,
+)
+from modules.shared.src.common.taxonomy_common_vo import FilePath
+from modules.shared.src.common.taxonomy_logging_utility_vo import get_logger
+from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
+from modules.shared.src.common.taxonomy_pipeline_state_error import PipelineStateError
+from modules.shared.src.compositor.taxonomy_compositor_error import CompositorError
+from modules.shared.src.renderer.taxonomy_renderer_error import RendererError
+from modules.system.src.root_system_container import SystemContainer
+
+USAGE = """Usage: psd-timelapse <command> [args] [--flags]
 
 Commands:
-  scripting <parse|classify|validate|run-pipeline> <file.psd>
-  animator  <file.psd | manifest.json>
-  compositor <compose|load|info> <file.psd> [--output out.mp4] [--gpu]
-  system    <config get|load|save|status|jobs> [args]
-  <file.psd>                   (default: run full pipeline)
+  render <file.psd> [-o path] [--fps int] [--crf int]
+                                         Render a PSD to timelapse MP4
+  inspect <file.psd> [-l] [-c] [-g] [-j]
+                                         Inspect PSD layers, classification, and geometry
+  manifest <file.psd> [-s stage] [-o path]
+                                         Generate Scripting and Animator manifests
+  debug <mockup|ui|cursor|inspect> <file.psd> [options]
+                                         Render visual debugging frames and safe-area audits
+  job <status|progress|cancel|result|retry|config> [run-id]
+                                         Manage background render jobs and system config
+  init [target-dir]                      Initialize .psdtimelapse direct symlink to XDG data
+  studio                                 Launch interactive terminal studio (TUI)
+
+Flags:
+  -o, --output <path>                    Output destination path
+  -l, --layers                           Show ordered layer names
+  -c, --classify                         Show layer reveal classification
+  -g, --geometry                         Show 2.5D coordinate space metrics
+  -j, --json                             Output results formatted as JSON
+  -s, --stage <all|scripting|animator>   Manifest generation stage (default: all)
+  -f, --frame <int>                      Target frame index for debug frame render
+      --contact-sheet                    Generate contact sheet for debug frames
+  -h, --help                             Show this help message
 """
 
-
-def _exit(msg: str, code: int = 1) -> None:
-    print(msg)
-    sys.exit(code)
+_HELP_FLAGS = frozenset({"-h", "--help"})
 
 
 def _require_file(path: str) -> str:
-    if not os.path.exists(path):
-        _exit(f"Error: File not found: {path}")
+    """Return an existing regular file or raise a mapped missing-file error."""
+    if not os.path.isfile(path):
+        raise FileNotFoundError(path)
     return path
 
 
-def _print_json(obj: object) -> None:
-    print(json.dumps(obj, indent=2, default=str))
+def _print_json(value: object) -> None:
+    """Print JSON diagnostics with deterministic indentation."""
+    print(json.dumps(value, indent=2, default=str))
 
 
-# ── Scripting ────────────────────────────────────────────────────────
+# =============================================================================
+# 1. RENDER (Unified Pipeline Execution)
+# =============================================================================
 
-def _cmd_scripting(args: list[str]) -> None:
-    from modules.scripting.src.root_scripting_container import ScriptingContainer
-    from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
+def _cmd_render(args: list[str]) -> int:
+    """Render a PSD to timelapse MP4 using the sequential System controller."""
+    if not args:
+        raise CliUsageError("Usage: render <file.psd> [-o|--output path]")
 
-    if len(args) < 2:
-        _exit("Usage: scripting <parse|classify|validate|run-pipeline> <file.psd>")
+    input_path: str | None = None
+    output_path: str | None = None
 
-    subcommand, file_path_str = args[0], args[1]
-    _require_file(file_path_str)
-
-    container = ScriptingContainer()
-    cmd = container.orchestrator
-
-    file_path = PsdFilePathVO(value=file_path_str)
-
-    try:
-        if subcommand == "parse":
-            res = cmd.parse_psd(file_path)
-            _print_json([getattr(layer, "name", str(i)) for i, layer in enumerate(res)])
-        elif subcommand == "classify":
-            layers = cmd.parse_psd(file_path)
-            res = cmd.classify_layers(layers)
-            _print_json([{"category": c.category, "reveal_style": c.reveal_style, "reason": c.reason} for c in res])
-        elif subcommand == "validate":
-            res = cmd.validate_psd(file_path)
-            _print_json({"width": res.width, "height": res.height, "layers": res.layer_count})
-        elif subcommand == "run-pipeline":
-            from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
-            scripting_cmd = ScriptingCommand(cmd)
-            scripting_cmd.run_pipeline(file_path)
+    idx = 0
+    while idx < len(args):
+        arg = args[idx]
+        if arg in {"-o", "--output"} and idx + 1 < len(args):
+            output_path = args[idx + 1]
+            idx += 2
+        elif arg.startswith("-"):
+            raise CliUsageError(f"Unknown flag: {arg}")
         else:
-            _exit(f"Unknown scripting subcommand: {subcommand}\nAvailable: parse, classify, validate, run-pipeline")
-    except Exception as e:
-        _exit(f"Execution failed: {e}")
+            if input_path is None:
+                input_path = _require_file(arg)
+            idx += 1
+
+    if input_path is None:
+        raise CliUsageError("Usage: render <file.psd> [-o|--output path]")
+
+    return SystemCommand(SystemContainer().orchestrator).run_render(
+        input_path, output_path
+    )
 
 
-# ── Animator ─────────────────────────────────────────────────────────
+# =============================================================================
+# 2. INSPECT (PSD Analysis & Diagnostics)
+# =============================================================================
 
-def _cmd_animator(args: list[str]) -> None:
-    from modules.animator.src.root_animator_container import AnimatorContainer
-    from modules.shared.src.common.taxonomy_common_vo import FilePath
+def _cmd_inspect(args: list[str]) -> int:
+    """Inspect PSD dimensions, layer hierarchy, classification, and geometry."""
+    if not args:
+        raise CliUsageError(
+            "Usage: inspect <file.psd> [-l|--layers] [-c|--classify] [-g|--geometry] [-j|--json]"
+        )
 
-    if len(args) < 1:
-        _exit("Usage: animator <file.psd | manifest.json>")
+    file_path: str | None = None
+    show_layers = False
+    show_classify = False
+    show_geometry = False
+    as_json = False
 
-    file_path_str = args[0]
-    _require_file(file_path_str)
-
-    container = AnimatorContainer()
-    orchestrator = container.orchestrator
-
-    try:
-        if file_path_str.endswith(".json") and "scripting-manifest" in os.path.basename(file_path_str):
-            manifest = container.manifest_reader.read_manifest(FilePath(value=file_path_str))
-            animator_manifest = container.manifest_writer.generate_manifest(manifest)
-            psd_path = manifest.psd_path or file_path_str
-            saved = container.manifest_writer.save_manifest(animator_manifest, psd_path=psd_path)
-            _print_json({"success": True, "animator_manifest": saved.value})
+    idx = 0
+    while idx < len(args):
+        arg = args[idx]
+        if arg in {"-l", "--layers"}:
+            show_layers = True
+        elif arg in {"-c", "--classify"}:
+            show_classify = True
+        elif arg in {"-g", "--geometry"}:
+            show_geometry = True
+        elif arg in {"-j", "--json"}:
+            as_json = True
+        elif arg.startswith("-"):
+            raise CliUsageError(f"Unknown flag: {arg}")
         else:
-            from modules.cli.src.surface_cli_animator_command import AnimatorCommand
-            animator_cmd = AnimatorCommand(orchestrator)
-            animator_cmd.run_pipeline()
-    except Exception as e:
-        _exit(f"Execution failed: {e}")
+            if file_path is None:
+                file_path = _require_file(arg)
+            idx += 1
+            continue
+        idx += 1
+
+    if file_path is None:
+        raise CliUsageError(
+            "Usage: inspect <file.psd> [-l|--layers] [-c|--classify] [-g|--geometry] [-j|--json]"
+        )
+
+    scripting_orch = ScriptingContainer().orchestrator
+    psd_vo = PsdFilePathVO(value=file_path)
+
+    if as_json:
+        info = scripting_orch.validate_psd(psd_vo)
+        layers = scripting_orch.parse_psd(psd_vo)
+        classifications = scripting_orch.classify_layers(layers)
+        data: dict[str, object] = {
+            "file": file_path,
+            "canvas": {"width": info.width, "height": info.height},
+            "layers_count": {
+                "top_level": info.top_level_count,
+                "total": info.layer_count,
+            },
+        }
+        if show_layers or not (show_classify or show_geometry):
+            data["layers"] = [
+                {"index": i, "name": layer.display_name}
+                for i, layer in enumerate(layers, start=1)
+            ]
+        if show_classify or not (show_layers or show_geometry):
+            data["classifications"] = [
+                {
+                    "name": layer.display_name,
+                    "category": c.category,
+                    "reveal_style": c.reveal_style.value,
+                    "reason": c.reason,
+                }
+                for layer, c in zip(layers, classifications, strict=False)
+            ]
+        _print_json(data)
+        return 0
+
+    command = ScriptingCommand(scripting_orch)
+    if not (show_layers or show_classify or show_geometry):
+        command.run_validate(psd_vo)
+        command.run_classify(psd_vo)
+        return 0
+
+    if show_layers:
+        command.run_parse(psd_vo)
+    if show_classify:
+        command.run_classify(psd_vo)
+    if show_geometry:
+        debug_cmd = build_debug_command()
+        debug_cmd.run_inspect(psd_vo, as_json=False)
+
+    return 0
 
 
-# ── System ──────────────────────────────────────────────────────────
+# =============================================================================
+# 3. MANIFEST (Scripting & Animator Manifest Export)
+# =============================================================================
 
-def _cmd_system(args: list[str]) -> None:
-    from modules.system.src.root_system_container import SystemContainer
+def _cmd_manifest(args: list[str]) -> int:
+    """Generate Scripting or Animator manifest JSON files."""
+    if not args:
+        raise CliUsageError(
+            "Usage: manifest <file.psd> [-s|--stage all|scripting|animator] [-o|--output path]"
+        )
 
-    if len(args) < 1:
-        _exit("Usage: system <config get|load|save|status|jobs> [args]")
+    file_path: str | None = None
+    stage = "all"
+    output_path: str | None = None
+
+    idx = 0
+    while idx < len(args):
+        arg = args[idx]
+        if arg in {"-s", "--stage"} and idx + 1 < len(args):
+            stage = args[idx + 1].lower()
+            idx += 2
+        elif arg in {"-o", "--output"} and idx + 1 < len(args):
+            output_path = args[idx + 1]
+            idx += 2
+        elif arg.startswith("-"):
+            raise CliUsageError(f"Unknown flag: {arg}")
+        else:
+            if file_path is None:
+                file_path = _require_file(arg)
+            idx += 1
+            continue
+
+    if file_path is None:
+        raise CliUsageError(
+            "Usage: manifest <file.psd> [-s|--stage all|scripting|animator] [-o|--output path]"
+        )
+
+    scripting_orch = ScriptingContainer().orchestrator
+    animator_orch = AnimatorContainer().orchestrator
+
+    if Path(file_path).suffix.lower() == ".json":
+        out_vo_file = FilePath(value=output_path) if output_path else None
+        return AnimatorCommand(animator_orch).run_pipeline(
+            FilePath(value=file_path), output_path=out_vo_file
+        )
+
+    psd_vo = PsdFilePathVO(value=file_path)
+
+    if stage == "scripting":
+        out_vo = ManifestPathVO(value=output_path) if output_path else None
+        return ScriptingCommand(scripting_orch).run_pipeline(psd_vo, output_path=out_vo)
+
+    if stage == "animator":
+        out_vo_file = FilePath(value=output_path) if output_path else None
+        return AnimatorCommand(animator_orch).run_psd_pipeline(
+            psd_vo, scripting=scripting_orch, animator_output=out_vo_file
+        )
+
+    if stage == "all":
+        script_out = (
+            ManifestPathVO(value=str(Path(output_path).with_name(f"scripting-{Path(file_path).stem}.json")))
+            if output_path
+            else None
+        )
+        anim_out = (
+            FilePath(value=str(Path(output_path).with_name(f"animator-{Path(file_path).stem}.json")))
+            if output_path
+            else None
+        )
+        ScriptingCommand(scripting_orch).run_pipeline(psd_vo, output_path=script_out)
+        AnimatorCommand(animator_orch).run_psd_pipeline(
+            psd_vo,
+            scripting=scripting_orch,
+            manifest_output=script_out,
+            animator_output=anim_out,
+        )
+        return 0
+
+    raise CliUsageError(f"Invalid stage: {stage}. Must be 'all', 'scripting', or 'animator'.")
+
+
+# =============================================================================
+# 4. DEBUG (Visual Debugging & Audits)
+# =============================================================================
+
+def build_debug_command() -> DebugCommand:
+    """Compose the debug command from feature containers."""
+    compositor = CompositorContainer()
+    return DebugCommand(
+        scripting=ScriptingContainer().orchestrator,
+        animator=AnimatorContainer().orchestrator,
+        design_mockup=compositor.design_mockup,
+        photoshop_ui=compositor.photoshop_ui,
+        interaction_ui=compositor.interaction_ui,
+    )
+
+
+def _debug_inspect(debug_cmd: DebugCommand, subargs: list[str]) -> int:
+    """Run safe-area inspection audit output for a PSD file."""
+    if not subargs:
+        raise CliUsageError("Usage: debug inspect <file.psd> [-j|--json]")
+    file_path = _require_file(subargs[0])
+    as_json = "-j" in subargs or "--json" in subargs
+    return debug_cmd.run_inspect(PsdFilePathVO(value=file_path), as_json=as_json)
+
+
+def _debug_ui(debug_cmd: DebugCommand, subargs: list[str]) -> int:
+    """Render Photoshop UI shell debug frames for a PSD file."""
+    if not subargs:
+        raise CliUsageError("Usage: debug ui <file.psd> [-f|--frame index] [-o|--output path]")
+    file_path = _require_file(subargs[0])
+    frame_idx = 0
+    output_path: Path | None = None
+    i = 1
+    while i < len(subargs):
+        if subargs[i] in {"-f", "--frame"} and i + 1 < len(subargs):
+            frame_idx = int(subargs[i + 1])
+            i += 2
+        elif subargs[i] in {"-o", "--output"} and i + 1 < len(subargs):
+            output_path = Path(subargs[i + 1])
+            i += 2
+        else:
+            i += 1
+    return debug_cmd.run_ui(
+        PsdFilePathVO(value=file_path), frame_index=frame_idx, output_path=output_path
+    )
+
+
+def _debug_mockup(debug_cmd: DebugCommand, subargs: list[str]) -> int:
+    """Render design mockup debug frames with optional contact sheet."""
+    if not subargs:
+        raise CliUsageError(
+            "Usage: debug mockup <file.psd> [-f|--frame index]"
+            " [-o|--output-dir dir] [--contact-sheet]"
+        )
+    file_path = _require_file(subargs[0])
+    frame_index: int | None = None
+    out_dir: Path | None = None
+    contact_sheet = "--contact-sheet" in subargs
+    i = 1
+    while i < len(subargs):
+        if subargs[i] in {"-f", "--frame"} and i + 1 < len(subargs):
+            frame_index = int(subargs[i + 1])
+            i += 2
+        elif subargs[i] in {"-o", "--output-dir", "--output"} and i + 1 < len(subargs):
+            out_dir = Path(subargs[i + 1])
+            i += 2
+        else:
+            i += 1
+    return debug_cmd.run_mockup(
+        PsdFilePathVO(value=file_path),
+        frame_index=frame_index,
+        output_dir=out_dir,
+        contact_sheet=contact_sheet,
+    )
+
+
+def _debug_cursor(debug_cmd: DebugCommand, subargs: list[str]) -> int:
+    """Render isolated cursor overlay debug frames for a PSD file."""
+    if not subargs:
+        raise CliUsageError(
+            "Usage: debug cursor <file.psd> [-f|--frame index] [-o|--output-dir dir]"
+        )
+    file_path = _require_file(subargs[0])
+    frame_index: int | None = None
+    out_dir: Path | None = None
+    i = 1
+    while i < len(subargs):
+        if subargs[i] in {"-f", "--frame"} and i + 1 < len(subargs):
+            frame_index = int(subargs[i + 1])
+            i += 2
+        elif subargs[i] in {"-o", "--output-dir", "--output"} and i + 1 < len(subargs):
+            out_dir = Path(subargs[i + 1])
+            i += 2
+        else:
+            i += 1
+    return debug_cmd.run_cursor(
+        PsdFilePathVO(value=file_path), frame_index=frame_index, output_dir=out_dir
+    )
+
+
+_DEBUG_SUBCOMMAND_RUNNERS: dict[str, Callable[[DebugCommand, list[str]], int]] = {
+    "inspect": _debug_inspect,
+    "ui": _debug_ui,
+    "mockup": _debug_mockup,
+    "cursor": _debug_cursor,
+}
+
+
+def _cmd_debug(args: list[str]) -> int:
+    """Dispatch visual debugging and safe-area auditing."""
+    if not args:
+        raise CliUsageError("Usage: debug <mockup|ui|cursor|inspect> <file.psd> [options]")
 
     subcommand = args[0]
-    container = SystemContainer()
-    orchestrator = container.orchestrator
-
-    try:
-        if subcommand == "config":
-            if len(args) < 2:
-                _exit("Usage: system config <get|load|save> [args]")
-            config_sub = args[1]
-            from modules.cli.src.surface_cli_system_command import SystemCommand
-            cmd = SystemCommand(orchestrator)
-            if config_sub == "get" and len(args) >= 3:
-                cmd.run_config_get(args[2])
-            elif config_sub == "load":
-                cmd.run_config_load()
-            elif config_sub == "save" and len(args) >= 4:
-                cmd.run_config_save(args[2], args[3])
-            else:
-                _exit("Usage: system config <get|load|save> [args]")
-        elif subcommand == "status":
-            from modules.cli.src.surface_cli_system_command import SystemCommand
-            cmd = SystemCommand(orchestrator)
-            cmd.run_status()
-        elif subcommand == "jobs":
-            from modules.cli.src.surface_cli_system_command import SystemCommand
-            cmd = SystemCommand(orchestrator)
-            cmd.run_jobs()
-        else:
-            _exit(f"Unknown system subcommand: {subcommand}\nAvailable: config, status, jobs")
-    except Exception as e:
-        _exit(f"Execution failed: {e}")
+    debug_cmd = build_debug_command()
+    runner = _DEBUG_SUBCOMMAND_RUNNERS.get(subcommand)
+    if runner is None:
+        raise UnknownCommandError(f"debug {subcommand}")
+    return runner(debug_cmd, args[1:])
 
 
-# ── Compositor ───────────────────────────────────────────────────────
+# =============================================================================
+# 5. JOB (Background Job & System State Management)
+# =============================================================================
 
-def _cmd_compositor(args: list[str]) -> None:
-    if len(args) < 2:
-        _exit("Usage: compositor <compose|load|info> <file.psd> [--output out.mp4] [--gpu]")
-
-    subcommand, file_path_str = args[0], args[1]
-    _require_file(file_path_str)
-
-    # Parse optional flags
-    output_path = "./output.mp4"
-    i = 2
-    while i < len(args):
-        if args[i] == "--output" and i + 1 < len(args):
-            output_path = args[i + 1]
-            i += 2
-        elif args[i] == "--gpu":
-            i += 1
-        else:
-            i += 1
-
-    try:
-        if subcommand == "compose":
-            from pathlib import Path
-
-            from modules.compositor.src.agent_compositor_orchestrator import (
-                CompositorOrchestrator,
-            )
-
-            output = Path(output_path).expanduser().resolve()
-            work_dir = output.parent / f".{output.stem}-work"
-            result = CompositorOrchestrator().render(Path(file_path_str), output, work_dir)
-            print(f"Rendered {result.total_frames} frames at {result.fps:g} FPS to {result.video_path}")
-            return
-
-        from modules.compositor.src.agent_compositor_orchestrator import CompositorContainer
-
-        container = CompositorContainer()
-        orchestrator = container.orchestrator
-        if subcommand == "load":
-            from modules.cli.src.surface_cli_compositor_command import CompositorCommand
-            cmd = CompositorCommand(orchestrator)
-            cmd.run_load(file_path_str)
-        elif subcommand == "info":
-            from modules.cli.src.surface_cli_compositor_command import CompositorCommand
-            cmd = CompositorCommand(orchestrator)
-            cmd.run_info(file_path_str)
-        else:
-            _exit(f"Unknown compositor subcommand: {subcommand}\nAvailable: compose, load, info")
-    except Exception as e:
-        _exit(f"Execution failed: {e}")
+_JOB_UNARY_RUNNERS: dict[str, Callable[[SystemCommand, str | None], int]] = {
+    "progress": SystemCommand.run_progress,
+    "cancel": SystemCommand.run_cancel,
+    "result": SystemCommand.run_result,
+    "retry": SystemCommand.run_retry,
+}
 
 
-# ── Main ─────────────────────────────────────────────────────────────
+def _cmd_job(args: list[str]) -> int:
+    """Dispatch Job and controller operations."""
+    if not args:
+        raise CliUsageError("Usage: job <status|progress|cancel|result|retry|config> [run-id]")
 
-def main() -> None:
-    args = sys.argv[1:]
+    subcommand = args[0]
+    command = SystemCommand(SystemContainer().orchestrator)
 
-    if not args or args[0] in ("-h", "--help"):
+    if subcommand == "status":
+        return command.run_status()
+    if subcommand == "config":
+        return command.run_config()
+
+    runner = _JOB_UNARY_RUNNERS.get(subcommand)
+    if runner is not None:
+        job_id = args[1] if len(args) > 1 else None
+        return runner(command, job_id)
+
+    raise UnknownCommandError(f"job {subcommand}")
+
+
+# =============================================================================
+# 6. INIT & STUDIO
+# =============================================================================
+
+def _cmd_init(args: list[str]) -> int:
+    """Initialize local .psdtimelapse workspace direct symlink to XDG data."""
+    if len(args) > 1:
+        raise CliUsageError("Usage: init [target-dir]")
+    target_dir = args[0] if args else None
+    return SystemCommand(SystemContainer().orchestrator).run_init(target_dir)
+
+
+def build_studio() -> InteractiveStudio:
+    """Compose the interactive studio from feature containers."""
+    scripting_orchestrator = ScriptingContainer().orchestrator
+    return InteractiveStudio(
+        scripting_command=ScriptingCommand(scripting_orchestrator),
+        animator_command=AnimatorCommand(AnimatorContainer().orchestrator),
+        system_command=SystemCommand(SystemContainer().orchestrator),
+        scripting_orchestrator=scripting_orchestrator,
+    )
+
+
+def run_studio() -> int:
+    """Run the interactive loop until the user exits."""
+    studio = build_studio()
+    print(" Type a number to choose an option. Press Ctrl+C to exit.\n")
+    while True:
+        try:
+            choice = studio.render_menu()
+        except StopIteration:
+            break
+        result = studio.run_once(choice)
+        if result is None:
+            print("Goodbye!")
+            break
+    return 0
+
+
+# =============================================================================
+# BACKWARD COMPATIBILITY / ALIAS ROUTING
+# =============================================================================
+
+def _cmd_system_compat(args: list[str]) -> int:
+    if not args:
+        raise CliUsageError("Usage: system <run|status|progress|cancel|result|retry|config> [args]")
+    if args[0] == "run":
+        return _cmd_render(args[1:])
+    return _cmd_job(args)
+
+
+def _cmd_scripting_compat(args: list[str]) -> int:
+    if not args:
+        raise CliUsageError("Usage: scripting <parse|classify|validate|run-pipeline> <file.psd>")
+    sub = args[0]
+    if sub in {"parse", "validate", "classify"}:
+        flag = {"parse": "-l", "classify": "-c", "validate": ""}[sub]
+        cmd_args = [args[1]] + ([flag] if flag else [])
+        return _cmd_inspect(cmd_args)
+    if sub == "run-pipeline":
+        return _cmd_manifest([args[1], "--stage", "scripting"])
+    raise UnknownCommandError(f"scripting {sub}")
+
+
+def _cmd_animator_compat(args: list[str]) -> int:
+    if not args:
+        raise CliUsageError("Usage: animator <file.psd>")
+    return _cmd_manifest([args[0], "--stage", "animator"])
+
+
+def _cmd_compositor_compat(args: list[str]) -> int:
+    if not args or args[0] != "compose":
+        raise CliUsageError("Usage: compositor compose <file.psd> [--output path]")
+    return _cmd_render(args[1:])
+
+
+# =============================================================================
+# DISPATCH & MAIN ENTRY
+# =============================================================================
+
+def _cli_handlers() -> dict[str, Callable[[list[str]], int]]:
+    """Build the top-level command map; resolved at call time."""
+    return {
+        "render": _cmd_render,
+        "inspect": _cmd_inspect,
+        "manifest": _cmd_manifest,
+        "debug": _cmd_debug,
+        "job": _cmd_job,
+        "init": _cmd_init,
+        "studio": lambda _args: run_studio(),
+        # Backward compatibility aliases
+        "system": _cmd_system_compat,
+        "scripting": _cmd_scripting_compat,
+        "animator": _cmd_animator_compat,
+        "compositor": _cmd_compositor_compat,
+    }
+
+
+def _dispatch(args: list[str]) -> int:
+    if args and args[0] in _HELP_FLAGS:
         print(USAGE)
-        sys.exit(0)
+        return 0
+    if not args:
+        # No arguments -> launch the interactive studio (guided mode).
+        return run_studio()
+    handler = _cli_handlers().get(args[0])
+    if handler is not None:
+        return handler(args[1:])
+    raise UnknownCommandError(args[0])
 
-    command = args[0]
 
-    if command == "scripting":
-        _cmd_scripting(args[1:])
-    elif command == "animator":
-        _cmd_animator(args[1:])
-    elif command == "compositor":
-        _cmd_compositor(args[1:])
-    elif command == "system":
-        _cmd_system(args[1:])
-    elif os.path.exists(command) and command.lower().endswith((".psd", ".psb", ".pdd")):
-        # Default: PSD file → run full pipeline
-        _cmd_animator([command])
-    else:
-        _exit(f"Unknown command: {command}\n\n{USAGE}")
+def main(argv: Sequence[str] | None = None) -> int:
+    """Run the local CLI and return a process-compatible status code."""
+    args = list(sys.argv[1:] if argv is None else argv)
+    try:
+        return _dispatch(args)
+    except CliUsageError as exc:
+        get_logger().warning("usage-error: %s", exc)
+        print(f"Error: {exc}")
+        return 2
+    except FileNotFoundError as exc:
+        get_logger().warning("missing-file: %s", exc)
+        print(f"Error: missing-file - {exc}")
+        return 2
+    except (
+        CliError,
+        AnimatorError,
+        CompositorError,
+        RendererError,
+        PipelineStateError,
+        KeyError,
+        OSError,
+        RuntimeError,
+        TypeError,
+        ValueError,
+    ) as exc:
+        get_logger().error("execution-failed: %s", exc, exc_info=True)
+        print(f"Error: execution-failed - {exc}")
+        return 1
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

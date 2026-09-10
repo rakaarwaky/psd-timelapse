@@ -1,18 +1,83 @@
-"""
-Module: shared.system
+"""Shared taxonomy and contracts for the local System controller."""
 
-Purpose:
-    Shared adapter-port contracts for the system module's three concerns:
-    logging, job execution, and configuration management.
-"""
-
-from .contract_logging_adapter_protocol import LoggingAdapterPort, TimePort
-from .contract_job_execution_protocol import JobExecutionPort
-from .contract_config_adapter_protocol import ConfigAdapterPort
+from .contract_system_aggregate import SystemAggregate
+from .contract_system_pipeline_protocol import SystemPipelineProtocol
+from .contract_system_services_protocol import (
+    SystemConfigurationProtocol,
+    SystemEvidenceProtocol,
+    SystemProgressProtocol,
+    SystemWorkspaceProtocol,
+)
+from .taxonomy_system_constant import (
+    DEFAULT_CODEC,
+    DEFAULT_CRF,
+    DEFAULT_FRAME_RATE,
+    DEFAULT_OUTPUT_HEIGHT,
+    DEFAULT_OUTPUT_SUFFIX,
+    DEFAULT_OUTPUT_WIDTH,
+    DEFAULT_PIXEL_FORMAT,
+    DEFAULT_PRESET,
+    SUPPORTED_INPUT_SUFFIX,
+)
+from .taxonomy_system_error import (
+    JobConflictError,
+    JobNotFoundError,
+    SystemConfigError,
+    SystemControllerError,
+    SystemError,
+    SystemErrorCode,
+    WorkspacePreparationError,
+)
+from .taxonomy_system_vo import (
+    CodecVO,
+    CrfVO,
+    PixelFormatVO,
+    PresetVO,
+    ProgressSnapshotVO,
+    RenderRequestVO,
+    RunErrorVO,
+    RunEvidenceVO,
+    RunHandleVO,
+    RunPathsVO,
+    RunResultVO,
+    SystemConfigVO,
+    SystemPipelineResultVO,
+)
 
 __all__ = [
-    "LoggingAdapterPort",
-    "TimePort",
-    "JobExecutionPort",
-    "ConfigAdapterPort",
+    "DEFAULT_CODEC",
+    "DEFAULT_CRF",
+    "DEFAULT_FRAME_RATE",
+    "DEFAULT_OUTPUT_HEIGHT",
+    "DEFAULT_OUTPUT_SUFFIX",
+    "DEFAULT_OUTPUT_WIDTH",
+    "DEFAULT_PIXEL_FORMAT",
+    "DEFAULT_PRESET",
+    "SUPPORTED_INPUT_SUFFIX",
+    "CodecVO",
+    "CrfVO",
+    "JobConflictError",
+    "JobNotFoundError",
+    "PixelFormatVO",
+    "PresetVO",
+    "ProgressSnapshotVO",
+    "RenderRequestVO",
+    "RunErrorVO",
+    "RunEvidenceVO",
+    "RunHandleVO",
+    "RunPathsVO",
+    "RunResultVO",
+    "SystemAggregate",
+    "SystemConfigError",
+    "SystemConfigVO",
+    "SystemConfigurationProtocol",
+    "SystemControllerError",
+    "SystemError",
+    "SystemErrorCode",
+    "SystemEvidenceProtocol",
+    "SystemPipelineProtocol",
+    "SystemPipelineResultVO",
+    "SystemProgressProtocol",
+    "SystemWorkspaceProtocol",
+    "WorkspacePreparationError",
 ]

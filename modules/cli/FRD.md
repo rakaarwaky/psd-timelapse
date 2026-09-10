@@ -6,71 +6,80 @@
 
 ## 1. System Overview
 
-The CLI is a thin local surface over existing module orchestrators. It is useful for inspection, fixture diagnosis, and manual pipeline runs, but the product's primary user surface is the local dashboard. CLI commands must delegate to existing contracts and must not introduce alternate business logic.
+The CLI is a thin local surface over the existing Scripting, Animator, and System aggregates. It supports inspection, fixture diagnosis, manifest generation, and manual local pipeline runs. The CLI must not introduce alternate business logic or a second render controller.
 
 ## 2. Supported Commands
 
-The executable entrypoint is `python modules/root_cli_main_entry.py` or the installed `psd-timelapse` script.
+The executable entrypoint is `python modules/root_cli_main_entry.py` or the installed `psd-timelapse` console script.
 
-| Command | Purpose |
-|---|---|
-| `scripting parse <file.psd>` | Print parsed layer names |
-| `scripting classify <file.psd>` | Print layer classifications and reveal styles |
-| `scripting validate <file.psd>` | Print PSD dimensions and layer count |
-| `scripting run-pipeline <file.psd>` | Run scripting manifest generation |
-| `animator <file.psd\|manifest.json>` | Generate or inspect animator manifest |
-| `compositor compose <file.psd> [--output path] [--gpu]` | Invoke compositor surface |
-| `compositor load <file.psd>` | Load compositor input for diagnosis |
-| `compositor info <file.psd>` | Print compositor information |
-| `system config get\|load\|save` | Inspect or update local configuration |
-| `system status` | Print local system status |
-| `system jobs` | Print currently exposed system job information; not a batch contract |
-| `<file.psd>` | Use the default PSD shorthand path |
+Format: `psd-timelapse <command> [args] [--flags]`
+
+| Command | Purpose | Flags / Options |
+|---|---|---|
+| `--help`, `-h` | Print the complete usage block. | — |
+| `render <file.psd>` | Full pipeline render (PSD -> MP4) through System controller. | `-o, --output <path>`, `--fps <int>`, `--crf <int>` |
+| `inspect <file.psd>` | Inspect PSD structure, layer list, classification, and geometry. | `-l, --layers`, `-c, --classify`, `-g, --geometry`, `-j, --json` |
+| `manifest <file.psd>` | Generate Scripting and Animator manifests. | `-s, --stage <all\|scripting\|animator>`, `-o, --output <path>` |
+| `debug mockup <file.psd>` | Render safe-area mockup audit frames. | `-f, --frame <int>`, `-o, --output-dir <dir>`, `--contact-sheet` |
+| `debug ui <file.psd>` | Render transparent Photoshop UI shell frame. | `-f, --frame <int>`, `-o, --output <path>` |
+| `debug cursor <file.psd>` | Render cursor trail and brush ring frame. | `-f, --frame <int>`, `-o, --output-dir <dir>` |
+| `debug inspect <file.psd>` | Print 2.5D scene geometry metrics. | `-j, --json` |
+| `job status` | Print local controller state and current progress. | — |
+| `job progress [run-id]` | Print one run's progress snapshot. | — |
+| `job cancel [run-id]` | Cancel the active run. | — |
+| `job result [run-id]` | Print terminal run evidence. | — |
+| `job retry [run-id]` | Retry the latest terminal run. | — |
+| `job config` | Print validated local configuration. | — |
+| `init [target-dir]` | Initialize `.psdtimelapse` direct symlink to XDG data directory. | — |
+| `studio` | Launch interactive terminal studio (TUI). | — |
+
+Legacy module-prefixed commands (`system run`, `scripting parse`, `compositor compose`) are forwarded to the new verbs for backward compatibility.
 
 ## 3. Functional Requirements
 
 ### FR-001: Parse and validate arguments
 
-The CLI shall show usage for missing or invalid commands, verify input paths before invoking an orchestrator, and return a non-zero exit status for execution failures.
+The CLI shall show the actual usage block for help and missing command input, reject unknown commands and malformed subcommands with exit code `2`, verify regular input files before invoking an aggregate, and return a non-zero status for execution failures.
 
 ### FR-002: Delegate business operations
 
-The CLI shall call Scripting, Animator, Compositor, or System orchestrators. It shall not duplicate classification, duration, compositing, state-machine, or encoding logic.
+The CLI shall call Scripting, Animator, or System aggregates. It shall not duplicate parsing, classification, duration, sequencing, compositing, state-machine, or encoding logic. Complete PSD-to-MP4 execution shall use the already-implemented System controller.
 
 ### FR-003: Format diagnostic output
 
-The CLI shall print human-readable status or JSON where the command currently defines JSON output. Errors shall identify the failed operation and preserve the underlying actionable message.
+The CLI shall print human-readable diagnostics for Scripting and Animator operations and structured JSON for System state, progress, result, and configuration. Errors shall identify the operation category and preserve the underlying actionable message.
 
 ## 4. Non-functional Requirements
 
-The CLI must work locally without a remote account, JWT, SaaS service, or cloud storage. It must remain compatible with the repository's AES surface/agent separation and must not become a second product controller.
+The CLI must work locally without a remote account, JWT, SaaS service, or cloud storage. It must remain compatible with the repository's AES surface/root separation and must not become a second product controller.
 
 ## 5. Error Handling
 
 | Scenario | Required behavior |
 |---|---|
-| Missing command | Print usage and exit successfully for help, otherwise non-zero |
-| Missing input | Print a file-not-found error and exit non-zero |
-| Unknown subcommand | Print valid subcommands and exit non-zero |
-| Orchestrator failure | Print operation context and the underlying error |
+| `--help` | Print the usage block and exit `0`. |
+| Missing command | Print the usage block and exit `2`. |
+| Missing input | Print `missing-file` and exit `2` before constructing an expensive pipeline. |
+| Unknown command or subcommand | Print `unknown-command` and valid usage context; exit `2`. |
+| Orchestrator failure | Print `execution-failed` with the underlying actionable error; exit `1`. |
 
 ## 6. Acceptance Criteria
 
 | ID | Acceptance criterion |
 |---|---|
-| AC-001 | `--help` and missing command show the actual usage block |
-| AC-002 | Each documented subcommand dispatches to the corresponding orchestrator |
-| AC-003 | Invalid files fail before expensive pipeline work starts |
-| AC-004 | CLI remains a thin developer surface and does not create parallel product logic |
+| AC-001 | `--help` and missing command show the actual usage block; the installed `psd-timelapse` entrypoint resolves to the local root entry. |
+| AC-002 | Every supported command dispatches to the corresponding current aggregate contract; removed legacy commands fail explicitly. |
+| AC-003 | Invalid files fail before expensive pipeline work starts and return a deterministic non-zero code. |
+| AC-004 | CLI surfaces remain thin typed delegates with no duplicate product controller or remote-service initialization. |
 
 ## 7. Testing Strategy
 
-Unit tests cover argument validation and formatting. Integration tests may invoke fixture commands, but the P0 product acceptance gate is the sequential controller integration test rather than a CLI-only test.
+Unit tests cover usage, command validation, error mapping, and typed surface formatting. Contract tests verify each surface accepts the current aggregate protocol. Integration tests boot the installed entrypoint and exercise diagnostic commands with the checked-in PSD fixture. The System real-fixture acceptance test remains the end-to-end render gate.
 
 ## References
 
-[1]: ../../PRD.md "Product scope and primary local dashboard surface"
+[1]: ../../PRD.md "Product scope and local CLI surface"
 
 [2]: ../../modules/root_cli_main_entry.py "Actual CLI dispatcher and usage block"
 
-[3]: ../../README.md "Developer onboarding"
+[3]: ../../README.md "Developer onboarding and command examples"

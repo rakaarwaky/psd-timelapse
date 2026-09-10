@@ -9,42 +9,72 @@ Scope:
     belong in their respective shared/src/<feature>/ directories.
 """
 
-from .taxonomy_base_vo import CameraKeyframe, CompositionOrder, ZLayer
-from .taxonomy_common_constant import DEFAULT_FPS, DEFAULT_HEIGHT, DEFAULT_WIDTH
+from .taxonomy_common_constant import (
+    APP_NAME,
+    DEFAULT_FPS,
+    DEFAULT_HEIGHT,
+    DEFAULT_WIDTH,
+)
+from .taxonomy_common_error import (
+    CommonDomainError,
+    ConfigurationError,
+    DomainValidationError,
+    PipelineTimeoutError,
+    ResourceConflictError,
+    ResourceNotFoundError,
+)
 from .taxonomy_common_vo import (
     BlendMode,
-    ContentType,
-    CursorConfig,
+    Bounds,
     Duration,
-    EasingType,
+    FilePath,
+    FrameCount,
     FrameRate,
-    LayerKind,
-    PixelDimension,
-    RevealStyle,
-    Resolution,
-    Vector2,
-    ViewportCoordinate,
-    WorldCoordinate,
+    Opacity,
+    Rect2D,
+    Uuid,
 )
+from .taxonomy_manifest_vo import LayerManifest, ScriptingManifest
+from .taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
+from .taxonomy_pipeline_state_error import (
+    PipelineCancelledError,
+    PipelineStateError,
+)
+from .taxonomy_pipeline_state_vo import (
+    PipelineProgress,
+    PipelineStage,
+    PsdToMp4Config,
+)
+from .taxonomy_xdg_paths_vo import XDGPaths
 
 __all__ = [
-    "BlendMode",
-    "ContentType",
-    "ZLayer",
-    "CompositionOrder",
-    "CameraKeyframe",
-    "EasingType",
-    "RevealStyle",
-    "LayerKind",
-    "Vector2",
-    "Resolution",
-    "PixelDimension",
-    "WorldCoordinate",
-    "ViewportCoordinate",
-    "Duration",
-    "FrameRate",
+    "APP_NAME",
     "DEFAULT_FPS",
     "DEFAULT_HEIGHT",
     "DEFAULT_WIDTH",
-    "CursorConfig",
+    "BlendMode",
+    "Bounds",
+    "CommonDomainError",
+    "ConfigurationError",
+    "DomainValidationError",
+    "Duration",
+    "FilePath",
+    "FrameCount",
+    "FrameRate",
+    "LayerManifest",
+    "ManifestPathVO",
+    "Opacity",
+    "PipelineCancelledError",
+    "PipelineProgress",
+    "PipelineStage",
+    "PipelineStateError",
+    "PipelineTimeoutError",
+    "PsdFilePathVO",
+    "PsdToMp4Config",
+    "Rect2D",
+    "ResourceConflictError",
+    "ResourceNotFoundError",
+    "ScriptingManifest",
+    "Uuid",
+    "XDGPaths",
 ]

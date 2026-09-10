@@ -12,9 +12,11 @@ from modules.shared.src.scripting.taxonomy_scripting_constant import (
 from modules.shared.src.scripting.taxonomy_scripting_vo import RevealStyleVO
 
 
+# ─── Block 1: Class Definition & Constructor ──────────────
 class TimelineCalculator(TimelineCalculatorProtocol):
     """Calculate the sequential duration for a layer based on its animation style (FR-003)."""
 
+    # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     @staticmethod
     def calculate_duration(reveal_style: RevealStyleVO) -> Duration:
         """Return the product duration for the layer's supported animation mode."""
@@ -25,8 +27,15 @@ class TimelineCalculator(TimelineCalculatorProtocol):
         return Duration(seconds=DRAG_DURATION)
 
     @staticmethod
-    def _calculate_clip_duration(reveal_style: RevealStyleVO) -> Duration:
+    def calculate_clip_duration(reveal_style: RevealStyleVO) -> Duration:
         """Return the post-reveal silhouette clip duration for animated layers."""
         if reveal_style in {RevealStyleVO.BRUSH, RevealStyleVO.DRAG}:
             return Duration(seconds=CLIP_MASK_DURATION_SECONDS)
         return Duration(seconds=0.0)
+
+    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    def __repr__(self) -> str:
+        return "TimelineCalculator()"
+
+
+__all__ = ["TimelineCalculator"]

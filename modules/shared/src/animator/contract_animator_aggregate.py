@@ -1,38 +1,41 @@
-"""
-Purpose: Animator aggregate (contract layer).
-"""
-from abc import ABC, abstractmethod
-from typing import Optional
+"""Aggregate contract for the Animator pipeline."""
 
-from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_manifest_vo import CompositorManifest
+from abc import ABC, abstractmethod
+
 from modules.shared.src.animator.taxonomy_animator_vo import AnimatorManifestVO
+from modules.shared.src.common.taxonomy_common_vo import FilePath
+from modules.shared.src.common.taxonomy_manifest_vo import ScriptingManifest
+
 
 class AnimatorAggregate(ABC):
-    """Root aggregate for the animator bounded context.
+    """Public aggregate boundary for Scripting-to-Animator transformation."""
 
-    Pipeline: read_manifest → calculate_timeline → write_manifest
-    """
     @abstractmethod
-    def read_manifest(self, file_path: FilePath) -> CompositorManifest:
-        """Step 1: Read scripting manifest from disk."""
+    def read_manifest(self, file_path: FilePath) -> ScriptingManifest:
+        """Read the upstream Scripting manifest."""
         ...
 
     @abstractmethod
-    def calculate_timeline(
-        self, manifest: CompositorManifest
-    ) -> AnimatorManifestVO:
-        """Step 2: Calculate animation timeline from manifest."""
+    def calculate_timeline(self, manifest: ScriptingManifest) -> AnimatorManifestVO:
+        """Generate deterministic Animator keyframes from one manifest."""
         ...
 
     @abstractmethod
     def write_manifest(
-        self, animator_manifest: AnimatorManifestVO, output_path: Optional[FilePath] = None, psd_path: Optional[str] = None
+        self,
+        animator_manifest: AnimatorManifestVO,
+        output_path: FilePath | None = None,
+        psd_path: FilePath | None = None,
     ) -> FilePath:
-        """Step 3: Generate and write animator manifest to disk."""
+        """Persist the Animator manifest for Compositor consumption."""
         ...
 
     @abstractmethod
-    def orchestrate(self, manifest_path: FilePath, output_path: Optional[FilePath] = None, psd_path: Optional[str] = None) -> FilePath:
-        """Run the full pipeline: read → calculate → write."""
+    def orchestrate(
+        self,
+        manifest_path: FilePath,
+        output_path: FilePath | None = None,
+        psd_path: FilePath | None = None,
+    ) -> FilePath:
+        """Run read, calculate, and write in order."""
         ...

@@ -1,75 +1,102 @@
-"""
-Purpose: CLI command entry point for animator operations — handles user interaction and delegates to animator orchestrator.
-"""
+"""Thin CLI surface for Animator manifest diagnostics."""
 
-from typing import Optional
+from __future__ import annotations
+
+from collections.abc import Sequence
 
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
 from modules.shared.src.common.taxonomy_common_vo import FilePath
+from modules.shared.src.common.taxonomy_manifest_vo import ScriptingManifest
+from modules.shared.src.common.taxonomy_path_vo import (
+    ManifestPathVO,
+    PsdFilePathVO,
+)
+from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
 
 
 class AnimatorCommand:
-    """CLI command handler for animator operations.
+    """Delegate Animator operations to typed Scripting and Animator aggregates."""
 
-    Frontend layer — handles user interaction and terminal output.
-    Delegates all logic to the animator orchestrator via aggregate contract.
-    """
-
-    def __init__(self, orchestrator: AnimatorAggregate):
+    def __init__(self, orchestrator: AnimatorAggregate) -> None:
         self._orchestrator = orchestrator
 
-    def run_read_manifest(self, search_dir: Optional[FilePath] = None) -> None:
-        """Read scripting manifest and display info."""
-        print("Reading scripting manifest...")
-        try:
-            manifest = self._orchestrator.read_manifest(search_dir)
-            print(f"  Total frames: {manifest.total_frames}")
-            print(f"  FPS: {manifest.fps}")
-            print(f"  Duration: {manifest.duration_seconds}s")
-            print(f"  Layers: {len(manifest.layers)}")
-            print("Manifest read complete.")
-        except Exception as e:
-            print(f"Error: {e}")
+    def run_read_manifest(self, manifest_path: FilePath) -> int:
+        """Print summary information from one Scripting manifest."""
+        manifest = self._orchestrator.read_manifest(manifest_path)
+        print(
+            f"Manifest {manifest_path.value}: "
+            f"{manifest.total_frames} frames at {manifest.fps:g} FPS, "
+            f"{len(manifest.layers)} layers"
+        )
+        return 0
 
-    def run_calculate_timeline(self, search_dir: Optional[FilePath] = None) -> None:
-        """Read manifest and calculate animation timeline."""
-        print("Calculating animation timeline...")
-        try:
-            manifest = self._orchestrator.read_manifest(search_dir)
-            print(f"  Input: {len(manifest.layers)} layers, {manifest.total_frames} frames")
-            self._orchestrator.calculate_timeline(manifest)
-            print("  Output: animator entity created")
-            print("Timeline calculation complete.")
-        except Exception as e:
-            print(f"Error: {e}")
+    def run_calculate_timeline(self, manifest_path: FilePath) -> int:
+        """Calculate and print a deterministic Animator timeline summary."""
+        manifest = self._orchestrator.read_manifest(manifest_path)
+        timeline = self._orchestrator.calculate_timeline(manifest)
+        print(
+            f"Timeline: {len(timeline.layers)} layers, "
+            f"{timeline.duration_seconds:g} seconds at {timeline.fps:g} FPS"
+        )
+        return 0
 
     def run_write_manifest(
         self,
-        search_dir: Optional[FilePath] = None,
-        output_path: Optional[FilePath] = None,
-    ) -> None:
-        """Read manifest, calculate timeline, and write animator manifest."""
-        print("Writing animator manifest...")
-        try:
-            manifest = self._orchestrator.read_manifest(search_dir)
-            result = self._orchestrator.write_manifest(manifest, output_path)
-            print(f"Animator manifest written to: {result.value}")
-        except Exception as e:
-            print(f"Error: {e}")
+        manifest_path: FilePath,
+        output_path: FilePath | None = None,
+        psd_path: FilePath | None = None,
+    ) -> int:
+        """Calculate and write one Animator manifest."""
+        manifest = self._orchestrator.read_manifest(manifest_path)
+        animator_manifest = self._orchestrator.calculate_timeline(manifest)
+        resolved_psd_path = psd_path or _manifest_psd_path(manifest)
+        saved_path = self._orchestrator.write_manifest(
+            animator_manifest,
+            output_path=output_path,
+            psd_path=resolved_psd_path,
+        )
+        print(f"Animator manifest written to: {saved_path.value}")
+        return 0
 
     def run_pipeline(
         self,
-        search_dir: Optional[FilePath] = None,
-        output_path: Optional[FilePath] = None,
-    ) -> None:
-        """Execute full animator pipeline and display results."""
-        print("Running animator pipeline...")
-        print("  Step 1/3: Reading scripting manifest...")
-        try:
-            result = self._orchestrator.orchestrate(search_dir)
-            print("  Step 2/3: Calculating timeline... done")
-            print("  Step 3/3: Writing animator manifest... done")
-            print(f"Output written to: {result.value}")
-            print("Pipeline complete.")
-        except Exception as e:
-            print(f"Pipeline failed: {e}")
+        manifest_path: FilePath,
+        output_path: FilePath | None = None,
+        psd_path: FilePath | None = None,
+    ) -> int:
+        """Run the Animator aggregate pipeline and print its output path."""
+        saved_path = self._orchestrator.orchestrate(
+            manifest_path,
+            output_path=output_path,
+            psd_path=psd_path,
+        )
+        print(f"Animator manifest written to: {saved_path.value}")
+        return 0
+
+    def run_psd_pipeline(
+        self,
+        file_path: PsdFilePathVO,
+        scripting: ScriptingAggregate,
+        manifest_output: ManifestPathVO | None = None,
+        animator_output: FilePath | None = None,
+    ) -> int:
+        """Generate a Scripting manifest, then delegate to Animator."""
+        manifest_path = scripting.orchestrate(
+            file_path,
+            output_path=manifest_output,
+        )
+        return self.run_pipeline(
+            FilePath(value=manifest_path.value),
+            output_path=animator_output,
+            psd_path=FilePath(value=file_path.value),
+        )
+
+
+def _manifest_psd_path(manifest: ScriptingManifest) -> FilePath | None:
+    """Convert an optional manifest PSD path into the common path VO."""
+    if not manifest.psd_path:
+        return None
+    return FilePath(value=manifest.psd_path)
+
+
+__all__: Sequence[str] = ("AnimatorCommand",)

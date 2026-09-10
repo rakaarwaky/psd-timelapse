@@ -8,10 +8,10 @@ The module does not render pixels, animate frames, encode video, or expose a pub
 
 ```text
 PSD file → ScriptingOrchestrator.orchestrate()
-          → parse → validate → classify → sequential timeline → manifest
+          → validate → parse → classify → sequential timeline → manifest
 ```
 
-`ScriptingOrchestrator` is the only production agent entrypoint. `AdapterPsdTools`, `LayerPipeline`, and `AdapterScriptingManifestWriter` are the only capabilities in its root wiring. Legacy timeline planning, world loading, image extraction, and PSD validator surfaces are not part of this module.
+`ScriptingOrchestrator` is the only production agent entrypoint. `AdapterPsdTools`, `LayerClassifier`, `TimelineCalculator`, and `AdapterScriptingManifestWriter` are the only capabilities in its root wiring. Legacy timeline planning, world loading, image extraction, and PSD validator surfaces are not part of this module.
 
 ## Functional Requirements
 
@@ -38,7 +38,7 @@ PSD file → ScriptingOrchestrator.orchestrate()
 - **Description**: The module shall calculate each animated layer's start frame and duration.
 - **Input**: Animation type.
 - **Output**: Start frame, duration, and visible range.
-- **Business Rules**: The approved P0 durations are `DRAG = 3.0s`, `BRUSH = 2.5s`, and `NONE = 0.0s`. The timeline shall process one video sequentially and shall not create batch jobs, parallel workers, schedulers, or distributed locks.
+- **Business Rules**: The approved P0 durations are `DRAG = 3.0s`, `BRUSH = 2.5s`, and `NONE = 0.0s`. Each animated reveal is followed by a clip-mask hold of `CLIP_MASK_DURATION_SECONDS`; the timeline advances by `duration + clip_duration` per animated layer, and static (`NONE`) layers remain visible for the full timeline window. The timeline shall process one video sequentially and shall not create batch jobs, parallel workers, schedulers, or distributed locks.
 - **Edge Cases**: Layers without animations.
 - **Error Handling**: Raise validation error if timing cannot be calculated.
 
@@ -55,30 +55,15 @@ PSD file → ScriptingOrchestrator.orchestrate()
 
 | Operation | Input | Output | Description |
 |-----------|-------|--------|-------------|
-| `load_psd_for_input` | PSD file path | List of top-level `VisualLayer` | Reads PSD, maps top-level layer structure, preserves order |
-| `classify_layer` | `VisualLayer` | `ClassificationResult` | Determines deterministic animation style and source direction |
-| `calculate_duration` | `VisualLayer` | `Duration` | Calculates layer sequential reveal duration |
-| `save_manifest` | `CompositorManifest`, File path | Saved JSON File Path | Persists valid JSON containing layer metadata and timing |
-
-### Data Contract
-
-
-| Field              | Required meaning                               |
-| -------------------- | ------------------------------------------------ |
-| `layers`           | Ordered list of top-level PSD layers           |
-| `name`             | Stable human-readable layer name               |
-| `z_index` / order  | Bottom-to-top compositing order                |
-| `bounds`           | PSD-native layer bounds                        |
-| `visible`          | Source visibility state                        |
-| `animation_type`   | `NONE`, `BRUSH`, or `DRAG`                     |
-| `source_direction` | Deterministic entry/reveal direction           |
-| `visible_range`    | Sequential frame interval for first visibility |
-| `duration`         | Reveal duration in frames or seconds           |
+| `load_psd_for_input` | PSD file path (`PsdFilePathVO`) | List of `LayerVO`: `layer_id`, `name`, `bounds`, `z_layer`, `is_visible` | Reads PSD, maps top-level layer structure, preserves PSD bottom-to-top order |
+| `classify_layer` | `LayerVO` | `ClassificationResult`: `category`, `reveal_style`, `motion`, `source_direction` | Determines deterministic animation style and source direction |
+| `calculate_duration` | `RevealStyleVO` | `Duration` | Calculates layer sequential reveal duration |
+| `create_scripting_manifest` | `ScriptingManifest`, output file path, source PSD path (optional, for default naming) | Saved JSON file path; layer entries: `id`, `name`, `bounds`, `visible`, `animation_type`, `motion`, `source_direction`, `visible_range`, `duration`, `clip_duration` | Persists valid JSON containing layer metadata and timing |
 
 ## Integration Points
 
 - **3rd Party**: `psd-tools` (for parsing PSD).
-- **Internal**: `ScriptingOrchestrator` is the entrypoint. Outputs manifest for Animator.
+- **Internal**: `ScriptingOrchestrator` is the entrypoint. Outputs manifest for Animator. The manifest VO `ScriptingManifest` is defined in shared taxonomy (`modules/shared/src/common/taxonomy_manifest_vo.py`) — Scripting depends on shared, not on downstream modules.
 
 ## Non-functional Requirements (Detailed)
 
@@ -88,19 +73,19 @@ PSD file → ScriptingOrchestrator.orchestrate()
 
 ## Test Scenarios / QA Checklist
 
-- [ ] A multi-layer PSD fixture yields top-level layers in PSD bottom-to-top order in the manifest.
-- [ ] The bottom-most layer in the PSD becomes the first layer in the manifest sequence; each subsequent layer follows file order.
-- [ ] The base layer can be classified as `NONE` and remains visible throughout the timeline.
-- [ ] Animated layers have deterministic sequential, non-overlapping visible ranges.
-- [ ] Manifest preserves names, bounds, visibility, z-order, animation type, direction, and timing.
-- [ ] Re-running the same input produces the same classification and source directions.
-- [ ] Invalid input and invalid bounds fail with actionable errors.
-- [ ] `.psb` and `.pdd` inputs are rejected with a clear unsupported-extension message.
+- [x] A multi-layer PSD fixture yields top-level layers in PSD bottom-to-top order in the manifest.
+- [x] The bottom-most layer in the PSD becomes the first layer in the manifest sequence; each subsequent layer follows file order.
+- [x] The base layer can be classified as `NONE` and remains visible throughout the timeline.
+- [x] Animated layers have deterministic sequential, non-overlapping visible ranges.
+- [x] Manifest preserves names, bounds, visibility, z-order, animation type, direction, and timing.
+- [x] Re-running the same input produces the same classification and source directions.
+- [x] Invalid input and invalid bounds fail with actionable errors.
+- [x] `.psb` and `.pdd` inputs are rejected with a clear unsupported-extension message.
 
 ## Assumptions & Constraints
 
 - Capability code shall remain side-effect free except for the explicit manifest writer.
-- Layer names and bounds must survive serialization without lossy normalization.
+- Layer names and bounds must survive serialization without lossy normalization; control characters and edge whitespace introduced by export tooling are sanitized once at the parse boundary.
 
 ## Glossary
 
@@ -110,4 +95,7 @@ PSD file → ScriptingOrchestrator.orchestrate()
 
 ## Reference
 
-- PRD: [../../PRD.md](../../PRD.md)
+- [Project PRD](../../PRD.md)
+- [Animator FRD](../animator/FRD.md)
+- [Shared FRD](../shared/FRD.md)
+- [System FRD](../system/FRD.md)

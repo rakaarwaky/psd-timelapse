@@ -9,6 +9,8 @@ description = "Scripting capability: PSD analysis, narrative planning, timeline 
 requires-python = ">=3.14"
 dependencies = [
     "psd-timelapse-shared",
+    "psd-tools>=1.9.0",
+    "numpy>=1.26.0",
 ]
 
 [tool.setuptools.packages.find]

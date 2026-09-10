@@ -13,6 +13,8 @@ build/
 
 # Virtual environment
 venv/
+.venv
+.venv/
 .env/
 ENV/
 
@@ -21,10 +23,11 @@ node_modules/
 package-lock.json
 
 # IDE
-.vscode/settings.json
+.vscode/
 .idea/
 *.swp
 *.swo
+[0-9]*-*
 
 # Logs
 logs/
@@ -50,8 +53,12 @@ Thumbs.db
 
 # Large binary files
 *.psd
+!fixtures/*.psd
+*.mp4
+!fixtures/*.mp4
 
-# Output (symlinked to XDG)
+# Output lives under $XDG_DATA_HOME/psd-timelapse/ (per-PSD run dirs);
+# manifest/ entries below are for local dev leftovers only
 manifest/
 
 .qwen-web/
@@ -59,7 +66,21 @@ manifest/
 .agents/plan
 .agents/prompts
 graphify-out/
-.commandcode
-
-#Ignore vscode AI rules
-.github/instructions/codacy.instructions.md
+# Local caches & Workspaces
+.repowise/
+!.repowise/bot.yaml
+.work/
+.psdtimelapse/
+.claude/
+.codacy/tools-configs/
+.codacy/generated/
+.codacy/logs/
+.codacy/*.json
+.codacy/cli.sh
+.commandcode/
+# Git worktrees
+worktrees/
+.worktrees/
+.fuse_hidden*
+# pytest-cov artifact
+.coverage
