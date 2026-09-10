@@ -50,8 +50,12 @@ jobs:
             pydantic-settings==2.1.0 \
             redis==7.2.0 \
             rich==14.3.3 \
+            fastapi==0.141.1 \
+            httpx==0.28.1 \
+            PyOpenGL==3.1.10 \
             pytest==9.0.2 \
-            pytest-asyncio==0.21.1
+            pytest-asyncio==0.21.1 \
+            pytest-benchmark==5.2.3
 
       - name: Run tests
         run: uv run --python ${{ env.PYTHON_VERSION }} python -m pytest modules/ -q

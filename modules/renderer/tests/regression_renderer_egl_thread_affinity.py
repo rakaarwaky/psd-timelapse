@@ -71,7 +71,7 @@ def _reset_pipeline_state() -> object:
 
 
 @pytest.mark.skipif(
-    not CapabilitiesRenderContext().probe_backend() is RenderBackendKind.GPU,
+    CapabilitiesRenderContext().probe_backend() is not RenderBackendKind.GPU,
     reason="GPU/EGL not available on this host",
 )
 def test_init_pipeline_releases_thread_binding() -> None:
@@ -88,7 +88,7 @@ def test_init_pipeline_releases_thread_binding() -> None:
 
 
 @pytest.mark.skipif(
-    not CapabilitiesRenderContext().probe_backend() is RenderBackendKind.GPU,
+    CapabilitiesRenderContext().probe_backend() is not RenderBackendKind.GPU,
     reason="GPU/EGL not available on this host",
 )
 def test_bind_pipeline_current_is_idempotent_on_same_thread() -> None:
@@ -105,7 +105,7 @@ def test_bind_pipeline_current_is_idempotent_on_same_thread() -> None:
 
 
 @pytest.mark.skipif(
-    not CapabilitiesRenderContext().probe_backend() is RenderBackendKind.GPU,
+    CapabilitiesRenderContext().probe_backend() is not RenderBackendKind.GPU,
     reason="GPU/EGL not available on this host",
 )
 def test_release_and_rebind_on_worker_thread() -> None:
@@ -178,7 +178,7 @@ def test_egl_make_current_returns_false_on_bare_eglerror() -> None:
 
 
 @pytest.mark.skipif(
-    not CapabilitiesRenderContext().probe_backend() is RenderBackendKind.GPU,
+    CapabilitiesRenderContext().probe_backend() is not RenderBackendKind.GPU,
     reason="GPU/EGL not available on this host",
 )
 def test_renderer_container_probe_then_worker_render_succeeds() -> None:

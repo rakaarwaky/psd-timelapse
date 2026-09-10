@@ -17,6 +17,9 @@ from modules.renderer.src.capabilities_surface_manager import (
     CapabilitiesSurfaceManager,
 )
 from modules.renderer.src.capabilities_video_encoder import CapabilitiesVideoEncoder
+from modules.renderer.src.utility_software_rasterizer import (
+    render_scene_software,
+)
 from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
 from modules.shared.src.renderer.contract_frame_rasterizer_protocol import (
     FrameRasterizerProtocol,
@@ -48,11 +51,6 @@ try:
 except ImportError:
     _gpu_release = None
     _gpu_render_frame = None
-
-
-from modules.renderer.src.utility_software_rasterizer import (
-    render_scene_software,
-)
 
 
 def _select_raster_backend() -> tuple[
