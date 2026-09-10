@@ -1,72 +1,158 @@
-"""
-Purpose: CLI command entry point for system operations — handles user interaction and delegates to system orchestrator.
-"""
+"""Thin CLI surface over the local System controller aggregate."""
 
+import json
+from uuid import UUID
+
+from modules.shared.src.common.taxonomy_common_vo import FilePath, Uuid
+from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.system.contract_system_aggregate import SystemAggregate
-from modules.shared.src.common.taxonomy_common_vo import ConfigDataVO, ConfigKeyVO
+from modules.shared.src.system.taxonomy_system_vo import RenderRequestVO, RunResultVO
 
 
 class SystemCommand:
-    """CLI command handler for system operations.
+    """Delegate CLI lifecycle actions to the injected System aggregate."""
 
-    Frontend layer — handles user interaction and terminal output.
-    Delegates all logic to the system orchestrator via aggregate contract.
-    """
-
-    def __init__(self, orchestrator: SystemAggregate):
+    def __init__(self, orchestrator: SystemAggregate) -> None:
         self._orchestrator = orchestrator
 
-    def run_config_get(self, key: str, default: str = "") -> None:
-        """Get a config value by key."""
-        try:
-            value = self._orchestrator.get_config(ConfigKeyVO(value=key), default)
-            print(f"  {key} = {value}")
-        except Exception as e:
-            print(f"Error: {e}")
+    def run_render(self, input_path: str, output_path: str | None = None) -> int:
+        """Start one render, wait for completion, and print terminal evidence."""
+        request = RenderRequestVO(
+            input_path=PsdFilePathVO(value=input_path),
+            output_path=None if output_path is None else FilePath(value=output_path),
+        )
+        handle = self._orchestrator.start_render(request)
+        result = self._orchestrator.wait_for_completion(handle.run_id)
+        self._print_result(result)
+        return 0 if result.completed else 1
 
-    def run_config_load(self) -> None:
-        """Load and display all config."""
-        print("Loading configuration...")
-        try:
-            config = self._orchestrator.load_config()
-            data = config.data or {}
-            if data:
-                for key, value in data.items():
-                    print(f"  {key} = {value}")
-            else:
-                print("  (empty config)")
-            print("Config loaded.")
-        except Exception as e:
-            print(f"Error: {e}")
+    def run_status(self) -> int:
+        """Print the current controller state and progress."""
+        state = self._orchestrator.get_state()
+        progress = self._orchestrator.get_progress()
+        print(
+            json.dumps(
+                {
+                    "state": state.value,
+                    "percent": progress.percent,
+                    "stage": progress.progress.stage.value,
+                    "message": progress.message.value,
+                },
+                indent=2,
+            )
+        )
+        return 0
 
-    def run_config_save(self, key: str, value: str) -> None:
-        """Save a config value."""
-        print(f"Saving config: {key} = {value}")
-        try:
-            self._orchestrator.save_config(ConfigDataVO(data={key: value}))
-            print("Config saved.")
-        except Exception as e:
-            print(f"Error: {e}")
+    def run_progress(self, run_id: str | None = None) -> int:
+        """Print one run's current progress snapshot."""
+        progress = self._orchestrator.get_progress(
+            None if run_id is None else _uuid(run_id)
+        )
+        print(
+            json.dumps(
+                {
+                    "run_id": str(progress.run_id),
+                    "stage": progress.progress.stage.value,
+                    "current": progress.progress.current,
+                    "total": progress.progress.total,
+                    "percent": progress.percent,
+                    "message": progress.message.value,
+                },
+                indent=2,
+            )
+        )
+        return 0
 
-    def run_status(self) -> None:
-        """Check system health."""
-        print("Checking system health...")
-        try:
-            result = self._orchestrator.health_check()
-            status = "healthy" if result.value else "unhealthy"
-            print(f"  Status: {status}")
-        except Exception as e:
-            print(f"Error: {e}")
+    def run_cancel(self, run_id: str | None = None) -> int:
+        """Request cancellation of the active run."""
+        cancelled = self._orchestrator.cancel_render(
+            None if run_id is None else _uuid(run_id)
+        )
+        print(json.dumps({"cancelled": cancelled.value}))
+        return 0 if cancelled.value else 1
 
-    def run_jobs(self) -> None:
-        """Display job queue stats."""
-        print("Job queue stats:")
-        try:
-            stats = self._orchestrator.get_job_stats()
-            pending = self._orchestrator.get_pending_count()
-            print(f"  Pending: {pending.value}")
-            data = stats.data or {}
-            for key, value in data.items():
-                print(f"  {key} = {value}")
-        except Exception as e:
-            print(f"Error: {e}")
+    def run_result(self, run_id: str | None = None) -> int:
+        """Print terminal run evidence, if available."""
+        result = self._orchestrator.get_run_result(
+            None if run_id is None else _uuid(run_id)
+        )
+        if result is None:
+            print(json.dumps({"result": None}))
+            return 1
+        self._print_result(result)
+        return 0 if result.completed else 1
+
+    def run_retry(self, run_id: str | None = None) -> int:
+        """Retry the most recent terminal run and print its result."""
+        handle = self._orchestrator.retry_render(
+            None if run_id is None else _uuid(run_id)
+        )
+        result = self._orchestrator.wait_for_completion(handle.run_id)
+        self._print_result(result)
+        return 0 if result.completed else 1
+
+    def run_config(self) -> int:
+        """Print validated local System configuration."""
+        config = self._orchestrator.load_config()
+        print(
+            json.dumps(
+                {
+                    "width": config.output_size.width,
+                    "height": config.output_size.height,
+                    "fps": config.frame_rate.fps,
+                    "codec": config.codec.value,
+                    "crf": config.crf.value,
+                    "preset": config.preset.value,
+                    "pixel_format": config.pixel_format.value,
+                    "output_dir": config.output_dir.value,
+                    "workspace_dir": config.workspace_dir.value,
+                },
+                indent=2,
+            )
+        )
+        return 0
+
+    def run_init(self, target_dir: str | None = None) -> int:
+        """Initialize local .psdtimelapse workspace with XDG symlinks."""
+        result = self._orchestrator.init_workspace(
+            None if target_dir is None else FilePath(value=target_dir)
+        )
+        print(json.dumps(result, indent=2))
+        return 0
+
+    @staticmethod
+    def _print_result(result: RunResultVO) -> None:
+        """Print a result VO as JSON without embedding controller logic."""
+        data = {
+            "run_id": str(result.run_id),
+            "state": result.state.value,
+            "input_path": result.input_path.value,
+            "video_path": None
+            if result.video_path is None
+            else result.video_path.value,
+            "scripting_manifest_path": (
+                None
+                if result.scripting_manifest_path is None
+                else result.scripting_manifest_path.value
+            ),
+            "animator_manifest_path": (
+                None
+                if result.animator_manifest_path is None
+                else result.animator_manifest_path.value
+            ),
+            "total_frames": result.total_frames.value,
+            "fps": result.frame_rate.fps,
+            "error": None
+            if result.error is None
+            else {
+                "code": result.error.code.value,
+                "message": result.error.message.value,
+                "stage": result.error.stage.value,
+            },
+        }
+        print(json.dumps(data, indent=2))
+
+
+def _uuid(value: str) -> Uuid:
+
+    return Uuid(value=UUID(value))

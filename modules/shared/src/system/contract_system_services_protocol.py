@@ -1,132 +1,106 @@
-"""Protocols for system services composed by the system root container."""
+"""Protocols for local System controller support services."""
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable
-from typing import ContextManager, Optional
 
-from apscheduler.triggers.cron import CronTrigger
-from ..common.taxonomy_common_vo import ConfigDataVO, ToggleVO
-from .contract_job_execution_protocol import JobExecutionPort
-from .taxonomy_job_execution_vo import QueueMessageVO
+from modules.shared.src.common.taxonomy_common_vo import (
+    FilePath,
+    Uuid,
+)
+from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineProgress
+from modules.shared.src.system.taxonomy_system_constant import (
+    DEFAULT_OUTPUT_WIDTH,
+    WorkspaceInitResult,
+)
+from modules.shared.src.system.taxonomy_system_vo import (
+    MessageVO,
+    ProgressSnapshotVO,
+    RenderRequestVO,
+    RunPathsVO,
+    SystemConfigVO,
+    ToggleVO,
+)
 
 
-class QueuePort(JobExecutionPort, ABC):
-    """Queue operations consumed by workers and system agents."""
+class SystemConfigurationProtocol(ABC):
+    """Load validated local P0 controller configuration."""
 
-    name: str
-
-    @abstractmethod
-    async def enqueue(self, data: object, **kwargs: object) -> str:
-        """Enqueue one payload and return its runtime identifier."""
-        ...
-
-    @abstractmethod
-    async def dequeue(self) -> QueueMessageVO | None:
-        """Return the next pending message, if one exists."""
-        ...
-
-    @abstractmethod
-    async def acknowledge(self, message_id: str) -> bool:
-        """Mark a processing message as completed."""
-        ...
+    default_output_width = DEFAULT_OUTPUT_WIDTH
 
     @abstractmethod
-    async def fail(self, message_id: str, error: str, retry: bool = True) -> bool:
-        """Mark a processing message as failed or retryable."""
+    def load(self) -> SystemConfigVO:
+        """Return the current validated System configuration."""
         ...
 
 
-class DistributedLockPort(ABC):
-    """Port for one distributed lock lease."""
+class SystemWorkspaceProtocol(ABC):
+    """Validate inputs and manage one run's local workspace."""
 
     @abstractmethod
-    def acquire(self) -> bool:
-        """Acquire the lock lease."""
+    def validate_input(self, request: RenderRequestVO) -> ToggleVO:
+        """Validate that a requested PSD exists and is supported."""
         ...
 
     @abstractmethod
-    def release(self) -> bool:
-        """Release the lock lease when owned by this instance."""
-        ...
-
-    @abstractmethod
-    def lock(self) -> ContextManager[None]:
-        """Expose the lock lease as a context manager."""
-        ...
-
-
-class LockManagerPort(ABC):
-    """Port for creating distributed lock leases."""
-
-    @abstractmethod
-    def lock(
+    def prepare(
         self,
-        lock_name: str,
-        timeout: int = 30,
-        retry_interval: float = 0.1,
-        max_retries: int = 30,
-    ) -> ContextManager[None]:
-        """Create a context-managed lock lease."""
-        ...
-
-
-class QueueWorkerPort(ABC):
-    """Lifecycle port for a background queue worker."""
-
-    @abstractmethod
-    async def start(self) -> None:
-        """Start worker tasks."""
+        run_id: Uuid,
+        request: RenderRequestVO,
+        config: SystemConfigVO,
+    ) -> RunPathsVO:
+        """Create and return concrete output, workspace, and log paths."""
         ...
 
     @abstractmethod
-    async def stop(self) -> None:
-        """Stop worker tasks gracefully."""
+    def cleanup(self, paths: RunPathsVO, preserve_debug: bool = False) -> ToggleVO:
+        """Remove temporary and unsuccessful output artifacts."""
         ...
 
     @abstractmethod
-    def get_stats(self) -> ConfigDataVO:
-        """Return worker counters as configuration data."""
-        ...
-
-    @property
-    @abstractmethod
-    def is_running(self) -> ToggleVO:
-        """Return the worker lifecycle state."""
+    def init_workspace(self, target_dir: FilePath | None = None) -> WorkspaceInitResult:
+        """Initialize local .psdtimelapse directory with XDG symlinks."""
         ...
 
 
-class SchedulerServicePort(ABC):
-    """Lifecycle port for the scheduled-job service."""
+class SystemProgressProtocol(ABC):
+    """Aggregate downstream progress into one monotonic run snapshot."""
 
     @abstractmethod
-    def initialize(self) -> None:
-        """Initialize external scheduler dependencies."""
-        ...
-
-    @abstractmethod
-    def start(self) -> None:
-        """Start scheduled jobs."""
-        ...
-
-    @abstractmethod
-    def stop(self) -> None:
-        """Stop scheduled jobs and release dependencies."""
-        ...
-
-    @abstractmethod
-    def close(self) -> None:
-        """Close external scheduler dependencies."""
-        ...
-
-    @abstractmethod
-    def add_job(
+    def snapshot(
         self,
-        job_id: str,
-        func: Callable,
-        trigger: CronTrigger,
-        name: Optional[str] = None,
-        args: Optional[list] = None,
-        kwargs: Optional[dict] = None,
-    ) -> None:
-        """Register one scheduled job."""
+        run_id: Uuid,
+        progress: PipelineProgress,
+    ) -> ProgressSnapshotVO:
+        """Return a monotonic System progress snapshot."""
         ...
+
+
+class SystemEvidenceProtocol(ABC):
+    """Persist structured local lifecycle evidence for one run."""
+
+    @abstractmethod
+    def initialize(self, paths: RunPathsVO) -> ToggleVO:
+        """Create the run evidence destination."""
+        ...
+
+    @abstractmethod
+    def record_progress(self, snapshot: ProgressSnapshotVO) -> ToggleVO:
+        """Persist one lifecycle/progress record."""
+        ...
+
+    @abstractmethod
+    def record_error(self, run_id: Uuid, message: MessageVO) -> ToggleVO:
+        """Persist one failure or cancellation record."""
+        ...
+
+    @abstractmethod
+    def log_path(self, run_id: Uuid) -> FilePath | None:
+        """Return the local evidence path for a run, if known."""
+        ...
+
+
+__all__ = [
+    "SystemConfigurationProtocol",
+    "SystemEvidenceProtocol",
+    "SystemProgressProtocol",
+    "SystemWorkspaceProtocol",
+]

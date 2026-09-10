@@ -1,80 +1,73 @@
-"""
-Purpose: System aggregate — facade that combines config, logging, and job execution.
-"""
+"""Public aggregate contract for the local P0 System controller."""
 
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 
-from ..common.taxonomy_common_vo import (
-    MessageVO, ToggleVO, SourceVO, ConfigKeyVO, ConfigDataVO, CountVO,
+from modules.shared.src.common.taxonomy_common_vo import Duration, FilePath, Uuid
+from modules.shared.src.common.taxonomy_pipeline_state_vo import (
+    PipelineStage,
 )
-from .contract_config_adapter_protocol import ConfigAdapterPort
-from .contract_job_execution_protocol import JobExecutionPort
-from .contract_logging_adapter_protocol import LoggingMonitorPort
+from modules.shared.src.system.taxonomy_system_constant import WorkspaceInitResult
+from modules.shared.src.system.taxonomy_system_vo import (
+    ProgressSnapshotVO,
+    RenderRequestVO,
+    RunHandleVO,
+    RunResultVO,
+    SystemConfigVO,
+    ToggleVO,
+)
 
 
 class SystemAggregate(ABC):
-    """
-    Role: Cross-cutting infrastructure coordinator.
-    Responsibility: Manages configuration, logging, and job execution.
-    """
+    """Coordinate one sequential PSD-to-MP4 run and expose its evidence."""
 
     @abstractmethod
-    def wire(
+    def load_config(self) -> SystemConfigVO:
+        """Return validated local P0 configuration."""
+
+    @abstractmethod
+    def start_render(
         self,
-        config_port: ConfigAdapterPort | None = None,
-        logging_port: LoggingMonitorPort | None = None,
-        job_port: JobExecutionPort | None = None,
-    ) -> None:
-        """Inject protocol dependencies via DI."""
-        ...
-
-    # ── Config ──────────────────────────────────────────────────────
+        request: RenderRequestVO,
+        progress_callback: Callable[[ProgressSnapshotVO], None] | None = None,
+    ) -> RunHandleVO:
+        """Start one render, rejecting a second active run."""
 
     @abstractmethod
-    def load_config(self, source: SourceVO = SourceVO()) -> ConfigDataVO:
-        """Load configuration from source."""
-        ...
+    def get_state(self, run_id: Uuid | None = None) -> PipelineStage:
+        """Return the current controller state."""
 
     @abstractmethod
-    def save_config(self, data: ConfigDataVO, source: SourceVO = SourceVO()) -> ToggleVO:
-        """Save configuration to source."""
-        ...
+    def get_progress(self, run_id: Uuid | None = None) -> ProgressSnapshotVO:
+        """Return the current run-level progress snapshot."""
 
     @abstractmethod
-    def get_config(self, key: ConfigKeyVO, default: object = None) -> object:
-        """Get config value by key."""
-        ...
-
-    # ── Logging ─────────────────────────────────────────────────────
+    def cancel_render(self, run_id: Uuid | None = None) -> ToggleVO:
+        """Request cancellation of the active run."""
 
     @abstractmethod
-    def log_info(self, msg: MessageVO) -> ToggleVO:
-        """Log info message."""
-        ...
+    def get_run_result(self, run_id: Uuid | None = None) -> RunResultVO | None:
+        """Return terminal run evidence when available."""
 
     @abstractmethod
-    def log_warning(self, msg: MessageVO) -> ToggleVO:
-        """Log warning message."""
-        ...
+    def wait_for_completion(
+        self,
+        run_id: Uuid,
+        timeout: Duration | None = None,
+    ) -> RunResultVO:
+        """Wait for one run to reach a terminal result."""
 
     @abstractmethod
-    def log_error(self, msg: MessageVO) -> ToggleVO:
-        """Log error message."""
-        ...
+    def retry_render(
+        self,
+        run_id: Uuid | None = None,
+        progress_callback: Callable[[ProgressSnapshotVO], None] | None = None,
+    ) -> RunHandleVO:
+        """Retry the most recent terminal run with a fresh identity."""
 
     @abstractmethod
-    def health_check(self) -> ToggleVO:
-        """Check system health."""
-        ...
+    def init_workspace(self, target_dir: FilePath | None = None) -> WorkspaceInitResult:
+        """Initialize local .psdtimelapse workspace with XDG symlinks."""
 
-    # ── Job Execution ───────────────────────────────────────────────
 
-    @abstractmethod
-    def get_job_stats(self) -> ConfigDataVO:
-        """Get job queue statistics."""
-        ...
-
-    @abstractmethod
-    def get_pending_count(self) -> CountVO:
-        """Get number of pending jobs."""
-        ...
+__all__ = ["SystemAggregate"]

@@ -1,15 +1,38 @@
+"""Combined Scripting Taxonomy VOs."""
+
+from __future__ import annotations
+
+from collections.abc import Iterable, Iterator, Mapping
+from dataclasses import dataclass, field
+from enum import Enum, StrEnum
+
+from modules.shared.src.common.taxonomy_common_vo import (
+    BlendMode,
+    Bounds,
+    Opacity,
+    Rect2D,
+)
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     DEFAULT_FPS,
     VIDEO_HEIGHT,
     VIDEO_WIDTH,
 )
 
-"""Combined Scripting Taxonomy VOs."""
 
-from dataclasses import dataclass, field
-from enum import StrEnum
+class ZLayer(Enum):
+    """Z-order layer position."""
 
-from modules.shared.src.common.taxonomy_common_vo import LayerId
+    BOTTOM = -1
+    MIDDLE = 0
+    TOP = 1
+    TOPMOST = 2
+
+
+@dataclass(frozen=True)
+class LayerId:
+    """Unique identifier for a PSD layer."""
+
+    value: str = ""
 
 
 @dataclass
@@ -23,83 +46,35 @@ class ClassificationResult:
     source_direction: str = ""
 
 
+@dataclass
 class PsdLayerDataVO:
-    """Immutable data container for a single PSD layer."""
+    """Data container for a single PSD layer."""
 
-    __slots__ = (
-        "blend_mode_key",
-        "child_layers",
-        "content_height",
-        "content_left",
-        "content_top",
-        "content_width",
-        "effects",
-        "height",
-        "is_group",
-        "is_visible",
-        "layer_id",
-        "left",
-        "metadata",
-        "name",
-        "opacity",
-        "oriented_angle",
-        "oriented_major",
-        "oriented_minor",
-        "parent_id",
-        "raw_reference",
-        "top",
-        "width",
-    )
-
-    def __init__(
-        self,
-        name: str,
-        layer_id: str,
-        is_visible: bool,
-        left: int,
-        top: int,
-        width: int,
-        height: int,
-        opacity: int,
-        blend_mode_key: str,
-        parent_id: str | None = None,
-        is_group: bool = False,
-        child_layers: list[str] | None = None,
-        metadata: dict[str, object] | None = None,
-        effects: list[str] | None = None,
-        raw_reference: object | None = None,
-        content_left: int = 0,
-        content_top: int = 0,
-        content_width: int = 0,
-        content_height: int = 0,
-        oriented_major: float = 0.0,
-        oriented_minor: float = 0.0,
-        oriented_angle: float = 0.0,
-    ):
-        self.name = name
-        self.layer_id = layer_id
-        self.is_visible = is_visible
-        self.left = left
-        self.top = top
-        self.width = width
-        self.height = height
-        self.content_left = content_left
-        self.content_top = content_top
-        self.content_width = content_width
-        self.content_height = content_height
-        self.oriented_major = oriented_major
-        self.oriented_minor = oriented_minor
-        self.oriented_angle = oriented_angle
-        self.opacity = opacity
-        self.blend_mode_key = blend_mode_key
-        self.parent_id = parent_id
-        self.is_group = is_group
-        self.child_layers = list(child_layers) if child_layers else []
-        self.metadata = dict(metadata) if metadata else {}
-        self.effects = list(effects) if effects else []
-        self.raw_reference = raw_reference
+    name: str
+    layer_id: str
+    is_visible: bool
+    left: int
+    top: int
+    width: int
+    height: int
+    opacity: int
+    blend_mode_key: str
+    parent_id: str | None = None
+    is_group: bool = False
+    child_layers: list[str] = field(default_factory=list)
+    metadata: dict[str, object] = field(default_factory=dict)
+    effects: list[str] = field(default_factory=list)
+    raw_reference: object | None = None
+    content_left: int = 0
+    content_top: int = 0
+    content_width: int = 0
+    content_height: int = 0
+    oriented_major: float = 0.0
+    oriented_minor: float = 0.0
+    oriented_angle: float = 0.0
 
     def __repr__(self) -> str:
+        """Return human-readable representation of PSD layer metadata."""
         return (
             f"PsdLayerDataVO({self.name}, id={self.layer_id}, "
             f"visible={self.is_visible}, {self.width}x{self.height})"
@@ -107,37 +82,9 @@ class PsdLayerDataVO:
 
 
 @dataclass
-class LayerManifest:
-    id: str
-    name: str
-    sequence_folder: str = ""
-    animation_type: str = ""
-    motion: str = ""  # "horizontal" | "vertical" | "diagonal" — FR 1.4, BRUSH & DRAG
-    source_direction: str = (
-        ""  # "top"|"bottom"|"left"|"right" | diagonal corners — BRUSH & DRAG
-    )
-    visible_range: tuple = (0, 0)
-    duration: float = 0.0  # reveal duration in seconds
-    clip_duration: float = 0.0  # post-reveal silhouette clip duration in seconds
-
-
-@dataclass
-class CompositorManifest:
-    psd_path: str | None = None
-    total_frames: int = 0
-    fps: float = DEFAULT_FPS
-    duration_seconds: float = 0.0
-    layers: list = field(default_factory=list)
-
-    def to_json(self) -> str:
-        import json
-        from dataclasses import asdict
-
-        return json.dumps(asdict(self), indent=2)
-
-
-@dataclass
 class ProjectManifest:
+    """Serializable project manifest containing layered timeline metadata."""
+
     project_id: str = ""
     created_at: str = ""
     updated_at: str = ""
@@ -146,17 +93,10 @@ class ProjectManifest:
 
 
 @dataclass(frozen=True)
-class PsdFilePathVO:
-    """Absolute path to a PSD file."""
+class TimelineIdVO:
+    """Stable identifier for one generated timeline."""
 
-    value: str
-
-
-@dataclass(frozen=True)
-class ScriptingModuleNameVO:
-    """Scripting module identifier."""
-
-    value: str = "scripting"
+    value: str = ""
 
 
 @dataclass(frozen=True)
@@ -165,37 +105,10 @@ class LayerCountVO:
 
     value: int
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
+        """Validate that layer count is non-negative."""
         if self.value < 0:
             raise ValueError("LayerCountVO must be non-negative")
-
-
-@dataclass(frozen=True)
-class CanvasWidthVO:
-    """Canvas width in pixels."""
-
-    value: int = VIDEO_WIDTH
-
-
-@dataclass(frozen=True)
-class CanvasHeightVO:
-    """Canvas height in pixels."""
-
-    value: int = VIDEO_HEIGHT
-
-
-@dataclass(frozen=True)
-class SequenceIndexVO:
-    """Position index within a sequence plan."""
-
-    value: int
-
-
-@dataclass(frozen=True)
-class SegmentIdVO:
-    """Unique identifier for a render segment."""
-
-    value: str
 
 
 class RevealStyleVO(StrEnum):
@@ -219,8 +132,9 @@ class CoverageRatioVO:
 
     value: float
 
-    def __post_init__(self):
-        if not (0.0 <= self.value <= 1.0):
+    def __post_init__(self) -> None:
+        """Validate coverage ratio bounds."""
+        if not 0.0 <= self.value <= 1.0:
             raise ValueError("CoverageRatioVO must be between 0.0 and 1.0")
 
 
@@ -230,7 +144,8 @@ class AspectRatioVO:
 
     value: float
 
-    def __post_init__(self):
+    def __post_init__(self) -> None:
+        """Validate positive aspect ratio."""
         if self.value <= 0:
             raise ValueError("AspectRatioVO must be positive")
 
@@ -243,27 +158,8 @@ class LayerNameVO:
 
     @property
     def display_name(self) -> str:
+        """Return the trimmed layer display name."""
         return self.value
-
-
-@dataclass(frozen=True)
-class ClassificationReasonVO:
-    """Explanation for a layer classification decision."""
-
-    value: str
-
-
-@dataclass(frozen=True)
-class ProjectKeyVO:
-    """Project identifier matching pattern [A-Z]{4,8}."""
-
-    value: str
-
-    def __post_init__(self):
-        import re
-
-        if not re.match(r"^[A-Z]{4,8}$", self.value):
-            raise ValueError(f"ProjectKeyVO must match [A-Z]{{4,8}}, got: {self.value}")
 
 
 @dataclass(frozen=True)
@@ -278,27 +174,6 @@ class TimelineConfigVO:
 
 
 @dataclass(frozen=True)
-class ManifestPathVO:
-    """Filesystem path where a render manifest is written."""
-
-    value: str
-
-
-@dataclass(frozen=True)
-class ReasonVO:
-    """Reason for a scripting decision or error."""
-
-    value: str
-
-
-@dataclass(frozen=True)
-class ErrorMessageVO:
-    """Error message string value object."""
-
-    value: str
-
-
-@dataclass(frozen=True)
 class PsdInfoVO:
     """Structured metadata about a PSD file."""
 
@@ -306,6 +181,7 @@ class PsdInfoVO:
     width: int = 0
     height: int = 0
     layer_count: int = 0
+    top_level_count: int = 0
 
 
 @dataclass(frozen=True)
@@ -320,68 +196,27 @@ class LayerClassificationVO:
 
 
 @dataclass(frozen=True)
-class ScriptingTimelineVO:
-    """Opaque timeline produced by the scripting pipeline."""
+class LayerVO:
+    """Generic layer representation used within the scripting domain."""
 
-    value: object
-
-
-@dataclass(frozen=True)
-class BlendModeKeyVO:
-    """PSD blend mode key (e.g. 'normal', 'multiply')."""
-
-    value: str
-
-
-@dataclass(frozen=True)
-class Bounds:
-    x: float = 0.0
-    y: float = 0.0
-    width: float = 0.0
-    height: float = 0.0
-
-    @property
-    def area(self) -> float:
-        return float(self.width * self.height)
-
-
-@dataclass(frozen=True)
-class Layer:
-    id: LayerId | None = field(default=None)
-    name: str = "Layer"
+    layer_id: LayerId
+    name: str
     bounds: Bounds = field(default_factory=Bounds)
-    opacity: float = 1.0
-    visibility: bool = True
-    z_index: int = 0
-
-
-@dataclass(frozen=True)
-class Document:
-    canvas_width: int = VIDEO_WIDTH
-    canvas_height: int = VIDEO_HEIGHT
-    layers: list[Layer] = field(default_factory=list)
+    opacity: Opacity = field(default_factory=Opacity)
+    z_layer: ZLayer = ZLayer.MIDDLE
+    blend_mode: BlendMode = BlendMode.NORMAL
+    is_visible: bool = True
 
     @property
-    def is_valid(self) -> bool:
-        return self.canvas_width > 0 and self.canvas_height > 0 and len(self.layers) > 0
-
-
-@dataclass(frozen=True)
-class Timeline:
-    fps: float = DEFAULT_FPS
-    actions: list[TimelineAction] = field(default_factory=list)
-
-    @property
-    def total_duration(self) -> float:
-        if not self.actions:
-            return 0.0
-        return max((a.start_time + a.duration for a in self.actions), default=0.0)
-
-
+    def display_name(self) -> str:
+        """Return the layer name, trimmed to 50 chars."""
+        return self.name.strip()[:50] if self.name else ""
 
 
 @dataclass
 class TimelineAction:
+    """Action representing a single layer animation in the timeline."""
+
     layer_id: str
     start_time: float
     duration: float
@@ -394,17 +229,16 @@ class TimelineAction:
     clip_duration: float = 0.0  # post-reveal silhouette clip phase in seconds
 
 
-@dataclass
-class MotionPath:
-    keyframes: list = field(default_factory=list)
-
-
 @dataclass(frozen=True)
-class Point2D:
-    """2D point value object."""
+class ManifestContextVO:
+    """Resolved timing and naming context for building one scripting manifest."""
 
-    x: float = 0.0
-    y: float = 0.0
+    fps: float = DEFAULT_FPS
+    total_frames: int = 0
+    total_duration: float = 0.0
+    names: Mapping[str, str] | None = None
+    visibility: Mapping[str, bool] | None = None
+    layer_bounds: Mapping[str, Rect2D] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -414,49 +248,53 @@ class LayerNameMapVO:
     data: dict = field(default_factory=dict)
 
 
-class SequencingStrategy(StrEnum):
-    """Select how a legacy compositor utility schedules its actions."""
+@dataclass(frozen=True)
+class TimelineActionsVO:
+    """Immutable ordered collection of timeline actions."""
 
-    SEQUENTIAL = "sequential"
-    PARALLEL = "parallel"
-    STAGGERED = "staggered"
+    values: tuple[TimelineAction, ...] = ()
+
+    @classmethod
+    def from_iterable(
+        cls, actions: Iterable[TimelineAction] | TimelineActionsVO
+    ) -> TimelineActionsVO:
+        """Normalize a compatible action iterable into the domain collection."""
+        if isinstance(actions, TimelineActionsVO):
+            return actions
+        return cls(values=tuple(actions))
+
+    def __bool__(self) -> bool:
+        """Return True if collection contains actions."""
+        return bool(self.values)
+
+    def __iter__(self) -> Iterator[TimelineAction]:
+        """Iterate over timeline actions."""
+        return iter(self.values)
+
+    def __len__(self) -> int:
+        """Return number of timeline actions."""
+        return len(self.values)
 
 
 __all__ = [
     "AspectRatioVO",
-    "BlendModeKeyVO",
-    "Bounds",
-    "CanvasHeightVO",
-    "CanvasWidthVO",
-    "ClassificationReasonVO",
     "ClassificationResult",
-    "CompositorManifest",
     "CoverageRatioVO",
     "DirectionVO",
-    "Document",
-    "ErrorMessageVO",
-    "Layer",
     "LayerClassificationVO",
     "LayerCountVO",
-    "LayerManifest",
+    "LayerId",
     "LayerNameMapVO",
     "LayerNameVO",
-    "ManifestPathVO",
-    "MotionPath",
-    "Point2D",
-    "ProjectKeyVO",
+    "LayerVO",
+    "ManifestContextVO",
     "ProjectManifest",
-    "PsdFilePathVO",
     "PsdInfoVO",
     "PsdLayerDataVO",
-    "ReasonVO",
     "RevealStyleVO",
-    "ScriptingModuleNameVO",
-    "ScriptingTimelineVO",
-    "SegmentIdVO",
-    "SequenceIndexVO",
-    "SequencingStrategy",
-    "Timeline",
     "TimelineAction",
+    "TimelineActionsVO",
     "TimelineConfigVO",
-    ]
+    "TimelineIdVO",
+    "ZLayer",
+]

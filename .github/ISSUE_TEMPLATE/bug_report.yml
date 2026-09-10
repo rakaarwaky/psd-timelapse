@@ -28,7 +28,6 @@ body:
         - "modules/system (I/O, events, configuration)"
         - "modules/cli (Command Line Interface)"
         - "modules/api (REST/Websockets API)"
-        - "modules/mcp (Model Context Protocol)"
         - "modules/shared (Shared types & Taxonomy)"
         - "packages/client-web (Web interface)"
         - "packages/dev-web (Developer dashboard)"

@@ -1,7 +1,5 @@
 """Layer classification capability for the active Scripting pipeline."""
 
-from modules.shared.src.common.taxonomy_base_vo import ZLayer
-from modules.shared.src.common.taxonomy_layer_vo import LayerVO
 from modules.shared.src.scripting.contract_layer_classifier_protocol import (
     LayerClassifierProtocol,
 )
@@ -12,87 +10,161 @@ from modules.shared.src.scripting.taxonomy_scripting_constant import (
 )
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
     ClassificationResult,
+    LayerVO,
     RevealStyleVO,
+    ZLayer,
 )
 
 
+# ─── Block 1: Class Definition & Constructor ──────────────
 class LayerClassifier(LayerClassifierProtocol):
     """Classify one PSD layer to determine its animation type and direction (FR-002)."""
 
+    # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     @staticmethod
     def classify_layer(layer: LayerVO) -> ClassificationResult:
         """Return the deterministic animation contract for one layer."""
         if layer.z_layer == ZLayer.BOTTOM:
-            return ClassificationResult(
-                category="BACKGROUND",
-                reveal_style=RevealStyleVO.NONE,
-                reason="Background layer (lowest z-order)",
-                motion="",
-                source_direction="",
-            )
+            return LayerClassifier._background_result()
 
         name = layer.display_name.lower()
-        is_right_side = "right" in name
-        is_left_side = "left" in name
         width = float(layer.bounds.width)
         height = float(layer.bounds.height)
-        if is_right_side or is_left_side:
-            if height > width:
-                return ClassificationResult(
-                    category=layer.display_name,
-                    reveal_style=RevealStyleVO.BRUSH,
-                    reason="Vertical semantic side artwork",
-                    motion="vertical",
-                    source_direction="top",
-                )
-            direction = "right" if is_right_side else "left"
-            return ClassificationResult(
-                category=layer.display_name,
-                reveal_style=RevealStyleVO.BRUSH,
-                reason="Horizontal semantic side artwork",
-                motion="horizontal",
-                source_direction=direction,
-            )
 
-        if width > 0 and height > 0:
-            aspect_ratio = width / height
-            angle = float(layer.bounds.angle_degrees) % 180.0
-            distance_from_cardinal = min(
-                abs(angle), abs(angle - 90.0), abs(angle - 180.0)
-            )
-            is_diagonal = distance_from_cardinal >= (45.0 - DIAGONAL_ANGLE_TOLERANCE)
+        directional = LayerClassifier._classify_directional_side(name, width, height)
+        if directional is not None:
+            return directional
 
-            if aspect_ratio >= HORIZONTAL_ASPECT_RATIO_THRESHOLD:
-                if is_diagonal:
-                    source = "bottom-left" if angle <= 90.0 else "bottom-right"
-                    return ClassificationResult(
-                        category=layer.name.display_name,
-                        reveal_style=RevealStyleVO.BRUSH,
-                        reason="Diagonal elongated artwork",
-                        motion="diagonal",
-                        source_direction=source,
-                    )
-                return ClassificationResult(
-                    category=layer.name.display_name,
-                    reveal_style=RevealStyleVO.BRUSH,
-                    reason="Horizontal elongated artwork",
-                    motion="horizontal",
-                    source_direction="left",
-                )
+        if width <= 0 or height <= 0:
+            return LayerClassifier._drag_result(name)
 
-            if aspect_ratio <= VERTICAL_ASPECT_RATIO_THRESHOLD and not is_diagonal:
-                return ClassificationResult(
-                    category=layer.name.display_name,
-                    reveal_style=RevealStyleVO.BRUSH,
-                    reason="Vertical elongated artwork",
-                    motion="vertical",
-                    source_direction="top",
-                )
+        aspect_ratio = width / height
+        angle = float(layer.bounds.angle_degrees) % 180.0
+        is_diagonal = LayerClassifier._is_diagonal(angle)
+        return LayerClassifier._classify_by_proportion(
+            name, aspect_ratio, angle, is_diagonal
+        )
 
+    @staticmethod
+    def resolve_source_direction(
+        layer: LayerVO, axis: str, previous: str | None
+    ) -> str:
+        """Choose a stable semantic source direction for one artwork layer.
+
+        Falls back to a deterministic left/right or top/bottom alternation when
+        the layer name carries no explicit direction cue.
+        """
+        name = layer.display_name.lower()
+        if axis == "horizontal":
+            return LayerClassifier._resolve_horizontal_direction(name, previous)
+        if axis == "vertical":
+            return LayerClassifier._resolve_vertical_direction(name, previous)
+        return "bottom-right" if previous == "bottom-left" else "bottom-left"
+
+    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    @staticmethod
+    def _background_result() -> ClassificationResult:
         return ClassificationResult(
-            category=layer.name.display_name,
+            category="BACKGROUND",
+            reveal_style=RevealStyleVO.NONE,
+            reason="Background layer (lowest z-order)",
+            motion="",
+            source_direction="",
+        )
+
+    @staticmethod
+    def _classify_directional_side(
+        name: str, width: float, height: float
+    ) -> ClassificationResult | None:
+        is_right_side = "right" in name
+        is_left_side = "left" in name
+        if not (is_right_side or is_left_side):
+            return None
+        if height > width:
+            return ClassificationResult(
+                category=name,
+                reveal_style=RevealStyleVO.BRUSH,
+                reason="Vertical semantic side artwork",
+                motion="vertical",
+                source_direction="top",
+            )
+        direction = "right" if is_right_side else "left"
+        return ClassificationResult(
+            category=name,
+            reveal_style=RevealStyleVO.BRUSH,
+            reason="Horizontal semantic side artwork",
+            motion="horizontal",
+            source_direction=direction,
+        )
+
+    @staticmethod
+    def _is_diagonal(angle: float) -> bool:
+        distance_from_cardinal = min(
+            abs(angle), abs(angle - 90.0), abs(angle - 180.0)
+        )
+        return distance_from_cardinal >= (45.0 - DIAGONAL_ANGLE_TOLERANCE)
+
+    @staticmethod
+    def _classify_by_proportion(
+        name: str, aspect_ratio: float, angle: float, is_diagonal: bool
+    ) -> ClassificationResult:
+        if aspect_ratio >= HORIZONTAL_ASPECT_RATIO_THRESHOLD:
+            return LayerClassifier._horizontal_result(name, angle, is_diagonal)
+        if aspect_ratio <= VERTICAL_ASPECT_RATIO_THRESHOLD and not is_diagonal:
+            return ClassificationResult(
+                category=name,
+                reveal_style=RevealStyleVO.BRUSH,
+                reason="Vertical elongated artwork",
+                motion="vertical",
+                source_direction="top",
+            )
+        return LayerClassifier._drag_result(name)
+
+    @staticmethod
+    def _horizontal_result(
+        name: str, angle: float, is_diagonal: bool
+    ) -> ClassificationResult:
+        if not is_diagonal:
+            return ClassificationResult(
+                category=name,
+                reveal_style=RevealStyleVO.BRUSH,
+                reason="Horizontal elongated artwork",
+                motion="horizontal",
+                source_direction="left",
+            )
+        source = "bottom-left" if angle <= 90.0 else "bottom-right"
+        return ClassificationResult(
+            category=name,
+            reveal_style=RevealStyleVO.BRUSH,
+            reason="Diagonal elongated artwork",
+            motion="diagonal",
+            source_direction=source,
+        )
+
+    @staticmethod
+    def _drag_result(name: str) -> ClassificationResult:
+        return ClassificationResult(
+            category=name,
             reveal_style=RevealStyleVO.DRAG,
             reason="Standard artwork element",
             motion="vertical",
             source_direction="bottom" if "center" in name else "top",
         )
+
+    @staticmethod
+    def _resolve_horizontal_direction(name: str, previous: str | None) -> str:
+        if "right" in name:
+            return "right"
+        if "left" in name:
+            return "left"
+        return "right" if previous == "left" else "left"
+
+    @staticmethod
+    def _resolve_vertical_direction(name: str, previous: str | None) -> str:
+        if "center" in name or "bottom" in name:
+            return "bottom"
+        if "top" in name:
+            return "top"
+        return "top" if previous == "bottom" else "bottom"
+
+__all__ = ["LayerClassifier"]

@@ -1,0 +1,71 @@
+"""Unit tests for the soft-edge brush reveal and canvas mapping validation."""
+
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+from modules.compositor.src.capabilities_canvas_mapping import (
+    CapabilitiesCanvasMapping,
+)
+from modules.compositor.src.utility_brush_reveal import apply_brush_reveal
+
+
+def _sample_image(width: int = 60, height: int = 40) -> Image.Image:
+    return Image.new("RGBA", (width, height), (200, 30, 30, 255))
+
+
+class TestSoftEdgeBrushReveal:
+    """FR-003: brush_size controls the soft-edge radius at the frontier."""
+
+    def test_mid_progress_keeps_soft_gradient_frontier(self):
+        image = _sample_image()
+        revealed = apply_brush_reveal(
+            image, 0.5, "horizontal", "left", brush_size=8.0
+        )
+        alphas = [
+            revealed.getpixel((x, 20))[3] for x in range(24, 34)
+        ]
+        assert alphas[0] == 255
+        assert any(0 < alpha < 255 for alpha in alphas), alphas
+
+    def test_zero_and_full_progress_bounds(self):
+        assert apply_brush_reveal(
+            _sample_image(), 0.0, "vertical", "top", 4.0
+        ).getextrema()[3][0] == 0
+        assert apply_brush_reveal(
+            _sample_image(), 1.0, "vertical", "top", 4.0
+        ) == _sample_image()
+
+
+class TestCanvasMappingValidation:
+    """FR-004 edge cases: invalid scene geometry blocks the mapping."""
+
+    def test_non_positive_scene_size_rejected(self):
+        with pytest.raises(ValueError, match="scene_size must be positive"):
+            CapabilitiesCanvasMapping().build_canvas_mapping(
+                (1080, 1920), (0, 1500), (60, 210)
+            )
+
+    def test_non_finite_scene_origin_rejected(self):
+        with pytest.raises(ValueError, match="scene_origin must be finite"):
+            CapabilitiesCanvasMapping().build_canvas_mapping(
+                (1080, 1920),
+                (1500, 1500),
+                (float("nan"), 210),
+            )
+
+
+class TestPsdExtensionRejection:
+    """PRD P0.1 / BF-1: only .psd enters the compositor pipeline."""
+
+    def test_psb_extension_rejected(self, tmp_path: Path):
+        from modules.compositor.src.agent_compositor_orchestrator import (
+            CompositorOrchestrator,
+        )
+
+        agent = object.__new__(CompositorOrchestrator)
+        psb = tmp_path / "artwork.psb"
+        psb.write_bytes(b"fake")
+        with pytest.raises(ValueError, match=r"\.psb and \.pdd"):
+            agent._validate_psd_source(psb)

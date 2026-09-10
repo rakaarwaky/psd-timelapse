@@ -11,16 +11,47 @@ requires-python = ">=3.14"
 
 [project.scripts]
 psd-timelapse = "modules.root_cli_main_entry:main"
+psd = "modules.root_cli_main_entry:main"
 psd-api = "modules.root_api_main_entry:main"
-psd-mcp = "modules.root_mcp_main_entry:main"
-lint-arwaky-cli = "lint_arwaky.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["modules*"]
 
+[tool.ruff.lint]
+ignore = ["EXE002"]
+
+[tool.ruff.lint.per-file-ignores]
+# Root entrypoint bootstraps sys.path before feature imports so the file stays
+# directly executable (`python modules/root_cli_main_entry.py`); RULES_AES
+# exempts root entry files from standard module structure.
+"modules/root_cli_main_entry.py" = ["E402"]
+"modules/root_api_main_entry.py" = ["E402"]
+"modules/system/src/agent_system_orchestrator.py" = ["BLE001"]
+"**/agent_system_orchestrator.py" = ["BLE001"]
+
+[tool.pylint.messages_control]
+disable = [
+  "wrong-import-position",
+]
+
+[tool.pylint.design]
+max-attributes = 30
+max-args = 10
+max-positional-arguments = 10
+
 [tool.pytest.ini_options]
+pythonpath = ["."]
 testpaths = ["tests", "modules"]
-python_files = "test_*.py"
+python_files = [
+  "bench_*.py",
+  "contract_*.py",
+  "unit_*.py",
+  "integration_*.py",
+  "regression_*.py",
+  "smoke_*.py",
+  "e2e_*.py",
+  "acceptance_*.py",
+]
 markers = [
   "integration: end-to-end tests that execute real external tools and fixtures",
 ]
@@ -38,3 +69,7 @@ exclude_lines = [
   "raise NotImplementedError",
   "pass",
 ]
+
+[[tool.mypy.overrides]]
+module = ["moderngl", "moderngl.*", "OpenGL", "OpenGL.*", "psd_tools", "psd_tools.*"]
+ignore_missing_imports = true

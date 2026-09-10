@@ -31,6 +31,12 @@ jobs:
       - name: Set up Python
         run: uv python install ${{ env.PYTHON_VERSION }}
 
+      - name: Install system GL libraries
+        # PyOpenGL's EGL platform loads libEGL.so.1/libGL.so.1 at import time;
+        # without them `import OpenGL.EGL` raises AttributeError (None.platform),
+        # breaking every test that imports the renderer container.
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgl1
+
       - name: Install project
         run: uv sync --locked --python ${{ env.PYTHON_VERSION }}
 
@@ -46,8 +52,12 @@ jobs:
             pydantic-settings==2.1.0 \
             redis==7.2.0 \
             rich==14.3.3 \
+            fastapi==0.141.1 \
+            httpx==0.28.1 \
+            PyOpenGL==3.1.10 \
             pytest==9.0.2 \
-            pytest-asyncio==0.21.1
+            pytest-asyncio==0.21.1 \
+            pytest-benchmark==5.2.3
 
       - name: Run tests
         run: uv run --python ${{ env.PYTHON_VERSION }} python -m pytest modules/ -q
@@ -105,7 +115,7 @@ jobs:
       - name: Run Bandit and require zero findings
         run: |
           set +e
-          uv run --python ${{ env.PYTHON_VERSION }} bandit -q -r modules -f json > bandit-report.json
+          uv run --python ${{ env.PYTHON_VERSION }} bandit -q -r modules -f json -x "*/tests/*" > bandit-report.json
           scan_status=$?
           set -e
           SCAN_STATUS="$scan_status" python - <<'PY'

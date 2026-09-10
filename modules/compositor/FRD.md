@@ -2,9 +2,9 @@
 
 ## System Overview
 
-The PSD Timelapse Compositor converts one extracted PSD project into one 9:16 MP4 through a layered 2.5D scene pipeline. The compositor is controlled by one Agent Compositor Orchestrator. One pipeline run processes exactly one video, while independent subprocesses inside that run may execute concurrently when their dependencies allow it.
+The PSD Timelapse Compositor converts one extracted PSD project into an immutable `Iterator[SceneFrame]` scene stream through a layered 2.5D scene pipeline. The compositor is controlled by one Agent Compositor Orchestrator. One pipeline run processes exactly one video, while independent subprocesses inside that run may execute concurrently when their dependencies allow it.
 
-The scene contains independent planes for the Photoshop UI, extracted document canvas, mockup, design layers, cursor, and brush overlay. All planes use one shared Canvas Mapping result and are projected through one Camera Projection capability. Technical Rendering provides the shared rendering backend.
+The scene contains independent planes for the Photoshop UI, extracted document canvas, mockup, design layers, cursor, and brush overlay. All planes use one shared Canvas Mapping result and are projected through one Camera Projection capability. Pixel rasterization and video encoding are owned by the Renderer module (`modules/renderer/`); the compositor never rasterizes pixels or invokes FFmpeg.
 
 ```text
 One PSD input
@@ -20,21 +20,18 @@ Canvas Mapping
      v                  v                  v
 Interaction UI    Photoshop UI       Design Mockup
      +------------------+------------------+
-                        |
-                        v
-                 Camera Projection
-                        |
-                        v
-                Technical Rendering
-                        |
-                        v
-             Sequential FFmpeg encoding
-                        |
-                        v
-                    One MP4
+                         |
+                         v
+                  Camera Projection
+                         |
+                         v
+        immutable Iterator[SceneFrame] stream
+                         |
+                         v
+              Renderer (modules/renderer)
 ```
 
-The six capabilities are the only feature owners in the compositor. The orchestrator owns coordination and dependency order; it does not duplicate capability responsibilities.
+The five capabilities are the only feature owners in the compositor. The orchestrator owns coordination and dependency order; it does not duplicate capability responsibilities.
 
 ## Functional Requirements
 
@@ -67,7 +64,7 @@ The six capabilities are the only feature owners in the compositor. The orchestr
 
 ### FR-004: Canvas Mapping Capability
 
-- **Description**: The Canvas Mapping capability creates the shared coordinate mapping consumed by Interaction UI, Photoshop UI, Design Mockup, Camera Projection, and Technical Rendering.
+- **Description**: The Canvas Mapping capability creates the shared coordinate mapping consumed by Interaction UI, Photoshop UI, Design Mockup, and Camera Projection.
 - **Input**: Output dimensions, extracted scene bounds, extracted scene origin, UI asset geometry, and the configured 9:16 output ratio.
 - **Output**: An immutable Canvas Mapping contract containing output size, scene size, scene origin, adaptive document viewport, UI scale, scene fit scale, scene-to-output conversion, output-to-scene conversion, normalized-animator-delta conversion, scene-to-world conversion, and design clip bounds.
 - **Business Rules**: The default output is 1080×1920. Extracted layer bounds, not the PSD document canvas dimensions, define the scene bounds. Every other capability must use this mapping rather than defining a private coordinate formula. Relative layer placement must remain stable when output dimensions change. Animator spatial data is provided in Normalized Coordinates [0.0, 1.0] and scaled to pixels here. Clip bounds must cover the scene without clipping the full base silhouette.
@@ -76,47 +73,47 @@ The six capabilities are the only feature owners in the compositor. The orchestr
 
 ### FR-005: Camera Projection Capability
 
-- **Description**: The Camera Projection capability assembles all mapped planes and applies one deterministic perspective 3D camera to the complete scene for every frame.
+- **Description**: The Camera Projection capability assembles all mapped planes (Photoshop UI shell, Interaction UI overlays, Design Mockup artwork layers) and applies one deterministic perspective 3D camera to produce final frame descriptors for every frame.
 - **Input**: Canvas Mapping, Interaction UI output, Photoshop UI output, Design Mockup output, frame index, action focus state, camera transition parameters, and output size.
-- **Output**: An immutable projected SceneFrame containing every visible plane, one CameraState, transforms, z-depth, output dimensions, frame index, and design clip bounds.
+- **Output**: An immutable `SceneFrame` containing every visible plane, one CameraState, transforms, z-depth, output dimensions, frame index, and design clip bounds.
 - **Business Rules**: The same camera must affect the canvas, mockup, design layers, Photoshop UI, cursor, and brush planes simultaneously. Camera motion must be deterministic and free of random vibration or duplicated transforms. During a brush action it may follow the active brush target with a close-up; when the active action changes it must transition to the next target. The camera must preserve the complete base artwork and required Photoshop shell regions in frame. No plane may be composited afterward in screen space to bypass the camera.
 - **Edge Cases**: No active action uses the neutral scene target. A missing optional focus target falls back to the mapped scene center. A requested zoom that would crop required content is clamped to a safe camera state.
-- **Error Handling**: Invalid focal length, invalid near/far clip range, non-finite camera coordinates, or an incomplete stage-2 result produces a capability-owned projection error and blocks Technical Rendering.
-
-### FR-006: Technical Rendering Capability
-
-- **Description**: The Technical Rendering capability provides the common implementation used to render a complete projected SceneFrame into RGBA pixels.
-- **Input**: Projected SceneFrame, independent texture paths, model transforms, camera matrices, alpha and opacity values, design clip bounds, output dimensions, and rendering configuration.
-- **Output**: One RGBA frame at the exact configured output dimensions, suitable for sequential FFmpeg encoding.
-- **Business Rules**: The capability owns the headless ModernGL context, shaders, texture upload, UV orientation, alpha blending, depth testing, design-only clipping, framebuffer, and readback. The framebuffer clear color must be transparent `(0, 0, 0, 0)`. Independent planes must remain independent through rendering. Design clipping must not clip the base, Photoshop UI, canvas, cursor, or brush plane. Per-frame GPU resources must be released deterministically.
-- **Edge Cases**: A transparent texture is valid and must remain transparent. A plane marked invisible is skipped without changing other plane depth. A framebuffer readback must preserve the expected RGBA channel order and output size.
-- **Error Handling**: Missing texture, shader compilation failure, invalid framebuffer, unsupported ModernGL context, invalid SceneFrame, or failed readback produces a capability-owned rendering error.
+- **Error Handling**: Invalid focal length, invalid near/far clip range, non-finite camera coordinates, or an incomplete stage-2 result produces a capability-owned projection error and blocks downstream rendering.
 
 ## API Contract
 
-| Operation | Input | Output | Description |
-|-----------|-------|--------|-------------|
-| `build_interaction_ui` | Canvas Mapping, action data, frame data | Transparent interaction plane | Render cursor or brush UI and determine visibility. |
-| `build_photoshop_ui` | Canvas Mapping, UI assets, layer metadata | Transparent Photoshop UI plane | Render adaptive shell and Layers panel. |
-| `build_design_mockup` | Extracted layers, manifests, Canvas Mapping, frame index | Ordered scene planes | Map motion, visibility, reveal, and clipping. |
-| `build_canvas_mapping` | Output size and extracted scene bounds | Canvas Mapping | Establish the shared coordinate system. |
-| `project_scene_frame` | Three stage-2 outputs and camera state | SceneFrame | Project all planes through one 3D camera. |
-| `render_scene_frame` | SceneFrame and rendering configuration | RGBA image | Render one frame through the common technical backend. |
-| `encode_frame` | One RGBA frame | Encoder state | Sequentially hand one rendered frame to FFmpeg. |
+Aggregate operations (consumed by the System controller):
+
+| Operation       | Owner                   | Input                                   | Output                            | Description                                                    |
+| --------------- | ----------------------- | --------------------------------------- | --------------------------------- | -------------------------------------------------------------- |
+| `prepare_scene` | `CompositorOrchestrator` | One PSD input path and workspace directory | Immutable `CompositedSceneVO`    | Load PSD, plan manifests, resolve mappings/planes/camera trajectory. |
+| `iter_frames`   | `CompositorOrchestrator` | One `CompositedSceneVO`                 | Immutable `Iterator[SceneFrame]`  | Yield final frame descriptors on demand, in monotonic order.   |
+
+Capability operations (real implementations):
+
+| Operation                   | Owner                                                        | Input                                                    | Output                                  | Description                                            |
+| --------------------------- | ------------------------------------------------------------ | -------------------------------------------------------- | --------------------------------------- | ------------------------------------------------------ |
+| `build_canvas_mapping`      | `CapabilitiesCanvasMapping`                                  | Output size and extracted scene bounds                   | Canvas Mapping                          | Establish the shared coordinate system.                |
+| `generate_interaction_ui`   | `CapabilitiesInteractionUI`                                  | Canvas Mapping, animator action data, frame index        | Transparent interaction plane (PNG)     | Render cursor or brush UI and determine visibility.    |
+| `generate_photoshop_ui`     | `CapabilitiesPhotoshopUI`                                    | Canvas Mapping, UI assets, layer metadata                | Transparent Photoshop UI plane (Image)  | Render adaptive shell and Layers panel.                |
+| `generate_design_mockup`    | `CapabilitiesDesignMockup`                                   | Extracted layers, manifests, Canvas Mapping, frame index | Ordered scene planes                    | Map motion, visibility, reveal, and clipping.          |
+| `project_frame`             | `CapabilitiesCameraProjection`                               | Stage-2 plane outputs and camera state                   | SceneFrame                              | Project all planes through one 3D camera.              |
+
+Out of scope: pixel rasterization, GPU context management, texture VRAM management, and FFmpeg encoding belong to the Renderer module (`modules/renderer/FRD.md`).
 
 ## Integration Points
 
-- **3rd Party**: ModernGL provides the headless GPU rendering context. Pillow provides PSD layer image preparation, UI asset composition, alpha masks, and image serialization. FFmpeg encodes the ordered RGBA frames into one MP4.
-- **Internal**: The Agent Compositor Orchestrator controls dependency order and one-video execution. Scripting provides layer order and action metadata. Animator provides motion keyframes and brush data. Shared scene taxonomy provides SceneLayer, CameraState, and SceneFrame value objects.
+- **3rd Party**: Pillow provides PSD layer image preparation, UI asset composition, alpha masks, and image serialization. The compositor has no ModernGL, EGL, or FFmpeg dependency.
+- **Internal**: The Agent Compositor Orchestrator controls dependency order and one-video execution. Scripting provides layer order and action metadata. Animator provides motion keyframes and brush data. Shared scene taxonomy provides SceneLayer, CameraState, SceneFrame, and CompositedSceneVO value objects. The Renderer consumes the compositor's `Iterator[SceneFrame]` stream through its own aggregate contract.
 
 ## Non-functional Requirements (Detailed)
 
 - **Performance**: The compositor processes one video sequentially, bounds temporary frame resources, and may parallelize only Interaction UI, Photoshop UI, and Design Mockup after Canvas Mapping within the same run.
-- **Determinism**: Identical PSD pixels, manifests, configuration, and frame index produce identical capability outputs and camera states.
-- **Rendering**: The renderer is headless-CI compatible and preserves exact output dimensions and alpha.
-- **Maintainability**: Each of the six capabilities has one owner, one implementation boundary, and one contract protocol. No capability may duplicate another capability's responsibility.
+- **Determinism**: Identical PSD pixels, manifests, configuration, and frame index produce identical capability outputs, camera states, and `SceneFrame` sequences.
+- **Streaming**: Frames are generated lazily on demand so that memory stays O(1) with respect to total frame count.
+- **Maintainability**: Each of the five capabilities has one owner, one implementation boundary, and one contract protocol. No capability may duplicate another capability's responsibility.
 - **Error isolation**: A failed dependency prevents only dependent stages from running and produces a structured error at the capability boundary.
-- **Sequential output**: Frames are encoded in monotonically increasing frame order. Multiple videos are not processed concurrently.
+- **Sequential output**: Frame descriptors are produced in monotonically increasing frame order. Multiple videos are not processed concurrently.
 
 ## Test Scenarios / QA Checklist
 
@@ -128,9 +125,8 @@ The six capabilities are the only feature owners in the compositor. The orchestr
 - [ ] Brush reveal is progressive and follows the selected object-oriented direction.
 - [ ] Clipping starts after motion or reveal completion and appears as a wipe rather than a flicker.
 - [ ] Camera translation and zoom affect UI and artwork together without jitter.
-- [ ] Technical Rendering clears transparent, preserves alpha, and applies clipping only to design planes.
+- [ ] `iter_frames` yields `SceneFrame` objects with monotonically increasing indices and no GPU dependencies.
 - [ ] One orchestrator run rejects a concurrent second video.
-- [ ] FFmpeg receives frames in sequential order and produces one H.264 1080×1920 MP4 by default.
 
 ## Assumptions & Constraints
 
@@ -138,7 +134,8 @@ The six capabilities are the only feature owners in the compositor. The orchestr
 - The output ratio is 9:16 and the default output is 1080×1920 at 30 FPS.
 - The extracted PSD layer set contains one mockup and independent design layers; the compositor does not flatten them before scene assembly.
 - Animation types in this feature are limited to `DRAG` and `BRUSH`.
-- The Agent Orchestrator coordinates capabilities but does not replace their contracts or implement duplicate rendering logic.
+- The Agent Orchestrator coordinates capabilities but does not replace their contracts or implement duplicate scene logic.
+- The Compositor depends on neither ModernGL/EGL nor FFmpeg; those belong exclusively to the Renderer module.
 
 ## Glossary
 
@@ -146,10 +143,16 @@ The six capabilities are the only feature owners in the compositor. The orchestr
 - **Scene plane**: An independent textured layer positioned in the 2.5D compositing scene.
 - **Canvas Mapping**: The shared conversion between extracted scene, output pixels, animator coordinates, and camera world coordinates.
 - **SceneFrame**: The complete set of visible scene planes and one camera state for one frame.
+- **CompositedSceneVO**: The immutable run-static scene description (mappings, planes, timeline metadata) consumed by `iter_frames`.
 - **DRAG**: Full-alpha layer motion from a declared start position to the native target anchor.
 - **BRUSH**: Progressive organic reveal driven by brush path, direction, pressure, and progress.
 - **Clipping wipe**: The post-action progressive transition that clips a design to the mockup silhouette.
 
 ## Reference
 
-- Project PRD: `../../PRD.md`
+- [Project PRD](../../PRD.md)
+- [Renderer FRD](../renderer/FRD.md)
+- [Shared FRD](../shared/FRD.md)
+- [Scripting FRD](../scripting/FRD.md)
+- [Animator FRD](../animator/FRD.md)
+- [System FRD](../system/FRD.md)

@@ -11,14 +11,14 @@ The Shared module contains contracts, protocols, value objects, entities, consta
 ```text
 shared contracts/taxonomy
         ↑ consumed by
-scripting · animator · compositor · system · cli
+scripting · animator · compositor · renderer · system · cli · api
 ```
 
 ## 2. Functional Requirements
 
 ### FR-001: Define stable contracts
 
-Protocols shall define the boundary between readers, validators, manifest writers, timeline processors, compositors, encoders, controllers, and surfaces. Contracts must describe behavior without embedding feature implementation.
+Protocols shall define the boundary between readers, validators, manifest writers, timeline processors, compositors, renderers, encoders, controllers, and surfaces. Contracts must describe behavior without embedding feature implementation.
 
 ### FR-002: Define typed domain values
 
@@ -36,12 +36,13 @@ The shared pipeline-state contract shall expose `IDLE`, `VALIDATING`, `PLANNING`
 
 | Concern | Owner |
 |---|---|
-| PSD semantics | Scripting |
-| Motion and brush data | Animator |
-| Pixel composition | Compositor |
-| Process state and progress | System/controller |
-| CLI/dashboard interaction | Surface/API |
-| Shared types and contracts | Shared |
+| PSD semantics & layer classification | Scripting |
+| Motion and brush keyframes | Animator |
+| 2.5D scene graph & SceneFrame stream | Compositor |
+| Frame rasterization & FFmpeg encoding | Renderer |
+| Process state, lifecycle, and progress | System / Controller |
+| CLI / API / Dashboard interaction | Surfaces (CLI, API, Packages) |
+| Shared types, protocols, and contracts | Shared |
 
 Shared code shall not import feature implementation modules to perform work. Feature modules may consume Shared contracts according to the repository's dependency direction.
 
@@ -68,3 +69,12 @@ Unit tests cover value-object validation, constants, manifest serialization, sta
 [3]: ../animator/FRD.md "Animator manifest contract"
 
 [4]: ../compositor/FRD.md "Compositor frame contract"
+
+[5]: ../renderer/FRD.md "Renderer rasterization and video encoding contract"
+
+[6]: ../system/FRD.md "System controller and lifecycle contract"
+
+[7]: ../cli/FRD.md "CLI surface contract"
+
+[8]: ../api/FRD.md "Web API transport contract"
+

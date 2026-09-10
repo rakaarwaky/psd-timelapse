@@ -2,8 +2,13 @@ from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from modules.shared.src.compositor.taxonomy_compositor_vo import CameraState, SceneLayer
-from modules.shared.src.compositor.taxonomy_compositor_vo import ScreenSpaceTransform
+from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    SceneLayer,
+    ScreenSpaceTransform,
+)
+from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
+    DesignMockupFrameRequest,
+)
 
 
 class DesignMockupProtocol(ABC):
@@ -37,19 +42,16 @@ class DesignMockupProtocol(ABC):
         """Fit the extracted mockup alpha silhouette inside the Photoshop safe area."""
 
     @abstractmethod
-    def build_frame_layers(
-        self,
-        base_layers: Sequence[SceneLayer],
-        layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
-        manifest_layers: Sequence[Mapping[str, object]],
-        animator_layers: Mapping[str, object],
-        frame_index: int,
-        canvas_size: tuple[int, int],
-        texture_dir: Path,
-        scene_origin: tuple[int, int],
-        screen_transform: ScreenSpaceTransform,
-        camera_state: CameraState,
-        output_size: tuple[int, int],
-        document_rect: tuple[int, int, int, int],
+    def generate_design_mockup(
+        self, request: DesignMockupFrameRequest
     ) -> Sequence[SceneLayer]:
         """Build ordered, scaled, anchored, independent design mockup planes for one frame."""
+
+    @abstractmethod
+    def load_psd_root_layers(
+        self, psd_path: Path
+    ) -> dict[str, tuple[tuple[int, int, int, int], object]]:
+        """Extract root layers and bounding boxes from a PSD document."""
+
+
+__all__ = ["DesignMockupProtocol"]

@@ -384,7 +384,7 @@ Browser integration tests belong to the Admin Dashboard and SaaS Web phases and 
 
 ## 12. Assumptions & Constraints
 
-- Admin Dashboard and SaaS Web do not directly invoke Scripting, Animator, or Compositor internals.
+- Admin Dashboard and SaaS Web do not directly invoke Scripting, Animator, Compositor, or Renderer internals.
 - The API is the transport boundary for web frontends.
 - Local P2 dashboard behavior remains local-first.
 - Hosted SaaS behavior is enabled only in P3.
@@ -406,4 +406,5 @@ Browser integration tests belong to the Admin Dashboard and SaaS Web phases and 
 - Scripting FRD: `../scripting/FRD.md`
 - Animator FRD: `../animator/FRD.md`
 - Compositor FRD: `../compositor/FRD.md`
+- Renderer FRD: `../renderer/FRD.md`
 - README: `../../README.md`

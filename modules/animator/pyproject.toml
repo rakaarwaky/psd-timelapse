@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "psd-timelapse-animator"
 version = "0.1.0"
-description = "Animator capability: motion paths, easing, brush animation, camera control"
+description = "Animator capability: motion paths, easing, brush animation"
 requires-python = ">=3.14"
 dependencies = [
     "psd-timelapse-shared",

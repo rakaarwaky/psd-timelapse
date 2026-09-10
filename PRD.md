@@ -29,7 +29,7 @@ Deliver a deterministic, repeatable PSD-to-MP4 pipeline that can be operated fro
 | Tier | Audience                       | Surface                   | Goal                                                                                                          |
 | ---- | ------------------------------ | ------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | P0   | Developer / power user         | Local CLI only            | Core PSD-to-MP4 pipeline is complete, deterministic, and test-driven                                          |
-| P1   | AI agent / automation engineer | MCP + skills + agent docs | The product is operable and discoverable by autonomous AI agents through standardized tools and documentation |
+| P1   | Integration engineer / client  | Local Web API (REST/WS)   | The product is operable headlessly and programmatically through typed Web API and automation contracts       |
 | P2   | Product owner / admin          | Local web dashboard       | Admin-facing local dashboard exposes control, logs, progress, and output management                           |
 | P3   | End-user / customer            | Hosted web app SaaS       | Multi-user hosting, account model, upload queue, and managed rendering service                                |
 
@@ -44,7 +44,7 @@ Deliver a deterministic, repeatable PSD-to-MP4 pipeline that can be operated fro
 | JWT/accounts/rate limiting in P0/P1/P2             | Not required before hosted multi-user SaaS                                                                          |
 | Cloud deployment in P0/P1/P2                       | Local-first execution until P3                                                                                      |
 | H.265 as mandatory target                          | H.264 is mandatory; additional codecs are extensions                                                                |
-| AI narrative planning unrelated to agent operation | Not core to P1 agent operability                                                                                    |
+| AI narrative planning unrelated to core pipeline   | Not core to deterministic rendering                                                                                 |
 | Scheduler and distributed lock in P0/P1/P2         | No parallel jobs across runs or distributed workers before P3                                                       |
 | Advanced PSD blend-mode emulation in P0            | P0 FRDs define alpha compositing, reveal, clipping, and transparency; additional blend modes require a separate FRD |
 
@@ -53,9 +53,9 @@ Deliver a deterministic, repeatable PSD-to-MP4 pipeline that can be operated fro
 - **Determinism:** identical input PSD, Scripting manifest, Animator manifest, configuration, and seed state must produce identical capability outputs, camera states, manifest/state transitions, and output MP4.
 - **Performance:** a reference single-layer and five-layer fixture must complete within the CI performance budget declared in the repository CI configuration or system/controller FRD.
 - **Reliability:** one active render job is enforced; a second job start must be rejected with a clear status. The Compositor orchestrator must also reject a concurrent second video within the same pipeline run.
-- **Observability:** every run must emit structured logs, controller state, progress percentage, and final success/failure evidence for dashboard/agent display.
+- **Observability:** every run must emit structured logs, controller state, progress percentage, and final success/failure evidence for dashboard/API display.
 - **Portability:** output must be playable on standard MP4 players with H.264 + yuv420p.
-- **Agent operability:** P1 surfaces must expose machine-readable contracts, error codes, and retry guidance suitable for autonomous agents.
+- **Headless operability:** P1 surfaces must expose machine-readable contracts, error codes, and progress events suitable for API clients.
 - **Coordinate ownership:** Canvas Mapping is the shared coordinate contract for the Compositor. No capability may define a private coordinate formula that bypasses Canvas Mapping.
 - **Transparency:** the pipeline must preserve alpha transparency and must not introduce a black matte or black background where transparency is expected.
 
@@ -64,7 +64,7 @@ Deliver a deterministic, repeatable PSD-to-MP4 pipeline that can be operated fro
 | Persona                        | Primary needs                                                                      |
 | ------------------------------ | ---------------------------------------------------------------------------------- |
 | Developer / power user         | Run deterministic PSD-to-MP4 locally from CLI                                      |
-| AI agent / automation engineer | Operate, inspect, and control the pipeline through MCP/skills without human UI     |
+| Integration engineer / client  | Operate, inspect, and control the pipeline through Web API and CLI automation      |
 | Product owner / admin          | Monitor, manage, and operate local/admin dashboard with logs, progress, and output |
 | End-user / customer            | Upload PSD through hosted SaaS and receive rendered MP4                            |
 
@@ -89,18 +89,23 @@ Scripting: parse, validate, classify, sequence, duration, scripting manifest
   ↓
 Animator: preserve manifest metadata, drag motion keyframes, brush reveal keyframes
   ↓
-Compositor:
+Compositor (scene graph):
   Canvas Mapping
     → Interaction UI
     → Photoshop UI
     → Design Mockup
     → Camera Projection
-    → Technical Rendering
+    → immutable Iterator[SceneFrame] stream
+  ↓
+Renderer (rasterization & encoding):
+  Render Context & Driver
+    → Texture & Surface Cache
+    → Frame Rasterizer
     → sequential FFmpeg encode
   ↓
 One MP4
   ↓
-Surface: CLI / MCP / Dashboard / SaaS
+Surface: CLI / Web API / Dashboard / SaaS
 ```
 
 The pipeline runs within a single application controller with explicit states:
@@ -117,13 +122,13 @@ IDLE
 
 On error or cancellation, the controller transitions to `FAILED` or `CANCELLED`. Only one processing job is allowed to be active. New inputs must be rejected when the controller is in a state other than `IDLE`, `COMPLETED`, `FAILED`, or `CANCELLED`.
 
-**Implementation note — encoding ownership:** Per `modules/compositor/FRD.md`, H.264 MP4 encoding is a capability of the Compositor module's Technical Rendering capability. The PRD does not define a separate `Rendering` pipeline stage or a `modules/rendering/` module. This is an implementation-ownership clarification and does not alter any P0–P3 tier contract, priority, or acceptance criterion.
+**Implementation note — encoding ownership:** Per `modules/renderer/FRD.md`, H.264 MP4 encoding is owned by the Renderer module's Video Encoder capability. The Compositor outputs an immutable `Iterator[SceneFrame]` stream; it does not rasterize pixels or encode video.
 
 **Implementation note — intra-run parallelism:** The Compositor may build Interaction UI, Photoshop UI, and Design Mockup concurrently after Canvas Mapping when dependencies allow. Frame projection, rendering, encoding, and external job completion order must remain sequential and deterministic.
 
 ## 6. P0 Scope — CLI-only core
 
-P0 is the local CLI-only core. The only required surface is the local CLI. No dashboard, no MCP, no AI-agent packaging, and no SaaS behavior is required in P0.
+P0 is the local CLI-only core. The only required surface is the local CLI. No dashboard, no remote API, and no SaaS behavior is required in P0.
 
 ### P0.1 Scripting and PSD analysis
 
@@ -172,16 +177,22 @@ Acceptance criteria:
 
 ### P0.3 Compositor and visual correctness
 
-The Compositor converts one extracted PSD project into one 9:16 MP4 through a layered 2.5D scene pipeline. It is controlled by one Agent Compositor Orchestrator. One pipeline run processes exactly one video.
+The Compositor converts one extracted PSD project into an immutable `Iterator[SceneFrame]` scene stream consumed by the Renderer. It is controlled by one Agent Compositor Orchestrator. One pipeline run processes exactly one video.
 
-The Compositor has six capability owners:
+The Compositor has five capability owners:
 
 1. **Canvas Mapping** — creates the shared coordinate mapping used by all other Compositor capabilities.
 2. **Interaction UI** — renders cursor UI, drag pointer UI, and brush ring UI for the active animation action.
 3. **Photoshop UI** — renders the adaptive Photoshop shell, including header, footer, sidebars, document viewport, and Layers panel.
 4. **Design Mockup** — maps extracted base/mockup and design layers into independent scene planes and evaluates motion, visibility, reveal, and clipping.
-5. **Camera Projection** — assembles mapped planes and applies one deterministic perspective camera to the complete scene.
-6. **Technical Rendering** — renders projected scene frames into RGBA pixels and sequentially feeds FFmpeg for H.264 encoding.
+5. **Camera Projection** — assembles all mapped planes and applies one deterministic perspective camera to produce final frame descriptors.
+
+The Renderer has four capability owners:
+
+1. **Render Context & Driver** — initializes and manages the graphics compute context (headless ModernGL/GPU with CPU software fallback) and shader compilation.
+2. **Texture & Surface Cache** — manages texture allocations in GPU VRAM or CPU RAM, including LRU caching and texture handle binding.
+3. **Frame Rasterizer** — executes multi-pass framebuffer drawing with alpha blending and scissor/design clipping, then reads back raw RGBA pixels.
+4. **Video Encoder** — streams raw frames sequentially into FFmpeg and finalizes one H.264 MP4 container.
 
 The Compositor does not flatten the extracted PSD layer set before scene assembly. It preserves the manifest-declared order from Scripting.
 
@@ -213,18 +224,18 @@ Acceptance criteria:
 - The camera preserves the complete base artwork and required Photoshop shell regions in frame.
 - A requested zoom that would crop required content is clamped to a safe camera state.
 - No plane is composited afterward in screen space to bypass the camera.
-- Technical Rendering clears the framebuffer to transparent `(0, 0, 0, 0)`, preserves alpha, and applies clipping only to design planes where required.
-- Technical Rendering releases per-frame GPU resources deterministically.
-- FFmpeg receives frames in sequential order and produces one H.264 1080×1920 MP4 by default.
+- The Compositor emits `SceneFrame` descriptors deterministically in monotonically increasing frame order.
 
 P0 visual correctness is defined by z-order, visibility, alpha compositing, reveal, clipping, camera projection, and transparency. PSD blend-mode emulation beyond normal alpha compositing is not a P0 acceptance gate unless added by a future FRD.
 
-### P0.4 Technical Rendering and video encoding
+### P0.4 Renderer rasterization and video encoding
 
-The Compositor's Technical Rendering capability produces H.264 MP4 output. The default output is 1080×1920, 30 FPS, CRF 18, and yuv420p pixel format. It accepts the projected RGBA frame from the Compositor, feeds frames to FFmpeg in order, emits progress to the controller, and cleans up temporary resources upon completion, failure, or cancellation.
+The Renderer module produces H.264 MP4 output from the Compositor's `SceneFrame` stream. The default output is 1080×1920, 30 FPS, CRF 18, and yuv420p pixel format. It rasterizes each projected scene frame into raw RGBA pixels (GPU with automatic CPU fallback), feeds frames to FFmpeg in order, emits progress to the controller, and cleans up temporary resources upon completion, failure, or cancellation.
 
 Acceptance criteria:
 
+- The framebuffer clears to transparent `(0, 0, 0, 0)`, preserves alpha, and applies clipping only to design planes where required.
+- Per-frame GPU resources are released deterministically.
 - A real PSD fixture produces a valid MP4 that passes ffprobe.
 - The frame count, frame rate, resolution, codec, and pixel format match the configuration.
 - Output frames have the exact configured output dimensions.
@@ -260,44 +271,30 @@ Acceptance criteria:
 - No remote service is required.
 - CLI output exposes enough state information for a developer to understand whether the run is idle, active, completed, failed, or cancelled.
 
-## 7. P1 Scope — AI agent integration
+## 7. P1 Scope — Local Web API & Automation
+ 
+P1 starts only after P0 passes end-to-end acceptance tests. P1 provides a typed local Web API (HTTP/WebSocket) for headless integrations, dashboard backends, and external service control.
 
-P1 starts only after P0 passes end-to-end acceptance tests. P1 makes the product operable by autonomous AI agents through MCP, skills, and agent-facing documentation.
+### P1.1 Web API module for local transport
 
-### P1.1 MCP adapter
-
-Add MCP tools/resources for inspect PSD, validate PSD, start sequential render, read progress, cancel render, and retrieve output metadata. The MCP adapter must delegate to the same controller contract and must not add business logic or bypass controller rules.
-
-Acceptance criteria:
-
-- An agent can complete a full render lifecycle through MCP.
-- Active-run conflicts are returned as structured results.
-- Progress and cancellation are exposed through MCP.
-- Output metadata is retrievable after completion.
-- MCP errors include machine-readable error codes and retry guidance where appropriate.
-
-### P1.2 Agent skills and documentation
-
-Add or refine `SKILL.md` files and agent guides so AI agents can discover, install, and operate PSD Timelapse without bespoke prompting. This includes command contracts, error taxonomy, retry guidance, fixture usage, and configuration discovery.
-
-Acceptance criteria:
-
-- An agent can locate the relevant skill files.
-- Skill instructions are consistent with the actual CLI/MCP surface.
-- Agent-facing docs include deterministic behavior notes and failure recovery steps.
-- Documentation examples using layer names are explicitly marked as fixture examples, not universal requirements.
-
-### P1.3 API module for local transport
-
-Formalize the internal local transport boundary used by agent and dashboard surfaces. It is not a public REST platform. It delegates all behavior to the sequential controller.
+Formalize the internal local transport boundary used by dashboard and automated client surfaces. It exposes REST and WebSocket endpoints for render initiation, stage progress streaming, cancellation, and artifact retrieval. It delegates all behavior to the sequential controller.
 
 Acceptance criteria:
 
 - Transport operations mirror controller state without duplicating state logic.
-- A second start cannot create a second render.
-- Cancel reaches the controller.
-- Output metadata is local-only.
+- A second start cannot create a second concurrent render.
+- Cancel requests reach the controller immediately.
+- Output metadata and video downloads are local-only.
 - The API boundary does not alter Scripting, Animator, or Compositor capability contracts.
+
+### P1.2 Automation contracts and CLI integration
+
+Provide clean CLI script bindings, structured JSON diagnostics, and machine-readable output formats for automation workflows and CI test runners.
+
+Acceptance criteria:
+
+- CLI diagnostics commands (`scripting parse`, `scripting classify`, `animator`, `system progress`) output deterministic JSON.
+- Error codes and failure logs provide structured context for automated diagnosis and retry.
 
 ## 8. P2 Scope — Admin web dashboard
 
@@ -314,7 +311,7 @@ Acceptance criteria:
 - Cancel updates state.
 - Errors display actionable messages.
 - Output can be downloaded locally.
-- Dashboard progress reflects the same controller state used by CLI and MCP.
+- Dashboard progress reflects the same controller state used by CLI and Web API.
 
 ### P2.2 Admin features
 
@@ -369,13 +366,13 @@ Acceptance criteria:
 | Design Mockup plane order, visibility, reveal, and clipping |    P0    | Mandatory              |
 | Camera projection pan/zoom/focus/clamp                      |    P0    | Mandatory              |
 | Layer z-order, alpha compositing, and transparency          |    P0    | Mandatory              |
-| Technical Rendering and H.264 MP4 encoding                  |    P0    | Mandatory              |
+| Frame rasterization (GPU with CPU fallback)                 |    P0    | Mandatory              |
+| H.264 MP4 encoding                                          |    P0    | Mandatory              |
 | Progress and cancellation                                   |    P0    | Mandatory              |
 | Sequential one-video controller                             |    P0    | Mandatory              |
 | Local CLI surface                                           |    P0    | Mandatory              |
-| MCP adapter                                                 |    P1    | After P0               |
-| Agent skills and docs                                       |    P1    | After P0               |
-| Local transport API module                                  |    P1    | After P0               |
+| Local Web API transport module                              |    P1    | After P0               |
+| CLI automation diagnostics and JSON output                  |    P1    | After P0               |
 | Local admin web dashboard                                   |    P2    | After P1               |
 | Admin inspection and cleanup                                |    P2    | After P1               |
 | Hosted SaaS multi-user app                                  |    P3    | After P2               |
@@ -386,7 +383,7 @@ Acceptance criteria:
 | JWT/rate limiting in P0/P1/P2                               | Removed | Not required before P3 |
 | Cloud deployment in P0/P1/P2                                | Removed | Not required before P3 |
 
-**Encoding note:** H.264 MP4 encoding is implemented within the Compositor module as the Technical Rendering capability. There is no separate `modules/rendering/` module and no standalone `Rendering` pipeline stage.
+**Encoding note:** H.264 MP4 encoding is implemented within the Renderer module (`modules/renderer/`) as the Video Encoder capability. The Compositor owns scene composition only and emits an immutable `Iterator[SceneFrame]` stream; it does not rasterize pixels or encode video.
 
 **Motion note:** The Animator contract is defined by deterministic keyframe generation, fallback behavior, and manifest preservation. Specific interpolation techniques such as Bezier or easing curves are implementation details only when they satisfy the Animator FRD's determinism and fallback requirements.
 
@@ -397,36 +394,42 @@ Acceptance criteria:
 | Order | Work package                              | Mandatory output                                                                                                            |
 | ----: | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
 |     1 | Baseline branch and P0 pipeline contracts | Green quality gates; CLI-only P0 surface                                                                                    |
-|     2 | P0 integration hardening                  | Official PSD → Scripting → Animator → Compositor Canvas Mapping/UI/Design/Camera/Technical Rendering encode → MP4 tests |
+|     2 | P0 integration hardening                  | Official PSD → Scripting → Animator → Compositor scene graph → Renderer rasterize/encode → MP4 tests |
 |     3 | P0 acceptance tests                       | Scripting, Animator, Compositor, controller, and CLI tests                                                                  |
-|     4 | P1 MCP and agent skills                   | MCP tools/resources, skill docs, agent operability guide                                                                    |
-|     5 | P1 local transport API                    | Delegation contract, active-run conflict, progress/cancel/output metadata                                                   |
+|     4 | P1 local Web API module                   | REST and WebSocket endpoints, stage progress streaming, cancellation, and artifact download                                |
+|     5 | P1 CLI automation & JSON diagnostics      | Deterministic JSON outputs, machine-readable errors, automated pipeline runner                                              |
 |     6 | P2 local dashboard                        | Start, progress, logs, cancel, output metadata, local download                                                              |
 |     7 | P2 admin hardening                        | Admin fixtures, cleanup, local config review                                                                                |
 |     8 | P3 SaaS expansion                         | Hosting, accounts, upload queue, managed rendering, public API                                                              |
 
 ## 12. Definition of Done
 
-- P0 is complete when one user can run one PSD through the local CLI, the pipeline processes all stages sequentially, Scripting produces a valid manifest, Animator preserves manifest order and produces deterministic keyframes, the Compositor's six capabilities produce a correct MP4, output MP4 meets specifications, progress and cancellation work, errors are explainable through logs, a second process is rejected when the first is active, and all test/lint/type/security/build gates pass.
-- P1 is complete when an autonomous AI agent can operate the same pipeline through MCP/skills with deterministic outcomes, structured errors, and documented retry guidance.
+- P0 is complete when one user can run one PSD through the local CLI, the pipeline processes all stages sequentially, Scripting produces a valid manifest, Animator preserves manifest order and produces deterministic keyframes, the Compositor's five capabilities produce a correct scene stream and the Renderer's four capabilities produce a correct MP4, output MP4 meets specifications, progress and cancellation work, errors are explainable through logs, a second process is rejected when the first is active, and all test/lint/type/security/build gates pass.
+- P1 is complete when a client or frontend can operate the same pipeline through the local Web API and CLI automation with deterministic outcomes, structured errors, and real-time progress events.
 - P2 is complete when the product owner can operate the local dashboard for control, logs, progress, and output management without remote services.
 - P3 is complete when the project is hosted, multi-user upload is supported, job execution is managed, and public integration points are versioned and billed separately from core pipeline logic.
 
 ## 13. Open Questions / Risks
 
 - The exact P3 hosting target, queue backend, and tenant isolation model are intentionally deferred.
-- Agent skill taxonomy and MCP tool naming should be validated by actual agent usage before P1 is considered complete.
 - The performance threshold for CI and golden-frame baseline needs to be defined before P0 is considered release-ready.
 - The exact animator coordinate representation consumed by Canvas Mapping must be locked in the shared Animator/Compositor taxonomy and validated by integration tests. The product requirement is that Canvas Mapping is the sole conversion owner and that coordinate round-trips are deterministic.
 - If future PSD blend-mode support becomes required, it must be introduced through a new or updated Compositor FRD before being added to P0 acceptance.
 
 ## References
 
-[1]: README.md
-[2]: ARCHITECTURE.md
-[3]: modules/scripting/FRD.md
-[4]: modules/animator/FRD.md
-[5]: modules/compositor/FRD.md
-[6]: modules/system/FRD.md
-[7]: modules/api/FRD.md
-[8]: TEST.md
+- [README](README.md)
+- [ARCHITECTURE](ARCHITECTURE.md)
+- [AGENTS](AGENTS.md)
+- [TEST](TEST.md)
+- [DEBUGGING](DEBUGGING.md)
+- [Shared FRD](modules/shared/FRD.md)
+- [Scripting FRD](modules/scripting/FRD.md)
+- [Animator FRD](modules/animator/FRD.md)
+- [Compositor FRD](modules/compositor/FRD.md)
+- [Renderer FRD](modules/renderer/FRD.md)
+- [System FRD](modules/system/FRD.md)
+- [CLI FRD](modules/cli/FRD.md)
+- [API FRD](modules/api/FRD.md)
+- [Dashboard PRD](packages/dashboard/PRD.md)
+- [Client PRD](packages/client/PRD.md)

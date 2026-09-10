@@ -1,0 +1,313 @@
+"""System-layer value objects for configuration, runs, and run evidence."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Any
+
+from modules.shared.src.common.taxonomy_common_vo import (
+    Duration,
+    FilePath,
+    FrameCount,
+    FrameRate,
+    Uuid,
+)
+from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
+from modules.shared.src.common.taxonomy_pipeline_state_vo import (
+    PipelineProgress,
+    PipelineStage,
+)
+from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+from modules.shared.src.system.taxonomy_system_constant import (
+    DEFAULT_CODEC,
+    DEFAULT_CRF,
+    DEFAULT_FRAME_RATE,
+    DEFAULT_OUTPUT_HEIGHT,
+    DEFAULT_OUTPUT_WIDTH,
+    DEFAULT_PIXEL_FORMAT,
+    DEFAULT_PRESET,
+)
+from modules.shared.src.system.taxonomy_system_error import SystemErrorCode
+
+
+@dataclass(frozen=True)
+class MessageVO:
+    """Human-readable string message."""
+
+    value: str = ""
+
+
+@dataclass(frozen=True)
+class Timestamp:
+    """Timestamp representing a point in time with UTC support."""
+
+    epoch_seconds: float = 0.0
+
+    @property
+    def value(self) -> datetime:
+        """Return the timestamp as an aware UTC datetime."""
+        return datetime.fromtimestamp(self.epoch_seconds, tz=UTC)
+
+    @classmethod
+    def now(cls) -> Timestamp:
+        """Return the current UTC wall-clock time."""
+        return cls(epoch_seconds=datetime.now(tz=UTC).timestamp())
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, object]) -> Timestamp:
+        """Build a timestamp from the serialized timestamp mapping."""
+        raw_timestamp = data.get("timestamp", 0.0)
+        if isinstance(raw_timestamp, (int, float)):
+            return cls(epoch_seconds=float(raw_timestamp))
+        if isinstance(raw_timestamp, str):
+            return cls(epoch_seconds=datetime.fromisoformat(raw_timestamp).timestamp())
+        raise TypeError("timestamp must be an epoch number or ISO-8601 string")
+
+
+@dataclass(frozen=True)
+class ToggleVO:
+    """Boolean flag toggle."""
+
+    value: bool = False
+
+
+@dataclass(frozen=True)
+class PixelDimension:
+    """Pixel dimension value."""
+
+    width: int = 0
+    height: int = 0
+
+    @classmethod
+    def zero(cls) -> PixelDimension:
+        """Return a dimension of zero width and height."""
+        return cls(width=0, height=0)
+
+
+@dataclass(frozen=True)
+class CodecVO:
+    """Validated video codec identifier."""
+
+    value: str = DEFAULT_CODEC
+
+    def __post_init__(self) -> None:
+        """Reject empty codec identifiers."""
+        if not self.value.strip():
+            raise ValueError("codec is required")
+
+
+@dataclass(frozen=True)
+class CrfVO:
+    """Validated constant-rate-factor value."""
+
+    value: int = DEFAULT_CRF
+
+    def __post_init__(self) -> None:
+        """Reject negative CRF values."""
+        if self.value < 0:
+            raise ValueError("CRF must be non-negative")
+
+
+@dataclass(frozen=True)
+class PresetVO:
+    """Validated encoder preset identifier."""
+
+    value: str = DEFAULT_PRESET
+
+    def __post_init__(self) -> None:
+        """Reject empty encoder preset identifiers."""
+        if not self.value.strip():
+            raise ValueError("preset is required")
+
+
+@dataclass(frozen=True)
+class PixelFormatVO:
+    """Validated P0 pixel format."""
+
+    value: str = DEFAULT_PIXEL_FORMAT
+
+    def __post_init__(self) -> None:
+        """Enforce the P0 yuv420p pixel format."""
+        if self.value != DEFAULT_PIXEL_FORMAT:
+            raise ValueError("P0 requires yuv420p pixel format")
+
+
+@dataclass(frozen=True)
+class SystemConfigVO:
+    """Validated local output and encoding configuration."""
+
+    output_size: PixelDimension = field(
+        default_factory=lambda: PixelDimension(
+            width=DEFAULT_OUTPUT_WIDTH, height=DEFAULT_OUTPUT_HEIGHT
+        )
+    )
+    frame_rate: FrameRate = field(
+        default_factory=lambda: FrameRate(fps=DEFAULT_FRAME_RATE)
+    )
+    codec: CodecVO = field(default_factory=CodecVO)
+    crf: CrfVO = field(default_factory=CrfVO)
+    preset: PresetVO = field(default_factory=PresetVO)
+    pixel_format: PixelFormatVO = field(default_factory=PixelFormatVO)
+    output_dir: FilePath = field(
+        default_factory=lambda: FilePath(value=str(XDGPaths.data_dir()))
+    )
+    workspace_dir: FilePath = field(
+        default_factory=lambda: FilePath(value=str(XDGPaths.data_dir()))
+    )
+    cleanup_on_failure: bool = True
+
+    def __post_init__(self) -> None:
+        """Validate output geometry, encoding settings, and directories."""
+        self._validate_output()
+        self._validate_encoding()
+        self._validate_paths()
+
+    def _validate_output(self) -> None:
+        """Reject non-positive output dimensions and frame rates."""
+        if self.output_size.width <= 0 or self.output_size.height <= 0:
+            raise ValueError("output dimensions must be positive")
+        if self.frame_rate.fps <= 0:
+            raise ValueError("frame rate must be positive")
+
+    def _validate_encoding(self) -> None:
+        """Reject invalid codec, CRF, and preset combinations."""
+        if not self.codec.value or self.crf.value < 0 or not self.preset.value:
+            raise ValueError("encoding configuration is invalid")
+
+    def _validate_paths(self) -> None:
+        """Reject empty output and workspace directories."""
+        if not self.output_dir.value.strip() or not self.workspace_dir.value.strip():
+            raise ValueError("output and workspace directories are required")
+
+
+@dataclass(frozen=True)
+class RenderRequestVO:
+    """One local PSD render request."""
+
+    input_path: PsdFilePathVO
+    output_path: FilePath | None = None
+    workspace_path: FilePath | None = None
+
+    def __post_init__(self) -> None:
+        """Require a non-empty PSD input path."""
+        if not self.input_path.value.strip():
+            raise ValueError("PSD input path is required")
+        if not self.input_path.value.lower().endswith(".psd"):
+            raise ValueError("P0 accepts only .psd input")
+
+
+@dataclass(frozen=True)
+class ProgressSnapshotVO:
+    """Run-level progress snapshot with a monotonic percentage."""
+
+    run_id: Uuid
+    progress: PipelineProgress
+    message: MessageVO = field(default_factory=MessageVO)
+    overall_percent: float = 0.0
+
+    def __post_init__(self) -> None:
+        """Bound the overall percentage between 0 and 100."""
+        if not 0.0 <= self.overall_percent <= 100.0:
+            raise ValueError("overall progress must be between 0 and 100")
+
+    @property
+    def percent(self) -> float:
+        """Return the bounded run-level percentage."""
+        return self.overall_percent
+
+
+@dataclass(frozen=True)
+class SystemPipelineResultVO:
+    """Successful artifact values returned by the downstream pipeline."""
+
+    video_path: FilePath
+    scripting_manifest_path: FilePath
+    animator_manifest_path: FilePath
+    total_frames: FrameCount
+    frame_rate: FrameRate
+
+
+@dataclass(frozen=True)
+class RunPathsVO:
+    """Concrete local paths owned by one render run."""
+
+    run_id: Uuid
+    output_path: FilePath
+    workspace_path: FilePath
+    log_path: FilePath
+
+
+@dataclass(frozen=True)
+class RunHandleVO:
+    """Identity and initial state returned when a run is accepted."""
+
+    run_id: Uuid
+    state: PipelineStage
+    input_path: PsdFilePathVO
+
+
+@dataclass(frozen=True)
+class RunErrorVO:
+    """Structured primary error context retained for a failed run."""
+
+    code: SystemErrorCode
+    message: MessageVO
+    stage: PipelineStage
+
+
+@dataclass(frozen=True)
+class RunResultVO:
+    """Terminal result and local evidence for one render run."""
+
+    run_id: Uuid
+    state: PipelineStage
+    input_path: PsdFilePathVO
+    video_path: FilePath | None = None
+    scripting_manifest_path: FilePath | None = None
+    animator_manifest_path: FilePath | None = None
+    total_frames: FrameCount = field(default_factory=FrameCount)
+    frame_rate: FrameRate = field(default_factory=FrameRate)
+    duration: Duration = field(default_factory=Duration)
+    started_at: Timestamp = field(default_factory=Timestamp.now)
+    ended_at: Timestamp | None = None
+    error: RunErrorVO | None = None
+    evidence_paths: tuple[FilePath, ...] = ()
+
+    @property
+    def completed(self) -> bool:
+        """Return whether a successful output may be exposed."""
+        return self.state is PipelineStage.COMPLETED and self.video_path is not None
+
+
+@dataclass(frozen=True)
+class RunEvidenceVO:
+    """Serializable references to logs and artifacts for a terminal run."""
+
+    run_id: Uuid
+    log_path: FilePath | None = None
+    manifest_paths: tuple[FilePath, ...] = ()
+    output_path: FilePath | None = None
+    metadata: tuple[tuple[str, Any], ...] = ()
+
+
+__all__ = [
+    "CodecVO",
+    "CrfVO",
+    "MessageVO",
+    "PixelDimension",
+    "PixelFormatVO",
+    "PresetVO",
+    "ProgressSnapshotVO",
+    "RenderRequestVO",
+    "RunErrorVO",
+    "RunEvidenceVO",
+    "RunHandleVO",
+    "RunPathsVO",
+    "RunResultVO",
+    "SystemConfigVO",
+    "SystemPipelineResultVO",
+    "Timestamp",
+    "ToggleVO",
+]

@@ -1,3 +1,5 @@
+"""Camera projection protocol for compositor."""
+
 from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 
@@ -11,6 +13,7 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 
 
 class CameraProjectionProtocol(ABC):
+    """Camera projection protocol for compositor."""
     @abstractmethod
     def camera_state_from_motion(
         self,
@@ -31,14 +34,15 @@ class CameraProjectionProtocol(ABC):
         """Return the world point at a layer depth under an output pixel anchor."""
 
     @abstractmethod
-    def scene_scale_for_safe_zone(
+    def plane_scale_for_full_frame(
         self,
-        pixels_per_scene: float,
-        ui_scale: float,
+        output_size: tuple[int, int],
         camera: CameraState,
-        reference_plane_z: float = 31.0,
+        plane_z: float,
+        plane_center: Vector3 | None = None,
+        margin: float = 1.02,
     ) -> float:
-        """Return the native-scene scale that matches the Photoshop safe-zone plane."""
+        """Return the scale needed for an output-sized plane to cover the viewport."""
 
     @abstractmethod
     def project_frame(
@@ -60,4 +64,21 @@ class CameraProjectionProtocol(ABC):
         action_state: Mapping[str, object],
         output_size: tuple[int, int],
     ) -> CameraState:
-        """Return a deterministic perspective camera state for one frame."""
+        """Return a camera state constructed directly from action state."""
+
+    @abstractmethod
+    def compute_frame_camera_state(
+        self,
+        manifest_layers: Sequence[Mapping[str, object]],
+        layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
+        animator_layers: Mapping[str, object],
+        frame_index: int,
+        scene_size: tuple[int, int],
+        scene_origin: tuple[int, int],
+        scene_scale: float,
+        camera_distance: float,
+    ) -> CameraState:
+        """Compute the dynamic tracking camera state for a frame."""
+
+
+__all__ = ["CameraProjectionProtocol"]

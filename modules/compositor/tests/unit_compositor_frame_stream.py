@@ -1,0 +1,159 @@
+"""Pure unit tests validating SceneFrame generation without GPU dependencies."""
+
+from pathlib import Path
+from unittest.mock import MagicMock
+
+import pytest
+
+from modules.compositor.src.agent_compositor_orchestrator import (
+    CompositorDependencies,
+    CompositorOrchestrator,
+)
+from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
+from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    CameraState,
+    CanvasMapping,
+    CanvasRect,
+    CompositedSceneVO,
+    SceneFrame,
+    SceneLayer,
+    SceneLayerKind,
+    ScreenSpaceTransform,
+    Vector3,
+)
+
+
+def _scene(tmp_path: Path, total_frames: int = 3) -> CompositedSceneVO:
+    """Build a fully synthetic composited scene with no PSD or GPU involved."""
+    output_size = (1080, 1920)
+    document_rect = CanvasRect(left=0.0, top=0.0, right=1080.0, bottom=1400.0)
+    mapping = CanvasMapping.from_scene_bounds(
+        output_size=output_size,
+        scene_size=(800, 600),
+        scene_origin=(0, 0),
+        document_rect=document_rect,
+    )
+    screen_transform = ScreenSpaceTransform.from_source_bounds(
+        (0.0, 0.0, 800.0, 600.0),
+        (0.0, 0.0, 1080.0, 1400.0),
+    )
+    plane = SceneLayer(
+        layer_id="design-0",
+        name="Design 0",
+        kind=SceneLayerKind.DESIGN,
+        texture_path=str(tmp_path / "unused.png"),
+    )
+    background = SceneLayer(
+        layer_id="photoshop-workspace-background",
+        name="Photoshop Workspace Background",
+        kind=SceneLayerKind.CANVAS,
+        texture_path=str(tmp_path / "background.png"),
+    )
+    canvas = SceneLayer(
+        layer_id="document-canvas",
+        name="Photoshop Document Canvas",
+        kind=SceneLayerKind.CANVAS,
+        texture_path=str(tmp_path / "canvas.png"),
+    )
+    return CompositedSceneVO(
+        source_path=tmp_path / "input.psd",
+        scripting_manifest_path=tmp_path / "scripting.json",
+        animator_manifest_path=tmp_path / "animator.json",
+        total_frames=total_frames,
+        fps=30.0,
+        output_size=output_size,
+        scene_tex_dir=tmp_path,
+        manifest_layers=[],
+        animator_layers={},
+        layer_images={},
+        canvas_size=(800, 600),
+        scene_origin=(0, 0),
+        design_mockup_layers=(plane,),
+        background_plane=background,
+        canvas_plane=canvas,
+        runtime_document_rect=(0, 0, 1080, 1400),
+        doc_canvas_rect=document_rect,
+        screen_transform=screen_transform,
+        mapping=mapping,
+        camera_distance=450.0,
+        scene_fit_scale=mapping.scene_fit_scale,
+        ui_scale=mapping.ui_scale,
+        canvas_scale=1.0,
+        interaction_scale=1.0,
+        clip_bounds=None,
+    )
+
+
+def _orchestrator(tmp_path: Path) -> CompositorOrchestrator:
+    """Build an agent whose capabilities are protocol-shaped doubles."""
+    design_mockup = MagicMock()
+    design_mockup.generate_design_mockup.return_value = ()
+    camera_projection = MagicMock()
+    camera_projection.plane_scale_for_full_frame.return_value = 1.0
+    camera_projection.compute_frame_camera_state.return_value = CameraState(
+        position=Vector3(0.0, 0.0, 450.0), target=Vector3()
+    )
+    photoshop_ui = MagicMock()
+    photoshop_ui.generate_photoshop_ui.return_value = None
+    return CompositorOrchestrator(
+        CompositorDependencies(
+            scripting=MagicMock(),
+            animator=MagicMock(),
+            canvas_mapping=MagicMock(),
+            interaction_ui=MagicMock(),
+            photoshop_ui=photoshop_ui,
+            design_mockup=design_mockup,
+            camera_projection=camera_projection,
+            config=PsdToMp4Config(width=1080, height=1920),
+        )
+    )
+
+
+def test_iter_frames_yields_monotonic_scene_frames(tmp_path: Path) -> None:
+    orchestrator = _orchestrator(tmp_path)
+    scene = _scene(tmp_path, total_frames=5)
+
+    frames = list(orchestrator.iter_frames(scene))
+
+    assert len(frames) == 5
+    assert [frame.frame_index for frame in frames] == [0, 1, 2, 3, 4]
+    assert all(isinstance(frame, SceneFrame) for frame in frames)
+    assert all(frame.output_size == (1080, 1920) for frame in frames)
+
+
+def test_iter_frames_keeps_static_planes_in_every_frame(tmp_path: Path) -> None:
+    orchestrator = _orchestrator(tmp_path)
+    scene = _scene(tmp_path, total_frames=2)
+
+    frames = list(orchestrator.iter_frames(scene))
+
+    for frame in frames:
+        layer_ids = [layer.layer_id for layer in frame.layers]
+        assert "photoshop-workspace-background" in layer_ids
+        assert "document-canvas" in layer_ids
+        assert "photoshop-ui" in layer_ids
+        assert "interaction-overlay" in layer_ids
+
+
+def test_iter_frames_is_lazy_and_memory_bounded(tmp_path: Path) -> None:
+    orchestrator = _orchestrator(tmp_path)
+    scene = _scene(tmp_path, total_frames=1800)
+
+    iterator = orchestrator.iter_frames(scene)
+
+    first = next(iterator)
+    assert first.frame_index == 0
+    second = next(iterator)
+    assert second.frame_index == 1
+
+
+@pytest.mark.parametrize("total_frames,fps", [(0, 30.0), (5, 0.0)])
+def test_scene_rejects_invalid_timeline(
+    tmp_path: Path, total_frames: int, fps: float
+) -> None:
+    base = _scene(tmp_path)
+
+    import dataclasses
+
+    with pytest.raises(ValueError):
+        dataclasses.replace(base, total_frames=total_frames, fps=fps)

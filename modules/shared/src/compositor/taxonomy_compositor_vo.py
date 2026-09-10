@@ -2,23 +2,107 @@
 
 from __future__ import annotations
 
+import math
+from collections import OrderedDict
+from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum, StrEnum
-import math
-from typing import Dict, Optional, Tuple
+from pathlib import Path
 
-from modules.shared.src.common.taxonomy_common_vo import QualityPreset
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    ANIMATED_TEXTURE_TYPES,
     CANONICAL_ANIMATOR_HEIGHT,
     CANONICAL_ANIMATOR_WIDTH,
+    DEFAULT_CAMERA_DISTANCE,
     DOCUMENT_LEFT_RATIO,
     DOCUMENT_RIGHT_RATIO,
     DOCUMENT_TOP_RATIO,
     LAYERS_PANEL_WIDTH_RATIO,
     MIN_LAYERS_PANEL_HEIGHT,
+    SAFE_ZONE_FIT_FACTOR,
 )
 
-ColorTuple = Tuple[int, int, int, int]
+ColorTuple = tuple[int, int, int, int]
+
+
+def validate_positive_size(size: tuple[float, float], message: str) -> None:
+    """Reject a size whose width or height is not strictly positive."""
+    if size[0] <= 0 or size[1] <= 0:
+        raise ValueError(message)
+
+
+# ─── Shared stateless helpers (DRY home for cross-utility logic) ────────────
+
+
+def as_float(value: object, default: float = 0.0) -> float:
+    """Convert a value to float, returning a deterministic default on failure."""
+    if isinstance(value, (int, float)):
+        return float(value)
+    return default
+
+
+def clean_layer_name(raw: object) -> str:
+    """Strip null-suffixed PSD layer names to their display form."""
+    return LayerName.clean(raw)
+
+
+def select_keyframe_at_frame(
+    keyframes: Sequence[object], frame_index: int
+) -> Mapping[str, object] | None:
+    """Select the latest keyframe at or before frame_index."""
+    selected: Mapping[str, object] | None = None
+    for keyframe in keyframes:
+        if not isinstance(keyframe, Mapping):
+            continue
+        if int(as_float(keyframe.get("frame"), 0.0)) <= frame_index:
+            selected = keyframe
+        else:
+            break
+    return selected
+
+
+def validate_visible_range(visible_range: object) -> tuple[int, int] | None:
+    """Validate and extract start/end frames from a visible range."""
+    if not isinstance(visible_range, (list, tuple)) or len(visible_range) != 2:
+        return None
+    return int(visible_range[0]), int(visible_range[1])
+
+
+def is_layer_active_at_frame(
+    manifest_layer: Mapping[str, object], frame_index: int
+) -> bool:
+    """Check whether an animated layer is inside its visible window at a frame."""
+    animation_type = str(manifest_layer.get("animation_type", "none")).lower()
+    if animation_type not in ANIMATED_TEXTURE_TYPES:
+        return False
+    validated = validate_visible_range(manifest_layer.get("visible_range", [0, 0]))
+    if validated is None:
+        return False
+    start_frame, end_frame = validated
+    return start_frame <= frame_index <= end_frame
+
+
+def lru_lookup[KeyT: Hashable, ValueT](
+    cache: OrderedDict[KeyT, ValueT], key: KeyT
+) -> ValueT | None:
+    """Return the cached value and refresh its recency, or None when absent."""
+    value = cache.get(key)
+    if value is not None:
+        cache.move_to_end(key)
+    return value
+
+
+def lru_store[KeyT: Hashable, ValueT](
+    cache: OrderedDict[KeyT, ValueT],
+    key: KeyT,
+    value: ValueT,
+    limit: int,
+) -> None:
+    """Insert or refresh an entry, evicting least-recently-used items beyond limit."""
+    cache[key] = value
+    cache.move_to_end(key)
+    while len(cache) > limit:
+        cache.popitem(last=False)
 
 
 # ── 3D Scene & Camera VOs ──
@@ -33,6 +117,7 @@ class Vector3:
     z: float = 0.0
 
     def add(self, other: Vector3) -> Vector3:
+        """Return vector sum of this vector and another."""
         return Vector3(self.x + other.x, self.y + other.y, self.z + other.z)
 
 
@@ -86,6 +171,7 @@ class SceneLayer:
     blend_mode: str = "normal"
     mask_texture_path: str | None = None
     visible: bool = True
+    image_data: object | None = None
 
     def __post_init__(self) -> None:
         if not self.layer_id.strip():
@@ -100,11 +186,11 @@ class SceneLayer:
 class CameraState:
     """Perspective camera state used for one rendered frame."""
 
-    position: Vector3 = Vector3(0.0, 0.0, 1800.0)
+    position: Vector3 = Vector3(0.0, 0.0, DEFAULT_CAMERA_DISTANCE)
     target: Vector3 = Vector3()
     up: Vector3 = Vector3(0.0, 1.0, 0.0)
     focal_length: float = 52.0
-    near_clip: float = 0.1
+    near_clip: float = 10.0
     far_clip: float = 10000.0
 
     def __post_init__(self) -> None:
@@ -125,9 +211,9 @@ class SceneFrame:
     clip_bounds: tuple[float, float, float, float] | None = None
 
     def __post_init__(self) -> None:
-        width, height = self.output_size
-        if width <= 0 or height <= 0:
-            raise ValueError("Scene frame output size must be positive")
+        validate_positive_size(
+            self.output_size, "Scene frame output size must be positive"
+        )
         if self.frame_index < 0:
             raise ValueError("Scene frame index must not be negative")
 
@@ -137,6 +223,8 @@ class SceneFrame:
 
 @dataclass(frozen=True)
 class CanvasRect:
+    """Axis-aligned rectangle in canvas coordinates."""
+
     left: float
     top: float
     right: float
@@ -144,10 +232,12 @@ class CanvasRect:
 
     @property
     def width(self) -> float:
+        """Width of the rectangle."""
         return self.right - self.left
 
     @property
     def height(self) -> float:
+        """Height of the rectangle."""
         return self.bottom - self.top
 
 
@@ -164,26 +254,46 @@ class ScreenSpaceTransform:
         cls,
         source_bounds: tuple[float, float, float, float],
         safe_rect: tuple[float, float, float, float],
-        fit_factor: float = 0.92,
+        fit_factor: float = SAFE_ZONE_FIT_FACTOR,
     ) -> ScreenSpaceTransform:
-        if fit_factor <= 0.0 or fit_factor > 1.0:
-            raise ValueError("Safe-zone fit factor must be greater than zero and no greater than one")
+        """Create transform from source bounds and safe rectangle."""
+        cls._validate_fit_factor(fit_factor)
         source_width = source_bounds[2] - source_bounds[0]
         source_height = source_bounds[3] - source_bounds[1]
         safe_width = safe_rect[2] - safe_rect[0]
         safe_height = safe_rect[3] - safe_rect[1]
-        if source_width <= 0.0 or source_height <= 0.0:
-            raise ValueError("Source bounds must have positive dimensions")
-        if safe_width <= 0.0 or safe_height <= 0.0:
-            raise ValueError("Safe rectangle must have positive dimensions")
+        cls._validate_source_dimensions(source_width, source_height)
+        cls._validate_safe_dimensions(safe_width, safe_height)
         return cls(
             source_bounds=source_bounds,
             safe_rect=safe_rect,
-            pixels_per_scene=min(safe_width / source_width, safe_height / source_height) * fit_factor,
+            pixels_per_scene=min(
+                safe_width / source_width, safe_height / source_height
+            ) * fit_factor,
         )
+
+    @staticmethod
+    def _validate_fit_factor(fit_factor: float) -> None:
+        """Ensure fit factor is within valid range."""
+        if fit_factor <= 0.0 or fit_factor > 1.0:
+            raise ValueError("Fit factor must be in (0.0, 1.0]")
+
+    @staticmethod
+    def _validate_source_dimensions(width: float, height: float) -> None:
+        """Ensure source bounds have positive dimensions."""
+        validate_positive_size(
+            (width, height), "Source bounds must have positive dimensions"
+        )
+
+    @staticmethod
+    def _validate_safe_dimensions(width: float, height: float) -> None:
+        """Ensure safe rectangle has positive dimensions."""
+        if width <= 0.0 or height <= 0.0:
+            raise ValueError("Safe rectangle must have positive dimensions")
 
     @property
     def source_center(self) -> tuple[float, float]:
+        """Center point of the source bounds."""
         return (
             (self.source_bounds[0] + self.source_bounds[2]) / 2.0,
             (self.source_bounds[1] + self.source_bounds[3]) / 2.0,
@@ -191,6 +301,7 @@ class ScreenSpaceTransform:
 
     @property
     def target_center(self) -> tuple[float, float]:
+        """Center point of the target safe rectangle."""
         return (
             (self.safe_rect[0] + self.safe_rect[2]) / 2.0,
             (self.safe_rect[1] + self.safe_rect[3]) / 2.0,
@@ -206,7 +317,7 @@ class ScreenSpaceTransform:
         )
 
     def native_size_to_output(self, size: tuple[int, int]) -> tuple[int, int]:
-        """Scale a native texture size using the same transform as its cursor/artwork."""
+        """Scale a native texture size using the same cursor/artwork transform."""
         return (
             max(1, round(size[0] * self.pixels_per_scene)),
             max(1, round(size[1] * self.pixels_per_scene)),
@@ -230,6 +341,7 @@ class CanvasMapping:
         scene_origin: tuple[int, int],
         document_rect: CanvasRect | None = None,
     ) -> CanvasMapping:
+        """Create mapping from scene bounds with optional document rectangle."""
         width, height = output_size
         panel_height = max(MIN_LAYERS_PANEL_HEIGHT, width * LAYERS_PANEL_WIDTH_RATIO)
         resolved_document_rect = document_rect or CanvasRect(
@@ -247,55 +359,85 @@ class CanvasMapping:
 
     @property
     def output_width(self) -> int:
+        """Width of the output frame."""
         return self.output_size[0]
 
     @property
     def output_height(self) -> int:
+        """Height of the output frame."""
         return self.output_size[1]
 
     @property
     def ui_scale(self) -> float:
-        scene_width, scene_height = self.scene_size
-        aspect = self.output_width / self.output_height
-        visible_height = max(scene_height, scene_width / aspect)
-        return visible_height / self.output_height
+        """World scale factor for UI elements."""
+        default_camera = CameraState(
+            position=Vector3(0.0, 0.0, DEFAULT_CAMERA_DISTANCE),
+            focal_length=52.0,
+        )
+        return self.safe_zone_world_scale(1.0, default_camera, reference_plane_z=31.0)
 
     @property
     def scene_fit_scale(self) -> float:
+        """Scale factor to fit the scene in the output."""
         scene_width, scene_height = self.scene_size
         return min(
-            self.document_rect.width * self.ui_scale / max(scene_width, 1),
-            self.document_rect.height * self.ui_scale / max(scene_height, 1),
+            self.document_rect.width / max(scene_width, 1),
+            self.document_rect.height / max(scene_height, 1),
         ) * 0.92
 
     @property
     def canvas_scale(self) -> float:
+        """Alias for UI scale."""
         return self.ui_scale
 
+    def output_plane_world_scale(
+        self,
+        camera: CameraState | None = None,
+        plane_z: float = 31.0,
+    ) -> float:
+        """World scale mapping output-sized (9:16) texture units to camera projection."""
+        cam = camera or CameraState(
+            position=Vector3(0.0, 0.0, DEFAULT_CAMERA_DISTANCE),
+            focal_length=52.0,
+        )
+        return self.safe_zone_world_scale(1.0, cam, reference_plane_z=plane_z)
+
     def animator_delta(self, point: tuple[float, float]) -> tuple[float, float]:
+        """Convert animator coordinates to scene delta."""
         scene_width, scene_height = self.scene_size
         return (
-            (point[0] - CANONICAL_ANIMATOR_WIDTH / 2.0) * scene_width / CANONICAL_ANIMATOR_WIDTH,
-            (point[1] - CANONICAL_ANIMATOR_HEIGHT / 2.0) * scene_height / CANONICAL_ANIMATOR_HEIGHT,
+            (point[0] - CANONICAL_ANIMATOR_WIDTH / 2.0)
+            * scene_width / CANONICAL_ANIMATOR_WIDTH,
+            (point[1] - CANONICAL_ANIMATOR_HEIGHT / 2.0)
+            * scene_height / CANONICAL_ANIMATOR_HEIGHT,
         )
 
     def scene_to_output(self, point: tuple[float, float]) -> tuple[float, float]:
+        """Map scene coordinates to output coordinates."""
         origin_x, origin_y = self.scene_origin
         scene_width, scene_height = self.scene_size
         return (
-            self.document_rect.left + (point[0] - origin_x) / max(scene_width, 1) * self.document_rect.width,
-            self.document_rect.top + (point[1] - origin_y) / max(scene_height, 1) * self.document_rect.height,
+            self.document_rect.left
+            + (point[0] - origin_x) / max(scene_width, 1) * self.document_rect.width,
+            self.document_rect.top
+            + (point[1] - origin_y) / max(scene_height, 1) * self.document_rect.height,
         )
 
     def output_to_scene(self, point: tuple[float, float]) -> Vector3:
+        """Map output coordinates to scene coordinates."""
         origin_x, origin_y = self.scene_origin
         return Vector3(
-            origin_x + (point[0] - self.document_rect.left) / max(self.document_rect.width, 1.0) * self.scene_size[0],
-            origin_y + (point[1] - self.document_rect.top) / max(self.document_rect.height, 1.0) * self.scene_size[1],
+            origin_x
+            + (point[0] - self.document_rect.left)
+            / max(self.document_rect.width, 1.0) * self.scene_size[0],
+            origin_y
+            + (point[1] - self.document_rect.top)
+            / max(self.document_rect.height, 1.0) * self.scene_size[1],
             0.0,
         )
 
     def scene_to_world(self, point: tuple[float, float]) -> Vector3:
+        """Map scene coordinates to world coordinates."""
         scene_width, scene_height = self.scene_size
         origin_x, origin_y = self.scene_origin
         return Vector3(
@@ -304,12 +446,33 @@ class CanvasMapping:
             0.0,
         )
 
-    def clip_bounds_world(self) -> tuple[float, float, float, float]:
+    def safe_zone_world_scale(
+        self,
+        pixels_per_scene: float,
+        camera: CameraState,
+        reference_plane_z: float = 31.0,
+    ) -> float:
+        """World scale mapping native scene units to the Photoshop safe zone."""
+        if pixels_per_scene <= 0.0:
+            raise ValueError("Safe-zone pixels-per-scene must be positive")
+        depth = camera.position.z - reference_plane_z
+        if depth <= 0.0:
+            raise ValueError("Reference plane must be in front of the camera")
+        field_of_view = 2.0 * math.atan(36.0 / (2.0 * camera.focal_length))
+        focal = 1.0 / math.tan(field_of_view / 2.0)
+        pixels_per_world_unit = (focal * self.output_height) / (2.0 * depth)
+        return pixels_per_scene / pixels_per_world_unit
+
+    def clip_bounds_world(
+        self, camera: CameraState | None = None
+    ) -> tuple[float, float, float, float]:
+        """Clip bounds in world coordinates."""
+        scale = self.output_plane_world_scale(camera, plane_z=31.0)
         return (
-            (self.document_rect.left - self.output_width / 2.0) * self.ui_scale,
-            (self.output_height / 2.0 - self.document_rect.bottom) * self.ui_scale,
-            (self.document_rect.right - self.output_width / 2.0) * self.ui_scale,
-            (self.output_height / 2.0 - self.document_rect.top) * self.ui_scale,
+            (self.document_rect.left - self.output_width / 2.0) * scale,
+            (self.output_height / 2.0 - self.document_rect.bottom) * scale,
+            (self.document_rect.right - self.output_width / 2.0) * scale,
+            (self.output_height / 2.0 - self.document_rect.top) * scale,
         )
 
 
@@ -363,26 +526,36 @@ class CameraMotion:
             return self.keyframes[0]
         if frame_index >= self.keyframes[-1].frame_index:
             return self.keyframes[-1]
+        return self._interpolate_keyframe(frame_index)
 
+    def _interpolate_keyframe(self, frame_index: int) -> CameraKeyframe:
+        """Interpolate camera parameters between keyframes."""
         for index in range(len(self.keyframes) - 1):
             start = self.keyframes[index]
             end = self.keyframes[index + 1]
             if start.frame_index <= frame_index <= end.frame_index:
-                span = float(end.frame_index - start.frame_index)
-                if span <= 0.0:
-                    fraction = 0.0
-                else:
-                    fraction = float(frame_index - start.frame_index) / span
-                return CameraKeyframe(
-                    frame_index=frame_index,
-                    pan_x=start.pan_x + (end.pan_x - start.pan_x) * fraction,
-                    pan_y=start.pan_y + (end.pan_y - start.pan_y) * fraction,
-                    tilt_x_degrees=start.tilt_x_degrees + (end.tilt_x_degrees - start.tilt_x_degrees) * fraction,
-                    tilt_y_degrees=start.tilt_y_degrees + (end.tilt_y_degrees - start.tilt_y_degrees) * fraction,
-                    zoom=start.zoom + (end.zoom - start.zoom) * fraction,
-                )
-
+                return self._interpolate_pair(start, end, frame_index)
         return CameraKeyframe(frame_index=frame_index)
+
+    def _interpolate_pair(
+        self,
+        start: CameraKeyframe,
+        end: CameraKeyframe,
+        frame_index: int,
+    ) -> CameraKeyframe:
+        """Linearly interpolate between two camera keyframes."""
+        span = float(end.frame_index - start.frame_index)
+        fraction = 0.0 if span <= 0.0 else float(frame_index - start.frame_index) / span
+        return CameraKeyframe(
+            frame_index=frame_index,
+            pan_x=start.pan_x + (end.pan_x - start.pan_x) * fraction,
+            pan_y=start.pan_y + (end.pan_y - start.pan_y) * fraction,
+            tilt_x_degrees=start.tilt_x_degrees
+            + (end.tilt_x_degrees - start.tilt_x_degrees) * fraction,
+            tilt_y_degrees=start.tilt_y_degrees
+            + (end.tilt_y_degrees - start.tilt_y_degrees) * fraction,
+            zoom=start.zoom + (end.zoom - start.zoom) * fraction,
+        )
 
 
 # ── Layer VOs ──
@@ -398,8 +571,14 @@ class LayerName:
         if not self.value or not self.value.strip():
             object.__setattr__(self, "value", "Unnamed")
 
+    @staticmethod
+    def clean(raw: object) -> str:
+        """Strip null-suffixed PSD layer names to their display form."""
+        return str(raw).split("\x00", 1)[0]
+
     @property
     def display_name(self) -> str:
+        """Display name truncated to 50 characters."""
         return self.value.strip()[:50]
 
 
@@ -429,31 +608,6 @@ class LayerOpacity:
 
 
 # ── Visual & UI VOs ──
-
-
-class BlendMode(Enum):
-    """Photoshop blend modes."""
-
-    NORMAL = "normal"
-    DISSOLVE = "dissolve"
-    DARKEN = "darken"
-    MULTIPLY = "multiply"
-    COLOR_BURN = "color_burn"
-    LINEAR_BURN = "linear_burn"
-    LIGHTEN = "lighten"
-    SCREEN = "screen"
-    COLOR_DODGE = "color_dodge"
-    LINEAR_DODGE = "linear_dodge"
-    OVERLAY = "overlay"
-    SOFT_LIGHT = "soft_light"
-    HARD_LIGHT = "hard_light"
-    VIVID_LIGHT = "vivid_light"
-    DIFFERENCE = "difference"
-    EXCLUSION = "exclusion"
-    HUE = "hue"
-    SATURATION = "saturation"
-    COLOR = "color"
-    LUMINOSITY = "luminosity"
 
 
 @dataclass(frozen=True)
@@ -539,8 +693,24 @@ class OverlayContent:
     text: str = ""
     font_size: int = 14
     color: ColorTuple = (255, 255, 255, 255)
-    icon: Optional[str] = None
-    data: Dict[str, object] = field(default_factory=dict)
+    icon: str | None = None
+    data: dict[str, object] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class InteractionFrameContext:
+    """Run-static context for rendering cursor/brush interaction overlays."""
+
+    output_size: tuple[int, int]
+    scene_size: tuple[int, int]
+    scene_origin: tuple[int, int]
+    document_rect: tuple[int, int, int, int]
+    texture_dir: Path
+    layer_images: dict[str, tuple[tuple[int, int, int, int], object]]
+    manifest_layers: list[dict[str, object]]
+    animator_layers: dict[str, object]
+    screen_transform: ScreenSpaceTransform | None = None
+    canvas_mapping: CanvasMapping | None = None
 
 
 @dataclass(frozen=True)
@@ -553,6 +723,7 @@ class TrailConfig:
 
     @property
     def is_disabled(self) -> bool:
+        """Whether the trail is disabled."""
         return self.max_length <= 0 or self.fade_speed <= 0.0
 
 
@@ -575,11 +746,52 @@ class OverlayConfig:
 
     @property
     def is_top_layer(self) -> bool:
+        """Whether this is a top-layer overlay."""
         return self.default_layer_order >= 100
 
 
+@dataclass(frozen=True)
+class CompositedSceneVO:
+    """Immutable run-static scene description produced by ``prepare_scene``."""
+
+    source_path: Path
+    scripting_manifest_path: Path
+    animator_manifest_path: Path
+    total_frames: int
+    fps: float
+    output_size: tuple[int, int]
+    scene_tex_dir: Path
+    manifest_layers: list[dict[str, object]]
+    animator_layers: dict[str, object]
+    layer_images: dict[str, tuple[tuple[int, int, int, int], object]]
+    canvas_size: tuple[int, int]
+    scene_origin: tuple[int, int]
+    design_mockup_layers: tuple[SceneLayer, ...]
+    background_plane: SceneLayer
+    canvas_plane: SceneLayer
+    runtime_document_rect: tuple[int, int, int, int]
+    doc_canvas_rect: CanvasRect
+    screen_transform: ScreenSpaceTransform
+    mapping: CanvasMapping
+    camera_distance: float
+    scene_fit_scale: float
+    ui_scale: float
+    canvas_scale: float
+    interaction_scale: float
+    clip_bounds: tuple[float, float, float, float] | None
+
+    def __post_init__(self) -> None:
+        """Validate timeline and output invariants for one composited scene."""
+        validate_positive_size(
+            self.output_size, "Composited scene output size must be positive"
+        )
+        if self.total_frames <= 0:
+            raise ValueError("Composited scene requires a positive frame count")
+        if self.fps <= 0:
+            raise ValueError("Composited scene requires a positive frame rate")
+
+
 __all__ = [
-    "BlendMode",
     "BorderValue",
     "CameraKeyframe",
     "CameraMotion",
@@ -587,9 +799,11 @@ __all__ = [
     "CanvasMapping",
     "CanvasRect",
     "ColorTuple",
+    "CompositedSceneVO",
     "CursorStyle",
     "CursorTrailPoint",
     "FrameBuffer",
+    "InteractionFrameContext",
     "LayerCount",
     "LayerName",
     "LayerOpacity",
@@ -608,49 +822,12 @@ __all__ = [
     "ScreenSpaceTransform",
     "TrailConfig",
     "Vector3",
-    "PsdToMp4Config",
-    "PsdToMp4Result",
+    "as_float",
+    "clean_layer_name",
+    "is_layer_active_at_frame",
+    "lru_lookup",
+    "lru_store",
+    "select_keyframe_at_frame",
+    "validate_positive_size",
+    "validate_visible_range",
 ]
-
-@dataclass(frozen=True)
-class PsdToMp4Config:
-    """Canonical P0 render settings."""
-
-    width: int = 1080
-    height: int = 1920
-    crf: int = 18
-    preset: str = "veryfast"
-    codec: str = "libx264"
-
-
-@dataclass(frozen=True)
-class PsdToMp4Result:
-    """Artifacts emitted by the end-to-end pipeline."""
-
-    from pathlib import Path
-    
-    video_path: Path
-    scripting_manifest_path: Path
-    animator_manifest_path: Path
-    total_frames: int
-    fps: float
-
-@dataclass(frozen=True)
-class EncodingConfig:
-    """Configuration for video encoding."""
-    codec: str = "libx264"
-    crf: int = 18
-    preset: str = "medium"
-    pixel_format: str = "yuv420p"
-
-    @classmethod
-    def from_quality(cls, quality: "QualityPreset", codec: str = "libx264") -> "EncodingConfig":
-        """Create config from quality preset."""
-        preset_map = {
-            QualityPreset.LOW: ("low", 28),
-            QualityPreset.MEDIUM: ("medium", 23),
-            QualityPreset.HIGH: ("high", 18),
-            QualityPreset.ULTRA: ("ultra", 0),
-        }
-        preset_name, crf = preset_map.get(quality, ("high", 18))
-        return cls(codec=codec, crf=crf, preset=preset_name)
