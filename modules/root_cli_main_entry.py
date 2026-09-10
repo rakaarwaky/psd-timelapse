@@ -27,6 +27,7 @@ from modules.shared.src.cli.taxonomy_cli_error import (
     UnknownCommandError,
 )
 from modules.shared.src.common.taxonomy_common_vo import FilePath
+from modules.shared.src.common.taxonomy_logging_utility_vo import get_logger
 from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
 from modules.shared.src.common.taxonomy_pipeline_state_error import PipelineStateError
 from modules.shared.src.compositor.taxonomy_compositor_error import CompositorError
@@ -553,9 +554,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         return _dispatch(args)
     except CliUsageError as exc:
+        get_logger().warning("usage-error: %s", exc)
         print(f"Error: {exc}")
         return 2
     except FileNotFoundError as exc:
+        get_logger().warning("missing-file: %s", exc)
         print(f"Error: missing-file - {exc}")
         return 2
     except (
@@ -570,6 +573,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         TypeError,
         ValueError,
     ) as exc:
+        get_logger().error("execution-failed: %s", exc, exc_info=True)
         print(f"Error: execution-failed - {exc}")
         return 1
 

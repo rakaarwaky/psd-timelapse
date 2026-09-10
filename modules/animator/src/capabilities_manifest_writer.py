@@ -18,7 +18,10 @@ from modules.shared.src.common.taxonomy_manifest_vo import (
     LayerManifest,
     ScriptingManifest,
 )
-from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+from modules.shared.src.common.taxonomy_xdg_paths_vo import (
+    XDGPaths,
+    manifest_timestamp,
+)
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
@@ -172,8 +175,8 @@ class ManifestWriter(ManifestWriterProtocol):
                     / "animator-manifest.json"
                 )
             else:
-                timestamp = run_timestamp or datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
-                file_path = Path(XDGPaths.data_dir()) / "manifest" / (
+                timestamp = run_timestamp or manifest_timestamp()
+                file_path = XDGPaths.manifest_dir() / (
                     f"animator-manifest-{timestamp}.json"
                 )
         else:

@@ -1,6 +1,7 @@
 """Regression tests for deterministic Scripting layer classification."""
 
 import unittest
+from unittest.mock import MagicMock
 
 from modules.scripting.src.agent_scripting_orchestrator import ScriptingOrchestrator
 from modules.scripting.src.capabilities_layer_classifier import LayerClassifier
@@ -22,9 +23,6 @@ def _make(name: str, width: float, height: float, z_layer: ZLayer, angle_degrees
         bounds=Bounds(x=0, y=0, width=width, height=height, angle_degrees=angle_degrees),
         opacity=Opacity(1.0),
     )
-
-
-from unittest.mock import MagicMock
 
 
 class TestDeterministicDirections(unittest.TestCase):

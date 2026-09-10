@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 
-from modules.animator.src.utility_animator_easing import silk_ease
+from modules.shared.src.animator.taxonomy_animator_vo import silk_ease
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     CAMERA_ZOOM_MAX,
     CAMERA_ZOOM_MIN,

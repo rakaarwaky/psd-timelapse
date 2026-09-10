@@ -2,11 +2,7 @@
 
 import math
 
-from modules.animator.src.utility_animator_easing import (
-    back_ease_out,
-    natural_arc,
-    silk_ease,
-)
+from modules.animator.src.utility_animator_easing import natural_arc
 from modules.shared.src.animator.contract_drag_path_protocol import (
     DragPathGeneratorProtocol,
 )
@@ -22,6 +18,7 @@ from modules.shared.src.animator.taxonomy_animator_vo import (
     FrameRangeVO,
     MotionKeyframeVO,
     SourceDirectionVO,
+    silk_ease,
 )
 from modules.shared.src.common.taxonomy_common_vo import Rect2D
 

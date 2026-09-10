@@ -28,7 +28,7 @@ def _sample_scene_layers(count: int = 5) -> list[SceneLayer]:
             layer_id=f"layer_{i}",
             name=f"Layer {i}",
             kind=SceneLayerKind.DESIGN if i > 0 else SceneLayerKind.MOCKUP,
-            texture_path=f"/tmp/mock_tex_{i}.png",
+            texture_path=f"bench/mock_tex_{i}.png",
             transform=SceneTransform(
                 position=Vector3(x=float(i * 10), y=float(i * 5), z=float(i * 10)),
                 scale=Scale3(1.0, 1.0, 1.0),
