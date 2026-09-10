@@ -446,6 +446,64 @@ class CanvasMapping:
             0.0,
         )
 
+    def animator_keyframe_delta(
+        self,
+        keyframe: Mapping[str, object],
+        manifest_layer: Mapping[str, object],
+    ) -> tuple[float, float]:
+        """Return a keyframe's Base Canvas px displacement from its layer bounds center.
+
+        Contract (locked centrally — PRD 2.4 coordinate ownership): animator
+        motion keyframe x,y are explicit per-frame positions in Base Canvas
+        Coordinates — absolute PIXELS, never normalized [0..1] fractions. The
+        Animator manifest VO carries no unit field and both producers (brush
+        sweep, drag path) write px — drag start keyframes deliberately land
+        outside the canvas edge — so the space cannot be sniffed per frame.
+        This is the single owner of the px->scene-delta formula consumed by
+        the Design Mockup and Interaction UI capabilities; a consumer must
+        not re-derive it. Malformed (non-numeric or non-finite) positions
+        raise instead of silently mis-mapping.
+
+        Only ``drag`` layers translate their plane — a brush layer reveals in
+        place and its motion keyframes describe the sweep frontier, not a
+        displacement — so non-drag types return a zero delta for both
+        consumers.
+        """
+        if str(manifest_layer.get("animation_type", "none")).lower() != "drag":
+            return (0.0, 0.0)
+        bounds = manifest_layer.get("bounds", {})
+        if isinstance(bounds, Mapping):
+            center_x = as_float(bounds.get("x"), default=0.0) + as_float(
+                bounds.get("width"), default=0.0
+            ) / 2.0
+            center_y = as_float(bounds.get("y"), default=0.0) + as_float(
+                bounds.get("height"), default=0.0
+            ) / 2.0
+        else:
+            center_x, center_y = 0.0, 0.0
+        return (
+            self._keyframe_axis_position(keyframe, "x", center_x) - center_x,
+            self._keyframe_axis_position(keyframe, "y", center_y) - center_y,
+        )
+
+    @staticmethod
+    def _keyframe_axis_position(
+        keyframe: Mapping[str, object], axis: str, bounds_center: float
+    ) -> float:
+        """Validate one keyframe position axis as a finite Base Canvas pixel number."""
+        raw = keyframe.get(axis, bounds_center)
+        if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+            raise TypeError(
+                f"Animator keyframe '{axis}' must be a Base Canvas pixel "
+                f"number, got {raw!r}"
+            )
+        value = float(raw)
+        if not math.isfinite(value):
+            raise ValueError(
+                f"Animator keyframe '{axis}' must be finite, got {value}"
+            )
+        return value
+
     def safe_zone_world_scale(
         self,
         pixels_per_scene: float,

@@ -167,7 +167,7 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
         if assets is None:
             return False
         _, animator_layer, candidate_image, bbox, keyframe = assets
-        delta_x, delta_y = self._motion_delta(keyframe, context.scene_size)
+        delta_x, delta_y = self._motion_delta(keyframe, manifest, context)
         destination = (int(bbox[0] + delta_x), int(bbox[1] + delta_y))
         animation_type = str(manifest.get("animation_type", "none")).lower()
         if animation_type == "brush":
@@ -185,11 +185,22 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
         return True
 
     def _motion_delta(
-        self, keyframe: Mapping[str, object], scene_size: tuple[int, int]
+        self,
+        keyframe: Mapping[str, object],
+        manifest: Mapping[str, object],
+        context: InteractionFrameContext,
     ) -> tuple[float, float]:
-        x = as_float(keyframe.get("x"), default=0.5)
-        y = as_float(keyframe.get("y"), default=0.5)
-        return ((x - 0.5) * scene_size[0], (y - 0.5) * scene_size[1])
+        """Return the keyframe displacement in native scene px via Canvas Mapping.
+
+        Contract (locked centrally, PRD 2.4 coordinate ownership): animator
+        motion keyframe x,y are absolute Base Canvas pixels — the previous
+        normalized [0..1] reading here flung every cursor/brush ring ~100k+
+        px off-frame, producing a fully transparent interaction overlay.
+        """
+        mapping = context.canvas_mapping
+        if mapping is None:  # guarded at entry; keeps mypy narrow
+            raise ValueError("InteractionFrameContext.canvas_mapping is required")
+        return mapping.animator_keyframe_delta(keyframe, manifest)
 
     def _to_output(
         self, point: tuple[float, float], context: InteractionFrameContext

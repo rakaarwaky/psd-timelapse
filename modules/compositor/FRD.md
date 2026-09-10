@@ -40,9 +40,10 @@ The five capabilities are the only feature owners in the compositor. The orchest
 - **Description**: The Interaction UI capability renders and maps cursor UI, drag pointer UI, and brush ring UI for the active animation action in the 9:16 video coordinate system.
 - **Input**: Canvas Mapping, animator motion and brush data, layer bounds, action type (`DRAG` or `BRUSH`), frame index, output size, and interaction assets.
 - **Output**: A transparent per-frame interaction plane containing the cursor or brush UI, mapped position, tool size, action state, and visibility state.
+- **Coordinate space**: Animator `motion_keyframes` x,y are absolute per-frame positions in **Base Canvas Coordinates (pixels)** — never normalized [0..1] fractions. The pixel→scene displacement (keyframe position minus manifest layer bounds center) is computed exclusively by the Canvas Mapping contract (`CanvasMapping.animator_keyframe_delta`), the same helper the Design Mockup capability consumes (PRD 2.4, coordinate ownership). This capability must not define a private coordinate formula.
 - **Business Rules**: Cursor UI is visible during active drag actions. Brush UI is visible during active brush actions. Positions must use Canvas Mapping. Brush size must follow the active brush tool and target object geometry. Interaction UI must not render artwork or Photoshop shell pixels. No fade animation may replace the declared drag or brush behavior.
 - **Edge Cases**: An action with no active frame produces an invisible transparent plane. Missing brush path data uses only the documented manifest directional fallback. A target with zero dimensions uses the configured minimum brush size.
-- **Error Handling**: Invalid action ranges, malformed animator keyframes, unsupported action types, or missing required assets produce a capability-owned validation error before frame rendering.
+- **Error Handling**: Invalid action ranges, malformed animator keyframes (non-numeric or non-finite keyframe positions), unsupported action types, or missing required assets produce a capability-owned validation error before frame rendering.
 
 ### FR-002: Photoshop UI Capability
 

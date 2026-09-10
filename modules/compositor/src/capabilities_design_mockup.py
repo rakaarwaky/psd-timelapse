@@ -39,6 +39,7 @@ from modules.shared.src.compositor.taxonomy_compositor_constant import (
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
+    CanvasMapping,
     SceneLayer,
     SceneLayerKind,
     SceneTransform,
@@ -395,7 +396,11 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         raw_image = self._validated_raw_image(layer.name, layer_data[1])
         keyframe = self._keyframe(animator_layer, request.frame_index)
         destination = self._plane_destination(
-            manifest, layer_data[0], request.scene_origin, keyframe
+            layer_data[0],
+            request.scene_origin,
+            keyframe,
+            manifest,
+            request.mapping,
         )
         if self._animation_type_of(manifest) in ANIMATED_TEXTURE_TYPES:
             texture_path = self._render_layer_texture(
@@ -428,14 +433,15 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
 
     def _plane_destination(
         self,
-        manifest: Mapping[str, object],
         bounds: tuple[int, int, int, int],
         scene_origin: tuple[int, int],
         keyframe: Mapping[str, object] | None,
+        manifest: Mapping[str, object],
+        mapping: CanvasMapping,
     ) -> tuple[int, int]:
         """Place the layer's native top-left inside the scene with motion applied."""
         delta_x, delta_y = (
-            self._animator_delta(manifest, keyframe) if keyframe else (0.0, 0.0)
+            self._animator_delta(manifest, keyframe, mapping) if keyframe else (0.0, 0.0)
         )
         origin_x, origin_y = scene_origin
         return (
@@ -473,7 +479,7 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         if not isinstance(animator_layer, Mapping):
             raise TypeError(f"Animator layer {layer.layer_id!r} must be a mapping")
         keyframe = self._keyframe(animator_layer, request.frame_index)
-        position, opacity = self._keyframed_motion(layer, manifest, keyframe)
+        position, opacity = self._keyframed_motion(layer, manifest, keyframe, request.mapping)
         return SceneLayer(
             layer_id=layer.layer_id,
             name=layer.name,
@@ -502,13 +508,14 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         layer: SceneLayer,
         manifest: Mapping[str, object],
         keyframe: Mapping[str, object] | None,
+        mapping: CanvasMapping,
     ) -> tuple[Vector3, float]:
         """Offset a plane by its drag keyframe and adopt the keyframe opacity."""
         position = layer.transform.position
         opacity = layer.opacity
         if keyframe is None:
             return position, opacity
-        delta_x, delta_y = self._animator_delta(manifest, keyframe)
+        delta_x, delta_y = self._animator_delta(manifest, keyframe, mapping)
         raw_opacity = keyframe.get("opacity", opacity)
         if isinstance(raw_opacity, (int, float)):
             opacity = float(raw_opacity)
@@ -536,21 +543,15 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         self,
         manifest_layer: Mapping[str, object],
         keyframe: Mapping[str, object],
+        mapping: CanvasMapping,
     ) -> tuple[float, float]:
-        """Return the drag displacement relative to the manifest bounds center."""
-        if self._animation_type_of(manifest_layer) != "drag":
-            return (0.0, 0.0)
-        bounds = manifest_layer.get("bounds", {})
-        if isinstance(bounds, Mapping):
-            center_x = float(bounds.get("x", 0.0)) + float(bounds.get("width", 0.0)) / 2.0
-            center_y = float(bounds.get("y", 0.0)) + float(bounds.get("height", 0.0)) / 2.0
-        else:
-            center_x, center_y = 0.0, 0.0
-        raw_x = keyframe.get("x", center_x)
-        raw_y = keyframe.get("y", center_y)
-        x = float(raw_x) if isinstance(raw_x, (int, float)) else center_x
-        y = float(raw_y) if isinstance(raw_y, (int, float)) else center_y
-        return (x - center_x, y - center_y)
+        """Return the motion displacement via the shared Canvas Mapping contract.
+
+        PRD 2.4 (coordinate ownership): the px->scene formula lives solely on
+        CanvasMapping.animator_keyframe_delta; this capability must not
+        re-derive it (the drag-only gate lives there too).
+        """
+        return mapping.animator_keyframe_delta(keyframe, manifest_layer)
 
     def _validated_motion_keyframes(
         self, animator_layer: Mapping[str, object]
