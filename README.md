@@ -103,8 +103,13 @@ PSD Timelapse strictly adheres to the Linux **XDG Base Directory Specification**
 | **CLI Binaries** | `$XDG_BIN_HOME` | `~/.local/bin` |
 | **Configuration** | `$XDG_CONFIG_HOME/psd-timelapse` | `~/.config/psd-timelapse` |
 | **Cache** | `$XDG_CACHE_HOME/psd-timelapse` | `~/.cache/psd-timelapse` |
-| **State & Logs** | `$XDG_STATE_HOME/psd-timelapse` | `~/.local/state/psd-timelapse` |
-| **Video Outputs** | `$XDG_VIDEOS_DIR` | `~/Videos/psd-timelapse` |
+| **State & Logs** | `$XDG_STATE_HOME/psd-timelapse` | `~/.local/state/psd-timelapse` (app log: `psd-timelapse.log`, rotate 5 MB × 3; disable with `PSD_TL_LOG_FILE=0`) |
+| **Video Outputs** | `$XDG_DATA_HOME/psd-timelapse/<psd-stem>-<timestamp>/` | `~/.local/share/psd-timelapse/<psd-stem>-<timestamp>/` |
+
+Rendered MP4s land in a per-PSD run folder under the XDG data directory:
+`<stem>-<timestamp>/<stem>.mp4` plus `manifest/` and `log/<run-id>.jsonl`.
+`$XDG_VIDEOS_DIR` is *not* an XDG Base Directory variable and is never read;
+`-o/--output` always overrides the default location.
 
 ### Automated Setup
 

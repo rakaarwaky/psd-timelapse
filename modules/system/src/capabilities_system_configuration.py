@@ -13,6 +13,7 @@ from modules.shared.src.common.taxonomy_common_vo import (
     FilePath,
     FrameRate,
 )
+from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 from modules.shared.src.system.contract_system_services_protocol import (
     SystemConfigurationProtocol,
 )
@@ -77,12 +78,13 @@ class CapabilitiesSystemConfiguration(SystemConfigurationProtocol):
             ),
             output_dir=FilePath(
                 value=cls._string_value(
-                    values.get("output_dir", "./.psdtimelapse/output"), "output_dir"
+                    values.get("output_dir", str(XDGPaths.data_dir())), "output_dir"
                 )
             ),
             workspace_dir=FilePath(
                 value=cls._string_value(
-                    values.get("workspace_dir", "./.psdtimelapse"), "workspace_dir"
+                    values.get("workspace_dir", str(XDGPaths.data_dir())),
+                    "workspace_dir",
                 )
             ),
             cleanup_on_failure=bool(values.get("cleanup_on_failure", True)),

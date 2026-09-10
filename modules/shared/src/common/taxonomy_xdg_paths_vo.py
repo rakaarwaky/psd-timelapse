@@ -1,6 +1,14 @@
 """XDG Base Directory paths (taxonomy layer).
 
-Linux XDG standard paths for PSD Timelapse.
+Linux XDG standard paths for PSD Timelapse. This module is the SINGLE
+source of truth for filesystem locations: no other module may re-implement
+XDG env-var fallbacks.
+
+Spec notes (https://specifications.freedesktop.org/basedir-spec/latest/):
+- config/data/cache/state have $HOME-relative fallbacks.
+- XDG_RUNTIME_DIR has NO fallback: when unset, runtime files are skipped.
+- XDG_VIDEOS_DIR is NOT a Base Directory variable and is never read;
+  rendered MP4s default to the per-PSD run dir under data_dir().
 """
 
 import os
@@ -12,13 +20,27 @@ from modules.shared.src.common.taxonomy_common_constant import APP_NAME
 # Run-folder timestamp format (ISO-like readable): 2026-08-29_10h51m06s
 RUN_FOLDER_TIMESTAMP_FORMAT = "%Y-%m-%d_%Hh%Mm%Ss"
 
+# Legacy manifest filename timestamp format: 20260712_123456
+MANIFEST_TIMESTAMP_FORMAT = "%Y%m%d_%H%M%S"
+
 
 def _get_xdg_dir(env_var: str, default_subdir: str) -> Path:
-    """Get XDG directory from env var or default."""
+    """Get XDG directory from env var or default.
+
+    Per the spec, values must be absolute; a relative value is invalid
+    and ignored, falling back to the documented $HOME-relative default.
+    """
     env_value = os.environ.get(env_var)
     if env_value:
-        return Path(env_value)
+        path = Path(env_value)
+        if path.is_absolute():
+            return path
     return Path.home() / default_subdir
+
+
+def manifest_timestamp() -> str:
+    """Return the current UTC time in MANIFEST_TIMESTAMP_FORMAT."""
+    return datetime.now(UTC).strftime(MANIFEST_TIMESTAMP_FORMAT)
 
 
 # XDG Paths
@@ -41,6 +63,11 @@ class XDGPaths:
         return XDGPaths.data_dir() / "venv"
 
     @staticmethod
+    def manifest_dir() -> Path:
+        """<data_dir>/manifest/ - Manifests for renders without a PSD stem."""
+        return XDGPaths.data_dir() / "manifest"
+
+    @staticmethod
     def cache_dir() -> Path:
         """~/.cache/psd-timelapse/ - Temporary rendered frames, intermediate files."""
         return _get_xdg_dir("XDG_CACHE_HOME", ".cache") / APP_NAME
@@ -51,14 +78,34 @@ class XDGPaths:
         return _get_xdg_dir("XDG_STATE_HOME", ".local/state") / APP_NAME
 
     @staticmethod
-    def runtime_dir() -> Path:
-        """$XDG_RUNTIME_DIR/psd-timelapse/ - Sockets, PID files."""
-        return _get_xdg_dir("XDG_RUNTIME_DIR", ".local/run") / APP_NAME
+    def runtime_dir() -> Path | None:
+        """$XDG_RUNTIME_DIR/psd-timelapse/ - Sockets, PID files.
+
+        Per the Base Directory spec, XDG_RUNTIME_DIR has NO fallback:
+        returns None when the variable is unset, empty, or relative
+        (invalid), and callers must skip runtime files instead of
+        writing under $HOME.
+        """
+        env_value = os.environ.get("XDG_RUNTIME_DIR")
+        if not env_value:
+            return None
+        path = Path(env_value)
+        if not path.is_absolute():
+            return None
+        return path / APP_NAME
 
     @staticmethod
-    def videos_dir() -> Path:
-        """~/Videos/psd-timelapse/ - Default output directory for rendered MP4s."""
-        return _get_xdg_dir("XDG_VIDEOS_DIR", "Videos") / APP_NAME
+    def ensure_runtime_dir() -> Path | None:
+        """Create and return runtime_dir() with mode 0700, or None if unset.
+
+        The XDG spec requires the runtime directory to be private (0700);
+        it is never created under $HOME as a fallback.
+        """
+        runtime = XDGPaths.runtime_dir()
+        if runtime is None:
+            return None
+        runtime.mkdir(mode=0o700, parents=True, exist_ok=True)
+        return runtime
 
     @staticmethod
     def psd_output_dir(psd_stem: str, timestamp: str | None = None) -> Path:
@@ -74,19 +121,25 @@ class XDGPaths:
 
     @staticmethod
     def ensure_dirs() -> None:
-        """Create all required XDG directories."""
+        """Create the four XDG base directories (config, data, cache, state).
+
+        The runtime directory is intentionally excluded: it has no fallback
+        and must only be created via ensure_runtime_dir() when the
+        environment provides XDG_RUNTIME_DIR.
+        """
         for dir_fn in [
             XDGPaths.config_dir,
             XDGPaths.data_dir,
             XDGPaths.cache_dir,
             XDGPaths.state_dir,
-            XDGPaths.videos_dir,
         ]:
             dir_fn().mkdir(parents=True, exist_ok=True)
 
 
 __all__ = [
     "APP_NAME",
+    "MANIFEST_TIMESTAMP_FORMAT",
     "RUN_FOLDER_TIMESTAMP_FORMAT",
     "XDGPaths",
+    "manifest_timestamp",
 ]

@@ -12,7 +12,10 @@ from modules.shared.src.common.taxonomy_manifest_vo import (
     ScriptingManifest,
 )
 from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO
-from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+from modules.shared.src.common.taxonomy_xdg_paths_vo import (
+    XDGPaths,
+    manifest_timestamp,
+)
 from modules.shared.src.scripting.contract_manifest_writer_protocol import (
     ManifestWriterProtocol,
 )
@@ -23,7 +26,6 @@ from modules.shared.src.scripting.taxonomy_scripting_entity import TimelineEntit
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
     LayerNameMapVO,
     ManifestContextVO,
-    OutputPaths,
     TimelineAction,
 )
 
@@ -226,7 +228,9 @@ class AdapterScriptingManifestWriter(ManifestWriterProtocol):
                 / "manifest"
                 / "scripting-manifest.json"
             )
-        return str(OutputPaths.manifest_path())
+        return str(
+            XDGPaths.manifest_dir() / f"scripting-manifest-{manifest_timestamp()}.json"
+        )
 
     @staticmethod
     def _directory_manifest_file(directory: str, psd_path: str | None) -> str:

@@ -19,6 +19,7 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,
 )
+from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 from modules.shared.src.system.taxonomy_system_constant import (
     DEFAULT_CODEC,
     DEFAULT_CRF,
@@ -150,10 +151,10 @@ class SystemConfigVO:
     preset: PresetVO = field(default_factory=PresetVO)
     pixel_format: PixelFormatVO = field(default_factory=PixelFormatVO)
     output_dir: FilePath = field(
-        default_factory=lambda: FilePath(value="./.psdtimelapse/output")
+        default_factory=lambda: FilePath(value=str(XDGPaths.data_dir()))
     )
     workspace_dir: FilePath = field(
-        default_factory=lambda: FilePath(value="./.psdtimelapse")
+        default_factory=lambda: FilePath(value=str(XDGPaths.data_dir()))
     )
     cleanup_on_failure: bool = True
 

@@ -231,6 +231,41 @@ def test_system_protocols_and_default_configuration() -> None:
     assert config.pixel_format.value == "yuv420p"
 
 
+def test_default_config_paths_are_xdg_derived(tmp_path, monkeypatch) -> None:
+    """Default output/workspace dirs resolve under the XDG data dir, never cwd."""
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    monkeypatch.chdir(tmp_path)
+    config = CapabilitiesSystemConfiguration().load()
+    expected = str(tmp_path / "data" / "psd-timelapse")
+    assert config.output_dir.value == expected
+    assert config.workspace_dir.value == expected
+    assert not config.output_dir.value.startswith("./")
+    assert not (tmp_path / ".psdtimelapse").exists()
+
+
+def test_config_file_overrides_still_win(tmp_path, monkeypatch) -> None:
+    """An explicit output_dir in the JSON config beats the XDG default."""
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
+    config_file = tmp_path / "config.json"
+    config_file.write_text(
+        '{"output_dir": "/opt/explicit/out", "workspace_dir": "/opt/explicit/ws"}',
+        encoding="utf-8",
+    )
+    config = CapabilitiesSystemConfiguration(
+        config_path=FilePath(value=str(config_file))
+    ).load()
+    assert config.output_dir.value == "/opt/explicit/out"
+    assert config.workspace_dir.value == "/opt/explicit/ws"
+
+
+def test_system_config_vo_defaults_follow_xdg_env(tmp_path, monkeypatch) -> None:
+    """The bare SystemConfigVO default factory reads XDG at construction."""
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "vo-data"))
+    config = SystemConfigVO()
+    assert config.output_dir.value == str(tmp_path / "vo-data" / "psd-timelapse")
+    assert config.workspace_dir.value == str(tmp_path / "vo-data" / "psd-timelapse")
+
+
 def test_progress_is_monotonic() -> None:
     """Later-stage snapshots never regress below earlier percentages."""
     progress = CapabilitiesSystemProgress()

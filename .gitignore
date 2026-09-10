@@ -57,7 +57,8 @@ Thumbs.db
 *.mp4
 !fixtures/*.mp4
 
-# Output (symlinked to XDG)
+# Output lives under $XDG_DATA_HOME/psd-timelapse/ (per-PSD run dirs);
+# manifest/ entries below are for local dev leftovers only
 manifest/
 
 .qwen-web/
