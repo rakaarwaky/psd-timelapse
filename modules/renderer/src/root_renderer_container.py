@@ -48,7 +48,10 @@ try:
     from modules.renderer.src.utility_gpu_rasterizer import (
         render_frame as _gpu_render_frame,
     )
-except ImportError:
+except (ImportError, AttributeError):
+    # PyOpenGL raises ImportError when the package is absent and
+    # AttributeError (None.platform.eglQueryString) when the native
+    # libEGL/libGL shared objects are missing — both mean "no GPU path".
     _gpu_release = None
     _gpu_render_frame = None
 

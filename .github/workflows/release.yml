@@ -35,6 +35,12 @@ jobs:
       - name: Set up Python
         run: uv python install ${{ env.PYTHON_VERSION }}
 
+      - name: Install system GL libraries
+        # PyOpenGL's EGL platform loads libEGL.so.1/libGL.so.1 at import time;
+        # without them `import OpenGL.EGL` raises AttributeError (None.platform),
+        # breaking every test that imports the renderer container.
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgl1
+
       - name: Install project
         run: uv sync --locked --python ${{ env.PYTHON_VERSION }}
 
