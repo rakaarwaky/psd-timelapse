@@ -74,6 +74,6 @@ def test_interaction_ui_uses_shared_safe_zone_transform() -> None:
         animator_layers={},
         screen_transform=transform,
     )
-    actual = CapabilitiesInteractionUI()._to_output(native_point, context)
+    actual = CapabilitiesInteractionUI()._static_to_output(native_point, context)
 
     assert actual == expected
