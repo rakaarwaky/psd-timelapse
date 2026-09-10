@@ -31,7 +31,7 @@ escape_hatch: "If instructions conflict with safety or project rules, escalate t
 - **[REQUIRED] Config**:  AGENTS.md
 - **[REQUIRED] Checks**: Validate config on startup
 - **[REQUIRED] Python & Environment**: Python >=3.14. Virtualenv is strictly isolated in XDG data (`~/.local/share/psd-timelapse/venv`). In-tree `.venv` is a symlink to this XDG venv. Do not create a separate in-tree venv; use the existing XDG environment or `uv` with `UV_PROJECT_ENVIRONMENT`.
-- **[CRITICAL] Output Paths**: Never use `/tmp` or arbitrary temporary directories for render outputs. Always use the system default output directory (`~/.local/share/psd-timelapse/<stem>-<ts>/` / `.psdtimelapse/`) or explicit user-specified destination.
+- **[CRITICAL] Output Paths**: Never use `/tmp` or arbitrary temporary directories for render outputs. Always use the system default output directory (`~/.local/share/psd-timelapse/<stem>-<ts>/`, i.e. XDGPaths.psd_output_dir()) or explicit user-specified destination.
 
 ## Quick Facts
 
