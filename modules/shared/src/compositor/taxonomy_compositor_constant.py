@@ -68,7 +68,10 @@ CAMERA_ZOOM_MIN: Final = 1.0
 CAMERA_ZOOM_MAX: Final = 2.5
 UI_PARALLAX_FACTOR: Final = 0.0
 UI_OVERSCAN_MARGIN: Final = 1.0
-UI_ZOOM_FACTOR: Final = 1.0
+# Chrome must stay screen-fixed like a real screen recording; camera zoom is
+# canvas-zoom behind the UI hole. output_plane_world_scale already cancels
+# perspective, so any nonzero coupling here re-scales the shell off-screen.
+UI_ZOOM_FACTOR: Final = 0.0
 
 # ── Debug Renderer ──
 TILE_SIZE: Final = 32
