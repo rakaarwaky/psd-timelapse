@@ -769,6 +769,11 @@ class InteractionFrameContext:
     animator_layers: dict[str, object]
     screen_transform: ScreenSpaceTransform | None = None
     canvas_mapping: CanvasMapping | None = None
+    camera_state: CameraState | None = None
+    frame_planes: Mapping[str, SceneLayer] | None = None
+    """Live per-frame design planes by layer id; required together with
+    ``camera_state`` so cursor/brush anchors project through the same camera
+    as the artwork (falling back to the static screen mapping is legacy)."""
 
 
 @dataclass(frozen=True)

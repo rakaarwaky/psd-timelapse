@@ -500,7 +500,7 @@ class CompositorOrchestrator(CompositorAggregate):
         )
         # Step 4: Render and wrap the UI shell and interaction overlay planes.
         ui_layer, interaction_layer = self._build_frame_overlays(
-            scene, frame_index, camera_state
+            scene, frame_index, camera_state, frame_layers
         )
         # Step 5: Assemble the ordered plane stack into the immutable descriptor.
         return SceneFrame(
@@ -608,6 +608,7 @@ class CompositorOrchestrator(CompositorAggregate):
         scene: CompositedSceneVO,
         frame_index: int,
         camera_state: CameraState,
+        frame_layers: Sequence[SceneLayer],
     ) -> tuple[SceneLayer, SceneLayer]:
         """Render and wrap the Photoshop UI shell and interaction overlays."""
         # Step 1: Generate the Photoshop UI shell texture for this frame.
@@ -620,7 +621,9 @@ class CompositorOrchestrator(CompositorAggregate):
             scene.total_frames,
         )
         # Step 2: Generate the cursor/brush interaction overlay texture.
-        interaction_path = self._build_interaction_overlay(scene, frame_index)
+        interaction_path = self._build_interaction_overlay(
+            scene, frame_index, camera_state, frame_layers
+        )
         # Step 3: Wrap both overlay textures into ordered scene planes.
         return (
             self._make_ui_layer(scene, ui_shell, frame_index, camera_state),
@@ -628,9 +631,18 @@ class CompositorOrchestrator(CompositorAggregate):
         )
 
     def _build_interaction_overlay(
-        self, scene: CompositedSceneVO, frame_index: int
+        self,
+        scene: CompositedSceneVO,
+        frame_index: int,
+        camera_state: CameraState,
+        frame_layers: Sequence[SceneLayer],
     ) -> Path:
-        """Generate the cursor/brush overlay texture for one frame."""
+        """Generate the cursor/brush overlay texture for one frame.
+
+        The live camera and this frame's design planes ride along so the
+        overlay projects its anchors through the SAME camera as the artwork
+        (t_9f672973: the static screen mapping desynced cursor from pan).
+        """
         interaction_context = InteractionFrameContext(
             output_size=scene.output_size,
             layer_images=scene.layer_images,
@@ -642,6 +654,8 @@ class CompositorOrchestrator(CompositorAggregate):
             document_rect=scene.runtime_document_rect,
             screen_transform=scene.screen_transform,
             canvas_mapping=scene.mapping,
+            camera_state=camera_state,
+            frame_planes={layer.layer_id: layer for layer in frame_layers},
         )
         return self._interaction_ui.generate_interaction_ui(
             interaction_context, frame_index

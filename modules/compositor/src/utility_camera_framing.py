@@ -383,6 +383,54 @@ def world_anchor_for_output_point(
     )
 
 
+def world_to_output_point(
+    output_size: tuple[int, int],
+    camera: CameraState,
+    world: tuple[float, float, float],
+) -> tuple[float, float]:
+    """Project one world point to output pixels for the frame's camera.
+
+    Closed form of ``perspective @ look_at`` for this pipeline's cameras:
+    forward is always -Z (target shares the camera x/y), so the projected
+    pixel is ``center + world_offset * K / depth`` with ``K =
+    focal_length * height / 36`` — the renderer's pinhole constant.
+    """
+    width, height = output_size
+    depth = camera.position.z - world[2]
+    if depth <= 0.0:
+        raise ValueError("World point lies behind the camera")
+    pinhole = camera.focal_length * height / 36.0
+    return (
+        width / 2.0 + (world[0] - camera.position.x) * pinhole / depth,
+        height / 2.0 - (world[1] - camera.position.y) * pinhole / depth,
+    )
+
+
+def plane_screen_quad(
+    output_size: tuple[int, int],
+    camera: CameraState,
+    plane: SceneLayer,
+    texture_size: tuple[int, int],
+) -> tuple[tuple[float, float], ...]:
+    """Project the four corners of an axis-aligned textured plane to pixels.
+
+    Returns screen-space corners in texture order: top-left, bottom-left,
+    bottom-right, top-right — the unit quad scaled by the plane transform.
+    """
+    transform = plane.transform
+    half_width = texture_size[0] * transform.scale.x / 2.0
+    half_height = texture_size[1] * transform.scale.y / 2.0
+    position = transform.position
+    return tuple(
+        world_to_output_point(
+            output_size,
+            camera,
+            (position.x + sx * half_width, position.y + sy * half_height, position.z),
+        )
+        for sx, sy in ((-1, 1), (-1, -1), (1, -1), (1, 1))
+    )
+
+
 __all__ = [
     "active_camera_layer_index",
     "anchor_scene_layers",
@@ -390,6 +438,8 @@ __all__ = [
     "compute_frame_camera_state",
     "find_active_animated_layer",
     "manifest_motion_keyframe",
+    "plane_screen_quad",
     "scale_scene_layers",
     "world_anchor_for_output_point",
+    "world_to_output_point",
 ]
