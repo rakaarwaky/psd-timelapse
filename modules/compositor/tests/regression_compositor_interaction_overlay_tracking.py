@@ -12,9 +12,14 @@ artwork column projected at x 460..620 and later panned fully off-frame.
 
 Fix contract: with a per-frame camera context the overlay projects its anchor
 through the frame's live planes —
-- drag pointer: hotspot at the center of the VISIBLE artwork footprint
-  (union of projected art-plane quads clipped to the document hole), i.e.
-  exactly the numbers above, never on chrome;
+- drag pointer (t_3e6d8eee, supersedes the centroid gate of t_9f672973): the
+  arrow TIP at the RECORDED keyframe point (motion/drag keyframe, the same
+  value the artwork plane's delta consumes) projected through the active
+  layer's own plane quad, clamped along the path so the glyph stays inside
+  the document hole. The recording (manifest, PRD 2.4) is the single source
+  of truth — the artwork's visible-footprint CENTROID is NOT; parking on it
+  erased the recorded grip offset (measured desync 207-480 px on the fixture
+  drag frames f215-f260);
 - brush ring: the reveal-frontier texture point projected through the
   active layer's own plane; when the artwork leaves the frame the ring
   leaves WITH it.
@@ -26,8 +31,10 @@ Frames come from the REAL orchestrator on fixtures/sycan-front-shirt.psd —
 nothing in the coordinate path is mocked.
 """
 
+from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
+import math
 
 import numpy as np
 import pytest
@@ -38,6 +45,9 @@ from modules.compositor.src.capabilities_interaction_ui import (
 )
 from modules.compositor.src.root_compositor_container import CompositorContainer
 from modules.compositor.src.utility_brush_reveal import manifest_brush_progress
+from modules.compositor.src.utility_camera_framing import (
+    manifest_motion_keyframe,
+)
 from modules.compositor.src.utility_manifest_ui import brush_cursor_position
 from modules.compositor.src.utility_texture_registry import peek_texture
 from modules.renderer.src.utility_software_rasterizer import render_scene_software
@@ -46,6 +56,7 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneFrame,
     SceneLayer,
     SceneLayerKind,
+    as_float,
     clean_layer_name,
 )
 from modules.shared.src.renderer.taxonomy_renderer_vo import (
@@ -59,11 +70,16 @@ FIXTURE_PSD = Path("fixtures/sycan-front-shirt.psd")
 DOC_RECT = (109, 259, 971, 1358)
 LAYERS_PANEL_TOP = DOC_RECT[3]
 BRUSH_FRAMES = (35, 60, 90, 119, 150)
-DRAG_FRAMES = (215, 240, 280, 310)
+DRAG_FRAMES = (215, 240, 260, 280, 310)
 GATE_FRAMES = BRUSH_FRAMES + DRAG_FRAMES
 TOLERANCE_PX = 40.0
 # Artwork planes = design mockup planes (shirt base + design reveals).
 ARTWORK_KINDS = (SceneLayerKind.MOCKUP, SceneLayerKind.DESIGN)
+# Arrow-tip hotspot inside the 96px pointer tile (alpha>128 bbox min, measured
+# on assets/macos_cursor.png after LANCZOS resize) — the point that must land
+# on the recorded keyframe, like a real OS cursor hotspot.
+POINTER_HOTSPOT = (4.0, 5.0)
+POINTER_SIZE = 96.0
 
 _container = CompositorContainer()
 _compositor = _container.orchestrator
@@ -179,6 +195,50 @@ def _expected_brush_point(frame: SceneFrame) -> tuple[float, float]:
     )[0]
 
 
+def _expected_pointer_point(frame: SceneFrame) -> tuple[float, float]:
+    """Recorded keyframe point projected through the live drag plane.
+
+    Independent ground truth (renderer matrices, never the capability under
+    test). The keyframe x,y are Base Canvas px; the plane center carries
+    delta = keyframe - bounds_center (the centrally-locked contract in
+    CanvasMapping.animator_keyframe_delta), so the recorded point's plane-
+    local UV is (kf - moved_destination) / texture_size — exactly what the
+    artwork sees under the grip.
+    """
+    plane = None
+    manifest = None
+    for candidate in _SCENE.manifest_layers:
+        anim = str(candidate.get("animation_type", "none")).lower()
+        vr = candidate.get("visible_range", [0, 0])
+        if anim == "drag" and int(vr[0]) <= frame.frame_index <= int(vr[1]):
+            by_id = {layer.layer_id: layer for layer in frame.layers}
+            plane = by_id[str(candidate["id"])]
+            manifest = candidate
+            break
+    assert plane is not None and manifest is not None, (
+        f"no drag layer active at f={frame.frame_index}"
+    )
+    animator_layer = _SCENE.animator_layers.get(str(manifest["id"]), {})
+    keyframe = manifest_motion_keyframe(animator_layer, frame.frame_index)
+    assert keyframe is not None
+    bounds = manifest["bounds"]
+    assert isinstance(bounds, Mapping)
+    bbox, raw_image = _SCENE.layer_images[clean_layer_name(str(manifest["name"]))]
+    assert isinstance(raw_image, Image.Image)
+    center_x = as_float(bounds.get("x")) + as_float(bounds.get("width")) / 2.0
+    center_y = as_float(bounds.get("y")) + as_float(bounds.get("height")) / 2.0
+    delta_x = as_float(keyframe.get("x")) - center_x
+    delta_y = as_float(keyframe.get("y")) - center_y
+    destination = (bbox[0] + delta_x, bbox[1] + delta_y)
+    texture_w, texture_h = resolve_layer_pixels(plane).size
+    local_u = (as_float(keyframe.get("x")) - destination[0]) / texture_w - 0.5
+    local_v = 0.5 - (as_float(keyframe.get("y")) - destination[1]) / texture_h
+    matrix = layer_model_matrix(plane, texture_w, texture_h)
+    return _project_points(
+        frame, [matrix @ np.array([local_u, local_v, 0.0, 1.0], dtype=np.float32)]
+    )[0]
+
+
 def _plane_pixels_per_scene(frame: SceneFrame, plane: SceneLayer) -> float:
     """Screen px per scene px for a plane under the frame camera (pinhole)."""
     camera = frame.camera
@@ -218,47 +278,90 @@ def _bbox_center(bbox: tuple[int, int, int, int]) -> tuple[float, float]:
     return (bbox[0] + bbox[2]) / 2.0, (bbox[1] + bbox[3]) / 2.0
 
 
-def _fully_on_screen(bbox: tuple[int, int, int, int]) -> bool:
-    width, height = _SCENE.output_size
-    return bbox[0] >= 0 and bbox[1] >= 0 and bbox[2] <= width and bbox[3] <= height
+def _pointer_tip(overlay: Image.Image) -> tuple[float, float]:
+    """Arrow-tip position of the painted pointer glyph.
+
+    The 96px tile's alpha>128 mask starts at (4,5) inside the sprite; the
+    non-zero alpha bbox starts at (1,1), so tip = bbox_min + (3,4).
+    """
+    bbox = overlay.getchannel("A").getbbox()
+    assert bbox is not None, "pointer glyph missing from overlay"
+    return bbox[0] + 3.0, bbox[1] + 4.0
 
 
-# ── Drag-phase position gates (PM: POSITION is the bug, 3rd complaint) ─────
+def _clamped_pointer_point(point: tuple[float, float]) -> tuple[float, float]:
+    """Recorded point after the whole-glyph document-hole clamp.
+
+    dest = tip - hotspot is clamped so the 96px sprite fits inside the hole;
+    the pointer clamps ALONG its path — the recorded position is never
+    replaced by an artwork centroid.
+    """
+    left, top, right, bottom = DOC_RECT
+    dest_x = max(float(left), min(point[0] - POINTER_HOTSPOT[0], right - POINTER_SIZE))
+    dest_y = max(float(top), min(point[1] - POINTER_HOTSPOT[1], bottom - POINTER_SIZE))
+    return dest_x + POINTER_HOTSPOT[0], dest_y + POINTER_HOTSPOT[1]
+
+
+# ── Drag-phase position gates (t_3e6d8eee: RECORDED path, not centroid) ────
 @pytest.mark.parametrize("frame_index", DRAG_FRAMES)
-def test_drag_cursor_rides_visible_artwork(frame_index: int) -> None:
-    """f215/240/280/310: pointer hotspot within 40 px of the artwork's
-    visible-footprint center — and never parked in the Layers-panel band."""
+def test_drag_cursor_rides_recorded_keyframe_path(frame_index: int) -> None:
+    """f215..310: pointer tip within 40 px of the camera-projected RECORDED
+    keyframe point (hole-clamped) — the grip the Animator manifest captured."""
     frame = _FRAMES[frame_index]
-    expected = _visible_art_center(frame)
-    assert expected is not None, "fixture always shows artwork inside the hole"
-    bbox = _rendered_overlay(frame).getchannel("A").getbbox()
-    assert bbox is not None, f"f{frame_index}: drag cursor missing entirely"
-    assert _fully_on_screen(bbox), (
-        f"f{frame_index}: cursor clipped at frame edge {bbox} — the anchor must "
-        "keep the whole glyph on canvas"
+    expected = _clamped_pointer_point(_expected_pointer_point(frame))
+    tip = _pointer_tip(_rendered_overlay(frame))
+    assert abs(tip[0] - expected[0]) <= TOLERANCE_PX, (
+        f"f{frame_index}: cursor tip {tip} vs projected recorded point {expected}"
     )
-    # Pointer glyph hotspot = top-left corner (3px transparent tile border).
-    tip_x, tip_y = bbox[0] + 3.0, bbox[1] + 3.0
-    assert abs(tip_x - expected[0]) <= TOLERANCE_PX, (
-        f"f{frame_index}: cursor x {tip_x} vs visible artwork center {expected} ({bbox})"
+    assert abs(tip[1] - expected[1]) <= TOLERANCE_PX, (
+        f"f{frame_index}: cursor tip {tip} vs projected recorded point {expected}"
     )
-    assert abs(tip_y - expected[1]) <= TOLERANCE_PX, (
-        f"f{frame_index}: cursor y {tip_y} vs visible artwork center {expected} ({bbox})"
+    assert tip[1] < LAYERS_PANEL_TOP, (
+        f"f{frame_index}: cursor parked in the Layers-panel band {tip}"
     )
-    assert tip_y < LAYERS_PANEL_TOP, (
-        f"f{frame_index}: cursor parked in the Layers-panel band {bbox}"
+
+
+@pytest.mark.parametrize("frame_index", DRAG_FRAMES)
+def test_drag_cursor_not_parked_on_artwork_centroid(frame_index: int) -> None:
+    """The superseded centroid gate painted the tip on the visible-artwork
+    center. Wherever the recording diverges from that center by more than
+    the tolerance, the tip must sit on the RECORDING — its distance to the
+    centroid shrinks by the divergence, never collapses to ~0."""
+    frame = _FRAMES[frame_index]
+    expected = _clamped_pointer_point(_expected_pointer_point(frame))
+    centroid = _visible_art_center(frame)
+    assert centroid is not None
+    tip = _pointer_tip(_rendered_overlay(frame))
+    divergence = math.hypot(expected[0] - centroid[0], expected[1] - centroid[1])
+    if divergence < TOLERANCE_PX:
+        pytest.skip("recording coincides with centroid on this frame")
+    tip_to_centroid = math.hypot(tip[0] - centroid[0], tip[1] - centroid[1])
+    assert tip_to_centroid > divergence - TOLERANCE_PX, (
+        f"f{frame_index}: tip {tip} parked on artwork centroid {centroid} "
+        f"(divergence {divergence:.0f} px)"
     )
-    # Cursor center must also stay inside the hole (never on chrome).
-    cx, cy = _bbox_center(bbox)
-    assert DOC_RECT[1] <= cy <= DOC_RECT[3], (
-        f"f{frame_index}: cursor center {cx},{cy} outside document hole"
+
+
+def test_drag_cursor_x_tracks_recorded_grip_side() -> None:
+    """The recording grabbed the hoodie at x=779 — its bounds center x — so
+    the projected tip x stays at the plane-center column (~540) through the
+    drag, while y rides the recorded 2548→819 sweep, not a static center."""
+    tips = [
+        _pointer_tip(_rendered_overlay(_FRAMES[f])) for f in DRAG_FRAMES
+    ]
+    ys = [t[1] for t in tips]
+    assert max(ys) - min(ys) > 100.0, (
+        f"cursor y must ride the recorded drag sweep: {tips}"
     )
+    for frame_index, tip in zip(DRAG_FRAMES, tips, strict=True):
+        expected = _clamped_pointer_point(_expected_pointer_point(_FRAMES[frame_index]))
+        assert abs(tip[0] - expected[0]) <= TOLERANCE_PX
 
 
 def test_drag_cursor_not_parked_in_chrome_band() -> None:
     """The historical bug painted the cursor at a frozen row y~1840 (Layers
-    panel) for every drag frame; the fix moves it per-frame with the artwork
-    and keeps every sample inside the document hole."""
+    panel) for every drag frame; the fix moves it per-frame with the recorded
+    path and keeps every sample inside the document hole."""
     positions: list[tuple[float, float]] = []
     for frame_index in DRAG_FRAMES:
         frame = _FRAMES[frame_index]
@@ -380,7 +483,7 @@ def test_interaction_plane_renders_above_chrome_in_depth_and_order() -> None:
 
 def test_cursor_pixels_composite_above_artwork() -> None:
     """f215: the software-render diff shows the cursor cluster ON TOP of the
-    composited frame at the visible artwork center, inside the hole."""
+    composited frame at the hole-clamped recorded-pointer position."""
     frame = _FRAMES[215]
     with_overlay = np.asarray(
         render_scene_software(frame).convert("RGB"), dtype=np.int16
@@ -399,11 +502,10 @@ def test_cursor_pixels_composite_above_artwork() -> None:
     diff = np.abs(with_overlay - without).sum(axis=2)
     ys, xs = np.nonzero(diff > 60)
     assert len(xs) > 300, "cursor must paint a visible cluster in the composited frame"
-    expected = _visible_art_center(frame)
-    assert expected is not None
+    expected = _clamped_pointer_point(_expected_pointer_point(frame))
     cx = (int(xs.min()) + int(xs.max())) / 2.0
     cy = (int(ys.min()) + int(ys.max())) / 2.0
-    # Cluster center = hotspot + half the 96px glyph; allow hotspot at ±40.
+    # Cluster center = tip + half the ~55px opaque glyph extent; allow tip at ±40.
     assert abs(cx - expected[0]) <= TOLERANCE_PX + 50, f"cluster {cx},{cy} vs {expected}"
     assert abs(cy - expected[1]) <= TOLERANCE_PX + 50, f"cluster {cx},{cy} vs {expected}"
     assert DOC_RECT[1] <= cy <= DOC_RECT[3], f"cluster y {cy} outside document hole"
@@ -420,3 +522,28 @@ def test_legacy_context_without_camera_keeps_static_path() -> None:
     overlay = peek_texture(str(path))
     assert overlay is not None
     assert overlay.convert("RGBA").getchannel("A").getbbox() is not None
+
+
+def test_legacy_context_drag_frame_static_pointer_at_recorded_point() -> None:
+    """Static path (no camera planes) still anchors the arrow TIP on the
+    recorded keyframe point mapped through the legacy transform — the
+    destination-moved bounds center equals the keyframe exactly (delta
+    contract), so the tip must not sit at a sprite-corner offset."""
+    frame = _FRAMES[280]
+    legacy = replace(
+        _interaction_context(frame), camera_state=None, frame_planes=None
+    )
+    path = CapabilitiesInteractionUI().generate_interaction_ui(legacy, 280)
+    texture = peek_texture(str(path))
+    assert texture is not None
+    overlay = texture.convert("RGBA")
+    tip = _pointer_tip(overlay)
+    transform = _SCENE.screen_transform
+    assert transform is not None
+    expected = transform.native_to_output((779.0, 865.5537291414746))
+    assert abs(tip[0] - expected[0]) <= TOLERANCE_PX, (
+        f"legacy drag tip {tip} vs recorded point mapped {expected}"
+    )
+    assert abs(tip[1] - expected[1]) <= TOLERANCE_PX, (
+        f"legacy drag tip {tip} vs recorded point mapped {expected}"
+    )
