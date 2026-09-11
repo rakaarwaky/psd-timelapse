@@ -10,7 +10,6 @@ from modules.compositor.src.utility_brush_reveal import (
 )
 from modules.compositor.src.utility_camera_framing import (
     manifest_motion_keyframe,
-    plane_screen_quad,
     world_to_output_point,
 )
 from modules.compositor.src.utility_manifest_ui import (
@@ -28,19 +27,16 @@ from modules.shared.src.compositor.contract_interaction_ui_protocol import (
     InteractionUIProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    MOUSE_POINTER_HOTSPOT,
     MOUSE_POINTER_SIZE,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     InteractionFrameContext,
     SceneLayer,
-    SceneLayerKind,
     as_float,
     clean_layer_name,
     is_layer_active_at_frame,
 )
-
-# Design artwork planes whose visible footprint carries the drag pointer.
-_ARTWORK_KINDS = (SceneLayerKind.MOCKUP, SceneLayerKind.DESIGN)
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
@@ -195,64 +191,45 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
         manifest: Mapping[str, object],
         raw_image: Image.Image,
         destination: tuple[int, int],
+        keyframe: Mapping[str, object],
     ) -> None:
-        """Park the pointer on the artwork the viewer sees through the hole."""
-        anchor: tuple[float, float] | None
+        """Ride the RECORDED pointer path through the artwork's own projection.
+
+        t_3e6d8eee: the Animator motion keyframe IS the captured pointer
+        position (PRD 2.4 — the manifest is the single source of truth). The
+        glyph's arrow TIP is placed at that point projected through the same
+        plane quad as the artwork, so during a drag the cursor moves with the
+        plane and stays at the recorded grip spot. The old centroid anchor
+        erased that recording; off-path points clamp ALONG the path into the
+        document hole instead of jumping to the artwork center.
+        """
+        point = (
+            as_float(keyframe.get("x"), destination[0] + raw_image.size[0] / 2.0),
+            as_float(keyframe.get("y"), destination[1] + raw_image.size[1] / 2.0),
+        )
         camera_planes = self._camera_planes(context)
         if camera_planes is not None:
-            anchor = self._visible_art_anchor(context, camera_planes[1])
-            if anchor is None:
+            _, planes = camera_planes
+            plane = planes.get(str(manifest.get("id", "")))
+            if plane is None or not plane.visible:
                 return
+            tip_x, tip_y = self._plane_native_to_output(
+                context, plane, point, destination
+            )
         else:
-            point = (
+            center = (
                 destination[0] + raw_image.size[0] / 2.0,
                 destination[1] + raw_image.size[1] / 2.0,
             )
-            anchor = self._static_to_output(point, context)
-        x, y = anchor
-        # Keep the whole glyph inside the document hole: it can never park on
-        # the Layers-panel chrome below it.
+            tip_x, tip_y = self._static_to_output(center, context)
+        # Keep the whole glyph inside the document hole: the sprite corner is
+        # tip minus the arrow hotspot, clamped along the path (real recordings
+        # clip too — never substitute the artwork centroid).
+        hotspot_x, hotspot_y = MOUSE_POINTER_HOTSPOT
         left, top, right, bottom = context.document_rect
-        x = max(left, min(x, right - MOUSE_POINTER_SIZE))
-        y = max(top, min(y, bottom - MOUSE_POINTER_SIZE))
-        draw_mouse_pointer_ui(overlay, x, y)
-
-    def _visible_art_anchor(
-        self,
-        context: InteractionFrameContext,
-        planes: Mapping[str, SceneLayer],
-    ) -> tuple[float, float] | None:
-        """Output-px center of the artwork footprint visible through the hole."""
-        camera = context.camera_state
-        if camera is None:
-            return None
-        left, top, right, bottom = context.document_rect
-        union: tuple[float, float, float, float] | None = None
-        for plane in planes.values():
-            if plane.kind not in _ARTWORK_KINDS or not plane.visible:
-                continue
-            quad = plane_screen_quad(
-                context.output_size, camera, plane, self._plane_texture_size(plane)
-            )
-            xs = [p[0] for p in quad]
-            ys = [p[1] for p in quad]
-            x0, y0 = max(min(xs), left), max(min(ys), top)
-            x1, y1 = min(max(xs), right), min(max(ys), bottom)
-            if x1 <= x0 or y1 <= y0:
-                continue
-            union = (
-                (x0, y0, x1, y1)
-                if union is None
-                else (
-                    min(union[0], x0),
-                    min(union[1], y0),
-                    max(union[2], x1),
-                    max(union[3], y1),
-                )
-            )
-        if union is None:
-            return None
-        return (union[0] + union[2]) / 2.0, (union[1] + union[3]) / 2.0
+        dest_x = max(float(left), min(tip_x - hotspot_x, right - MOUSE_POINTER_SIZE))
+        dest_y = max(float(top), min(tip_y - hotspot_y, bottom - MOUSE_POINTER_SIZE))
+        draw_mouse_pointer_ui(overlay, dest_x, dest_y)
 
     def _plane_native_to_output(
         self,
@@ -312,7 +289,12 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
             )
         else:
             self._draw_mouse_pointer(
-                context, overlay, manifest, candidate_image, destination
+                context,
+                overlay,
+                manifest,
+                candidate_image,
+                destination,
+                keyframe,
             )
         return True
 

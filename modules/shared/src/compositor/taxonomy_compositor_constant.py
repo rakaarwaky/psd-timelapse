@@ -81,6 +81,10 @@ SAFE_GRID_DIVISIONS: Final = 4
 BRUSH_OBJECT_RADIUS_SCALE: Final = 0.28
 BRUSH_MIN_RADIUS: Final = 8.0
 MOUSE_POINTER_SIZE: Final = 96
+# Arrow-tip hotspot inside the MOUSE_POINTER_SIZE tile, measured on
+# assets/macos_cursor.png after the LANCZOS resize (alpha>128 mask min) so
+# the tip — not the sprite corner — lands on the recorded pointer point.
+MOUSE_POINTER_HOTSPOT: Final = (4, 5)
 
 # ── Texture Store ──
 TEXTURE_STORE_LIMIT: Final = 512
@@ -196,6 +200,7 @@ __all__ = [
     "MAX_CONTENT_SCALE",
     "MIN_CONTENT_SCALE",
     "MIN_LAYERS_PANEL_HEIGHT",
+    "MOUSE_POINTER_HOTSPOT",
     "MOUSE_POINTER_SIZE",
     "MUTED_COLOR",
     "OUTPUT_SIZE_ERROR",
