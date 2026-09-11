@@ -34,10 +34,10 @@ Frames come from the REAL orchestrator on fixtures/sycan-front-shirt.psd —
 nothing in the coordinate path is mocked.
 """
 
+import math
 from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
-import math
 
 import numpy as np
 import pytest
@@ -97,8 +97,9 @@ DRAG_ID = str(_DRAG_MANIFEST["id"])
 
 def _drag_visible_range() -> tuple[int, int]:
     vr = _DRAG_MANIFEST.get("visible_range", [0, 0])
-    if not isinstance(vr, Sequence):
-        raise AssertionError("drag manifest visible_range must be a sequence")
+    assert isinstance(vr, Sequence), (
+        "drag manifest visible_range must be a sequence"
+    )
     return int(vr[0]), int(vr[1])
 
 
@@ -107,7 +108,11 @@ _ALL_FRAMES: dict[int, SceneFrame] = {
     frame.frame_index: frame for frame in _compositor.iter_frames(_SCENE)
 }
 DRAG_HI = min(DRAG_HI, max(_ALL_FRAMES))
-DRAG_SWEEP = tuple(range(DRAG_LO, DRAG_HI + 1))
+# The fixture's previous brush layer shares the inclusive boundary
+# (vr=[120,210]) and wins the one-layer overlay precedence at f210 — that
+# frame is brush-tail, not drag (requirement 3: brush unchanged). The cursor
+# gates therefore sweep from DRAG_LO+1; f211..f314 is the full drag flight.
+DRAG_SWEEP = tuple(range(DRAG_LO + 1, DRAG_HI + 1))
 _FRAMES: dict[int, SceneFrame] = {
     index: frame
     for index, frame in _ALL_FRAMES.items()
@@ -251,12 +256,14 @@ def _output_clamped_pointer_point(point: tuple[float, float]) -> tuple[float, fl
 
     The glyph may ride over the chrome panels mid-flight (the interaction
     plane composites ABOVE the chrome — #46); only the video frame edges stop
-    it, so the tip never leaves the MP4 (t_e5769cda requirement 2).
+    it, so the tip never leaves the MP4 (t_e5769cda requirement 2). The
+    sprite corner is an int pixel (matches alpha_composite dest truncation),
+    which keeps the model within 1 px of the painted glyph at every frame.
     """
     width, height = _SCENE.output_size
     dest_x = max(0.0, min(point[0] - POINTER_HOTSPOT[0], float(width) - POINTER_SIZE))
     dest_y = max(0.0, min(point[1] - POINTER_HOTSPOT[1], float(height) - POINTER_SIZE))
-    return dest_x + POINTER_HOTSPOT[0], dest_y + POINTER_HOTSPOT[1]
+    return math.floor(dest_x) + POINTER_HOTSPOT[0], math.floor(dest_y) + POINTER_HOTSPOT[1]
 
 
 def _plane_pixels_per_scene(frame: SceneFrame, plane: SceneLayer) -> float:

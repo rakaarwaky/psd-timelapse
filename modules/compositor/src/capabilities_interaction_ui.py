@@ -191,45 +191,58 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
         manifest: Mapping[str, object],
         raw_image: Image.Image,
         destination: tuple[int, int],
-        keyframe: Mapping[str, object],
     ) -> None:
-        """Ride the RECORDED pointer path through the artwork's own projection.
+        """Ride the DRAGGED ARTWORK PLANE's live projected center.
 
-        t_3e6d8eee: the Animator motion keyframe IS the captured pointer
-        position (PRD 2.4 — the manifest is the single source of truth). The
-        glyph's arrow TIP is placed at that point projected through the same
-        plane quad as the artwork, so during a drag the cursor moves with the
-        plane and stays at the recorded grip spot. The old centroid anchor
-        erased that recording; off-path points clamp ALONG the path into the
-        document hole instead of jumping to the artwork center.
+        t_e5769cda: one rule — the arrow TIP sits at the dragged design's
+        center as seen through the frame camera, every frame, so the cursor
+        grips the design from the first drag frame and moves WITH it. The
+        animator motion keyframe IS the artwork's path (FRD FR-001); reading
+        it a second time as a pointer path (PR #47) double-applied the motion
+        and the hole clamp then parked the glyph at the hole bottom until the
+        design arrived — the visible spawn-and-wait artifact. Mid-flight the
+        design center projects outside the document hole; the interaction
+        plane composites ABOVE the chrome (#46), so the glyph rides over the
+        panels like a real drag from off-canvas. Clamp ONLY to the output
+        frame so the glyph never leaves the video.
         """
-        point = (
-            as_float(keyframe.get("x"), destination[0] + raw_image.size[0] / 2.0),
-            as_float(keyframe.get("y"), destination[1] + raw_image.size[1] / 2.0),
-        )
         camera_planes = self._camera_planes(context)
         if camera_planes is not None:
             _, planes = camera_planes
             plane = planes.get(str(manifest.get("id", "")))
             if plane is None or not plane.visible:
                 return
-            tip_x, tip_y = self._plane_native_to_output(
-                context, plane, point, destination
-            )
+            tip_x, tip_y = self._plane_center_to_output(context, plane)
         else:
             center = (
                 destination[0] + raw_image.size[0] / 2.0,
                 destination[1] + raw_image.size[1] / 2.0,
             )
             tip_x, tip_y = self._static_to_output(center, context)
-        # Keep the whole glyph inside the document hole: the sprite corner is
-        # tip minus the arrow hotspot, clamped along the path (real recordings
-        # clip too — never substitute the artwork centroid).
+        # Output-frame clamp only (t_e5769cda requirement 2): the whole glyph
+        # stays in the video, the document hole never stops the pointer.
         hotspot_x, hotspot_y = MOUSE_POINTER_HOTSPOT
-        left, top, right, bottom = context.document_rect
-        dest_x = max(float(left), min(tip_x - hotspot_x, right - MOUSE_POINTER_SIZE))
-        dest_y = max(float(top), min(tip_y - hotspot_y, bottom - MOUSE_POINTER_SIZE))
+        width, height = context.output_size
+        dest_x = max(0.0, min(tip_x - hotspot_x, float(width) - MOUSE_POINTER_SIZE))
+        dest_y = max(0.0, min(tip_y - hotspot_y, float(height) - MOUSE_POINTER_SIZE))
         draw_mouse_pointer_ui(overlay, dest_x, dest_y)
+
+    def _plane_center_to_output(
+        self,
+        context: InteractionFrameContext,
+        plane: SceneLayer,
+    ) -> tuple[float, float]:
+        """Project the dragged plane's own center through the frame camera.
+
+        Same pinhole math as the artwork renderer: local (0,0,0) under the
+        plane's live model transform, straight through world_to_output_point.
+        """
+        camera = context.camera_state
+        if camera is None:  # guarded by _camera_planes callers
+            raise ValueError("Camera state is required for plane-center mapping")
+        transform = plane.transform
+        world = (transform.position.x, transform.position.y, transform.position.z)
+        return world_to_output_point(context.output_size, camera, world)
 
     def _plane_native_to_output(
         self,
@@ -294,7 +307,6 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
                 manifest,
                 candidate_image,
                 destination,
-                keyframe,
             )
         return True
 
