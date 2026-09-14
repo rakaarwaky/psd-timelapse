@@ -26,27 +26,29 @@ Deliver a deterministic, repeatable PSD-to-MP4 pipeline that can be operated fro
 
 ### 2.2 Tiered scope
 
-| Tier | Audience                       | Surface                   | Goal                                                                                                          |
-| ---- | ------------------------------ | ------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| P0   | Developer / power user         | Local CLI only            | Core PSD-to-MP4 pipeline is complete, deterministic, and test-driven                                          |
-| P1   | Integration engineer / client  | Local Web API (REST/WS)   | The product is operable headlessly and programmatically through typed Web API and automation contracts       |
-| P2   | Product owner / admin          | Local web dashboard       | Admin-facing local dashboard exposes control, logs, progress, and output management                           |
-| P3   | End-user / customer            | Hosted web app SaaS       | Multi-user hosting, account model, upload queue, and managed rendering service                                |
+
+| Tier | Audience                      | Surface                 | Goal                                                                                                   |
+| ------ | ------------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------- |
+| P0   | Developer / power user        | Local CLI only          | Core PSD-to-MP4 pipeline is complete, deterministic, and test-driven                                   |
+| P1   | Integration engineer / client | Local Web API (REST/WS) | The product is operable headlessly and programmatically through typed Web API and automation contracts |
+| P2   | Product owner / admin         | Local web dashboard     | Admin-facing local dashboard exposes control, logs, progress, and output management                    |
+| P3   | End-user / customer           | Hosted web app SaaS     | Multi-user hosting, account model, upload queue, and managed rendering service                         |
 
 ### 2.3 Non-goals
 
-| Not implemented                                    | Reason                                                                                                              |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Batch processing in P0                             | P0 is intentionally single-job CLI core                                                                             |
-| Parallel jobs across runs                          | Only one active PSD job is allowed at any given time                                                                |
-| Public SaaS in P0/P1/P2                            | SaaS is explicitly P3 expansion only                                                                                |
-| Public REST API in P0/P1                           | Internal/local transport only until P3                                                                              |
-| JWT/accounts/rate limiting in P0/P1/P2             | Not required before hosted multi-user SaaS                                                                          |
-| Cloud deployment in P0/P1/P2                       | Local-first execution until P3                                                                                      |
-| H.265 as mandatory target                          | H.264 is mandatory; additional codecs are extensions                                                                |
-| AI narrative planning unrelated to core pipeline   | Not core to deterministic rendering                                                                                 |
-| Scheduler and distributed lock in P0/P1/P2         | No parallel jobs across runs or distributed workers before P3                                                       |
-| Advanced PSD blend-mode emulation in P0            | P0 FRDs define alpha compositing, reveal, clipping, and transparency; additional blend modes require a separate FRD |
+
+| Not implemented                                  | Reason                                                                                                              |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Batch processing in P0                           | P0 is intentionally single-job CLI core                                                                             |
+| Parallel jobs across runs                        | Only one active PSD job is allowed at any given time                                                                |
+| Public SaaS in P0/P1/P2                          | SaaS is explicitly P3 expansion only                                                                                |
+| Public REST API in P0/P1                         | Internal/local transport only until P3                                                                              |
+| JWT/accounts/rate limiting in P0/P1/P2           | Not required before hosted multi-user SaaS                                                                          |
+| Cloud deployment in P0/P1/P2                     | Local-first execution until P3                                                                                      |
+| H.265 as mandatory target                        | H.264 is mandatory; additional codecs are extensions                                                                |
+| AI narrative planning unrelated to core pipeline | Not core to deterministic rendering                                                                                 |
+| Scheduler and distributed lock in P0/P1/P2       | No parallel jobs across runs or distributed workers before P3                                                       |
+| Advanced PSD blend-mode emulation in P0          | P0 FRDs define alpha compositing, reveal, clipping, and transparency; additional blend modes require a separate FRD |
 
 ### 2.4 Non-functional Requirements
 
@@ -61,12 +63,13 @@ Deliver a deterministic, repeatable PSD-to-MP4 pipeline that can be operated fro
 
 ## 3. Target Users
 
-| Persona                        | Primary needs                                                                      |
-| ------------------------------ | ---------------------------------------------------------------------------------- |
-| Developer / power user         | Run deterministic PSD-to-MP4 locally from CLI                                      |
-| Integration engineer / client  | Operate, inspect, and control the pipeline through Web API and CLI automation      |
-| Product owner / admin          | Monitor, manage, and operate local/admin dashboard with logs, progress, and output |
-| End-user / customer            | Upload PSD through hosted SaaS and receive rendered MP4                            |
+
+| Persona                       | Primary needs                                                                      |
+| ------------------------------- | ------------------------------------------------------------------------------------ |
+| Developer / power user        | Run deterministic PSD-to-MP4 locally from CLI                                      |
+| Integration engineer / client | Operate, inspect, and control the pipeline through Web API and CLI automation      |
+| Product owner / admin         | Monitor, manage, and operate local/admin dashboard with logs, progress, and output |
+| End-user / customer           | Upload PSD through hosted SaaS and receive rendered MP4                            |
 
 Studio managers with needs for batch processing, multi-tenant orchestration, and queue management are in scope only for P3.
 
@@ -272,7 +275,7 @@ Acceptance criteria:
 - CLI output exposes enough state information for a developer to understand whether the run is idle, active, completed, failed, or cancelled.
 
 ## 7. P1 Scope — Local Web API & Automation
- 
+
 P1 starts only after P0 passes end-to-end acceptance tests. P1 provides a typed local Web API (HTTP/WebSocket) for headless integrations, dashboard backends, and external service control.
 
 ### P1.1 Web API module for local transport
@@ -352,8 +355,9 @@ Acceptance criteria:
 
 ## 10. Feature matrix
 
+
 | Feature                                                     | Priority | Target status          |
-| ----------------------------------------------------------- | :------: | ---------------------- |
+| ------------------------------------------------------------- | :--------: | ------------------------ |
 | PSD top-level layer analysis                                |    P0    | Mandatory              |
 | Layer classification and sequencing                         |    P0    | Mandatory              |
 | Sequential timeline and duration single-source              |    P0    | Mandatory              |
@@ -391,16 +395,17 @@ Acceptance criteria:
 
 ## 11. Implementation sequence
 
-| Order | Work package                              | Mandatory output                                                                                                            |
-| ----: | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-|     1 | Baseline branch and P0 pipeline contracts | Green quality gates; CLI-only P0 surface                                                                                    |
+
+| Order | Work package                              | Mandatory output                                                                                          |
+| ------: | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+|     1 | Baseline branch and P0 pipeline contracts | Green quality gates; CLI-only P0 surface                                                                  |
 |     2 | P0 integration hardening                  | Official PSD → Scripting → Animator → Compositor scene graph → Renderer rasterize/encode → MP4 tests |
-|     3 | P0 acceptance tests                       | Scripting, Animator, Compositor, controller, and CLI tests                                                                  |
-|     4 | P1 local Web API module                   | REST and WebSocket endpoints, stage progress streaming, cancellation, and artifact download                                |
-|     5 | P1 CLI automation & JSON diagnostics      | Deterministic JSON outputs, machine-readable errors, automated pipeline runner                                              |
-|     6 | P2 local dashboard                        | Start, progress, logs, cancel, output metadata, local download                                                              |
-|     7 | P2 admin hardening                        | Admin fixtures, cleanup, local config review                                                                                |
-|     8 | P3 SaaS expansion                         | Hosting, accounts, upload queue, managed rendering, public API                                                              |
+|     3 | P0 acceptance tests                       | Scripting, Animator, Compositor, controller, and CLI tests                                                |
+|     4 | P1 local Web API module                   | REST and WebSocket endpoints, stage progress streaming, cancellation, and artifact download               |
+|     5 | P1 CLI automation & JSON diagnostics      | Deterministic JSON outputs, machine-readable errors, automated pipeline runner                            |
+|     6 | P2 local dashboard                        | Start, progress, logs, cancel, output metadata, local download                                            |
+|     7 | P2 admin hardening                        | Admin fixtures, cleanup, local config review                                                              |
+|     8 | P3 SaaS expansion                         | Hosting, accounts, upload queue, managed rendering, public API                                            |
 
 ## 12. Definition of Done
 
