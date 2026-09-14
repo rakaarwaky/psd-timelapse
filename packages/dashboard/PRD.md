@@ -1,4 +1,4 @@
-# FRD — Admin Dashboard Module
+# PRD — Admin Dashboard Module
 
 **Status:** P2 local admin dashboard; TypeScript frontend; consumes the Python API local profile.
 
@@ -69,7 +69,7 @@ Explicitly out of scope for P2:
 ### FR-002: Input selection and inspection
 
 - **Description**: The dashboard shall allow the admin to select or upload one local PSD and inspect it before rendering.
-- **Input**: Local file selection, browser upload, or local path input depending on the local deployment model.
+- **Input**: A local PSD filesystem path (primary flow for the P2 local profile; browser upload is hosted-only, P3).
 - **Output**: PSD inspection result, validation metadata, layer summary, or validation error.
 - **Business Rules**:
   - The dashboard shall delegate inspection to the Python API.
@@ -151,6 +151,7 @@ Explicitly out of scope for P2:
   - Cancel shall be visible only when a render is active or cancellation is allowed by the API.
   - The dashboard shall delegate cancellation to the Python API.
   - It shall not kill browser-side timers as a substitute for API cancellation.
+  - If the API is unreachable when cancel is requested, the dashboard preserves the last known state and shows an actionable offline error (no silent retry loop).
 - **Edge Cases**:
   - Cancel after render already completed.
   - Cancel while API is offline.
@@ -189,18 +190,22 @@ Explicitly out of scope for P2:
 
 ## 4. API Integration Contract
 
-The dashboard consumes the Python API local profile. Exact route naming may follow the API module implementation, but the dashboard requires the following operations.
+The dashboard consumes the Python API local profile. These are the reconciled routes served by the API module (`/api` prefix); the client targets exactly this table.
 
-| Operation | Recommended API shape | Dashboard behavior |
+| Operation | Method + Route | Dashboard behavior |
 |---|---|---|
-| Health/state | `GET /api/local/state` | Show API status and controller state |
-| Config defaults | `GET /api/local/config` | Load default output configuration |
-| Inspect input | `POST /api/local/inspect` | Validate PSD before start |
-| Start render | `POST /api/local/start` | Start one local render |
-| Progress | `GET /api/local/progress` | Poll state and progress |
-| Cancel | `POST /api/local/cancel` | Cancel active render |
-| Output | `GET /api/local/output` | Retrieve output metadata or download |
-| Run history | `GET /api/local/runs` | Optional local run list/history |
+| Health/state | `GET /api/health` | Show API status and controller state |
+| Config defaults | `GET /api/config` | Load default output configuration |
+| Inspect PSD | `POST /api/inspect` | Validate PSD before start |
+| Start render | `POST /api/renders` | Start one local render |
+| Progress | `GET /api/renders/{run_id}/progress` | Poll state and progress |
+| Result | `GET /api/renders/{run_id}` | Read terminal run result |
+| Cancel | `POST /api/renders/{run_id}/cancel` | Cancel active render |
+| Retry | `POST /api/renders/{run_id}/retry` | Re-run a terminal render |
+| Output availability | `GET /api/renders/{run_id}/output/meta` | Gate download on `available: true` |
+| Download MP4 | `GET /api/renders/{run_id}/output` | Download finished MP4 |
+
+Run history (`GET /api/renders`) is an optional deferred operation per API FRD FR-007 and is not yet exposed; the dashboard shows only the current run state.
 
 Expected error payload shape:
 

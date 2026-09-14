@@ -52,8 +52,8 @@ Deliver a deterministic, repeatable PSD-to-MP4 pipeline that can be operated fro
 
 ### 2.4 Non-functional Requirements
 
-- **Determinism:** identical input PSD, Scripting manifest, Animator manifest, configuration, and seed state must produce identical capability outputs, camera states, manifest/state transitions, and output MP4.
-- **Performance:** a reference single-layer and five-layer fixture must complete within the CI performance budget declared in the repository CI configuration or system/controller FRD.
+- **Determinism:** identical input PSD, Scripting manifest, Animator manifest, configuration must produce identical capability outputs, camera states, manifest/state transitions, and output MP4.
+- **Performance:** a reference single-layer and multi-layer fixture must complete within the CI performance budget declared in the repository CI configuration or system/controller FRD. Benchmark suites exist under modules/*/benches/ (pytest-benchmark); the numeric CI gate is tracked as an open risk in section 13.
 - **Reliability:** one active render job is enforced; a second job start must be rejected with a clear status. The Compositor orchestrator must also reject a concurrent second video within the same pipeline run.
 - **Observability:** every run must emit structured logs, controller state, progress percentage, and final success/failure evidence for dashboard/API display.
 - **Portability:** output must be playable on standard MP4 players with H.264 + yuv420p.
@@ -141,7 +141,7 @@ Scripting does not render pixels, animate frames, encode video, or expose a publ
 
 Acceptance criteria:
 
-- A four- or five-layer fixture produces the same number of animated actions as the animated top-level layers.
+- A multi-layer fixture (e.g. the 4-layer sycan-front-shirt fixture) produces the same number of animated actions as the animated top-level layers; a 5-layer fixture is not yet required.
 - The bottom-most top-level layer can be classified as `NONE` and remains visible throughout the timeline.
 - Classification supports `NONE`, `BRUSH`, and `DRAG`.
 - Animated layers have sequential, non-overlapping visible ranges.
@@ -331,7 +331,7 @@ Acceptance criteria:
 
 P3 starts only after P2 is stable. P3 expands the project into a hosted application where users can upload PSDs, queue renders, and receive downloadable outputs through a multi-tenant web app.
 
-### P9.1 Hosting and multi-user model
+### 9.1 Hosting and multi-user model
 
 Introduce hosting, user accounts, job queues, multi-tenant storage, and managed rendering workers. The core pipeline contract remains unchanged; only the transport, storage, and execution boundaries change.
 
@@ -342,7 +342,7 @@ Acceptance criteria:
 - Tenant data is isolated.
 - The core Scripting → Animator → Compositor contract remains unchanged.
 
-### P9.2 API and extensibility
+### 9.2 API and extensibility
 
 Public-facing APIs, webhooks, and integrations may be added in P3. These are explicitly out of scope for P0/P1/P2.
 
@@ -382,7 +382,7 @@ Acceptance criteria:
 | Hosted SaaS multi-user app                                  |    P3    | After P2               |
 | Public REST API/webhooks                                    |    P3    | After P2               |
 | Accounts, billing, queue orchestration                      |    P3    | After P2               |
-| Batch processing                                            | Removed | Not in P0/P1/P2        |
+| Batch processing                                            | Deferred | Not planned before P3; P3 queueing is job submission, not batch rendering |
 | Parallel worker/scheduler/distributed lock                  | Removed | Not in P0/P1/P2        |
 | JWT/rate limiting in P0/P1/P2                               | Removed | Not required before P3 |
 | Cloud deployment in P0/P1/P2                                | Removed | Not required before P3 |
@@ -417,8 +417,8 @@ Acceptance criteria:
 ## 13. Open Questions / Risks
 
 - The exact P3 hosting target, queue backend, and tenant isolation model are intentionally deferred.
-- The performance threshold for CI and golden-frame baseline needs to be defined before P0 is considered release-ready.
-- The exact animator coordinate representation consumed by Canvas Mapping must be locked in the shared Animator/Compositor taxonomy and validated by integration tests. The product requirement is that Canvas Mapping is the sole conversion owner and that coordinate round-trips are deterministic.
+- Open: the numeric CI performance threshold and the golden-frame visual-regression strategy (hash or pixel-diff tolerance, fixture selection, CI gate) must be defined before a P1 release.
+- CLOSED: the animator coordinate representation is locked — motion keyframes are absolute Base Canvas pixel positions, converted exclusively via CanvasMapping.animator_keyframe_delta (see Compositor FRD FR-001/FR-004 and regression_compositor_interaction_overlay_coords.py).
 - If future PSD blend-mode support becomes required, it must be introduced through a new or updated Compositor FRD before being added to P0 acceptance.
 
 ## References

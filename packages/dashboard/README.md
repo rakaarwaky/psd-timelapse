@@ -26,16 +26,14 @@ The client (`src/api/client.ts`) targets exactly the reconciled route table
 | Output availability | `GET  /api/renders/{run_id}/output/meta`|
 | Download MP4        | `GET  /api/renders/{run_id}/output`     |
 
-The PRD §4 `/api/local/*` "recommended" shapes are **not** used; the real code
-wins. Error payloads are `{error: {code, message, stage}}`; the code is the
+Dashboard PRD §4 mirrors this table exactly; keep both in sync when routes
+change. Error payloads are `{error: {code, message, stage}}`; the code is the
 primary machine value and both code and message are always rendered (unknown
 codes show raw, never blank). Non-envelope bodies (e.g. FastAPI `detail`) fall
 back to `HTTP_<status>` codes so nothing renders empty.
 
-`POST /api/inspect` and the two `/output*` routes land with P1-01; until then
-those calls surface as structured API errors in the UI (e.g. `HTTP_404`), and
-inspect-valid gating keeps Start disabled — which is the correct contract
-behavior, not a dashboard bug.
+All ten reconciled routes above are live: P1-01 added `POST /api/inspect`,
+`GET /api/renders/{run_id}/output/meta`, and `GET /api/renders/{run_id}/output`.
 
 ## Configuration
 

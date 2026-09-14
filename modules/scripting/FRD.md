@@ -38,7 +38,7 @@ PSD file → ScriptingOrchestrator.orchestrate()
 - **Description**: The module shall calculate each animated layer's start frame and duration.
 - **Input**: Animation type.
 - **Output**: Start frame, duration, and visible range.
-- **Business Rules**: The approved P0 durations are `DRAG = 3.0s`, `BRUSH = 2.5s`, and `NONE = 0.0s`. Each animated reveal is followed by a clip-mask hold of `CLIP_MASK_DURATION_SECONDS`; the timeline advances by `duration + clip_duration` per animated layer, and static (`NONE`) layers remain visible for the full timeline window. The timeline shall process one video sequentially and shall not create batch jobs, parallel workers, schedulers, or distributed locks.
+- **Business Rules**: The approved P0 durations are `DRAG = 3.0s`, `BRUSH = 2.5s`, and `NONE = 0.0s`. Each animated reveal is followed by a clip-mask hold of `CLIP_MASK_DURATION_SECONDS` (= 0.5s, defined in `modules/shared/src/scripting/taxonomy_scripting_constant.py`); the timeline advances by `duration + clip_duration` per animated layer, and static (`NONE`) layers remain visible for the full timeline window. The timeline shall process one video sequentially and shall not create batch jobs, parallel workers, schedulers, or distributed locks.
 - **Edge Cases**: Layers without animations.
 - **Error Handling**: Raise validation error if timing cannot be calculated.
 
