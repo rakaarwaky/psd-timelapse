@@ -4,6 +4,7 @@ binds it. This test locks down the exact cross-thread handoff that regressed
 into EGL_BAD_ACCESS in P0/CRITICAL issue t_2bfab5bc.
 """
 
+import os
 import threading
 
 import pytest
@@ -14,6 +15,12 @@ from modules.renderer.src.utility_gpu_rasterizer import release
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
     SceneFrame,
+)
+
+pytestmark = pytest.mark.skipif(
+    os.environ.get("PSD_RASTER_BACKEND", "").strip().lower() == "cpu",
+    reason="GPU rasterizer thread affinity is meaningless when the CPU "
+    "backend is forced (PSD_RASTER_BACKEND=cpu, e.g. CI)",
 )
 
 
