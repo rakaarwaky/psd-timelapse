@@ -19,6 +19,13 @@ surface, shader program, quad buffers). It is guarded by ``_PIPELINE_LOCK``
 for state transitions only — EGL/GL work stays thread-affine and is never
 performed under the lock (except make-current).
 
+``_TEXTURE_CACHE`` holds the process-global GL texture handles and is bounded
+by ``GPU_TEXTURE_CACHE_LIMIT``; every mutation (lookup with move-to-end,
+insert, eviction pop, clear) happens under ``_PIPELINE_LOCK``, so the same
+lock serialises both caches. Per FRD-002 pixel decoding is single-cached via
+the bound surface manager, so ``_TEXTURE_CACHE`` holds only GL handles and the
+geometry needed to rebind them, never pixels.
+
 A forked child inherits the parent's ``_PIPELINE`` values, which are dead
 EGL handles in the new process. Hosts that fork MUST therefore initialize
 the pipeline after fork (call ``init_pipeline`` in the child); ``bound_pid``
@@ -42,6 +49,7 @@ os.environ.setdefault("PYOPENGL_PLATFORM", "egl")
 
 import ctypes
 import threading
+from collections import OrderedDict
 from typing import Any
 
 import numpy as np
@@ -140,15 +148,18 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 )
 from modules.shared.src.renderer.taxonomy_renderer_constant import (
     FRAGMENT_SHADER,
+    GPU_TEXTURE_CACHE_LIMIT,
     VERTEX_SHADER,
 )
 from modules.shared.src.renderer.taxonomy_renderer_vo import (
     EglPipelineState,
+    SurfaceImageResolver,
     blank_texture,
     layer_model_matrix,
     look_at,
     perspective,
     resolve_layer_pixels,
+    surface_cache_key,
 )
 
 # EGL constants not provided by PyOpenGL's high-level wrappers.
@@ -162,44 +173,65 @@ EGL_DRM_RENDER_NODE_FILE_EXT = 0x3377
 # ─── Module-level EGL/OpenGL pipeline state ─────────────────
 _PIPELINE = EglPipelineState()
 
-# Guards _PIPELINE state transitions (initialization, thread binding, size
-# stamping). It is deliberately positioned so the texture cache maps below can
-# later be guarded by the same lock when the caches are unified; until then
-# _TEXTURE_CACHE/_TEXTURE_SIZES mutations remain unsynchronized.
+# Guards every mutation of the process-global texture cache below (lookup with
+# move-to-end, insert, eviction pop, clear) as well as _PIPELINE state
+# transitions. The cache holds only GL handles, so the lock never spans an
+# upload or any other EGL/GL work beyond those dictionary operations.
 _PIPELINE_LOCK = threading.Lock()
-_TEXTURE_CACHE: dict[str, int] = {}
-_TEXTURE_SIZES: dict[str, tuple[int, int]] = {}
+_TEXTURE_CACHE: OrderedDict[str, tuple[int, int, int]] = OrderedDict()
+
+# Bound for the duration of one render_frame by the composition root so layer
+# pixels are decoded through the shared surface manager instead of twice
+# (FRD-002).
+_SURFACE_MANAGER: SurfaceImageResolver | None = None
 
 
 # ─── Section 1: Texture Loading & Caching ───────────────────
-def load_layer_texture(layer: SceneLayer) -> Image.Image:
-    """Resolve a layer's RGBA image from embedded data, store, path, or blank pixel."""
+def bind_surface_manager(manager: SurfaceImageResolver | None) -> None:
+    """Bind the surface manager whose pixel cache this backend shares.
+
+    Exactly one render runs at a time (FRD), so binding the manager for the
+    duration of a ``render_frame`` call is safe. While unbound — the CLI and
+    compositor call ``render_frame`` without a container — pixel decoding falls
+    back to the raw taxonomy resolver.
+    """
+    global _SURFACE_MANAGER
+    _SURFACE_MANAGER = manager
+
+
+def _resolve_pixels(layer: SceneLayer) -> Image.Image:
+    """Return one layer's RGBA pixels, decoded once via the bound manager."""
+    manager = _SURFACE_MANAGER
+    if manager is not None:
+        return manager.resolve_layer_image(layer)
     try:
         return resolve_layer_pixels(layer)
     except (OSError, ValueError):
         return blank_texture()
 
 
-def _texture_cache_key(layer: SceneLayer) -> str | None:
-    """Return a stable identifier for texture reuse if backed by a file path."""
-    if layer.texture_path:
-        return f"path:{layer.texture_path}"
-    if layer.image_data is None:
-        return f"id:{layer.layer_id}"
-    return None
-
-
 def _bind_layer_texture(
     layer: SceneLayer, textures_to_delete: list[int]
 ) -> tuple[int, tuple[int, int]]:
-    """Bind the cached layer texture or upload it, returning its texture ID and size."""
-    cache_key = _texture_cache_key(layer)
-    if cache_key is not None and cache_key in _TEXTURE_CACHE:
-        tex_id = _TEXTURE_CACHE[cache_key]
-        glBindTexture(GL_TEXTURE_2D, tex_id)
-        return tex_id, _TEXTURE_SIZES[cache_key]
+    """Bind the cached layer texture or upload it, returning its texture ID and size.
 
-    img = load_layer_texture(layer)
+    Both the hit lookup and the insert run under ``_PIPELINE_LOCK`` while the
+    EGL context is current (``render_frame`` binds before drawing); the upload
+    and the deletion of evicted handles deliberately stay outside it.
+    """
+    cache_key = surface_cache_key(layer)
+    entry: tuple[int, int, int] | None = None
+    if cache_key is not None:
+        with _PIPELINE_LOCK:
+            entry = _TEXTURE_CACHE.get(cache_key)
+            if entry is not None:
+                _TEXTURE_CACHE.move_to_end(cache_key)
+    if entry is not None:
+        tex_id, width, height = entry
+        glBindTexture(GL_TEXTURE_2D, tex_id)
+        return tex_id, (width, height)
+
+    img = _resolve_pixels(layer)
     tex = glGenTextures(1)
     glBindTexture(GL_TEXTURE_2D, tex)
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
@@ -218,11 +250,17 @@ def _bind_layer_texture(
     tex_id = int(tex)
     size = (img.width, img.height)
 
-    if cache_key is not None:
-        _TEXTURE_CACHE[cache_key] = tex_id
-        _TEXTURE_SIZES[cache_key] = size
-    else:
+    victims: list[int] = []
+    if cache_key is None:
         textures_to_delete.append(tex_id)
+    else:
+        with _PIPELINE_LOCK:
+            _TEXTURE_CACHE[cache_key] = (tex_id, size[0], size[1])
+            while len(_TEXTURE_CACHE) > GPU_TEXTURE_CACHE_LIMIT:
+                _, evicted = _TEXTURE_CACHE.popitem(last=False)
+                victims.append(evicted[0])
+    if victims:
+        glDeleteTextures(victims)
 
     return tex_id, size
 
@@ -607,50 +645,73 @@ def _upload_and_draw_layers(
         _draw_scene_layer(layer, locations, texture_size)
 
 
-def render_frame(scene_frame: SceneFrame) -> Image.Image:
-    """Draw one SceneFrame offscreen on the GPU and read back the RGBA image."""
-    width, height = scene_frame.output_size
-    if not init_pipeline(width, height):
-        raise RuntimeError("Failed to initialize GPU rasterizer pipeline")
+def render_frame(
+    scene_frame: SceneFrame,
+    surface_manager: SurfaceImageResolver | None = None,
+) -> Image.Image:
+    """Draw one SceneFrame offscreen on the GPU and read back the RGBA image.
 
-    if not _bind_pipeline_current():
-        raise RuntimeError("Failed to bind EGL context to render thread")
-
-    program = _PIPELINE.program
-    vao = _PIPELINE.vao
-
-    glViewport(0, 0, width, height)
-    glEnable(GL_BLEND)
-    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
-    glEnable(GL_DEPTH_TEST)
-    glDepthFunc(GL_LEQUAL)
-
-    glUseProgram(program)
-    glBindVertexArray(vao)
-
-    view = look_at(scene_frame.camera)
-    projection = perspective(scene_frame.camera, scene_frame.output_size)
-    locations = shader_uniform_locations(program)
-
-    glUniform1i(locations["source_texture"], 0)
-    glUniformMatrix4fv(locations["view"], 1, GL_TRUE, view)
-    glUniformMatrix4fv(locations["projection"], 1, GL_TRUE, projection)
-    glClearColor(0.0, 0.0, 0.0, 0.0)
-    glClear(int(GL_COLOR_BUFFER_BIT) | int(GL_DEPTH_BUFFER_BIT))
-
-    textures_to_delete: list[int] = []
+    Pipeline size is an invariant of the acquired render session, not a
+    per-frame parameter: ``CapabilitiesRenderContext.acquire_session`` probes
+    and therefore initializes the pipeline at the session output size, so this
+    function only asserts the invariant instead of ever rebuilding the
+    pipeline. A mismatch means the caller renders at a size the session was
+    never acquired for, which is a wiring bug rather than a condition to
+    recover from by re-initializing mid-run.
+    """
+    bind_surface_manager(surface_manager)
     try:
-        _upload_and_draw_layers(scene_frame, locations, textures_to_delete)
-    finally:
-        if textures_to_delete:
-            glDeleteTextures(textures_to_delete)
+        width, height = scene_frame.output_size
+        if not _PIPELINE.initialized:
+            raise RuntimeError(
+                "GPU pipeline not initialized; acquire a render session first"
+            )
+        if _PIPELINE.size != (width, height):
+            raise RuntimeError(
+                f"GPU pipeline size {_PIPELINE.size} does not match frame size "
+                f"{(width, height)}"
+            )
 
-    glFinish()
-    pixels = glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE)
-    if not isinstance(pixels, bytes):
-        raise TypeError("glReadPixels did not return raw RGBA pixel data")
-    image = Image.frombytes("RGBA", (width, height), pixels)
-    return image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+        if not _bind_pipeline_current():
+            raise RuntimeError("Failed to bind EGL context to render thread")
+
+        program = _PIPELINE.program
+        vao = _PIPELINE.vao
+
+        glViewport(0, 0, width, height)
+        glEnable(GL_BLEND)
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+        glEnable(GL_DEPTH_TEST)
+        glDepthFunc(GL_LEQUAL)
+
+        glUseProgram(program)
+        glBindVertexArray(vao)
+
+        view = look_at(scene_frame.camera)
+        projection = perspective(scene_frame.camera, scene_frame.output_size)
+        locations = shader_uniform_locations(program)
+
+        glUniform1i(locations["source_texture"], 0)
+        glUniformMatrix4fv(locations["view"], 1, GL_TRUE, view)
+        glUniformMatrix4fv(locations["projection"], 1, GL_TRUE, projection)
+        glClearColor(0.0, 0.0, 0.0, 0.0)
+        glClear(int(GL_COLOR_BUFFER_BIT) | int(GL_DEPTH_BUFFER_BIT))
+
+        textures_to_delete: list[int] = []
+        try:
+            _upload_and_draw_layers(scene_frame, locations, textures_to_delete)
+        finally:
+            if textures_to_delete:
+                glDeleteTextures(textures_to_delete)
+
+        glFinish()
+        pixels = glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE)
+        if not isinstance(pixels, bytes):
+            raise TypeError("glReadPixels did not return raw RGBA pixel data")
+        image = Image.frombytes("RGBA", (width, height), pixels)
+        return image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+    finally:
+        bind_surface_manager(None)
 
 
 # ─── Section 5: Pipeline Cleanup & Lifecycle ─────────────────
@@ -705,15 +766,16 @@ def release() -> None:
 
 
 def _release_texture_cache() -> None:
-    """Delete cached textures and clear texture maps."""
-    if not _TEXTURE_CACHE:
+    """Delete cached textures and clear the texture handle map."""
+    with _PIPELINE_LOCK:
+        ids = [entry[0] for entry in _TEXTURE_CACHE.values()]
+        _TEXTURE_CACHE.clear()
+    if not ids:
         return
     try:
-        glDeleteTextures(list(_TEXTURE_CACHE.values()))
+        glDeleteTextures(ids)
     except (RuntimeError, OSError, TypeError, ValueError, _GLError):
         pass
-    _TEXTURE_CACHE.clear()
-    _TEXTURE_SIZES.clear()
 
 
 def _release_quad_buffers() -> None:
@@ -766,8 +828,8 @@ __all__ = [
     "_PIPELINE",
     "_bind_pipeline_current",
     "_egl_make_current",
+    "bind_surface_manager",
     "init_pipeline",
-    "load_layer_texture",
     "release",
     "render_frame",
     "shader_uniform_locations",

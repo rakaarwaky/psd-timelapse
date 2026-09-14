@@ -32,7 +32,15 @@ class CapabilitiesRenderContext(RenderContextProtocol):
         return RenderBackendKind.CPU
 
     def acquire_session(self, config: RenderDeviceConfigVO) -> RenderSessionVO:
-        """Bind one compute session for the requested output configuration."""
+        """Bind one compute session for the requested output configuration.
+
+        Backend resolution goes through the single probe, invoked with the
+        SESSION size: when the environment resolves to GPU, the process-global
+        EGL pipeline is initialized at exactly this configuration.
+        ``render_frame`` treats that size as an invariant (P0-7), so
+        acquisition — not per-frame re-init — owns realignment when the
+        session size differs from the constructor's default config.
+        """
         if (
             self._session is not None
             and self._session.context.width == config.width
@@ -41,8 +49,13 @@ class CapabilitiesRenderContext(RenderContextProtocol):
         ):
             return self._session
         self.release_session()
+        backend = (
+            RenderBackendKind.CPU
+            if not self._probe_gpu_pipeline(config)
+            else RenderBackendKind.GPU
+        )
         context = RenderContextVO(
-            backend=self.probe_backend(),
+            backend=backend,
             width=config.width,
             height=config.height,
         )
@@ -63,14 +76,31 @@ class CapabilitiesRenderContext(RenderContextProtocol):
             )
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
-    def _probe_gpu_pipeline(self) -> bool:
-        """Return whether the EGL/PyOpenGL GPU pipeline imports and initializes."""
-        try:
-            from modules.renderer.src.utility_gpu_rasterizer import init_pipeline
+    def _probe_gpu_pipeline(
+        self, config: RenderDeviceConfigVO | None = None
+    ) -> bool:
+        """Return whether the EGL/PyOpenGL GPU pipeline imports and initializes.
 
-            return init_pipeline(
-                self._device_config.width, self._device_config.height
+        ``config`` selects the size the pipeline is initialized at; it defaults
+        to the constructor's device config so a bare probe still answers the
+        backend question. Session acquisition passes the session size so the
+        pipeline matches every frame it will render (P0-7).
+
+        A successful probe leaves an initialized process-global pipeline
+        behind, so the module's ``release`` is captured for
+        ``release_session`` to tear it down.
+        """
+        resolved = config or self._device_config
+        try:
+            from modules.renderer.src.utility_gpu_rasterizer import (
+                init_pipeline,
+                release,
             )
+
+            if not init_pipeline(resolved.width, resolved.height):
+                return False
+            self._gpu_release = release
+            return True
         except (ImportError, RuntimeError, OSError, ValueError, AttributeError):
             _LOGGER.warning(
                 "GPU pipeline probe failed, falling back to CPU backend",

@@ -1,5 +1,7 @@
 """CPU software rasterizer for 2.5D scene frames."""
 
+import functools
+
 import numpy as np
 from PIL import Image
 
@@ -7,7 +9,11 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneFrame,
     SceneLayer,
 )
+from modules.shared.src.renderer.taxonomy_renderer_constant import (
+    PERSPECTIVE_COEFF_CACHE_LIMIT,
+)
 from modules.shared.src.renderer.taxonomy_renderer_vo import (
+    SurfaceImageResolver,
     layer_model_matrix,
     look_at,
     perspective,
@@ -28,6 +34,19 @@ def find_perspective_coeffs(
     b_vec = np.array([coord for pt in src_points for coord in pt], dtype=np.float64)
     res = np.linalg.lstsq(a_mat, b_vec, rcond=None)[0]
     return tuple(float(x) for x in res)
+
+@functools.lru_cache(maxsize=PERSPECTIVE_COEFF_CACHE_LIMIT)
+def _cached_perspective_coeffs(
+    src_points: tuple[tuple[float, float], ...],
+    dst_points: tuple[tuple[float, float], ...],
+) -> tuple[float, ...]:
+    """Return the perspective coefficients for one point pair, memoized.
+
+    Only successful solves are cached: ``find_perspective_coeffs`` raises
+    ``LinAlgError`` on a degenerate quad, and the exception propagates to the
+    caller exactly as it does without the cache.
+    """
+    return find_perspective_coeffs(list(src_points), list(dst_points))
 
 
 def _layer_bounding_box(
@@ -87,7 +106,9 @@ def _warp_layer_onto_canvas(
     ]
     dst_points_box = [(p[0] - min_x, p[1] - min_y) for p in dst_points]
     try:
-        coeffs = find_perspective_coeffs(src_points, dst_points_box)
+        coeffs = _cached_perspective_coeffs(
+            tuple(src_points), tuple(dst_points_box)
+        )
         warped = image.transform(
             (max_x - min_x, max_y - min_y),
             Image.Transform.PERSPECTIVE,
@@ -106,9 +127,13 @@ def _rasterize_visible_layer(
     projection: np.ndarray,
     width: int,
     height: int,
+    surface_manager: SurfaceImageResolver | None,
 ) -> None:
     """Project, clip, and warp one visible layer onto the canvas."""
-    image = resolve_layer_pixels(layer)
+    if surface_manager is not None:
+        image = surface_manager.resolve_layer_image(layer)
+    else:
+        image = resolve_layer_pixels(layer)
     width_px, height_px = image.size
     mvp = projection @ view @ layer_model_matrix(layer, width_px, height_px)
     dst_points, bbox = _project_layer_corners(mvp, width, height)
@@ -117,8 +142,15 @@ def _rasterize_visible_layer(
     _warp_layer_onto_canvas(canvas, image, dst_points, bbox)
 
 
-def render_scene_software(scene_frame: object) -> Image.Image:
-    """Rasterize every visible layer of a frame onto a transparent canvas."""
+def render_scene_software(
+    scene_frame: object,
+    surface_manager: SurfaceImageResolver | None = None,
+) -> Image.Image:
+    """Rasterize every visible layer of a frame onto a transparent canvas.
+
+    With a surface manager the layer pixels come from its shared cache; the
+    decoded image is composited read-only, so no copy is taken.
+    """
     if not isinstance(scene_frame, SceneFrame):
         raise TypeError("scene_frame must be an instance of SceneFrame")
 
@@ -130,6 +162,8 @@ def render_scene_software(scene_frame: object) -> Image.Image:
     for layer in scene_frame.layers:
         if not layer.visible:
             continue
-        _rasterize_visible_layer(canvas, layer, view, projection, width, height)
+        _rasterize_visible_layer(
+            canvas, layer, view, projection, width, height, surface_manager
+        )
 
     return canvas

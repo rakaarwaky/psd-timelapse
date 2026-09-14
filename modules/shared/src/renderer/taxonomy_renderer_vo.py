@@ -6,7 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol, runtime_checkable
 
 import numpy as np
 from PIL import Image
@@ -77,6 +77,21 @@ class SurfaceHandleVO:
             raise ValueError("Surface handle key must not be empty")
         if self.width <= 0 or self.height <= 0:
             raise ValueError("Surface handle dimensions must be positive")
+
+
+@runtime_checkable
+class SurfaceImageResolver(Protocol):
+    """Structural view of the one surface-manager method the rasterizers use.
+
+    The utility rasterizers accept any object that can resolve a layer to its
+    RGBA pixels (the shared pixel cache). They must stay free of contract-layer
+    dependencies, so this taxonomy protocol — not ``SurfaceManagerProtocol`` —
+    is the annotation; ``CapabilitiesSurfaceManager`` satisfies it structurally.
+    The returned image is READ-ONLY for every caller: it may be the shared
+    cache instance.
+    """
+
+    def resolve_layer_image(self, layer: SceneLayer) -> Image.Image: ...
 
 
 @dataclass(frozen=True)
@@ -345,12 +360,20 @@ def resolve_layer_pixels(layer: SceneLayer) -> Image.Image:
 
 
 def surface_cache_key(layer: SceneLayer) -> str | None:
-    """Build the dedupe key from embedded image data or the texture path."""
-    if getattr(layer, "image_data", None) is not None:
-        return f"{layer.layer_id}_{id(layer.image_data)}"
-    if getattr(layer, "texture_path", None):
-        return f"{layer.layer_id}_{layer.texture_path}"
-    return None
+    """Build the canonical dedupe key for one layer's cached pixels.
+
+    Opacity and mask path are part of the key because both are baked into the
+    resolved pixels: two layers sharing a texture but differing in either must
+    never read each other's cached surface.
+    """
+    if getattr(layer, "image_data", None) is None and not layer.texture_path:
+        return None
+    if layer.image_data is not None:
+        source = f"id:{id(layer.image_data)}"
+    else:
+        source = f"path:{layer.texture_path}"
+    mask = layer.mask_texture_path or "-"
+    return f"{layer.layer_id}|{source}|{float(layer.opacity)}|{mask}"
 
 
 __all__ = [
@@ -365,6 +388,7 @@ __all__ = [
     "RenderResultVO",
     "RenderSessionVO",
     "SurfaceHandleVO",
+    "SurfaceImageResolver",
     "apply_mask_and_opacity",
     "blank_texture",
     "layer_model_matrix",
