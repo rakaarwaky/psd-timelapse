@@ -64,7 +64,7 @@ class CapabilitiesRenderContext(RenderContextProtocol):
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
     def _probe_gpu_pipeline(self) -> bool:
-        """Return whether the EGL/ModernGL GPU pipeline imports and initializes."""
+        """Return whether the EGL/PyOpenGL GPU pipeline imports and initializes."""
         try:
             from modules.renderer.src.utility_gpu_rasterizer import init_pipeline
 
