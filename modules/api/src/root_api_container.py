@@ -1,19 +1,26 @@
 """Composition root for the local PSD Timelapse API surface."""
 
+from fastapi import FastAPI
+
 from modules.api.src.surface_api_controller import ApiController
+from modules.scripting.src.root_scripting_container import ScriptingContainer
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.system.src.root_system_container import SystemContainer
 
 
 class ApiContainer:
-    """Wire the FastAPI surface onto the local System controller."""
+    """Wire the FastAPI surface onto the local System and Scripting aggregates."""
 
     def __init__(self, config_path: FilePath | None = None) -> None:
         self._system = SystemContainer(config_path=config_path)
-        self._controller = ApiController(self._system.orchestrator)
+        self._scripting = ScriptingContainer()
+        self._controller = ApiController(
+            orchestrator=self._system.orchestrator,
+            scripting=self._scripting.orchestrator,
+        )
 
     @property
-    def app(self):
+    def app(self) -> FastAPI:
         """Return the FastAPI application."""
         return self._controller.app
 
@@ -26,6 +33,11 @@ class ApiContainer:
     def system(self) -> SystemContainer:
         """Return the wired System controller container."""
         return self._system
+
+    @property
+    def scripting(self) -> ScriptingContainer:
+        """Return the wired Scripting container that backs input inspection."""
+        return self._scripting
 
 
 def build_api_feature(config_path: FilePath | None = None) -> dict[str, object]:
