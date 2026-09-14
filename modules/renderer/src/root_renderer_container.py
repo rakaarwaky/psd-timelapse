@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+import os
 from collections.abc import Callable
 
 from PIL import Image
@@ -38,6 +40,8 @@ from modules.shared.src.renderer.contract_video_encoder_protocol import (
     VideoEncoderProtocol,
 )
 
+_LOGGER = logging.getLogger(__name__)
+
 _gpu_release: Callable[[], None] | None
 _gpu_render_frame: Callable[[SceneFrame], Image.Image] | None
 
@@ -62,10 +66,17 @@ def _select_raster_backend() -> tuple[
 ]:
     """Detect the raster backend once and return (render_fn, release_fn).
 
-    GPU rasterization is the default. When the EGL/PyOpenGL pipeline cannot be
-    initialised (headless CI, missing EGL platform, no GPU device), fall back to
-    the CPU software rasterizer so rendering still succeeds.
+    Set PSD_RASTER_BACKEND=cpu to skip GPU probing entirely (required on
+    CPU-only hosts such as CI runners, where Mesa's software EGL would
+    otherwise "succeed" and make every frame pathologically slow).
+    GPU rasterization is otherwise the default; when the EGL/PyOpenGL pipeline
+    cannot be initialised (headless CI, missing EGL platform, no GPU device),
+    degrade to the Pillow CPU software rasterizer so rendering still succeeds.
     """
+    if os.environ.get("PSD_RASTER_BACKEND", "").strip().lower() == "cpu":
+        _LOGGER.info("raster backend forced to CPU via PSD_RASTER_BACKEND")
+        return render_scene_software, (lambda: None)
+
     if _gpu_render_frame is not None:
         try:
             from modules.renderer.src.utility_gpu_rasterizer import (
@@ -73,9 +84,16 @@ def _select_raster_backend() -> tuple[
             )
 
             if init_pipeline(320, 240):
+                _LOGGER.info("raster backend: GPU (EGL/PyOpenGL)")
                 return _gpu_render_frame, _gpu_release
+            _LOGGER.warning("EGL pipeline probe failed; using CPU software rasterizer")
         except (ImportError, RuntimeError, OSError, ValueError):
-            pass
+            _LOGGER.warning(
+                "GPU rasterizer unavailable; using CPU software rasterizer",
+                exc_info=True,
+            )
+    else:
+        _LOGGER.warning("PyOpenGL not installed; using CPU software rasterizer")
 
     return render_scene_software, (lambda: None)
 
