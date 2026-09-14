@@ -15,6 +15,7 @@ if str(_REPO_ROOT) not in sys.path:
 from modules.animator.src.root_animator_container import AnimatorContainer
 from modules.cli.src.surface_cli_animator_command import AnimatorCommand
 from modules.cli.src.surface_cli_debug_command import DebugCommand
+from modules.cli.src.surface_cli_diagnostics_command import DiagnosticsCommand
 from modules.cli.src.surface_cli_interactive_menu import InteractiveStudio
 from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
 from modules.cli.src.surface_cli_system_command import SystemCommand
@@ -23,6 +24,7 @@ from modules.scripting.src.root_scripting_container import ScriptingContainer
 from modules.shared.src.animator.taxonomy_animator_error import AnimatorError
 from modules.shared.src.cli.taxonomy_cli_error import (
     CliError,
+    CliMissingFileError,
     CliUsageError,
     UnknownCommandError,
 )
@@ -68,7 +70,7 @@ _HELP_FLAGS = frozenset({"-h", "--help"})
 def _require_file(path: str) -> str:
     """Return an existing regular file or raise a mapped missing-file error."""
     if not os.path.isfile(path):
-        raise FileNotFoundError(path)
+        raise CliMissingFileError(path)
     return path
 
 
@@ -548,19 +550,35 @@ def _dispatch(args: list[str]) -> int:
     raise UnknownCommandError(args[0])
 
 
+def _report_failure(
+    exc: BaseException,
+    prose: str,
+    exit_code: int,
+    diagnostics: DiagnosticsCommand,
+    json_mode: bool,
+) -> int:
+    """Emit one failure as the JSON envelope when JSON was asked for, else as prose."""
+    if json_mode:
+        diagnostics.print_error_envelope(exc)
+    else:
+        print(prose)
+    return exit_code
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the local CLI and return a process-compatible status code."""
     args = list(sys.argv[1:] if argv is None else argv)
+    diagnostics = DiagnosticsCommand()
+    json_mode = diagnostics.json_mode_requested(args)
     try:
         return _dispatch(args)
     except CliUsageError as exc:
         get_logger().warning("usage-error: %s", exc)
-        print(f"Error: {exc}")
-        return 2
+        return _report_failure(exc, f"Error: {exc}", 2, diagnostics, json_mode)
     except FileNotFoundError as exc:
         get_logger().warning("missing-file: %s", exc)
-        print(f"Error: missing-file - {exc}")
-        return 2
+        return _report_failure(
+            exc, f"Error: missing-file - {exc}", 2, diagnostics, json_mode
+        )
     except (
         CliError,
         AnimatorError,
@@ -574,8 +592,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         ValueError,
     ) as exc:
         get_logger().error("execution-failed: %s", exc, exc_info=True)
-        print(f"Error: execution-failed - {exc}")
-        return 1
+        return _report_failure(
+            exc, f"Error: execution-failed - {exc}", 1, diagnostics, json_mode
+        )
 
 
 if __name__ == "__main__":
