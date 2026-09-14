@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import logging
 import os
 from collections.abc import Callable
@@ -46,7 +47,9 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
 _LOGGER = logging.getLogger(__name__)
 
 _gpu_release: Callable[[], None] | None
-_gpu_render_frame: Callable[[SceneFrame], Image.Image] | None
+_gpu_render_frame: (
+    Callable[..., Image.Image] | None
+)  # render_frame(scene_frame: SceneFrame, surface_manager: SurfaceImageResolver | None)
 
 try:
     from modules.renderer.src.utility_gpu_rasterizer import (
@@ -65,6 +68,7 @@ except (ImportError, AttributeError):
 
 def _select_raster_backend(
     render_context: RenderContextProtocol,
+    surface_manager: SurfaceManagerProtocol,
 ) -> tuple[
     Callable[[SceneFrame], Image.Image] | None,
     Callable[[], None] | None,
@@ -82,14 +86,23 @@ def _select_raster_backend(
     consumes ``probe_backend()`` instead of initializing the pipeline itself,
     so the process-global EGL pipeline is probed exactly once, at the
     configured output size.
+
+    Whichever backend wins, the surface manager is bound into it so layer
+    pixels are decoded and cached exactly once per frame (FRD-002).
     """
     if os.environ.get("PSD_RASTER_BACKEND", "").strip().lower() == "cpu":
         _LOGGER.info("raster backend forced to CPU via PSD_RASTER_BACKEND")
-        return render_scene_software, (lambda: None)
+        return (
+            functools.partial(render_scene_software, surface_manager=surface_manager),
+            (lambda: None),
+        )
 
     if _gpu_render_frame is None:
         _LOGGER.warning("PyOpenGL not installed; using CPU software rasterizer")
-        return render_scene_software, (lambda: None)
+        return (
+            functools.partial(render_scene_software, surface_manager=surface_manager),
+            (lambda: None),
+        )
 
     try:
         backend = render_context.probe_backend()
@@ -102,10 +115,16 @@ def _select_raster_backend(
 
     if backend is RenderBackendKind.GPU:
         _LOGGER.info("raster backend: GPU (EGL/PyOpenGL)")
-        return _gpu_render_frame, _gpu_release
+        return (
+            functools.partial(_gpu_render_frame, surface_manager=surface_manager),
+            _gpu_release,
+        )
 
     _LOGGER.warning("EGL pipeline probe failed; using CPU software rasterizer")
-    return render_scene_software, (lambda: None)
+    return (
+        functools.partial(render_scene_software, surface_manager=surface_manager),
+        (lambda: None),
+    )
 
 
 class RendererContainer:
@@ -113,8 +132,10 @@ class RendererContainer:
 
     def __init__(self, ffmpeg_path: str = "ffmpeg") -> None:
         self._render_context = CapabilitiesRenderContext()
-        render_fn, release_fn = _select_raster_backend(self._render_context)
         self._surface_manager = CapabilitiesSurfaceManager()
+        render_fn, release_fn = _select_raster_backend(
+            self._render_context, self._surface_manager
+        )
         self._frame_rasterizer = CapabilitiesFrameRasterizer(
             render_fn=render_fn,
             release_fn=release_fn,

@@ -9,7 +9,10 @@ from modules.shared.src.common.taxonomy_common_vo import (
     FrameRate,
     Uuid,
 )
-from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineProgress
+from modules.shared.src.common.taxonomy_pipeline_state_vo import (
+    PipelineProgress,
+    PsdToMp4Config,
+)
 from modules.shared.src.compositor.contract_compositor_aggregate import (
     CompositorAggregate,
 )
@@ -58,11 +61,17 @@ class CapabilitiesSystemPipeline(SystemPipelineProtocol):
             Path(request.workspace_path.value),
         )
         frame_stream = self._compositor.iter_frames(scene)
+        # The compositor builds every frame at the scene's output size; the
+        # renderer must acquire its session (and record its encoder) at that
+        # same size — the GPU pipeline treats it as a per-run invariant, so
+        # silently defaulting to 1080x1920 here breaks non-default renders.
+        frame_width, frame_height = scene.output_size
         result = self._renderer.render_video(
             frames=frame_stream,
             total_frames=scene.total_frames,
             fps=scene.fps,
             output_path=Path(request.output_path.value),
+            config=PsdToMp4Config(width=frame_width, height=frame_height),
             progress_callback=progress_callback,
         )
         return SystemPipelineResultVO(

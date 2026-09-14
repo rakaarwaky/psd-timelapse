@@ -191,6 +191,9 @@ def test_renderer_container_probe_then_worker_render_succeeds() -> None:
     rc = RendererContainer(ffmpeg_path="ffmpeg")
     fn = rc._frame_rasterizer._render_fn
     assert callable(fn)
+    # The frame below is 320x240 while the container probed at its configured
+    # default size; acquire_session is what realigns the pipeline invariant.
+    assert init_pipeline(320, 240)
 
     sf = SceneFrame(
         layers=(),
