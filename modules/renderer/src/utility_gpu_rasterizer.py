@@ -550,21 +550,6 @@ def _create_quad_buffers(program: object) -> tuple[object, object, object]:
     return vao, vbo, ebo
 
 
-def _build_quad_geometry(
-    context: Any, program: Any
-) -> tuple[Any, Any, Any]:
-    """Create the ModernGL quad vertex array with its backing buffers."""
-    vertices, indices = _quad_geometry_arrays()
-    vertex_buffer = context.buffer(vertices.tobytes())
-    index_buffer = context.buffer(indices.tobytes())
-    vertex_array = context.vertex_array(
-        program,
-        [(vertex_buffer, "3f 2f", "in_position", "in_uv")],
-        index_buffer,
-    )
-    return vertex_array, vertex_buffer, index_buffer
-
-
 def _compile_gl_pipeline() -> None:
     """Compile the shader program and quad buffers into _PIPELINE."""
     program = shaders.compileProgram(
@@ -647,71 +632,6 @@ def render_frame(scene_frame: SceneFrame) -> Image.Image:
         raise TypeError("glReadPixels did not return raw RGBA pixel data")
     image = Image.frombytes("RGBA", (width, height), pixels)
     return image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-
-
-def render_scene_moderngl(
-    scene_frame: SceneFrame, moderngl: Any
-) -> Image.Image:
-    """Render scene frame using standalone ModernGL context."""
-    to_cleanup: list[object] = []
-    try:
-        context = moderngl.create_standalone_context(require=330)
-        color = context.texture(
-            (scene_frame.output_size[0], scene_frame.output_size[1]), 4
-        )
-        depth = context.depth_renderbuffer(scene_frame.output_size)
-        framebuffer = context.framebuffer(
-            color_attachments=[color], depth_attachment=depth
-        )
-        to_cleanup.extend([framebuffer, depth, color, context])
-        framebuffer.use()
-        context.viewport = (
-            0, 0, scene_frame.output_size[0], scene_frame.output_size[1]
-        )
-        context.enable(moderngl.BLEND | moderngl.DEPTH_TEST)
-        context.blend_func = (moderngl.SRC_ALPHA, moderngl.ONE_MINUS_SRC_ALPHA)
-        framebuffer.clear(0.0, 0.0, 0.0, 0.0, depth=1.0)
-        program = context.program(
-            vertex_shader=VERTEX_SHADER,
-            fragment_shader=FRAGMENT_SHADER,
-        )
-        vertex_array, vertex_buffer, index_buffer = _build_quad_geometry(
-            context, program
-        )
-        to_cleanup.extend([vertex_array, vertex_buffer, index_buffer, program])
-        program["view"].write(look_at(scene_frame.camera).T.tobytes())
-        program["projection"].write(
-            perspective(scene_frame.camera, scene_frame.output_size).T.tobytes()
-        )
-
-        for layer in scene_frame.layers:
-            if not layer.visible:
-                continue
-            img = load_layer_texture(layer)
-            tex = context.texture((img.width, img.height), 4, img.tobytes())
-            to_cleanup.append(tex)
-            tex.use(location=0)
-            program["source_texture"].value = 0
-            model = layer_model_matrix(layer, img.width, img.height)
-            program["model"].write(model.T.tobytes())
-            vertex_array.render(moderngl.TRIANGLES)
-
-        pixels = framebuffer.read(components=4, alignment=1)
-        image = Image.frombytes("RGBA", scene_frame.output_size, pixels)
-        return image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-    finally:
-        for res in to_cleanup:
-            release_gl_resource(res)
-
-
-def release_gl_resource(resource: object | None) -> None:
-    """Safely release ModernGL OpenGL resources."""
-    releaser = getattr(resource, "release", None)
-    if callable(releaser):
-        try:
-            releaser()
-        except (AttributeError, RuntimeError):
-            pass
 
 
 # ─── Section 5: Pipeline Cleanup & Lifecycle ─────────────────
@@ -816,14 +736,11 @@ def _release_egl_context() -> None:
 __all__ = [
     "_PIPELINE",
     "_bind_pipeline_current",
-    "_build_quad_geometry",
     "_egl_make_current",
     "init_pipeline",
     "load_layer_texture",
     "release",
-    "release_gl_resource",
     "render_frame",
-    "render_scene_moderngl",
     "shader_uniform_locations",
     "unbind",
 ]
