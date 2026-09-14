@@ -232,6 +232,27 @@ CLEANUP_FAILED
 OUTPUT_UNAVAILABLE
 ```
 
+> Note: `CANCELED_BY_CALLER` is the exact implemented code string (US spelling) in `SystemErrorCode` and is part of the public API error envelope; terminal state spelling uses `CANCELLED`. Consumers must match these strings verbatim.
+
+### Error Code → Surface → Recovery
+
+API payload is the standard `{error:{code,message,stage}}` envelope; `code` carries the value shown below.
+
+| Error code | CLI display | API payload | Suggested recovery |
+| --- | --- | --- | --- |
+| `CONFIG_INVALID` | Config error on stderr, non-zero exit | `CONFIG_INVALID` | Fix config file / `--config` |
+| `INPUT_MISSING` | Input error on stderr, non-zero exit | `INPUT_MISSING` | Check input path exists |
+| `INPUT_UNSUPPORTED` | Unsupported-extension message | `INPUT_UNSUPPORTED` | Use a supported `.psd` input |
+| `ACTIVE_JOB_CONFLICT` | Active-render conflict status | `ACTIVE_JOB_CONFLICT` | Wait for active job or cancel it |
+| `VALIDATION_FAILED` | Validation error with detail | `VALIDATION_FAILED` | Correct the input that failed validation |
+| `PLANNING_FAILED` | Stage `PLANNING` failure | `PLANNING_FAILED` | Read stderr / poll run error for stage detail |
+| `ANIMATION_FAILED` | Stage `ANIMATING` failure | `ANIMATION_FAILED` | Read stderr / poll run error for stage detail |
+| `COMPOSITING_FAILED` | Stage `COMPOSITING` failure | `COMPOSITING_FAILED` | Read stderr / poll run error for stage detail |
+| `ENCODING_FAILED` | Stage `ENCODING` failure | `ENCODING_FAILED` | Read stderr / poll run error for stage detail |
+| `CANCELED_BY_CALLER` | `CANCELLED` terminal status | `CANCELED_BY_CALLER` | Re-run after cancellation; no fix required |
+| `CLEANUP_FAILED` | Cleanup warning beside terminal result | `CLEANUP_FAILED` | Non-fatal; logged alongside terminal result |
+| `OUTPUT_UNAVAILABLE` | Output-not-ready error | `OUTPUT_UNAVAILABLE` | Wait for `COMPLETED` before download |
+
 ## Integration Points
 
 - **3rd Party**: None required for P0 controller behavior. FFmpeg is used by the Renderer Video Encoder capability, not directly by the System module.

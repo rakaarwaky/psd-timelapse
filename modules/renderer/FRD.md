@@ -101,6 +101,8 @@ Capability operations (real implementations):
 
 ## Test Scenarios / QA Checklist
 
+_Delivery verification status is tracked in `docs/BACKLOG.md` and `TEST.md` with evidence links; the checkboxes below are the FRD self-audit at authoring time._
+
 - [ ] GPU-unavailable environments resolve to the CPU software rasterizer automatically.
 - [ ] The framebuffer clears transparent `(0, 0, 0, 0)` and preserves alpha on overlay planes.
 - [ ] Design-only clipping never clips base, UI, canvas, cursor, or brush planes.

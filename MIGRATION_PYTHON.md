@@ -755,7 +755,7 @@ from modules.shared.src.user.taxonomy_user_vo import UserId
 from ..shared.src.user.taxonomy_user_vo import UserId
 ```
 
-See [ARCHITECTURE.md](ARCHITECTURE.md) §12 for the full violation code reference.
+See [.agents/rules/RULES_AES.md](.agents/rules/RULES_AES.md) for the full violation code reference.
 
 ---
 
@@ -764,5 +764,4 @@ See [ARCHITECTURE.md](ARCHITECTURE.md) §12 for the full violation code referenc
 - Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 - CLI Reference: [README.md](README.md)
 - PRD: [PRD.md](PRD.md)
-- Test Plan: [TEST_PLAN.md](TEST_PLAN.md)
-- Rust Migration Guide: [MIGRATION_RUST.md](MIGRATION_RUST.md)
+- Test Plan: [TEST.md](TEST.md)

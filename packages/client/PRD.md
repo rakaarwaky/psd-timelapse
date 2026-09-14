@@ -1,4 +1,4 @@
-# FRD — SaaS Web Client Module
+# PRD — SaaS Web Client Module
 
 **Status:** P3 hosted SaaS web client; TypeScript frontend; consumes the Python API hosted profile.
 
