@@ -58,6 +58,7 @@ from OpenGL.EGL import (
     eglDestroyContext,
     eglDestroySurface,
     eglGetDisplay,
+    eglGetError,
     eglInitialize,
     eglMakeCurrent,
 )
@@ -134,6 +135,14 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
     perspective,
     resolve_layer_pixels,
 )
+
+# EGL constants not provided by PyOpenGL's high-level wrappers.
+# EGL_PLATFORM_DEVICE_EXT selects the device platform for
+# eglGetPlatformDisplayEXT; EGL_DRM_RENDER_NODE_FILE_EXT queries a
+# device's DRM render node (e.g. /dev/dri/renderD128).
+# Source: /usr/include/EGL/eglext.h — EGL_EXT_platform_device
+EGL_PLATFORM_DEVICE_EXT = 0x313F
+EGL_DRM_RENDER_NODE_FILE_EXT = 0x3377
 
 # ─── Module-level EGL/OpenGL pipeline state ─────────────────
 _PIPELINE: dict[str, object] = {
@@ -251,18 +260,133 @@ def _bind_pipeline_current() -> bool:
     return True
 
 
-def _create_egl_display() -> object | None:
-    """Create and initialize the headless EGL display, or None on failure.
+def _target_render_node() -> str:
+    """Return the DRM render node path to match, from env or default."""
+    return os.environ.get("PSD_TL_EGL_RENDER_NODE", "/dev/dri/renderD128")
 
-    On headless systems without a DISPLAY/Wayland, the default display
-    selection fails with EGL_NOT_INITIALIZED. Force the surfaceless
-    platform via the EGL_PLATFORM environment variable before obtaining
-    the display, so eglGetDisplay(EGL_DEFAULT_DISPLAY) resolves to a
-    valid surfaceless display.
+
+def _device_render_node(device: object) -> str | None:
+    """Query a device's EGL_DRM_RENDER_NODE_FILE_EXT attribute as a string."""
+    try:
+        eglGetError()  # clear any stale error before the call
+        from OpenGL.EGL.EXT.device_query import eglQueryDeviceStringEXT
+        raw = eglQueryDeviceStringEXT(device, EGL_DRM_RENDER_NODE_FILE_EXT)
+    except (ImportError, AttributeError, EGLError, RuntimeError, TypeError, ValueError):
+        return None
+    if raw is None:
+        return None
+    return raw.decode() if isinstance(raw, bytes) else str(raw)
+
+
+def _enumerate_egl_devices() -> list:
+    """Return a list of EGLDeviceEXT handles via EXT_device_enumeration, or []."""
+    try:
+        from OpenGL.EGL.EXT.device_enumeration import eglQueryDevicesEXT
+        from OpenGL.raw.EGL._types import EGLDeviceEXT
+    except (ImportError, AttributeError):
+        return []
+
+    num = EGLint(0)
+    try:
+        if not eglQueryDevicesEXT(0, None, ctypes.byref(num)):
+            return []
+        count = num.value
+        if count <= 0:
+            return []
+        arr = (EGLDeviceEXT * count)()
+        if not eglQueryDevicesEXT(count, arr, ctypes.byref(num)):
+            return []
+        return [arr[i] for i in range(num.value)]
+    except (EGLError, RuntimeError, TypeError, ValueError):
+        eglGetError()
+        return []
+
+
+def _get_preferred_device() -> object | None:
+    """Return the EGL device whose DRM render node matches, or None.
+
+    The target node defaults to /dev/dri/renderD128 (the headless RX 6800
+    XT) and can be overridden via PSD_TL_EGL_RENDER_NODE. Returns None when
+    no device matches — callers must NOT fall back to an arbitrary device
+    (the display iGPU must never be used for rendering).
     """
-    os.environ.setdefault("EGL_PLATFORM", "surfaceless")
-    display = eglGetDisplay(EGL_DEFAULT_DISPLAY)
-    if not eglInitialize(display, None, None):
+    target = _target_render_node()
+    for device in _enumerate_egl_devices():
+        node = _device_render_node(device)
+        if node is not None and node == target:
+            return device
+    return None
+
+
+def _open_device_display() -> object | None:
+    """Open an EGL display via the device platform extension, or None.
+
+    Requires EGL_PLATFORM=device. Enumerates devices, finds the one whose
+    render node matches _target_render_node(), and opens a platform display
+    for it. Returns None (not the iGPU!) when the device cannot be found
+    or when eglGetPlatformDisplayEXT / eglInitialize fails.
+    """
+    if os.environ.get("EGL_PLATFORM") != "device":
+        return None
+
+    preferred_device = _get_preferred_device()
+    if preferred_device is None:
+        return None
+
+    # eglGetPlatformDisplayEXT may raise EGLError while .result holds the
+    # valid display handle — a known PyOpenGL quirk — so we must catch it.
+    display = None
+    try:
+        from OpenGL.EGL.EXT.platform_base import eglGetPlatformDisplayEXT
+        display = eglGetPlatformDisplayEXT(
+            EGL_PLATFORM_DEVICE_EXT, preferred_device, None,
+        )
+    except EGLError as e:
+        display = getattr(e, "result", None)
+        eglGetError()  # clear any residual error from the quirk
+    except (ImportError, AttributeError, RuntimeError, TypeError, ValueError):
+        return None
+
+    # Validate: must be non-null and distinct from EGL_NO_DISPLAY.
+    from OpenGL.raw.EGL._types import EGL_NO_DISPLAY
+    if display is None or display == EGL_NO_DISPLAY or not bool(display):
+        eglGetError()
+        return None
+
+    try:
+        ok = eglInitialize(display, None, None)
+    except EGLError:
+        eglGetError()
+        return None
+    if not ok:
+        eglGetError()
+        return None
+    return display
+
+
+def _create_egl_display() -> object | None:
+    """Create and initialize an EGL display, preferring the discrete GPU.
+
+    When EGL_PLATFORM is 'device': open a device-platform display on the
+    GPU whose render node matches PSD_TL_EGL_RENDER_NODE (default
+    /dev/dri/renderD128). Returns None — never the iGPU — on failure.
+
+    Otherwise (unset / 'surfaceless'): the existing surfaceless fallback
+    path runs eglGetDisplay(EGL_DEFAULT_DISPLAY) as before, preserving
+    CI behaviour.
+    """
+    device_display = _open_device_display()
+    if device_display is not None:
+        return device_display
+
+    # Legacy surfaceless path — EGL_PLATFORM must be set before
+    # eglGetDisplay(EGL_DEFAULT_DISPLAY) succeeds on headless boxes.
+    os.environ["EGL_PLATFORM"] = "surfaceless"
+    try:
+        display = eglGetDisplay(EGL_DEFAULT_DISPLAY)
+    except EGLError:
+        return None
+    if display is None or not eglInitialize(display, None, None):
         return None
     return display
 
@@ -338,7 +462,7 @@ def _register_pyopengl_context(ctx: object) -> None:
         if context_id is None:
             return
         setValue("egl_context_id", context_id)
-    except (ImportError, AttributeError, TypeError, ValueError):
+    except (ImportError, AttributeError, TypeError, ValueError, _GLError):
         pass
 
 
