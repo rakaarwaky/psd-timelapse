@@ -1,4 +1,4 @@
-import type { DashboardController } from "../hooks/useDashboard";
+import type { DashboardController } from "./taxonomy_dashboard_api_vo";
 
 /**
  * FR-004 / FR-007 / FR-009: start, cancel, retry.
@@ -15,7 +15,7 @@ export function RunControls({ ctrl }: { ctrl: DashboardController }) {
           type="button"
           className="primary"
           onClick={() => void ctrl.start()}
-          disabled={!ctrl.canStart}
+          disabled={!ctrl.canStart || ctrl.busyAction !== null}
         >
           {ctrl.starting ? "Starting…" : "Start render"}
         </button>

@@ -7,76 +7,35 @@
  * once the API reports a terminal state. The hook keeps no pipeline model of
  * its own: states are opaque strings, and the only classification is the
  * shared terminal-state set from api/types.ts.
+ *
+ * Accepts all external dependencies via DashboardDeps (DI) so the hook stays
+ * pure of controller imports — only taxonomy types cross the layer boundary.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { API_BASE, ApiError, api, toErrorSignal } from "../api/client";
 import type {
   ApiErrorBody,
+  DashboardController,
+  DashboardDeps,
   HealthResponse,
-  InspectResult,
+  HealthView,
+  InspectView,
   OutputMeta,
   ProgressSnapshot,
   RunHandle,
   RunResult,
   SystemConfig,
-} from "../api/types";
-import { isIdleState, isTerminalState } from "../api/types";
+} from "./taxonomy_dashboard_api_vo";
+import { isIdleState, isTerminalState } from "./taxonomy_dashboard_api_vo";
 
 export const POLL_INTERVAL_MS = 1000;
 
-export interface HealthView {
-  /** Whether the last /api/health call succeeded. */
-  reachable: boolean;
-  /** Whether at least one health probe has completed (before that: unknown). */
-  checked: boolean;
-  /** Controller state as reported by the API, or null when unreachable. */
-  state: string | null;
-}
-
-export interface InspectView {
-  result: InspectResult | null;
-  error: ApiErrorBody | null;
-  pending: boolean;
-}
-
-export interface DashboardController {
-  baseUrl: string;
-  health: HealthView;
-  config: SystemConfig | null;
-  inputPath: string;
-  outputPath: string;
-  inspect: InspectView;
-  run: RunHandle | null;
-  progress: ProgressSnapshot | null;
-  progressWarning: string | null;
-  result: RunResult | null;
-  outputMeta: OutputMeta | null;
-  starting: boolean;
-  busyAction: "cancel" | "retry" | null;
-  error: ApiErrorBody | null;
-  // Derived gates.
-  runActive: boolean;
-  inspectValid: boolean;
-  canStart: boolean;
-  startBlockedReason: string | null;
-  // Actions.
-  setInputPath: (path: string) => void;
-  setOutputPath: (path: string) => void;
-  inspectPsd: () => Promise<void>;
-  start: () => Promise<void>;
-  cancel: () => Promise<void>;
-  retry: () => Promise<void>;
-  refreshOutput: () => Promise<void>;
-  dismissError: () => void;
-}
-
-function bodyOf(signal: ReturnType<typeof toErrorSignal>): ApiErrorBody {
+function bodyOf(signal: { code: string; message: string; stage: string }): ApiErrorBody {
   return { code: signal.code, message: signal.message, stage: signal.stage };
 }
 
-export function useDashboard(): DashboardController {
+export function useDashboard({ api, baseUrl, toErrorSignal }: DashboardDeps): DashboardController {
   const [health, setHealth] = useState<HealthView>({ reachable: false, checked: false, state: null });
   const [config, setConfig] = useState<SystemConfig | null>(null);
   const [inputPath, setInputPathState] = useState("");
@@ -94,6 +53,9 @@ export function useDashboard(): DashboardController {
   const runRef = useRef<RunHandle | null>(null);
   runRef.current = run;
   const startingRef = useRef(false);
+  // Bumped whenever the input changes so an in-flight inspection whose path is
+  // no longer current cannot re-enable Start with a stale result.
+  const inspectSeqRef = useRef(0);
 
   const runActive = run !== null && !isTerminalState(run.state);
   const controllerBusy =
@@ -118,10 +80,11 @@ export function useDashboard(): DashboardController {
     } catch (err) {
       // Result endpoint unavailable: still mirror the state reported by health.
       setRun((prev) => (prev && prev.run_id === runId ? { ...prev, state: stateHint } : prev));
-      if (err instanceof ApiError && err.status === 404) return;
-      setError(bodyOf(toErrorSignal(err, "result")));
+      const signal = toErrorSignal(err, "result");
+      if (signal.status === 404) return;
+      setError(bodyOf(signal));
     }
-  }, []);
+  }, [api, toErrorSignal]);
 
   // Health probe: immediate + every second. Drives offline state, the state
   // badge, and terminal-run detection (state refresh for the 409 path reuses it).
@@ -134,7 +97,7 @@ export function useDashboard(): DashboardController {
       setHealth({ reachable: false, checked: true, state: null });
       return null;
     }
-  }, []);
+  }, [api]);
 
   useEffect(() => {
     let alive = true;
@@ -172,7 +135,7 @@ export function useDashboard(): DashboardController {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [api, toErrorSignal]);
 
   // Progress poll: only while the run is active; stops on terminal state.
   const runId = run?.run_id ?? null;
@@ -202,21 +165,25 @@ export function useDashboard(): DashboardController {
       alive = false;
       window.clearInterval(id);
     };
-  }, [runId, runActive]);
+  }, [runId, runActive, api, toErrorSignal]);
 
   // Editing the input invalidates any previous inspection (FR-002: never start
   // from an invalid or uninspected input).
   const setInputPath = useCallback((path: string): void => {
     setInputPathState(path);
     setInspect({ result: null, error: null, pending: false });
+    // Bump sequence so in-flight inspection with old path cannot win.
+    inspectSeqRef.current += 1;
   }, []);
 
   const inspectPsd = useCallback(async (): Promise<void> => {
     const path = inputPath.trim();
     if (path === "") return;
+    const seq = inspectSeqRef.current;
     setInspect({ result: null, error: null, pending: true });
     try {
       const res = await api.inspect(path);
+      if (inspectSeqRef.current !== seq) return;
       const invalidBody: ApiErrorBody = res.error
         ? {
             code: res.error.code ?? "INSPECTION_INVALID",
@@ -227,17 +194,18 @@ export function useDashboard(): DashboardController {
       setInspect({ result: res, error: res.valid ? null : invalidBody, pending: false });
       if (!res.valid) setError(invalidBody);
     } catch (err) {
+      if (inspectSeqRef.current !== seq) return;
       const signal = toErrorSignal(err, "inspect");
       setInspect({ result: null, error: bodyOf(signal), pending: false });
       setError(bodyOf(signal));
     }
-  }, [inputPath]);
+  }, [inputPath, api, toErrorSignal]);
 
   const start = useCallback(async (): Promise<void> => {
     // Single flight: no second POST while one is in flight or a run is active.
     if (startingRef.current) return;
     const path = inputPath.trim();
-    if (path === "" || !inspectValid || runActive || controllerBusy || !health.reachable) return;
+    if (path === "" || !inspectValid || runActive || controllerBusy || busyAction !== null || !health.reachable) return;
     startingRef.current = true;
     setStarting(true);
     try {
@@ -260,7 +228,7 @@ export function useDashboard(): DashboardController {
       startingRef.current = false;
       setStarting(false);
     }
-  }, [inputPath, outputPath, inspectValid, runActive, controllerBusy, health.reachable, probeHealth]);
+  }, [inputPath, outputPath, inspectValid, runActive, controllerBusy, health.reachable, probeHealth, api, toErrorSignal]);
 
   const cancel = useCallback(async (): Promise<void> => {
     const current = runRef.current;
@@ -278,7 +246,7 @@ export function useDashboard(): DashboardController {
     } finally {
       setBusyAction(null);
     }
-  }, [adoptTerminalResult, probeHealth]);
+  }, [adoptTerminalResult, probeHealth, api, toErrorSignal]);
 
   const retry = useCallback(async (): Promise<void> => {
     const current = runRef.current;
@@ -298,7 +266,7 @@ export function useDashboard(): DashboardController {
     } finally {
       setBusyAction(null);
     }
-  }, []);
+  }, [api, toErrorSignal]);
 
   const refreshOutput = useCallback(async (): Promise<void> => {
     const current = runRef.current;
@@ -308,7 +276,7 @@ export function useDashboard(): DashboardController {
     } catch (err) {
       setError(bodyOf(toErrorSignal(err, "output")));
     }
-  }, []);
+  }, [api, toErrorSignal]);
 
   const dismissError = useCallback((): void => setError(null), []);
 
@@ -318,12 +286,12 @@ export function useDashboard(): DashboardController {
       ? "The local API is unreachable."
       : !inspectValid
         ? "Inspect a valid PSD before starting."
-        : starting || runActive || controllerBusy
+        : starting || runActive || controllerBusy || busyAction !== null
           ? "A render is already active."
           : null;
 
   return {
-    baseUrl: API_BASE,
+    baseUrl,
     health,
     config,
     inputPath,
@@ -339,7 +307,7 @@ export function useDashboard(): DashboardController {
     error,
     runActive,
     inspectValid,
-    canStart: health.reachable && inspectValid && !starting && !runActive && !controllerBusy,
+    canStart: health.reachable && inspectValid && !starting && !runActive && !controllerBusy && busyAction === null,
     startBlockedReason,
     setInputPath,
     setOutputPath,

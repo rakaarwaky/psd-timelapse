@@ -1,4 +1,4 @@
-import type { DashboardController } from "../hooks/useDashboard";
+import type { DashboardController } from "./taxonomy_dashboard_api_vo";
 
 /**
  * FR-005: progress mirrors the API snapshot verbatim (stage, current/total,

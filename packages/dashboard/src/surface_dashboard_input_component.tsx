@@ -1,4 +1,4 @@
-import type { DashboardController } from "../hooks/useDashboard";
+import type { DashboardController } from "./taxonomy_dashboard_api_vo";
 
 /** FR-002: local PSD path -> POST /api/inspect -> layer summary or actionable error. */
 export function InputPanel({ ctrl }: { ctrl: DashboardController }) {

@@ -1,4 +1,4 @@
-import type { DashboardController } from "../hooks/useDashboard";
+import type { DashboardController } from "./taxonomy_dashboard_api_vo";
 
 /** FR-001: API reachability, controller state, active-run summary, offline banner. */
 export function StatusBar({ ctrl }: { ctrl: DashboardController }) {

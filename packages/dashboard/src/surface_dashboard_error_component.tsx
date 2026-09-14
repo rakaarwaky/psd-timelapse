@@ -1,4 +1,4 @@
-import type { DashboardController } from "../hooks/useDashboard";
+import type { DashboardController } from "./taxonomy_dashboard_api_vo";
 
 /**
  * FR-006 / AC-006: the last structured error from any API call. The machine

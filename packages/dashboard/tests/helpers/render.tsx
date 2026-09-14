@@ -2,7 +2,9 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 
-import { App } from "../../src/App";
+import { API_BASE, api, toErrorSignal } from "../../src/surface_dashboard_api_controller";
+import { App } from "../../src/surface_dashboard_shell_layout";
+import { useDashboard } from "../../src/surface_dashboard_state_hook";
 import { FIXTURES, MockApi } from "./api";
 
 /**
@@ -99,11 +101,19 @@ export function stubDefaults(api: MockApi): void {
   }
 }
 
-export function setupDashboard(api: MockApi, opts: { defaults?: boolean } = {}): DashboardUser {
-  installFetch(api);
-  if (opts.defaults !== false) stubDefaults(api);
+export function setupDashboard(apiMock: MockApi, opts: { defaults?: boolean } = {}): DashboardUser {
+  installFetch(apiMock);
+  if (opts.defaults !== false) stubDefaults(apiMock);
   vi.useFakeTimers({ toFake: ["setTimeout", "setInterval", "clearInterval", "clearTimeout"] });
-  render(<App />);
+
+  const deps = { api, baseUrl: API_BASE, toErrorSignal };
+
+  function TestRoot() {
+    const ctrl = useDashboard(deps);
+    return <App ctrl={ctrl} />;
+  }
+
+  render(<TestRoot />);
   return drivenUser(userEvent.setup({ delay: null }));
 }
 

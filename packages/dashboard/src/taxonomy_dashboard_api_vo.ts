@@ -121,3 +121,77 @@ export interface OutputMeta {
 export interface CancelResponse {
   cancelled: boolean;
 }
+
+/** Health mirror rendered by the status bar. */
+export interface HealthView {
+  /** Whether the last /api/health call succeeded. */
+  reachable: boolean;
+  /** Whether at least one health probe has completed (before that: unknown). */
+  checked: boolean;
+  /** Controller state as reported by the API, or null when unreachable. */
+  state: string | null;
+}
+
+/** Inspection result plus the error and pending flag surfaced by the input panel. */
+export interface InspectView {
+  result: InspectResult | null;
+  error: ApiErrorBody | null;
+  pending: boolean;
+}
+
+export type ToErrorSignalFn = (err: unknown, fallbackStage?: string) => ApiErrorSignal;
+
+export interface DashboardApi {
+  health(): Promise<HealthResponse>;
+  config(): Promise<SystemConfig>;
+  inspect(inputPath: string): Promise<InspectResult>;
+  startRender(inputPath: string, outputPath?: string): Promise<RunHandle>;
+  progress(runId: string): Promise<ProgressSnapshot>;
+  result(runId: string): Promise<RunResult>;
+  cancel(runId: string): Promise<CancelResponse>;
+  retry(runId: string): Promise<RunHandle>;
+  outputMeta(runId: string): Promise<OutputMeta>;
+}
+
+export interface DashboardDeps {
+  api: DashboardApi;
+  baseUrl: string;
+  toErrorSignal: ToErrorSignalFn;
+}
+
+/**
+ * The dashboard controller contract: a single snapshot of API-mirrored state
+ * plus the actions that drive it. Components receive it as props; the state
+ * hook produces it. Defined in the taxonomy layer so passive surfaces may
+ * depend on it without importing the hook.
+ */
+export interface DashboardController {
+  baseUrl: string;
+  health: HealthView;
+  config: SystemConfig | null;
+  inputPath: string;
+  outputPath: string;
+  inspect: InspectView;
+  run: RunHandle | null;
+  progress: ProgressSnapshot | null;
+  progressWarning: string | null;
+  result: RunResult | null;
+  outputMeta: OutputMeta | null;
+  starting: boolean;
+  busyAction: "cancel" | "retry" | null;
+  error: ApiErrorBody | null;
+  // Derived gates.
+  runActive: boolean;
+  inspectValid: boolean;
+  canStart: boolean;
+  startBlockedReason: string | null;
+  // Actions.
+  setInputPath: (path: string) => void;
+  setOutputPath: (path: string) => void;
+  inspectPsd: () => Promise<void>;
+  start: () => Promise<void>;
+  cancel: () => Promise<void>;
+  retry: () => Promise<void>;
+  refreshOutput: () => Promise<void>;
+  dismissError: () => void;
+}

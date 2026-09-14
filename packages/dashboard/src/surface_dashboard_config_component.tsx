@@ -1,4 +1,4 @@
-import type { DashboardController } from "../hooks/useDashboard";
+import type { DashboardController } from "./taxonomy_dashboard_api_vo";
 
 /** FR-003: read-only view of GET /api/config defaults. Editing is out of scope for P2. */
 export function ConfigPanel({ ctrl }: { ctrl: DashboardController }) {

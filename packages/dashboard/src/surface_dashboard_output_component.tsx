@@ -1,5 +1,4 @@
-import { outputUrl } from "../api/client";
-import type { DashboardController } from "../hooks/useDashboard";
+import type { DashboardController } from "./taxonomy_dashboard_api_vo";
 
 function formatSize(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return String(bytes);
@@ -52,7 +51,11 @@ export function OutputPanel({ ctrl }: { ctrl: DashboardController }) {
                 {meta.path ?? ctrl.result?.video_path ?? run.input_path}
                 {sizeBytes !== null ? ` · ${formatSize(sizeBytes)}` : ""}
               </p>
-              <a className="download-link" href={outputUrl(run.run_id)} download>
+              <a
+                className="download-link"
+                href={`${ctrl.baseUrl}/api/renders/${encodeURIComponent(run.run_id)}/output`}
+                download
+              >
                 Download MP4
               </a>
             </>
