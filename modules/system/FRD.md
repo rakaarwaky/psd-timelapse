@@ -232,7 +232,7 @@ CLEANUP_FAILED
 OUTPUT_UNAVAILABLE
 ```
 
-> Note: `CANCELED_BY_CALLER` is the exact implemented code string (US spelling) in `SystemErrorCode` and is part of the public API error envelope; terminal state spelling uses `CANCELLED`. Consumers must match these strings verbatim.
+> Note: `CANCELED_BY_CALLER` is the exact implemented code string (US spelling) in the system error-code taxonomy and is part of the public API error envelope; terminal state spelling uses `CANCELLED`. Consumers must match these strings verbatim.
 
 ### Error Code → Surface → Recovery
 
