@@ -12,14 +12,17 @@ artwork column projected at x 460..620 and later panned fully off-frame.
 
 Fix contract: with a per-frame camera context the overlay projects its anchor
 through the frame's live planes —
-- drag pointer (t_3e6d8eee, supersedes the centroid gate of t_9f672973): the
-  arrow TIP at the RECORDED keyframe point (motion/drag keyframe, the same
-  value the artwork plane's delta consumes) projected through the active
-  layer's own plane quad, clamped along the path so the glyph stays inside
-  the document hole. The recording (manifest, PRD 2.4) is the single source
-  of truth — the artwork's visible-footprint CENTROID is NOT; parking on it
-  erased the recorded grip offset (measured desync 207-480 px on the fixture
-  drag frames f215-f260);
+- drag pointer (t_e5769cda, supersedes the recorded-path gate of t_3e6d8eee):
+  the arrow TIP rides the PROJECTED CENTER of the dragged artwork plane every
+  frame, clamped only to the OUTPUT frame edges so the glyph never leaves the
+  video. The animator motion keyframe IS the artwork's own path (FRD FR-001:
+  movement from source edge to PSD-native destination) — reading it a second
+  time as the pointer path double-applied the motion, and the document-hole
+  clamp then parked the tip at y=1267 for 21 straight frames (f210..230) while
+  the plane center swept 40+ px/frame below it: the "cursor spawns and waits
+  for the design" artifact the user measured at 7-8 s of sycan-final-v3.mp4.
+  Riding over the chrome mid-flight is correct (the interaction plane
+  composites ABOVE the chrome since #46 — like a real drag from off-canvas);
 - brush ring: the reveal-frontier texture point projected through the
   active layer's own plane; when the artwork leaves the frame the ring
   leaves WITH it.
@@ -32,7 +35,7 @@ nothing in the coordinate path is mocked.
 """
 
 import math
-from collections.abc import Mapping
+from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 
@@ -45,9 +48,6 @@ from modules.compositor.src.capabilities_interaction_ui import (
 )
 from modules.compositor.src.root_compositor_container import CompositorContainer
 from modules.compositor.src.utility_brush_reveal import manifest_brush_progress
-from modules.compositor.src.utility_camera_framing import (
-    manifest_motion_keyframe,
-)
 from modules.compositor.src.utility_manifest_ui import brush_cursor_position
 from modules.compositor.src.utility_texture_registry import peek_texture
 from modules.renderer.src.utility_software_rasterizer import render_scene_software
@@ -56,7 +56,6 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneFrame,
     SceneLayer,
     SceneLayerKind,
-    as_float,
     clean_layer_name,
 )
 from modules.shared.src.renderer.taxonomy_renderer_vo import (
@@ -73,11 +72,14 @@ BRUSH_FRAMES = (35, 60, 90, 119, 150)
 DRAG_FRAMES = (215, 240, 260, 280, 310)
 GATE_FRAMES = BRUSH_FRAMES + DRAG_FRAMES
 TOLERANCE_PX = 40.0
+# t_e5769cda acceptance: the tip rides the projected plane center within 30 px
+# on EVERY drag frame (tighter than the historical 40 px tolerance).
+POINTER_TOL_PX = 30.0
 # Artwork planes = design mockup planes (shirt base + design reveals).
 ARTWORK_KINDS = (SceneLayerKind.MOCKUP, SceneLayerKind.DESIGN)
 # Arrow-tip hotspot inside the 96px pointer tile (alpha>128 bbox min, measured
 # on assets/macos_cursor.png after LANCZOS resize) — the point that must land
-# on the recorded keyframe, like a real OS cursor hotspot.
+# on the design center, like a real OS cursor hotspot.
 POINTER_HOTSPOT = (4.0, 5.0)
 POINTER_SIZE = 96.0
 
@@ -86,10 +88,35 @@ _compositor = _container.orchestrator
 _SCENE = _compositor.prepare_scene(
     FIXTURE_PSD, Path("~/.local/share/psd-timelapse/probe-overlay-tests").expanduser()
 )
+_DRAG_MANIFEST = next(
+    m for m in _SCENE.manifest_layers
+    if str(m.get("animation_type", "")).lower() == "drag"
+)
+DRAG_ID = str(_DRAG_MANIFEST["id"])
+
+
+def _drag_visible_range() -> tuple[int, int]:
+    vr = _DRAG_MANIFEST.get("visible_range", [0, 0])
+    assert isinstance(vr, Sequence), (
+        "drag manifest visible_range must be a sequence"
+    )
+    return int(vr[0]), int(vr[1])
+
+
+DRAG_LO, DRAG_HI = _drag_visible_range()
+_ALL_FRAMES: dict[int, SceneFrame] = {
+    frame.frame_index: frame for frame in _compositor.iter_frames(_SCENE)
+}
+DRAG_HI = min(DRAG_HI, max(_ALL_FRAMES))
+# The fixture's previous brush layer shares the inclusive boundary
+# (vr=[120,210]) and wins the one-layer overlay precedence at f210 — that
+# frame is brush-tail, not drag (requirement 3: brush unchanged). The cursor
+# gates therefore sweep from DRAG_LO+1; f211..f314 is the full drag flight.
+DRAG_SWEEP = tuple(range(DRAG_LO + 1, DRAG_HI + 1))
 _FRAMES: dict[int, SceneFrame] = {
-    frame.frame_index: frame
-    for frame in _compositor.iter_frames(_SCENE)
-    if frame.frame_index in GATE_FRAMES
+    index: frame
+    for index, frame in _ALL_FRAMES.items()
+    if index in GATE_FRAMES or index in DRAG_SWEEP
 }
 
 
@@ -195,48 +222,48 @@ def _expected_brush_point(frame: SceneFrame) -> tuple[float, float]:
     )[0]
 
 
-def _expected_pointer_point(frame: SceneFrame) -> tuple[float, float]:
-    """Recorded keyframe point projected through the live drag plane.
+def _drag_plane(frame: SceneFrame) -> SceneLayer:
+    """The live dragged artwork plane for a frame inside the drag range."""
+    assert DRAG_LO <= frame.frame_index <= DRAG_HI, (
+        f"f{frame.frame_index} is outside the drag animation"
+    )
+    by_id = {layer.layer_id: layer for layer in frame.layers}
+    plane = by_id.get(DRAG_ID)
+    assert plane is not None and plane.visible, (
+        f"drag plane missing at f{frame.frame_index}"
+    )
+    return plane
+
+
+def _plane_center_point(frame: SceneFrame) -> tuple[float, float]:
+    """Camera-projected CENTER of the dragged artwork plane (design center).
 
     Independent ground truth (renderer matrices, never the capability under
-    test). The keyframe x,y are Base Canvas px; the plane center carries
-    delta = keyframe - bounds_center (the centrally-locked contract in
-    CanvasMapping.animator_keyframe_delta), so the recorded point's plane-
-    local UV is (kf - moved_destination) / texture_size — exactly what the
-    artwork sees under the grip.
+    test): the model matrix maps local (0,0,0) to the plane's world position,
+    so projecting it through perspective @ look_at gives the exact screen spot
+    the artwork's own center occupies this frame.
     """
-    plane = None
-    manifest = None
-    for candidate in _SCENE.manifest_layers:
-        anim = str(candidate.get("animation_type", "none")).lower()
-        vr = candidate.get("visible_range", [0, 0])
-        if anim == "drag" and int(vr[0]) <= frame.frame_index <= int(vr[1]):
-            by_id = {layer.layer_id: layer for layer in frame.layers}
-            plane = by_id[str(candidate["id"])]
-            manifest = candidate
-            break
-    assert plane is not None and manifest is not None, (
-        f"no drag layer active at f={frame.frame_index}"
-    )
-    animator_layer = _SCENE.animator_layers.get(str(manifest["id"]), {})
-    keyframe = manifest_motion_keyframe(animator_layer, frame.frame_index)
-    assert keyframe is not None
-    bounds = manifest["bounds"]
-    assert isinstance(bounds, Mapping)
-    bbox, raw_image = _SCENE.layer_images[clean_layer_name(str(manifest["name"]))]
-    assert isinstance(raw_image, Image.Image)
-    center_x = as_float(bounds.get("x")) + as_float(bounds.get("width")) / 2.0
-    center_y = as_float(bounds.get("y")) + as_float(bounds.get("height")) / 2.0
-    delta_x = as_float(keyframe.get("x")) - center_x
-    delta_y = as_float(keyframe.get("y")) - center_y
-    destination = (bbox[0] + delta_x, bbox[1] + delta_y)
-    texture_w, texture_h = resolve_layer_pixels(plane).size
-    local_u = (as_float(keyframe.get("x")) - destination[0]) / texture_w - 0.5
-    local_v = 0.5 - (as_float(keyframe.get("y")) - destination[1]) / texture_h
-    matrix = layer_model_matrix(plane, texture_w, texture_h)
+    plane = _drag_plane(frame)
+    image = resolve_layer_pixels(plane)
+    matrix = layer_model_matrix(plane, image.size[0], image.size[1])
     return _project_points(
-        frame, [matrix @ np.array([local_u, local_v, 0.0, 1.0], dtype=np.float32)]
+        frame, [matrix @ np.array([0.0, 0.0, 0.0, 1.0], dtype=np.float32)]
     )[0]
+
+
+def _output_clamped_pointer_point(point: tuple[float, float]) -> tuple[float, float]:
+    """Plane-center point after the whole-glyph OUTPUT-frame clamp.
+
+    The glyph may ride over the chrome panels mid-flight (the interaction
+    plane composites ABOVE the chrome — #46); only the video frame edges stop
+    it, so the tip never leaves the MP4 (t_e5769cda requirement 2). The
+    sprite corner is an int pixel (matches alpha_composite dest truncation),
+    which keeps the model within 1 px of the painted glyph at every frame.
+    """
+    width, height = _SCENE.output_size
+    dest_x = max(0.0, min(point[0] - POINTER_HOTSPOT[0], float(width) - POINTER_SIZE))
+    dest_y = max(0.0, min(point[1] - POINTER_HOTSPOT[1], float(height) - POINTER_SIZE))
+    return math.floor(dest_x) + POINTER_HOTSPOT[0], math.floor(dest_y) + POINTER_HOTSPOT[1]
 
 
 def _plane_pixels_per_scene(frame: SceneFrame, plane: SceneLayer) -> float:
@@ -289,93 +316,138 @@ def _pointer_tip(overlay: Image.Image) -> tuple[float, float]:
     return bbox[0] + 3.0, bbox[1] + 4.0
 
 
-def _clamped_pointer_point(point: tuple[float, float]) -> tuple[float, float]:
-    """Recorded point after the whole-glyph document-hole clamp.
-
-    dest = tip - hotspot is clamped so the 96px sprite fits inside the hole;
-    the pointer clamps ALONG its path — the recorded position is never
-    replaced by an artwork centroid.
-    """
-    left, top, right, bottom = DOC_RECT
-    dest_x = max(float(left), min(point[0] - POINTER_HOTSPOT[0], right - POINTER_SIZE))
-    dest_y = max(float(top), min(point[1] - POINTER_HOTSPOT[1], bottom - POINTER_SIZE))
-    return dest_x + POINTER_HOTSPOT[0], dest_y + POINTER_HOTSPOT[1]
-
-
-# ── Drag-phase position gates (t_3e6d8eee: RECORDED path, not centroid) ────
-@pytest.mark.parametrize("frame_index", DRAG_FRAMES)
-def test_drag_cursor_rides_recorded_keyframe_path(frame_index: int) -> None:
-    """f215..310: pointer tip within 40 px of the camera-projected RECORDED
-    keyframe point (hole-clamped) — the grip the Animator manifest captured."""
+# ── Drag-phase position gates (t_e5769cda: tip rides the projected center) ──
+@pytest.mark.parametrize("frame_index", DRAG_SWEEP)
+def test_drag_cursor_tip_follows_projected_plane_center(frame_index: int) -> None:
+    """EVERY drag frame f210..f314: arrow tip within 30 px of the output-
+    clamped projected center of the dragged artwork plane — the cursor grips
+    the design center from the first drag frame, never the recorded keyframe
+    numbers re-read as a pointer path (that double-applied the motion and let
+    the hole clamp park the glyph at y=1267 while the art flew in below)."""
     frame = _FRAMES[frame_index]
-    expected = _clamped_pointer_point(_expected_pointer_point(frame))
+    expected = _output_clamped_pointer_point(_plane_center_point(frame))
     tip = _pointer_tip(_rendered_overlay(frame))
-    assert abs(tip[0] - expected[0]) <= TOLERANCE_PX, (
-        f"f{frame_index}: cursor tip {tip} vs projected recorded point {expected}"
-    )
-    assert abs(tip[1] - expected[1]) <= TOLERANCE_PX, (
-        f"f{frame_index}: cursor tip {tip} vs projected recorded point {expected}"
-    )
-    assert tip[1] < LAYERS_PANEL_TOP, (
-        f"f{frame_index}: cursor parked in the Layers-panel band {tip}"
+    distance = math.hypot(tip[0] - expected[0], tip[1] - expected[1])
+    assert distance <= POINTER_TOL_PX, (
+        f"f{frame_index}: cursor tip {tip} is {distance:.1f}px from the "
+        f"projected plane center {expected}"
     )
 
 
-@pytest.mark.parametrize("frame_index", DRAG_FRAMES)
-def test_drag_cursor_not_parked_on_artwork_centroid(frame_index: int) -> None:
-    """The superseded centroid gate painted the tip on the visible-artwork
-    center. Wherever the recording diverges from that center by more than
-    the tolerance, the tip must sit on the RECORDING — its distance to the
-    centroid shrinks by the divergence, never collapses to ~0."""
+def test_drag_cursor_no_spawn_and_wait_plateau() -> None:
+    """The #47 artifact: tip constant at y=1267 for ~35 frames (f210..244)
+    while the plane center still swept 576 px — the cursor spawned and waited
+    for the design. The tip may only rest where the expected position itself
+    rests (out-clamp bottom, ease-out tail)."""
+    series: list[tuple[int, float, float]] = []
+    for frame_index in DRAG_SWEEP:
+        frame = _FRAMES[frame_index]
+        expected = _output_clamped_pointer_point(_plane_center_point(frame))
+        tip = _pointer_tip(_rendered_overlay(frame))
+        series.append((frame_index, tip[1], expected[1]))
+    run_start = 0
+    for i in range(1, len(series) + 1):
+        if i < len(series) and abs(series[i][1] - series[i - 1][1]) < 0.5:
+            continue
+        length = i - run_start
+        if length >= 10:
+            expected_span = [e for _, _, e in series[run_start:i]]
+            moved = max(expected_span) - min(expected_span)
+            assert moved <= 50.0, (
+                f"cursor waits at y≈{series[run_start][1]:.0f} for {length} frames "
+                f"(f{series[run_start][0]}..f{series[i - 1][0]}) while its design "
+                f"center moves {moved:.0f} px"
+            )
+        run_start = i
+
+
+@pytest.mark.parametrize("frame_index", (215, 220, 230, 240))
+def test_drag_cursor_rides_over_chrome_while_design_is_in_flight(
+    frame_index: int,
+) -> None:
+    """Early drag frames: the plane center projects BELOW the document hole
+    (the garment itself is mid-flight over the Layers panel). The tip must
+    ride there with it — over the chrome, never clamped back to the hole
+    bottom — while the whole glyph stays inside the output frame."""
     frame = _FRAMES[frame_index]
-    expected = _clamped_pointer_point(_expected_pointer_point(frame))
-    centroid = _visible_art_center(frame)
-    assert centroid is not None
-    tip = _pointer_tip(_rendered_overlay(frame))
-    divergence = math.hypot(expected[0] - centroid[0], expected[1] - centroid[1])
-    if divergence < TOLERANCE_PX:
-        pytest.skip("recording coincides with centroid on this frame")
-    tip_to_centroid = math.hypot(tip[0] - centroid[0], tip[1] - centroid[1])
-    assert tip_to_centroid > divergence - TOLERANCE_PX, (
-        f"f{frame_index}: tip {tip} parked on artwork centroid {centroid} "
-        f"(divergence {divergence:.0f} px)"
+    center = _plane_center_point(frame)
+    assert center[1] > float(DOC_RECT[3]), (
+        f"premise: design center {center} must still be below the hole at f{frame_index}"
+    )
+    overlay = _rendered_overlay(frame)
+    tip = _pointer_tip(overlay)
+    assert tip[1] > float(LAYERS_PANEL_TOP), (
+        f"f{frame_index}: tip {tip} was clamped back into the document hole "
+        f"while its artwork center {center} is below the hole — spawn-and-wait bug"
+    )
+    bbox = overlay.getchannel("A").getbbox()
+    assert bbox is not None
+    width, height = _SCENE.output_size
+    assert 0 <= bbox[0] and bbox[2] <= width and 0 <= bbox[1] and bbox[3] <= height, (
+        f"f{frame_index}: glyph {bbox} left the video frame {width}x{height}"
     )
 
 
-def test_drag_cursor_x_tracks_recorded_grip_side() -> None:
-    """The recording grabbed the hoodie at x=779 — its bounds center x — so
-    the projected tip x stays at the plane-center column (~540) through the
-    drag, while y rides the recorded 2548→819 sweep, not a static center."""
+def test_drag_cursor_x_follows_plane_center_column() -> None:
+    """On the sycan fixture the drag descends/ascends vertically: the plane
+    center column sits at x≈540 and the tip must track that column every
+    sample frame while y rides the full 2069→850 sweep (no frozen row)."""
     tips = [
         _pointer_tip(_rendered_overlay(_FRAMES[f])) for f in DRAG_FRAMES
     ]
     ys = [t[1] for t in tips]
     assert max(ys) - min(ys) > 100.0, (
-        f"cursor y must ride the recorded drag sweep: {tips}"
+        f"cursor y must ride the design-center sweep: {tips}"
     )
     for frame_index, tip in zip(DRAG_FRAMES, tips, strict=True):
-        expected = _clamped_pointer_point(_expected_pointer_point(_FRAMES[frame_index]))
-        assert abs(tip[0] - expected[0]) <= TOLERANCE_PX
-
-
-def test_drag_cursor_not_parked_in_chrome_band() -> None:
-    """The historical bug painted the cursor at a frozen row y~1840 (Layers
-    panel) for every drag frame; the fix moves it per-frame with the recorded
-    path and keeps every sample inside the document hole."""
-    positions: list[tuple[float, float]] = []
-    for frame_index in DRAG_FRAMES:
-        frame = _FRAMES[frame_index]
-        bbox = _rendered_overlay(frame).getchannel("A").getbbox()
-        assert bbox is not None, f"f{frame_index}: cursor missing"
-        center = _bbox_center(bbox)
-        positions.append(center)
-        assert center[1] < LAYERS_PANEL_TOP, (
-            f"f{frame_index}: cursor center {center} in chrome band"
+        expected = _output_clamped_pointer_point(
+            _plane_center_point(_FRAMES[frame_index])
         )
-    ys = [p[1] for p in positions]
-    assert max(ys) - min(ys) > 18, (
-        f"cursor frozen at one row across the drag: {positions}"
+        assert abs(tip[0] - expected[0]) <= POINTER_TOL_PX
+
+
+def test_drag_cursor_not_frozen_in_chrome_band() -> None:
+    """The ORIGINAL static-mapping bug painted the cursor at one frozen row
+    (y~1840) for every drag frame while the design flew elsewhere. The tip is
+    allowed below the hole ONLY while the design center itself is there
+    (gated frame-by-frame above); across the whole sweep the positions must
+    track the expected series, not a constant row."""
+    tips = [
+        _pointer_tip(_rendered_overlay(_FRAMES[f])) for f in DRAG_SWEEP
+    ]
+    expected = [
+        _output_clamped_pointer_point(_plane_center_point(_FRAMES[f]))
+        for f in DRAG_SWEEP
+    ]
+    ys = [t[1] for t in tips]
+    assert len(set(ys)) > 50, f"cursor frozen at one row across the drag: {ys[:5]}"
+    worst = max(
+        math.hypot(t[0] - e[0], t[1] - e[1]) for t, e in zip(tips, expected, strict=True)
     )
+    assert worst <= POINTER_TOL_PX, f"max tip-vs-design-center drift {worst:.1f}px"
+
+
+def test_late_drag_tip_grips_visible_design_center() -> None:
+    """PM acceptance proxy on live geometry: once the dragged plane is fully
+    inside the hole (f260 onward — before that the design itself is off-hole
+    and the tip must ride off-hole WITH it, requirement 2), the tip sits
+    within 40 px of the center of the design's own projected quad: on-art
+    grip, not a spot the design has to travel to."""
+    settled = [f for f in DRAG_SWEEP if f >= 260]
+    assert len(settled) >= 40, "expected a long settled tail on this fixture"
+    for frame_index in settled:
+        frame = _FRAMES[frame_index]
+        x0, y0, x1, y1 = _plane_screen_bbox(frame, _drag_plane(frame))
+        assert DOC_RECT[1] <= y0 and y1 <= DOC_RECT[3], (
+            f"premise: design quad {y0:.0f}..{y1:.0f} should be in-hole at f{frame_index}"
+        )
+        centroid = ((x0 + x1) / 2.0, (y0 + y1) / 2.0)
+        tip = _pointer_tip(_rendered_overlay(frame))
+        distance = math.hypot(tip[0] - centroid[0], tip[1] - centroid[1])
+        assert distance <= TOLERANCE_PX, (
+            f"f{frame_index}: tip {tip} is {distance:.1f}px from the visible "
+            f"design center {centroid}"
+        )
 
 
 # ── Brush-phase position gates ──────────────────────────────────────────────
@@ -481,9 +553,12 @@ def test_interaction_plane_renders_above_chrome_in_depth_and_order() -> None:
         ].transform.position.z
 
 
-def test_cursor_pixels_composite_above_artwork() -> None:
-    """f215: the software-render diff shows the cursor cluster ON TOP of the
-    composited frame at the hole-clamped recorded-pointer position."""
+def test_cursor_pixels_composite_above_chrome_mid_flight() -> None:
+    """f215: the design center projects BELOW the hole (over the Layers
+    panel), and the software-render diff must show the cursor cluster ON TOP
+    of the composited chrome at that output-clamped spot — proof the glyph
+    rides the chrome instead of being clamped back into the hole (#46 z-order
+    + t_e5769cda requirement 2)."""
     frame = _FRAMES[215]
     with_overlay = np.asarray(
         render_scene_software(frame).convert("RGB"), dtype=np.int16
@@ -502,7 +577,43 @@ def test_cursor_pixels_composite_above_artwork() -> None:
     diff = np.abs(with_overlay - without).sum(axis=2)
     ys, xs = np.nonzero(diff > 60)
     assert len(xs) > 300, "cursor must paint a visible cluster in the composited frame"
-    expected = _clamped_pointer_point(_expected_pointer_point(frame))
+    expected = _output_clamped_pointer_point(_plane_center_point(frame))
+    assert expected[1] > float(LAYERS_PANEL_TOP), (
+        f"premise: f215 glyph rides below the hole at {expected}"
+    )
+    cx = (int(xs.min()) + int(xs.max())) / 2.0
+    cy = (int(ys.min()) + int(ys.max())) / 2.0
+    # Cluster center = tip + half the ~55px opaque glyph extent; allow tip at ±40.
+    assert abs(cx - expected[0]) <= TOLERANCE_PX + 50, f"cluster {cx},{cy} vs {expected}"
+    assert abs(cy - expected[1]) <= TOLERANCE_PX + 50, f"cluster {cx},{cy} vs {expected}"
+
+
+def test_cursor_pixels_composite_on_art_when_settled() -> None:
+    """f280: the design is fully inside the hole — the same diff must place
+    the cluster gripping the design's projected quad, inside the document
+    hole (the tip here equals the raw plane center; no clamp active)."""
+    frame = _FRAMES[280]
+    with_overlay = np.asarray(
+        render_scene_software(frame).convert("RGB"), dtype=np.int16
+    )
+    stripped = replace(
+        frame,
+        layers=tuple(
+            layer
+            for layer in frame.layers
+            if layer.layer_id != "interaction-overlay"
+        ),
+    )
+    without = np.asarray(
+        render_scene_software(stripped).convert("RGB"), dtype=np.int16
+    )
+    diff = np.abs(with_overlay - without).sum(axis=2)
+    ys, xs = np.nonzero(diff > 60)
+    assert len(xs) > 300, "cursor must paint a visible cluster in the composited frame"
+    expected = _output_clamped_pointer_point(_plane_center_point(frame))
+    assert DOC_RECT[1] < expected[1] < DOC_RECT[3], (
+        f"premise: settled design center {expected} must sit inside the hole"
+    )
     cx = (int(xs.min()) + int(xs.max())) / 2.0
     cy = (int(ys.min()) + int(ys.max())) / 2.0
     # Cluster center = tip + half the ~55px opaque glyph extent; allow tip at ±40.
@@ -528,7 +639,9 @@ def test_legacy_context_drag_frame_static_pointer_at_recorded_point() -> None:
     """Static path (no camera planes) still anchors the arrow TIP on the
     recorded keyframe point mapped through the legacy transform — the
     destination-moved bounds center equals the keyframe exactly (delta
-    contract), so the tip must not sit at a sprite-corner offset."""
+    contract), so the tip must not sit at a sprite-corner offset. The legacy
+    path is the debug-CLI/bench fallback: t_e5769cda changed only the camera
+    path, this stays as #47 left it (779, 865.55 = f280 recorded point)."""
     frame = _FRAMES[280]
     legacy = replace(
         _interaction_context(frame), camera_state=None, frame_planes=None
