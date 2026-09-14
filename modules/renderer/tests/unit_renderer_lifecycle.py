@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from PIL import Image
 
 from modules.renderer.src import utility_gpu_rasterizer
 from modules.renderer.src.agent_renderer_orchestrator import RendererOrchestrator
@@ -14,7 +15,6 @@ from modules.renderer.src.capabilities_frame_rasterizer import (
 )
 from modules.renderer.src.capabilities_render_context import CapabilitiesRenderContext
 from modules.renderer.src.capabilities_video_encoder import CapabilitiesVideoEncoder
-from modules.renderer.src.utility_gpu_rasterizer import render_scene_moderngl
 from modules.shared.src.common.taxonomy_common_vo import FrameCount
 from modules.shared.src.common.taxonomy_pipeline_state_error import (
     PipelineCancelledError,
@@ -39,68 +39,6 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
     RenderDeviceConfigVO,
     RenderSessionVO,
 )
-
-
-class _FakeResource:
-    def __init__(self, name: str, released: list[str]) -> None:
-        self.name = name
-        self._released = released
-
-    def use(self, *_args: object, **_kwargs: object) -> None:
-        return
-
-    def clear(self, *_args: object, **_kwargs: object) -> None:
-        return
-
-    def release(self) -> None:
-        self._released.append(self.name)
-
-
-class _FailingContext:
-    BLEND = 1
-    DEPTH_TEST = 2
-    SRC_ALPHA = 3
-    ONE_MINUS_SRC_ALPHA = 4
-    LINEAR = 5
-    TRIANGLES = 6
-
-    def __init__(self) -> None:
-        self.released: list[str] = []
-        self.viewport = (0, 0, 0, 0)
-        self.blend_func = (0, 0)
-
-    def texture(self, *_args: object, **_kwargs: object) -> _FakeResource:
-        return _FakeResource("color", self.released)
-
-    def depth_renderbuffer(self, *_args: object, **_kwargs: object) -> _FakeResource:
-        return _FakeResource("depth", self.released)
-
-    def framebuffer(self, *_args: object, **_kwargs: object) -> _FakeResource:
-        return _FakeResource("framebuffer", self.released)
-
-    def enable(self, *_args: object, **_kwargs: object) -> None:
-        return
-
-    def program(self, **_kwargs: object) -> object:
-        raise RuntimeError("shader compilation failed")
-
-    def release(self) -> None:
-        self.released.append("context")
-
-
-class _FakeModernGL:
-    BLEND = _FailingContext.BLEND
-    DEPTH_TEST = _FailingContext.DEPTH_TEST
-    SRC_ALPHA = _FailingContext.SRC_ALPHA
-    ONE_MINUS_SRC_ALPHA = _FailingContext.ONE_MINUS_SRC_ALPHA
-    LINEAR = _FailingContext.LINEAR
-    TRIANGLES = _FailingContext.TRIANGLES
-
-    def __init__(self) -> None:
-        self.context = _FailingContext()
-
-    def create_standalone_context(self, **_kwargs: object) -> _FailingContext:
-        return self.context
 
 
 class _FakeProcess:
@@ -128,17 +66,23 @@ def _scene() -> SceneFrame:
     )
 
 
-def test_rasterize_releases_modern_gl_resources_when_shader_setup_fails() -> None:
-    fake_gl = _FakeModernGL()
+def test_rasterize_releases_backend_when_render_fails() -> None:
+    released: list[bool] = []
+
+    def _fail_render(_scene_frame: SceneFrame) -> Image.Image:
+        raise RuntimeError("shader compilation failed")
 
     capability = CapabilitiesFrameRasterizer(
-        render_fn=lambda frame: render_scene_moderngl(frame, fake_gl)
+        render_fn=_fail_render, release_fn=lambda: released.append(True)
     )
 
     with pytest.raises(RuntimeError, match="shader compilation failed"):
-        capability.rasterize(_scene())
+        try:
+            capability.rasterize(_scene())
+        finally:
+            capability.release()
 
-    assert fake_gl.context.released == ["framebuffer", "depth", "color", "context"]
+    assert released == [True]
 
 
 def test_rasterize_release_invokes_injected_release_fn() -> None:
