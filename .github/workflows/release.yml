@@ -67,6 +67,11 @@ jobs:
             pytest-benchmark==5.2.3
 
       - name: Run tests
+        # ubuntu runners ship Mesa's software EGL, so the GPU raster probe
+        # "succeeds" on a GPU-less host and makes every frame pathologically
+        # slow. The test suite assumes the CPU raster path.
+        env:
+          PSD_RASTER_BACKEND: cpu
         run: uv run --python ${{ env.PYTHON_VERSION }} python -m pytest modules/ -q
 
   build:
