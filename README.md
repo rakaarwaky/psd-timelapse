@@ -272,10 +272,13 @@ Manifest   Keyframes   SceneFrame Stream ──────┘              │
 ## 📜 Documentation
 
 - [PRD](PRD.md) — Product requirements and tiered roadmap
+- [BACKLOG](docs/BACKLOG.md) — Live P0–P3 task backlog with verified status
 - [ARCHITECTURE](ARCHITECTURE.md) — System architecture and module boundaries
 - [AGENTS](AGENTS.md) — AI agent operational guide and skill directory
 - [DEBUGGING](DEBUGGING.md) — Diagnostic commands, safe-area and geometry debug
 - [TEST](TEST.md) — Testing strategy and acceptance criteria
+- [DEPLOYMENT](docs/DEPLOYMENT.md) — Install, smoke test, API service, release flow
+- [SPECS](docs/specs/) — Per-task technical specifications (P1/P2)
 - [RULES_AES](.agents/rules/RULES_AES.md) — 24 AES architecture rules
 
 ---
