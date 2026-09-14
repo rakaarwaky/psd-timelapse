@@ -15,6 +15,7 @@ metadata:
     - cleanup-consolidate-python
     - add-docs-rust
 ---
+
 # add-docs-python
 
 ## Purpose
@@ -23,9 +24,8 @@ Add documentation at correct locations following project conventions.
 
 ## Document Location Matrix
 
-
 | Document  | Location            | Audience                     | Focus                |
-| ----------- | --------------------- | ------------------------------ | ---------------------- |
+| --------- | ------------------- | ---------------------------- | -------------------- |
 | PRD.md    | Root workspace      | Stakeholder, PM, Design, Eng | _What_ & _Why_       |
 | README.md | Root workspace      | Developer (new/existing)     | _How to use/run_     |
 | FRD.md    | Each feature module | Engineer, QA, Tech Lead      | _How_ (functionally) |
@@ -88,6 +88,7 @@ Add documentation at correct locations following project conventions.
 ## Open Questions / Risks
 
 - <question or risk>
+
 ```
 
 ### FRD.md
@@ -146,6 +147,7 @@ Add documentation at correct locations following project conventions.
 ## Reference
 
 - PRD: <link to root PRD.md>
+
 ```
 
 ### README.md
@@ -186,9 +188,8 @@ modules/
 
 ## Available Scripts
 
-
 | Command               | Description     |
-| ----------------------- | ----------------- |
+| --------------------- | --------------- |
 | `python -m <package>` | Run the package |
 | `pytest`              | Run tests       |
 | `ruff check .`        | Lint code       |
@@ -230,4 +231,3 @@ pytest
 - [ ] Documents serve correct audience (PRD=stakeholders, FRD=engineers, README=developers).
 - [ ] All public classes have docstrings.
 - [ ] All public functions have docstrings with Args/Returns.
-```

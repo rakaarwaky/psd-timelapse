@@ -40,7 +40,7 @@ AI agents frequently make this mistake. Do NOT create `surface/`, `taxonomy/`,
 `contract/`, `capabilities/`, `utility/`, `agent/` folders. The correct structure
 groups files by feature, with layers as filenames, not directories.
 
-### Features member
+#### Features member
 
 _Example feature crate `crates|packages|modules/<name-features>/`_
 
@@ -53,7 +53,7 @@ agent_<concern>_orchestrator.rs/py/ts            ← agent layer
 
 Exceptions: `main.rs`, `lib.rs`, `mod.rs`, `__init__.py`, `index.ts`, `index.js`.
 
-### Shared member
+#### Shared member
 
 `crates|packages|modules/shared/<common>or<domain-folder>`
 
@@ -119,11 +119,11 @@ project-root/                             <- Project workspace root
 
 ## 5. Taxonomy Layer
 
-### Taxonomy Purpose
+### Purpose
 
 Taxonomy is the domain foundation layer. It defines the stable language of the domain and must remain free from technical or behavioral concerns.
 
-### Taxonomy Components
+### Components
 
 | Role         | Meaning                               |
 | ------------ | ------------------------------------- |
@@ -133,11 +133,11 @@ Taxonomy is the domain foundation layer. It defines the stable language of the d
 | Error        | Domain-level error                    |
 | Constant     | Compile-time literal value            |
 
-### Taxonomy Dependencies
+### Dependencies
 
 Taxonomy depends on nothing.
 
-### Taxonomy Special Rules
+### Special Rules
 
 - Value objects and Constants may use all primitive types.
 - Entities, Events, and Errors must use Value objects/Constants instead of primitive types (bool/str is an exception).
@@ -148,22 +148,22 @@ Taxonomy depends on nothing.
 
 ## 6. Contract Layer
 
-### Contract Purpose
+### Purpose
 
 Contract defines the public behavior of the system without exposing implementation. It allows callers to depend on stable interfaces instead of concrete logic.
 
-### Contract Components
+### Components
 
 | Role      | Meaning                                                                                           |
 | --------- | ------------------------------------------------------------------------------------------------- |
 | Protocol  | Interface defining inbound behavior. It is implemented by Capabilities and consumed by the Agent. |
 | Aggregate | Facade definition implemented by Agent, used by Surface to access feature behavior.               |
 
-### Contract Dependencies
+### Dependencies
 
 Contract may depend on Taxonomy only.
 
-### Contract Special Rules
+### Special Rules
 
 - Protocol defines behavior only without implementation.
 - Aggregate hides Capabilities from Surface.
@@ -172,15 +172,15 @@ Contract may depend on Taxonomy only.
 
 ## 7. Utility Layer
 
-### Utility Purpose
+### Purpose
 
 Utility contains reusable low-level mechanics that can be shared cross capabilities. It exists so that Capabilities can remain clean.
 
-### Utility Role Naming
+### Role Naming
 
 Utility role suffixes are unlimited. The role name is chosen based on demand and must describe the technical responsibility and concern of the file.
 
-### Utility Dependencies
+### Dependencies
 
 Utility may depend only on Taxonomy.
 
@@ -194,7 +194,7 @@ Utility may depend only on Taxonomy.
 | Path normalization      | Normalize paths across platforms                    |
 | System operations       | Handle process or environment mechanics             |
 
-### Utility Special Rules
+### Special Rules
 
 - Utility must use stateless standalone functions only.
 - Utility must not contain stateful objects, behavior definitions, or contract implementations.
@@ -202,20 +202,21 @@ Utility may depend only on Taxonomy.
 - Utility may perform technical operations if needed.
 - Utility must not implement any contract.
 - Utility role names may expand freely, but the layer must remain technical and standalone.
+- Utility must use stateless standalone functions only.
 
 ---
 
 ## 8. Capabilities Layer
 
-### Capabilities Purpose
+### Purpose
 
 Capabilities contain the concrete implementation of the system's behavior. This layer encapsulates both **pure business logic** (computations, validations) and **external adaptations** (database access, third-party API calls, infrastructure mechanics). By hiding these implementations behind Contracts, the system keeps its behavior modular, swappable, and fully isolated from orchestration.
 
-### Capabilities Role Naming
+### Role Naming
 
 Capabilities role suffixes are unlimited. The role name is chosen based on demand and must describe the technical responsibility and concern of the file.
 
-### Capabilities Dependencies
+### Dependencies
 
 - Capabilities may depend on Taxonomy, Contract, and Utility.
 - Capabilities must not depend on or import other Capabilities.
@@ -235,7 +236,7 @@ Capabilities generally handle two types of concerns:
 |                               | Integration    | Communicate with third-party services or APIs  |
 |                               | Provider       | Generate data from external systems            |
 
-### Capabilities Special Rules
+### Special Rules
 
 - **No Inter-Capability Dependency:** Capabilities must never import or call other Capabilities directly. They are standalone execution units.
 - **Pipeline Aggregation:** Multiple Capabilities (e.g., Capability A for data fetching, Capability B for business calculation) are designed to be composed into a sequential pipeline by the **Agent Layer**, not by themselves.
@@ -248,7 +249,7 @@ Capabilities generally handle two types of concerns:
 
 ## 9. Agent Layer
 
-### Agent Purpose
+### Purpose
 
 Agent coordinates multiple capabilities into executable flows. It controls sequence and movement, not business calculation.
 
@@ -256,7 +257,7 @@ Agent coordinates multiple capabilities into executable flows. It controls seque
 
 The only Agent role is orchestrator.
 
-### Agent Dependencies
+### Dependencies
 
 Agent may depend only on Taxonomy, Contract, and Utility.
 
@@ -270,7 +271,7 @@ Agent may depend only on Taxonomy, Contract, and Utility.
 | Error handling          | Recover, abort, continue, or escalate  |
 | Timeout or cancellation | Stop long-running or asynchronous work |
 
-### Agent Special Rules
+### Special Rules
 
 - Agent must depend on Contract, not concrete implementations.
 - Agent must not use and must be completely ignorant of Capabilities implementations.
@@ -281,7 +282,7 @@ Agent may depend only on Taxonomy, Contract, and Utility.
 
 ## 10. Surface Layer
 
-### Surface Purpose
+### Purpose
 
 Surface is the outer boundary of the system. It handles user-facing or external-facing interaction and translates it into architectural actions.
 
@@ -309,7 +310,7 @@ Surface roles include:
 | Utility surfaces | hook, store, action, screen       | Taxonomy                            | Agent, Capabilities, Contract, Utility, Other surfaces, Root | Support smart surfaces, data/state only         |
 | Passive surfaces | component, view, layout           | Taxonomy                            | Agent, Contract, Capabilities, Other surfaces, Root        | Presentation-only, no logic or orchestration    |
 
-### Surface Special Rules
+### Special Rules
 
 - Smart surfaces must consume Contract Aggregates to reach capabilities/agent.
 - Only smart surfaces may import Utility layer files.
@@ -320,22 +321,22 @@ Surface roles include:
 
 ## 11. Root Layer
 
-### Root Purpose
+### Purpose
 
 Root is the composition layer. It assembles the system by connecting concrete implementations to contracts and starting the application.
 
-### Root Components
+### Components
 
 | Role      | Meaning                                                                           |
 | --------- | --------------------------------------------------------------------------------- |
 | Container | Wires one feature by connecting Capabilities to Contract protocols and aggregates |
 | Entry     | Bootstraps the application and composes feature containers                        |
 
-### Root Dependencies
+### Dependencies
 
 Root may depend on all layers.
 
-### Root Special Rules
+### Special Rules
 
 - Root may instantiate and wire components.
 - Root must not contain business logic.
