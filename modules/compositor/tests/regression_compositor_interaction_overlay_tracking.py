@@ -31,10 +31,10 @@ Frames come from the REAL orchestrator on fixtures/sycan-front-shirt.psd —
 nothing in the coordinate path is mocked.
 """
 
+import math
 from collections.abc import Mapping
 from dataclasses import replace
 from pathlib import Path
-import math
 
 import numpy as np
 import pytest
