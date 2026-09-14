@@ -31,6 +31,8 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import RecordingParams
 class CapabilitiesVideoEncoder(VideoEncoderProtocol):
     """Stream raw RGBA frames sequentially into an FFmpeg subprocess pipe."""
 
+    _STDERR_KEEP_BYTES: int = 1_048_576
+
     def __init__(self, ffmpeg_path: str = "ffmpeg") -> None:
         self._ffmpeg_path = ffmpeg_path
         self._process: Any | None = None
@@ -44,6 +46,8 @@ class CapabilitiesVideoEncoder(VideoEncoderProtocol):
         self._progress_callback: Callable[[dict[str, object]], None] | None = None
         self._target_frame_count: int | None = None
         self._aspect_ratio: str | None = None
+        self._stderr_task: asyncio.Task[None] | None = None
+        self._stderr_chunks: list[bytes] = []
 
     # ─── Block 2: Protocol ABC Method Implementation ──────────
     def start_recording(self, request: RecordingParams) -> None:
@@ -85,9 +89,10 @@ class CapabilitiesVideoEncoder(VideoEncoderProtocol):
             self._release_recording_loop()
 
     def cancel(self) -> None:
-        """Kill the subprocess and remove any partial output file."""
+        """Kill the subprocess and remove the partial output of a live recording."""
+        was_recording = self._process is not None
         self._terminate_active_process()
-        if self._output_path and os.path.exists(self._output_path):
+        if was_recording and self._output_path and os.path.exists(self._output_path):
             try:
                 os.remove(self._output_path)
             except OSError:
@@ -184,6 +189,7 @@ class CapabilitiesVideoEncoder(VideoEncoderProtocol):
             raise RuntimeError(
                 f"FFmpeg binary not found at '{self._ffmpeg_path}'"
             ) from exc
+        self._stderr_task = self._loop.create_task(self._pump_stderr(process))
         self._notify_progress("started")
         return process
 
@@ -204,14 +210,24 @@ class CapabilitiesVideoEncoder(VideoEncoderProtocol):
         if self._frame_count % PROGRESS_REPORT_INTERVAL == 0:
             self._notify_progress("encoding")
 
-    def _collect_stderr(self) -> bytes:
-        """Best-effort read of pending FFmpeg stderr for error messages."""
-        if self._loop is None or self._process is None or self._process.stderr is None:
-            return b""
+    async def _pump_stderr(self, proc: Any) -> None:
+        """Consume FFmpeg stderr continuously so the pipe buffer never blocks it."""
+        if proc.stderr is None:
+            return
         try:
-            return self._loop.run_until_complete(self._process.stderr.read())
-        except OSError:
-            return b""
+            while True:
+                chunk = await proc.stderr.read(65536)
+                if not chunk:
+                    break
+                self._stderr_chunks.append(chunk)
+                if sum(len(c) for c in self._stderr_chunks) > self._STDERR_KEEP_BYTES:
+                    self._stderr_chunks = self._stderr_chunks[-16:]
+        except (OSError, ValueError):
+            pass
+
+    def _collect_stderr(self) -> bytes:
+        """Return the stderr the pump task accumulated so far. Never blocks."""
+        return b"".join(self._stderr_chunks)
 
     def _close_stdin(self, proc: Any) -> None:
         """Close FFmpeg stdin so the encoder finalizes its output."""
@@ -223,24 +239,23 @@ class CapabilitiesVideoEncoder(VideoEncoderProtocol):
             raise RuntimeError(f"FFmpeg stdin close failed: {exc}") from exc
 
     def _drain_and_wait(self, proc: Any) -> bytes:
-        """Drain stderr and wait for FFmpeg exit under a hard timeout."""
+        """Wait for FFmpeg to exit, then collect the stderr the pump drained."""
         loop = self._loop
         if loop is None:
             raise RuntimeError(FFMPEG_EVENT_LOOP_UNAVAILABLE)
-        stderr = b""
         try:
-            if proc.stderr is not None:
-                stderr = loop.run_until_complete(
-                    asyncio.wait_for(proc.stderr.read(), timeout=ENCODING_TIMEOUT_SECONDS)
-                )
             loop.run_until_complete(
                 asyncio.wait_for(proc.wait(), timeout=ENCODING_TIMEOUT_SECONDS)
             )
-        except TimeoutError as exc:
+            if self._stderr_task is not None:
+                loop.run_until_complete(
+                    asyncio.wait_for(self._stderr_task, timeout=5.0)
+                )
+        except (TimeoutError, asyncio.CancelledError) as exc:
             proc.kill()
             loop.run_until_complete(proc.wait())
             raise RuntimeError(FFMPEG_TIMEOUT_MESSAGE) from exc
-        return stderr
+        return b"".join(self._stderr_chunks)
 
     @staticmethod
     def _ensure_ffmpeg_success(proc: Any, stderr: bytes) -> None:
@@ -252,6 +267,10 @@ class CapabilitiesVideoEncoder(VideoEncoderProtocol):
 
     def _release_recording_loop(self) -> None:
         """Close the event loop and drop the process reference."""
+        if self._stderr_task is not None and not self._stderr_task.done():
+            self._stderr_task.cancel()
+        self._stderr_task = None
+        self._stderr_chunks.clear()
         self._process = None
         if self._loop is not None:
             self._loop.close()
