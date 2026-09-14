@@ -1,5 +1,6 @@
 """Render context capability for compute backend resolution and lifecycle."""
 
+import logging
 from typing import Any
 
 from modules.shared.src.renderer.contract_render_context_protocol import (
@@ -12,6 +13,7 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
     RenderSessionVO,
 )
 
+_LOGGER = logging.getLogger(__name__)
 
 # ─── Block 1: Class Definition & Constructor ──────────────
 class CapabilitiesRenderContext(RenderContextProtocol):
@@ -69,7 +71,11 @@ class CapabilitiesRenderContext(RenderContextProtocol):
             return init_pipeline(
                 self._device_config.width, self._device_config.height
             )
-        except (ImportError, RuntimeError, OSError, ValueError):
+        except (ImportError, RuntimeError, OSError, ValueError, AttributeError):
+            _LOGGER.warning(
+                "GPU pipeline probe failed, falling back to CPU backend",
+                exc_info=True,
+            )
             return False
 
     def __repr__(self) -> str:

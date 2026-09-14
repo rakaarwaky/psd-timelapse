@@ -1,8 +1,9 @@
 """Dependency-aware agent driving rasterization and encoding for one video."""
 
+import logging
 from collections.abc import Callable, Iterator
 from pathlib import Path
-from threading import Lock
+from threading import Event, Lock
 
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_pipeline_state_error import (
@@ -32,6 +33,7 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
     RenderResultVO,
 )
 
+_LOGGER = logging.getLogger(__name__)
 
 class RendererOrchestrator(RendererAggregate):
     """Rasterize a scene stream and encode one sequential MP4 output."""
@@ -43,7 +45,7 @@ class RendererOrchestrator(RendererAggregate):
         self._rasterizer = dependencies.frame_rasterizer
         self._encoder = dependencies.video_encoder
         self._active = False
-        self._cancel_requested = False
+        self._cancel_event = Event()
         self._progress_callback: Callable[[PipelineProgress], None] | None = None
         self._run_lock = Lock()
 
@@ -62,7 +64,7 @@ class RendererOrchestrator(RendererAggregate):
 
     def cancel(self) -> None:
         """Request cancellation at the next safe sequential frame boundary."""
-        self._cancel_requested = True
+        self._cancel_event.set()
 
     def render_video(
         self,
@@ -95,6 +97,7 @@ class RendererOrchestrator(RendererAggregate):
             if self._active:
                 raise RendererError("A renderer pipeline already processes one video")
             self._active = True
+            self._cancel_event.clear()
 
     def _release_run(self) -> None:
         """Release the single-video reservation after success or failure."""
@@ -111,11 +114,18 @@ class RendererOrchestrator(RendererAggregate):
         progress_callback: Callable[[PipelineProgress], None] | None,
     ) -> RenderResultVO:
         """Run acquire/rasterize/stream/finalize sequentially for one output."""
+        if total_frames <= 0:
+            raise RendererError(
+                f"Cannot render {total_frames} frames: total_frames must be positive"
+            )
+        if fps < 1:
+            raise RendererError(
+                f"Unsupported fps {fps}: must be >= 1 for H.264 output"
+            )
         if progress_callback is not None:
             self.set_progress_callback(progress_callback)
         resolved_output = output_path.expanduser().resolve()
         render_config = config or PsdToMp4Config()
-        self._cancel_requested = False
         self._emit_progress(
             PipelineStage.ENCODING,
             message="Acquiring render context",
@@ -238,7 +248,7 @@ class RendererOrchestrator(RendererAggregate):
         self, encoder: VideoEncoderProtocol, output_path: Path
     ) -> None:
         """Raise and clean up when a cancellation was requested."""
-        if not self._cancel_requested:
+        if not self._cancel_event.is_set():
             return
         encoder.cancel()
         output_path.unlink(missing_ok=True)
@@ -249,10 +259,17 @@ class RendererOrchestrator(RendererAggregate):
         raise PipelineCancelledError("Sequential render cancelled")
 
     def _fail_render(self, exc: Exception) -> None:
-        """Release raster resources and report the pipeline failure."""
-        self._rasterizer.release()
-        self._surface_manager.release()
-        self._render_context.release_session()
+        """Release every raster resource, then report the pipeline failure."""
+        releases: tuple[Callable[[], None], ...] = (
+            self._rasterizer.release,
+            self._surface_manager.release,
+            self._render_context.release_session,
+        )
+        for release in releases:
+            try:
+                release()
+            except Exception:  # cleanup must not mask the original error
+                _LOGGER.warning("release during failure path raised", exc_info=True)
         self._emit_progress(PipelineStage.FAILED, message=str(exc))
 
     def _on_encoder_progress(self, info: object) -> None:
