@@ -303,11 +303,12 @@ def test_commands_without_a_json_success_path_still_envelope_a_rejected_flag(
 def test_alias_verbs_do_not_honour_the_json_flag_on_success(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Known P1-02 deviation: ``scripting``/``animator`` aliases drop ``-j``, so prose.
+    """Known deviation: ``scripting``/``animator`` aliases drop ``-j``, so prose.
 
-    ``docs/cli-automation.md`` §6.3 records this as the one place where stdout is prose
-    while ``-j`` was supplied. Their failure paths do honour JSON mode because the mode
-    is read from the raw argv. Fixing the success path is a behaviour change beyond P1-02.
+    FRD FR-003 makes prose the rule for Scripting and Animator diagnostics; CLI-02 in
+    ``modules/cli/BACKLOG.md`` tracks the gap that ``-j`` is ignored on their success
+    path. Their failure paths do honour JSON mode because the mode is read from the raw
+    argv. Fixing the success path is a behaviour change beyond the error-envelope work.
     """
     assert entrypoint.main(["scripting", "parse", FIXTURE_ABSOLUTE, "-j"]) == 0
     assert entrypoint.main(["scripting", "classify", FIXTURE_ABSOLUTE, "-j"]) == 0

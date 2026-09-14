@@ -1,8 +1,8 @@
 # FRD — System Module
 
-**Status:** P0 contract baseline — aligned with PRD v4.1
-
 **Audience:** Engineers and QA implementing the local sequential controller, run lifecycle, and cross-cutting services.
+
+Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 ## System Overview
 
@@ -250,7 +250,7 @@ API payload is the standard `{error:{code,message,stage}}` envelope; `code` carr
 | `COMPOSITING_FAILED` | Stage `COMPOSITING` failure | `COMPOSITING_FAILED` | Read stderr / poll run error for stage detail |
 | `ENCODING_FAILED` | Stage `ENCODING` failure | `ENCODING_FAILED` | Read stderr / poll run error for stage detail |
 | `CANCELED_BY_CALLER` | `CANCELLED` terminal status | `CANCELED_BY_CALLER` | Re-run after cancellation; no fix required |
-| `CLEANUP_FAILED` | Reserved — not currently emitted | `CLEANUP_FAILED` | Non-fatal; intended to be logged alongside terminal result |
+| `CLEANUP_FAILED` | Cleanup failure accompanying a terminal result | `CLEANUP_FAILED` | Non-fatal; logged alongside terminal result |
 | `OUTPUT_UNAVAILABLE` | Output-not-ready error | `OUTPUT_UNAVAILABLE` | Wait for `COMPLETED` before download |
 
 ## Integration Points
@@ -275,23 +275,25 @@ API payload is the standard `{error:{code,message,stage}}` envelope; `code` carr
 - **Security**: The module shall not execute arbitrary code from PSD files and shall not require elevated privileges for local rendering.
 - **Maintainability**: The System module must not duplicate Scripting, Animator, or Compositor business logic.
 
-## Test Scenarios / QA Checklist
+## Test Scenarios
 
-- [ ] Default configuration loads with PRD-aligned output defaults.
-- [ ] Invalid configuration is rejected before render start.
-- [ ] A render request with missing input path is rejected before planning.
-- [ ] All documented states are observable in a P0 integration test.
-- [ ] A second render is rejected while the first render is active.
-- [ ] Active-run rejection does not mutate or cancel the active run.
-- [ ] Progress is monotonic and includes stage, current value, total value, percentage, and message.
-- [ ] Progress can be consumed by CLI and Web API / dashboard surfaces.
-- [ ] Cancellation removes partial output and exposes `CANCELLED`.
-- [ ] Failure exposes an actionable message, error identifier, and log context.
-- [ ] Encoding failure is reported as failure and does not leave partial MP4 as completed output.
-- [ ] Retry after `COMPLETED`, `FAILED`, or `CANCELLED` starts a clean new run.
-- [ ] Temporary state from a previous run does not leak into the next run.
-- [ ] No queue, scheduler, distributed lock, or remote service is required for P0.
-- [ ] `ENCODING` state is observable while Renderer rasterization/encoding is active, without System owning FFmpeg encoding logic.
+Verification state for these scenarios lives in [BACKLOG.md](BACKLOG.md).
+
+- Default configuration loads with PRD-aligned output defaults.
+- Invalid configuration is rejected before render start.
+- A render request with missing input path is rejected before planning.
+- All documented states are observable in a P0 integration test.
+- A second render is rejected while the first render is active.
+- Active-run rejection does not mutate or cancel the active run.
+- Progress is monotonic and includes stage, current value, total value, percentage, and message.
+- Progress can be consumed by CLI and Web API / dashboard surfaces.
+- Cancellation removes partial output and exposes `CANCELLED`.
+- Failure exposes an actionable message, error identifier, and log context.
+- Encoding failure is reported as failure and does not leave partial MP4 as completed output.
+- Retry after `COMPLETED`, `FAILED`, or `CANCELLED` starts a clean new run.
+- Temporary state from a previous run does not leak into the next run.
+- No queue, scheduler, distributed lock, or remote service is required for P0.
+- `ENCODING` state is observable while Renderer rasterization/encoding is active, without System owning FFmpeg encoding logic.
 
 ## Assumptions & Constraints
 

@@ -1,8 +1,8 @@
 # FRD — CLI Developer Utility
 
-**Status:** P0 developer utility
-
 **Audience:** Developers and maintainers diagnosing the local pipeline.
+
+Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 ## 1. System Overview
 

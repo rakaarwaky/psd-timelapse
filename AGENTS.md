@@ -262,12 +262,22 @@ with regard to, in order to, going forward, let's dive in
 - Do not nest parentheses.
 - If the point is inside parentheses, make it a normal sentence.
 
+## Documentation Split
+
+- `FRD.md` and `PRD.md`: specification only. No status, no "implemented", no checkbox
+  state, no description of what the source currently does.
+- `BACKLOG.md`: real condition. One per feature folder next to its spec, plus a root
+  `BACKLOG.md` for cross-cutting work, tiers, and risk.
+- Status moves only with evidence someone re-ran, per the policy in `BACKLOG.md`.
+
 ## Related Documents
 
 - `PRD.md`: product vision, feature matrix, output specs.
+- `BACKLOG.md`: cross-cutting status plus links to one backlog per feature folder.
 - `.agents/rules/RULES_AES.md`: AES rules for naming, imports, roles, orphans.
 - `ARCHITECTURE.md`: layer hierarchy and dependency direction.
 - `DEBUGGING.md`: diagnostic commands and geometry debug.
 - `TEST.md`: testing guide and acceptance matrix.
+- `DEPLOYMENT.md`: install, smoke test, API service, release flow.
 - `SKILL.md`: lint-arwaky CLI reference.
 - `README.md`: workspace structure and dev setup.
