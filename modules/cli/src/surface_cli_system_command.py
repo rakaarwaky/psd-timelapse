@@ -83,7 +83,12 @@ class SystemCommand:
         return 0 if result.completed else 1
 
     def run_retry(self, run_id: str | None = None) -> int:
-        """Retry the most recent terminal run and print its result."""
+        """Retry the most recent terminal run and print its result.
+        
+        If retry_render() raises an exception (e.g., no terminal evidence exists),
+        it bubbles up to main() and becomes the error envelope.
+        On success, prints the result object (same shape as job result).
+        """
         handle = self._orchestrator.retry_render(
             None if run_id is None else _uuid(run_id)
         )
