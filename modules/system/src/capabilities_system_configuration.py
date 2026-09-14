@@ -17,6 +17,17 @@ from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 from modules.shared.src.system.contract_system_services_protocol import (
     SystemConfigurationProtocol,
 )
+from modules.shared.src.system.taxonomy_system_constant import (
+    CONFIG_FILE_NAME,
+    DEFAULT_CODEC,
+    DEFAULT_CRF,
+    DEFAULT_PIXEL_FORMAT,
+    DEFAULT_PRESET,
+    LOCKED_CONFIG_FIELDS,
+    LOCKED_CONFIG_REASON,
+    OVERRIDABLE_CONFIG_FIELDS,
+    WORKSPACE_DIR_NAME,
+)
 from modules.shared.src.system.taxonomy_system_vo import (
     CodecVO,
     CrfVO,
@@ -29,7 +40,7 @@ from modules.shared.src.system.taxonomy_system_vo import (
 
 # ─── Block 1: Class Definition & Constructor ──────────────
 class CapabilitiesSystemConfiguration(SystemConfigurationProtocol):
-    """Load typed local configuration from defaults and an optional JSON file."""
+    """Load typed local configuration from certified defaults and JSON overrides."""
 
     def __init__(self, config_path: FilePath | None = None) -> None:
         self._config_path = config_path
@@ -37,17 +48,9 @@ class CapabilitiesSystemConfiguration(SystemConfigurationProtocol):
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     def load(self) -> SystemConfigVO:
         """Return validated defaults merged with supported local overrides."""
-        values: dict[str, object] = {}
-        if self._config_path is not None:
-            path = Path(self._config_path.value).expanduser()
-            if path.exists():
-                with path.open("r", encoding="utf-8") as handle:
-                    decoded = json.load(handle)
-                if not isinstance(decoded, dict):
-                    raise ConfigurationError(
-                        "System configuration must be a JSON object"
-                    )
-                values = decoded
+        path = self._resolve_path()
+        values = self._read_values(path)
+        self._validate_overrides(values, path)
         return self._build_config(values)
 
     def reload(self) -> SystemConfigVO:
@@ -55,64 +58,103 @@ class CapabilitiesSystemConfiguration(SystemConfigurationProtocol):
         return self.load()
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    def _resolve_path(self) -> Path | None:
+        """Return the explicit config file or the first discovered candidate.
+
+        An explicit path that does not exist is an error: the caller asked for a
+        specific file and rendering with defaults instead would hide the mistake.
+        Discovered candidates are optional, so a missing one means pure defaults.
+        """
+        if self._config_path is not None:
+            explicit = Path(self._config_path.value).expanduser()
+            if not explicit.is_file():
+                raise ConfigurationError(f"Configuration file not found: {explicit}")
+            return explicit
+        candidates = (
+            Path.cwd() / WORKSPACE_DIR_NAME / CONFIG_FILE_NAME,
+            XDGPaths.config_dir() / CONFIG_FILE_NAME,
+        )
+        return next((candidate for candidate in candidates if candidate.is_file()), None)
+
+    @staticmethod
+    def _read_values(path: Path | None) -> dict[str, object]:
+        """Decode the JSON object held by the resolved configuration file."""
+        if path is None:
+            return {}
+        with path.open("r", encoding="utf-8") as handle:
+            try:
+                decoded = json.load(handle)
+            except json.JSONDecodeError as error:
+                raise ConfigurationError(
+                    f"Invalid JSON in {path}: {error.msg} "
+                    f"(line {error.lineno}, column {error.colno})"
+                ) from error
+        if not isinstance(decoded, dict):
+            raise ConfigurationError(
+                f"System configuration must be a JSON object: {path}"
+            )
+        return {str(key): value for key, value in decoded.items()}
+
+    @staticmethod
+    def _validate_overrides(values: dict[str, object], source: Path | None) -> None:
+        """Reject locked output-spec keys and keys no consumer would apply."""
+        if not values:
+            return
+        origin = str(source) if source is not None else "configuration"
+        keys = set(values)
+        locked = sorted(keys & set(LOCKED_CONFIG_FIELDS))
+        if locked:
+            names = ", ".join(locked)
+            raise ConfigurationError(
+                f"{names} in {origin} belongs to the {LOCKED_CONFIG_REASON} and "
+                f"cannot be configured; remove {names}"
+            )
+        unknown = sorted(keys - set(OVERRIDABLE_CONFIG_FIELDS))
+        if unknown:
+            raise ConfigurationError(
+                f"Unknown configuration keys in {origin}: {', '.join(unknown)}; "
+                f"supported keys: {', '.join(sorted(OVERRIDABLE_CONFIG_FIELDS))}"
+            )
+
     @staticmethod
     def _build_config(values: dict[str, object]) -> SystemConfigVO:
-        """Build a typed configuration from validated primitive input data."""
+        """Build typed configuration, keeping certified output fields constant."""
         cls = CapabilitiesSystemConfiguration
-        width = cls._positive_int(values.get("width", DEFAULT_WIDTH), "width")
-        height = cls._positive_int(values.get("height", DEFAULT_HEIGHT), "height")
-        fps = cls._positive_float(values.get("fps", DEFAULT_FRAME_RATE), "fps")
-        crf = cls._non_negative_int(values.get("crf", 18), "crf")
+        data_dir = str(XDGPaths.data_dir())
         return SystemConfigVO(
-            output_size=PixelDimension(width=width, height=height),
-            frame_rate=FrameRate(fps=fps),
-            codec=CodecVO(value=cls._string_value(values.get("codec", "libx264"), "codec")),
-            crf=CrfVO(value=crf),
+            output_size=PixelDimension(width=DEFAULT_WIDTH, height=DEFAULT_HEIGHT),
+            frame_rate=FrameRate(fps=DEFAULT_FRAME_RATE),
+            codec=CodecVO(value=DEFAULT_CODEC),
+            crf=CrfVO(value=DEFAULT_CRF),
             preset=PresetVO(
-                value=cls._string_value(values.get("preset", "veryfast"), "preset")
+                value=cls._string_value(values.get("preset", DEFAULT_PRESET), "preset")
             ),
-            pixel_format=PixelFormatVO(
-                value=cls._string_value(
-                    values.get("pixel_format", "yuv420p"), "pixel_format"
-                )
-            ),
+            pixel_format=PixelFormatVO(value=DEFAULT_PIXEL_FORMAT),
             output_dir=FilePath(
                 value=cls._string_value(
-                    values.get("output_dir", str(XDGPaths.data_dir())), "output_dir"
+                    values.get("output_dir", data_dir), "output_dir"
                 )
             ),
             workspace_dir=FilePath(
                 value=cls._string_value(
-                    values.get("workspace_dir", str(XDGPaths.data_dir())),
-                    "workspace_dir",
+                    values.get("workspace_dir", data_dir), "workspace_dir"
                 )
             ),
-            cleanup_on_failure=bool(values.get("cleanup_on_failure", True)),
+            cleanup_on_failure=cls._bool_value(
+                values.get("cleanup_on_failure", True), "cleanup_on_failure"
+            ),
         )
 
     @staticmethod
     def _string_value(value: object, name: str) -> str:
         if not isinstance(value, str) or not value.strip():
-            raise ValueError(f"{name} must be a non-empty string")
+            raise ConfigurationError(f"{name} must be a non-empty string")
         return value
 
     @staticmethod
-    def _positive_int(value: object, name: str) -> int:
-        if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-            raise ValueError(f"{name} must be a positive integer")
+    def _bool_value(value: object, name: str) -> bool:
+        if not isinstance(value, bool):
+            raise ConfigurationError(f"{name} must be true or false")
         return value
-
-    @staticmethod
-    def _positive_float(value: object, name: str) -> float:
-        if isinstance(value, bool) or not isinstance(value, (int, float)) or value <= 0:
-            raise ValueError(f"{name} must be a positive number")
-        return float(value)
-
-    @staticmethod
-    def _non_negative_int(value: object, name: str) -> int:
-        if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-            raise ValueError(f"{name} must be a non-negative integer")
-        return value
-
 
 __all__ = ["CapabilitiesSystemConfiguration"]
