@@ -1,0 +1,238 @@
+:root {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: #17202a;
+  background: #f4f6f8;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 1.25rem;
+}
+
+.app {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+h1 {
+  font-size: 1.25rem;
+  margin: 0 0 0.75rem;
+}
+
+h2 {
+  font-size: 0.95rem;
+  margin: 0 0 0.5rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #46617a;
+}
+
+.statusbar {
+  border: 1px solid #d4dbe2;
+  border-radius: 8px;
+  background: #fff;
+  padding: 0.6rem 0.8rem;
+  margin-bottom: 0.9rem;
+}
+
+.status-row {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid #c3ccd5;
+  background: #eef1f4;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.badge.ok {
+  background: #e2f5e9;
+  border-color: #94cfa8;
+  color: #15692f;
+}
+
+.badge.bad {
+  background: #fbe4e4;
+  border-color: #e0a2a2;
+  color: #8f1d1d;
+}
+
+.api-base {
+  margin-left: auto;
+  font-family: ui-monospace, monospace;
+  font-size: 0.75rem;
+  color: #6a7a8a;
+}
+
+.active-run {
+  font-size: 0.85rem;
+}
+
+.muted {
+  color: #7b8a99;
+}
+
+.offline-banner {
+  margin-top: 0.6rem;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid #e0a2a2;
+  border-radius: 6px;
+  background: #fbe4e4;
+  color: #8f1d1d;
+  font-weight: 600;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 0.9rem;
+  margin-bottom: 0.9rem;
+}
+
+.panel {
+  border: 1px solid #d4dbe2;
+  border-radius: 8px;
+  background: #fff;
+  padding: 0.8rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  margin-bottom: 0.5rem;
+}
+
+label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #46617a;
+}
+
+input[type="text"] {
+  padding: 0.4rem 0.5rem;
+  border: 1px solid #c3ccd5;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  font-family: ui-monospace, monospace;
+}
+
+button,
+.download-link {
+  display: inline-block;
+  margin-top: 0.4rem;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid #31699e;
+  border-radius: 6px;
+  background: #fff;
+  color: #1f4e79;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+button.primary,
+.download-link {
+  background: #24703a;
+  border-color: #1d5c2e;
+  color: #fff;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible {
+  outline: 2px solid #f0a72d;
+  outline-offset: 2px;
+}
+
+.controls {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.hint {
+  color: #62778c;
+  font-size: 0.8rem;
+}
+
+.config-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.15rem 0.8rem;
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.config-grid dt {
+  color: #62778c;
+}
+
+.config-grid dd {
+  margin: 0;
+  font-family: ui-monospace, monospace;
+}
+
+.inspect-summary ul {
+  margin: 0.3rem 0 0;
+  padding-left: 1.1rem;
+  font-size: 0.85rem;
+}
+
+.progress-track {
+  height: 12px;
+  border: 1px solid #c3ccd5;
+  border-radius: 6px;
+  background: #e8edf2;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  background: #2f7fb0;
+}
+
+.progress-text {
+  font-size: 0.85rem;
+  font-family: ui-monospace, monospace;
+}
+
+.warn {
+  color: #8a5b00;
+  font-size: 0.8rem;
+}
+
+.panel.errors {
+  border-color: #e2c4c4;
+}
+
+.error-box {
+  border: 1px solid #e0a2a2;
+  background: #fbe4e4;
+  color: #6e1717;
+  border-radius: 6px;
+  padding: 0.5rem 0.7rem;
+  font-size: 0.85rem;
+  margin-top: 0.4rem;
+}
+
+.error-box code {
+  font-weight: 700;
+}
