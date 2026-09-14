@@ -1,0 +1,100 @@
+# DEPLOYMENT — PSD Timelapse (local-first, v1 target)
+
+PSD Timelapse is local-first: P0–P2 deploy as a **user-level installation** on
+Linux (XDG spec), not as a hosted service. Hosting/SaaS is P3 and out of scope.
+
+## 1. Prerequisites
+
+- Linux, Python ≥ 3.14
+- FFmpeg (H.264 encoding)
+- EGL/GL capable GPU **or** software fallback (PyOpenGL: needs `libegl1`, `libgl1`)
+- Node.js ≥ 24 (only for the P2 dashboard)
+
+## 2. Install (automated, XDG-strict)
+
+```bash
+git clone https://github.com/rakaarwaky/psd-timelapse && cd psd-timelapse
+git checkout <release-tag>          # or develop for the latest verified build
+./scripts/install.sh
+```
+
+The installer creates an isolated venv at
+`~/.local/share/psd-timelapse/venv` and links binaries into `~/.local/bin`:
+
+| Binary | Purpose |
+|--------|---------|
+| `psd-timelapse` / `psd` | CLI pipeline surface (render, inspect, manifest, debug, job, studio) |
+| `psd-api` | FastAPI local transport (uvicorn, default `127.0.0.1:8000`) |
+
+Data locations (never `/tmp`, never in-tree):
+
+```
+config    ~/.config/psd-timelapse/
+data/venv ~/.local/share/psd-timelapse/   (+ <stem>-<ts>/ render outputs)
+cache     ~/.cache/psd-timelapse/
+state/log ~/.local/state/psd-timelapse/
+```
+
+## 3. Smoke test after install
+
+```bash
+psd-timelapse --help
+psd-timelapse inspect fixtures/sycan-pants.psd -j | head
+psd-timelapse render fixtures/sycan-pants.psd -o ~/check.mp4   # one full render
+ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,pix_fmt \
+  -of default=nw=1 ~/check.mp4                                  # h264 1080x1920 yuv420p
+```
+
+## 4. API service
+
+```bash
+PSD_API_HOST=127.0.0.1 PSD_API_PORT=8000 psd-api
+curl -s localhost:8000/api/health        # {"status":"ok","state":"IDLE"}
+```
+
+Run as a systemd user service for 24/7 availability:
+
+```ini
+# ~/.config/systemd/user/psd-api.service
+[Unit]
+Description=PSD Timelapse local API
+[Service]
+ExecStart=%h/.local/bin/psd-api
+Environment=PSD_API_HOST=127.0.0.1 PSD_API_PORT=8000
+Restart=on-failure
+[Install]
+WantedBy=default.target
+```
+
+`systemctl --user enable --now psd-api`
+
+## 5. Dashboard (P2)
+
+```bash
+cd packages/dashboard
+npm ci && npm run build          # static SPA, served by any static server
+npm run preview -- --port 5173   # dev/preview; point VITE_API_BASE at the API
+```
+
+The dashboard talks only to the local API; keep the API localhost-bound unless
+you knowingly expose it.
+
+## 6. Release flow (repo maintainers)
+
+1. Feature/fix branches merge via PR → `develop` (CI gates: pytest, ruff, mypy,
+   lint-arwaky, dashboard test/build).
+2. `auto-release.yml` opens a versioned release PR `develop → main` after green CI.
+3. Tag on merge (`release.yml`); `main` is the stable deployment ref.
+
+## 7. Rollback
+
+Pin the previous release tag and re-run `./scripts/install.sh` (idempotent,
+replaces the XDG snapshot). Data/config survive; delete
+`~/.local/share/psd-timelapse/venv` first only if deps broke.
+
+## 8. Operational limits
+
+- **One active render job**; concurrent starts are rejected with
+  `ACTIVE_JOB_CONFLICT` (409) by design (PRD reliability requirement).
+- Determinism contract: same PSD + config + seed ⇒ same MP4. Do not enable
+  non-deterministic encoder presets in production configs.
