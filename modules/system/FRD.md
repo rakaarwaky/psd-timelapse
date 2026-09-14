@@ -250,7 +250,7 @@ API payload is the standard `{error:{code,message,stage}}` envelope; `code` carr
 | `COMPOSITING_FAILED` | Stage `COMPOSITING` failure | `COMPOSITING_FAILED` | Read stderr / poll run error for stage detail |
 | `ENCODING_FAILED` | Stage `ENCODING` failure | `ENCODING_FAILED` | Read stderr / poll run error for stage detail |
 | `CANCELED_BY_CALLER` | `CANCELLED` terminal status | `CANCELED_BY_CALLER` | Re-run after cancellation; no fix required |
-| `CLEANUP_FAILED` | Cleanup warning beside terminal result | `CLEANUP_FAILED` | Non-fatal; logged alongside terminal result |
+| `CLEANUP_FAILED` | Reserved — not currently emitted | `CLEANUP_FAILED` | Non-fatal; intended to be logged alongside terminal result |
 | `OUTPUT_UNAVAILABLE` | Output-not-ready error | `OUTPUT_UNAVAILABLE` | Wait for `COMPLETED` before download |
 
 ## Integration Points
