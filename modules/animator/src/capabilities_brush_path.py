@@ -2,7 +2,6 @@
 
 import math
 
-from modules.shared.src.animator.taxonomy_animator_vo import silk_ease
 from modules.shared.src.animator.contract_animate_brush_protocol import (
     AnimateBrushProtocol,
 )
@@ -17,6 +16,7 @@ from modules.shared.src.animator.taxonomy_animator_vo import (
     BrushKeyframeVO,
     FrameRangeVO,
     MotionKeyframeVO,
+    silk_ease,
 )
 from modules.shared.src.common.taxonomy_common_vo import Rect2D
 
