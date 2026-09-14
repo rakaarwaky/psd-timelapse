@@ -45,6 +45,11 @@ ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,heigh
   -of default=nw=1 ~/check.mp4                                  # h264 1080x1920 yuv420p
 ```
 
+This smoke test uses `fixtures/sycan-pants.psd` (mockup base plus 2 design layers), the smaller of
+the two shipped fixtures. The CI end-to-end acceptance render in `TEST.md` uses
+`fixtures/sycan-front-shirt.psd` (mockup base plus 3 design layers). The split is deliberate: this
+section proves an install works, `TEST.md` proves the documented acceptance path.
+
 ## 4. API service
 
 ```bash

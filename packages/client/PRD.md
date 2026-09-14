@@ -240,6 +240,8 @@ Expected hosted error payload shape:
 
 The client shall use HTTPS for all hosted API communication.
 
+Spelling is part of the contract: caller cancellation arrives as the error code `CANCELED_BY_CALLER` (US spelling) while the terminal job state is `CANCELLED` (UK spelling). Match both strings verbatim; do not normalize one into the other.
+
 ## 5. Non-functional Requirements
 
 - **Language**: The client shall be implemented in TypeScript.

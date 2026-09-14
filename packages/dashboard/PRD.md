@@ -30,7 +30,7 @@ Included:
 
 - local dashboard UI built with TypeScript,
 - connection to Python API local profile,
-- input selection or upload for one local PSD,
+- input selection via local filesystem path for one local PSD,
 - basic output configuration,
 - start, cancel, retry,
 - state and progress display,
@@ -219,6 +219,8 @@ Expected error payload shape:
 ```
 
 The dashboard shall treat API error codes as the primary machine-readable source and the message as the human-readable explanation.
+
+Spelling is part of the contract: caller cancellation arrives as the error code `CANCELED_BY_CALLER` (US spelling) while the terminal run state is `CANCELLED` (UK spelling). Match both strings verbatim; do not normalize one into the other.
 
 ## 5. Non-functional Requirements
 

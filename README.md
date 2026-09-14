@@ -278,8 +278,7 @@ Manifest   Keyframes   SceneFrame Stream ──────┘              │
 - [DEBUGGING](DEBUGGING.md) — Diagnostic commands, safe-area and geometry debug
 - [TEST](TEST.md) — Testing strategy and acceptance criteria
 - [DEPLOYMENT](docs/DEPLOYMENT.md) — Install, smoke test, API service, release flow
-- [CLI automation](docs/cli-automation.md) — Machine-readable JSON contract (commands, error envelope, exit codes)
-- [SPECS](docs/specs/) — Per-task technical specifications (P1/P2)
+- [CLI FRD](modules/cli/FRD.md) — CLI commands, JSON error envelope, exit-code behavior
 - [RULES_AES](.agents/rules/RULES_AES.md) — 24 AES architecture rules
 
 ---

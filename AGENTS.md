@@ -153,7 +153,7 @@ cd modules/scripting && pytest
 pytest modules/
 
 # Single test file
-cd modules/scripting && pytest tests/unit/test_foo.py
+cd modules/scripting && pytest tests/unit_scripting_geometry.py
 
 # Frontend
 cd packages/dashboard && npm test

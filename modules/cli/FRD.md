@@ -63,7 +63,7 @@ subcommand), a failure shall print exactly one JSON envelope to stdout instead o
 raise site — and `stage` is populated only when the failing error carries a
 `PipelineStage`. Prose mode is unchanged, and success payloads stay byte-identical (no
 `"ok": true` key is appended) so deterministic-output acceptance and existing consumers do
-not regress. `docs/cli-automation.md` is the authority for the full per-command contract.
+not regress.
 
 ## 4. Non-functional Requirements
 
