@@ -53,7 +53,7 @@ Deliver a deterministic, repeatable PSD-to-MP4 pipeline that can be operated fro
 ### 2.4 Non-functional Requirements
 
 - **Determinism:** identical input PSD, Scripting manifest, Animator manifest, configuration must produce identical capability outputs, camera states, manifest/state transitions, and output MP4.
-- **Performance:** a reference single-layer and multi-layer fixture must complete within the CI performance budget declared in the repository CI configuration or system/controller FRD. Benchmark suites exist under modules/*/benches/ (pytest-benchmark); the numeric CI gate is tracked as an open risk in section 13.
+- **Performance:** a reference single-layer and multi-layer fixture must complete within the CI performance budget declared in the repository CI configuration or system/controller FRD. Per-module benchmark suites exist (pytest-benchmark); the numeric CI gate is tracked as an open risk in section 13.
 - **Reliability:** one active render job is enforced; a second job start must be rejected with a clear status. The Compositor orchestrator must also reject a concurrent second video within the same pipeline run.
 - **Observability:** every run must emit structured logs, controller state, progress percentage, and final success/failure evidence for dashboard/API display.
 - **Portability:** output must be playable on standard MP4 players with H.264 + yuv420p.
@@ -418,7 +418,7 @@ Acceptance criteria:
 
 - The exact P3 hosting target, queue backend, and tenant isolation model are intentionally deferred.
 - Open: the numeric CI performance threshold and the golden-frame visual-regression strategy (hash or pixel-diff tolerance, fixture selection, CI gate) must be defined before a P1 release.
-- CLOSED: the animator coordinate representation is locked — motion keyframes are absolute Base Canvas pixel positions, converted exclusively via CanvasMapping.animator_keyframe_delta (see Compositor FRD FR-001/FR-004 and regression_compositor_interaction_overlay_coords.py).
+- CLOSED: the animator coordinate representation is locked — motion keyframes are absolute Base Canvas pixel positions, converted exclusively by the Canvas Mapping contract (see Compositor FRD FR-001/FR-004).
 - If future PSD blend-mode support becomes required, it must be introduced through a new or updated Compositor FRD before being added to P0 acceptance.
 
 ## References
