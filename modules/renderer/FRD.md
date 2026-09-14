@@ -4,7 +4,7 @@
 
 The PSD Timelapse Renderer consumes the Compositor's immutable `Iterator[SceneFrame]` stream and produces one deterministic 9:16 H.264 MP4. The renderer is controlled by one Agent Renderer Orchestrator. One render run processes exactly one video sequentially; it rasterizes each projected scene frame into raw RGBA pixels and streams them into FFmpeg in monotonic frame order.
 
-The renderer is compute-agnostic: it runs on a headless ModernGL/GPU context when available and falls back to an equivalent CPU software rasterizer without hardcoded device assumptions. Texture memory is managed behind one surface cache regardless of backend.
+The renderer is compute-agnostic: it runs on a headless surfaceless EGL/PyOpenGL GPU context when available and falls back to an equivalent Pillow-based CPU software rasterizer without hardcoded device assumptions. Texture memory is managed behind one surface cache regardless of backend.
 
 ```text
 Iterator[SceneFrame] (from Compositor)
@@ -34,7 +34,7 @@ The four capabilities are the only feature owners in the renderer. The orchestra
 
 ### FR-001: Render Context & Driver Capability
 
-- **Description**: The Render Context capability initializes and manages the graphics compute context (headless ModernGL/EGL on GPU, CPU software fallback) and owns shader compilation state.
+- **Description**: The Render Context capability initializes and manages the graphics compute context (headless surfaceless EGL/PyOpenGL on GPU, Pillow CPU software fallback) and owns shader compilation state.
 - **Input**: Render device configuration (preferred backend, output dimensions) probed at wiring time.
 - **Output**: An active `RenderSessionVO` describing the resolved backend kind and session state, plus driver lifecycle operations.
 - **Business Rules**: GPU initialization failure must degrade gracefully to the CPU software backend without user intervention. A session is bound to one output size; a size change reinitializes the underlying context deterministically. Per-session GL objects must be released when the context closes. The clear color of every framebuffer is transparent `(0, 0, 0, 0)`.
@@ -88,7 +88,7 @@ Capability operations (real implementations):
 
 ## Integration Points
 
-- **3rd Party**: ModernGL/EGL provide the headless GPU rendering context; PyOpenGL drives the persistent EGL pipeline. Pillow decodes textures. NumPy supplies matrix math. FFmpeg encodes the ordered raw frames into one MP4.
+- **3rd Party**: PyOpenGL drives the persistent headless (surfaceless) EGL GPU rendering context and pipeline; it ships as the renderer's optional `gpu` extra. Pillow supplies the CPU software rasterizer fallback and decodes textures. NumPy supplies matrix math. FFmpeg encodes the ordered raw frames into one MP4.
 - **Internal**: The Agent Renderer Orchestrator consumes the Compositor's `Iterator[SceneFrame]` stream through the shared `RendererAggregate` contract. Shared taxonomy provides SceneFrame, SceneLayer, CameraState VOs and renderer-specific value objects. The System controller orchestrates Compositor then Renderer; the Renderer depends on shared only, never on sibling modules.
 
 ## Non-functional Requirements (Detailed)
@@ -104,7 +104,7 @@ Capability operations (real implementations):
 - [ ] GPU-unavailable environments resolve to the CPU software rasterizer automatically.
 - [ ] The framebuffer clears transparent `(0, 0, 0, 0)` and preserves alpha on overlay planes.
 - [ ] Design-only clipping never clips base, UI, canvas, cursor, or brush planes.
-- [ ] ModernGL resource release order is deterministic on shader/context failure.
+- [ ] GL resource release is deterministic on the live EGL/PyOpenGL path when a render fails.
 - [ ] FFmpeg receives raw frames in monotonically increasing order and finalizes exactly once.
 - [ ] Encoder cancellation kills the subprocess and removes the partial output file.
 - [ ] Identical input streams produce identical MP4 outputs across runs.

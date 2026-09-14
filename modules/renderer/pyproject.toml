@@ -10,9 +10,11 @@ requires-python = ">=3.14"
 dependencies = [
     "psd-timelapse-shared",
     "Pillow",
-    "moderngl>=5.12,<6",
     "numpy>=2.0,<3",
 ]
+
+[project.optional-dependencies]
+gpu = ["PyOpenGL>=3.1.7,<4"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

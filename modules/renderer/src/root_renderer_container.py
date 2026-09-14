@@ -62,7 +62,7 @@ def _select_raster_backend() -> tuple[
 ]:
     """Detect the raster backend once and return (render_fn, release_fn).
 
-    GPU rasterization is the default. When the EGL/ModernGL pipeline cannot be
+    GPU rasterization is the default. When the EGL/PyOpenGL pipeline cannot be
     initialised (headless CI, missing EGL platform, no GPU device), fall back to
     the CPU software rasterizer so rendering still succeeds.
     """

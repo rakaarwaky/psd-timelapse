@@ -37,7 +37,6 @@ python-multipart==0.0.31
 
 # GPU Acceleration
 PyOpenGL==3.1.10
-moderngl>=5.12,<6
 Pillow>=11.0.0
 cupy-cuda12x==14.2.0
 click==8.4.2
