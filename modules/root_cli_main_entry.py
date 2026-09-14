@@ -28,6 +28,7 @@ from modules.shared.src.cli.taxonomy_cli_error import (
     CliUsageError,
     UnknownCommandError,
 )
+from modules.shared.src.common.taxonomy_common_error import ConfigurationError
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_logging_utility_vo import get_logger
 from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
@@ -60,11 +61,16 @@ Flags:
   -j, --json                             Output results formatted as JSON
   -s, --stage <all|scripting|animator>   Manifest generation stage (default: all)
   -f, --frame <int>                      Target frame index for debug frame render
+      --config <path>                    JSON render configuration (default: auto-discover)
       --contact-sheet                    Generate contact sheet for debug frames
   -h, --help                             Show this help message
 """
 
 _HELP_FLAGS = frozenset({"-h", "--help"})
+
+_CONFIG_FLAG = "--config"
+
+_CONFIG_ENV_VAR = "PSD_TIMELAPSE_CONFIG"
 
 
 def _require_file(path: str) -> str:
@@ -72,6 +78,36 @@ def _require_file(path: str) -> str:
     if not os.path.isfile(path):
         raise CliMissingFileError(path)
     return path
+
+
+def _take_config_path(args: list[str]) -> FilePath | None:
+    """Remove a --config value from args, falling back to $PSD_TIMELAPSE_CONFIG."""
+    for index, arg in enumerate(args):
+        if arg != _CONFIG_FLAG and not arg.startswith(f"{_CONFIG_FLAG}="):
+            continue
+        if arg == _CONFIG_FLAG:
+            if index + 1 >= len(args):
+                raise CliUsageError(f"Usage: {_CONFIG_FLAG} <path>")
+            value = args[index + 1]
+            del args[index : index + 2]
+        else:
+            value = arg.partition("=")[2]
+            del args[index]
+        if not value.strip():
+            raise CliUsageError(f"Usage: {_CONFIG_FLAG} <path>")
+        return FilePath(value=_require_file(value))
+    environment = os.environ.get(_CONFIG_ENV_VAR)
+    if environment:
+        return FilePath(value=_require_file(environment))
+    return None
+
+
+def _system_container(config_path: FilePath | None) -> SystemContainer:
+    """Compose the system container, reporting configuration faults as usage errors."""
+    try:
+        return SystemContainer(config_path=config_path)
+    except ConfigurationError as error:
+        raise CliUsageError(str(error)) from error
 
 
 def _print_json(value: object) -> None:
@@ -88,6 +124,7 @@ def _cmd_render(args: list[str]) -> int:
     if not args:
         raise CliUsageError("Usage: render <file.psd> [-o|--output path]")
 
+    config_path = _take_config_path(args)
     input_path: str | None = None
     output_path: str | None = None
 
@@ -107,7 +144,7 @@ def _cmd_render(args: list[str]) -> int:
     if input_path is None:
         raise CliUsageError("Usage: render <file.psd> [-o|--output path]")
 
-    return SystemCommand(SystemContainer().orchestrator).run_render(
+    return SystemCommand(_system_container(config_path).orchestrator).run_render(
         input_path, output_path
     )
 
@@ -420,11 +457,12 @@ _JOB_UNARY_RUNNERS: dict[str, Callable[[SystemCommand, str | None], int]] = {
 
 def _cmd_job(args: list[str]) -> int:
     """Dispatch Job and controller operations."""
+    config_path = _take_config_path(args)
     if not args:
         raise CliUsageError("Usage: job <status|progress|cancel|result|retry|config> [run-id]")
 
     subcommand = args[0]
-    command = SystemCommand(SystemContainer().orchestrator)
+    command = SystemCommand(_system_container(config_path).orchestrator)
 
     if subcommand == "status":
         return command.run_status()
@@ -448,7 +486,7 @@ def _cmd_init(args: list[str]) -> int:
     if len(args) > 1:
         raise CliUsageError("Usage: init [target-dir]")
     target_dir = args[0] if args else None
-    return SystemCommand(SystemContainer().orchestrator).run_init(target_dir)
+    return SystemCommand(_system_container(None).orchestrator).run_init(target_dir)
 
 
 def build_studio() -> InteractiveStudio:
@@ -457,7 +495,7 @@ def build_studio() -> InteractiveStudio:
     return InteractiveStudio(
         scripting_command=ScriptingCommand(scripting_orchestrator),
         animator_command=AnimatorCommand(AnimatorContainer().orchestrator),
-        system_command=SystemCommand(SystemContainer().orchestrator),
+        system_command=SystemCommand(_system_container(None).orchestrator),
         scripting_orchestrator=scripting_orchestrator,
     )
 

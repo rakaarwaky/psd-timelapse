@@ -1,5 +1,7 @@
 """Literal constants for the local P0 System controller."""
 
+from typing import Final
+
 from modules.shared.src.common.taxonomy_common_constant import (
     DEFAULT_FRAME_RATE as _DEFAULT_FRAME_RATE,
 )
@@ -21,8 +23,26 @@ DEFAULT_OUTPUT_SUFFIX = ".mp4"
 SUPPORTED_INPUT_SUFFIX = ".psd"
 WorkspaceInitResult = dict[str, str]
 
+# ── Configuration File Discovery ──
+CONFIG_FILE_NAME: Final = "config.json"
+WORKSPACE_DIR_NAME: Final = ".psdtimelapse"
+
+# ── Certified Output Spec (locked; PRD.md:48, PRD.md:59, PRD.md:236) ──
+# These fields describe the certified product output, so they are constants and
+# not settings: an override would silently ship non-conforming MP4s.
+LOCKED_CONFIG_FIELDS: Final = frozenset(
+    {"width", "height", "fps", "crf", "codec", "pixel_format"}
+)
+LOCKED_CONFIG_REASON: Final = (
+    "certified output spec (PRD.md:48, PRD.md:59, PRD.md:236)"
+)
+OVERRIDABLE_CONFIG_FIELDS: Final = frozenset(
+    {"preset", "output_dir", "workspace_dir", "cleanup_on_failure"}
+)
+
 
 __all__ = [
+    "CONFIG_FILE_NAME",
     "DEFAULT_CODEC",
     "DEFAULT_CRF",
     "DEFAULT_FRAME_RATE",
@@ -31,6 +51,10 @@ __all__ = [
     "DEFAULT_OUTPUT_WIDTH",
     "DEFAULT_PIXEL_FORMAT",
     "DEFAULT_PRESET",
+    "LOCKED_CONFIG_FIELDS",
+    "LOCKED_CONFIG_REASON",
+    "OVERRIDABLE_CONFIG_FIELDS",
     "SUPPORTED_INPUT_SUFFIX",
+    "WORKSPACE_DIR_NAME",
     "WorkspaceInitResult",
 ]
