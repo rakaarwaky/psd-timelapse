@@ -193,18 +193,18 @@ run_handle = controller.start_render(
 
 ## 🧩 Modules
 
-| Module         | Responsibility                                                  | Docs                             |
-| -------------- | --------------------------------------------------------------- | -------------------------------- |
-| `scripting`    | PSD parsing, classification, timeline, manifest                 | [FRD](modules/scripting/FRD.md)  |
-| `animator`     | Motion keyframes, brush reveal, manifest forward                | [FRD](modules/animator/FRD.md)   |
-| `compositor`   | Canvas mapping, UI planes, design mockup, camera → scene stream | [FRD](modules/compositor/FRD.md) |
-| `renderer`     | Render context, surface cache, rasterization, H.264 encode      | [FRD](modules/renderer/FRD.md)   |
-| `system`       | Sequential controller, config, logs, progress, cancel           | [FRD](modules/system/FRD.md)     |
-| `cli`          | Smart CLI surfaces and interactive terminal studio              | [FRD](modules/cli/FRD.md)        |
-| `api`          | Web API transport for dashboard & client                        | [FRD](modules/api/FRD.md)        |
-| `shared`       | Pure ABC contracts, protocols, taxonomy, domain value objects   | [FRD](modules/shared/FRD.md)     |
-| `dashboard`    | Local admin dashboard                                           | [PRD](packages/dashboard/PRD.md) |
-| `client`       | Hosted SaaS web client                                          | [PRD](packages/client/PRD.md)    |
+| Module         | Responsibility                                                  | Docs                             | Status                                       |
+| -------------- | --------------------------------------------------------------- | -------------------------------- | -------------------------------------------- |
+| `scripting`    | PSD parsing, classification, timeline, manifest                 | [FRD](modules/scripting/FRD.md)  | [BACKLOG](modules/scripting/BACKLOG.md)      |
+| `animator`     | Motion keyframes, brush reveal, manifest forward                | [FRD](modules/animator/FRD.md)   | [BACKLOG](modules/animator/BACKLOG.md)       |
+| `compositor`   | Canvas mapping, UI planes, design mockup, camera → scene stream | [FRD](modules/compositor/FRD.md) | [BACKLOG](modules/compositor/BACKLOG.md)     |
+| `renderer`     | Render context, surface cache, rasterization, H.264 encode      | [FRD](modules/renderer/FRD.md)   | [BACKLOG](modules/renderer/BACKLOG.md)       |
+| `system`       | Sequential controller, config, logs, progress, cancel           | [FRD](modules/system/FRD.md)     | [BACKLOG](modules/system/BACKLOG.md)         |
+| `cli`          | Smart CLI surfaces and interactive terminal studio              | [FRD](modules/cli/FRD.md)        | [BACKLOG](modules/cli/BACKLOG.md)            |
+| `api`          | Web API transport for dashboard & client                        | [FRD](modules/api/FRD.md)        | [BACKLOG](modules/api/BACKLOG.md)            |
+| `shared`       | Pure ABC contracts, protocols, taxonomy, domain value objects   | [FRD](modules/shared/FRD.md)     | [BACKLOG](modules/shared/BACKLOG.md)         |
+| `dashboard`    | Local admin dashboard                                           | [PRD](packages/dashboard/PRD.md) | [BACKLOG](packages/dashboard/BACKLOG.md)     |
+| `client`       | Hosted SaaS web client                                          | [PRD](packages/client/PRD.md)    | [BACKLOG](packages/client/BACKLOG.md)        |
 
 ---
 
@@ -272,12 +272,12 @@ Manifest   Keyframes   SceneFrame Stream ──────┘              │
 ## 📜 Documentation
 
 - [PRD](PRD.md) — Product requirements and tiered roadmap
-- [BACKLOG](docs/BACKLOG.md) — Live P0–P3 task backlog with verified status
+- [BACKLOG](BACKLOG.md) — Cross-cutting status plus links to one backlog per feature
 - [ARCHITECTURE](ARCHITECTURE.md) — System architecture and module boundaries
 - [AGENTS](AGENTS.md) — AI agent operational guide and skill directory
 - [DEBUGGING](DEBUGGING.md) — Diagnostic commands, safe-area and geometry debug
 - [TEST](TEST.md) — Testing strategy and acceptance criteria
-- [DEPLOYMENT](docs/DEPLOYMENT.md) — Install, smoke test, API service, release flow
+- [DEPLOYMENT](DEPLOYMENT.md) — Install, smoke test, API service, release flow
 - [CLI FRD](modules/cli/FRD.md) — CLI commands, JSON error envelope, exit-code behavior
 - [RULES_AES](.agents/rules/RULES_AES.md) — 24 AES architecture rules
 

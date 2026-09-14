@@ -116,20 +116,20 @@ Out of scope: pixel rasterization, GPU context management, texture VRAM manageme
 - **Error isolation**: A failed dependency prevents only dependent stages from running and produces a structured error at the capability boundary.
 - **Sequential output**: Frame descriptors are produced in monotonically increasing frame order. Multiple videos are not processed concurrently.
 
-## Test Scenarios / QA Checklist
+## Test Scenarios
 
-_Delivery verification status is tracked in `docs/BACKLOG.md` and `TEST.md` with evidence links; the checkboxes below are the FRD self-audit at authoring time._
+Verification state for these scenarios lives in [BACKLOG.md](BACKLOG.md).
 
-- [ ] Canvas Mapping round-trips representative scene and output points within tolerance.
-- [ ] Interaction UI shows the cursor during `DRAG`, the brush ring during `BRUSH`, and hides both outside their action ranges.
-- [ ] Photoshop UI renders proportional header, footer, sidebars, document viewport, and Layers panel at 1080×1920.
-- [ ] Design Mockup preserves manifest-declared order from Scripting, not a hardcoded fixture order.
-- [ ] The bottom-most PSD layer is treated as the base plane; upper layers follow in file order.
-- [ ] Brush reveal is progressive and follows the selected object-oriented direction.
-- [ ] Clipping starts after motion or reveal completion and appears as a wipe rather than a flicker.
-- [ ] Camera translation and zoom affect UI and artwork together without jitter.
-- [ ] `iter_frames` yields `SceneFrame` objects with monotonically increasing indices and no GPU dependencies.
-- [ ] One orchestrator run rejects a concurrent second video.
+- Canvas Mapping round-trips representative scene and output points within tolerance.
+- Interaction UI shows the cursor during `DRAG`, the brush ring during `BRUSH`, and hides both outside their action ranges.
+- Photoshop UI renders proportional header, footer, sidebars, document viewport, and Layers panel at 1080×1920.
+- Design Mockup preserves manifest-declared order from Scripting, not a hardcoded fixture order.
+- The bottom-most PSD layer is treated as the base plane; upper layers follow in file order.
+- Brush reveal is progressive and follows the selected object-oriented direction.
+- Clipping starts after motion or reveal completion and appears as a wipe rather than a flicker.
+- Camera translation and zoom affect UI and artwork together without jitter.
+- `iter_frames` yields `SceneFrame` objects with monotonically increasing indices and no GPU dependencies.
+- One orchestrator run rejects a concurrent second video.
 
 ## Assumptions & Constraints
 

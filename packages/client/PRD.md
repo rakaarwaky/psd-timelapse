@@ -4,6 +4,8 @@
 
 **Audience:** Engineers and QA implementing the hosted SaaS web client and its integration with the Python API hosted profile.
 
+Real condition and open work: [BACKLOG.md](BACKLOG.md).
+
 ## 1. System Overview
 
 The SaaS Web Client module is the hosted frontend used by end-user customers to upload PSD files, submit render jobs, monitor progress, cancel jobs, and download generated MP4 outputs. It is implemented in TypeScript and communicates with the Python API hosted profile.

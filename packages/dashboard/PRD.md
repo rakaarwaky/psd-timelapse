@@ -4,6 +4,8 @@
 
 **Audience:** Engineers and QA implementing the local Admin Dashboard UI and its integration with the Python API.
 
+Real condition and open work: [BACKLOG.md](BACKLOG.md).
+
 ## 1. System Overview
 
 The Admin Dashboard module is the local web frontend used by a product owner or admin to operate one local PSD Timelapse render. It is implemented in TypeScript and runs in the browser. It communicates only with the Python API local profile and must not directly invoke Scripting, Animator, Compositor, Renderer, FFmpeg, ModernGL, or local pipeline internals.
@@ -205,7 +207,7 @@ The dashboard consumes the Python API local profile. These are the reconciled ro
 | Output availability | `GET /api/renders/{run_id}/output/meta` | Gate download on `available: true` |
 | Download MP4 | `GET /api/renders/{run_id}/output` | Download finished MP4 |
 
-Run history (`GET /api/renders`) is an optional deferred operation per API FRD FR-007 and is not yet exposed; the dashboard shows only the current run state.
+Run history (`GET /api/renders`) is optional per API FRD FR-007; the dashboard shows only the current run state.
 
 Expected error payload shape:
 

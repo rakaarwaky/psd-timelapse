@@ -86,8 +86,10 @@ you knowingly expose it.
 
 ## 6. Release flow (repo maintainers)
 
-1. Feature/fix branches merge via PR → `develop` (CI gates: pytest, ruff, mypy,
-   lint-arwaky, dashboard test/build).
+1. Feature/fix branches merge via PR → `develop`. CI gates: `pytest modules/`,
+   `ruff check modules/`, mypy on `modules/scripting/src` and `modules/shared/src`,
+   bandit, `lint-arwaky-cli scan .`, and `uv build`. The dashboard is not gated yet —
+   see [packages/dashboard/BACKLOG.md](packages/dashboard/BACKLOG.md) `DASH-02`.
 2. `auto-release.yml` opens a versioned release PR `develop → main` after green CI.
 3. Tag on merge (`release.yml`); `main` is the stable deployment ref.
 

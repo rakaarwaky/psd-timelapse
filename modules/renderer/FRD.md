@@ -99,18 +99,18 @@ Capability operations (real implementations):
 - **Maintainability**: Each of the four capabilities has one owner, one implementation boundary, and one contract protocol. No capability may duplicate another capability's responsibility.
 - **Resource safety**: FFmpeg subprocesses are cleanly terminated and temporary resources removed on completion, failure, or cancellation signals.
 
-## Test Scenarios / QA Checklist
+## Test Scenarios
 
-_Delivery verification status is tracked in `docs/BACKLOG.md` and `TEST.md` with evidence links; the checkboxes below are the FRD self-audit at authoring time._
+Verification state for these scenarios lives in [BACKLOG.md](BACKLOG.md).
 
-- [ ] GPU-unavailable environments resolve to the CPU software rasterizer automatically.
-- [ ] The framebuffer clears transparent `(0, 0, 0, 0)` and preserves alpha on overlay planes.
-- [ ] Design-only clipping never clips base, UI, canvas, cursor, or brush planes.
-- [ ] GL resource release is deterministic on the live EGL/PyOpenGL path when a render fails.
-- [ ] FFmpeg receives raw frames in monotonically increasing order and finalizes exactly once.
-- [ ] Encoder cancellation kills the subprocess and removes the partial output file.
-- [ ] Identical input streams produce identical MP4 outputs across runs.
-- [ ] Memory stays flat across a multi-thousand-frame streaming render.
+- GPU-unavailable environments resolve to the CPU software rasterizer automatically.
+- The framebuffer clears transparent `(0, 0, 0, 0)` and preserves alpha on overlay planes.
+- Design-only clipping never clips base, UI, canvas, cursor, or brush planes.
+- GL resource release is deterministic on the live EGL/PyOpenGL path when a render fails.
+- FFmpeg receives raw frames in monotonically increasing order and finalizes exactly once.
+- Encoder cancellation kills the subprocess and removes the partial output file.
+- Identical input streams produce identical MP4 outputs across runs.
+- Memory stays flat across a multi-thousand-frame streaming render.
 
 ## Assumptions & Constraints
 

@@ -70,11 +70,13 @@ Each animator layer entry (`AnimatorLayerManifestVO`) contains: `layer_id`, `nam
 - Security: None required (pure logic).
 - SLA: High availability for single video processing.
 
-## Test Scenarios / QA Checklist
+## Test Scenarios
 
-- [x] Drag keyframes settle at PSD-native base-canvas coordinates.
-- [x] Brush keyframes output deterministic reveal pressure/path data.
-- [x] Animator preserves scripting manifest layer order and metadata.
+Verification state for these scenarios lives in [BACKLOG.md](BACKLOG.md).
+
+- Drag keyframes settle at PSD-native base-canvas coordinates.
+- Brush keyframes output deterministic reveal pressure/path data.
+- Animator preserves scripting manifest layer order and metadata.
 
 ## Assumptions & Constraints
 

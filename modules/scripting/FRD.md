@@ -71,16 +71,18 @@ PSD file → ScriptingOrchestrator.orchestrate()
 - Security: Secure file reading, no arbitrary code execution from PSD.
 - SLA: Deterministic output for identical input and configuration.
 
-## Test Scenarios / QA Checklist
+## Test Scenarios
 
-- [x] A multi-layer PSD fixture yields top-level layers in PSD bottom-to-top order in the manifest.
-- [x] The bottom-most layer in the PSD becomes the first layer in the manifest sequence; each subsequent layer follows file order.
-- [x] The base layer can be classified as `NONE` and remains visible throughout the timeline.
-- [x] Animated layers have deterministic sequential, non-overlapping visible ranges.
-- [x] Manifest preserves names, bounds, visibility, z-order, animation type, direction, and timing.
-- [x] Re-running the same input produces the same classification and source directions.
-- [x] Invalid input and invalid bounds fail with actionable errors.
-- [x] `.psb` and `.pdd` inputs are rejected with a clear unsupported-extension message.
+Verification state for these scenarios lives in [BACKLOG.md](BACKLOG.md).
+
+- A multi-layer PSD fixture yields top-level layers in PSD bottom-to-top order in the manifest.
+- The bottom-most layer in the PSD becomes the first layer in the manifest sequence; each subsequent layer follows file order.
+- The base layer can be classified as `NONE` and remains visible throughout the timeline.
+- Animated layers have deterministic sequential, non-overlapping visible ranges.
+- Manifest preserves names, bounds, visibility, z-order, animation type, direction, and timing.
+- Re-running the same input produces the same classification and source directions.
+- Invalid input and invalid bounds fail with actionable errors.
+- `.psb` and `.pdd` inputs are rejected with a clear unsupported-extension message.
 
 ## Assumptions & Constraints
 

@@ -1,8 +1,8 @@
 # FRD — Web API Transport Module
 
-**Status:** P1 internal local transport baseline; P2 Admin Dashboard consumer; P3 hosted SaaS Web extension.
-
 **Audience:** Engineers designing the web API transport used by Admin Dashboard and SaaS Web frontends.
+
+Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 ## 1. System Overview
 
@@ -228,13 +228,13 @@ These are P3 hosted-profile concerns and must not leak into the P0/P1/P2 local c
 | Operation | Input | Output | Local profile rule | Hosted profile rule |
 |---|---|---|---|---|
 | `inspect` | Local PSD path or uploaded asset | Validation metadata or error | No render starts | No job starts |
-| `upload` | PSD binary payload | Uploaded asset identifier | Optional/not required. No route in the local profile; reserved for the hosted profile (P3). | Required before start |
+| `upload` | PSD binary payload | Uploaded asset identifier | Not required — local input is a filesystem path. | Required before start |
 | `start` | Input source and output config | Accepted, conflict, or queued | One active local render | Tenant-scoped job submission |
 | `state` | Run/job identifier | State snapshot | Mirrors System controller | Mirrors hosted job service |
 | `progress` | Run/job identifier | Progress snapshot | No duplicate progress model | May include hosted queue state |
 | `cancel` | Run/job identifier | Resulting state | Delegates to controller | Delegates to hosted job service |
 | `output` | Completed run/job identifier | Output metadata | Local path/download metadata | Tenant-scoped download metadata |
-| `list_runs` | Optional filters | Run/job summaries | Deferred. FR-007 marks it "may"; no route exists in the local profile and the controller keeps no run history (BACKLOG P1-RUNS). | Tenant-scoped listing |
+| `list_runs` | Optional filters | Run/job summaries | Optional per FR-007; a local profile may expose only the current run. | Tenant-scoped listing |
 
 ## 6. Data Contract
 

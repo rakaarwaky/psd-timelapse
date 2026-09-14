@@ -1,8 +1,8 @@
 # FRD — Shared Contracts and Taxonomy
 
-**Status:** P0 contract baseline
-
 **Audience:** Engineers maintaining cross-module contracts and value objects.
+
+Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 ## 1. System Overview
 
