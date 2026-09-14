@@ -63,7 +63,7 @@ psd-timelapse compositor inspect fixtures/sycan-front-shirt.psd
 **Diagnostic Command:**
 ```bash
 # Render frame 50 into the debug directory
-psd-timelapse debug mockup fixtures/sycan-front-shirt.psd --frame 50 --output-dir "$XDG_DATA_HOME/psd-timelapse/debug/mockup"
+psd-timelapse debug mockup fixtures/sycan-front-shirt.psd --frame 50 --output-dir "${XDG_DATA_HOME:-$HOME/.local/share}/psd-timelapse/debug/mockup"
 ```
 
 **Overlay Line & Region Legend (`frame-0050.png`):**
@@ -86,11 +86,11 @@ psd-timelapse debug mockup fixtures/sycan-front-shirt.psd --frame 50 --output-di
 
 **Diagnostic Command:**
 ```bash
-psd-timelapse debug mockup fixtures/sycan-front-shirt.psd --output-dir "$XDG_DATA_HOME/psd-timelapse/debug/mockup" --contact-sheet
+psd-timelapse debug mockup fixtures/sycan-front-shirt.psd --output-dir "${XDG_DATA_HOME:-$HOME/.local/share}/psd-timelapse/debug/mockup" --contact-sheet
 ```
 
 **Outcome:**
-- Generates `"$XDG_DATA_HOME/psd-timelapse/debug/mockup/contact-sheet.png"`.
+- Generates `"${XDG_DATA_HOME:-$HOME/.local/share}/psd-timelapse/debug/mockup/contact-sheet.png"`.
 - Displays a horizontal strip of keyframe snapshots (`frame 0`, `frame 71`, `frame 142`, `frame 213`, `frame 284`).
 - Instantly verify layer reveal ordering and timing progression in a single image.
 
@@ -103,11 +103,11 @@ psd-timelapse debug mockup fixtures/sycan-front-shirt.psd --output-dir "$XDG_DAT
 
 **Diagnostic Command:**
 ```bash
-psd-timelapse debug cursor fixtures/sycan-front-shirt.psd --frame 50 --output-dir "$XDG_DATA_HOME/psd-timelapse/debug/cursor"
+psd-timelapse debug cursor fixtures/sycan-front-shirt.psd --frame 50 --output-dir "${XDG_DATA_HOME:-$HOME/.local/share}/psd-timelapse/debug/cursor"
 ```
 
 **Outcome:**
-- Generates `"$XDG_DATA_HOME/psd-timelapse/debug/cursor/cursor-frame-0050.png"`.
+- Generates `"${XDG_DATA_HOME:-$HOME/.local/share}/psd-timelapse/debug/cursor/cursor-frame-0050.png"`.
 - Renders the cursor pointer icon and circular brush ring on a neutral checkerboard background to inspect `(X, Y)` position alignment and radius scaling.
 
 ---
@@ -119,7 +119,7 @@ psd-timelapse debug cursor fixtures/sycan-front-shirt.psd --frame 50 --output-di
 
 **Diagnostic Command:**
 ```bash
-psd-timelapse debug ui fixtures/sycan-front-shirt.psd --frame 50 --output "$XDG_DATA_HOME/psd-timelapse/debug/test-ui.png"
+psd-timelapse debug ui fixtures/sycan-front-shirt.psd --frame 50 --output "${XDG_DATA_HOME:-$HOME/.local/share}/psd-timelapse/debug/test-ui.png"
 ```
 
 **Outcome:**
