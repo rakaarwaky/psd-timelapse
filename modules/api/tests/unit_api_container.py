@@ -72,7 +72,7 @@ def test_inspect_does_not_mutate_the_wired_controller_state(
 
 
 def test_all_contract_routes_are_registered(container: ApiContainer) -> None:
-    paths = {route.path for route in container.app.routes if hasattr(route, "path")}
+    paths = set(container.app.openapi()["paths"])
     assert EXPECTED_ROUTES <= paths, EXPECTED_ROUTES - paths
 
 
