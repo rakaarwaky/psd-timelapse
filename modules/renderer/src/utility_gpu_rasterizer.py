@@ -26,14 +26,6 @@ os.environ.setdefault("EGL_PLATFORM", "surfaceless")
 # contextdata sees the native EGL context and GL wrappers resolve.
 os.environ.setdefault("PYOPENGL_PLATFORM", "egl")
 
-# EGL constants not provided by PyOpenGL's high-level wrappers.
-# EGL_PLATFORM_DEVICE_EXT selects the device platform for
-# eglGetPlatformDisplayEXT; EGL_DRM_RENDER_NODE_FILE_EXT queries a
-# device's DRM render node (e.g. /dev/dri/renderD128).
-# Source: /usr/include/EGL/eglext.h — EGL_EXT_platform_device
-EGL_PLATFORM_DEVICE_EXT = 0x313F
-EGL_DRM_RENDER_NODE_FILE_EXT = 0x3377
-
 import ctypes
 import threading
 from typing import Any
@@ -143,6 +135,14 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
     perspective,
     resolve_layer_pixels,
 )
+
+# EGL constants not provided by PyOpenGL's high-level wrappers.
+# EGL_PLATFORM_DEVICE_EXT selects the device platform for
+# eglGetPlatformDisplayEXT; EGL_DRM_RENDER_NODE_FILE_EXT queries a
+# device's DRM render node (e.g. /dev/dri/renderD128).
+# Source: /usr/include/EGL/eglext.h — EGL_EXT_platform_device
+EGL_PLATFORM_DEVICE_EXT = 0x313F
+EGL_DRM_RENDER_NODE_FILE_EXT = 0x3377
 
 # ─── Module-level EGL/OpenGL pipeline state ─────────────────
 _PIPELINE: dict[str, object] = {
