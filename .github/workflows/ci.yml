@@ -35,7 +35,10 @@ jobs:
         # PyOpenGL's EGL platform loads libEGL.so.1/libGL.so.1 at import time;
         # without them `import OpenGL.EGL` raises AttributeError (None.platform),
         # breaking every test that imports the renderer container.
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgl1
+        # The ffmpeg binary is a hard renderer dependency and is not shipped by
+        # ubuntu runners; `ffmpeg-python` alone provides bindings only. Without it
+        # the real-encode integration and unit tests silently skip instead of running.
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgl1 ffmpeg
 
       - name: Install project
         run: uv sync --locked --python ${{ env.PYTHON_VERSION }}

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import shutil
 import threading
 from pathlib import Path
 
@@ -208,6 +209,9 @@ def test_drain_and_wait_kills_ffmpeg_when_cancelled_mid_finalize() -> None:
     assert process.killed is True
     assert process.wait_calls == 2
 
+@pytest.mark.skipif(
+    shutil.which("ffmpeg") is None, reason="FFmpeg binary not on PATH"
+)
 def test_real_ffmpeg_encode_survives_verbose_stderr(tmp_path: Path) -> None:
     """A real encode whose stderr passes the pipe buffer while frames flow in."""
     output_path = tmp_path / "backpressure.mp4"
@@ -238,6 +242,9 @@ def test_real_ffmpeg_encode_survives_verbose_stderr(tmp_path: Path) -> None:
     assert Path(saved.value) == output_path
     assert output_path.stat().st_size > 0
 
+@pytest.mark.skipif(
+    shutil.which("ffmpeg") is None, reason="FFmpeg binary not on PATH"
+)
 def test_save_then_idle_cancel_preserves_completed_video(tmp_path: Path) -> None:
     output_path = tmp_path / "output.mp4"
     capability = CapabilitiesVideoEncoder()
