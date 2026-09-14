@@ -228,13 +228,13 @@ These are P3 hosted-profile concerns and must not leak into the P0/P1/P2 local c
 | Operation | Input | Output | Local profile rule | Hosted profile rule |
 |---|---|---|---|---|
 | `inspect` | Local PSD path or uploaded asset | Validation metadata or error | No render starts | No job starts |
-| `upload` | PSD binary payload | Uploaded asset identifier | Optional/not required | Required before start |
+| `upload` | PSD binary payload | Uploaded asset identifier | Optional/not required. No route in the local profile; reserved for the hosted profile (P3). | Required before start |
 | `start` | Input source and output config | Accepted, conflict, or queued | One active local render | Tenant-scoped job submission |
 | `state` | Run/job identifier | State snapshot | Mirrors System controller | Mirrors hosted job service |
 | `progress` | Run/job identifier | Progress snapshot | No duplicate progress model | May include hosted queue state |
 | `cancel` | Run/job identifier | Resulting state | Delegates to controller | Delegates to hosted job service |
 | `output` | Completed run/job identifier | Output metadata | Local path/download metadata | Tenant-scoped download metadata |
-| `list_runs` | Optional filters | Run/job summaries | Optional local history | Tenant-scoped listing |
+| `list_runs` | Optional filters | Run/job summaries | Deferred. FR-007 marks it "may"; no route exists in the local profile and the controller keeps no run history (BACKLOG P1-RUNS). | Tenant-scoped listing |
 
 ## 6. Data Contract
 
@@ -325,6 +325,7 @@ RUN_NOT_FOUND
 JOB_NOT_FOUND
 STATE_CONFLICT
 CANCEL_FAILED
+CANCELED_BY_CALLER
 OUTPUT_UNAVAILABLE
 CONTROLLER_ERROR
 UNAUTHORIZED
@@ -333,6 +334,14 @@ TENANT_MISMATCH
 QUOTA_EXCEEDED
 UNSUPPORTED_OPERATION
 ```
+
+> `CANCELED_BY_CALLER` is the exact implemented error-code string (US spelling) and is part of the
+> public error envelope, while the terminal state it pairs with is `CANCELLED` (UK spelling).
+> Consumers must match both strings verbatim. Source of truth: `modules/system/FRD.md`.
+
+Transport failures (connection refused, timeout, DNS, TLS) originate below this contract, so the
+API emits no error identifier for them. Detecting an unreachable API and presenting an offline
+state is frontend-owned; see `packages/dashboard/PRD.md` FR-007.
 
 ## 9. Acceptance Criteria
 
