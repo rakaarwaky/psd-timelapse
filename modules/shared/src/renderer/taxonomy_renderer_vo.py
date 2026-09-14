@@ -1,10 +1,12 @@
 """Consolidated taxonomy value objects for the renderer domain."""
 
+import os
 from collections import OrderedDict
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 from PIL import Image
@@ -155,6 +157,28 @@ class RecordingParams:
     target_frames: int | None = None
     aspect_ratio: AspectRatio | None = None
     config: EncodingConfig | None = None
+
+@dataclass
+class EglPipelineState:
+    """Typed container for process-global EGL/GL pipeline state.
+
+    Declared in taxonomy because utility files may not define types (AES404);
+    the instance itself lives in the GPU rasterizer that mutates it. Unlike the
+    frozen value objects above this one is mutable by design: it is the single
+    process-global EGL/GL handle set that the rasterizer rebinds in place.
+    """
+
+    display: Any = None
+    context: Any = None
+    surface: Any = None
+    program: Any = None
+    vao: Any = None
+    vbo: Any = None
+    ebo: Any = None
+    size: tuple[int, int] = (0, 0)
+    initialized: bool = False
+    bound_thread_id: int | None = None
+    bound_pid: int = field(default_factory=os.getpid)
 
 
 # ── Shared texture-resolution & matrix helpers ──────────────────────────────

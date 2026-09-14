@@ -11,6 +11,20 @@ Headless/surfaceless fixes (BUG1/BUG2):
     returns eglGetCurrentContext().
 Both env vars are set here before any OpenGL import so they take effect
 during platform loading.
+
+Process-global pipeline state
+----------------------------
+``_PIPELINE`` holds one process-global EGL/GL pipeline (display, context,
+surface, shader program, quad buffers). It is guarded by ``_PIPELINE_LOCK``
+for state transitions only — EGL/GL work stays thread-affine and is never
+performed under the lock (except make-current).
+
+A forked child inherits the parent's ``_PIPELINE`` values, which are dead
+EGL handles in the new process. Hosts that fork MUST therefore initialize
+the pipeline after fork (call ``init_pipeline`` in the child); ``bound_pid``
+is stamped at init completion so the mismatch between ``bound_pid`` and
+``os.getpid()`` detects such stale state. No ``os.register_at_fork`` wiring
+exists yet.
 """
 
 from __future__ import annotations
@@ -129,6 +143,7 @@ from modules.shared.src.renderer.taxonomy_renderer_constant import (
     VERTEX_SHADER,
 )
 from modules.shared.src.renderer.taxonomy_renderer_vo import (
+    EglPipelineState,
     blank_texture,
     layer_model_matrix,
     look_at,
@@ -145,18 +160,13 @@ EGL_PLATFORM_DEVICE_EXT = 0x313F
 EGL_DRM_RENDER_NODE_FILE_EXT = 0x3377
 
 # ─── Module-level EGL/OpenGL pipeline state ─────────────────
-_PIPELINE: dict[str, object] = {
-    "display": None,
-    "context": None,
-    "surface": None,
-    "program": None,
-    "vao": None,
-    "vbo": None,
-    "ebo": None,
-    "size": (0, 0),
-    "initialized": False,
-    "bound_thread_id": None,
-}
+_PIPELINE = EglPipelineState()
+
+# Guards _PIPELINE state transitions (initialization, thread binding, size
+# stamping). It is deliberately positioned so the texture cache maps below can
+# later be guarded by the same lock when the caches are unified; until then
+# _TEXTURE_CACHE/_TEXTURE_SIZES mutations remain unsynchronized.
+_PIPELINE_LOCK = threading.Lock()
 _TEXTURE_CACHE: dict[str, int] = {}
 _TEXTURE_SIZES: dict[str, tuple[int, int]] = {}
 
@@ -229,10 +239,11 @@ def _egl_make_current(display: object, surface: object, ctx: object) -> bool:
 
 def _release_current_thread_binding() -> None:
     """Unbind EGL context from the current thread."""
-    display = _PIPELINE.get("display")
+    display = _PIPELINE.display
     if display is not None:
         _egl_make_current(display, EGL_NO_SURFACE, EGL_NO_CONTEXT)
-    _PIPELINE["bound_thread_id"] = None
+    with _PIPELINE_LOCK:
+        _PIPELINE.bound_thread_id = None
 
 
 def unbind() -> None:
@@ -241,23 +252,31 @@ def unbind() -> None:
 
 
 def _bind_pipeline_current() -> bool:
-    """Make the EGL context current on the calling thread if not already bound."""
+    """Make the EGL context current on the calling thread if not already bound.
+
+    The bound-thread check and the bookkeeping that follows form one atomic
+    transition: holding ``_PIPELINE_LOCK`` across both stops two threads from
+    each concluding the context is unbound and both calling ``eglMakeCurrent``
+    (a TOCTOU race that yields ``EGL_BAD_ACCESS``). Only make-current happens
+    under the lock; no other GL work does.
+    """
     current_tid = threading.get_ident()
-    if _PIPELINE.get("bound_thread_id") == current_tid:
+    with _PIPELINE_LOCK:
+        if _PIPELINE.bound_thread_id == current_tid:
+            return True
+
+        display = _PIPELINE.display
+        surface = _PIPELINE.surface
+        context = _PIPELINE.context
+
+        if display is None or surface is None or context is None:
+            return False
+
+        if not _egl_make_current(display, surface, context):
+            return False
+
+        _PIPELINE.bound_thread_id = current_tid
         return True
-
-    display = _PIPELINE.get("display")
-    surface = _PIPELINE.get("surface")
-    context = _PIPELINE.get("context")
-
-    if display is None or surface is None or context is None:
-        return False
-
-    if not _egl_make_current(display, surface, context):
-        return False
-
-    _PIPELINE["bound_thread_id"] = current_tid
-    return True
 
 
 def _target_render_node() -> str:
@@ -481,9 +500,9 @@ def _wire_egl_pipeline(width: int, height: int) -> bool:
     if ctx is None:
         return False
 
-    _PIPELINE["display"] = display
-    _PIPELINE["context"] = ctx
-    _PIPELINE["surface"] = surface
+    _PIPELINE.display = display
+    _PIPELINE.context = ctx
+    _PIPELINE.surface = surface
     return True
 
 
@@ -557,10 +576,10 @@ def _compile_gl_pipeline() -> None:
         shaders.compileShader(FRAGMENT_SHADER, GL_FRAGMENT_SHADER),
     )
     vao, vbo, ebo = _create_quad_buffers(program)
-    _PIPELINE["program"] = program
-    _PIPELINE["vao"] = vao
-    _PIPELINE["vbo"] = vbo
-    _PIPELINE["ebo"] = ebo
+    _PIPELINE.program = program
+    _PIPELINE.vao = vao
+    _PIPELINE.vbo = vbo
+    _PIPELINE.ebo = ebo
 
 
 # ─── Section 4: Frame Rendering & Draw Calls ────────────────
@@ -597,8 +616,8 @@ def render_frame(scene_frame: SceneFrame) -> Image.Image:
     if not _bind_pipeline_current():
         raise RuntimeError("Failed to bind EGL context to render thread")
 
-    program = _PIPELINE["program"]
-    vao = _PIPELINE["vao"]
+    program = _PIPELINE.program
+    vao = _PIPELINE.vao
 
     glViewport(0, 0, width, height)
     glEnable(GL_BLEND)
@@ -636,9 +655,16 @@ def render_frame(scene_frame: SceneFrame) -> Image.Image:
 
 # ─── Section 5: Pipeline Cleanup & Lifecycle ─────────────────
 def init_pipeline(width: int, height: int) -> bool:
-    """Initialize the offscreen EGL context and shader pipeline once."""
-    if _PIPELINE["initialized"] and _PIPELINE["size"] == (width, height):
-        return True
+    """Initialize the offscreen EGL context and shader pipeline once.
+
+    ``_PIPELINE_LOCK`` guards only state transitions: the already-initialized
+    guard is read under the lock and the completion stamp is written under it.
+    Release, EGL setup, and shader compilation run outside the lock because
+    EGL/GL is thread-affine and must not be performed while holding it.
+    """
+    with _PIPELINE_LOCK:
+        if _PIPELINE.initialized and _PIPELINE.size == (width, height):
+            return True
     release()
 
     if not _setup_egl_context(width, height):
@@ -658,8 +684,10 @@ def init_pipeline(width: int, height: int) -> bool:
         release()
         return False
 
-    _PIPELINE["size"] = (width, height)
-    _PIPELINE["initialized"] = True
+    with _PIPELINE_LOCK:
+        _PIPELINE.size = (width, height)
+        _PIPELINE.bound_pid = os.getpid()
+        _PIPELINE.initialized = True
     _release_current_thread_binding()
     return True
 
@@ -671,8 +699,9 @@ def release() -> None:
     _release_quad_buffers()
     _release_egl_context()
 
-    _PIPELINE["initialized"] = False
-    _PIPELINE["bound_thread_id"] = None
+    with _PIPELINE_LOCK:
+        _PIPELINE.initialized = False
+        _PIPELINE.bound_thread_id = None
 
 
 def _release_texture_cache() -> None:
@@ -690,16 +719,16 @@ def _release_texture_cache() -> None:
 def _release_quad_buffers() -> None:
     """Delete VAO, VBO, EBO, and shader program."""
     for handle, deleter in (
-        (_PIPELINE["vao"], glDeleteVertexArrays),
-        (_PIPELINE["vbo"], glDeleteBuffers),
-        (_PIPELINE["ebo"], glDeleteBuffers),
-        (_PIPELINE["program"], glDeleteProgram),
+        (_PIPELINE.vao, glDeleteVertexArrays),
+        (_PIPELINE.vbo, glDeleteBuffers),
+        (_PIPELINE.ebo, glDeleteBuffers),
+        (_PIPELINE.program, glDeleteProgram),
     ):
         _delete_gl_resource(handle, deleter)
-    _PIPELINE["vao"] = None
-    _PIPELINE["vbo"] = None
-    _PIPELINE["ebo"] = None
-    _PIPELINE["program"] = None
+    _PIPELINE.vao = None
+    _PIPELINE.vbo = None
+    _PIPELINE.ebo = None
+    _PIPELINE.program = None
 
 
 def _delete_gl_resource(handle: object | None, deleter: Any) -> None:
@@ -717,9 +746,9 @@ def _delete_gl_resource(handle: object | None, deleter: Any) -> None:
 
 def _release_egl_context() -> None:
     """Unbind, destroy surface, and destroy EGL context."""
-    display = _PIPELINE["display"]
-    context = _PIPELINE["context"]
-    surface = _PIPELINE["surface"]
+    display = _PIPELINE.display
+    context = _PIPELINE.context
+    surface = _PIPELINE.surface
     if context is None or display is None:
         return
     try:
@@ -729,8 +758,8 @@ def _release_egl_context() -> None:
         eglDestroyContext(display, context)
     except (RuntimeError, OSError, TypeError, ValueError, _GLError):
         pass
-    _PIPELINE["surface"] = None
-    _PIPELINE["context"] = None
+    _PIPELINE.surface = None
+    _PIPELINE.context = None
 
 
 __all__ = [
