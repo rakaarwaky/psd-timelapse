@@ -49,6 +49,22 @@ The CLI shall call Scripting, Animator, or System aggregates. It shall not dupli
 
 The CLI shall print human-readable diagnostics for Scripting and Animator operations and structured JSON for System state, progress, result, and configuration. Errors shall identify the operation category and preserve the underlying actionable message.
 
+### FR-004: Emit the machine-readable error envelope in JSON mode
+
+When an invocation requests machine-readable output (`-j`/`--json`, or any `job`
+subcommand), a failure shall print exactly one JSON envelope to stdout instead of the prose
+`Error: …` line, and shall exit non-zero:
+
+```json
+{"ok": false, "error": {"code": "missing-file", "message": "/path/in.psd", "stage": null}}
+```
+
+`code` is drawn from `CliErrorCode` or `SystemErrorCode` — never a bare string literal at a
+raise site — and `stage` is populated only when the failing error carries a
+`PipelineStage`. Prose mode is unchanged, and success payloads stay byte-identical (no
+`"ok": true` key is appended) so deterministic-output acceptance and existing consumers do
+not regress. `docs/cli-automation.md` is the authority for the full per-command contract.
+
 ## 4. Non-functional Requirements
 
 The CLI must work locally without a remote account, JWT, SaaS service, or cloud storage. It must remain compatible with the repository's AES surface/root separation and must not become a second product controller.
@@ -62,6 +78,10 @@ The CLI must work locally without a remote account, JWT, SaaS service, or cloud 
 | Missing input | Print `missing-file` and exit `2` before constructing an expensive pipeline. |
 | Unknown command or subcommand | Print `unknown-command` and valid usage context; exit `2`. |
 | Orchestrator failure | Print `execution-failed` with the underlying actionable error; exit `1`. |
+
+The identifiers above (`missing-file`, `unknown-command`, `execution-failed`, plus the
+`usage-error` log token) are the values of `CliErrorCode` and are what FR-004 puts in
+`error.code`; `SystemControllerError` failures emit their `SystemErrorCode` value instead.
 
 ## 6. Acceptance Criteria
 
