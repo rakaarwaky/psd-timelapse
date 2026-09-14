@@ -84,3 +84,4 @@ worktrees/
 .fuse_hidden*
 # pytest-cov artifact
 .coverage
+.agents/plans
