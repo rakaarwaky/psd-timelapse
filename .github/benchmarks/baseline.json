@@ -314,7 +314,7 @@
       "PSD_RASTER_BACKEND": "cpu"
     },
     "host": "developer workstation, x86_64, 12 cores; not a GitHub runner",
-    "provenance": "seeded from a local run; refresh from a runner with the recapture_baseline workflow_dispatch input and land the printed block over this file",
+    "provenance": "seeded from a local run; refresh from a runner with the recapture_baseline workflow_dispatch input and land the printed block over this file. A recapture dispatch is due: these 34 timings came from a developer workstation with a dirty tree at d0f44f5, and WS-13 restored the 34-name set by dropping the corrupt/empty fixtures from bench_psd_read.py, so nothing here was measured on a runner.",
     "pytest_benchmark": "5.2.3",
     "python": "3.14.7"
   },

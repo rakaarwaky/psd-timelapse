@@ -8,7 +8,14 @@ from modules.scripting.src.capabilities_psdtools_adapter import AdapterPsdTools
 
 # Worktree root holds fixtures/ alongside modules/.
 _FIXTURE_DIR = Path(__file__).resolve().parents[3] / "fixtures"
-PSD_FILES = sorted(_FIXTURE_DIR.glob("*.psd"))
+
+# fixtures/corrupt.psd and fixtures/empty.psd are unreadable or zero-layer on
+# purpose for the scripting negative paths (root SCRIPT-01). A benchmark times
+# the readable path, so they stay out of the timing set.
+_NEGATIVE_FIXTURES = frozenset({"corrupt.psd", "empty.psd"})
+PSD_FILES = sorted(
+    path for path in _FIXTURE_DIR.glob("*.psd") if path.name not in _NEGATIVE_FIXTURES
+)
 
 
 def _open(path: str):
