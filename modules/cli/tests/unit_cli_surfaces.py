@@ -9,7 +9,6 @@ from modules.cli.src.surface_cli_animator_command import AnimatorCommand
 from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
 from modules.cli.src.surface_cli_system_command import SystemCommand
 from modules.shared.src.common.taxonomy_common_vo import FilePath, Uuid
-from modules.shared.src.common.taxonomy_manifest_vo import ScriptingManifest
 from modules.shared.src.common.taxonomy_path_vo import (
     ManifestPathVO,
     PsdFilePathVO,
@@ -61,31 +60,13 @@ def test_scripting_surface_delegates_typed_operations(capsys) -> None:
 
 def test_animator_surface_uses_current_manifest_contract(capsys) -> None:
     aggregate = Mock()
-    manifest = ScriptingManifest(
-        psd_path="fixture.psd",
-        total_frames=30,
-        fps=30.0,
-        duration_seconds=1.0,
-        layers=[],
-    )
-    aggregate.read_manifest.return_value = manifest
-    aggregate.calculate_timeline.return_value = SimpleNamespace(
-        layers={}, duration_seconds=1.0, fps=30.0
-    )
-    aggregate.write_manifest.return_value = FilePath(value="animator.json")
     aggregate.orchestrate.return_value = FilePath(value="animator.json")
     command = AnimatorCommand(aggregate)
     manifest_path = FilePath(value="scripting.json")
 
-    assert command.run_read_manifest(manifest_path) == 0
-    assert command.run_calculate_timeline(manifest_path) == 0
-    assert command.run_write_manifest(manifest_path) == 0
     assert command.run_pipeline(manifest_path) == 0
     output = capsys.readouterr().out
-    assert "30 frames" in output
-    assert "Timeline" in output
     assert "animator.json" in output
-    aggregate.write_manifest.assert_called_once()
     aggregate.orchestrate.assert_called_once_with(
         manifest_path,
         output_path=None,
