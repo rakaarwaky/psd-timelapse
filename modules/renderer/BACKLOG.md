@@ -9,7 +9,8 @@ Status is verified, not self-reported — policy in [../../BACKLOG.md](../../BAC
 Last verified: `develop @ 1633e52`, 2026-09-15 — `pytest modules/renderer -q` →
 **50 passed** (49 functional + 1 benchmark). Slowest single test in the workspace:
 `integration_compositor_renderer_mp4.py::test_system_pipeline_renders_fixture_psd_to_mp4`
-at **13.8s**, a real PSD through a real FFmpeg encode.
+— a real PSD through a real FFmpeg encode, timed 13.8s and 11.4s on two full-suite
+runs the same day.
 
 ## Built
 

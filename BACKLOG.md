@@ -53,19 +53,23 @@ the 536 already includes the 34 benchmark tests.
 | P0-XDG | XDG Base Directory compliance                                                                                             | ✅ Done           | released `release/2026-09-10-xdg` → main |
 | P3-01  | Fix `ruff` import-sort (2 × I001) — lint gate clean                                                                       | ✅ Done           | `ruff check modules/` → "All checks passed!" (2026-09-14) |
 | P3-02  | Docs: backlog, deployment guide, testing refresh, PRD roadmap status                                                      | ✅ Done           | PR #60 → `develop @ 1633e52` |
-| WS-01  | Decentralize the backlog: per-feature `BACKLOG.md`, FRDs reduced to specification, `docs/` dissolved to repo root         | 🔨 This branch    | branch `docs/decentralize-backlog` |
+| WS-01  | Decentralize the backlog: per-feature `BACKLOG.md`, FRDs reduced to specification, `docs/` dissolved to repo root         | ✅ Merged         | PR #62 → `342bb4c` on `develop`; this branch corrects the counts it recorded |
 | WS-02  | README advertises a license the repo does not have                                                                        | ⬜ Open           | `README.md:22` and `README.md:299` link `LICENSE`; no `LICENSE` file is tracked |
 | WS-03  | Docs tell agents to run `mypy modules/`; CI type-checks only `modules/scripting/src` and `modules/shared/src`             | ⬜ Open           | `.github/workflows/ci.yml:99`; `AGENTS.md` Quick Facts/Definition of Done, `TEST.md`, `MIGRATION_PYTHON.md` |
 | WS-04  | `mypy-cli.ini`, `mypy-compositor.ini`, `mypy-renderer.ini`, `mypy-system.ini` are read by no gate                           | ⬜ Open           | CI runs one scoped mypy command; nothing references these files |
 | WS-05  | `pyrightconfig.json` is dead config — CI uses ruff + mypy                                                                   | ⬜ Open           | `.github/workflows/ci.yml` lint job |
-| WS-06  | CI Tests job runs the whole suite in one process: 3m03s wall clock, of which 105s pytest and 32s `apt-get`                   | ⬜ Open           | run `34911924390`: Tests 157s, Lint 14s, Security 13s, Self-Lint 10s, Build 15s; `build` also `needs:` all four, adding a ~21s tail |
-| WS-07  | Root `python_files` lists `bench_*.py`, so the pass/fail gate runs 34 benchmark timings as tests                               | ⬜ Open           | `pyproject.toml:48`; `pytest modules/animator/benches modules/compositor/benches modules/renderer/benches modules/scripting/benches --collect-only -q` → 34 (animator 7, compositor 12, renderer 1, scripting 14) |
+| WS-06  | CI Tests job runs the whole suite in one process: 3m03s wall clock, of which 105s pytest and 32s `apt-get`                   | ⬜ Open           | run `34911924390`: Tests 157s, Lint 14s, Security 13s, Self-Lint 10s, Build 15s; `build` also `needs:` all four, adding a ~21s tail. Parallelizing the job is measured and rejected: `pytest-xdist -n 4` ran the same 528 tests in 138.41s against 59.03s serial on a 12-core host, and a module matrix would put 8 runners each re-paying ~30s of environment set-up plus 32s `apt-get` to shard 59s of work. What is left is the `apt-get` step and the dependency install repeated in every job |
+| WS-07  | Root `python_files` lists `bench_*.py`, so the pass/fail gate runs 34 benchmark timings as tests                               | ⬜ Open           | `pyproject.toml:48`; `pytest modules/animator/benches modules/compositor/benches modules/renderer/benches modules/scripting/benches --collect-only -q` → 34 (animator 7, compositor 12, renderer 1, scripting 14). Fix in progress on `chore/ci-test-gate`, unmerged |
 
 ## Worktrees in use
 
-- `docs/decentralize-backlog` → WS-01 (this branch).
+- `docs/backlog-accuracy` → corrects the test counts and `SHARED-01` scope recorded by WS-01.
+- `chore/ci-test-gate` → WS-07, plus the `--disable-warnings`/`--durations` hygiene and the
+  `build` `needs:` tail described in WS-06.
+- `fix/shared-pytest-collection` → SHARED-01.
 - `docs/workspace-consistency-v0.2.0` → P3-02, merged; directory still on disk, remove
-  once the PR is confirmed closed on the remote.
+  once the branch is confirmed gone from the remote.
+- `docs/decentralize-backlog` → WS-01, merged as PR #62; worktree and branch still present.
 - `t_ef8b4cc1` → untracked scratch worktree with no branch of record; candidate for removal.
 
 ## Risk register
