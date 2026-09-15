@@ -23,7 +23,9 @@ node_modules/
 package-lock.json
 
 # IDE
-.vscode/
+# Ignore editor state, but track the mypy wiring so the editor matches CI.
+.vscode/*
+!.vscode/settings.json
 .idea/
 *.swp
 *.swo
