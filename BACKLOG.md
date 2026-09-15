@@ -67,7 +67,7 @@ Feature Health, the header field on feature backlogs:
 | `modules/system` | P0 | In Progress | On Track | SYSTEM-01 — scenario-evidence audit |
 | `modules/shared` | P0 | Done | Ready for QA | None open; evidence accrues in consumer audits |
 | `modules/cli` | P0 | In Progress | On Track | CLI-01 — spec decision on success payload |
-| `modules/api` | P1 | Refinement | On Track | API-01 — PRD/FRD WebSocket decision |
+| `modules/api` | P1 | Ready | On Track | API-01 closed at `2c6bae8` (`GET /api/renders/{run_id}/events` shipped); remaining Release-Readiness gaps are the AC-to-test mapping and the type gate (`WS-03`) |
 | `packages/dashboard` | P2 | In Progress | On Track | P2-02 — AC-001..AC-010 walkthrough |
 | `packages/client` | P3 | Idea | On Track | CLIENT-01 when P3 opens |
 
@@ -94,6 +94,7 @@ Feature Health, the header field on feature backlogs:
 | WS-13 | — | The nightly `benchmarks` job cannot pass: `bench_psd_read.py` times every file in `fixtures/`, including the corrupt and empty ones | — | QA | Fixed on-branch at `eb72e62` (`feat/modules-consolidated-20260915`): the bench glob now skips `corrupt.psd` and `empty.psd` by name, so a new readable fixture is still benchmarked automatically. Re-ran the nightly's own command (`pytest modules/{animator,compositor,renderer,scripting}/benches -o "python_files=bench_*.py"`): **34 passed** in 22.97s against **3 failed, 37 passed** at `fa19c37`, and the 34 names are the 34 entries in `.github/benchmarks/baseline.json`, so `--benchmark-compare` reads a baseline it recognises again. Collection alone: `pytest modules/scripting/benches -o "python_files=bench_*.py" --collect-only` -> 14 tests collected (was 20), and `--benchmark-disable` -> 14 passed in 0.28s. Two things this row still owes. `.github/benchmarks/baseline.json` records in its `generated.provenance` that a `recapture_baseline` dispatch is due, because those timings came from a developer workstation with a dirty tree at `d0f44f5` and never from a runner. And the `Known red on the first runs` comment at `.github/workflows/nightly.yml:244` describes the failure this commit removes; the workflow file belongs to WP-11, so it is not edited here. | @raka | WS-07 | 2026-09-15 |
 | WS-14 | — | `ruff format --check` is not a gate, and the tree does not currently satisfy it | — | Ready | The consolidated plan asked for a lint gate (item 11.2); `ruff check modules/` has been one for a while — step "Ruff check" of the `lint` job at `.github/workflows/ci.yml:153`. Formatting was checked and deliberately not wired: `ruff format --check modules/` → "110 files would be reformatted, 130 files already formatted". Turning that into a gate means reformatting 110 files in eight other packages, which is a whole-tree commit with its own review cost, not a CI change. If it is ever wanted, land the reformat as a single `chore` commit first and only then add the step. | Unassigned | None | 2026-09-15 |
 | WS-15 | — | Owner decision: raise the `psd-tools`/`pytest` pins to the versions that fix the three advisories `WS-11` names, or waive them | — | Ready | The consolidation branch does not bump them: `pyproject.toml:17,33` still pins psd-tools 1.11.1 and pytest 9.0.2, which is what every gate, `uv.lock` and the shared XDG venv install, so the change is the owner's call, not an agent's. Until it is made, `.github/pip-audit-ignore.txt` is the waiver point — it documents all three advisories as of 2026-09-15 with no active waiver line, and a four-field `package`, `VULN-ID`, expiry, reason line there is how one is granted while the bump waits. Its header still names the deleted `requirements.txt` as the source of the higher pins, which the `security` job owner should re-point at `uv.lock`. | @raka | WS-11 | 2026-09-15 |
+| WS-16 | System FRD § Assumptions & Constraints | Checkpoint-resume for an interrupted render | P3 | Idea | Filed from consolidated-plan item 4.12 (DEVOPS R-05). P0 is single-shot and says so: `modules/system/FRD.md` records that a failure in any stage, including FFmpeg dying mid-encode, ends the run and `retry_render` restarts from frame 0. Resuming needs a durable frame cursor plus an encoder that appends to the partial MP4 the encoder currently deletes on failure, and it has to hold the byte-identical output guarantee the Renderer FRD states. Nothing specs it, so it stays an idea until a tier claims it. | Unassigned | None | 2026-09-16 |
 
 ## Blockers
 
@@ -126,6 +127,12 @@ Definition of "deployment ready" (target v1.0):
   carries a literal `0.2.0` and
   `modules/system/tests/unit_system_packaging_metadata.py` fails the gate when one drifts from
   the root. Recorded so it is not re-litigated per release.
+- **`requires-python` relaxation to 3.12** (DEVOPS D-06, consolidated-plan item 4.15): rejected
+  2026-09-15. `AGENTS.md` pins Python >=3.14 as the runtime for this workspace, and the root
+  `pyproject.toml` plus all eight module `pyproject.toml` files declare
+  `requires-python = ">=3.14"`; `WS-10` locked the tree and the shared XDG venv on that floor.
+  Widening the floor would mean re-verifying every gate against a second interpreter, which
+  nothing asked for. Recorded so it is not re-litigated per release.
 
 ## Change Log
 

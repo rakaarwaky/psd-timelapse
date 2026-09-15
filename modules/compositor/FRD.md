@@ -115,6 +115,7 @@ Out of scope: pixel rasterization, GPU context management, texture VRAM manageme
 - **Maintainability**: Each of the five capabilities has one owner, one implementation boundary, and one contract protocol. No capability may duplicate another capability's responsibility.
 - **Error isolation**: A failed dependency prevents only dependent stages from running and produces a structured error at the capability boundary.
 - **Sequential output**: Frame descriptors are produced in monotonically increasing frame order. Multiple videos are not processed concurrently.
+- **Cancellation latency**: The orchestrator tests the cancel flag only between frames, never inside a frame build, so a cancel request takes effect before the next `SceneFrame` is produced. Cancel latency is therefore bounded by the slowest single frame of the run; there is no in-frame abort.
 
 ## Test Scenarios
 

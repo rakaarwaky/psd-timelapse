@@ -302,6 +302,7 @@ Verification state for these scenarios lives in [BACKLOG.md](BACKLOG.md).
 - The System module coordinates pipeline execution but does not replace module contracts.
 - Scripting, Animator, Compositor, and Renderer expose deterministic capability results and structured errors.
 - The Compositor and Renderer report scene-generation and rasterization/encoding progress sufficiently for controller aggregation.
+- One run is single-shot. The controller renders frame 0 to the last frame and keeps no frame-level checkpoint, so a failure in any stage, including FFmpeg dying mid-encode, ends the run, and `retry_render` starts a new run from frame 0 rather than continuing the interrupted one. Resumable rendering is out of scope for P0; it is filed as `WS-16` in the root `BACKLOG.md`.
 - P0 surfaces are local-only; remote multi-user behavior is deferred to P3.
 - Legacy queue, lock, scheduler, or distributed rendering code is not part of the P0 acceptance contract.
 

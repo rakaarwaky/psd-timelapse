@@ -38,8 +38,8 @@ PSD file → ScriptingOrchestrator.orchestrate()
 - **Description**: The module shall calculate each animated layer's start frame and duration.
 - **Input**: Animation type.
 - **Output**: Start frame, duration, and visible range.
-- **Business Rules**: The approved P0 durations are `DRAG = 3.0s`, `BRUSH = 2.5s`, and `NONE = 0.0s`. Each animated reveal is followed by a clip-mask hold of `CLIP_MASK_DURATION_SECONDS` (= 0.5s); the timeline advances by `duration + clip_duration` per animated layer, and static (`NONE`) layers remain visible for the full timeline window. The timeline shall process one video sequentially and shall not create batch jobs, parallel workers, schedulers, or distributed locks.
-- **Edge Cases**: Layers without animations.
+- **Business Rules**: The approved P0 durations are `DRAG = 3.0s`, `BRUSH = 2.5s`, and `NONE = 0.0s`. The timeline opens with an intro hold of `INTRO_DURATION` (= 1.0s) on the base layer, so the first animated reveal starts at t=1.0s. Each animated reveal is followed by a clip-mask hold of `CLIP_MASK_DURATION_SECONDS` (= 0.5s); the timeline advances by `duration + clip_duration` per animated layer, and static (`NONE`) layers remain visible for the full timeline window. A document with no reveal at all (the background-only case FR-002 names) begins its actions at t=0 and lasts `INTRO_DURATION`, so downstream stages receive a positive frame count instead of an empty manifest. The timeline shall process one video sequentially and shall not create batch jobs, parallel workers, schedulers, or distributed locks.
+- **Edge Cases**: Layers without animations; a document whose layers are all static, which starts at t=0 and holds for the intro duration.
 - **Error Handling**: Raise validation error if timing cannot be calculated.
 
 ### FR-004: Write a manifest

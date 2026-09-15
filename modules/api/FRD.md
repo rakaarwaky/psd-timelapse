@@ -73,7 +73,29 @@ The API module defines the shared transport contract for:
 - retrieving output metadata,
 - listing runs or jobs where supported by the profile.
 
-The exact transport mechanism may be HTTP/JSON polling, server-sent events, WebSocket notifications, or another implementation chosen by the frontend/platform team. The contract is behavior-first; transport technology is an implementation detail.
+The transport is fixed: HTTP/JSON for requests and responses, server-sent events for progress streaming (§ 3.1). The local profile mounts its routes under the `/api` prefix (§ 5.1). A bidirectional socket is not part of this contract; progress data travels server to client only, and starting, cancelling, and configuring a render are already `POST`/`GET` routes.
+
+### 3.1 Progress event stream
+
+One run exposes one stream: `GET /api/renders/{run_id}/events`. It is a read-only push channel over the progress model defined in FR-004; it does not own state, accept commands, or calculate a second progress model.
+
+| Event | Payload | Stream effect |
+|---|---|---|
+| `state` | current controller state and stage | opens the stream; re-emitted first on reconnect |
+| `progress` | stage, current value, total value, percentage, message | continues the run |
+| `terminal` | terminal state, plus error identifiers or the output reference when the backend reports one | closes the stream |
+
+Rules:
+
+- The stream opens with the run's current `state` event, then emits one `progress` event per backend progress report, in order.
+- Each `progress` event carries a monotonically increasing sequence number as its event id. A reconnecting client sends that id in the `Last-Event-ID` request header to report the last progress value it applied.
+- A reconnect re-emits the run's latest `state` event and then continues with live progress. The stream does not replay the events the client missed.
+- The `terminal` event is the last event on the stream and the server closes the connection after emitting it. A client that wants another run opens a new stream.
+- A stream opened against a run that is already terminal delivers `terminal` and closes.
+- A stream against an unknown `run_id` returns the not-found result defined in FR-004 and never opens.
+- The stream reports the backend's terminal state verbatim: `FAILED` and `CANCELLED` arrive as `terminal`, never as success.
+
+### 3.2 Out of scope
 
 Explicitly out of scope for P0/P1/P2:
 
@@ -153,6 +175,7 @@ These are P3 hosted-profile concerns and must not leak into the P0/P1/P2 local c
   - Progress shall mirror the execution backend state.
   - The API shall not calculate a second progress model.
   - Local progress shall align with System controller progress aggregation.
+  - The same snapshot shall be reachable by polling and by the push stream in § 3.1; the stream adds no fields the polled route does not return.
   - Hosted progress may include hosted job states such as `QUEUED` before active rendering begins.
 - **Edge Cases**:
   - Unknown run identifier.
@@ -225,16 +248,37 @@ These are P3 hosted-profile concerns and must not leak into the P0/P1/P2 local c
 
 ## 5. Contract Table
 
-| Operation | Input | Output | Local profile rule | Hosted profile rule |
-|---|---|---|---|---|
-| `inspect` | Local PSD path or uploaded asset | Validation metadata or error | No render starts | No job starts |
-| `upload` | PSD binary payload | Uploaded asset identifier | Not required — local input is a filesystem path. | Required before start |
-| `start` | Input source and output config | Accepted, conflict, or queued | One active local render | Tenant-scoped job submission |
-| `state` | Run/job identifier | State snapshot | Mirrors System controller | Mirrors hosted job service |
-| `progress` | Run/job identifier | Progress snapshot | No duplicate progress model | May include hosted queue state |
-| `cancel` | Run/job identifier | Resulting state | Delegates to controller | Delegates to hosted job service |
-| `output` | Completed run/job identifier | Output metadata | Local path/download metadata | Tenant-scoped download metadata |
-| `list_runs` | Optional filters | Run/job summaries | Optional per FR-007; a local profile may expose only the current run. | Tenant-scoped listing |
+| Operation | Input | Output | Local profile rule | Hosted profile rule | Availability |
+|---|---|---|---|---|---|
+| `inspect` | Local PSD path or uploaded asset | Validation metadata or error | No render starts | No job starts | Both profiles |
+| `upload` | PSD binary payload | Uploaded asset identifier | Not required — local input is a filesystem path. | Required before start | Hosted profile only |
+| `start` | Input source and output config | Accepted, conflict, or queued | One active local render | Tenant-scoped job submission | Both profiles |
+| `state` | Run/job identifier | State snapshot | Mirrors System controller | Mirrors hosted job service | Both profiles |
+| `progress` | Run/job identifier | Progress snapshot | No duplicate progress model | May include hosted queue state | Both profiles |
+| `cancel` | Run/job identifier | Resulting state | Delegates to controller | Delegates to hosted job service | Both profiles |
+| `output` | Completed run/job identifier | Output metadata | Local path/download metadata | Tenant-scoped download metadata | Both profiles |
+| `list_runs` | Optional filters | Run/job summaries | Optional per FR-007; the local profile defines no route for it, so a local client reads one known `run_id`. | Tenant-scoped listing | Hosted profile; optional in the local profile |
+
+### 5.1 Local routes
+
+The local profile mounts every route under the single `/api` prefix. There is no version segment: the local surface is not a public, versioned API, and `/api/v1/*` names routes this contract does not define. A hosted profile introduces its own versioned public surface when P3 specs it.
+
+| Route | Method | Operation |
+|---|---|---|
+| `/api/health` | `GET` | Liveness and controller state |
+| `/api/config` | `GET` | Validated local configuration |
+| `/api/inspect` | `POST` | `inspect` (FR-002) |
+| `/api/renders` | `POST` | `start` (FR-003) |
+| `/api/renders/{run_id}` | `GET` | `state` — terminal run result (FR-004) |
+| `/api/renders/{run_id}/progress` | `GET` | `progress` by polling (FR-004) |
+| `/api/renders/{run_id}/view` | `GET` | One polled run view: state, stage, progress, output, error |
+| `/api/renders/{run_id}/events` | `GET` | `state`, `progress`, and `terminal` as one server-sent stream (§ 3.1) |
+| `/api/renders/{run_id}/cancel` | `POST` | `cancel` (FR-005) |
+| `/api/renders/{run_id}/retry` | `POST` | `start` for a terminal run (FR-003) |
+| `/api/renders/{run_id}/output/meta` | `GET` | `output` availability (FR-006) |
+| `/api/renders/{run_id}/output` | `GET` | MP4 download (FR-006) |
+
+`GET /openapi.json` publishes the request and response shapes of these routes. Run listing (`list_runs`) has no route, so no path is reserved for it.
 
 ## 6. Data Contract
 
@@ -339,6 +383,14 @@ UNSUPPORTED_OPERATION
 > public error envelope, while the terminal state it pairs with is `CANCELLED` (UK spelling).
 > Consumers must match both strings verbatim. Source of truth: `modules/system/FRD.md`.
 
+Every failure body carries the error object only:
+
+```json
+{"error": {"code": "ACTIVE_JOB_CONFLICT", "message": "…", "stage": "VALIDATING"}}
+```
+
+The CLI machine envelope is `{"ok": false, "error": {…}}` (`modules/cli/FRD.md` FR-004). The two envelopes are separate by design, not drift: an HTTP response already signals success or failure through its status code, so a status field in the body would be redundant, while a process exit code plus stdout carries no such marker and needs the explicit `ok`. Each surface keeps its own shape; neither adopts the other's.
+
 Transport failures (connection refused, timeout, DNS, TLS) originate below this contract, so the
 API emits no error identifier for them. Detecting an unreachable API and presenting an offline
 state is frontend-owned; see `packages/dashboard/PRD.md` FR-007.
@@ -357,6 +409,7 @@ state is frontend-owned; see `packages/dashboard/PRD.md` FR-007.
 | AC-008 | Hosted profile does not expose one tenant’s jobs or outputs to another tenant |
 | AC-009 | Hosted job submission may return queued status without violating core pipeline determinism |
 | AC-010 | The API does not duplicate Scripting, Animator, Compositor, or System controller business logic |
+| AC-011 | One run exposes one stream carrying `state`, `progress`, and a closing `terminal` event, and a reconnect re-emits the latest state (§ 3.1) |
 
 ## 10. Non-functional Requirements
 
@@ -375,6 +428,7 @@ Contract tests shall verify:
 - delegation to a fake System controller in local profile,
 - active-run conflict handling,
 - progress propagation,
+- progress streaming: event names and order, one stream per run, the `terminal` event closing the stream, and the state re-emit after a reconnect,
 - cancellation delegation,
 - terminal error propagation,
 - output metadata behavior,

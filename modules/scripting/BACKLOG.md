@@ -10,7 +10,7 @@ Last Updated: 2026-09-15
 - Done: FR-001..FR-004 shipped and green — `pytest modules/scripting -q` → 88 passed at `fa19c37` (2026-09-15); 14 benchmark tests across 4 files in `benches/` run outside the pass/fail gate since `7950553`. The recorded count was 81 at `b8a624d`, and the 7 extra tests are new: a lone-layer PSD is now classified as the background and its timeline holds the 1.0 s intro instead of producing zero frames, with 2 tests in `acceptance_fr002_classify_layers.py` and 2 in `acceptance_fr003_sequential_timing.py` (`9f4385a`); the invalid-input paths read committed `fixtures/corrupt.psd` and `fixtures/empty.psd` instead of mocks, adding 2 tests in `unit_scripting_psdtools_negative_paths.py` (`fa19c37`); and `unit_scripting_alternation.py::TestDeterministicDirections::test_side_name_does_not_override_vertical_content_geometry` — previously defined after `unittest.main()` inside the `__main__` guard, so pytest never collected it and running the file directly never reached it — sits inside the class and counts.
 - In Progress: None
 - Blocked: None
-- Next Action: Nothing open in this module. FR-002 states the single-layer rule; FRD.md FR-003 still does not document the 1.0 s intro hold or that an all-static PSD starts at t=0, which plan item 4.9 owns, while `test_fr003_background_only_timeline_holds_the_intro_duration` already asserts it.
+- Next Action: Nothing open in this module. FR-002 states the single-layer rule, and FR-003 now documents the 1.0 s intro hold and the t=0 start of an all-static document (plan item 4.9), which `test_fr003_background_only_timeline_holds_the_intro_duration` already asserted.
 
 ## Backlog
 
