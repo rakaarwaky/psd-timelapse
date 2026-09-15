@@ -1,6 +1,8 @@
 # Feature Backlog: Animator
 
 FRD: [FRD.md](FRD.md)
+Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
+AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
 State: Done
 Health: Ready for QA
 Last Updated: 2026-09-15

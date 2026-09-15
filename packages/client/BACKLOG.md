@@ -1,6 +1,8 @@
 # Feature Backlog: SaaS Web Client
 
 FRD: [PRD.md](PRD.md)
+Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
+AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
 State: Idea
 Health: On Track
 Last Updated: 2026-09-15

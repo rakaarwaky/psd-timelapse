@@ -4,6 +4,8 @@
 
 Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
+**Architecture:** this module follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
+
 ## 1. System Overview
 
 The Shared module contains contracts, protocols, value objects, entities, constants, and domain errors used by feature modules. It does not own PSD parsing, animation algorithms, composition, encoding, dashboard transport, or orchestration logic.
