@@ -6,7 +6,11 @@ from uuid import UUID
 from modules.shared.src.common.taxonomy_common_vo import FilePath, Uuid
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.system.contract_system_aggregate import SystemAggregate
-from modules.shared.src.system.taxonomy_system_vo import RenderRequestVO, RunResultVO
+from modules.shared.src.system.taxonomy_system_vo import (
+    ProgressSnapshotVO,
+    RenderRequestVO,
+    RunResultVO,
+)
 
 
 class SystemCommand:
@@ -15,14 +19,38 @@ class SystemCommand:
     def __init__(self, orchestrator: SystemAggregate) -> None:
         self._orchestrator = orchestrator
 
-    def run_render(self, input_path: str, output_path: str | None = None) -> int:
+    def run_render(
+        self,
+        input_path: str,
+        output_path: str | None = None,
+        *,
+        quiet: bool = False,
+    ) -> int:
         """Start one render, wait for completion, and print terminal evidence."""
         request = RenderRequestVO(
             input_path=PsdFilePathVO(value=input_path),
             output_path=None if output_path is None else FilePath(value=output_path),
         )
-        handle = self._orchestrator.start_render(request)
+
+        last_line_len: list[int] = [0]
+
+        def _progress(snapshot: ProgressSnapshotVO) -> None:
+            if quiet:
+                return
+            line = (
+                f"\r  [{snapshot.progress.stage.value:>11}] "
+                f"{snapshot.percent:5.1f}%  {snapshot.message.value}"
+            )
+            pad = max(0, last_line_len[0] - len(line))
+            print(f"{line}{' ' * pad}", end="", flush=True)
+            last_line_len[0] = len(line)
+
+        handle = self._orchestrator.start_render(
+            request, progress_callback=_progress
+        )
         result = self._orchestrator.wait_for_completion(handle.run_id)
+        if not quiet:
+            print()
         self._print_result(result)
         return 0 if result.completed else 1
 

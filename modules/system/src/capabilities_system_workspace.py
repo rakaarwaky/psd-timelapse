@@ -46,9 +46,11 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
         """Create deterministic workspace, output, and JSONL evidence paths.
 
         Outputs follow the per-PSD timestamped XDG layout:
-        <data_dir>/<psd-stem>-<YYYY-MM-DD_HHhMMmSSs>/
+        <output_dir>/<psd-stem>-<YYYY-MM-DD_HHhMMmSSs>/
+
+        The ``output_dir`` and ``workspace_dir`` from *config* are honoured as
+        the root directories when they differ from the XDG default (3.4).
         """
-        del config
         # Hygiene: remove orphaned run folders from past failed/cancelled runs
         # before starting a fresh one.
         self.prune_orphan_runs()
@@ -56,7 +58,11 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
         timestamp = datetime.now(UTC).astimezone().strftime(
             RUN_FOLDER_TIMESTAMP_FORMAT
         )
-        run_dir = XDGPaths.psd_output_dir(psd_stem, timestamp=timestamp)
+        # When the user overrides output_dir in config, honour it as the root
+        # for the per-PSD timestamped run folder (3.4).
+        base_dir = Path(config.output_dir.value).expanduser().resolve()
+        run_dir = base_dir / f"{psd_stem}-{timestamp}"
+        run_dir.mkdir(parents=True, exist_ok=True)
 
         workspace_path = run_dir / "manifest"
         workspace_path.mkdir(parents=True, exist_ok=True)
@@ -133,9 +139,13 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
 
     @staticmethod
     def _ensure_dot_psd_link(target_path: Path, data_xdg: Path) -> None:
-        """Point .psdtimelapse at the XDG data dir, falling back to a dir."""
+        """Point .psdtimelapse at the XDG data dir without destroying content (S3)."""
         dot_psd = target_path / ".psdtimelapse"
-        CapabilitiesSystemWorkspace._remove_existing_path(dot_psd)
+        if dot_psd.is_dir() and not dot_psd.is_symlink():
+            # A real directory may hold user data: reuse it, never rmtree it.
+            return
+        if dot_psd.is_symlink() or dot_psd.exists():
+            dot_psd.unlink()
         try:
             os.symlink(data_xdg, dot_psd, target_is_directory=True)
         except OSError:
@@ -143,26 +153,19 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
 
     @staticmethod
     def _ensure_venv_link(target_path: Path) -> None:
-        """Point .venv in target_path at the XDG venv dir if it exists."""
+        """Point .venv in target_path at the XDG venv dir if it exists (S3)."""
         venv_xdg = XDGPaths.venv_dir()
         if not venv_xdg.exists():
             return
         dot_venv = target_path / ".venv"
-        CapabilitiesSystemWorkspace._remove_existing_path(dot_venv)
+        if dot_venv.is_dir() and not dot_venv.is_symlink():
+            return
+        if dot_venv.is_symlink() or dot_venv.exists():
+            dot_venv.unlink()
         try:
             os.symlink(venv_xdg, dot_venv, target_is_directory=True)
         except OSError:
             pass
-
-    @staticmethod
-    def _remove_existing_path(path: Path) -> None:
-        """Delete any existing symlink, file, or directory tree at path."""
-        if not path.is_symlink() and not path.exists():
-            return
-        if path.is_dir() and not path.is_symlink():
-            shutil.rmtree(path, ignore_errors=True)
-        else:
-            path.unlink(missing_ok=True)
 
     @staticmethod
     def _ensure_gitignore(target_path: Path) -> dict[str, str]:

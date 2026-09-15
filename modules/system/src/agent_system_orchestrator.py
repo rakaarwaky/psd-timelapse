@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from dataclasses import replace
 from threading import Event, RLock, Thread
-from time import monotonic, sleep
+from time import monotonic
 
 from modules.shared.src.common.taxonomy_common_vo import (
     Duration,
@@ -73,6 +73,7 @@ class SystemOrchestrator(SystemAggregate):
         self._last_result: RunResultVO | None = None
         self._last_snapshot: ProgressSnapshotVO | None = None
         self._thread: Thread | None = None
+        self._done_event = Event()
         self._state = PipelineStage.IDLE
 
     def load_config(self) -> SystemConfigVO:
@@ -117,6 +118,7 @@ class SystemOrchestrator(SystemAggregate):
             self._last_paths = paths
             self._last_result = None
             self._cancel_event.clear()
+            self._done_event.clear()
             self._state = PipelineStage.VALIDATING
             self._emit_progress(
                 run_id,
@@ -132,7 +134,16 @@ class SystemOrchestrator(SystemAggregate):
                 name=f"psd-timelapse-{run_id}",
                 daemon=True,
             )
-            self._thread.start()
+            try:
+                self._thread.start()
+            except RuntimeError:
+                # Roll the reservation back so a spawn failure cannot wedge
+                # the controller into a permanent ACTIVE_JOB_CONFLICT (E1).
+                self._active_run_id = None
+                self._last_result = None
+                self._thread = None
+                self._state = PipelineStage.IDLE
+                raise
             return RunHandleVO(
                 run_id=run_id,
                 state=PipelineStage.VALIDATING,
@@ -200,6 +211,9 @@ class SystemOrchestrator(SystemAggregate):
             request = self._last_request
             if request is None or (run_id is not None and run_id != self._last_run_id):
                 raise KeyError(f"Unknown render run: {run_id}")
+            # Re-validate before planning: the PSD may have been deleted or
+            # replaced since the last run (BF-2, System FR-002).
+            self._workspace.validate_input(request)
         return self.start_render(request, progress_callback)
 
     def init_workspace(self, target_dir: FilePath | None = None) -> WorkspaceInitResult:
@@ -211,8 +225,13 @@ class SystemOrchestrator(SystemAggregate):
         run_id: Uuid,
         timeout: Duration | None = None,
     ) -> RunResultVO:
-        """Wait for one run to reach a terminal result."""
-        deadline = None if timeout is None else monotonic() + timeout.seconds
+        """Wait for one run to reach a terminal result.
+
+        Defaults to a 1-hour bound so a wedged worker can never hang the
+        caller forever; the CLI inherits the bound (R-03/E4).
+        """
+        bound = timeout.seconds if timeout is not None else 3600.0
+        deadline = monotonic() + bound
         while True:
             result = self.get_run_result(run_id)
             if result is not None and result.state in {
@@ -221,9 +240,12 @@ class SystemOrchestrator(SystemAggregate):
                 PipelineStage.CANCELLED,
             }:
                 return result
-            if deadline is not None and monotonic() >= deadline:
-                raise TimeoutError(f"Render did not finish: {run_id}")
-            sleep(0.01)
+            remaining = deadline - monotonic()
+            if remaining <= 0:
+                raise TimeoutError(
+                    f"Render did not finish within {bound:.0f}s: {run_id}"
+                )
+            self._done_event.wait(timeout=min(0.05, remaining))
 
     def _execute(
         self,
@@ -299,6 +321,13 @@ class SystemOrchestrator(SystemAggregate):
         progress: PipelineProgress,
         progress_callback: Callable[[ProgressSnapshotVO], None] | None,
     ) -> None:
+        """Record one progress snapshot and forward it to the caller.
+
+        Threading invariant: exactly one worker thread calls this method for the
+        lifetime of a run. The ``_lock`` protects the shared state mutation;
+        the evidence write and the external callback are lock-free so they
+        never block the pipeline thread.
+        """
         snapshot = self._progress_service.snapshot(run_id, progress)
         with self._lock:
             self._state = progress.stage
@@ -313,6 +342,8 @@ class SystemOrchestrator(SystemAggregate):
             self._state = result.state
             self._active_run_id = None
             self._thread = None
+        self._done_event.set()
+        self._progress_service.reset(result.run_id)
 
     def _finish_cancelled(
         self,
@@ -323,7 +354,7 @@ class SystemOrchestrator(SystemAggregate):
         progress_callback: Callable[[ProgressSnapshotVO], None] | None,
         exc: Exception,
     ) -> None:
-        self._cleanup(paths, config)
+        self._cleanup(run_id, paths, config)
         error = RunErrorVO(
             code=SystemErrorCode.CANCELED_BY_CALLER,
             message=MessageVO(value=str(exc)),
@@ -337,7 +368,12 @@ class SystemOrchestrator(SystemAggregate):
             error=error,
             evidence_paths=(paths.log_path,),
         )
-        self._evidence.record_error(run_id, error.message)
+        self._evidence.record_error(
+            run_id,
+            error.message,
+            code=error.code.value,
+            stage=error.stage.value,
+        )
         self._emit_stage(
             run_id, PipelineStage.CANCELLED, "Render cancelled", progress_callback
         )
@@ -352,7 +388,7 @@ class SystemOrchestrator(SystemAggregate):
         progress_callback: Callable[[ProgressSnapshotVO], None] | None,
         exc: Exception,
     ) -> None:
-        self._cleanup(paths, config)
+        self._cleanup(run_id, paths, config)
         stage = self.get_state(run_id)
         error = RunErrorVO(
             code=_error_code(stage),
@@ -367,13 +403,32 @@ class SystemOrchestrator(SystemAggregate):
             error=error,
             evidence_paths=(paths.log_path,),
         )
-        self._evidence.record_error(run_id, error.message)
+        self._evidence.record_error(
+            run_id,
+            error.message,
+            code=error.code.value,
+            stage=error.stage.value,
+        )
         self._emit_stage(run_id, PipelineStage.FAILED, str(exc), progress_callback)
         self._store_result(result)
 
-    def _cleanup(self, paths: RunPathsVO, config: SystemConfigVO) -> None:
-        if config.cleanup_on_failure:
+    def _cleanup(
+        self, run_id: Uuid, paths: RunPathsVO, config: SystemConfigVO
+    ) -> None:
+        if not config.cleanup_on_failure:
+            return
+        try:
             self._workspace.cleanup(paths)
+        except OSError as exc:
+            # Cleanup failure is secondary to the cancellation/result per
+            # System FRD FR-006: log it as CLEANUP_FAILED, never hide the
+            # primary outcome (BF-1/M5/D-8, SYSTEM-02 P0).
+            self._evidence.record_error(
+                run_id,
+                MessageVO(value=f"Cleanup failed: {exc}"),
+                code=SystemErrorCode.CLEANUP_FAILED.value,
+                stage=PipelineStage.CANCELLED.value,
+            )
 
     def _ensure_not_cancelled(self) -> None:
         if self._cancel_event.is_set():

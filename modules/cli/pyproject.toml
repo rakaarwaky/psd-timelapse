@@ -12,7 +12,7 @@ dependencies = [
     "psd-timelapse-scripting",
     "psd-timelapse-animator",
     "psd-timelapse-compositor",
-    "psd-timelapse-rendering",
+    "psd-timelapse-renderer",
     "psd-timelapse-system",
     "rich",
 ]

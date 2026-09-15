@@ -1,5 +1,6 @@
 """Renderer domain constants."""
 
+import os
 from typing import Final
 
 RENDER_TEXTURE_CACHE_LIMIT: Final = 512
@@ -7,12 +8,24 @@ GPU_TEXTURE_CACHE_LIMIT: Final = 64
 MAX_TEXTURE_PIXELS: Final = 64 * 1024 * 1024
 PERSPECTIVE_COEFF_CACHE_LIMIT: Final = 256
 PROGRESS_REPORT_INTERVAL: Final = 10
-ENCODING_TIMEOUT_SECONDS: Final = 300
 CANCEL_WAIT_TIMEOUT_SECONDS: Final = 5
 FALLBACK_CRF: Final = 18
 FALLBACK_PRESET: Final = "medium"
 DEFAULT_PIXEL_FORMAT: Final = "yuv420p"
 VAAPI_DEVICE_PATH: Final = "/dev/dri/renderD128"
+
+
+def _resolve_encoding_timeout() -> int:
+    """Resolve FFmpeg encoding timeout from env, default 300s (R-02)."""
+    raw = os.environ.get("PSD_TL_ENCODE_TIMEOUT", "300")
+    try:
+        value = int(raw)
+        return max(30, value)
+    except ValueError:
+        return 300
+
+
+ENCODING_TIMEOUT_SECONDS: Final = _resolve_encoding_timeout()
 FFMPEG_EVENT_LOOP_UNAVAILABLE: Final = "FFmpeg event loop is not available"
 FFMPEG_TIMEOUT_MESSAGE: Final = (
     f"FFmpeg encoding timed out after {ENCODING_TIMEOUT_SECONDS} seconds."

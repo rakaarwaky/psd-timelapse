@@ -73,6 +73,11 @@ class SystemProgressProtocol(ABC):
         """Return a monotonic System progress snapshot."""
         ...
 
+    @abstractmethod
+    def reset(self, run_id: Uuid) -> None:
+        """Forget monotonic tracking for one finished run identity."""
+        ...
+
 
 class SystemEvidenceProtocol(ABC):
     """Persist structured local lifecycle evidence for one run."""
@@ -88,8 +93,14 @@ class SystemEvidenceProtocol(ABC):
         ...
 
     @abstractmethod
-    def record_error(self, run_id: Uuid, message: MessageVO) -> ToggleVO:
-        """Persist one failure or cancellation record."""
+    def record_error(
+        self,
+        run_id: Uuid,
+        message: MessageVO,
+        code: str = "",
+        stage: str = "",
+    ) -> ToggleVO:
+        """Persist one failure or cancellation record with code/stage context."""
         ...
 
     @abstractmethod

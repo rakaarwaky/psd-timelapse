@@ -1,6 +1,7 @@
 """Adapter from the System controller to the Compositor and Renderer aggregates."""
 
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 from modules.shared.src.common.taxonomy_common_vo import (
@@ -32,10 +33,14 @@ class CapabilitiesSystemPipeline(SystemPipelineProtocol):
     """Delegate one System run to the Compositor and Renderer aggregates."""
 
     def __init__(
-        self, compositor: CompositorAggregate, renderer: RendererAggregate
+        self,
+        compositor: CompositorAggregate,
+        renderer: RendererAggregate,
+        render_config: PsdToMp4Config | None = None,
     ) -> None:
         self._compositor = compositor
         self._renderer = renderer
+        self._render_config = render_config or PsdToMp4Config()
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     @property
@@ -71,7 +76,13 @@ class CapabilitiesSystemPipeline(SystemPipelineProtocol):
             total_frames=scene.total_frames,
             fps=scene.fps,
             output_path=Path(request.output_path.value),
-            config=PsdToMp4Config(width=frame_width, height=frame_height),
+            # Carry the configured `preset` across; frame size is the only
+            # other field that may differ from the loaded default. `crf` and
+            # `codec` stay at the certified dataclass defaults — they are
+            # locked fields rejected at config load (F-1).
+            config=replace(
+                self._render_config, width=frame_width, height=frame_height
+            ),
             progress_callback=progress_callback,
         )
         return SystemPipelineResultVO(

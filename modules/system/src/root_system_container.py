@@ -56,6 +56,7 @@ class SystemContainer:
             self._pipeline: SystemPipelineProtocol = CapabilitiesSystemPipeline(
                 compositor.orchestrator,
                 renderer.orchestrator,
+                render_config=render_config,
             )
         else:
             self._pipeline = pipeline

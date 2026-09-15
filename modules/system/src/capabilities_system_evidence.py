@@ -51,9 +51,23 @@ class CapabilitiesSystemEvidence(SystemEvidenceProtocol):
         self._append(snapshot.run_id, record)
         return ToggleVO(value=True)
 
-    def record_error(self, run_id: Uuid, message: MessageVO) -> ToggleVO:
-        """Append one structured error record."""
-        self._append(run_id, {"run_id": str(run_id), "error": message.value})
+    def record_error(
+        self,
+        run_id: Uuid,
+        message: MessageVO,
+        code: str = "",
+        stage: str = "",
+    ) -> ToggleVO:
+        """Append one structured error record with code and stage context (O-02)."""
+        record: dict[str, object] = {
+            "run_id": str(run_id),
+            "error": message.value,
+        }
+        if code:
+            record["error_code"] = code
+        if stage:
+            record["stage"] = stage
+        self._append(run_id, record)
         return ToggleVO(value=True)
 
     def log_path(self, run_id: Uuid) -> FilePath | None:
@@ -62,6 +76,7 @@ class CapabilitiesSystemEvidence(SystemEvidenceProtocol):
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
     def _append(self, run_id: Uuid, record: Mapping[str, object]) -> None:
+        """Best-effort append: never propagate I/O errors (FR-005 / E2)."""
         handle = self._handles.get(run_id)
         if handle is not None:
             try:
@@ -73,8 +88,13 @@ class CapabilitiesSystemEvidence(SystemEvidenceProtocol):
         evidence_path = self._paths.get(run_id)
         if evidence_path is None:
             return
-        with Path(evidence_path.value).open("a", encoding="utf-8") as file_handle:
-            file_handle.write(json.dumps(record, sort_keys=True) + "\n")
+        try:
+            with Path(evidence_path.value).open(
+                "a", encoding="utf-8"
+            ) as file_handle:
+                file_handle.write(json.dumps(record, sort_keys=True) + "\n")
+        except (OSError, ValueError):
+            pass
 
 
 __all__ = ["CapabilitiesSystemEvidence"]

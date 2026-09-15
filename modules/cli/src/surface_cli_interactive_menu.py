@@ -88,7 +88,13 @@ class InteractiveStudio:
         if psd is None:
             return 1
         output = _ask_optional_output("MP4 output path")
-        print("\nRendering (this may take a while)...")
+
+        confirm = _prompt(f"\n Start render of {Path(psd.value).name}? [Y/n]: ")
+        if confirm.lower() in {"n", "no"}:
+            print("  i Render cancelled.")
+            return 0
+
+        print()
         return self._system_command.run_render(
             psd.value, output.value if output else None
         )

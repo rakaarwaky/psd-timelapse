@@ -11,11 +11,14 @@ The sweep never touches the ``venv`` directory or any symlink, and only removes
 folders matching the run-folder pattern, so unrelated data is left untouched.
 """
 
+import logging
 import re
 import shutil
 from pathlib import Path
 
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+
+logger = logging.getLogger(__name__)
 
 # Run-folder name pattern: anything followed by either the legacy timestamp
 # (%S-%M-%H-%d-%m-%Y) or the new ISO-like timestamp (%Y-%m-%d_%Hh%Mm%Ss)
@@ -43,8 +46,8 @@ def is_orphan_run_dir(path: Path) -> bool:
 def prune_orphan_runs(data_dir: Path | None = None) -> int:
     """Delete orphan run folders under *data_dir* and return the count removed.
 
-    Best-effort: removal failures are ignored (``shutil.rmtree(ignore_errors=``
-    ``True)``). The ``venv`` directory and any symlinks are always skipped, and
+    Best-effort: removal failures are logged and skipped (CLEANUP_FAILED
+    category). The ``venv`` directory and any symlinks are always skipped, and
     only folders matching the run-folder pattern are considered.
 
     If *data_dir* is ``None`` the XDG data directory is used. A missing data
@@ -58,8 +61,13 @@ def prune_orphan_runs(data_dir: Path | None = None) -> int:
         if child.name == "venv" or child.is_symlink():
             continue
         if is_orphan_run_dir(child):
-            shutil.rmtree(child, ignore_errors=True)
-            removed += 1
+            try:
+                shutil.rmtree(child)
+                removed += 1
+            except OSError:
+                logger.warning(
+                    "Could not remove orphan run directory: %s", child
+                )
     return removed
 
 

@@ -103,8 +103,15 @@ class FakeEvidence(SystemEvidenceProtocol):
         del snapshot
         return ToggleVO(value=True)
 
-    def record_error(self, run_id: Uuid, message: MessageVO) -> ToggleVO:
-        del run_id, message
+    def record_error(
+        self,
+        run_id: Uuid,
+        message: MessageVO,
+        *,
+        code: str = "",
+        stage: str = "",
+    ) -> ToggleVO:
+        del run_id, message, code, stage
         return ToggleVO(value=True)
 
     def log_path(self, run_id: Uuid) -> FilePath | None:

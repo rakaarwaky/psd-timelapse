@@ -167,17 +167,26 @@ class CompositorOrchestrator(CompositorAggregate):
             self._release_run()
 
     def iter_frames(self, scene: CompositedSceneVO) -> Iterator[SceneFrame]:
-        """Yield immutable frame descriptors on demand in monotonic order."""
-        for frame_index in range(scene.total_frames):
-            self._ensure_not_cancelled()
-            yield self._build_scene_frame(scene, frame_index)
-            if (frame_index + 1) % _PROGRESS_REPORT_INTERVAL == 0:
-                self._emit_progress(
-                    PipelineStage.COMPOSITING,
-                    frame_index + 1,
-                    scene.total_frames,
-                    "Compositing sequential frames",
-                )
+        """Yield immutable frame descriptors on demand in monotonic order.
+
+        Holds the run reservation across the whole stream: releasing it in
+        prepare_scene would let a second video start while the first is
+        still streaming (E3, Compositor FRD one-video rule).
+        """
+        self._acquire_run()
+        try:
+            for frame_index in range(scene.total_frames):
+                self._ensure_not_cancelled()
+                yield self._build_scene_frame(scene, frame_index)
+                if (frame_index + 1) % _PROGRESS_REPORT_INTERVAL == 0:
+                    self._emit_progress(
+                        PipelineStage.COMPOSITING,
+                        frame_index + 1,
+                        scene.total_frames,
+                        "Compositing sequential frames",
+                    )
+        finally:
+            self._release_run()
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
     def __repr__(self) -> str:
@@ -722,30 +731,6 @@ class CompositorOrchestrator(CompositorAggregate):
             position=transform.position,
             rotation=transform.rotation,
             scale=Scale3(scale, scale, transform.scale.z),
-        )
-
-    def _make_plane(
-        self,
-        layer_id: str,
-        name: str,
-        kind: SceneLayerKind,
-        texture_path: object,
-        z: float,
-        scale: float,
-        image_data: object | None = None,
-    ) -> SceneLayer:
-        """Build one axis-aligned scene plane at the origin for depth ``z``."""
-        return SceneLayer(
-            layer_id=layer_id,
-            name=name,
-            kind=kind,
-            texture_path=str(texture_path),
-            image_data=image_data,
-            transform=SceneTransform(
-                position=Vector3(0.0, 0.0, z),
-                scale=Scale3(scale, scale, 1.0),
-            ),
-            visible=True,
         )
 
 

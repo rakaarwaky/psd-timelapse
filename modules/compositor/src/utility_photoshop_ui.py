@@ -1,6 +1,7 @@
 """Photoshop shell UI  compositor."""
 
 import functools
+import logging
 from collections import OrderedDict
 from collections.abc import Mapping, Sequence
 from pathlib import Path
@@ -113,10 +114,7 @@ def photoshop_safe_area_geometry(
 
 
 @functools.lru_cache(maxsize=64)
-def _font(
-    size: int, bold: bool = False
-) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
-    del bold
+def _font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     path = Path(__file__).resolve().parents[3] / "assets" / "fonts" / "InterVariable.ttf"
     if path.is_file():
         return ImageFont.truetype(str(path), size=size)
@@ -127,11 +125,27 @@ def _asset_path(*parts: str) -> Path:
     return Path(__file__).resolve().parents[3] / "assets" / Path(*parts)
 
 
+_ICON_FALLBACK_CACHE: dict[tuple[int, int], Image.Image] = {}
+
+
+def _transparent_fallback(size: tuple[int, int]) -> Image.Image:
+    """Neutral 1x1-transparent placeholder, cached per size (V-1)."""
+    if size not in _ICON_FALLBACK_CACHE:
+        _ICON_FALLBACK_CACHE[size] = Image.new("RGBA", size, (0, 0, 0, 0))
+    return _ICON_FALLBACK_CACHE[size]
+
+
 @functools.lru_cache(maxsize=128)
 def _load_icon(category: str, name: str, size: tuple[int, int]) -> Image.Image:
     path = _asset_path("ui_icons", category, name)
     if not path.is_file():
-        raise PhotoshopUiAssetError(f"Photoshop UI icon is missing: {path}")
+        # FRD FR-002 edge case: optional decorative assets degrade to a
+        # transparent placeholder; only structural assets (Ps_logo, document
+        # viewport) raise.
+        logging.getLogger(__name__).warning(
+            "Photoshop UI icon missing, using transparent fallback: %s", path
+        )
+        return _transparent_fallback(size)
     return Image.open(path).convert("RGBA").resize(size, Image.Resampling.BILINEAR)
 
 
@@ -626,13 +640,18 @@ def _draw_dynamic_layers_panel(
         + max(34, round(36 * output_size[1] / REFERENCE_SIZE[1]))
         + max(92, round(112 * output_size[1] / REFERENCE_SIZE[1]))
     )
+    draw = ImageDraw.Draw(shell, "RGBA")
+    rendered_count = 0
+    total_layers = len(layers)
+
     for index, layer in enumerate(reversed(layers)):
         row_top = rows_top + index * row_height
         if row_top >= panel_bottom - row_height:
             break
+        rendered_count += 1
         _draw_layer_row(
             shell,
-            ImageDraw.Draw(shell, "RGBA"),
+            draw,
             clean_layer_name(layer.get("name", "Layer")),
             (panel_left, panel_right, row_top, row_height),
             _is_layer_visible(layer.get("visible_range", [0, 0]), frame_index),
@@ -641,6 +660,18 @@ def _draw_dynamic_layers_panel(
             _font(max(14, round(16 * output_size[0] / REFERENCE_SIZE[0]))),
             layer_images,
         )
+
+    # Overflow badge: tell the viewer layers were clipped (L-2)
+    remaining = total_layers - rendered_count
+    if remaining > 0:
+        overflow_y = rows_top + rendered_count * row_height
+        if overflow_y < panel_bottom - 20:
+            draw.text(
+                (panel_left + 24, overflow_y + 4),
+                f"+{remaining} more layer{'s' if remaining != 1 else ''}",
+                font=_font(max(12, round(12 * output_size[0] / REFERENCE_SIZE[0]))),
+                fill=MUTED_COLOR,
+            )
 
 
 def held_ui_manifest(

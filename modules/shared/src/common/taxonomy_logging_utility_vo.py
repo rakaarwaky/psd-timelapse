@@ -26,7 +26,9 @@ LOG_FILE_NAME = "psd-timelapse.log"
 LOG_FILE_MAX_BYTES = 5 * 1024 * 1024
 LOG_FILE_BACKUP_COUNT = 3
 LOG_FILE_ENV_VAR = "PSD_TL_LOG_FILE"
+LOG_LEVEL_ENV_VAR = "PSD_TL_LOG_LEVEL"
 LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
+_VALID_LEVELS = frozenset({"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"})
 
 _LOGGERS: dict[str, Logger_Structured] = {}
 
@@ -41,6 +43,26 @@ def file_logging_enabled() -> bool:
     return os.environ.get(LOG_FILE_ENV_VAR, "1") != "0"
 
 
+def _resolve_log_level() -> int:
+    """Resolve log level from PSD_TL_LOG_LEVEL env var, default INFO (O-01)."""
+    raw = os.environ.get(LOG_LEVEL_ENV_VAR, "INFO").strip().upper()
+    if raw not in _VALID_LEVELS:
+        return logging.INFO
+    return getattr(logging, raw)
+
+
+class _SafeRotatingFileHandler(RotatingFileHandler):
+    """RotatingFileHandler that never lets a disk-full emit kill the caller."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            super().emit(record)
+        except (OSError, ValueError):
+            # Disk full or handle invalid — degrade silently rather than
+            # propagating into the render thread and killing the run (O-04).
+            pass
+
+
 class Logger_Structured(logging.Logger):
     """Application logger writing only to the XDG state rotating file."""
 
@@ -53,7 +75,7 @@ class Logger_Structured(logging.Logger):
     ) -> None:
         super().__init__(name)
         self.propagate = False
-        self.setLevel(logging.INFO)
+        self.setLevel(_resolve_log_level())
         if self.handlers:
             return
         handler = self._build_handler(log_file, max_bytes, backup_count)
@@ -72,7 +94,7 @@ class Logger_Structured(logging.Logger):
         path = log_file if log_file is not None else log_file_path()
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            handler = RotatingFileHandler(
+            handler = _SafeRotatingFileHandler(
                 path, maxBytes=max_bytes, backupCount=backup_count, encoding="utf-8"
             )
         except OSError:

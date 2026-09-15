@@ -1,5 +1,19 @@
 """GPU-accelerated offscreen 2.5D plane rasterization via EGL and OpenGL.
 
+Module-level side effects
+-------------------------
+On import this module mutates ``os.environ`` via ``setdefault`` (never
+overwrites an explicit user value):
+
+- ``EGL_PLATFORM=surfaceless`` — lets ``eglGetDisplay(EGL_DEFAULT_DISPLAY)``
+  succeed on headless boxes without a ``DISPLAY``/Wayland.
+- ``PYOPENGL_PLATFORM=egl`` — selects the EGL platform plugin so PyOpenGL's
+  ``contextdata`` resolves the native EGL context.
+
+Both assignments happen before any ``OpenGL.*`` import so they take effect
+during platform loading. Documented here so the side-effect is discoverable
+(4.14).
+
 Headless/surfaceless fixes (BUG1/BUG2):
   BUG1: legacy eglGetDisplay(EGL_DEFAULT_DISPLAY)+eglInitialize fails on
     headless boxes with EGL_NOT_INITIALIZED. Force surfaceless via
@@ -9,8 +23,6 @@ Headless/surfaceless fixes (BUG1/BUG2):
     retrieve context when no valid context". Set PYOPENGL_PLATFORM=egl
     so PyOpenGL uses the egl platform plugin whose GetCurrentContext
     returns eglGetCurrentContext().
-Both env vars are set here before any OpenGL import so they take effect
-during platform loading.
 
 Process-global pipeline state
 ----------------------------
@@ -26,12 +38,13 @@ lock serialises both caches. Per FRD-002 pixel decoding is single-cached via
 the bound surface manager, so ``_TEXTURE_CACHE`` holds only GL handles and the
 geometry needed to rebind them, never pixels.
 
+Fork safety
+-----------
 A forked child inherits the parent's ``_PIPELINE`` values, which are dead
-EGL handles in the new process. Hosts that fork MUST therefore initialize
-the pipeline after fork (call ``init_pipeline`` in the child); ``bound_pid``
-is stamped at init completion so the mismatch between ``bound_pid`` and
-``os.getpid()`` detects such stale state. No ``os.register_at_fork`` wiring
-exists yet.
+EGL handles in the new process. ``os.register_at_fork(after_in_child=...)``
+resets ``_PIPELINE`` and ``_TEXTURE_CACHE`` in the child so the stale handles
+are never used; callers must still call ``init_pipeline`` to create fresh
+EGL state.
 """
 
 from __future__ import annotations
@@ -185,6 +198,19 @@ _TEXTURE_CACHE: OrderedDict[str, tuple[int, int, int]] = OrderedDict()
 # pixels are decoded through the shared surface manager instead of twice
 # (FRD-002).
 _SURFACE_MANAGER: SurfaceImageResolver | None = None
+
+
+def _reset_gpu_state_in_fork_child() -> None:
+    """Invalidate stale EGL handles inherited by a forked child (Q4)."""
+    global _PIPELINE, _TEXTURE_CACHE
+    _PIPELINE = EglPipelineState()
+    _TEXTURE_CACHE = OrderedDict()
+
+
+try:
+    os.register_at_fork(after_in_child=_reset_gpu_state_in_fork_child)
+except AttributeError:
+    pass  # non-Unix platforms have no register_at_fork
 
 
 # ─── Section 1: Texture Loading & Caching ───────────────────

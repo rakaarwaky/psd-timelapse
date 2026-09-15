@@ -8,6 +8,9 @@ envelope (FRD §FR-001).
 
 from __future__ import annotations
 
+import os
+from pathlib import Path
+
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -40,6 +43,8 @@ from modules.shared.src.system.contract_system_aggregate import SystemAggregate
 from modules.shared.src.system.taxonomy_system_error import SystemControllerError
 from modules.shared.src.system.taxonomy_system_vo import RenderRequestVO
 
+_LOOPBACK_ORIGIN_REGEX = r"https?://(localhost|127\.0\.0\.1)(:\d+)?"
+
 
 class StartRenderRequest(BaseModel):
     """Local PSD render request accepted by the API surface."""
@@ -64,10 +69,16 @@ class ApiController:
         self.app = FastAPI(title="PSD Timelapse API", version="0.1.0")
         self.app.include_router(self.router)
         self._install_error_handlers()
+        configured = os.environ.get("PSD_API_CORS_ORIGINS", "").strip()
+        origin_kwargs: dict[str, object] = (
+            {"allow_origin_regex": _LOOPBACK_ORIGIN_REGEX}
+            if not configured
+            else {"allow_origins": [o.strip() for o in configured.split(",") if o.strip()]}
+        )
         self.app.add_middleware(
             CORSMiddleware,
-            allow_origins=["*"],
-            allow_methods=["*"],
+            **origin_kwargs,
+            allow_methods=["GET", "POST", "OPTIONS"],
             allow_headers=["*"],
         )
 
@@ -115,9 +126,7 @@ class ApiController:
             handle = self._orchestrator.start_render(
                 RenderRequestVO(
                     input_path=PsdFilePathVO(value=request.input_path),
-                    output_path=None
-                    if request.output_path is None
-                    else FilePath(value=request.output_path),
+                    output_path=_validated_output_path(request.output_path),
                 )
             )
         except SystemControllerError as exc:
@@ -167,6 +176,28 @@ class ApiController:
         except KeyError as exc:
             raise run_not_found(run_id) from exc
         return run_handle_payload(handle)
+
+def _validated_output_path(raw: str | None) -> FilePath | None:
+    """Reject output destinations the transport must not write blindly (S2)."""
+    if raw is None:
+        return None
+    candidate = Path(raw).expanduser()
+    if candidate.suffix.lower() != ".mp4":
+        raise ApiTransportError(
+            status_code=400,
+            code=ApiErrorCode.REQUEST_INVALID.value,
+            message=f"output_path must point to an .mp4 file: {raw}",
+            stage=None,
+        )
+    if candidate.is_dir():
+        raise ApiTransportError(
+            status_code=400,
+            code=ApiErrorCode.REQUEST_INVALID.value,
+            message=f"output_path must not be a directory: {raw}",
+            stage=None,
+        )
+    return FilePath(value=str(candidate))
+
 
 def _handle_transport_error(
     request: Request, exc: ApiTransportError

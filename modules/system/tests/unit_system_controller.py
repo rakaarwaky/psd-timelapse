@@ -131,9 +131,16 @@ class FakeEvidence(SystemEvidenceProtocol):
         self.snapshots.append(snapshot)
         return ToggleVO(value=True)
 
-    def record_error(self, run_id: Uuid, message: MessageVO) -> ToggleVO:
+    def record_error(
+        self,
+        run_id: Uuid,
+        message: MessageVO,
+        *,
+        code: str = "",
+        stage: str = "",
+    ) -> ToggleVO:
         """Store one error message."""
-        del run_id
+        del run_id, code, stage
         self.errors.append(message)
         return ToggleVO(value=True)
 
