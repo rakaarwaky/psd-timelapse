@@ -450,6 +450,21 @@ def test_envelope_codes_come_from_the_taxonomy_enums_only() -> None:
     }
 
 
+def test_error_fields_match_the_envelope_for_the_human_path() -> None:
+    """The studio reads code/message via error_fields; it must equal the envelope."""
+    diagnostics = DiagnosticsCommand()
+    for exc in (
+        CliUsageError("bad flag"),
+        CliMissingFileError(MISSING_FILE),
+        FileNotFoundError(MISSING_FILE),
+        CliExecutionError("boom"),
+    ):
+        code, message = diagnostics.error_fields(exc)
+        error = diagnostics.error_envelope(exc)["error"]
+        assert isinstance(error, dict)
+        assert (code, message) == (error["code"], error["message"])
+
+
 def test_unknown_command_message_is_not_prefixed_twice() -> None:
     """The prose message already carries the code; the envelope must not repeat it."""
     envelope = DiagnosticsCommand().error_envelope(UnknownCommandError("legacy-verb"))

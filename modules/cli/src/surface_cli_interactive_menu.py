@@ -359,15 +359,11 @@ class InteractiveStudio:
         """Print one failure as its taxonomy code plus a remediation hint (6.3).
 
         The studio previously showed a bare ``! Error: {exc}``, discarding the
-        error code the rest of the CLI is built around. It now reuses the same
-        ``DiagnosticsCommand`` envelope so the human path and the ``-j`` path
-        agree on what failed.
+        error code the rest of the CLI is built around. It now reads code and
+        message from the same ``DiagnosticsCommand`` the ``-j`` path serializes,
+        so the human path and the machine path agree on what failed.
         """
-        envelope = self._diagnostics.error_envelope(exc)
-        error = envelope["error"]
-        assert isinstance(error, dict)
-        code = str(error["code"])
-        message = str(error["message"])
+        code, message = self._diagnostics.error_fields(exc)
         self._console.print(f"  [red]! {code}: {message}[/red]")
         hint = _REMEDIATION_HINTS.get(code)
         if hint:
