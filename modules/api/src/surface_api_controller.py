@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.cors import CORSMiddleware
 
+from modules.api.src.surface_api_events_controller import EventsController
 from modules.api.src.surface_api_inspect_controller import InspectController
 from modules.api.src.surface_api_output_controller import OutputController
 from modules.api.src.surface_api_request_controller import RequestController
@@ -92,6 +93,7 @@ class ApiController:
         self._output = OutputController(orchestrator)
         self._output.register(self.router)
         RunViewController(orchestrator).register(self.router)
+        EventsController(orchestrator).register(self.router)
         self.app = FastAPI(title="PSD Timelapse API", version="0.1.0")
         self.app.include_router(self.router)
         self._install_error_handlers()

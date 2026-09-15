@@ -80,11 +80,12 @@ def run_view_payload(
     ``error`` stays null until it stopped with one, so the dashboard can render
     the view without guessing which fields a running run is allowed to carry.
     """
-    stage = (
-        result.state.value
-        if result is not None
-        else str(snapshot.progress.stage.value)
-    )
+    if result is not None:
+        stage: str = result.state.value
+    elif snapshot is not None:
+        stage = snapshot.progress.stage.value
+    else:
+        raise run_not_found(str(run_id))
     return {
         "run_id": str(run_id),
         "stage": stage,

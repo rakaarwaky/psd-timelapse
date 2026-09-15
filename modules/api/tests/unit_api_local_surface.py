@@ -64,6 +64,7 @@ DOCUMENTED_ROUTES = {
     ("/api/renders", "post"),
     ("/api/renders/{run_id}", "get"),
     ("/api/renders/{run_id}/cancel", "post"),
+    ("/api/renders/{run_id}/events", "get"),
     ("/api/renders/{run_id}/output", "get"),
     ("/api/renders/{run_id}/output/meta", "get"),
     ("/api/renders/{run_id}/progress", "get"),
@@ -431,10 +432,11 @@ def test_openapi_documents_a_typed_body_for_every_json_success(
             if "content" not in success:
                 continue
             content = success["content"]
-            assert "application/json" in content or "video/mp4" in content, (
-                method,
-                path,
-            )
+            assert (
+                "application/json" in content
+                or "video/mp4" in content
+                or "text/event-stream" in content
+            ), (method, path)
 
 
 def test_openapi_records_the_conflict_and_not_found_statuses(
