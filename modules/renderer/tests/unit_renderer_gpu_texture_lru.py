@@ -25,7 +25,10 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneLayerKind,
     SceneTransform,
 )
-from modules.shared.src.renderer.taxonomy_renderer_vo import surface_cache_key
+from modules.shared.src.renderer.taxonomy_renderer_vo import (
+    BLANK_TEXTURE,
+    surface_cache_key,
+)
 
 _GL_NAMES = (
     "glGenTextures",
@@ -184,6 +187,23 @@ def test_uncacheable_layer_handle_is_returned_as_transient(
     tex_id, size = _bind_layer_texture(_sourceless_layer(), transient)
 
     assert size == (8, 6)
+    assert transient == [tex_id]
+    assert _TEXTURE_CACHE == {}
+    assert probe.deleted == []
+
+def test_blank_placeholder_stays_out_of_the_cache(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A degraded layer's blank upload must stay transient, not poison its key."""
+    probe = _install_gl_probe(monkeypatch)
+    monkeypatch.setattr(
+        utility_gpu_rasterizer, "_resolve_pixels", lambda _layer: BLANK_TEXTURE
+    )
+    transient: list[int] = []
+
+    tex_id, size = _bind_layer_texture(_layer(1), transient)
+
+    assert size == (1, 1)
     assert transient == [tex_id]
     assert _TEXTURE_CACHE == {}
     assert probe.deleted == []

@@ -98,6 +98,34 @@ def test_oversized_texture_is_rejected_and_not_cached(
     )
     assert manager.surface_handle(_layer(str(texture))).cached is False
 
+def test_oversized_texture_is_rejected_before_pixels_are_decoded(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """P1-4: the budget fires on the file header, not after a full decode."""
+    calls: list[int] = []
+    monkeypatch.setattr(capabilities_surface_manager, "MAX_TEXTURE_PIXELS", 8)
+
+    def _recording_resolve(layer: SceneLayer) -> Image.Image:
+        calls.append(1)
+        return Image.new("RGBA", (6, 4), (0, 0, 0, 0))
+
+    monkeypatch.setattr(
+        capabilities_surface_manager, "resolve_layer_pixels", _recording_resolve
+    )
+    texture = _solid_texture(tmp_path / "big.png", (6, 4), (10, 20, 30, 255))
+    manager = CapabilitiesSurfaceManager()
+
+    with caplog.at_level(logging.WARNING, logger=_LOGGER_NAME):
+        resolved = manager.resolve_layer_image(_layer(str(texture)))
+
+    assert resolved.tobytes() == blank_texture().tobytes()
+    assert calls == []
+    assert any(
+        "texture rejected oversized" in record.getMessage() for record in caplog.records
+    )
+
 
 def test_within_pixel_budget_is_cached(
     tmp_path: Path,

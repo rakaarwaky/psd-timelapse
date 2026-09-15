@@ -1,12 +1,13 @@
 """Consolidated taxonomy value objects for the renderer domain."""
 
+import hashlib
 import os
 from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
-from typing import Any, Protocol, runtime_checkable
+from typing import Any, Final, Protocol, runtime_checkable
 
 import numpy as np
 from PIL import Image
@@ -312,9 +313,15 @@ def layer_model_matrix(
     )
 
 
+# The blank placeholder is one shared READ-ONLY instance so degradation is
+# recognizable by identity: the surface manager withholds it from the pixel
+# cache and the GPU rasterizer keeps it out of the texture cache, letting a
+# transiently unreadable texture heal on a later frame.
+BLANK_TEXTURE: Final[Image.Image] = Image.new("RGBA", (1, 1), (0, 0, 0, 0))
+
 def blank_texture() -> Image.Image:
     """Return the transparent 1x1 placeholder used for missing textures."""
-    return Image.new("RGBA", (1, 1), (0, 0, 0, 0))
+    return BLANK_TEXTURE
 
 
 def apply_mask_and_opacity(image: Image.Image, layer: SceneLayer) -> Image.Image:
@@ -359,24 +366,43 @@ def resolve_layer_pixels(layer: SceneLayer) -> Image.Image:
     return apply_mask_and_opacity(base, layer)
 
 
+def _inline_source_digest(image: Image.Image) -> str:
+    """Digest one inline image's pixels with mode and size bound in.
+
+    Identity (``id()``) is not a cache key: CPython hands a freed object's
+    address to the next allocation, and a mutable PIL image keeps its id
+    across edits. Both caches the key feeds are process-global and live past
+    one frame, so only the content itself may certify a reuse.
+    """
+    return hashlib.blake2b(
+        image.tobytes(),
+        digest_size=16,
+        key=f"{image.mode}|{image.width}x{image.height}".encode(),
+    ).hexdigest()
+
 def surface_cache_key(layer: SceneLayer) -> str | None:
     """Build the canonical dedupe key for one layer's cached pixels.
 
-    Opacity and mask path are part of the key because both are baked into the
-    resolved pixels: two layers sharing a texture but differing in either must
-    never read each other's cached surface.
+    The source term mirrors ``resolve_layer_pixels``: an inline PIL image is
+    keyed by a digest of its pixels, anything else inline is ignored and the
+    texture path keys by name. Opacity and mask path are part of the key
+    because both are baked into the resolved pixels: two layers sharing a
+    texture but differing in either must never read each other's cached
+    surface.
     """
-    if getattr(layer, "image_data", None) is None and not layer.texture_path:
-        return None
-    if layer.image_data is not None:
-        source = f"id:{id(layer.image_data)}"
-    else:
+    inline = getattr(layer, "image_data", None)
+    if isinstance(inline, Image.Image):
+        source = f"sha:{_inline_source_digest(inline)}"
+    elif layer.texture_path:
         source = f"path:{layer.texture_path}"
+    else:
+        return None
     mask = layer.mask_texture_path or "-"
     return f"{layer.layer_id}|{source}|{float(layer.opacity)}|{mask}"
 
 
 __all__ = [
+    "BLANK_TEXTURE",
     "AspectRatio",
     "EncodingConfig",
     "FrameBufferBytesVO",

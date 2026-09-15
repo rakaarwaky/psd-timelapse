@@ -12,6 +12,7 @@ Three contracts are pinned here:
   linear system (E1).
 """
 
+import ast
 import os
 from pathlib import Path
 
@@ -88,18 +89,27 @@ def _frame(size: tuple[int, int]) -> SceneFrame:
 
 
 def _init_pipeline_call_sites() -> list[str]:
-    """Every ``init_pipeline(`` invocation in the renderer source, by location."""
+    """Every ``init_pipeline(...)`` invocation in the renderer source, by location.
+
+    AST-based: prose mentions in comments and docstrings must not trip the
+    invariant, and the definition itself is not a call.
+    """
     sites: list[str] = []
     for module in sorted(_RENDERER_SRC.rglob("*.py")):
-        for lineno, line in enumerate(
-            module.read_text(encoding="utf-8").splitlines(), start=1
-        ):
-            stripped = line.strip()
-            if "init_pipeline(" not in stripped:
+        tree = ast.parse(module.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
                 continue
-            if stripped.startswith("def init_pipeline("):
-                continue
-            sites.append(f"{module.name}:{lineno}")
+            func = node.func
+            name = (
+                func.id
+                if isinstance(func, ast.Name)
+                else func.attr
+                if isinstance(func, ast.Attribute)
+                else None
+            )
+            if name == "init_pipeline":
+                sites.append(f"{module.name}:{node.lineno}")
     return sites
 
 
