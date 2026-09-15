@@ -88,6 +88,7 @@ Feature Health, the header field on feature backlogs:
 | WS-07 | — | Root `python_files` lists `bench_*.py`, so the pass/fail gate runs 34 benchmark timings as tests | — | Done | Resolved by `7950553` (PR #64, 2026-09-15): benchmark files are out of the gate; benches run separately via `-o "python_files=bench_*.py"` → 34 passed at `b8a624d`. | @raka | None | 2026-09-15 |
 | WS-08 | — | No branch protection on `develop` or `main` | — | Ready | GitHub API 404 on both branches (checked 2026-09-15), so every CI result is advisory and nothing blocks a merge; enabling protection needs explicit approval. PR #62 merged while red checks were pending — the concrete cost of no protection. | Unassigned | None | 2026-09-15 |
 | WS-09 | — | CI pins PSD_RASTER_BACKEND: cpu (.github/workflows/ci.yml:70), so the GPU raster regressions skip on every run and the gate never exercises the GPU path | — | Ready | measured at dba2b35: 74 passed, 3 skipped under cpu vs 77 on GPU path; skips at regression_renderer_gpu_rasterizer_thread.py:52,:78 | Unassigned | None | 2026-09-15 |
+| WS-10 | — | Dependency metadata: installs could not resolve, and no lock existed | — | Done | Fixed on `feat/modules-consolidated-20260915`: `b90c40b` renames the dead `psd-timelapse-rendering` requirement, declares compositor/renderer where system imports them, moves `sqlalchemy`/`redis` to the api `hosted` extra, unifies numpy at `>=2.0,<3`, returns every pyproject to 0.2.0, and deletes the per-module `[tool.setuptools.packages.find]` blocks in favour of the root `include = ["modules*"]`; `73337a7` puts the runtime set in the root project with a dev group and re-locks 46 packages (`uv sync --locked` verified into a throwaway env). `modules/system/tests/unit_system_packaging_metadata.py` holds versions and layout in line. | @raka | None | 2026-09-15 |
 
 ## Blockers
 
@@ -114,7 +115,11 @@ Definition of "deployment ready" (target v1.0):
 
 ## Deferred
 
-None.
+- **Version bump automation** (DEVOPS CI-05: `setuptools-scm` or `bump-my-version`, plus an
+  aggregated changelog): deferred by the consolidated plan of 2026-09-15. Each `pyproject.toml`
+  carries a literal `0.2.0` and
+  `modules/system/tests/unit_system_packaging_metadata.py` fails the gate when one drifts from
+  the root. Recorded so it is not re-litigated per release.
 
 ## Change Log
 
@@ -127,6 +132,7 @@ None.
 | 2026-09-15 | WS-06 recorded as a decision: xdist and a module matrix rejected on measured numbers | @raka |
 | 2026-09-15 | DASH-01 executed: 11 files / 49 tests + build OK at `b8a624d` | @raka |
 | 2026-09-15 | Backlog v3 applied to all 11 files; state definitions centralized here | @raka |
+| 2026-09-15 | WS-10 dependency metadata: module pyprojects unified, root runtime set locked (`b90c40b`, `73337a7`), config discovery and `schema_version` agreed (`a282a44`) | @raka |
 
 ## Branches in flight
 

@@ -18,6 +18,21 @@ git checkout <release-tag>          # or develop for the latest verified build
 ./scripts/install.sh
 ```
 
+### 2.1 Source checkout (contributors and agents)
+
+`scripts/install.sh` installs a standalone snapshot. To work in a checkout, sync the
+locked environment into the same XDG venv instead — this is the sequence `AGENTS.md`
+prescribes, and `uv.lock` pins the full dependency tree:
+
+```bash
+export UV_PROJECT_ENVIRONMENT="$HOME/.local/share/psd-timelapse/venv"
+uv sync --locked          # plain `uv sync` also works; --locked fails on any drift
+```
+
+There is no `pip install -e .[gpu]` step: the root `pyproject.toml` declares no
+`[project.optional-dependencies]` and no `gpu` extra. PyOpenGL is in the locked default
+environment, so the two commands above are the whole install.
+
 The installer creates an isolated venv at
 `~/.local/share/psd-timelapse/venv` and links binaries into `~/.local/bin`:
 

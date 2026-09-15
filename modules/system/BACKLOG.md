@@ -7,7 +7,7 @@ Last Updated: 2026-09-15
 
 ## Current Condition
 
-- Done: FR-001..FR-008 shipped and green — `pytest modules/system -q` → 42 passed at `b8a624d` (2026-09-15): 13 in `unit_system_controller.py`, 15 in `unit_system_configuration.py`, 9 in `unit_orphan_cleanup.py`, the rest in `smoke_orphan_cleanup.py`.
+- Done: FR-001..FR-008 shipped and green — `pytest modules/system -q` → 74 passed on `feat/modules-consolidated-20260915` at `a282a44` (2026-09-15): 32 in `unit_system_configuration.py`, 2 in `unit_system_packaging_metadata.py` (workspace packaging metadata), the rest in the controller, orphan-cleanup, pipeline-config, progress, and workspace suites. The previous recorded count was 42 at `b8a624d`.
 - In Progress: None
 - Blocked: None
 - Next Action: Map the 15 FRD Test Scenarios to named tests and re-run them as recorded evidence (SYSTEM-01).
@@ -16,7 +16,7 @@ Last Updated: 2026-09-15
 
 | ID | FRD Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
 |---|---|---|---:|---|---|---|---|---|
-| SYSTEM-FR-001 | FR-001 | Load typed local configuration | P0 | Done | `tests/unit_system_configuration.py` green (15 tests), incl. `test_certified_defaults_apply_without_any_config_file` and `test_locked_output_spec_fields_are_rejected`. | @raka | None | 2026-09-15 |
+| SYSTEM-FR-001 | FR-001 | Load typed local configuration | P0 | Done | `tests/unit_system_configuration.py` green with 32 tests at `a282a44`. Discovery is one ordered rule shared by CLI, API, and library callers: caller-supplied path, `$PSD_TIMELAPSE_CONFIG`, `.psdtimelapse/config.json`, XDG config dir; a named file that is missing is an error. The optional integer `schema_version` is validated before the override keys, so a file this build cannot read reports the version instead of its keys as unknown. | @raka | None | 2026-09-15 |
 | SYSTEM-FR-002 | FR-002 | Accept and reject render requests | P0 | Done | `tests/unit_system_controller.py` covers rejection, incl. `test_controller_rejects_second_active_run`, inside the 42-test run at `b8a624d`. | @raka | None | 2026-09-15 |
 | SYSTEM-FR-003 | FR-003 | Represent process state | P0 | Done | State transitions are exercised inside `unit_system_controller.py`'s 13 green tests; per-scenario evidence is owed to SYSTEM-01. | @raka | SYSTEM-01 | 2026-09-15 |
 | SYSTEM-FR-004 | FR-004 | Aggregate progress | P0 | Done | Progress aggregation runs inside the 42-test suite; per-scenario evidence is owed to SYSTEM-01. | @raka | SYSTEM-01 | 2026-09-15 |
@@ -56,3 +56,4 @@ None.
 | 2026-09-15 | Backlog decentralized out of root FRDs (PR #62, `342bb4c`) | @raka |
 | 2026-09-15 | 42 tests re-run green at `b8a624d` | @raka |
 | 2026-09-15 | Migrated to backlog format v3; per-FR rows split from the lumped Done rows | @raka |
+| 2026-09-15 | FR-001: `$PSD_TIMELAPSE_CONFIG` joins discovery and `schema_version` is validated (`a282a44`); packaging metadata guard added (`b90c40b`) | @raka |
