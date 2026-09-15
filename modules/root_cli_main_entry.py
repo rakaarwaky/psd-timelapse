@@ -572,7 +572,7 @@ def build_studio() -> InteractiveStudio:
 def run_studio() -> int:
     """Run the interactive loop until the user exits."""
     studio = build_studio()
-    print(" Type a number to choose an option. Press Ctrl+C to exit.\n")
+    print(" Type a number or its letter to choose. Press Ctrl+C to cancel a render.\n")
     while True:
         try:
             choice = studio.render_menu()
