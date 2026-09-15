@@ -59,7 +59,7 @@ class CapabilitiesSurfaceManager(SurfaceManagerProtocol):
             return blank_texture()
         try:
             resolved = resolve_layer_pixels(layer)
-        except (OSError, ValueError):
+        except (OSError, ValueError, Image.DecompressionBombError):
             _LOGGER.warning(
                 "texture decode failed for layer=%s", layer.layer_id, exc_info=True
             )
@@ -98,7 +98,7 @@ class CapabilitiesSurfaceManager(SurfaceManagerProtocol):
         """
         try:
             probe = Image.open(path)
-        except (OSError, ValueError):
+        except (OSError, ValueError, Image.DecompressionBombError):
             return None
         try:
             return probe.size
