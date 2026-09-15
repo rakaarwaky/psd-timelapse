@@ -214,7 +214,7 @@ run_handle = controller.start_render(
 
 ## 🌐 Web API Surface (P1)
 
-PSD Timelapse Engine exposes a typed HTTP / WebSocket API for frontend and headless service integrations.
+PSD Timelapse Engine exposes a typed HTTP API with server-sent progress events for frontend and headless service integrations.
 
 ```bash
 # Start Web API server
