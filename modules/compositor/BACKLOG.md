@@ -7,7 +7,7 @@ Last Updated: 2026-09-15
 
 ## Current Condition
 
-- Done: FR-001..FR-005 shipped and green — `pytest modules/compositor -q` → 180 passed across the 15 committed test files at `fa19c37` (2026-09-15), unchanged from the 180 at `b8a624d`, with orchestration and frame streaming covered by `unit_compositor_orchestrator.py`, `unit_compositor_frame_stream.py` and `unit_compositor_hardening.py`; 12 benchmark tests across 6 files run outside the gate since `7950553`. All 10 FRD Test Scenarios now carry named tests in [Scenario evidence](#scenario-evidence), and every row there cites a committed file. A 16th suite, `unit_compositor_photoshop_ui_shell.py` (26 tests), was in this tree untracked while the mapping was made — it is not part of the evidence recorded here.
+- Done: FR-001..FR-005 shipped and green — `pytest modules/compositor -q` → 206 passed across the 16 committed test files at `8eb12a9` (2026-09-15), up from the 180 across 15 files at `fa19c37`, with orchestration and frame streaming covered by `unit_compositor_orchestrator.py`, `unit_compositor_frame_stream.py` and `unit_compositor_hardening.py`; 12 benchmark tests across 6 files run outside the gate since `7950553`. All 10 FRD Test Scenarios now carry named tests in [Scenario evidence](#scenario-evidence), and every row there cites a committed file. The 16th suite, `unit_compositor_photoshop_ui_shell.py` (26 tests), landed with the merged WP-07 shell and pins the palette tuples, chrome geometry and cache behaviour behind the Photoshop UI rows; the scenario rows above it still cite the 180-test run.
 - In Progress: None
 - Blocked: None
 - Next Action: Automate the two proxies this module still only approximates — the Photoshop-chrome proportions and the bounded per-plane frame-to-frame delta behind "without jitter" — or record them as standing manual QA.
@@ -17,13 +17,16 @@ Last Updated: 2026-09-15
 | ID | FRD Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
 |---|---|---|---:|---|---|---|---|---|
 | COMP-FR-001 | FR-001 | Interaction UI capability | P0 | Done | `regression_compositor_interaction_overlay_coords.py` and `regression_compositor_interaction_overlay_tracking.py` green inside the 180-test run at `b8a624d`. | @raka | None | 2026-09-15 |
-| COMP-FR-002 | FR-002 | Photoshop UI capability | P0 | Done | `unit_compositor_photoshop_ui_safe_area.py` and `regression_compositor_ui_screen_fixed.py` green inside the 180-test run. | @raka | None | 2026-09-15 |
+| COMP-FR-002 | FR-002 | Photoshop UI capability | P0 | Done | `unit_compositor_photoshop_ui_safe_area.py` and `regression_compositor_ui_screen_fixed.py` green inside the 206-test run at `8eb12a9`, which now also carries `unit_compositor_photoshop_ui_shell.py` over the merged WP-07 chrome. | @raka | None | 2026-09-15 |
 | COMP-FR-003 | FR-003 | Design mockup capability | P0 | Done | `unit_compositor_design_mockup.py` green inside the 180-test run. | @raka | None | 2026-09-15 |
 | COMP-FR-004 | FR-004 | Canvas mapping capability | P0 | Done | `unit_compositor_canvas_mapping.py` and `regression_compositor_ui_canvas_scaling.py` green inside the 180-test run. | @raka | None | 2026-09-15 |
 | COMP-FR-005 | FR-005 | Camera projection capability | P0 | Done | `unit_compositor_camera_projection.py` green inside the 180-test run. | @raka | None | 2026-09-15 |
 | P0-CURSOR | FR-001 | Cursor/brush tracking on the interaction overlay | P0 | Done | Merged into `develop` as PRs #44–#47 with CI green; tracking regression named in the `COMP-FR-001` row. | @raka | None | 2026-09-15 |
 | P0-48 | FR-001 | Drag cursor rides the projected design center | P0 | Done | Was an open conflicting PR whose gates failed 41x on `develop`; reconciled and merged as `cd0e397` (PR #48, 2026-09-14) after 433/433 green on the merge branch. | @raka | None | 2026-09-14 |
 | COMP-01 | § Test Scenarios | No FRD scenario carries individually recorded evidence | P0 | Done | All 10 scenarios mapped to named tests in [Scenario evidence](#scenario-evidence) and re-run green at `fa19c37`. Three rows stay Proxy or Proxy + Manual: Photoshop proportions, "a wipe rather than a flicker", and "without jitter". Their proxy definitions and the manual checklist are written down in the same section. | @raka | None | 2026-09-15 |
+| COMP-03 | FR-002 | Layer-name truncation has two owners | P3 | Ready | `LAYER_NAME_MAX_CHARS` in `taxonomy_compositor_constant.py` mirrors the 50-character cap `LayerName.display_name` already applies in `taxonomy_compositor_vo.py`, and WP-07.11 added a second, pixel-width ellipsis cut in the shell, so one name can be shortened twice by two places. Pick one owner for the character cap. | Unassigned | None | 2026-09-15 |
+| COMP-04 | FR-002 | Thumbnail cache keys on `id()` of a borrowed image | P2 | Ready | `_THUMBNAIL_CACHE` keys on `id(raw_image)` while holding no reference to the source, so a freed image whose address is reused can serve another layer's thumbnail. Pre-existing; surfaced by the WP-07.8 call-site audit and left unfixed because no deterministic test forces address reuse. Key on a content stamp, or hold the source alive. | Unassigned | None | 2026-09-15 |
+| COMP-05 | FR-002 | `photoshop_safe_area_geometry` returns inverted rects off the certified shape | P3 | Ready | At (320, 480) and (1920, 1080) `document_viewport` and `document_safe` come back with `y1 < y0`, so `draw_safe_area_grid` raises `ValueError` on the CLI debug surface at those sizes. Certified 1080x1920 is unaffected, and the rects are byte-identical to the pre-merge shell at `8eb12a9`. | Unassigned | None | 2026-09-15 |
 
 ## Scenario evidence
 
@@ -31,7 +34,9 @@ Each [FRD Test Scenario](FRD.md#test-scenarios) mapped to the test that carries 
 Automated — a named test asserts the scenario; Proxy — a named test asserts a measurable stand-in
 for the scenario's claim; Manual — a human must check it; Gap — nothing asserts it.
 `Last verified` pins the commit whose tree ran green:
-`PSD_RASTER_BACKEND=cpu pytest modules/compositor -q` → 180 passed.
+`PSD_RASTER_BACKEND=cpu pytest modules/compositor -q` → 180 passed. The WP-07 shell
+merge (`8eb12a9`) added `unit_compositor_photoshop_ui_shell.py` and took that run to
+206 passed; the rows below keep the commit they were actually re-run at.
 
 The two visual claims no assertion can state outright — "a wipe rather than a flicker" and
 "without jitter" — carry a quantitative proxy instead of a fake green check, defined below and
@@ -41,7 +46,7 @@ checked by hand against the checklist after that row.
 |---|---|---|---|---|
 | Canvas Mapping round-trips representative scene and output points within tolerance | Automated | `tests/unit_compositor_canvas_mapping.py` | `test_native_scene_center_maps_to_document_center`, `test_clip_bounds_are_in_world_coordinates_without_dead_transform`, `test_runtime_document_rect_is_preserved_as_mapping_source_of_truth` | `fa19c37` |
 | Interaction UI shows the cursor during `DRAG`, the brush ring during `BRUSH`, and hides both outside their action ranges | Automated | `tests/regression_compositor_interaction_overlay_coords.py`, `tests/regression_compositor_interaction_overlay_tracking.py` | visible: `test_drag_mid_frame_cursor_is_visible_on_canvas`, `test_brush_frame_ring_is_visible_on_canvas`; hidden outside range: `test_drag_cursor_no_spawn_and_wait_plateau`, `test_brush_ring_y_inside_document_hole_when_visible` | `fa19c37` |
-| Photoshop UI renders proportional header, footer, sidebars, document viewport, and Layers panel at 1080×1920 | Proxy + Manual | `tests/regression_compositor_ui_canvas_scaling.py`, `tests/unit_compositor_photoshop_ui_safe_area.py` | `test_rasterized_ui_shell_retains_header_and_layers_panel_within_viewport` proves every region is present and inside the frame; `test_photoshop_safe_areas_share_runtime_boundaries` proves the regions share one transform. No test compares the rendered chrome against the design's proportions: Manual visual QA | `fa19c37` |
+| Photoshop UI renders proportional header, footer, sidebars, document viewport, and Layers panel at 1080×1920 | Proxy + Manual | `tests/regression_compositor_ui_canvas_scaling.py`, `tests/unit_compositor_photoshop_ui_safe_area.py`, `tests/unit_compositor_photoshop_ui_shell.py` | `test_rasterized_ui_shell_retains_header_and_layers_panel_within_viewport` proves every region is present and inside the frame; `test_photoshop_safe_areas_share_runtime_boundaries` proves the regions share one transform. `unit_compositor_photoshop_ui_shell.py::test_certified_shell_renders_without_exception`, `::test_certified_layout_matches_pre_refactor_geometry` and `::test_legacy_colour_names_keep_their_pre_refactor_values` pin the certified render, its pre-refactor geometry, and the palette tuples, so a later proportional change has to be deliberate. No test compares the rendered chrome against the design's proportions: Manual visual QA | `8eb12a9` |
 | Design Mockup preserves manifest-declared order from Scripting, not a hardcoded fixture order | Automated | `tests/unit_compositor_design_mockup.py` | `test_mapper_preserves_manifest_order_and_native_centers` | `fa19c37` |
 | The bottom-most PSD layer is treated as the base plane; upper layers follow in file order | Proxy | `tests/unit_compositor_frame_stream.py`, `tests/unit_compositor_design_mockup.py`, `modules/scripting/tests/acceptance_fr002_classify_layers.py` | The compositor never inspects PSD depth: it trusts the incoming order, asserted by `test_iter_frames_keeps_static_planes_in_every_frame` plus `test_mapper_preserves_manifest_order_and_native_centers`. The bottom-is-background ruling itself is Scripting's: `test_fr002_background_is_bottom_most_and_style_none` and `test_fr002_lone_layer_classifies_as_background_with_no_reveal` | `fa19c37` |
 | Brush reveal is progressive and follows the selected object-oriented direction | Automated | `tests/unit_compositor_hardening.py`, `tests/regression_compositor_interaction_overlay_coords.py`, `modules/animator/tests/acceptance_fr002_brush_path.py` | `TestSoftEdgeBrushReveal::test_mid_progress_keeps_soft_gradient_frontier`, `TestSoftEdgeBrushReveal::test_zero_and_full_progress_bounds`, `test_brush_motion_delta_is_zero_reveal_in_place`, `test_fr002_sweep_follows_longest_axis` | `fa19c37` |
@@ -88,14 +93,16 @@ None.
 
 | Area | Status | Notes |
 |---|---|---|
-| Tests | Done | 180 functional tests across 15 committed files green at `fa19c37`; benches (12 tests, 6 files) out of the gate since root `WS-07` (`7950553`). |
+| Tests | Done | 206 functional tests across 16 committed files green at `8eb12a9`; benches (12 tests, 6 files) out of the gate since root `WS-07` (`7950553`). |
 | Type gate | Ready | Compositor is not in the CI mypy scope (root `WS-03`); `mypy-compositor.ini` exists but no gate reads it (root `WS-04`). |
 | Scenario evidence | Done | All 10 FRD Test Scenarios carry named tests in [Scenario evidence](#scenario-evidence), re-run green at `fa19c37`. Three rows are honest about their kind: Photoshop proportions, the clipping wipe, and jitter are Proxy + Manual, with the proxy definitions and a manual checklist written down rather than claimed as automated. |
 | Docs | Done | [FRD.md](FRD.md) is specification-only; status lives in this file. |
 
 ## Deferred
 
-None.
+| ID | FRD Ref | Item | Reason |
+|---|---|---|---|
+| COMP-02 | FR-002 | Ease the active-layer highlight instead of popping it (plan WP-07.13, V-5) | The merged shell at `8eb12a9` still switches the highlight in one frame. Easing its alpha changes every certified frame after a layer switch, so it needs a re-certification decision, not a refactor. |
 
 ## Change Log
 
@@ -107,3 +114,4 @@ None.
 | 2026-09-15 | 180 tests re-run green at `b8a624d` | @raka |
 | 2026-09-15 | Migrated to backlog format v3; per-FR rows split from the lumped Done row | @raka |
 | 2026-09-15 | COMP-01 closed: 10 scenarios mapped to named tests at `fa19c37`, with proxy definitions and a manual visual QA checklist for the three claims no test states outright | @raka |
+| 2026-09-15 | WP-07 shell merge landed at `8eb12a9`: certified 1080x1920 pixels byte-identical, gate at 206 tests, V-5 highlight easing deferred as `COMP-02`, three pre-existing shell defects recorded as `COMP-03`..`COMP-05` | @raka |
