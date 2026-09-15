@@ -173,6 +173,11 @@ def _system_container(config_path: FilePath | None) -> SystemContainer:
     global _ACTIVE_ORCHESTRATOR
     try:
         container = SystemContainer(config_path=config_path)
+        # The pipeline is now wired lazily (WP-06 6.9), so construction no longer
+        # reads the config. Load it here so a locked-field fault surfaces as a
+        # usage error at the CLI boundary instead of being wrapped in
+        # SystemControllerError by the orchestrator and leaving as exit 1.
+        container.configuration.load()
     except ConfigurationError as error:
         raise CliUsageError(str(error)) from error
     _ACTIVE_ORCHESTRATOR = container
