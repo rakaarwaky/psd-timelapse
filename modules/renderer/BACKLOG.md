@@ -2,15 +2,15 @@
 
 FRD: [FRD.md](FRD.md)
 State: In Progress
-Health: At Risk
+Health: On Track
 Last Updated: 2026-09-15
 
 ## Current Condition
 
-- Done: FR-001..FR-004 shipped and green — `pytest modules/renderer -q` → 77 passed at `b8a624d` (2026-09-15); the compositor → renderer → MP4 path is covered by `integration_compositor_renderer_mp4.py`, whose `test_system_pipeline_renders_fixture_psd_to_mp4` was the slowest workspace test when timed 2026-09-15 under the CI cpu backend (13.28s and 13.91s, not re-timed since). Under `PSD_RASTER_BACKEND=cpu` — the setting CI pins (root `WS-09`) — the same 77 collect as 74 passed + 3 skipped in 15.35s: the 3 GPU-path regressions never run on CI, with the skip markers at `regression_renderer_gpu_rasterizer_thread.py:52` and `:78`.
+- Done: FR-001..FR-004 shipped and green — `pytest modules/renderer -q` → 76 passed + 3 skipped at `fa19c37` (2026-09-15), up from 74 passed + 3 skipped at `b8a624d`; the two additions are the FRD scenario evidence: `integration_renderer_determinism.py` hashes one fixture rendered twice and `integration_renderer_stream_memory.py` bounds `ru_maxrss` across a 2000-frame stream. The compositor → renderer → MP4 path is covered by `integration_compositor_renderer_mp4.py`, whose `test_system_pipeline_renders_fixture_psd_to_mp4` was the slowest workspace test when timed 2026-09-15 under the CI cpu backend (13.28s and 13.91s, not re-timed since). Under `PSD_RASTER_BACKEND=cpu` — the setting the PR gate pins (root `WS-09`) — the 3 skipped are the GPU-path regressions, which do not run on a PR, with the skip markers at `regression_renderer_gpu_rasterizer_thread.py:52` and `:78`. They do run nightly: `.github/workflows/nightly.yml` executes them on Mesa llvmpipe under `EGL_PLATFORM=surfaceless` and fails the job if any of them skips (`b357cc5`).
 - In Progress: None
 - Blocked: None
-- Next Action: Write the scenario-to-test mapping and re-run it as recorded evidence (RENDER-01).
+- Next Action: Close the two claims this module still cannot assert: per-plane clipping (no test shows a clip plane leaves base, UI, canvas, cursor, and brush planes untouched) and texture-cache growth over a long render on the GPU path.
 
 ## Backlog
 
@@ -20,9 +20,33 @@ Last Updated: 2026-09-15
 | RENDER-FR-002 | FR-002 | Texture and surface manager capability | P0 | Done | `unit_renderer_surface_cache.py`, `unit_renderer_gpu_texture_lru.py` and `unit_renderer_dedup_raster_key.py` green; the unified surface caches were hardened after the PR #61 review as `ba8a4f1` (2026-09-15). | @raka | None | 2026-09-15 |
 | RENDER-FR-003 | FR-003 | Frame rasterizer capability | P0 | Done | `unit_renderer_frame_rasterizer.py` asserts golden pixel values and `regression_renderer_pipeline_size_invariant.py` pins the invariant, both inside the 77-test run. | @raka | None | 2026-09-15 |
 | RENDER-FR-004 | FR-004 | Video encoder capability | P0 | Done | `unit_renderer_encoder_robustness.py` and `unit_renderer_lifecycle.py` green inside the 77-test run. | @raka | None | 2026-09-15 |
-| RENDER-01 | § Test Scenarios | No FRD scenario carries individually recorded evidence | P0 | Ready | The module suite is green (77 tests at `b8a624d`) but none of the 8 declared scenarios has a written-down or re-run scenario-to-test mapping. | Unassigned | None | 2026-09-15 |
-| RENDER-02 | § Test Scenarios | Determinism scenario has no run-twice-and-compare test | P0 | Ready | Golden pixels are asserted per frame and the integration path renders once; nothing hashes two MP4 outputs and compares them. | Unassigned | RENDER-01 | 2026-09-15 |
-| RENDER-03 | § Test Scenarios | Memory-flatness scenario has no measurement | P0 | Ready | `benches/` covers throughput only; no assertion bounds RSS across a multi-thousand-frame stream. | Unassigned | RENDER-01 | 2026-09-15 |
+| RENDER-01 | § Test Scenarios | No FRD scenario carries individually recorded evidence | P0 | Done | All 8 scenarios mapped to named tests in [Scenario evidence](#scenario-evidence) and re-run green. The design-only-clipping scenario stays a renderer Gap: the nearest assertions are compositor geometry plus manual visual QA. | @raka | None | 2026-09-15 |
+| RENDER-02 | § Test Scenarios | Determinism scenario has no run-twice-and-compare test | P0 | Done | `tests/integration_renderer_determinism.py::test_rendering_one_fixture_twice_produces_identical_mp4` renders one fixture twice into separate run folders and compares SHA-256; gated on `PSD_RASTER_BACKEND=cpu` so CI reproducibility is the pinned condition (`fa19c37`). | @raka | RENDER-01 | 2026-09-15 |
+| RENDER-03 | § Test Scenarios | Memory-flatness scenario has no measurement | P0 | Done | `tests/integration_renderer_stream_memory.py::test_streaming_two_thousand_frames_keeps_memory_flat` streams 2000 frames through the real encoder and bounds `ru_maxrss` growth (`fa19c37`). The GPU texture cache stays unmeasured — see the note under [Scenario evidence](#scenario-evidence). | @raka | RENDER-01 | 2026-09-15 |
+
+## Scenario evidence
+
+Each [FRD Test Scenario](FRD.md#test-scenarios) mapped to the test that carries it. `Kind`:
+Automated — a named test asserts the scenario; Proxy — a named test asserts a stand-in
+measurement for the scenario's claim; Manual — a human must check it; Gap — nothing asserts it.
+`Last verified` pins the commit whose tree ran green:
+`PSD_RASTER_BACKEND=cpu pytest modules/renderer -q` → 76 passed, 3 skipped (the 3 are the GPU
+thread-affinity regressions, gated to the nightly job).
+
+| Scenario | Kind | Test file | Test name | Last verified |
+|---|---|---|---|---|
+| GPU-unavailable environments resolve to the CPU software rasterizer automatically | Automated | `tests/contract_renderer_wiring.py`, `tests/unit_renderer_lifecycle.py` | `test_cpu_backend_override_skips_gpu_probe`, `test_backend_fallback_is_logged`, `test_gpu_probe_degrades_to_cpu_when_pipeline_raises_attribute_error` | `fa19c37` |
+| The framebuffer clears transparent `(0, 0, 0, 0)` and preserves alpha on overlay planes | Automated | `tests/unit_renderer_frame_rasterizer.py`, `tests/unit_renderer_surface_bomb_degrades.py` | `test_scene_renderer_composites_independent_depth_layers`, `test_decompression_bomb_degrades_to_blank_and_is_not_cached` | `fa19c37` |
+| Design-only clipping never clips base, UI, canvas, cursor, or brush planes | Gap | `modules/compositor/tests/unit_compositor_assembly_safe_zone.py`, `modules/compositor/tests/unit_compositor_photoshop_ui_safe_area.py` | No renderer test asserts the clip plane's effect per plane class. The nearest evidence is compositor-side geometry: `test_adaptive_safe_zone_contains_design_mockup_silhouette` and `test_photoshop_safe_areas_share_runtime_boundaries`. The pixel claim stays Manual visual QA | `fa19c37` |
+| GL resource release is deterministic on the live EGL/PyOpenGL path when a render fails | Proxy | `tests/unit_renderer_lifecycle.py`, `tests/regression_renderer_egl_thread_affinity.py` | `test_rasterize_releases_backend_when_render_fails` and `test_failure_path_releases_every_resource_and_keeps_original_error` hold the release-on-failure order against a stub backend; the live-EGL half, `test_orchestrator_catches_broad_exception_via_clean_failed`, skips under `PSD_RASTER_BACKEND=cpu` and runs only on the nightly GPU job | `fa19c37` |
+| FFmpeg receives raw frames in monotonically increasing order and finalizes exactly once | Proxy | `tests/integration_renderer_stream_memory.py`, `tests/unit_renderer_encoder_robustness.py`, `modules/compositor/tests/unit_compositor_frame_stream.py` | `test_streaming_two_thousand_frames_keeps_memory_flat` feeds 2000 frames in order through the real encoder; `test_save_then_idle_cancel_preserves_completed_video` holds the finalize-once promise; `test_iter_frames_yields_monotonic_scene_frames` pins the ordering upstream | `fa19c37` |
+| Encoder cancellation kills the subprocess and removes the partial output file | Automated | `tests/unit_renderer_encoder_robustness.py`, `tests/unit_renderer_lifecycle.py` | `test_live_cancel_removes_partial_output`, `test_cancel_kills_and_waits_for_ffmpeg_process`, `test_cancel_during_run_is_not_swallowed_by_reservation_reset` | `fa19c37` |
+| Identical input streams produce identical MP4 outputs across runs | Automated | `tests/integration_renderer_determinism.py` | `test_rendering_one_fixture_twice_produces_identical_mp4` — one fixture rendered twice through the real compositor → renderer path into separate run folders, SHA-256 compared, gated on `PSD_RASTER_BACKEND=cpu` | `fa19c37` |
+| Memory stays flat across a multi-thousand-frame streaming render | Automated | `tests/integration_renderer_stream_memory.py` | `test_streaming_two_thousand_frames_keeps_memory_flat` — 2000 frames streamed into the real encoder, `ru_maxrss` sampled every 250 frames, growth capped at 64 MB and measured at 1.4 MB in 0.6 s | `fa19c37` |
+
+The two automated rows that close `RENDER-02` and `RENDER-03` measure the encoder and rasterizer
+together. Neither covers the GPU texture cache, which is the remaining place a long render could
+grow: `benches/` reports throughput only and the GPU regressions skip on CI.
 
 ## Blockers
 
@@ -30,15 +54,16 @@ None.
 
 ## Dependencies
 
-None — `RENDER-02` and `RENDER-03` are scenario-evidence work that follows the `RENDER-01` mapping.
+None — `RENDER-01`..`RENDER-03` closed together in the scenario-evidence pass; the nightly GPU job
+(`b357cc5`) is what the skipped thread-affinity regressions depend on.
 
 ## Release Readiness
 
 | Area | Status | Notes |
 |---|---|---|
-| Tests | Done | 77 functional tests green at `b8a624d` on the GPU path; under CI's `PSD_RASTER_BACKEND=cpu` the same collect is 74 passed + 3 skipped in 15.35s (`WS-09`). The single bench (`benches/bench_frame_rasterizer.py`) is out of the gate since root `WS-07` (`7950553`). |
+| Tests | Done | 76 passed + 3 skipped at `fa19c37` under `PSD_RASTER_BACKEND=cpu`; the 3 skips are the GPU-path regressions, which the nightly job (`b357cc5`) runs on llvmpipe and fails on skip. The single bench (`benches/bench_frame_rasterizer.py`) is out of the gate since root `WS-07` (`7950553`). |
 | Type gate | Ready | Renderer is not in the CI mypy scope (root `WS-03`); `mypy-renderer.ini` exists but no gate reads it (root `WS-04`). |
-| Scenario evidence | Ready | FRD declares 8 Test Scenarios, none self-checked at authoring; `RENDER-01`..`RENDER-03` are the open gaps, including determinism — the reason this feature's Health is At Risk. |
+| Scenario evidence | Done | All 8 FRD Test Scenarios carry named tests in [Scenario evidence](#scenario-evidence), re-run green at `fa19c37`. Two rows are honest about their limits: design-only clipping is a renderer Gap held up only by compositor geometry, and live-EGL release runs only on the nightly. |
 | Docs | Done | [FRD.md](FRD.md) is specification-only; status lives in this file. |
 
 ## Deferred
@@ -53,4 +78,6 @@ None.
 | 2026-09-15 | Benches taken out of the pass/fail gate (`7950553`) | @raka |
 | 2026-09-15 | 77 tests re-run green at `b8a624d`; cpu collect 74 passed + 3 skipped in 15.35s (`WS-09`); pipeline test timed 13.28s / 13.91s | @raka |
 | 2026-09-15 | Health recorded as At Risk: three open scenario-evidence gaps incl. determinism | @raka |
+| 2026-09-15 | Determinism and stream-memory tests added and 8 scenarios mapped (`fa19c37`); RENDER-01..RENDER-03 closed, Health back to On Track | @raka |
+| 2026-09-15 | `test_system_pipeline_renders_fixture_psd_to_mp4` pins the 1.0 s background-only intro hold and the absence of reveal keyframes (`9f4385a`) | @raka |
 | 2026-09-15 | Migrated to backlog format v3; per-FR rows split from the lumped Done rows | @raka |

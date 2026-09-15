@@ -7,20 +7,39 @@ Last Updated: 2026-09-15
 
 ## Current Condition
 
-- Done: FR-001..FR-004 shipped and green — `pytest modules/scripting -q` → 81 passed at `b8a624d` (2026-09-15); 14 benchmark tests across 4 files in `benches/` run outside the pass/fail gate since `7950553`.
+- Done: FR-001..FR-004 shipped and green — `pytest modules/scripting -q` → 88 passed at `fa19c37` (2026-09-15); 14 benchmark tests across 4 files in `benches/` run outside the pass/fail gate since `7950553`. The recorded count was 81 at `b8a624d`, and the 7 extra tests are new: a lone-layer PSD is now classified as the background and its timeline holds the 1.0 s intro instead of producing zero frames, with 2 tests in `acceptance_fr002_classify_layers.py` and 2 in `acceptance_fr003_sequential_timing.py` (`9f4385a`); the invalid-input paths read committed `fixtures/corrupt.psd` and `fixtures/empty.psd` instead of mocks, adding 2 tests in `unit_scripting_psdtools_negative_paths.py` (`fa19c37`); and `unit_scripting_alternation.py::TestDeterministicDirections::test_side_name_does_not_override_vertical_content_geometry` — previously defined after `unittest.main()` inside the `__main__` guard, so pytest never collected it and running the file directly never reached it — sits inside the class and counts.
 - In Progress: None
 - Blocked: None
-- Next Action: Commit a malformed-PSD fixture so the FR-001 invalid-input edge cases run against a real file (SCRIPT-01).
+- Next Action: Nothing open in this module. The 1.0 s intro hold for an all-static PSD is specified in [FRD.md](FRD.md) FR-002/FR-003; keep the two documents and the scenario table in step if the hold ever changes.
 
 ## Backlog
 
 | ID | FRD Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
 |---|---|---|---:|---|---|---|---|---|
-| SCRIPT-FR-001 | FR-001 | Read and validate one PSD | P0 | Done | `tests/acceptance_fr001_validate_psd.py`, `unit_scripting_psdtools_adapter.py` and `unit_scripting_psdtools_negative_paths.py` green inside the 81-test run at `b8a624d`. | @raka | None | 2026-09-15 |
-| SCRIPT-FR-002 | FR-002 | Extract and classify layers | P0 | Done | `tests/acceptance_fr002_classify_layers.py`, `unit_scripting_layer_classifier.py` and `unit_scripting_visibility_mapping.py` green inside the 81-test run. | @raka | None | 2026-09-15 |
-| SCRIPT-FR-003 | FR-003 | Calculate sequential timing | P0 | Done | `tests/acceptance_fr003_sequential_timing.py` and `unit_scripting_timeline_calculator.py` green inside the 81-test run. | @raka | None | 2026-09-15 |
-| SCRIPT-FR-004 | FR-004 | Write a manifest | P0 | Done | `tests/acceptance_fr004_write_manifest.py`, `unit_scripting_manifest_writer.py` and `unit_scripting_manifest_motion.py` green inside the 81-test run. | @raka | None | 2026-09-15 |
-| SCRIPT-01 | FR-001 | No corrupt or zero-layer PSD fixture for the invalid-input scenarios | P0 | Ready | `fixtures/` holds `sycan-pants.psd`, `sycan-front-shirt.psd`, `fixture-manifest.json` and `README.md` but no malformed PSD, so FR-001's edge cases are asserted through in-test fakes; a committed fixture is needed to make the check reproducible in CI. | Unassigned | None | 2026-09-15 |
+| SCRIPT-FR-001 | FR-001 | Read and validate one PSD | P0 | Done | `tests/acceptance_fr001_validate_psd.py`, `unit_scripting_psdtools_adapter.py` and `unit_scripting_psdtools_negative_paths.py` green inside the 88-test run at `fa19c37`. The corrupt and zero-layer cases now read `fixtures/corrupt.psd` and `fixtures/empty.psd` rather than in-test fakes. | @raka | None | 2026-09-15 |
+| SCRIPT-FR-002 | FR-002 | Extract and classify layers | P0 | Done | `tests/acceptance_fr002_classify_layers.py` (incl. `TestAcceptanceFR002SingleLayerIsBackground`), `unit_scripting_layer_classifier.py` and `unit_scripting_visibility_mapping.py` green inside the 88-test run. A one-layer PSD yields `ZLayer.BOTTOM` and a `BACKGROUND` classification with no reveal (`9f4385a`). | @raka | None | 2026-09-15 |
+| SCRIPT-FR-003 | FR-003 | Calculate sequential timing | P0 | Done | `tests/acceptance_fr003_sequential_timing.py` (incl. `TestAcceptanceFR003BackgroundOnlyTimeline`, which pins the 1.0 s intro hold) and `unit_scripting_timeline_calculator.py` green inside the 88-test run. | @raka | None | 2026-09-15 |
+| SCRIPT-FR-004 | FR-004 | Write a manifest | P0 | Done | `tests/acceptance_fr004_write_manifest.py`, `unit_scripting_manifest_writer.py` and `unit_scripting_manifest_motion.py` green inside the 88-test run. The manifest duration is the timeline's configured duration, so a reveal-free timeline still writes a positive total frame count (`9f4385a`). | @raka | None | 2026-09-15 |
+| SCRIPT-01 | FR-001 | No corrupt or zero-layer PSD fixture for the invalid-input scenarios | P0 | Done | `fixtures/corrupt.psd` (first 64 bytes of `sycan-pants.psd`: valid `8BPS` signature, truncated header, no layer or image sections) and `fixtures/empty.psd` (`psd-tools` document, correct header, 32 × 32 canvas, zero layers) are committed and `tests/unit_scripting_psdtools_negative_paths.py` reads them instead of in-test fakes (`fa19c37`). | @raka | None | 2026-09-15 |
+| SCRIPT-02 | § Test Scenarios | No FRD scenario carries individually recorded evidence | P0 | Done | All 8 scenarios mapped to named tests in [Scenario evidence](#scenario-evidence) and re-run green. | @raka | None | 2026-09-15 |
+
+## Scenario evidence
+
+Each [FRD Test Scenario](FRD.md#test-scenarios) mapped to the test that carries it. `Kind`:
+Automated — a named test asserts the scenario; Proxy — a named test asserts a stand-in
+measurement; Manual — a human must check it; Gap — nothing asserts it. `Last verified` pins the
+commit whose tree ran green: `PSD_RASTER_BACKEND=cpu pytest modules/scripting -q` → 88 passed.
+
+| Scenario | Kind | Test file | Test name | Last verified |
+|---|---|---|---|---|
+| A multi-layer PSD fixture yields top-level layers in PSD bottom-to-top order in the manifest | Automated | `tests/unit_scripting_psdtools_adapter.py`, `tests/integration_scripting.py` | `test_ut_pa_01_first_index_is_bottom`, `test_ut_pa_02_last_index_is_topmost`, `test_ut_pa_03_middle_index_is_middle`, `test_fixture_manifest_preserves_order_and_sequential_ranges` | `fa19c37` |
+| The bottom-most layer becomes the first manifest entry and each subsequent layer follows file order | Automated | `tests/e2e_scripting.py`, `tests/integration_scripting.py` | `test_e2e_parse_prints_ordered_layer_names`, `test_fixture_manifest_preserves_order_and_sequential_ranges` | `fa19c37` |
+| The base layer can be classified as `NONE` and remains visible throughout the timeline | Automated | `tests/acceptance_fr002_classify_layers.py`, `tests/acceptance_fr003_sequential_timing.py`, `tests/acceptance_fr004_write_manifest.py` | `test_fr002_background_is_bottom_most_and_style_none`, `TestAcceptanceFR002SingleLayerIsBackground::test_fr002_lone_layer_classifies_as_background_with_no_reveal`, `TestAcceptanceFR003BackgroundOnlyTimeline::test_fr003_background_layer_carries_no_reveal_and_no_clip_hold`, `test_fr004_visibility_answerable_per_frame_without_psd` | `fa19c37` |
+| Animated layers have deterministic sequential, non-overlapping visible ranges | Automated | `tests/acceptance_fr003_sequential_timing.py` | `test_fr003_timeline_advances_sequentially_in_frames`, `test_fr003_total_frames_cover_full_timeline`, `test_fr003_p0_durations_and_clip_hold_per_layer` | `fa19c37` |
+| Manifest preserves names, bounds, visibility, z-order, animation type, direction, and timing | Automated | `tests/acceptance_fr004_write_manifest.py`, `tests/unit_scripting_manifest_motion.py`, `tests/unit_scripting_visibility_mapping.py` | `test_fr004_every_layer_carries_full_contract_fields`, `TestManifestAxisEmission::test_manifest_emits_direction_and_motion`, `TestVisibilityInManifest::test_hidden_psd_layer_reports_visible_false_in_manifest` | `fa19c37` |
+| Re-running the same input produces the same classification and source directions | Automated | `tests/acceptance_fr002_classify_layers.py`, `tests/unit_scripting_alternation.py` | `test_fr002_classification_is_deterministic_across_runs`, `TestDeterministicDirections::test_background_is_static_and_semantic_directions_are_stable`, `test_diagonal_brush_classification_is_preserved`, `test_side_name_does_not_override_vertical_content_geometry` | `fa19c37` |
+| Invalid input and invalid bounds fail with actionable errors | Automated | `tests/acceptance_fr001_validate_psd.py`, `tests/unit_scripting_psdtools_adapter.py`, `tests/unit_scripting_psdtools_negative_paths.py` | `test_fr001_rejects_missing_file_with_file_not_found`, `test_ut_pa_40_zero_bounds_layer_stops_with_actionable_error`, `test_truncated_header_fixture_raises_structured_error`, `test_zero_layer_fixture_is_rejected_by_the_orchestrator`, `test_corrupt_psd_fails_through_orchestrator_without_manifest` | `fa19c37` |
+| `.psb` and `.pdd` inputs are rejected with a clear unsupported-extension message | Automated | `tests/unit_scripting_psdtools_negative_paths.py`, `tests/acceptance_fr001_validate_psd.py` | `test_psb_extension_keeps_unsupported_message`, `test_pdd_extension_keeps_unsupported_message`, `test_fr001_rejects_unsupported_extension` | `fa19c37` |
 
 ## Blockers
 
@@ -34,9 +53,9 @@ None.
 
 | Area | Status | Notes |
 |---|---|---|
-| Tests | Done | 81 functional tests green at `b8a624d`; benches (14 tests, 4 files) out of the gate since root `WS-07` (`7950553`). |
-| Type gate | Done | CI mypy covers `modules/scripting/src` — one of only two scoped src trees (root `WS-03`). |
-| Scenario evidence | Ready | FRD declares 8 Test Scenarios; all 8 were self-checked by the author at write time, none re-audited scenario-to-test. |
+| Tests | Done | 88 functional tests green at `fa19c37`; benches (14 tests, 4 files) out of the gate since root `WS-07` (`7950553`). |
+| Type gate | Done | CI mypy covers `modules/scripting/src` — one of only two scoped src trees (root `WS-03`); clean at `fa19c37`. |
+| Scenario evidence | Done | All 8 FRD Test Scenarios carry named tests in [Scenario evidence](#scenario-evidence), re-run green at `fa19c37`. |
 | Docs | Done | [FRD.md](FRD.md) is specification-only; status lives in this file. |
 
 ## Deferred
@@ -51,3 +70,4 @@ None.
 | 2026-09-15 | Benches taken out of the pass/fail gate (`7950553`) | @raka |
 | 2026-09-15 | 81 tests re-run green at `b8a624d` | @raka |
 | 2026-09-15 | Migrated to backlog format v3; per-FR rows split from the lumped Done row | @raka |
+| 2026-09-15 | FR-002/FR-003: single-layer PSD is the background and an all-static timeline holds the 1.0 s intro (`9f4385a`); FR-001 negative paths moved onto committed `fixtures/corrupt.psd` and `fixtures/empty.psd`, orphaned alternation test made collectable (`fa19c37`) — 81 → 88 tests, SCRIPT-01 and SCRIPT-02 closed | @raka |

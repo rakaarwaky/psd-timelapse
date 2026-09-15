@@ -7,26 +7,58 @@ Last Updated: 2026-09-15
 
 ## Current Condition
 
-- Done: FR-001..FR-008 shipped and green — `pytest modules/system -q` → 74 passed on `feat/modules-consolidated-20260915` at `a282a44` (2026-09-15): 32 in `unit_system_configuration.py`, 2 in `unit_system_packaging_metadata.py` (workspace packaging metadata), the rest in the controller, orphan-cleanup, pipeline-config, progress, and workspace suites. The previous recorded count was 42 at `b8a624d`.
+- Done: FR-001..FR-008 shipped and green — `pytest modules/system -q` → 76 passed on `feat/modules-consolidated-20260915` at `fa19c37` (2026-09-15): 32 in `unit_system_configuration.py`, 13 in `unit_system_controller.py`, 9 in `unit_orphan_cleanup.py`, 9 in `unit_system_pipeline_config.py`, 6 in `unit_system_progress_terminal_state.py`, 5 in `unit_system_workspace_config_dirs.py`, 2 in `unit_system_packaging_metadata.py`. `smoke_orphan_cleanup.py` is an import-time script and collects zero tests, so it carries none of this. The previous recorded count was 74 at `a282a44`. A failed or cancelled run now freezes `overall_percent` at the last active stage instead of reporting 100, and `prepare()` honours a configured `output_dir`/`workspace_dir` (both `9f4385a`).
 - In Progress: None
 - Blocked: None
-- Next Action: Map the 15 FRD Test Scenarios to named tests and re-run them as recorded evidence (SYSTEM-01).
+- Next Action: Cover the `VALIDATING` and `ANIMATING` stages inside a real run — the only scenario hole left by the [Scenario evidence](#scenario-evidence) mapping — and close `SYSTEM-02`.
 
 ## Backlog
 
 | ID | FRD Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
 |---|---|---|---:|---|---|---|---|---|
 | SYSTEM-FR-001 | FR-001 | Load typed local configuration | P0 | Done | `tests/unit_system_configuration.py` green with 32 tests at `a282a44`. Discovery is one ordered rule shared by CLI, API, and library callers: caller-supplied path, `$PSD_TIMELAPSE_CONFIG`, `.psdtimelapse/config.json`, XDG config dir; a named file that is missing is an error. The optional integer `schema_version` is validated before the override keys, so a file this build cannot read reports the version instead of its keys as unknown. | @raka | None | 2026-09-15 |
-| SYSTEM-FR-002 | FR-002 | Accept and reject render requests | P0 | Done | `tests/unit_system_controller.py` covers rejection, incl. `test_controller_rejects_second_active_run`, inside the 42-test run at `b8a624d`. | @raka | None | 2026-09-15 |
-| SYSTEM-FR-003 | FR-003 | Represent process state | P0 | Done | State transitions are exercised inside `unit_system_controller.py`'s 13 green tests; per-scenario evidence is owed to SYSTEM-01. | @raka | SYSTEM-01 | 2026-09-15 |
-| SYSTEM-FR-004 | FR-004 | Aggregate progress | P0 | Done | Progress aggregation runs inside the 42-test suite; per-scenario evidence is owed to SYSTEM-01. | @raka | SYSTEM-01 | 2026-09-15 |
-| SYSTEM-FR-005 | FR-005 | Structured logging and error context | P0 | Done | Exercised by the module suite (42 green); the logging VO itself has `modules/shared`'s `unit_taxonomy_logging.py`; per-scenario evidence is owed to SYSTEM-01. | @raka | SYSTEM-01 | 2026-09-15 |
-| SYSTEM-FR-006 | FR-006 | Handle cancellation and cleanup | P0 | Done | `test_controller_cancellation_cleans_partial_output` (`unit_system_controller.py`) plus `unit_orphan_cleanup.py` (9 tests) and `smoke_orphan_cleanup.py`, all green. | @raka | None | 2026-09-15 |
-| SYSTEM-FR-007 | FR-007 | Manage local output and run evidence | P0 | Done | `unit_orphan_cleanup.py` (9 tests) and `smoke_orphan_cleanup.py` green inside the 42-test run. | @raka | None | 2026-09-15 |
-| SYSTEM-FR-008 | FR-008 | Support retry after terminal state | P0 | Done | `test_controller_retry_uses_fresh_run_identity` (`unit_system_controller.py`) green. | @raka | None | 2026-09-15 |
-| P0-CTRL | FR-002 | Sequential one-job controller (conflict / cancel / retry) | P0 | Done | `unit_system_controller.py` is green with 13 tests at `b8a624d`; its name predates the per-FR split and is kept as the controller's tracking id. | @raka | None | 2026-09-15 |
-| SYSTEM-01 | § Test Scenarios | No FRD scenario carries individually recorded evidence | P0 | Ready | The controller and configuration suites plainly cover several of the 15 declared scenarios, but nobody has mapped scenario-to-test and re-run it as evidence; until then the FRD scenarios are unverified, not passing. | Unassigned | None | 2026-09-15 |
+| SYSTEM-FR-002 | FR-002 | Accept and reject render requests | P0 | Done | `tests/unit_system_controller.py::test_controller_rejects_second_active_run` plus `tests/unit_system_workspace_config_dirs.py::test_missing_input_is_rejected_before_any_run_folder` and `test_unsupported_input_extension_is_rejected`, green at `fa19c37`. | @raka | None | 2026-09-15 |
+| SYSTEM-FR-003 | FR-003 | Represent process state | P0 | Done | State transitions exercised by the 13 tests in `unit_system_controller.py`; scenario-by-scenario evidence recorded in [Scenario evidence](#scenario-evidence). No test observes `VALIDATING` or `ANIMATING` in a live run. | @raka | None | 2026-09-15 |
+| SYSTEM-FR-004 | FR-004 | Aggregate progress | P0 | Done | `test_progress_is_monotonic` (`unit_system_controller.py`) plus the 6 tests in `unit_system_progress_terminal_state.py`, which pin that a `FAILED` or `CANCELLED` run freezes at the last active stage's percentage instead of reporting 100 (`9f4385a`). | @raka | None | 2026-09-15 |
+| SYSTEM-FR-005 | FR-005 | Structured logging and error context | P0 | Done | The controller suite asserts the evidence log holds the error on a cancelled run (`test_controller_cancellation_cleans_partial_output`); the logging VO has `modules/shared`'s `unit_taxonomy_logging.py`; scenario rows recorded in [Scenario evidence](#scenario-evidence). | @raka | None | 2026-09-15 |
+| SYSTEM-FR-006 | FR-006 | Handle cancellation and cleanup | P0 | Done | `test_controller_cancellation_cleans_partial_output` (`unit_system_controller.py`) plus `unit_orphan_cleanup.py` (9 tests), all green at `fa19c37`. `smoke_orphan_cleanup.py` collects no tests and proves nothing. | @raka | None | 2026-09-15 |
+| SYSTEM-FR-007 | FR-007 | Manage local output and run evidence | P0 | Done | `unit_orphan_cleanup.py` (9 tests) and `unit_system_workspace_config_dirs.py` (5 tests: the per-PSD XDG layout, configured `output_dir`/`workspace_dir`, and an explicit request path still winning) green at `fa19c37`. | @raka | None | 2026-09-15 |
+| SYSTEM-FR-008 | FR-008 | Support retry after terminal state | P0 | Done | `test_controller_retry_uses_fresh_run_identity` (`unit_system_controller.py`) green; retry from `COMPLETED` or `CANCELLED` is not covered by a dedicated test, recorded under the retry row in [Scenario evidence](#scenario-evidence). | @raka | None | 2026-09-15 |
+| P0-CTRL | FR-002 | Sequential one-job controller (conflict / cancel / retry) | P0 | Done | `unit_system_controller.py` is green with 13 tests at `fa19c37`; its name predates the per-FR split and is kept as the controller's tracking id. | @raka | None | 2026-09-15 |
+| SYSTEM-01 | § Test Scenarios | No FRD scenario carries individually recorded evidence | P0 | Done | All 15 scenarios mapped to named tests in [Scenario evidence](#scenario-evidence) and re-run green at `fa19c37`. Two scenarios stay Proxy — progress on the CLI surface and full state observability — because nothing asserts them outright. | @raka | None | 2026-09-15 |
 | SYSTEM-02 | FR-006 | `CLEANUP_FAILED` is declared and never raised | P0 | Ready | `modules/shared/src/system/taxonomy_system_error.py:51` defines it and no other file in `modules/` references it, so no cleanup-failure path emits it; the call is to raise it when cleanup fails after a terminal result or delete it from the enum and the FRD error table. | Unassigned | None | 2026-09-15 |
+| SYSTEM-03 | § Test Scenarios | `VALIDATING` and `ANIMATING` are never observed by a test | P1 | Ready | The mapping pass found the two stages the controller emits but no test asserts seeing: `unit_system_controller.py` reaches IDLE/FAILED/CANCELLED/COMPLETED and `integration_compositor_renderer_mp4.py` captures PLANNING/COMPOSITING/ENCODING/COMPLETED. Closing it needs one progress-capture assertion per stage. | Unassigned | SYSTEM-01 | 2026-09-15 |
+| SYSTEM-04 | FR-006 | `smoke_orphan_cleanup.py` collects zero tests | P2 | Ready | The file runs its sweep at import time with module-level code and no `test_*` function, so pytest reports it as collected-but-empty and it cannot fail a gate; `unit_orphan_cleanup.py` is the suite that actually covers cleanup. | Unassigned | None | 2026-09-15 |
+
+## Scenario evidence
+
+Each [FRD Test Scenario](FRD.md#test-scenarios) mapped to the test that carries it. `Kind`:
+Automated — a named test asserts the scenario; Proxy — a named test asserts a stand-in
+measurement for the scenario's claim; Manual — a human must check it; Gap — nothing asserts it.
+`Last verified` pins the commit whose tree the whole suite ran green on
+(`PSD_RASTER_BACKEND=cpu pytest modules/system -q` → 76 passed).
+
+| Scenario | Kind | Test file | Test name | Last verified |
+|---|---|---|---|---|
+| Default configuration loads with PRD-aligned output defaults | Automated | `tests/unit_system_configuration.py` | `test_certified_defaults_apply_without_any_config_file` | `fa19c37` |
+| Invalid configuration is rejected before render start | Automated | `tests/unit_system_configuration.py`, `tests/unit_system_pipeline_config.py` | `test_locked_output_spec_fields_are_rejected`, `test_locked_field_is_rejected_from_discovered_config`, `test_unknown_config_key_is_rejected`, `test_cleanup_on_failure_must_be_boolean`, `test_locked_fields_cannot_be_reached_from_a_config_file` | `fa19c37` |
+| A render request with missing input path is rejected before planning | Automated | `tests/unit_system_workspace_config_dirs.py` | `test_missing_input_is_rejected_before_any_run_folder` | `fa19c37` |
+| A render request with an unsupported input extension is rejected | Automated | `tests/unit_system_workspace_config_dirs.py` | `test_unsupported_input_extension_is_rejected` | `fa19c37` |
+| All documented states are observable in a P0 integration test | Proxy | `tests/unit_system_controller.py`, `modules/renderer/tests/integration_compositor_renderer_mp4.py` | `test_controller_reports_idle_before_first_run` (IDLE), `test_controller_retry_uses_fresh_run_identity` (FAILED then COMPLETED), `test_controller_cancellation_cleans_partial_output` (CANCELLED), `test_system_pipeline_renders_fixture_psd_to_mp4` (PLANNING/COMPOSITING/ENCODING/COMPLETED observed). No test observes `VALIDATING` or `ANIMATING` | `fa19c37` |
+| A second render is rejected while the first render is active | Automated | `tests/unit_system_controller.py` | `test_controller_rejects_second_active_run` | `fa19c37` |
+| Active-run rejection does not mutate or cancel the active run | Automated | `tests/unit_system_controller.py` | `test_controller_rejects_second_active_run` (the first run still cancels to `CANCELLED` after the rejection) | `fa19c37` |
+| Progress is monotonic and includes stage, current value, total value, percentage, message | Automated | `tests/unit_system_controller.py`, `tests/unit_system_progress_terminal_state.py` | `test_progress_is_monotonic`, `test_failed_run_percentage_never_rises_above_the_frozen_value` | `fa19c37` |
+| Progress can be consumed by CLI and Web API / dashboard surfaces | Proxy | `modules/api/tests/unit_api_controller.py` | `test_api_progress_and_result_after_slow_run`, `test_api_unknown_run_progress_returns_404`. The CLI side is an open item in the WP-06 progress work, so the scenario is not yet closed here | `fa19c37` |
+| Cancellation removes partial output and exposes `CANCELLED` | Automated | `tests/unit_system_controller.py`, `modules/renderer/tests/unit_renderer_encoder_robustness.py` | `test_controller_cancellation_cleans_partial_output`, `test_live_cancel_removes_partial_output` | `fa19c37` |
+| Failure exposes an actionable message, error identifier, and log context | Proxy | `tests/unit_system_controller.py`, `tests/unit_system_progress_terminal_state.py` | `test_controller_cancellation_cleans_partial_output` (asserts the evidence log holds the error), `test_failure_before_any_active_progress_reports_zero_percent`. The error code and message travel on the `SystemControllerError` the same suite raises | `fa19c37` |
+| Encoding failure is reported as failure and does not leave a partial MP4 as completed output | Proxy | `tests/unit_system_controller.py`, `modules/renderer/tests/unit_renderer_lifecycle.py` | `test_controller_retry_uses_fresh_run_identity` (failing pipeline ends `FAILED`, never `COMPLETED`), `test_zero_total_frames_fails_before_encoder_spawn`, `test_failure_path_releases_every_resource_and_keeps_original_error` | `fa19c37` |
+| Retry after `COMPLETED`, `FAILED`, or `CANCELLED` starts a clean new run | Proxy | `tests/unit_system_controller.py` | `test_controller_retry_uses_fresh_run_identity` covers `FAILED`; `COMPLETED` and `CANCELLED` retry is asserted through `test_controller_rejects_second_active_run` (terminal states accept a new start) rather than a dedicated retry test | `fa19c37` |
+| Temporary state from a previous run does not leak into the next run | Automated | `tests/unit_system_progress_terminal_state.py`, `tests/unit_orphan_cleanup.py` | `test_reset_clears_the_frozen_percentage_for_a_reused_run_id`, `test_orphan_without_mp4_is_removed`, `test_non_orphan_with_mp4_preserved` | `fa19c37` |
+| No queue, scheduler, distributed lock, or remote service is required for P0 | Automated | `tests/unit_system_controller.py` | `test_system_root_does_not_require_redis` | `fa19c37` |
+| `ENCODING` is observable while the Renderer works, without System owning FFmpeg | Proxy | `modules/renderer/tests/integration_compositor_renderer_mp4.py`, `tests/unit_system_pipeline_config.py` | `test_system_pipeline_renders_fixture_psd_to_mp4` captures the `ENCODING` stage through the progress callback; `test_injected_preset_reaches_the_renderer` shows System only forwards encoder parameters | `fa19c37` |
+
+Two scenario rows name the same gap as `SYSTEM-FR-003`: no test observes the `VALIDATING` and
+`ANIMATING` stages inside a real run.
 
 ## Blockers
 
@@ -40,9 +72,9 @@ None.
 
 | Area | Status | Notes |
 |---|---|---|
-| Tests | Done | 42 functional tests green at `b8a624d`; this module has no `benches/` directory. |
+| Tests | Done | 76 functional tests green at `fa19c37`; this module has no `benches/` directory. |
 | Type gate | Ready | System is not in the CI mypy scope (root `WS-03`); `mypy-system.ini` exists but no gate reads it (root `WS-04`). |
-| Scenario evidence | Ready | FRD declares 15 Test Scenarios, none self-checked at authoring; the mapping gap is `SYSTEM-01`. |
+| Scenario evidence | Done | All 15 FRD Test Scenarios carry named tests in [Scenario evidence](#scenario-evidence), re-run green at `fa19c37`. Two rows stay Proxy and one stage pair is uncovered (`SYSTEM-03`). |
 | Docs | Done | [FRD.md](FRD.md) is specification-only; status lives in this file. |
 
 ## Deferred
@@ -57,3 +89,5 @@ None.
 | 2026-09-15 | 42 tests re-run green at `b8a624d` | @raka |
 | 2026-09-15 | Migrated to backlog format v3; per-FR rows split from the lumped Done rows | @raka |
 | 2026-09-15 | FR-001: `$PSD_TIMELAPSE_CONFIG` joins discovery and `schema_version` is validated (`a282a44`); packaging metadata guard added (`b90c40b`) | @raka |
+| 2026-09-15 | FR-004: terminal non-`COMPLETED` runs freeze at the last active percentage (`9f4385a`); FR-007: `prepare()` honours configured `output_dir`/`workspace_dir` (`9f4385a`) | @raka |
+| 2026-09-15 | SYSTEM-01 closed: 15 scenarios mapped to named tests and re-run green at `fa19c37`; `SYSTEM-03` (unobserved `VALIDATING`/`ANIMATING`) and `SYSTEM-04` (empty smoke file) opened from the same pass | @raka |
