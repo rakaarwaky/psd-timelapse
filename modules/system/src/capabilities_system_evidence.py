@@ -18,7 +18,7 @@ from modules.shared.src.common.taxonomy_common_vo import (
     FilePath,
     Uuid,
 )
-from modules.shared.src.common.taxonomy_logging_utility_vo import get_logger
+from modules.shared.src.common.taxonomy_logging_vo import get_logger
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
 from modules.shared.src.common.utility_common_request_context import (
     current_request_id,

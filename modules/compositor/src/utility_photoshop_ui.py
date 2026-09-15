@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from modules.shared.src.common.taxonomy_logging_utility_vo import get_logger
+from modules.shared.src.common.taxonomy_logging_vo import get_logger
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     BLEND_FIELD_LEFT_RATIO,
     BLEND_FIELD_RIGHT_RATIO,

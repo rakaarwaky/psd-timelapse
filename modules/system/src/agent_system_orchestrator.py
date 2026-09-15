@@ -11,7 +11,7 @@ from modules.shared.src.common.taxonomy_common_vo import (
     FilePath,
     Uuid,
 )
-from modules.shared.src.common.taxonomy_logging_utility_vo import get_logger
+from modules.shared.src.common.taxonomy_logging_vo import get_logger
 from modules.shared.src.common.taxonomy_pipeline_state_error import (
     PipelineCancelledError,
     PipelineStateError,

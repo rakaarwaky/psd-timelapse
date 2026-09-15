@@ -1,4 +1,4 @@
-"""App-level structured logging utility (taxonomy layer).
+"""App-level structured logging (taxonomy value-object module).
 
 Writes rotating log records to the XDG state directory
 (``XDGPaths.state_dir()/psd-timelapse.log``, 5 MB x 3 backups).
@@ -10,7 +10,9 @@ Design contract:
 - ``PSD_TL_LOG_FILE=0`` disables the file handler entirely (NullHandler
   fallback keeps ``logging`` calls cheap and side-effect free).
 - Per-run JSONL evidence (``<data_dir>/<stem>-<ts>/log/<run-id>.jsonl``)
-  is a separate PRD Observability artifact and is NOT handled here.
+  is a separate PRD Observability artifact and is NOT handled here. It is
+  the only place request ids are correlated to a run; the rotating app log
+  stays request-id free so the taxonomy layer never reaches a utility.
 """
 
 import logging
@@ -19,9 +21,6 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
-from modules.shared.src.common.utility_common_request_context import (
-    current_request_id,
-)
 
 # ─── Logging constants ───
 LOGGER_NAME = "psd_timelapse"
@@ -30,25 +29,8 @@ LOG_FILE_MAX_BYTES = 5 * 1024 * 1024
 LOG_FILE_BACKUP_COUNT = 3
 LOG_FILE_ENV_VAR = "PSD_TL_LOG_FILE"
 LOG_LEVEL_ENV_VAR = "PSD_TL_LOG_LEVEL"
-LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s rid=%(request_id)s"
+LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
 _VALID_LEVELS = frozenset({"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"})
-
-_LOGGERS: dict[str, Logger_Structured] = {}
-
-
-class RequestIdFilter(logging.Filter):
-    """Attach the serving request identifier to every record that passes.
-
-    The rotating app log is a non-run writer: unlike the per-run evidence file
-    it outlives any single run, so correlation comes from the context variable
-    the surface binds per request. ``"-"`` marks records written while no
-    request is bound (start-up, CLI, worker threads before rebinding).
-    """
-
-    def filter(self, record: logging.LogRecord) -> bool:
-        """Stamp the record; never drop it."""
-        record.request_id = current_request_id() or "-"
-        return True
 
 
 class DegradingRotatingFileHandler(RotatingFileHandler):
@@ -99,7 +81,7 @@ def _resolve_log_level() -> int:
     return getattr(logging, raw)
 
 
-class Logger_Structured(logging.Logger):
+class StructuredLogger(logging.Logger):
     """Application logger writing only to the XDG state rotating file."""
 
     def __init__(
@@ -136,15 +118,17 @@ class Logger_Structured(logging.Logger):
         except OSError:
             return None
         handler.setFormatter(logging.Formatter(LOG_FORMAT))
-        handler.addFilter(RequestIdFilter())
         return handler
 
 
-def get_logger(name: str = LOGGER_NAME) -> Logger_Structured:
+_LOGGERS: dict[str, StructuredLogger] = {}
+
+
+def get_logger(name: str = LOGGER_NAME) -> StructuredLogger:
     """Return the shared app logger, creating its file handler once."""
     logger = _LOGGERS.get(name)
     if logger is None:
-        logger = Logger_Structured(name)
+        logger = StructuredLogger(name)
         _LOGGERS[name] = logger
     return logger
 
@@ -157,7 +141,7 @@ __all__ = [
     "LOG_FILE_NAME",
     "LOG_FORMAT",
     "DegradingRotatingFileHandler",
-    "Logger_Structured",
+    "StructuredLogger",
     "file_logging_enabled",
     "get_logger",
     "log_file_path",

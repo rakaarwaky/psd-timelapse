@@ -24,7 +24,7 @@ if not _ROOT_INSTALLED and str(_REPO_ROOT) not in sys.path:
 from modules.api.src.root_api_container import ApiContainer
 from modules.shared.src.common.taxonomy_common_error import CommonDomainError
 from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_logging_utility_vo import get_logger
+from modules.shared.src.common.taxonomy_logging_vo import get_logger
 from modules.shared.src.common.utility_common_request_context import (
     REQUEST_ID_ENV_VAR,
     bind_request_id,
