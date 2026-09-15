@@ -349,6 +349,51 @@ class RunEvidenceVO:
     metadata: tuple[tuple[str, Any], ...] = ()
 
 
+@dataclass(frozen=True)
+class RunEvidenceRecordVO:
+    """One line of run evidence under the single shared envelope (DEVOPS-11).
+
+    Every evidence record written anywhere carries the same top-level keys —
+    ``timestamp``, ``run_id``, ``stage``, ``status``, ``error_code``,
+    ``error_detail``, ``duration``, and ``request_id`` when the record can be
+    correlated to a request — so a reader can group by stage, filter by status,
+    and join against the request log without branching on record type. Record
+    payloads (percent, current, total, message) are appended through
+    ``details``; they extend the envelope, they never replace one of its keys.
+
+    ``status`` is the run status the record reports: ``"progress"`` for a
+    snapshot taken mid-run, the terminal stage value (``completed``,
+    ``failed``, ``cancelled``) for the snapshot that ended the run, and
+    ``"error"`` for a failure or cancellation record.
+    """
+
+    run_id: Uuid
+    status: str
+    timestamp: Timestamp = field(default_factory=Timestamp.now)
+    stage: str | None = None
+    error_code: str | None = None
+    error_detail: str | None = None
+    duration: float | None = None
+    request_id: str = ""
+    details: Mapping[str, Any] = field(default_factory=dict)
+
+    def to_record(self) -> dict[str, Any]:
+        """Return the flat mapping one evidence line serializes to."""
+        record: dict[str, Any] = {
+            "timestamp": self.timestamp.value.isoformat(),
+            "run_id": str(self.run_id),
+            "status": self.status,
+            "stage": self.stage,
+            "error_code": self.error_code,
+            "error_detail": self.error_detail,
+            "duration": self.duration,
+        }
+        if self.request_id:
+            record["request_id"] = self.request_id
+        record.update(self.details)
+        return record
+
+
 __all__ = [
     "CodecVO",
     "CrfVO",
@@ -359,6 +404,7 @@ __all__ = [
     "ProgressSnapshotVO",
     "RenderRequestVO",
     "RunErrorVO",
+    "RunEvidenceRecordVO",
     "RunEvidenceVO",
     "RunHandleVO",
     "RunPathsVO",

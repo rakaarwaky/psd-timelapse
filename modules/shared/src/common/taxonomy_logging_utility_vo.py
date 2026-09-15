@@ -19,6 +19,9 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+from modules.shared.src.common.utility_common_request_context import (
+    current_request_id,
+)
 
 # ─── Logging constants ───
 LOGGER_NAME = "psd_timelapse"
@@ -27,10 +30,25 @@ LOG_FILE_MAX_BYTES = 5 * 1024 * 1024
 LOG_FILE_BACKUP_COUNT = 3
 LOG_FILE_ENV_VAR = "PSD_TL_LOG_FILE"
 LOG_LEVEL_ENV_VAR = "PSD_TL_LOG_LEVEL"
-LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s"
+LOG_FORMAT = "%(asctime)s %(levelname)s %(name)s %(message)s rid=%(request_id)s"
 _VALID_LEVELS = frozenset({"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"})
 
 _LOGGERS: dict[str, Logger_Structured] = {}
+
+
+class RequestIdFilter(logging.Filter):
+    """Attach the serving request identifier to every record that passes.
+
+    The rotating app log is a non-run writer: unlike the per-run evidence file
+    it outlives any single run, so correlation comes from the context variable
+    the surface binds per request. ``"-"`` marks records written while no
+    request is bound (start-up, CLI, worker threads before rebinding).
+    """
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        """Stamp the record; never drop it."""
+        record.request_id = current_request_id() or "-"
+        return True
 
 
 class DegradingRotatingFileHandler(RotatingFileHandler):
@@ -118,6 +136,7 @@ class Logger_Structured(logging.Logger):
         except OSError:
             return None
         handler.setFormatter(logging.Formatter(LOG_FORMAT))
+        handler.addFilter(RequestIdFilter())
         return handler
 
 

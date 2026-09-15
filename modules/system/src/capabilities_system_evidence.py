@@ -1,8 +1,17 @@
-"""Structured local run-evidence capability."""
+"""Structured local run-evidence capability.
+
+Every record written here passes through the single shared envelope
+``RunEvidenceRecordVO`` (DEVOPS-11): one timestamp, run id, stage, status,
+error code and detail, request id when the context carries one, and the
+seconds elapsed since the run's evidence file opened. Progress payloads
+(current, total, percent, message) ride on top of the envelope, never inside a
+record shape of their own.
+"""
 
 import json
 from collections.abc import Mapping
 from pathlib import Path
+from time import monotonic
 from typing import TextIO
 
 from modules.shared.src.common.taxonomy_common_vo import (
@@ -10,6 +19,7 @@ from modules.shared.src.common.taxonomy_common_vo import (
     Uuid,
 )
 from modules.shared.src.common.taxonomy_logging_utility_vo import get_logger
+from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
 from modules.shared.src.common.utility_common_request_context import (
     current_request_id,
 )
@@ -19,8 +29,17 @@ from modules.shared.src.system.contract_system_services_protocol import (
 from modules.shared.src.system.taxonomy_system_vo import (
     MessageVO,
     ProgressSnapshotVO,
+    RunEvidenceRecordVO,
     RunPathsVO,
     ToggleVO,
+)
+
+_TERMINAL_STATUSES = frozenset(
+    {
+        PipelineStage.COMPLETED.value,
+        PipelineStage.FAILED.value,
+        PipelineStage.CANCELLED.value,
+    }
 )
 
 
@@ -32,6 +51,7 @@ class CapabilitiesSystemEvidence(SystemEvidenceProtocol):
         self._logger = get_logger()
         self._paths: dict[Uuid, FilePath] = {}
         self._handles: dict[Uuid, TextIO] = {}
+        self._opened_at: dict[Uuid, float] = {}
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     def initialize(self, paths: RunPathsVO) -> ToggleVO:
@@ -41,21 +61,26 @@ class CapabilitiesSystemEvidence(SystemEvidenceProtocol):
         handle = evidence_path.open("w", encoding="utf-8", buffering=1)
         self._paths[paths.run_id] = paths.log_path
         self._handles[paths.run_id] = handle
+        self._opened_at[paths.run_id] = monotonic()
         return ToggleVO(value=True)
 
     def record_progress(self, snapshot: ProgressSnapshotVO) -> ToggleVO:
         """Append one structured stage/progress record."""
-        record = self._stamp(
-            {
-                "run_id": str(snapshot.run_id),
-                "stage": snapshot.progress.stage.value,
+        stage = snapshot.progress.stage.value
+        record = RunEvidenceRecordVO(
+            run_id=snapshot.run_id,
+            status=stage if stage in _TERMINAL_STATUSES else "progress",
+            stage=stage,
+            duration=self._elapsed(snapshot.run_id),
+            request_id=current_request_id(),
+            details={
                 "current": snapshot.progress.current,
                 "total": snapshot.progress.total,
                 "percent": snapshot.percent,
                 "message": snapshot.message.value,
-            }
+            },
         )
-        self._append(snapshot.run_id, record)
+        self._append(snapshot.run_id, record.to_record())
         return ToggleVO(value=True)
 
     def record_error(
@@ -66,17 +91,16 @@ class CapabilitiesSystemEvidence(SystemEvidenceProtocol):
         stage: str = "",
     ) -> ToggleVO:
         """Append one structured error record with code and stage context (O-02)."""
-        record: dict[str, object] = self._stamp(
-            {
-                "run_id": str(run_id),
-                "error": message.value,
-            }
+        record = RunEvidenceRecordVO(
+            run_id=run_id,
+            status="error",
+            stage=stage or None,
+            error_code=code or None,
+            error_detail=message.value,
+            duration=self._elapsed(run_id),
+            request_id=current_request_id(),
         )
-        if code:
-            record["error_code"] = code
-        if stage:
-            record["stage"] = stage
-        self._append(run_id, record)
+        self._append(run_id, record.to_record())
         return ToggleVO(value=True)
 
     def flush(self, run_id: Uuid) -> ToggleVO:
@@ -87,6 +111,7 @@ class CapabilitiesSystemEvidence(SystemEvidenceProtocol):
         per run and holds the file open past the point anyone reads it. The
         path stays known so ``log_path`` keeps answering for finished runs.
         """
+        self._opened_at.pop(run_id, None)
         handle = self._handles.pop(run_id, None)
         if handle is None:
             return ToggleVO(value=False)
@@ -105,13 +130,10 @@ class CapabilitiesSystemEvidence(SystemEvidenceProtocol):
         return self._paths.get(run_id)
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
-    @staticmethod
-    def _stamp(record: dict[str, object]) -> dict[str, object]:
-        """Attach the serving request identifier when one is bound."""
-        request_id = current_request_id()
-        if request_id:
-            record["request_id"] = request_id
-        return record
+    def _elapsed(self, run_id: Uuid) -> float | None:
+        """Return seconds since this run's evidence file opened, if tracked."""
+        opened_at = self._opened_at.get(run_id)
+        return None if opened_at is None else round(monotonic() - opened_at, 3)
 
     def _append(self, run_id: Uuid, record: Mapping[str, object]) -> None:
         """Append one record, best-effort: evidence never fails a render (E2).
