@@ -18,6 +18,7 @@ from modules.shared.src.compositor.contract_camera_projection_protocol import (
 )
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     DEFAULT_CAMERA_DISTANCE,
+    DEFAULT_FOCAL_LENGTH,
     OUTPUT_SIZE_ERROR,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
@@ -39,7 +40,7 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
     """Project every independent compositor plane through one perspective camera."""
 
     default_distance: float = DEFAULT_CAMERA_DISTANCE
-    default_focal_length: float = 52.0
+    default_focal_length: float = DEFAULT_FOCAL_LENGTH
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     def camera_state(
@@ -197,7 +198,7 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
     @staticmethod
     def _camera_focal_length(
         action_state: Mapping[str, object],
-        default_focal_length: float = 52.0,
+        default_focal_length: float = DEFAULT_FOCAL_LENGTH,
     ) -> float:
         raw_focal_length = action_state.get(
             "camera_focal_length", default_focal_length

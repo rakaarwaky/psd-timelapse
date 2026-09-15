@@ -14,6 +14,7 @@ from modules.shared.src.compositor.taxonomy_compositor_constant import (
     CANONICAL_ANIMATOR_HEIGHT,
     CANONICAL_ANIMATOR_WIDTH,
     DEFAULT_CAMERA_DISTANCE,
+    DEFAULT_FOCAL_LENGTH,
     DOCUMENT_LEFT_RATIO,
     DOCUMENT_RIGHT_RATIO,
     DOCUMENT_TOP_RATIO,
@@ -189,7 +190,7 @@ class CameraState:
     position: Vector3 = Vector3(0.0, 0.0, DEFAULT_CAMERA_DISTANCE)
     target: Vector3 = Vector3()
     up: Vector3 = Vector3(0.0, 1.0, 0.0)
-    focal_length: float = 52.0
+    focal_length: float = DEFAULT_FOCAL_LENGTH
     near_clip: float = 10.0
     far_clip: float = 10000.0
 
@@ -372,7 +373,7 @@ class CanvasMapping:
         """World scale factor for UI elements."""
         default_camera = CameraState(
             position=Vector3(0.0, 0.0, DEFAULT_CAMERA_DISTANCE),
-            focal_length=52.0,
+            focal_length=DEFAULT_FOCAL_LENGTH,
         )
         return self.safe_zone_world_scale(1.0, default_camera, reference_plane_z=31.0)
 
@@ -398,7 +399,7 @@ class CanvasMapping:
         """World scale mapping output-sized (9:16) texture units to camera projection."""
         cam = camera or CameraState(
             position=Vector3(0.0, 0.0, DEFAULT_CAMERA_DISTANCE),
-            focal_length=52.0,
+            focal_length=DEFAULT_FOCAL_LENGTH,
         )
         return self.safe_zone_world_scale(1.0, cam, reference_plane_z=plane_z)
 

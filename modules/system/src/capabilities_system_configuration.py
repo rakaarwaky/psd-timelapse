@@ -58,10 +58,6 @@ class CapabilitiesSystemConfiguration(SystemConfigurationProtocol):
         self._validate_overrides(values, path)
         return self._build_config(values)
 
-    def reload(self) -> SystemConfigVO:
-        """Re-read configuration from the configured path."""
-        return self.load()
-
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
     def _resolve_path(self) -> Path | None:
         """Return the explicit config file, the environment file, or a discovered candidate.

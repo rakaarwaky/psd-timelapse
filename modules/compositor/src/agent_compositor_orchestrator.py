@@ -53,6 +53,7 @@ from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
 )
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     DEFAULT_CAMERA_DISTANCE,
+    DEFAULT_FOCAL_LENGTH,
     DOCUMENT_SAFE_INSET_PX,
     UI_OVERSCAN_MARGIN,
     UI_PARALLAX_FACTOR,
@@ -541,7 +542,7 @@ class CompositorOrchestrator(CompositorAggregate):
         ref_cam = CameraState(
             position=Vector3(0.0, 0.0, scene.camera_distance),
             target=Vector3(0.0, 0.0, 0.0),
-            focal_length=52.0,
+            focal_length=DEFAULT_FOCAL_LENGTH,
         )
         design_scale = scene.mapping.safe_zone_world_scale(
             scene.screen_transform.pixels_per_scene,
