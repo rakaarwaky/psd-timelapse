@@ -68,7 +68,29 @@ jobs:
         # slow. The test suite assumes the CPU raster path.
         env:
           PSD_RASTER_BACKEND: cpu
-        run: uv run --python ${{ env.PYTHON_VERSION }} python -m pytest modules/ -q
+        # One process on purpose: `pytest-xdist -n 4` measured 138s against 59s
+        # serial for these same 528 tests, because per-worker interpreter
+        # start-up and full-tree import cost outweigh the gain when the average
+        # test runs in ~0.1s. `--disable-warnings` keeps ~14k warning records
+        # out of the log; `--durations` keeps the slow-test profile visible in
+        # every run instead of needing a one-off investigation.
+        run: >-
+          uv run --python ${{ env.PYTHON_VERSION }} python -m pytest modules/ -q
+          --disable-warnings --durations=10
+
+      - name: Collect benchmarks
+        # `python_files` no longer lists `bench_*.py`, so the gate skips their
+        # timings. Collection still imports every bench module, which is what
+        # catches a renamed symbol or moved import. The benches call
+        # `benchmark(...)` and assert no threshold, so a slow runner cannot
+        # redden the gate over a behavior change it did not test; read the
+        # numbers locally with
+        # `pytest modules/*/benches -o "python_files=bench_*.py"`.
+        run: >-
+          uv run --python ${{ env.PYTHON_VERSION }} python -m pytest
+          modules/animator/benches modules/compositor/benches
+          modules/renderer/benches modules/scripting/benches
+          --collect-only -q -o "python_files=bench_*.py"
 
   lint:
     name: Lint (ruff check + mypy)
@@ -184,7 +206,9 @@ jobs:
     name: Build package
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: [test, lint, security, self-lint]
+    # No `needs:`: this job only checks the lockfile and packages the tree, so
+    # waiting on the suite added a serialized tail without testing anything new.
+    # Branch protection decides what blocks a merge; required checks are set there.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
