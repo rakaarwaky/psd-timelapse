@@ -1,0 +1,33 @@
+# Waivers for the pip-audit step in .github/workflows/ci.yml (`security` job).
+#
+# The step blocks a merge on any HIGH or CRITICAL advisory that is not listed
+# here, and reports LOW/MODERATE advisories without blocking. UNKNOWN severity
+# blocks too, so an advisory the databases never rated cannot slip through.
+#
+# Format — one advisory per line, four `|`-separated fields:
+#
+#   package-name|VULN-ID|YYYY-MM-DD|reason and the BACKLOG row that owns the fix
+#
+# `#` lines and blanks are ignored. The package name matches the distribution
+# name pip-audit reported, case-insensitively. A waiver is a dated decision, not
+# a permanent mute: name the row that removes it, and re-check it when the pin
+# moves. Deleting the line is how a waiver dies.
+#
+# No waivers are active as of 2026-09-15. The audit on the CI-resolved
+# environment reports three advisories, all rated MODERATE by their GitHub
+# Security Advisory record, so they are printed and not blocked. pip-audit 2.10.1
+# emits each of them twice in its JSON — same id, same fix version — so its own
+# summary line reads "Found 6 known vulnerabilities in 2 packages"; the gate
+# de-duplicates by (package, id) before classifying, so it counts three:
+#
+#   psd-tools==1.11.1  PYSEC-2026-2262 (GHSA-24p2-j2jr-386w, CVE-2026-27809)  fix 1.12.2
+#   psd-tools==1.11.1  PYSEC-2026-2969 (GHSA-2rmg-vrx8-9j2f, CVE-2026-49836)  fix 1.17.1
+#   pytest==9.0.2      PYSEC-2026-1845 (GHSA-6w46-j5rx-g56g, CVE-2025-71176)  fix 9.0.3
+#
+# Both pins lag the declared floor: `ci.yml` installs psd-tools 1.11.1 and
+# pytest 9.0.2, while `requirements.txt` names psd-tools 1.17.1 and pytest 9.1.1
+# — the versions that fix all three advisories. Closing that gap is root BACKLOG
+# row WS-11; until it does, the psd-tools advisories matter more here than in an
+# ordinary service, because the pipeline feeds untrusted .psd files through that
+# parser. Re-running the audit on 2026-09-15 returned the same three advisories
+# and no new ones, so nothing here needs a waiver line yet.

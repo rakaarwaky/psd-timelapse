@@ -8,6 +8,32 @@ version = "0.2.0"
 description = "Agentic Engineering System for PSD Timelapse Rendering"
 authors = [{ name = "Agentic Engineer", email = "agent@example.com" }]
 requires-python = ">=3.14"
+# The repo root is the only built distribution, so the runtime set the surfaces
+# import lives here and the per-module pyprojects stay metadata-only. Pins match
+# CI and the shared XDG venv; uvicorn additionally serves the `psd-api` script.
+# `redis` and `sqlalchemy` belong to the hosted profile: see the `hosted` extra
+# in modules/api/pyproject.toml.
+dependencies = [
+    "psd-tools==1.11.1",
+    "numpy==2.4.2",
+    "Pillow==12.3.0",
+    "ffmpeg-python==0.2.0",
+    "psutil==7.2.2",
+    "pydantic==2.13.4",
+    "pydantic-settings==2.1.0",
+    "rich==14.3.3",
+    "fastapi==0.141.1",
+    "uvicorn==0.52.4",
+    "httpx==0.28.1",
+    "PyOpenGL==3.1.10",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==9.0.2",
+    "pytest-asyncio==0.21.1",
+    "pytest-benchmark==5.2.3",
+]
 
 [project.scripts]
 psd-timelapse = "modules.root_cli_main_entry:main"

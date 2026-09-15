@@ -10,6 +10,7 @@ import pytest
 from modules.shared.src.common.taxonomy_common_error import ConfigurationError
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.system.taxonomy_system_constant import (
+    CONFIG_SCHEMA_VERSION,
     LOCKED_CONFIG_FIELDS,
     OVERRIDABLE_CONFIG_FIELDS,
 )
@@ -155,6 +156,112 @@ def test_explicit_path_wins_over_discovery(monkeypatch, tmp_path):
         config_path=FilePath(value=str(path))
     ).load()
     assert config.preset.value == "veryfast"
+
+
+def test_environment_config_is_discovered(monkeypatch, tmp_path):
+    """$PSD_TIMELAPSE_CONFIG is the one discovery rule all three entries share."""
+    _isolate(monkeypatch, tmp_path)
+    path = _write_config(tmp_path / "from-env.json", '{"preset": "slower"}')
+    monkeypatch.setenv("PSD_TIMELAPSE_CONFIG", str(path))
+    config = CapabilitiesSystemConfiguration().load()
+    assert config.preset.value == "slower"
+
+
+def test_environment_config_wins_over_discovered_files(monkeypatch, tmp_path):
+    """An operator pointing at one file outranks whatever sits in the workspace."""
+    _isolate(monkeypatch, tmp_path)
+    _write_config(tmp_path / ".psdtimelapse" / "config.json", '{"preset": "faster"}')
+    _write_config(
+        tmp_path / "xdg-config" / "psd-timelapse" / "config.json",
+        '{"preset": "veryslow"}',
+    )
+    path = _write_config(tmp_path / "from-env.json", '{"preset": "medium"}')
+    monkeypatch.setenv("PSD_TIMELAPSE_CONFIG", str(path))
+    config = CapabilitiesSystemConfiguration().load()
+    assert config.preset.value == "medium"
+
+
+def test_explicit_path_wins_over_environment_config(monkeypatch, tmp_path):
+    """The caller-supplied path stays the highest priority source."""
+    _isolate(monkeypatch, tmp_path)
+    monkeypatch.setenv(
+        "PSD_TIMELAPSE_CONFIG",
+        str(_write_config(tmp_path / "from-env.json", '{"preset": "slower"}')),
+    )
+    path = _write_config(tmp_path / "explicit.json", '{"preset": "veryfast"}')
+    config = CapabilitiesSystemConfiguration(
+        config_path=FilePath(value=str(path))
+    ).load()
+    assert config.preset.value == "veryfast"
+
+
+def test_missing_environment_config_is_rejected(monkeypatch, tmp_path):
+    """A config the operator named explicitly is never silently ignored."""
+    _isolate(monkeypatch, tmp_path)
+    monkeypatch.setenv("PSD_TIMELAPSE_CONFIG", str(tmp_path / "nope.json"))
+    with pytest.raises(ConfigurationError) as error:
+        CapabilitiesSystemConfiguration().load()
+    assert "nope.json" in str(error.value)
+    assert "PSD_TIMELAPSE_CONFIG" in str(error.value)
+
+
+def test_declared_schema_version_is_accepted(monkeypatch, tmp_path):
+    """A current-version file loads and the version key is not an override."""
+    _isolate(monkeypatch, tmp_path)
+    path = _write_config(
+        tmp_path / "explicit.json", '{"schema_version": 1, "preset": "slow"}'
+    )
+    config = CapabilitiesSystemConfiguration(
+        config_path=FilePath(value=str(path))
+    ).load()
+    assert config.preset.value == "slow"
+
+
+def test_config_without_schema_version_still_loads(monkeypatch, tmp_path):
+    """Files written before the key existed are version 1, not invalid."""
+    _isolate(monkeypatch, tmp_path)
+    path = _write_config(tmp_path / "explicit.json", '{"preset": "medium"}')
+    config = CapabilitiesSystemConfiguration(
+        config_path=FilePath(value=str(path))
+    ).load()
+    assert config.preset.value == "medium"
+
+
+def test_future_schema_version_is_rejected_with_the_supported_one(monkeypatch, tmp_path):
+    """A newer file must say which version this build reads, not list unknown keys."""
+    _isolate(monkeypatch, tmp_path)
+    path = _write_config(
+        tmp_path / "explicit.json",
+        '{"schema_version": 2, "encoder_preset": "slow"}',
+    )
+    with pytest.raises(ConfigurationError) as error:
+        CapabilitiesSystemConfiguration(config_path=FilePath(value=str(path))).load()
+    message = str(error.value)
+    assert "schema" in message
+    assert "2" in message
+    assert str(CONFIG_SCHEMA_VERSION) in message
+    assert "encoder_preset" not in message
+
+
+@pytest.mark.parametrize("declared", ['"1"', "true", "null", "1.5"])
+def test_non_integer_schema_version_is_rejected(monkeypatch, tmp_path, declared):
+    """A version that is not an integer cannot be migrated, so it fails early."""
+    _isolate(monkeypatch, tmp_path)
+    path = _write_config(tmp_path / "explicit.json", f'{{"schema_version": {declared}}}')
+    with pytest.raises(ConfigurationError) as error:
+        CapabilitiesSystemConfiguration(config_path=FilePath(value=str(path))).load()
+    assert "schema_version" in str(error.value)
+
+
+def test_schema_version_is_validated_before_the_override_check(monkeypatch, tmp_path):
+    """An unreadable schema is the actionable fault, not the keys inside it."""
+    _isolate(monkeypatch, tmp_path)
+    path = _write_config(
+        tmp_path / "explicit.json", '{"schema_version": 9, "bitrate": 4000}'
+    )
+    with pytest.raises(ConfigurationError) as error:
+        CapabilitiesSystemConfiguration(config_path=FilePath(value=str(path))).load()
+    assert "bitrate" not in str(error.value)
 
 
 def test_unknown_config_key_is_rejected(monkeypatch, tmp_path):

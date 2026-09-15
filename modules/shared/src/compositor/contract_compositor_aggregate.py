@@ -43,12 +43,23 @@ class CompositorAggregate(ABC):
 
     @abstractmethod
     def prepare_scene(self, psd_path: Path, work_dir: Path) -> CompositedSceneVO:
-        """Plan manifests and resolve the run-static scene description."""
+        """Plan manifests and resolve the run-static scene description.
+
+        Raises:
+            RunReservationError: another video already holds this reservation.
+        """
         ...
 
     @abstractmethod
     def iter_frames(self, scene: CompositedSceneVO) -> Iterator[SceneFrame]:
-        """Yield immutable frame descriptors on demand in monotonic order."""
+        """Yield immutable frame descriptors on demand in monotonic order.
+
+        Holds the one-video run reservation for the lifetime of the generator
+        and releases it when the stream is exhausted or closed.
+
+        Raises:
+            RunReservationError: another video already holds this reservation.
+        """
         ...
 
 

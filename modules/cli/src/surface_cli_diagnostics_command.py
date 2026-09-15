@@ -47,6 +47,11 @@ class DiagnosticsCommand:
             "error": {"code": code.value, "message": message, "stage": stage},
         }
 
+    def error_fields(self, exc: BaseException) -> tuple[str, str]:
+        """Return the error code and message as plain strings for human display."""
+        code, message, _stage = self._describe(exc)
+        return code.value, message
+
     def print_error_envelope(self, exc: BaseException) -> None:
         """Print one failure envelope to stdout, the machine-readable channel."""
         print(json.dumps(self.error_envelope(exc), indent=2))

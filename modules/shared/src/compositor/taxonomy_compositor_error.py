@@ -7,6 +7,10 @@ class CompositorError(RuntimeError):
     """Base exception for all Compositor domain errors."""
 
 
+class RunReservationError(CompositorError, RuntimeError):
+    """Raised when a second video asks for the one reservation a run may hold."""
+
+
 class SceneAssemblyError(CompositorError, RuntimeError):
     """Raised when assembling scene layout, visual layers, or scene graph fails."""
 
@@ -33,5 +37,6 @@ __all__ = [
     "FrameCompositionError",
     "MockupLayerError",
     "PhotoshopUiAssetError",
+    "RunReservationError",
     "SceneAssemblyError",
 ]

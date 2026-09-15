@@ -3,13 +3,35 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Any, Final
 
 from PIL import Image, ImageDraw
 
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    DEBUG_CENTER_CROSS,
+    DEBUG_CHECKER_DARK,
+    DEBUG_CHECKER_LIGHT,
+    DEBUG_INK,
+    DEBUG_INK_SOFT,
+    DEBUG_OUTPUT_BORDER_WIDTH,
+    DEBUG_PLATE_FILL,
+    DEBUG_REGION_OUTLINES,
+    DEBUG_SAFE_AREA_GRID,
+    DEBUG_SAFE_AREA_LINE,
+    DEBUG_SHEET_BACKDROP,
     SAFE_GRID_DIVISIONS,
     TILE_SIZE,
+)
+
+# Label placement per region: the text drawn over each rectangle and the offset
+# from its top-left corner, in the order the overlay has always drawn them.
+_REGION_LABELS: Final = (
+    ("header", "HEADER SAFE AREA", (8, 70)),
+    ("left_toolbar", "LEFT TOOLBAR", (8, 20)),
+    ("right_toolbar", "RIGHT SIDEBAR", (8, 20)),
+    ("document_viewport", "DOCUMENT VIEWPORT", (10, 10)),
+    ("document_safe", "DESIGN SAFE AREA", (10, 48)),
+    ("layers_panel", "LAYERS PANEL / FOOTER", (8, 8)),
 )
 
 
@@ -39,14 +61,14 @@ def _bounds_size_and_origin(
 
 def checkerboard(size: tuple[int, int], tile_size: int = TILE_SIZE) -> Image.Image:
     """Create an opaque checkerboard debug surface for alpha visibility auditing."""
-    image = Image.new("RGBA", size, (220, 220, 220, 255))
+    image = Image.new("RGBA", size, DEBUG_CHECKER_LIGHT)
     draw = ImageDraw.Draw(image)
     for top in range(0, size[1], tile_size):
         for left in range(0, size[0], tile_size):
             if ((left // tile_size) + (top // tile_size)) % 2:
                 draw.rectangle(
                     (left, top, left + tile_size - 1, top + tile_size - 1),
-                    fill=(185, 185, 185, 255),
+                    fill=DEBUG_CHECKER_DARK,
                 )
     return image
 
@@ -64,7 +86,7 @@ def _region_label(
     draw.rounded_rectangle(
         (left, top, left + label_width, top + label_height),
         radius=6,
-        fill=(20, 20, 20, 230),
+        fill=DEBUG_PLATE_FILL,
         outline=color,
         width=2,
     )
@@ -102,20 +124,13 @@ def _draw_output_regions(
     regions: Mapping[str, tuple[int, int, int, int]],
 ) -> None:
     """Draw the main Photoshop UI region rectangles."""
-    output = regions["output"]
-    header = regions["header"]
-    workspace = regions["workspace"]
-    left_toolbar = regions["left_toolbar"]
-    right_toolbar = regions["right_toolbar"]
-    document = regions["document_viewport"]
-    layers_panel = regions["layers_panel"]
-    draw.rectangle(output, outline=(255, 255, 255, 255), width=8)
-    draw.rectangle(header, outline=(255, 110, 110, 255), width=4)
-    draw.rectangle(workspace, outline=(90, 190, 255, 255), width=3)
-    draw.rectangle(left_toolbar, outline=(70, 150, 255, 255), width=4)
-    draw.rectangle(right_toolbar, outline=(170, 100, 255, 255), width=4)
-    draw.rectangle(document, outline=(250, 190, 20, 255), width=6)
-    draw.rectangle(layers_panel, outline=(180, 120, 255, 255), width=4)
+    draw.rectangle(
+        regions["output"],
+        outline=DEBUG_INK,
+        width=DEBUG_OUTPUT_BORDER_WIDTH,
+    )
+    for name, (color, width) in DEBUG_REGION_OUTLINES.items():
+        draw.rectangle(regions[name], outline=color, width=width)
 
 
 def _draw_dashed_safe_bounds(
@@ -123,34 +138,10 @@ def _draw_dashed_safe_bounds(
     document_safe: tuple[int, int, int, int],
 ) -> None:
     """Draw the dashed document-safe rectangle."""
-    _dashed_line(
-        draw,
-        (document_safe[0], document_safe[1]),
-        (document_safe[2], document_safe[1]),
-        (40, 220, 120, 255),
-        3,
-    )
-    _dashed_line(
-        draw,
-        (document_safe[2], document_safe[1]),
-        (document_safe[2], document_safe[3]),
-        (40, 220, 120, 255),
-        3,
-    )
-    _dashed_line(
-        draw,
-        (document_safe[2], document_safe[3]),
-        (document_safe[0], document_safe[3]),
-        (40, 220, 120, 255),
-        3,
-    )
-    _dashed_line(
-        draw,
-        (document_safe[0], document_safe[3]),
-        (document_safe[0], document_safe[1]),
-        (40, 220, 120, 255),
-        3,
-    )
+    left, top, right, bottom = document_safe
+    corners = ((left, top), (right, top), (right, bottom), (left, bottom))
+    for index, start in enumerate(corners):
+        _dashed_line(draw, start, corners[(index + 1) % 4], DEBUG_SAFE_AREA_LINE, 3)
 
 
 def _draw_safe_grid_lines(
@@ -163,8 +154,8 @@ def _draw_safe_grid_lines(
         fraction = division / SAFE_GRID_DIVISIONS
         x = safe_left + (safe_right - safe_left) * fraction
         y = safe_top + (safe_bottom - safe_top) * fraction
-        _dashed_line(draw, (x, safe_top), (x, safe_bottom), (40, 150, 220, 220), 2)
-        _dashed_line(draw, (safe_left, y), (safe_right, y), (40, 150, 220, 220), 2)
+        _dashed_line(draw, (x, safe_top), (x, safe_bottom), DEBUG_SAFE_AREA_GRID, 2)
+        _dashed_line(draw, (safe_left, y), (safe_right, y), DEBUG_SAFE_AREA_GRID, 2)
 
 
 def _draw_center_lines(
@@ -176,12 +167,12 @@ def _draw_center_lines(
     center_y = (document[1] + document[3]) / 2.0
     draw.line(
         (center_x, document[1], center_x, document[3]),
-        fill=(235, 35, 45, 255),
+        fill=DEBUG_CENTER_CROSS,
         width=5,
     )
     draw.line(
         (document[0], center_y, document[2], center_y),
-        fill=(235, 35, 45, 255),
+        fill=DEBUG_CENTER_CROSS,
         width=5,
     )
 
@@ -191,18 +182,11 @@ def _draw_region_labels(
     regions: Mapping[str, tuple[int, int, int, int]],
 ) -> None:
     """Draw text labels for each Photoshop UI region."""
-    header = regions["header"]
-    left_toolbar = regions["left_toolbar"]
-    right_toolbar = regions["right_toolbar"]
-    document = regions["document_viewport"]
-    document_safe = regions["document_safe"]
-    layers_panel = regions["layers_panel"]
-    _region_label(draw, header, "HEADER SAFE AREA", (255, 110, 110, 255), offset=(8, 70))
-    _region_label(draw, left_toolbar, "LEFT TOOLBAR", (70, 150, 255, 255), offset=(8, 20))
-    _region_label(draw, right_toolbar, "RIGHT SIDEBAR", (170, 100, 255, 255), offset=(8, 20))
-    _region_label(draw, document, "DOCUMENT VIEWPORT", (250, 190, 20, 255), offset=(10, 10))
-    _region_label(draw, document_safe, "DESIGN SAFE AREA", (40, 220, 120, 255), offset=(10, 48))
-    _region_label(draw, layers_panel, "LAYERS PANEL / FOOTER", (180, 120, 255, 255), offset=(8, 8))
+    for name, label, offset in _REGION_LABELS:
+        color = DEBUG_SAFE_AREA_LINE if name == "document_safe" else (
+            DEBUG_REGION_OUTLINES[name][0]
+        )
+        _region_label(draw, regions[name], label, color, offset=offset)
 
 
 def _draw_debug_info(
@@ -218,11 +202,11 @@ def _draw_debug_info(
     draw.rounded_rectangle(
         (16, 16, 610, 56),
         radius=8,
-        fill=(20, 20, 20, 230),
-        outline=(255, 255, 255, 220),
+        fill=DEBUG_PLATE_FILL,
+        outline=DEBUG_INK_SOFT,
         width=2,
     )
-    draw.text((26, 26), label, fill=(255, 255, 255, 255))
+    draw.text((26, 26), label, fill=DEBUG_INK)
 
 
 def draw_safe_area_grid(
@@ -248,11 +232,11 @@ def render_debug_contact_sheet(
 ) -> Image.Image:
     """Combine keyframe snapshots into a horizontal contact sheet."""
     if not frames:
-        return Image.new("RGB", (100, 100), "#111111")
+        return Image.new("RGB", (100, 100), DEBUG_SHEET_BACKDROP[:3])
     count = len(frames)
     sheet_width = thumb_size[0] * count
     sheet_height = thumb_size[1] + label_height
-    sheet = Image.new("RGB", (sheet_width, sheet_height), "#111111")
+    sheet = Image.new("RGB", (sheet_width, sheet_height), DEBUG_SHEET_BACKDROP[:3])
     draw = ImageDraw.Draw(sheet)
 
     for index, (frame_index, image) in enumerate(frames):
@@ -264,7 +248,7 @@ def render_debug_contact_sheet(
         draw.text(
             (index * thumb_size[0] + 8, 9),
             f"frame {frame_index}",
-            fill="white",
+            fill=DEBUG_INK,
         )
     return sheet
 

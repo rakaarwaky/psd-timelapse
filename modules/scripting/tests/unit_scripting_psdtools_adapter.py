@@ -63,9 +63,9 @@ class TestZLayerMapping(unittest.TestCase):
         self.assertEqual(AdapterPsdTools._z_layer_for_index(1, 4), ZLayer.MIDDLE)
         self.assertEqual(AdapterPsdTools._z_layer_for_index(2, 4), ZLayer.MIDDLE)
 
-    def test_ut_pa_04_single_layer_is_middle(self):
-        """UT-PA-04: a single layer is MIDDLE, never forced to BACKGROUND."""
-        self.assertEqual(AdapterPsdTools._z_layer_for_index(0, 1), ZLayer.MIDDLE)
+    def test_ut_pa_04_single_layer_is_background(self):
+        """UT-PA-04: a single layer maps to BOTTOM (background, owner ruling 2026-09-15)."""
+        self.assertEqual(AdapterPsdTools._z_layer_for_index(0, 1), ZLayer.BOTTOM)
 
     def test_ut_pa_05_topmost_not_background(self):
         """UT-PA-05: the topmost layer must NOT map to BOTTOM (root-cause guard)."""

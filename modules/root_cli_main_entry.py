@@ -4,12 +4,22 @@ from __future__ import annotations
 
 import json
 import os
+import signal as _signal
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
+from types import FrameType
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
-if str(_REPO_ROOT) not in sys.path:
+try:
+    import modules as _packages_root
+
+    # Editable installs resolve `modules` back to this checkout, so the insert
+    # below is dead code there; a standalone install must not shadow the tree.
+    _ROOT_INSTALLED = Path(_packages_root.__file__).resolve().parent.parent == _REPO_ROOT
+except ImportError:
+    _ROOT_INSTALLED = False
+if not _ROOT_INSTALLED and str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from modules.animator.src.root_animator_container import AnimatorContainer
@@ -28,20 +38,72 @@ from modules.shared.src.cli.taxonomy_cli_error import (
     CliUsageError,
     UnknownCommandError,
 )
-from modules.shared.src.common.taxonomy_common_error import ConfigurationError
+from modules.shared.src.common.taxonomy_common_error import (
+    CommonDomainError,
+    ConfigurationError,
+)
 from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_logging_utility_vo import get_logger
+from modules.shared.src.common.taxonomy_logging_vo import get_logger
 from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
 from modules.shared.src.common.taxonomy_pipeline_state_error import PipelineStateError
+from modules.shared.src.common.utility_common_request_context import (
+    REQUEST_ID_ENV_VAR,
+    bind_request_id,
+    reset_request_id,
+)
 from modules.shared.src.compositor.taxonomy_compositor_error import CompositorError
 from modules.shared.src.renderer.taxonomy_renderer_error import RendererError
 from modules.system.src.root_system_container import SystemContainer
 
+_ACTIVE_ORCHESTRATOR: SystemContainer | None = None
+_SHUTDOWN_REQUESTED = False
+
+#: What a cancel on the shutdown path may hit: every declared domain/controller
+#: failure, plus the I/O and thread errors a wedged worker can surface. They are
+#: logged, never swallowed, so a stuck cancel stays visible (R-01).
+_SHUTDOWN_FAILURES: tuple[type[Exception], ...] = (
+    CommonDomainError,
+    OSError,
+    RuntimeError,
+)
+
+
+def _cancel_active_render() -> None:
+    """Ask an active run to stop; without one there is nothing to cancel."""
+    if _ACTIVE_ORCHESTRATOR is None:
+        return
+    try:
+        _ACTIVE_ORCHESTRATOR.orchestrator.cancel_render()
+    except _SHUTDOWN_FAILURES as exc:
+        get_logger().error("cancel-on-shutdown-failed: %s", exc)
+
+
+def _install_signal_handlers() -> None:
+    """Register SIGTERM/SIGINT to gracefully cancel an active render (R-01).
+
+    The first signal cancels and unwinds the running command as a
+    ``KeyboardInterrupt``, so the orchestrator records a CANCELLED result,
+    flushes its evidence, and the non-daemon worker is joined on the way out.
+    The second signal leaves immediately: the worker is deliberately non-daemon,
+    so a wedged FFmpeg child would otherwise hold the process open forever.
+    """
+    def _handler(signum: int, frame: FrameType | None) -> None:
+        global _SHUTDOWN_REQUESTED
+        if _SHUTDOWN_REQUESTED:
+            get_logger().error("forced-exit: second shutdown signal received")
+            os._exit(1)
+        _SHUTDOWN_REQUESTED = True
+        _cancel_active_render()
+        raise KeyboardInterrupt from None
+
+    _signal.signal(_signal.SIGTERM, _handler)
+    _signal.signal(_signal.SIGINT, _handler)
+
 USAGE = """Usage: psd-timelapse <command> [args] [--flags]
 
 Commands:
-  render <file.psd> [-o path] [--fps int] [--crf int]
-                                         Render a PSD to timelapse MP4
+  render <file.psd> [-o path]
+                                          Render a PSD to timelapse MP4
   inspect <file.psd> [-l] [-c] [-g] [-j]
                                          Inspect PSD layers, classification, and geometry
   manifest <file.psd> [-s stage] [-o path]
@@ -64,6 +126,10 @@ Flags:
       --config <path>                    JSON render configuration (default: auto-discover)
       --contact-sheet                    Generate contact sheet for debug frames
   -h, --help                             Show this help message
+
+Environment:
+  PSD_REQUEST_ID=<id>                    Correlation id stamped into the app
+                                         log and per-run evidence (generated)
 """
 
 _HELP_FLAGS = frozenset({"-h", "--help"})
@@ -104,10 +170,18 @@ def _take_config_path(args: list[str]) -> FilePath | None:
 
 def _system_container(config_path: FilePath | None) -> SystemContainer:
     """Compose the system container, reporting configuration faults as usage errors."""
+    global _ACTIVE_ORCHESTRATOR
     try:
-        return SystemContainer(config_path=config_path)
+        container = SystemContainer(config_path=config_path)
+        # The pipeline is now wired lazily (WP-06 6.9), so construction no longer
+        # reads the config. Load it here so a locked-field fault surfaces as a
+        # usage error at the CLI boundary instead of being wrapped in
+        # SystemControllerError by the orchestrator and leaving as exit 1.
+        container.configuration.load()
     except ConfigurationError as error:
         raise CliUsageError(str(error)) from error
+    _ACTIVE_ORCHESTRATOR = container
+    return container
 
 
 def _print_json(value: object) -> None:
@@ -503,7 +577,7 @@ def build_studio() -> InteractiveStudio:
 def run_studio() -> int:
     """Run the interactive loop until the user exits."""
     studio = build_studio()
-    print(" Type a number to choose an option. Press Ctrl+C to exit.\n")
+    print(" Type a number or its letter to choose. Press Ctrl+C to cancel a render.\n")
     while True:
         try:
             choice = studio.render_menu()
@@ -520,6 +594,25 @@ def run_studio() -> int:
 # BACKWARD COMPATIBILITY / ALIAS ROUTING
 # =============================================================================
 
+_JSON_FLAGS = frozenset({"-j", "--json"})
+
+
+def _warn_alias_ignores_json(argv: list[str]) -> None:
+    """Tell the user a legacy alias prints prose on success even with -j (CLI-02).
+
+    The alias still honours ``-j`` on the failure path, because JSON mode is read
+    from raw argv in ``main``. This notice only makes the success-path deviation
+    visible on stderr; stdout stays prose so existing consumers do not regress.
+    """
+    if any(argument in _JSON_FLAGS for argument in argv):
+        print(
+            "note: this legacy alias prints human-readable output on success; "
+            "-j/--json is honoured only on failure. Use 'inspect' or 'manifest' "
+            "for machine-readable success output.",
+            file=sys.stderr,
+        )
+
+
 def _cmd_system_compat(args: list[str]) -> int:
     if not args:
         raise CliUsageError("Usage: system <run|status|progress|cancel|result|retry|config> [args]")
@@ -531,6 +624,7 @@ def _cmd_system_compat(args: list[str]) -> int:
 def _cmd_scripting_compat(args: list[str]) -> int:
     if not args:
         raise CliUsageError("Usage: scripting <parse|classify|validate|run-pipeline> <file.psd>")
+    _warn_alias_ignores_json(args)
     sub = args[0]
     if sub in {"parse", "validate", "classify"}:
         flag = {"parse": "-l", "classify": "-c", "validate": ""}[sub]
@@ -544,6 +638,7 @@ def _cmd_scripting_compat(args: list[str]) -> int:
 def _cmd_animator_compat(args: list[str]) -> int:
     if not args:
         raise CliUsageError("Usage: animator <file.psd>")
+    _warn_alias_ignores_json(args)
     return _cmd_manifest([args[0], "--stage", "animator"])
 
 
@@ -604,11 +699,24 @@ def _report_failure(
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the local CLI and return a process-compatible status code."""
+    _install_signal_handlers()
+    # One correlation id per command run: the app log, the per-run evidence
+    # records, and any error envelope quote the same value (O-01). The binding
+    # is released on the way out, so a caller that runs the CLI in-process (an
+    # embedding host, a test) does not inherit this command's identifier.
+    request_token = bind_request_id(os.environ.get(REQUEST_ID_ENV_VAR, ""))
     args = list(sys.argv[1:] if argv is None else argv)
     diagnostics = DiagnosticsCommand()
     json_mode = diagnostics.json_mode_requested(args)
     try:
         return _dispatch(args)
+    except KeyboardInterrupt:
+        # The signal handler already asked the run to stop; the orchestrator
+        # records CANCELLED and flushes evidence, so the CLI only reports the
+        # interruption and leaves with the shell convention for SIGINT (R-01).
+        get_logger().warning("interrupted: active render cancelled")
+        print("Interrupted: active render cancelled.")
+        return 130
     except CliUsageError as exc:
         get_logger().warning("usage-error: %s", exc)
         return _report_failure(exc, f"Error: {exc}", 2, diagnostics, json_mode)
@@ -633,6 +741,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _report_failure(
             exc, f"Error: execution-failed - {exc}", 1, diagnostics, json_mode
         )
+    finally:
+        reset_request_id(request_token)
 
 
 if __name__ == "__main__":

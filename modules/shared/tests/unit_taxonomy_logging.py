@@ -1,4 +1,4 @@
-"""Unit tests for the app-level rotating logger (taxonomy layer)."""
+"""Unit tests for the app-level rotating logger."""
 
 import os
 import sys
@@ -10,10 +10,10 @@ from unittest.mock import patch
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from modules.shared.src.common.taxonomy_logging_utility_vo import (
+from modules.shared.src.common.taxonomy_logging_vo import (
     LOG_FILE_BACKUP_COUNT,
     LOG_FILE_MAX_BYTES,
-    Logger_Structured,
+    StructuredLogger,
     file_logging_enabled,
     log_file_path,
 )
@@ -36,7 +36,7 @@ class TestFileLoggingToggle(unittest.TestCase):
 class TestLoggerStructured(unittest.TestCase):
     """The app logger writes to the XDG state dir and never to streams."""
 
-    def _rotating_handlers(self, logger: Logger_Structured):
+    def _rotating_handlers(self, logger: StructuredLogger):
         return [h for h in logger.handlers if isinstance(h, RotatingFileHandler)]
 
     def test_writes_to_state_dir_log(self):
@@ -47,7 +47,7 @@ class TestLoggerStructured(unittest.TestCase):
                 os.environ, {"XDG_STATE_HOME": str(state)}, clear=True
             ):
                 self.assertEqual(log_file_path(), state / "psd-timelapse" / "psd-timelapse.log")
-                logger = Logger_Structured("psd_timelapse_state")
+                logger = StructuredLogger("psd_timelapse_state")
                 logger.info("hello state")
             content = (state / "psd-timelapse" / "psd-timelapse.log").read_text(
                 encoding="utf-8"
@@ -61,7 +61,7 @@ class TestLoggerStructured(unittest.TestCase):
             state = Path(tmp) / "state"
             env = {"XDG_STATE_HOME": str(state), "PSD_TL_LOG_FILE": "0"}
             with patch.dict(os.environ, env, clear=True):
-                logger = Logger_Structured("psd_timelapse_off")
+                logger = StructuredLogger("psd_timelapse_off")
                 logger.error("must not be written")
             self.assertEqual(self._rotating_handlers(logger), [])
             self.assertFalse((state / "psd-timelapse").exists())
@@ -71,7 +71,7 @@ class TestLoggerStructured(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             env = {"XDG_STATE_HOME": str(Path(tmp) / "state")}
             with patch.dict(os.environ, env, clear=True):
-                logger = Logger_Structured("psd_timelapse_streams")
+                logger = StructuredLogger("psd_timelapse_streams")
                 self.assertFalse(logger.propagate)
                 self.assertTrue(logger.handlers)
                 for handler in logger.handlers:
@@ -83,7 +83,7 @@ class TestLoggerStructured(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             env = {"XDG_STATE_HOME": str(Path(tmp) / "state")}
             with patch.dict(os.environ, env, clear=True):
-                logger = Logger_Structured(
+                logger = StructuredLogger(
                     "psd_timelapse_rotate",
                     max_bytes=1024,
                     backup_count=LOG_FILE_BACKUP_COUNT,

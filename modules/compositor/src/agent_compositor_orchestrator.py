@@ -53,12 +53,15 @@ from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
 )
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     DEFAULT_CAMERA_DISTANCE,
+    DEFAULT_FOCAL_LENGTH,
     DOCUMENT_SAFE_INSET_PX,
     UI_OVERSCAN_MARGIN,
     UI_PARALLAX_FACTOR,
     UI_ZOOM_FACTOR,
 )
-from modules.shared.src.compositor.taxonomy_compositor_error import CompositorError
+from modules.shared.src.compositor.taxonomy_compositor_error import (
+    RunReservationError,
+)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
     CanvasMapping,
@@ -167,17 +170,26 @@ class CompositorOrchestrator(CompositorAggregate):
             self._release_run()
 
     def iter_frames(self, scene: CompositedSceneVO) -> Iterator[SceneFrame]:
-        """Yield immutable frame descriptors on demand in monotonic order."""
-        for frame_index in range(scene.total_frames):
-            self._ensure_not_cancelled()
-            yield self._build_scene_frame(scene, frame_index)
-            if (frame_index + 1) % _PROGRESS_REPORT_INTERVAL == 0:
-                self._emit_progress(
-                    PipelineStage.COMPOSITING,
-                    frame_index + 1,
-                    scene.total_frames,
-                    "Compositing sequential frames",
-                )
+        """Yield immutable frame descriptors on demand in monotonic order.
+
+        Holds the run reservation across the whole stream: releasing it in
+        prepare_scene would let a second video start while the first is
+        still streaming (E3, Compositor FRD one-video rule).
+        """
+        self._acquire_run()
+        try:
+            for frame_index in range(scene.total_frames):
+                self._ensure_not_cancelled()
+                yield self._build_scene_frame(scene, frame_index)
+                if (frame_index + 1) % _PROGRESS_REPORT_INTERVAL == 0:
+                    self._emit_progress(
+                        PipelineStage.COMPOSITING,
+                        frame_index + 1,
+                        scene.total_frames,
+                        "Compositing sequential frames",
+                    )
+        finally:
+            self._release_run()
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
     def __repr__(self) -> str:
@@ -187,10 +199,16 @@ class CompositorOrchestrator(CompositorAggregate):
         )
 
     def _acquire_run(self) -> None:
-        """Atomically reserve the agent for one scene preparation."""
+        """Atomically reserve the agent for one run.
+
+        Raises:
+            RunReservationError: another video already holds the reservation.
+        """
         with self._run_lock:
             if self._active:
-                raise CompositorError("A compositor pipeline already processes one video")
+                raise RunReservationError(
+                    "A compositor pipeline already processes one video"
+                )
             self._active = True
 
     def _release_run(self) -> None:
@@ -524,7 +542,7 @@ class CompositorOrchestrator(CompositorAggregate):
         ref_cam = CameraState(
             position=Vector3(0.0, 0.0, scene.camera_distance),
             target=Vector3(0.0, 0.0, 0.0),
-            focal_length=52.0,
+            focal_length=DEFAULT_FOCAL_LENGTH,
         )
         design_scale = scene.mapping.safe_zone_world_scale(
             scene.screen_transform.pixels_per_scene,
@@ -722,30 +740,6 @@ class CompositorOrchestrator(CompositorAggregate):
             position=transform.position,
             rotation=transform.rotation,
             scale=Scale3(scale, scale, transform.scale.z),
-        )
-
-    def _make_plane(
-        self,
-        layer_id: str,
-        name: str,
-        kind: SceneLayerKind,
-        texture_path: object,
-        z: float,
-        scale: float,
-        image_data: object | None = None,
-    ) -> SceneLayer:
-        """Build one axis-aligned scene plane at the origin for depth ``z``."""
-        return SceneLayer(
-            layer_id=layer_id,
-            name=name,
-            kind=kind,
-            texture_path=str(texture_path),
-            image_data=image_data,
-            transform=SceneTransform(
-                position=Vector3(0.0, 0.0, z),
-                scale=Scale3(scale, scale, 1.0),
-            ),
-            visible=True,
         )
 
 

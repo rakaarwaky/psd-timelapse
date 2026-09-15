@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-import tempfile
+import shutil
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -35,6 +35,7 @@ from modules.shared.src.common.taxonomy_path_vo import (
     ManifestPathVO,
     PsdFilePathVO,
 )
+from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 from modules.shared.src.compositor.contract_design_mockup_protocol import (
     DesignMockupProtocol,
 )
@@ -57,6 +58,25 @@ from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
 )
 from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
+
+
+def _debug_dir(subdir: str, explicit: Path | None) -> Path:
+    """Resolve one debug output dir, defaulting under the XDG cache dir (6.12).
+
+    An explicit path is used as-is and only created if missing. With no caller
+    dir, frames land under ``cache_dir()/debug/<subdir>`` and a prior sweep of
+    that same subdir is removed first, so a re-run replaces its frames instead
+    of leaving stale ones from a longer previous run. The cache dir is safe to
+    wipe by definition, unlike the temp dir it replaces.
+    """
+    if explicit is not None:
+        explicit.mkdir(parents=True, exist_ok=True)
+        return explicit
+    out = XDGPaths.cache_dir() / "debug" / subdir
+    if out.exists():
+        shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True, exist_ok=True)
+    return out
 
 
 class DebugCommand:
@@ -84,14 +104,11 @@ class DebugCommand:
     ) -> int:
         """Render a single transparent Photoshop UI shell frame."""
         psd_path = Path(file_path.value)
-        out = output_path or Path(tempfile.gettempdir()) / (
-            f"photoshop-ui-{psd_path.stem}-f{frame_index}.png"
-        )
+        debug_root = _debug_dir(f"ui-{psd_path.stem}", None)
+        out = output_path or debug_root / f"photoshop-ui-{psd_path.stem}-f{frame_index}.png"
         out.parent.mkdir(parents=True, exist_ok=True)
 
-        scripting_manifest_path = (
-            Path(tempfile.gettempdir()) / f"scripting-{psd_path.stem}.json"
-        )
+        scripting_manifest_path = debug_root / f"scripting-{psd_path.stem}.json"
         self._scripting.orchestrate(
             file_path, output_path=ManifestPathVO(value=str(scripting_manifest_path))
         )
@@ -274,10 +291,7 @@ class DebugCommand:
     ) -> int:
         """Render debug frame(s) with safe-area overlays and optional contact sheet."""
         psd_path = Path(file_path.value)
-        out_dir = output_dir or Path(tempfile.gettempdir()) / (
-            f"debug-mockup-{psd_path.stem}"
-        )
-        out_dir.mkdir(parents=True, exist_ok=True)
+        out_dir = _debug_dir(f"mockup-{psd_path.stem}", output_dir)
         tex_dir = out_dir / "textures"
         tex_dir.mkdir(parents=True, exist_ok=True)
 
@@ -379,10 +393,7 @@ class DebugCommand:
     ) -> int:
         """Render isolated cursor trail and brush ring overlay debug frames."""
         psd_path = Path(file_path.value)
-        out_dir = output_dir or Path(tempfile.gettempdir()) / (
-            f"debug-cursor-{psd_path.stem}"
-        )
-        out_dir.mkdir(parents=True, exist_ok=True)
+        out_dir = _debug_dir(f"cursor-{psd_path.stem}", output_dir)
         tex_dir = out_dir / "textures"
         tex_dir.mkdir(parents=True, exist_ok=True)
 

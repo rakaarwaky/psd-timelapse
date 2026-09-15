@@ -42,6 +42,7 @@ from .taxonomy_system_vo import (
     RunResultVO,
     SystemConfigVO,
     SystemPipelineResultVO,
+    SystemStageTimeouts,
 )
 
 __all__ = [
@@ -78,6 +79,7 @@ __all__ = [
     "SystemPipelineProtocol",
     "SystemPipelineResultVO",
     "SystemProgressProtocol",
+    "SystemStageTimeouts",
     "SystemWorkspaceProtocol",
     "WorkspacePreparationError",
 ]

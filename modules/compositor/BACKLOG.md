@@ -7,23 +7,79 @@ Last Updated: 2026-09-15
 
 ## Current Condition
 
-- Done: FR-001..FR-005 shipped and green — `pytest modules/compositor -q` → 180 passed across 15 files at `b8a624d` (2026-09-15), with orchestration and frame streaming covered by `unit_compositor_orchestrator.py`, `unit_compositor_frame_stream.py` and `unit_compositor_hardening.py`; 12 benchmark tests across 6 files run outside the gate since `7950553`.
+- Done: FR-001..FR-005 shipped and green — `pytest modules/compositor -q` → 206 passed across the 16 committed test files at `8eb12a9` (2026-09-15), up from the 180 across 15 files at `fa19c37`, with orchestration and frame streaming covered by `unit_compositor_orchestrator.py`, `unit_compositor_frame_stream.py` and `unit_compositor_hardening.py`; 12 benchmark tests across 6 files run outside the gate since `7950553`. All 10 FRD Test Scenarios now carry named tests in [Scenario evidence](#scenario-evidence), and every row there cites a committed file. The 16th suite, `unit_compositor_photoshop_ui_shell.py` (26 tests), landed with the merged WP-07 shell and pins the palette tuples, chrome geometry and cache behaviour behind the Photoshop UI rows; the scenario rows above it still cite the 180-test run.
 - In Progress: None
 - Blocked: None
-- Next Action: Map the 10 FRD Test Scenarios to named tests and re-run them as recorded evidence (COMP-01).
+- Next Action: Automate the two proxies this module still only approximates — the Photoshop-chrome proportions and the bounded per-plane frame-to-frame delta behind "without jitter" — or record them as standing manual QA.
 
 ## Backlog
 
 | ID | FRD Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
 |---|---|---|---:|---|---|---|---|---|
 | COMP-FR-001 | FR-001 | Interaction UI capability | P0 | Done | `regression_compositor_interaction_overlay_coords.py` and `regression_compositor_interaction_overlay_tracking.py` green inside the 180-test run at `b8a624d`. | @raka | None | 2026-09-15 |
-| COMP-FR-002 | FR-002 | Photoshop UI capability | P0 | Done | `unit_compositor_photoshop_ui_safe_area.py` and `regression_compositor_ui_screen_fixed.py` green inside the 180-test run. | @raka | None | 2026-09-15 |
+| COMP-FR-002 | FR-002 | Photoshop UI capability | P0 | Done | `unit_compositor_photoshop_ui_safe_area.py` and `regression_compositor_ui_screen_fixed.py` green inside the 206-test run at `8eb12a9`, which now also carries `unit_compositor_photoshop_ui_shell.py` over the merged WP-07 chrome. | @raka | None | 2026-09-15 |
 | COMP-FR-003 | FR-003 | Design mockup capability | P0 | Done | `unit_compositor_design_mockup.py` green inside the 180-test run. | @raka | None | 2026-09-15 |
 | COMP-FR-004 | FR-004 | Canvas mapping capability | P0 | Done | `unit_compositor_canvas_mapping.py` and `regression_compositor_ui_canvas_scaling.py` green inside the 180-test run. | @raka | None | 2026-09-15 |
 | COMP-FR-005 | FR-005 | Camera projection capability | P0 | Done | `unit_compositor_camera_projection.py` green inside the 180-test run. | @raka | None | 2026-09-15 |
 | P0-CURSOR | FR-001 | Cursor/brush tracking on the interaction overlay | P0 | Done | Merged into `develop` as PRs #44–#47 with CI green; tracking regression named in the `COMP-FR-001` row. | @raka | None | 2026-09-15 |
 | P0-48 | FR-001 | Drag cursor rides the projected design center | P0 | Done | Was an open conflicting PR whose gates failed 41x on `develop`; reconciled and merged as `cd0e397` (PR #48, 2026-09-14) after 433/433 green on the merge branch. | @raka | None | 2026-09-14 |
-| COMP-01 | § Test Scenarios | No FRD scenario carries individually recorded evidence | P0 | Ready | Several of the 10 declared scenarios are plainly covered by named regression tests (overlay tracking, UI canvas scaling, frame stream ordering) but nobody has mapped scenario-to-test and re-run it as evidence; the visual claims the scenarios name — "wipe rather than a flicker", "without jitter" — carry no assertion at all and may stay unverifiable by test. | Unassigned | None | 2026-09-15 |
+| COMP-01 | § Test Scenarios | No FRD scenario carries individually recorded evidence | P0 | Done | All 10 scenarios mapped to named tests in [Scenario evidence](#scenario-evidence) and re-run green at `fa19c37`: 6 Automated, 4 Proxy or Proxy + Manual. The four — bottom-layer ordering, Photoshop proportions, the clipping wipe, and jitter — carry a proxy definition, and the last three also carry a manual visual QA checklist, in the same section. | @raka | None | 2026-09-15 |
+| COMP-03 | FR-002 | Layer-name truncation has two owners | P3 | Ready | `LAYER_NAME_MAX_CHARS` in `taxonomy_compositor_constant.py` mirrors the 50-character cap `LayerName.display_name` already applies in `taxonomy_compositor_vo.py`, and WP-07.11 added a second, pixel-width ellipsis cut in the shell, so one name can be shortened twice by two places. Pick one owner for the character cap. | Unassigned | None | 2026-09-15 |
+| COMP-04 | FR-002 | Thumbnail cache keys on `id()` of a borrowed image | P2 | Ready | `_THUMBNAIL_CACHE` keys on `id(raw_image)` while holding no reference to the source, so a freed image whose address is reused can serve another layer's thumbnail. Pre-existing; surfaced by the WP-07.8 call-site audit and left unfixed because no deterministic test forces address reuse. Key on a content stamp, or hold the source alive. | Unassigned | None | 2026-09-15 |
+| COMP-05 | FR-002 | `photoshop_safe_area_geometry` returns inverted rects off the certified shape | P3 | Ready | At (320, 480) and (1920, 1080) `document_viewport` and `document_safe` come back with `y1 < y0`, so `draw_safe_area_grid` raises `ValueError` on the CLI debug surface at those sizes. Certified 1080x1920 is unaffected, and the rects are byte-identical to the pre-merge shell at `8eb12a9`. | Unassigned | None | 2026-09-15 |
+
+## Scenario evidence
+
+Each [FRD Test Scenario](FRD.md#test-scenarios) mapped to the test that carries it. `Kind`:
+Automated — a named test asserts the scenario; Proxy — a named test asserts a measurable stand-in
+for the scenario's claim; Manual — a human must check it; Gap — nothing asserts it.
+`Last verified` pins the commit whose tree ran green:
+`PSD_RASTER_BACKEND=cpu pytest modules/compositor -q` → 180 passed. The WP-07 shell
+merge (`8eb12a9`) added `unit_compositor_photoshop_ui_shell.py` and took that run to
+206 passed; the rows below keep the commit they were actually re-run at.
+
+The two visual claims no assertion can state outright — "a wipe rather than a flicker" and
+"without jitter" — carry a quantitative proxy instead of a fake green check, defined below and
+checked by hand against the checklist after that row.
+
+| Scenario | Kind | Test file | Test name | Last verified |
+|---|---|---|---|---|
+| Canvas Mapping round-trips representative scene and output points within tolerance | Automated | `tests/unit_compositor_canvas_mapping.py` | `test_native_scene_center_maps_to_document_center`, `test_clip_bounds_are_in_world_coordinates_without_dead_transform`, `test_runtime_document_rect_is_preserved_as_mapping_source_of_truth` | `fa19c37` |
+| Interaction UI shows the cursor during `DRAG`, the brush ring during `BRUSH`, and hides both outside their action ranges | Automated | `tests/regression_compositor_interaction_overlay_coords.py`, `tests/regression_compositor_interaction_overlay_tracking.py` | visible: `test_drag_mid_frame_cursor_is_visible_on_canvas`, `test_brush_frame_ring_is_visible_on_canvas`; hidden outside range: `test_drag_cursor_no_spawn_and_wait_plateau`, `test_brush_ring_y_inside_document_hole_when_visible` | `fa19c37` |
+| Photoshop UI renders proportional header, footer, sidebars, document viewport, and Layers panel at 1080×1920 | Proxy + Manual | `tests/regression_compositor_ui_canvas_scaling.py`, `tests/unit_compositor_photoshop_ui_safe_area.py`, `tests/unit_compositor_photoshop_ui_shell.py` | `test_rasterized_ui_shell_retains_header_and_layers_panel_within_viewport` proves every region is present and inside the frame; `test_photoshop_safe_areas_share_runtime_boundaries` proves the regions share one transform. `unit_compositor_photoshop_ui_shell.py::test_certified_shell_renders_without_exception`, `::test_certified_layout_matches_pre_refactor_geometry` and `::test_legacy_colour_names_keep_their_pre_refactor_values` pin the certified render, its pre-refactor geometry, and the palette tuples, so a later proportional change has to be deliberate. No test compares the rendered chrome against the design's proportions: Manual visual QA | `8eb12a9` |
+| Design Mockup preserves manifest-declared order from Scripting, not a hardcoded fixture order | Automated | `tests/unit_compositor_design_mockup.py` | `test_mapper_preserves_manifest_order_and_native_centers` | `fa19c37` |
+| The bottom-most PSD layer is treated as the base plane; upper layers follow in file order | Proxy | `tests/unit_compositor_frame_stream.py`, `tests/unit_compositor_design_mockup.py`, `modules/scripting/tests/acceptance_fr002_classify_layers.py` | The compositor never inspects PSD depth: it trusts the incoming order, asserted by `test_iter_frames_keeps_static_planes_in_every_frame` plus `test_mapper_preserves_manifest_order_and_native_centers`. The bottom-is-background ruling itself is Scripting's: `test_fr002_background_is_bottom_most_and_style_none` and `test_fr002_lone_layer_classifies_as_background_with_no_reveal` | `fa19c37` |
+| Brush reveal is progressive and follows the selected object-oriented direction | Automated | `tests/unit_compositor_hardening.py`, `tests/regression_compositor_interaction_overlay_coords.py`, `modules/animator/tests/acceptance_fr002_brush_path.py` | `TestSoftEdgeBrushReveal::test_mid_progress_keeps_soft_gradient_frontier`, `TestSoftEdgeBrushReveal::test_zero_and_full_progress_bounds`, `test_brush_motion_delta_is_zero_reveal_in_place`, `test_fr002_sweep_follows_longest_axis` | `fa19c37` |
+| Clipping starts after motion or reveal completion and appears as a wipe rather than a flicker | Proxy + Manual | `tests/unit_compositor_hardening.py`, `modules/scripting/tests/acceptance_fr003_sequential_timing.py`, `modules/animator/tests/unit_animator_timeline.py` | Proxy: the frontier is soft-edged and monotone at mid-progress (`TestSoftEdgeBrushReveal::test_mid_progress_keeps_soft_gradient_frontier`), the clip hold is scheduled only after the reveal window (`test_fr003_p0_durations_and_clip_hold_per_layer`), and a clip no shorter than the window keeps a positive window instead of collapsing (`test_clip_mask_longer_than_the_window_is_clamped_not_collapsed`). "Wipe rather than a flicker" as a pixel claim stays Manual visual QA | `fa19c37` |
+| Camera translation and zoom affect UI and artwork together without jitter | Proxy + Manual | `tests/regression_compositor_ui_canvas_scaling.py`, `tests/unit_compositor_camera_projection.py`, `tests/regression_compositor_ui_screen_fixed.py` | Proxy: one camera state per frame drives every plane (`test_orchestrator_locks_ui_and_interaction_planes_to_camera`), UI scale equals the perspective projection exactly at 1:1 (`test_ui_scale_matches_perspective_projection_exact_1to1`), interpolation is continuous between keyframes and clamped outside them (`test_camera_motion_interpolates_pan_tilt_and_zoom`, `test_camera_motion_clamps_outside_keyframe_range`), and chrome stays screen-fixed under zoom and pan (`test_ui_chrome_quad_is_screen_fixed_across_zoom_and_pan`). Sub-pixel shimmer stays Manual visual QA | `fa19c37` |
+| `iter_frames` yields `SceneFrame` objects with monotonically increasing indices and no GPU dependencies | Automated | `tests/unit_compositor_frame_stream.py`, `tests/contract_compositor_import_surface.py` | `test_iter_frames_yields_monotonic_scene_frames`, `test_iter_frames_is_lazy_and_memory_bounded`, `test_every_compositor_module_imports_without_runtime_errors` | `fa19c37` |
+| One orchestrator run rejects a concurrent second video | Automated | `tests/unit_compositor_orchestrator.py` | `test_prepare_scene_reserves_and_releases_single_run`, `test_orchestrator_rejects_second_video_while_first_is_active` | `fa19c37` |
+
+### Quantitative proxies owed by the two visual claims
+
+Proxy definitions, so a later run can automate them rather than re-arguing that they cannot be:
+
+- **Wipe, not flicker**: across consecutive frames inside one reveal, the alpha frontier of the
+  design plane moves monotonically toward the mockup silhouette and no plane's coverage drops by
+  more than one brush step between adjacent frames. The existing structural stand-in is
+  `TestSoftEdgeBrushReveal::test_mid_progress_keeps_soft_gradient_frontier`, which asserts a
+  gradient band rather than a hard edge at 50 % progress.
+- **No jitter**: the projected output position and scale of every plane is a continuous function of
+  frame index, with a bounded first difference, and UI chrome plus artwork share one
+  `CameraState` per frame. `test_ui_scale_matches_perspective_projection_exact_1to1` and
+  `test_orchestrator_locks_ui_and_interaction_planes_to_camera` assert the shared-transform half;
+  the bounded first difference is not asserted anywhere.
+
+### Manual visual QA checklist
+
+Run one render per scenario and watch at 1×, then at 0.25×:
+
+1. Photoshop chrome: header, footer, both sidebars, document viewport, and Layers panel keep the
+   designed proportions at 1080×1920, and nothing overlaps the document hole.
+2. Clipping: each design enters as an edge that travels across the mockup, never as an on/off
+   strobe, and the travel starts only after that layer's motion or reveal ends.
+3. Camera: pans and zooms move chrome and artwork as one rigid image with no shimmer, no
+   per-plane lag, and no one-frame snap at a keyframe boundary.
 
 ## Blockers
 
@@ -37,14 +93,16 @@ None.
 
 | Area | Status | Notes |
 |---|---|---|
-| Tests | Done | 180 functional tests green at `b8a624d`; benches (12 tests, 6 files) out of the gate since root `WS-07` (`7950553`). |
+| Tests | Done | 206 functional tests across 16 committed files green at `8eb12a9`; benches (12 tests, 6 files) out of the gate since root `WS-07` (`7950553`). |
 | Type gate | Ready | Compositor is not in the CI mypy scope (root `WS-03`); `mypy-compositor.ini` exists but no gate reads it (root `WS-04`). |
-| Scenario evidence | Ready | FRD declares 10 Test Scenarios, none self-checked at authoring; the mapping gap is `COMP-01`. |
+| Scenario evidence | Done | All 10 FRD Test Scenarios carry named tests in [Scenario evidence](#scenario-evidence), re-run green at `fa19c37` and re-checked against the WP-07 shell suite at `8eb12a9`. 6 rows are Automated; the 4 Proxy rows say so, with their proxy definitions and a manual visual QA checklist written down rather than claimed as automated. |
 | Docs | Done | [FRD.md](FRD.md) is specification-only; status lives in this file. |
 
 ## Deferred
 
-None.
+| ID | FRD Ref | Item | Reason |
+|---|---|---|---|
+| COMP-02 | FR-002 | Ease the active-layer highlight instead of popping it (plan WP-07.13, V-5) | The merged shell at `8eb12a9` still switches the highlight in one frame. Easing its alpha changes every certified frame after a layer switch, so it needs a re-certification decision, not a refactor. |
 
 ## Change Log
 
@@ -55,3 +113,5 @@ None.
 | 2026-09-15 | Benches taken out of the pass/fail gate (`7950553`) | @raka |
 | 2026-09-15 | 180 tests re-run green at `b8a624d` | @raka |
 | 2026-09-15 | Migrated to backlog format v3; per-FR rows split from the lumped Done row | @raka |
+| 2026-09-15 | COMP-01 closed: 10 scenarios mapped to named tests at `fa19c37`, with quantitative proxy definitions and a manual visual QA checklist for the claims no test states outright | @raka |
+| 2026-09-15 | WP-07 shell merge landed at `8eb12a9`: certified 1080x1920 pixels byte-identical, gate at 206 tests, V-5 highlight easing deferred as `COMP-02`, three pre-existing shell defects recorded as `COMP-03`..`COMP-05` | @raka |

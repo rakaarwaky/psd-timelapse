@@ -56,15 +56,15 @@ class TestDeterministicDirections(unittest.TestCase):
         self.assertEqual(result.motion, "diagonal")
         self.assertEqual(result.source_direction, "bottom-left")
 
-
-if __name__ == "__main__":
-    unittest.main()
-
+    # Was orphaned inside the `if __name__ == "__main__":` block after
+    # unittest.main() — unreachable by pytest and by direct execution alike.
     def test_side_name_does_not_override_vertical_content_geometry(self):
         vertical_side = _make("design right", 100, 600, ZLayer.TOP)
-
         result = LayerClassifier.classify_layer(vertical_side)
-
         self.assertEqual(result.reveal_style.value, "brush")
         self.assertEqual(result.motion, "vertical")
         self.assertEqual(result.source_direction, "top")
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -86,3 +86,30 @@ def test_cli_dispatch_debug_cursor(tmp_path: Path) -> None:
     ])
     assert ret == 0
     assert (tmp_path / "cursor-frame-0005.png").exists()
+
+
+def test_debug_default_dir_lives_under_xdg_cache_and_is_swept(
+    monkeypatch, tmp_path: Path
+) -> None:
+    """WP-06 6.12: default debug output goes to the cache dir and never accumulates.
+
+    A prior run's frames are removed before the next writes; an explicit dir is
+    used untouched so a caller never loses content it asked to keep.
+    """
+    from modules.cli.src.surface_cli_debug_command import _debug_dir
+
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
+
+    first = _debug_dir("mockup-foo", None)
+    assert str(tmp_path) in str(first)
+    (first / "stale.png").write_bytes(b"x")
+    second = _debug_dir("mockup-foo", None)
+    assert second == first
+    assert not (second / "stale.png").exists()
+
+    explicit = tmp_path / "keep-me"
+    explicit.mkdir()
+    (explicit / "precious.txt").write_bytes(b"x")
+    resolved = _debug_dir("mockup-foo", explicit)
+    assert resolved == explicit
+    assert (explicit / "precious.txt").exists()

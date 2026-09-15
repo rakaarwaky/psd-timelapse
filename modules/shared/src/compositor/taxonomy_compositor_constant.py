@@ -1,3 +1,6 @@
+from collections import namedtuple
+from collections.abc import Mapping
+from types import MappingProxyType
 from typing import Final
 
 from modules.shared.src.common.taxonomy_common_constant import (
@@ -61,6 +64,7 @@ SCENE_DEPTH_STEP: Final = 1.0
 ANIMATED_TEXTURE_TYPES: Final = frozenset({"brush", "drag"})
 
 # ── Camera Tuning ──
+DEFAULT_FOCAL_LENGTH: Final = 52.0
 CAMERA_DAMPING_FACTOR: Final = 0.85
 CAMERA_PAN_ATTENUATION: Final = 1.0
 CAMERA_PAN_BOUND: Final = 600.0
@@ -95,6 +99,58 @@ REVEAL_AXIS_X: Final = "x"
 SILHOUETTE_CACHE_LIMIT: Final = 32
 REVEAL_CACHE_LIMIT: Final = 512
 
+# ── Photoshop UI palette (UIUX V-3) ──
+# Field names say what a colour means on screen, not which widget happens to use
+# it, so a theme change touches one instance instead of the scattered literals it
+# replaced. Values are byte-identical to the pre-palette constants: this shell is
+# burned into every certified frame, so the rename could not move a single value.
+# `namedtuple` rather than a class statement because a `_constant` file may only
+# hold constant declarations (AES401); the generated type is still frozen.
+PhotoshopUiPalette: Final = namedtuple(
+    "PhotoshopUiPalette",
+    (
+        "surface_base",
+        "surface_header",
+        "surface_raised",
+        "surface_tab_strip",
+        "surface_selected",
+        "viewport_backdrop",
+        "control_field",
+        "control_field_border",
+        "row_separator",
+        "thumbnail_backdrop",
+        "brand_block",
+        "border_default",
+        "text_primary",
+        "text_muted",
+        "glyph_primary",
+        "accent_primary",
+    ),
+)
+
+PHOTOSHOP_UI_PALETTE: Final = PhotoshopUiPalette(
+    surface_base=(38, 38, 38, 255),
+    surface_header=(30, 30, 30, 255),
+    surface_raised=(43, 43, 43, 255),
+    surface_tab_strip=(50, 50, 50, 255),
+    surface_selected=(61, 61, 61, 255),
+    viewport_backdrop=(83, 83, 83, 255),
+    control_field=(56, 56, 56, 255),
+    control_field_border=(0, 0, 0, 255),
+    row_separator=(48, 48, 48, 255),
+    thumbnail_backdrop=(245, 245, 245, 255),
+    brand_block=(0, 30, 54, 255),
+    border_default=(62, 62, 62, 255),
+    text_primary=(224, 224, 224, 255),
+    text_muted=(149, 149, 149, 255),
+    glyph_primary=(210, 210, 210, 255),
+    accent_primary=(38, 128, 235, 255),
+)
+
+# The document viewport is painted by the compositor behind the shell plane, so
+# the shell keeps it neutral-transparent instead of giving it a palette surface.
+VIEWPORT_TRANSPARENT: Final = (0, 0, 0, 0)
+
 # ── Photoshop UI Shell (reference space) ──
 REFERENCE_SIZE: Final = (706, 1600)
 DOCUMENT_RECT: Final = (
@@ -106,16 +162,65 @@ DOCUMENT_RECT: Final = (
 WORKSPACE_TOP: Final = 83
 LEFT_TOOLBAR_RIGHT: Final = 58
 RIGHT_TOOLBAR_LEFT: Final = 648
-CANVAS_COLOR: Final = (83, 83, 83, 255)
-PANEL_COLOR: Final = (38, 38, 38, 255)
-TOOLBAR_COLOR: Final = (43, 43, 43, 255)
-BORDER_COLOR: Final = (62, 62, 62, 255)
-TEXT_COLOR: Final = (224, 224, 224, 255)
-MUTED_COLOR: Final = (149, 149, 149, 255)
-ACCENT_COLOR: Final = (38, 128, 235, 255)
-SELECTED_COLOR: Final = (61, 61, 61, 255)
+CANVAS_COLOR: Final = PHOTOSHOP_UI_PALETTE.viewport_backdrop
+PANEL_COLOR: Final = PHOTOSHOP_UI_PALETTE.surface_base
+TOOLBAR_COLOR: Final = PHOTOSHOP_UI_PALETTE.surface_raised
+BORDER_COLOR: Final = PHOTOSHOP_UI_PALETTE.border_default
+TEXT_COLOR: Final = PHOTOSHOP_UI_PALETTE.text_primary
+MUTED_COLOR: Final = PHOTOSHOP_UI_PALETTE.text_muted
+ACCENT_COLOR: Final = PHOTOSHOP_UI_PALETTE.accent_primary
+SELECTED_COLOR: Final = PHOTOSHOP_UI_PALETTE.surface_selected
 LAYER_ROW_HEIGHT: Final = 66
 DOCUMENT_FILL_SCALE: Final = 1.54
+
+# ── Photoshop UI typography (UIUX V-2) ──
+# One token per visual role, measured in reference-space pixels at
+# REFERENCE_SIZE[0] with the floor the previous per-call-site formulas used.
+# `scaled_font()` in utility_photoshop_ui.py is the only place that turns a
+# token plus an output width into a font, so the hierarchy survives a
+# resolution change. `display` is not a round number because it converts the
+# header label ratio (0.018 * REFERENCE_SIZE[0]) that produced the certified
+# 19 px header at 1080 px wide; rounding it to 13 would have moved that text.
+Typeface: Final = namedtuple("Typeface", ("reference_px", "min_px"))
+
+TYPE_SCALE: Final[Mapping[str, Typeface]] = MappingProxyType(
+    {
+        "display": Typeface(12.708, 14),
+        "title": Typeface(16.0, 14),
+        "body": Typeface(15.0, 14),
+        "caption": Typeface(12.0, 12),
+    }
+)
+
+# ── Photoshop UI icon grid (UIUX L-1) ──
+# Reference-space icon edges. They scale with min(scale_x, scale_y) so an icon
+# never grows faster than the vertical pitch of the grid it sits in. The values
+# are calibrated at the certified 1080x1920 output, where the uniform factor is
+# 1.2: 23 -> 28, 22 -> 26, 20 -> 24, which are the widths the previous
+# width-proportional formulas (0.026, 0.024, 0.022 of 1080) produced.
+LEFT_TOOLBAR_ICON_PX: Final = 23
+SIDEBAR_ICON_PX: Final = 22
+LAYERS_FOOTER_ICON_PX: Final = 20
+ICON_MIN_PX: Final = 16
+
+# ── Layers panel controls row ratios (UIUX L-4) ──
+# Fractions of the panel width, each calibrated against the absolute pixel
+# offset it replaced so the certified 1080x1920 frame keeps its positions.
+BLEND_FIELD_LEFT_RATIO: Final = 22 / DEFAULT_WIDTH
+BLEND_FIELD_RIGHT_RATIO: Final = 590 / DEFAULT_WIDTH
+BLEND_FIELD_TEXT_RATIO: Final = 38 / DEFAULT_WIDTH
+OPACITY_LABEL_RATIO: Final = 645 / DEFAULT_WIDTH
+OPACITY_VALUE_RATIO: Final = 800 / DEFAULT_WIDTH
+CONTROLS_EDGE_INSET_PX: Final = 18
+CONTROLS_MIN_GUTTER_PX: Final = 16
+
+# ── Layers panel rows ──
+LAYERS_OVERFLOW_INSET_PX: Final = 24
+# Mirrors the 50-character cap LayerName.display_name applies upstream; the row
+# shows the cut instead of running silently past the panel edge (UIUX A-5).
+LAYER_NAME_MAX_CHARS: Final = 50
+LAYER_NAME_ELLIPSIS: Final = "…"
+LAYERS_ROW_TEXT_TRAILING_PX: Final = 16
 LEFT_TOOLBAR_ICONS: Final = (
     "icon_move.png",
     "icon_marquee.png",
@@ -157,12 +262,56 @@ STATIC_SHELL_CACHE_LIMIT: Final = 16
 THUMBNAIL_CACHE_LIMIT: Final = 256
 DYNAMIC_SHELL_CACHE_LIMIT: Final = 64
 
+# ── Debug Visualiser Colours (UIUX V-4) ──
+# The safe-area overlay shares the shell's neutrals so a debug frame reads on the
+# same surfaces the product draws, and keeps its diagnostic hues as named tokens
+# instead of inline literals. These never reach a certified frame: the overlay
+# runs on the CLI debug surface only.
+DEBUG_PLATE_ALPHA: Final = 230
+DEBUG_PLATE_FILL: Final = (
+    PHOTOSHOP_UI_PALETTE.surface_base[0],
+    PHOTOSHOP_UI_PALETTE.surface_base[1],
+    PHOTOSHOP_UI_PALETTE.surface_base[2],
+    DEBUG_PLATE_ALPHA,
+)
+DEBUG_INK: Final = PHOTOSHOP_UI_PALETTE.text_primary
+DEBUG_INK_SOFT: Final = (
+    PHOTOSHOP_UI_PALETTE.text_primary[0],
+    PHOTOSHOP_UI_PALETTE.text_primary[1],
+    PHOTOSHOP_UI_PALETTE.text_primary[2],
+    220,
+)
+DEBUG_OUTPUT_BORDER_WIDTH: Final = 8
+DEBUG_SHEET_BACKDROP: Final = PHOTOSHOP_UI_PALETTE.surface_base
+DEBUG_CHECKER_LIGHT: Final = (220, 220, 220, 255)
+DEBUG_CHECKER_DARK: Final = (185, 185, 185, 255)
+DEBUG_SAFE_AREA_LINE: Final = (40, 220, 120, 255)
+DEBUG_SAFE_AREA_GRID: Final = (40, 150, 220, 220)
+DEBUG_CENTER_CROSS: Final = (235, 35, 45, 255)
+# Keys match the region names photoshop_safe_area_geometry() returns, in the
+# draw order the overlay has always used.
+DEBUG_REGION_OUTLINES: Final[
+    Mapping[str, tuple[tuple[int, int, int, int], int]]
+] = MappingProxyType(
+    {
+        "header": ((255, 110, 110, 255), 4),
+        "workspace": ((90, 190, 255, 255), 3),
+        "left_toolbar": ((70, 150, 255, 255), 4),
+        "right_toolbar": ((170, 100, 255, 255), 4),
+        "document_viewport": ((250, 190, 20, 255), 6),
+        "layers_panel": ((180, 120, 255, 255), 4),
+    }
+)
+
 # ── Messages ──
 OUTPUT_SIZE_ERROR: Final = "Output size must be positive"
 
 __all__ = [
     "ACCENT_COLOR",
     "ANIMATED_TEXTURE_TYPES",
+    "BLEND_FIELD_LEFT_RATIO",
+    "BLEND_FIELD_RIGHT_RATIO",
+    "BLEND_FIELD_TEXT_RATIO",
     "BORDER_COLOR",
     "BRUSH_MIN_RADIUS",
     "BRUSH_OBJECT_RADIUS_SCALE",
@@ -176,10 +325,25 @@ __all__ = [
     "CANVAS_CENTER_X",
     "CANVAS_CENTER_Y",
     "CANVAS_COLOR",
+    "CONTROLS_EDGE_INSET_PX",
+    "CONTROLS_MIN_GUTTER_PX",
+    "DEBUG_CENTER_CROSS",
+    "DEBUG_CHECKER_DARK",
+    "DEBUG_CHECKER_LIGHT",
+    "DEBUG_INK",
+    "DEBUG_INK_SOFT",
+    "DEBUG_OUTPUT_BORDER_WIDTH",
+    "DEBUG_PLATE_ALPHA",
+    "DEBUG_PLATE_FILL",
+    "DEBUG_REGION_OUTLINES",
+    "DEBUG_SAFE_AREA_GRID",
+    "DEBUG_SAFE_AREA_LINE",
+    "DEBUG_SHEET_BACKDROP",
     "DEFAULT_CAMERA_DISTANCE",
     "DEFAULT_CAMERA_TRANSITION_FRAMES",
     "DEFAULT_CURSOR_OPACITY",
     "DEFAULT_CURSOR_SIZE",
+    "DEFAULT_FOCAL_LENGTH",
     "DEFAULT_FPS",
     "DEFAULT_HEIGHT",
     "DEFAULT_MEMORY_LIMIT_MB",
@@ -192,9 +356,16 @@ __all__ = [
     "DOCUMENT_SAFE_INSET_PX",
     "DOCUMENT_TOP_RATIO",
     "DYNAMIC_SHELL_CACHE_LIMIT",
+    "ICON_MIN_PX",
+    "LAYERS_FOOTER_ICON_PX",
+    "LAYERS_OVERFLOW_INSET_PX",
     "LAYERS_PANEL_WIDTH_RATIO",
+    "LAYERS_ROW_TEXT_TRAILING_PX",
+    "LAYER_NAME_ELLIPSIS",
+    "LAYER_NAME_MAX_CHARS",
     "LAYER_ROW_HEIGHT",
     "LEFT_TOOLBAR_ICONS",
+    "LEFT_TOOLBAR_ICON_PX",
     "LEFT_TOOLBAR_RIGHT",
     "LEFT_TOOLBAR_YS",
     "MAX_CONTENT_SCALE",
@@ -203,8 +374,11 @@ __all__ = [
     "MOUSE_POINTER_HOTSPOT",
     "MOUSE_POINTER_SIZE",
     "MUTED_COLOR",
+    "OPACITY_LABEL_RATIO",
+    "OPACITY_VALUE_RATIO",
     "OUTPUT_SIZE_ERROR",
     "PANEL_COLOR",
+    "PHOTOSHOP_UI_PALETTE",
     "REFERENCE_SIZE",
     "REVEAL_AXIS_X",
     "REVEAL_AXIS_Y",
@@ -216,6 +390,7 @@ __all__ = [
     "SCENE_DEPTH_STEP",
     "SELECTED_COLOR",
     "SIDEBAR_ICONS",
+    "SIDEBAR_ICON_PX",
     "SIDEBAR_YS",
     "SILHOUETTE_CACHE_LIMIT",
     "STATIC_SHELL_CACHE_LIMIT",
@@ -224,8 +399,12 @@ __all__ = [
     "THUMBNAIL_CACHE_LIMIT",
     "TILE_SIZE",
     "TOOLBAR_COLOR",
+    "TYPE_SCALE",
     "UI_OVERSCAN_MARGIN",
     "UI_PARALLAX_FACTOR",
     "UI_ZOOM_FACTOR",
+    "VIEWPORT_TRANSPARENT",
     "WORKSPACE_TOP",
+    "PhotoshopUiPalette",
+    "Typeface",
 ]

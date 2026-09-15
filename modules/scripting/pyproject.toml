@@ -4,14 +4,11 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "psd-timelapse-scripting"
-version = "0.1.0"
+version = "0.2.0"
 description = "Scripting capability: PSD analysis, narrative planning, timeline generation"
 requires-python = ">=3.14"
 dependencies = [
     "psd-timelapse-shared",
     "psd-tools>=1.9.0",
-    "numpy>=1.26.0",
+    "numpy>=2.0,<3",
 ]
-
-[tool.setuptools.packages.find]
-where = ["src"]

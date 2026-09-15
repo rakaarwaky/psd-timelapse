@@ -1,9 +1,14 @@
 """Composition root for the local P0 System controller."""
 
+from collections.abc import Callable
+
 from modules.compositor.src.root_compositor_container import CompositorContainer
 from modules.renderer.src.root_renderer_container import RendererContainer
-from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
+from modules.shared.src.common.taxonomy_common_vo import FilePath, Uuid
+from modules.shared.src.common.taxonomy_pipeline_state_vo import (
+    PipelineProgress,
+    PsdToMp4Config,
+)
 from modules.shared.src.system.contract_system_aggregate import SystemAggregate
 from modules.shared.src.system.contract_system_pipeline_protocol import (
     SystemPipelineProtocol,
@@ -14,6 +19,11 @@ from modules.shared.src.system.contract_system_services_protocol import (
     SystemProgressProtocol,
     SystemWorkspaceProtocol,
 )
+from modules.shared.src.system.taxonomy_system_vo import (
+    RenderRequestVO,
+    SystemPipelineResultVO,
+    ToggleVO,
+)
 from modules.system.src.agent_system_orchestrator import SystemOrchestrator
 from modules.system.src.capabilities_system_configuration import (
     CapabilitiesSystemConfiguration,
@@ -22,6 +32,42 @@ from modules.system.src.capabilities_system_evidence import CapabilitiesSystemEv
 from modules.system.src.capabilities_system_pipeline import CapabilitiesSystemPipeline
 from modules.system.src.capabilities_system_progress import CapabilitiesSystemProgress
 from modules.system.src.capabilities_system_workspace import CapabilitiesSystemWorkspace
+
+
+class _DeferredPipeline(SystemPipelineProtocol):
+    """Build the real pipeline only when a run first reaches the Compositor.
+
+    The controller stores this stand-in at composition time so constructing the
+    container (and therefore every state-only command — ``job status``, ``job
+    config``, ``init``) never pays for ``CompositorContainer``/``RendererContainer``,
+    which load native OpenGL/FFmpeg-backed machinery. The factory runs on the
+    first ``active``/``render``/``cancel`` and its result is cached, so a render
+    that does happen wires the pipeline exactly once (WP-06 6.9).
+    """
+
+    def __init__(self, factory: Callable[[], SystemPipelineProtocol]) -> None:
+        self._factory = factory
+        self._built: SystemPipelineProtocol | None = None
+
+    def _resolve(self) -> SystemPipelineProtocol:
+        if self._built is None:
+            self._built = self._factory()
+        return self._built
+
+    @property
+    def active(self) -> bool:
+        return self._resolve().active
+
+    def render(
+        self,
+        run_id: Uuid,
+        request: RenderRequestVO,
+        progress_callback: Callable[[PipelineProgress], None],
+    ) -> SystemPipelineResultVO:
+        return self._resolve().render(run_id, request, progress_callback)
+
+    def cancel(self) -> ToggleVO:
+        return self._resolve().cancel()
 
 
 class SystemContainer:
@@ -43,22 +89,8 @@ class SystemContainer:
         self._progress = progress or CapabilitiesSystemProgress()
         self._evidence = evidence or CapabilitiesSystemEvidence()
         if pipeline is None:
-            config = self._configuration.load()
-            render_config = PsdToMp4Config(
-                width=config.output_size.width,
-                height=config.output_size.height,
-                crf=config.crf.value,
-                preset=config.preset.value,
-                codec=config.codec.value,
-            )
-            compositor = CompositorContainer(config=render_config)
-            renderer = RendererContainer()
-            self._pipeline: SystemPipelineProtocol = CapabilitiesSystemPipeline(
-                compositor.orchestrator,
-                renderer.orchestrator,
-            )
-        else:
-            self._pipeline = pipeline
+            pipeline = _DeferredPipeline(self._build_default_pipeline)
+        self._pipeline = pipeline
         self._orchestrator = SystemOrchestrator(
             configuration=self._configuration,
             workspace=self._workspace,
@@ -68,6 +100,22 @@ class SystemContainer:
         )
         if not isinstance(self._orchestrator, SystemAggregate):
             raise TypeError("SystemOrchestrator must implement SystemAggregate")
+
+    def _build_default_pipeline(self) -> SystemPipelineProtocol:
+        """Compose the Compositor and Renderer containers for one real render."""
+        config = self._configuration.load()
+        render_config = PsdToMp4Config(
+            width=config.output_size.width,
+            height=config.output_size.height,
+            preset=config.preset.value,
+        )
+        compositor = CompositorContainer(config=render_config)
+        renderer = RendererContainer()
+        return CapabilitiesSystemPipeline(
+            compositor.orchestrator,
+            renderer.orchestrator,
+            render_config=render_config,
+        )
 
     @property
     def orchestrator(self) -> SystemOrchestrator:

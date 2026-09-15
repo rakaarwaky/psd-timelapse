@@ -30,8 +30,8 @@ Format: `psd-timelapse <command> [args] [--flags]`
 | `job result [run-id]` | Print terminal run evidence. | — |
 | `job retry [run-id]` | Retry the latest terminal run. | — |
 | `job config` | Print validated local configuration. | — |
-| `init [target-dir]` | Initialize `.psdtimelapse` direct symlink to XDG data directory. | — |
-| `studio` | Launch interactive terminal studio (TUI). | — |
+| `init [target-dir]` | Point `.psdtimelapse` and `.venv` in the target at the XDG directories (FR-005). | — |
+| `studio` | Launch interactive terminal studio (TUI) (FR-006). | — |
 
 Legacy module-prefixed commands (`system run`, `scripting parse`, `compositor compose`) are forwarded to the new verbs for backward compatibility.
 
@@ -64,6 +64,52 @@ raise site — and `stage` is populated only when the failing error carries a
 `PipelineStage`. Prose mode is unchanged, and success payloads stay byte-identical (no
 `"ok": true` key is appended) so deterministic-output acceptance and existing consumers do
 not regress.
+
+The envelope differs from the Web API failure body on purpose. The API returns
+`{"error": {"code", "message", "stage"}}` with no `ok` key, because its HTTP status code already
+carries the outcome; a CLI process has only an exit code plus stdout, so it states the outcome in
+the body. See `modules/api/FRD.md` § 8. Each surface keeps its own shape and neither adopts the
+other's.
+
+### FR-005: Initialize the local workspace
+
+`init [target-dir]` shall point one local workspace at the XDG directories: it links
+`.psdtimelapse` to the XDG data directory and `.venv` to the XDG virtualenv when that virtualenv
+exists, then lists both link names in the target's `.gitignore`. The target defaults to the current
+working directory. The command delegates the layout to the System controller and prints the
+controller's JSON result. It shall not copy render data and shall not remove a real pre-existing
+directory: an existing directory is reused. More than one positional argument is a usage error
+naming `init [target-dir]`, exit `2`.
+
+### FR-006: Launch the interactive studio
+
+`studio` shall open the menu loop. Each pass prints the current PSD, the output layout in force,
+and the choice list, then dispatches one numbered choice to the same typed command surfaces the
+classic verbs use: full render, Scripting manifest, Animator manifest, validate, classify, and
+help. `0`, `q`, or an empty answer ends the loop; an unknown choice reports and re-prompts without
+losing the current PSD. Running the entrypoint with no arguments launches the studio, so the guided
+path and the scripted path reach one System controller. The studio shall not implement parsing,
+classification, timeline, compositing, or encoding behavior of its own.
+
+### FR-007: Publish the success payload shape
+
+A JSON-emitting success command shall print a fixed top-level key set that a consumer can predict,
+distinct from the FR-004 failure envelope (`ok`/`error`) and with no `"ok": true` key appended. The
+pinned sets are:
+
+| Command | Top-level keys |
+| --- | --- |
+| `inspect -j` | `file`, `canvas`, `layers_count`, and `layers`/`classifications` per the `-l`/`-c`/`-g`/default selection |
+| `debug inspect -j` | `file`, `scene_size`, `scene_origin`, `document_rect`, `output_size` |
+| `job status` / `system status` | `state`, `percent`, `stage`, `message` |
+| `job config` | `width`, `height`, `fps`, `codec`, `crf`, `preset`, `pixel_format`, `output_dir`, `workspace_dir` |
+| `render` / `job result` | `run_id`, `state`, `input_path`, `video_path`, `scripting_manifest_path`, `animator_manifest_path`, `total_frames`, `fps`, `error` |
+
+`manifest` writes files and prints human-readable progress, so it has no JSON success payload; a
+rejected `-j` on it is an FR-004 usage failure. The legacy `scripting`/`animator` aliases keep prose
+on success (FR-003) and emit the FR-004 envelope on failure; the CLI-02 deviation is surfaced with a
+one-line stderr notice when `-j` is passed to an alias. `tests/unit_cli_error_envelope.py` pins every
+set above and fails if a command adds, drops, or renames a top-level key.
 
 ## 4. Non-functional Requirements
 

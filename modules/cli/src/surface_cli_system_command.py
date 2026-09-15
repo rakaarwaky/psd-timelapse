@@ -1,12 +1,17 @@
 """Thin CLI surface over the local System controller aggregate."""
 
 import json
+from collections.abc import Callable
 from uuid import UUID
 
 from modules.shared.src.common.taxonomy_common_vo import FilePath, Uuid
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.system.contract_system_aggregate import SystemAggregate
-from modules.shared.src.system.taxonomy_system_vo import RenderRequestVO, RunResultVO
+from modules.shared.src.system.taxonomy_system_vo import (
+    ProgressSnapshotVO,
+    RenderRequestVO,
+    RunResultVO,
+)
 
 
 class SystemCommand:
@@ -15,14 +20,46 @@ class SystemCommand:
     def __init__(self, orchestrator: SystemAggregate) -> None:
         self._orchestrator = orchestrator
 
-    def run_render(self, input_path: str, output_path: str | None = None) -> int:
-        """Start one render, wait for completion, and print terminal evidence."""
+    def run_render(
+        self,
+        input_path: str,
+        output_path: str | None = None,
+        *,
+        quiet: bool = False,
+        progress_callback: Callable[[ProgressSnapshotVO], None] | None = None,
+    ) -> int:
+        """Start one render, wait for completion, and print terminal evidence.
+
+        With no ``progress_callback`` the classic CLI drives a single ``\\r``
+        status line itself (unless ``quiet``). A caller that owns its own progress
+        rendering — the interactive studio's ``rich`` bar — passes a callback and
+        the inline line is skipped, so the two never fight over the cursor.
+        """
         request = RenderRequestVO(
             input_path=PsdFilePathVO(value=input_path),
             output_path=None if output_path is None else FilePath(value=output_path),
         )
-        handle = self._orchestrator.start_render(request)
+
+        last_line_len: list[int] = [0]
+        owns_progress = progress_callback is None
+
+        def _progress(snapshot: ProgressSnapshotVO) -> None:
+            if quiet:
+                return
+            line = (
+                f"\r  [{snapshot.progress.stage.value:>11}] "
+                f"{snapshot.percent:5.1f}%  {snapshot.message.value}"
+            )
+            pad = max(0, last_line_len[0] - len(line))
+            print(f"{line}{' ' * pad}", end="", flush=True)
+            last_line_len[0] = len(line)
+
+        handle = self._orchestrator.start_render(
+            request, progress_callback=_progress if owns_progress else progress_callback
+        )
         result = self._orchestrator.wait_for_completion(handle.run_id)
+        if owns_progress and not quiet:
+            print()
         self._print_result(result)
         return 0 if result.completed else 1
 

@@ -6,7 +6,6 @@ from collections.abc import Sequence
 
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
 from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_manifest_vo import ScriptingManifest
 from modules.shared.src.common.taxonomy_path_vo import (
     ManifestPathVO,
     PsdFilePathVO,
@@ -19,44 +18,6 @@ class AnimatorCommand:
 
     def __init__(self, orchestrator: AnimatorAggregate) -> None:
         self._orchestrator = orchestrator
-
-    def run_read_manifest(self, manifest_path: FilePath) -> int:
-        """Print summary information from one Scripting manifest."""
-        manifest = self._orchestrator.read_manifest(manifest_path)
-        print(
-            f"Manifest {manifest_path.value}: "
-            f"{manifest.total_frames} frames at {manifest.fps:g} FPS, "
-            f"{len(manifest.layers)} layers"
-        )
-        return 0
-
-    def run_calculate_timeline(self, manifest_path: FilePath) -> int:
-        """Calculate and print a deterministic Animator timeline summary."""
-        manifest = self._orchestrator.read_manifest(manifest_path)
-        timeline = self._orchestrator.calculate_timeline(manifest)
-        print(
-            f"Timeline: {len(timeline.layers)} layers, "
-            f"{timeline.duration_seconds:g} seconds at {timeline.fps:g} FPS"
-        )
-        return 0
-
-    def run_write_manifest(
-        self,
-        manifest_path: FilePath,
-        output_path: FilePath | None = None,
-        psd_path: FilePath | None = None,
-    ) -> int:
-        """Calculate and write one Animator manifest."""
-        manifest = self._orchestrator.read_manifest(manifest_path)
-        animator_manifest = self._orchestrator.calculate_timeline(manifest)
-        resolved_psd_path = psd_path or _manifest_psd_path(manifest)
-        saved_path = self._orchestrator.write_manifest(
-            animator_manifest,
-            output_path=output_path,
-            psd_path=resolved_psd_path,
-        )
-        print(f"Animator manifest written to: {saved_path.value}")
-        return 0
 
     def run_pipeline(
         self,
@@ -90,13 +51,6 @@ class AnimatorCommand:
             output_path=animator_output,
             psd_path=FilePath(value=file_path.value),
         )
-
-
-def _manifest_psd_path(manifest: ScriptingManifest) -> FilePath | None:
-    """Convert an optional manifest PSD path into the common path VO."""
-    if not manifest.psd_path:
-        return None
-    return FilePath(value=manifest.psd_path)
 
 
 __all__: Sequence[str] = ("AnimatorCommand",)

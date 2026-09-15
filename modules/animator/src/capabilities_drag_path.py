@@ -9,6 +9,8 @@ from modules.shared.src.animator.contract_drag_path_protocol import (
 from modules.shared.src.animator.taxonomy_animator_constant import (
     DRAG_ARC_DISTANCE_RATIO,
     DRAG_MIN_SANITIZED_DIMENSION,
+    DRAG_OFFSCREEN_MIN_DISTANCE,
+    DRAG_OFFSCREEN_SCALE_FACTOR,
     MIN_REVEAL_FRAME_SPAN,
     OPACITY_FULL,
     PATH_MARGIN,
@@ -119,7 +121,11 @@ class DragPathAnimator(DragPathGeneratorProtocol):
         target_x: float,
         target_y: float,
     ) -> tuple[float, float]:
-        margin = max(1750.0, bounds.width * 2.2, bounds.height * 2.2)
+        margin = max(
+            DRAG_OFFSCREEN_MIN_DISTANCE,
+            bounds.width * DRAG_OFFSCREEN_SCALE_FACTOR,
+            bounds.height * DRAG_OFFSCREEN_SCALE_FACTOR,
+        )
         value = direction.value
         if value == "left":
             return target_x - margin, target_y

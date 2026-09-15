@@ -8,10 +8,16 @@ Guards (QA P0 t_4f4b12fb / qwen F-5):
   _load_psd (same raw-leak class).
 - Distinct failure classes must keep their distinct messages:
   missing file -> FileNotFoundError, unsupported extension (.psb/.pdd) ->
-  ValueError, corrupt/truncated/empty -> PsdParseError.
+  ValueError, corrupt/truncated/zero-byte -> PsdParseError, valid document with
+  zero layers -> ValueError from the orchestrator ("no usable layers").
 - A corrupt input must never leave a manifest behind (orchestrate stops
   before any write).
 - _PSD_OBJECT_CACHE must stay bounded (LRU/FIFO cap, no unbounded growth).
+
+The corrupt and zero-layer inputs are the committed fixtures
+``fixtures/corrupt.psd`` (truncated header) and ``fixtures/empty.psd`` (valid
+header, zero layers), so the invalid-input paths exercise the real parser
+(QA SCRIPT-01, plan item 5.4).
 """
 
 import os
@@ -28,15 +34,14 @@ from modules.scripting.src.capabilities_psdtools_adapter import (
 from modules.scripting.src.root_scripting_container import ScriptingContainer
 from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
 
-_FIXTURE = (
-    Path(__file__).resolve().parents[3]
-    / "fixtures"
-    / "sycan-front-shirt.psd"
-)
+_FIXTURES_DIR = Path(__file__).resolve().parents[3] / "fixtures"
+_FIXTURE = _FIXTURES_DIR / "sycan-front-shirt.psd"
+_CORRUPT_FIXTURE = _FIXTURES_DIR / "corrupt.psd"
+_EMPTY_FIXTURE = _FIXTURES_DIR / "empty.psd"
 
 
 class TestNegativePathCorruptInput(unittest.TestCase):
-    """Corrupt/truncated/empty .psd must raise a structured, actionable error."""
+    """Corrupt/truncated/zero-layer .psd must raise a structured, actionable error."""
 
     def setUp(self) -> None:
         # Give every test a private cache so eviction/capacity tests are
@@ -45,11 +50,12 @@ class TestNegativePathCorruptInput(unittest.TestCase):
         _PSD_OBJECT_CACHE.clear()
         self.adapter = AdapterPsdTools()
         self._tmpdir = Path(self._make_tmpdir())
-        self._corrupt = self._write("corrupt.psd", b"\x00\x01\x02" + os.urandom(512) + b"\xff\xfe")
-        self._truncated = self._write(
-            "truncated.psd", _FIXTURE.read_bytes()[:64]
+        self._garbage = self._write(
+            "garbage.psd", b"\x00\x01\x02" + os.urandom(512) + b"\xff\xfe"
         )
-        self._empty = self._write("empty.psd", b"")
+        self._corrupt = str(_CORRUPT_FIXTURE)
+        self._empty = self._write("zero-byte.psd", b"")
+        self._no_layers = str(_EMPTY_FIXTURE)
 
     def tearDown(self) -> None:
         _PSD_OBJECT_CACHE.clear()
@@ -69,23 +75,40 @@ class TestNegativePathCorruptInput(unittest.TestCase):
     def test_garbage_psd_raises_structured_error(self):
         """QA repro: garbage bytes must surface PsdParseError, not raw ValueError."""
         with self.assertRaises(PsdParseError) as ctx:
-            self.adapter.validate_psd(self._corrupt)
+            self.adapter.validate_psd(self._garbage)
         self.assertIn("Invalid or corrupt PSD input", str(ctx.exception))
-        self.assertIn(self._corrupt, str(ctx.exception))
+        self.assertIn(self._garbage, str(ctx.exception))
         # raw psd-tools parser error must be chained as the cause
         self.assertIsInstance(ctx.exception.__cause__, ValueError)
 
-    def test_truncated_psd_raises_structured_error(self):
+    def test_truncated_header_fixture_raises_structured_error(self):
+        """fixtures/corrupt.psd: a real truncated header, not a mock."""
         with self.assertRaises(PsdParseError) as ctx:
-            self.adapter.validate_psd(self._truncated)
+            self.adapter.validate_psd(self._corrupt)
         self.assertIn("Invalid or corrupt PSD input", str(ctx.exception))
         self.assertIsNotNone(ctx.exception.__cause__)
 
-    def test_empty_psd_raises_structured_error(self):
+    def test_zero_byte_psd_raises_structured_error(self):
         with self.assertRaises(PsdParseError) as ctx:
             self.adapter.validate_psd(self._empty)
         self.assertIn("Invalid or corrupt PSD input", str(ctx.exception))
         self.assertIsNotNone(ctx.exception.__cause__)
+
+    def test_zero_layer_fixture_opens_but_reports_no_layers(self):
+        """fixtures/empty.psd parses: it is a valid document with nothing in it."""
+        self.adapter.validate_psd(self._no_layers)
+        info = self.adapter.get_psd_info(self._no_layers)
+        self.assertFalse(info.has_layers)
+        self.assertEqual(info.layer_count, 0)
+        self.assertEqual(self.adapter.load_psd_for_input(self._no_layers), [])
+
+    def test_zero_layer_fixture_is_rejected_by_the_orchestrator(self):
+        """A valid zero-layer PSD fails FR-001, not the corrupt-input path."""
+        orchestrator = ScriptingContainer().orchestrator
+        with self.assertRaises(ValueError) as ctx:
+            orchestrator.validate_psd(PsdFilePathVO(value=self._no_layers))
+        self.assertNotIsInstance(ctx.exception, PsdParseError)
+        self.assertIn("no usable layers", str(ctx.exception))
 
     def test_wrap_is_consistent_across_entry_points(self):
         """Same structured error from validate_psd, get_psd_info, _load_psd."""

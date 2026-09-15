@@ -14,6 +14,7 @@ from modules.shared.src.compositor.taxonomy_compositor_constant import (
     CANONICAL_ANIMATOR_HEIGHT,
     CANONICAL_ANIMATOR_WIDTH,
     DEFAULT_CAMERA_DISTANCE,
+    DEFAULT_FOCAL_LENGTH,
     DOCUMENT_LEFT_RATIO,
     DOCUMENT_RIGHT_RATIO,
     DOCUMENT_TOP_RATIO,
@@ -189,7 +190,7 @@ class CameraState:
     position: Vector3 = Vector3(0.0, 0.0, DEFAULT_CAMERA_DISTANCE)
     target: Vector3 = Vector3()
     up: Vector3 = Vector3(0.0, 1.0, 0.0)
-    focal_length: float = 52.0
+    focal_length: float = DEFAULT_FOCAL_LENGTH
     near_clip: float = 10.0
     far_clip: float = 10000.0
 
@@ -372,7 +373,7 @@ class CanvasMapping:
         """World scale factor for UI elements."""
         default_camera = CameraState(
             position=Vector3(0.0, 0.0, DEFAULT_CAMERA_DISTANCE),
-            focal_length=52.0,
+            focal_length=DEFAULT_FOCAL_LENGTH,
         )
         return self.safe_zone_world_scale(1.0, default_camera, reference_plane_z=31.0)
 
@@ -398,7 +399,7 @@ class CanvasMapping:
         """World scale mapping output-sized (9:16) texture units to camera projection."""
         cam = camera or CameraState(
             position=Vector3(0.0, 0.0, DEFAULT_CAMERA_DISTANCE),
-            focal_length=52.0,
+            focal_length=DEFAULT_FOCAL_LENGTH,
         )
         return self.safe_zone_world_scale(1.0, cam, reference_plane_z=plane_z)
 
@@ -777,43 +778,6 @@ class InteractionFrameContext:
 
 
 @dataclass(frozen=True)
-class TrailConfig:
-    """Default cursor trail configuration."""
-
-    max_length: int = 50
-    fade_speed: float = 0.05
-    min_opacity: float = 0.05
-
-    @property
-    def is_disabled(self) -> bool:
-        """Whether the trail is disabled."""
-        return self.max_length <= 0 or self.fade_speed <= 0.0
-
-
-@dataclass(frozen=True)
-class OverlayConfig:
-    """Default UI overlay configuration."""
-
-    default_layer_order: int = 100
-    viewport_padding: int = 20
-    default_font_size: int = 14
-    default_opacity: float = 1.0
-    default_start_frame: int = 0
-    default_end_frame: int = 0
-    default_width: int = 0
-    default_height: int = 0
-    default_offset_x: int = 0
-    default_offset_y: int = 0
-    default_is_visible: bool = True
-    default_is_persistent: bool = True
-
-    @property
-    def is_top_layer(self) -> bool:
-        """Whether this is a top-layer overlay."""
-        return self.default_layer_order >= 100
-
-
-@dataclass(frozen=True)
 class CompositedSceneVO:
     """Immutable run-static scene description produced by ``prepare_scene``."""
 
@@ -872,7 +836,6 @@ __all__ = [
     "LayerOpacity",
     "LayerPosition",
     "OverlayAnchor",
-    "OverlayConfig",
     "OverlayContent",
     "OverlayType",
     "RenderPass",
@@ -883,7 +846,6 @@ __all__ = [
     "SceneLayerKind",
     "SceneTransform",
     "ScreenSpaceTransform",
-    "TrailConfig",
     "Vector3",
     "as_float",
     "clean_layer_name",

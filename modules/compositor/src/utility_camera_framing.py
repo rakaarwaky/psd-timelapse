@@ -9,6 +9,7 @@ from modules.shared.src.animator.taxonomy_animator_vo import silk_ease
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     CAMERA_ZOOM_MAX,
     CAMERA_ZOOM_MIN,
+    DEFAULT_FOCAL_LENGTH,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
@@ -151,7 +152,7 @@ def compute_frame_camera_state(
     camera_distance: float,
     target_center: tuple[float, float] = (540.0, 808.5),
     output_size: tuple[int, int] = (1080, 1920),
-    focal_length: float = 52.0,
+    focal_length: float = DEFAULT_FOCAL_LENGTH,
 ) -> CameraState:
     """Compute camera target and position for the active frame with smooth transitions."""
     animated: list[tuple[int, int, int]] = []

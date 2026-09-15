@@ -276,11 +276,11 @@ Acceptance criteria:
 
 ## 7. P1 Scope — Local Web API & Automation
 
-P1 starts only after P0 passes end-to-end acceptance tests. P1 provides a typed local Web API (HTTP/WebSocket) for headless integrations, dashboard backends, and external service control.
+P1 starts only after P0 passes end-to-end acceptance tests. P1 provides a typed local Web API (REST endpoints with server-sent progress streaming) for headless integrations, dashboard backends, and external service control.
 
 ### P1.1 Web API module for local transport
 
-Formalize the internal local transport boundary used by dashboard and automated client surfaces. It exposes REST and WebSocket endpoints for render initiation, stage progress streaming, cancellation, and artifact retrieval. It delegates all behavior to the sequential controller.
+Formalize the internal local transport boundary used by dashboard and automated client surfaces. It exposes REST endpoints for render initiation, cancellation, and artifact retrieval, plus one server-sent progress stream per run. It delegates all behavior to the sequential controller.
 
 Acceptance criteria:
 
@@ -401,7 +401,7 @@ Acceptance criteria:
 |     1 | Baseline branch and P0 pipeline contracts | Green quality gates; CLI-only P0 surface                                                                  |
 |     2 | P0 integration hardening                  | Official PSD → Scripting → Animator → Compositor scene graph → Renderer rasterize/encode → MP4 tests |
 |     3 | P0 acceptance tests                       | Scripting, Animator, Compositor, controller, and CLI tests                                                |
-|     4 | P1 local Web API module                   | REST and WebSocket endpoints, stage progress streaming, cancellation, and artifact download               |
+|     4 | P1 local Web API module                   | REST endpoints with server-sent progress streaming, cancellation, and artifact download               |
 |     5 | P1 CLI automation & JSON diagnostics      | Deterministic JSON outputs, machine-readable errors, automated pipeline runner                            |
 |     6 | P2 local dashboard                        | Start, progress, logs, cancel, output metadata, local download                                            |
 |     7 | P2 admin hardening                        | Admin fixtures, cleanup, local config review                                                              |

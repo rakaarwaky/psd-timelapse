@@ -5,7 +5,7 @@
   "type": "module",
   "description": "P2 local admin dashboard for PSD Timelapse (talks only to the local Python API)",
   "engines": {
-    "node": ">=20"
+    "node": ">=24"
   },
   "scripts": {
     "dev": "vite",

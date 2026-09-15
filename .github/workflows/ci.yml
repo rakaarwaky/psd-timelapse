@@ -92,6 +92,42 @@ jobs:
           modules/renderer/benches modules/scripting/benches
           --collect-only -q -o "python_files=bench_*.py"
 
+  dashboard:
+    name: Dashboard (vitest + vite build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # `packages/dashboard` ships no lockfile: root `.gitignore` line 23 ignores
+    # `package-lock.json`, so `npm ci` — what DEPLOYMENT.md § 5 tells people to
+    # run — cannot work on a fresh clone. `DASH-04` tracks committing a lockfile;
+    # until then this job resolves from the registry with `npm install`.
+    defaults:
+      run:
+        working-directory: packages/dashboard
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node
+        # Node 24 is the single floor: DEPLOYMENT.md § 1 and
+        # packages/dashboard/README.md already named it, and `engines.node` in
+        # package.json now matches it (packages/dashboard/BACKLOG.md `DASH-03`).
+        # Node 20, the old `engines` floor, reached end of life in April 2026.
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: packages/dashboard/package.json
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Test
+        # `npm test` is bare `vitest`, which watches when it owns a TTY; `--run`
+        # is the headless form packages/dashboard/README.md names as the CI gate.
+        run: npm test -- --run
+
+      - name: Build
+        run: npm run build
+
   lint:
     name: Lint (ruff check + mypy)
     runs-on: ubuntu-latest
@@ -121,9 +157,9 @@ jobs:
         run: uv run --python ${{ env.PYTHON_VERSION }} mypy --explicit-package-bases --ignore-missing-imports modules/scripting/src modules/shared/src
 
   security:
-    name: Security (bandit)
+    name: Security (bandit + pip-audit)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -164,6 +200,131 @@ jobs:
                   finding["issue_text"],
               )
           if scan_status != 0 or findings:
+              raise SystemExit(1)
+          PY
+
+      - name: Freeze the installed environment
+        # pip-audit must see what the job actually resolved, not the intent in a
+        # requirements file: this venv is built by `uv sync` plus a list of
+        # explicit pins, and it carries no pip of its own. `uv pip freeze` is the
+        # only complete inventory. Its banner line and the `-e file://` root entry
+        # are dropped because pip-audit needs `name==version` lines to audit
+        # without a resolver.
+        run: |
+          uv pip freeze --python .venv/bin/python \
+            | grep -E '^[A-Za-z0-9._-]+==[A-Za-z0-9._+!-]+$' \
+            > resolved-requirements.txt
+          echo "auditing $(wc -l < resolved-requirements.txt) installed distributions"
+
+      - name: Run pip-audit against OSV
+        # `--no-deps --disable-pip` keeps the audit on the frozen list and off
+        # pip; `--strict` turns an unauditable distribution into a failure instead
+        # of a silent skip. pip-audit exits 1 for any advisory it finds, including
+        # the LOW and MODERATE ones this gate reports without failing, so only an
+        # exit code above 1 means the audit itself broke.
+        run: |
+          set +e
+          uv tool run --from pip-audit==2.10.1 pip-audit \
+            --no-deps --disable-pip --strict --progress-spinner off --timeout 60 \
+            --vulnerability-service osv --format json \
+            -r resolved-requirements.txt -o pip-audit-report.json
+          audit_status=$?
+          set -e
+          echo "PIP_AUDIT_STATUS=$audit_status" >> "$GITHUB_ENV"
+
+      - name: Fail on HIGH and CRITICAL advisories
+        # Severity is not in pip-audit's JSON, so each finding is resolved through
+        # the same OSV database, preferring the GitHub Security Advisory record
+        # because it is the one that carries a curated severity band. An advisory
+        # with no severity anywhere is treated as blocking rather than waved
+        # through: the fix is to classify it, or upgrade, or waive it by name in
+        # .github/pip-audit-ignore.txt.
+        run: |
+          PIP_AUDIT_STATUS="$PIP_AUDIT_STATUS" python3 - <<'PY'
+          import json
+          import os
+          import urllib.request
+          from pathlib import Path
+
+          BLOCKING = {"HIGH", "CRITICAL", "UNKNOWN"}
+          OSV_RECORD = "https://api.osv.dev/v1/vulns/{}"
+          status = int(os.environ.get("PIP_AUDIT_STATUS", "0"))
+          if status > 1:
+              print(f"pip-audit exited {status}; the audit did not complete")
+              raise SystemExit(1)
+
+          report_path = Path("pip-audit-report.json")
+          if not report_path.is_file():
+              print("pip-audit wrote no report")
+              raise SystemExit(1)
+          report = json.loads(report_path.read_text())
+
+
+          def load_waivers(path):
+              """Read `package|VULN-ID|date|reason` lines, skipping comments."""
+              waivers = {}
+              if not path.is_file():
+                  return waivers
+              for raw in path.read_text().splitlines():
+                  line = raw.strip()
+                  if not line or line.startswith("#"):
+                      continue
+                  fields = [field.strip() for field in line.split("|")]
+                  if len(fields) < 4:
+                      raise SystemExit(f"malformed waiver in {path}: {raw}")
+                  waivers[(fields[0].lower(), fields[1].upper())] = " | ".join(fields[2:])
+              return waivers
+
+
+          def severity(vuln):
+              """Best available severity band for one advisory, upper-cased."""
+              ids = [vuln["id"], *(vuln.get("aliases") or [])]
+              ids.sort(key=lambda vuln_id: 0 if vuln_id.startswith("GHSA-") else 1)
+              for vuln_id in ids:
+                  try:
+                      request = urllib.request.urlopen(
+                          OSV_RECORD.format(vuln_id), timeout=30
+                      )
+                      with request:
+                          record = json.load(request)
+                  except Exception as exc:  # noqa: BLE001 — lookup is best effort
+                      print(f"  severity lookup failed for {vuln_id}: {exc}")
+                  else:
+                      rating = (record.get("database_specific") or {}).get("severity")
+                      if rating:
+                          return rating.upper()
+              return "UNKNOWN"
+
+
+          waivers = load_waivers(Path(".github/pip-audit-ignore.txt"))
+          seen = set()
+          waived, reported, blocking = [], [], []
+          for dependency in report.get("dependencies", []):
+              for vuln in dependency.get("vulns", []):
+                  key = (dependency["name"].lower(), vuln["id"])
+                  if key in seen:
+                      continue
+                  seen.add(key)
+                  fixes = ", ".join(vuln.get("fix_versions") or []) or "no fix published"
+                  label = f"{dependency['name']}=={dependency['version']} {key[1]} (fix: {fixes})"
+                  if key in waivers:
+                      waived.append(f"{label} WAIVED [{waivers[key]}]")
+                      continue
+                  rating = severity(vuln)
+                  line = f"{label} {rating}"
+                  (blocking if rating in BLOCKING else reported).append(line)
+
+          for line in (*waived, *reported, *blocking):
+              print(line)
+          print(
+              f"pip-audit: {len(seen)} advisories — {len(blocking)} blocking, "
+              f"{len(reported)} below the threshold, {len(waived)} waived"
+          )
+          if blocking:
+              print(
+                  "Upgrade the pin, or add `package|VULN-ID|date|reason` to "
+                  ".github/pip-audit-ignore.txt with a matching BACKLOG row."
+              )
               raise SystemExit(1)
           PY
 

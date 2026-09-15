@@ -29,8 +29,8 @@ PSD file → ScriptingOrchestrator.orchestrate()
 - **Description**: The module shall preserve the PSD bottom-to-top order and classify each layer to produce supported reveal styles (`NONE`, `BRUSH`, or `DRAG`).
 - **Input**: PSD top-level layers, geometry, and semantic layer names.
 - **Output**: Ordered list of top-level PSD layers with their animation type and source direction.
-- **Business Rules**: The background layer (`NONE`) shall remain visible for the whole render. Animated layers shall use sequential, non-overlapping visible ranges. Artwork classification and source direction must be deterministic.
-- **Edge Cases**: Empty layers, layers without bounds, unrecognized names.
+- **Business Rules**: The background layer (`NONE`) shall remain visible for the whole render. The lowest top-level layer is the background, and a background never animates: a document with a single top-level layer is that layer alone, classified `BACKGROUND` with reveal `NONE`, never a drag or brush candidate. Animated layers shall use sequential, non-overlapping visible ranges. Artwork classification and source direction must be deterministic.
+- **Edge Cases**: Empty layers, layers without bounds, unrecognized names, a one-layer document (the lone layer is the background, so the document carries no reveal).
 - **Error Handling**: Stop with validation error or fallback to deterministic defaults.
 
 ### FR-003: Calculate sequential timing
@@ -38,8 +38,8 @@ PSD file → ScriptingOrchestrator.orchestrate()
 - **Description**: The module shall calculate each animated layer's start frame and duration.
 - **Input**: Animation type.
 - **Output**: Start frame, duration, and visible range.
-- **Business Rules**: The approved P0 durations are `DRAG = 3.0s`, `BRUSH = 2.5s`, and `NONE = 0.0s`. Each animated reveal is followed by a clip-mask hold of `CLIP_MASK_DURATION_SECONDS` (= 0.5s); the timeline advances by `duration + clip_duration` per animated layer, and static (`NONE`) layers remain visible for the full timeline window. The timeline shall process one video sequentially and shall not create batch jobs, parallel workers, schedulers, or distributed locks.
-- **Edge Cases**: Layers without animations.
+- **Business Rules**: The approved P0 durations are `DRAG = 3.0s`, `BRUSH = 2.5s`, and `NONE = 0.0s`. The timeline opens with an intro hold of `INTRO_DURATION` (= 1.0s) on the base layer, so the first animated reveal starts at t=1.0s. Each animated reveal is followed by a clip-mask hold of `CLIP_MASK_DURATION_SECONDS` (= 0.5s); the timeline advances by `duration + clip_duration` per animated layer, and static (`NONE`) layers remain visible for the full timeline window. A document with no reveal at all (the background-only case FR-002 names) begins its actions at t=0 and lasts `INTRO_DURATION`, so downstream stages receive a positive frame count instead of an empty manifest. The timeline shall process one video sequentially and shall not create batch jobs, parallel workers, schedulers, or distributed locks.
+- **Edge Cases**: Layers without animations; a document whose layers are all static, which starts at t=0 and holds for the intro duration.
 - **Error Handling**: Raise validation error if timing cannot be calculated.
 
 ### FR-004: Write a manifest

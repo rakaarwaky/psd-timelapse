@@ -31,6 +31,7 @@ from modules.shared.src.compositor.contract_design_mockup_protocol import (
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     ANIMATED_TEXTURE_TYPES,
     DEFAULT_CAMERA_DISTANCE,
+    DEFAULT_FOCAL_LENGTH,
     REVEAL_CACHE_LIMIT,
     SAFE_ZONE_FIT_FACTOR,
     SAFE_ZONE_MARGIN_PX,
@@ -338,7 +339,7 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         return CameraState(
             position=Vector3(0.0, 0.0, DEFAULT_CAMERA_DISTANCE),
             target=Vector3(0.0, 0.0, 0.0),
-            focal_length=52.0,
+            focal_length=DEFAULT_FOCAL_LENGTH,
             near_clip=10.0,
             far_clip=40000.0,
         )

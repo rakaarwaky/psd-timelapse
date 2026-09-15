@@ -118,11 +118,15 @@ Rendered MP4s land in a per-PSD run folder under the XDG data directory:
 git clone https://github.com/rakaarwaky/psd-timelapse.git
 cd psd-timelapse
 
-# Run automated XDG installer (installs standalone snapshot into ~/.local/share and links ~/.local/bin)
+# Prerequisite: uv (https://docs.astral.sh/uv/). It reads pyproject.toml + uv.lock,
+# so the install is exactly what CI builds — no requirements.txt, no pip fallback.
+
+# Run automated XDG installer (syncs the locked environment into
+# ~/.local/share/psd-timelapse/venv and links ~/.local/bin)
 ./scripts/install.sh
 
-# Or install in editable mode for active development:
-./scripts/install.sh --editable --dev
+# Add the developer lint/security tools (ruff, mypy, bandit) alongside it:
+./scripts/install.sh --dev
 ```
 
 ### Running Tests
@@ -210,7 +214,7 @@ run_handle = controller.start_render(
 
 ## 🌐 Web API Surface (P1)
 
-PSD Timelapse Engine exposes a typed HTTP / WebSocket API for frontend and headless service integrations.
+PSD Timelapse Engine exposes a typed HTTP API with server-sent progress events for frontend and headless service integrations.
 
 ```bash
 # Start Web API server
