@@ -207,7 +207,7 @@ def _resolve_pixels(layer: SceneLayer) -> Image.Image:
         return manager.resolve_layer_image(layer)
     try:
         return resolve_layer_pixels(layer)
-    except (OSError, ValueError):
+    except (OSError, ValueError, Image.DecompressionBombError):
         return blank_texture()
 
 
