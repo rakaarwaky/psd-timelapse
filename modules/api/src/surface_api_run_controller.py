@@ -1,0 +1,117 @@
+"""Single polled run view for the local PSD Timelapse API surface.
+
+``GET /api/renders/{run_id}/view`` answers where a run is, how far it got, and
+what it produced, so a dashboard ticks once per poll instead of reconciling the
+progress and result endpoints itself. The view reads through the System
+aggregate contract only: it starts, cancels and changes nothing, and it never
+reaches into controller internals.
+"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter
+
+from modules.api.src.surface_api_response_view import (
+    invalid_run_id,
+    parse_run_id,
+    run_not_found,
+)
+from modules.api.src.surface_api_schema_view import (
+    RunViewResponse,
+    error_responses,
+)
+from modules.shared.src.common.taxonomy_common_vo import Uuid
+from modules.shared.src.system.contract_system_aggregate import SystemAggregate
+from modules.shared.src.system.taxonomy_system_vo import (
+    ProgressSnapshotVO,
+    RunResultVO,
+)
+
+
+class RunViewController:
+    """Expose one combined view of a run's state, progress, and evidence."""
+
+    def __init__(self, orchestrator: SystemAggregate) -> None:
+        self._orchestrator = orchestrator
+
+    def register(self, router: APIRouter) -> None:
+        """Mount the run view route on the API router."""
+        router.add_api_route(
+            "/renders/{run_id}/view",
+            self.get_view,
+            methods=["GET"],
+            response_model=RunViewResponse,
+            responses=error_responses(400, 404),
+        )
+
+    def get_view(self, run_id: str) -> dict[str, object]:
+        """Return where the run is and what it produced so far."""
+        identifier = parse_run_id(run_id)
+        if identifier is None:
+            raise invalid_run_id(run_id)
+        result = self._orchestrator.get_run_result(identifier)
+        snapshot = self._snapshot_for(identifier)
+        if result is None and snapshot is None:
+            raise run_not_found(run_id)
+        return run_view_payload(identifier, snapshot, result)
+
+    def _snapshot_for(self, run_id: Uuid) -> ProgressSnapshotVO | None:
+        """Return the live snapshot for one run, or None once it is unknown.
+
+        The controller answers ``KeyError`` for a run it never saw and
+        ``RuntimeError`` for state it no longer holds; neither is a view
+        failure, because terminal evidence may still exist for that run.
+        """
+        try:
+            snapshot = self._orchestrator.get_progress(run_id)
+        except (KeyError, RuntimeError):
+            return None
+        return None if snapshot.run_id != run_id else snapshot
+
+
+def run_view_payload(
+    run_id: Uuid,
+    snapshot: ProgressSnapshotVO | None,
+    result: RunResultVO | None,
+) -> dict[str, object]:
+    """Serialize the five documented view fields from controller evidence.
+
+    ``output_path`` stays null until the run finished with an artifact and
+    ``error`` stays null until it stopped with one, so the dashboard can render
+    the view without guessing which fields a running run is allowed to carry.
+    """
+    stage = (
+        result.state.value
+        if result is not None
+        else str(snapshot.progress.stage.value)
+    )
+    return {
+        "run_id": str(run_id),
+        "stage": stage,
+        "progress": _progress_percent(snapshot, result),
+        "output_path": _output_path(result),
+        "error": None if result is None or result.error is None else {
+            "code": result.error.code.value,
+            "message": result.error.message.value,
+            "stage": result.error.stage.value,
+        },
+    }
+
+
+def _progress_percent(
+    snapshot: ProgressSnapshotVO | None, result: RunResultVO | None
+) -> float:
+    if snapshot is not None and (result is None or snapshot.run_id == result.run_id):
+        return float(snapshot.percent)
+    if result is not None:
+        return 100.0 if result.completed else 0.0
+    return 0.0
+
+
+def _output_path(result: RunResultVO | None) -> str | None:
+    if result is None or not result.completed or result.video_path is None:
+        return None
+    return result.video_path.value
+
+
+__all__ = ["RunViewController", "run_view_payload"]

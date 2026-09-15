@@ -55,6 +55,14 @@ class ApiTransportError(RuntimeError):
         self.stage = stage
         super().__init__(message)
 
+#: How a controller failure becomes an HTTP status, and why the split is drawn
+#: where it is (FRD §8, decision 12). ``400`` answers a request the transport
+#: must never accept: a path that is a directory, an extension P0 rejects, a
+#: destination that resolves outside the managed dirs, malformed JSON. ``409``
+#: answers a request that is fine on its own but cannot be honoured right now
+#: because a live resource is claimed: a render is active, or the output file
+#: another run owns was asked for again. The distinction is what lets a client
+#: retry a 409 unchanged and stop sending a 400.
 _STATUS_BY_CODE: dict[SystemErrorCode, int] = {
     SystemErrorCode.ACTIVE_JOB_CONFLICT: 409,
     SystemErrorCode.INPUT_MISSING: 400,
@@ -90,6 +98,22 @@ def error_envelope_for_status(status_code: int, message: str) -> dict[str, objec
     else:
         code = ApiErrorCode.CONTROLLER_ERROR.value
     return error_envelope(code, message, None)
+
+def unexpected_error_message(
+    detail: str, hosted: bool, request_id: str = ""
+) -> str:
+    """Return the text an unmapped failure may show a client (E5).
+
+    The local profile is the developer's own machine, so the raw exception text
+    is the fastest route to the defect. Once the operator has approved serving
+    beyond loopback, the same string can carry absolute paths and library
+    internals to strangers; the correlation identifier below keeps the response
+    useful while ``str(exc)`` stays in the app log.
+    """
+    if not hosted:
+        return detail
+    return f"Internal error {request_id or 'no-request-id'}"
+
 
 def transport_error(exc: SystemControllerError) -> ApiTransportError:
     """Project one controller failure onto the transport error contract."""

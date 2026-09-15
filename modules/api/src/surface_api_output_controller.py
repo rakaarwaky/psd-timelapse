@@ -18,6 +18,10 @@ from modules.api.src.surface_api_response_view import (
     parse_run_id,
     run_not_found,
 )
+from modules.api.src.surface_api_schema_view import (
+    OutputMetaResponse,
+    error_responses,
+)
 from modules.shared.src.system.contract_system_aggregate import SystemAggregate
 from modules.shared.src.system.taxonomy_system_error import SystemErrorCode
 from modules.shared.src.system.taxonomy_system_vo import RunResultVO
@@ -30,12 +34,37 @@ class OutputController:
         self._orchestrator = orchestrator
 
     def register(self, router: APIRouter) -> None:
-        """Mount the output routes on the API router."""
+        """Mount the output routes on the API router.
+
+        Status semantics, so the dashboard can branch without parsing text:
+        ``200`` on ``/output/meta`` always reports availability (``available``
+        is false for a run that has no artifact yet); ``409`` on ``/output``
+        means the run ended without one (FAILED/CANCELLED), and ``404`` means
+        either the run is unknown or a completed file has since been deleted.
+        """
         router.add_api_route(
-            "/renders/{run_id}/output", self.download_output, methods=["GET"]
+            "/renders/{run_id}/output",
+            self.download_output,
+            methods=["GET"],
+            response_class=FileResponse,
+            responses={
+                200: {
+                    "content": {
+                        "video/mp4": {
+                            "schema": {"type": "string", "format": "binary"}
+                        }
+                    },
+                    "description": "The rendered MP4",
+                },
+                **error_responses(400, 404, 409),
+            },
         )
         router.add_api_route(
-            "/renders/{run_id}/output/meta", self.output_meta, methods=["GET"]
+            "/renders/{run_id}/output/meta",
+            self.output_meta,
+            methods=["GET"],
+            response_model=OutputMetaResponse,
+            responses=error_responses(400, 404),
         )
 
     def output_meta(self, run_id: str) -> dict[str, object]:

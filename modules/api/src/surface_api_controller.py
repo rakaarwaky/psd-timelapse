@@ -8,7 +8,6 @@ envelope (FRD §FR-001).
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI, Request
@@ -20,6 +19,7 @@ from starlette.middleware.cors import CORSMiddleware
 
 from modules.api.src.surface_api_inspect_controller import InspectController
 from modules.api.src.surface_api_output_controller import OutputController
+from modules.api.src.surface_api_request_controller import RequestController
 from modules.api.src.surface_api_response_view import (
     ApiErrorCode,
     ApiTransportError,
@@ -33,17 +33,42 @@ from modules.api.src.surface_api_response_view import (
     run_not_found,
     run_result_payload,
     transport_error,
+    unexpected_error_message,
+)
+from modules.api.src.surface_api_run_controller import RunViewController
+from modules.api.src.surface_api_schema_view import (
+    CancelResponse,
+    ConfigResponse,
+    HealthResponse,
+    ProgressResponse,
+    RunHandleResponse,
+    RunResultResponse,
+    error_responses,
 )
 from modules.shared.src.common.taxonomy_common_vo import FilePath
+from modules.shared.src.common.taxonomy_logging_utility_vo import get_logger
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
+from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+from modules.shared.src.common.utility_common_output_policy import (
+    ALLOW_ANY_OUTPUT_ENV_VAR,
+    any_output_allowed,
+    resolve_for_write,
+    under_managed_root,
+)
+from modules.shared.src.common.utility_common_request_context import (
+    current_request_id,
+)
 from modules.shared.src.scripting.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
 from modules.shared.src.system.contract_system_aggregate import SystemAggregate
 from modules.shared.src.system.taxonomy_system_error import SystemControllerError
+from modules.shared.src.system.taxonomy_system_utility_vo import (
+    LOOPBACK_ORIGIN_REGEX,
+    extra_cors_origins,
+    hosted_profile_enabled,
+)
 from modules.shared.src.system.taxonomy_system_vo import RenderRequestVO
-
-_LOOPBACK_ORIGIN_REGEX = r"https?://(localhost|127\.0\.0\.1)(:\d+)?"
 
 
 class StartRenderRequest(BaseModel):
@@ -66,37 +91,68 @@ class ApiController:
         InspectController(scripting).register(self.router)
         self._output = OutputController(orchestrator)
         self._output.register(self.router)
+        RunViewController(orchestrator).register(self.router)
         self.app = FastAPI(title="PSD Timelapse API", version="0.1.0")
         self.app.include_router(self.router)
         self._install_error_handlers()
-        configured = os.environ.get("PSD_API_CORS_ORIGINS", "").strip()
-        origin_kwargs: dict[str, object] = (
-            {"allow_origin_regex": _LOOPBACK_ORIGIN_REGEX}
-            if not configured
-            else {"allow_origins": [o.strip() for o in configured.split(",") if o.strip()]}
-        )
+        # Local profile: loopback origins are always allowed, the configured
+        # extras only add to that set, and a wildcard is never installed (S1).
+        self.app.add_middleware(RequestController)
         self.app.add_middleware(
             CORSMiddleware,
-            **origin_kwargs,
+            allow_origin_regex=LOOPBACK_ORIGIN_REGEX,
+            allow_origins=list(extra_cors_origins()),
             allow_methods=["GET", "POST", "OPTIONS"],
             allow_headers=["*"],
         )
 
     def _register_routes(self) -> None:
-        self.router.add_api_route("/health", self.health, methods=["GET"])
-        self.router.add_api_route("/config", self.get_config, methods=["GET"])
-        self.router.add_api_route("/renders", self.start_render, methods=["POST"])
         self.router.add_api_route(
-            "/renders/{run_id}", self.get_result, methods=["GET"]
+            "/health",
+            self.health,
+            methods=["GET"],
+            response_model=HealthResponse,
         )
         self.router.add_api_route(
-            "/renders/{run_id}/progress", self.get_progress, methods=["GET"]
+            "/config",
+            self.get_config,
+            methods=["GET"],
+            response_model=ConfigResponse,
         )
         self.router.add_api_route(
-            "/renders/{run_id}/cancel", self.cancel_render, methods=["POST"]
+            "/renders",
+            self.start_render,
+            methods=["POST"],
+            response_model=RunHandleResponse,
+            responses=error_responses(400, 409, 500),
         )
         self.router.add_api_route(
-            "/renders/{run_id}/retry", self.retry_render, methods=["POST"]
+            "/renders/{run_id}",
+            self.get_result,
+            methods=["GET"],
+            response_model=RunResultResponse,
+            responses=error_responses(400, 404, 500),
+        )
+        self.router.add_api_route(
+            "/renders/{run_id}/progress",
+            self.get_progress,
+            methods=["GET"],
+            response_model=ProgressResponse,
+            responses=error_responses(400, 404, 500),
+        )
+        self.router.add_api_route(
+            "/renders/{run_id}/cancel",
+            self.cancel_render,
+            methods=["POST"],
+            response_model=CancelResponse,
+            responses=error_responses(400, 404),
+        )
+        self.router.add_api_route(
+            "/renders/{run_id}/retry",
+            self.retry_render,
+            methods=["POST"],
+            response_model=RunHandleResponse,
+            responses=error_responses(400, 404, 409),
         )
 
     def _install_error_handlers(self) -> None:
@@ -126,12 +182,23 @@ class ApiController:
             handle = self._orchestrator.start_render(
                 RenderRequestVO(
                     input_path=PsdFilePathVO(value=request.input_path),
-                    output_path=_validated_output_path(request.output_path),
+                    output_path=_validated_output_path(
+                        request.output_path, self._managed_output_dirs()
+                    ),
                 )
             )
         except SystemControllerError as exc:
             raise transport_error(exc) from exc
         return run_handle_payload(handle)
+
+    def _managed_output_dirs(self) -> tuple[Path, ...]:
+        """Return the directories this transport is allowed to write into."""
+        config = self._orchestrator.load_config()
+        return (
+            Path(config.output_dir.value),
+            Path(config.workspace_dir.value),
+            XDGPaths.data_dir(),
+        )
 
     def get_progress(self, run_id: str) -> dict[str, object]:
         """Return one run's progress snapshot."""
@@ -177,26 +244,52 @@ class ApiController:
             raise run_not_found(run_id) from exc
         return run_handle_payload(handle)
 
-def _validated_output_path(raw: str | None) -> FilePath | None:
-    """Reject output destinations the transport must not write blindly (S2)."""
+def _validated_output_path(
+    raw: str | None, managed_dirs: tuple[Path, ...] = ()
+) -> FilePath | None:
+    """Reject output destinations the transport must not write blindly (S2).
+
+    The encoder deletes whatever already sits at the path it is handed, so an
+    unauthenticated local API must not accept an arbitrary one. A rejected path
+    answers ``400`` with the reason; the transport never quietly substitutes a
+    different destination, because a caller that asked for ``/etc/passwd`` and
+    got a file in the data dir would learn the wrong thing from the result.
+    An accepted path is handed on resolved, so the location the writer uses is
+    the location that was actually checked.
+    """
     if raw is None:
         return None
     candidate = Path(raw).expanduser()
     if candidate.suffix.lower() != ".mp4":
-        raise ApiTransportError(
-            status_code=400,
-            code=ApiErrorCode.REQUEST_INVALID.value,
-            message=f"output_path must point to an .mp4 file: {raw}",
-            stage=None,
-        )
-    if candidate.is_dir():
-        raise ApiTransportError(
-            status_code=400,
-            code=ApiErrorCode.REQUEST_INVALID.value,
-            message=f"output_path must not be a directory: {raw}",
-            stage=None,
-        )
-    return FilePath(value=str(candidate))
+        raise _rejected_output_path(raw, "must point to an .mp4 file")
+    resolved = resolve_for_write(candidate)
+    if resolved.is_dir() or candidate.is_dir():
+        raise _rejected_output_path(raw, "must not be a directory")
+    if any_output_allowed() or under_managed_root(resolved, managed_dirs) is not None:
+        # Hand on the resolved path, not the name that was checked: otherwise a
+        # symlink swapped in between validation and the writer decides where
+        # the encoder deletes and writes (TOCTOU).
+        return FilePath(value=str(resolved))
+    names = ", ".join(str(managed) for managed in managed_dirs)
+    raise ApiTransportError(
+        status_code=400,
+        code=ApiErrorCode.REQUEST_INVALID.value,
+        message=(
+            f"output_path resolves outside the managed output directories: "
+            f"{raw} -> {resolved} (allowed under: {names}; set "
+            f"{ALLOW_ANY_OUTPUT_ENV_VAR}=1 to override)"
+        ),
+        stage=None,
+    )
+
+
+def _rejected_output_path(raw: str, reason: str) -> ApiTransportError:
+    return ApiTransportError(
+        status_code=400,
+        code=ApiErrorCode.REQUEST_INVALID.value,
+        message=f"output_path {reason}: {raw}",
+        stage=None,
+    )
 
 
 def _handle_transport_error(
@@ -228,10 +321,18 @@ def _handle_validation_error(
     )
 
 def _handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
+    """Answer an unmapped failure, hiding internals once the API is hosted (E5)."""
+    get_logger().error("unhandled-api-error: %s", exc, exc_info=True)
     return JSONResponse(
         status_code=500,
         content=error_envelope(
-            ApiErrorCode.CONTROLLER_ERROR.value, str(exc), None
+            ApiErrorCode.CONTROLLER_ERROR.value,
+            unexpected_error_message(
+                str(exc),
+                hosted=hosted_profile_enabled(),
+                request_id=current_request_id(),
+            ),
+            None,
         ),
     )
 

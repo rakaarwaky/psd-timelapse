@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from pathlib import Path
 from threading import Event
-from time import sleep
+from time import monotonic, sleep
 from uuid import UUID
 
 from fastapi.testclient import TestClient
@@ -67,8 +67,13 @@ from modules.system.src.capabilities_system_progress import (
 
 
 class FakeConfiguration(SystemConfigurationProtocol):
+    """Serve one fixed configuration, defaulting to the certified P0 spec."""
+
+    def __init__(self, config: SystemConfigVO | None = None) -> None:
+        self._config = config if config is not None else SystemConfigVO()
+
     def load(self) -> SystemConfigVO:
-        return SystemConfigVO()
+        return self._config
 
 
 class FakeWorkspace(SystemWorkspaceProtocol):
@@ -117,6 +122,10 @@ class FakeEvidence(SystemEvidenceProtocol):
     def log_path(self, run_id: Uuid) -> FilePath | None:
         del run_id
         return None
+
+    def flush(self, run_id: Uuid) -> ToggleVO:
+        del run_id
+        return ToggleVO(value=True)
 
 
 class FakePipeline(SystemPipelineProtocol):
@@ -258,11 +267,13 @@ class FakeScripting(ScriptingAggregate):
 
 
 def build_controller(
-    pipeline: FakePipeline, scripting: ScriptingAggregate
+    pipeline: FakePipeline,
+    scripting: ScriptingAggregate,
+    config: SystemConfigVO | None = None,
 ) -> tuple[ApiController, SystemOrchestrator]:
     """Wire one API surface onto a fresh System orchestrator."""
     orchestrator = SystemOrchestrator(
-        configuration=FakeConfiguration(),
+        configuration=FakeConfiguration(config),
         workspace=FakeWorkspace(),
         progress=CapabilitiesSystemProgress(),
         evidence=FakeEvidence(),
@@ -271,8 +282,10 @@ def build_controller(
     return ApiController(orchestrator=orchestrator, scripting=scripting), orchestrator
 
 
-def _client(pipeline: FakePipeline) -> TestClient:
-    controller, _ = build_controller(pipeline, FakeScripting())
+def _client(
+    pipeline: FakePipeline, config: SystemConfigVO | None = None
+) -> TestClient:
+    controller, _ = build_controller(pipeline, FakeScripting(), config)
     return TestClient(controller.app)
 
 
@@ -287,6 +300,27 @@ def error_envelope(payload: Mapping[str, object]) -> dict[str, object]:
     assert isinstance(inner["message"], str) and inner["message"], inner
     assert inner["stage"] is None or isinstance(inner["stage"], str), inner
     return inner
+
+
+def _release_render(client: TestClient, run_id: str) -> None:
+    """Cancel one started run and wait for its worker to finish.
+
+    The System worker thread is non-daemon on purpose (an exiting process must
+    not take FFmpeg down mid-encode), so a test that starts a run owns it until
+    it is terminal: abandoning it keeps the interpreter from exiting at all.
+    """
+    client.post(f"/api/renders/{run_id}/cancel")
+    deadline = monotonic() + 5.0
+    while monotonic() < deadline:
+        state = client.get(f"/api/renders/{run_id}").json().get("state")
+        if state in {
+            PipelineStage.CANCELLED.value,
+            PipelineStage.FAILED.value,
+            PipelineStage.COMPLETED.value,
+        }:
+            return
+        sleep(0.005)
+    raise AssertionError(f"run {run_id} never reached a terminal state")
 
 
 def test_api_health_reports_idle() -> None:
@@ -319,20 +353,22 @@ def test_api_start_render_returns_handle() -> None:
 def test_api_rejects_second_active_render() -> None:
     pipeline = FakePipeline(slow=True)
     client = _client(pipeline)
-    client.post("/api/renders", json={"input_path": "fixture.psd"})
+    started = client.post("/api/renders", json={"input_path": "fixture.psd"}).json()
     response = client.post("/api/renders", json={"input_path": "fixture.psd"})
     assert response.status_code == 409
     error = error_envelope(response.json())
     assert error["code"] == "ACTIVE_JOB_CONFLICT"
+    _release_render(client, started["run_id"])
 
 
 def test_api_conflict_envelope_carries_stage() -> None:
     pipeline = FakePipeline(slow=True)
     client = _client(pipeline)
-    client.post("/api/renders", json={"input_path": "fixture.psd"})
+    started = client.post("/api/renders", json={"input_path": "fixture.psd"}).json()
     response = client.post("/api/renders", json={"input_path": "fixture.psd"})
     error = error_envelope(response.json())
     assert error["stage"] in {stage.value for stage in PipelineStage}
+    _release_render(client, started["run_id"])
 
 
 def test_api_progress_and_result_after_slow_run() -> None:
@@ -345,8 +381,7 @@ def test_api_progress_and_result_after_slow_run() -> None:
     sleep(0.02)
     progress = client.get(f"/api/renders/{run_id}/progress").json()
     assert progress["stage"] in {s.value for s in PipelineStage}
-    client.post(f"/api/renders/{run_id}/cancel")
-    sleep(0.05)
+    _release_render(client, run_id)
     result = client.get(f"/api/renders/{run_id}").json()
     assert result["state"] == PipelineStage.CANCELLED.value
 
@@ -371,7 +406,7 @@ def test_api_unknown_run_progress_returns_404() -> None:
     response = client.get(f"/api/renders/{UUID(int=7)}/progress")
     assert response.status_code == 404
     assert error_envelope(response.json())["code"] == "RUN_NOT_FOUND"
-    client.post(f"/api/renders/{handle['run_id']}/cancel")
+    _release_render(client, handle["run_id"])
 
 
 def test_api_invalid_run_id_returns_400() -> None:

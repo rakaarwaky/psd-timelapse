@@ -15,6 +15,10 @@ from modules.api.src.surface_api_response_view import (
     ApiTransportError,
     inspect_payload,
 )
+from modules.api.src.surface_api_schema_view import (
+    InspectResponse,
+    error_responses,
+)
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
 from modules.shared.src.scripting.contract_scripting_aggregate import (
@@ -36,7 +40,13 @@ class InspectController:
 
     def register(self, router: APIRouter) -> None:
         """Mount the inspect route on the API router."""
-        router.add_api_route("/inspect", self.inspect_input, methods=["POST"])
+        router.add_api_route(
+            "/inspect",
+            self.inspect_input,
+            methods=["POST"],
+            response_model=InspectResponse,
+            responses=error_responses(400, 500),
+        )
 
     def inspect_input(self, request: InspectRequest) -> dict[str, object]:
         """Validate one local PSD and transport the Scripting result."""
