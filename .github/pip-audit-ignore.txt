@@ -15,7 +15,10 @@
 #
 # No waivers are active as of 2026-09-15. The audit on the CI-resolved
 # environment reports three advisories, all rated MODERATE by their GitHub
-# Security Advisory record, so they are printed and not blocked:
+# Security Advisory record, so they are printed and not blocked. pip-audit 2.10.1
+# emits each of them twice in its JSON — same id, same fix version — so its own
+# summary line reads "Found 6 known vulnerabilities in 2 packages"; the gate
+# de-duplicates by (package, id) before classifying, so it counts three:
 #
 #   psd-tools==1.11.1  PYSEC-2026-2262 (GHSA-24p2-j2jr-386w, CVE-2026-27809)  fix 1.12.2
 #   psd-tools==1.11.1  PYSEC-2026-2969 (GHSA-2rmg-vrx8-9j2f, CVE-2026-49836)  fix 1.17.1
