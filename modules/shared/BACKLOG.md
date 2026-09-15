@@ -1,33 +1,52 @@
-# BACKLOG — Shared Contracts and Taxonomy
+# Feature Backlog: Shared Contracts and Taxonomy
 
-Real condition of `modules/shared`. Specification: [FRD](FRD.md). Nothing here is a
-requirement, and nothing in the FRD describes what exists today.
-Status is verified, not self-reported — policy in [../../BACKLOG.md](../../BACKLOG.md).
+FRD: [FRD.md](FRD.md)
+State: Done
+Health: Ready for QA
+Last Updated: 2026-09-15
 
-**Tier:** P0 — contract and taxonomy baseline for every module.
+## Current Condition
 
-Last verified: `develop @ dba2b35`, 2026-09-15 — `pytest modules/shared -q` → **28 passed in
-0.16s**. Those 28 were already running under the root-level `pytest modules/` before
-`SHARED-01` was fixed; the fix made the per-module command reach them.
+- Done: FR-001..FR-004 shipped and green — `pytest modules/shared -q` → 28 passed at `b8a624d` (2026-09-15), after SHARED-01 restored the module's own test collection.
+- In Progress: None
+- Blocked: None
+- Next Action: No open Shared item; scenario evidence for shared contracts accrues in the consuming modules' audits (`COMP-01`, `RENDER-01`, `SYSTEM-01`).
 
-## Built
+## Backlog
 
-| Item | Status | Evidence |
-| --- | --- | --- |
-| Taxonomy, contracts, and cross-module value objects | ✅ Done | Imported by every other module; 28 tests pass via both invocations on `develop @ dba2b35` |
-| Type gate | ✅ Done | CI mypy scope covers `modules/shared/src` |
+| ID | FRD Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
+|---|---|---|---:|---|---|---|---|---|
+| SHARED-FR-001 | FR-001 | Define stable contracts | P0 | Done | Imported by every other module and conformance-checked in consumer suites (`contract_scripting.py`, `contract_animator.py`, `contract_compositor_import_surface.py`, `contract_renderer_import_surface.py`); FRD § 4 AC-001. | @raka | None | 2026-09-15 |
+| SHARED-FR-002 | FR-002 | Define typed domain values | P0 | Done | `tests/unit_taxonomy_errors.py`, `unit_taxonomy_logging.py`, `unit_taxonomy_scripting_constant.py` and `unit_taxonomy_xdg_paths.py` are the 28 green tests at `b8a624d`. | @raka | None | 2026-09-15 |
+| SHARED-FR-003 | FR-003 | Preserve manifest compatibility | P0 | Done | The manifest VOs are exercised loss-free through scripting's writer acceptance tests (`acceptance_fr004_write_manifest.py`); FRD § 4 AC-002. | @raka | None | 2026-09-15 |
+| SHARED-FR-004 | FR-004 | Define controller state values | P0 | Done | Consumed by `modules/system`'s controller suite (42 green tests there); FRD § 4 AC-003. | @raka | None | 2026-09-15 |
+| SHARED-01 | — | `pytest modules/shared` collected 0 tests, so the per-module command AGENTS.md documents ran no gate at all here | P0 | Done | Fixed by `23539d5` (PR #65, 2026-09-15): the module-level `[tool.pytest.ini_options]` in `modules/shared/pyproject.toml` is gone, the per-module command inherits the root pattern, and `pytest modules/shared -q` → 28 passed at `b8a624d`; before the fix an agent following AGENTS.md read the empty run as green. | @raka | None | 2026-09-15 |
 
-## Open
+## Blockers
 
-| ID | Item | Status | Notes |
-| --- | --- | --- | --- |
-| SHARED-01 | `pytest modules/shared` collected 0 tests, so the per-module command AGENTS.md documents ran no gate at all here | ✅ Done | closed by `23539d5` (PR #65). The `[tool.pytest.ini_options]` section that commit deleted from `modules/shared/pyproject.toml` was the only module-level one in the workspace: when the module path is the pytest argument, that file becomes the config, and its `python_files = "test_*.py"` never matched this module's `unit_taxonomy_*.py`. The other seven modules have no such section and inherit the root pattern. Deleting it leaves the module with no pytest config of its own; `pytest modules/shared -q` → 28 passed in 0.16s, and `cd modules/shared && pytest` → 28 passed in 0.16s; both re-measured on `dba2b35` |
+None.
 
-Test files that the broken pattern hid: `tests/unit_taxonomy_errors.py`,
-`unit_taxonomy_logging.py`, `unit_taxonomy_scripting_constant.py`,
-`unit_taxonomy_xdg_paths.py`.
+## Dependencies
 
-## FRD scenario coverage
+None.
 
-[FRD](FRD.md) declares no Test Scenarios section. Scenario evidence for shared contracts
-lives in the consuming modules' suites.
+## Release Readiness
+
+| Area | Status | Notes |
+|---|---|---|
+| Tests | Done | 28 functional tests green at `b8a624d` — the same command collected 0 before `23539d5`. |
+| Type gate | Done | CI mypy covers `modules/shared/src` — one of only two scoped src trees (root `WS-03`). |
+| Scenario evidence | Deferred | The FRD declares no Test Scenarios section by design; evidence for shared contracts lives in the consuming modules' audits. |
+| Docs | Done | [FRD.md](FRD.md) is specification-only; status lives in this file. |
+
+## Deferred
+
+None.
+
+## Change Log
+
+| Date | Change | By |
+|---|---|---|
+| 2026-09-15 | SHARED-01 fixed and merged (PR #65, `23539d5`) — per-module pytest collection restored | @raka |
+| 2026-09-15 | 28 tests re-run green at `b8a624d` | @raka |
+| 2026-09-15 | Migrated to backlog format v3; per-FR rows split from the lumped Done row | @raka |

@@ -135,6 +135,7 @@ A change is done when:
 - Frontend tests pass if `packages/dashboard` changed.
 - PR title and body follow conventions.
 - Verification steps are included.
+- A PR that merges a fix updates every backlog row that fix invalidates, in the same PR. `Last verified` in any BACKLOG.md must name a commit hash.
 - Render output, if any, is under an approved output path.
 - No destructive action ran without explicit approval.
 
