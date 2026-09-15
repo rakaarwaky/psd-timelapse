@@ -47,6 +47,12 @@ XDG_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/psd-timelapse"
 XDG_STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/psd-timelapse"
 XDG_VIDEOS_DIR="${XDG_VIDEOS_DIR:-$HOME/Videos}/psd-timelapse"
 
+# Exported before any uv call so every command in this script targets the XDG
+# venv, the same variable AGENTS.md sets for a source checkout. `uv python find`
+# may still print the path through an in-tree `.venv` symlink: that link points
+# here, so it is the same interpreter.
+export UV_PROJECT_ENVIRONMENT="$XDG_VENV_DIR"
+
 # Configuration variables & Defaults
 DEV_MODE=0
 NO_EDITABLE=0
@@ -281,9 +287,8 @@ if [[ ! -f "uv.lock" ]]; then
     exit 1
 fi
 
-# UV_PROJECT_ENVIRONMENT is how AGENTS.md points uv at the shared XDG venv.
-export UV_PROJECT_ENVIRONMENT="$VENV_DIR"
-
+# UV_PROJECT_ENVIRONMENT is exported at the top of this script; it is how
+# AGENTS.md points uv at the shared XDG venv.
 SYNC_ARGS=(sync --locked --python "$PYTHON_REQUEST")
 if [[ "$NO_EDITABLE" -eq 1 ]]; then
     SYNC_ARGS+=(--no-editable)
