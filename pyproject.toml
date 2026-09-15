@@ -42,8 +42,12 @@ max-positional-arguments = 10
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests", "modules"]
+# bench_*.py is deliberately absent: the suites under modules/*/benches measure
+# throughput and assert no threshold, so collecting them into the gate adds ~24s
+# of timing runs and cannot report a behavior change. CI still imports every bench
+# module through a `--collect-only` step, and the numbers stay readable locally
+# with `pytest modules/*/benches -o "python_files=bench_*.py"`.
 python_files = [
-  "bench_*.py",
   "contract_*.py",
   "unit_*.py",
   "integration_*.py",
