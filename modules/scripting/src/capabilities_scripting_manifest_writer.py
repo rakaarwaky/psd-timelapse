@@ -49,7 +49,10 @@ class AdapterScriptingManifestWriter(ManifestWriterProtocol):
     ) -> ScriptingManifest:
         """Build a scripting manifest from a timeline."""
         fps_val = float(fps.fps) if fps is not None else float(DEFAULT_FPS)
-        total_duration = timeline.total_duration
+        # The configured timeline duration carries the intro hold for a
+        # reveal-free (background-only) sequence, where the action boundaries
+        # alone would total zero frames.
+        total_duration = max(timeline.duration, timeline.total_duration)
         context = ManifestContextVO(
             fps=fps_val,
             total_frames=int(total_duration * fps_val),

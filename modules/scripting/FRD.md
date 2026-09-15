@@ -29,8 +29,8 @@ PSD file → ScriptingOrchestrator.orchestrate()
 - **Description**: The module shall preserve the PSD bottom-to-top order and classify each layer to produce supported reveal styles (`NONE`, `BRUSH`, or `DRAG`).
 - **Input**: PSD top-level layers, geometry, and semantic layer names.
 - **Output**: Ordered list of top-level PSD layers with their animation type and source direction.
-- **Business Rules**: The background layer (`NONE`) shall remain visible for the whole render. Animated layers shall use sequential, non-overlapping visible ranges. Artwork classification and source direction must be deterministic.
-- **Edge Cases**: Empty layers, layers without bounds, unrecognized names.
+- **Business Rules**: The background layer (`NONE`) shall remain visible for the whole render. The lowest top-level layer is the background, and a background never animates: a document with a single top-level layer is that layer alone, classified `BACKGROUND` with reveal `NONE`, never a drag or brush candidate. Animated layers shall use sequential, non-overlapping visible ranges. Artwork classification and source direction must be deterministic.
+- **Edge Cases**: Empty layers, layers without bounds, unrecognized names, a one-layer document (the lone layer is the background, so the document carries no reveal).
 - **Error Handling**: Stop with validation error or fallback to deterministic defaults.
 
 ### FR-003: Calculate sequential timing

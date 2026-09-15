@@ -45,10 +45,13 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
     ) -> RunPathsVO:
         """Create deterministic workspace, output, and JSONL evidence paths.
 
-        Outputs follow the per-PSD timestamped XDG layout:
-        <data_dir>/<psd-stem>-<YYYY-MM-DD_HHhMMmSSs>/
+        Outputs follow the per-PSD timestamped run layout:
+        <output_dir>/<psd-stem>-<YYYY-MM-DD_HHhMMmSSs>/, and the manifest
+        workspace the same folder under <workspace_dir>. Both directories
+        default to the XDG data dir, so the default layout is
+        <data_dir>/<psd-stem>-<timestamp>/ (M4: the configured directories are
+        honoured here, they were previously deleted with `del config`).
         """
-        del config
         # Hygiene: remove orphaned run folders from past failed/cancelled runs
         # before starting a fresh one.
         self.prune_orphan_runs()
@@ -56,9 +59,10 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
         timestamp = datetime.now(UTC).astimezone().strftime(
             RUN_FOLDER_TIMESTAMP_FORMAT
         )
-        run_dir = XDGPaths.psd_output_dir(psd_stem, timestamp=timestamp)
+        run_dir = self._run_dir(config.output_dir, psd_stem, timestamp)
 
-        workspace_path = run_dir / "manifest"
+        workspace_dir = self._run_dir(config.workspace_dir, psd_stem, timestamp)
+        workspace_path = workspace_dir / "manifest"
         workspace_path.mkdir(parents=True, exist_ok=True)
 
         if request.output_path is None:
@@ -123,6 +127,11 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
         if target_dir is not None:
             return Path(target_dir.value).expanduser().resolve()
         return Path.cwd().resolve()
+
+    @staticmethod
+    def _run_dir(base: FilePath, psd_stem: str, timestamp: str) -> Path:
+        """Place one per-PSD run folder under a configured directory."""
+        return Path(base.value).expanduser() / f"{psd_stem}-{timestamp}"
 
     @staticmethod
     def _ensure_data_dir() -> Path:

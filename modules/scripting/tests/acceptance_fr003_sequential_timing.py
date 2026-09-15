@@ -18,8 +18,12 @@ from modules.shared.src.common.taxonomy_path_vo import (
     ManifestPathVO,
     PsdFilePathVO,
 )
+from modules.shared.src.scripting.taxonomy_scripting_constant import INTRO_DURATION
 
 FIXTURE = Path(__file__).resolve().parents[3] / "fixtures" / "sycan-front-shirt.psd"
+SINGLE_LAYER_FIXTURE = (
+    Path(__file__).resolve().parents[3] / "fixtures" / "sycan-pants.psd"
+)
 
 
 class TestAcceptanceFR003SequentialTiming(unittest.TestCase):
@@ -64,6 +68,36 @@ class TestAcceptanceFR003SequentialTiming(unittest.TestCase):
     def test_fr003_total_frames_cover_full_timeline(self):
         self.assertEqual(self.payload["duration_seconds"], 10.5)
         self.assertEqual(self.payload["total_frames"], 315)
+
+
+class TestAcceptanceFR003BackgroundOnlyTimeline(unittest.TestCase):
+    """FR-003 edge case: a reveal-free timeline still yields the intro hold."""
+
+    def setUp(self):
+        container = ScriptingContainer()
+        with tempfile.TemporaryDirectory() as directory:
+            path = container.orchestrator.orchestrate(
+                PsdFilePathVO(value=str(SINGLE_LAYER_FIXTURE)),
+                output_path=ManifestPathVO(value=str(Path(directory) / "m.json")),
+            )
+            self.payload = json.loads(Path(path.value).read_text(encoding="utf-8"))
+
+    def test_fr003_background_only_timeline_holds_the_intro_duration(self):
+        self.assertEqual(self.payload["duration_seconds"], INTRO_DURATION)
+        self.assertGreater(self.payload["total_frames"], 0)
+        self.assertEqual(
+            self.payload["total_frames"],
+            int(INTRO_DURATION * self.payload["fps"]),
+        )
+
+    def test_fr003_background_layer_carries_no_reveal_and_no_clip_hold(self):
+        (only,) = self.payload["layers"]
+        self.assertEqual(only["animation_type"], "none")
+        # A static layer's duration is the window it stays visible, so the lone
+        # background spans the hold; there is no reveal and no clip mask.
+        self.assertEqual(only["duration"], INTRO_DURATION)
+        self.assertEqual(only["clip_duration"], 0.0)
+        self.assertEqual(only["visible_range"], [0, self.payload["total_frames"]])
 
 
 if __name__ == "__main__":
