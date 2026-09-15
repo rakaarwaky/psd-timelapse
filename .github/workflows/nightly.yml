@@ -67,7 +67,8 @@ jobs:
       # nothing skipped. If a future runner image cannot satisfy the probe, this
       # job goes red at the probe step rather than quietly skipping; the fix is to
       # install the Mesa EGL ICD and DRI drivers named below, not to mark these
-      # tests xfail — an xfail here would recreate the hole `WS-09` describes.
+      # tests xfail — an xfail here would reopen the hole root BACKLOG `WS-09`
+      # recorded and closed.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -239,6 +240,12 @@ jobs:
         # with a scratch storage it compares this run against the previous saved
         # run, which on a fresh checkout is none, so the durable comparison is the
         # baseline step below.
+        #
+        # Known red on the first runs: `bench_psd_read.py` times every file in
+        # `fixtures/`, and the corrupt/empty fixtures added at `fa19c37` raise
+        # `OSError` inside `psd-tools`, so this step reports 3 failures before the
+        # comparison happens. Root BACKLOG `WS-13` owns the fix; do not mask it
+        # with `|| true` here — a bench suite that cannot run has no gate either.
         run: >-
           uv run --python ${{ env.PYTHON_VERSION }} python -m pytest
           modules/animator/benches modules/compositor/benches

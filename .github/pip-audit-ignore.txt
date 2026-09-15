@@ -22,7 +22,9 @@
 #   pytest==9.0.2      PYSEC-2026-1845 (GHSA-6w46-j5rx-g56g, CVE-2025-71176)  fix 9.0.3
 #
 # Both pins lag the declared floor: `ci.yml` installs psd-tools 1.11.1 and
-# pytest 9.0.2, while `requirements.txt` names psd-tools 1.17.1 and pytest 9.1.1.
-# Closing that gap is root BACKLOG row WS-10; until it does, the psd-tools
-# advisories matter more here than in an ordinary service, because the pipeline
-# feeds untrusted .psd files through that parser.
+# pytest 9.0.2, while `requirements.txt` names psd-tools 1.17.1 and pytest 9.1.1
+# — the versions that fix all three advisories. Closing that gap is root BACKLOG
+# row WS-11; until it does, the psd-tools advisories matter more here than in an
+# ordinary service, because the pipeline feeds untrusted .psd files through that
+# parser. Re-running the audit on 2026-09-15 returned the same three advisories
+# and no new ones, so nothing here needs a waiver line yet.

@@ -97,7 +97,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # `packages/dashboard` ships no lockfile: root `.gitignore` line 23 ignores
-    # `package-lock.json`, so `npm ci` — what DEPLOYMENT.md § 6 tells people to
+    # `package-lock.json`, so `npm ci` — what DEPLOYMENT.md § 5 tells people to
     # run — cannot work on a fresh clone. `DASH-04` tracks committing a lockfile;
     # until then this job resolves from the registry with `npm install`.
     defaults:
@@ -109,8 +109,8 @@ jobs:
       - name: Set up Node
         # Node 24 is the single floor: DEPLOYMENT.md § 1 and
         # packages/dashboard/README.md already named it, and `engines.node` in
-        # package.json now matches it (root BACKLOG DASH-03). Node 20, the old
-        # `engines` floor, reached end of life in April 2026.
+        # package.json now matches it (packages/dashboard/BACKLOG.md `DASH-03`).
+        # Node 20, the old `engines` floor, reached end of life in April 2026.
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: "24"
