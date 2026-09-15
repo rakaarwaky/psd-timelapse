@@ -128,6 +128,13 @@ SILK_EASE_BISECTION_ITERATIONS = 16
 DRAG_ARC_DISTANCE_RATIO = 0.1
 DRAG_MIN_SANITIZED_DIMENSION = 1.0
 
+# The point a dragged layer starts from, off-screen. It is the larger of an
+# absolute floor and a layer-sized multiple, so a small layer still begins well
+# outside the frame and a layer larger than the frame begins past its own
+# extent. Animator FR-001.
+DRAG_OFFSCREEN_MIN_DISTANCE = 1750.0
+DRAG_OFFSCREEN_SCALE_FACTOR = 2.2
+
 # ── Frame Ranges ──
 MIN_REVEAL_FRAME_SPAN = 1
 

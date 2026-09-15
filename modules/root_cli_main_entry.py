@@ -589,6 +589,25 @@ def run_studio() -> int:
 # BACKWARD COMPATIBILITY / ALIAS ROUTING
 # =============================================================================
 
+_JSON_FLAGS = frozenset({"-j", "--json"})
+
+
+def _warn_alias_ignores_json(argv: list[str]) -> None:
+    """Tell the user a legacy alias prints prose on success even with -j (CLI-02).
+
+    The alias still honours ``-j`` on the failure path, because JSON mode is read
+    from raw argv in ``main``. This notice only makes the success-path deviation
+    visible on stderr; stdout stays prose so existing consumers do not regress.
+    """
+    if any(argument in _JSON_FLAGS for argument in argv):
+        print(
+            "note: this legacy alias prints human-readable output on success; "
+            "-j/--json is honoured only on failure. Use 'inspect' or 'manifest' "
+            "for machine-readable success output.",
+            file=sys.stderr,
+        )
+
+
 def _cmd_system_compat(args: list[str]) -> int:
     if not args:
         raise CliUsageError("Usage: system <run|status|progress|cancel|result|retry|config> [args]")
@@ -600,6 +619,7 @@ def _cmd_system_compat(args: list[str]) -> int:
 def _cmd_scripting_compat(args: list[str]) -> int:
     if not args:
         raise CliUsageError("Usage: scripting <parse|classify|validate|run-pipeline> <file.psd>")
+    _warn_alias_ignores_json(args)
     sub = args[0]
     if sub in {"parse", "validate", "classify"}:
         flag = {"parse": "-l", "classify": "-c", "validate": ""}[sub]
@@ -613,6 +633,7 @@ def _cmd_scripting_compat(args: list[str]) -> int:
 def _cmd_animator_compat(args: list[str]) -> int:
     if not args:
         raise CliUsageError("Usage: animator <file.psd>")
+    _warn_alias_ignores_json(args)
     return _cmd_manifest([args[0], "--stage", "animator"])
 
 

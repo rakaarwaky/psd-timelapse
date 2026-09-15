@@ -11,11 +11,13 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from uuid import UUID
 
 import pytest
 
 import modules.root_cli_main_entry as entrypoint
 from modules.cli.src.surface_cli_diagnostics_command import DiagnosticsCommand
+from modules.cli.src.surface_cli_system_command import SystemCommand
 from modules.shared.src.cli import (
     CliErrorCode,
     CliExecutionError,
@@ -23,13 +25,15 @@ from modules.shared.src.cli import (
     CliUsageError,
     UnknownCommandError,
 )
+from modules.shared.src.common.taxonomy_common_vo import FilePath, FrameCount, Uuid
+from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.common.taxonomy_pipeline_state_error import PipelineStateError
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
 from modules.shared.src.system.taxonomy_system_error import (
     SystemControllerError,
     SystemErrorCode,
 )
-from modules.shared.src.system.taxonomy_system_vo import MessageVO
+from modules.shared.src.system.taxonomy_system_vo import MessageVO, RunResultVO
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 ENTRYPOINT = REPOSITORY_ROOT / "modules/root_cli_main_entry.py"
@@ -327,6 +331,72 @@ def test_alias_verb_failure_still_uses_the_envelope(
     assert entrypoint.main(["scripting", "parse", MISSING_ABSOLUTE, "-j"]) == 2
 
     _envelope(capsys.readouterr().out)
+
+
+def test_alias_verb_warns_on_stderr_when_json_requested(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """CLI-02 (WP-04 4.5): the success-path deviation is now visible on stderr.
+
+    stdout stays prose (the test above pins that); the notice names the alias
+    behaviour and points at the JSON-honouring commands.
+    """
+    assert entrypoint.main(["scripting", "parse", FIXTURE_ABSOLUTE, "-j"]) == 0
+
+    captured = capsys.readouterr()
+    assert "legacy alias" in captured.err
+    assert "honoured only on failure" in captured.err
+    with pytest.raises(json.JSONDecodeError):
+        json.loads(captured.out)
+
+
+def test_alias_verb_without_json_is_silent_on_stderr(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """No flag, no notice — the warning is gated on -j/--json only."""
+    assert entrypoint.main(["animator", FIXTURE_ABSOLUTE]) == 0
+
+    assert capsys.readouterr().err == ""
+
+
+RENDER_RESULT_KEYS = frozenset(
+    {
+        "run_id",
+        "state",
+        "input_path",
+        "video_path",
+        "scripting_manifest_path",
+        "animator_manifest_path",
+        "total_frames",
+        "fps",
+        "error",
+    }
+)
+
+
+def test_render_success_payload_has_the_pinned_key_set(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """WP-04 4.4: the terminal render/job result envelope has a fixed key set.
+
+    A real render is too slow for the subprocess matrix, so the shape is pinned
+    here against the same serializer ``render`` and ``job result`` print through.
+    """
+    result = RunResultVO(
+        run_id=Uuid(value=UUID(int=1)),
+        state=PipelineStage.COMPLETED,
+        input_path=PsdFilePathVO(value=FIXTURE),
+        video_path=FilePath(value="out/movie.mp4"),
+        scripting_manifest_path=FilePath(value="out/scripting.json"),
+        animator_manifest_path=FilePath(value="out/animator.json"),
+        total_frames=FrameCount(value=120),
+    )
+    SystemCommand._print_result(result)
+
+    document = json.loads(capsys.readouterr().out)
+    assert set(document) == RENDER_RESULT_KEYS
+    assert document["state"] == PipelineStage.COMPLETED.value
+    assert document["error"] is None
 
 
 # =====================================================================================
