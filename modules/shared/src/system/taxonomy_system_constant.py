@@ -26,6 +26,13 @@ WorkspaceInitResult = dict[str, str]
 # ── Configuration File Discovery ──
 CONFIG_FILE_NAME: Final = "config.json"
 WORKSPACE_DIR_NAME: Final = ".psdtimelapse"
+CONFIG_ENV_VAR: Final = "PSD_TIMELAPSE_CONFIG"
+
+# ── Configuration Schema ──
+# Version of the config document shape, not of the product. Bumping it means the
+# keys below changed meaning and an old file needs an explicit migration.
+CONFIG_SCHEMA_KEY: Final = "schema_version"
+CONFIG_SCHEMA_VERSION: Final = 1
 
 # ── Certified Output Spec (locked; PRD.md:48, PRD.md:59, PRD.md:236) ──
 # These fields describe the certified product output, so they are constants and
@@ -42,7 +49,10 @@ OVERRIDABLE_CONFIG_FIELDS: Final = frozenset(
 
 
 __all__ = [
+    "CONFIG_ENV_VAR",
     "CONFIG_FILE_NAME",
+    "CONFIG_SCHEMA_KEY",
+    "CONFIG_SCHEMA_VERSION",
     "DEFAULT_CODEC",
     "DEFAULT_CRF",
     "DEFAULT_FRAME_RATE",
