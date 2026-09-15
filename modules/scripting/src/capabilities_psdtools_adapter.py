@@ -7,6 +7,7 @@ from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    import numpy as np
     from psd_tools.api.layers import Layer
 
 from modules.scripting.src.utility_scripting_geometry import (
@@ -237,15 +238,19 @@ class AdapterPsdTools(PsdInputProtocol):
         return extract_bbox(bbox)
 
     @staticmethod
-    def _layer_alpha(layer: Layer) -> Any:
+    def _layer_alpha(layer: Layer) -> np.ndarray | None:
         return layer_alpha(layer)
 
     @staticmethod
-    def _tight_content_bbox(layer: Layer, alpha: object = None) -> tuple[int, int, int, int]:
+    def _tight_content_bbox(
+        layer: Layer, alpha: np.ndarray | None = None
+    ) -> tuple[int, int, int, int]:
         return tight_content_bbox(layer, alpha=alpha)
 
     @staticmethod
-    def _oriented_extent(layer: Layer, alpha: object = None) -> tuple[float, float, float]:
+    def _oriented_extent(
+        layer: Layer, alpha: np.ndarray | None = None
+    ) -> tuple[float, float, float]:
         return oriented_extent(layer, alpha=alpha)
 
 
