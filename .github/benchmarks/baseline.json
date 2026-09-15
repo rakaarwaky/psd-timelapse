@@ -1,0 +1,327 @@
+{
+  "benchmarks": {
+    "modules/animator/benches/bench_animator_manifest_writer.py::test_bench_read_scripting_manifest": {
+      "iterations": 1,
+      "max": 9.04929984244518e-05,
+      "mean": 2.179684603632763e-05,
+      "median": 2.0409002900123596e-05,
+      "min": 1.9466999219730496e-05,
+      "rounds": 7187,
+      "stddev": 4.407307567243416e-06
+    },
+    "modules/animator/benches/bench_animator_manifest_writer.py::test_bench_to_json_serialization": {
+      "iterations": 1,
+      "max": 0.0005123579976498149,
+      "mean": 0.00026181139150118366,
+      "median": 0.0002561900037107989,
+      "min": 0.0002495970038580708,
+      "rounds": 3249,
+      "stddev": 2.0610347851936807e-05
+    },
+    "modules/animator/benches/bench_animator_manifest_writer.py::test_bench_write_animator_manifest_json": {
+      "iterations": 1,
+      "max": 0.0005877119983779266,
+      "mean": 0.0003455904039945313,
+      "median": 0.00033911799982888624,
+      "min": 0.00032980000105453655,
+      "rounds": 2121,
+      "stddev": 2.466710843050097e-05
+    },
+    "modules/animator/benches/bench_brush_path.py::test_bench_generate_brush_path": {
+      "iterations": 1,
+      "max": 0.0004802779949386604,
+      "mean": 0.00031473094007961717,
+      "median": 0.0003102019982179627,
+      "min": 0.000297186998068355,
+      "rounds": 3020,
+      "stddev": 1.9228315920125766e-05
+    },
+    "modules/animator/benches/bench_drag_path.py::test_bench_generate_drag_path[bottom-right]": {
+      "iterations": 1,
+      "max": 0.0005601299999398179,
+      "mean": 0.0003980257642366591,
+      "median": 0.00039583599573234096,
+      "min": 0.00038808100362075493,
+      "rounds": 2197,
+      "stddev": 1.4467565978999152e-05
+    },
+    "modules/animator/benches/bench_drag_path.py::test_bench_generate_drag_path[left]": {
+      "iterations": 1,
+      "max": 0.0005662420007865876,
+      "mean": 0.0003990589061251538,
+      "median": 0.00039651800034334883,
+      "min": 0.00038695900002494454,
+      "rounds": 2227,
+      "stddev": 1.4655069196501117e-05
+    },
+    "modules/animator/benches/bench_drag_path.py::test_bench_generate_drag_path[top]": {
+      "iterations": 1,
+      "max": 0.0005316259994287975,
+      "mean": 0.0003588831512170028,
+      "median": 0.0003548575004970189,
+      "min": 0.00034633100585779175,
+      "rounds": 2482,
+      "stddev": 1.608119240184521e-05
+    },
+    "modules/compositor/benches/bench_camera_projection.py::test_bench_camera_projection_anchoring_and_scaling": {
+      "iterations": 1,
+      "max": 4.644800355890766e-05,
+      "mean": 2.9949674905760948e-06,
+      "median": 2.8659997042268515e-06,
+      "min": 2.6650013751350343e-06,
+      "rounds": 33823,
+      "stddev": 7.418874806170739e-07
+    },
+    "modules/compositor/benches/bench_camera_projection.py::test_bench_project_frame_empty_planes": {
+      "iterations": 1,
+      "max": 1.8115002603735775e-05,
+      "mean": 4.314718239663516e-06,
+      "median": 4.207999154459685e-06,
+      "min": 4.087996785528958e-06,
+      "rounds": 18629,
+      "stddev": 6.903427884031738e-07
+    },
+    "modules/compositor/benches/bench_camera_projection.py::test_bench_project_frame_multi_layer": {
+      "iterations": 1,
+      "max": 6.933300028322265e-05,
+      "mean": 4.771852013234832e-06,
+      "median": 4.6489949454553425e-06,
+      "min": 4.358000296633691e-06,
+      "rounds": 68130,
+      "stddev": 8.93383589107454e-07
+    },
+    "modules/compositor/benches/bench_canvas_mapping.py::test_bench_build_canvas_mapping": {
+      "iterations": 1,
+      "max": 3.652000305010006e-05,
+      "mean": 1.3505846146644359e-06,
+      "median": 1.2620002962648869e-06,
+      "min": 1.1619995348155499e-06,
+      "rounds": 76424,
+      "stddev": 4.5408157089413495e-07
+    },
+    "modules/compositor/benches/bench_canvas_mapping.py::test_bench_canvas_mapping_coordinate_conversions": {
+      "iterations": 1,
+      "max": 2.0870000298600644e-05,
+      "mean": 3.425943219051526e-06,
+      "median": 3.3460019039921463e-06,
+      "min": 3.1759991543367505e-06,
+      "rounds": 35319,
+      "stddev": 5.132474026315121e-07
+    },
+    "modules/compositor/benches/bench_compositor_pipeline_frame.py::test_bench_full_compositor_single_frame_pipeline": {
+      "iterations": 1,
+      "max": 0.3025702689992613,
+      "mean": 0.30015576459700244,
+      "median": 0.3009037929950864,
+      "min": 0.29725892200076487,
+      "rounds": 5,
+      "stddev": 0.0023627265831665557
+    },
+    "modules/compositor/benches/bench_design_mockup.py::test_bench_generate_design_mockup_frame": {
+      "iterations": 1,
+      "max": 0.0015157149973674677,
+      "mean": 0.0007901417486958534,
+      "median": 0.0007216679950943217,
+      "min": 0.0005121680005686358,
+      "rounds": 255,
+      "stddev": 0.000214630871981286
+    },
+    "modules/compositor/benches/bench_design_mockup.py::test_bench_infer_scene_space": {
+      "iterations": 1,
+      "max": 3.3404001442249864e-05,
+      "mean": 1.6719896764753967e-06,
+      "median": 1.6129997675307095e-06,
+      "min": 1.5330006135627627e-06,
+      "rounds": 79466,
+      "stddev": 4.296926539629723e-07
+    },
+    "modules/compositor/benches/bench_design_mockup.py::test_bench_map_layers_base": {
+      "iterations": 1,
+      "max": 0.004196515001240186,
+      "mean": 0.0009183391198102736,
+      "median": 0.0008690245012985542,
+      "min": 0.0006428280030377209,
+      "rounds": 592,
+      "stddev": 0.0002568605794711266
+    },
+    "modules/compositor/benches/bench_interaction_ui.py::test_bench_generate_interaction_ui_brush_frame": {
+      "iterations": 1,
+      "max": 0.004033903001982253,
+      "mean": 0.0004926641462477666,
+      "median": 0.00044734399853041396,
+      "min": 0.000342293998983223,
+      "rounds": 588,
+      "stddev": 0.00019401674726259878
+    },
+    "modules/compositor/benches/bench_interaction_ui.py::test_bench_generate_interaction_ui_drag_frame": {
+      "iterations": 1,
+      "max": 0.0038971729954937473,
+      "mean": 0.0005056458305456503,
+      "median": 0.00045307599793886766,
+      "min": 0.00035103999834973365,
+      "rounds": 1075,
+      "stddev": 0.0001752153555050365
+    },
+    "modules/compositor/benches/bench_photoshop_ui.py::test_bench_generate_photoshop_ui_frame": {
+      "iterations": 1,
+      "max": 0.002305221998540219,
+      "mean": 0.0021803750694447824,
+      "median": 0.002165165002224967,
+      "min": 0.0021434930022223853,
+      "rounds": 43,
+      "stddev": 3.779877542783531e-05
+    },
+    "modules/renderer/benches/bench_frame_rasterizer.py::test_bench_frame_rasterizer_software_pass": {
+      "iterations": 1,
+      "max": 0.2813929760013707,
+      "mean": 0.2691781228015316,
+      "median": 0.2665012560028117,
+      "min": 0.26570284199988237,
+      "rounds": 5,
+      "stddev": 0.006840629250128278
+    },
+    "modules/scripting/benches/bench_layer_classifier.py::test_bench_classify_batch": {
+      "iterations": 1,
+      "max": 6.727900472469628e-05,
+      "mean": 7.437856978761901e-06,
+      "median": 7.3640039772726595e-06,
+      "min": 7.073002052493393e-06,
+      "rounds": 51795,
+      "stddev": 6.931259546745383e-07
+    },
+    "modules/scripting/benches/bench_layer_classifier.py::test_bench_classify_single": {
+      "iterations": 1,
+      "max": 1.3926000974606723e-05,
+      "mean": 1.1111058521402001e-06,
+      "median": 1.082000380847603e-06,
+      "min": 1.0219955584034324e-06,
+      "rounds": 57065,
+      "stddev": 2.7068169944546416e-07
+    },
+    "modules/scripting/benches/bench_layer_classifier.py::test_bench_resolve_source_direction": {
+      "iterations": 20,
+      "max": 1.8700498912949116e-06,
+      "mean": 2.3623542777123029e-07,
+      "median": 2.3294996935874225e-07,
+      "min": 2.2889980755280703e-07,
+      "rounds": 187618,
+      "stddev": 2.51465429985305e-08
+    },
+    "modules/scripting/benches/bench_manifest_writer.py::test_bench_generate_manifest": {
+      "iterations": 1,
+      "max": 4.747099592350423e-05,
+      "mean": 8.491938534017193e-06,
+      "median": 8.17600084701553e-06,
+      "min": 7.895003363955766e-06,
+      "rounds": 18709,
+      "stddev": 1.4634441835954378e-06
+    },
+    "modules/scripting/benches/bench_manifest_writer.py::test_bench_write_manifest_json": {
+      "iterations": 1,
+      "max": 0.00010112299787579104,
+      "mean": 5.027523808453943e-05,
+      "median": 4.847299715038389e-05,
+      "min": 4.652899951906875e-05,
+      "rounds": 7600,
+      "stddev": 4.6971600498841515e-06
+    },
+    "modules/scripting/benches/bench_psd_read.py::test_bench_get_psd_info[sycan-front-shirt.psd]": {
+      "iterations": 1,
+      "max": 5.4654003179166466e-05,
+      "mean": 3.1083768738465984e-05,
+      "median": 3.0047998734517023e-05,
+      "min": 2.9486000130418688e-05,
+      "rounds": 736,
+      "stddev": 2.681845125168293e-06
+    },
+    "modules/scripting/benches/bench_psd_read.py::test_bench_get_psd_info[sycan-pants.psd]": {
+      "iterations": 1,
+      "max": 3.924500197172165e-05,
+      "mean": 1.557255690541303e-05,
+      "median": 1.525900006527081e-05,
+      "min": 1.49589977809228e-05,
+      "rounds": 1302,
+      "stddev": 1.5460066867927148e-06
+    },
+    "modules/scripting/benches/bench_psd_read.py::test_bench_load_psd_for_input[sycan-front-shirt.psd]": {
+      "iterations": 1,
+      "max": 0.11785942200367572,
+      "mean": 0.10195812633355672,
+      "median": 0.0962720290008292,
+      "min": 0.09374663799826521,
+      "rounds": 12,
+      "stddev": 0.008773257284572487
+    },
+    "modules/scripting/benches/bench_psd_read.py::test_bench_load_psd_for_input[sycan-pants.psd]": {
+      "iterations": 1,
+      "max": 0.00023053999757394195,
+      "mean": 2.562086952841437e-05,
+      "median": 2.3134001821745187e-05,
+      "min": 2.2442996851168573e-05,
+      "rounds": 7341,
+      "stddev": 5.569384534524244e-06
+    },
+    "modules/scripting/benches/bench_psd_read.py::test_bench_psd_open[sycan-front-shirt.psd]": {
+      "iterations": 1,
+      "max": 0.013114673995005433,
+      "mean": 0.0021038278502354007,
+      "median": 0.0014516209994326346,
+      "min": 0.0009025930048665032,
+      "rounds": 787,
+      "stddev": 0.001515514373454035
+    },
+    "modules/scripting/benches/bench_psd_read.py::test_bench_psd_open[sycan-pants.psd]": {
+      "iterations": 1,
+      "max": 0.031931434001307935,
+      "mean": 0.0004851475332622426,
+      "median": 0.0004346799978520721,
+      "min": 0.000345649998052977,
+      "rounds": 1613,
+      "stddev": 0.0007912338198027805
+    },
+    "modules/scripting/benches/bench_timeline_calculator.py::test_bench_calculate_clip_duration": {
+      "iterations": 20,
+      "max": 4.41644988313783e-06,
+      "mean": 3.362399639300825e-07,
+      "median": 3.31099727191031e-07,
+      "min": 3.266501153120771e-07,
+      "rounds": 139607,
+      "stddev": 3.88706177803138e-08
+    },
+    "modules/scripting/benches/bench_timeline_calculator.py::test_bench_calculate_duration_brush": {
+      "iterations": 20,
+      "max": 8.459149830741807e-06,
+      "mean": 3.1445354179019666e-07,
+      "median": 3.106000804109499e-07,
+      "min": 3.0405026336666196e-07,
+      "rounds": 129618,
+      "stddev": 3.6460858409122266e-08
+    },
+    "modules/scripting/benches/bench_timeline_calculator.py::test_bench_calculate_duration_drag": {
+      "iterations": 16,
+      "max": 9.64156242844183e-06,
+      "mean": 3.1930362090451796e-07,
+      "median": 3.130621735181194e-07,
+      "min": 3.0306227927212603e-07,
+      "rounds": 195734,
+      "stddev": 4.788653995537087e-08
+    }
+  },
+  "generated": {
+    "commit": "d0f44f5 (dirty tree)",
+    "date": "2026-09-15",
+    "environment": {
+      "PSD_RASTER_BACKEND": "cpu"
+    },
+    "host": "developer workstation, x86_64, 12 cores; not a GitHub runner",
+    "provenance": "seeded from a local run; refresh from a runner with the recapture_baseline workflow_dispatch input and land the printed block over this file",
+    "pytest_benchmark": "5.2.3",
+    "python": "3.14.7"
+  },
+  "schema": "psd-timelapse-bench-baseline/v1",
+  "thresholds": {
+    "metric": "min",
+    "min_delta_seconds": 0.00025,
+    "ratio": 1.2
+  }
+}
