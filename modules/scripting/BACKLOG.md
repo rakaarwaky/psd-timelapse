@@ -70,4 +70,4 @@ None.
 | 2026-09-15 | Benches taken out of the pass/fail gate (`7950553`) | @raka |
 | 2026-09-15 | 81 tests re-run green at `b8a624d` | @raka |
 | 2026-09-15 | Migrated to backlog format v3; per-FR rows split from the lumped Done row | @raka |
-| 2026-09-15 | FR-002/FR-003: single-layer PSD is the background and an all-static timeline holds the 1.0 s intro (`9f4385a`); FR-001 negative paths moved onto committed `fixtures/corrupt.psd` and `fixtures/empty.psd`, orphaned alternation test made collectable (`fa19c37`) — 81 → 88 tests, SCRIPT-01 and SCRIPT-02 closed | @raka |
+| 2026-09-15 | FR-002/FR-003: single-layer PSD is the background and an all-static timeline holds the 1.0 s intro (`9f4385a`); FR-001 negative paths moved onto committed `fixtures/corrupt.psd` and `fixtures/empty.psd`, orphaned alternation test moved inside its class by the salvage commit `d0f44f5` so pytest collects it — 81 → 88 tests, SCRIPT-01 and SCRIPT-02 closed | @raka |
