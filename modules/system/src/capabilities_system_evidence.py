@@ -9,6 +9,10 @@ from modules.shared.src.common.taxonomy_common_vo import (
     FilePath,
     Uuid,
 )
+from modules.shared.src.common.taxonomy_logging_utility_vo import get_logger
+from modules.shared.src.common.utility_common_request_context import (
+    current_request_id,
+)
 from modules.shared.src.system.contract_system_services_protocol import (
     SystemEvidenceProtocol,
 )
@@ -25,6 +29,7 @@ class CapabilitiesSystemEvidence(SystemEvidenceProtocol):
     """Write lifecycle evidence as newline-delimited JSON records."""
 
     def __init__(self) -> None:
+        self._logger = get_logger()
         self._paths: dict[Uuid, FilePath] = {}
         self._handles: dict[Uuid, TextIO] = {}
 
@@ -40,14 +45,16 @@ class CapabilitiesSystemEvidence(SystemEvidenceProtocol):
 
     def record_progress(self, snapshot: ProgressSnapshotVO) -> ToggleVO:
         """Append one structured stage/progress record."""
-        record = {
-            "run_id": str(snapshot.run_id),
-            "stage": snapshot.progress.stage.value,
-            "current": snapshot.progress.current,
-            "total": snapshot.progress.total,
-            "percent": snapshot.percent,
-            "message": snapshot.message.value,
-        }
+        record = self._stamp(
+            {
+                "run_id": str(snapshot.run_id),
+                "stage": snapshot.progress.stage.value,
+                "current": snapshot.progress.current,
+                "total": snapshot.progress.total,
+                "percent": snapshot.percent,
+                "message": snapshot.message.value,
+            }
+        )
         self._append(snapshot.run_id, record)
         return ToggleVO(value=True)
 
@@ -59,10 +66,12 @@ class CapabilitiesSystemEvidence(SystemEvidenceProtocol):
         stage: str = "",
     ) -> ToggleVO:
         """Append one structured error record with code and stage context (O-02)."""
-        record: dict[str, object] = {
-            "run_id": str(run_id),
-            "error": message.value,
-        }
+        record: dict[str, object] = self._stamp(
+            {
+                "run_id": str(run_id),
+                "error": message.value,
+            }
+        )
         if code:
             record["error_code"] = code
         if stage:
@@ -70,25 +79,81 @@ class CapabilitiesSystemEvidence(SystemEvidenceProtocol):
         self._append(run_id, record)
         return ToggleVO(value=True)
 
+    def flush(self, run_id: Uuid) -> ToggleVO:
+        """Write out and release one run's cached handle at its terminal state.
+
+        Records are line-buffered and flushed on append, so this only matters
+        for the handle: keeping it open after a run ended leaks a descriptor
+        per run and holds the file open past the point anyone reads it. The
+        path stays known so ``log_path`` keeps answering for finished runs.
+        """
+        handle = self._handles.pop(run_id, None)
+        if handle is None:
+            return ToggleVO(value=False)
+        try:
+            handle.flush()
+            handle.close()
+        except OSError as exc:
+            self._logger.warning(
+                "evidence flush failed for run %s: %s", run_id, exc
+            )
+            return ToggleVO(value=False)
+        return ToggleVO(value=True)
+
     def log_path(self, run_id: Uuid) -> FilePath | None:
         """Return the evidence path for a known run."""
         return self._paths.get(run_id)
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    @staticmethod
+    def _stamp(record: dict[str, object]) -> dict[str, object]:
+        """Attach the serving request identifier when one is bound."""
+        request_id = current_request_id()
+        if request_id:
+            record["request_id"] = request_id
+        return record
+
     def _append(self, run_id: Uuid, record: Mapping[str, object]) -> None:
+        """Append one record, best-effort: evidence never fails a render (E2).
+
+        FRD FR-005 keeps the primary run result authoritative, so a write that
+        cannot land — closed handle, rotated-away file, full partition, or a
+        value JSON cannot encode — is reported to the app log and dropped.
+        """
+        line = self._encode(record)
+        if line is None:
+            return
         handle = self._handles.get(run_id)
         if handle is not None:
             try:
-                handle.write(json.dumps(record, sort_keys=True) + "\n")
+                handle.write(line)
                 handle.flush()
                 return
-            except (OSError, ValueError):
-                pass
+            except (OSError, ValueError) as exc:
+                self._logger.warning(
+                    "evidence handle unusable for run %s, reopening: %s",
+                    run_id,
+                    exc,
+                )
+                self._handles.pop(run_id, None)
         evidence_path = self._paths.get(run_id)
         if evidence_path is None:
             return
-        with Path(evidence_path.value).open("a", encoding="utf-8") as file_handle:
-            file_handle.write(json.dumps(record, sort_keys=True) + "\n")
+        try:
+            with Path(evidence_path.value).open("a", encoding="utf-8") as file_handle:
+                file_handle.write(line)
+        except OSError as exc:
+            self._logger.warning(
+                "evidence record dropped for run %s: %s", run_id, exc
+            )
+
+    def _encode(self, record: Mapping[str, object]) -> str | None:
+        """Serialize one record, or None when it cannot be encoded."""
+        try:
+            return json.dumps(dict(record), sort_keys=True) + "\n"
+        except (TypeError, ValueError) as exc:
+            self._logger.warning("evidence record dropped: %s", exc)
+            return None
 
 
 __all__ = ["CapabilitiesSystemEvidence"]

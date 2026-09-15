@@ -25,6 +25,7 @@ from modules.shared.src.compositor.taxonomy_compositor_error import (
     FrameCompositionError,
     MockupLayerError,
     PhotoshopUiAssetError,
+    RunReservationError,
     SceneAssemblyError,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
@@ -90,6 +91,7 @@ __all__ = [
     "PhotoshopUiAssetError",
     "RenderPass",
     "Rotation3",
+    "RunReservationError",
     "Scale3",
     "SceneAssemblyError",
     "SceneFrame",

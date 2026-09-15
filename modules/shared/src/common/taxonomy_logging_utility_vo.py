@@ -33,6 +33,36 @@ _VALID_LEVELS = frozenset({"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"})
 _LOGGERS: dict[str, Logger_Structured] = {}
 
 
+class DegradingRotatingFileHandler(RotatingFileHandler):
+    """Rotating file handler that degrades to a no-op when a write fails.
+
+    ``RotatingFileHandler`` raises inside ``emit`` when the partition fills or
+    rotation cannot rename its files. ``logging`` routes that through
+    ``handleError``, which prints a traceback to stderr for every record —
+    inside a render thread that is noise on the caller's own output channel.
+    Failures here are counted and dropped instead, per the same rule the per-run
+    evidence writer follows: observability must not change the run result.
+    """
+
+    raiseExceptions = False
+
+    def __init__(
+        self,
+        filename: str | os.PathLike[str],
+        maxBytes: int = 0,
+        backupCount: int = 0,
+        encoding: str | None = None,
+    ) -> None:
+        super().__init__(
+            filename, maxBytes=maxBytes, backupCount=backupCount, encoding=encoding
+        )
+        self.emit_failures = 0
+
+    def handleError(self, record: logging.LogRecord) -> None:
+        """Count the dropped record without writing to stderr or raising."""
+        self.emit_failures += 1
+
+
 def log_file_path() -> Path:
     """Return the app-level rotating log path under the XDG state dir."""
     return XDGPaths.state_dir() / LOG_FILE_NAME
@@ -75,14 +105,14 @@ class Logger_Structured(logging.Logger):
         log_file: Path | None,
         max_bytes: int,
         backup_count: int,
-    ) -> RotatingFileHandler | None:
+    ) -> DegradingRotatingFileHandler | None:
         """Create the rotating file handler, or None when disabled/unwritable."""
         if not file_logging_enabled():
             return None
         path = log_file if log_file is not None else log_file_path()
         try:
             path.parent.mkdir(parents=True, exist_ok=True)
-            handler = RotatingFileHandler(
+            handler = DegradingRotatingFileHandler(
                 path, maxBytes=max_bytes, backupCount=backup_count, encoding="utf-8"
             )
         except OSError:
@@ -107,6 +137,7 @@ __all__ = [
     "LOG_FILE_MAX_BYTES",
     "LOG_FILE_NAME",
     "LOG_FORMAT",
+    "DegradingRotatingFileHandler",
     "Logger_Structured",
     "file_logging_enabled",
     "get_logger",

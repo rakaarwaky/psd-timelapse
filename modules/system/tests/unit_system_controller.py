@@ -119,6 +119,9 @@ class FakeEvidence(SystemEvidenceProtocol):
         self.initialized = False
         self.snapshots: list[ProgressSnapshotVO] = []
         self.errors: list[MessageVO] = []
+        self.error_codes: list[str] = []
+        self.error_stages: list[str] = []
+        self.flushed: list[Uuid] = []
 
     def initialize(self, paths: RunPathsVO) -> ToggleVO:
         """Record initialization and report success."""
@@ -139,15 +142,21 @@ class FakeEvidence(SystemEvidenceProtocol):
         code: str = "",
         stage: str = "",
     ) -> ToggleVO:
-        """Store one error message."""
-        del run_id, code, stage
+        """Store one error message with the code and stage it was tagged with."""
         self.errors.append(message)
+        self.error_codes.append(code)
+        self.error_stages.append(stage)
         return ToggleVO(value=True)
 
     def log_path(self, run_id: Uuid) -> FilePath | None:
         """Return a stable temp-dir evidence log path."""
         del run_id
         return _placeholder_path("run-evidence.jsonl")
+
+    def flush(self, run_id: Uuid) -> ToggleVO:
+        """Record that one run's destination was written out and released."""
+        self.flushed.append(run_id)
+        return ToggleVO(value=True)
 
 
 class FakePipeline(SystemPipelineProtocol):

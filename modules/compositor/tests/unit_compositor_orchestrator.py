@@ -13,6 +13,9 @@ from modules.compositor.src.agent_compositor_orchestrator import (
 from modules.shared.src.compositor.contract_compositor_aggregate import (
     CompositorAggregate,
 )
+from modules.shared.src.compositor.taxonomy_compositor_error import (
+    RunReservationError,
+)
 
 
 def _orchestrator() -> CompositorOrchestrator:
@@ -85,16 +88,65 @@ def test_orchestrator_rejects_second_video_while_first_is_active(
         except RuntimeError as error:
             worker_error.append(error)
 
+    conflict: list[BaseException] = []
+
     thread = Thread(target=run_first)
     thread.start()
     assert started.wait(timeout=5.0)
-    with pytest.raises(RuntimeError, match="already processes one video"):
+    with pytest.raises(RunReservationError, match="already processes one video") as caught:
         orchestrator.prepare_scene(
             tmp_path / "second.psd",
             tmp_path / "second-work",
         )
+    conflict.append(caught.value)
     release.set()
     thread.join(timeout=5.0)
 
     assert not worker_error
     assert orchestrator.active is False
+    assert isinstance(conflict[0], RunReservationError)
+
+
+def test_iter_frames_holds_the_reservation_for_the_whole_stream(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A second video must not start while the first is still streaming (E3).
+
+    Releasing after ``prepare_scene`` would have let two videos overlap for the
+    whole encode, because the frames are what the renderer pulls.
+    """
+    orchestrator = _orchestrator()
+    scene = MagicMock(total_frames=3)
+    monkeypatch.setattr(
+        orchestrator, "_build_scene_frame", lambda _scene, index: index
+    )
+
+    stream = orchestrator.iter_frames(scene)
+    assert next(stream) == 0
+    assert orchestrator.active is True
+    with pytest.raises(RunReservationError, match="already processes one video"):
+        orchestrator.prepare_scene(tmp_path / "second.psd", tmp_path / "second-work")
+
+    assert list(stream) == [1, 2]
+    assert orchestrator.active is False
+
+
+def test_abandoned_frame_stream_releases_the_reservation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Closing the generator mid-run must free the agent, not wedge it."""
+    orchestrator = _orchestrator()
+    scene = MagicMock(total_frames=5)
+    monkeypatch.setattr(
+        orchestrator, "_build_scene_frame", lambda _scene, index: index
+    )
+    stream = orchestrator.iter_frames(scene)
+    next(stream)
+    stream.close()
+    assert orchestrator.active is False
+    expected = object()
+    monkeypatch.setattr(orchestrator, "_execute_preparation", lambda *_a: expected)
+    assert (
+        orchestrator.prepare_scene(tmp_path / "next.psd", tmp_path / "next-work")
+        is expected
+    )

@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, ClassVar
 
 from modules.shared.src.common.taxonomy_common_vo import (
     Duration,
@@ -183,6 +183,63 @@ class SystemConfigVO:
 
 
 @dataclass(frozen=True)
+class SystemStageTimeouts:
+    """Wall-clock budget for each stage of one run.
+
+    The budgets are deliberately generous: they exist to turn a wedged stage
+    into a reported failure instead of a process that never returns, not to
+    police a slow but healthy render. Documented budget for one whole run is
+    :attr:`total` — the sum of the five stage budgets, which bounds
+    ``wait_for_completion`` when the caller supplies no timeout of its own.
+
+    ``compositing`` and ``encoding`` each carry 30 minutes because neither can
+    be interrupted mid-frame or mid-flush: cancel latency is bounded by the
+    slowest single composite (Compositor FRD) and FFmpeg drains on its own
+    schedule. A caller may widen any budget; none may be set to zero.
+    """
+
+    validating: Duration = field(
+        default_factory=lambda: Duration(seconds=300.0)
+    )
+    planning: Duration = field(default_factory=lambda: Duration(seconds=900.0))
+    animating: Duration = field(default_factory=lambda: Duration(seconds=900.0))
+    compositing: Duration = field(
+        default_factory=lambda: Duration(seconds=1800.0)
+    )
+    encoding: Duration = field(default_factory=lambda: Duration(seconds=1800.0))
+
+    # Timed stages in run order; ``idle``/``completed``/``failed``/``cancelled``
+    # are terminal or waiting states and carry no budget of their own.
+    STAGED: ClassVar[tuple[str, ...]] = (
+        "validating",
+        "planning",
+        "animating",
+        "compositing",
+        "encoding",
+    )
+
+    def __post_init__(self) -> None:
+        """Reject budgets a stage could never honour."""
+        for name in self.STAGED:
+            if getattr(self, name).seconds <= 0:
+                raise ValueError(f"{name} stage timeout must be positive")
+
+    def for_stage(self, stage: PipelineStage) -> Duration:
+        """Return the budget for one timed stage, or zero for an untimed one."""
+        name = stage.value.lower()
+        if name not in self.STAGED:
+            return Duration(seconds=0.0)
+        return getattr(self, name)
+
+    @property
+    def total(self) -> Duration:
+        """Return the whole-run budget: the sum of the stage budgets."""
+        return Duration(
+            seconds=sum(getattr(self, name).seconds for name in self.STAGED)
+        )
+
+
+@dataclass(frozen=True)
 class RenderRequestVO:
     """One local PSD render request."""
 
@@ -308,6 +365,7 @@ __all__ = [
     "RunResultVO",
     "SystemConfigVO",
     "SystemPipelineResultVO",
+    "SystemStageTimeouts",
     "Timestamp",
     "ToggleVO",
 ]

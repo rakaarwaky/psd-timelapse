@@ -58,7 +58,9 @@ from modules.shared.src.compositor.taxonomy_compositor_constant import (
     UI_PARALLAX_FACTOR,
     UI_ZOOM_FACTOR,
 )
-from modules.shared.src.compositor.taxonomy_compositor_error import CompositorError
+from modules.shared.src.compositor.taxonomy_compositor_error import (
+    RunReservationError,
+)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
     CanvasMapping,
@@ -196,10 +198,16 @@ class CompositorOrchestrator(CompositorAggregate):
         )
 
     def _acquire_run(self) -> None:
-        """Atomically reserve the agent for one scene preparation."""
+        """Atomically reserve the agent for one run.
+
+        Raises:
+            RunReservationError: another video already holds the reservation.
+        """
         with self._run_lock:
             if self._active:
-                raise CompositorError("A compositor pipeline already processes one video")
+                raise RunReservationError(
+                    "A compositor pipeline already processes one video"
+                )
             self._active = True
 
     def _release_run(self) -> None:

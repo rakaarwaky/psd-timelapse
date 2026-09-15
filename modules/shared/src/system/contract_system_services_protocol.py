@@ -108,6 +108,11 @@ class SystemEvidenceProtocol(ABC):
         """Return the local evidence path for a run, if known."""
         ...
 
+    @abstractmethod
+    def flush(self, run_id: Uuid) -> ToggleVO:
+        """Write out and release one run's evidence destination at terminal state."""
+        ...
+
 
 __all__ = [
     "SystemConfigurationProtocol",
