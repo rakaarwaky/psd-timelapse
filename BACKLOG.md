@@ -66,7 +66,7 @@ Feature Health, the header field on feature backlogs:
 | `modules/renderer` | P0 | In Progress | At Risk | RENDER-01 — scenario-to-test mapping (RENDER-02/03 gaps) |
 | `modules/system` | P0 | In Progress | On Track | SYSTEM-01 — scenario-evidence audit |
 | `modules/shared` | P0 | Done | Ready for QA | None open; evidence accrues in consumer audits |
-| `modules/cli` | P0 | In Progress | On Track | CLI-01 — spec decision on success payload |
+| `modules/cli` | P0 | Done | Ready for QA | FR-001..FR-007 green (89 tests re-run at `898bb94`); CLI-01/CLI-02 closed by FR-007 and the alias `-j` notice |
 | `modules/api` | P1 | Ready | On Track | API-01 closed at `2c6bae8` (`GET /api/renders/{run_id}/events` shipped); remaining Release-Readiness gaps are the AC-to-test mapping and the type gate (`WS-03`) |
 | `packages/dashboard` | P2 | In Progress | On Track | P2-02 — AC-001..AC-010 walkthrough |
 | `packages/client` | P3 | Idea | On Track | CLIENT-01 when P3 opens |
