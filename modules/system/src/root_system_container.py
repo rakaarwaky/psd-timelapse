@@ -47,15 +47,14 @@ class SystemContainer:
             render_config = PsdToMp4Config(
                 width=config.output_size.width,
                 height=config.output_size.height,
-                crf=config.crf.value,
                 preset=config.preset.value,
-                codec=config.codec.value,
             )
             compositor = CompositorContainer(config=render_config)
             renderer = RendererContainer()
             self._pipeline: SystemPipelineProtocol = CapabilitiesSystemPipeline(
                 compositor.orchestrator,
                 renderer.orchestrator,
+                render_config=render_config,
             )
         else:
             self._pipeline = pipeline

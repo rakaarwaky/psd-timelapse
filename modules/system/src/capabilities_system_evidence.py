@@ -51,9 +51,23 @@ class CapabilitiesSystemEvidence(SystemEvidenceProtocol):
         self._append(snapshot.run_id, record)
         return ToggleVO(value=True)
 
-    def record_error(self, run_id: Uuid, message: MessageVO) -> ToggleVO:
-        """Append one structured error record."""
-        self._append(run_id, {"run_id": str(run_id), "error": message.value})
+    def record_error(
+        self,
+        run_id: Uuid,
+        message: MessageVO,
+        code: str = "",
+        stage: str = "",
+    ) -> ToggleVO:
+        """Append one structured error record with code and stage context (O-02)."""
+        record: dict[str, object] = {
+            "run_id": str(run_id),
+            "error": message.value,
+        }
+        if code:
+            record["error_code"] = code
+        if stage:
+            record["stage"] = stage
+        self._append(run_id, record)
         return ToggleVO(value=True)
 
     def log_path(self, run_id: Uuid) -> FilePath | None:

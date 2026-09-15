@@ -187,6 +187,19 @@ _TEXTURE_CACHE: OrderedDict[str, tuple[int, int, int]] = OrderedDict()
 _SURFACE_MANAGER: SurfaceImageResolver | None = None
 
 
+def _reset_gpu_state_in_fork_child() -> None:
+    """Invalidate stale EGL handles inherited by a forked child (Q4)."""
+    global _PIPELINE, _TEXTURE_CACHE
+    _PIPELINE = EglPipelineState()
+    _TEXTURE_CACHE = OrderedDict()
+
+
+try:
+    os.register_at_fork(after_in_child=_reset_gpu_state_in_fork_child)
+except AttributeError:
+    pass  # non-Unix platforms have no register_at_fork
+
+
 # ─── Section 1: Texture Loading & Caching ───────────────────
 def bind_surface_manager(manager: SurfaceImageResolver | None) -> None:
     """Bind the surface manager whose pixel cache this backend shares.

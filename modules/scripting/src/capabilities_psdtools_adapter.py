@@ -135,7 +135,10 @@ class AdapterPsdTools(PsdInputProtocol):
     def _z_layer_for_index(idx: int, num_layers: int) -> ZLayer:
         """Map psd-tools document order to the compositor's visual z-order."""
         if num_layers == 1:
-            return ZLayer.MIDDLE
+            # The only layer is the bottom layer, and the bottom layer is the
+            # background (owner ruling 2026-09-15). Previously ZLayer.MIDDLE,
+            # which let a one-layer PSD be classified as a draggable brush.
+            return ZLayer.BOTTOM
         if idx == 0:
             return ZLayer.BOTTOM
         if idx == num_layers - 1:
@@ -167,8 +170,11 @@ class AdapterPsdTools(PsdInputProtocol):
                     f"Layer '{layer.name or layer_id}' has no usable bounds "
                     f"(bbox={layer.bbox!r}); cannot continue."
                 )
+            # Rasterize the alpha channel ONCE and share it between both
+            # geometry passes (was: topil() up to twice per layer).
+            alpha = self._layer_alpha(layer)
             content_left, content_top, content_width, content_height = (
-                self._tight_content_bbox(layer)
+                self._tight_content_bbox(layer, alpha)
             )
             if content_width == 0 or content_height == 0:
                 content_left, content_top, content_width, content_height = (
@@ -178,7 +184,7 @@ class AdapterPsdTools(PsdInputProtocol):
                     height,
                 )
             oriented_major, oriented_minor, oriented_angle = self._oriented_extent(
-                layer
+                layer, alpha
             )
             if oriented_major == 0 or oriented_minor == 0:
                 oriented_major, oriented_minor, oriented_angle = (
@@ -209,8 +215,8 @@ class AdapterPsdTools(PsdInputProtocol):
                 metadata={"depth": depth},
             )
             dtos.append(dto)
-            if layer.is_group():
-                self._process_layers(layer, dtos, parent_id=layer_id, depth=depth + 1)
+            # The active pipeline consumes top-level layers only; descending
+            # into groups rasterized geometry that load_psd_for_input discards.
 
     @staticmethod
     def _generate_layer_id(layer: object, index: int, depth: int) -> str:
@@ -235,12 +241,12 @@ class AdapterPsdTools(PsdInputProtocol):
         return layer_alpha(layer)
 
     @staticmethod
-    def _tight_content_bbox(layer: Layer) -> tuple[int, int, int, int]:
-        return tight_content_bbox(layer)
+    def _tight_content_bbox(layer: Layer, alpha: object = None) -> tuple[int, int, int, int]:
+        return tight_content_bbox(layer, alpha=alpha)
 
     @staticmethod
-    def _oriented_extent(layer: Layer) -> tuple[float, float, float]:
-        return oriented_extent(layer)
+    def _oriented_extent(layer: Layer, alpha: object = None) -> tuple[float, float, float]:
+        return oriented_extent(layer, alpha=alpha)
 
 
 __all__ = [

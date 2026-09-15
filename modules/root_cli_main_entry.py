@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import signal as _signal
 import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -37,11 +38,32 @@ from modules.shared.src.compositor.taxonomy_compositor_error import CompositorEr
 from modules.shared.src.renderer.taxonomy_renderer_error import RendererError
 from modules.system.src.root_system_container import SystemContainer
 
+_ACTIVE_ORCHESTRATOR: SystemContainer | None = None
+_SHUTDOWN_REQUESTED = False
+
+
+def _install_signal_handlers() -> None:
+    """Register SIGTERM/SIGINT to gracefully cancel an active render (R-01)."""
+    def _handler(signum: int, frame: object) -> None:
+        global _SHUTDOWN_REQUESTED
+        if _SHUTDOWN_REQUESTED:
+            raise SystemExit(1)
+        _SHUTDOWN_REQUESTED = True
+        if _ACTIVE_ORCHESTRATOR is not None:
+            try:
+                _ACTIVE_ORCHESTRATOR.orchestrator.cancel_render()
+            except Exception:
+                pass
+        raise KeyboardInterrupt from None
+
+    _signal.signal(_signal.SIGTERM, _handler)
+    _signal.signal(_signal.SIGINT, _handler)
+
 USAGE = """Usage: psd-timelapse <command> [args] [--flags]
 
 Commands:
-  render <file.psd> [-o path] [--fps int] [--crf int]
-                                         Render a PSD to timelapse MP4
+  render <file.psd> [-o path]
+                                          Render a PSD to timelapse MP4
   inspect <file.psd> [-l] [-c] [-g] [-j]
                                          Inspect PSD layers, classification, and geometry
   manifest <file.psd> [-s stage] [-o path]
@@ -104,10 +126,13 @@ def _take_config_path(args: list[str]) -> FilePath | None:
 
 def _system_container(config_path: FilePath | None) -> SystemContainer:
     """Compose the system container, reporting configuration faults as usage errors."""
+    global _ACTIVE_ORCHESTRATOR
     try:
-        return SystemContainer(config_path=config_path)
+        container = SystemContainer(config_path=config_path)
     except ConfigurationError as error:
         raise CliUsageError(str(error)) from error
+    _ACTIVE_ORCHESTRATOR = container
+    return container
 
 
 def _print_json(value: object) -> None:
@@ -604,6 +629,7 @@ def _report_failure(
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the local CLI and return a process-compatible status code."""
+    _install_signal_handlers()
     args = list(sys.argv[1:] if argv is None else argv)
     diagnostics = DiagnosticsCommand()
     json_mode = diagnostics.json_mode_requested(args)

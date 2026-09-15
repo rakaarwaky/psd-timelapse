@@ -38,6 +38,16 @@ class CapabilitiesSystemProgress(SystemProgressProtocol):
         progress: PipelineProgress,
     ) -> ProgressSnapshotVO:
         """Return a bounded snapshot that never regresses for a run."""
+        if progress.stage in (PipelineStage.FAILED, PipelineStage.CANCELLED):
+            # A terminal non-completed run freezes at its last active-stage
+            # percentage instead of jumping to 100% (LI-3).
+            frozen = self._last_percent.get(run_id, 0.0)
+            return ProgressSnapshotVO(
+                run_id=run_id,
+                progress=progress,
+                message=MessageVO(value=progress.message),
+                overall_percent=frozen,
+            )
         stage_percent = progress.percent
         stage_index = _STAGE_INDEX[progress.stage]
         overall_percent = ((stage_index + stage_percent / 100.0) / _STAGE_COUNT) * 100.0
