@@ -152,6 +152,7 @@ from modules.shared.src.renderer.taxonomy_renderer_constant import (
     VERTEX_SHADER,
 )
 from modules.shared.src.renderer.taxonomy_renderer_vo import (
+    BLANK_TEXTURE,
     EglPipelineState,
     SurfaceImageResolver,
     blank_texture,
@@ -251,7 +252,10 @@ def _bind_layer_texture(
     size = (img.width, img.height)
 
     victims: list[int] = []
-    if cache_key is None:
+    if cache_key is None or img is BLANK_TEXTURE:
+        # Degraded placeholders stay transient: caching the blank under the
+        # layer's real key would pin one unreadable frame's failure for the
+        # whole run instead of letting a later frame heal.
         textures_to_delete.append(tex_id)
     else:
         with _PIPELINE_LOCK:
