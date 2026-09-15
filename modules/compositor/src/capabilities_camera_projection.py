@@ -5,7 +5,6 @@ from __future__ import annotations
 import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from itertools import chain
 
 from modules.compositor.src.utility_camera_framing import (
     compute_frame_camera_state as _compute_cam,
@@ -24,9 +23,6 @@ from modules.shared.src.compositor.taxonomy_compositor_constant import (
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraMotion,
     CameraState,
-    CanvasMapping,
-    SceneFrame,
-    SceneLayer,
     Vector3,
     validate_positive_size,
 )
@@ -43,28 +39,6 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
     default_focal_length: float = DEFAULT_FOCAL_LENGTH
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────
-    def camera_state(
-        self,
-        frame_index: int,
-        action_state: Mapping[str, object],
-        output_size: tuple[int, int],
-    ) -> CameraState:
-        """Return deterministic camera state driven by the active action state."""
-        if frame_index < 0:
-            raise ValueError("Frame index must not be negative")
-        validate_positive_size(output_size, OUTPUT_SIZE_ERROR)
-        target_x, target_y = self._camera_target(action_state)
-        zoom = max(self._camera_zoom(action_state), 0.1)
-        distance = self.default_distance / zoom
-        focal_length = max(self._camera_focal_length(action_state), 1.0)
-        return CameraState(
-            position=Vector3(target_x, target_y, distance),
-            target=Vector3(target_x, target_y, 0.0),
-            focal_length=focal_length,
-            near_clip=10.0,
-            far_clip=max(distance * 20.0, 10000.0),
-        )
-
     def compute_frame_camera_state(
         self,
         manifest_layers: Sequence[Mapping[str, object]],
@@ -148,65 +122,11 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
         required_width = visible_width + 2.0 * offset_x
         return max(required_height / height, required_width / width) * margin
 
-    def project_frame(
-        self,
-        mapping: CanvasMapping,
-        photoshop_ui: object,
-        interaction_ui: object,
-        design_mockup: Sequence[object],
-        frame_index: int,
-        output_size: tuple[int, int],
-        action_state: Mapping[str, object],
-    ) -> SceneFrame:
-        """Assemble all visible planes into one immutable projected SceneFrame."""
-        layers = tuple(
-            chain(
-                self._extract_layers(design_mockup),
-                self._extract_layers(photoshop_ui),
-                self._extract_layers(interaction_ui),
-            )
-        )
-        camera = self.camera_state(frame_index, action_state, output_size)
-        return SceneFrame(
-            layers=layers,
-            camera=camera,
-            output_size=output_size,
-            frame_index=frame_index,
-            clip_bounds=None,
-        )
-
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
     def __repr__(self) -> str:
         return (
             f"CapabilitiesCameraProjection(default_distance={self.default_distance}, "
             f"default_focal_length={self.default_focal_length})"
-        )
-
-    @staticmethod
-    def _camera_target(action_state: Mapping[str, object]) -> tuple[float, float]:
-        raw_target_x = action_state.get("camera_target_x", 0.0)
-        raw_target_y = action_state.get("camera_target_y", 0.0)
-        x = float(raw_target_x) if isinstance(raw_target_x, (int, float)) else 0.0
-        y = float(raw_target_y) if isinstance(raw_target_y, (int, float)) else 0.0
-        return x, y
-
-    @staticmethod
-    def _camera_zoom(action_state: Mapping[str, object]) -> float:
-        raw_zoom = action_state.get("camera_zoom", 1.0)
-        return float(raw_zoom) if isinstance(raw_zoom, (int, float)) else 1.0
-
-    @staticmethod
-    def _camera_focal_length(
-        action_state: Mapping[str, object],
-        default_focal_length: float = DEFAULT_FOCAL_LENGTH,
-    ) -> float:
-        raw_focal_length = action_state.get(
-            "camera_focal_length", default_focal_length
-        )
-        return (
-            float(raw_focal_length)
-            if isinstance(raw_focal_length, (int, float))
-            else default_focal_length
         )
 
     @staticmethod
@@ -220,31 +140,6 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
         visible_height = 2.0 * depth * math.tan(field_of_view / 2.0)
         visible_width = visible_height * width / height
         return visible_height, visible_width
-
-    @staticmethod
-    def _extract_layers(value: object) -> list[SceneLayer]:
-        """Normalize a capability result into immutable design mockup planes."""
-        layers = CapabilitiesCameraProjection._coerce_to_layer_sequence(value)
-        if not layers:
-            return []
-        if not all(isinstance(layer, SceneLayer) for layer in layers):
-            raise TypeError(
-                "Camera Projection inputs must contain projected plane values"
-            )
-        return layers
-
-    @staticmethod
-    def _coerce_to_layer_sequence(value: object) -> list[SceneLayer]:
-        if isinstance(value, SceneLayer):
-            return [value]
-        if isinstance(value, Sequence) and not isinstance(
-            value, (str, bytes, bytearray)
-        ):
-            return list(value)
-        candidate = getattr(value, "layers", ())
-        if isinstance(candidate, Sequence):
-            return list(candidate)
-        return []
 
     @staticmethod
     def _validate_output_size(output_size: tuple[int, int]) -> tuple[int, int]:
