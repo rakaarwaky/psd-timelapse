@@ -6,16 +6,16 @@ Status is verified, not self-reported — policy in [../../BACKLOG.md](../../BAC
 
 **Tier:** P0 — motion stage of the sequential pipeline.
 
-Last verified: `develop @ 1633e52`, 2026-09-15 — `pytest modules/animator -q` →
-**35 passed** (28 functional + 7 benchmark; the root pytest config also collects
-`bench_*.py` — see `WS-07` in [../../BACKLOG.md](../../BACKLOG.md)).
+Last verified: `develop @ ba8a4f1`, 2026-09-15 — `pytest modules/animator -q` →
+**28 passed in 0.67s**. The benchmark suites no longer ride along: `bench_*.py` left the
+root `python_files` (`WS-07` in [../../BACKLOG.md](../../BACKLOG.md)).
 
 ## Built
 
 | Item | Status | Evidence |
 | --- | --- | --- |
 | Drag keyframe generation, brush reveal data, manifest forward | ✅ Done | 28 tests pass; `tests/acceptance_fr001_drag_path.py`, `acceptance_fr002_brush_path.py`, `acceptance_fr003_write_manifest.py`, `contract_animator.py`, `e2e_animator.py`, `integration_animator.py`, `smoke_animator.py`, `unit_animator_paths.py` |
-| Benchmarks | ✅ Present | 7 tests across 3 files in `benches/`, counted inside the 35 above |
+| Benchmarks | ✅ Present | 7 tests across 3 files in `benches/`; not collected by the gate since `WS-07`. Run with `pytest modules/animator/benches -o "python_files=bench_*.py"` |
 
 ## Open
 

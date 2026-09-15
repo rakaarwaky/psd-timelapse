@@ -6,9 +6,9 @@ Status is verified, not self-reported — policy in [../../BACKLOG.md](../../BAC
 
 **Tier:** P0 — scene assembly stage (canvas mapping, UI planes, design mockup, camera).
 
-Last verified: `develop @ 1633e52`, 2026-09-15 — `pytest modules/compositor -q` →
-**192 passed** (180 functional + 12 benchmark; the root pytest config also collects
-`bench_*.py` — see `WS-07` in [../../BACKLOG.md](../../BACKLOG.md)).
+Last verified: `develop @ ba8a4f1`, 2026-09-15 — `pytest modules/compositor -q` →
+**180 passed in 11.20s**. The benchmark suites no longer ride along: `bench_*.py` left the
+root `python_files` (`WS-07` in [../../BACKLOG.md](../../BACKLOG.md)).
 
 ## Built
 
@@ -17,7 +17,7 @@ Last verified: `develop @ 1633e52`, 2026-09-15 — `pytest modules/compositor -q
 | P0-CURSOR — interaction overlay cursor/brush tracking | ✅ Done | PR #44–47 merged to develop, CI green |
 | P0-48 — drag cursor rides the projected design center | ✅ Resolved | Was an open conflicting PR whose gates failed 41× on develop; reconciled and merged as `cd0e397` after 433/433 green on the merge branch |
 | Five capabilities behind one orchestrator (canvas mapping, interaction UI, Photoshop UI, design mockup, scene stream) | ✅ Done | 180 tests pass across 15 files, incl. `unit_compositor_canvas_mapping.py`, `unit_compositor_orchestrator.py`, `unit_compositor_frame_stream.py`, `regression_compositor_interaction_overlay_tracking.py` |
-| Benchmarks | ✅ Present | 12 tests across 6 files in `benches/`, counted inside the 192 above |
+| Benchmarks | ✅ Present | 12 tests across 6 files in `benches/`; not collected by the gate since `WS-07`. Run with `pytest modules/compositor/benches -o "python_files=bench_*.py"` |
 
 ## Open
 
