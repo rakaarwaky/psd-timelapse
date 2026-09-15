@@ -6,7 +6,10 @@ Status is verified, not self-reported — policy in [../../BACKLOG.md](../../BAC
 
 **Tier:** P0 — developer utility surface over the Scripting, Animator, and System aggregates.
 
-Last verified: `develop @ 1633e52`, 2026-09-14 — `pytest modules/cli -q` → **79 passed**.
+Last verified: `develop @ dba2b35`, 2026-09-15 — `pytest modules/cli -q` →
+**79 passed in 25.54s**. That is 47% of the gate's ~55s wall clock on 14% of its
+tests: every parametrized case boots a real interpreter subprocess, so 4 of the suite's 5
+slowest tests live here.
 
 ## Built
 

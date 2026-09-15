@@ -6,7 +6,8 @@ Status is verified, not self-reported — policy in [../../BACKLOG.md](../../BAC
 
 **Tier:** P0 — sequential controller, configuration, progress, cancellation, cleanup.
 
-Last verified: `develop @ 1633e52`, 2026-09-14 — `pytest modules/system -q` → **42 passed**.
+Last verified: `develop @ dba2b35`, 2026-09-15 — `pytest modules/system -q` →
+**42 passed in 0.46s**.
 
 ## Built
 

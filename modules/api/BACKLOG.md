@@ -6,7 +6,8 @@ Status is verified, not self-reported — policy in [../../BACKLOG.md](../../BAC
 
 **Tier:** P1 internal local transport; P2 Admin Dashboard consumer; P3 hosted SaaS extension.
 
-Last verified: `develop @ 1633e52`, 2026-09-14 — `pytest modules/api -q` → **43 passed**.
+Last verified: `develop @ dba2b35`, 2026-09-15 — `pytest modules/api -q` →
+**43 passed in 1.90s**.
 
 ## Built
 
