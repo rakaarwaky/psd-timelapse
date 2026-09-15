@@ -6,8 +6,9 @@ Status is verified, not self-reported — policy in [../../BACKLOG.md](../../BAC
 
 **Tier:** P0 — contract and taxonomy baseline for every module.
 
-Last verified: `develop @ 1633e52`, 2026-09-14 — `pytest modules/shared -q` →
-**no tests ran**; `pytest modules/shared --collect-only -q` → **0 tests collected**.
+Last verified: `develop @ 1633e52`, 2026-09-15 — `pytest modules/shared -q` →
+**no tests ran**. The same files run from the repo root: `pytest modules/ -q` collects
+**28** here.
 
 ## Built
 
@@ -20,9 +21,9 @@ Last verified: `develop @ 1633e52`, 2026-09-14 — `pytest modules/shared -q` �
 
 | ID | Item | Status | Notes |
 | --- | --- | --- | --- |
-| SHARED-01 | The 4 test files in this module never run — `pytest modules/shared` collects 0 tests | 🔴 Blocking | `modules/shared/pyproject.toml` sets `python_files = "test_*.py"` and `testpaths = ["tests"]`, but the files are named `unit_taxonomy_*.py`, so pytest finds nothing. Every other module relies on the root `[tool.pytest.ini_options]` pattern and collects normally. Fix by dropping the local override or matching the root pattern, then confirm the collected count is above zero |
+| SHARED-01 | `pytest modules/shared` collects 0 tests, so the per-module command AGENTS.md documents runs no gate at all here | 🔴 Blocking | `modules/shared/pyproject.toml:15-17` is the only module-level `[tool.pytest.ini_options]` in the workspace. When the module path is the pytest argument, that file becomes the config and its `python_files = "test_*.py"` never matches this module's `unit_taxonomy_*.py`. The other seven modules have no such section and inherit the root pattern. CI is not exposed: its root-level `pytest modules/` collects and passes all 28. Fix by deleting the section, then confirm `pytest modules/shared -q` reports 28 passed |
 
-Existing test files that currently do not execute: `tests/unit_taxonomy_errors.py`,
+Test files the per-module command does not reach: `tests/unit_taxonomy_errors.py`,
 `unit_taxonomy_logging.py`, `unit_taxonomy_scripting_constant.py`,
 `unit_taxonomy_xdg_paths.py`.
 

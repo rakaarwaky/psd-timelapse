@@ -6,15 +6,19 @@ Status is verified, not self-reported — policy in [../../BACKLOG.md](../../BAC
 
 **Tier:** P0 — rasterization and H.264 encoding stage.
 
-Last verified: `develop @ 1633e52`, 2026-09-14 — `pytest modules/renderer -q` → **50 passed**.
+Last verified: `develop @ 1633e52`, 2026-09-15 — `pytest modules/renderer -q` →
+**50 passed** (49 functional + 1 benchmark). Slowest single test in the workspace:
+`integration_compositor_renderer_mp4.py::test_system_pipeline_renders_fixture_psd_to_mp4`
+at **13.8s**, a real PSD through a real FFmpeg encode.
 
 ## Built
 
 | Item | Status | Evidence |
 | --- | --- | --- |
-| Frame rasterizer, surface cache, GPU pipeline state, encoder lifecycle | ✅ Done | 50 tests pass across 10 files, incl. `unit_renderer_frame_rasterizer.py` (golden pixel values), `unit_renderer_encoder_robustness.py`, `unit_renderer_lifecycle.py` |
+| Frame rasterizer, surface cache, GPU pipeline state, encoder lifecycle | ✅ Done | 49 tests pass across 10 files, incl. `unit_renderer_frame_rasterizer.py` (golden pixel values), `unit_renderer_encoder_robustness.py`, `unit_renderer_lifecycle.py` |
 | EGL/GPU thread-affinity regressions | ✅ Done | `regression_renderer_egl_thread_affinity.py`, `regression_renderer_gpu_rasterizer_thread.py` |
 | Compositor → Renderer → MP4 integration | ✅ Done | `integration_compositor_renderer_mp4.py` |
+| Benchmarks | ✅ Present | 1 test in `benches/bench_frame_rasterizer.py`, counted inside the 50 above |
 
 ## Open
 
@@ -27,4 +31,4 @@ Last verified: `develop @ 1633e52`, 2026-09-14 — `pytest modules/renderer -q` 
 ## FRD scenario coverage
 
 [FRD § Test Scenarios](FRD.md) declares 8 scenarios, none self-checked at authoring time.
-Module suite is green (50 tests); see RENDER-01 for the mapping gap.
+Module suite is green (49 functional tests); see RENDER-01 for the mapping gap.
