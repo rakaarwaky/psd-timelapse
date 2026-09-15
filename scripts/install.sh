@@ -301,9 +301,10 @@ success "Locked environment installed at $VENV_DIR"
 
 if [[ "$DEV_MODE" -eq 1 ]]; then
     info "Adding developer lint/security tools (--dev)..."
-    # Versions here match the security/lint jobs in .github/workflows/ci.yml; they are
-    # deliberately not pinned a second time in uv.lock, which carries only the runtime
-    # and test set. `uv sync` prunes them: re-run this script after a sync.
+    # The lock carries only the runtime and test set, so the lint/security tools go in
+    # beside it, unpinned: `.github/workflows/ci.yml` installs its own pinned copies in
+    # the lint and security jobs and this script must not become a fifth copy.
+    # `uv sync` prunes them, so re-run this script after a plain sync.
     uv pip install --python "$VENV_PYTHON" ruff mypy bandit
     success "Developer tools installed (ruff, mypy, bandit)"
 fi
