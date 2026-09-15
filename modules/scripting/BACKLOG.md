@@ -6,15 +6,17 @@ Status is verified, not self-reported — policy in [../../BACKLOG.md](../../BAC
 
 **Tier:** P0 — planning stage of the sequential pipeline.
 
-Last verified: `develop @ 1633e52`, 2026-09-14 — `pytest modules/scripting -q` → **95 passed**.
+Last verified: `develop @ 1633e52`, 2026-09-15 — `pytest modules/scripting -q` →
+**95 passed** (81 functional + 14 benchmark; the root pytest config also collects
+`bench_*.py` — see `WS-07` in [../../BACKLOG.md](../../BACKLOG.md)).
 
 ## Built
 
 | Item | Status | Evidence |
 | --- | --- | --- |
-| PSD validation, layer mapping, classification, timing, manifest write | ✅ Done | 95 tests pass; `tests/acceptance_fr001_validate_psd.py`, `acceptance_fr002_classify_layers.py`, `acceptance_fr003_sequential_timing.py`, `acceptance_fr004_write_manifest.py`, `contract_scripting.py`, `e2e_scripting.py`, `integration_scripting.py`, `smoke_scripting.py` + 9 unit files |
+| PSD validation, layer mapping, classification, timing, manifest write | ✅ Done | 81 tests pass; `tests/acceptance_fr001_validate_psd.py`, `acceptance_fr002_classify_layers.py`, `acceptance_fr003_sequential_timing.py`, `acceptance_fr004_write_manifest.py`, `contract_scripting.py`, `e2e_scripting.py`, `integration_scripting.py`, `smoke_scripting.py` + 9 unit files |
 | Type gate | ✅ Done | CI runs mypy on `modules/scripting/src` (one of only two modules it covers) |
-| Benchmarks | ✅ Present | `benches/` exists with pytest-benchmark suites |
+| Benchmarks | ✅ Present | 14 tests across 4 files in `benches/` with pytest-benchmark, counted inside the 95 above |
 
 ## Open
 

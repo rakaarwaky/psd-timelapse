@@ -27,9 +27,12 @@ specification, so a spec never has to describe what the code happens to do today
 - Requirement text belongs to `FRD.md`/`PRD.md` only. If a backlog row needs a
   requirement to make sense, the requirement is missing from the spec.
 
-Last verified: `develop @ 1633e52`, 2026-09-14 — **536 module tests pass**,
-`ruff check modules/` clean. `pytest modules/shared` collects nothing
-([SHARED-01](modules/shared/BACKLOG.md)), so those 536 exclude the 4 shared test files.
+Last verified: `develop @ 1633e52`, 2026-09-15 — `pytest modules/` → **562 passed,
+2 skipped** (564 collected: 530 functional tests + 34 benchmark tests). `ruff check
+modules/` clean. Per-module runs (`pytest modules/<m>`, the command `AGENTS.md` documents)
+sum to 536 instead: `modules/shared` collects 0 that way
+([SHARED-01](modules/shared/BACKLOG.md)) even though the root invocation runs its 28, and
+the 536 already includes the 34 benchmark tests.
 
 ## Definition of "deployment ready" (target v1.0)
 
@@ -46,7 +49,7 @@ Last verified: `develop @ 1633e52`, 2026-09-14 — **536 module tests pass**,
 
 | ID     | Item                                                                                                                     | Status            | Evidence |
 | ------ | ------------------------------------------------------------------------------------------------------------------------ | ----------------- | -------- |
-| P0-CORE | PSD → Scripting → Animator → Compositor → Renderer → MP4 CLI pipeline                                                   | ✅ Done           | 536 module tests pass on `develop @ 1633e52`; E2E `test_system_pipeline_renders_fixture_psd_to_mp4` |
+| P0-CORE | PSD → Scripting → Animator → Compositor → Renderer → MP4 CLI pipeline                                                   | ✅ Done           | `pytest modules/` → 562 passed, 2 skipped on `develop @ 1633e52`; E2E `test_system_pipeline_renders_fixture_psd_to_mp4` |
 | P0-XDG | XDG Base Directory compliance                                                                                             | ✅ Done           | released `release/2026-09-10-xdg` → main |
 | P3-01  | Fix `ruff` import-sort (2 × I001) — lint gate clean                                                                       | ✅ Done           | `ruff check modules/` → "All checks passed!" (2026-09-14) |
 | P3-02  | Docs: backlog, deployment guide, testing refresh, PRD roadmap status                                                      | ✅ Done           | PR #60 → `develop @ 1633e52` |
@@ -55,6 +58,8 @@ Last verified: `develop @ 1633e52`, 2026-09-14 — **536 module tests pass**,
 | WS-03  | Docs tell agents to run `mypy modules/`; CI type-checks only `modules/scripting/src` and `modules/shared/src`             | ⬜ Open           | `.github/workflows/ci.yml:99`; `AGENTS.md` Quick Facts/Definition of Done, `TEST.md`, `MIGRATION_PYTHON.md` |
 | WS-04  | `mypy-cli.ini`, `mypy-compositor.ini`, `mypy-renderer.ini`, `mypy-system.ini` are read by no gate                           | ⬜ Open           | CI runs one scoped mypy command; nothing references these files |
 | WS-05  | `pyrightconfig.json` is dead config — CI uses ruff + mypy                                                                   | ⬜ Open           | `.github/workflows/ci.yml` lint job |
+| WS-06  | CI Tests job runs the whole suite in one process: 3m03s wall clock, of which 105s pytest and 32s `apt-get`                   | ⬜ Open           | run `34911924390`: Tests 157s, Lint 14s, Security 13s, Self-Lint 10s, Build 15s; `build` also `needs:` all four, adding a ~21s tail |
+| WS-07  | Root `python_files` lists `bench_*.py`, so the pass/fail gate runs 34 benchmark timings as tests                               | ⬜ Open           | `pyproject.toml:48`; `pytest modules/animator/benches modules/compositor/benches modules/renderer/benches modules/scripting/benches --collect-only -q` → 34 (animator 7, compositor 12, renderer 1, scripting 14) |
 
 ## Worktrees in use
 
@@ -68,9 +73,10 @@ Last verified: `develop @ 1633e52`, 2026-09-14 — **536 module tests pass**,
 - **Risk:** the dashboard is the only large surface with no verified test run, and v1.0
   is gated on it. **Mitigation:** run `npm test` in `packages/dashboard` and record the
   output as `DASH-01` evidence before any P2 sign-off.
-- **Risk:** shared contract regressions are invisible because `modules/shared` tests never
-  collect. **Mitigation:** fix the pytest file pattern (`SHARED-01`) before adding more
-  taxonomy contracts.
+- **Risk:** an agent following `AGENTS.md` runs `pytest modules/shared`, sees "no tests ran",
+  and reads that as a green module when the command in fact executed nothing. **Mitigation:**
+  fix the pytest file pattern (`SHARED-01`) before adding more taxonomy contracts. CI is not
+  exposed to this: its root-level `pytest modules/` does collect and run the 28.
 - **Risk:** docs push agents toward `mypy modules/`, which fails on untyped modules, so
   agents report false breakage or skip the gate. **Mitigation:** scope the doc command to
   what CI runs (`WS-03`).
