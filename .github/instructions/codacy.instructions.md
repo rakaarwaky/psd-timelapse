@@ -36,7 +36,7 @@ Configuration for AI behavior when interacting with Codacy's MCP Server
 - IMMEDIATELY after ANY of these actions:
  - Running npm/yarn/pnpm install
  - Adding dependencies to package.json
- - Adding requirements to requirements.txt
+ - Adding requirements to pyproject.toml
  - Adding dependencies to pom.xml
  - Adding dependencies to build.gradle
  - Any other package manager operations

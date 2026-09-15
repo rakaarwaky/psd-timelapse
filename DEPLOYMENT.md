@@ -6,6 +6,8 @@ Linux (XDG spec), not as a hosted service. Hosting/SaaS is P3 and out of scope.
 ## 1. Prerequisites
 
 - Linux, Python ≥ 3.14
+- [uv](https://docs.astral.sh/uv/) — the only installer this project supports; it
+  reads `pyproject.toml` and `uv.lock`
 - FFmpeg (H.264 encoding)
 - EGL/GL capable GPU **or** software fallback (PyOpenGL: needs `libegl1`, `libgl1`)
 - Node.js ≥ 24 (only for the P2 dashboard)
@@ -15,21 +17,28 @@ Linux (XDG spec), not as a hosted service. Hosting/SaaS is P3 and out of scope.
 ```bash
 git clone https://github.com/rakaarwaky/psd-timelapse && cd psd-timelapse
 git checkout <release-tag>          # or develop for the latest verified build
-./scripts/install.sh
+./scripts/install.sh                # uv sync --locked into ~/.local/share/psd-timelapse/venv
 ```
 
 ### 2.1 Source checkout (contributors and agents)
 
-`scripts/install.sh` installs a standalone snapshot. To work in a checkout, sync the
-locked environment into the same XDG venv instead — this is the sequence `AGENTS.md`
-prescribes, and `uv.lock` pins the full dependency tree:
+`scripts/install.sh` does the same thing `AGENTS.md` prescribes, run by hand:
 
 ```bash
 export UV_PROJECT_ENVIRONMENT="$HOME/.local/share/psd-timelapse/venv"
-uv sync --locked          # plain `uv sync` also works; --locked fails on any drift
+uv sync --locked          # plain `uv sync` writes the tree too; --locked fails on any drift
 ```
 
-There is no `pip install -e .[gpu]` step: the root `pyproject.toml` declares no
+The checkout installs editable, so source edits take effect immediately; add
+`--no-editable` to `scripts/install.sh` for a built snapshot that only a re-run
+updates. `--dev` adds ruff, mypy and bandit on top of the locked test stack.
+
+That XDG venv is uv-owned: anything installed into it outside `uv.lock` is pruned
+by the next sync — including the `--dev` tools — so re-run
+`./scripts/install.sh --dev` after a plain `uv sync` if you use them.
+
+There is no `requirements.txt` and no `pip install -e .[gpu]` step: `uv.lock` is
+the only dependency source, the root `pyproject.toml` declares no
 `[project.optional-dependencies]` and no `gpu` extra. PyOpenGL is in the locked default
 environment, so the two commands above are the whole install.
 
@@ -111,7 +120,7 @@ you knowingly expose it.
 ## 7. Rollback
 
 Pin the previous release tag and re-run `./scripts/install.sh` (idempotent,
-replaces the XDG snapshot). Data/config survive; delete
+re-syncs the XDG venv from that tag's `uv.lock`). Data/config survive; delete
 `~/.local/share/psd-timelapse/venv` first only if deps broke.
 
 ## 8. Operational limits
