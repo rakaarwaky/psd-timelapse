@@ -115,7 +115,13 @@ cd modules/scripting && pytest tests/unit_scripting_geometry.py   # one file
 cd packages/dashboard && npm test                     # frontend, if it changed
 
 # Lint
-ruff check modules/ && mypy modules/
+ruff check modules/                                   # matches ci.yml Lint
+mypy --explicit-package-bases --ignore-missing-imports modules/scripting/src modules/shared/src modules/animator/src
+mypy --config-file mypy-system.ini modules/system/src modules/shared/src/system
+mypy --config-file mypy-compositor.ini modules/compositor/src
+mypy --config-file mypy-renderer.ini modules/renderer/src
+mypy --config-file mypy-cli.ini modules/cli/src modules/root_cli_main_entry.py
+mypy --config-file mypy-api.ini modules/api/src modules/root_api_main_entry.py
 lint-arwaky-cli scan modules/ && lint-arwaky-cli scan packages/
 lint-arwaky-cli fix modules/
 lint-arwaky-cli fix modules/ --dry-run                # preview only

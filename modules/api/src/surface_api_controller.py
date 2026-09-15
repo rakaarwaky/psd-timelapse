@@ -8,7 +8,9 @@ envelope (FRD §FR-001).
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
+from typing import cast
 
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -158,12 +160,21 @@ class ApiController:
         )
 
     def _install_error_handlers(self) -> None:
-        self.app.add_exception_handler(ApiTransportError, _handle_transport_error)
+        # Starlette dispatches each handler only for the exception type keyed
+        # at registration, so the narrow ``exc`` parameter is correct at
+        # runtime even though ``add_exception_handler`` is typed for the base
+        # ``Exception``. The cast states that invariant; it is not a suppression.
         self.app.add_exception_handler(
-            StarletteHTTPException, _handle_http_error
+            ApiTransportError,
+            cast(_StarletteRequestHandler, _handle_transport_error),
         )
         self.app.add_exception_handler(
-            RequestValidationError, _handle_validation_error
+            StarletteHTTPException,
+            cast(_StarletteRequestHandler, _handle_http_error),
+        )
+        self.app.add_exception_handler(
+            RequestValidationError,
+            cast(_StarletteRequestHandler, _handle_validation_error),
         )
         self.app.add_exception_handler(Exception, _handle_unexpected_error)
 
@@ -292,6 +303,9 @@ def _rejected_output_path(raw: str, reason: str) -> ApiTransportError:
         message=f"output_path {reason}: {raw}",
         stage=None,
     )
+
+
+_StarletteRequestHandler = Callable[[Request, Exception], JSONResponse]
 
 
 def _handle_transport_error(

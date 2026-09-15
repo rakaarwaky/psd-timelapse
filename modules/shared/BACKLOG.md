@@ -35,7 +35,7 @@ None.
 | Area | Status | Notes |
 |---|---|---|
 | Tests | Done | 28 functional tests green at `b8a624d` — the same command collected 0 before `23539d5`. |
-| Type gate | Done | CI mypy covers `modules/shared/src` — one of only two scoped src trees (root `WS-03`). |
+| Type gate | Done | CI mypy covers `modules/shared/src`; the Lint gate now spans every source tree (root `WS-03` closed at `c418256`). |
 | Scenario evidence | Deferred | The FRD declares no Test Scenarios section by design; evidence for shared contracts lives in the consuming modules' audits. |
 | Docs | Done | [FRD.md](FRD.md) is specification-only; status lives in this file. |
 
