@@ -39,7 +39,7 @@ None.
 | Area | Status | Notes |
 |---|---|---|
 | Tests | Done | 89 functional tests green, re-run at `898bb94`, up from 79 at `22d5626`. |
-| Type gate | Ready | CLI is not in the CI mypy scope (root `WS-03`); `mypy-cli.ini` exists but no gate reads it (root `WS-04`). |
+| Type gate | Done | `mypy --config-file mypy-cli.ini modules/cli/src modules/root_cli_main_entry.py` now runs in the `ci.yml` Lint job as of root `WS-03`/`WS-04` closure at `c418256`. That config's `follow_imports` went `skip`→`silent`, which resolves the `ErrorCode` union alias and clears 3 pre-existing `#53` errors; its `disallow_untyped_defs` strictness is kept. |
 | Scenario evidence | Deferred | The FRD declares no Test Scenarios section by design; verification is the 89-test suite plus FRD § 6 AC-001..AC-004. |
 | Docs | Done | [FRD.md](FRD.md) is specification-only; status lives in this file. |
 

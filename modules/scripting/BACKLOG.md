@@ -54,7 +54,7 @@ None.
 | Area | Status | Notes |
 |---|---|---|
 | Tests | Done | 88 functional tests green at `fa19c37`; benches (14 tests, 4 files) out of the gate since root `WS-07` (`7950553`). |
-| Type gate | Done | CI mypy covers `modules/scripting/src` — one of only two scoped src trees (root `WS-03`); clean at `fa19c37`. |
+| Type gate | Done | CI mypy covers `modules/scripting/src`; the Lint gate now spans every source tree (root `WS-03` closed at `c418256`); clean at `fa19c37`. |
 | Scenario evidence | Done | All 8 FRD Test Scenarios carry named tests in [Scenario evidence](#scenario-evidence), re-run green at `fa19c37`. |
 | Docs | Done | [FRD.md](FRD.md) is specification-only; status lives in this file. |
 

@@ -10,7 +10,7 @@ Last Updated: 2026-09-16
 - Done: FR-001..FR-006 and the local-profile half of FR-008 shipped and green — `pytest modules/api -q` → 72 passed at `0db31fc` (2026-09-15); the P1 contract half (`/inspect`, output download, `/output/meta`, error envelope) merged as `61072a3` (PR #51, 2026-09-14). WP-01 hardened the same surface at `0db31fc`: CORS no longer carries a wildcard, an `output_path` is confined to the managed directories and handed on resolved, every route carries a typed response model, `GET /openapi.json` publishes the contract, `GET /api/renders/{run_id}/view` answers one polled run view, and one request id correlates log, evidence, and error envelope. The FRD § 3.1 push stream is built at `2c6bae8` (plan item 4.2): `GET /api/renders/{run_id}/events` fans the controller's `progress_callback` out as a `StreamingResponse` over the `state`/`progress`/`terminal` contract, mounted in `surface_api_controller.py`; `pytest modules/api -q` → 75 passed re-run on this branch tip.
 - In Progress: None
 - Blocked: None
-- Next Action: Close the remaining Release-Readiness gaps — AC-to-test mapping for § 9 and folding `modules/api/src` into the CI mypy scope (root `WS-03`). The transport and the stream are no longer open work.
+- Next Action: Close the remaining Release-Readiness gap — AC-to-test mapping for § 9. The type gate landed at `c418256` (new `mypy-api.ini`, `modules/api/src` + `root_api_main_entry.py` in the Lint job); the transport and the stream are no longer open work.
 
 ## Backlog
 
@@ -43,7 +43,7 @@ The P2 dashboard consumes this module's local profile and needs nothing further 
 | Area | Status | Notes |
 |---|---|---|
 | Tests | Done | 72 functional tests green at `0db31fc`, up from 43 at `b8a624d` and 7 before PR #51. The `security` job's bandit step reports zero findings on the same tree (root `WS-12`). |
-| Type gate | Ready | API is not in the CI mypy scope (root `WS-03`). |
+| Type gate | Done | New `mypy-api.ini` (compositor model: `follow_imports=silent`, `python_version=3.14`) plus `mypy --config-file mypy-api.ini modules/api/src modules/root_api_main_entry.py` in the `ci.yml` Lint job as of root `WS-03` closure at `c418256`. |
 | Scenario evidence | Ready | The FRD declares no Test Scenarios section; it declares AC-001..AC-010 (§ 9) and a Testing Strategy (§ 11), and the AC-to-test mapping is not written down anywhere — that is what "individually evidenced" still lacks here. |
 | Docs | Done | [FRD.md](FRD.md) is specification-only; status lives in this file. |
 

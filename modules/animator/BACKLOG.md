@@ -10,7 +10,7 @@ Last Updated: 2026-09-15
 - Done: FR-001..FR-003 shipped and green — `pytest modules/animator -q` → 36 passed at `fa19c37` (2026-09-15), up from 28 at `b8a624d`: the 8 new tests cover the clip-mask clamp in `compute_reveal_frame_range` (`unit_animator_timeline.py`, `9f4385a`); 7 benchmark tests across 3 files in `benches/` run outside the pass/fail gate since `7950553`. All 3 FRD Test Scenarios carry named tests in [Scenario evidence](#scenario-evidence).
 - In Progress: None
 - Blocked: None
-- Next Action: No open Animator item; the only real gap is animator's absence from the CI mypy scope, which closes under root `WS-03`.
+- Next Action: None open. `modules/animator/src` is now in the CI mypy scope (root `WS-03` closed at `c418256`), checked inline next to scripting and shared.
 
 ## Backlog
 
@@ -55,7 +55,7 @@ None.
 | Area | Status | Notes |
 |---|---|---|
 | Tests | Done | 36 functional tests green at `fa19c37`; benches (7 tests, 3 files) out of the gate since root `WS-07` (`7950553`). |
-| Type gate | Ready | Animator is not in the CI mypy scope — a workspace-level gap tracked as root `WS-03`, not an animator defect. |
+| Type gate | Done | `modules/animator/src` is checked in the `ci.yml` Lint job alongside scripting and shared, as of root `WS-03` closure at `c418256`. |
 | Scenario evidence | Done | All 3 FRD Test Scenarios carry named tests in [Scenario evidence](#scenario-evidence), re-run green at `fa19c37`. |
 | Docs | Done | [FRD.md](FRD.md) is specification-only; status lives in this file. |
 

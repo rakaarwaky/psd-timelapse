@@ -15,14 +15,14 @@
 
 State: In Progress
 Health: At Risk
-Last Updated: 2026-09-15
+Last Updated: 2026-09-16
 
 ## Current Condition
 
-- Done: `pytest modules/` → 558 passed and `ruff check modules/` clean at `b8a624d` (2026-09-15); mypy clean in CI scope (`modules/scripting/src`, `modules/shared/src`), AES scan 0 violations, benches green separately (34 passed); dashboard verification closed the same day (`DASH-01`: 11 files / 49 tests, build OK); PRs #61–#66 all merged, `gh pr list --state open` empty. WP-11 added the missing CI gates at `9f4385a` and `b357cc5`: pip-audit next to bandit in `security`, a `dashboard` job (vitest + build), and `nightly.yml` for the GPU raster path and benchmark regression against `.github/benchmarks/baseline.json`.
+- Done: `pytest modules/` → 558 passed and `ruff check modules/` clean at `b8a624d` (2026-09-15); mypy clean across every source tree — the Lint gate widened from scripting+shared to all `modules/*/src` plus both root entries at `c418256` (closes `WS-03`/`WS-04`); AES scan 0 violations, benches green separately (34 passed); dashboard verification closed the same day (`DASH-01`: 11 files / 49 tests, build OK); PRs #61–#66 all merged, `gh pr list --state open` empty. WP-11 added the missing CI gates at `9f4385a` and `b357cc5`: pip-audit next to bandit in `security`, a `dashboard` job (vitest + build), and `nightly.yml` for the GPU raster path and benchmark regression against `.github/benchmarks/baseline.json`.
 - In Progress: None
 - Blocked: None
-- Next Action: Align `AGENTS.md` and `TEST.md` with the mypy scope CI actually runs (`WS-03`), the open workspace item that makes agents misreport green as red. `WS-12` closed at `22d5626`: bandit now reports 0 findings on this tree, so the `security` job has no known blocker left.
+- Next Action: `WS-05` (decide `pyrightconfig.json`: adopt as a second gate or delete) and `WS-08` (branch protection on `develop`/`main`, blocked on explicit approval — until then every CI result, including the new type gate, stays advisory). `WS-11` (the 15-pin list in four workflow files) is the cheapest remaining risk-reducer.
 
 ## State definitions
 
@@ -61,13 +61,13 @@ Feature Health, the header field on feature backlogs:
 | Feature | Tier | State | Health | Next Action |
 |---|---|---|---|---|
 | `modules/scripting` | P0 | In Progress | On Track | SCRIPT-01 — commit a malformed-PSD fixture |
-| `modules/animator` | P0 | Done | Ready for QA | None open; mypy scope closes under WS-03 |
+| `modules/animator` | P0 | Done | Ready for QA | None open; the tree is under the CI type gate as of WS-03 |
 | `modules/compositor` | P0 | In Progress | On Track | COMP-01 — scenario-evidence audit |
 | `modules/renderer` | P0 | In Progress | At Risk | RENDER-01 — scenario-to-test mapping (RENDER-02/03 gaps) |
 | `modules/system` | P0 | In Progress | On Track | SYSTEM-01 — scenario-evidence audit |
 | `modules/shared` | P0 | Done | Ready for QA | None open; evidence accrues in consumer audits |
 | `modules/cli` | P0 | Done | Ready for QA | FR-001..FR-007 green (89 tests re-run at `898bb94`); CLI-01/CLI-02 closed by FR-007 and the alias `-j` notice |
-| `modules/api` | P1 | Ready | On Track | API-01 closed at `2c6bae8` (`GET /api/renders/{run_id}/events` shipped); remaining Release-Readiness gaps are the AC-to-test mapping and the type gate (`WS-03`) |
+| `modules/api` | P1 | Ready | On Track | API-01 closed at `2c6bae8` (`GET /api/renders/{run_id}/events` shipped); the type gate closed under WS-03, remaining Release-Readiness gap is the AC-to-test mapping |
 | `packages/dashboard` | P2 | In Progress | On Track | P2-02 — AC-001..AC-010 walkthrough |
 | `packages/client` | P3 | Idea | On Track | CLIENT-01 when P3 opens |
 
@@ -81,8 +81,8 @@ Feature Health, the header field on feature backlogs:
 | P3-02 | — | Docs: backlog, deployment guide, testing refresh, PRD roadmap status | P3 | Done | Merged as PR #60 → `1633e52` (2026-09-15): deleted-spec references cleared, FRD/PRD text aligned with code. | @raka | None | 2026-09-15 |
 | WS-01 | — | Decentralize the backlog: per-feature `BACKLOG.md`, FRDs reduced to specification, `docs/` dissolved to repo root | — | Done | Merged as PR #62 → `342bb4c` on `develop` (2026-09-15). | @raka | None | 2026-09-15 |
 | WS-02 | — | README advertises a license the repo does not have | — | Ready | `README.md:22` and `README.md:299` link `LICENSE`; no `LICENSE` file is tracked (re-checked 2026-09-15). | Unassigned | None | 2026-09-15 |
-| WS-03 | — | Docs tell agents to run `mypy modules/`; CI type-checks only `modules/scripting/src` and `modules/shared/src` | — | Ready | Re-verified 2026-09-15 at `b8a624d`: `AGENTS.md:118` and `TEST.md:48` still say `mypy modules/`; `.github/workflows/ci.yml:157` runs mypy on the two scoped src trees only (the line moved from 121 when the `dashboard` job landed at `9f4385a`). | Unassigned | None | 2026-09-15 |
-| WS-04 | — | `mypy-cli.ini`, `mypy-compositor.ini`, `mypy-renderer.ini`, `mypy-system.ini` are read by no gate | — | Ready | CI runs one scoped mypy command; nothing references these files; no spec section governs type-gate scope — the absence is part of this row. | Unassigned | WS-03 | 2026-09-15 |
+| WS-03 | — | Docs tell agents to run `mypy modules/`; CI type-checks only `modules/scripting/src` and `modules/shared/src` | — | Done | Closed at `c418256`: the `ci.yml` Lint job now runs the full matrix — every `modules/*/src` tree plus both `root_*_main_entry.py` — and `AGENTS.md`/`TEST.md` now print that same command instead of the red `mypy modules/`. All six invocations green locally (132 src files + animator + entries). | @raka | None | 2026-09-16 |
+| WS-04 | — | `mypy-cli.ini`, `mypy-compositor.ini`, `mypy-renderer.ini`, `mypy-system.ini` are read by no gate | — | Done | Closed at `c418256`: `ci.yml` Lint now reads each per-module config against its own target, and a new `mypy-api.ini` brings the last ungated tree (API) under it. `mypy-cli.ini`'s `follow_imports` went `skip`→`silent` so the `ErrorCode` union alias resolves (clears 3 pre-existing `#53` errors) while keeping its `disallow_untyped_defs` strictness. | @raka | WS-03 | 2026-09-16 |
 | WS-05 | — | `pyrightconfig.json` is dead config — CI uses ruff + mypy | — | Ready | The lint job in `.github/workflows/ci.yml` runs ruff + mypy only; no tool reads `pyrightconfig.json`. | Unassigned | None | 2026-09-15 |
 | WS-06 | — | CI Tests job runs the whole suite in one process: 3m03s wall clock, of which 105s pytest and 32s `apt-get` | — | Ready | Run `34911924390`: Tests 157s, Lint 14s, Security 13s, Self-Lint 10s, Build 15s, and `build` also `needs:` all four (~21s tail); parallelizing measured and rejected — `pytest-xdist -n 4` ran 528 tests in 138.41s vs 59.03s serial on a 12-core host, and a module matrix would make 8 runners each re-pay ~30s env set-up plus 32s `apt-get` to shard 59s; what remains is the `apt-get` step and the dependency install repeated in every job. That duplication grew with `9f4385a`/`b357cc5`: the same 15-pin list is now in four places (`ci.yml` test, `nightly.yml` gpu-path and benchmarks, plus the `security`/`lint` jobs' own tool installs), so `WS-11` closing the pin drift is the cheapest way to shrink it back to one source. | Unassigned | None | 2026-09-15 |
 | WS-07 | — | Root `python_files` lists `bench_*.py`, so the pass/fail gate runs 34 benchmark timings as tests | — | Done | Resolved by `7950553` (PR #64, 2026-09-15): benchmark files are out of the gate; benches run separately via `-o "python_files=bench_*.py"` → 34 passed at `b8a624d`. They are measured, not just collected, on the nightly schedule: `nightly.yml`'s `benchmarks` job runs the same 34 with `--benchmark-compare` and gates them against `.github/benchmarks/baseline.json` at a 1.2× ratio plus a 0.25 ms absolute floor (`b357cc5`). | @raka | None | 2026-09-15 |
@@ -118,7 +118,7 @@ Definition of "deployment ready" (target v1.0):
 | P2 dashboard done + verified | In Progress | Automated half recorded (`DASH-01`: 49 tests, build OK, 2026-09-15) and now gated in CI (`DASH-02` closed at `9f4385a`); the manual AC-001..AC-010 walkthrough is `P2-02`. |
 | P3 documented as deferred | Done | `packages/client/BACKLOG.md` records the PRD-only state as the intended v1.0 outcome. |
 | Tests pass, lint clean, build works | In Progress | Backend 558 + benches 34 + dashboard 49 green; `ruff check modules/` clean; `npm run build` OK — all at `b8a624d` (2026-09-15). Every one of those claims is now a CI job rather than a local habit: `ci.yml` runs `test`, `dashboard`, `lint`, `security` (bandit + pip-audit) and `build`, `nightly.yml` runs the GPU raster path and the benchmark regression (`9f4385a`, `b357cc5`). Not Done because the `security` job is red on this branch (`WS-12`) and no nightly run has executed on a runner yet. |
-| Docs complete | Refinement | Root [README](README.md), [ARCHITECTURE](ARCHITECTURE.md), [DEBUGGING](DEBUGGING.md), [TEST](TEST.md), [DEPLOYMENT](DEPLOYMENT.md), this file and one FRD/PRD + one BACKLOG per feature exist; open defects are `WS-02` (README links a `LICENSE` the repo lacks) and `WS-03`..`WS-05` (type-gate docs vs CI reality). |
+| Docs complete | Refinement | Root [README](README.md), [ARCHITECTURE](ARCHITECTURE.md), [DEBUGGING](DEBUGGING.md), [TEST](TEST.md), [DEPLOYMENT](DEPLOYMENT.md), this file and one FRD/PRD + one BACKLOG per feature exist; the type-gate docs-vs-CI gap (`WS-03`/`WS-04`) closed at `c418256`, leaving `WS-02` (README links a `LICENSE` the repo lacks) and `WS-05` (dead `pyrightconfig.json`) as the open doc/config defects. |
 
 ## Deferred
 
@@ -168,5 +168,5 @@ No open PRs as of 2026-09-15: PRs #61–#66 are all merged into `develop` and `g
 
 - **Risk:** the dashboard now has a recorded vitest run (49 tests, `DASH-01` closed 2026-09-15), but none of PRD AC-001..AC-010 has an observed walkthrough against a live local API, and v1.0 is gated on P2. **Mitigation:** run the walkthrough and record per-AC evidence (`P2-02`) before any P2 sign-off.
 - **Risk (closed 2026-09-15):** an agent following `AGENTS.md` ran `pytest modules/shared`, collected zero tests, and read that as a green module when the command in fact executed nothing. **Resolved by** `23539d5` (PR #65): `pytest modules/shared -q` → 28 passed; see `SHARED-01`.
-- **Risk:** docs push agents toward `mypy modules/`, which fails on untyped modules, so agents report false breakage or skip the gate. **Mitigation:** scope the doc command to what CI runs (`WS-03`).
-- **Risk:** `mypy-cli.ini`, `mypy-compositor.ini`, `mypy-renderer.ini` and `mypy-system.ini` imply type gates that do not run (root `WS-04`), and `WS-08` leaves every CI result advisory because no branch protection blocks a merge. **Mitigation:** fold `WS-04` into the `WS-03` scope decision and enable protection once approved.
+- **Risk (closed at `c418256`):** docs pushed agents toward `mypy modules/`, which fails on untyped modules, so agents reported false breakage or skipped the gate. **Resolved by** widening the `ci.yml` Lint job to a six-command matrix (every `modules/*/src` + both root entries) and printing that same matrix in `AGENTS.md`/`TEST.md` (`WS-03`).
+- **Risk:** `WS-08` leaves every CI result advisory because no branch protection blocks a merge — the type gate now covers every source tree, but a red gate still will not stop a merge until protection is on. **Mitigation:** enable protection once approved. (`WS-04`, the per-module configs implying gates that did not run, closed at `c418256`.)

@@ -75,7 +75,7 @@ None.
 | Area | Status | Notes |
 |---|---|---|
 | Tests | Done | 95 functional tests green at `22d5626`, plus 2 added to the compositor suite for the reservation that must span a frame stream; this module has no `benches/` directory. |
-| Type gate | Ready | System is not in the CI mypy scope (root `WS-03`); `mypy-system.ini` exists but no gate reads it (root `WS-04`). |
+| Type gate | Done | `mypy --config-file mypy-system.ini modules/system/src modules/shared/src/system` now runs in the `ci.yml` Lint job as of root `WS-03`/`WS-04` closure at `c418256`. |
 | Scenario evidence | Done | All 15 FRD Test Scenarios carry named tests in [Scenario evidence](#scenario-evidence), re-run green at `22d5626`. 10 rows are Automated, 6 are Proxy, and the one uncovered stage is tracked as `SYSTEM-03`. |
 | Docs | Done | [FRD.md](FRD.md) is specification-only; status lives in this file. |
 

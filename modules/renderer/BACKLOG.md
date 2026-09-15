@@ -62,7 +62,7 @@ None — `RENDER-01`..`RENDER-03` closed together in the scenario-evidence pass;
 | Area | Status | Notes |
 |---|---|---|
 | Tests | Done | 76 passed + 3 skipped at `fa19c37` under `PSD_RASTER_BACKEND=cpu`; the 3 skips are the GPU-path regressions, which the nightly job (`b357cc5`) runs on llvmpipe and fails on skip. The single bench (`benches/bench_frame_rasterizer.py`) is out of the gate since root `WS-07` (`7950553`). |
-| Type gate | Ready | Renderer is not in the CI mypy scope (root `WS-03`); `mypy-renderer.ini` exists but no gate reads it (root `WS-04`). |
+| Type gate | Done | `mypy --config-file mypy-renderer.ini modules/renderer/src` now runs in the `ci.yml` Lint job as of root `WS-03`/`WS-04` closure at `c418256`. |
 | Scenario evidence | Done | All 8 FRD Test Scenarios carry named tests in [Scenario evidence](#scenario-evidence), re-run green at `fa19c37`. Two rows are honest about their limits: design-only clipping is a renderer Gap held up only by compositor geometry, and live-EGL release runs only on the nightly. |
 | Docs | Done | [FRD.md](FRD.md) is specification-only; status lives in this file. |
 
