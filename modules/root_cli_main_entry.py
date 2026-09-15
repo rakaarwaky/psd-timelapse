@@ -10,7 +10,15 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
-if str(_REPO_ROOT) not in sys.path:
+try:
+    import modules as _packages_root
+
+    # Editable installs resolve `modules` back to this checkout, so the insert
+    # below is dead code there; a standalone install must not shadow the tree.
+    _ROOT_INSTALLED = Path(_packages_root.__file__).resolve().parent.parent == _REPO_ROOT
+except ImportError:
+    _ROOT_INSTALLED = False
+if not _ROOT_INSTALLED and str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from modules.animator.src.root_animator_container import AnimatorContainer
