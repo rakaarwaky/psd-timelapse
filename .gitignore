@@ -86,3 +86,4 @@ worktrees/
 .coverage
 .agents/plans
 .agents/state
+.agents/tmp
