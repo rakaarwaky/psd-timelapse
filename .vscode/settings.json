@@ -1,0 +1,28 @@
+{
+  // --- One mypy engine only -------------------------------------------------
+  // Two mypy extensions can be installed at once. Disable matangover.mypy's
+  // dmypy engine for this workspace: its targets=['.'] scans the whole tree
+  // (incl. tests) and its runUsingActiveInterpreter=false runs dmypy outside
+  // the venv, producing import-not-found noise CI never sees.
+  "mypy.enabled": false,
+
+  // --- Use the project venv, which is the CI mypy pin -----------------------
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python",
+  "mypy-type-checker.importStrategy": "fromEnvironment",
+  "mypy-type-checker.interpreter": [
+    "${workspaceFolder}/.venv/bin/python"
+  ],
+
+  // --- Mirror what the CI Lint job passes -----------------------------------
+  // The editor loads pyproject [tool.mypy]; these flags match the ci.yml
+  // invocation so import-not-found stops being a false signal.
+  "mypy-type-checker.args": [
+    "--ignore-missing-imports",
+    "--explicit-package-bases",
+    "--namespace-packages"
+  ],
+
+  // --- Match CI scope: the type gate covers modules/*/src + root entries ----
+  "mypy-type-checker.reportingScope": "file",
+  "mypy-type-checker.ignorePatterns": ["**/tests/**", "**/benches/**"]
+}
