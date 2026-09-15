@@ -85,3 +85,4 @@ worktrees/
 # pytest-cov artifact
 .coverage
 .agents/plans
+.agents/state
