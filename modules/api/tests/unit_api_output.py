@@ -12,6 +12,7 @@ from unittest.mock import Mock
 from uuid import UUID
 
 from fastapi.testclient import TestClient
+from support_api_envelope import envelope as _envelope
 
 from modules.api.src.surface_api_controller import ApiController
 from modules.shared.src.common.taxonomy_common_vo import FilePath, FrameCount, Uuid
@@ -25,19 +26,6 @@ from modules.shared.src.system.taxonomy_system_vo import RunResultVO
 
 RUN_ID = "6f1f2b34-9c1a-4f2e-8a71-0d3b6a2f5c11"
 MP4_BYTES = b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom" + bytes(range(64))
-
-
-def _envelope(payload: object) -> dict[str, object]:
-    """Assert the dashboard error contract and return its inner fields."""
-    assert isinstance(payload, dict), payload
-    assert set(payload) == {"error"}, payload
-    error = payload["error"]
-    assert isinstance(error, dict), error
-    assert set(error) == {"code", "message", "stage"}, error
-    assert isinstance(error["code"], str) and error["code"], error
-    assert isinstance(error["message"], str) and error["message"], error
-    assert error["stage"] is None or isinstance(error["stage"], str), error
-    return dict(error)
 
 
 def _result(

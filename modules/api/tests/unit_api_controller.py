@@ -9,6 +9,7 @@ from time import monotonic, sleep
 from uuid import UUID
 
 from fastapi.testclient import TestClient
+from support_api_envelope import envelope as error_envelope
 
 from modules.api.src.surface_api_controller import ApiController
 from modules.shared.src.common.taxonomy_common_vo import (
@@ -287,19 +288,6 @@ def _client(
 ) -> TestClient:
     controller, _ = build_controller(pipeline, FakeScripting(), config)
     return TestClient(controller.app)
-
-
-def error_envelope(payload: Mapping[str, object]) -> dict[str, object]:
-    """Assert the dashboard error contract and return its inner fields."""
-    assert set(payload) == {"error"}, payload
-    error = payload["error"]
-    assert isinstance(error, dict), error
-    inner = dict(error)
-    assert set(inner) == {"code", "message", "stage"}, inner
-    assert isinstance(inner["code"], str) and inner["code"], inner
-    assert isinstance(inner["message"], str) and inner["message"], inner
-    assert inner["stage"] is None or isinstance(inner["stage"], str), inner
-    return inner
 
 
 def _release_render(client: TestClient, run_id: str) -> None:

@@ -13,6 +13,7 @@ from unittest.mock import Mock
 
 import pytest
 from fastapi.testclient import TestClient
+from support_api_envelope import envelope as _envelope
 
 from modules.api.src.surface_api_controller import ApiController
 from modules.scripting.src.root_scripting_container import ScriptingContainer
@@ -31,19 +32,6 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
 from modules.shared.src.system.contract_system_aggregate import SystemAggregate
 
 FIXTURE = Path(__file__).resolve().parents[3] / "fixtures" / "sycan-pants.psd"
-
-
-def _envelope(payload: object) -> dict[str, object]:
-    """Assert the dashboard error contract and return its inner fields."""
-    assert isinstance(payload, dict), payload
-    assert set(payload) == {"error"}, payload
-    error = payload["error"]
-    assert isinstance(error, dict), error
-    assert set(error) == {"code", "message", "stage"}, error
-    assert isinstance(error["code"], str) and error["code"], error
-    assert isinstance(error["message"], str) and error["message"], error
-    assert error["stage"] is None or isinstance(error["stage"], str), error
-    return dict(error)
 
 
 @pytest.fixture(scope="module")
