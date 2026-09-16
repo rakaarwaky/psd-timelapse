@@ -8,7 +8,7 @@ from threading import Lock
 from typing import TypedDict
 
 from modules.compositor.src.utility_manifest_archive import archive_run_manifests
-from modules.compositor.src.utility_photoshop_ui import (
+from modules.compositor.src.utility_photoshop_geometry import (
     photoshop_document_rect,
 )
 from modules.compositor.src.utility_scene_planes import (

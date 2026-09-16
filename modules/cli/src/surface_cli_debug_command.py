@@ -15,7 +15,7 @@ from modules.compositor.src.utility_debug_visualizer import (
     infer_scene_bounds,
     render_debug_contact_sheet,
 )
-from modules.compositor.src.utility_photoshop_ui import (
+from modules.compositor.src.utility_photoshop_geometry import (
     photoshop_document_rect,
 )
 from modules.compositor.src.utility_psd_loader import (

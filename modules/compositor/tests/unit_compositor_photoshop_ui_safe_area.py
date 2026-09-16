@@ -1,4 +1,6 @@
-from modules.compositor.src.utility_photoshop_ui import photoshop_safe_area_geometry
+from modules.compositor.src.utility_photoshop_geometry import (
+    photoshop_safe_area_geometry,
+)
 
 
 def test_safe_area_geometry_has_no_inverted_rectangles_at_extreme_sizes() -> None:

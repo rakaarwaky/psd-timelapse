@@ -14,7 +14,9 @@ from modules.compositor.src.utility_debug_visualizer import (
     checkerboard,
     draw_safe_area_grid,
 )
-from modules.compositor.src.utility_photoshop_ui import photoshop_safe_area_geometry
+from modules.compositor.src.utility_photoshop_geometry import (
+    photoshop_safe_area_geometry,
+)
 from modules.compositor.src.utility_texture_registry import with_inline_pixels
 from modules.renderer.src.utility_software_rasterizer import render_scene_software
 from modules.shared.src.common.taxonomy_common_vo import FilePath
