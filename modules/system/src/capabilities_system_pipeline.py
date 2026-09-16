@@ -132,7 +132,7 @@ class CapabilitiesSystemPipeline(SystemPipelineProtocol):
     @staticmethod
     def _guard_reservation(
         frames: Iterator[SceneFrame],
-    ) -> Generator[SceneFrame, None, None]:
+    ) -> Generator[SceneFrame]:
         """Re-raise a lost compositor reservation as a controller conflict.
 
         The compositor owns one run reservation; a second video reaching it is
