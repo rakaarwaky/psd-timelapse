@@ -444,6 +444,40 @@ def test_run_evidence_carries_the_request_id_that_started_it(tmp_path: Path) -> 
     assert all('"request_id": "req-lifecycle-1"' in line for line in lines)
 
 
+def test_every_documented_in_flight_stage_is_observed_by_evidence(
+    tmp_path: Path,
+) -> None:
+    """X-T2 / SYSTEM-03: the FRD claims every documented stage is observable.
+
+    ANIMATING in particular was emitted by the real pipeline but seen by no
+    test. Walk the full in-flight stage sequence through the controller and
+    assert the evidence sink actually captured each one, so a stage that stops
+    reaching ``progress_callback`` reddens the gate.
+    """
+    controller, _, evidence = _wired(
+        tmp_path,
+        StagedPipeline(
+            ("validating", "planning", "animating", "compositing", "encoding", "completed")
+        ),
+    )
+    handle = controller.start_render(_request())
+    assert _await(controller, handle.run_id).state is PipelineStage.COMPLETED
+
+    observed = [snapshot.progress.stage for snapshot in evidence.progress]
+    for stage in (
+        PipelineStage.VALIDATING,
+        PipelineStage.PLANNING,
+        PipelineStage.ANIMATING,
+        PipelineStage.COMPOSITING,
+        PipelineStage.ENCODING,
+    ):
+        assert stage in observed, f"{stage.value} never reached the evidence sink"
+    # Emitted in script order, with ANIMATING captured between planning and compositing.
+    assert observed.index(PipelineStage.ANIMATING) < observed.index(
+        PipelineStage.COMPOSITING
+    )
+
+
 def test_run_without_a_bound_request_stays_untagged(tmp_path: Path) -> None:
     """No identifier is invented for a run nobody correlated (1.8)."""
     evidence = CapabilitiesSystemEvidence()
