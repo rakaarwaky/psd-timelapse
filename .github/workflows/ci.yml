@@ -96,10 +96,9 @@ jobs:
     name: Dashboard (vitest + vite build)
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # `packages/dashboard` ships no lockfile: root `.gitignore` line 23 ignores
-    # `package-lock.json`, so `npm ci` — what DEPLOYMENT.md § 5 tells people to
-    # run — cannot work on a fresh clone. `DASH-04` tracks committing a lockfile;
-    # until then this job resolves from the registry with `npm install`.
+    # `packages/dashboard/package-lock.json` is tracked (DASH-04), so this job
+    # installs it reproducibly with `npm ci` — the command DEPLOYMENT.md § 5
+    # documents — instead of re-resolving from the registry on every run.
     defaults:
       run:
         working-directory: packages/dashboard
@@ -115,10 +114,10 @@ jobs:
         with:
           node-version: "24"
           cache: npm
-          cache-dependency-path: packages/dashboard/package.json
+          cache-dependency-path: packages/dashboard/package-lock.json
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Test
         # `npm test` is bare `vitest`, which watches when it owns a TTY; `--run`
