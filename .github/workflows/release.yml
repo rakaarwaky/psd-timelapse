@@ -50,7 +50,7 @@ jobs:
       - name: Install runtime and test dependencies
         run: |
           uv pip install --python .venv/bin/python \
-            psd-tools==1.11.1 \
+            psd-tools==1.17.1 \
             numpy==2.4.2 \
             Pillow==12.3.0 \
             ffmpeg-python==0.2.0 \
@@ -62,7 +62,7 @@ jobs:
             fastapi==0.141.1 \
             httpx==0.28.1 \
             PyOpenGL==3.1.10 \
-            pytest==9.0.2 \
+            pytest==9.0.3 \
             pytest-asyncio==0.21.1 \
             pytest-benchmark==5.2.3
 
