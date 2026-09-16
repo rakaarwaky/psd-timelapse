@@ -92,6 +92,8 @@ def test_design_only_clipping_never_clips_non_design_planes(tmp_path: Path) -> N
     upstream half: design planes arrive pre-masked while the other kinds keep
     their full pixel content untouched.
     """
+    from collections.abc import Mapping
+
     from modules.compositor.src.capabilities_design_mockup import (
         CapabilitiesDesignMockup,
     )
@@ -120,7 +122,7 @@ def test_design_only_clipping_never_clips_non_design_planes(tmp_path: Path) -> N
         "mockup only hoodie": ((0, 0, 320, 480), silhouette),
         "design center": ((0, 0, 320, 480), artwork),
     }
-    manifest_layers = [
+    manifest_layers: list[Mapping[str, object]] = [
         {"id": "layer_0_0", "name": "mockup only hoodie", "animation_type": "none"},
         {
             "id": "layer_0_3",
@@ -156,8 +158,18 @@ def test_design_only_clipping_never_clips_non_design_planes(tmp_path: Path) -> N
         document_rect,
         layer_images,
         manifest_layers,
-        tuple(float(v) for v in document_safe),  # type: ignore[typeddict-item]
-        tuple(float(v) for v in document_rect),  # type: ignore[typeddict-item]
+        (
+            float(document_safe[0]),
+            float(document_safe[1]),
+            float(document_safe[2]),
+            float(document_safe[3]),
+        ),
+        (
+            float(document_rect[0]),
+            float(document_rect[1]),
+            float(document_rect[2]),
+            float(document_rect[3]),
+        ),
     )
 
     from modules.compositor.src.utility_design_mockup_geometry import (
