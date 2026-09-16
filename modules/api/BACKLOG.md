@@ -40,13 +40,31 @@ None. The transport question that held this module is decided and built: owner d
 
 The P2 dashboard consumes this module's local profile and needs nothing further from it (`P1-BASE`, `P1-01` Done); `packages/client` P3 depends on `API-04`.
 
+## Acceptance-criteria → test mapping
+
+Each acceptance criterion in [FRD.md](FRD.md) § 9 is evidenced by the named tests in `modules/api/tests/`. The hosted-profile criteria are unbuilt and tracked as `API-04` (Deferred).
+
+| AC | Evidenced by |
+|---|---|
+| AC-001 delegate to one backend per profile | `unit_api_container.py::test_container_wires_real_system_and_scripting_aggregates`, `::test_all_contract_routes_are_registered` |
+| AC-002 second start cannot create a second render | `unit_api_controller.py::test_api_rejects_second_active_render`, `::test_api_conflict_envelope_carries_stage`; `unit_api_local_surface.py::test_in_use_output_path_answers_409_not_400` |
+| AC-003 local progress mirrors System state | `unit_api_controller.py::test_api_progress_and_result_after_slow_run`; `unit_api_local_surface.py::test_run_view_reports_the_five_documented_fields` |
+| AC-004 cancel reaches backend and exposes state | `unit_api_controller.py::test_api_progress_and_result_after_slow_run` (asserts the polled state is `cancelled`) |
+| AC-005 completed output available locally | `unit_api_output.py::test_output_download_completed_run_streams_mp4`, `::test_output_meta_for_completed_run_reports_size` |
+| AC-006 no JWT/rate-limit/cloud/public contract for local | `unit_api_container.py::test_api_container_boots_without_error` (local profile boots with no auth surface); `unit_api_local_surface.py::test_cors_never_installs_a_wildcard` (stays loopback-bound) |
+| AC-007 hosted auth + tenant scoping | Not tested — hosted profile unbuilt, tracked as `API-04` |
+| AC-008 hosted tenant isolation | Not tested — hosted profile unbuilt, tracked as `API-04` |
+| AC-009 hosted queued status | Not tested — hosted profile unbuilt, tracked as `API-04` |
+| AC-010 API does not duplicate lower-layer logic | `unit_api_container.py::test_container_wires_real_system_and_scripting_aggregates` (the API composes real aggregates rather than reimplementing them); delegate-only controller paths in `unit_api_controller.py` |
+| AC-011 one stream: `state`/`progress`/closing `terminal` + reconnect re-emit | `unit_api_events.py::test_events_stream_orders_state_then_progress_then_terminal`, `::test_event_ids_increase_monotonically_across_the_stream`, `::test_reconnect_re_emits_state_without_replaying_progress`, `::test_terminal_failed_and_cancelled_arrive_verbatim` (added in `a060f58`) |
+
 ## Release Readiness
 
 | Area | Status | Notes |
 |---|---|---|
-| Tests | Done | 72 functional tests green at `0db31fc`, up from 43 at `b8a624d` and 7 before PR #51. The `security` job's bandit step reports zero findings on the same tree (root `WS-12`). |
+| Tests | Done | 81 functional tests green on this branch tip (`pytest modules/api -q`), up from 75 after the X-P1 event tests (`a060f58`) and from 72 at `0db31fc`. The `security` job's bandit step reports zero findings (root `WS-12`). |
 | Type gate | Done | New `mypy-api.ini` (compositor model: `follow_imports=silent`, `python_version=3.14`) plus `mypy --config-file mypy-api.ini modules/api/src modules/root_api_main_entry.py` in the `ci.yml` Lint job as of root `WS-03` closure at `c418256`. |
-| Scenario evidence | Ready | The FRD declares no Test Scenarios section; it declares AC-001..AC-010 (§ 9) and a Testing Strategy (§ 11), and the AC-to-test mapping is not written down anywhere — that is what "individually evidenced" still lacks here. |
+| Scenario evidence | Done | AC-001..AC-011 (§ 9) are mapped to the tests that evidence each in the [Acceptance-criteria → test mapping](#acceptance-criteria--test-mapping) section above; the hosted-profile AC-007..AC-009 are explicitly not-tested (`API-04`). The AC→test mapping this row previously said was "not written down anywhere" now exists, and AC-011 is no longer drifted (the `state` event it names is actually emitted since `a060f58`). |
 | Docs | Done | [FRD.md](FRD.md) is specification-only; status lives in this file. |
 
 ## Deferred
@@ -69,3 +87,4 @@ The P2 dashboard consumes this module's local profile and needs nothing further 
 | 2026-09-15 | WP-01 local surface hardening (`0db31fc`): loopback CORS with no wildcard, resolved-path output confinement with explicit 400s, typed response models plus `/openapi.json`, the `/view` run view, hosted-profile error gating, shared request id, and a bind guard in the API entry; 72 tests green | @raka |
 | 2026-09-16 | API-01 spec half closed by plan items 4.1/4.3/4.7/4.10: PRD.md says "server-sent progress streaming" with no WebSocket wording; FRD § 3 fixes the transport, § 3.1 authors the `state`/`progress`/`terminal` contract, § 5 adds per-operation profile availability, § 5.1 states the `/api` prefix with the local route table, § 8 records the deliberate CLI/API envelope split | @raka |
 | 2026-09-16 | X-P1 (`a060f58`): the contracted SSE `state` event was declared in FRD § 3.1 but never emitted — `_frames` yielded only `progress`/`terminal`. Now emits `state` at stream open, re-emits on `Last-Event-ID` reconnect, and emits terminal `state` for FAILED/CANCELLED; FRD § 3.1 pins the three-field `state` schema; `unit_api_events.py` rewritten to assert `state → progress* → terminal` order, unique monotonic ids, and the terminal cases; api suite 75 → 81 green | @raka |
+| 2026-09-16 | X-T4: added an AC→test mapping (AC-001..AC-011 → named tests) so "individually evidenced" is finally written down; closed the AC-010→AC-011 drift; marked Scenario evidence Done; refreshed the stale 72-test count to 81 at the branch tip | @raka |
