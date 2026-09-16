@@ -149,7 +149,7 @@ Definition of "deployment ready" (target v1.0):
 | 2026-09-15 | WP-11 CI gates landed: pip-audit severity gate beside bandit in `security`, a `dashboard` job (Node 24, vitest + vite build), and `nightly.yml` for the surfaceless GPU raster path and the benchmark regression against `.github/benchmarks/baseline.json` (`9f4385a`, `b357cc5`). `WS-09` closed, `DASH-02`/`DASH-03` closed, `DASH-04`/`WS-11`/`WS-12` opened | @raka |
 | 2026-09-15 | `WS-13` opened from the nightly's own bench command: `bench_psd_read.py` times `fixtures/*.psd`, so the corrupt fixture added at `fa19c37` fails 3 of the 40 timings before the baseline comparison can run | @raka |
 | 2026-09-15 | `WS-13` fixed on-branch at `eb72e62` (benches skip the corrupt and empty fixtures; 34 passed) and the installer moved to `uv sync --locked` with `requirements.txt` deleted at `d6c4e66`; the pin bump that file exposed is recorded as `WS-15` | @raka |
-| 2026-09-16 | Merged-plan Waves 1–2 landed on `fix/merged-plan-20260916` and the rows they invalidate are closed: `WS-11`/`WS-15` (`X-S1`, `343e4db`), `WS-02` (`X-D2`, `4d24a9a`). Per-module: `COMP-03`/`COMP-04`/`COMP-05` and `SYSTEM-03`/`SYSTEM-04` closed at their landed hashes. Roll-up rows refreshed — `modules/scripting`, `modules/system`, `modules/api` have nothing open; the remaining v1.0 gate is `X-T5`, the live-API dashboard walkthrough. `WS-14` re-measured (116 files) and deliberately not landed while other work is mid-edit on this branch. Verification at tip `008bae7`: `PSD_RASTER_BACKEND=cpu pytest modules/` → 723 passed, 3 skipped; `ruff check modules/` clean; mypy 1.19.1 clean on scripting/shared/compositor | @raka |
+| 2026-09-16 | Merged-plan Waves 1–2 landed on `fix/merged-plan-20260916` and the rows they invalidate are closed: `WS-11`/`WS-15` (`X-S1`, `343e4db`), `WS-02` (`X-D2`, `4d24a9a`). Per-module: `COMP-03`/`COMP-04`/`COMP-05` and `SYSTEM-03`/`SYSTEM-04` closed at their landed hashes. Roll-up rows refreshed — `modules/scripting`, `modules/system`, `modules/api` have nothing open; the remaining v1.0 gate is `X-T5`, the live-API dashboard walkthrough. `WS-14` re-measured (116 files) and deliberately not landed while other work is mid-edit on this branch. Verification at `008bae7` and re-run at `0db1d81`: `PSD_RASTER_BACKEND=cpu pytest modules/` → 723 passed, 3 skipped; `lint-arwaky-cli scan modules/` → 0 violations; `ruff check modules/` clean; mypy 1.19.1 clean on scripting/shared/compositor | @raka |
 
 ## Branches in flight
 
@@ -157,6 +157,7 @@ No open PRs as of 2026-09-15: PRs #61–#66 are all merged into `develop` and `g
 
 | Branch | Backlog IDs | State |
 | --- | --- | --- |
+| `fix/merged-plan-20260916` | WS-02, WS-11, WS-15, WS-14, COMP-03..05, SYSTEM-03/04; merged-plan `X-*` | Not pushed, no PR open (checked 2026-09-16). Holds Waves 1–2 of `.agents/plans/modules_merged_20260916.md` plus early Wave 3 items `X-A2n`, `X-C4`, `X-C5`, `X-A3`; `git log origin/develop..HEAD` is the item list |
 | `docs/backlog-accuracy` | WS-01 follow-up, SHARED-01 scope | merged; worktree pending removal |
 | `chore/ci-test-gate` | WS-07, WS-06 hygiene | merged as PR #64 (`7950553`); worktree pending removal |
 | `fix/shared-pytest-collection` | SHARED-01 | merged as PR #65 (`23539d5`); worktree pending removal |
