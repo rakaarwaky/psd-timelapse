@@ -53,9 +53,12 @@ psd-api            # or the repo's equivalent entrypoint, bound to 127.0.0.1:800
 npm run dev        # http://localhost:5173
 ```
 
-The API already serves `Access-Control-Allow-Origin: *` on `/api/*`, so no dev
+The API answers CORS for loopback origins only: it matches
+`Access-Control-Allow-Origin` against a loopback regex and never installs a wildcard,
+so `http://127.0.0.1:5173` is accepted against `http://127.0.0.1:8000` and no dev
 proxy is needed (and none is configured — the dashboard talks cross-origin to
-the API directly).
+the API directly). Serving this dashboard from a non-loopback host requires adding its
+origin to the API's configured CORS extras.
 
 ## Scripts
 
