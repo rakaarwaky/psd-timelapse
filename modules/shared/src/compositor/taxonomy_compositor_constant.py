@@ -103,6 +103,13 @@ REVEAL_AXIS_Y: Final = "y"
 REVEAL_AXIS_X: Final = "x"
 SILHOUETTE_CACHE_LIMIT: Final = 32
 REVEAL_CACHE_LIMIT: Final = 512
+# Entry counts alone cannot bound these caches: every value is a decoded raster
+# whose size follows the document and the output resolution, so a 512-entry
+# reveal cache is 512 x (up to 8.29 MB at 1080x1920 RGBA). The byte budgets are
+# the real ceiling, sized from one full frame at that output: ~15 frames' worth
+# of revealed tiles, and ~15 full-size silhouette alphas (mode L, 1 byte/px).
+REVEAL_CACHE_MAX_BYTES: Final = 128 * 1024 * 1024
+SILHOUETTE_CACHE_MAX_BYTES: Final = 32 * 1024 * 1024
 
 # ── Photoshop UI palette (UIUX V-3) ──
 # Field names say what a colour means on screen, not which widget happens to use
@@ -390,6 +397,7 @@ __all__ = [
     "REVEAL_AXIS_X",
     "REVEAL_AXIS_Y",
     "REVEAL_CACHE_LIMIT",
+    "REVEAL_CACHE_MAX_BYTES",
     "SAFE_GRID_DIVISIONS",
     "SAFE_ZONE_FIT_FACTOR",
     "SAFE_ZONE_MARGIN_PX",
@@ -400,6 +408,7 @@ __all__ = [
     "SIDEBAR_ICON_PX",
     "SIDEBAR_YS",
     "SILHOUETTE_CACHE_LIMIT",
+    "SILHOUETTE_CACHE_MAX_BYTES",
     "STATIC_SHELL_CACHE_LIMIT",
     "TEXTURE_STORE_LIMIT",
     "TEXT_COLOR",

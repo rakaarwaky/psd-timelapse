@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import math
 from collections import OrderedDict
-from collections.abc import Hashable, Mapping, Sequence
+from collections.abc import Callable, Hashable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum, StrEnum
 from pathlib import Path
+from typing import Protocol
 
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     ANIMATED_TEXTURE_TYPES,
@@ -104,6 +105,53 @@ def lru_store[KeyT: Hashable, ValueT](
     cache.move_to_end(key)
     while len(cache) > limit:
         cache.popitem(last=False)
+
+
+class RasterLike(Protocol):
+    """The structural surface a cached raster must expose for byte accounting.
+
+    ``size`` is declared read-only because PIL exposes it as a property, and a
+    writable protocol attribute would not be satisfied by that read-only one.
+    """
+
+    @property
+    def size(self) -> tuple[int, int]: ...
+
+    def getbands(self) -> tuple[str, ...]: ...
+
+
+def raster_bytes(raster: RasterLike) -> int:
+    """Return the resident byte size of one uncompressed raster image.
+
+    Duck-typed on purpose: PIL ``Image.Image`` satisfies it, so the cache helpers
+    do not have to import an imaging library into the taxonomy layer.
+    """
+    width, height = raster.size
+    return width * height * len(raster.getbands())
+
+
+def lru_store_bounded[KeyT: Hashable, ValueT](
+    cache: OrderedDict[KeyT, ValueT],
+    key: KeyT,
+    value: ValueT,
+    limit: int,
+    max_bytes: int,
+    sizeof: Callable[[ValueT], int],
+) -> None:
+    """Insert one entry, evicting least-recently-used items past either budget.
+
+    An entry-count budget alone cannot bound memory: the cached values are images
+    whose size varies by orders of magnitude with the document and output
+    resolution. The byte budget is what makes the worst case predictable, so both
+    are enforced on every insert and the oldest entries leave first.
+    """
+    cache.pop(key, None)
+    total = sum(sizeof(item) for item in cache.values()) + sizeof(value)
+    cache[key] = value
+    cache.move_to_end(key)
+    while cache and (len(cache) > limit or total > max_bytes):
+        _, dropped = cache.popitem(last=False)
+        total -= sizeof(dropped)
 
 
 # ── 3D Scene & Camera VOs ──
@@ -836,6 +884,7 @@ __all__ = [
     "OverlayAnchor",
     "OverlayContent",
     "OverlayType",
+    "RasterLike",
     "RenderPass",
     "Rotation3",
     "Scale3",
@@ -850,6 +899,8 @@ __all__ = [
     "is_layer_active_at_frame",
     "lru_lookup",
     "lru_store",
+    "lru_store_bounded",
+    "raster_bytes",
     "select_keyframe_at_frame",
     "validate_positive_size",
     "validate_visible_range",

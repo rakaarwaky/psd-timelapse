@@ -7,6 +7,7 @@ from pathlib import Path
 from PIL import Image
 
 from modules.compositor.src.utility_brush_reveal import (
+    SilhouetteAlphaCache,
     apply_brush_reveal,
     clip_brush_to_silhouette,
     manifest_brush_progress,
@@ -33,6 +34,7 @@ from modules.shared.src.compositor.taxonomy_compositor_constant import (
     DEFAULT_CAMERA_DISTANCE,
     DEFAULT_FOCAL_LENGTH,
     REVEAL_CACHE_LIMIT,
+    REVEAL_CACHE_MAX_BYTES,
     SAFE_ZONE_FIT_FACTOR,
     SAFE_ZONE_MARGIN_PX,
     SAFE_ZONE_MARGIN_RATIO,
@@ -48,7 +50,8 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     Vector3,
     clean_layer_name,
     lru_lookup,
-    lru_store,
+    lru_store_bounded,
+    raster_bytes,
     select_keyframe_at_frame,
     validate_visible_range,
 )
@@ -56,9 +59,8 @@ from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
 )
 
-_REVEAL_CACHE: OrderedDict[tuple[str, float, float, tuple[int, int]], Image.Image] = (
-    OrderedDict()
-)
+# One revealed tile per (layer, reveal progress, clip progress, destination).
+RevealCache = OrderedDict[tuple[str, float, float, tuple[int, int]], Image.Image]
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
@@ -66,7 +68,14 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
     """Create renderer-ready design mockup planes from the canonical scripting manifest."""
 
     def __init__(self) -> None:
-        pass
+        # Per-instance caches, not module globals: the rasters belong to the
+        # capability that produced them, so a second container — a parallel
+        # session or a test — can neither evict nor serve the first one's
+        # entries. Both are bounded twice over (entry count and retained bytes),
+        # because a cached tile is an image whose size follows the document and
+        # the output resolution.
+        self._reveal_cache: RevealCache = OrderedDict()
+        self._silhouette_cache: SilhouetteAlphaCache = OrderedDict()
 
     # ─── Block 2: Public Contract ─────
     def infer_scene_space(
@@ -633,12 +642,19 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
             manifest_layer, request.frame_index, silhouette_layer is not None
         )
         cache_key = (layer_id, round(progress, 3), round(clipped, 3), destination)
-        rendered = lru_lookup(_REVEAL_CACHE, cache_key)
+        rendered = lru_lookup(self._reveal_cache, cache_key)
         if rendered is None:
             rendered = self._apply_reveal_effects(
                 image, manifest_layer, silhouette_layer, destination, progress, clipped
             )
-            lru_store(_REVEAL_CACHE, cache_key, rendered, REVEAL_CACHE_LIMIT)
+            lru_store_bounded(
+                self._reveal_cache,
+                cache_key,
+                rendered,
+                REVEAL_CACHE_LIMIT,
+                REVEAL_CACHE_MAX_BYTES,
+                raster_bytes,
+            )
         texture_path = request.texture_dir / f"{layer_id}-{request.frame_index:06d}.png"
         store_texture(str(texture_path), rendered)
         return texture_path
@@ -696,6 +712,7 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
             clipped,
             str(manifest_layer.get("motion", "vertical")),
             str(manifest_layer.get("source_direction", "top")),
+            self._silhouette_cache,
         )
 
 
