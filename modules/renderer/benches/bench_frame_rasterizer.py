@@ -42,7 +42,6 @@ def _build_sample_scene_frame(layer_count: int = 5) -> SceneFrame:
         camera=camera,
         output_size=_OUTPUT,
         frame_index=0,
-        clip_bounds=(-500.0, -800.0, 500.0, 800.0),
     )
 
 

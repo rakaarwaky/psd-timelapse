@@ -485,7 +485,6 @@ class CompositorOrchestrator(CompositorAggregate):
             ui_scale=ui_scale,
             canvas_scale=canvas_scale,
             interaction_scale=ui_scale,
-            clip_bounds=None,
         )
 
     def _store_base_planes(
@@ -532,7 +531,6 @@ class CompositorOrchestrator(CompositorAggregate):
             camera=camera_state,
             output_size=scene.output_size,
             frame_index=frame_index,
-            clip_bounds=scene.clip_bounds,
         )
 
     def _resolve_camera_and_design_planes(

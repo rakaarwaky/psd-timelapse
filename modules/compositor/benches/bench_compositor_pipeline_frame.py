@@ -204,7 +204,6 @@ def test_bench_full_compositor_single_frame_pipeline(benchmark, tmp_path):
             camera=camera_state,
             output_size=_OUTPUT,
             frame_index=45,
-            clip_bounds=None,
         )
         rendered_image = frame_rasterizer.rasterize(scene_frame)
         return rendered_image

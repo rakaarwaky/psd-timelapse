@@ -113,7 +113,6 @@ def _scene(tmp_path: Path, total_frames: int) -> CompositedSceneVO:
         ui_scale=mapping.ui_scale,
         canvas_scale=mapping.output_plane_world_scale(plane_z=-100.0),
         interaction_scale=mapping.output_plane_world_scale(plane_z=100.0),
-        clip_bounds=mapping.clip_bounds_world(),
     )
 
 

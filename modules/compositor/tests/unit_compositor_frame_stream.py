@@ -80,7 +80,6 @@ def _scene(tmp_path: Path, total_frames: int = 3) -> CompositedSceneVO:
         ui_scale=mapping.ui_scale,
         canvas_scale=1.0,
         interaction_scale=1.0,
-        clip_bounds=None,
     )
 
 

@@ -209,7 +209,6 @@ class SceneFrame:
     camera: CameraState
     output_size: tuple[int, int]
     frame_index: int
-    clip_bounds: tuple[float, float, float, float] | None = None
 
     def __post_init__(self) -> None:
         validate_positive_size(
@@ -805,7 +804,6 @@ class CompositedSceneVO:
     ui_scale: float
     canvas_scale: float
     interaction_scale: float
-    clip_bounds: tuple[float, float, float, float] | None
 
     def __post_init__(self) -> None:
         """Validate timeline and output invariants for one composited scene."""
