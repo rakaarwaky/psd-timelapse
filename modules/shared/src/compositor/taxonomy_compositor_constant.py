@@ -37,6 +37,11 @@ DOCUMENT_TOP_RATIO: Final = 0.135
 DOCUMENT_BOTTOM_RATIO: Final = 0.559375
 LAYERS_PANEL_WIDTH_RATIO: Final = 0.52
 MIN_LAYERS_PANEL_HEIGHT: Final = 420.0
+# The panel band is sized from the canvas width; on landscape or short layouts
+# that derived height can exceed the space left under the document viewport and
+# push the panel top above the document top, inverting the safe-area rects. The
+# band may never take more than this fraction of the output height (X-C3).
+LAYERS_PANEL_MAX_HEIGHT_RATIO: Final = 0.5
 
 # ── Frame Rate ──
 DEFAULT_FPS: Final = _DEFAULT_FPS
@@ -359,6 +364,7 @@ __all__ = [
     "ICON_MIN_PX",
     "LAYERS_FOOTER_ICON_PX",
     "LAYERS_OVERFLOW_INSET_PX",
+    "LAYERS_PANEL_MAX_HEIGHT_RATIO",
     "LAYERS_PANEL_WIDTH_RATIO",
     "LAYERS_ROW_TEXT_TRAILING_PX",
     "LAYER_NAME_ELLIPSIS",

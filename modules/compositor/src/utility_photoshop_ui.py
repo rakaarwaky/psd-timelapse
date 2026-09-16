@@ -23,6 +23,7 @@ from modules.shared.src.compositor.taxonomy_compositor_constant import (
     LAYER_ROW_HEIGHT,
     LAYERS_FOOTER_ICON_PX,
     LAYERS_OVERFLOW_INSET_PX,
+    LAYERS_PANEL_MAX_HEIGHT_RATIO,
     LAYERS_PANEL_WIDTH_RATIO,
     LAYERS_ROW_TEXT_TRAILING_PX,
     LEFT_TOOLBAR_ICON_PX,
@@ -118,11 +119,23 @@ def photoshop_document_rect(output_size: tuple[int, int]) -> tuple[int, int, int
 
 
 def _layers_panel_bounds(output_size: tuple[int, int]) -> tuple[int, int, int, int]:
-    panel_height = max(
-        round(MIN_LAYERS_PANEL_HEIGHT),
-        round(output_size[0] * LAYERS_PANEL_WIDTH_RATIO),
+    """Return the bottom Layers panel band, kept below the document viewport.
+
+    The band's natural height scales with the canvas width, so on landscape or
+    short layouts it can overrun the frame and lift its top edge above the
+    document viewport, inverting the safe-area rects. It is capped at
+    ``LAYERS_PANEL_MAX_HEIGHT_RATIO`` of the output height so the top never
+    rises above the document top (X-C3).
+    """
+    width, height = output_size
+    panel_height = min(
+        round(height * LAYERS_PANEL_MAX_HEIGHT_RATIO),
+        max(
+            round(MIN_LAYERS_PANEL_HEIGHT),
+            round(width * LAYERS_PANEL_WIDTH_RATIO),
+        ),
     )
-    return 0, output_size[1] - panel_height, output_size[0], output_size[1]
+    return 0, height - panel_height, width, height
 
 
 def _panel_tab_height(output_size: tuple[int, int]) -> int:
