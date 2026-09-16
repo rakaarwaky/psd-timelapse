@@ -1,23 +1,12 @@
 """Dependency-aware agent generating the immutable scene-frame stream."""
 
-import json
 from collections.abc import Callable, Iterator, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import replace
 from pathlib import Path
 from threading import Lock
-from typing import TypedDict
 
-from modules.compositor.src.utility_manifest_archive import archive_run_manifests
-from modules.compositor.src.utility_photoshop_geometry import (
-    photoshop_document_rect,
-)
-from modules.compositor.src.utility_scene_planes import (
-    build_document_canvas_plane,
-    build_workspace_background_plane,
-)
 from modules.compositor.src.utility_texture_registry import (
     peek_texture,
-    store_texture,
     with_inline_pixels,
 )
 from modules.shared.src.animator.contract_animator_aggregate import (
@@ -33,39 +22,32 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineStage,
     PsdToMp4Config,
 )
-from modules.shared.src.compositor.contract_camera_projection_protocol import (
-    CameraProjectionProtocol,
-)
-from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
-    CanvasMappingProtocol,
-)
 from modules.shared.src.compositor.contract_compositor_aggregate import (
     CompositorAggregate,
+    CompositorDependencies,
 )
-from modules.shared.src.compositor.contract_design_mockup_protocol import (
-    DesignMockupProtocol,
+from modules.shared.src.compositor.contract_compositor_run_planning_protocol import (
+    CompositorRunPlanningProtocol,
 )
-from modules.shared.src.compositor.contract_interaction_ui_protocol import (
-    InteractionUIProtocol,
-)
-from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
-    PhotoshopUIProtocol,
+from modules.shared.src.compositor.contract_compositor_scene_assembly_protocol import (
+    CompositorSceneAssemblyProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
-    DEFAULT_CAMERA_DISTANCE,
     DEFAULT_FOCAL_LENGTH,
-    DOCUMENT_SAFE_INSET_PX,
     UI_OVERSCAN_MARGIN,
     UI_PARALLAX_FACTOR,
     UI_ZOOM_FACTOR,
 )
 from modules.shared.src.compositor.taxonomy_compositor_error import (
+    CompositorError,
     RunReservationError,
+)
+from modules.shared.src.compositor.taxonomy_compositor_preparation_vo import (
+    CompositorManifestsVO,
+    CompositorRunPathsVO,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
-    CanvasMapping,
-    CanvasRect,
     CompositedSceneVO,
     InteractionFrameContext,
     Scale3,
@@ -73,7 +55,6 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneLayer,
     SceneLayerKind,
     SceneTransform,
-    ScreenSpaceTransform,
     Vector3,
 )
 from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
@@ -83,48 +64,30 @@ from modules.shared.src.scripting.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
 
-_SCENE_TEXTURE_DIR = "scene-textures"
 _PROGRESS_REPORT_INTERVAL = 10
 
 
-@dataclass(frozen=True)
-class CompositorDependencies:
-    """Wiring bundle of every collaborator one Compositor aggregate needs."""
-
-    scripting: ScriptingAggregate
-    animator: AnimatorAggregate
-    canvas_mapping: CanvasMappingProtocol
-    interaction_ui: InteractionUIProtocol
-    photoshop_ui: PhotoshopUIProtocol
-    design_mockup: DesignMockupProtocol
-    camera_projection: CameraProjectionProtocol
-    config: PsdToMp4Config | None = None
-
-
-class _SceneLayout(TypedDict):
-    """Resolved scene geometry, mappings, and plane set for one run."""
-
-    layer_images: dict[str, tuple[tuple[int, int, int, int], object]]
-    canvas_size: tuple[int, int]
-    scene_origin: tuple[int, int]
-    design_mockup_layers: tuple[SceneLayer, ...]
-    runtime_document_rect: tuple[int, int, int, int]
-    frame_mapping: CanvasMapping
-    screen_transform: ScreenSpaceTransform
-
-
 class CompositorOrchestrator(CompositorAggregate):
-    """Plan one PSD into a scene description and stream its frame descriptors."""
+    """Plan one PSD into a scene description and stream its frame descriptors.
+
+    The agent owns the sequence and the one-video reservation; planning the
+    manifests and assembling the scene sit behind ``CompositorDependencies``.
+    """
 
     # ─── Block 1: Class Definition & Constructor ──────────────
     def __init__(self, dependencies: CompositorDependencies) -> None:
-        self._scripting = dependencies.scripting
-        self._animator = dependencies.animator
-        self._canvas_mapping = dependencies.canvas_mapping
+        self._scripting: ScriptingAggregate = dependencies.scripting
+        self._animator: AnimatorAggregate = dependencies.animator
         self._interaction_ui = dependencies.interaction_ui
         self._photoshop_ui = dependencies.photoshop_ui
         self._design_mockup = dependencies.design_mockup
         self._camera_projection = dependencies.camera_projection
+        self._run_planning: CompositorRunPlanningProtocol | None = (
+            dependencies.run_planning
+        )
+        self._scene_assembly: CompositorSceneAssemblyProtocol | None = (
+            dependencies.scene_assembly
+        )
         self._config = dependencies.config or PsdToMp4Config()
 
         self._active = False
@@ -194,8 +157,7 @@ class CompositorOrchestrator(CompositorAggregate):
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
     def __repr__(self) -> str:
         return (
-            f"CompositorOrchestrator(active={self._active}, "
-            f"stage={self._stage.value})"
+            f"CompositorOrchestrator(active={self._active}, stage={self._stage.value})"
         )
 
     def _acquire_run(self) -> None:
@@ -262,27 +224,30 @@ class CompositorOrchestrator(CompositorAggregate):
             )
         return source_path
 
-    def _execute_preparation(
-        self, psd_path: Path, work_dir: Path
-    ) -> CompositedSceneVO:
-        """Run manifest planning and static scene assembly for one PSD source."""
+    def _execute_preparation(self, psd_path: Path, work_dir: Path) -> CompositedSceneVO:
+        """Sequence planning, layout resolution, and scene assembly for one PSD."""
         self._guard_idle_stage()
+        planning = self._run_planning
+        assembler = self._scene_assembly
+        if planning is None or assembler is None:
+            raise CompositorError(
+                "Scene preparation needs the run-planning and scene-assembly "
+                "collaborators wired by the composition root"
+            )
         source_path = self._validate_psd_source(psd_path)
-        work_dir = work_dir.expanduser().resolve()
-        work_dir.mkdir(parents=True, exist_ok=True)
-        (work_dir / _SCENE_TEXTURE_DIR).mkdir(parents=True, exist_ok=True)
-        self._cancel_requested = False
+        paths = planning.reserve_run_paths(source_path, work_dir)
         self._emit_progress(PipelineStage.VALIDATING, message="Validating PSD input")
         self._ensure_not_cancelled()
 
-        manifests = self._generate_manifests(source_path, work_dir)
+        manifests = self._generate_manifests(planning, paths)
+        timing = planning.validate_frame_timing(manifests)
         self._emit_progress(
             PipelineStage.COMPOSITING,
-            total=manifests[4],
+            total=timing.total_frames,
             message="Resolving scene layout",
         )
-        layout = self._build_scene_layout(source_path, work_dir, manifests[2]["layers"])
-        return self._assemble_scene(source_path, work_dir, manifests, layout)
+        layout = assembler.resolve_layout(paths, manifests, self._config)
+        return assembler.assemble_scene(paths, manifests, timing, layout, self._config)
 
     def _guard_idle_stage(self) -> None:
         """Refuse to start while another pipeline stage is still active."""
@@ -297,22 +262,15 @@ class CompositorOrchestrator(CompositorAggregate):
             raise RuntimeError("Pipeline already running")
 
     def _generate_manifests(
-        self, source_path: Path, work_dir: Path
-    ) -> tuple[Path, Path, dict, dict, int, float]:
-        """Plan scripting/animator manifests and validate their timing."""
-        scripting_manifest_path = (
-            work_dir / f"scripting-manifest-{source_path.stem}.json"
-        )
-        animator_manifest_path = (
-            work_dir / f"animator-manifest-{source_path.stem}.json"
-        )
-
+        self, planning: CompositorRunPlanningProtocol, paths: CompositorRunPathsVO
+    ) -> CompositorManifestsVO:
+        """Plan both run manifests in order, then read and archive what was written."""
         self._emit_progress(
             PipelineStage.PLANNING, message="Building scripting manifest"
         )
         self._scripting.orchestrate(
-            PsdFilePathVO(value=str(source_path)),
-            output_path=ManifestPathVO(value=str(scripting_manifest_path)),
+            PsdFilePathVO(value=str(paths.source_path)),
+            output_path=ManifestPathVO(value=str(paths.scripting_manifest_path)),
         )
         self._ensure_not_cancelled()
 
@@ -320,192 +278,15 @@ class CompositorOrchestrator(CompositorAggregate):
             PipelineStage.ANIMATING, message="Building animator manifest"
         )
         self._animator.orchestrate(
-            manifest_path=FilePath(value=str(scripting_manifest_path)),
-            output_path=FilePath(value=str(animator_manifest_path)),
-            psd_path=FilePath(value=str(source_path)),
+            manifest_path=FilePath(value=str(paths.scripting_manifest_path)),
+            output_path=FilePath(value=str(paths.animator_manifest_path)),
+            psd_path=FilePath(value=str(paths.source_path)),
         )
         self._ensure_not_cancelled()
 
-        scripting_manifest, animator_manifest = self._parse_generated_manifests(
-            scripting_manifest_path, animator_manifest_path
-        )
-        archive_run_manifests(
-            source_path,
-            scripting_manifest_path,
-            animator_manifest_path,
-            target_dir=work_dir,
-        )
-        total_frames, fps = self._validate_manifest_timing(animator_manifest)
-        return (
-            scripting_manifest_path,
-            animator_manifest_path,
-            scripting_manifest,
-            animator_manifest,
-            total_frames,
-            fps,
-        )
-
-    @staticmethod
-    def _validate_manifest_timing(animator_manifest: dict) -> tuple[int, float]:
-        """Extract and validate frame count and FPS from animator manifest."""
-        total_frames = int(animator_manifest["total_frames"])
-        fps = float(animator_manifest["fps"])
-        if total_frames <= 0 or fps <= 0:
-            raise ValueError(
-                "Animator manifest must contain positive frame count and FPS"
-            )
-        return total_frames, fps
-
-    @staticmethod
-    def _parse_generated_manifests(
-        scripting_manifest_path: Path, animator_manifest_path: Path
-    ) -> tuple[dict, dict]:
-        """Read both manifest files and validate their layer structures."""
-        try:
-            animator_manifest = json.loads(
-                animator_manifest_path.read_text(encoding="utf-8")
-            )
-            scripting_manifest = json.loads(
-                scripting_manifest_path.read_text(encoding="utf-8")
-            )
-        except json.JSONDecodeError as error:
-            raise ValueError(
-                f"Pipeline manifest is not valid JSON "
-                f"({error.msg}, line {error.lineno})"
-            ) from error
-        manifest_layers = scripting_manifest.get("layers")
-        animator_layers = animator_manifest.get("layers")
-        if not isinstance(manifest_layers, list) or not isinstance(
-            animator_layers, dict
-        ):
-            raise TypeError("Pipeline manifests have incompatible layer structures")
-        return scripting_manifest, animator_manifest
-
-    def _build_scene_layout(
-        self,
-        source_path: Path,
-        work_dir: Path,
-        manifest_layers: list[dict],
-    ) -> _SceneLayout:
-        """Resolve scene geometry, mappings, planes, and safe-zone transform."""
-        layer_images = self._design_mockup.load_psd_root_layers(source_path)
-        canvas_size, scene_origin = self._design_mockup.infer_scene_space(layer_images)
-        design_mockup_layers = self._design_mockup.map_layers(
-            layer_images,
-            manifest_layers,
-            canvas_size,
-            work_dir / _SCENE_TEXTURE_DIR,
-            scene_origin,
-        )
-        runtime_document_rect = photoshop_document_rect(
-            (self._config.width, self._config.height)
-        )
-        frame_mapping = self._canvas_mapping.build_canvas_mapping(
-            (self._config.width, self._config.height),
-            canvas_size,
-            scene_origin,
-            document_rect=CanvasRect(*runtime_document_rect),
-        )
-        screen_transform = self._compute_safe_zone_transform(
-            runtime_document_rect, layer_images, manifest_layers
-        )
-        return _SceneLayout(
-            layer_images=layer_images,
-            canvas_size=canvas_size,
-            scene_origin=scene_origin,
-            design_mockup_layers=tuple(design_mockup_layers),
-            runtime_document_rect=runtime_document_rect,
-            frame_mapping=frame_mapping,
-            screen_transform=screen_transform,
-        )
-
-    def _compute_safe_zone_transform(
-        self,
-        runtime_document_rect: tuple[int, int, int, int],
-        layer_images: dict[str, tuple[tuple[int, int, int, int], object]],
-        manifest_layers: list[dict],
-    ) -> ScreenSpaceTransform:
-        """Build the adaptive safe-zone transform from the document safe area."""
-        document_safe = (
-            runtime_document_rect[0] + DOCUMENT_SAFE_INSET_PX,
-            runtime_document_rect[1] + DOCUMENT_SAFE_INSET_PX,
-            runtime_document_rect[2] - DOCUMENT_SAFE_INSET_PX,
-            runtime_document_rect[3] - DOCUMENT_SAFE_INSET_PX,
-        )
-        return self._design_mockup.adaptive_safe_zone_transform(
-            (self._config.width, self._config.height),
-            runtime_document_rect,
-            layer_images,
-            manifest_layers,
-            (
-                float(document_safe[0]),
-                float(document_safe[1]),
-                float(document_safe[2]),
-                float(document_safe[3]),
-            ),
-            (
-                float(runtime_document_rect[0]),
-                float(runtime_document_rect[1]),
-                float(runtime_document_rect[2]),
-                float(runtime_document_rect[3]),
-            ),
-        )
-
-    def _assemble_scene(
-        self,
-        source_path: Path,
-        work_dir: Path,
-        manifests: tuple[Path, Path, dict, dict, int, float],
-        layout: _SceneLayout,
-    ) -> CompositedSceneVO:
-        """Build the immutable composited-scene value object."""
-        mapping = layout["frame_mapping"]
-        ui_scale = mapping.ui_scale
-        camera_distance = DEFAULT_CAMERA_DISTANCE
-        canvas_scale = mapping.output_plane_world_scale(plane_z=-100.0)
-        background_plane, canvas_plane = self._store_base_planes(
-            work_dir, canvas_scale
-        )
-        return CompositedSceneVO(
-            source_path=source_path,
-            scripting_manifest_path=manifests[0],
-            animator_manifest_path=manifests[1],
-            total_frames=manifests[4],
-            fps=manifests[5],
-            output_size=(self._config.width, self._config.height),
-            scene_tex_dir=work_dir / _SCENE_TEXTURE_DIR,
-            manifest_layers=manifests[2]["layers"],
-            animator_layers=manifests[3]["layers"],
-            layer_images=layout["layer_images"],
-            canvas_size=layout["canvas_size"],
-            scene_origin=layout["scene_origin"],
-            design_mockup_layers=layout["design_mockup_layers"],
-            background_plane=background_plane,
-            canvas_plane=canvas_plane,
-            runtime_document_rect=layout["runtime_document_rect"],
-            doc_canvas_rect=CanvasRect(*layout["runtime_document_rect"]),
-            screen_transform=layout["screen_transform"],
-            mapping=mapping,
-            camera_distance=camera_distance,
-            scene_fit_scale=mapping.scene_fit_scale,
-            ui_scale=ui_scale,
-            canvas_scale=canvas_scale,
-            interaction_scale=ui_scale,
-        )
-
-    def _store_base_planes(
-        self, work_dir: Path, canvas_scale: float
-    ) -> tuple[SceneLayer, SceneLayer]:
-        """Persist and wrap the static background and document-canvas planes."""
-        texture_dir = work_dir / _SCENE_TEXTURE_DIR
-        output_size = (self._config.width, self._config.height)
-        background_plane = build_workspace_background_plane(texture_dir, output_size)
-        store_texture(background_plane.texture_path, background_plane.image_data)
-        canvas_plane = build_document_canvas_plane(
-            texture_dir, output_size, canvas_scale
-        )
-        store_texture(canvas_plane.texture_path, canvas_plane.image_data)
-        return background_plane, canvas_plane
+        manifests = planning.read_generated_manifests(paths)
+        planning.archive_generated_manifests(paths)
+        return manifests
 
     def _build_scene_frame(
         self, scene: CompositedSceneVO, frame_index: int
@@ -691,9 +472,7 @@ class CompositorOrchestrator(CompositorAggregate):
         camera_state: CameraState,
     ) -> SceneLayer:
         """Build the Photoshop UI shell plane with optional parallax and zoom factors."""
-        base_scale = scene.mapping.output_plane_world_scale(
-            camera_state, plane_z=31.0
-        )
+        base_scale = scene.mapping.output_plane_world_scale(camera_state, plane_z=31.0)
         cam_zoom_ratio = scene.camera_distance / max(1.0, camera_state.position.z)
         ui_zoom = 1.0 + (cam_zoom_ratio - 1.0) * UI_ZOOM_FACTOR
         scale = base_scale * UI_OVERSCAN_MARGIN * ui_zoom
