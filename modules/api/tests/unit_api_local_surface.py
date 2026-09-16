@@ -44,6 +44,7 @@ from modules.shared.src.system.taxonomy_system_error import (
 )
 from modules.shared.src.system.taxonomy_system_utility_vo import (
     API_CORS_ORIGINS_ENV_VAR,
+    HOSTED_PROFILE_ENV_VAR,
     LOOPBACK_ORIGIN_REGEX,
 )
 from modules.shared.src.system.taxonomy_system_vo import (
@@ -268,6 +269,52 @@ def test_allow_any_output_env_var_lifts_confinement(
         json={"input_path": "fixture.psd", "output_path": "/elsewhere/movie.mp4"},
     )
     assert response.status_code == 200, response.text
+
+
+def test_hosted_profile_ignores_the_allow_any_output_override(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """D2: the escape hatch is a local-terminal decision, never a hosted one."""
+    monkeypatch.setenv(ALLOW_ANY_OUTPUT_ENV_VAR, "1")
+    monkeypatch.setenv(HOSTED_PROFILE_ENV_VAR, "1")
+    client, orchestrator = _client(tmp_path)
+    response = client.post(
+        "/api/renders",
+        json={"input_path": "fixture.psd", "output_path": "/elsewhere/movie.mp4"},
+    )
+    assert response.status_code == 400
+    assert "resolves outside" in response.json()["error"]["message"]
+    orchestrator.start_render.assert_not_called()
+
+
+def test_confinement_lift_and_hosted_refusal_write_audit_lines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each evaluated override writes exactly one audit log line (both outcomes)."""
+    lines: list[str] = []
+
+    class _RecordingLogger:
+        def warning(self, message: str, *args: object) -> None:
+            lines.append(message % args)
+
+    monkeypatch.setattr(
+        "modules.shared.src.common.utility_common_output_policy.get_logger",
+        lambda *args, **kwargs: _RecordingLogger(),
+    )
+    monkeypatch.setenv(ALLOW_ANY_OUTPUT_ENV_VAR, "1")
+    client, orchestrator = _client(tmp_path)
+    orchestrator.start_render.return_value = Mock(
+        run_id=Uuid(value=UUID(RUN_ID)),
+        state=PipelineStage.VALIDATING,
+        input_path=PsdFilePathVO(value="fixture.psd"),
+    )
+    body = {"input_path": "fixture.psd", "output_path": "/elsewhere/movie.mp4"}
+    assert client.post("/api/renders", json=body).status_code == 200
+    assert sum("confinement lifted" in line for line in lines) == 1
+    lines.clear()
+    monkeypatch.setenv(HOSTED_PROFILE_ENV_VAR, "1")
+    assert client.post("/api/renders", json=body).status_code == 400
+    assert sum("ignored" in line for line in lines) == 1
 
 
 def test_in_use_output_path_answers_409_not_400(tmp_path: Path) -> None:
