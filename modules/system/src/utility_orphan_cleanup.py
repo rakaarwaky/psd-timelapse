@@ -3,19 +3,27 @@
 An *orphan* run folder is a directory directly under ``XDGPaths.data_dir()``
 whose name matches the per-PSD run-folder pattern
 ``<stem>-<timestamp>`` (either the legacy ``<S-M-H-d-m-Y>`` format or the new
-ISO-like ``<YYYY-MM-DD_HHhMMmSSs>`` format) and which contains **no**
-``*.mp4`` file. These accumulate from failed, cancelled, or interrupted renders
-that never produced a final video.
+ISO-like ``<YYYY-MM-DD_HHhMMmSSs>`` format), contains **no** ``*.mp4`` file, and
+holds no evidence record of a completed render. Such folders accumulate from
+failed, cancelled, or interrupted renders that never produced a final video.
+
+The completed-render evidence check is what keeps the sweep honest: moving or
+deleting the video out of a finished run folder is a normal thing to do with a
+deliverable, and that must not cost the ``log/`` JSONL trail and the manifest
+links with it (ANALYST BF-03). A run that recorded ``completed`` is therefore
+kept — disk for finished evidence is reclaimed by the owner, not by a sweep.
 
 The sweep never touches the ``venv`` directory or any symlink, and only removes
 folders matching the run-folder pattern, so unrelated data is left untouched.
 """
 
+import json
 import re
 import shutil
 from pathlib import Path
 
 from modules.shared.src.common.taxonomy_logging_vo import get_logger
+from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 
 # Run-folder name pattern: anything followed by either the legacy timestamp
@@ -29,10 +37,11 @@ _RUN_FOLDER_RE = re.compile(
 def is_orphan_run_dir(path: Path) -> bool:
     """Return True if *path* is an orphan run folder.
 
-    A run folder is orphaned when it is a real directory (not a symlink),
-    its name matches the run-folder timestamp pattern, and no ``*.mp4`` file
-    exists anywhere inside it (recursive check — chosen to be safe so even a
-    video nested in a subfolder marks the run as non-orphan).
+    A run folder is orphaned when it is a real directory (not a symlink), its
+    name matches the run-folder timestamp pattern, no ``*.mp4`` file exists
+    anywhere inside it (recursive check — chosen to be safe so even a video
+    nested in a subfolder marks the run as non-orphan), and its ``log/``
+    evidence never recorded a completed render.
 
     A folder whose contents cannot be read is reported as *not* orphaned: the
     sweep cannot prove the video is absent, so it leaves the folder alone and
@@ -43,13 +52,38 @@ def is_orphan_run_dir(path: Path) -> bool:
     if not _RUN_FOLDER_RE.match(path.name):
         return False
     try:
-        has_video = any(path.rglob("*.mp4"))
+        if any(path.rglob("*.mp4")):
+            return False
+        return not _records_completed_run(path / "log")
     except OSError as exc:
         get_logger().warning(
             "CLEANUP_FAILED: cannot inspect orphan run folder %s: %s", path, exc
         )
         return False
-    return not has_video
+
+
+def _records_completed_run(log_dir: Path) -> bool:
+    """Return True when one of the run's evidence files records a completion.
+
+    Lines are screened for the status text before being parsed, so a long
+    progress trail costs a substring scan rather than a JSON decode per line.
+    Unreadable evidence files raise to the caller, which treats the folder as
+    not provably orphaned.
+    """
+    completed = PipelineStage.COMPLETED.value
+    marker = f'"{completed}"'
+    for evidence in sorted(log_dir.glob("*.jsonl")):
+        with evidence.open("r", encoding="utf-8", errors="replace") as handle:
+            for line in handle:
+                if marker not in line:
+                    continue
+                try:
+                    record = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(record, dict) and record.get("status") == completed:
+                    return True
+    return False
 
 
 def prune_orphan_runs(data_dir: Path | None = None) -> int:
