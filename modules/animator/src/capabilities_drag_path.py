@@ -20,8 +20,8 @@ from modules.shared.src.animator.taxonomy_animator_vo import (
     FrameRangeVO,
     MotionKeyframeVO,
     SourceDirectionVO,
-    silk_ease,
 )
+from modules.shared.src.animator.utility_animator_silk_easing import silk_ease
 from modules.shared.src.common.taxonomy_common_vo import Rect2D
 
 

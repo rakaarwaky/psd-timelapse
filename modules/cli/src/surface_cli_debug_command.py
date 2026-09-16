@@ -30,6 +30,7 @@ from modules.renderer.src.utility_software_rasterizer import (
     render_scene_software,
 )
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
+from modules.shared.src.animator.utility_animator_silk_easing import silk_ease
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_path_vo import (
     ManifestPathVO,
@@ -258,6 +259,7 @@ class DebugCommand:
                 scene_origin,
                 mapping.scene_fit_scale,
                 1500.0,
+                ease=silk_ease,
             )
             mockup_layers = self._design_mockup.generate_design_mockup(
                 DesignMockupFrameRequest(

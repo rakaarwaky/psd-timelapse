@@ -3,9 +3,8 @@
 from __future__ import annotations
 
 import math
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 
-from modules.shared.src.animator.taxonomy_animator_vo import silk_ease
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     CAMERA_ZOOM_MAX,
     CAMERA_ZOOM_MIN,
@@ -63,8 +62,15 @@ def camera_target_for_layer(
     animator_layers: Mapping[str, object],
     frame_index: int,
     scene_size: tuple[int, int],
+    *,
+    ease: Callable[[float], float],
 ) -> tuple[float, float, float]:
-    """Compute a camera target from native layer geometry and active motion."""
+    """Compute a camera target from native layer geometry and active motion.
+
+    ``ease`` is the progress curve applied to the drag focus dive, injected by
+    the capability that composes this utility: a utility file may not import
+    another utility (AES201), so the shared silk curve arrives as a parameter.
+    """
     name = clean_layer_name(manifest_layer.get("name", ""))
     layer_data = layer_images.get(name)
     if layer_data is None:
@@ -89,7 +95,7 @@ def camera_target_for_layer(
             duration = max(1, v_end - v_start)
             prog = min(1.0, max(0.0, (frame_index - v_start) / duration))
             start_focus_y = center_y + 300.0
-            center_y = start_focus_y + (center_y - start_focus_y) * silk_ease(prog)
+            center_y = start_focus_y + (center_y - start_focus_y) * ease(prog)
 
     layer_w = float(bounds[2] - bounds[0])
     layer_h = float(bounds[3] - bounds[1])
@@ -153,8 +159,15 @@ def compute_frame_camera_state(
     target_center: tuple[float, float] = (540.0, 808.5),
     output_size: tuple[int, int] = (1080, 1920),
     focal_length: float = DEFAULT_FOCAL_LENGTH,
+    *,
+    ease: Callable[[float], float],
 ) -> CameraState:
-    """Compute camera target and position for the active frame with smooth transitions."""
+    """Compute camera target and position for the active frame with smooth transitions.
+
+    ``ease`` is the progress curve forwarded to :func:`camera_target_for_layer`;
+    like the callee it is injected by the composing capability, because a
+    utility file may not import another utility (AES201).
+    """
     animated: list[tuple[int, int, int]] = []
     for idx, layer in enumerate(manifest_layers):
         if str(layer.get("animation_type", "none")).lower() != "none":
@@ -177,12 +190,13 @@ def compute_frame_camera_state(
                 target_center,
                 output_size,
                 focal_length,
+                ease=ease,
             )
             t = max(0.0, min(1.0, frame_index / first_start))
-            ease = 0.5 * (1.0 - math.cos(math.pi * t))
-            cur_x = target_cam.position.x * ease
-            cur_y = target_cam.position.y * ease
-            cur_z = camera_distance * (1.0 - ease) + target_cam.position.z * ease
+            blend = 0.5 * (1.0 - math.cos(math.pi * t))
+            cur_x = target_cam.position.x * blend
+            cur_y = target_cam.position.y * blend
+            cur_z = camera_distance * (1.0 - blend) + target_cam.position.z * blend
             return CameraState(
                 position=Vector3(cur_x, cur_y, cur_z),
                 target=Vector3(cur_x, cur_y, 0.0),
@@ -206,6 +220,7 @@ def compute_frame_camera_state(
             animator_layers,
             frame_index,
             scene_size,
+            ease=ease,
         )
         total_focus_x += fx * weight
         total_focus_y += fy * weight
