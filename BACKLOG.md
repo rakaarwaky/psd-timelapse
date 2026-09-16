@@ -68,7 +68,7 @@ Feature Health, the header field on feature backlogs:
 | `modules/shared` | P0 | Done | Ready for QA | None open; evidence accrues in consumer audits |
 | `modules/cli` | P0 | Done | Ready for QA | FR-001..FR-007 green (89 tests re-run at `898bb94`); CLI-01/CLI-02 closed by FR-007 and the alias `-j` notice |
 | `modules/api` | P1 | Done | Ready for QA | None open; API-01 SSE `state` event closed at `a060f58` and the AC-001..AC-011 mapping at `48bed30`. `X-T5` (live-API dashboard walkthrough) is the P2 gate, not an API row |
-| `packages/dashboard` | P2 | In Progress | On Track | P2-02 — AC-001..AC-010 live-API walkthrough (`X-T5`), the last unclosed v1.0 gate |
+| `packages/dashboard` | P2 | Done | Ready for QA | `P2-02` AC-001..AC-010 live-API walkthrough closed at `f983641` (`X-T5`): all 8 steps green, step 8 (retry-after-cancel) passes on the first click after the `SYSTEM-06`/`DASH-05` fix; per-step evidence in `packages/dashboard/BACKLOG.md` and `.qwen/tmp/xt5-walk-evidence.json` |
 | `packages/client` | P3 | Idea | On Track | CLIENT-01 when P3 opens |
 
 ## Backlog
@@ -116,7 +116,7 @@ Definition of "deployment ready" (target v1.0):
 |---|---|---|
 | All P0 done | Done | Pipeline built and green (`P0-CORE`); scenario-evidence audits remain open in the feature backlogs (`SCRIPT-01`, `COMP-01`, `RENDER-01`..`03`, `SYSTEM-01`). |
 | All P1 done + verified | Done | API contract merged (PR #51, `61072a3`); CLI JSON error envelope green (`FR-004`/`P1-02`); 43 + 79 tests at `b8a624d`. |
-| P2 dashboard done + verified | In Progress | Automated half recorded (`DASH-01`: 49 tests, build OK, 2026-09-15) and now gated in CI (`DASH-02` closed at `9f4385a`); the manual AC-001..AC-010 walkthrough is `P2-02`. |
+| P2 dashboard done + verified | Done | Automated half recorded (`DASH-01`: 49 tests, build OK, 2026-09-15) and gated in CI (`DASH-02` closed at `9f4385a`); the manual AC-001..AC-010 walkthrough `P2-02` closed at `f983641` (2026-09-17): all 8 README steps live-walked against a real `psd-api`, step 8 (retry after cancel) passes on the first click since the `SYSTEM-06`/`DASH-05` fix; per-step evidence in `packages/dashboard/BACKLOG.md` and `.qwen/tmp/xt5-walk-evidence.json`. |
 | P3 documented as deferred | Done | `packages/client/BACKLOG.md` records the PRD-only state as the intended v1.0 outcome. |
 | Tests pass, lint clean, build works | In Progress | Backend 558 + benches 34 + dashboard 49 green; `ruff check modules/` clean; `npm run build` OK — all at `b8a624d` (2026-09-15). Every one of those claims is now a CI job rather than a local habit: `ci.yml` runs `test`, `dashboard`, `lint`, `security` (bandit + pip-audit) and `build`, `nightly.yml` runs the GPU raster path and the benchmark regression (`9f4385a`, `b357cc5`). Not Done because the `security` job is red on this branch (`WS-12`) and no nightly run has executed on a runner yet. |
 | Docs complete | Refinement | Root [README](README.md), [ARCHITECTURE](ARCHITECTURE.md), [DEBUGGING](DEBUGGING.md), [TEST](TEST.md), [DEPLOYMENT](DEPLOYMENT.md), this file and one FRD/PRD + one BACKLOG per feature exist; the type-gate docs-vs-CI gap (`WS-03`/`WS-04`) closed at `c418256`, leaving `WS-02` (README links a `LICENSE` the repo lacks) and `WS-05` (dead `pyrightconfig.json`) as the open doc/config defects. |
