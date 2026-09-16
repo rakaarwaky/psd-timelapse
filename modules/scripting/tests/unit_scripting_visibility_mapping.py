@@ -1,7 +1,7 @@
 """Regression tests for PSD visibility -> LayerVO -> manifest mapping.
 
 Root cause (t_d0ec965f / FR-001, FR-004):
-- AdapterPsdTools._process_layers captured is_visible + opacity from psd-tools
+- CapabilitiesPsdToolsAdapter._process_layers captured is_visible + opacity from psd-tools
   into PsdLayerDataVO, but load_psd_for_input() built LayerVO without them.
 - LayerVO.is_visible was a derived property `opacity.value > 0` with a default
   Opacity(1.0), so every fully-opaque layer (including PSD-hidden ones) reported
@@ -24,7 +24,9 @@ from pathlib import Path
 
 from psd_tools import PSDImage
 
-from modules.scripting.src.capabilities_psdtools_adapter import AdapterPsdTools
+from modules.scripting.src.capabilities_psdtools_adapter import (
+    CapabilitiesPsdToolsAdapter,
+)
 from modules.scripting.src.root_scripting_container import ScriptingContainer
 from modules.shared.src.common.taxonomy_common_vo import Opacity
 from modules.shared.src.common.taxonomy_path_vo import (
@@ -149,7 +151,7 @@ class TestVisibilityInManifest(unittest.TestCase):
         """UT-VIS-11: load_psd_for_input exposes the PSD-hidden state directly."""
         with tempfile.TemporaryDirectory() as directory:
             hidden_psd = self._make_psd_with_hidden_layer(Path(directory))
-            vos = AdapterPsdTools().load_psd_for_input(
+            vos = CapabilitiesPsdToolsAdapter().load_psd_for_input(
                 PsdFilePathVO(value=str(hidden_psd))
             )
         by_name = {vo.name: vo for vo in vos}

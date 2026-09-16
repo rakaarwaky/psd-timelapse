@@ -65,7 +65,7 @@ def _cached_open_psd(file_path: str) -> Any:
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class AdapterPsdTools(PsdInputProtocol):
+class CapabilitiesPsdToolsAdapter(PsdInputProtocol):
     """Read PSD metadata and ordered top-level visual layers."""
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────
@@ -255,6 +255,6 @@ class AdapterPsdTools(PsdInputProtocol):
 
 
 __all__ = [
-    "AdapterPsdTools",
+    "CapabilitiesPsdToolsAdapter",
     "clear_psd_object_cache",
 ]

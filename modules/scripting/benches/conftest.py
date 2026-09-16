@@ -91,10 +91,10 @@ def build_manifest(
 ) -> Callable[[], object]:
     """Return a zero-IO callable that builds a scripting manifest in memory."""
     from modules.scripting.src.capabilities_scripting_manifest_writer import (
-        AdapterScriptingManifestWriter,
+        CapabilitiesScriptingManifestWriter,
     )
 
-    writer = AdapterScriptingManifestWriter()
+    writer = CapabilitiesScriptingManifestWriter()
 
     def _build() -> object:
         return writer.generate_manifest(timeline, layer_bounds)

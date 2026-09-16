@@ -1,4 +1,4 @@
-"""Unit tests for AdapterScriptingManifestWriter behavior."""
+"""Unit tests for CapabilitiesScriptingManifestWriter behavior."""
 
 import json
 import os
@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 from modules.scripting.src.capabilities_scripting_manifest_writer import (
-    AdapterScriptingManifestWriter,
+    CapabilitiesScriptingManifestWriter,
 )
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_manifest_vo import ScriptingManifest
@@ -17,7 +17,7 @@ class TestInfrastructureManifestWriter(unittest.TestCase):
     """Tests manifest naming, content, and overwrite behavior."""
 
     def setUp(self):
-        self.writer = AdapterScriptingManifestWriter()
+        self.writer = CapabilitiesScriptingManifestWriter()
         self.timeline = TimelineEntity(actions=[])
         self.layer_bounds = {}
 

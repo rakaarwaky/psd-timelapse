@@ -11,7 +11,7 @@ import unittest
 
 from modules.scripting.src.capabilities_layer_classifier import LayerClassifier
 from modules.scripting.src.capabilities_scripting_manifest_writer import (
-    AdapterScriptingManifestWriter,
+    CapabilitiesScriptingManifestWriter,
 )
 from modules.shared.src.common.taxonomy_common_vo import (
     Bounds,
@@ -80,7 +80,7 @@ class TestManifestAxisEmission(unittest.TestCase):
     """Manifest writer emits direction (DRAG) and motion (BRUSH) correctly."""
 
     def test_manifest_emits_direction_and_motion(self):
-        writer = AdapterScriptingManifestWriter()
+        writer = CapabilitiesScriptingManifestWriter()
         timeline = TimelineEntity(
             actions=[
                 TimelineAction(
@@ -130,7 +130,7 @@ class TestManifestVisibilityEmission(unittest.TestCase):
     """FRD criteria 6/7: source visibility survives into the manifest."""
 
     def test_hidden_layer_emits_visible_false(self):
-        writer = AdapterScriptingManifestWriter()
+        writer = CapabilitiesScriptingManifestWriter()
         hidden_layer = _make_visual_layer(layer_id="l9", width=100, height=100)
         hidden_layer = dataclasses.replace(hidden_layer, is_visible=False, opacity=Opacity(0.0))
         timeline = TimelineEntity(

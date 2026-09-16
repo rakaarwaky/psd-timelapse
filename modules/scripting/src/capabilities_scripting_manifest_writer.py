@@ -30,7 +30,7 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
 )
 
 
-class AdapterScriptingManifestWriter(ManifestWriterProtocol):
+class CapabilitiesScriptingManifestWriter(ManifestWriterProtocol):
     """Infrastructure writer implementation for manifests and scripts.
 
     Handles low-level file write operations and directory creation.

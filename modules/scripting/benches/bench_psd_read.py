@@ -4,7 +4,9 @@ from pathlib import Path
 
 import pytest
 
-from modules.scripting.src.capabilities_psdtools_adapter import AdapterPsdTools
+from modules.scripting.src.capabilities_psdtools_adapter import (
+    CapabilitiesPsdToolsAdapter,
+)
 
 # Worktree root holds fixtures/ alongside modules/.
 _FIXTURE_DIR = Path(__file__).resolve().parents[3] / "fixtures"
@@ -38,7 +40,7 @@ def test_bench_psd_open(benchmark, psd_path):
 
 def test_bench_get_psd_info(benchmark, psd_path):
     """Return canvas + layer-count metadata (no pixel rendering)."""
-    adapter = AdapterPsdTools()
+    adapter = CapabilitiesPsdToolsAdapter()
     benchmark(adapter.get_psd_info, psd_path)
 
 
@@ -47,5 +49,5 @@ def test_bench_load_psd_for_input(benchmark, psd_path):
 
     This is where psd-tools composite() pixel rendering dominates.
     """
-    adapter = AdapterPsdTools()
+    adapter = CapabilitiesPsdToolsAdapter()
     benchmark(adapter.load_psd_for_input, psd_path)

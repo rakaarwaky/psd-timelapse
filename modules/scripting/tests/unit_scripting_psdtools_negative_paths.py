@@ -1,4 +1,4 @@
-"""Negative-path contract tests for AdapterPsdTools PSD input handling.
+"""Negative-path contract tests for CapabilitiesPsdToolsAdapter PSD input handling.
 
 Guards (QA P0 t_4f4b12fb / qwen F-5):
 - A corrupt .psd must surface a structured, actionable error (PsdParseError)
@@ -28,7 +28,7 @@ from unittest.mock import patch
 from modules.scripting.src.capabilities_psdtools_adapter import (
     _PSD_OBJECT_CACHE,
     _PSD_OBJECT_CACHE_MAX_SIZE,
-    AdapterPsdTools,
+    CapabilitiesPsdToolsAdapter,
     PsdParseError,
 )
 from modules.scripting.src.root_scripting_container import ScriptingContainer
@@ -48,7 +48,7 @@ class TestNegativePathCorruptInput(unittest.TestCase):
         # deterministic and never observe entries from other tests.
         self._old_cache = _PSD_OBJECT_CACHE.copy()
         _PSD_OBJECT_CACHE.clear()
-        self.adapter = AdapterPsdTools()
+        self.adapter = CapabilitiesPsdToolsAdapter()
         self._tmpdir = Path(self._make_tmpdir())
         self._garbage = self._write(
             "garbage.psd", b"\x00\x01\x02" + os.urandom(512) + b"\xff\xfe"
@@ -137,7 +137,7 @@ class TestNegativePathDistinctFailures(unittest.TestCase):
     """Missing file and unsupported extension keep their distinct messages."""
 
     def setUp(self) -> None:
-        self.adapter = AdapterPsdTools()
+        self.adapter = CapabilitiesPsdToolsAdapter()
 
     def test_missing_file_keeps_file_not_found(self):
         """A missing file stays FileNotFoundError, not wrapped as corrupt."""
