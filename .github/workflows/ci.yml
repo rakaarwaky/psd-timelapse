@@ -78,6 +78,21 @@ jobs:
           uv run --python ${{ env.PYTHON_VERSION }} python -m pytest modules/ -q
           --disable-warnings --durations=10
 
+      - name: Upload test artifacts on failure
+        # The renderer/compositor suites drop MP4/JSONL/PNG artifacts a green run
+        # never inspects; on failure they are the fastest triage signal, so keep
+        # them for a week instead of losing them to the ephemeral runner.
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-artifacts-${{ github.run_id }}
+          path: |
+            modules/renderer/tests/**/*.mp4
+            modules/renderer/tests/**/*.jsonl
+            modules/compositor/tests/**/*.png
+          retention-days: 7
+          if-no-files-found: ignore
+
       - name: Collect benchmarks
         # `python_files` no longer lists `bench_*.py`, so the gate skips their
         # timings. Collection still imports every bench module, which is what
