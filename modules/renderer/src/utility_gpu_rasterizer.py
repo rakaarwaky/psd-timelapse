@@ -27,11 +27,13 @@ the bound surface manager, so ``_TEXTURE_CACHE`` holds only GL handles and the
 geometry needed to rebind them, never pixels.
 
 A forked child inherits the parent's ``_PIPELINE`` values, which are dead
-EGL handles in the new process. Hosts that fork MUST therefore initialize
-the pipeline after fork (call ``init_pipeline`` in the child); ``bound_pid``
-is stamped at init completion so the mismatch between ``bound_pid`` and
-``os.getpid()`` detects such stale state. No ``os.register_at_fork`` wiring
-exists yet.
+EGL handles in the new process. An ``os.register_at_fork`` handler is
+installed at module load: ``_reset_gpu_state_in_fork_child`` replaces
+``_PIPELINE`` and ``_TEXTURE_CACHE`` with empty state in the child. Hosts
+that fork MUST still initialize the pipeline after fork (call
+``init_pipeline`` in the child); ``bound_pid``, stamped at init completion,
+catches any stale state that survived the handler because its mismatch with
+``os.getpid()`` makes the pipeline refuse to serve.
 """
 
 from __future__ import annotations
