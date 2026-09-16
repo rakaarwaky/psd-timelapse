@@ -494,6 +494,27 @@ def test_cancellation_flushes_evidence_and_tags_the_cancel_code(
     assert SystemErrorCode.CANCELED_BY_CALLER.value in evidence.codes
 
 
+def test_raising_progress_callback_does_not_fail_the_run(tmp_path: Path) -> None:
+    """FR-004: a caller callback that raises is logged and cannot fail the render.
+
+    The guard sits on the single internal emission path, so it covers every
+    stage's callback delivery, not just the caller-facing one.
+    """
+
+    def poison(snapshot: ProgressSnapshotVO) -> None:
+        raise RuntimeError("caller progress callback failure")
+
+    controller, _, evidence = _wired(
+        tmp_path, StagedPipeline(("planning", "compositing", "completed"))
+    )
+    handle = controller.start_render(_request(), progress_callback=poison)
+    result = _await(controller, handle.run_id)
+    assert result.state is PipelineStage.COMPLETED
+    assert result.error is None
+    # Evidence still recorded every emission the poisoned callback saw.
+    assert len(evidence.progress) >= 4
+
+
 # ─── 2.8 / R-03: stage budgets and the bounded wait ──────────────────
 def test_stage_timeouts_defaults_are_generous_and_sum_to_the_run_budget() -> None:
     """The documented whole-run budget is the sum of the five stage budgets."""

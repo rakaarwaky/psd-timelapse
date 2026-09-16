@@ -402,7 +402,14 @@ class SystemOrchestrator(SystemAggregate):
             self._last_snapshot = snapshot
         self._evidence.record_progress(snapshot)
         if callable(progress_callback):
-            progress_callback(snapshot)
+            try:
+                progress_callback(snapshot)
+            except Exception:  # FR-004: progress failures never fail the render
+                self._logger.warning(
+                    "progress callback raised for run %s; continuing",
+                    run_id,
+                    exc_info=True,
+                )
 
     def _guard_stage_budget(self, stage: PipelineStage) -> None:
         """Fail a run whose emitting stage has outlived its budget (2.8).
