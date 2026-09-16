@@ -55,7 +55,7 @@ None.
 
 | Area | Status | Notes |
 |---|---|---|
-| Tests | Done | 88 functional tests green at `fa19c37`; benches (14 tests, 4 files) out of the gate since root `WS-07` (`7950553`). |
+| Tests | Done | 88 functional tests green at `8ab440c`; benches (14 tests, 4 files) out of the gate since root `WS-07` (`7950553`). |
 | Type gate | Done | CI mypy covers `modules/scripting/src`; the Lint gate now spans every source tree (root `WS-03` closed at `c418256`); clean at `fa19c37`. |
 | Scenario evidence | Done | All 8 FRD Test Scenarios carry named tests in [Scenario evidence](#scenario-evidence), re-run green at `fa19c37`. |
 | Docs | Done | [FRD.md](FRD.md) is specification-only; status lives in this file. |
@@ -73,3 +73,4 @@ None.
 | 2026-09-15 | 81 tests re-run green at `b8a624d` | @raka |
 | 2026-09-15 | Migrated to backlog format v3; per-FR rows split from the lumped Done row | @raka |
 | 2026-09-15 | FR-002/FR-003: single-layer PSD is the background and an all-static timeline holds the 1.0 s intro (`9f4385a`); FR-001 negative paths moved onto committed `fixtures/corrupt.psd` and `fixtures/empty.psd`, orphaned alternation test moved inside its class by the salvage commit `d0f44f5` so pytest collects it — 81 → 88 tests, SCRIPT-01 and SCRIPT-02 closed | @raka |
+| 2026-09-16 | X-A2n: capability classes renamed to the `Capabilities*` convention (`CapabilitiesPsdToolsAdapter`, `CapabilitiesScriptingManifestWriter`); wiring, tests, benches and FRD prose follow — 88 tests green, architecture scan 0 findings (`8ab440c`) | @raka |
