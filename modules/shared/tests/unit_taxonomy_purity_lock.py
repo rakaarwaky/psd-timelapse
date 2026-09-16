@@ -84,7 +84,7 @@ KNOWN_TAXONOMY_HELPER_DEBT: dict[str, frozenset[str]] = {
         }
     ),
     "system/taxonomy_system_utility_vo.py": frozenset(
-        {"is_loopback_host", "hosted_profile_enabled", "extra_cors_origins"}
+        {"hosted_profile_enabled"}
     ),
 }
 

@@ -69,8 +69,10 @@ from modules.shared.src.system.contract_system_aggregate import SystemAggregate
 from modules.shared.src.system.taxonomy_system_error import SystemControllerError
 from modules.shared.src.system.taxonomy_system_utility_vo import (
     LOOPBACK_ORIGIN_REGEX,
-    extra_cors_origins,
     hosted_profile_enabled,
+)
+from modules.shared.src.common.utility_common_network import (
+    extra_cors_origins,
 )
 from modules.shared.src.system.taxonomy_system_vo import RenderRequestVO
 
