@@ -10,6 +10,9 @@ from modules.compositor.src.capabilities_camera_projection import (
     CapabilitiesCameraProjection,
 )
 from modules.compositor.src.capabilities_canvas_mapping import CapabilitiesCanvasMapping
+from modules.compositor.src.capabilities_compositor_frame_composition import (
+    CapabilitiesCompositorFrameComposition,
+)
 from modules.compositor.src.capabilities_compositor_run_planning import (
     CapabilitiesCompositorRunPlanning,
 )
@@ -37,6 +40,9 @@ from modules.shared.src.compositor.contract_compositor_aggregate import (
 )
 from modules.shared.src.compositor.contract_compositor_debug_protocol import (
     CompositorDebugProtocol,
+)
+from modules.shared.src.compositor.contract_compositor_frame_composition_protocol import (
+    CompositorFrameCompositionProtocol,
 )
 from modules.shared.src.compositor.contract_compositor_run_planning_protocol import (
     CompositorRunPlanningProtocol,
@@ -78,6 +84,7 @@ class CompositorContainer:
             debug_inspection,
             run_planning,
             scene_assembly,
+            frame_composition,
         ) = self._create_capabilities()
         render_config = config or PsdToMp4Config()
         self._scripting = scripting_aggregate
@@ -90,6 +97,7 @@ class CompositorContainer:
         self._debug_inspection = debug_inspection
         self._run_planning = run_planning
         self._scene_assembly = scene_assembly
+        self._frame_composition = frame_composition
         self._capabilities = self._wire_capabilities(
             canvas_mapping=canvas_mapping,
             interaction_ui=interaction_ui,
@@ -99,6 +107,7 @@ class CompositorContainer:
             debug_inspection=debug_inspection,
             run_planning=run_planning,
             scene_assembly=scene_assembly,
+            frame_composition=frame_composition,
         )
         dependencies = CompositorDependencies(
             scripting=scripting_aggregate,
@@ -111,6 +120,7 @@ class CompositorContainer:
             config=render_config,
             run_planning=run_planning,
             scene_assembly=scene_assembly,
+            frame_composition=frame_composition,
         )
         self._orchestrator = self._build_orchestrator(dependencies)
 
@@ -124,6 +134,7 @@ class CompositorContainer:
         CapabilitiesDebugInspection,
         CapabilitiesCompositorRunPlanning,
         CapabilitiesCompositorSceneAssembly,
+        CapabilitiesCompositorFrameComposition,
     ]:
         """Instantiate all capability collaborators."""
         canvas_mapping = CapabilitiesCanvasMapping()
@@ -137,6 +148,12 @@ class CompositorContainer:
             design_mockup=design_mockup,
             canvas_mapping=canvas_mapping,
         )
+        frame_composition = CapabilitiesCompositorFrameComposition(
+            interaction_ui=interaction_ui,
+            photoshop_ui=photoshop_ui,
+            design_mockup=design_mockup,
+            camera_projection=camera_projection,
+        )
         return (
             canvas_mapping,
             camera_projection,
@@ -146,6 +163,7 @@ class CompositorContainer:
             debug_inspection,
             run_planning,
             scene_assembly,
+            frame_composition,
         )
 
     @staticmethod
@@ -159,6 +177,7 @@ class CompositorContainer:
         debug_inspection: CapabilitiesDebugInspection,
         run_planning: CapabilitiesCompositorRunPlanning,
         scene_assembly: CapabilitiesCompositorSceneAssembly,
+        frame_composition: CapabilitiesCompositorFrameComposition,
     ) -> dict[str, object]:
         """Collect wired capability instances into a lookup dict."""
         return {
@@ -170,6 +189,7 @@ class CompositorContainer:
             "debug_inspection": debug_inspection,
             "run_planning": run_planning,
             "scene_assembly": scene_assembly,
+            "frame_composition": frame_composition,
         }
 
     @staticmethod
@@ -228,6 +248,11 @@ class CompositorContainer:
     def scene_assembly(self) -> CompositorSceneAssemblyProtocol:
         """Return the static scene-assembly capability."""
         return self._scene_assembly
+
+    @property
+    def frame_composition(self) -> CompositorFrameCompositionProtocol:
+        """Return the per-frame scene-composition capability."""
+        return self._frame_composition
 
     @property
     def orchestrator(self) -> CompositorAggregate:

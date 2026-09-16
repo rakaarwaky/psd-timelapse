@@ -19,6 +19,9 @@ from modules.shared.src.compositor.contract_camera_projection_protocol import (
 from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
     CanvasMappingProtocol,
 )
+from modules.shared.src.compositor.contract_compositor_frame_composition_protocol import (
+    CompositorFrameCompositionProtocol,
+)
 from modules.shared.src.compositor.contract_compositor_run_planning_protocol import (
     CompositorRunPlanningProtocol,
 )
@@ -57,6 +60,7 @@ class CompositorDependencies:
     config: PsdToMp4Config | None = None
     run_planning: CompositorRunPlanningProtocol | None = None
     scene_assembly: CompositorSceneAssemblyProtocol | None = None
+    frame_composition: CompositorFrameCompositionProtocol | None = None
 
 
 class CompositorAggregate(ABC):
