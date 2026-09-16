@@ -90,6 +90,7 @@ One run exposes one stream: `GET /api/renders/{run_id}/events`. It is a read-onl
 Rules:
 
 - The stream opens with the run's current `state` event, then emits one `progress` event per backend progress report, in order.
+- The `state` event payload fixes exactly three fields: `run_id`, `state` (a § 7 state identifier, serialized with the same wire value the § 5 view route exposes), and `stage` (the in-flight pipeline stage, null once the state is terminal).
 - Each `progress` event carries a monotonically increasing sequence number as its event id. A reconnecting client sends that id in the `Last-Event-ID` request header to report the last progress value it applied.
 - A reconnect re-emits the run's latest `state` event and then continues with live progress. The stream does not replay the events the client missed.
 - The `terminal` event is the last event on the stream and the server closes the connection after emitting it. A client that wants another run opens a new stream.

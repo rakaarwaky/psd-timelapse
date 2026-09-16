@@ -212,6 +212,20 @@ def run_result_payload(result: RunResultVO) -> dict[str, object]:
         },
     }
 
+def state_payload(stage: PipelineStage, run_id: Uuid, terminal: bool) -> dict[str, object]:
+    """Serialize the controller's current state for the stream's ``state`` event.
+
+    FRD § 3.1: the event carries the run identifier, the controller state, and
+    the in-flight stage. ``stage`` is null once the run is terminal, because no
+    stage is active any more and the terminal ``state`` speaks for itself.
+    """
+    return {
+        "run_id": str(run_id),
+        "state": stage.value,
+        "stage": None if terminal else stage.value,
+    }
+
+
 def inspect_payload(
     info: PsdInfoVO,
     layers: Sequence[LayerVO],
@@ -272,6 +286,7 @@ __all__ = [
     "run_handle_payload",
     "run_not_found",
     "run_result_payload",
+    "state_payload",
     "status_for_code",
     "transport_error",
 ]
