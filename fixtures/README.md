@@ -20,3 +20,8 @@ instead of asserting through mocks.
 The fixtures are intentionally lightweight and contain a named group plus a composite pixel layer. They preserve the visual garment output and a minimal PSD layer structure, but they do **not** preserve the complete 469 MB master layer tree, Smart Objects, editable text layers, or adjustment-layer semantics.
 
 The source master is not included in the repository. The derivation source is identified in `fixture-manifest.json` by its SHA-256 checksum. The fixture PSDs use ZIP compression and are below the Git size target.
+
+## Related documents
+
+- [../modules/scripting/FRD.md](../modules/scripting/FRD.md) — FR-001 and FR-002 define the validation and classification these fixtures feed.
+- [../TEST.md](../TEST.md) — where the fixture-backed suites run.

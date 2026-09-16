@@ -109,3 +109,10 @@ separate follow-up task — this package deliberately does not modify
   status regions use `role=status`, errors `role=alert`, the bar is a real
   `role=progressbar` with `aria-valuenow` from the API.
 - No tokens, no localStorage/sessionStorage use, localhost default.
+
+## Related documents
+
+- [PRD.md](PRD.md) — P2 requirements and acceptance criteria.
+- [BACKLOG.md](BACKLOG.md) — real condition and open work.
+- [../../modules/api/FRD.md](../../modules/api/FRD.md) — the Python API contract this dashboard mirrors.
+- [../../ARCHITECTURE.md](../../ARCHITECTURE.md) — the AES layer model behind the `surface_*` and `taxonomy_*` file names used here.

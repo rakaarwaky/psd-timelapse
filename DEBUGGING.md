@@ -2,6 +2,8 @@
 
 This document outlines the workflow, CLI commands, and diagnostic methodology for troubleshooting rendering, layer geometry, safe zones, and cursor motion issues in the PSD-to-MP4 pipeline.
 
+The commands below mirror the debug subset of the CLI. [modules/cli/FRD.md](modules/cli/FRD.md) owns the accepted verbs, flags, JSON error envelope, and exit codes; [TEST.md](TEST.md) covers the fixtures and acceptance matrix they run against.
+
 ---
 
 ## 🛠️ CLI Diagnostic Commands Overview
@@ -129,6 +131,8 @@ psd-timelapse debug ui fixtures/sycan-front-shirt.psd --frame 50 --output "${XDG
 ---
 
 ## 🏛️ Architecture & Module Organization
+
+The layer model behind these files: [ARCHITECTURE.md](ARCHITECTURE.md). The naming, import, and orphan checks CI enforces: [.agents/rules/RULES_AES.md](.agents/rules/RULES_AES.md).
 
 All debugging utilities adhere to the **Agentic Engineering System (AES)** standard:
 

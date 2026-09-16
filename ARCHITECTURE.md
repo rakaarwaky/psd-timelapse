@@ -342,3 +342,12 @@ Root may depend on all layers.
 - Root must not contain business logic.
 - Root must not contain orchestration policy.
 - Root must not contain technical parsing or user interface behavior.
+
+---
+
+## 12. Related Documents
+
+- [.agents/rules/RULES_AES.md](.agents/rules/RULES_AES.md): the AES101–AES506 checks behind these layer rules, enforced in CI by `lint-arwaky-cli scan .`.
+- [README.md](README.md): workspace layout plus the feature table that links every folder's spec and backlog.
+- [PRD.md](PRD.md): the product requirements this layer split serves.
+- [BACKLOG.md](BACKLOG.md): real condition of each layer and feature, with evidence.
