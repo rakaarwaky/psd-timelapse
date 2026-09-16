@@ -66,7 +66,7 @@ def scaled_font(
     """Return the shell font for one ``TYPE_SCALE`` token at an output width (V-2)."""
     try:
         typeface = TYPE_SCALE[token]
-    except KeyError as exc:  # pragma: no cover - programming error
+    except KeyError as exc:
         raise ValueError(f"unknown typography token: {token}") from exc
     reference_px = typeface.reference_px * output_width / REFERENCE_SIZE[0]
     return _font(max(typeface.min_px, round(reference_px)))

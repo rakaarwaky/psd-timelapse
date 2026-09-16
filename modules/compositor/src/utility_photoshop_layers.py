@@ -235,7 +235,7 @@ def render_layers_rows(
         (max(0, region_right), max(0, region_bottom - region_top)),
         VIEWPORT_TRANSPARENT,
     )
-    if strip.width == 0 or strip.height == 0:  # pragma: no cover - degenerate size
+    if strip.width == 0 or strip.height == 0:
         return strip
     panel_left, _, panel_right, panel_bottom = layout.panel_bounds
     row_height = layout.row_height
