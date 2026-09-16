@@ -10,6 +10,10 @@ from modules.compositor.src.agent_compositor_orchestrator import (
     CompositorDependencies,
     CompositorOrchestrator,
 )
+from modules.shared.src.common.taxonomy_pipeline_state_error import (
+    PipelineCancelledError,
+)
+from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
 from modules.shared.src.compositor.contract_compositor_aggregate import (
     CompositorAggregate,
 )
@@ -150,3 +154,80 @@ def test_abandoned_frame_stream_releases_the_reservation(
         orchestrator.prepare_scene(tmp_path / "next.psd", tmp_path / "next-work")
         is expected
     )
+
+
+def test_completed_video_leaves_no_stage_to_reject_the_next_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Two videos must prepare on one orchestrator instance, back to back.
+
+    ``_execute_preparation`` refuses to plan while a stage is active, so a stage
+    that survived the first run's release rejected every later video on the same
+    instance. A long-lived ``psd-api`` process holds one orchestrator, which made
+    its second render fail with ``Pipeline already running`` forever.
+
+    The stubs keep the real method's order — guard first, then report progress —
+    because the guard runs inside ``_execute_preparation``, not in the wrapper.
+    """
+    orchestrator = _orchestrator()
+    results = [object(), object()]
+    prepared = iter(results)
+
+    def prepare(_psd_path: Path, _work_dir: Path) -> object:
+        orchestrator._guard_idle_stage()
+        orchestrator._emit_progress(PipelineStage.PLANNING, message="Planning layers")
+        return next(prepared)
+
+    monkeypatch.setattr(orchestrator, "_execute_preparation", prepare)
+
+    first = orchestrator.prepare_scene(tmp_path / "first.psd", tmp_path / "first-work")
+    assert orchestrator.stage is PipelineStage.IDLE
+
+    second = orchestrator.prepare_scene(
+        tmp_path / "second.psd", tmp_path / "second-work"
+    )
+
+    assert first is results[0]
+    assert second is results[1]
+
+
+def test_failed_video_leaves_no_stage_to_reject_the_next_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A run that dies mid-stage must not wedge the instance either."""
+    orchestrator = _orchestrator()
+
+    def fail_halfway(_psd_path: Path, _work_dir: Path) -> object:
+        orchestrator._guard_idle_stage()
+        orchestrator._emit_progress(PipelineStage.ANIMATING, message="Animating")
+        raise PipelineCancelledError("mocked mid-run failure")
+
+    monkeypatch.setattr(orchestrator, "_execute_preparation", fail_halfway)
+    with pytest.raises(PipelineCancelledError):
+        orchestrator.prepare_scene(tmp_path / "broken.psd", tmp_path / "broken-work")
+    assert orchestrator.stage is PipelineStage.IDLE
+
+    expected = object()
+
+    def prepare(_psd_path: Path, _work_dir: Path) -> object:
+        orchestrator._guard_idle_stage()
+        return expected
+
+    monkeypatch.setattr(orchestrator, "_execute_preparation", prepare)
+    assert (
+        orchestrator.prepare_scene(tmp_path / "next.psd", tmp_path / "next-work")
+        is expected
+    )
+
+
+def test_guard_still_refuses_reentrant_preparation_during_a_run() -> None:
+    """Retiring the stage on release must not disarm the re-entrancy guard."""
+    orchestrator = _orchestrator()
+    orchestrator._acquire_run()
+    orchestrator._emit_progress(PipelineStage.COMPOSITING, message="Compositing")
+
+    with pytest.raises(RuntimeError, match="already running"):
+        orchestrator._guard_idle_stage()
+
+    orchestrator._release_run()
+    orchestrator._guard_idle_stage()

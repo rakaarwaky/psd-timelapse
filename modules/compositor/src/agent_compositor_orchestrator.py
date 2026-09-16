@@ -212,9 +212,15 @@ class CompositorOrchestrator(CompositorAggregate):
             self._active = True
 
     def _release_run(self) -> None:
-        """Release the scene-preparation reservation."""
+        """Release the scene-preparation reservation.
+
+        Retires the reported stage with it: ``_guard_idle_stage`` reads the
+        stage as a re-entrancy check, so a stage left behind by a finished run
+        would reject the next video on this instance forever.
+        """
         with self._run_lock:
             self._active = False
+            self._stage = PipelineStage.IDLE
 
     def _emit_progress(
         self,
