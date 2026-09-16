@@ -53,7 +53,7 @@ Deliver a deterministic, repeatable PSD-to-MP4 pipeline that can be operated fro
 ### 2.4 Non-functional Requirements
 
 - **Determinism:** identical input PSD, Scripting manifest, Animator manifest, configuration must produce identical capability outputs, camera states, manifest/state transitions, and output MP4.
-- **Performance:** a reference single-layer and multi-layer fixture must complete within the CI performance budget declared in the repository CI configuration or system/controller FRD. Per-module benchmark suites exist (pytest-benchmark); the numeric CI gate is tracked as an open risk in section 13.
+- **Performance:** the reference multi-layer fixture renders end to end in about 13.3–13.9 seconds on the CPU raster backend (the backend the pull-request gate pins), measured 2026-09-15; a single-layer fixture is a strict subset of that work. This number is a tracked regression reference, not a blocking pull-request wall-clock gate. The enforced numeric safety net is the per-unit benchmark suite's relative regression threshold (1.2× the recorded baseline minimum, with a 0.25 ms dead-band). An absolute end-to-end timing gate is deliberately not asserted while the benchmark baseline is still workstation-captured and render time is runner-noise dominated; it can be promoted to a gate once a runner-recaptured baseline exists. See section 13.
 - **Reliability:** one active render job is enforced; a second job start must be rejected with a clear status. The Compositor orchestrator must also reject a concurrent second video within the same pipeline run.
 - **Observability:** every run must emit structured logs, controller state, progress percentage, and final success/failure evidence for dashboard/API display.
 - **Portability:** output must be playable on standard MP4 players with H.264 + yuv420p.
@@ -417,7 +417,8 @@ Acceptance criteria:
 ## 13. Open Questions / Risks
 
 - The exact P3 hosting target, queue backend, and tenant isolation model are intentionally deferred.
-- Open: the numeric CI performance threshold and the golden-frame visual-regression strategy (hash or pixel-diff tolerance, fixture selection, CI gate) must be defined before a P1 release.
+- CLOSED (RC-01, performance NFR formally downgraded 2026-09-16): the performance NFR no longer promises a hard numeric pull-request gate that did not exist. End-to-end render time is runner-noise dominated and the benchmark baseline is still workstation-captured (recapture is a separate open item), so the enforced numeric safety net is the per-unit benchmark relative regression threshold, and the fixture's ~13.3–13.9 s CPU-backend render is recorded in § 2.4 as a regression reference. Promoting it to a wall-clock CI gate is a follow-up gated on a runner-recaptured baseline.
+- OPEN: the golden-frame visual-regression strategy (hash or pixel-diff tolerance, fixture selection, CI gate) is still undefined.
 - CLOSED: the animator coordinate representation is locked — motion keyframes are absolute Base Canvas pixel positions, converted exclusively by the Canvas Mapping contract (see Compositor FRD FR-001/FR-004).
 - If future PSD blend-mode support becomes required, it must be introduced through a new or updated Compositor FRD before being added to P0 acceptance.
 
