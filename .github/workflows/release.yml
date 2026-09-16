@@ -26,44 +26,26 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
-        with:
-          version: ${{ env.UV_VERSION }}
-          enable-cache: true
-
-      - name: Set up Python
-        run: uv python install ${{ env.PYTHON_VERSION }}
-
-      - name: Install system GL libraries
+      - name: Set up environment
         # PyOpenGL's EGL platform loads libEGL.so.1/libGL.so.1 at import time;
         # without them `import OpenGL.EGL` raises AttributeError (None.platform),
         # breaking every test that imports the renderer container.
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgl1
-
-      - name: Install project
-        run: uv sync --locked --python ${{ env.PYTHON_VERSION }}
-
-      - name: Install runtime and test dependencies
-        run: |
-          uv pip install --python .venv/bin/python \
-            psd-tools==1.11.1 \
-            numpy==2.4.2 \
-            Pillow==12.3.0 \
-            ffmpeg-python==0.2.0 \
-            psutil==7.2.2 \
-            pydantic==2.13.4 \
-            pydantic-settings==2.1.0 \
-            redis==7.2.0 \
-            rich==14.3.3 \
-            fastapi==0.141.1 \
-            httpx==0.28.1 \
-            PyOpenGL==3.1.10 \
-            pytest==9.0.2 \
-            pytest-asyncio==0.21.1 \
-            pytest-benchmark==5.2.3
+        # The ffmpeg binary is a hard renderer dependency and is not shipped by
+        # ubuntu runners; `ffmpeg-python` alone provides bindings only. Without it
+        # the real-encode integration and unit tests silently skip instead of running.
+        uses: ./.github/actions/setup-psd-env
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          uv-version: ${{ env.UV_VERSION }}
+          apt-packages: libegl1 libgl1 ffmpeg
+          test-dependencies: 'true'
 
       - name: Run tests
+        # ubuntu runners ship Mesa's software EGL, so the GPU raster probe
+        # "succeeds" on a GPU-less host and makes every frame pathologically
+        # slow. The test suite assumes the CPU raster path.
+        env:
+          PSD_RASTER_BACKEND: cpu
         run: uv run --python ${{ env.PYTHON_VERSION }} python -m pytest modules/ -q
 
   build:
@@ -74,14 +56,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+      - name: Set up environment
+        # No `uv sync`: this job only checks the lockfile and builds, so a venv
+        # would be dead weight.
+        uses: ./.github/actions/setup-psd-env
         with:
-          version: ${{ env.UV_VERSION }}
-          enable-cache: true
-
-      - name: Set up Python
-        run: uv python install ${{ env.PYTHON_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          uv-version: ${{ env.UV_VERSION }}
+          sync-project: 'false'
 
       - name: Verify lockfile
         run: uv lock --check

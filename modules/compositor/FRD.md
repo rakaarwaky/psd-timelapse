@@ -1,5 +1,7 @@
 # FRD — PSD Timelapse Compositor
 
+**Architecture:** this module follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
+
 ## System Overview
 
 The PSD Timelapse Compositor converts one extracted PSD project into an immutable `Iterator[SceneFrame]` scene stream through a layered 2.5D scene pipeline. The compositor is controlled by one Agent Compositor Orchestrator. One pipeline run processes exactly one video, while independent subprocesses inside that run may execute concurrently when their dependencies allow it.
@@ -40,9 +42,10 @@ The five capabilities are the only feature owners in the compositor. The orchest
 - **Description**: The Interaction UI capability renders and maps cursor UI, drag pointer UI, and brush ring UI for the active animation action in the 9:16 video coordinate system.
 - **Input**: Canvas Mapping, animator motion and brush data, layer bounds, action type (`DRAG` or `BRUSH`), frame index, output size, and interaction assets.
 - **Output**: A transparent per-frame interaction plane containing the cursor or brush UI, mapped position, tool size, action state, and visibility state.
+- **Coordinate space**: Animator `motion_keyframes` x,y are absolute per-frame positions in **Base Canvas Coordinates (pixels)** — never normalized [0..1] fractions. The pixel→scene displacement (keyframe position minus manifest layer bounds center) is computed exclusively by the Canvas Mapping contract (`CanvasMapping.animator_keyframe_delta`), the same helper the Design Mockup capability consumes (PRD 2.4, coordinate ownership). This capability must not define a private coordinate formula.
 - **Business Rules**: Cursor UI is visible during active drag actions. Brush UI is visible during active brush actions. Positions must use Canvas Mapping. Brush size must follow the active brush tool and target object geometry. Interaction UI must not render artwork or Photoshop shell pixels. No fade animation may replace the declared drag or brush behavior.
-- **Edge Cases**: An action with no active frame produces an invisible transparent plane. Missing brush path data uses only the documented manifest directional fallback. A target with zero dimensions uses the configured minimum brush size.
-- **Error Handling**: Invalid action ranges, malformed animator keyframes, unsupported action types, or missing required assets produce a capability-owned validation error before frame rendering.
+- **Edge Cases**: An action with no active frame produces an invisible transparent plane. Missing brush path data uses only the documented manifest directional fallback. A target with zero dimensions uses the configured minimum brush size (`BRUSH_MIN_RADIUS` = 8.0 px).
+- **Error Handling**: Invalid action ranges, malformed animator keyframes (non-numeric or non-finite keyframe positions), unsupported action types, or missing required assets produce a capability-owned validation error before frame rendering.
 
 ### FR-002: Photoshop UI Capability
 
@@ -66,8 +69,8 @@ The five capabilities are the only feature owners in the compositor. The orchest
 
 - **Description**: The Canvas Mapping capability creates the shared coordinate mapping consumed by Interaction UI, Photoshop UI, Design Mockup, and Camera Projection.
 - **Input**: Output dimensions, extracted scene bounds, extracted scene origin, UI asset geometry, and the configured 9:16 output ratio.
-- **Output**: An immutable Canvas Mapping contract containing output size, scene size, scene origin, adaptive document viewport, UI scale, scene fit scale, scene-to-output conversion, output-to-scene conversion, normalized-animator-delta conversion, scene-to-world conversion, and design clip bounds.
-- **Business Rules**: The default output is 1080×1920. Extracted layer bounds, not the PSD document canvas dimensions, define the scene bounds. Every other capability must use this mapping rather than defining a private coordinate formula. Relative layer placement must remain stable when output dimensions change. Animator spatial data is provided in Normalized Coordinates [0.0, 1.0] and scaled to pixels here. Clip bounds must cover the scene without clipping the full base silhouette.
+- **Output**: An immutable Canvas Mapping contract containing output size, scene size, scene origin, adaptive document viewport, UI scale, scene fit scale, scene-to-output conversion, output-to-scene conversion, animator keyframe delta conversion (Base Canvas pixels to scene delta), scene-to-world conversion, and design clip bounds.
+- **Business Rules**: The default output is 1080×1920. Extracted layer bounds, not the PSD document canvas dimensions, define the scene bounds. Every other capability must use this mapping rather than defining a private coordinate formula. Relative layer placement must remain stable when output dimensions change. Animator spatial data is provided as absolute Base Canvas Coordinates (pixels); see FR-001 Coordinate space and the Canvas Mapping keyframe-delta operation. Clip bounds must cover the scene without clipping the full base silhouette.
 - **Edge Cases**: Empty extracted bounds, zero output dimensions, negative scene dimensions, or an invalid viewport leave the mapping invalid and block dependent capabilities. Non-default output sizes are supported when they retain a valid positive aspect ratio.
 - **Error Handling**: Invalid dimensions, invalid scene origin, non-finite scale values, or failed coordinate round-trip validation produce a capability-owned mapping error before stage-2 execution.
 
@@ -75,9 +78,9 @@ The five capabilities are the only feature owners in the compositor. The orchest
 
 - **Description**: The Camera Projection capability assembles all mapped planes (Photoshop UI shell, Interaction UI overlays, Design Mockup artwork layers) and applies one deterministic perspective 3D camera to produce final frame descriptors for every frame.
 - **Input**: Canvas Mapping, Interaction UI output, Photoshop UI output, Design Mockup output, frame index, action focus state, camera transition parameters, and output size.
-- **Output**: An immutable `SceneFrame` containing every visible plane, one CameraState, transforms, z-depth, output dimensions, frame index, and design clip bounds.
+- **Output**: An immutable `SceneFrame` containing every visible plane, one CameraState, transforms, z-depth, output dimensions, and frame index.
 - **Business Rules**: The same camera must affect the canvas, mockup, design layers, Photoshop UI, cursor, and brush planes simultaneously. Camera motion must be deterministic and free of random vibration or duplicated transforms. During a brush action it may follow the active brush target with a close-up; when the active action changes it must transition to the next target. The camera must preserve the complete base artwork and required Photoshop shell regions in frame. No plane may be composited afterward in screen space to bypass the camera.
-- **Edge Cases**: No active action uses the neutral scene target. A missing optional focus target falls back to the mapped scene center. A requested zoom that would crop required content is clamped to a safe camera state.
+- **Edge Cases**: No active action uses the neutral scene target. A missing optional focus target falls back to the mapped scene center. A requested zoom that would crop required content is clamped to a safe camera state. Numerical bounds: `SAFE_ZONE_FIT_FACTOR` = 0.92, `SAFE_ZONE_MARGIN_PX` = 24, `SAFE_ZONE_MARGIN_RATIO` = 0.04, `DOCUMENT_SAFE_INSET_PX` = 12; camera projection margin default = 1.02.
 - **Error Handling**: Invalid focal length, invalid near/far clip range, non-finite camera coordinates, or an incomplete stage-2 result produces a capability-owned projection error and blocks downstream rendering.
 
 ## API Contract
@@ -114,19 +117,22 @@ Out of scope: pixel rasterization, GPU context management, texture VRAM manageme
 - **Maintainability**: Each of the five capabilities has one owner, one implementation boundary, and one contract protocol. No capability may duplicate another capability's responsibility.
 - **Error isolation**: A failed dependency prevents only dependent stages from running and produces a structured error at the capability boundary.
 - **Sequential output**: Frame descriptors are produced in monotonically increasing frame order. Multiple videos are not processed concurrently.
+- **Cancellation latency**: The orchestrator tests the cancel flag only between frames, never inside a frame build, so a cancel request takes effect before the next `SceneFrame` is produced. Cancel latency is therefore bounded by the slowest single frame of the run; there is no in-frame abort.
 
-## Test Scenarios / QA Checklist
+## Test Scenarios
 
-- [ ] Canvas Mapping round-trips representative scene and output points within tolerance.
-- [ ] Interaction UI shows the cursor during `DRAG`, the brush ring during `BRUSH`, and hides both outside their action ranges.
-- [ ] Photoshop UI renders proportional header, footer, sidebars, document viewport, and Layers panel at 1080×1920.
-- [ ] Design Mockup preserves manifest-declared order from Scripting, not a hardcoded fixture order.
-- [ ] The bottom-most PSD layer is treated as the base plane; upper layers follow in file order.
-- [ ] Brush reveal is progressive and follows the selected object-oriented direction.
-- [ ] Clipping starts after motion or reveal completion and appears as a wipe rather than a flicker.
-- [ ] Camera translation and zoom affect UI and artwork together without jitter.
-- [ ] `iter_frames` yields `SceneFrame` objects with monotonically increasing indices and no GPU dependencies.
-- [ ] One orchestrator run rejects a concurrent second video.
+Verification state for these scenarios lives in [BACKLOG.md](BACKLOG.md).
+
+- Canvas Mapping round-trips representative scene and output points within tolerance.
+- Interaction UI shows the cursor during `DRAG`, the brush ring during `BRUSH`, and hides both outside their action ranges.
+- Photoshop UI renders proportional header, footer, sidebars, document viewport, and Layers panel at 1080×1920.
+- Design Mockup preserves manifest-declared order from Scripting, not a hardcoded fixture order.
+- The bottom-most PSD layer is treated as the base plane; upper layers follow in file order.
+- Brush reveal is progressive and follows the selected object-oriented direction.
+- Clipping starts after motion or reveal completion and appears as a wipe rather than a flicker.
+- Camera translation and zoom affect UI and artwork together without jitter.
+- `iter_frames` yields `SceneFrame` objects with monotonically increasing indices and no GPU dependencies.
+- One orchestrator run rejects a concurrent second video.
 
 ## Assumptions & Constraints
 

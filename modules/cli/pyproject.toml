@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "psd-timelapse-cli"
-version = "0.1.0"
+version = "0.2.0"
 description = "CLI surface: command-line entry points and REPL"
 requires-python = ">=3.14"
 dependencies = [
@@ -12,10 +12,7 @@ dependencies = [
     "psd-timelapse-scripting",
     "psd-timelapse-animator",
     "psd-timelapse-compositor",
-    "psd-timelapse-rendering",
+    "psd-timelapse-renderer",
     "psd-timelapse-system",
     "rich",
 ]
-
-[tool.setuptools.packages.find]
-where = ["src"]

@@ -3,11 +3,16 @@
 import builtins
 import contextlib
 import io
+import os
 from pathlib import Path
 
 import pytest
 
-from modules.cli.src.surface_cli_interactive_menu import InteractiveStudio
+from modules.cli.src.surface_cli_interactive_menu import (
+    InteractiveStudio,
+    _path_matches,
+    _render_banner,
+)
 from modules.root_cli_main_entry import (
     build_studio,
     run_studio,
@@ -57,8 +62,8 @@ def test_scripting_manifest_flow_writes_file(monkeypatch, tmp_path: Path) -> Non
     _feed(
         monkeypatch,
         [
-            "",                      # reuse current PSD
-            str(target),             # explicit manifest output
+            "",  # reuse current PSD
+            str(target),  # explicit manifest output
         ],
     )
     buffer = io.StringIO()
@@ -74,9 +79,9 @@ def test_missing_and_wrong_extension_reprompt(monkeypatch, tmp_path: Path) -> No
     _feed(
         monkeypatch,
         [
-            "/does/not/exist.psd",          # not found
+            "/does/not/exist.psd",  # not found
             str(tmp_path / "artwork.psb"),  # wrong extension
-            "q",                            # cancel
+            "q",  # cancel
         ],
     )
     buffer = io.StringIO()
@@ -106,7 +111,9 @@ def test_classic_no_args_launches_interactive(monkeypatch) -> None:
 
 def test_classic_with_args_stays_non_interactive(monkeypatch) -> None:
     monkeypatch.setattr(
-        builtins, "input", lambda *a: (_ for _ in ()).throw(AssertionError("input called"))
+        builtins,
+        "input",
+        lambda *a: (_ for _ in ()).throw(AssertionError("input called")),
     )
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
@@ -120,3 +127,85 @@ def test_psd_console_script_registered() -> None:
     pyproject = P(__file__).resolve().parents[3] / "pyproject.toml"
     content = pyproject.read_text(encoding="utf-8")
     assert 'psd = "modules.root_cli_main_entry:main"' in content
+
+
+# ── WP-06 studio presentation ──────────────────────────────
+def test_banner_collapses_when_narrow_and_boxes_when_wide() -> None:
+    narrow = _render_banner(24)
+    assert "\n" not in narrow.strip()
+    assert "PSD Timelapse Interactive" in narrow
+
+    wide = _render_banner(80)
+    lines = wide.splitlines()
+    assert len(lines) == 3
+    assert lines[0] == lines[2]
+    assert len(lines[0]) <= 60  # capped, never overflows the rule
+
+
+def test_path_completion_prefers_psd_and_directories(tmp_path: Path) -> None:
+    (tmp_path / "art.psd").write_bytes(b"")
+    (tmp_path / "notes.txt").write_bytes(b"")
+    (tmp_path / "sub").mkdir()
+    cwd = os.getcwd()
+    os.chdir(tmp_path)
+    try:
+        bare = _path_matches("")
+        assert any(name.endswith("art.psd") for name in bare)
+        assert not any(name.endswith("notes.txt") for name in bare)
+        assert any(name.rstrip(os.sep).endswith("sub") for name in bare)
+        explicit = _path_matches("no")
+        assert any(name.endswith("notes.txt") for name in explicit)
+    finally:
+        os.chdir(cwd)
+
+
+def test_letter_mnemonic_and_number_reach_the_same_action(monkeypatch) -> None:
+    studio = build_studio()
+    _feed(monkeypatch, [])
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        assert studio.run_once("h") == studio.run_once("6") == 0
+    out = buffer.getvalue()
+    assert out.count("psd-timelapse system run") == 2
+
+
+def test_unknown_option_via_letter_still_reports(monkeypatch) -> None:
+    studio = build_studio()
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        assert studio.run_once("z") == 1
+    assert "Unknown option: z" in buffer.getvalue()
+
+
+def test_failed_action_prints_taxonomy_code_not_bare_message(monkeypatch) -> None:
+    studio = build_studio()
+
+    def _boom() -> int:
+        raise FileNotFoundError("/nope/missing.psd")
+
+    monkeypatch.setattr(studio, "action_validate", _boom)
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        assert studio.run_once("4") == 1
+    out = buffer.getvalue()
+    assert "missing-file" in out
+    assert "! Error:" not in out  # the discarded-taxonomy format is gone
+
+
+def test_explicit_output_path_is_echoed_resolved(monkeypatch, tmp_path: Path) -> None:
+    from rich.console import Console
+
+    from modules.cli.src.surface_cli_interactive_menu import (
+        SessionState,
+        _ask_optional_output,
+    )
+
+    target = tmp_path / "movie.mp4"
+    _feed(monkeypatch, [str(target)])
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        result = _ask_optional_output(
+            Console(width=100, file=buffer), SessionState(), "MP4 output path"
+        )
+    assert result is not None and result.value == str(target.resolve())
+    assert str(target.resolve()) in buffer.getvalue()

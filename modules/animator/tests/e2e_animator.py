@@ -21,7 +21,7 @@ def _run_cli(*argv: str) -> tuple[int, str]:
 def _written_path(out: str, marker: str) -> Path:
     return Path(
         next(
-            line[len(marker):].strip()
+            line[len(marker) :].strip()
             for line in out.splitlines()
             if line.startswith(marker)
         )
@@ -48,7 +48,8 @@ class TestAnimatorCliEndToEnd(unittest.TestCase):
         self.assertEqual(len(animated), 3)
         self.assertTrue(
             all(
-                layer["motion_keyframes"] or layer["brush_keyframes"]
+                layer["motion_keyframes"]
+                or layer["brush_keyframes"]
                 or layer["drag_keyframes"]
                 for layer in animated.values()
             )

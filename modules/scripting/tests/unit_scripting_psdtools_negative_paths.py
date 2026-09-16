@@ -1,4 +1,4 @@
-"""Negative-path contract tests for AdapterPsdTools PSD input handling.
+"""Negative-path contract tests for CapabilitiesPsdToolsAdapter PSD input handling.
 
 Guards (QA P0 t_4f4b12fb / qwen F-5):
 - A corrupt .psd must surface a structured, actionable error (PsdParseError)
@@ -8,10 +8,17 @@ Guards (QA P0 t_4f4b12fb / qwen F-5):
   _load_psd (same raw-leak class).
 - Distinct failure classes must keep their distinct messages:
   missing file -> FileNotFoundError, unsupported extension (.psb/.pdd) ->
-  ValueError, corrupt/truncated/empty -> PsdParseError.
+  ValueError, corrupt/truncated/zero-byte -> PsdParseError, valid document with
+  zero layers -> ValueError from the orchestrator ("no usable layers").
 - A corrupt input must never leave a manifest behind (orchestrate stops
   before any write).
-- _PSD_OBJECT_CACHE must stay bounded (LRU/FIFO cap, no unbounded growth).
+- The adapter's parsed-PSD cache is instance-scoped and stays bounded
+  (FIFO cap); a fresh adapter never sees another adapter's documents.
+
+The corrupt and zero-layer inputs are the committed fixtures
+``fixtures/corrupt.psd`` (truncated header) and ``fixtures/empty.psd`` (valid
+header, zero layers), so the invalid-input paths exercise the real parser
+(QA SCRIPT-01, plan item 5.4).
 """
 
 import os
@@ -20,40 +27,32 @@ from pathlib import Path
 from unittest.mock import patch
 
 from modules.scripting.src.capabilities_psdtools_adapter import (
-    _PSD_OBJECT_CACHE,
-    _PSD_OBJECT_CACHE_MAX_SIZE,
-    AdapterPsdTools,
+    CapabilitiesPsdToolsAdapter,
     PsdParseError,
 )
 from modules.scripting.src.root_scripting_container import ScriptingContainer
 from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
 
-_FIXTURE = (
-    Path(__file__).resolve().parents[3]
-    / "fixtures"
-    / "sycan-front-shirt.psd"
-)
+_FIXTURES_DIR = Path(__file__).resolve().parents[3] / "fixtures"
+_FIXTURE = _FIXTURES_DIR / "sycan-front-shirt.psd"
+_CORRUPT_FIXTURE = _FIXTURES_DIR / "corrupt.psd"
+_EMPTY_FIXTURE = _FIXTURES_DIR / "empty.psd"
 
 
 class TestNegativePathCorruptInput(unittest.TestCase):
-    """Corrupt/truncated/empty .psd must raise a structured, actionable error."""
+    """Corrupt/truncated/zero-layer .psd must raise a structured, actionable error."""
 
     def setUp(self) -> None:
-        # Give every test a private cache so eviction/capacity tests are
-        # deterministic and never observe entries from other tests.
-        self._old_cache = _PSD_OBJECT_CACHE.copy()
-        _PSD_OBJECT_CACHE.clear()
-        self.adapter = AdapterPsdTools()
+        # Each test builds its own adapter, and the parsed-PSD cache lives on
+        # the instance, so capacity assertions start from an empty cache.
+        self.adapter = CapabilitiesPsdToolsAdapter()
         self._tmpdir = Path(self._make_tmpdir())
-        self._corrupt = self._write("corrupt.psd", b"\x00\x01\x02" + os.urandom(512) + b"\xff\xfe")
-        self._truncated = self._write(
-            "truncated.psd", _FIXTURE.read_bytes()[:64]
+        self._garbage = self._write(
+            "garbage.psd", b"\x00\x01\x02" + os.urandom(512) + b"\xff\xfe"
         )
-        self._empty = self._write("empty.psd", b"")
-
-    def tearDown(self) -> None:
-        _PSD_OBJECT_CACHE.clear()
-        _PSD_OBJECT_CACHE.update(self._old_cache)
+        self._corrupt = str(_CORRUPT_FIXTURE)
+        self._empty = self._write("zero-byte.psd", b"")
+        self._no_layers = str(_EMPTY_FIXTURE)
 
     @staticmethod
     def _make_tmpdir() -> str:
@@ -69,23 +68,40 @@ class TestNegativePathCorruptInput(unittest.TestCase):
     def test_garbage_psd_raises_structured_error(self):
         """QA repro: garbage bytes must surface PsdParseError, not raw ValueError."""
         with self.assertRaises(PsdParseError) as ctx:
-            self.adapter.validate_psd(self._corrupt)
+            self.adapter.validate_psd(self._garbage)
         self.assertIn("Invalid or corrupt PSD input", str(ctx.exception))
-        self.assertIn(self._corrupt, str(ctx.exception))
+        self.assertIn(self._garbage, str(ctx.exception))
         # raw psd-tools parser error must be chained as the cause
         self.assertIsInstance(ctx.exception.__cause__, ValueError)
 
-    def test_truncated_psd_raises_structured_error(self):
+    def test_truncated_header_fixture_raises_structured_error(self):
+        """fixtures/corrupt.psd: a real truncated header, not a mock."""
         with self.assertRaises(PsdParseError) as ctx:
-            self.adapter.validate_psd(self._truncated)
+            self.adapter.validate_psd(self._corrupt)
         self.assertIn("Invalid or corrupt PSD input", str(ctx.exception))
         self.assertIsNotNone(ctx.exception.__cause__)
 
-    def test_empty_psd_raises_structured_error(self):
+    def test_zero_byte_psd_raises_structured_error(self):
         with self.assertRaises(PsdParseError) as ctx:
             self.adapter.validate_psd(self._empty)
         self.assertIn("Invalid or corrupt PSD input", str(ctx.exception))
         self.assertIsNotNone(ctx.exception.__cause__)
+
+    def test_zero_layer_fixture_opens_but_reports_no_layers(self):
+        """fixtures/empty.psd parses: it is a valid document with nothing in it."""
+        self.adapter.validate_psd(self._no_layers)
+        info = self.adapter.get_psd_info(self._no_layers)
+        self.assertFalse(info.has_layers)
+        self.assertEqual(info.layer_count, 0)
+        self.assertEqual(self.adapter.load_psd_for_input(self._no_layers), [])
+
+    def test_zero_layer_fixture_is_rejected_by_the_orchestrator(self):
+        """A valid zero-layer PSD fails FR-001, not the corrupt-input path."""
+        orchestrator = ScriptingContainer().orchestrator
+        with self.assertRaises(ValueError) as ctx:
+            orchestrator.validate_psd(PsdFilePathVO(value=self._no_layers))
+        self.assertNotIsInstance(ctx.exception, PsdParseError)
+        self.assertIn("no usable layers", str(ctx.exception))
 
     def test_wrap_is_consistent_across_entry_points(self):
         """Same structured error from validate_psd, get_psd_info, _load_psd."""
@@ -114,7 +130,7 @@ class TestNegativePathDistinctFailures(unittest.TestCase):
     """Missing file and unsupported extension keep their distinct messages."""
 
     def setUp(self) -> None:
-        self.adapter = AdapterPsdTools()
+        self.adapter = CapabilitiesPsdToolsAdapter()
 
     def test_missing_file_keeps_file_not_found(self):
         """A missing file stays FileNotFoundError, not wrapped as corrupt."""
@@ -147,20 +163,26 @@ class TestNegativePathDistinctFailures(unittest.TestCase):
 
 
 class TestPsdObjectCacheBounded(unittest.TestCase):
-    """_PSD_OBJECT_CACHE must not grow without bound."""
+    """The adapter's parsed-PSD cache must stay bounded."""
 
     def setUp(self) -> None:
-        self._old_cache = _PSD_OBJECT_CACHE.copy()
-        _PSD_OBJECT_CACHE.clear()
-        self._old_max = _PSD_OBJECT_CACHE_MAX_SIZE
+        self.adapter = CapabilitiesPsdToolsAdapter()
 
-    def tearDown(self) -> None:
-        _PSD_OBJECT_CACHE.clear()
-        _PSD_OBJECT_CACHE.update(self._old_cache)
-        # restore the module-level cap
-        import modules.scripting.src.capabilities_psdtools_adapter as m
+    def _copies_of_fixture(self, count: int) -> list[str]:
+        """Write `count` copies of the real fixture with distinct mtimes."""
+        import tempfile
 
-        m._PSD_OBJECT_CACHE_MAX_SIZE = self._old_max
+        tmpdir = Path(tempfile.mkdtemp(prefix="psd-cache-"))
+        src = _FIXTURE.read_bytes()
+        paths: list[str] = []
+        for index in range(count):
+            path = tmpdir / f"f{index}.psd"
+            path.write_bytes(src)
+            # Distribute mtimes one second apart so cache keys stay distinct.
+            mtime = 1_000_000 + index
+            os.utime(path, (mtime, mtime))
+            paths.append(str(path))
+        return paths
 
     def test_cache_caps_at_max_size_with_fifo_eviction(self):
         """Cache must evict the oldest entry once it exceeds the cap.
@@ -168,35 +190,24 @@ class TestPsdObjectCacheBounded(unittest.TestCase):
         Uses copies of a real fixture (distinct paths, distinct mtimes) so the
         open actually succeeds and exercises the eviction path, not parse errors.
         """
-        import tempfile
+        self.adapter._psd_object_cache_max_size = 4
+        paths = self._copies_of_fixture(6)
 
-        import modules.scripting.src.capabilities_psdtools_adapter as m
-
-        m._PSD_OBJECT_CACHE_MAX_SIZE = 4
-        tmpdir = Path(tempfile.mkdtemp(prefix="psd-cache-"))
-
-        from modules.scripting.src.capabilities_psdtools_adapter import (
-            _cached_open_psd,
-        )
-
-        paths: list[str] = []
-        src = _FIXTURE.read_bytes()
-        for i in range(6):
-            p = tmpdir / f"f{i}.psd"
-            p.write_bytes(src)
-            # Distribute mtimes one second apart so cache keys stay distinct.
-            mtime = 1_000_000 + i
-            os.utime(p, (mtime, mtime))
-            paths.append(str(p))
-
-        for p in paths:
-            _cached_open_psd(p)
-        self.assertLessEqual(len(_PSD_OBJECT_CACHE), 4)
-        # FIFO eviction: the two oldest entries are gone.
-        keys = [k[0] for k in _PSD_OBJECT_CACHE]
+        for path in paths:
+            self.adapter._cached_open_psd(path)
+        keys = [key[0] for key in self.adapter._psd_objects]
+        self.assertLessEqual(len(self.adapter._psd_objects), 4)
         self.assertNotIn(paths[0], keys)
         self.assertNotIn(paths[1], keys)
         self.assertIn(paths[5], keys)
+
+    def test_a_second_adapter_starts_with_an_empty_cache(self):
+        """Instance scope: one adapter cannot serve another's parsed document."""
+        paths = self._copies_of_fixture(1)
+        opened = self.adapter._cached_open_psd(paths[0])
+        self.assertEqual(len(self.adapter._psd_objects), 1)
+        self.assertEqual(len(CapabilitiesPsdToolsAdapter()._psd_objects), 0)
+        self.assertIs(self.adapter._cached_open_psd(paths[0]), opened)
 
 
 if __name__ == "__main__":

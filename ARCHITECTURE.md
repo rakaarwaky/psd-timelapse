@@ -40,7 +40,7 @@ AI agents frequently make this mistake. Do NOT create `surface/`, `taxonomy/`,
 `contract/`, `capabilities/`, `utility/`, `agent/` folders. The correct structure
 groups files by feature, with layers as filenames, not directories.
 
-### Features member
+#### Features member
 
 _Example feature crate `crates|packages|modules/<name-features>/`_
 
@@ -53,7 +53,7 @@ agent_<concern>_orchestrator.rs/py/ts            ← agent layer
 
 Exceptions: `main.rs`, `lib.rs`, `mod.rs`, `__init__.py`, `index.ts`, `index.js`.
 
-### Shared member
+#### Shared member
 
 `crates|packages|modules/shared/<common>or<domain-folder>`
 
@@ -119,11 +119,11 @@ project-root/                             <- Project workspace root
 
 ## 5. Taxonomy Layer
 
-### Taxonomy Purpose
+### Purpose
 
 Taxonomy is the domain foundation layer. It defines the stable language of the domain and must remain free from technical or behavioral concerns.
 
-### Taxonomy Components
+### Components
 
 | Role         | Meaning                               |
 | ------------ | ------------------------------------- |
@@ -133,11 +133,11 @@ Taxonomy is the domain foundation layer. It defines the stable language of the d
 | Error        | Domain-level error                    |
 | Constant     | Compile-time literal value            |
 
-### Taxonomy Dependencies
+### Dependencies
 
 Taxonomy depends on nothing.
 
-### Taxonomy Special Rules
+### Special Rules
 
 - Value objects and Constants may use all primitive types.
 - Entities, Events, and Errors must use Value objects/Constants instead of primitive types (bool/str is an exception).
@@ -148,22 +148,22 @@ Taxonomy depends on nothing.
 
 ## 6. Contract Layer
 
-### Contract Purpose
+### Purpose
 
 Contract defines the public behavior of the system without exposing implementation. It allows callers to depend on stable interfaces instead of concrete logic.
 
-### Contract Components
+### Components
 
 | Role      | Meaning                                                                                           |
 | --------- | ------------------------------------------------------------------------------------------------- |
 | Protocol  | Interface defining inbound behavior. It is implemented by Capabilities and consumed by the Agent. |
 | Aggregate | Facade definition implemented by Agent, used by Surface to access feature behavior.               |
 
-### Contract Dependencies
+### Dependencies
 
 Contract may depend on Taxonomy only.
 
-### Contract Special Rules
+### Special Rules
 
 - Protocol defines behavior only without implementation.
 - Aggregate hides Capabilities from Surface.
@@ -172,15 +172,15 @@ Contract may depend on Taxonomy only.
 
 ## 7. Utility Layer
 
-### Utility Purpose
+### Purpose
 
 Utility contains reusable low-level mechanics that can be shared cross capabilities. It exists so that Capabilities can remain clean.
 
-### Utility Role Naming
+### Role Naming
 
 Utility role suffixes are unlimited. The role name is chosen based on demand and must describe the technical responsibility and concern of the file.
 
-### Utility Dependencies
+### Dependencies
 
 Utility may depend only on Taxonomy.
 
@@ -194,7 +194,7 @@ Utility may depend only on Taxonomy.
 | Path normalization      | Normalize paths across platforms                    |
 | System operations       | Handle process or environment mechanics             |
 
-### Utility Special Rules
+### Special Rules
 
 - Utility must use stateless standalone functions only.
 - Utility must not contain stateful objects, behavior definitions, or contract implementations.
@@ -202,20 +202,21 @@ Utility may depend only on Taxonomy.
 - Utility may perform technical operations if needed.
 - Utility must not implement any contract.
 - Utility role names may expand freely, but the layer must remain technical and standalone.
+- Utility must use stateless standalone functions only.
 
 ---
 
 ## 8. Capabilities Layer
 
-### Capabilities Purpose
+### Purpose
 
 Capabilities contain the concrete implementation of the system's behavior. This layer encapsulates both **pure business logic** (computations, validations) and **external adaptations** (database access, third-party API calls, infrastructure mechanics). By hiding these implementations behind Contracts, the system keeps its behavior modular, swappable, and fully isolated from orchestration.
 
-### Capabilities Role Naming
+### Role Naming
 
 Capabilities role suffixes are unlimited. The role name is chosen based on demand and must describe the technical responsibility and concern of the file.
 
-### Capabilities Dependencies
+### Dependencies
 
 - Capabilities may depend on Taxonomy, Contract, and Utility.
 - Capabilities must not depend on or import other Capabilities.
@@ -235,7 +236,7 @@ Capabilities generally handle two types of concerns:
 |                               | Integration    | Communicate with third-party services or APIs  |
 |                               | Provider       | Generate data from external systems            |
 
-### Capabilities Special Rules
+### Special Rules
 
 - **No Inter-Capability Dependency:** Capabilities must never import or call other Capabilities directly. They are standalone execution units.
 - **Pipeline Aggregation:** Multiple Capabilities (e.g., Capability A for data fetching, Capability B for business calculation) are designed to be composed into a sequential pipeline by the **Agent Layer**, not by themselves.
@@ -248,7 +249,7 @@ Capabilities generally handle two types of concerns:
 
 ## 9. Agent Layer
 
-### Agent Purpose
+### Purpose
 
 Agent coordinates multiple capabilities into executable flows. It controls sequence and movement, not business calculation.
 
@@ -256,7 +257,7 @@ Agent coordinates multiple capabilities into executable flows. It controls seque
 
 The only Agent role is orchestrator.
 
-### Agent Dependencies
+### Dependencies
 
 Agent may depend only on Taxonomy, Contract, and Utility.
 
@@ -270,7 +271,7 @@ Agent may depend only on Taxonomy, Contract, and Utility.
 | Error handling          | Recover, abort, continue, or escalate  |
 | Timeout or cancellation | Stop long-running or asynchronous work |
 
-### Agent Special Rules
+### Special Rules
 
 - Agent must depend on Contract, not concrete implementations.
 - Agent must not use and must be completely ignorant of Capabilities implementations.
@@ -281,7 +282,7 @@ Agent may depend only on Taxonomy, Contract, and Utility.
 
 ## 10. Surface Layer
 
-### Surface Purpose
+### Purpose
 
 Surface is the outer boundary of the system. It handles user-facing or external-facing interaction and translates it into architectural actions.
 
@@ -309,7 +310,7 @@ Surface roles include:
 | Utility surfaces | hook, store, action, screen       | Taxonomy                            | Agent, Capabilities, Contract, Utility, Other surfaces, Root | Support smart surfaces, data/state only         |
 | Passive surfaces | component, view, layout           | Taxonomy                            | Agent, Contract, Capabilities, Other surfaces, Root        | Presentation-only, no logic or orchestration    |
 
-### Surface Special Rules
+### Special Rules
 
 - Smart surfaces must consume Contract Aggregates to reach capabilities/agent.
 - Only smart surfaces may import Utility layer files.
@@ -320,24 +321,84 @@ Surface roles include:
 
 ## 11. Root Layer
 
-### Root Purpose
+### Purpose
 
 Root is the composition layer. It assembles the system by connecting concrete implementations to contracts and starting the application.
 
-### Root Components
+### Components
 
 | Role      | Meaning                                                                           |
 | --------- | --------------------------------------------------------------------------------- |
 | Container | Wires one feature by connecting Capabilities to Contract protocols and aggregates |
 | Entry     | Bootstraps the application and composes feature containers                        |
 
-### Root Dependencies
+### Dependencies
 
 Root may depend on all layers.
 
-### Root Special Rules
+### Special Rules
 
 - Root may instantiate and wire components.
 - Root must not contain business logic.
 - Root must not contain orchestration policy.
 - Root must not contain technical parsing or user interface behavior.
+
+---
+
+## 12. Shared Helpers a Utility Needs
+
+Two rules interact: Utility may depend only on Taxonomy (§7, AES201), and Taxonomy
+must not carry behavior (§5, AES401). A stateless helper that at least one utility
+imports therefore has exactly one legal home below it — Taxonomy — even though it
+is code, not vocabulary. This is a forced placement, not an oversight, and it is
+where the architecture review's AES401 findings (merged-plan X-A1) actually come
+from. Resolving one of these means removing the utility's dependency on it, not
+moving the helper.
+
+Current instances — the table lists what is still there, and the paragraph after
+it names the one file that holds a forced remainder rather than pure derivation:
+
+| Taxonomy file | Helpers placed there because a utility imports them |
+| --- | --- |
+| `modules/shared/src/compositor/taxonomy_compositor_vo.py` | cache primitives `lru_lookup` / `lru_store` / `lru_store_bounded`, `raster_bytes`, `RasterLike`, `animation_type_of` |
+| `modules/shared/src/renderer/taxonomy_renderer_vo.py` | camera/projection math `look_at` / `perspective`, `resolve_layer_pixels`, the raster-cache key builder |
+| `modules/shared/src/common/taxonomy_xdg_paths_vo.py` | XDG path resolution only — directory creation moved out to `utility_common_filesystem.py` |
+| `modules/shared/src/common/taxonomy_logging_constant.py` | logging vocabulary only. The two statements that park a `NullHandler` on `psd_timelapse` and clear its `propagate` are the forced remainder: see below |
+
+Closed instances. The app logger used to be the clearest X-A1 finding:
+`taxonomy_logging_vo.py` held a `RotatingFileHandler` subclass, the
+`PSD_TL_LOG_FILE` / `PSD_TL_LOG_LEVEL` reads, the state-directory creation and a
+`get_logger()` accessor every layer called. It is gone. The behaviour now lives in
+`modules/system/src/capabilities_system_logging.py`, behind the
+`AppLoggerProtocol` port in `modules/shared/src/common/contract_logging_protocol.py`,
+and the root wires it (`SystemContainer` injects the port into the evidence
+capability; both `_entry` files open the log at the top of `main()`). The
+accessor itself was the trap: it hid a side effect behind a name that looked like
+a lookup, so the three utilities that log diagnostics — the output-confinement
+audits, the Photoshop icon fallback, the orphan-run sweep — now resolve the one
+process-wide logger through the stdlib manager, `logging.getLogger(LOGGER_NAME)`.
+That is legal in every layer because stdlib is not a layer import, and it names
+what it does. What still cannot move is the two-line quarantine in
+`taxonomy_logging_constant.py`: `logging.lastResort` writes WARNING-and-above
+records to stderr when a logger has no handlers, and stderr belongs to the CLI and
+API surfaces, so an unconfigured process must not reach it. That is the only
+executable statement the file is allowed, and no other taxonomy file may copy it.
+
+Rules for new code:
+
+- Behavior with a side effect (disk, network, process, clock-driven mutation) never
+  goes into Taxonomy, even when a utility needs it. Give the utility the value it
+  wants, and put the effect in a capability or the root that already owns it.
+- Pure derivation shared with a utility may sit in Taxonomy as a `_vo` file, must
+  stay free of I/O, and must be listed in the table above when added.
+- A helper needed only by capabilities, agents and surfaces goes into Utility —
+  those layers are all allowed to import it — never into Taxonomy.
+
+---
+
+## 13. Related Documents
+
+- [.agents/rules/RULES_AES.md](.agents/rules/RULES_AES.md): the AES101–AES506 checks behind these layer rules, enforced in CI by `lint-arwaky-cli scan .`.
+- [README.md](README.md): workspace layout plus the feature table that links every folder's spec and backlog.
+- [PRD.md](PRD.md): the product requirements this layer split serves.
+- [BACKLOG.md](BACKLOG.md): real condition of each layer and feature, with evidence.

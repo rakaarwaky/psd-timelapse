@@ -43,9 +43,14 @@ python3 modules/root_cli_main_entry.py render fixtures/sycan-front-shirt.psd
 # Initialize workspace with XDG symlinks
 python3 modules/root_cli_main_entry.py init
 
-# Lint & type checking
+# Lint & type checking (matches the ci.yml Lint job)
 ruff check modules/
-mypy modules/
+mypy --explicit-package-bases --ignore-missing-imports modules/scripting/src modules/shared/src modules/animator/src
+mypy --config-file mypy-system.ini modules/system/src modules/shared/src/system
+mypy --config-file mypy-compositor.ini modules/compositor/src
+mypy --config-file mypy-renderer.ini modules/renderer/src
+mypy --config-file mypy-cli.ini modules/cli/src modules/root_cli_main_entry.py
+mypy --config-file mypy-api.ini modules/api/src modules/root_api_main_entry.py
 lint-arwaky-cli scan modules/
 ```
 
@@ -55,6 +60,7 @@ lint-arwaky-cli scan modules/
 - `fixtures/sycan-pants.psd` — Pants PSD with mockup base and 2 design layers
 - Layer order is the PSD file's bottom-to-top layer stack order
 - Base/mockup is the bottom-most layer; upper layers follow in file order
+- Provenance, crops, and the corrupt/empty reject fixtures: [fixtures/README.md](fixtures/README.md)
 
 ## Reference
 

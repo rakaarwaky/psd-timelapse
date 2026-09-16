@@ -56,7 +56,9 @@ class CapabilitiesCanvasMapping(CanvasMappingProtocol):
     @staticmethod
     def _validate_output_size(output_size: tuple[int, int]) -> None:
         """Reject non-positive output dimensions."""
-        validate_positive_size(output_size, "CanvasMapping output_size must be positive")
+        validate_positive_size(
+            output_size, "CanvasMapping output_size must be positive"
+        )
 
     @staticmethod
     def _validate_scene_size(scene_size: tuple[int, int]) -> None:

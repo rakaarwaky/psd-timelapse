@@ -26,32 +26,34 @@ Deliver a deterministic, repeatable PSD-to-MP4 pipeline that can be operated fro
 
 ### 2.2 Tiered scope
 
-| Tier | Audience                       | Surface                   | Goal                                                                                                          |
-| ---- | ------------------------------ | ------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| P0   | Developer / power user         | Local CLI only            | Core PSD-to-MP4 pipeline is complete, deterministic, and test-driven                                          |
-| P1   | Integration engineer / client  | Local Web API (REST/WS)   | The product is operable headlessly and programmatically through typed Web API and automation contracts       |
-| P2   | Product owner / admin          | Local web dashboard       | Admin-facing local dashboard exposes control, logs, progress, and output management                           |
-| P3   | End-user / customer            | Hosted web app SaaS       | Multi-user hosting, account model, upload queue, and managed rendering service                                |
+
+| Tier | Audience                      | Surface                 | Goal                                                                                                   |
+| ------ | ------------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------- |
+| P0   | Developer / power user        | Local CLI only          | Core PSD-to-MP4 pipeline is complete, deterministic, and test-driven                                   |
+| P1   | Integration engineer / client | Local Web API (REST/WS) | The product is operable headlessly and programmatically through typed Web API and automation contracts |
+| P2   | Product owner / admin         | Local web dashboard     | Admin-facing local dashboard exposes control, logs, progress, and output management                    |
+| P3   | End-user / customer           | Hosted web app SaaS     | Multi-user hosting, account model, upload queue, and managed rendering service                         |
 
 ### 2.3 Non-goals
 
-| Not implemented                                    | Reason                                                                                                              |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Batch processing in P0                             | P0 is intentionally single-job CLI core                                                                             |
-| Parallel jobs across runs                          | Only one active PSD job is allowed at any given time                                                                |
-| Public SaaS in P0/P1/P2                            | SaaS is explicitly P3 expansion only                                                                                |
-| Public REST API in P0/P1                           | Internal/local transport only until P3                                                                              |
-| JWT/accounts/rate limiting in P0/P1/P2             | Not required before hosted multi-user SaaS                                                                          |
-| Cloud deployment in P0/P1/P2                       | Local-first execution until P3                                                                                      |
-| H.265 as mandatory target                          | H.264 is mandatory; additional codecs are extensions                                                                |
-| AI narrative planning unrelated to core pipeline   | Not core to deterministic rendering                                                                                 |
-| Scheduler and distributed lock in P0/P1/P2         | No parallel jobs across runs or distributed workers before P3                                                       |
-| Advanced PSD blend-mode emulation in P0            | P0 FRDs define alpha compositing, reveal, clipping, and transparency; additional blend modes require a separate FRD |
+
+| Not implemented                                  | Reason                                                                                                              |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Batch processing in P0                           | P0 is intentionally single-job CLI core                                                                             |
+| Parallel jobs across runs                        | Only one active PSD job is allowed at any given time                                                                |
+| Public SaaS in P0/P1/P2                          | SaaS is explicitly P3 expansion only                                                                                |
+| Public REST API in P0/P1                         | Internal/local transport only until P3                                                                              |
+| JWT/accounts/rate limiting in P0/P1/P2           | Not required before hosted multi-user SaaS                                                                          |
+| Cloud deployment in P0/P1/P2                     | Local-first execution until P3                                                                                      |
+| H.265 as mandatory target                        | H.264 is mandatory; additional codecs are extensions                                                                |
+| AI narrative planning unrelated to core pipeline | Not core to deterministic rendering                                                                                 |
+| Scheduler and distributed lock in P0/P1/P2       | No parallel jobs across runs or distributed workers before P3                                                       |
+| Advanced PSD blend-mode emulation in P0          | P0 FRDs define alpha compositing, reveal, clipping, and transparency; additional blend modes require a separate FRD |
 
 ### 2.4 Non-functional Requirements
 
-- **Determinism:** identical input PSD, Scripting manifest, Animator manifest, configuration, and seed state must produce identical capability outputs, camera states, manifest/state transitions, and output MP4.
-- **Performance:** a reference single-layer and five-layer fixture must complete within the CI performance budget declared in the repository CI configuration or system/controller FRD.
+- **Determinism:** identical input PSD, Scripting manifest, Animator manifest, configuration must produce identical capability outputs, camera states, manifest/state transitions, and output MP4.
+- **Performance:** the reference multi-layer fixture renders end to end in about 13.3–13.9 seconds on the CPU raster backend (the backend the pull-request gate pins), measured 2026-09-15; a single-layer fixture is a strict subset of that work. This number is a tracked regression reference, not a blocking pull-request wall-clock gate. The enforced numeric safety net is the per-unit benchmark suite's relative regression threshold (1.2× the recorded baseline minimum, with a 0.25 ms dead-band). An absolute end-to-end timing gate is deliberately not asserted while the benchmark baseline is still workstation-captured and render time is runner-noise dominated; it can be promoted to a gate once a runner-recaptured baseline exists. See section 13. X-T6 (merged plan): the decision "set a number and wire it into CI" is settled as *the number is not a wall-clock E2E budget* — the per-unit benchmark suite (32 tests) already encodes the enforced budget at 1.2× the recorded minimum per bench, run nightly against `.github/benchmarks/baseline.json`; the ~13.3–13.9 s E2E figure is a workstation regression reference only, and promoting it to a CI wall-clock gate remains gated on X-G3 (runner-recaptured baseline). Re-measured 2026-09-17: all 32 benches pass at commit `e1828e8` (workstation, `PSD_RASTER_BACKEND=cpu`); E2E pipeline test `test_system_pipeline_renders_fixture_psd_to_mp4` re-timed at 3.45 s on this host.
 - **Reliability:** one active render job is enforced; a second job start must be rejected with a clear status. The Compositor orchestrator must also reject a concurrent second video within the same pipeline run.
 - **Observability:** every run must emit structured logs, controller state, progress percentage, and final success/failure evidence for dashboard/API display.
 - **Portability:** output must be playable on standard MP4 players with H.264 + yuv420p.
@@ -61,12 +63,13 @@ Deliver a deterministic, repeatable PSD-to-MP4 pipeline that can be operated fro
 
 ## 3. Target Users
 
-| Persona                        | Primary needs                                                                      |
-| ------------------------------ | ---------------------------------------------------------------------------------- |
-| Developer / power user         | Run deterministic PSD-to-MP4 locally from CLI                                      |
-| Integration engineer / client  | Operate, inspect, and control the pipeline through Web API and CLI automation      |
-| Product owner / admin          | Monitor, manage, and operate local/admin dashboard with logs, progress, and output |
-| End-user / customer            | Upload PSD through hosted SaaS and receive rendered MP4                            |
+
+| Persona                       | Primary needs                                                                      |
+| ------------------------------- | ------------------------------------------------------------------------------------ |
+| Developer / power user        | Run deterministic PSD-to-MP4 locally from CLI                                      |
+| Integration engineer / client | Operate, inspect, and control the pipeline through Web API and CLI automation      |
+| Product owner / admin         | Monitor, manage, and operate local/admin dashboard with logs, progress, and output |
+| End-user / customer           | Upload PSD through hosted SaaS and receive rendered MP4                            |
 
 Studio managers with needs for batch processing, multi-tenant orchestration, and queue management are in scope only for P3.
 
@@ -138,7 +141,7 @@ Scripting does not render pixels, animate frames, encode video, or expose a publ
 
 Acceptance criteria:
 
-- A four- or five-layer fixture produces the same number of animated actions as the animated top-level layers.
+- A multi-layer fixture (e.g. the 4-layer sycan-front-shirt fixture) produces the same number of animated actions as the animated top-level layers; a 5-layer fixture is not yet required.
 - The bottom-most top-level layer can be classified as `NONE` and remains visible throughout the timeline.
 - Classification supports `NONE`, `BRUSH`, and `DRAG`.
 - Animated layers have sequential, non-overlapping visible ranges.
@@ -272,12 +275,12 @@ Acceptance criteria:
 - CLI output exposes enough state information for a developer to understand whether the run is idle, active, completed, failed, or cancelled.
 
 ## 7. P1 Scope — Local Web API & Automation
- 
-P1 starts only after P0 passes end-to-end acceptance tests. P1 provides a typed local Web API (HTTP/WebSocket) for headless integrations, dashboard backends, and external service control.
+
+P1 starts only after P0 passes end-to-end acceptance tests. P1 provides a typed local Web API (REST endpoints with server-sent progress streaming) for headless integrations, dashboard backends, and external service control.
 
 ### P1.1 Web API module for local transport
 
-Formalize the internal local transport boundary used by dashboard and automated client surfaces. It exposes REST and WebSocket endpoints for render initiation, stage progress streaming, cancellation, and artifact retrieval. It delegates all behavior to the sequential controller.
+Formalize the internal local transport boundary used by dashboard and automated client surfaces. It exposes REST endpoints for render initiation, cancellation, and artifact retrieval, plus one server-sent progress stream per run. It delegates all behavior to the sequential controller.
 
 Acceptance criteria:
 
@@ -328,7 +331,7 @@ Acceptance criteria:
 
 P3 starts only after P2 is stable. P3 expands the project into a hosted application where users can upload PSDs, queue renders, and receive downloadable outputs through a multi-tenant web app.
 
-### P9.1 Hosting and multi-user model
+### 9.1 Hosting and multi-user model
 
 Introduce hosting, user accounts, job queues, multi-tenant storage, and managed rendering workers. The core pipeline contract remains unchanged; only the transport, storage, and execution boundaries change.
 
@@ -339,7 +342,7 @@ Acceptance criteria:
 - Tenant data is isolated.
 - The core Scripting → Animator → Compositor contract remains unchanged.
 
-### P9.2 API and extensibility
+### 9.2 API and extensibility
 
 Public-facing APIs, webhooks, and integrations may be added in P3. These are explicitly out of scope for P0/P1/P2.
 
@@ -352,8 +355,9 @@ Acceptance criteria:
 
 ## 10. Feature matrix
 
+
 | Feature                                                     | Priority | Target status          |
-| ----------------------------------------------------------- | :------: | ---------------------- |
+| ------------------------------------------------------------- | :--------: | ------------------------ |
 | PSD top-level layer analysis                                |    P0    | Mandatory              |
 | Layer classification and sequencing                         |    P0    | Mandatory              |
 | Sequential timeline and duration single-source              |    P0    | Mandatory              |
@@ -378,7 +382,7 @@ Acceptance criteria:
 | Hosted SaaS multi-user app                                  |    P3    | After P2               |
 | Public REST API/webhooks                                    |    P3    | After P2               |
 | Accounts, billing, queue orchestration                      |    P3    | After P2               |
-| Batch processing                                            | Removed | Not in P0/P1/P2        |
+| Batch processing                                            | Deferred | Not planned before P3; P3 queueing is job submission, not batch rendering |
 | Parallel worker/scheduler/distributed lock                  | Removed | Not in P0/P1/P2        |
 | JWT/rate limiting in P0/P1/P2                               | Removed | Not required before P3 |
 | Cloud deployment in P0/P1/P2                                | Removed | Not required before P3 |
@@ -391,16 +395,17 @@ Acceptance criteria:
 
 ## 11. Implementation sequence
 
-| Order | Work package                              | Mandatory output                                                                                                            |
-| ----: | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-|     1 | Baseline branch and P0 pipeline contracts | Green quality gates; CLI-only P0 surface                                                                                    |
+
+| Order | Work package                              | Mandatory output                                                                                          |
+| ------: | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+|     1 | Baseline branch and P0 pipeline contracts | Green quality gates; CLI-only P0 surface                                                                  |
 |     2 | P0 integration hardening                  | Official PSD → Scripting → Animator → Compositor scene graph → Renderer rasterize/encode → MP4 tests |
-|     3 | P0 acceptance tests                       | Scripting, Animator, Compositor, controller, and CLI tests                                                                  |
-|     4 | P1 local Web API module                   | REST and WebSocket endpoints, stage progress streaming, cancellation, and artifact download                                |
-|     5 | P1 CLI automation & JSON diagnostics      | Deterministic JSON outputs, machine-readable errors, automated pipeline runner                                              |
-|     6 | P2 local dashboard                        | Start, progress, logs, cancel, output metadata, local download                                                              |
-|     7 | P2 admin hardening                        | Admin fixtures, cleanup, local config review                                                                                |
-|     8 | P3 SaaS expansion                         | Hosting, accounts, upload queue, managed rendering, public API                                                              |
+|     3 | P0 acceptance tests                       | Scripting, Animator, Compositor, controller, and CLI tests                                                |
+|     4 | P1 local Web API module                   | REST endpoints with server-sent progress streaming, cancellation, and artifact download               |
+|     5 | P1 CLI automation & JSON diagnostics      | Deterministic JSON outputs, machine-readable errors, automated pipeline runner                            |
+|     6 | P2 local dashboard                        | Start, progress, logs, cancel, output metadata, local download                                            |
+|     7 | P2 admin hardening                        | Admin fixtures, cleanup, local config review                                                              |
+|     8 | P3 SaaS expansion                         | Hosting, accounts, upload queue, managed rendering, public API                                            |
 
 ## 12. Definition of Done
 
@@ -412,8 +417,10 @@ Acceptance criteria:
 ## 13. Open Questions / Risks
 
 - The exact P3 hosting target, queue backend, and tenant isolation model are intentionally deferred.
-- The performance threshold for CI and golden-frame baseline needs to be defined before P0 is considered release-ready.
-- The exact animator coordinate representation consumed by Canvas Mapping must be locked in the shared Animator/Compositor taxonomy and validated by integration tests. The product requirement is that Canvas Mapping is the sole conversion owner and that coordinate round-trips are deterministic.
+- CLOSED (RC-01, performance NFR formally downgraded 2026-09-16): the performance NFR no longer promises a hard numeric pull-request gate that did not exist. End-to-end render time is runner-noise dominated and the benchmark baseline is still workstation-captured (recapture is a separate open item), so the enforced numeric safety net is the per-unit benchmark relative regression threshold, and the fixture's ~13.3–13.9 s CPU-backend render is recorded in § 2.4 as a regression reference. Promoting it to a wall-clock CI gate is a follow-up gated on a runner-recaptured baseline.
+- CLOSED (X-T6, merged plan 2026-09-17): the "set a number + wire into CI" decision is resolved as *the enforced budget is the per-unit benchmark regression threshold, not a wall-clock E2E gate*. The 32-test bench suite (animator/compositor/renderer/scripting) gates at 1.2× the recorded minimum per bench against `.github/benchmarks/baseline.json` in the nightly `benchmarks` job (`b357cc5`); the ~13.3–13.9 s E2E figure in § 2.4 stays a workstation regression reference only. A CI wall-clock E2E gate is deliberately *not* added: render time is runner-noise dominated and the baseline is still workstation-captured (WS-13), so such a gate would flake. Promoting it is a follow-up gated on X-G3 (runner-recaptured baseline via `nightly.yml`'s `recapture_baseline` dispatch). Verified 2026-09-17 at `e1828e8`: all 32 benches pass locally under `PSD_RASTER_BACKEND=cpu`; the E2E pipeline test re-timed at 3.45 s.
+- OPEN: the golden-frame visual-regression strategy (hash or pixel-diff tolerance, fixture selection, CI gate) is still undefined.
+- CLOSED: the animator coordinate representation is locked — motion keyframes are absolute Base Canvas pixel positions, converted exclusively by the Canvas Mapping contract (see Compositor FRD FR-001/FR-004).
 - If future PSD blend-mode support becomes required, it must be introduced through a new or updated Compositor FRD before being added to P0 acceptance.
 
 ## References

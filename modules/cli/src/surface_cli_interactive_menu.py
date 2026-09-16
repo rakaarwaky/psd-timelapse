@@ -9,10 +9,24 @@ here, keeping the dependency direction one-way).
 
 from __future__ import annotations
 
+import glob
+import importlib.util
+import os
+import shutil
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
+from rich.console import Console
+from rich.progress import (
+    BarColumn,
+    Progress,
+    TextColumn,
+    TimeElapsedColumn,
+)
+
 from modules.cli.src.surface_cli_animator_command import AnimatorCommand
+from modules.cli.src.surface_cli_diagnostics_command import DiagnosticsCommand
 from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
 from modules.cli.src.surface_cli_system_command import SystemCommand
 from modules.shared.src.common.taxonomy_common_vo import FilePath
@@ -21,17 +35,77 @@ from modules.shared.src.common.taxonomy_path_vo import (
     PsdFilePathVO,
 )
 from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
+from modules.shared.src.system.taxonomy_system_vo import ProgressSnapshotVO
 
-BANNER = """\
-==============================
- PSD Timelapse Interactive
-==============================
-"""
+#: Tab completion is provided by the optional ``readline`` module, absent on bare
+#: Windows. Probing with find_spec keeps the import itself type-checked where it
+#: runs and skipped where it does not.
+_HAS_READLINE = importlib.util.find_spec("readline") is not None
 
+_BANNER_TITLE = "PSD Timelapse Interactive"
+_BANNER_NARROW_COLS = 40
+_BANNER_MAX_COLS = 60
 _CANCEL_WORDS = frozenset({"q", "quit", "cancel", "back"})
 
+# One remediation line per error class the studio can surface (6.3), keyed on
+# the taxonomy code the shared DiagnosticsCommand resolves. Unknown codes fall
+# back to the message alone, so nothing is silently dropped.
+_REMEDIATION_HINTS: dict[str, str] = {
+    "missing-file": "Check the path; it is shown exactly as the CLI received it.",
+    "usage-error": "Run the command with --help to see the accepted arguments.",
+    "execution-failed": "Re-run with -j for the machine-readable envelope, or inspect the log.",
+    "active-job-conflict": "A render is already running; cancel it first (option 8).",
+}
 
-def _prompt(message: str) -> str:
+
+def _render_banner(cols: int) -> str:
+    """Build the studio banner sized to the terminal, collapsing when very narrow.
+
+    ``shutil.get_terminal_size()`` reports the live width so the rule never
+    overflows or leaves a ragged edge on a resized window (6.10); below
+    :data:`_BANNER_NARROW_COLS` the box cannot hold its frame, so it becomes a
+    single line rather than wrapping mid-title.
+    """
+    if cols < _BANNER_NARROW_COLS:
+        return f"== {_BANNER_TITLE} =="
+    width = min(cols, _BANNER_MAX_COLS)
+    rule = "=" * width
+    return f"{rule}\n {_BANNER_TITLE}\n{rule}"
+
+
+def _path_matches(text: str) -> list[str]:
+    """Return completion candidates for a partial path, favouring ``*.psd`` files.
+
+    Directories and ``.psd`` files always complete; any other file completes only
+    once the user has begun an explicit filename (typed a dot), so a bare tab
+    lists the browsable subset instead of flooding the terminal (6.5).
+    """
+    directory = os.path.dirname(text)
+    prefix = os.path.basename(text)
+    search_dir = directory or "."
+    want_any_file = bool(prefix)
+    matches: list[str] = []
+    for entry in sorted(glob.glob(os.path.join(glob.escape(search_dir), prefix + "*"))):
+        if os.path.isdir(entry):
+            matches.append(os.path.join(entry, ""))
+        elif want_any_file or entry.lower().endswith(".psd"):
+            matches.append(entry)
+    return matches
+
+
+def _complete_path(text: str, state: int) -> str | None:
+    """Readline completer callback returning the ``state``-th path match."""
+    matches = _path_matches(text)
+    return matches[state] if state < len(matches) else None
+
+
+def _prompt(console: Console, message: str) -> str:
+    if _HAS_READLINE:
+        import readline
+
+        readline.set_completer(_complete_path)
+        readline.set_completer_delims(" \t\n")
+        readline.parse_and_bind("tab: complete")
     try:
         return input(message).strip()
     except (EOFError, KeyboardInterrupt):
@@ -39,31 +113,52 @@ def _prompt(message: str) -> str:
         raise StopIteration from None
 
 
-def _ask_psd_path() -> PsdFilePathVO | None:
+@dataclass
+class SessionState:
+    """The mutable session the studio view reads and the dispatcher mutates (6.11).
+
+    Presentation code never owns state; the current PSD and the last output
+    directory live here so the studio stays a view-and-dispatch layer and the
+    prompt helpers take and return data instead of reaching into the menu.
+    """
+
+    current_psd: PsdFilePathVO | None = None
+    last_output_dir: Path | None = None
+
+
+def _ask_psd_path(console: Console) -> PsdFilePathVO | None:
     """Loop until an existing .psd file is given, or the user cancels."""
     while True:
-        raw = _prompt("Enter PSD file path (or 'q' to go back): ")
+        raw = _prompt(console, "Enter PSD file path (or 'q' to go back): ")
         if raw.lower() in _CANCEL_WORDS:
             return None
         candidate = Path(raw).expanduser()
         if not candidate.is_file():
-            print(f"  ! File not found: {candidate}")
+            console.print(f"  [red]! File not found:[/red] {candidate}")
             continue
         if candidate.suffix.lower() != ".psd":
-            print(
-                f"  ! Unsupported extension '{candidate.suffix}' "
-                "— only .psd is accepted"
+            console.print(
+                f"  [red]! Unsupported extension '{candidate.suffix}'[/red]"
+                " — only .psd is accepted"
             )
             continue
         return PsdFilePathVO(value=str(candidate.resolve()))
 
 
-def _ask_optional_output(label: str = "Output path") -> FilePath | None:
-    raw = _prompt(f"{label} (press Enter for automatic per-PSD location): ")
+def _ask_optional_output(
+    console: Console, state: SessionState, label: str = "Output path"
+) -> FilePath | None:
+    raw = _prompt(console, f"{label} (press Enter for automatic per-PSD location): ")
     if not raw or raw.lower() in _CANCEL_WORDS:
-        print("  i Output: automatic per-PSD XDG layout")
+        console.print("  [dim]i Output: automatic per-PSD XDG layout[/dim]")
         return None
-    return FilePath(value=str(Path(raw).expanduser()))
+    resolved = Path(raw).expanduser().resolve()
+    console.print(f"  [green]→ {label}:[/green] {resolved}")
+    if resolved.suffix:
+        state.last_output_dir = resolved.parent
+    else:
+        state.last_output_dir = resolved
+    return FilePath(value=str(resolved))
 
 
 class InteractiveStudio:
@@ -75,32 +170,83 @@ class InteractiveStudio:
         animator_command: AnimatorCommand,
         system_command: SystemCommand,
         scripting_orchestrator: ScriptingAggregate,
+        console: Console | None = None,
     ) -> None:
         self._scripting_command = scripting_command
         self._animator_command = animator_command
         self._system_command = system_command
         self._scripting_orchestrator = scripting_orchestrator
-        self._current_psd: PsdFilePathVO | None = None
+        self._console = console if console is not None else Console(width=100)
+        self._diagnostics = DiagnosticsCommand()
+        self._session = SessionState()
+
+    @property
+    def _current_psd(self) -> PsdFilePathVO | None:
+        """Backward-compatible view onto the session's current PSD."""
+        return self._session.current_psd
+
+    @_current_psd.setter
+    def _current_psd(self, value: PsdFilePathVO | None) -> None:
+        self._session.current_psd = value
 
     # ── actions ───────────────────────────────────────────────
     def action_full_render(self) -> int:
         psd = self._ensure_psd()
         if psd is None:
             return 1
-        output = _ask_optional_output("MP4 output path")
-        print("\nRendering (this may take a while)...")
-        return self._system_command.run_render(
-            psd.value, output.value if output else None
+        output = _ask_optional_output(self._console, self._session, "MP4 output path")
+
+        confirm = _prompt(
+            self._console,
+            f"\n Start render of {Path(psd.value).name}? [Y/n]: ",
         )
+        if confirm.lower() in {"n", "no"}:
+            self._console.print("  [yellow]i Render cancelled.[/yellow]")
+            return 0
+
+        print()
+        return self._render_with_progress(
+            psd.value, None if output is None else output.value
+        )
+
+    def _render_with_progress(self, psd: str, output: str | None) -> int:
+        """Drive one render behind a live rich progress bar (6.1).
+
+        The controller invokes the callback from its worker thread while the main
+        thread waits; the ``Progress`` context manager stops and releases the
+        cursor before the menu re-prompts, so the live bar never fights an
+        ``input()`` call for the terminal.
+        """
+        with Progress(
+            TextColumn("[bold blue]Rendering[/bold blue]"),
+            BarColumn(),
+            TextColumn("{task.fields[stage]:>11}"),
+            TextColumn("[progress.percent]{task.percentage:>5.1f}%"),
+            TextColumn("•"),
+            TimeElapsedColumn(),
+            console=self._console,
+        ) as progress:
+            task = progress.add_task("render", total=100.0, stage="starting")
+
+            def _update(snapshot: ProgressSnapshotVO) -> None:
+                progress.update(
+                    task,
+                    completed=float(snapshot.percent),
+                    stage=snapshot.progress.stage.value,
+                )
+
+            return self._system_command.run_render(
+                psd, output, progress_callback=_update
+            )
 
     def action_scripting_manifest(self) -> int:
         psd = self._ensure_psd()
         if psd is None:
             return 1
-        output = _ask_optional_output("Manifest output path")
-        manifest_output = (
-            ManifestPathVO(value=output.value) if output else None
+        output = _ask_optional_output(
+            self._console, self._session, "Manifest output path"
         )
+        manifest_output = ManifestPathVO(value=output.value) if output else None
         return self._scripting_command.run_pipeline(
             psd,
             output_path=manifest_output,
@@ -127,8 +273,16 @@ class InteractiveStudio:
             return 1
         return self._scripting_command.run_classify(psd)
 
+    def action_cancel(self) -> int:
+        code = self._system_command.run_cancel()
+        if code == 0:
+            self._console.print("  [yellow]i Cancellation requested.[/yellow]")
+        else:
+            self._console.print("  [red]! No active render to cancel.[/red]")
+        return code
+
     def action_help(self) -> int:
-        print(
+        self._console.print(
             "\nClassic CLI equivalents:\n"
             "  Full render        -> psd-timelapse system run <file.psd>\n"
             "  Scripting manifest -> psd-timelapse scripting run-pipeline <file.psd>\n"
@@ -142,46 +296,92 @@ class InteractiveStudio:
 
     # ── helpers ───────────────────────────────────────────────
     def _ensure_psd(self) -> PsdFilePathVO | None:
-        if self._current_psd is not None:
+        if self._session.current_psd is not None:
             reuse = _prompt(
-                f"Use current PSD ({self._current_psd.value})? [Y/n]: "
+                self._console,
+                f"Use current PSD ({self._session.current_psd.value})? [Y/n]: ",
             )
             if reuse.lower() not in {"n", "no"}:
-                return self._current_psd
-        psd = _ask_psd_path()
+                return self._session.current_psd
+        psd = _ask_psd_path(self._console)
         if psd is not None:
-            self._current_psd = psd
+            self._session.current_psd = psd
         return psd
 
+    def _menu_rows(self) -> list[tuple[str, str, str, Callable[[], int]]]:
+        psd = (
+            self._session.current_psd.value
+            if self._session.current_psd
+            else "(not set)"
+        )
+        return [
+            (
+                "1",
+                "r",
+                "Full render — PSD → MP4 (lands per-PSD XDG layout)",
+                self.action_full_render,
+            ),
+            (
+                "2",
+                "s",
+                f"Scripting manifest — plan the reveal layers ({psd})",
+                self.action_scripting_manifest,
+            ),
+            (
+                "3",
+                "a",
+                "Animator manifest — keyframe motion from the plan",
+                self.action_animator_manifest,
+            ),
+            (
+                "4",
+                "v",
+                "Validate a PSD — check it opens and has layers",
+                self.action_validate,
+            ),
+            (
+                "5",
+                "c",
+                "Classify layers — show reveal style per layer",
+                self.action_classify,
+            ),
+            ("8", "x", "Cancel the active render", self.action_cancel),
+            ("6", "h", "Help & CLI equivalents", self.action_help),
+        ]
+
     def render_menu(self) -> str:
-        psd = self._current_psd.value if self._current_psd else "(not set)"
-        print(BANNER)
-        print(f" PSD file : {psd}")
-        print(" Output   : per-PSD XDG layout (or asked when needed)\n")
-        print(" 1) Full render          (PSD -> MP4)")
-        print(" 2) Scripting manifest   (planning stage)")
-        print(" 3) Animator manifest    (motion keyframes)")
-        print(" 4) Validate a PSD")
-        print(" 5) Classify layers")
-        print(" 6) Help & CLI equivalents")
-        print(" 0) Exit\n")
-        return _prompt("Choose an option: ")
+        psd = (
+            self._session.current_psd.value
+            if self._session.current_psd
+            else "(not set)"
+        )
+        cols = shutil.get_terminal_size().columns
+        self._console.print(_render_banner(cols))
+        self._console.print(f" PSD file : {psd}")
+        self._console.print(" Output   : per-PSD XDG layout (or asked when needed)\n")
+        for number, letter, outcome, _action in self._menu_rows():
+            self._console.print(
+                f" [bold]{number})[/bold] [bold cyan]{letter.upper()}[/bold cyan] {outcome}"
+            )
+        self._console.print(" [bold]0[/bold] [bold cyan]Q[/bold cyan] Exit\n")
+        return _prompt(self._console, "Choose an option: ")
 
     def run_once(self, choice: str) -> int | None:
         """Execute one menu choice. Returns None when choice exits the loop."""
-        actions: dict[str, Callable[[], int]] = {
-            "1": self.action_full_render,
-            "2": self.action_scripting_manifest,
-            "3": self.action_animator_manifest,
-            "4": self.action_validate,
-            "5": self.action_classify,
-            "6": self.action_help,
+        actions = {
+            number: action for number, _letter, _outcome, action in self._menu_rows()
         }
+        actions.update(
+            {
+                letter.lower(): action
+                for _number, letter, _outcome, action in self._menu_rows()
+            }
+        )
         if choice in {"0", "", "q"}:
             return None
         action = actions.get(choice)
         if action is None:
-            print(f"  ! Unknown option: {choice}\n")
+            self._console.print(f"  [red]! Unknown option: {choice}[/red]\n")
             return 1
         try:
             return action()
@@ -192,8 +392,22 @@ class InteractiveStudio:
             TypeError,
             ValueError,
         ) as exc:
-            print(f"  ! Error: {exc}")
-            return 1
+            return self._report_error(exc)
+
+    def _report_error(self, exc: BaseException) -> int:
+        """Print one failure as its taxonomy code plus a remediation hint (6.3).
+
+        The studio previously showed a bare ``! Error: {exc}``, discarding the
+        error code the rest of the CLI is built around. It now reads code and
+        message from the same ``DiagnosticsCommand`` the ``-j`` path serializes,
+        so the human path and the machine path agree on what failed.
+        """
+        code, message = self._diagnostics.error_fields(exc)
+        self._console.print(f"  [red]! {code}: {message}[/red]")
+        hint = _REMEDIATION_HINTS.get(code)
+        if hint:
+            self._console.print(f"    [dim]→ {hint}[/dim]")
+        return 1
 
 
-__all__: tuple[str, ...] = ("InteractiveStudio",)
+__all__: tuple[str, ...] = ("InteractiveStudio", "SessionState")

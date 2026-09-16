@@ -61,10 +61,10 @@ def _reset_pipeline_state() -> object:
     pipeline.
     """
     release()
-    _PIPELINE["bound_thread_id"] = None
+    _PIPELINE.bound_thread_id = None
     yield
     release()
-    _PIPELINE["bound_thread_id"] = None
+    _PIPELINE.bound_thread_id = None
 
 
 # ─── Unit tests for thread-safety helpers ──────────────────
@@ -81,8 +81,8 @@ def test_init_pipeline_releases_thread_binding() -> None:
     assert init_pipeline(width, height), "EGL pipeline should initialise"
     # After init_pipeline, the pipeline is initialised but the context should
     # NOT be bound to any thread.
-    assert _PIPELINE["initialized"] is True
-    assert _PIPELINE["bound_thread_id"] is None, (
+    assert _PIPELINE.initialized is True
+    assert _PIPELINE.bound_thread_id is None, (
         "init_pipeline must release the context from the initialising thread"
     )
 
@@ -97,11 +97,11 @@ def test_bind_pipeline_current_is_idempotent_on_same_thread() -> None:
     assert init_pipeline(320, 240)
     # First bind (should succeed)
     _bind_pipeline_current()
-    tid = _PIPELINE["bound_thread_id"]
+    tid = _PIPELINE.bound_thread_id
     assert tid == threading.get_ident()
     # Second bind (same thread - should be a no-op)
     _bind_pipeline_current()
-    assert _PIPELINE["bound_thread_id"] == tid
+    assert _PIPELINE.bound_thread_id == tid
 
 
 @pytest.mark.skipif(
@@ -118,7 +118,7 @@ def test_release_and_rebind_on_worker_thread() -> None:
     # Probe on main thread (simulates RendererContainer.__init__)
     assert init_pipeline(320, 240)
     # init_pipeline already released the binding; verify it's None
-    assert _PIPELINE["bound_thread_id"] is None
+    assert _PIPELINE.bound_thread_id is None
 
     # Now render on a worker thread
     worker_ok: list[bool] = []
@@ -138,7 +138,7 @@ def test_release_and_rebind_on_worker_thread() -> None:
         f"Worker thread should bind the EGL context after probe release, "
         f"got {worker_ok}"
     )
-    assert _PIPELINE["bound_thread_id"] != threading.get_ident(), (
+    assert _PIPELINE.bound_thread_id != threading.get_ident(), (
         "After the worker binds, the bound_thread_id should be the worker's id"
     )
 
@@ -169,9 +169,9 @@ def test_egl_make_current_returns_false_on_bare_eglerror() -> None:
             result=0,
         ),
     ):
-        assert (
-            _egl_make_current(display, surface, ctx) is False
-        ), "EGLError should be caught and returned as False"
+        assert _egl_make_current(display, surface, ctx) is False, (
+            "EGLError should be caught and returned as False"
+        )
 
 
 # ─── Integration test: real probe + worker render ──────────
@@ -191,6 +191,9 @@ def test_renderer_container_probe_then_worker_render_succeeds() -> None:
     rc = RendererContainer(ffmpeg_path="ffmpeg")
     fn = rc._frame_rasterizer._render_fn
     assert callable(fn)
+    # The frame below is 320x240 while the container probed at its configured
+    # default size; acquire_session is what realigns the pipeline invariant.
+    assert init_pipeline(320, 240)
 
     sf = SceneFrame(
         layers=(),
@@ -305,8 +308,7 @@ def test_orchestrator_catches_broad_exception_via_clean_failed() -> None:
 
     result = controller.wait_for_completion(handle.run_id, timeout=Duration(seconds=30))
     assert result.state is PipelineStage.FAILED, (
-        f"EGLError-like exception must produce a FAILED record, "
-        f"got {result.state}"
+        f"EGLError-like exception must produce a FAILED record, got {result.state}"
     )
     assert result.error is not None
     assert "EGL_BAD_ACCESS" in str(result.error.message.value)
@@ -343,6 +345,6 @@ def test_init_pipeline_compiles_quad_buffers_on_surfaceless() -> None:
     """
     release()
     assert init_pipeline(320, 240)
-    assert _PIPELINE["program"] is not None
-    assert _PIPELINE["vao"] is not None
-    assert _PIPELINE["vbo"] is not None
+    assert _PIPELINE.program is not None
+    assert _PIPELINE.vao is not None
+    assert _PIPELINE.vbo is not None

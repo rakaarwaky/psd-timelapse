@@ -6,14 +6,13 @@ from collections.abc import Mapping, Sequence
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraMotion,
     CameraState,
-    CanvasMapping,
-    SceneFrame,
     Vector3,
 )
 
 
 class CameraProjectionProtocol(ABC):
     """Camera projection protocol for compositor."""
+
     @abstractmethod
     def camera_state_from_motion(
         self,
@@ -43,28 +42,6 @@ class CameraProjectionProtocol(ABC):
         margin: float = 1.02,
     ) -> float:
         """Return the scale needed for an output-sized plane to cover the viewport."""
-
-    @abstractmethod
-    def project_frame(
-        self,
-        mapping: CanvasMapping,
-        photoshop_ui: object,
-        interaction_ui: object,
-        design_mockup: Sequence[object],
-        frame_index: int,
-        output_size: tuple[int, int],
-        action_state: Mapping[str, object],
-    ) -> SceneFrame:
-        """Assemble and project all visible planes through one camera."""
-
-    @abstractmethod
-    def camera_state(
-        self,
-        frame_index: int,
-        action_state: Mapping[str, object],
-        output_size: tuple[int, int],
-    ) -> CameraState:
-        """Return a camera state constructed directly from action state."""
 
     @abstractmethod
     def compute_frame_camera_state(

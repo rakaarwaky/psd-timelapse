@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 import json
-import tempfile
-from collections.abc import Sequence
+import shutil
 from pathlib import Path
 
 from PIL import Image
@@ -13,27 +12,25 @@ from modules.compositor.src.utility_camera_framing import (
     compute_frame_camera_state,
 )
 from modules.compositor.src.utility_debug_visualizer import (
-    checkerboard,
-    draw_safe_area_grid,
     infer_scene_bounds,
     render_debug_contact_sheet,
 )
-from modules.compositor.src.utility_photoshop_ui import (
+from modules.compositor.src.utility_photoshop_geometry import (
     photoshop_document_rect,
-    photoshop_safe_area_geometry,
 )
 from modules.compositor.src.utility_psd_loader import (
     load_psd_root_layers,
 )
-from modules.compositor.src.utility_texture_registry import with_inline_pixels
-from modules.renderer.src.utility_software_rasterizer import (
-    render_scene_software,
-)
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
+from modules.shared.src.animator.utility_animator_silk_easing import silk_ease
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_path_vo import (
     ManifestPathVO,
     PsdFilePathVO,
+)
+from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+from modules.shared.src.compositor.contract_compositor_debug_protocol import (
+    CompositorDebugProtocol,
 )
 from modules.shared.src.compositor.contract_design_mockup_protocol import (
     DesignMockupProtocol,
@@ -44,19 +41,39 @@ from modules.shared.src.compositor.contract_interaction_ui_protocol import (
 from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
     PhotoshopUIProtocol,
 )
+from modules.shared.src.compositor.taxonomy_compositor_debug_vo import (
+    DebugCursorFrameRequestVO,
+    DebugFrameRequestVO,
+)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
-    CameraState,
     CanvasMapping,
     CanvasRect,
     InteractionFrameContext,
-    SceneFrame,
-    SceneLayer,
     ScreenSpaceTransform,
 )
 from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
 )
 from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
+
+
+def _debug_dir(subdir: str, explicit: Path | None) -> Path:
+    """Resolve one debug output dir, defaulting under the XDG cache dir (6.12).
+
+    An explicit path is used as-is and only created if missing. With no caller
+    dir, frames land under ``cache_dir()/debug/<subdir>`` and a prior sweep of
+    that same subdir is removed first, so a re-run replaces its frames instead
+    of leaving stale ones from a longer previous run. The cache dir is safe to
+    wipe by definition, unlike the temp dir it replaces.
+    """
+    if explicit is not None:
+        explicit.mkdir(parents=True, exist_ok=True)
+        return explicit
+    out = XDGPaths.cache_dir() / "debug" / subdir
+    if out.exists():
+        shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True, exist_ok=True)
+    return out
 
 
 class DebugCommand:
@@ -69,12 +86,14 @@ class DebugCommand:
         design_mockup: DesignMockupProtocol,
         photoshop_ui: PhotoshopUIProtocol,
         interaction_ui: InteractionUIProtocol,
+        debug_inspection: CompositorDebugProtocol,
     ) -> None:
         self._scripting = scripting
         self._animator = animator
         self._design_mockup = design_mockup
         self._photoshop_ui = photoshop_ui
         self._interaction_ui = interaction_ui
+        self._debug_inspection = debug_inspection
 
     def run_ui(
         self,
@@ -84,14 +103,14 @@ class DebugCommand:
     ) -> int:
         """Render a single transparent Photoshop UI shell frame."""
         psd_path = Path(file_path.value)
-        out = output_path or Path(tempfile.gettempdir()) / (
-            f"photoshop-ui-{psd_path.stem}-f{frame_index}.png"
+        debug_root = _debug_dir(f"ui-{psd_path.stem}", None)
+        out = (
+            output_path
+            or debug_root / f"photoshop-ui-{psd_path.stem}-f{frame_index}.png"
         )
         out.parent.mkdir(parents=True, exist_ok=True)
 
-        scripting_manifest_path = (
-            Path(tempfile.gettempdir()) / f"scripting-{psd_path.stem}.json"
-        )
+        scripting_manifest_path = debug_root / f"scripting-{psd_path.stem}.json"
         self._scripting.orchestrate(
             file_path, output_path=ManifestPathVO(value=str(scripting_manifest_path))
         )
@@ -166,9 +185,7 @@ class DebugCommand:
         )
 
     @staticmethod
-    def _target_frame_indices(
-        frame_index: int | None, total_frames: int
-    ) -> list[int]:
+    def _target_frame_indices(frame_index: int | None, total_frames: int) -> list[int]:
         """Resolve requested indices, sampling five spread frames by default."""
         if frame_index is not None:
             return [frame_index]
@@ -241,6 +258,7 @@ class DebugCommand:
                 scene_origin,
                 mapping.scene_fit_scale,
                 1500.0,
+                ease=silk_ease,
             )
             mockup_layers = self._design_mockup.generate_design_mockup(
                 DesignMockupFrameRequest(
@@ -258,10 +276,17 @@ class DebugCommand:
                     mapping=mapping,
                 )
             )
-            frame_img = self._composite_debug_frame(mockup_layers, cam, idx, fps)
             frame_out = out_dir / f"frame-{idx:04d}.png"
-            frame_img.save(frame_out)
-            rendered_frames.append((idx, frame_img))
+            self._debug_inspection.compose_debug_frame(
+                DebugFrameRequestVO(
+                    camera=cam,
+                    output_path=FilePath(value=str(frame_out)),
+                    layers=tuple(mockup_layers),
+                    frame_index=idx,
+                    fps=fps,
+                )
+            )
+            rendered_frames.append((idx, Image.open(frame_out).convert("RGBA")))
             print(f"Rendered mockup debug frame {idx} -> {frame_out}")
         return rendered_frames
 
@@ -274,10 +299,7 @@ class DebugCommand:
     ) -> int:
         """Render debug frame(s) with safe-area overlays and optional contact sheet."""
         psd_path = Path(file_path.value)
-        out_dir = output_dir or Path(tempfile.gettempdir()) / (
-            f"debug-mockup-{psd_path.stem}"
-        )
-        out_dir.mkdir(parents=True, exist_ok=True)
+        out_dir = _debug_dir(f"mockup-{psd_path.stem}", output_dir)
         tex_dir = out_dir / "textures"
         tex_dir.mkdir(parents=True, exist_ok=True)
 
@@ -363,12 +385,16 @@ class DebugCommand:
         )
         for idx in target_indices:
             cursor_path = self._interaction_ui.generate_interaction_ui(context, idx)
-            bg = checkerboard((1080, 1920))
-            if cursor_path and Path(cursor_path).exists():
-                overlay = Image.open(cursor_path).convert("RGBA")
-                bg.alpha_composite(overlay)
             frame_out = out_dir / f"cursor-frame-{idx:04d}.png"
-            bg.save(frame_out)
+            self._debug_inspection.compose_cursor_frame(
+                DebugCursorFrameRequestVO(
+                    output_path=FilePath(value=str(frame_out)),
+                    cursor_path=(
+                        FilePath(value=str(cursor_path)) if cursor_path else None
+                    ),
+                    frame_index=idx,
+                )
+            )
             print(f"Rendered cursor debug frame {idx} -> {frame_out}")
 
     def run_cursor(
@@ -379,10 +405,7 @@ class DebugCommand:
     ) -> int:
         """Render isolated cursor trail and brush ring overlay debug frames."""
         psd_path = Path(file_path.value)
-        out_dir = output_dir or Path(tempfile.gettempdir()) / (
-            f"debug-cursor-{psd_path.stem}"
-        )
-        out_dir.mkdir(parents=True, exist_ok=True)
+        out_dir = _debug_dir(f"cursor-{psd_path.stem}", output_dir)
         tex_dir = out_dir / "textures"
         tex_dir.mkdir(parents=True, exist_ok=True)
 
@@ -394,34 +417,11 @@ class DebugCommand:
             assets,
             scripting_data["layers"],
             animator_data["layers"],
-            self._target_frame_indices(
-                frame_index, int(animator_data["total_frames"])
-            ),
+            self._target_frame_indices(frame_index, int(animator_data["total_frames"])),
             tex_dir,
             out_dir,
         )
         return 0
-
-    def _composite_debug_frame(
-        self,
-        mockup_layers: Sequence[SceneLayer],
-        camera_state: CameraState,
-        frame_index: int,
-        fps: float,
-    ) -> Image.Image:
-        scene_frame = SceneFrame(
-            frame_index=frame_index,
-            layers=tuple(with_inline_pixels(mockup_layers)),
-            camera=camera_state,
-            output_size=(1080, 1920),
-        )
-        rendered_3d = render_scene_software(scene_frame)
-        output_size = (1080, 1920)
-        output = checkerboard(output_size)
-        output.alpha_composite(rendered_3d)
-        regions = photoshop_safe_area_geometry(output_size)
-        draw_safe_area_grid(output, regions, frame_index=frame_index, fps=fps)
-        return output
 
     def run_inspect(
         self,

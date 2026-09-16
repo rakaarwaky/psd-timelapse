@@ -38,10 +38,22 @@ _MANIFEST_LAYERS = [
 ]
 
 _LAYER_IMAGES = {
-    "mockup only hoodie": ((145, 80, 1399, 1378), Image.new("RGBA", (1254, 1298), (200, 180, 50, 255))),
-    "design left": ((160, 756, 290, 1040), Image.new("RGBA", (130, 284), (255, 0, 0, 255))),
-    "design right": ((1244, 764, 1389, 1039), Image.new("RGBA", (145, 275), (255, 0, 0, 255))),
-    "design center": ((406, 482, 1152, 1156), Image.new("RGBA", (746, 674), (0, 255, 0, 255))),
+    "mockup only hoodie": (
+        (145, 80, 1399, 1378),
+        Image.new("RGBA", (1254, 1298), (200, 180, 50, 255)),
+    ),
+    "design left": (
+        (160, 756, 290, 1040),
+        Image.new("RGBA", (130, 284), (255, 0, 0, 255)),
+    ),
+    "design right": (
+        (1244, 764, 1389, 1039),
+        Image.new("RGBA", (145, 275), (255, 0, 0, 255)),
+    ),
+    "design center": (
+        (406, 482, 1152, 1156),
+        Image.new("RGBA", (746, 674), (0, 255, 0, 255)),
+    ),
 }
 
 
@@ -57,4 +69,3 @@ def test_bench_generate_photoshop_ui_frame(benchmark):
         document_rect=_DOC_RECT,
         total_frames=285,
     )
-

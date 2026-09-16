@@ -43,7 +43,7 @@ def test_tight_content_bbox_with_mock():
 
     left, top, width, height = tight_content_bbox(layer)
     assert left == 60  # 50 + 10
-    assert top == 60   # 50 + 10
+    assert top == 60  # 50 + 10
     assert width == 20
     assert height == 20
 
@@ -59,4 +59,3 @@ def test_oriented_extent_with_mock():
     major, minor, _angle = oriented_extent(layer)
     assert major > 0
     assert minor > 0
-

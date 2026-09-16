@@ -45,20 +45,22 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
     ) -> RunPathsVO:
         """Create deterministic workspace, output, and JSONL evidence paths.
 
-        Outputs follow the per-PSD timestamped XDG layout:
-        <data_dir>/<psd-stem>-<YYYY-MM-DD_HHhMMmSSs>/
+        Outputs follow the per-PSD timestamped run layout:
+        <output_dir>/<psd-stem>-<YYYY-MM-DD_HHhMMmSSs>/, and the manifest
+        workspace the same folder under <workspace_dir>. Both directories
+        default to the XDG data dir, so the default layout is
+        <data_dir>/<psd-stem>-<timestamp>/ (M4: the configured directories are
+        honoured here, they were previously deleted with `del config`).
         """
-        del config
         # Hygiene: remove orphaned run folders from past failed/cancelled runs
         # before starting a fresh one.
         self.prune_orphan_runs()
         psd_stem = Path(request.input_path.value).stem
-        timestamp = datetime.now(UTC).astimezone().strftime(
-            RUN_FOLDER_TIMESTAMP_FORMAT
-        )
-        run_dir = XDGPaths.psd_output_dir(psd_stem, timestamp=timestamp)
+        timestamp = datetime.now(UTC).astimezone().strftime(RUN_FOLDER_TIMESTAMP_FORMAT)
+        run_dir = self._run_dir(config.output_dir, psd_stem, timestamp)
 
-        workspace_path = run_dir / "manifest"
+        workspace_dir = self._run_dir(config.workspace_dir, psd_stem, timestamp)
+        workspace_path = workspace_dir / "manifest"
         workspace_path.mkdir(parents=True, exist_ok=True)
 
         if request.output_path is None:
@@ -109,11 +111,12 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
 
     @staticmethod
     def prune_orphan_runs(data_dir: Path | None = None) -> int:
-        """Delete orphan run folders (no ``.mp4``) under the data dir.
+        """Delete orphan run folders (no ``.mp4``, no completed evidence) under the data dir.
 
-        Best-effort sweep: folders containing an ``.mp4``, the ``venv``
-        directory, and symlinks are never touched. Returns the count removed.
-        Invoked automatically at the start of every render via ``prepare()``.
+        Best-effort sweep: folders containing an ``.mp4``, folders whose
+        evidence recorded a completed render, the ``venv`` directory, and
+        symlinks are never touched. Returns the count removed. Invoked
+        automatically at the start of every render via ``prepare()``.
         """
         return prune_orphan_runs(data_dir)
 
@@ -125,6 +128,11 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
         return Path.cwd().resolve()
 
     @staticmethod
+    def _run_dir(base: FilePath, psd_stem: str, timestamp: str) -> Path:
+        """Place one per-PSD run folder under a configured directory."""
+        return Path(base.value).expanduser() / f"{psd_stem}-{timestamp}"
+
+    @staticmethod
     def _ensure_data_dir() -> Path:
         """Create and return the XDG data directory."""
         data_xdg = XDGPaths.data_dir()
@@ -133,9 +141,13 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
 
     @staticmethod
     def _ensure_dot_psd_link(target_path: Path, data_xdg: Path) -> None:
-        """Point .psdtimelapse at the XDG data dir, falling back to a dir."""
+        """Point .psdtimelapse at the XDG data dir without destroying content (S3)."""
         dot_psd = target_path / ".psdtimelapse"
-        CapabilitiesSystemWorkspace._remove_existing_path(dot_psd)
+        if dot_psd.is_dir() and not dot_psd.is_symlink():
+            # A real directory may hold user data: reuse it, never rmtree it.
+            return
+        if dot_psd.is_symlink() or dot_psd.exists():
+            dot_psd.unlink()
         try:
             os.symlink(data_xdg, dot_psd, target_is_directory=True)
         except OSError:
@@ -143,26 +155,19 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
 
     @staticmethod
     def _ensure_venv_link(target_path: Path) -> None:
-        """Point .venv in target_path at the XDG venv dir if it exists."""
+        """Point .venv in target_path at the XDG venv dir if it exists (S3)."""
         venv_xdg = XDGPaths.venv_dir()
         if not venv_xdg.exists():
             return
         dot_venv = target_path / ".venv"
-        CapabilitiesSystemWorkspace._remove_existing_path(dot_venv)
+        if dot_venv.is_dir() and not dot_venv.is_symlink():
+            return
+        if dot_venv.is_symlink() or dot_venv.exists():
+            dot_venv.unlink()
         try:
             os.symlink(venv_xdg, dot_venv, target_is_directory=True)
         except OSError:
             pass
-
-    @staticmethod
-    def _remove_existing_path(path: Path) -> None:
-        """Delete any existing symlink, file, or directory tree at path."""
-        if not path.is_symlink() and not path.exists():
-            return
-        if path.is_dir() and not path.is_symlink():
-            shutil.rmtree(path, ignore_errors=True)
-        else:
-            path.unlink(missing_ok=True)
 
     @staticmethod
     def _ensure_gitignore(target_path: Path) -> dict[str, str]:

@@ -1,8 +1,10 @@
 # FRD — CLI Developer Utility
 
-**Status:** P0 developer utility
-
 **Audience:** Developers and maintainers diagnosing the local pipeline.
+
+Real condition and open work: [BACKLOG.md](BACKLOG.md).
+
+**Architecture:** this module follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
 ## 1. System Overview
 
@@ -30,8 +32,8 @@ Format: `psd-timelapse <command> [args] [--flags]`
 | `job result [run-id]` | Print terminal run evidence. | — |
 | `job retry [run-id]` | Retry the latest terminal run. | — |
 | `job config` | Print validated local configuration. | — |
-| `init [target-dir]` | Initialize `.psdtimelapse` direct symlink to XDG data directory. | — |
-| `studio` | Launch interactive terminal studio (TUI). | — |
+| `init [target-dir]` | Point `.psdtimelapse` and `.venv` in the target at the XDG directories (FR-005). | — |
+| `studio` | Launch interactive terminal studio (TUI) (FR-006). | — |
 
 Legacy module-prefixed commands (`system run`, `scripting parse`, `compositor compose`) are forwarded to the new verbs for backward compatibility.
 
@@ -49,6 +51,68 @@ The CLI shall call Scripting, Animator, or System aggregates. It shall not dupli
 
 The CLI shall print human-readable diagnostics for Scripting and Animator operations and structured JSON for System state, progress, result, and configuration. Errors shall identify the operation category and preserve the underlying actionable message.
 
+### FR-004: Emit the machine-readable error envelope in JSON mode
+
+When an invocation requests machine-readable output (`-j`/`--json`, or any `job`
+subcommand), a failure shall print exactly one JSON envelope to stdout instead of the prose
+`Error: …` line, and shall exit non-zero:
+
+```json
+{"ok": false, "error": {"code": "missing-file", "message": "/path/in.psd", "stage": null}}
+```
+
+`code` is drawn from `CliErrorCode` or `SystemErrorCode` — never a bare string literal at a
+raise site — and `stage` is populated only when the failing error carries a
+`PipelineStage`. Prose mode is unchanged, and success payloads stay byte-identical (no
+`"ok": true` key is appended) so deterministic-output acceptance and existing consumers do
+not regress.
+
+The envelope differs from the Web API failure body on purpose. The API returns
+`{"error": {"code", "message", "stage"}}` with no `ok` key, because its HTTP status code already
+carries the outcome; a CLI process has only an exit code plus stdout, so it states the outcome in
+the body. See `modules/api/FRD.md` § 8. Each surface keeps its own shape and neither adopts the
+other's.
+
+### FR-005: Initialize the local workspace
+
+`init [target-dir]` shall point one local workspace at the XDG directories: it links
+`.psdtimelapse` to the XDG data directory and `.venv` to the XDG virtualenv when that virtualenv
+exists, then lists both link names in the target's `.gitignore`. The target defaults to the current
+working directory. The command delegates the layout to the System controller and prints the
+controller's JSON result. It shall not copy render data and shall not remove a real pre-existing
+directory: an existing directory is reused. More than one positional argument is a usage error
+naming `init [target-dir]`, exit `2`.
+
+### FR-006: Launch the interactive studio
+
+`studio` shall open the menu loop. Each pass prints the current PSD, the output layout in force,
+and the choice list, then dispatches one numbered choice to the same typed command surfaces the
+classic verbs use: full render, Scripting manifest, Animator manifest, validate, classify, and
+help. `0`, `q`, or an empty answer ends the loop; an unknown choice reports and re-prompts without
+losing the current PSD. Running the entrypoint with no arguments launches the studio, so the guided
+path and the scripted path reach one System controller. The studio shall not implement parsing,
+classification, timeline, compositing, or encoding behavior of its own.
+
+### FR-007: Publish the success payload shape
+
+A JSON-emitting success command shall print a fixed top-level key set that a consumer can predict,
+distinct from the FR-004 failure envelope (`ok`/`error`) and with no `"ok": true` key appended. The
+pinned sets are:
+
+| Command | Top-level keys |
+| --- | --- |
+| `inspect -j` | `file`, `canvas`, `layers_count`, and `layers`/`classifications` per the `-l`/`-c`/`-g`/default selection |
+| `debug inspect -j` | `file`, `scene_size`, `scene_origin`, `document_rect`, `output_size` |
+| `job status` / `system status` | `state`, `percent`, `stage`, `message` |
+| `job config` | `width`, `height`, `fps`, `codec`, `crf`, `preset`, `pixel_format`, `output_dir`, `workspace_dir` |
+| `render` / `job result` | `run_id`, `state`, `input_path`, `video_path`, `scripting_manifest_path`, `animator_manifest_path`, `total_frames`, `fps`, `error` |
+
+`manifest` writes files and prints human-readable progress, so it has no JSON success payload; a
+rejected `-j` on it is an FR-004 usage failure. The legacy `scripting`/`animator` aliases keep prose
+on success (FR-003) and emit the FR-004 envelope on failure; the CLI-02 deviation is surfaced with a
+one-line stderr notice when `-j` is passed to an alias. `tests/unit_cli_error_envelope.py` pins every
+set above and fails if a command adds, drops, or renames a top-level key.
+
 ## 4. Non-functional Requirements
 
 The CLI must work locally without a remote account, JWT, SaaS service, or cloud storage. It must remain compatible with the repository's AES surface/root separation and must not become a second product controller.
@@ -62,6 +126,10 @@ The CLI must work locally without a remote account, JWT, SaaS service, or cloud 
 | Missing input | Print `missing-file` and exit `2` before constructing an expensive pipeline. |
 | Unknown command or subcommand | Print `unknown-command` and valid usage context; exit `2`. |
 | Orchestrator failure | Print `execution-failed` with the underlying actionable error; exit `1`. |
+
+The identifiers above (`missing-file`, `unknown-command`, `execution-failed`, plus the
+`usage-error` log token) are the values of `CliErrorCode` and are what FR-004 puts in
+`error.code`; `SystemControllerError` failures emit their `SystemErrorCode` value instead.
 
 ## 6. Acceptance Criteria
 

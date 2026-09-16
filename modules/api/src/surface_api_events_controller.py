@@ -1,0 +1,147 @@
+"""Server-sent progress events for the local PSD Timelapse API surface.
+
+``GET /api/renders/{run_id}/events`` opens one stream per run and carries the
+three documented events — ``state``, ``progress``, ``terminal`` — from the
+controller to the dashboard, then closes the stream at the terminal event. The
+transport is server-sent events, not a socket: progress only travels server to
+client here, and cancellation, render start, and config are already
+``POST``/``GET`` routes (owner decision 2026-09-15, API-01).
+
+The endpoint reuses the polled aggregate contract: it reads ``get_progress`` and
+``get_run_result`` rather than reaching into worker internals, so the stream and
+the ``/view`` route never disagree about where a run is.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+from collections.abc import AsyncIterator
+
+from fastapi import APIRouter, Request
+from fastapi.responses import StreamingResponse
+
+from modules.api.src.surface_api_response_view import (
+    invalid_run_id,
+    parse_run_id,
+    progress_payload,
+    run_not_found,
+    run_result_payload,
+    state_payload,
+)
+from modules.api.src.surface_api_schema_view import error_responses
+from modules.shared.src.common.taxonomy_common_vo import Uuid
+from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
+from modules.shared.src.system.contract_system_aggregate import SystemAggregate
+
+_TERMINAL_STAGES = frozenset(
+    {PipelineStage.COMPLETED, PipelineStage.FAILED, PipelineStage.CANCELLED}
+)
+_POLL_SECONDS = 0.15
+_RETRY_MS = int(_POLL_SECONDS * 1000)
+
+
+class EventsController:
+    """Stream one run's progress to the dashboard over server-sent events."""
+
+    def __init__(self, orchestrator: SystemAggregate) -> None:
+        self._orchestrator = orchestrator
+
+    def register(self, router: APIRouter) -> None:
+        """Mount the events route on the API router."""
+        router.add_api_route(
+            "/renders/{run_id}/events",
+            self.stream,
+            methods=["GET"],
+            responses={
+                200: {
+                    "description": "Server-sent progress events for one run.",
+                    "content": {"text/event-stream": {}},
+                },
+                **error_responses(400, 404),
+            },
+        )
+
+    def stream(self, run_id: str, request: Request) -> StreamingResponse:
+        """Open one progress stream, or 404 before streaming for an unknown run."""
+        identifier = parse_run_id(run_id)
+        if identifier is None:
+            raise invalid_run_id(run_id)
+        if not self._is_known(identifier):
+            raise run_not_found(run_id)
+        return StreamingResponse(
+            self._frames(identifier, request),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                "X-Accel-Buffering": "no",
+            },
+        )
+
+    def _is_known(self, run_id: Uuid) -> bool:
+        """Return True when the controller still tracks this run or its evidence."""
+        if self._orchestrator.get_run_result(run_id) is not None:
+            return True
+        try:
+            snapshot = self._orchestrator.get_progress(run_id)
+        except (KeyError, RuntimeError):
+            return False
+        return snapshot.run_id == run_id
+
+    def _opening_state(self, run_id: Uuid) -> dict[str, object] | None:
+        """Return the run's current state payload for the stream's first frame.
+
+        A terminal result wins because a finished run has forgotten its
+        progress snapshot; a run that vanished between the 404 guard and this
+        read yields ``None`` and the stream simply carries no state frame.
+        """
+        result = self._orchestrator.get_run_result(run_id)
+        if result is not None and result.state in _TERMINAL_STAGES:
+            return state_payload(result.state, run_id, terminal=True)
+        try:
+            snapshot = self._orchestrator.get_progress(run_id)
+        except (KeyError, RuntimeError):
+            return None
+        if snapshot.run_id != run_id:
+            return None
+        return state_payload(snapshot.progress.stage, run_id, terminal=False)
+
+    async def _frames(self, run_id: Uuid, request: Request) -> AsyncIterator[str]:
+        """Yield SSE frames until the run reaches a terminal state."""
+        yield f"retry: {_RETRY_MS}\n\n"
+        # FRD § 3.1: the stream opens with the run's current ``state`` event.
+        # A reconnecting client re-issues this GET, so the same opening frame
+        # doubles as the post-reconnect state re-emit without replay.
+        seq = 0
+        opening = self._opening_state(run_id)
+        if opening is not None:
+            yield _event("state", opening, seq)
+            seq += 1
+        last_progress: dict[str, object] | None = None
+        while True:
+            result = self._orchestrator.get_run_result(run_id)
+            if result is not None and result.state in _TERMINAL_STAGES:
+                yield _event("terminal", run_result_payload(result), seq)
+                return
+            try:
+                snapshot = self._orchestrator.get_progress(run_id)
+            except (KeyError, RuntimeError):
+                snapshot = None
+            if snapshot is not None and snapshot.run_id == run_id:
+                payload = progress_payload(snapshot)
+                if payload != last_progress:
+                    last_progress = payload
+                    yield _event("progress", payload, seq)
+                    seq += 1
+            if await request.is_disconnected():
+                return
+            await asyncio.sleep(_POLL_SECONDS)
+
+
+def _event(name: str, data: dict[str, object], event_id: int) -> str:
+    """Serialize one server-sent event frame."""
+    return f"id: {event_id}\nevent: {name}\ndata: {json.dumps(data)}\n\n"
+
+
+__all__ = ["EventsController"]

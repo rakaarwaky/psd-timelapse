@@ -1,4 +1,4 @@
-"""Unit tests for AdapterScriptingManifestWriter behavior."""
+"""Unit tests for CapabilitiesScriptingManifestWriter behavior."""
 
 import json
 import os
@@ -6,18 +6,24 @@ import tempfile
 import unittest
 
 from modules.scripting.src.capabilities_scripting_manifest_writer import (
-    AdapterScriptingManifestWriter,
+    CapabilitiesScriptingManifestWriter,
 )
-from modules.shared.src.common.taxonomy_common_vo import FilePath
+from modules.shared.src.common.taxonomy_common_vo import FilePath, Rect2D
 from modules.shared.src.common.taxonomy_manifest_vo import ScriptingManifest
 from modules.shared.src.scripting.taxonomy_scripting_entity import TimelineEntity
+from modules.shared.src.scripting.taxonomy_scripting_vo import (
+    LayerId,
+    LayerVO,
+    RevealStyleVO,
+    TimelineAction,
+)
 
 
 class TestInfrastructureManifestWriter(unittest.TestCase):
     """Tests manifest naming, content, and overwrite behavior."""
 
     def setUp(self):
-        self.writer = AdapterScriptingManifestWriter()
+        self.writer = CapabilitiesScriptingManifestWriter()
         self.timeline = TimelineEntity(actions=[])
         self.layer_bounds = {}
 
@@ -78,3 +84,33 @@ class TestInfrastructureManifestWriter(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestManifestNameIsCanonical(unittest.TestCase):
+    """The character cap is display-only; names stay canonical upstream (X-C4)."""
+
+    def test_manifest_keeps_a_name_past_the_display_cap(self):
+        """A 64-char PSD name reaches the manifest untouched."""
+        long_name = "brush-stroke-outline-for-the-front-hoodie-print-panel-0123456789"
+        timeline = TimelineEntity(
+            actions=[
+                TimelineAction(
+                    layer_id="l1",
+                    start_time=0.0,
+                    duration=2.0,
+                    reveal_style=RevealStyleVO.BRUSH,
+                )
+            ]
+        )
+        manifest = CapabilitiesScriptingManifestWriter().generate_manifest(
+            timeline,
+            layer_bounds={"l1": Rect2D(x=0.0, y=0.0, width=100.0, height=80.0)},
+            layer_names={"l1": long_name},
+        )
+        self.assertEqual(manifest.layers[0].name, long_name)
+
+    def test_layer_vo_display_name_is_not_truncated(self):
+        """The VO trims whitespace only, leaving one owner for the cap."""
+        long_name = "brush-stroke-outline-for-the-front-hoodie-print-panel-0123456789"
+        layer = LayerVO(LayerId("l1"), f"  {long_name}  ")
+        self.assertEqual(layer.display_name, long_name)

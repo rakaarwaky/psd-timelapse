@@ -81,34 +81,11 @@ class PsdLayerDataVO:
         )
 
 
-@dataclass
-class ProjectManifest:
-    """Serializable project manifest containing layered timeline metadata."""
-
-    project_id: str = ""
-    created_at: str = ""
-    updated_at: str = ""
-    layers: list = field(default_factory=list)
-    metadata: dict = field(default_factory=dict)
-
-
 @dataclass(frozen=True)
 class TimelineIdVO:
     """Stable identifier for one generated timeline."""
 
     value: str = ""
-
-
-@dataclass(frozen=True)
-class LayerCountVO:
-    """Number of PSD layers."""
-
-    value: int
-
-    def __post_init__(self) -> None:
-        """Validate that layer count is non-negative."""
-        if self.value < 0:
-            raise ValueError("LayerCountVO must be non-negative")
 
 
 class RevealStyleVO(StrEnum):
@@ -117,25 +94,6 @@ class RevealStyleVO(StrEnum):
     NONE = "none"
     BRUSH = "brush"
     DRAG = "drag"
-
-
-@dataclass(frozen=True)
-class DirectionVO:
-    """Spatial direction for drag/reveal animation."""
-
-    value: str  # "top", "bottom", "left", "right"
-
-
-@dataclass(frozen=True)
-class CoverageRatioVO:
-    """Layer coverage ratio of canvas (0.0-1.0)."""
-
-    value: float
-
-    def __post_init__(self) -> None:
-        """Validate coverage ratio bounds."""
-        if not 0.0 <= self.value <= 1.0:
-            raise ValueError("CoverageRatioVO must be between 0.0 and 1.0")
 
 
 @dataclass(frozen=True)
@@ -209,8 +167,12 @@ class LayerVO:
 
     @property
     def display_name(self) -> str:
-        """Return the layer name, trimmed to 50 chars."""
-        return self.name.strip()[:50] if self.name else ""
+        """Return the canonical layer name, whitespace-trimmed only.
+
+        The character cap is display policy owned by the compositor layers row;
+        manifest and downstream consumers carry the full PSD name (UIUX A-5).
+        """
+        return self.name.strip() if self.name else ""
 
 
 @dataclass
@@ -279,16 +241,12 @@ class TimelineActionsVO:
 __all__ = [
     "AspectRatioVO",
     "ClassificationResult",
-    "CoverageRatioVO",
-    "DirectionVO",
     "LayerClassificationVO",
-    "LayerCountVO",
     "LayerId",
     "LayerNameMapVO",
     "LayerNameVO",
     "LayerVO",
     "ManifestContextVO",
-    "ProjectManifest",
     "PsdInfoVO",
     "PsdLayerDataVO",
     "RevealStyleVO",

@@ -20,10 +20,11 @@ ENV/
 
 # Node
 node_modules/
-package-lock.json
 
 # IDE
-.vscode/
+# Ignore editor state, but track the mypy wiring so the editor matches CI.
+.vscode/*
+!.vscode/settings.json
 .idea/
 *.swp
 *.swo
@@ -84,3 +85,6 @@ worktrees/
 .fuse_hidden*
 # pytest-cov artifact
 .coverage
+.agents/plans
+.agents/state
+.agents/tmp

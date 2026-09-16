@@ -1,0 +1,76 @@
+# Feature Backlog: Animator
+
+FRD: [FRD.md](FRD.md)
+Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
+AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
+State: Done
+Health: Ready for QA
+Last Updated: 2026-09-15
+
+## Current Condition
+
+- Done: FR-001..FR-003 shipped and green — `pytest modules/animator -q` → 36 passed at `fa19c37` (2026-09-15), up from 28 at `b8a624d`: the 8 new tests cover the clip-mask clamp in `compute_reveal_frame_range` (`unit_animator_timeline.py`, `9f4385a`); 7 benchmark tests across 3 files in `benches/` run outside the pass/fail gate since `7950553`. All 3 FRD Test Scenarios carry named tests in [Scenario evidence](#scenario-evidence).
+- In Progress: None
+- Blocked: None
+- Next Action: None open. `modules/animator/src` is now in the CI mypy scope (root `WS-03` closed at `c418256`), checked inline next to scripting and shared.
+
+## Backlog
+
+| ID | FRD Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
+|---|---|---|---:|---|---|---|---|---|
+| ANIM-FR-001 | FR-001 | Drag path animator | P0 | Done | `tests/acceptance_fr001_drag_path.py` and `unit_animator_paths.py` green inside the 36-test run at `fa19c37`. | @raka | None | 2026-09-15 |
+| ANIM-FR-002 | FR-002 | Brush path animator | P0 | Done | `tests/acceptance_fr002_brush_path.py` green inside the 36-test run; the reveal-window arithmetic behind it, `compute_reveal_frame_range`, gained `tests/unit_animator_timeline.py` (8 tests) when the clip-mask clamp landed (`9f4385a`). | @raka | None | 2026-09-15 |
+| ANIM-FR-003 | FR-003 | Manifest writer | P0 | Done | `tests/acceptance_fr003_write_manifest.py` green inside the 36-test run, alongside `contract_animator.py`, `e2e_animator.py`, `integration_animator.py` and `smoke_animator.py`. | @raka | None | 2026-09-15 |
+| ANIM-01 | § Test Scenarios | No FRD scenario carries individually recorded evidence | P0 | Done | All 3 scenarios mapped to named tests in [Scenario evidence](#scenario-evidence) and re-run green. | @raka | None | 2026-09-15 |
+
+## Scenario evidence
+
+Each [FRD Test Scenario](FRD.md#test-scenarios) mapped to the test that carries it. `Kind`:
+Automated — a named test asserts the scenario; Proxy — a named test asserts a stand-in
+measurement; Manual — a human must check it; Gap — nothing asserts it. `Last verified` pins the
+commit whose tree ran green: `PSD_RASTER_BACKEND=cpu pytest modules/animator -q` → 36 passed.
+
+| Scenario | Kind | Test file | Test name | Last verified |
+|---|---|---|---|---|
+| Drag keyframes settle at PSD-native base-canvas coordinates | Automated | `tests/acceptance_fr001_drag_path.py`, `tests/unit_animator_paths.py` | `test_fr001_final_keyframe_holds_psd_native_center`, `test_fr001_keyframes_cover_every_frame_exactly_once`, `test_fr001_movement_starts_from_selected_source_edge`, `test_drag_ends_at_psd_native_layer_center`, `test_drag_supports_diagonal_source_direction` | `fa19c37` |
+| Brush keyframes output deterministic reveal pressure/path data | Automated | `tests/acceptance_fr002_brush_path.py`, `tests/unit_animator_paths.py` | `test_fr002_output_is_deterministic_across_runs`, `test_fr002_pressure_monotonic_from_zero_to_full`, `test_fr002_opacity_stays_full_throughout_reveal`, `test_fr002_sweep_follows_longest_axis`, `test_brush_sweeps_along_longest_axis_with_monotonic_pressure` | `fa19c37` |
+| Animator preserves scripting manifest layer order and metadata | Automated | `tests/acceptance_fr003_write_manifest.py`, `tests/integration_animator.py` | `test_fr003_ids_names_types_directions_carried_forward`, `test_fr003_frame_ranges_match_scripting_visible_ranges`, `test_fr003_written_json_round_trips_through_reader`, `test_composed_animator_preserves_metadata_and_target_geometry` | `fa19c37` |
+
+Two rows the FRD scenario list does not carry, recorded here because both are this module's
+output contract and both are asserted:
+
+| Behaviour | Kind | Test file | Test name | Last verified |
+|---|---|---|---|---|
+| A clip mask at least as long as the reveal window clamps to `span - 1` and logs once, instead of collapsing the window to its start | Automated | `tests/unit_animator_timeline.py` | `test_clip_mask_exactly_the_window_length_keeps_two_reveal_frames`, `test_clip_mask_longer_than_the_window_is_clamped_not_collapsed`, `test_single_frame_window_collapses_without_a_negative_clip`, `test_clamp_is_logged_once_per_process` | `fa19c37` |
+| A zero-span frame range degrades instead of dividing by zero | Automated | `tests/unit_animator_paths.py` | `test_brush_zero_span_frame_range_clamps_to_full_pressure`, `test_drag_zero_span_frame_range_clamps_to_target_center` | `fa19c37` |
+
+## Blockers
+
+None.
+
+## Dependencies
+
+None.
+
+## Release Readiness
+
+| Area | Status | Notes |
+|---|---|---|
+| Tests | Done | 36 functional tests green at `fa19c37`; benches (7 tests, 3 files) out of the gate since root `WS-07` (`7950553`). |
+| Type gate | Done | `modules/animator/src` is checked in the `ci.yml` Lint job alongside scripting and shared, as of root `WS-03` closure at `c418256`. |
+| Scenario evidence | Done | All 3 FRD Test Scenarios carry named tests in [Scenario evidence](#scenario-evidence), re-run green at `fa19c37`. |
+| Docs | Done | [FRD.md](FRD.md) is specification-only; status lives in this file. |
+
+## Deferred
+
+None.
+
+## Change Log
+
+| Date | Change | By |
+|---|---|---|
+| 2026-09-15 | Backlog decentralized out of root FRDs (PR #62, `342bb4c`) | @raka |
+| 2026-09-15 | Benches taken out of the pass/fail gate (`7950553`) | @raka |
+| 2026-09-15 | 28 tests re-run green at `b8a624d` | @raka |
+| 2026-09-15 | Clip-mask clamp in `compute_reveal_frame_range` plus 8 tests (`9f4385a`); 3 scenarios mapped and `ANIM-01` closed at `fa19c37` — 28 → 36 tests | @raka |
+| 2026-09-15 | Migrated to backlog format v3; per-FR rows split from the lumped Done row | @raka |

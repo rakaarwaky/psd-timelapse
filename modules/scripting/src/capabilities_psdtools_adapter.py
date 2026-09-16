@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import os
+from collections import OrderedDict
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    import numpy as np
     from psd_tools.api.layers import Layer
 
 from modules.scripting.src.utility_scripting_geometry import (
@@ -32,40 +34,17 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
     ZLayer,
 )
 
-_PSD_OBJECT_CACHE: dict[tuple[str, float], Any] = {}
-_PSD_OBJECT_CACHE_MAX_SIZE: int = 16
-
-
-def clear_psd_object_cache() -> None:
-    """Clear the process-wide PSD object cache (test isolation, lifecycle)."""
-    _PSD_OBJECT_CACHE.clear()
-
-
-def _cached_open_psd(file_path: str) -> Any:
-    from psd_tools import PSDImage
-
-    mtime = os.path.getmtime(file_path) if os.path.exists(file_path) else 0.0
-    key = (file_path, mtime)
-    if key in _PSD_OBJECT_CACHE:
-        return _PSD_OBJECT_CACHE[key]
-    try:
-        psd = PSDImage.open(file_path)
-    except (FileNotFoundError, RuntimeError):
-        raise
-    except Exception as error:
-        raise PsdParseError(f"Invalid or corrupt PSD input: {file_path}") from error
-
-    if len(_PSD_OBJECT_CACHE) >= _PSD_OBJECT_CACHE_MAX_SIZE:
-        oldest_key = next(iter(_PSD_OBJECT_CACHE))
-        _PSD_OBJECT_CACHE.pop(oldest_key, None)
-
-    _PSD_OBJECT_CACHE[key] = psd
-    return psd
-
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class AdapterPsdTools(PsdInputProtocol):
+class CapabilitiesPsdToolsAdapter(PsdInputProtocol):
     """Read PSD metadata and ordered top-level visual layers."""
+
+    #: Parsed documents live and die with the adapter that opened them (ARCH S2).
+    _PSD_OBJECT_CACHE_MAX_SIZE = 16
+
+    def __init__(self) -> None:
+        self._psd_objects: OrderedDict[tuple[str, float], Any] = OrderedDict()
+        self._psd_object_cache_max_size = self._PSD_OBJECT_CACHE_MAX_SIZE
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     def validate_psd(self, file_path: PsdFilePathVO | str) -> None:
@@ -80,7 +59,7 @@ class AdapterPsdTools(PsdInputProtocol):
         if not psd_tools_available():
             raise RuntimeError("psd-tools dependency is not installed.")
         try:
-            if _cached_open_psd(path) is None:
+            if self._cached_open_psd(path) is None:
                 raise PsdParseError(f"Invalid or corrupt PSD input: {path}")
         except (FileNotFoundError, RuntimeError, ValueError, PsdValidationError):
             raise
@@ -92,7 +71,7 @@ class AdapterPsdTools(PsdInputProtocol):
         path = self._resolve_path_str(file_path)
         if not os.path.isfile(path):
             raise FileNotFoundError(f"PSD file not found: {path}")
-        psd = _cached_open_psd(path)
+        psd = self._cached_open_psd(path)
         top_level = list(psd)
         layer_count = len(list(psd.descendants()))
         return PsdInfoVO(
@@ -126,6 +105,31 @@ class AdapterPsdTools(PsdInputProtocol):
         ]
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    def _cached_open_psd(self, file_path: str) -> Any:
+        """Open one PSD at most once per (path, mtime) for this adapter.
+
+        A fresh adapter starts with an empty cache, so no run can be served a
+        document another run parsed, and the cap bounds one instance only.
+        """
+        from psd_tools import PSDImage
+
+        mtime = os.path.getmtime(file_path) if os.path.exists(file_path) else 0.0
+        key = (file_path, mtime)
+        cached = self._psd_objects.get(key)
+        if cached is not None:
+            return cached
+        try:
+            psd = PSDImage.open(file_path)
+        except (FileNotFoundError, RuntimeError):
+            raise
+        except Exception as error:
+            raise PsdParseError(f"Invalid or corrupt PSD input: {file_path}") from error
+
+        self._psd_objects[key] = psd
+        while len(self._psd_objects) > self._psd_object_cache_max_size:
+            self._psd_objects.popitem(last=False)
+        return psd
+
     @staticmethod
     def _resolve_path_str(file_path: object) -> str:
         """Normalize a value object or string into a filesystem path."""
@@ -135,7 +139,10 @@ class AdapterPsdTools(PsdInputProtocol):
     def _z_layer_for_index(idx: int, num_layers: int) -> ZLayer:
         """Map psd-tools document order to the compositor's visual z-order."""
         if num_layers == 1:
-            return ZLayer.MIDDLE
+            # The only layer is the bottom layer, and the bottom layer is the
+            # background (owner ruling 2026-09-15). Previously ZLayer.MIDDLE,
+            # which let a one-layer PSD be classified as a draggable brush.
+            return ZLayer.BOTTOM
         if idx == 0:
             return ZLayer.BOTTOM
         if idx == num_layers - 1:
@@ -146,7 +153,7 @@ class AdapterPsdTools(PsdInputProtocol):
         """Parse one PSD into internal layer records used by the active path."""
         if not os.path.isfile(file_path):
             raise FileNotFoundError(f"PSD file not found: {file_path}")
-        psd = _cached_open_psd(file_path)
+        psd = self._cached_open_psd(file_path)
         dtos: list[PsdLayerDataVO] = []
         self._process_layers(psd, dtos, parent_id=None, depth=0)
         return dtos
@@ -167,8 +174,11 @@ class AdapterPsdTools(PsdInputProtocol):
                     f"Layer '{layer.name or layer_id}' has no usable bounds "
                     f"(bbox={layer.bbox!r}); cannot continue."
                 )
+            # Rasterize the alpha channel ONCE and share it between both
+            # geometry passes (was: topil() up to twice per layer).
+            alpha = self._layer_alpha(layer)
             content_left, content_top, content_width, content_height = (
-                self._tight_content_bbox(layer)
+                self._tight_content_bbox(layer, alpha)
             )
             if content_width == 0 or content_height == 0:
                 content_left, content_top, content_width, content_height = (
@@ -178,7 +188,7 @@ class AdapterPsdTools(PsdInputProtocol):
                     height,
                 )
             oriented_major, oriented_minor, oriented_angle = self._oriented_extent(
-                layer
+                layer, alpha
             )
             if oriented_major == 0 or oriented_minor == 0:
                 oriented_major, oriented_minor, oriented_angle = (
@@ -209,8 +219,8 @@ class AdapterPsdTools(PsdInputProtocol):
                 metadata={"depth": depth},
             )
             dtos.append(dto)
-            if layer.is_group():
-                self._process_layers(layer, dtos, parent_id=layer_id, depth=depth + 1)
+            # The active pipeline consumes top-level layers only; descending
+            # into groups rasterized geometry that load_psd_for_input discards.
 
     @staticmethod
     def _generate_layer_id(layer: object, index: int, depth: int) -> str:
@@ -231,19 +241,20 @@ class AdapterPsdTools(PsdInputProtocol):
         return extract_bbox(bbox)
 
     @staticmethod
-    def _layer_alpha(layer: Layer) -> Any:
+    def _layer_alpha(layer: Layer) -> np.ndarray | None:
         return layer_alpha(layer)
 
     @staticmethod
-    def _tight_content_bbox(layer: Layer) -> tuple[int, int, int, int]:
-        return tight_content_bbox(layer)
+    def _tight_content_bbox(
+        layer: Layer, alpha: np.ndarray | None = None
+    ) -> tuple[int, int, int, int]:
+        return tight_content_bbox(layer, alpha=alpha)
 
     @staticmethod
-    def _oriented_extent(layer: Layer) -> tuple[float, float, float]:
-        return oriented_extent(layer)
+    def _oriented_extent(
+        layer: Layer, alpha: np.ndarray | None = None
+    ) -> tuple[float, float, float]:
+        return oriented_extent(layer, alpha=alpha)
 
 
-__all__ = [
-    "AdapterPsdTools",
-    "clear_psd_object_cache",
-]
+__all__ = ["CapabilitiesPsdToolsAdapter"]

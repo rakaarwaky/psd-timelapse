@@ -48,10 +48,13 @@ def layer_alpha(layer: Layer) -> np.ndarray | None:
     return np.asarray(image.convert("RGBA"))[:, :, 3]
 
 
-def tight_content_bbox(layer: Layer) -> tuple[int, int, int, int]:
+def tight_content_bbox(
+    layer: Layer, alpha: np.ndarray | None = None
+) -> tuple[int, int, int, int]:
     """Return the non-transparent content bounds in document coordinates."""
     try:
-        alpha = layer_alpha(layer)
+        if alpha is None:
+            alpha = layer_alpha(layer)
         if alpha is None:
             return 0, 0, 0, 0
         rows = np.nonzero(np.count_nonzero(alpha, axis=1) > 0)[0]
@@ -66,10 +69,13 @@ def tight_content_bbox(layer: Layer) -> tuple[int, int, int, int]:
         return 0, 0, 0, 0
 
 
-def oriented_extent(layer: Layer) -> tuple[float, float, float]:
+def oriented_extent(
+    layer: Layer, alpha: np.ndarray | None = None
+) -> tuple[float, float, float]:
     """Return major extent, minor extent, and angle for inked pixels."""
     try:
-        alpha = layer_alpha(layer)
+        if alpha is None:
+            alpha = layer_alpha(layer)
         if alpha is None:
             return 0.0, 0.0, 0.0
         ys, xs = np.nonzero(alpha > 0)
@@ -96,4 +102,3 @@ __all__ = [
     "sanitize_name",
     "tight_content_bbox",
 ]
-

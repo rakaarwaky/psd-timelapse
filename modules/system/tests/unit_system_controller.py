@@ -119,6 +119,9 @@ class FakeEvidence(SystemEvidenceProtocol):
         self.initialized = False
         self.snapshots: list[ProgressSnapshotVO] = []
         self.errors: list[MessageVO] = []
+        self.error_codes: list[str] = []
+        self.error_stages: list[str] = []
+        self.flushed: list[Uuid] = []
 
     def initialize(self, paths: RunPathsVO) -> ToggleVO:
         """Record initialization and report success."""
@@ -131,16 +134,29 @@ class FakeEvidence(SystemEvidenceProtocol):
         self.snapshots.append(snapshot)
         return ToggleVO(value=True)
 
-    def record_error(self, run_id: Uuid, message: MessageVO) -> ToggleVO:
-        """Store one error message."""
-        del run_id
+    def record_error(
+        self,
+        run_id: Uuid,
+        message: MessageVO,
+        *,
+        code: str = "",
+        stage: str = "",
+    ) -> ToggleVO:
+        """Store one error message with the code and stage it was tagged with."""
         self.errors.append(message)
+        self.error_codes.append(code)
+        self.error_stages.append(stage)
         return ToggleVO(value=True)
 
     def log_path(self, run_id: Uuid) -> FilePath | None:
         """Return a stable temp-dir evidence log path."""
         del run_id
         return _placeholder_path("run-evidence.jsonl")
+
+    def flush(self, run_id: Uuid) -> ToggleVO:
+        """Record that one run's destination was written out and released."""
+        self.flushed.append(run_id)
+        return ToggleVO(value=True)
 
 
 class FakePipeline(SystemPipelineProtocol):
@@ -352,9 +368,7 @@ def test_prepare_uses_per_psd_xdg_layout(tmp_path, monkeypatch) -> None:
         workspace_dir=FilePath(value=str(tmp_path / "ws")),
         output_dir=FilePath(value=str(tmp_path / "legacy-out")),
     )
-    paths = CapabilitiesSystemWorkspace().prepare(
-        Uuid(), request, config
-    )
+    paths = CapabilitiesSystemWorkspace().prepare(Uuid(), request, config)
 
     out_path = Path(paths.output_path.value)
     log_path = Path(paths.log_path.value)
@@ -380,9 +394,7 @@ def test_init_workspace_creates_psd_and_venv_symlinks(
     target_dir = tmp_path / "project"
     target_dir.mkdir()
 
-    res = CapabilitiesSystemWorkspace().init_workspace(
-        FilePath(value=str(target_dir))
-    )
+    res = CapabilitiesSystemWorkspace().init_workspace(FilePath(value=str(target_dir)))
     assert "workspace" in res
     assert "venv" in res
     assert (target_dir / ".psdtimelapse").is_symlink()

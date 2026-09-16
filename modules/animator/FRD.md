@@ -1,5 +1,7 @@
 # FRD — PSD Timelapse Animator
 
+**Architecture:** this module follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
+
 ## System Overview
 
 The Animator module converts the Scripting manifest into deterministic animation data for the Compositor. It generates motion keyframes, brush pressure/path data. It is the sole owner of motion and temporal logic. It does not read PSD pixels, decide layer order, composite images, or encode MP4.
@@ -15,7 +17,7 @@ Scripting manifest → Animator manifest → Compositor
 - **Description**: The Animator generates reproducible keyframes for each animated layer describing continuous movement.
 - **Input**: Scripting manifest layer coordinates, source direction, and frame timing.
 - **Output**: `motion_keyframes` containing explicit per-frame positions in Base Canvas Coordinates (pixels).
-- **Business Rules**: Drag keyframes shall describe a continuous movement from the selected source direction to the layer's PSD-native destination. The final keyframe shall hold the target position for all later frames.
+- **Business Rules**: Drag keyframes shall describe a continuous movement from the selected source direction to the layer's PSD-native destination. The source point lies one off-screen margin before the destination along the axis the direction names, where that margin is `max(DRAG_OFFSCREEN_MIN_DISTANCE, bounds.width * DRAG_OFFSCREEN_SCALE_FACTOR, bounds.height * DRAG_OFFSCREEN_SCALE_FACTOR)` over the layer's sanitized bounds, with `DRAG_OFFSCREEN_MIN_DISTANCE = 1750.0` and `DRAG_OFFSCREEN_SCALE_FACTOR = 2.2`: a small layer still enters past the frame edge, and a layer larger than the frame enters past its own extent. A `center` source names no entrance offset: the layer settles in place. The final keyframe shall hold the target position for all later frames.
 - **Edge Cases**: Invalid bounds (NaN/non-finite coordinates, zero or negative dimensions) shall fall back to a sanitized linear path from the source edge.
 - **Error Handling**: Missing required keyframes must reconstruct from valid neighboring boundary states.
 
@@ -70,11 +72,13 @@ Each animator layer entry (`AnimatorLayerManifestVO`) contains: `layer_id`, `nam
 - Security: None required (pure logic).
 - SLA: High availability for single video processing.
 
-## Test Scenarios / QA Checklist
+## Test Scenarios
 
-- [x] Drag keyframes settle at PSD-native base-canvas coordinates.
-- [x] Brush keyframes output deterministic reveal pressure/path data.
-- [x] Animator preserves scripting manifest layer order and metadata.
+Verification state for these scenarios lives in [BACKLOG.md](BACKLOG.md).
+
+- Drag keyframes settle at PSD-native base-canvas coordinates.
+- Brush keyframes output deterministic reveal pressure/path data.
+- Animator preserves scripting manifest layer order and metadata.
 
 ## Assumptions & Constraints
 

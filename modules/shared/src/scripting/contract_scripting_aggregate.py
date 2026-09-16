@@ -64,4 +64,5 @@ class ScriptingAggregate(ABC):
         """Run parse, validation, classification, timing, and manifest writing."""
         ...
 
+
 __all__ = ["ScriptingAggregate"]

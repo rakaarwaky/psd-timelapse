@@ -118,11 +118,15 @@ Rendered MP4s land in a per-PSD run folder under the XDG data directory:
 git clone https://github.com/rakaarwaky/psd-timelapse.git
 cd psd-timelapse
 
-# Run automated XDG installer (installs standalone snapshot into ~/.local/share and links ~/.local/bin)
+# Prerequisite: uv (https://docs.astral.sh/uv/). It reads pyproject.toml + uv.lock,
+# so the install is exactly what CI builds — no requirements.txt, no pip fallback.
+
+# Run automated XDG installer (syncs the locked environment into
+# ~/.local/share/psd-timelapse/venv and links ~/.local/bin)
 ./scripts/install.sh
 
-# Or install in editable mode for active development:
-./scripts/install.sh --editable --dev
+# Add the developer lint/security tools (ruff, mypy, bandit) alongside it:
+./scripts/install.sh --dev
 ```
 
 ### Running Tests
@@ -193,24 +197,24 @@ run_handle = controller.start_render(
 
 ## 🧩 Modules
 
-| Module         | Responsibility                                                  | Docs                             |
-| -------------- | --------------------------------------------------------------- | -------------------------------- |
-| `scripting`    | PSD parsing, classification, timeline, manifest                 | [FRD](modules/scripting/FRD.md)  |
-| `animator`     | Motion keyframes, brush reveal, manifest forward                | [FRD](modules/animator/FRD.md)   |
-| `compositor`   | Canvas mapping, UI planes, design mockup, camera → scene stream | [FRD](modules/compositor/FRD.md) |
-| `renderer`     | Render context, surface cache, rasterization, H.264 encode      | [FRD](modules/renderer/FRD.md)   |
-| `system`       | Sequential controller, config, logs, progress, cancel           | [FRD](modules/system/FRD.md)     |
-| `cli`          | Smart CLI surfaces and interactive terminal studio              | [FRD](modules/cli/FRD.md)        |
-| `api`          | Web API transport for dashboard & client                        | [FRD](modules/api/FRD.md)        |
-| `shared`       | Pure ABC contracts, protocols, taxonomy, domain value objects   | [FRD](modules/shared/FRD.md)     |
-| `dashboard`    | Local admin dashboard                                           | [PRD](packages/dashboard/PRD.md) |
-| `client`       | Hosted SaaS web client                                          | [PRD](packages/client/PRD.md)    |
+| Module         | Responsibility                                                  | Docs                             | Status                                       |
+| -------------- | --------------------------------------------------------------- | -------------------------------- | -------------------------------------------- |
+| `scripting`    | PSD parsing, classification, timeline, manifest                 | [FRD](modules/scripting/FRD.md)  | [BACKLOG](modules/scripting/BACKLOG.md)      |
+| `animator`     | Motion keyframes, brush reveal, manifest forward                | [FRD](modules/animator/FRD.md)   | [BACKLOG](modules/animator/BACKLOG.md)       |
+| `compositor`   | Canvas mapping, UI planes, design mockup, camera → scene stream | [FRD](modules/compositor/FRD.md) | [BACKLOG](modules/compositor/BACKLOG.md)     |
+| `renderer`     | Render context, surface cache, rasterization, H.264 encode      | [FRD](modules/renderer/FRD.md)   | [BACKLOG](modules/renderer/BACKLOG.md)       |
+| `system`       | Sequential controller, config, logs, progress, cancel           | [FRD](modules/system/FRD.md)     | [BACKLOG](modules/system/BACKLOG.md)         |
+| `cli`          | Smart CLI surfaces and interactive terminal studio              | [FRD](modules/cli/FRD.md)        | [BACKLOG](modules/cli/BACKLOG.md)            |
+| `api`          | Web API transport for dashboard & client                        | [FRD](modules/api/FRD.md)        | [BACKLOG](modules/api/BACKLOG.md)            |
+| `shared`       | Pure ABC contracts, protocols, taxonomy, domain value objects   | [FRD](modules/shared/FRD.md)     | [BACKLOG](modules/shared/BACKLOG.md)         |
+| `dashboard`    | Local admin dashboard                                           | [PRD](packages/dashboard/PRD.md) | [BACKLOG](packages/dashboard/BACKLOG.md)     |
+| `client`       | Hosted SaaS web client                                          | [PRD](packages/client/PRD.md)    | [BACKLOG](packages/client/BACKLOG.md)        |
 
 ---
 
 ## 🌐 Web API Surface (P1)
 
-PSD Timelapse Engine exposes a typed HTTP / WebSocket API for frontend and headless service integrations.
+PSD Timelapse Engine exposes a typed HTTP API with server-sent progress events for frontend and headless service integrations.
 
 ```bash
 # Start Web API server
@@ -272,11 +276,19 @@ Manifest   Keyframes   SceneFrame Stream ──────┘              │
 ## 📜 Documentation
 
 - [PRD](PRD.md) — Product requirements and tiered roadmap
+- [BACKLOG](BACKLOG.md) — Cross-cutting status plus links to one backlog per feature
 - [ARCHITECTURE](ARCHITECTURE.md) — System architecture and module boundaries
 - [AGENTS](AGENTS.md) — AI agent operational guide and skill directory
 - [DEBUGGING](DEBUGGING.md) — Diagnostic commands, safe-area and geometry debug
 - [TEST](TEST.md) — Testing strategy and acceptance criteria
+- [DEPLOYMENT](DEPLOYMENT.md) — Install, smoke test, API service, release flow
+- [CLI FRD](modules/cli/FRD.md) — CLI commands, JSON error envelope, exit-code behavior
 - [RULES_AES](.agents/rules/RULES_AES.md) — 24 AES architecture rules
+- [SKILL](SKILL.md) — lint-arwaky CLI reference behind the self-lint gate
+- [MIGRATION_PYTHON](MIGRATION_PYTHON.md) — skill-driven migration of a Python project onto AES
+- [MIGRATION_TYPESCRIPT](MIGRATION_TYPESCRIPT.md) — the same migration flow for TypeScript packages
+- Quality rules: [RULES_RUFF](.agents/rules/RULES_RUFF.md) · [RULES_MYPY](.agents/rules/RULES_MYPY.md) · [RULES_BANDIT](.agents/rules/RULES_BANDIT.md) · [RULES_RADON](.agents/rules/RULES_RADON.md) · [RULES_TSC](.agents/rules/RULES_TSC.md) · [RULES_ESLINT](.agents/rules/RULES_ESLINT.md) · [RULES_CLIPPY](.agents/rules/RULES_CLIPPY.md) · [RULES_RUSTFMT](.agents/rules/RULES_RUSTFMT.md) · [RULES_CARGO_AUDIT](.agents/rules/RULES_CARGO_AUDIT.md)
+- [Skills index](.agents/skills/README.md) — guided workflows for creating or auditing each AES layer
 
 ---
 

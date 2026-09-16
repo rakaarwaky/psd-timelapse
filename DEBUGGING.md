@@ -2,6 +2,8 @@
 
 This document outlines the workflow, CLI commands, and diagnostic methodology for troubleshooting rendering, layer geometry, safe zones, and cursor motion issues in the PSD-to-MP4 pipeline.
 
+The commands below mirror the debug subset of the CLI. [modules/cli/FRD.md](modules/cli/FRD.md) owns the accepted verbs, flags, JSON error envelope, and exit codes; [TEST.md](TEST.md) covers the fixtures and acceptance matrix they run against.
+
 ---
 
 ## 🛠️ CLI Diagnostic Commands Overview
@@ -10,7 +12,6 @@ All diagnostic features can be executed directly using the `psd-timelapse` CLI o
 
 | Command | Options | Primary Function |
 |---|---|---|
-| `psd-timelapse compositor inspect <file.psd>` | `--json` | Calculates 2.5D geometry metrics, fitting scale ratios, viewport bounds, and 3D layer positions. |
 | `psd-timelapse debug inspect <file.psd>` | `--json` | Structured JSON or formatted summary of scene space geometry diagnostics. |
 | `psd-timelapse debug mockup <file.psd>` | `--frame <idx>`, `--output-dir <dir>`, `--contact-sheet` | Renders visual debug frames with Photoshop safe-area grid overlays, panel outlines, and contact sheet strips. |
 | `psd-timelapse debug ui <file.psd>` | `--frame <idx>`, `--output <path>` | Renders a single transparent Photoshop UI shell frame (layers panel, toolbars, active layer highlight). |
@@ -29,29 +30,43 @@ All diagnostic features can be executed directly using the `psd-timelapse` CLI o
 
 **Diagnostic Command:**
 ```bash
-psd-timelapse compositor inspect fixtures/sycan-front-shirt.psd
+psd-timelapse inspect fixtures/sycan-front-shirt.psd -l -g
 ```
 
 **Example Output:**
 ```text
-=== PSD Scene Geometry Diagnostics: sycan-front-shirt.psd ===
-  Scene Size        : 1254 x 1298 px
-  Scene Origin      : (145, 80)
-  Document Viewport : (107, 258, 973, 1358)
-  Scene Fit Scale   : 0.7377
-  UI Scale          : 1.16111
-  World Clip Bounds : [-502.761, -462.122, 502.761, 815.1]
-  Extracted Layers  : 4
-    - mockup only hoodie   bounds=(145, 80, 1399, 1378) alpha=(0, 0, 1254, 1298) world=(0.0, 0.0, 0.0)
-    - design left          bounds=(160, 756, 290, 1040) alpha=(0, 0, 130, 284)  world=(-403.524, -124.672, 0.0)
-    - design right         bounds=(1244, 764, 1389, 1039) alpha=(0, 0, 145, 275) world=(401.68, -127.254, 0.0)
-    - design center        bounds=(406, 482, 1152, 1156) alpha=(0, 0, 746, 674) world=(5.164, -66.393, 0.0)
+Parsed 4 layers from fixtures/sycan-front-shirt.psd:
+  1. mockup only hoodie
+  2. design left
+  3. design right
+  4. design center
+2.5D Scene Geometry for fixtures/sycan-front-shirt.psd:
+  Scene Size   : 1254 x 1298 px
+  Scene Origin : (145, 80)
+  Doc Rect     : (109, 259) 971 x 1358 px
+  Output Size  : 1080 x 1920 px
+```
+
+Add `-j` to `debug inspect` for the machine-readable form of the same geometry:
+
+```bash
+psd-timelapse debug inspect fixtures/sycan-front-shirt.psd -j
+```
+
+```json
+{
+  "file": "fixtures/sycan-front-shirt.psd",
+  "scene_size": { "width": 1254, "height": 1298 },
+  "scene_origin": { "x": 145, "y": 80 },
+  "document_rect": { "x": 109, "y": 259, "width": 971, "height": 1358 },
+  "output_size": { "width": 1080, "height": 1920 }
+}
 ```
 
 **Inspection Checklist:**
-1. **`world` coordinate**: The base template layer (`mockup only hoodie`) must always sit at `(0.0, 0.0, 0.0)` as the reference center.
-2. **`World Clip Bounds`**: The `[-left, -top, right, bottom]` bounds constrain the orthographic projection inside the document viewport.
-3. **`alpha_bbox`**: If `alpha_bbox` is `None`, the layer is empty or fully transparent.
+1. **Scene Size / Scene Origin**: the tight bounds of all visible layer content in scene space. Values that are larger than the artwork expects point at a layer carrying stray or fully-transparent pixels.
+2. **Doc Rect**: the fixed document viewport the scene is fit into for the 1080×1920 output. Scene content projected outside it is clipped at the canvas edge.
+3. **Parsed layer count**: confirms which root layers the loader picked up. A missing artwork layer here means it is hidden or empty in the PSD, not that the projector dropped it.
 
 ---
 
@@ -63,7 +78,7 @@ psd-timelapse compositor inspect fixtures/sycan-front-shirt.psd
 **Diagnostic Command:**
 ```bash
 # Render frame 50 into the debug directory
-psd-timelapse debug mockup fixtures/sycan-front-shirt.psd --frame 50 --output-dir /tmp/debug-mockup
+psd-timelapse debug mockup fixtures/sycan-front-shirt.psd --frame 50 --output-dir "${XDG_DATA_HOME:-$HOME/.local/share}/psd-timelapse/debug/mockup"
 ```
 
 **Overlay Line & Region Legend (`frame-0050.png`):**
@@ -86,11 +101,11 @@ psd-timelapse debug mockup fixtures/sycan-front-shirt.psd --frame 50 --output-di
 
 **Diagnostic Command:**
 ```bash
-psd-timelapse debug mockup fixtures/sycan-front-shirt.psd --output-dir /tmp/debug-mockup --contact-sheet
+psd-timelapse debug mockup fixtures/sycan-front-shirt.psd --output-dir "${XDG_DATA_HOME:-$HOME/.local/share}/psd-timelapse/debug/mockup" --contact-sheet
 ```
 
 **Outcome:**
-- Generates `/tmp/debug-mockup/contact-sheet.png`.
+- Generates `"${XDG_DATA_HOME:-$HOME/.local/share}/psd-timelapse/debug/mockup/contact-sheet.png"`.
 - Displays a horizontal strip of keyframe snapshots (`frame 0`, `frame 71`, `frame 142`, `frame 213`, `frame 284`).
 - Instantly verify layer reveal ordering and timing progression in a single image.
 
@@ -103,11 +118,11 @@ psd-timelapse debug mockup fixtures/sycan-front-shirt.psd --output-dir /tmp/debu
 
 **Diagnostic Command:**
 ```bash
-psd-timelapse debug cursor fixtures/sycan-front-shirt.psd --frame 50 --output-dir /tmp/debug-cursor
+psd-timelapse debug cursor fixtures/sycan-front-shirt.psd --frame 50 --output-dir "${XDG_DATA_HOME:-$HOME/.local/share}/psd-timelapse/debug/cursor"
 ```
 
 **Outcome:**
-- Generates `/tmp/debug-cursor/cursor-frame-0050.png`.
+- Generates `"${XDG_DATA_HOME:-$HOME/.local/share}/psd-timelapse/debug/cursor/cursor-frame-0050.png"`.
 - Renders the cursor pointer icon and circular brush ring on a neutral checkerboard background to inspect `(X, Y)` position alignment and radius scaling.
 
 ---
@@ -119,7 +134,7 @@ psd-timelapse debug cursor fixtures/sycan-front-shirt.psd --frame 50 --output-di
 
 **Diagnostic Command:**
 ```bash
-psd-timelapse debug ui fixtures/sycan-front-shirt.psd --frame 50 --output /tmp/test-ui.png
+psd-timelapse debug ui fixtures/sycan-front-shirt.psd --frame 50 --output "${XDG_DATA_HOME:-$HOME/.local/share}/psd-timelapse/debug/test-ui.png"
 ```
 
 **Outcome:**
@@ -129,6 +144,8 @@ psd-timelapse debug ui fixtures/sycan-front-shirt.psd --frame 50 --output /tmp/t
 ---
 
 ## 🏛️ Architecture & Module Organization
+
+The layer model behind these files: [ARCHITECTURE.md](ARCHITECTURE.md). The naming, import, and orphan checks CI enforces: [.agents/rules/RULES_AES.md](.agents/rules/RULES_AES.md).
 
 All debugging utilities adhere to the **Agentic Engineering System (AES)** standard:
 

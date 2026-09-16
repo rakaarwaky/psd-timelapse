@@ -1,20 +1,27 @@
 """Consolidated taxonomy value objects for the renderer domain."""
 
+import hashlib
+import os
 from collections import OrderedDict
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
+from typing import Any, Final, Protocol, runtime_checkable
 
 import numpy as np
 from PIL import Image
 
 from modules.shared.src.common.taxonomy_common_vo import FilePath
+from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    TEXTURE_STORE_MAX_BYTES,
+)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
     SceneLayer,
     lru_lookup,
-    lru_store,
+    lru_store_bounded,
+    raster_bytes,
 )
 from modules.shared.src.renderer.taxonomy_renderer_constant import (
     RENDER_TEXTURE_CACHE_LIMIT,
@@ -75,6 +82,21 @@ class SurfaceHandleVO:
             raise ValueError("Surface handle key must not be empty")
         if self.width <= 0 or self.height <= 0:
             raise ValueError("Surface handle dimensions must be positive")
+
+
+@runtime_checkable
+class SurfaceImageResolver(Protocol):
+    """Structural view of the one surface-manager method the rasterizers use.
+
+    The utility rasterizers accept any object that can resolve a layer to its
+    RGBA pixels (the shared pixel cache). They must stay free of contract-layer
+    dependencies, so this taxonomy protocol — not ``SurfaceManagerProtocol`` —
+    is the annotation; ``CapabilitiesSurfaceManager`` satisfies it structurally.
+    The returned image is READ-ONLY for every caller: it may be the shared
+    cache instance.
+    """
+
+    def resolve_layer_image(self, layer: SceneLayer) -> Image.Image: ...
 
 
 @dataclass(frozen=True)
@@ -155,6 +177,29 @@ class RecordingParams:
     target_frames: int | None = None
     aspect_ratio: AspectRatio | None = None
     config: EncodingConfig | None = None
+
+
+@dataclass
+class EglPipelineState:
+    """Typed container for process-global EGL/GL pipeline state.
+
+    Declared in taxonomy because utility files may not define types (AES404);
+    the instance itself lives in the GPU rasterizer that mutates it. Unlike the
+    frozen value objects above this one is mutable by design: it is the single
+    process-global EGL/GL handle set that the rasterizer rebinds in place.
+    """
+
+    display: Any = None
+    context: Any = None
+    surface: Any = None
+    program: Any = None
+    vao: Any = None
+    vbo: Any = None
+    ebo: Any = None
+    size: tuple[int, int] = (0, 0)
+    initialized: bool = False
+    bound_thread_id: int | None = None
+    bound_pid: int = field(default_factory=os.getpid)
 
 
 # ── Shared texture-resolution & matrix helpers ──────────────────────────────
@@ -251,11 +296,15 @@ def rotation_xyz(rotation: tuple[float, float, float]) -> np.ndarray:
 
 
 _PATH_PIXEL_CACHE: OrderedDict[str, Image.Image] = OrderedDict()
+# Every value here is one decoded RGBA plane - the same payload the compositor's
+# texture store holds - so it reuses that store's byte ceiling
+# (TEXTURE_STORE_MAX_BYTES) instead of inventing a second number for one kind of
+# raster. Hot-path traffic resolves through CapabilitiesSurfaceManager's own
+# cache and leaves this one empty, so the bound covers a caller that goes
+# straight to resolve_layer_pixels.
 
 
-def layer_model_matrix(
-    layer: SceneLayer, width_px: int, height_px: int
-) -> np.ndarray:
+def layer_model_matrix(layer: SceneLayer, width_px: int, height_px: int) -> np.ndarray:
     """Build the translation @ rotation @ scale model matrix for one layer."""
     transform = layer.transform
     return (
@@ -273,9 +322,16 @@ def layer_model_matrix(
     )
 
 
+# The blank placeholder is one shared READ-ONLY instance so degradation is
+# recognizable by identity: the surface manager withholds it from the pixel
+# cache and the GPU rasterizer keeps it out of the texture cache, letting a
+# transiently unreadable texture heal on a later frame.
+BLANK_TEXTURE: Final[Image.Image] = Image.new("RGBA", (1, 1), (0, 0, 0, 0))
+
+
 def blank_texture() -> Image.Image:
     """Return the transparent 1x1 placeholder used for missing textures."""
-    return Image.new("RGBA", (1, 1), (0, 0, 0, 0))
+    return BLANK_TEXTURE
 
 
 def apply_mask_and_opacity(image: Image.Image, layer: SceneLayer) -> Image.Image:
@@ -296,7 +352,9 @@ def apply_mask_and_opacity(image: Image.Image, layer: SceneLayer) -> Image.Image
 def resolve_layer_pixels(layer: SceneLayer) -> Image.Image:
     """Resolve one layer into RGBA pixels with mask compositing and opacity.
 
-    Inline image data wins over the texture path; path loads are LRU-cached.
+    Inline image data wins over the texture path; path loads are LRU-cached
+    inside ``_PATH_PIXEL_CACHE``, which is bounded by ``TEXTURE_STORE_MAX_BYTES``
+    as well as by ``RENDER_TEXTURE_CACHE_LIMIT``.
     """
     inline = getattr(layer, "image_data", None)
     base: Image.Image | None = None
@@ -308,11 +366,13 @@ def resolve_layer_pixels(layer: SceneLayer) -> Image.Image:
             base = cached.copy()
         else:
             loaded = Image.open(Path(layer.texture_path)).convert("RGBA")
-            lru_store(
+            lru_store_bounded(
                 _PATH_PIXEL_CACHE,
                 layer.texture_path,
                 loaded,
                 RENDER_TEXTURE_CACHE_LIMIT,
+                TEXTURE_STORE_MAX_BYTES,
+                raster_bytes,
             )
             base = loaded.copy()
     if base is None:
@@ -320,16 +380,44 @@ def resolve_layer_pixels(layer: SceneLayer) -> Image.Image:
     return apply_mask_and_opacity(base, layer)
 
 
+def _inline_source_digest(image: Image.Image) -> str:
+    """Digest one inline image's pixels with mode and size bound in.
+
+    Identity (``id()``) is not a cache key: CPython hands a freed object's
+    address to the next allocation, and a mutable PIL image keeps its id
+    across edits. Both caches the key feeds are process-global and live past
+    one frame, so only the content itself may certify a reuse.
+    """
+    return hashlib.blake2b(
+        image.tobytes(),
+        digest_size=16,
+        key=f"{image.mode}|{image.width}x{image.height}".encode(),
+    ).hexdigest()
+
+
 def surface_cache_key(layer: SceneLayer) -> str | None:
-    """Build the dedupe key from embedded image data or the texture path."""
-    if getattr(layer, "image_data", None) is not None:
-        return f"{layer.layer_id}_{id(layer.image_data)}"
-    if getattr(layer, "texture_path", None):
-        return f"{layer.layer_id}_{layer.texture_path}"
-    return None
+    """Build the canonical dedupe key for one layer's cached pixels.
+
+    The source term mirrors ``resolve_layer_pixels``: an inline PIL image is
+    keyed by a digest of its pixels, anything else inline is ignored and the
+    texture path keys by name. Opacity and mask path are part of the key
+    because both are baked into the resolved pixels: two layers sharing a
+    texture but differing in either must never read each other's cached
+    surface.
+    """
+    inline = getattr(layer, "image_data", None)
+    if isinstance(inline, Image.Image):
+        source = f"sha:{_inline_source_digest(inline)}"
+    elif layer.texture_path:
+        source = f"path:{layer.texture_path}"
+    else:
+        return None
+    mask = layer.mask_texture_path or "-"
+    return f"{layer.layer_id}|{source}|{float(layer.opacity)}|{mask}"
 
 
 __all__ = [
+    "BLANK_TEXTURE",
     "AspectRatio",
     "EncodingConfig",
     "FrameBufferBytesVO",
@@ -341,6 +429,7 @@ __all__ = [
     "RenderResultVO",
     "RenderSessionVO",
     "SurfaceHandleVO",
+    "SurfaceImageResolver",
     "apply_mask_and_opacity",
     "blank_texture",
     "layer_model_matrix",

@@ -1,8 +1,10 @@
 # FRD — System Module
 
-**Status:** P0 contract baseline — aligned with PRD v4.1
-
 **Audience:** Engineers and QA implementing the local sequential controller, run lifecycle, and cross-cutting services.
+
+Real condition and open work: [BACKLOG.md](BACKLOG.md).
+
+**Architecture:** this module follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
 ## System Overview
 
@@ -41,9 +43,11 @@ terminal state + local MP4 + run evidence
 - **Business Rules**:
   - The default output contract shall align with PRD and Compositor FRD: `1080×1920`, `30 FPS`, H.264, CRF `18`, and `yuv420p` unless explicitly overridden.
   - Configuration loading shall not require a remote service.
+  - Discovery shall check, in order: a caller-supplied path, `$PSD_TIMELAPSE_CONFIG`, the project workspace config file, then the user config directory. Every entry point uses this order.
   - Invalid configuration shall fail before a render starts.
 - **Edge Cases**:
   - Missing config file uses validated defaults.
+  - A config file may declare an integer `schema_version`. Absent means the current version; a version the build cannot read is rejected before any key is interpreted.
   - Unknown config fields are ignored or reported as non-fatal warnings, depending on repository policy.
   - Invalid output dimensions, non-positive frame rate, unsupported codec, or unwritable output path are rejected.
 - **Error Handling**: Invalid configuration produces a structured configuration error and prevents transition into an active render state.
@@ -232,6 +236,27 @@ CLEANUP_FAILED
 OUTPUT_UNAVAILABLE
 ```
 
+> Note: `CANCELED_BY_CALLER` is the exact implemented code string (US spelling) in the system error-code taxonomy and is part of the public API error envelope; terminal state spelling uses `CANCELLED`. Consumers must match these strings verbatim.
+
+### Error Code → Surface → Recovery
+
+API payload is the standard `{error:{code,message,stage}}` envelope; `code` carries the value shown below.
+
+| Error code | CLI display | API payload | Suggested recovery |
+| --- | --- | --- | --- |
+| `CONFIG_INVALID` | Config error on stderr, non-zero exit | `CONFIG_INVALID` | Fix config file / `--config` |
+| `INPUT_MISSING` | Input error on stderr, non-zero exit | `INPUT_MISSING` | Check input path exists |
+| `INPUT_UNSUPPORTED` | Unsupported-extension message | `INPUT_UNSUPPORTED` | Use a supported `.psd` input |
+| `ACTIVE_JOB_CONFLICT` | Active-render conflict status | `ACTIVE_JOB_CONFLICT` | Wait for active job or cancel it |
+| `VALIDATION_FAILED` | Validation error with detail | `VALIDATION_FAILED` | Correct the input that failed validation |
+| `PLANNING_FAILED` | Stage `PLANNING` failure | `PLANNING_FAILED` | Read stderr / poll run error for stage detail |
+| `ANIMATION_FAILED` | Stage `ANIMATING` failure | `ANIMATION_FAILED` | Read stderr / poll run error for stage detail |
+| `COMPOSITING_FAILED` | Stage `COMPOSITING` failure | `COMPOSITING_FAILED` | Read stderr / poll run error for stage detail |
+| `ENCODING_FAILED` | Stage `ENCODING` failure | `ENCODING_FAILED` | Read stderr / poll run error for stage detail |
+| `CANCELED_BY_CALLER` | `CANCELLED` terminal status | `CANCELED_BY_CALLER` | Re-run after cancellation; no fix required |
+| `CLEANUP_FAILED` | Cleanup failure accompanying a terminal result | `CLEANUP_FAILED` | Non-fatal; logged alongside terminal result |
+| `OUTPUT_UNAVAILABLE` | Output-not-ready error | `OUTPUT_UNAVAILABLE` | Wait for `COMPLETED` before download |
+
 ## Integration Points
 
 - **3rd Party**: None required for P0 controller behavior. FFmpeg is used by the Renderer Video Encoder capability, not directly by the System module.
@@ -254,29 +279,32 @@ OUTPUT_UNAVAILABLE
 - **Security**: The module shall not execute arbitrary code from PSD files and shall not require elevated privileges for local rendering.
 - **Maintainability**: The System module must not duplicate Scripting, Animator, or Compositor business logic.
 
-## Test Scenarios / QA Checklist
+## Test Scenarios
 
-- [ ] Default configuration loads with PRD-aligned output defaults.
-- [ ] Invalid configuration is rejected before render start.
-- [ ] A render request with missing input path is rejected before planning.
-- [ ] All documented states are observable in a P0 integration test.
-- [ ] A second render is rejected while the first render is active.
-- [ ] Active-run rejection does not mutate or cancel the active run.
-- [ ] Progress is monotonic and includes stage, current value, total value, percentage, and message.
-- [ ] Progress can be consumed by CLI and Web API / dashboard surfaces.
-- [ ] Cancellation removes partial output and exposes `CANCELLED`.
-- [ ] Failure exposes an actionable message, error identifier, and log context.
-- [ ] Encoding failure is reported as failure and does not leave partial MP4 as completed output.
-- [ ] Retry after `COMPLETED`, `FAILED`, or `CANCELLED` starts a clean new run.
-- [ ] Temporary state from a previous run does not leak into the next run.
-- [ ] No queue, scheduler, distributed lock, or remote service is required for P0.
-- [ ] `ENCODING` state is observable while Renderer rasterization/encoding is active, without System owning FFmpeg encoding logic.
+Verification state for these scenarios lives in [BACKLOG.md](BACKLOG.md).
+
+- Default configuration loads with PRD-aligned output defaults.
+- Invalid configuration is rejected before render start.
+- A render request with missing input path is rejected before planning.
+- All documented states are observable in a P0 integration test.
+- A second render is rejected while the first render is active.
+- Active-run rejection does not mutate or cancel the active run.
+- Progress is monotonic and includes stage, current value, total value, percentage, and message.
+- Progress can be consumed by CLI and Web API / dashboard surfaces.
+- Cancellation removes partial output and exposes `CANCELLED`.
+- Failure exposes an actionable message, error identifier, and log context.
+- Encoding failure is reported as failure and does not leave partial MP4 as completed output.
+- Retry after `COMPLETED`, `FAILED`, or `CANCELLED` starts a clean new run.
+- Temporary state from a previous run does not leak into the next run.
+- No queue, scheduler, distributed lock, or remote service is required for P0.
+- `ENCODING` state is observable while Renderer rasterization/encoding is active, without System owning FFmpeg encoding logic.
 
 ## Assumptions & Constraints
 
 - The System module coordinates pipeline execution but does not replace module contracts.
 - Scripting, Animator, Compositor, and Renderer expose deterministic capability results and structured errors.
 - The Compositor and Renderer report scene-generation and rasterization/encoding progress sufficiently for controller aggregation.
+- One run is single-shot. The controller renders frame 0 to the last frame and keeps no frame-level checkpoint, so a failure in any stage, including FFmpeg dying mid-encode, ends the run, and `retry_render` starts a new run from frame 0 rather than continuing the interrupted one. Resumable rendering is out of scope for P0; it is filed as `WS-16` in the root `BACKLOG.md`.
 - P0 surfaces are local-only; remote multi-user behavior is deferred to P3.
 - Legacy queue, lock, scheduler, or distributed rendering code is not part of the P0 acceptance contract.
 

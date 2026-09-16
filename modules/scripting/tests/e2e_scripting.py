@@ -45,7 +45,7 @@ class TestScriptingCliEndToEnd(unittest.TestCase):
         self.assertEqual(code, 0)
         marker = "Manifest written to: "
         written_path = next(
-            line[len(marker):].strip()
+            line[len(marker) :].strip()
             for line in out.splitlines()
             if line.startswith(marker)
         )

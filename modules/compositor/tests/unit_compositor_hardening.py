@@ -20,22 +20,22 @@ class TestSoftEdgeBrushReveal:
 
     def test_mid_progress_keeps_soft_gradient_frontier(self):
         image = _sample_image()
-        revealed = apply_brush_reveal(
-            image, 0.5, "horizontal", "left", brush_size=8.0
-        )
-        alphas = [
-            revealed.getpixel((x, 20))[3] for x in range(24, 34)
-        ]
+        revealed = apply_brush_reveal(image, 0.5, "horizontal", "left", brush_size=8.0)
+        alphas = [revealed.getpixel((x, 20))[3] for x in range(24, 34)]
         assert alphas[0] == 255
         assert any(0 < alpha < 255 for alpha in alphas), alphas
 
     def test_zero_and_full_progress_bounds(self):
-        assert apply_brush_reveal(
-            _sample_image(), 0.0, "vertical", "top", 4.0
-        ).getextrema()[3][0] == 0
-        assert apply_brush_reveal(
-            _sample_image(), 1.0, "vertical", "top", 4.0
-        ) == _sample_image()
+        assert (
+            apply_brush_reveal(
+                _sample_image(), 0.0, "vertical", "top", 4.0
+            ).getextrema()[3][0]
+            == 0
+        )
+        assert (
+            apply_brush_reveal(_sample_image(), 1.0, "vertical", "top", 4.0)
+            == _sample_image()
+        )
 
 
 class TestCanvasMappingValidation:

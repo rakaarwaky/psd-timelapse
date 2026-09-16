@@ -13,7 +13,11 @@ class SurfaceManagerProtocol(ABC):
 
     @abstractmethod
     def resolve_layer_image(self, layer: SceneLayer) -> Image.Image:
-        """Resolve one layer into RGBA pixels from inline data, cache, or path."""
+        """Resolve one layer into RGBA pixels from inline data, cache, or path.
+
+        The returned image is READ-ONLY for every caller: it may be the shared
+        cache instance, so mutating it or its buffers corrupts later frames.
+        """
 
     @abstractmethod
     def surface_handle(self, layer: SceneLayer) -> SurfaceHandleVO:

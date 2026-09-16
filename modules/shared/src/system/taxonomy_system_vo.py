@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, ClassVar
 
 from modules.shared.src.common.taxonomy_common_vo import (
     Duration,
@@ -183,6 +183,59 @@ class SystemConfigVO:
 
 
 @dataclass(frozen=True)
+class SystemStageTimeouts:
+    """Wall-clock budget for each stage of one run.
+
+    The budgets are deliberately generous: they exist to turn a wedged stage
+    into a reported failure instead of a process that never returns, not to
+    police a slow but healthy render. Documented budget for one whole run is
+    :attr:`total` — the sum of the five stage budgets, which bounds
+    ``wait_for_completion`` when the caller supplies no timeout of its own.
+
+    ``compositing`` and ``encoding`` each carry 30 minutes because neither can
+    be interrupted mid-frame or mid-flush: cancel latency is bounded by the
+    slowest single composite (Compositor FRD) and FFmpeg drains on its own
+    schedule. A caller may widen any budget; none may be set to zero.
+    """
+
+    validating: Duration = field(default_factory=lambda: Duration(seconds=300.0))
+    planning: Duration = field(default_factory=lambda: Duration(seconds=900.0))
+    animating: Duration = field(default_factory=lambda: Duration(seconds=900.0))
+    compositing: Duration = field(default_factory=lambda: Duration(seconds=1800.0))
+    encoding: Duration = field(default_factory=lambda: Duration(seconds=1800.0))
+
+    # Timed stages in run order; ``idle``/``completed``/``failed``/``cancelled``
+    # are terminal or waiting states and carry no budget of their own.
+    STAGED: ClassVar[tuple[str, ...]] = (
+        "validating",
+        "planning",
+        "animating",
+        "compositing",
+        "encoding",
+    )
+
+    def __post_init__(self) -> None:
+        """Reject budgets a stage could never honour."""
+        for name in self.STAGED:
+            if getattr(self, name).seconds <= 0:
+                raise ValueError(f"{name} stage timeout must be positive")
+
+    def for_stage(self, stage: PipelineStage) -> Duration:
+        """Return the budget for one timed stage, or zero for an untimed one."""
+        name = stage.value.lower()
+        if name not in self.STAGED:
+            return Duration(seconds=0.0)
+        return getattr(self, name)
+
+    @property
+    def total(self) -> Duration:
+        """Return the whole-run budget: the sum of the stage budgets."""
+        return Duration(
+            seconds=sum(getattr(self, name).seconds for name in self.STAGED)
+        )
+
+
+@dataclass(frozen=True)
 class RenderRequestVO:
     """One local PSD render request."""
 
@@ -292,6 +345,51 @@ class RunEvidenceVO:
     metadata: tuple[tuple[str, Any], ...] = ()
 
 
+@dataclass(frozen=True)
+class RunEvidenceRecordVO:
+    """One line of run evidence under the single shared envelope (DEVOPS-11).
+
+    Every evidence record written anywhere carries the same top-level keys —
+    ``timestamp``, ``run_id``, ``stage``, ``status``, ``error_code``,
+    ``error_detail``, ``duration``, and ``request_id`` when the record can be
+    correlated to a request — so a reader can group by stage, filter by status,
+    and join against the request log without branching on record type. Record
+    payloads (percent, current, total, message) are appended through
+    ``details``; they extend the envelope, they never replace one of its keys.
+
+    ``status`` is the run status the record reports: ``"progress"`` for a
+    snapshot taken mid-run, the terminal stage value (``completed``,
+    ``failed``, ``cancelled``) for the snapshot that ended the run, and
+    ``"error"`` for a failure or cancellation record.
+    """
+
+    run_id: Uuid
+    status: str
+    timestamp: Timestamp = field(default_factory=Timestamp.now)
+    stage: str | None = None
+    error_code: str | None = None
+    error_detail: str | None = None
+    duration: float | None = None
+    request_id: str = ""
+    details: Mapping[str, Any] = field(default_factory=dict)
+
+    def to_record(self) -> dict[str, Any]:
+        """Return the flat mapping one evidence line serializes to."""
+        record: dict[str, Any] = {
+            "timestamp": self.timestamp.value.isoformat(),
+            "run_id": str(self.run_id),
+            "status": self.status,
+            "stage": self.stage,
+            "error_code": self.error_code,
+            "error_detail": self.error_detail,
+            "duration": self.duration,
+        }
+        if self.request_id:
+            record["request_id"] = self.request_id
+        record.update(self.details)
+        return record
+
+
 __all__ = [
     "CodecVO",
     "CrfVO",
@@ -302,12 +400,14 @@ __all__ = [
     "ProgressSnapshotVO",
     "RenderRequestVO",
     "RunErrorVO",
+    "RunEvidenceRecordVO",
     "RunEvidenceVO",
     "RunHandleVO",
     "RunPathsVO",
     "RunResultVO",
     "SystemConfigVO",
     "SystemPipelineResultVO",
+    "SystemStageTimeouts",
     "Timestamp",
     "ToggleVO",
 ]

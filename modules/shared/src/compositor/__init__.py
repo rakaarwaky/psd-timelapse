@@ -10,6 +10,9 @@ from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
 from modules.shared.src.compositor.contract_compositor_aggregate import (
     CompositorAggregate,
 )
+from modules.shared.src.compositor.contract_compositor_debug_protocol import (
+    CompositorDebugProtocol,
+)
 from modules.shared.src.compositor.contract_design_mockup_protocol import (
     DesignMockupProtocol,
 )
@@ -25,6 +28,7 @@ from modules.shared.src.compositor.taxonomy_compositor_error import (
     FrameCompositionError,
     MockupLayerError,
     PhotoshopUiAssetError,
+    RunReservationError,
     SceneAssemblyError,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
@@ -71,6 +75,7 @@ __all__ = [
     "ColorTuple",
     "CompositedSceneVO",
     "CompositorAggregate",
+    "CompositorDebugProtocol",
     "CompositorError",
     "CursorStyle",
     "CursorTrailPoint",
@@ -90,6 +95,7 @@ __all__ = [
     "PhotoshopUiAssetError",
     "RenderPass",
     "Rotation3",
+    "RunReservationError",
     "Scale3",
     "SceneAssemblyError",
     "SceneFrame",

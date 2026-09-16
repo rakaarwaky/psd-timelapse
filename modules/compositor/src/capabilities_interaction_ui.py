@@ -10,6 +10,7 @@ from modules.compositor.src.utility_brush_reveal import (
 )
 from modules.compositor.src.utility_camera_framing import (
     manifest_motion_keyframe,
+    world_to_output_point,
 )
 from modules.compositor.src.utility_manifest_ui import (
     brush_cursor_position,
@@ -19,13 +20,19 @@ from modules.compositor.src.utility_manifest_ui import (
     manifest_brush_size,
 )
 from modules.compositor.src.utility_texture_registry import (
+    peek_texture,
     store_texture,
 )
 from modules.shared.src.compositor.contract_interaction_ui_protocol import (
     InteractionUIProtocol,
 )
+from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    MOUSE_POINTER_HOTSPOT,
+    MOUSE_POINTER_SIZE,
+)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     InteractionFrameContext,
+    SceneLayer,
     as_float,
     clean_layer_name,
     is_layer_active_at_frame,
@@ -63,13 +70,33 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
         return "CapabilitiesInteractionUI()"
 
     @staticmethod
-    def _radius_scale(context: InteractionFrameContext) -> float:
-        """Resolve the cursor radius scale from transform or canvas mapping."""
-        if context.screen_transform is not None:
-            return context.screen_transform.pixels_per_scene
-        if context.canvas_mapping is not None:
-            return context.canvas_mapping.ui_scale
-        return 1.0
+    def _camera_planes(
+        context: InteractionFrameContext,
+    ) -> tuple[object, Mapping[str, SceneLayer]] | None:
+        """Return (camera, live planes) when overlay must follow the animation."""
+        if context.camera_state is None or context.frame_planes is None:
+            return None
+        return context.camera_state, context.frame_planes
+
+    def _plane_pixels_per_scene(
+        self, context: InteractionFrameContext, plane: SceneLayer
+    ) -> float:
+        """Screen pixels per scene pixel for one live plane under the camera."""
+        camera = context.camera_state
+        if camera is None:  # guarded by _camera_planes callers
+            return 1.0
+        depth = max(camera.position.z - plane.transform.position.z, 1e-3)
+        pinhole = camera.focal_length * context.output_size[1] / 36.0
+        return plane.transform.scale.x * pinhole / depth
+
+    @staticmethod
+    def _plane_texture_size(plane: SceneLayer) -> tuple[int, int]:
+        """Resolve the plane texture dimensions without re-decoding eagerly."""
+        image = plane.image_data
+        if isinstance(image, Image.Image):
+            return image.size
+        texture = peek_texture(plane.texture_path)
+        return texture.size if texture is not None else (1, 1)
 
     def _animator_layer_for(
         self, context: InteractionFrameContext, manifest: Mapping[str, object]
@@ -97,13 +124,16 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
         context: InteractionFrameContext,
         manifest: Mapping[str, object],
         frame_index: int,
-    ) -> tuple[
-        Mapping[str, object],
-        Mapping[str, object],
-        Image.Image,
-        tuple[int, int, int, int],
-        Mapping[str, object],
-    ] | None:
+    ) -> (
+        tuple[
+            Mapping[str, object],
+            Mapping[str, object],
+            Image.Image,
+            tuple[int, int, int, int],
+            Mapping[str, object],
+        ]
+        | None
+    ):
         """Resolve every asset required to draw one overlay, or None."""
         if not is_layer_active_at_frame(manifest, frame_index):
             return None
@@ -139,22 +169,115 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
             raw_image.size,
             manifest_brush_size(animator_layer, frame_index, as_float),
         )
-        x, y = self._to_output(point, context)
-        draw_brush_cursor_ui(overlay, x, y, radius * self._radius_scale(context))
+        camera_planes = self._camera_planes(context)
+        if camera_planes is not None:
+            _, planes = camera_planes
+            plane = planes.get(str(manifest.get("id", "")))
+            if plane is None or not plane.visible:
+                return
+            x, y = self._plane_native_to_output(context, plane, point, destination)
+            if not self._on_canvas((x, y), context.output_size):
+                return
+            radius = radius * self._plane_pixels_per_scene(context, plane)
+        else:
+            x, y = self._static_to_output(point, context)
+            if context.screen_transform is not None:
+                radius = radius * context.screen_transform.pixels_per_scene
+            elif context.canvas_mapping is not None:
+                radius = radius * context.canvas_mapping.ui_scale
+        draw_brush_cursor_ui(overlay, x, y, radius)
 
     def _draw_mouse_pointer(
         self,
         context: InteractionFrameContext,
         overlay: Image.Image,
+        manifest: Mapping[str, object],
         raw_image: Image.Image,
         destination: tuple[int, int],
     ) -> None:
-        point = (
-            destination[0] + raw_image.size[0] / 2.0,
-            destination[1] + raw_image.size[1] / 2.0,
+        """Ride the DRAGGED ARTWORK PLANE's live projected center.
+
+        t_e5769cda: one rule — the arrow TIP sits at the dragged design's
+        center as seen through the frame camera, every frame, so the cursor
+        grips the design from the first drag frame and moves WITH it. The
+        animator motion keyframe IS the artwork's path (FRD FR-001); reading
+        it a second time as a pointer path (PR #47) double-applied the motion
+        and the hole clamp then parked the glyph at the hole bottom until the
+        design arrived — the visible spawn-and-wait artifact. Mid-flight the
+        design center projects outside the document hole; the interaction
+        plane composites ABOVE the chrome (#46), so the glyph rides over the
+        panels like a real drag from off-canvas. Clamp ONLY to the output
+        frame so the glyph never leaves the video.
+        """
+        camera_planes = self._camera_planes(context)
+        if camera_planes is not None:
+            _, planes = camera_planes
+            plane = planes.get(str(manifest.get("id", "")))
+            if plane is None or not plane.visible:
+                return
+            tip_x, tip_y = self._plane_center_to_output(context, plane)
+        else:
+            center = (
+                destination[0] + raw_image.size[0] / 2.0,
+                destination[1] + raw_image.size[1] / 2.0,
+            )
+            tip_x, tip_y = self._static_to_output(center, context)
+        # Output-frame clamp only (t_e5769cda requirement 2): the whole glyph
+        # stays in the video, the document hole never stops the pointer.
+        hotspot_x, hotspot_y = MOUSE_POINTER_HOTSPOT
+        width, height = context.output_size
+        dest_x = max(0.0, min(tip_x - hotspot_x, float(width) - MOUSE_POINTER_SIZE))
+        dest_y = max(0.0, min(tip_y - hotspot_y, float(height) - MOUSE_POINTER_SIZE))
+        draw_mouse_pointer_ui(overlay, dest_x, dest_y)
+
+    def _plane_center_to_output(
+        self,
+        context: InteractionFrameContext,
+        plane: SceneLayer,
+    ) -> tuple[float, float]:
+        """Project the dragged plane's own center through the frame camera.
+
+        Same pinhole math as the artwork renderer: local (0,0,0) under the
+        plane's live model transform, straight through world_to_output_point.
+        """
+        camera = context.camera_state
+        if camera is None:  # guarded by _camera_planes callers
+            raise ValueError("Camera state is required for plane-center mapping")
+        transform = plane.transform
+        world = (transform.position.x, transform.position.y, transform.position.z)
+        return world_to_output_point(context.output_size, camera, world)
+
+    def _plane_native_to_output(
+        self,
+        context: InteractionFrameContext,
+        plane: SceneLayer,
+        point: tuple[float, float],
+        destination: tuple[int, int],
+    ) -> tuple[float, float]:
+        """Map a native scene point onto the plane's projected screen quad.
+
+        The plane's live transform already carries the motion delta, so the
+        offset is measured from the moved destination corner in raw-texture
+        units — never re-added.
+        """
+        camera = context.camera_state
+        if camera is None:  # guarded by _camera_planes callers
+            return self._static_to_output(point, context)
+        texture_width, texture_height = self._plane_texture_size(plane)
+        offset_x = (point[0] - destination[0]) / max(texture_width, 1)
+        offset_y = (point[1] - destination[1]) / max(texture_height, 1)
+        transform = plane.transform
+        world = (
+            transform.position.x + (offset_x - 0.5) * texture_width * transform.scale.x,
+            transform.position.y
+            + (0.5 - offset_y) * texture_height * transform.scale.y,
+            transform.position.z,
         )
-        x, y = self._to_output(point, context)
-        draw_mouse_pointer_ui(overlay, x, y)
+        return world_to_output_point(context.output_size, camera, world)
+
+    @staticmethod
+    def _on_canvas(point: tuple[float, float], size: tuple[int, int]) -> bool:
+        return 0.0 <= point[0] < float(size[0]) and 0.0 <= point[1] < float(size[1])
 
     def _render_layer_overlay(
         self,
@@ -167,7 +290,7 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
         if assets is None:
             return False
         _, animator_layer, candidate_image, bbox, keyframe = assets
-        delta_x, delta_y = self._motion_delta(keyframe, context.scene_size)
+        delta_x, delta_y = self._motion_delta(keyframe, manifest, context)
         destination = (int(bbox[0] + delta_x), int(bbox[1] + delta_y))
         animation_type = str(manifest.get("animation_type", "none")).lower()
         if animation_type == "brush":
@@ -181,34 +304,47 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
                 destination,
             )
         else:
-            self._draw_mouse_pointer(context, overlay, candidate_image, destination)
+            self._draw_mouse_pointer(
+                context,
+                overlay,
+                manifest,
+                candidate_image,
+                destination,
+            )
         return True
 
     def _motion_delta(
-        self, keyframe: Mapping[str, object], scene_size: tuple[int, int]
+        self,
+        keyframe: Mapping[str, object],
+        manifest: Mapping[str, object],
+        context: InteractionFrameContext,
     ) -> tuple[float, float]:
-        x = as_float(keyframe.get("x"), default=0.5)
-        y = as_float(keyframe.get("y"), default=0.5)
-        return ((x - 0.5) * scene_size[0], (y - 0.5) * scene_size[1])
+        """Return the keyframe displacement in native scene px via Canvas Mapping.
 
-    def _to_output(
-        self, point: tuple[float, float], context: InteractionFrameContext
+        Contract (locked centrally, PRD 2.4 coordinate ownership): animator
+        motion keyframe x,y are absolute Base Canvas pixels — the previous
+        normalized [0..1] reading here flung every cursor/brush ring ~100k+
+        px off-frame, producing a fully transparent interaction overlay.
+        """
+        mapping = context.canvas_mapping
+        if mapping is None:  # guarded at entry; keeps mypy narrow
+            raise ValueError("InteractionFrameContext.canvas_mapping is required")
+        return mapping.animator_keyframe_delta(keyframe, manifest)
+
+    @staticmethod
+    def _static_to_output(
+        point: tuple[float, float], context: InteractionFrameContext
     ) -> tuple[float, float]:
+        """Legacy rest-pose mapping (debug CLI, benches without camera state)."""
         if context.screen_transform is not None:
             return context.screen_transform.native_to_output(point)
         left, top, right, bottom = context.document_rect
-        x = (
-            left
-            + (point[0] - context.scene_origin[0])
-            / max(context.scene_size[0], 1)
-            * (right - left)
-        )
-        y = (
-            top
-            + (point[1] - context.scene_origin[1])
-            / max(context.scene_size[1], 1)
-            * (bottom - top)
-        )
+        x = left + (point[0] - context.scene_origin[0]) / max(
+            context.scene_size[0], 1
+        ) * (right - left)
+        y = top + (point[1] - context.scene_origin[1]) / max(
+            context.scene_size[1], 1
+        ) * (bottom - top)
         return x, y
 
 

@@ -1,0 +1,23 @@
+# Waivers for the pip-audit step in .github/workflows/ci.yml (`security` job).
+#
+# The step blocks a merge on any HIGH or CRITICAL advisory that is not listed
+# here, and reports LOW/MODERATE advisories without blocking. UNKNOWN severity
+# blocks too, so an advisory the databases never rated cannot slip through.
+#
+# Format — one advisory per line, four `|`-separated fields:
+#
+#   package-name|VULN-ID|YYYY-MM-DD|reason and the BACKLOG row that owns the fix
+#
+# `#` lines and blanks are ignored. The package name matches the distribution
+# name pip-audit reported, case-insensitively. A waiver is a dated decision, not
+# a permanent mute: name the row that removes it, and re-check it when the pin
+# moves. Deleting the line is how a waiver dies.
+#
+# No waivers are active as of 2026-09-16. The pins that carried the last three
+# advisories — psd-tools 1.11.1 (PYSEC-2026-2262, PYSEC-2026-2969) and pytest
+# 9.0.2 (PYSEC-2026-1845, all MODERATE) — were bumped to psd-tools==1.17.1 and
+# pytest==9.0.3, the fix versions, across pyproject.toml, uv.lock, and the
+# explicit pins in the CI workflows. A pip-audit re-run on the re-resolved
+# environment on 2026-09-16 reported "No known vulnerabilities found", so this
+# file lists nothing. Re-running the audit after a future pin move is how a
+# new waiver line gets written or an old one dies.

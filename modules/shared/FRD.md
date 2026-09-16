@@ -1,8 +1,10 @@
 # FRD — Shared Contracts and Taxonomy
 
-**Status:** P0 contract baseline
-
 **Audience:** Engineers maintaining cross-module contracts and value objects.
+
+Real condition and open work: [BACKLOG.md](BACKLOG.md).
+
+**Architecture:** this module follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
 ## 1. System Overview
 

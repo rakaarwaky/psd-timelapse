@@ -109,7 +109,9 @@ class ScriptingOrchestrator(ScriptingAggregate):
     @staticmethod
     def _axis_for_motion(motion: str) -> str:
         """Normalize a motion label into one of the supported axes."""
-        return motion if motion in {"horizontal", "vertical", "diagonal"} else "vertical"
+        return (
+            motion if motion in {"horizontal", "vertical", "diagonal"} else "vertical"
+        )
 
     def _resolve_source_direction(
         self,
@@ -171,9 +173,15 @@ class ScriptingOrchestrator(ScriptingAggregate):
             )
             current_time += duration + clip_duration
 
+        # A timeline with no reveal at all (a background-only PSD, per the
+        # 2026-09-15 owner ruling) still holds the background for the intro
+        # duration, so downstream stages get a positive frame count instead
+        # of an empty manifest.
+        total_duration = current_time if has_animated else INTRO_DURATION
+
         return TimelineEntity(
             frame_rate=resolved_config.fps,
-            duration=current_time,
+            duration=total_duration,
             actions=actions,
         )
 
@@ -228,8 +236,7 @@ class ScriptingOrchestrator(ScriptingAggregate):
             for layer in layers
         }
         layer_visibility = {
-            self._canonical_layer_id(layer): layer.is_visible
-            for layer in layers
+            self._canonical_layer_id(layer): layer.is_visible for layer in layers
         }
         return self.generate_manifest(
             timeline,

@@ -4,15 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "psd-timelapse-renderer"
-version = "0.1.0"
+version = "0.2.0"
 description = "Renderer capability: compute context, surface cache, frame rasterization, video encoding"
 requires-python = ">=3.14"
 dependencies = [
     "psd-timelapse-shared",
     "Pillow",
-    "moderngl>=5.12,<6",
     "numpy>=2.0,<3",
 ]
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[project.optional-dependencies]
+gpu = ["PyOpenGL>=3.1.7,<4"]

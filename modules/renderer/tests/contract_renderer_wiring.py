@@ -1,4 +1,15 @@
-from modules.renderer.src.root_renderer_container import RendererContainer
+import logging
+
+import pytest
+
+from modules.renderer.src import root_renderer_container, utility_gpu_rasterizer
+from modules.renderer.src.capabilities_render_context import (
+    CapabilitiesRenderContext,
+)
+from modules.renderer.src.root_renderer_container import (
+    RendererContainer,
+    build_renderer_feature,
+)
 from modules.shared.src.renderer.contract_frame_rasterizer_protocol import (
     FrameRasterizerProtocol,
 )
@@ -13,6 +24,9 @@ from modules.shared.src.renderer.contract_surface_manager_protocol import (
 )
 from modules.shared.src.renderer.contract_video_encoder_protocol import (
     VideoEncoderProtocol,
+)
+from modules.shared.src.renderer.taxonomy_renderer_vo import (
+    RenderDeviceConfigVO,
 )
 
 
@@ -36,3 +50,85 @@ def test_cli_composition_root_resolves_all_injected_dependencies() -> None:
     assert isinstance(container.surface_manager, SurfaceManagerProtocol)
     assert isinstance(container.frame_rasterizer, FrameRasterizerProtocol)
     assert isinstance(container.video_encoder, VideoEncoderProtocol)
+
+
+@pytest.mark.parametrize("override", ["cpu", "CPU", "  Cpu  "])
+def test_cpu_backend_override_skips_gpu_probe(
+    monkeypatch: pytest.MonkeyPatch,
+    override: str,
+) -> None:
+    """Ensure PSD_RASTER_BACKEND=cpu never touches the EGL pipeline probe."""
+    probes: list[tuple[int, int]] = []
+
+    def _spy_init_pipeline(width: int, height: int) -> bool:
+        probes.append((width, height))
+        return True
+
+    monkeypatch.setenv("PSD_RASTER_BACKEND", override)
+    monkeypatch.setattr(utility_gpu_rasterizer, "init_pipeline", _spy_init_pipeline)
+    container = RendererContainer()
+
+    assert probes == []
+    assert "render_scene_software" in repr(container.frame_rasterizer)
+
+
+def test_backend_fallback_is_logged(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """Ensure a failed GPU probe degrades loudly to the CPU rasterizer."""
+    monkeypatch.setenv("PSD_RASTER_BACKEND", "")
+    monkeypatch.setattr(utility_gpu_rasterizer, "init_pipeline", lambda *_a: False)
+
+    with caplog.at_level(
+        logging.WARNING, logger="modules.renderer.src.root_renderer_container"
+    ):
+        container = RendererContainer()
+
+    warnings = [
+        record for record in caplog.records if record.levelno == logging.WARNING
+    ]
+    assert any("CPU software rasterizer" in record.getMessage() for record in warnings)
+    assert "render_scene_software" in repr(container.frame_rasterizer)
+
+
+@pytest.mark.skipif(
+    root_renderer_container._gpu_render_frame is None,
+    reason="EGL rasterizer module unavailable; wiring cannot probe the GPU",
+)
+@pytest.mark.parametrize("configured_size", [(1080, 1920), (640, 480)])
+def test_wiring_probes_gpu_pipeline_exactly_once(
+    monkeypatch: pytest.MonkeyPatch,
+    configured_size: tuple[int, int],
+) -> None:
+    """Backend resolution must initialize the EGL pipeline exactly once.
+
+    The container used to call ``init_pipeline(320, 240)`` while the render
+    context probed again at the configured output size, so one run could
+    initialize the process-global pipeline twice, the second init discarding
+    the first. Resolution now lives in the render context (FRD-001) and the
+    container only consumes its single answer, whatever size is configured.
+    """
+    probes: list[tuple[int, int]] = []
+
+    def _spy_init_pipeline(width: int, height: int) -> bool:
+        probes.append((width, height))
+        return True
+
+    def _configured_context() -> CapabilitiesRenderContext:
+        return CapabilitiesRenderContext(
+            RenderDeviceConfigVO(width=configured_size[0], height=configured_size[1])
+        )
+
+    monkeypatch.setenv("PSD_RASTER_BACKEND", "")
+    monkeypatch.setattr(
+        root_renderer_container, "CapabilitiesRenderContext", _configured_context
+    )
+    monkeypatch.setattr(utility_gpu_rasterizer, "init_pipeline", _spy_init_pipeline)
+
+    container = build_renderer_feature()
+
+    assert probes == [configured_size], (
+        f"expected exactly one pipeline probe at {configured_size}, got {probes}"
+    )
+    assert "render_frame" in repr(container["capabilities"]["frame_rasterizer"])

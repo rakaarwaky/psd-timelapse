@@ -23,7 +23,8 @@ class CapabilitiesFrameRasterizer(FrameRasterizerProtocol):
     ) -> None:
         self._render_fn = render_fn or render_scene_software
         self._release_fn = release_fn or (lambda: None)
-        self._render_name = getattr(self._render_fn, "__name__", repr(self._render_fn))
+        target = getattr(self._render_fn, "func", self._render_fn)
+        self._render_name = getattr(target, "__name__", repr(target))
 
     # ─── Block 2: Protocol ABC Method Implementation ──────────
     def rasterize(self, scene_frame: SceneFrame) -> FrameBufferBytesVO:

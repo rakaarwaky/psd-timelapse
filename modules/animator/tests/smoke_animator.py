@@ -47,13 +47,10 @@ class TestAnimatorSmoke(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             scripting_path = _scripting_manifest(Path(directory) / "in.json")
             output = FilePath(value=str(Path(directory) / "out.json"))
-            saved = (
-                AnimatorContainer()
-                .orchestrator.orchestrate(
-                    FilePath(value=str(scripting_path)),
-                    output_path=output,
-                    psd_path=FilePath(value="smoke.psd"),
-                )
+            saved = AnimatorContainer().orchestrator.orchestrate(
+                FilePath(value=str(scripting_path)),
+                output_path=output,
+                psd_path=FilePath(value="smoke.psd"),
             )
             payload = json.loads(Path(saved.value).read_text(encoding="utf-8"))
         elapsed = time.perf_counter() - started

@@ -1,8 +1,12 @@
-# FRD — SaaS Web Client Module
+# PRD — SaaS Web Client Module
 
 **Status:** P3 hosted SaaS web client; TypeScript frontend; consumes the Python API hosted profile.
 
 **Audience:** Engineers and QA implementing the hosted SaaS web client and its integration with the Python API hosted profile.
+
+Real condition and open work: [BACKLOG.md](BACKLOG.md).
+
+**Architecture:** this module follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
 ## 1. System Overview
 
@@ -239,6 +243,8 @@ Expected hosted error payload shape:
 ```
 
 The client shall use HTTPS for all hosted API communication.
+
+Spelling is part of the contract: caller cancellation arrives as the error code `CANCELED_BY_CALLER` (US spelling) while the terminal job state is `CANCELLED` (UK spelling). Match both strings verbatim; do not normalize one into the other.
 
 ## 5. Non-functional Requirements
 

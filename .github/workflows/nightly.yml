@@ -1,0 +1,337 @@
+name: Nightly
+
+# Two checks the PR pipeline cannot carry, both from the consolidated plan
+# (`.agents/plans/modules-consolidated-20260915.md` WP-05 5.6/5.7 and WP-11 11.5):
+#
+#   1. The GPU raster path. `ci.yml` pins `PSD_RASTER_BACKEND=cpu` on purpose, so
+#      every EGL thread-affinity regression skips on every PR run and the exact
+#      bug class behind `EGL_BAD_ACCESS` ships unverified (root BACKLOG `WS-09`).
+#      This job runs them against EGL surfaceless on Mesa llvmpipe, which needs no
+#      vendor GPU on an ordinary ubuntu runner.
+#   2. Benchmark regression. `WS-07` took the 34 bench timings out of the
+#      pass/fail gate, which left no signal at all against a slowdown, so the
+#      benches run here and the numbers are compared with a committed baseline.
+#
+# Both are nightly because neither is cheap and neither blocks a pull request.
+# The schedule is 04:20 UTC, off the hour, to sit clear of the runner spike that
+# :00 crons cause.
+
+on:
+  schedule:
+    - cron: "20 4 * * *"
+  workflow_dispatch:
+    inputs:
+      recapture_baseline:
+        description: >-
+          Print a refreshed .github/benchmarks/baseline.json in the job summary
+          from this runner's numbers instead of gating against the committed one.
+          Run it once after any deliberate change to the machine or the pins,
+          paste the block over the file, and land it as a docs commit.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  PYTHON_VERSION: "3.14"
+  UV_VERSION: "latest"
+
+jobs:
+  gpu-path:
+    name: GPU raster path (EGL surfaceless on llvmpipe)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Surfaceless EGL is what makes a GPU-less runner able to answer the probe:
+      # no DISPLAY and no Wayland socket exist there, so an X11 or Wayland EGL
+      # platform fails and `probe_backend()` degrades to CPU.
+      EGL_PLATFORM: surfaceless
+      # PyOpenGL resolves its EGL entry points through the `egl` platform plugin;
+      # without it the calls raise "Attempt to retrieve context when no valid
+      # context" against a surfaceless display.
+      PYOPENGL_PLATFORM: egl
+      # Pin the software driver: a runner that does expose a virtual GPU would
+      # otherwise make the nightly depend on hardware nobody owns.
+      LIBGL_ALWAYS_SOFTWARE: "1"
+      # `PSD_RASTER_BACKEND` is deliberately absent. Setting it to `cpu` is what
+      # makes these files skip, and a job where every test skips is a job that
+      # passes while testing nothing, so the last step treats any skip as a failure.
+      #
+      # Verified on Mesa 24.3.0 / llvmpipe (LLVM 17.0.6): the probe answers GPU,
+      # `init_pipeline` compiles, and all 14 tests in the three files pass with
+      # nothing skipped. If a future runner image cannot satisfy the probe, this
+      # job goes red at the probe step rather than quietly skipping; the fix is to
+      # install the Mesa EGL ICD and DRI drivers named below, not to mark these
+      # tests xfail — an xfail here would reopen the hole root BACKLOG `WS-09`
+      # recorded and closed.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up environment
+        # libEGL alone is not enough: glvnd needs the Mesa vendor ICD
+        # (libegl-mesa0) and llvmpipe lives in the DRI package (libgl1-mesa-dri).
+        # mesa-utils is only there so `eglinfo` failures are legible when the
+        # image changes underneath this job. ffmpeg is a hard renderer dependency.
+        uses: ./.github/actions/setup-psd-env
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          uv-version: ${{ env.UV_VERSION }}
+          apt-packages: >-
+            libegl1 libgl1 libegl-mesa0 libgl1-mesa-dri mesa-utils ffmpeg
+          test-dependencies: 'true'
+
+      - name: Show the renderer this job measures
+        # Fails before the suite if the runner resolved to the CPU path, with a
+        # message that says why the nightly is not proving anything.
+        run: |
+          uv run --python ${{ env.PYTHON_VERSION }} python - <<'PY'
+          from OpenGL.GL import GL_RENDERER, GL_VERSION, glGetString
+
+          from modules.renderer.src.capabilities_render_context import (
+              CapabilitiesRenderContext,
+          )
+          from modules.renderer.src.utility_gpu_rasterizer import (
+              _bind_pipeline_current,
+              init_pipeline,
+              release,
+          )
+          from modules.shared.src.renderer.taxonomy_renderer_vo import RenderBackendKind
+
+          backend = CapabilitiesRenderContext().probe_backend()
+          if backend is not RenderBackendKind.GPU:
+              print(
+                  f"probe_backend() resolved to {backend}: the surfaceless EGL path "
+                  "is not live on this runner, so the regressions below would skip "
+                  "and the job would prove nothing."
+              )
+              raise SystemExit(1)
+          assert init_pipeline(64, 64), "init_pipeline failed on a surfaceless display"
+          _bind_pipeline_current()
+          print("GL_RENDERER:", glGetString(GL_RENDERER).decode())
+          print("GL_VERSION: ", glGetString(GL_VERSION).decode())
+          release()
+          PY
+
+      - name: Run the GPU-path regressions
+        # The three files that carry the EGL thread-affinity and pipeline-size
+        # regressions: 14 tests, every one of which skips under the PR gate's
+        # PSD_RASTER_BACKEND=cpu.
+        run: >-
+          uv run --python ${{ env.PYTHON_VERSION }} python -m pytest
+          modules/renderer/tests/regression_renderer_gpu_rasterizer_thread.py
+          modules/renderer/tests/regression_renderer_egl_thread_affinity.py
+          modules/renderer/tests/regression_renderer_pipeline_size_invariant.py
+          -q --disable-warnings -rs --junitxml=gpu-path-junit.xml
+
+      - name: Fail on any skipped GPU-path test
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ElementTree
+
+          cases = list(ElementTree.parse("gpu-path-junit.xml").getroot().iter("testcase"))
+          skipped = [case for case in cases if case.find("skipped") is not None]
+          broken = [
+              case
+              for case in cases
+              if case.find("failure") is not None or case.find("error") is not None
+          ]
+          for case in skipped:
+              reason = (case.find("skipped").get("message") or "").strip()
+              print(f"SKIPPED {case.get('classname')}::{case.get('name')} — {reason}")
+          print(f"junit: {len(cases)} cases, {len(skipped)} skipped, {len(broken)} failed")
+          if not cases:
+              print("Nothing was collected: the GPU-path files moved or were renamed.")
+          if skipped or broken or not cases:
+              print(
+                  "A skip here means the GPU path did not execute. Fix the runner's "
+                  "EGL setup; do not delete these tests or force the CPU backend."
+              )
+              raise SystemExit(1)
+          PY
+
+  benchmarks:
+    name: Benchmark regression against the committed baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # The CPU raster path is the one the PR gate exercises and the one the
+      # committed baseline was captured on; a GPU on the runner must not silently
+      # change what is being measured.
+      PSD_RASTER_BACKEND: cpu
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up environment
+        # bench_frame_rasterizer imports the renderer container, which loads
+        # libEGL at import time, and the encoder needs the ffmpeg binary.
+        # `python_files` does not match `bench_*.py`, so the test dependencies
+        # only pay off for the benches named by the invocation below: WS-07 took
+        # their timings out of the pass/fail gate, and this job is where they are
+        # measured again.
+        uses: ./.github/actions/setup-psd-env
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          uv-version: ${{ env.UV_VERSION }}
+          apt-packages: libegl1 libgl1 ffmpeg
+          test-dependencies: 'true'
+
+      - name: Run the read/write and pipeline benches
+        # `--benchmark-autosave --benchmark-compare` is what the plan asked for;
+        # with a scratch storage it compares this run against the previous saved
+        # run, which on a fresh checkout is none, so the durable comparison is the
+        # baseline step below.
+        #
+        # Known red on the first runs: `bench_psd_read.py` times every file in
+        # `fixtures/`, and the corrupt/empty fixtures added at `fa19c37` raise
+        # `OSError` inside `psd-tools`, so this step reports 3 failures before the
+        # comparison happens. Root BACKLOG `WS-13` owns the fix; do not mask it
+        # with `|| true` here — a bench suite that cannot run has no gate either.
+        run: >-
+          uv run --python ${{ env.PYTHON_VERSION }} python -m pytest
+          modules/animator/benches modules/compositor/benches
+          modules/renderer/benches modules/scripting/benches
+          -q --disable-warnings -o "python_files=bench_*.py"
+          --benchmark-storage="$RUNNER_TEMP/benchmarks"
+          --benchmark-autosave --benchmark-compare
+          --benchmark-json=nightly-benchmarks.json
+
+      - name: Compare with .github/benchmarks/baseline.json
+        env:
+          RECAPTURE: ${{ github.event_name == 'workflow_dispatch' && inputs.recapture_baseline }}
+        # A regression must clear two bars: 20 percent on the minimum round time,
+        # and an absolute delta over the noise floor in the baseline's `thresholds`
+        # block. The floor matters because 30 of the 34 benches measure tens of
+        # microseconds, where a shared runner's timer noise alone exceeds 20
+        # percent; without it the gate cries wolf and gets ignored.
+        #
+        # Renamed or deleted benches are reported, not blocked: they mean the
+        # baseline needs the `recapture_baseline` dispatch, not that the pipeline
+        # got slower.
+        run: |
+          RECAPTURE="$RECAPTURE" python3 - <<'PY'
+          import json
+          import os
+          import subprocess
+          from datetime import UTC, datetime
+          from pathlib import Path
+
+          BASELINE = Path(".github/benchmarks/baseline.json")
+          RUN = Path("nightly-benchmarks.json")
+          STATISTICS = ("min", "max", "mean", "median", "stddev", "rounds", "iterations")
+
+          run_report = json.loads(RUN.read_text())
+          current = {entry["fullname"]: entry["stats"] for entry in run_report["benchmarks"]}
+          if not current:
+              print("The bench run produced no timings; nothing was measured.")
+              raise SystemExit(1)
+
+          def snapshot(stats):
+              return {key: stats[key] for key in STATISTICS}
+
+          summary = Path(os.environ.get("GITHUB_STEP_SUMMARY", "/dev/null"))
+          recapture = os.environ.get("RECAPTURE", "").lower() == "true"
+
+          if recapture or not BASELINE.is_file():
+              payload = {
+                  "schema": "psd-timelapse-bench-baseline/v1",
+                  "generated": {
+                      "date": datetime.now(UTC).strftime("%Y-%m-%d"),
+                      "commit": subprocess.run(
+                          ["git", "rev-parse", "--short", "HEAD"],
+                          capture_output=True, text=True, check=False,
+                      ).stdout.strip(),
+                      "host": "GitHub ubuntu-latest runner, pytest-benchmark autosave",
+                      "python": run_report.get("machine_info", {}).get(
+                          "python_version", "unknown"
+                      ),
+                      "pytest_benchmark": run_report.get("version", "unknown"),
+                      "environment": {"PSD_RASTER_BACKEND": "cpu"},
+                  },
+                  "thresholds": {
+                      "metric": "min",
+                      "ratio": 1.2,
+                      "min_delta_seconds": 0.00025,
+                  },
+                  "benchmarks": {
+                      name: snapshot(current[name]) for name in sorted(current)
+                  },
+              }
+              text = json.dumps(payload, indent=2, sort_keys=True)
+              print(
+                  "No committed baseline to compare against"
+                  if not BASELINE.is_file()
+                  else "Recapture requested: baseline printed, nothing gated."
+              )
+              with summary.open("a") as handle:
+                  handle.write(
+                      "## Refreshed benchmark baseline\n\n"
+                      "Paste this over `.github/benchmarks/baseline.json`:\n\n"
+                      f"```json\n{text}\n```\n"
+                  )
+              print(text)
+              raise SystemExit(0)
+
+          baseline = json.loads(BASELINE.read_text())
+          thresholds = baseline.get("thresholds", {})
+          metric = thresholds.get("metric", "min")
+          ratio_limit = float(thresholds.get("ratio", 1.2))
+          noise_floor = float(thresholds.get("min_delta_seconds", 0.00025))
+          historical = baseline.get("benchmarks", {})
+
+          regressions, vanished, fresh = [], [], []
+          lines = [
+              f"| bench | baseline {metric} (ms) | nightly {metric} (ms) | x |",
+              "| --- | ---: | ---: | ---: |",
+          ]
+          for name in sorted(historical):
+              if name not in current:
+                  vanished.append(name)
+                  continue
+              before = float(historical[name][metric])
+              after = float(current[name][metric])
+              ratio = after / before if before else float("inf")
+              lines.append(
+                  f"| `{name.split('::')[-1]}` | {before * 1000:.4f} "
+                  f"| {after * 1000:.4f} | {ratio:.2f} |"
+              )
+              if ratio > ratio_limit and (after - before) > noise_floor:
+                  regressions.append(
+                      f"{name}: {before * 1000:.4f} ms -> {after * 1000:.4f} ms "
+                      f"({ratio:.2f}x, limit {ratio_limit:.2f}x)"
+                  )
+          fresh = sorted(set(current) - set(historical))
+
+          with summary.open("a") as handle:
+              handle.write(
+                  f"## Benchmark regression check\n\n"
+                  f"metric `{metric}`, threshold `{ratio_limit:.2f}x` and "
+                  f"`+{noise_floor * 1000:.3f} ms` absolute\n\n"
+                  + "\n".join(lines)
+                  + "\n\n"
+                  f"- {len(regressions)} over threshold\n"
+                  f"- {len(fresh)} new since the baseline\n"
+                  f"- {len(vanished)} missing from this run\n"
+              )
+
+          for line in regressions:
+              print(f"REGRESSION {line}")
+          for name in fresh:
+              print(f"NEW        {name} (not in the baseline)")
+          for name in vanished:
+              print(f"MISSING    {name} (in the baseline, not in this run)")
+          print(
+              f"benchmark check: {len(current)} benches measured, "
+              f"{len(regressions)} regressions, {len(vanished)} missing"
+          )
+          if regressions:
+              print(
+                  "Either fix the slowdown or refresh the baseline with the "
+                  "`recapture_baseline` workflow_dispatch input."
+              )
+              raise SystemExit(1)
+          PY

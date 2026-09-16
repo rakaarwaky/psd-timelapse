@@ -4,16 +4,18 @@ from __future__ import annotations
 
 import math
 from collections import OrderedDict
-from collections.abc import Hashable, Mapping, Sequence
+from collections.abc import Callable, Hashable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum, StrEnum
 from pathlib import Path
+from typing import Protocol
 
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     ANIMATED_TEXTURE_TYPES,
     CANONICAL_ANIMATOR_HEIGHT,
     CANONICAL_ANIMATOR_WIDTH,
     DEFAULT_CAMERA_DISTANCE,
+    DEFAULT_FOCAL_LENGTH,
     DOCUMENT_LEFT_RATIO,
     DOCUMENT_RIGHT_RATIO,
     DOCUMENT_TOP_RATIO,
@@ -44,6 +46,11 @@ def as_float(value: object, default: float = 0.0) -> float:
 def clean_layer_name(raw: object) -> str:
     """Strip null-suffixed PSD layer names to their display form."""
     return LayerName.clean(raw)
+
+
+def animation_type_of(manifest_layer: Mapping[str, object]) -> str:
+    """Return the lowercase animation type a manifest layer declares."""
+    return str(manifest_layer.get("animation_type", "none")).lower()
 
 
 def select_keyframe_at_frame(
@@ -103,6 +110,53 @@ def lru_store[KeyT: Hashable, ValueT](
     cache.move_to_end(key)
     while len(cache) > limit:
         cache.popitem(last=False)
+
+
+class RasterLike(Protocol):
+    """The structural surface a cached raster must expose for byte accounting.
+
+    ``size`` is declared read-only because PIL exposes it as a property, and a
+    writable protocol attribute would not be satisfied by that read-only one.
+    """
+
+    @property
+    def size(self) -> tuple[int, int]: ...
+
+    def getbands(self) -> tuple[str, ...]: ...
+
+
+def raster_bytes(raster: RasterLike) -> int:
+    """Return the resident byte size of one uncompressed raster image.
+
+    Duck-typed on purpose: PIL ``Image.Image`` satisfies it, so the cache helpers
+    do not have to import an imaging library into the taxonomy layer.
+    """
+    width, height = raster.size
+    return width * height * len(raster.getbands())
+
+
+def lru_store_bounded[KeyT: Hashable, ValueT](
+    cache: OrderedDict[KeyT, ValueT],
+    key: KeyT,
+    value: ValueT,
+    limit: int,
+    max_bytes: int,
+    sizeof: Callable[[ValueT], int],
+) -> None:
+    """Insert one entry, evicting least-recently-used items past either budget.
+
+    An entry-count budget alone cannot bound memory: the cached values are images
+    whose size varies by orders of magnitude with the document and output
+    resolution. The byte budget is what makes the worst case predictable, so both
+    are enforced on every insert and the oldest entries leave first.
+    """
+    cache.pop(key, None)
+    total = sum(sizeof(item) for item in cache.values()) + sizeof(value)
+    cache[key] = value
+    cache.move_to_end(key)
+    while cache and (len(cache) > limit or total > max_bytes):
+        _, dropped = cache.popitem(last=False)
+        total -= sizeof(dropped)
 
 
 # ── 3D Scene & Camera VOs ──
@@ -189,7 +243,7 @@ class CameraState:
     position: Vector3 = Vector3(0.0, 0.0, DEFAULT_CAMERA_DISTANCE)
     target: Vector3 = Vector3()
     up: Vector3 = Vector3(0.0, 1.0, 0.0)
-    focal_length: float = 52.0
+    focal_length: float = DEFAULT_FOCAL_LENGTH
     near_clip: float = 10.0
     far_clip: float = 10000.0
 
@@ -208,7 +262,6 @@ class SceneFrame:
     camera: CameraState
     output_size: tuple[int, int]
     frame_index: int
-    clip_bounds: tuple[float, float, float, float] | None = None
 
     def __post_init__(self) -> None:
         validate_positive_size(
@@ -267,9 +320,8 @@ class ScreenSpaceTransform:
         return cls(
             source_bounds=source_bounds,
             safe_rect=safe_rect,
-            pixels_per_scene=min(
-                safe_width / source_width, safe_height / source_height
-            ) * fit_factor,
+            pixels_per_scene=min(safe_width / source_width, safe_height / source_height)
+            * fit_factor,
         )
 
     @staticmethod
@@ -372,7 +424,7 @@ class CanvasMapping:
         """World scale factor for UI elements."""
         default_camera = CameraState(
             position=Vector3(0.0, 0.0, DEFAULT_CAMERA_DISTANCE),
-            focal_length=52.0,
+            focal_length=DEFAULT_FOCAL_LENGTH,
         )
         return self.safe_zone_world_scale(1.0, default_camera, reference_plane_z=31.0)
 
@@ -380,10 +432,13 @@ class CanvasMapping:
     def scene_fit_scale(self) -> float:
         """Scale factor to fit the scene in the output."""
         scene_width, scene_height = self.scene_size
-        return min(
-            self.document_rect.width / max(scene_width, 1),
-            self.document_rect.height / max(scene_height, 1),
-        ) * 0.92
+        return (
+            min(
+                self.document_rect.width / max(scene_width, 1),
+                self.document_rect.height / max(scene_height, 1),
+            )
+            * 0.92
+        )
 
     @property
     def canvas_scale(self) -> float:
@@ -398,7 +453,7 @@ class CanvasMapping:
         """World scale mapping output-sized (9:16) texture units to camera projection."""
         cam = camera or CameraState(
             position=Vector3(0.0, 0.0, DEFAULT_CAMERA_DISTANCE),
-            focal_length=52.0,
+            focal_length=DEFAULT_FOCAL_LENGTH,
         )
         return self.safe_zone_world_scale(1.0, cam, reference_plane_z=plane_z)
 
@@ -407,9 +462,11 @@ class CanvasMapping:
         scene_width, scene_height = self.scene_size
         return (
             (point[0] - CANONICAL_ANIMATOR_WIDTH / 2.0)
-            * scene_width / CANONICAL_ANIMATOR_WIDTH,
+            * scene_width
+            / CANONICAL_ANIMATOR_WIDTH,
             (point[1] - CANONICAL_ANIMATOR_HEIGHT / 2.0)
-            * scene_height / CANONICAL_ANIMATOR_HEIGHT,
+            * scene_height
+            / CANONICAL_ANIMATOR_HEIGHT,
         )
 
     def scene_to_output(self, point: tuple[float, float]) -> tuple[float, float]:
@@ -429,10 +486,12 @@ class CanvasMapping:
         return Vector3(
             origin_x
             + (point[0] - self.document_rect.left)
-            / max(self.document_rect.width, 1.0) * self.scene_size[0],
+            / max(self.document_rect.width, 1.0)
+            * self.scene_size[0],
             origin_y
             + (point[1] - self.document_rect.top)
-            / max(self.document_rect.height, 1.0) * self.scene_size[1],
+            / max(self.document_rect.height, 1.0)
+            * self.scene_size[1],
             0.0,
         )
 
@@ -445,6 +504,64 @@ class CanvasMapping:
             (scene_height / 2.0 - (point[1] - origin_y)) * self.scene_fit_scale,
             0.0,
         )
+
+    def animator_keyframe_delta(
+        self,
+        keyframe: Mapping[str, object],
+        manifest_layer: Mapping[str, object],
+    ) -> tuple[float, float]:
+        """Return a keyframe's Base Canvas px displacement from its layer bounds center.
+
+        Contract (locked centrally — PRD 2.4 coordinate ownership): animator
+        motion keyframe x,y are explicit per-frame positions in Base Canvas
+        Coordinates — absolute PIXELS, never normalized [0..1] fractions. The
+        Animator manifest VO carries no unit field and both producers (brush
+        sweep, drag path) write px — drag start keyframes deliberately land
+        outside the canvas edge — so the space cannot be sniffed per frame.
+        This is the single owner of the px->scene-delta formula consumed by
+        the Design Mockup and Interaction UI capabilities; a consumer must
+        not re-derive it. Malformed (non-numeric or non-finite) positions
+        raise instead of silently mis-mapping.
+
+        Only ``drag`` layers translate their plane — a brush layer reveals in
+        place and its motion keyframes describe the sweep frontier, not a
+        displacement — so non-drag types return a zero delta for both
+        consumers.
+        """
+        if str(manifest_layer.get("animation_type", "none")).lower() != "drag":
+            return (0.0, 0.0)
+        bounds = manifest_layer.get("bounds", {})
+        if isinstance(bounds, Mapping):
+            center_x = (
+                as_float(bounds.get("x"), default=0.0)
+                + as_float(bounds.get("width"), default=0.0) / 2.0
+            )
+            center_y = (
+                as_float(bounds.get("y"), default=0.0)
+                + as_float(bounds.get("height"), default=0.0) / 2.0
+            )
+        else:
+            center_x, center_y = 0.0, 0.0
+        return (
+            self._keyframe_axis_position(keyframe, "x", center_x) - center_x,
+            self._keyframe_axis_position(keyframe, "y", center_y) - center_y,
+        )
+
+    @staticmethod
+    def _keyframe_axis_position(
+        keyframe: Mapping[str, object], axis: str, bounds_center: float
+    ) -> float:
+        """Validate one keyframe position axis as a finite Base Canvas pixel number."""
+        raw = keyframe.get(axis, bounds_center)
+        if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+            raise TypeError(
+                f"Animator keyframe '{axis}' must be a Base Canvas pixel "
+                f"number, got {raw!r}"
+            )
+        value = float(raw)
+        if not math.isfinite(value):
+            raise ValueError(f"Animator keyframe '{axis}' must be finite, got {value}")
+        return value
 
     def safe_zone_world_scale(
         self,
@@ -578,8 +695,8 @@ class LayerName:
 
     @property
     def display_name(self) -> str:
-        """Display name truncated to 50 characters."""
-        return self.value.strip()[:50]
+        """Return the name whitespace-trimmed; the row owns the display cut."""
+        return self.value.strip()
 
 
 @dataclass(frozen=True)
@@ -711,43 +828,11 @@ class InteractionFrameContext:
     animator_layers: dict[str, object]
     screen_transform: ScreenSpaceTransform | None = None
     canvas_mapping: CanvasMapping | None = None
-
-
-@dataclass(frozen=True)
-class TrailConfig:
-    """Default cursor trail configuration."""
-
-    max_length: int = 50
-    fade_speed: float = 0.05
-    min_opacity: float = 0.05
-
-    @property
-    def is_disabled(self) -> bool:
-        """Whether the trail is disabled."""
-        return self.max_length <= 0 or self.fade_speed <= 0.0
-
-
-@dataclass(frozen=True)
-class OverlayConfig:
-    """Default UI overlay configuration."""
-
-    default_layer_order: int = 100
-    viewport_padding: int = 20
-    default_font_size: int = 14
-    default_opacity: float = 1.0
-    default_start_frame: int = 0
-    default_end_frame: int = 0
-    default_width: int = 0
-    default_height: int = 0
-    default_offset_x: int = 0
-    default_offset_y: int = 0
-    default_is_visible: bool = True
-    default_is_persistent: bool = True
-
-    @property
-    def is_top_layer(self) -> bool:
-        """Whether this is a top-layer overlay."""
-        return self.default_layer_order >= 100
+    camera_state: CameraState | None = None
+    frame_planes: Mapping[str, SceneLayer] | None = None
+    """Live per-frame design planes by layer id; required together with
+    ``camera_state`` so cursor/brush anchors project through the same camera
+    as the artwork (falling back to the static screen mapping is legacy)."""
 
 
 @dataclass(frozen=True)
@@ -778,7 +863,6 @@ class CompositedSceneVO:
     ui_scale: float
     canvas_scale: float
     interaction_scale: float
-    clip_bounds: tuple[float, float, float, float] | None
 
     def __post_init__(self) -> None:
         """Validate timeline and output invariants for one composited scene."""
@@ -809,9 +893,9 @@ __all__ = [
     "LayerOpacity",
     "LayerPosition",
     "OverlayAnchor",
-    "OverlayConfig",
     "OverlayContent",
     "OverlayType",
+    "RasterLike",
     "RenderPass",
     "Rotation3",
     "Scale3",
@@ -820,13 +904,15 @@ __all__ = [
     "SceneLayerKind",
     "SceneTransform",
     "ScreenSpaceTransform",
-    "TrailConfig",
     "Vector3",
+    "animation_type_of",
     "as_float",
     "clean_layer_name",
     "is_layer_active_at_frame",
     "lru_lookup",
     "lru_store",
+    "lru_store_bounded",
+    "raster_bytes",
     "select_keyframe_at_frame",
     "validate_positive_size",
     "validate_visible_range",

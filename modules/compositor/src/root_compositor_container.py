@@ -4,13 +4,24 @@ from __future__ import annotations
 
 from modules.animator.src.root_animator_container import AnimatorContainer
 from modules.compositor.src.agent_compositor_orchestrator import (
-    CompositorDependencies,
     CompositorOrchestrator,
 )
 from modules.compositor.src.capabilities_camera_projection import (
     CapabilitiesCameraProjection,
 )
 from modules.compositor.src.capabilities_canvas_mapping import CapabilitiesCanvasMapping
+from modules.compositor.src.capabilities_compositor_frame_composition import (
+    CapabilitiesCompositorFrameComposition,
+)
+from modules.compositor.src.capabilities_compositor_run_planning import (
+    CapabilitiesCompositorRunPlanning,
+)
+from modules.compositor.src.capabilities_compositor_scene_assembly import (
+    CapabilitiesCompositorSceneAssembly,
+)
+from modules.compositor.src.capabilities_debug_inspection import (
+    CapabilitiesDebugInspection,
+)
 from modules.compositor.src.capabilities_design_mockup import CapabilitiesDesignMockup
 from modules.compositor.src.capabilities_interaction_ui import CapabilitiesInteractionUI
 from modules.compositor.src.capabilities_photoshop_ui import CapabilitiesPhotoshopUI
@@ -25,6 +36,19 @@ from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
 )
 from modules.shared.src.compositor.contract_compositor_aggregate import (
     CompositorAggregate,
+    CompositorDependencies,
+)
+from modules.shared.src.compositor.contract_compositor_debug_protocol import (
+    CompositorDebugProtocol,
+)
+from modules.shared.src.compositor.contract_compositor_frame_composition_protocol import (
+    CompositorFrameCompositionProtocol,
+)
+from modules.shared.src.compositor.contract_compositor_run_planning_protocol import (
+    CompositorRunPlanningProtocol,
+)
+from modules.shared.src.compositor.contract_compositor_scene_assembly_protocol import (
+    CompositorSceneAssemblyProtocol,
 )
 from modules.shared.src.compositor.contract_design_mockup_protocol import (
     DesignMockupProtocol,
@@ -57,6 +81,10 @@ class CompositorContainer:
             interaction_ui,
             photoshop_ui,
             design_mockup,
+            debug_inspection,
+            run_planning,
+            scene_assembly,
+            frame_composition,
         ) = self._create_capabilities()
         render_config = config or PsdToMp4Config()
         self._scripting = scripting_aggregate
@@ -66,12 +94,20 @@ class CompositorContainer:
         self._photoshop_ui = photoshop_ui
         self._design_mockup = design_mockup
         self._camera_projection = camera_projection
+        self._debug_inspection = debug_inspection
+        self._run_planning = run_planning
+        self._scene_assembly = scene_assembly
+        self._frame_composition = frame_composition
         self._capabilities = self._wire_capabilities(
             canvas_mapping=canvas_mapping,
             interaction_ui=interaction_ui,
             photoshop_ui=photoshop_ui,
             design_mockup=design_mockup,
             camera_projection=camera_projection,
+            debug_inspection=debug_inspection,
+            run_planning=run_planning,
+            scene_assembly=scene_assembly,
+            frame_composition=frame_composition,
         )
         dependencies = CompositorDependencies(
             scripting=scripting_aggregate,
@@ -82,6 +118,9 @@ class CompositorContainer:
             design_mockup=design_mockup,
             camera_projection=camera_projection,
             config=render_config,
+            run_planning=run_planning,
+            scene_assembly=scene_assembly,
+            frame_composition=frame_composition,
         )
         self._orchestrator = self._build_orchestrator(dependencies)
 
@@ -92,6 +131,10 @@ class CompositorContainer:
         CapabilitiesInteractionUI,
         CapabilitiesPhotoshopUI,
         CapabilitiesDesignMockup,
+        CapabilitiesDebugInspection,
+        CapabilitiesCompositorRunPlanning,
+        CapabilitiesCompositorSceneAssembly,
+        CapabilitiesCompositorFrameComposition,
     ]:
         """Instantiate all capability collaborators."""
         canvas_mapping = CapabilitiesCanvasMapping()
@@ -99,12 +142,28 @@ class CompositorContainer:
         interaction_ui = CapabilitiesInteractionUI()
         photoshop_ui = CapabilitiesPhotoshopUI()
         design_mockup = CapabilitiesDesignMockup()
+        debug_inspection = CapabilitiesDebugInspection()
+        run_planning = CapabilitiesCompositorRunPlanning()
+        scene_assembly = CapabilitiesCompositorSceneAssembly(
+            design_mockup=design_mockup,
+            canvas_mapping=canvas_mapping,
+        )
+        frame_composition = CapabilitiesCompositorFrameComposition(
+            interaction_ui=interaction_ui,
+            photoshop_ui=photoshop_ui,
+            design_mockup=design_mockup,
+            camera_projection=camera_projection,
+        )
         return (
             canvas_mapping,
             camera_projection,
             interaction_ui,
             photoshop_ui,
             design_mockup,
+            debug_inspection,
+            run_planning,
+            scene_assembly,
+            frame_composition,
         )
 
     @staticmethod
@@ -115,6 +174,10 @@ class CompositorContainer:
         photoshop_ui: CapabilitiesPhotoshopUI,
         design_mockup: CapabilitiesDesignMockup,
         camera_projection: CapabilitiesCameraProjection,
+        debug_inspection: CapabilitiesDebugInspection,
+        run_planning: CapabilitiesCompositorRunPlanning,
+        scene_assembly: CapabilitiesCompositorSceneAssembly,
+        frame_composition: CapabilitiesCompositorFrameComposition,
     ) -> dict[str, object]:
         """Collect wired capability instances into a lookup dict."""
         return {
@@ -123,6 +186,10 @@ class CompositorContainer:
             "photoshop_ui": photoshop_ui,
             "design_mockup": design_mockup,
             "camera_projection": camera_projection,
+            "debug_inspection": debug_inspection,
+            "run_planning": run_planning,
+            "scene_assembly": scene_assembly,
+            "frame_composition": frame_composition,
         }
 
     @staticmethod
@@ -166,6 +233,26 @@ class CompositorContainer:
     def camera_projection(self) -> CameraProjectionProtocol:
         """Return the injected Camera Projection capability."""
         return self._camera_projection
+
+    @property
+    def debug_inspection(self) -> CompositorDebugProtocol:
+        """Return the visual-debug composition capability."""
+        return self._debug_inspection
+
+    @property
+    def run_planning(self) -> CompositorRunPlanningProtocol:
+        """Return the manifest run-planning capability."""
+        return self._run_planning
+
+    @property
+    def scene_assembly(self) -> CompositorSceneAssemblyProtocol:
+        """Return the static scene-assembly capability."""
+        return self._scene_assembly
+
+    @property
+    def frame_composition(self) -> CompositorFrameCompositionProtocol:
+        """Return the per-frame scene-composition capability."""
+        return self._frame_composition
 
     @property
     def orchestrator(self) -> CompositorAggregate:

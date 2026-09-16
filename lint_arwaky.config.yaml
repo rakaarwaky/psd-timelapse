@@ -38,7 +38,8 @@ adapters:
 
 ignored_rules: []
 
-ignored_paths: []
+ignored_paths:
+  - "packages/dashboard/vite.config.ts"  # reason: framework-locked filename required by Vite
 
 # ─── Architecture rules (superset, shared across all languages) ───────
 architecture:
