@@ -10,13 +10,11 @@ from unittest.mock import patch
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from modules.shared.src.common.taxonomy_xdg_paths_vo import (
-    XDGPaths,
-    manifest_timestamp,
-)
+from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 from modules.shared.src.common.utility_common_filesystem import (
     ensure_base_dirs,
     ensure_runtime_dir,
+    manifest_timestamp,
 )
 
 # The five Base Directory variables this app resolves (runtime has no fallback).

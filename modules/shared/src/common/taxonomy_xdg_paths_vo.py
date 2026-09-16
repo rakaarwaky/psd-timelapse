@@ -42,11 +42,6 @@ def _get_xdg_dir(env_var: str, default_subdir: str) -> Path:
     return Path.home() / default_subdir
 
 
-def manifest_timestamp() -> str:
-    """Return the current UTC time in MANIFEST_TIMESTAMP_FORMAT."""
-    return datetime.now(UTC).strftime(MANIFEST_TIMESTAMP_FORMAT)
-
-
 # XDG Paths
 class XDGPaths:
     """Linux XDG Base Directory specification paths."""
@@ -116,5 +111,4 @@ __all__ = [
     "MANIFEST_TIMESTAMP_FORMAT",
     "RUN_FOLDER_TIMESTAMP_FORMAT",
     "XDGPaths",
-    "manifest_timestamp",
 ]

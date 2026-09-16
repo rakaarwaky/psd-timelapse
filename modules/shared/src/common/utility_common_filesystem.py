@@ -11,12 +11,27 @@ is handed rather than provisioning directories itself.
 
 import os
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 
-from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+from modules.shared.src.common.taxonomy_xdg_paths_vo import (
+    MANIFEST_TIMESTAMP_FORMAT,
+    XDGPaths,
+)
 
 # The Base Directory spec requires the runtime dir to be private.
 RUNTIME_DIR_MODE = 0o700
+
+
+def manifest_timestamp() -> str:
+    """Return the current UTC time in ``MANIFEST_TIMESTAMP_FORMAT``.
+
+    Read of the clock plus a format, so it belongs with the filesystem side
+    effects rather than in the path vocabulary: no ``taxonomy_*`` file carries
+    behaviour (merged-plan X-A1 / AES401).
+    """
+    return datetime.now(UTC).strftime(MANIFEST_TIMESTAMP_FORMAT)
+
 
 
 def ensure_base_dirs() -> None:
@@ -56,4 +71,5 @@ __all__ = [
     "RUNTIME_DIR_MODE",
     "ensure_base_dirs",
     "ensure_runtime_dir",
+    "manifest_timestamp",
 ]

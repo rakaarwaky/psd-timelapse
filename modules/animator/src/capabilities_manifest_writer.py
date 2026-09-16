@@ -18,8 +18,8 @@ from modules.shared.src.common.taxonomy_manifest_vo import (
     LayerManifest,
     ScriptingManifest,
 )
-from modules.shared.src.common.taxonomy_xdg_paths_vo import (
-    XDGPaths,
+from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+from modules.shared.src.common.utility_common_filesystem import (
     manifest_timestamp,
 )
 

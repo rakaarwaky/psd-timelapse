@@ -12,8 +12,8 @@ from modules.shared.src.common.taxonomy_manifest_vo import (
     ScriptingManifest,
 )
 from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO
-from modules.shared.src.common.taxonomy_xdg_paths_vo import (
-    XDGPaths,
+from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+from modules.shared.src.common.utility_common_filesystem import (
     manifest_timestamp,
 )
 from modules.shared.src.scripting.contract_manifest_writer_protocol import (
