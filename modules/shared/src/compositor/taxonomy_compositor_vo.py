@@ -48,6 +48,11 @@ def clean_layer_name(raw: object) -> str:
     return LayerName.clean(raw)
 
 
+def animation_type_of(manifest_layer: Mapping[str, object]) -> str:
+    """Return the lowercase animation type a manifest layer declares."""
+    return str(manifest_layer.get("animation_type", "none")).lower()
+
+
 def select_keyframe_at_frame(
     keyframes: Sequence[object], frame_index: int
 ) -> Mapping[str, object] | None:
@@ -894,6 +899,7 @@ __all__ = [
     "SceneTransform",
     "ScreenSpaceTransform",
     "Vector3",
+    "animation_type_of",
     "as_float",
     "clean_layer_name",
     "is_layer_active_at_frame",
