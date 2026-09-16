@@ -637,8 +637,8 @@ class LayerName:
 
     @property
     def display_name(self) -> str:
-        """Display name truncated to 50 characters."""
-        return self.value.strip()[:50]
+        """Return the name whitespace-trimmed; the row owns the display cut."""
+        return self.value.strip()
 
 
 @dataclass(frozen=True)

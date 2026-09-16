@@ -641,10 +641,9 @@ def _fit_layer_name(
 ) -> str:
     """Shorten a layer name so the cut is visible instead of silent (A-5).
 
-    Names reach the shell already capped at ``LAYER_NAME_MAX_CHARS`` by
-    ``LayerName.display_name``, and the row never checked whether the text
-    fitted, so a long name ran past the panel edge with no cue. Both limits end
-    in an explicit ellipsis now.
+    This row is the only applier of the cap: names arrive at full length from
+    the manifest, get capped at ``LAYER_NAME_MAX_CHARS``, then cut further until
+    the text fits the row width. Both limits end in an explicit ellipsis.
     """
     display = name[:LAYER_NAME_MAX_CHARS]
     truncated = len(display) < len(name)

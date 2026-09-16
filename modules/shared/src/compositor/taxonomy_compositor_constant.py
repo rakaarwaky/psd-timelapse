@@ -221,8 +221,9 @@ CONTROLS_MIN_GUTTER_PX: Final = 16
 
 # ── Layers panel rows ──
 LAYERS_OVERFLOW_INSET_PX: Final = 24
-# Mirrors the 50-character cap LayerName.display_name applies upstream; the row
-# shows the cut instead of running silently past the panel edge (UIUX A-5).
+# Single owner of the layer-name character cap (UIUX A-5). Truncation is display
+# policy, so only the layers-panel row renderer applies it; VOs and the manifest
+# carry the full PSD name.
 LAYER_NAME_MAX_CHARS: Final = 50
 LAYER_NAME_ELLIPSIS: Final = "…"
 LAYERS_ROW_TEXT_TRAILING_PX: Final = 16
