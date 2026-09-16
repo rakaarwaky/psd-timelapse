@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import shutil
 import threading
+from collections.abc import Awaitable
 from pathlib import Path
 
 import pytest
@@ -77,10 +78,10 @@ class _CancellingFFmpeg(_FakeFFmpeg):
         self.returncode = 0
         return 0
 
-def _run(coro: object) -> None:
+def _run(coro: Awaitable[None]) -> None:
     loop = asyncio.new_event_loop()
     try:
-        loop.run_until_complete(coro)  # type: ignore[arg-type]
+        loop.run_until_complete(coro)
     finally:
         loop.close()
 
