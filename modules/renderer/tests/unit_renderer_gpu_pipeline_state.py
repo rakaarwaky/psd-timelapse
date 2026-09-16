@@ -43,6 +43,7 @@ _LEGACY_KEYS = (
     "bound_thread_id",
 )
 
+
 def _reset_pipeline_state() -> None:
     """Restore every ``_PIPELINE`` attribute to its declared default."""
     for state_field in fields(EglPipelineState):
@@ -52,12 +53,14 @@ def _reset_pipeline_state() -> None:
             factory = state_field.default_factory
             setattr(_PIPELINE, state_field.name, factory())
 
+
 @pytest.fixture(autouse=True)
 def _isolate_pipeline_state() -> object:
     """The pipeline object is process-global; keep tests from leaking state."""
     _reset_pipeline_state()
     yield
     _reset_pipeline_state()
+
 
 def test_pipeline_state_is_typed_container_with_legacy_schema() -> None:
     """``_PIPELINE`` is a dataclass exposing every former dict key."""
@@ -68,6 +71,7 @@ def test_pipeline_state_is_typed_container_with_legacy_schema() -> None:
     assert _PIPELINE.initialized is False
     assert _PIPELINE.bound_thread_id is None
     assert _PIPELINE.bound_pid == os.getpid()
+
 
 def test_init_pipeline_stamps_typed_state_and_pid(
     monkeypatch: pytest.MonkeyPatch,
@@ -88,12 +92,8 @@ def test_init_pipeline_stamps_typed_state_and_pid(
         _PIPELINE.vbo = vbo
         _PIPELINE.ebo = ebo
 
-    monkeypatch.setattr(
-        utility_gpu_rasterizer, "_setup_egl_context", _fake_setup
-    )
-    monkeypatch.setattr(
-        utility_gpu_rasterizer, "_compile_gl_pipeline", _fake_compile
-    )
+    monkeypatch.setattr(utility_gpu_rasterizer, "_setup_egl_context", _fake_setup)
+    monkeypatch.setattr(utility_gpu_rasterizer, "_compile_gl_pipeline", _fake_compile)
     monkeypatch.setattr(
         utility_gpu_rasterizer,
         "_release_current_thread_binding",
@@ -114,6 +114,7 @@ def test_init_pipeline_stamps_typed_state_and_pid(
         "init must stamp the owning pid so fork-inherited stale EGL handles "
         "are detectable"
     )
+
 
 def test_concurrent_bind_never_overlaps_make_current(
     monkeypatch: pytest.MonkeyPatch,
@@ -142,9 +143,7 @@ def test_concurrent_bind_never_overlaps_make_current(
     _PIPELINE.surface = MagicMock()
     _PIPELINE.context = MagicMock()
     _PIPELINE.bound_thread_id = None
-    monkeypatch.setattr(
-        utility_gpu_rasterizer, "_egl_make_current", _fake_make_current
-    )
+    monkeypatch.setattr(utility_gpu_rasterizer, "_egl_make_current", _fake_make_current)
 
     barrier = threading.Barrier(2)
     results: dict[int, bool] = {}
@@ -168,13 +167,12 @@ def test_concurrent_bind_never_overlaps_make_current(
     assert all(thread.is_alive() is False for thread in threads), (
         "binding threads must not deadlock"
     )
-    assert peak == 1, (
-        f"eglMakeCurrent invocations overlapped (peak concurrency {peak})"
-    )
+    assert peak == 1, f"eglMakeCurrent invocations overlapped (peak concurrency {peak})"
     assert len(results) == 2 and all(results.values())
     assert _PIPELINE.bound_thread_id in results, (
         "bound_thread_id must record one of the threads that bound"
     )
+
 
 def test_bind_reports_not_bound_when_pipeline_handles_missing(
     monkeypatch: pytest.MonkeyPatch,

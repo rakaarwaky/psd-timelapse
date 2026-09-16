@@ -72,9 +72,7 @@ class TestRuntimeDirSpecContract(unittest.TestCase):
             with patch.dict(
                 os.environ, {"XDG_RUNTIME_DIR": str(runtime_root)}, clear=True
             ):
-                self.assertEqual(
-                    XDGPaths.runtime_dir(), runtime_root / "psd-timelapse"
-                )
+                self.assertEqual(XDGPaths.runtime_dir(), runtime_root / "psd-timelapse")
                 created = ensure_runtime_dir()
             self.assertIsNotNone(created)
             assert created is not None
@@ -129,9 +127,7 @@ class TestEnsureDirsScope(unittest.TestCase):
             with patch.dict(os.environ, _clean_xdg_env(home), clear=True):
                 ensure_base_dirs()
             created = sorted(
-                str(path.relative_to(home))
-                for path in home.rglob("*")
-                if path.is_dir()
+                str(path.relative_to(home)) for path in home.rglob("*") if path.is_dir()
             )
             self.assertEqual(
                 created,
@@ -183,17 +179,13 @@ class TestXdgEnvIsolation(unittest.TestCase):
             with patch.dict(os.environ, env, clear=True):
                 self.assertEqual(XDGPaths.config_dir(), root / "cfg/psd-timelapse")
                 self.assertEqual(XDGPaths.data_dir(), root / "data/psd-timelapse")
-                self.assertEqual(
-                    XDGPaths.venv_dir(), root / "data/psd-timelapse/venv"
-                )
+                self.assertEqual(XDGPaths.venv_dir(), root / "data/psd-timelapse/venv")
                 self.assertEqual(
                     XDGPaths.manifest_dir(), root / "data/psd-timelapse/manifest"
                 )
                 self.assertEqual(XDGPaths.cache_dir(), root / "cache/psd-timelapse")
                 self.assertEqual(XDGPaths.state_dir(), root / "state/psd-timelapse")
-                self.assertEqual(
-                    XDGPaths.runtime_dir(), root / "run/psd-timelapse"
-                )
+                self.assertEqual(XDGPaths.runtime_dir(), root / "run/psd-timelapse")
                 self.assertEqual(
                     XDGPaths.psd_output_dir(
                         "sycan-pants", timestamp="2026-08-29_10h51m06s"
@@ -244,9 +236,7 @@ class TestTaxonomyXdgPaths(unittest.TestCase):
         with TemporaryDirectory() as tmp:
             home = Path(tmp)
             with patch.dict(os.environ, _clean_xdg_env(home), clear=True):
-                self.assertEqual(
-                    XDGPaths.config_dir(), home / ".config/psd-timelapse"
-                )
+                self.assertEqual(XDGPaths.config_dir(), home / ".config/psd-timelapse")
                 self.assertEqual(
                     XDGPaths.data_dir(), home / ".local/share/psd-timelapse"
                 )

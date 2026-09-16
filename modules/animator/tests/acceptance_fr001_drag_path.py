@@ -22,9 +22,7 @@ class TestAcceptanceFR001DragPathAnimator(unittest.TestCase):
 
     def setUp(self):
         self.bounds = Rect2D(x=300.0, y=400.0, width=200.0, height=100.0)
-        self.frame_range = FrameRangeVO(
-            start=FrameNumber(10), end=FrameNumber(20)
-        )
+        self.frame_range = FrameRangeVO(start=FrameNumber(10), end=FrameNumber(20))
         self.motion, self.drag = DragPathAnimator.generate_drag_path(
             SourceDirectionVO("left"), self.bounds, self.frame_range
         )

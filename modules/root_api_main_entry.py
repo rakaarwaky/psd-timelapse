@@ -16,7 +16,9 @@ try:
 
     # Editable installs resolve `modules` back to this checkout, so the insert
     # below is dead code there; a standalone install must not shadow the tree.
-    _ROOT_INSTALLED = Path(_packages_root.__file__).resolve().parent.parent == _REPO_ROOT
+    _ROOT_INSTALLED = (
+        Path(_packages_root.__file__).resolve().parent.parent == _REPO_ROOT
+    )
 except ImportError:
     _ROOT_INSTALLED = False
 if not _ROOT_INSTALLED and str(_REPO_ROOT) not in sys.path:
@@ -26,6 +28,9 @@ from modules.api.src.root_api_container import ApiContainer
 from modules.shared.src.common.taxonomy_common_error import CommonDomainError
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
+from modules.shared.src.common.utility_common_network import (
+    is_loopback_host,
+)
 from modules.shared.src.common.utility_common_request_context import (
     REQUEST_ID_ENV_VAR,
     bind_request_id,
@@ -41,9 +46,6 @@ from modules.shared.src.system.taxonomy_system_utility_vo import (
     MAX_API_PORT,
     MIN_API_PORT,
     hosted_profile_enabled,
-)
-from modules.shared.src.common.utility_common_network import (
-    is_loopback_host,
 )
 from modules.system.src.capabilities_system_logging import app_logger
 
@@ -82,6 +84,7 @@ def _install_signal_handlers(cancel: Callable[[], None]) -> None:
     ``KeyboardInterrupt`` so its bounded graceful shutdown runs; the second
     leaves immediately.
     """
+
     def _handler(signum: int, frame: FrameType | None) -> None:
         global _SHUTDOWN_REQUESTED
         if _SHUTDOWN_REQUESTED:

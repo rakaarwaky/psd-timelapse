@@ -83,9 +83,7 @@ KNOWN_TAXONOMY_HELPER_DEBT: dict[str, frozenset[str]] = {
             "surface_cache_key",
         }
     ),
-    "system/taxonomy_system_utility_vo.py": frozenset(
-        {"hosted_profile_enabled"}
-    ),
+    "system/taxonomy_system_utility_vo.py": frozenset({"hosted_profile_enabled"}),
 }
 
 

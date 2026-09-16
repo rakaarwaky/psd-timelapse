@@ -107,9 +107,7 @@ class EventsController:
             return None
         return state_payload(snapshot.progress.stage, run_id, terminal=False)
 
-    async def _frames(
-        self, run_id: Uuid, request: Request
-    ) -> AsyncIterator[str]:
+    async def _frames(self, run_id: Uuid, request: Request) -> AsyncIterator[str]:
         """Yield SSE frames until the run reaches a terminal state."""
         yield f"retry: {_RETRY_MS}\n\n"
         # FRD § 3.1: the stream opens with the run's current ``state`` event.

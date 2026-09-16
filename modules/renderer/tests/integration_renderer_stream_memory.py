@@ -103,9 +103,7 @@ def _peak_resident_kb() -> int:
     return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
 
 
-@pytest.mark.skipif(
-    shutil.which("ffmpeg") is None, reason="FFmpeg binary not on PATH"
-)
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="FFmpeg binary not on PATH")
 def test_streaming_two_thousand_frames_keeps_memory_flat(tmp_path: Path) -> None:
     """RENDER-03: peak resident size stays bounded across 2000 streamed frames."""
     peaks: list[int] = []

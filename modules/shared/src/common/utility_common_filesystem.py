@@ -33,7 +33,6 @@ def manifest_timestamp() -> str:
     return datetime.now(UTC).strftime(MANIFEST_TIMESTAMP_FORMAT)
 
 
-
 def ensure_base_dirs() -> None:
     """Create the four XDG base directories (config, data, cache, state).
 

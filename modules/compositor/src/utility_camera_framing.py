@@ -29,9 +29,8 @@ def _get_keyframes_from_layer(
     if not isinstance(animator_layer, Mapping):
         return None
     raw_keyframes = animator_layer.get(key, [])
-    if (
-        not isinstance(raw_keyframes, Sequence)
-        or isinstance(raw_keyframes, (str, bytes))
+    if not isinstance(raw_keyframes, Sequence) or isinstance(
+        raw_keyframes, (str, bytes)
     ):
         return None
     return raw_keyframes
@@ -45,10 +44,14 @@ def manifest_motion_keyframe(
     if not raw_keyframes:
         return None
     first_kf = raw_keyframes[0]
-    if isinstance(first_kf, Mapping) and frame_index < as_float(first_kf.get("frame"), 0.0):
+    if isinstance(first_kf, Mapping) and frame_index < as_float(
+        first_kf.get("frame"), 0.0
+    ):
         return first_kf
     last_kf = raw_keyframes[-1]
-    if isinstance(last_kf, Mapping) and frame_index > as_float(last_kf.get("frame"), 0.0):
+    if isinstance(last_kf, Mapping) and frame_index > as_float(
+        last_kf.get("frame"), 0.0
+    ):
         return last_kf
     for kf in reversed(raw_keyframes):
         if isinstance(kf, Mapping) and as_float(kf.get("frame"), 0.0) <= frame_index:
@@ -102,7 +105,7 @@ def camera_target_for_layer(
     diag = math.hypot(layer_w, layer_h)
     scene_diag = math.hypot(float(scene_size[0]), float(scene_size[1]))
     rel_size = diag / max(scene_diag, 1.0)
-    
+
     # Active action layers (brush or drag) maintain dynamic tracking zoom
     zoom = 1.6 + max(0.0, min(0.7, (0.5 - rel_size) * 2.0))
 
@@ -127,7 +130,11 @@ def _layer_transition_weights(
     for idx, layer in enumerate(manifest_layers):
         if str(layer.get("animation_type", "none")).lower() != "none":
             raw_vr = layer.get("visible_range")
-            vr = raw_vr if isinstance(raw_vr, (list, tuple)) and len(raw_vr) == 2 else [0, 999999]
+            vr = (
+                raw_vr
+                if isinstance(raw_vr, (list, tuple)) and len(raw_vr) == 2
+                else [0, 999999]
+            )
             animated.append((idx, int(vr[0]), int(vr[1])))
     if not animated:
         return {}
@@ -172,7 +179,11 @@ def compute_frame_camera_state(
     for idx, layer in enumerate(manifest_layers):
         if str(layer.get("animation_type", "none")).lower() != "none":
             raw_vr = layer.get("visible_range")
-            vr = raw_vr if isinstance(raw_vr, (list, tuple)) and len(raw_vr) == 2 else [0, 999999]
+            vr = (
+                raw_vr
+                if isinstance(raw_vr, (list, tuple)) and len(raw_vr) == 2
+                else [0, 999999]
+            )
             animated.append((idx, int(vr[0]), int(vr[1])))
 
     if animated and frame_index < animated[0][1]:
@@ -240,8 +251,12 @@ def compute_frame_camera_state(
     layer_world_x = dx * scene_scale + anchor_x
     layer_world_y = dy * scene_scale + anchor_y
 
-    target_cx = layer_world_x - (target_center[0] - output_size[0] / 2.0) * cz / focal_px
-    target_cy = layer_world_y - (output_size[1] / 2.0 - target_center[1]) * cz / focal_px
+    target_cx = (
+        layer_world_x - (target_center[0] - output_size[0] / 2.0) * cz / focal_px
+    )
+    target_cy = (
+        layer_world_y - (output_size[1] / 2.0 - target_center[1]) * cz / focal_px
+    )
 
     zoom_t = min(1.0, max(0.0, (limited_zoom - 1.0) / 0.5))
     pan_x = target_cx * zoom_t

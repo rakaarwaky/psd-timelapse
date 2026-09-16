@@ -15,6 +15,7 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
 
 _LOGGER = logging.getLogger(__name__)
 
+
 # ─── Block 1: Class Definition & Constructor ──────────────
 class CapabilitiesRenderContext(RenderContextProtocol):
     """Resolve and manage the graphics compute context (GPU or CPU fallback)."""
@@ -71,14 +72,10 @@ class CapabilitiesRenderContext(RenderContextProtocol):
                 pass
             self._gpu_release = None
         if self._session is not None:
-            self._session = RenderSessionVO(
-                context=self._session.context, active=False
-            )
+            self._session = RenderSessionVO(context=self._session.context, active=False)
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
-    def _probe_gpu_pipeline(
-        self, config: RenderDeviceConfigVO | None = None
-    ) -> bool:
+    def _probe_gpu_pipeline(self, config: RenderDeviceConfigVO | None = None) -> bool:
         """Return whether the EGL/PyOpenGL GPU pipeline imports and initializes.
 
         ``config`` selects the size the pipeline is initialized at; it defaults

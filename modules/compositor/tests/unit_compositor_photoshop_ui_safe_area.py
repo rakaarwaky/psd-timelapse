@@ -15,8 +15,12 @@ def test_safe_area_geometry_has_no_inverted_rectangles_at_extreme_sizes() -> Non
         for name, (left, top, right, bottom) in regions.items():
             assert left <= right, f"{name} x-inverted at {output_size}"
             assert top <= bottom, f"{name} y-inverted at {output_size}"
-            assert 0 <= left and right <= width, f"{name} x outside frame at {output_size}"
-            assert 0 <= top and bottom <= height, f"{name} y outside frame at {output_size}"
+            assert 0 <= left and right <= width, (
+                f"{name} x outside frame at {output_size}"
+            )
+            assert 0 <= top and bottom <= height, (
+                f"{name} y outside frame at {output_size}"
+            )
         document = regions["document_viewport"]
         layers_panel = regions["layers_panel"]
         workspace = regions["workspace"]

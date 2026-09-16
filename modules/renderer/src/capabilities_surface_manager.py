@@ -30,6 +30,7 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
 
 _LOGGER = logging.getLogger(__name__)
 
+
 # ─── Block 1: Class Definition & Constructor ──────────────
 class CapabilitiesSurfaceManager(SurfaceManagerProtocol):
     """Resolve layer textures into pixels with an LRU surface cache.
@@ -123,9 +124,7 @@ class CapabilitiesSurfaceManager(SurfaceManagerProtocol):
             probe.close()
 
     @classmethod
-    def _oversized_source(
-        cls, layer: SceneLayer
-    ) -> tuple[int, int] | None:
+    def _oversized_source(cls, layer: SceneLayer) -> tuple[int, int] | None:
         """Return the first source beyond the pixel budget, header-only.
 
         The budget must fire before PIL materializes a decode bomb's pixels:
@@ -157,5 +156,6 @@ class CapabilitiesSurfaceManager(SurfaceManagerProtocol):
             f"CapabilitiesSurfaceManager(entries={len(self._pixel_cache)}, "
             f"limit={self._cache_limit})"
         )
+
 
 __all__ = ["CapabilitiesSurfaceManager"]

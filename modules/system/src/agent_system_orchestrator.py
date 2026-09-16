@@ -286,7 +286,9 @@ class SystemOrchestrator(SystemAggregate):
         a ``TimeoutError`` for callers that only catch the builtin.
         """
         bound = (
-            timeout.seconds if timeout is not None else self._stage_timeouts.total.seconds
+            timeout.seconds
+            if timeout is not None
+            else self._stage_timeouts.total.seconds
         )
         deadline = monotonic() + bound
         while True:
@@ -461,9 +463,7 @@ class SystemOrchestrator(SystemAggregate):
         progress_callback: Callable[[ProgressSnapshotVO], None] | None,
         exc: Exception,
     ) -> None:
-        self._cleanup(
-            run_id, paths, config, PipelineStage.CANCELLED
-        )
+        self._cleanup(run_id, paths, config, PipelineStage.CANCELLED)
         error = RunErrorVO(
             code=SystemErrorCode.CANCELED_BY_CALLER,
             message=MessageVO(value=str(exc)),
@@ -500,7 +500,11 @@ class SystemOrchestrator(SystemAggregate):
         # The stage a structured error names is where it actually failed; the
         # controller's own state can still be an earlier stage when the error
         # was raised before the next emission.
-        stage = exc.stage if isinstance(exc, SystemControllerError) else self.get_state(run_id)
+        stage = (
+            exc.stage
+            if isinstance(exc, SystemControllerError)
+            else self.get_state(run_id)
+        )
         self._cleanup(run_id, paths, config, stage)
         error = RunErrorVO(
             # A structured controller failure already carries its own code;

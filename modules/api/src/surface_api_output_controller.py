@@ -50,9 +50,7 @@ class OutputController:
             responses={
                 200: {
                     "content": {
-                        "video/mp4": {
-                            "schema": {"type": "string", "format": "binary"}
-                        }
+                        "video/mp4": {"schema": {"type": "string", "format": "binary"}}
                     },
                     "description": "The rendered MP4",
                 },
@@ -97,12 +95,14 @@ class OutputController:
             raise run_not_found(run_id)
         return result
 
+
 def _ready_output(result: RunResultVO) -> Path | None:
     """Return the completed run's MP4 only when it exists on disk."""
     if not result.completed or result.video_path is None:
         return None
     path = Path(result.video_path.value)
     return path if path.is_file() else None
+
 
 def _unavailable(result: RunResultVO) -> ApiTransportError:
     """Build the output-unavailable failure without leaking a download link."""
@@ -123,5 +123,6 @@ def _unavailable(result: RunResultVO) -> ApiTransportError:
         message=f"Completed output file is missing: {declared}",
         stage=result.state,
     )
+
 
 __all__ = ["OutputController"]

@@ -178,6 +178,7 @@ class RecordingParams:
     aspect_ratio: AspectRatio | None = None
     config: EncodingConfig | None = None
 
+
 @dataclass
 class EglPipelineState:
     """Typed container for process-global EGL/GL pipeline state.
@@ -303,9 +304,7 @@ _PATH_PIXEL_CACHE: OrderedDict[str, Image.Image] = OrderedDict()
 # straight to resolve_layer_pixels.
 
 
-def layer_model_matrix(
-    layer: SceneLayer, width_px: int, height_px: int
-) -> np.ndarray:
+def layer_model_matrix(layer: SceneLayer, width_px: int, height_px: int) -> np.ndarray:
     """Build the translation @ rotation @ scale model matrix for one layer."""
     transform = layer.transform
     return (
@@ -328,6 +327,7 @@ def layer_model_matrix(
 # cache and the GPU rasterizer keeps it out of the texture cache, letting a
 # transiently unreadable texture heal on a later frame.
 BLANK_TEXTURE: Final[Image.Image] = Image.new("RGBA", (1, 1), (0, 0, 0, 0))
+
 
 def blank_texture() -> Image.Image:
     """Return the transparent 1x1 placeholder used for missing textures."""
@@ -393,6 +393,7 @@ def _inline_source_digest(image: Image.Image) -> str:
         digest_size=16,
         key=f"{image.mode}|{image.width}x{image.height}".encode(),
     ).hexdigest()
+
 
 def surface_cache_key(layer: SceneLayer) -> str | None:
     """Build the canonical dedupe key for one layer's cached pixels.

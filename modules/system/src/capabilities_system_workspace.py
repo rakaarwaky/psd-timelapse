@@ -56,9 +56,7 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
         # before starting a fresh one.
         self.prune_orphan_runs()
         psd_stem = Path(request.input_path.value).stem
-        timestamp = datetime.now(UTC).astimezone().strftime(
-            RUN_FOLDER_TIMESTAMP_FORMAT
-        )
+        timestamp = datetime.now(UTC).astimezone().strftime(RUN_FOLDER_TIMESTAMP_FORMAT)
         run_dir = self._run_dir(config.output_dir, psd_stem, timestamp)
 
         workspace_dir = self._run_dir(config.workspace_dir, psd_stem, timestamp)

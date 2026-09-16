@@ -17,4 +17,5 @@ class CliErrorCode(StrEnum):
     MISSING_FILE = "missing-file"
     EXECUTION_FAILED = "execution-failed"
 
+
 __all__ = ["CliErrorCode"]

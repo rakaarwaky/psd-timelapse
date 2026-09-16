@@ -109,7 +109,9 @@ class ScriptingOrchestrator(ScriptingAggregate):
     @staticmethod
     def _axis_for_motion(motion: str) -> str:
         """Normalize a motion label into one of the supported axes."""
-        return motion if motion in {"horizontal", "vertical", "diagonal"} else "vertical"
+        return (
+            motion if motion in {"horizontal", "vertical", "diagonal"} else "vertical"
+        )
 
     def _resolve_source_direction(
         self,
@@ -234,8 +236,7 @@ class ScriptingOrchestrator(ScriptingAggregate):
             for layer in layers
         }
         layer_visibility = {
-            self._canonical_layer_id(layer): layer.is_visible
-            for layer in layers
+            self._canonical_layer_id(layer): layer.is_visible for layer in layers
         }
         return self.generate_manifest(
             timeline,

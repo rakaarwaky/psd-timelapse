@@ -17,7 +17,9 @@ try:
 
     # Editable installs resolve `modules` back to this checkout, so the insert
     # below is dead code there; a standalone install must not shadow the tree.
-    _ROOT_INSTALLED = Path(_packages_root.__file__).resolve().parent.parent == _REPO_ROOT
+    _ROOT_INSTALLED = (
+        Path(_packages_root.__file__).resolve().parent.parent == _REPO_ROOT
+    )
 except ImportError:
     _ROOT_INSTALLED = False
 if not _ROOT_INSTALLED and str(_REPO_ROOT) not in sys.path:
@@ -93,6 +95,7 @@ def _install_signal_handlers() -> None:
     The second signal leaves immediately: the worker is deliberately non-daemon,
     so a wedged FFmpeg child would otherwise hold the process open forever.
     """
+
     def _handler(signum: int, frame: FrameType | None) -> None:
         global _SHUTDOWN_REQUESTED
         if _SHUTDOWN_REQUESTED:
@@ -104,6 +107,7 @@ def _install_signal_handlers() -> None:
 
     _signal.signal(_signal.SIGTERM, _handler)
     _signal.signal(_signal.SIGINT, _handler)
+
 
 USAGE = """Usage: psd-timelapse <command> [args] [--flags]
 
@@ -199,6 +203,7 @@ def _print_json(value: object) -> None:
 # 1. RENDER (Unified Pipeline Execution)
 # =============================================================================
 
+
 def _cmd_render(args: list[str]) -> int:
     """Render a PSD to timelapse MP4 using the sequential System controller."""
     if not args:
@@ -232,6 +237,7 @@ def _cmd_render(args: list[str]) -> int:
 # =============================================================================
 # 2. INSPECT (PSD Analysis & Diagnostics)
 # =============================================================================
+
 
 def _cmd_inspect(args: list[str]) -> int:
     """Inspect PSD dimensions, layer hierarchy, classification, and geometry."""
@@ -325,6 +331,7 @@ def _cmd_inspect(args: list[str]) -> int:
 # 3. MANIFEST (Scripting & Animator Manifest Export)
 # =============================================================================
 
+
 def _cmd_manifest(args: list[str]) -> int:
     """Generate Scripting or Animator manifest JSON files."""
     if not args:
@@ -381,12 +388,22 @@ def _cmd_manifest(args: list[str]) -> int:
 
     if stage == "all":
         script_out = (
-            ManifestPathVO(value=str(Path(output_path).with_name(f"scripting-{Path(file_path).stem}.json")))
+            ManifestPathVO(
+                value=str(
+                    Path(output_path).with_name(
+                        f"scripting-{Path(file_path).stem}.json"
+                    )
+                )
+            )
             if output_path
             else None
         )
         anim_out = (
-            FilePath(value=str(Path(output_path).with_name(f"animator-{Path(file_path).stem}.json")))
+            FilePath(
+                value=str(
+                    Path(output_path).with_name(f"animator-{Path(file_path).stem}.json")
+                )
+            )
             if output_path
             else None
         )
@@ -399,12 +416,15 @@ def _cmd_manifest(args: list[str]) -> int:
         )
         return 0
 
-    raise CliUsageError(f"Invalid stage: {stage}. Must be 'all', 'scripting', or 'animator'.")
+    raise CliUsageError(
+        f"Invalid stage: {stage}. Must be 'all', 'scripting', or 'animator'."
+    )
 
 
 # =============================================================================
 # 4. DEBUG (Visual Debugging & Audits)
 # =============================================================================
+
 
 def build_debug_command() -> DebugCommand:
     """Compose the debug command from feature containers."""
@@ -431,7 +451,9 @@ def _debug_inspect(debug_cmd: DebugCommand, subargs: list[str]) -> int:
 def _debug_ui(debug_cmd: DebugCommand, subargs: list[str]) -> int:
     """Render Photoshop UI shell debug frames for a PSD file."""
     if not subargs:
-        raise CliUsageError("Usage: debug ui <file.psd> [-f|--frame index] [-o|--output path]")
+        raise CliUsageError(
+            "Usage: debug ui <file.psd> [-f|--frame index] [-o|--output path]"
+        )
     file_path = _require_file(subargs[0])
     frame_idx = 0
     output_path: Path | None = None
@@ -514,7 +536,9 @@ _DEBUG_SUBCOMMAND_RUNNERS: dict[str, Callable[[DebugCommand, list[str]], int]] =
 def _cmd_debug(args: list[str]) -> int:
     """Dispatch visual debugging and safe-area auditing."""
     if not args:
-        raise CliUsageError("Usage: debug <mockup|ui|cursor|inspect> <file.psd> [options]")
+        raise CliUsageError(
+            "Usage: debug <mockup|ui|cursor|inspect> <file.psd> [options]"
+        )
 
     subcommand = args[0]
     debug_cmd = build_debug_command()
@@ -540,7 +564,9 @@ def _cmd_job(args: list[str]) -> int:
     """Dispatch Job and controller operations."""
     config_path = _take_config_path(args)
     if not args:
-        raise CliUsageError("Usage: job <status|progress|cancel|result|retry|config> [run-id]")
+        raise CliUsageError(
+            "Usage: job <status|progress|cancel|result|retry|config> [run-id]"
+        )
 
     subcommand = args[0]
     command = SystemCommand(_system_container(config_path).orchestrator)
@@ -561,6 +587,7 @@ def _cmd_job(args: list[str]) -> int:
 # =============================================================================
 # 6. INIT & STUDIO
 # =============================================================================
+
 
 def _cmd_init(args: list[str]) -> int:
     """Initialize local .psdtimelapse workspace direct symlink to XDG data."""
@@ -622,7 +649,9 @@ def _warn_alias_ignores_json(argv: list[str]) -> None:
 
 def _cmd_system_compat(args: list[str]) -> int:
     if not args:
-        raise CliUsageError("Usage: system <run|status|progress|cancel|result|retry|config> [args]")
+        raise CliUsageError(
+            "Usage: system <run|status|progress|cancel|result|retry|config> [args]"
+        )
     if args[0] == "run":
         return _cmd_render(args[1:])
     return _cmd_job(args)
@@ -630,7 +659,9 @@ def _cmd_system_compat(args: list[str]) -> int:
 
 def _cmd_scripting_compat(args: list[str]) -> int:
     if not args:
-        raise CliUsageError("Usage: scripting <parse|classify|validate|run-pipeline> <file.psd>")
+        raise CliUsageError(
+            "Usage: scripting <parse|classify|validate|run-pipeline> <file.psd>"
+        )
     _warn_alias_ignores_json(args)
     sub = args[0]
     if sub in {"parse", "validate", "classify"}:
@@ -658,6 +689,7 @@ def _cmd_compositor_compat(args: list[str]) -> int:
 # =============================================================================
 # DISPATCH & MAIN ENTRY
 # =============================================================================
+
 
 def _cli_handlers() -> dict[str, Callable[[list[str]], int]]:
     """Build the top-level command map; resolved at call time."""
@@ -703,6 +735,7 @@ def _report_failure(
     else:
         print(prose)
     return exit_code
+
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the local CLI and return a process-compatible status code."""

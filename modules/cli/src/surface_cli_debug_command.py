@@ -104,7 +104,10 @@ class DebugCommand:
         """Render a single transparent Photoshop UI shell frame."""
         psd_path = Path(file_path.value)
         debug_root = _debug_dir(f"ui-{psd_path.stem}", None)
-        out = output_path or debug_root / f"photoshop-ui-{psd_path.stem}-f{frame_index}.png"
+        out = (
+            output_path
+            or debug_root / f"photoshop-ui-{psd_path.stem}-f{frame_index}.png"
+        )
         out.parent.mkdir(parents=True, exist_ok=True)
 
         scripting_manifest_path = debug_root / f"scripting-{psd_path.stem}.json"
@@ -182,9 +185,7 @@ class DebugCommand:
         )
 
     @staticmethod
-    def _target_frame_indices(
-        frame_index: int | None, total_frames: int
-    ) -> list[int]:
+    def _target_frame_indices(frame_index: int | None, total_frames: int) -> list[int]:
         """Resolve requested indices, sampling five spread frames by default."""
         if frame_index is not None:
             return [frame_index]
@@ -416,9 +417,7 @@ class DebugCommand:
             assets,
             scripting_data["layers"],
             animator_data["layers"],
-            self._target_frame_indices(
-                frame_index, int(animator_data["total_frames"])
-            ),
+            self._target_frame_indices(frame_index, int(animator_data["total_frames"])),
             tex_dir,
             out_dir,
         )

@@ -55,9 +55,7 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-@pytest.mark.skipif(
-    shutil.which("ffmpeg") is None, reason="FFmpeg binary not on PATH"
-)
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="FFmpeg binary not on PATH")
 @pytest.mark.skipif(
     not _CPU_BACKEND, reason="determinism is gated on PSD_RASTER_BACKEND=cpu"
 )

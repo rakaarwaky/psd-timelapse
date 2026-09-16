@@ -183,8 +183,10 @@ def _draw_region_labels(
 ) -> None:
     """Draw text labels for each Photoshop UI region."""
     for name, label, offset in _REGION_LABELS:
-        color = DEBUG_SAFE_AREA_LINE if name == "document_safe" else (
-            DEBUG_REGION_OUTLINES[name][0]
+        color = (
+            DEBUG_SAFE_AREA_LINE
+            if name == "document_safe"
+            else (DEBUG_REGION_OUTLINES[name][0])
         )
         _region_label(draw, regions[name], label, color, offset=offset)
 

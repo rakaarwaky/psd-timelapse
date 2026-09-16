@@ -46,7 +46,6 @@ class CapabilitiesPsdToolsAdapter(PsdInputProtocol):
         self._psd_objects: OrderedDict[tuple[str, float], Any] = OrderedDict()
         self._psd_object_cache_max_size = self._PSD_OBJECT_CACHE_MAX_SIZE
 
-
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     def validate_psd(self, file_path: PsdFilePathVO | str) -> None:
         """Validate one PSD input and raise an actionable error on failure."""
@@ -124,9 +123,7 @@ class CapabilitiesPsdToolsAdapter(PsdInputProtocol):
         except (FileNotFoundError, RuntimeError):
             raise
         except Exception as error:
-            raise PsdParseError(
-                f"Invalid or corrupt PSD input: {file_path}"
-            ) from error
+            raise PsdParseError(f"Invalid or corrupt PSD input: {file_path}") from error
 
         self._psd_objects[key] = psd
         while len(self._psd_objects) > self._psd_object_cache_max_size:

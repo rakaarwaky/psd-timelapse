@@ -154,13 +154,9 @@ def test_cors_never_installs_a_wildcard(monkeypatch) -> None:
 
 
 def test_cors_extras_are_added_to_the_loopback_set(monkeypatch) -> None:
-    monkeypatch.setenv(
-        API_CORS_ORIGINS_ENV_VAR, "http://dash.example:9000, ,*"
-    )
+    monkeypatch.setenv(API_CORS_ORIGINS_ENV_VAR, "http://dash.example:9000, ,*")
     client, _ = _client()
-    extra = client.get(
-        "/api/health", headers={"origin": "http://dash.example:9000"}
-    )
+    extra = client.get("/api/health", headers={"origin": "http://dash.example:9000"})
     loopback = client.get("/api/health", headers={"origin": "http://localhost:5173"})
     stranger = client.get("/api/health", headers={"origin": "http://other.test"})
     assert extra.headers.get("access-control-allow-origin") == (
@@ -372,9 +368,7 @@ def test_run_view_of_a_running_run_has_no_output_yet(tmp_path: Path) -> None:
     client, orchestrator = _client(tmp_path)
     orchestrator.get_progress.return_value = ProgressSnapshotVO(
         run_id=Uuid(value=UUID(RUN_ID)),
-        progress=PipelineProgress(
-            stage=PipelineStage.ANIMATING, current=12, total=120
-        ),
+        progress=PipelineProgress(stage=PipelineStage.ANIMATING, current=12, total=120),
         overall_percent=10.0,
     )
     body = client.get(f"/api/renders/{RUN_ID}/view").json()

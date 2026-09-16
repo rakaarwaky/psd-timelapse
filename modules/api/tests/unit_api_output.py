@@ -28,9 +28,7 @@ RUN_ID = "6f1f2b34-9c1a-4f2e-8a71-0d3b6a2f5c11"
 MP4_BYTES = b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom" + bytes(range(64))
 
 
-def _result(
-    state: PipelineStage, video: Path | None = None
-) -> RunResultVO:
+def _result(state: PipelineStage, video: Path | None = None) -> RunResultVO:
     """Build terminal run evidence for one controller state."""
     return RunResultVO(
         run_id=Uuid(value=UUID(RUN_ID)),
@@ -100,7 +98,7 @@ def test_output_download_completed_run_streams_mp4(tmp_path: Path) -> None:
 
 
 def test_output_download_before_completion_returns_structured_error(
-    tmp_path: Path
+    tmp_path: Path,
 ) -> None:
     video = _artifact(tmp_path)
     client, _ = _client(_result(PipelineStage.COMPOSITING, video))
@@ -113,7 +111,7 @@ def test_output_download_before_completion_returns_structured_error(
 
 
 def test_output_download_for_failed_run_returns_structured_error(
-    tmp_path: Path
+    tmp_path: Path,
 ) -> None:
     video = _artifact(tmp_path)
     client, _ = _client(_result(PipelineStage.FAILED, video))
@@ -133,7 +131,7 @@ def test_output_download_for_cancelled_run_reports_cancelled_state() -> None:
 
 
 def test_output_download_completed_with_missing_file_returns_404(
-    tmp_path: Path
+    tmp_path: Path,
 ) -> None:
     gone = tmp_path / "swept-away.mp4"
     client, _ = _client(_result(PipelineStage.COMPLETED, gone))

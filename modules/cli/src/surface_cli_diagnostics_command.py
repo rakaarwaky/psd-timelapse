@@ -19,6 +19,7 @@ _SYSTEM_ALIAS_RENDER_SUBCOMMAND = "run"
 
 ErrorCode = CliErrorCode | SystemErrorCode
 
+
 class DiagnosticsCommand:
     """Render CLI failures as the shared JSON error envelope for machine consumers."""
 
@@ -56,9 +57,7 @@ class DiagnosticsCommand:
         """Print one failure envelope to stdout, the machine-readable channel."""
         print(json.dumps(self.error_envelope(exc), indent=2))
 
-    def _describe(
-        self, exc: BaseException
-    ) -> tuple[ErrorCode, str, str | None]:
+    def _describe(self, exc: BaseException) -> tuple[ErrorCode, str, str | None]:
         """Resolve the taxonomy code, actionable message, and stage of a failure."""
         if isinstance(exc, CliError):
             return exc.code, self._without_code_prefix(exc.code, str(exc)), None
@@ -76,5 +75,6 @@ class DiagnosticsCommand:
         """Drop the human-readable code prefix so the envelope never repeats it."""
         prefix = f"{code.value}: "
         return message.removeprefix(prefix)
+
 
 __all__ = ("DiagnosticsCommand",)

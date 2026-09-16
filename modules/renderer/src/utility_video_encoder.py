@@ -208,8 +208,12 @@ def resolve_encoding_config(
 
 def normalize_recording_size(size: tuple[int, int] | object) -> tuple[int, int]:
     """Coerce a size tuple or width/height object into even video dimensions."""
-    width = getattr(size, "width", None) or (size[0] if isinstance(size, tuple) else 1080)
-    height = getattr(size, "height", None) or (size[1] if isinstance(size, tuple) else 1920)
+    width = getattr(size, "width", None) or (
+        size[0] if isinstance(size, tuple) else 1080
+    )
+    height = getattr(size, "height", None) or (
+        size[1] if isinstance(size, tuple) else 1920
+    )
     return normalize_video_dimensions((int(width), int(height)))
 
 

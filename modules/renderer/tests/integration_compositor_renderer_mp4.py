@@ -31,9 +31,7 @@ from modules.system.src.capabilities_system_pipeline import CapabilitiesSystemPi
 _FIXTURE_PSD = Path(__file__).resolve().parents[3] / "fixtures" / "sycan-pants.psd"
 
 
-@pytest.mark.skipif(
-    shutil.which("ffmpeg") is None, reason="FFmpeg binary not on PATH"
-)
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="FFmpeg binary not on PATH")
 def test_system_pipeline_renders_fixture_psd_to_mp4(tmp_path: Path) -> None:
     """One fixture PSD flows through the compositor scene graph into a real MP4.
 

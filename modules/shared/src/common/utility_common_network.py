@@ -20,25 +20,16 @@ from __future__ import annotations
 
 import os
 from collections.abc import Mapping
-from typing import Final
 
 # Utility may import only Taxonomy (AES201). These constants are the shared
 # vocabulary; the helpers are the behaviour.
 from modules.shared.src.system.taxonomy_system_utility_vo import (
+    _TRUTHY_VALUES,
     API_CORS_ORIGINS_ENV_VAR,
     HOSTED_PROFILE_ENV_VAR,
     LOOPBACK_API_HOSTS,
     WILDCARD_HOSTS,
-    _TRUTHY_VALUES,
 )
-
-#: Operator switch that says "this process is reachable beyond loopback".
-HOSTED_PROFILE_ENV_VAR: Final = "PSD_TIMELAPSE_HOSTED"
-
-#: Addresses that mean "everyone" rather than one interface. Named here because
-#: the check below is default-deny: any host that is not an explicit loopback
-#: spelling, wildcards included, counts as reachable from remotely.
-WILDCARD_HOSTS: Final = frozenset({"", "*", "::"})
 
 
 def is_loopback_host(host: str) -> bool:
@@ -54,9 +45,7 @@ def hosted_profile_enabled(
 ) -> bool:
     """Return True when the operator approved serving beyond loopback."""
     source = os.environ if environ is None else environ
-    return source.get(HOSTED_PROFILE_ENV_VAR, "").strip().lower() in (
-        _TRUTHY_VALUES
-    )
+    return source.get(HOSTED_PROFILE_ENV_VAR, "").strip().lower() in (_TRUTHY_VALUES)
 
 
 def extra_cors_origins(

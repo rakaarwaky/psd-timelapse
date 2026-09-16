@@ -31,9 +31,7 @@ def manifest_brush_size(
     return max(as_float(selected.get("size"), default=10.0), 2.0)
 
 
-def brush_cursor_radius(
-    image_size: tuple[int, int], brush_size: float
-) -> float:
+def brush_cursor_radius(image_size: tuple[int, int], brush_size: float) -> float:
     """Scale the brush ring to the artwork, never below the tool size."""
     object_radius = max(image_size) * BRUSH_OBJECT_RADIUS_SCALE
     tool_radius = max(brush_size, 2.0) / 2.0

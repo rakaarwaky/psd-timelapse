@@ -37,9 +37,8 @@ def _get_keyframes_from_layer(
     if not isinstance(animator_layer, Mapping):
         return None
     raw_keyframes = animator_layer.get(key, [])
-    if (
-        not isinstance(raw_keyframes, Sequence)
-        or isinstance(raw_keyframes, (str, bytes))
+    if not isinstance(raw_keyframes, Sequence) or isinstance(
+        raw_keyframes, (str, bytes)
     ):
         return None
     return raw_keyframes
@@ -136,11 +135,7 @@ def _reveal_rectangle(
     """Return the filled reveal rectangle for one axis direction."""
     start = 0 if forward else span - frontier
     end = frontier if forward else span
-    return (
-        (0, start, cross, end)
-        if axis == REVEAL_AXIS_Y
-        else (start, 0, end, cross)
-    )
+    return (0, start, cross, end) if axis == REVEAL_AXIS_Y else (start, 0, end, cross)
 
 
 def _draw_reveal(
@@ -157,9 +152,7 @@ def _draw_reveal(
     frontier = int(span * progress)
     draw.rectangle(_reveal_rectangle(span, cross, frontier, forward, axis), fill=255)
     soft_frontier = frontier if forward else span - frontier
-    _soft_edge(
-        draw, width, height, soft_frontier, edge_radius, forward, axis
-    )
+    _soft_edge(draw, width, height, soft_frontier, edge_radius, forward, axis)
 
 
 def apply_brush_reveal(
@@ -259,9 +252,9 @@ def _blend_alpha_with_wipe(
     """Blend current alpha with clipped alpha using optional wipe factor."""
     if wipe_factor is None:
         return clipped_alpha.astype(np.uint8)
-    return (
-        curr_alpha * wipe_factor + clipped_alpha * (1.0 - wipe_factor)
-    ).astype(np.uint8)
+    return (curr_alpha * wipe_factor + clipped_alpha * (1.0 - wipe_factor)).astype(
+        np.uint8
+    )
 
 
 def _get_cached_silhouette_alpha(
@@ -299,9 +292,11 @@ def _compose_silhouette_alpha(
     curr_alpha = np.asarray(image.getchannel("A"), dtype=np.float32)
     clipped_alpha = np.minimum(curr_alpha, np.asarray(sil_mask, dtype=np.float32))
     rendered = image.copy()
-    rendered.putalpha(Image.fromarray(
-        _blend_alpha_with_wipe(curr_alpha, clipped_alpha, wipe_factor), mode="L"
-    ))
+    rendered.putalpha(
+        Image.fromarray(
+            _blend_alpha_with_wipe(curr_alpha, clipped_alpha, wipe_factor), mode="L"
+        )
+    )
     return rendered
 
 

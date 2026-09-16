@@ -320,9 +320,8 @@ class ScreenSpaceTransform:
         return cls(
             source_bounds=source_bounds,
             safe_rect=safe_rect,
-            pixels_per_scene=min(
-                safe_width / source_width, safe_height / source_height
-            ) * fit_factor,
+            pixels_per_scene=min(safe_width / source_width, safe_height / source_height)
+            * fit_factor,
         )
 
     @staticmethod
@@ -433,10 +432,13 @@ class CanvasMapping:
     def scene_fit_scale(self) -> float:
         """Scale factor to fit the scene in the output."""
         scene_width, scene_height = self.scene_size
-        return min(
-            self.document_rect.width / max(scene_width, 1),
-            self.document_rect.height / max(scene_height, 1),
-        ) * 0.92
+        return (
+            min(
+                self.document_rect.width / max(scene_width, 1),
+                self.document_rect.height / max(scene_height, 1),
+            )
+            * 0.92
+        )
 
     @property
     def canvas_scale(self) -> float:
@@ -460,9 +462,11 @@ class CanvasMapping:
         scene_width, scene_height = self.scene_size
         return (
             (point[0] - CANONICAL_ANIMATOR_WIDTH / 2.0)
-            * scene_width / CANONICAL_ANIMATOR_WIDTH,
+            * scene_width
+            / CANONICAL_ANIMATOR_WIDTH,
             (point[1] - CANONICAL_ANIMATOR_HEIGHT / 2.0)
-            * scene_height / CANONICAL_ANIMATOR_HEIGHT,
+            * scene_height
+            / CANONICAL_ANIMATOR_HEIGHT,
         )
 
     def scene_to_output(self, point: tuple[float, float]) -> tuple[float, float]:
@@ -482,10 +486,12 @@ class CanvasMapping:
         return Vector3(
             origin_x
             + (point[0] - self.document_rect.left)
-            / max(self.document_rect.width, 1.0) * self.scene_size[0],
+            / max(self.document_rect.width, 1.0)
+            * self.scene_size[0],
             origin_y
             + (point[1] - self.document_rect.top)
-            / max(self.document_rect.height, 1.0) * self.scene_size[1],
+            / max(self.document_rect.height, 1.0)
+            * self.scene_size[1],
             0.0,
         )
 
@@ -526,12 +532,14 @@ class CanvasMapping:
             return (0.0, 0.0)
         bounds = manifest_layer.get("bounds", {})
         if isinstance(bounds, Mapping):
-            center_x = as_float(bounds.get("x"), default=0.0) + as_float(
-                bounds.get("width"), default=0.0
-            ) / 2.0
-            center_y = as_float(bounds.get("y"), default=0.0) + as_float(
-                bounds.get("height"), default=0.0
-            ) / 2.0
+            center_x = (
+                as_float(bounds.get("x"), default=0.0)
+                + as_float(bounds.get("width"), default=0.0) / 2.0
+            )
+            center_y = (
+                as_float(bounds.get("y"), default=0.0)
+                + as_float(bounds.get("height"), default=0.0) / 2.0
+            )
         else:
             center_x, center_y = 0.0, 0.0
         return (
@@ -552,9 +560,7 @@ class CanvasMapping:
             )
         value = float(raw)
         if not math.isfinite(value):
-            raise ValueError(
-                f"Animator keyframe '{axis}' must be finite, got {value}"
-            )
+            raise ValueError(f"Animator keyframe '{axis}' must be finite, got {value}")
         return value
 
     def safe_zone_world_scale(

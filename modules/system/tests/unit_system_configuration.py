@@ -65,7 +65,9 @@ def test_locked_output_spec_fields_are_rejected(monkeypatch, tmp_path, field):
     path = _write_config(
         tmp_path / "explicit.json", json.dumps({field: _LOCKED_VALUES[field]})
     )
-    configuration = CapabilitiesSystemConfiguration(config_path=FilePath(value=str(path)))
+    configuration = CapabilitiesSystemConfiguration(
+        config_path=FilePath(value=str(path))
+    )
     with pytest.raises(ConfigurationError) as error:
         configuration.load()
     assert field in str(error.value)
@@ -227,7 +229,9 @@ def test_config_without_schema_version_still_loads(monkeypatch, tmp_path):
     assert config.preset.value == "medium"
 
 
-def test_future_schema_version_is_rejected_with_the_supported_one(monkeypatch, tmp_path):
+def test_future_schema_version_is_rejected_with_the_supported_one(
+    monkeypatch, tmp_path
+):
     """A newer file must say which version this build reads, not list unknown keys."""
     _isolate(monkeypatch, tmp_path)
     path = _write_config(
@@ -247,7 +251,9 @@ def test_future_schema_version_is_rejected_with_the_supported_one(monkeypatch, t
 def test_non_integer_schema_version_is_rejected(monkeypatch, tmp_path, declared):
     """A version that is not an integer cannot be migrated, so it fails early."""
     _isolate(monkeypatch, tmp_path)
-    path = _write_config(tmp_path / "explicit.json", f'{{"schema_version": {declared}}}')
+    path = _write_config(
+        tmp_path / "explicit.json", f'{{"schema_version": {declared}}}'
+    )
     with pytest.raises(ConfigurationError) as error:
         CapabilitiesSystemConfiguration(config_path=FilePath(value=str(path))).load()
     assert "schema_version" in str(error.value)
@@ -298,9 +304,7 @@ def test_missing_explicit_config_is_rejected(monkeypatch, tmp_path):
     _isolate(monkeypatch, tmp_path)
     missing = tmp_path / "nope.json"
     with pytest.raises(ConfigurationError) as error:
-        CapabilitiesSystemConfiguration(
-            config_path=FilePath(value=str(missing))
-        ).load()
+        CapabilitiesSystemConfiguration(config_path=FilePath(value=str(missing))).load()
     assert "nope.json" in str(error.value)
 
 

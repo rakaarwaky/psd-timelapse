@@ -59,4 +59,3 @@ def build_document_canvas_plane(
 
 
 __all__ = ["build_document_canvas_plane", "build_workspace_background_plane"]
-

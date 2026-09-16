@@ -99,6 +99,7 @@ def test_oversized_texture_is_rejected_and_not_cached(
     )
     assert manager.surface_handle(_layer(str(texture))).cached is False
 
+
 def test_oversized_texture_is_rejected_before_pixels_are_decoded(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

@@ -43,6 +43,13 @@ psd-api = "modules.root_api_main_entry:main"
 [tool.setuptools.packages.find]
 include = ["modules*"]
 
+[tool.ruff]
+# Ruff 0.15.6's formatter rewrites multi-exception clauses to the Python 3.14
+# unparenthesized style (`except A, B:`), which is a syntax error under the
+# 3.12 mypy gate (`mypy-system.ini` and friends). Pin the target explicitly so
+# `ruff format` leaves the parenthesized form the type gate can parse.
+target-version = "py312"
+
 [tool.ruff.lint]
 ignore = ["EXE002"]
 

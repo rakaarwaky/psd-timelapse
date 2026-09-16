@@ -20,11 +20,7 @@ from modules.shared.src.animator.taxonomy_animator_constant import (
 def cubic_bezier_axis(t: float, p1: float, p2: float) -> float:
     """Evaluate one axis of a cubic bezier at parameter t."""
     inverse = 1.0 - t
-    return (
-        3.0 * inverse * inverse * t * p1
-        + 3.0 * inverse * t * t * p2
-        + t * t * t
-    )
+    return 3.0 * inverse * inverse * t * p1 + 3.0 * inverse * t * t * p2 + t * t * t
 
 
 def silk_ease(progress: float) -> float:
@@ -37,9 +33,7 @@ def silk_ease(progress: float) -> float:
     low, high = 0.0, 1.0
     for _ in range(SILK_EASE_BISECTION_ITERATIONS):
         midpoint = (low + high) / 2.0
-        x = cubic_bezier_axis(
-            midpoint, SILK_EASE_LOW_CONTROL, SILK_EASE_HIGH_CONTROL
-        )
+        x = cubic_bezier_axis(midpoint, SILK_EASE_LOW_CONTROL, SILK_EASE_HIGH_CONTROL)
         if x < clamped:
             low = midpoint
         else:

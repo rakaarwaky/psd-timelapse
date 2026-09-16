@@ -20,12 +20,14 @@ PIPE_BUFFER_BYTES = 65_536
 _WIDTH, _HEIGHT = 320, 240
 _FRAME = Image.new("RGBA", (_WIDTH, _HEIGHT), (200, 30, 30, 255)).tobytes()
 
+
 class _FakeStdin:
     def __init__(self) -> None:
         self.closed = False
 
     def close(self) -> None:
         self.closed = True
+
 
 class _FakeStderr:
     """Fake FFmpeg stderr pipe recording every read size it is asked for."""
@@ -39,6 +41,7 @@ class _FakeStderr:
         if not self._chunks:
             return b""
         return self._chunks.pop(0)
+
 
 class _FakeFFmpeg:
     """Minimal stand-in for the asyncio subprocess that runs FFmpeg."""
@@ -58,6 +61,7 @@ class _FakeFFmpeg:
         self.returncode = 0
         return 0
 
+
 class _HangingFFmpeg(_FakeFFmpeg):
     """Never exits until it is killed, mimicking a wedged encoder."""
 
@@ -67,6 +71,7 @@ class _HangingFFmpeg(_FakeFFmpeg):
             await asyncio.sleep(30)
         self.returncode = -9
         return self.returncode
+
 
 class _CancellingFFmpeg(_FakeFFmpeg):
     """Raises CancelledError on the first wait, then exits when killed."""
@@ -78,12 +83,14 @@ class _CancellingFFmpeg(_FakeFFmpeg):
         self.returncode = 0
         return 0
 
+
 def _run(coro: Awaitable[None]) -> None:
     loop = asyncio.new_event_loop()
     try:
         loop.run_until_complete(coro)
     finally:
         loop.close()
+
 
 def _recording_params(output_path: Path) -> RecordingParams:
     return RecordingParams(
@@ -95,6 +102,7 @@ def _recording_params(output_path: Path) -> RecordingParams:
         crf=28,
         preset="ultrafast",
     )
+
 
 def _verbose_ffmpeg_args(output_path: Path) -> list[str]:
     """FFmpeg args that flood stderr while frames are still being piped in."""
@@ -127,6 +135,7 @@ def _verbose_ffmpeg_args(output_path: Path) -> list[str]:
         str(output_path),
     ]
 
+
 def test_pump_stderr_reads_bounded_chunks_until_eof() -> None:
     stderr = _FakeStderr([b"x" * 70_000, b"y" * 70_000])
     process = _FakeFFmpeg(stderr=stderr)
@@ -136,6 +145,7 @@ def test_pump_stderr_reads_bounded_chunks_until_eof() -> None:
 
     assert stderr.read_sizes == [65_536, 65_536, 65_536]
     assert capability._collect_stderr() == b"x" * 70_000 + b"y" * 70_000
+
 
 def test_collect_stderr_never_reads_the_pipe() -> None:
     stderr = _FakeStderr([b"frame=    1\r\n"])
@@ -150,6 +160,7 @@ def test_collect_stderr_never_reads_the_pipe() -> None:
     assert len(stderr.read_sizes) == reads_after_pump
     assert -1 not in stderr.read_sizes
 
+
 def test_pump_stderr_keeps_only_the_tail_when_over_limit() -> None:
     chunks = [f"chunk-{index:02d}".encode().ljust(100_000, b".") for index in range(40)]
     process = _FakeFFmpeg(stderr=_FakeStderr(list(chunks)))
@@ -158,6 +169,7 @@ def test_pump_stderr_keeps_only_the_tail_when_over_limit() -> None:
     _run(capability._pump_stderr(process))
 
     assert capability._stderr_chunks == chunks[-16:]
+
 
 def test_drain_and_wait_returns_pumped_stderr_without_reading_the_pipe() -> None:
     stderr = _FakeStderr([b"video:1kbytes\r\n"])
@@ -177,6 +189,7 @@ def test_drain_and_wait_returns_pumped_stderr_without_reading_the_pipe() -> None
     assert process.wait_calls >= 1
     assert len(stderr.read_sizes) == 2
 
+
 def test_drain_and_wait_kills_ffmpeg_on_encoding_timeout(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -195,6 +208,7 @@ def test_drain_and_wait_kills_ffmpeg_on_encoding_timeout(
     assert process.killed is True
     assert process.wait_calls >= 2
 
+
 def test_drain_and_wait_kills_ffmpeg_when_cancelled_mid_finalize() -> None:
     process = _CancellingFFmpeg(stderr=_FakeStderr([]))
     capability = CapabilitiesVideoEncoder()
@@ -210,9 +224,8 @@ def test_drain_and_wait_kills_ffmpeg_when_cancelled_mid_finalize() -> None:
     assert process.killed is True
     assert process.wait_calls == 2
 
-@pytest.mark.skipif(
-    shutil.which("ffmpeg") is None, reason="FFmpeg binary not on PATH"
-)
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="FFmpeg binary not on PATH")
 def test_real_ffmpeg_encode_survives_verbose_stderr(tmp_path: Path) -> None:
     """A real encode whose stderr passes the pipe buffer while frames flow in."""
     output_path = tmp_path / "backpressure.mp4"
@@ -243,9 +256,8 @@ def test_real_ffmpeg_encode_survives_verbose_stderr(tmp_path: Path) -> None:
     assert Path(saved.value) == output_path
     assert output_path.stat().st_size > 0
 
-@pytest.mark.skipif(
-    shutil.which("ffmpeg") is None, reason="FFmpeg binary not on PATH"
-)
+
+@pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="FFmpeg binary not on PATH")
 def test_save_then_idle_cancel_preserves_completed_video(tmp_path: Path) -> None:
     output_path = tmp_path / "output.mp4"
     capability = CapabilitiesVideoEncoder()
@@ -262,6 +274,7 @@ def test_save_then_idle_cancel_preserves_completed_video(tmp_path: Path) -> None
     assert output_path.is_file()
     assert output_path.stat().st_size > 0
 
+
 def test_live_cancel_removes_partial_output(tmp_path: Path) -> None:
     partial = tmp_path / "partial.mp4"
     partial.write_bytes(b"unfinished encode")
@@ -276,6 +289,7 @@ def test_live_cancel_removes_partial_output(tmp_path: Path) -> None:
     assert not partial.exists()
     assert capability._process is None
     assert loop.is_closed() is True
+
 
 def test_idle_cancel_without_recording_keeps_any_existing_file(
     tmp_path: Path,

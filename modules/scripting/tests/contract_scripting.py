@@ -35,7 +35,9 @@ class TestActiveScriptingContracts(unittest.TestCase):
         self.assertTrue(issubclass(LayerClassifier, LayerClassifierProtocol))
         self.assertTrue(issubclass(TimelineCalculator, TimelineCalculatorProtocol))
         self.assertTrue(issubclass(CapabilitiesPsdToolsAdapter, PsdInputProtocol))
-        self.assertTrue(issubclass(CapabilitiesScriptingManifestWriter, ManifestWriterProtocol))
+        self.assertTrue(
+            issubclass(CapabilitiesScriptingManifestWriter, ManifestWriterProtocol)
+        )
 
     def test_layer_pipeline_surface_is_minimal(self):
         public_names = {

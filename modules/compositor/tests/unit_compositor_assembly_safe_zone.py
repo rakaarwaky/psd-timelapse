@@ -25,7 +25,12 @@ def load_fixture_layers() -> dict[str, tuple[tuple[int, int, int, int], object]]
         if image is None or layer.bbox is None:
             continue
         name = str(layer.name).split("\x00", 1)[0]
-        bbox = (int(layer.bbox[0]), int(layer.bbox[1]), int(layer.bbox[2]), int(layer.bbox[3]))
+        bbox = (
+            int(layer.bbox[0]),
+            int(layer.bbox[1]),
+            int(layer.bbox[2]),
+            int(layer.bbox[3]),
+        )
         layers[name] = (bbox, image.convert("RGBA"))
     return layers
 
@@ -48,8 +53,18 @@ def test_adaptive_safe_zone_contains_design_mockup_silhouette() -> None:
         geometry["document_viewport"],
     )
 
-    assert document_rect[0] < transform.safe_rect[0] < transform.safe_rect[2] < document_rect[2]
-    assert document_rect[1] < transform.safe_rect[1] < transform.safe_rect[3] < document_rect[3]
+    assert (
+        document_rect[0]
+        < transform.safe_rect[0]
+        < transform.safe_rect[2]
+        < document_rect[2]
+    )
+    assert (
+        document_rect[1]
+        < transform.safe_rect[1]
+        < transform.safe_rect[3]
+        < document_rect[3]
+    )
     assert transform.pixels_per_scene > 0.0
     assert transform.source_bounds[2] > transform.source_bounds[0]
     assert transform.source_bounds[3] > transform.source_bounds[1]

@@ -49,7 +49,9 @@ def _scene(tmp_path: Path, camera_x: float = 0.0) -> SceneFrame:
     )
 
 
-def _nontransparent_bbox(data: bytes, width: int, height: int) -> tuple[int, int, int, int]:
+def _nontransparent_bbox(
+    data: bytes, width: int, height: int
+) -> tuple[int, int, int, int]:
 
     from PIL import Image
 

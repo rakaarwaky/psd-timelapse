@@ -14,13 +14,17 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
 )
 
 
-def _make(name: str, width: float, height: float, z_layer: ZLayer, angle_degrees: float = 0.0) -> LayerVO:
+def _make(
+    name: str, width: float, height: float, z_layer: ZLayer, angle_degrees: float = 0.0
+) -> LayerVO:
     """Build a minimal visual layer for deterministic classification tests."""
     return LayerVO(
         layer_id=LayerId(name),
         name=name,
         z_layer=z_layer,
-        bounds=Bounds(x=0, y=0, width=width, height=height, angle_degrees=angle_degrees),
+        bounds=Bounds(
+            x=0, y=0, width=width, height=height, angle_degrees=angle_degrees
+        ),
         opacity=Opacity(1.0),
     )
 
@@ -41,7 +45,9 @@ class TestDeterministicDirections(unittest.TestCase):
             _make("design center", 100, 600, ZLayer.TOPMOST),
         ]
 
-        results = self.agent.classify_layers(sorted(layers, key=lambda layer: layer.z_layer.value))
+        results = self.agent.classify_layers(
+            sorted(layers, key=lambda layer: layer.z_layer.value)
+        )
         by_name = {result.category: result for result in results}
 
         self.assertEqual(by_name["BACKGROUND"].reveal_style.value, "none")

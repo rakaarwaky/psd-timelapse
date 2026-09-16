@@ -35,6 +35,7 @@ def find_perspective_coeffs(
     res = np.linalg.lstsq(a_mat, b_vec, rcond=None)[0]
     return tuple(float(x) for x in res)
 
+
 @functools.lru_cache(maxsize=PERSPECTIVE_COEFF_CACHE_LIMIT)
 def _cached_perspective_coeffs(
     src_points: tuple[tuple[float, float], ...],
@@ -106,9 +107,7 @@ def _warp_layer_onto_canvas(
     ]
     dst_points_box = [(p[0] - min_x, p[1] - min_y) for p in dst_points]
     try:
-        coeffs = _cached_perspective_coeffs(
-            tuple(src_points), tuple(dst_points_box)
-        )
+        coeffs = _cached_perspective_coeffs(tuple(src_points), tuple(dst_points_box))
         warped = image.transform(
             (max_x - min_x, max_y - min_y),
             Image.Transform.PERSPECTIVE,

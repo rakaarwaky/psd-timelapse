@@ -95,9 +95,7 @@ def _request() -> RenderRequestVO:
 
 
 def _run(pipeline: CapabilitiesSystemPipeline) -> None:
-    pipeline.render(
-        SimpleNamespace(value="run-1"), _request(), lambda progress: None
-    )
+    pipeline.render(SimpleNamespace(value="run-1"), _request(), lambda progress: None)
 
 
 def test_injected_preset_reaches_the_renderer() -> None:

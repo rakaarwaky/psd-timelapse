@@ -46,8 +46,7 @@ class ManifestWriter(ManifestWriterProtocol):
             ) from error
         try:
             layers = [
-                ManifestWriter._deserialize_layer(layer)
-                for layer in data["layers"]
+                ManifestWriter._deserialize_layer(layer) for layer in data["layers"]
             ]
             return ScriptingManifest(
                 psd_path=data.get("psd_path"),
@@ -91,22 +90,16 @@ class ManifestWriter(ManifestWriterProtocol):
             ManifestWriter._require_typed(payload, "bounds", dict),
         )
         for numeric_key in ("x", "y", "width", "height"):
-            ManifestWriter._require_typed(
-                bounds_payload, numeric_key, (int, float)
-            )
+            ManifestWriter._require_typed(bounds_payload, numeric_key, (int, float))
 
         visible_range = cast(
             list[object],
             ManifestWriter._require_typed(payload, "visible_range", list),
         )
         if len(visible_range) != 2:
-            raise TypeError(
-                "Manifest layer visible_range must contain two frames"
-            )
+            raise TypeError("Manifest layer visible_range must contain two frames")
         for frame in visible_range:
-            ManifestWriter._require_typed(
-                {"frame": frame}, "frame", int
-            )
+            ManifestWriter._require_typed({"frame": frame}, "frame", int)
 
         return LayerManifest(
             id=cast(str, ManifestWriter._require_typed(payload, "id", str)),
@@ -184,9 +177,13 @@ class ManifestWriter(ManifestWriterProtocol):
             if os.path.isdir(path_val):
                 if psd_value:
                     psd_filename = os.path.splitext(os.path.basename(psd_value))[0]
-                    file_path = Path(path_val) / f"animator-manifest-{psd_filename}.json"
+                    file_path = (
+                        Path(path_val) / f"animator-manifest-{psd_filename}.json"
+                    )
                 else:
-                    timestamp = run_timestamp or datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
+                    timestamp = run_timestamp or datetime.now(UTC).strftime(
+                        "%Y%m%d_%H%M%S"
+                    )
                     file_path = Path(path_val) / f"animator-manifest-{timestamp}.json"
             else:
                 file_path = Path(path_val)

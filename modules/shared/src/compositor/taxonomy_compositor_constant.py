@@ -368,17 +368,17 @@ DEBUG_SAFE_AREA_GRID: Final = (40, 150, 220, 220)
 DEBUG_CENTER_CROSS: Final = (235, 35, 45, 255)
 # Keys match the region names photoshop_safe_area_geometry() returns, in the
 # draw order the overlay has always used.
-DEBUG_REGION_OUTLINES: Final[
-    Mapping[str, tuple[tuple[int, int, int, int], int]]
-] = MappingProxyType(
-    {
-        "header": ((255, 110, 110, 255), 4),
-        "workspace": ((90, 190, 255, 255), 3),
-        "left_toolbar": ((70, 150, 255, 255), 4),
-        "right_toolbar": ((170, 100, 255, 255), 4),
-        "document_viewport": ((250, 190, 20, 255), 6),
-        "layers_panel": ((180, 120, 255, 255), 4),
-    }
+DEBUG_REGION_OUTLINES: Final[Mapping[str, tuple[tuple[int, int, int, int], int]]] = (
+    MappingProxyType(
+        {
+            "header": ((255, 110, 110, 255), 4),
+            "workspace": ((90, 190, 255, 255), 3),
+            "left_toolbar": ((70, 150, 255, 255), 4),
+            "right_toolbar": ((170, 100, 255, 255), 4),
+            "document_viewport": ((250, 190, 20, 255), 6),
+            "layers_panel": ((180, 120, 255, 255), 4),
+        }
+    )
 )
 
 # ── Messages ──

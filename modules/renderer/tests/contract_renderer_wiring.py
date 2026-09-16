@@ -51,6 +51,7 @@ def test_cli_composition_root_resolves_all_injected_dependencies() -> None:
     assert isinstance(container.frame_rasterizer, FrameRasterizerProtocol)
     assert isinstance(container.video_encoder, VideoEncoderProtocol)
 
+
 @pytest.mark.parametrize("override", ["cpu", "CPU", "  Cpu  "])
 def test_cpu_backend_override_skips_gpu_probe(
     monkeypatch: pytest.MonkeyPatch,
@@ -70,6 +71,7 @@ def test_cpu_backend_override_skips_gpu_probe(
     assert probes == []
     assert "render_scene_software" in repr(container.frame_rasterizer)
 
+
 def test_backend_fallback_is_logged(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
@@ -86,10 +88,9 @@ def test_backend_fallback_is_logged(
     warnings = [
         record for record in caplog.records if record.levelno == logging.WARNING
     ]
-    assert any(
-        "CPU software rasterizer" in record.getMessage() for record in warnings
-    )
+    assert any("CPU software rasterizer" in record.getMessage() for record in warnings)
     assert "render_scene_software" in repr(container.frame_rasterizer)
+
 
 @pytest.mark.skipif(
     root_renderer_container._gpu_render_frame is None,
@@ -116,9 +117,7 @@ def test_wiring_probes_gpu_pipeline_exactly_once(
 
     def _configured_context() -> CapabilitiesRenderContext:
         return CapabilitiesRenderContext(
-            RenderDeviceConfigVO(
-                width=configured_size[0], height=configured_size[1]
-            )
+            RenderDeviceConfigVO(width=configured_size[0], height=configured_size[1])
         )
 
     monkeypatch.setenv("PSD_RASTER_BACKEND", "")

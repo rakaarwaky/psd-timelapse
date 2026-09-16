@@ -120,9 +120,7 @@ class CapabilitiesSystemEvidence(SystemEvidenceProtocol):
             handle.flush()
             handle.close()
         except OSError as exc:
-            self._logger.warning(
-                "evidence flush failed for run %s: %s", run_id, exc
-            )
+            self._logger.warning("evidence flush failed for run %s: %s", run_id, exc)
             return ToggleVO(value=False)
         return ToggleVO(value=True)
 
@@ -166,9 +164,7 @@ class CapabilitiesSystemEvidence(SystemEvidenceProtocol):
             with Path(evidence_path.value).open("a", encoding="utf-8") as file_handle:
                 file_handle.write(line)
         except OSError as exc:
-            self._logger.warning(
-                "evidence record dropped for run %s: %s", run_id, exc
-            )
+            self._logger.warning("evidence record dropped for run %s: %s", run_id, exc)
 
     def _encode(self, record: Mapping[str, object]) -> str | None:
         """Serialize one record, or None when it cannot be encoded."""

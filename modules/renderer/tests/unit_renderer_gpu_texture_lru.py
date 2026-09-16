@@ -191,6 +191,7 @@ def test_uncacheable_layer_handle_is_returned_as_transient(
     assert _TEXTURE_CACHE == {}
     assert probe.deleted == []
 
+
 def test_blank_placeholder_stays_out_of_the_cache(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -247,9 +248,7 @@ def test_concurrent_binds_keep_cache_consistent(
     assert len(probe.created) == total
     assert len(_TEXTURE_CACHE) == limit
     assert len(probe.deleted) == total - limit
-    assert set(probe.deleted).isdisjoint(
-        entry[0] for entry in _TEXTURE_CACHE.values()
-    )
+    assert set(probe.deleted).isdisjoint(entry[0] for entry in _TEXTURE_CACHE.values())
 
 
 def test_release_deletes_every_cached_handle(

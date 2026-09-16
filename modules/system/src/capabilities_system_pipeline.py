@@ -80,9 +80,7 @@ class CapabilitiesSystemPipeline(SystemPipelineProtocol):
             raise self._conflict(exc) from exc
         # ``iter_frames`` is a generator, so its reservation is taken when the
         # renderer pulls the first frame — guard the stream, not the call.
-        frame_stream = self._guard_reservation(
-            self._compositor.iter_frames(scene)
-        )
+        frame_stream = self._guard_reservation(self._compositor.iter_frames(scene))
         # The compositor builds every frame at the scene's output size; the
         # renderer must acquire its session (and record its encoder) at that
         # same size — the GPU pipeline treats it as a per-run invariant, so
@@ -112,12 +110,8 @@ class CapabilitiesSystemPipeline(SystemPipelineProtocol):
             frame_stream.close()
         return SystemPipelineResultVO(
             video_path=FilePath(value=str(result.video_path)),
-            scripting_manifest_path=FilePath(
-                value=str(scene.scripting_manifest_path)
-            ),
-            animator_manifest_path=FilePath(
-                value=str(scene.animator_manifest_path)
-            ),
+            scripting_manifest_path=FilePath(value=str(scene.scripting_manifest_path)),
+            animator_manifest_path=FilePath(value=str(scene.animator_manifest_path)),
             total_frames=FrameCount(value=result.total_frames),
             frame_rate=FrameRate(fps=result.fps),
         )

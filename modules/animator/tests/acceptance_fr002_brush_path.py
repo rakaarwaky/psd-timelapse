@@ -23,9 +23,7 @@ class TestAcceptanceFR002BrushPathAnimator(unittest.TestCase):
     def setUp(self):
         self.wide = Rect2D(x=100.0, y=200.0, width=500.0, height=100.0)
         self.tall = Rect2D(x=100.0, y=200.0, width=100.0, height=500.0)
-        self.frame_range = FrameRangeVO(
-            start=FrameNumber(0), end=FrameNumber(10)
-        )
+        self.frame_range = FrameRangeVO(start=FrameNumber(0), end=FrameNumber(10))
 
     def test_fr002_pressure_monotonic_from_zero_to_full(self):
         _, brush = BrushPathAnimator.generate_brush_path(self.wide, self.frame_range)
@@ -35,7 +33,9 @@ class TestAcceptanceFR002BrushPathAnimator(unittest.TestCase):
         self.assertEqual(pressures[-1], 1.0)
 
     def test_fr002_opacity_stays_full_throughout_reveal(self):
-        motion, brush = BrushPathAnimator.generate_brush_path(self.wide, self.frame_range)
+        motion, brush = BrushPathAnimator.generate_brush_path(
+            self.wide, self.frame_range
+        )
         self.assertTrue(all(item.opacity == OPACITY_FULL for item in brush))
         self.assertTrue(all(item.opacity == OPACITY_FULL for item in motion))
 
@@ -43,8 +43,12 @@ class TestAcceptanceFR002BrushPathAnimator(unittest.TestCase):
         horizontal_motion, _ = BrushPathAnimator.generate_brush_path(
             self.wide, self.frame_range
         )
-        self.assertEqual((horizontal_motion[0].x, horizontal_motion[0].y), (100.0, 250.0))
-        self.assertEqual((horizontal_motion[-1].x, horizontal_motion[-1].y), (600.0, 250.0))
+        self.assertEqual(
+            (horizontal_motion[0].x, horizontal_motion[0].y), (100.0, 250.0)
+        )
+        self.assertEqual(
+            (horizontal_motion[-1].x, horizontal_motion[-1].y), (600.0, 250.0)
+        )
 
         vertical_motion, _ = BrushPathAnimator.generate_brush_path(
             self.tall, self.frame_range

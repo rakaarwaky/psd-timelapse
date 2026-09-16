@@ -116,6 +116,7 @@ def test_cancel_kills_and_waits_for_ffmpeg_process() -> None:
     assert capability._process is None
     assert capability._frame_count == 0
 
+
 class _FakeRenderContext:
     def __init__(self) -> None:
         self.acquire_calls = 0
@@ -137,12 +138,14 @@ class _FakeRenderContext:
     def release_session(self) -> None:
         self.release_calls += 1
 
+
 class _FakeSurfaceManager:
     def __init__(self) -> None:
         self.release_calls = 0
 
     def release(self) -> None:
         self.release_calls += 1
+
 
 class _FakeRasterizer:
     def __init__(
@@ -168,6 +171,7 @@ class _FakeRasterizer:
         self.release_calls += 1
         if self._release_error is not None:
             raise RuntimeError(self._release_error)
+
 
 class _SpyEncoder:
     def __init__(self) -> None:
@@ -196,6 +200,7 @@ class _SpyEncoder:
     def frame_count(self) -> FrameCount:
         return FrameCount(value=self.frame_calls)
 
+
 def _orchestrator(
     encoder: _SpyEncoder,
     rasterizer: _FakeRasterizer | None = None,
@@ -211,6 +216,7 @@ def _orchestrator(
         )
     )
 
+
 def test_cancel_before_run_is_cleared_when_next_run_is_acquired() -> None:
     orchestrator = _orchestrator(_SpyEncoder())
 
@@ -223,6 +229,7 @@ def test_cancel_before_run_is_cleared_when_next_run_is_acquired() -> None:
         assert orchestrator.active is True
     finally:
         orchestrator._release_run()
+
 
 def test_cancel_during_run_is_not_swallowed_by_reservation_reset(
     tmp_path: Path,
@@ -250,6 +257,7 @@ def test_cancel_during_run_is_not_swallowed_by_reservation_reset(
     assert PipelineStage.COMPLETED not in stages
     assert orchestrator.active is False
 
+
 def test_zero_total_frames_fails_before_encoder_spawn(tmp_path: Path) -> None:
     encoder = _SpyEncoder()
     orchestrator = _orchestrator(encoder)
@@ -261,6 +269,7 @@ def test_zero_total_frames_fails_before_encoder_spawn(tmp_path: Path) -> None:
     assert encoder.frame_calls == 0
     assert orchestrator.active is False
 
+
 def test_fps_below_one_fails_before_encoder_spawn(tmp_path: Path) -> None:
     encoder = _SpyEncoder()
     orchestrator = _orchestrator(encoder)
@@ -270,6 +279,7 @@ def test_fps_below_one_fails_before_encoder_spawn(tmp_path: Path) -> None:
 
     assert encoder.started == []
     assert orchestrator.active is False
+
 
 def test_failure_path_releases_every_resource_and_keeps_original_error(
     tmp_path: Path,
@@ -281,17 +291,18 @@ def test_failure_path_releases_every_resource_and_keeps_original_error(
     )
     surface_manager = _FakeSurfaceManager()
     render_context = _FakeRenderContext()
-    orchestrator = _orchestrator(
-        encoder, rasterizer, surface_manager, render_context
-    )
+    orchestrator = _orchestrator(encoder, rasterizer, surface_manager, render_context)
     stages: list[PipelineStage] = []
 
     def capture(progress: PipelineProgress) -> None:
         stages.append(progress.stage)
 
-    with caplog.at_level(
-        logging.WARNING, logger="modules.renderer.src.agent_renderer_orchestrator"
-    ), pytest.raises(RuntimeError, match="rasterization blew up"):
+    with (
+        caplog.at_level(
+            logging.WARNING, logger="modules.renderer.src.agent_renderer_orchestrator"
+        ),
+        pytest.raises(RuntimeError, match="rasterization blew up"),
+    ):
         orchestrator.render_video(
             iter([_scene()]), 1, 30.0, tmp_path / "output.mp4", None, capture
         )
@@ -307,6 +318,7 @@ def test_failure_path_releases_every_resource_and_keeps_original_error(
     )
     assert orchestrator.active is False
 
+
 def test_gpu_probe_degrades_to_cpu_when_pipeline_raises_attribute_error(
     monkeypatch: pytest.MonkeyPatch,
     caplog: pytest.LogCaptureFixture,
@@ -314,9 +326,7 @@ def test_gpu_probe_degrades_to_cpu_when_pipeline_raises_attribute_error(
     def _raise_attribute_error(*_args: object) -> bool:
         raise AttributeError("'NoneType' object has no attribute 'platform'")
 
-    monkeypatch.setattr(
-        utility_gpu_rasterizer, "init_pipeline", _raise_attribute_error
-    )
+    monkeypatch.setattr(utility_gpu_rasterizer, "init_pipeline", _raise_attribute_error)
     capability = CapabilitiesRenderContext(RenderDeviceConfigVO(width=16, height=16))
 
     with caplog.at_level(
@@ -327,9 +337,9 @@ def test_gpu_probe_degrades_to_cpu_when_pipeline_raises_attribute_error(
 
     assert capability.probe_backend() is RenderBackendKind.CPU
     warnings = [
-        record
-        for record in caplog.records
-        if record.levelno == logging.WARNING
+        record for record in caplog.records if record.levelno == logging.WARNING
     ]
-    assert any("GPU pipeline probe failed" in record.getMessage() for record in warnings)
+    assert any(
+        "GPU pipeline probe failed" in record.getMessage() for record in warnings
+    )
     assert any(record.exc_info is not None for record in warnings)

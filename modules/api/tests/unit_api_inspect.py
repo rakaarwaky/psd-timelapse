@@ -55,7 +55,7 @@ def test_fixture_is_available() -> None:
 
 
 def test_inspect_valid_fixture_returns_layer_summary(
-    production_scripting: ScriptingAggregate
+    production_scripting: ScriptingAggregate,
 ) -> None:
     client = _client(production_scripting)
     response = client.post("/api/inspect", json={"input_path": str(FIXTURE)})
@@ -73,12 +73,12 @@ def test_inspect_valid_fixture_returns_layer_summary(
 
 
 def test_inspect_layer_entries_carry_name_classification_and_bounds(
-    production_scripting: ScriptingAggregate
+    production_scripting: ScriptingAggregate,
 ) -> None:
     client = _client(production_scripting)
-    layers = client.post(
-        "/api/inspect", json={"input_path": str(FIXTURE)}
-    ).json()["layers"]
+    layers = client.post("/api/inspect", json={"input_path": str(FIXTURE)}).json()[
+        "layers"
+    ]
     assert set(layers[0]) == {
         "name",
         "classification",
@@ -92,13 +92,16 @@ def test_inspect_layer_entries_carry_name_classification_and_bounds(
 
 
 def test_inspect_does_not_start_a_render(
-    production_scripting: ScriptingAggregate
+    production_scripting: ScriptingAggregate,
 ) -> None:
     orchestrator = Mock(spec=SystemAggregate)
     orchestrator.get_state.return_value = PipelineStage.IDLE
     client = _client(production_scripting, orchestrator)
     before = orchestrator.get_state()
-    assert client.post("/api/inspect", json={"input_path": str(FIXTURE)}).status_code == 200
+    assert (
+        client.post("/api/inspect", json={"input_path": str(FIXTURE)}).status_code
+        == 200
+    )
     orchestrator.start_render.assert_not_called()
     assert orchestrator.get_state() is before
 
@@ -116,9 +119,7 @@ def test_inspect_missing_file_returns_structured_error() -> None:
     scripting.validate_psd.assert_not_called()
 
 
-def test_inspect_non_psd_extension_returns_structured_error(
-    tmp_path: Path
-) -> None:
+def test_inspect_non_psd_extension_returns_structured_error(tmp_path: Path) -> None:
     scripting = Mock(spec=ScriptingAggregate)
     client = _client(scripting)
     not_a_psd = tmp_path / "notes.txt"
@@ -140,9 +141,7 @@ def test_inspect_accepts_uppercase_psd_extension(tmp_path: Path) -> None:
         LayerVO(layer_id=LayerId(value="1"), name="Sheet 1")
     ]
     scripting.classify_layers.return_value = [
-        LayerClassificationVO(
-            category="background", reveal_style=RevealStyleVO.NONE
-        )
+        LayerClassificationVO(category="background", reveal_style=RevealStyleVO.NONE)
     ]
     upper = tmp_path / "ARTWORK.PSD"
     upper.write_bytes(b"%PDSP")
@@ -199,6 +198,4 @@ def test_inspect_reports_declared_paths_only_after_validation(tmp_path: Path) ->
     assert body["layer_count"] == 0
     assert body["layers"] == []
     assert scripting.validate_psd.call_args.args[0], "path must reach Scripting"
-    assert isinstance(
-        scripting.validate_psd.call_args.args[0], PsdFilePathVO
-    )
+    assert isinstance(scripting.validate_psd.call_args.args[0], PsdFilePathVO)

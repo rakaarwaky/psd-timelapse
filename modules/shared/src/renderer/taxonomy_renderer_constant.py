@@ -37,9 +37,7 @@ FASTSTART_CODECS: Final[frozenset[str]] = frozenset(
         "h264_vaapi",
     }
 )
-CRF_CAPABLE_CODECS: Final[frozenset[str]] = frozenset(
-    {"libx264", "libx265", "mpeg4"}
-)
+CRF_CAPABLE_CODECS: Final[frozenset[str]] = frozenset({"libx264", "libx265", "mpeg4"})
 
 # ── OpenGL Shaders ──
 VERTEX_SHADER: Final = """

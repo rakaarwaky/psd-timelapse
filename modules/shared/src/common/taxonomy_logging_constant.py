@@ -35,9 +35,7 @@ DEFAULT_LOG_LEVEL: Final = "INFO"
 
 # ─── Record shape ───
 LOG_FORMAT: Final = "%(asctime)s %(levelname)s %(name)s %(message)s"
-VALID_LOG_LEVELS: Final = frozenset(
-    {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
-)
+VALID_LOG_LEVELS: Final = frozenset({"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"})
 
 # ─── Stdlib-manager quarantine (AES201-forced minimum, ARCHITECTURE.md § 12) ───
 logging.getLogger(LOGGER_NAME).addHandler(logging.NullHandler())

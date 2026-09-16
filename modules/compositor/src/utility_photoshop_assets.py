@@ -119,9 +119,7 @@ def _load_icon(category: str, name: str, size: tuple[int, int]) -> Image.Image |
     """
     path = _asset_path("ui_icons", category, name)
     if not path.is_file():
-        _LOGGER.warning(
-            "Photoshop UI icon missing, neutral fallback in use: %s", path
-        )
+        _LOGGER.warning("Photoshop UI icon missing, neutral fallback in use: %s", path)
         return None
     return Image.open(path).convert("RGBA").resize(size, Image.Resampling.BILINEAR)
 

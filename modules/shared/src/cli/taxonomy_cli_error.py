@@ -10,10 +10,12 @@ class CliError(Exception):
 
     code: CliErrorCode = CliErrorCode.EXECUTION_FAILED
 
+
 class CliUsageError(CliError, ValueError):
     """Raised when command syntax or arguments are invalid."""
 
     code = CliErrorCode.USAGE_ERROR
+
 
 class UnknownCommandError(CliUsageError):
     """Raised when an unknown or unsupported CLI command is invoked."""
@@ -23,15 +25,18 @@ class UnknownCommandError(CliUsageError):
     def __init__(self, command: object = "") -> None:
         super().__init__(f"{self.code.value}: {command}")
 
+
 class CliMissingFileError(CliError, FileNotFoundError):
     """Raised when a user supplied path is not an existing regular file."""
 
     code = CliErrorCode.MISSING_FILE
 
+
 class CliExecutionError(CliError, RuntimeError):
     """Raised when executing a CLI command fails unexpectedly."""
 
     code = CliErrorCode.EXECUTION_FAILED
+
 
 __all__ = [
     "CliError",

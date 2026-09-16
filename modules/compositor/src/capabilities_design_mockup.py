@@ -279,7 +279,9 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
     ) -> SceneLayer | None:
         """Rebuild one plane with its frame texture, or None when data is missing."""
         animator_layer = request.animator_layers.get(layer.layer_id, {})
-        layer_data = request.layer_images.get(clean_layer_name(manifest.get("name", "")))
+        layer_data = request.layer_images.get(
+            clean_layer_name(manifest.get("name", ""))
+        )
         if layer_data is None or not isinstance(animator_layer, Mapping):
             return None
         raw_image = self._validated_raw_image(layer.name, layer_data[1])
@@ -383,7 +385,10 @@ class CapabilitiesDesignMockup(DesignMockupProtocol):
         has_silhouette: bool,
     ) -> float:
         """Return silhouette clip progress for animated layers with a silhouette."""
-        if animation_type_of(manifest_layer) in ANIMATED_TEXTURE_TYPES and has_silhouette:
+        if (
+            animation_type_of(manifest_layer) in ANIMATED_TEXTURE_TYPES
+            and has_silhouette
+        ):
             return manifest_clip_progress(manifest_layer, frame_index)
         return 1.0
 

@@ -14,6 +14,8 @@ instance per container that produces them (X-M1) and are bounded by a byte
 budget as well as an entry count (X-M2).
 """
 
+from __future__ import annotations
+
 from collections.abc import Iterator, Mapping, Sequence
 from inspect import signature
 from pathlib import Path

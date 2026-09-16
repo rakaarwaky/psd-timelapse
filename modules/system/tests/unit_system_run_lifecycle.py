@@ -234,9 +234,7 @@ class StagedPipeline(SystemPipelineProtocol):
     compositing stage until cancelled, and ``raise`` aborts the run.
     """
 
-    def __init__(
-        self, script: tuple[str, ...], hold_seconds: float = 0.2
-    ) -> None:
+    def __init__(self, script: tuple[str, ...], hold_seconds: float = 0.2) -> None:
         self._script = script
         self._hold = hold_seconds
         self._stop = Event()
@@ -504,7 +502,14 @@ def test_every_documented_in_flight_stage_is_observed_by_evidence(
     controller, _, evidence = _wired(
         tmp_path,
         StagedPipeline(
-            ("validating", "planning", "animating", "compositing", "encoding", "completed")
+            (
+                "validating",
+                "planning",
+                "animating",
+                "compositing",
+                "encoding",
+                "completed",
+            )
         ),
     )
     handle = controller.start_render(_request())

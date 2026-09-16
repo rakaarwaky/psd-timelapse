@@ -89,6 +89,7 @@ def _envelope(stdout: str) -> dict[str, object]:
 # AC-1 — byte-stable output for a fixed input and fixture
 # =====================================================================================
 
+
 def test_inspect_json_is_byte_identical_across_runs() -> None:
     """Two ``inspect -j`` runs on one fixture produce identical bytes."""
     first = _run_cli("inspect", FIXTURE, "-j")
@@ -157,6 +158,7 @@ def test_manifest_is_deterministic_for_a_fixed_destination(
 # AC-2 / AC-3 — one shared envelope on failure, non-zero exit; exit 0 on success
 # =====================================================================================
 
+
 @pytest.mark.parametrize(
     ("args", "expected_code", "expected_exit"),
     [
@@ -209,8 +211,7 @@ def test_success_never_carries_the_envelope_keys_and_exits_zero() -> None:
 BASE_INSPECT_KEYS = frozenset({"file", "canvas", "layers_count"})
 
 SUCCESS_SHAPES: dict[tuple[str, ...], frozenset[str]] = {
-    ("inspect", FIXTURE, "-j"): BASE_INSPECT_KEYS
-    | {"layers", "classifications"},
+    ("inspect", FIXTURE, "-j"): BASE_INSPECT_KEYS | {"layers", "classifications"},
     ("inspect", FIXTURE, "-j", "-l"): BASE_INSPECT_KEYS | {"layers"},
     ("inspect", FIXTURE, "-j", "-c"): BASE_INSPECT_KEYS | {"classifications"},
     ("inspect", FIXTURE, "-j", "-g"): BASE_INSPECT_KEYS,
@@ -411,6 +412,7 @@ def test_render_success_payload_has_the_pinned_key_set(
 # DiagnosticsCommand — the formatter the entrypoint delegates to
 # =====================================================================================
 
+
 def test_json_mode_requested_covers_every_documented_trigger() -> None:
     """``-j``/``--json`` anywhere, every ``job`` verb, and the ``system`` job alias."""
     diagnostics = DiagnosticsCommand()
@@ -505,7 +507,11 @@ def test_pipeline_state_error_reports_stage_when_recorded() -> None:
     staged = diagnostics.error_envelope(
         PipelineStateError("no active run", PipelineStage.PLANNING)
     )["error"]
-    assert staged == {"code": "execution-failed", "message": "no active run", "stage": "planning"}
+    assert staged == {
+        "code": "execution-failed",
+        "message": "no active run",
+        "stage": "planning",
+    }
 
     unstage = diagnostics.error_envelope(PipelineStateError("no active run"))["error"]
     assert unstage["stage"] is None

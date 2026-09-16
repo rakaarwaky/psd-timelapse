@@ -135,6 +135,9 @@ jobs:
       - name: Ruff check
         run: uv run --python ${{ env.PYTHON_VERSION }} ruff check modules/
 
+      - name: Ruff format check
+        run: uv run --python ${{ env.PYTHON_VERSION }} ruff format --check modules/
+
       - name: Mypy check
         run: |
           set -e
