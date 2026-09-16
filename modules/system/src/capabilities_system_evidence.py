@@ -14,11 +14,11 @@ from pathlib import Path
 from time import monotonic
 from typing import TextIO
 
+from modules.shared.src.common.contract_logging_protocol import AppLoggerProtocol
 from modules.shared.src.common.taxonomy_common_vo import (
     FilePath,
     Uuid,
 )
-from modules.shared.src.common.taxonomy_logging_vo import get_logger
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
 from modules.shared.src.common.utility_common_request_context import (
     current_request_id,
@@ -47,8 +47,9 @@ _TERMINAL_STATUSES = frozenset(
 class CapabilitiesSystemEvidence(SystemEvidenceProtocol):
     """Write lifecycle evidence as newline-delimited JSON records."""
 
-    def __init__(self) -> None:
-        self._logger = get_logger()
+    def __init__(self, logger: AppLoggerProtocol) -> None:
+        """Take the app logging port the root layer wired in."""
+        self._logger = logger
         self._paths: dict[Uuid, FilePath] = {}
         self._handles: dict[Uuid, TextIO] = {}
         self._opened_at: dict[Uuid, float] = {}
@@ -119,9 +120,7 @@ class CapabilitiesSystemEvidence(SystemEvidenceProtocol):
             handle.flush()
             handle.close()
         except OSError as exc:
-            self._logger.warning(
-                "evidence flush failed for run %s: %s", run_id, exc
-            )
+            self._logger.warning("evidence flush failed for run %s: %s", run_id, exc)
             return ToggleVO(value=False)
         return ToggleVO(value=True)
 
@@ -165,9 +164,7 @@ class CapabilitiesSystemEvidence(SystemEvidenceProtocol):
             with Path(evidence_path.value).open("a", encoding="utf-8") as file_handle:
                 file_handle.write(line)
         except OSError as exc:
-            self._logger.warning(
-                "evidence record dropped for run %s: %s", run_id, exc
-            )
+            self._logger.warning("evidence record dropped for run %s: %s", run_id, exc)
 
     def _encode(self, record: Mapping[str, object]) -> str | None:
         """Serialize one record, or None when it cannot be encoded."""

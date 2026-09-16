@@ -8,6 +8,7 @@ envelope (FRD §FR-001).
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from pathlib import Path
 from typing import cast
@@ -49,9 +50,12 @@ from modules.api.src.surface_api_schema_view import (
     error_responses,
 )
 from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_logging_vo import get_logger
+from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+from modules.shared.src.common.utility_common_network import (
+    extra_cors_origins,
+)
 from modules.shared.src.common.utility_common_output_policy import (
     ALLOW_ANY_OUTPUT_ENV_VAR,
     any_output_allowed,
@@ -68,19 +72,21 @@ from modules.shared.src.system.contract_system_aggregate import SystemAggregate
 from modules.shared.src.system.taxonomy_system_error import SystemControllerError
 from modules.shared.src.system.taxonomy_system_utility_vo import (
     LOOPBACK_ORIGIN_REGEX,
-    extra_cors_origins,
     hosted_profile_enabled,
 )
 from modules.shared.src.system.taxonomy_system_vo import RenderRequestVO
+
+#: App logger held by the stdlib manager, configured by the app logging
+#: capability through the wiring in the root layer (ARCHITECTURE.md § 12).
+_LOGGER = logging.getLogger(LOGGER_NAME)
 
 
 class StartRenderRequest(BaseModel):
     """Local PSD render request accepted by the API surface."""
 
     input_path: str = Field(..., description="Path to the input .psd file")
-    output_path: str | None = Field(
-        None, description="Optional local MP4 output path"
-    )
+    output_path: str | None = Field(None, description="Optional local MP4 output path")
+
 
 class ApiController:
     """Expose the System aggregate as a local HTTP transport boundary."""
@@ -257,6 +263,7 @@ class ApiController:
             raise run_not_found(run_id) from exc
         return run_handle_payload(handle)
 
+
 def _validated_output_path(
     raw: str | None, managed_dirs: tuple[Path, ...] = ()
 ) -> FilePath | None:
@@ -308,21 +315,19 @@ def _rejected_output_path(raw: str, reason: str) -> ApiTransportError:
 _StarletteRequestHandler = Callable[[Request, Exception], JSONResponse]
 
 
-def _handle_transport_error(
-    request: Request, exc: ApiTransportError
-) -> JSONResponse:
+def _handle_transport_error(request: Request, exc: ApiTransportError) -> JSONResponse:
     return JSONResponse(
         status_code=exc.status_code,
         content=error_envelope(exc.code, exc.message, exc.stage),
     )
 
-def _handle_http_error(
-    request: Request, exc: StarletteHTTPException
-) -> JSONResponse:
+
+def _handle_http_error(request: Request, exc: StarletteHTTPException) -> JSONResponse:
     return JSONResponse(
         status_code=exc.status_code,
         content=error_envelope_for_status(exc.status_code, str(exc.detail)),
     )
+
 
 def _handle_validation_error(
     request: Request, exc: RequestValidationError
@@ -336,9 +341,10 @@ def _handle_validation_error(
         ),
     )
 
+
 def _handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
     """Answer an unmapped failure, hiding internals once the API is hosted (E5)."""
-    get_logger().error("unhandled-api-error: %s", exc, exc_info=True)
+    _LOGGER.error("unhandled-api-error: %s", exc, exc_info=exc)
     return JSONResponse(
         status_code=500,
         content=error_envelope(
@@ -352,6 +358,7 @@ def _handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
         ),
     )
 
+
 def _state_error(run_id: str, exc: RuntimeError) -> ApiTransportError:
     return ApiTransportError(
         status_code=404,
@@ -359,5 +366,6 @@ def _state_error(run_id: str, exc: RuntimeError) -> ApiTransportError:
         message=f"{run_id}: {exc}",
         stage=None,
     )
+
 
 __all__ = ["ApiController", "StartRenderRequest"]

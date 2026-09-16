@@ -60,10 +60,8 @@ class TestAcceptanceFR003ManifestWriter(unittest.TestCase):
     """FR-003 acceptance: metadata carried forward, order preserved."""
 
     def setUp(self):
-        self.animator_manifest = (
-            AnimatorContainer().orchestrator.calculate_timeline(
-                _scripting_manifest()
-            )
+        self.animator_manifest = AnimatorContainer().orchestrator.calculate_timeline(
+            _scripting_manifest()
         )
 
     def test_fr003_ids_names_types_directions_carried_forward(self):
@@ -80,8 +78,12 @@ class TestAcceptanceFR003ManifestWriter(unittest.TestCase):
     def test_fr003_frame_ranges_match_scripting_visible_ranges(self):
         for layer in _scripting_manifest().layers:
             animator_layer = self.animator_manifest.layers[layer.id]
-            self.assertEqual(animator_layer.frame_range.start.value, layer.visible_range[0])
-            self.assertEqual(animator_layer.frame_range.end.value, layer.visible_range[1])
+            self.assertEqual(
+                animator_layer.frame_range.start.value, layer.visible_range[0]
+            )
+            self.assertEqual(
+                animator_layer.frame_range.end.value, layer.visible_range[1]
+            )
 
     def test_fr003_written_json_round_trips_through_reader(self):
         with tempfile.TemporaryDirectory() as directory:

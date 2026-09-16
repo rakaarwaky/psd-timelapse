@@ -91,7 +91,9 @@ def run_view_payload(
         "stage": stage,
         "progress": _progress_percent(snapshot, result),
         "output_path": _output_path(result),
-        "error": None if result is None or result.error is None else {
+        "error": None
+        if result is None or result.error is None
+        else {
             "code": result.error.code.value,
             "message": result.error.message.value,
             "stage": result.error.stage.value,

@@ -5,6 +5,10 @@ import pytest
 from modules.compositor.src.capabilities_camera_projection import (
     CapabilitiesCameraProjection,
 )
+from modules.compositor.src.utility_camera_framing import (
+    compute_frame_camera_state,
+)
+from modules.shared.src.animator.utility_animator_silk_easing import silk_ease
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraKeyframe,
     CameraMotion,
@@ -16,8 +20,22 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 def test_camera_motion_interpolates_pan_tilt_and_zoom() -> None:
     motion = CameraMotion(
         (
-            CameraKeyframe(frame_index=0, pan_x=0.0, pan_y=0.0, tilt_x_degrees=0.0, tilt_y_degrees=0.0, zoom=1.0),
-            CameraKeyframe(frame_index=10, pan_x=100.0, pan_y=-40.0, tilt_x_degrees=20.0, tilt_y_degrees=30.0, zoom=2.0),
+            CameraKeyframe(
+                frame_index=0,
+                pan_x=0.0,
+                pan_y=0.0,
+                tilt_x_degrees=0.0,
+                tilt_y_degrees=0.0,
+                zoom=1.0,
+            ),
+            CameraKeyframe(
+                frame_index=10,
+                pan_x=100.0,
+                pan_y=-40.0,
+                tilt_x_degrees=20.0,
+                tilt_y_degrees=30.0,
+                zoom=2.0,
+            ),
         )
     )
 
@@ -41,9 +59,20 @@ def test_camera_motion_clamps_outside_keyframe_range() -> None:
 
 
 def test_camera_state_from_motion_applies_pan_tilt_and_zoom() -> None:
-    capability = CapabilitiesCameraProjection(default_distance=1000.0, default_focal_length=50.0)
+    capability = CapabilitiesCameraProjection(
+        default_distance=1000.0, default_focal_length=50.0
+    )
     motion = CameraMotion(
-        (CameraKeyframe(frame_index=0, pan_x=100.0, pan_y=-50.0, tilt_x_degrees=30.0, tilt_y_degrees=45.0, zoom=2.0),)
+        (
+            CameraKeyframe(
+                frame_index=0,
+                pan_x=100.0,
+                pan_y=-50.0,
+                tilt_x_degrees=30.0,
+                tilt_y_degrees=45.0,
+                zoom=2.0,
+            ),
+        )
     )
 
     state = capability.camera_state_from_motion(0, motion, (1080, 1920))
@@ -54,17 +83,25 @@ def test_camera_state_from_motion_applies_pan_tilt_and_zoom() -> None:
     horizontal_distance = distance * math.cos(pitch)
     assert state.target.x == pytest.approx(100.0)
     assert state.target.y == pytest.approx(-50.0)
-    assert state.position.x == pytest.approx(100.0 + horizontal_distance * math.sin(yaw))
+    assert state.position.x == pytest.approx(
+        100.0 + horizontal_distance * math.sin(yaw)
+    )
     assert state.position.y == pytest.approx(-50.0 + distance * math.sin(pitch))
     assert state.position.z == pytest.approx(horizontal_distance * math.cos(yaw))
     assert state.focal_length == pytest.approx(50.0)
 
 
 def test_world_anchor_maps_output_center_to_requested_plane() -> None:
-    capability = CapabilitiesCameraProjection(default_distance=1000.0, default_focal_length=50.0)
-    camera = CameraState(position=Vector3(0.0, 0.0, 1000.0), target=Vector3(), focal_length=50.0)
+    capability = CapabilitiesCameraProjection(
+        default_distance=1000.0, default_focal_length=50.0
+    )
+    camera = CameraState(
+        position=Vector3(0.0, 0.0, 1000.0), target=Vector3(), focal_length=50.0
+    )
 
-    anchor = capability.world_anchor_for_output_point((1080, 1920), (540.0, 960.0), camera, plane_z=0.0)
+    anchor = capability.world_anchor_for_output_point(
+        (1080, 1920), (540.0, 960.0), camera, plane_z=0.0
+    )
 
     assert anchor.x == pytest.approx(0.0)
     assert anchor.y == pytest.approx(0.0)
@@ -76,8 +113,13 @@ def test_scene_scale_matches_safe_zone_at_reference_plane_depth() -> None:
         CanvasMapping,
         CanvasRect,
     )
-    mapping = CanvasMapping.from_scene_bounds((1080, 1920), (1254, 1298), (0, 0), CanvasRect(107, 258, 973, 1358))
-    camera = CameraState(position=Vector3(0.0, 0.0, 1000.0), target=Vector3(), focal_length=50.0)
+
+    mapping = CanvasMapping.from_scene_bounds(
+        (1080, 1920), (1254, 1298), (0, 0), CanvasRect(107, 258, 973, 1358)
+    )
+    camera = CameraState(
+        position=Vector3(0.0, 0.0, 1000.0), target=Vector3(), focal_length=50.0
+    )
 
     scale = mapping.safe_zone_world_scale(0.5531738437001595, camera)
 
@@ -85,8 +127,12 @@ def test_scene_scale_matches_safe_zone_at_reference_plane_depth() -> None:
 
 
 def test_output_plane_scale_covers_perspective_viewport() -> None:
-    capability = CapabilitiesCameraProjection(default_distance=1000.0, default_focal_length=50.0)
-    camera = CameraState(position=Vector3(0.0, 0.0, 1000.0), target=Vector3(), focal_length=50.0)
+    capability = CapabilitiesCameraProjection(
+        default_distance=1000.0, default_focal_length=50.0
+    )
+    camera = CameraState(
+        position=Vector3(0.0, 0.0, 1000.0), target=Vector3(), focal_length=50.0
+    )
 
     scale = capability.plane_scale_for_full_frame((1080, 1920), camera, plane_z=31.0)
 
@@ -96,7 +142,9 @@ def test_output_plane_scale_covers_perspective_viewport() -> None:
 
 
 def test_output_plane_scale_accounts_for_camera_pan() -> None:
-    capability = CapabilitiesCameraProjection(default_distance=1000.0, default_focal_length=50.0)
+    capability = CapabilitiesCameraProjection(
+        default_distance=1000.0, default_focal_length=50.0
+    )
     camera = CameraState(
         position=Vector3(80.0, -120.0, 1000.0),
         target=Vector3(80.0, -120.0, 0.0),
@@ -125,9 +173,6 @@ def test_camera_motion_rejects_invalid_keyframes() -> None:
 def test_compute_frame_camera_state_amplifies_layer_pan_onto_screen() -> None:
     """FR-005 camera feel: layer-to-layer focus shifts must translate to a
     clearly visible on-screen pan (>= ~15% of the 1080px output width)."""
-    from modules.compositor.src.utility_camera_framing import (
-        compute_frame_camera_state,
-    )
     from modules.shared.src.compositor.taxonomy_compositor_constant import (
         CAMERA_PAN_BOUND,
     )
@@ -163,10 +208,26 @@ def test_compute_frame_camera_state_amplifies_layer_pan_onto_screen() -> None:
     }
 
     state_left = compute_frame_camera_state(
-        manifest, layer_images, animator, 0, scene_size, scene_origin, scene_scale, camera_distance
+        manifest,
+        layer_images,
+        animator,
+        0,
+        scene_size,
+        scene_origin,
+        scene_scale,
+        camera_distance,
+        ease=silk_ease,
     )
     state_right = compute_frame_camera_state(
-        manifest, layer_images, animator, 200, scene_size, scene_origin, scene_scale, camera_distance
+        manifest,
+        layer_images,
+        animator,
+        200,
+        scene_size,
+        scene_origin,
+        scene_scale,
+        camera_distance,
+        ease=silk_ease,
     )
 
     # Screen-space pan = target offset (world) * px-per-world-unit at the plane.
@@ -185,10 +246,6 @@ def test_compute_frame_camera_state_amplifies_layer_pan_onto_screen() -> None:
 def test_compute_frame_camera_state_zooms_in_for_small_action_layers() -> None:
     """Action close-up: a small brush/drag target must pull the camera
     meaningfully closer (distance drops well below the nominal distance)."""
-    from modules.compositor.src.utility_camera_framing import (
-        compute_frame_camera_state,
-    )
-
     scene_size = (1500, 1500)
     scene_origin = (0, 0)
     scene_scale = 0.6324082934609251
@@ -202,14 +259,66 @@ def test_compute_frame_camera_state_zooms_in_for_small_action_layers() -> None:
     }
     # A tiny layer (40x40) -> small relative size -> large zoom -> close-up.
     layer_images = {"brush small": ((730, 730, 770, 770), None)}
-    animator = {
-        "S": {"motion_keyframes": [{"frame": 0, "x": 750, "y": 750}]}
-    }
+    animator = {"S": {"motion_keyframes": [{"frame": 0, "x": 750, "y": 750}]}}
 
     state = compute_frame_camera_state(
-        [layer], layer_images, animator, 0, scene_size, scene_origin, scene_scale, camera_distance
+        [layer],
+        layer_images,
+        animator,
+        0,
+        scene_size,
+        scene_origin,
+        scene_scale,
+        camera_distance,
+        ease=silk_ease,
     )
 
     # Close-up: camera distance must drop by at least 30% vs nominal.
     assert state.position.z < camera_distance * 0.7
     assert state.position.z < 1400.0
+
+
+def test_capability_injects_canonical_silk_ease_into_framing() -> None:
+    """AES201 wiring lock: the framing utility no longer owns a curve copy, so
+    the capability must inject the shared silk curve. A drag layer's mid-window
+    focus must equal the direct utility call using the canonical ``silk_ease``.
+    """
+    scene_size = (1500, 1500)
+    scene_origin = (0, 0)
+    scene_scale = 0.6324082934609251
+    camera_distance = 1800.0
+    layer = {
+        "id": "D",
+        "name": "drag mid",
+        "animation_type": "drag",
+        "visible_range": [0, 100],
+    }
+    layer_images = {"drag mid": ((600, 600, 900, 900), None)}
+    manifest = [layer]
+    animator: dict[str, object] = {}
+
+    capability = CapabilitiesCameraProjection()
+    for frame_index in (10, 40, 60, 90):
+        via_capability = capability.compute_frame_camera_state(
+            manifest,
+            layer_images,
+            animator,
+            frame_index,
+            scene_size,
+            scene_origin,
+            scene_scale,
+            camera_distance,
+        )
+        via_utility = compute_frame_camera_state(
+            manifest,
+            layer_images,
+            animator,
+            frame_index,
+            scene_size,
+            scene_origin,
+            scene_scale,
+            camera_distance,
+            ease=silk_ease,
+        )
+        assert via_capability.position == via_utility.position
+        assert via_capability.target == via_utility.target

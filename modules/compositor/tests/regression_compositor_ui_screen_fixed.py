@@ -23,6 +23,9 @@ from modules.compositor.src.agent_compositor_orchestrator import (
     CompositorDependencies,
     CompositorOrchestrator,
 )
+from modules.compositor.src.capabilities_compositor_frame_composition import (
+    CapabilitiesCompositorFrameComposition,
+)
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
@@ -113,7 +116,6 @@ def _scene(tmp_path: Path, total_frames: int) -> CompositedSceneVO:
         ui_scale=mapping.ui_scale,
         canvas_scale=mapping.output_plane_world_scale(plane_z=-100.0),
         interaction_scale=mapping.output_plane_world_scale(plane_z=100.0),
-        clip_bounds=mapping.clip_bounds_world(),
     )
 
 
@@ -138,6 +140,12 @@ def _orchestrator(cameras: list[CameraState]) -> CompositorOrchestrator:
             design_mockup=design_mockup,
             camera_projection=camera_projection,
             config=PsdToMp4Config(width=OUTPUT_SIZE[0], height=OUTPUT_SIZE[1]),
+            frame_composition=CapabilitiesCompositorFrameComposition(
+                interaction_ui=interaction_ui,
+                photoshop_ui=photoshop_ui,
+                design_mockup=design_mockup,
+                camera_projection=camera_projection,
+            ),
         )
     )
 

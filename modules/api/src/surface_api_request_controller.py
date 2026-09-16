@@ -28,9 +28,7 @@ class RequestController:
     def __init__(self, app: ASGIApp) -> None:
         self._app = app
 
-    async def __call__(
-        self, scope: Scope, receive: Receive, send: Send
-    ) -> None:
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         """Bind the identifier, then hand the call to the wrapped app."""
         if scope["type"] != "http":
             await self._app(scope, receive, send)

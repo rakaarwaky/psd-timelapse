@@ -65,8 +65,7 @@ _ANIMATOR_LAYERS = {
     },
     "layer_0_3": {
         "drag_keyframes": [
-            {"frame": 180 + f, "x": 779.0, "y": 1800.0 - f * 10.0}
-            for f in range(106)
+            {"frame": 180 + f, "x": 779.0, "y": 1800.0 - f * 10.0} for f in range(106)
         ],
         "motion_keyframes": [
             {"frame": 180 + f, "x": 779.0, "y": 1800.0 - f * 10.0, "opacity": 1.0}
@@ -76,9 +75,18 @@ _ANIMATOR_LAYERS = {
 }
 
 _LAYER_IMAGES = {
-    "mockup only hoodie": ((145, 80, 1399, 1378), Image.new("RGBA", (1254, 1298), (200, 180, 50, 255))),
-    "design left": ((160, 756, 290, 1040), Image.new("RGBA", (130, 284), (255, 0, 0, 255))),
-    "design center": ((406, 482, 1152, 1156), Image.new("RGBA", (746, 674), (0, 255, 0, 255))),
+    "mockup only hoodie": (
+        (145, 80, 1399, 1378),
+        Image.new("RGBA", (1254, 1298), (200, 180, 50, 255)),
+    ),
+    "design left": (
+        (160, 756, 290, 1040),
+        Image.new("RGBA", (130, 284), (255, 0, 0, 255)),
+    ),
+    "design center": (
+        (406, 482, 1152, 1156),
+        Image.new("RGBA", (746, 674), (0, 255, 0, 255)),
+    ),
 }
 
 _SCREEN_TRANSFORM = ScreenSpaceTransform.from_source_bounds(
@@ -136,4 +144,3 @@ def test_bench_generate_design_mockup_frame(benchmark, tmp_path):
     )
 
     benchmark(design_mockup.generate_design_mockup, frame_request)
-

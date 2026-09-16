@@ -13,11 +13,15 @@ import numpy as np
 from PIL import Image
 
 from modules.shared.src.common.taxonomy_common_vo import FilePath
+from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    TEXTURE_STORE_MAX_BYTES,
+)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
     SceneLayer,
     lru_lookup,
-    lru_store,
+    lru_store_bounded,
+    raster_bytes,
 )
 from modules.shared.src.renderer.taxonomy_renderer_constant import (
     RENDER_TEXTURE_CACHE_LIMIT,
@@ -174,6 +178,7 @@ class RecordingParams:
     aspect_ratio: AspectRatio | None = None
     config: EncodingConfig | None = None
 
+
 @dataclass
 class EglPipelineState:
     """Typed container for process-global EGL/GL pipeline state.
@@ -291,11 +296,15 @@ def rotation_xyz(rotation: tuple[float, float, float]) -> np.ndarray:
 
 
 _PATH_PIXEL_CACHE: OrderedDict[str, Image.Image] = OrderedDict()
+# Every value here is one decoded RGBA plane - the same payload the compositor's
+# texture store holds - so it reuses that store's byte ceiling
+# (TEXTURE_STORE_MAX_BYTES) instead of inventing a second number for one kind of
+# raster. Hot-path traffic resolves through CapabilitiesSurfaceManager's own
+# cache and leaves this one empty, so the bound covers a caller that goes
+# straight to resolve_layer_pixels.
 
 
-def layer_model_matrix(
-    layer: SceneLayer, width_px: int, height_px: int
-) -> np.ndarray:
+def layer_model_matrix(layer: SceneLayer, width_px: int, height_px: int) -> np.ndarray:
     """Build the translation @ rotation @ scale model matrix for one layer."""
     transform = layer.transform
     return (
@@ -318,6 +327,7 @@ def layer_model_matrix(
 # cache and the GPU rasterizer keeps it out of the texture cache, letting a
 # transiently unreadable texture heal on a later frame.
 BLANK_TEXTURE: Final[Image.Image] = Image.new("RGBA", (1, 1), (0, 0, 0, 0))
+
 
 def blank_texture() -> Image.Image:
     """Return the transparent 1x1 placeholder used for missing textures."""
@@ -342,7 +352,9 @@ def apply_mask_and_opacity(image: Image.Image, layer: SceneLayer) -> Image.Image
 def resolve_layer_pixels(layer: SceneLayer) -> Image.Image:
     """Resolve one layer into RGBA pixels with mask compositing and opacity.
 
-    Inline image data wins over the texture path; path loads are LRU-cached.
+    Inline image data wins over the texture path; path loads are LRU-cached
+    inside ``_PATH_PIXEL_CACHE``, which is bounded by ``TEXTURE_STORE_MAX_BYTES``
+    as well as by ``RENDER_TEXTURE_CACHE_LIMIT``.
     """
     inline = getattr(layer, "image_data", None)
     base: Image.Image | None = None
@@ -354,11 +366,13 @@ def resolve_layer_pixels(layer: SceneLayer) -> Image.Image:
             base = cached.copy()
         else:
             loaded = Image.open(Path(layer.texture_path)).convert("RGBA")
-            lru_store(
+            lru_store_bounded(
                 _PATH_PIXEL_CACHE,
                 layer.texture_path,
                 loaded,
                 RENDER_TEXTURE_CACHE_LIMIT,
+                TEXTURE_STORE_MAX_BYTES,
+                raster_bytes,
             )
             base = loaded.copy()
     if base is None:
@@ -379,6 +393,7 @@ def _inline_source_digest(image: Image.Image) -> str:
         digest_size=16,
         key=f"{image.mode}|{image.width}x{image.height}".encode(),
     ).hexdigest()
+
 
 def surface_cache_key(layer: SceneLayer) -> str | None:
     """Build the canonical dedupe key for one layer's cached pixels.

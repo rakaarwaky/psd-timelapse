@@ -130,9 +130,7 @@ def test_bound_surface_manager_keeps_cpu_output_identical(
     scene = _scene(tmp_path)
 
     unmanaged = render_scene_software(scene)
-    managed = render_scene_software(
-        scene, surface_manager=CapabilitiesSurfaceManager()
-    )
+    managed = render_scene_software(scene, surface_manager=CapabilitiesSurfaceManager())
 
     assert managed.size == unmanaged.size == (320, 240)
     assert managed.tobytes() == unmanaged.tobytes()

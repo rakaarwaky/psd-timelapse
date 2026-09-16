@@ -12,16 +12,22 @@ from modules.shared.src.compositor.taxonomy_compositor_constant import (
     REVEAL_AXIS_X,
     REVEAL_AXIS_Y,
     SILHOUETTE_CACHE_LIMIT,
+    SILHOUETTE_CACHE_MAX_BYTES,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     as_float,
     lru_lookup,
-    lru_store,
+    lru_store_bounded,
+    raster_bytes,
     select_keyframe_at_frame,
     validate_visible_range,
 )
 
-_SILHOUETTE_CACHE: OrderedDict[int, Image.Image] = OrderedDict()
+# Caller-owned cache of extracted silhouette alphas. The value keeps a reference
+# to the source image alongside the alpha: an ``id()`` key is only stable while
+# the object it names is alive, so pinning the source is what stops a freed
+# silhouette's id being reused by a different image and serving stale pixels.
+SilhouetteAlphaCache = OrderedDict[int, tuple[Image.Image, Image.Image]]
 
 
 def _get_keyframes_from_layer(
@@ -31,9 +37,8 @@ def _get_keyframes_from_layer(
     if not isinstance(animator_layer, Mapping):
         return None
     raw_keyframes = animator_layer.get(key, [])
-    if (
-        not isinstance(raw_keyframes, Sequence)
-        or isinstance(raw_keyframes, (str, bytes))
+    if not isinstance(raw_keyframes, Sequence) or isinstance(
+        raw_keyframes, (str, bytes)
     ):
         return None
     return raw_keyframes
@@ -130,11 +135,7 @@ def _reveal_rectangle(
     """Return the filled reveal rectangle for one axis direction."""
     start = 0 if forward else span - frontier
     end = frontier if forward else span
-    return (
-        (0, start, cross, end)
-        if axis == REVEAL_AXIS_Y
-        else (start, 0, end, cross)
-    )
+    return (0, start, cross, end) if axis == REVEAL_AXIS_Y else (start, 0, end, cross)
 
 
 def _draw_reveal(
@@ -151,9 +152,7 @@ def _draw_reveal(
     frontier = int(span * progress)
     draw.rectangle(_reveal_rectangle(span, cross, frontier, forward, axis), fill=255)
     soft_frontier = frontier if forward else span - frontier
-    _soft_edge(
-        draw, width, height, soft_frontier, edge_radius, forward, axis
-    )
+    _soft_edge(draw, width, height, soft_frontier, edge_radius, forward, axis)
 
 
 def apply_brush_reveal(
@@ -253,19 +252,27 @@ def _blend_alpha_with_wipe(
     """Blend current alpha with clipped alpha using optional wipe factor."""
     if wipe_factor is None:
         return clipped_alpha.astype(np.uint8)
-    return (
-        curr_alpha * wipe_factor + clipped_alpha * (1.0 - wipe_factor)
-    ).astype(np.uint8)
+    return (curr_alpha * wipe_factor + clipped_alpha * (1.0 - wipe_factor)).astype(
+        np.uint8
+    )
 
 
-def _get_cached_silhouette_alpha(silhouette_image: Image.Image) -> Image.Image:
+def _get_cached_silhouette_alpha(
+    cache: SilhouetteAlphaCache, silhouette_image: Image.Image
+) -> Image.Image:
     """Lookup or extract and cache the full silhouette alpha channel."""
-    cached = lru_lookup(_SILHOUETTE_CACHE, id(silhouette_image))
+    key = id(silhouette_image)
+    cached = lru_lookup(cache, key)
     if cached is not None:
-        return cached
+        return cached[1]
     alpha = silhouette_image.getchannel("A")
-    lru_store(
-        _SILHOUETTE_CACHE, id(silhouette_image), alpha, SILHOUETTE_CACHE_LIMIT
+    lru_store_bounded(
+        cache,
+        key,
+        (silhouette_image, alpha),
+        SILHOUETTE_CACHE_LIMIT,
+        SILHOUETTE_CACHE_MAX_BYTES,
+        lambda pinned: raster_bytes(pinned[0]) + raster_bytes(pinned[1]),
     )
     return alpha
 
@@ -285,9 +292,11 @@ def _compose_silhouette_alpha(
     curr_alpha = np.asarray(image.getchannel("A"), dtype=np.float32)
     clipped_alpha = np.minimum(curr_alpha, np.asarray(sil_mask, dtype=np.float32))
     rendered = image.copy()
-    rendered.putalpha(Image.fromarray(
-        _blend_alpha_with_wipe(curr_alpha, clipped_alpha, wipe_factor), mode="L"
-    ))
+    rendered.putalpha(
+        Image.fromarray(
+            _blend_alpha_with_wipe(curr_alpha, clipped_alpha, wipe_factor), mode="L"
+        )
+    )
     return rendered
 
 
@@ -298,8 +307,14 @@ def clip_brush_to_silhouette(
     clip_progress: float,
     motion: str,
     source_direction: str,
+    silhouette_cache: SilhouetteAlphaCache,
 ) -> Image.Image:
-    """Clip an animated layer against a static silhouette during its hold phase."""
+    """Clip an animated layer against a static silhouette during its hold phase.
+
+    ``silhouette_cache`` is the caller's: a utility holds no state across calls,
+    so the repeated alpha extraction a silhouette clip needs is owned by the
+    capability that renders a whole frame sequence.
+    """
     del motion
     if clip_progress <= 0.0 or silhouette_layer is None:
         return image
@@ -314,13 +329,14 @@ def clip_brush_to_silhouette(
             width, height, clamped_progress, source_direction
         )
 
-    sil_full_alpha = _get_cached_silhouette_alpha(silhouette_image)
+    sil_full_alpha = _get_cached_silhouette_alpha(silhouette_cache, silhouette_image)
     return _compose_silhouette_alpha(
         image, destination, silhouette_bbox, sil_full_alpha, wipe_factor
     )
 
 
 __all__ = [
+    "SilhouetteAlphaCache",
     "apply_brush_reveal",
     "clip_brush_to_silhouette",
     "manifest_brush_progress",

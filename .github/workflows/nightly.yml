@@ -72,47 +72,18 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
-        with:
-          version: ${{ env.UV_VERSION }}
-          enable-cache: true
-
-      - name: Set up Python
-        run: uv python install ${{ env.PYTHON_VERSION }}
-
-      - name: Install Mesa EGL and llvmpipe
+      - name: Set up environment
         # libEGL alone is not enough: glvnd needs the Mesa vendor ICD
         # (libegl-mesa0) and llvmpipe lives in the DRI package (libgl1-mesa-dri).
         # mesa-utils is only there so `eglinfo` failures are legible when the
         # image changes underneath this job. ffmpeg is a hard renderer dependency.
-        run: >-
-          sudo apt-get update && sudo apt-get install -y --no-install-recommends
-          libegl1 libgl1 libegl-mesa0 libgl1-mesa-dri mesa-utils ffmpeg
-
-      - name: Install project
-        run: uv sync --locked --python ${{ env.PYTHON_VERSION }}
-
-      - name: Install runtime and test dependencies
-        # Keep this list identical to the same step in ci.yml's test job; the
-        # nightly has to exercise the pins the PR gate exercises.
-        run: |
-          uv pip install --python .venv/bin/python \
-            psd-tools==1.11.1 \
-            numpy==2.4.2 \
-            Pillow==12.3.0 \
-            ffmpeg-python==0.2.0 \
-            psutil==7.2.2 \
-            pydantic==2.13.4 \
-            pydantic-settings==2.1.0 \
-            redis==7.2.0 \
-            rich==14.3.3 \
-            fastapi==0.141.1 \
-            httpx==0.28.1 \
-            PyOpenGL==3.1.10 \
-            pytest==9.0.2 \
-            pytest-asyncio==0.21.1 \
-            pytest-benchmark==5.2.3
+        uses: ./.github/actions/setup-psd-env
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          uv-version: ${{ env.UV_VERSION }}
+          apt-packages: >-
+            libegl1 libgl1 libegl-mesa0 libgl1-mesa-dri mesa-utils ffmpeg
+          test-dependencies: 'true'
 
       - name: Show the renderer this job measures
         # Fails before the suite if the runner resolved to the CPU path, with a
@@ -195,45 +166,19 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
-        with:
-          version: ${{ env.UV_VERSION }}
-          enable-cache: true
-
-      - name: Set up Python
-        run: uv python install ${{ env.PYTHON_VERSION }}
-
-      - name: Install system GL libraries
+      - name: Set up environment
         # bench_frame_rasterizer imports the renderer container, which loads
         # libEGL at import time, and the encoder needs the ffmpeg binary.
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgl1 ffmpeg
-
-      - name: Install project
-        run: uv sync --locked --python ${{ env.PYTHON_VERSION }}
-
-      - name: Install runtime and test dependencies
-        # Same list as ci.yml's test job. `python_files` does not match
-        # `bench_*.py`, so the benches only run when the invocation names them:
-        # WS-07 took their timings out of the pass/fail gate, and this job is
-        # where they are measured again.
-        run: |
-          uv pip install --python .venv/bin/python \
-            psd-tools==1.11.1 \
-            numpy==2.4.2 \
-            Pillow==12.3.0 \
-            ffmpeg-python==0.2.0 \
-            psutil==7.2.2 \
-            pydantic==2.13.4 \
-            pydantic-settings==2.1.0 \
-            redis==7.2.0 \
-            rich==14.3.3 \
-            fastapi==0.141.1 \
-            httpx==0.28.1 \
-            PyOpenGL==3.1.10 \
-            pytest==9.0.2 \
-            pytest-asyncio==0.21.1 \
-            pytest-benchmark==5.2.3
+        # `python_files` does not match `bench_*.py`, so the test dependencies
+        # only pay off for the benches named by the invocation below: WS-07 took
+        # their timings out of the pass/fail gate, and this job is where they are
+        # measured again.
+        uses: ./.github/actions/setup-psd-env
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          uv-version: ${{ env.UV_VERSION }}
+          apt-packages: libegl1 libgl1 ffmpeg
+          test-dependencies: 'true'
 
       - name: Run the read/write and pipeline benches
         # `--benchmark-autosave --benchmark-compare` is what the plan asked for;

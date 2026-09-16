@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -12,9 +13,15 @@ FIXTURE = REPOSITORY_ROOT / "fixtures/sycan-front-shirt.psd"
 
 
 def _run_cli(*args: str) -> subprocess.CompletedProcess[str]:
-    """Invoke the repository entrypoint in a clean subprocess."""
+    """Invoke the repository entrypoint in a clean subprocess.
+
+    ``PYTHONPATH`` points at this checkout so the subprocess cannot resolve
+    ``modules.*`` through an editable install of the same package in a
+    different tree.
+    """
     return subprocess.run(
         [sys.executable, str(ENTRYPOINT), *args],
+        env={**os.environ, "PYTHONPATH": str(REPOSITORY_ROOT)},
         check=False,
         capture_output=True,
         text=True,

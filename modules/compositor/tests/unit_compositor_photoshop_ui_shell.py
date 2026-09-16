@@ -7,7 +7,14 @@ the repainted Layers rows band. WP-07's layout work (uniform icon scale,
 type-scale floors, ratio-based controls row) may only move pixels at
 non-certified sizes, so the certified geometry is asserted by value instead of
 against a golden image.
+
+The caches those guards reach into belong to ``CapabilitiesPhotoshopUI``, not to
+the drawing utilities: a utility is stateless, so the rasters live on the one
+instance per container that produces them (X-M1) and are bounded by a byte
+budget as well as an entry count (X-M2).
 """
+
+from __future__ import annotations
 
 from collections.abc import Iterator, Mapping, Sequence
 from inspect import signature
@@ -17,8 +24,11 @@ from typing import Final
 import pytest
 from PIL import Image, ImageDraw
 
+from modules.compositor.src import capabilities_photoshop_ui
 from modules.compositor.src import utility_debug_visualizer as visualizer
-from modules.compositor.src import utility_photoshop_ui as shell
+from modules.compositor.src import utility_photoshop_assets as assets
+from modules.compositor.src import utility_photoshop_geometry as geometry
+from modules.compositor.src import utility_photoshop_layers as layers
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     ACCENT_COLOR,
     BORDER_COLOR,
@@ -43,6 +53,7 @@ from modules.shared.src.compositor.taxonomy_compositor_constant import (
 from modules.shared.src.compositor.taxonomy_compositor_error import (
     PhotoshopUiAssetError,
 )
+from modules.shared.src.compositor.taxonomy_compositor_vo import CanvasRect
 
 CERTIFIED_SIZE: Final = (1080, 1920)
 CERTIFIED_ROWS_TOP: Final = 1535
@@ -62,6 +73,10 @@ PRE_REFACTOR_COLORS: Final = {
     "ACCENT_COLOR": (38, 128, 235, 255),
     "SELECTED_COLOR": (61, 61, 61, 255),
 }
+
+# The shell under test: one instance, exactly as the container builds it. The
+# autouse fixture below resets its caches between tests.
+_SHELL = capabilities_photoshop_ui.CapabilitiesPhotoshopUI()
 
 
 def _manifest(count: int, prefix: str = "layer") -> list[dict[str, object]]:
@@ -112,12 +127,12 @@ def _render(
     document_rect: tuple[int, int, int, int] | None = None,
 ) -> Image.Image:
     """Render one shell frame at an output size."""
-    return shell.prepare_photoshop_ui_shell(
+    return _SHELL.generate_photoshop_ui(
         manifest,
         _images(manifest),
         frame_index,
         size,
-        document_rect or shell.photoshop_document_rect(size),
+        CanvasRect(*(document_rect or geometry.photoshop_document_rect(size))),
         TOTAL_FRAMES,
     )
 
@@ -145,13 +160,13 @@ class _DrawnText:
 
 @pytest.fixture(autouse=True)
 def _isolated_caches() -> Iterator[None]:
-    """Clear the module caches so call counts and cache keys stay meaningful."""
-    shell._static_shell_cache.clear()
-    shell._ROWS_CACHE.clear()
-    shell._THUMBNAIL_CACHE.clear()
-    shell._ICON_FALLBACK_CACHE.clear()
-    shell._load_icon.cache_clear()
-    shell._font.cache_clear()
+    """Clear the shell's caches so call counts and cache keys stay meaningful."""
+    _SHELL._static_shell_cache.clear()
+    _SHELL._layer_rows_cache.clear()
+    _SHELL._thumbnail_cache.clear()
+    _SHELL._icon_fallback_cache.clear()
+    assets._load_icon.cache_clear()
+    assets._font.cache_clear()
     yield
 
 
@@ -198,21 +213,36 @@ def test_certified_shell_renders_without_exception() -> None:
 
 def test_certified_layout_matches_pre_refactor_geometry() -> None:
     """Uniform icon scale and the type scale reproduce the certified edges."""
-    assert shell.uniform_scale(CERTIFIED_SIZE) == pytest.approx(1.2)
-    assert shell.icon_edge(LEFT_TOOLBAR_ICON_PX, CERTIFIED_SIZE) == 28
-    assert shell.icon_edge(SIDEBAR_ICON_PX, CERTIFIED_SIZE) == 26
-    assert shell.icon_edge(LAYERS_FOOTER_ICON_PX, CERTIFIED_SIZE) == 24
-    assert shell.scaled_font("display", CERTIFIED_SIZE[0]).size == 19
-    assert shell.scaled_font("title", CERTIFIED_SIZE[0]).size == 24
-    assert shell.scaled_font("body", CERTIFIED_SIZE[0]).size == 23
-    assert shell.scaled_font("caption", CERTIFIED_SIZE[0]).size == 18
-    assert shell._layers_rows_region(CERTIFIED_SIZE) == (
+    assert geometry.uniform_scale(CERTIFIED_SIZE) == pytest.approx(1.2)
+    assert geometry.icon_edge(LEFT_TOOLBAR_ICON_PX, CERTIFIED_SIZE) == 28
+    assert geometry.icon_edge(SIDEBAR_ICON_PX, CERTIFIED_SIZE) == 26
+    assert geometry.icon_edge(LAYERS_FOOTER_ICON_PX, CERTIFIED_SIZE) == 24
+    assert assets.scaled_font("display", CERTIFIED_SIZE[0]).size == 19
+    assert assets.scaled_font("title", CERTIFIED_SIZE[0]).size == 24
+    assert assets.scaled_font("body", CERTIFIED_SIZE[0]).size == 23
+    assert assets.scaled_font("caption", CERTIFIED_SIZE[0]).size == 18
+    assert geometry.layers_rows_region(CERTIFIED_SIZE) == (
         0,
         CERTIFIED_ROWS_TOP,
         CERTIFIED_SIZE[0],
         CERTIFIED_SIZE[1],
     )
-    assert shell._layer_row_height(CERTIFIED_SIZE) == CERTIFIED_ROW_HEIGHT
+    assert geometry.layer_row_height(CERTIFIED_SIZE) == CERTIFIED_ROW_HEIGHT
+
+
+def test_resolved_shell_layout_matches_the_certified_frame() -> None:
+    """The one layout instance the painters share carries the certified edges."""
+    layout = geometry.shell_layout(CERTIFIED_SIZE)
+    assert layout.rows_top == CERTIFIED_ROWS_TOP
+    assert layout.rows_region == geometry.layers_rows_region(CERTIFIED_SIZE)
+    assert layout.panel_bounds == (0, 1358, 1080, 1920)
+    assert layout.document_viewport == geometry.photoshop_document_rect(CERTIFIED_SIZE)
+    assert layout.row_height == CERTIFIED_ROW_HEIGHT
+    assert layout.row_thumbnail_px == 64
+    safe_area = geometry.photoshop_safe_area_geometry(CERTIFIED_SIZE)
+    assert safe_area["layers_panel"] == layout.panel_bounds
+    assert safe_area["document_viewport"] == layout.document_viewport
+    assert safe_area["header"][3] == layout.header_height
 
 
 def test_layer_toggle_repaints_only_the_rows_region() -> None:
@@ -234,10 +264,10 @@ def test_static_shell_base_is_cached_per_output_size() -> None:
     manifest = _manifest(2)
     first = _render(manifest, 0)
     first.putpixel((6, 6), (1, 2, 3, 255))
-    assert list(shell._static_shell_cache) == [CERTIFIED_SIZE]
+    assert list(_SHELL._static_shell_cache) == [CERTIFIED_SIZE]
     assert _render(manifest, 0).getpixel((6, 6)) != (1, 2, 3, 255)
     _render(manifest, 0, (720, 1280))
-    assert set(shell._static_shell_cache) == {CERTIFIED_SIZE, (720, 1280)}
+    assert set(_SHELL._static_shell_cache) == {CERTIFIED_SIZE, (720, 1280)}
 
 
 def test_rows_cache_hit_skips_the_manifest_rebuild(
@@ -247,7 +277,7 @@ def test_rows_cache_hit_skips_the_manifest_rebuild(
     manifest = _manifest(3)
     _render(manifest, 0)
     builds: list[int] = []
-    original = shell.held_ui_manifest
+    original = capabilities_photoshop_ui.held_ui_manifest
 
     def _counting(
         layers: Sequence[Mapping[str, object]], total_frames: int
@@ -255,7 +285,7 @@ def test_rows_cache_hit_skips_the_manifest_rebuild(
         builds.append(len(layers))
         return original(layers, total_frames)
 
-    monkeypatch.setattr(shell, "held_ui_manifest", _counting)
+    monkeypatch.setattr(capabilities_photoshop_ui, "held_ui_manifest", _counting)
     _render(manifest, 0)
     assert builds == []
     _render(_manifest(3, "other"), 0)
@@ -272,9 +302,30 @@ def test_viewport_position_is_not_part_of_the_shell_key() -> None:
 def test_cached_thumbnail_is_returned_without_a_copy() -> None:
     """A cache hit hands back the cached image, not a fresh allocation (P-1)."""
     source = Image.new("RGBA", (128, 128), (10, 20, 30, 255))
-    first = shell._get_layer_thumbnail(source, 32, 32)
-    assert shell._get_layer_thumbnail(source, 32, 32) is first
-    assert list(shell._THUMBNAIL_CACHE) == [(id(source), 32, 32)]
+    cache = _SHELL._thumbnail_cache
+    first = layers._get_layer_thumbnail(cache, source, 32, 32)
+    assert layers._get_layer_thumbnail(cache, source, 32, 32) is first
+    assert list(cache) == [(id(source), 32, 32)]
+
+
+def test_reused_source_address_cannot_serve_another_layers_thumbnail() -> None:
+    """COMP-04: a stale entry under a recycled id() is evicted, not trusted.
+
+    CPython reuses the address of a freed object, so an ``id()`` key alone can
+    point one layer's request at another layer's cached thumbnail. The forged
+    entry below is exactly that collision; the identity check must catch it.
+    """
+    cache = _SHELL._thumbnail_cache
+    source_a = Image.new("RGBA", (128, 128), (1, 2, 3, 255))
+    thumbnail_a = layers._get_layer_thumbnail(cache, source_a, 32, 32)
+    source_b = Image.new("RGBA", (64, 64), (200, 0, 0, 255))
+    cache[(id(source_b), 32, 32)] = (source_a, thumbnail_a)
+    fresh = layers._get_layer_thumbnail(cache, source_b, 32, 32)
+    assert fresh is not thumbnail_a
+    assert fresh.size == (32, 32)
+    stored_source, stored_thumbnail = cache[(id(source_b), 32, 32)]
+    assert stored_source is source_b
+    assert stored_thumbnail is fresh
 
 
 def test_missing_optional_icon_degrades_to_transparent_placeholder(
@@ -288,18 +339,24 @@ def test_missing_optional_icon_degrades_to_transparent_placeholder(
             warnings.append(message % args)
 
     recorder = _RecordingLogger()
-    monkeypatch.setattr(shell, "get_logger", lambda: recorder, raising=False)
-    first = shell._load_icon("toolbar", "icon_absent_for_test.png", (28, 28))
+    monkeypatch.setattr(assets, "_LOGGER", recorder)
+    cache = _SHELL._icon_fallback_cache
+    first = assets.load_ui_icon(cache, "toolbar", "icon_absent_for_test.png", (28, 28))
     assert first.size == (28, 28)
     assert first.getpixel((14, 14))[3] == 0
-    assert shell._load_icon("toolbar", "icon_absent_for_test.png", (28, 28)) is first
+    assert (
+        assets.load_ui_icon(cache, "toolbar", "icon_absent_for_test.png", (28, 28))
+        is first
+    )
     assert len(warnings) == 1
     assert "icon_absent_for_test.png" in warnings[0]
 
 
 def test_optional_icons_that_ship_still_load() -> None:
     """The fallback must not become the normal path for a shipped icon."""
-    icon = shell._load_icon("toolbar", "icon_move.png", (28, 28))
+    icon = assets.load_ui_icon(
+        _SHELL._icon_fallback_cache, "toolbar", "icon_move.png", (28, 28)
+    )
     assert icon.size == (28, 28)
     assert icon.getbbox() is not None
 
@@ -307,13 +364,51 @@ def test_optional_icons_that_ship_still_load() -> None:
 def test_missing_structural_asset_still_raises() -> None:
     """The header logo has no neutral substitute, so it fails loudly."""
     with pytest.raises(PhotoshopUiAssetError, match="header logo"):
-        shell._load_structural_asset(Path("does-not-exist.png"), "header logo")
+        assets._load_structural_asset(Path("does-not-exist.png"), "header logo")
 
 
 def test_font_cache_key_has_no_bold_dimension() -> None:
     """The discarded bold flag used to double the font cache (A-4, P-3)."""
-    assert list(signature(shell._font).parameters) == ["size"]
-    assert shell._font(24) is shell._font(24)
+    assert list(signature(assets._font).parameters) == ["size"]
+    assert assets._font(24) is assets._font(24)
+
+
+def test_shell_caches_belong_to_the_capability_and_not_the_utilities() -> None:
+    """X-M1: no drawing utility may hold shell rasters as module state.
+
+    A module-level cache is shared by every container in the process, so a second
+    session evicts - and is served by - the first one's frames. The four raster
+    caches now live on the instance, which is why two instances above all stay
+    empty until their own frames are rendered.
+    """
+    for module in (geometry, assets, layers, capabilities_photoshop_ui):
+        for name in (
+            "_static_shell_cache",
+            "_ROWS_CACHE",
+            "_THUMBNAIL_CACHE",
+            "_ICON_FALLBACK_CACHE",
+        ):
+            assert not hasattr(module, name), f"{module.__name__} still owns {name}"
+
+    second = capabilities_photoshop_ui.CapabilitiesPhotoshopUI()
+    try:
+        for index in range(2):
+            _render(_manifest(2), index)
+        assert _SHELL._static_shell_cache and _SHELL._layer_rows_cache
+        for cache in (
+            second._static_shell_cache,
+            second._layer_rows_cache,
+            second._thumbnail_cache,
+            second._icon_fallback_cache,
+        ):
+            assert not cache
+        assert (
+            second._static_shell_cache is not _SHELL._static_shell_cache
+            and second._layer_rows_cache is not _SHELL._layer_rows_cache
+        )
+    finally:
+        second._static_shell_cache.clear()
+        second._layer_rows_cache.clear()
 
 
 def test_overflow_badge_names_the_rows_the_panel_cannot_show(
@@ -326,7 +421,7 @@ def test_overflow_badge_names_the_rows_the_panel_cannot_show(
     badge = _render(overflowed, 0)
 
     drawn = _DrawnText().install(monkeypatch)
-    shell._ROWS_CACHE.clear()
+    _SHELL._layer_rows_cache.clear()
     _render(overflowed, 0)
     assert [text for text in drawn.texts if text.startswith("+")] == [
         f"+{CERTIFIED_ROW_CAPACITY + 3} more layers"
@@ -350,7 +445,7 @@ def test_names_that_fit_are_drawn_without_an_ellipsis(
     manifest = _manifest(1, "sleeve")
     _render(manifest, 0)
     drawn = _DrawnText().install(monkeypatch)
-    shell._ROWS_CACHE.clear()
+    _SHELL._layer_rows_cache.clear()
     _render(manifest, 0)
     assert [text for text in drawn.texts if text.startswith("sleeve_")] == ["sleeve_0"]
 
@@ -371,7 +466,7 @@ def test_truncated_layer_names_end_with_an_ellipsis(
     ]
     _render(manifest, 0)
     drawn = _DrawnText().install(monkeypatch)
-    shell._ROWS_CACHE.clear()
+    _SHELL._layer_rows_cache.clear()
     _render(manifest, 0)
     cuts = [text for text in drawn.texts if text.startswith("brush-stroke")]
     assert cuts, drawn.texts
@@ -381,13 +476,13 @@ def test_truncated_layer_names_end_with_an_ellipsis(
 
 def test_fit_layer_name_marks_both_limits() -> None:
     """The ellipsis covers the character cap and the row width alike."""
-    font = shell.scaled_font("title", CERTIFIED_SIZE[0])
-    assert shell._fit_layer_name("sleeve", font, 400) == "sleeve"
-    assert shell._fit_layer_name("s" * 80, font, 100_000) == "s" * 50 + "…"
-    narrow = shell._fit_layer_name("s" * 80, font, 400)
+    font = assets.scaled_font("title", CERTIFIED_SIZE[0])
+    assert layers._fit_layer_name("sleeve", font, 400) == "sleeve"
+    assert layers._fit_layer_name("s" * 80, font, 100_000) == "s" * 50 + "…"
+    narrow = layers._fit_layer_name("s" * 80, font, 400)
     assert narrow.endswith("…")
     assert 0 < font.getlength(narrow) <= 400
-    assert shell._fit_layer_name("s" * 80, font, 0) == "s" * 50 + "…"
+    assert layers._fit_layer_name("s" * 80, font, 0) == "s" * 50 + "…"
 
 
 def test_debug_visualizer_neutral_tokens_come_from_the_palette() -> None:
@@ -405,7 +500,10 @@ def test_debug_visualizer_paints_with_those_tokens() -> None:
     assert image.getpixel((0, 0)) == DEBUG_CHECKER_LIGHT
     assert image.getpixel((TILE_SIZE, 0)) == DEBUG_CHECKER_DARK
     visualizer.draw_safe_area_grid(
-        image, shell.photoshop_safe_area_geometry((540, 960)), frame_index=3, fps=30.0
+        image,
+        geometry.photoshop_safe_area_geometry((540, 960)),
+        frame_index=3,
+        fps=30.0,
     )
     ink = sum(1 for pixel in image.getdata() if pixel[:3] == DEBUG_INK[:3])
     assert ink > 5_000, ink

@@ -39,6 +39,7 @@ def _layer(
         mask_texture_path=mask_texture_path,
     )
 
+
 def test_inline_image_key_digests_content_not_identity() -> None:
     key = surface_cache_key(_layer(Image.new("RGBA", (4, 4), (0, 0, 0, 255)), ""))
 
@@ -46,16 +47,14 @@ def test_inline_image_key_digests_content_not_identity() -> None:
     assert key.startswith("L1|sha:")
     assert key.endswith("|1.0|-")
 
+
 def test_identical_inline_content_shares_one_key() -> None:
-    first = surface_cache_key(
-        _layer(Image.new("RGBA", (4, 4), (7, 7, 7, 255)), "")
-    )
-    second = surface_cache_key(
-        _layer(Image.new("RGBA", (4, 4), (7, 7, 7, 255)), "")
-    )
+    first = surface_cache_key(_layer(Image.new("RGBA", (4, 4), (7, 7, 7, 255)), ""))
+    second = surface_cache_key(_layer(Image.new("RGBA", (4, 4), (7, 7, 7, 255)), ""))
 
     assert first is not None and second is not None
     assert first == second
+
 
 def test_edited_inline_image_yields_a_new_key() -> None:
     """A timelapse step editing pixels in place must not hit the old surface."""
@@ -67,6 +66,7 @@ def test_edited_inline_image_yields_a_new_key() -> None:
     assert before is not None and after is not None
     assert before != after
 
+
 def test_same_bytes_different_shape_yields_different_keys() -> None:
     """The digest binds mode and size, so reshaped pixels cannot alias."""
     wide = surface_cache_key(_layer(Image.new("RGBA", (4, 1), (7, 7, 7, 255)), ""))
@@ -74,6 +74,7 @@ def test_same_bytes_different_shape_yields_different_keys() -> None:
 
     assert wide is not None and tall is not None
     assert wide != tall
+
 
 def test_inline_image_wins_over_path_in_the_key() -> None:
     """The key mirrors resolve_layer_pixels: inline pixels beat the path."""
@@ -84,17 +85,21 @@ def test_inline_image_wins_over_path_in_the_key() -> None:
     assert key is not None
     assert key.startswith("L1|sha:")
 
+
 def test_non_image_inline_data_falls_back_to_the_path_key() -> None:
     marker = object()
     key = surface_cache_key(_layer(marker, "path.png"))
 
     assert key == "L1|path:path.png|1.0|-"
 
+
 def test_non_image_inline_data_without_path_is_uncached() -> None:
     assert surface_cache_key(_layer(object(), "")) is None
 
+
 def test_texture_path_key_without_image_data() -> None:
     assert surface_cache_key(_layer(None, "p/x.png")) == "L1|path:p/x.png|1.0|-"
+
 
 def test_same_texture_path_different_opacity_yields_different_keys() -> None:
     opaque = surface_cache_key(_layer(None, "p/x.png"))
@@ -104,17 +109,18 @@ def test_same_texture_path_different_opacity_yields_different_keys() -> None:
     assert faded == "L1|path:p/x.png|0.5|-"
     assert opaque != faded
 
+
 def test_same_texture_path_with_mask_yields_different_key() -> None:
     unmasked = surface_cache_key(_layer(None, "p/x.png"))
-    masked = surface_cache_key(
-        _layer(None, "p/x.png", mask_texture_path="p/mask.png")
-    )
+    masked = surface_cache_key(_layer(None, "p/x.png", mask_texture_path="p/mask.png"))
 
     assert masked == "L1|path:p/x.png|1.0|p/mask.png"
     assert unmasked != masked
 
+
 def test_no_cacheable_source_yields_none() -> None:
     assert surface_cache_key(_layer(None, "")) is None
+
 
 def test_surface_manager_resolves_same_key_as_shared_helper(
     tmp_path: Path,

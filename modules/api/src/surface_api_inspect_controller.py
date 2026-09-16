@@ -32,6 +32,7 @@ class InspectRequest(BaseModel):
 
     input_path: str = Field(..., description="Path to the local .psd file")
 
+
 class InspectController:
     """Expose Scripting input validation as one transport operation."""
 
@@ -85,5 +86,6 @@ class InspectController:
                 stage=PipelineStage.VALIDATING,
             ) from exc
         return inspect_payload(info, layers, classifications)
+
 
 __all__ = ["InspectController", "InspectRequest"]

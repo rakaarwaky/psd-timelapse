@@ -14,7 +14,7 @@ requires-python = ">=3.14"
 # `redis` and `sqlalchemy` belong to the hosted profile: see the `hosted` extra
 # in modules/api/pyproject.toml.
 dependencies = [
-    "psd-tools==1.11.1",
+    "psd-tools==1.17.1",
     "numpy==2.4.2",
     "Pillow==12.3.0",
     "ffmpeg-python==0.2.0",
@@ -30,7 +30,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "pytest==9.0.2",
+    "pytest==9.0.3",
     "pytest-asyncio==0.21.1",
     "pytest-benchmark==5.2.3",
 ]
@@ -42,6 +42,13 @@ psd-api = "modules.root_api_main_entry:main"
 
 [tool.setuptools.packages.find]
 include = ["modules*"]
+
+[tool.ruff]
+# Ruff 0.15.6's formatter rewrites multi-exception clauses to the Python 3.14
+# unparenthesized style (`except A, B:`), which is a syntax error under the
+# 3.12 mypy gate (`mypy-system.ini` and friends). Pin the target explicitly so
+# `ruff format` leaves the parenthesized form the type gate can parse.
+target-version = "py312"
 
 [tool.ruff.lint]
 ignore = ["EXE002"]

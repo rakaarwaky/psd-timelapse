@@ -11,7 +11,9 @@ def test_bench_classify_single(benchmark, classify_layers):
 
 def test_bench_classify_batch(benchmark, classify_layers):
     """Classify every layer in a representative batch (per-layer cost)."""
-    benchmark(lambda: [LayerClassifier.classify_layer(layer) for layer in classify_layers])
+    benchmark(
+        lambda: [LayerClassifier.classify_layer(layer) for layer in classify_layers]
+    )
 
 
 def test_bench_resolve_source_direction(benchmark, classify_layers):

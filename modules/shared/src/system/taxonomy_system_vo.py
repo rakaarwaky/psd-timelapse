@@ -198,14 +198,10 @@ class SystemStageTimeouts:
     schedule. A caller may widen any budget; none may be set to zero.
     """
 
-    validating: Duration = field(
-        default_factory=lambda: Duration(seconds=300.0)
-    )
+    validating: Duration = field(default_factory=lambda: Duration(seconds=300.0))
     planning: Duration = field(default_factory=lambda: Duration(seconds=900.0))
     animating: Duration = field(default_factory=lambda: Duration(seconds=900.0))
-    compositing: Duration = field(
-        default_factory=lambda: Duration(seconds=1800.0)
-    )
+    compositing: Duration = field(default_factory=lambda: Duration(seconds=1800.0))
     encoding: Duration = field(default_factory=lambda: Duration(seconds=1800.0))
 
     # Timed stages in run order; ``idle``/``completed``/``failed``/``cancelled``

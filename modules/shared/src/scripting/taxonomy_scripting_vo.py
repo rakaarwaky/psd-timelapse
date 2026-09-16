@@ -167,8 +167,12 @@ class LayerVO:
 
     @property
     def display_name(self) -> str:
-        """Return the layer name, trimmed to 50 chars."""
-        return self.name.strip()[:50] if self.name else ""
+        """Return the canonical layer name, whitespace-trimmed only.
+
+        The character cap is display policy owned by the compositor layers row;
+        manifest and downstream consumers carry the full PSD name (UIUX A-5).
+        """
+        return self.name.strip() if self.name else ""
 
 
 @dataclass

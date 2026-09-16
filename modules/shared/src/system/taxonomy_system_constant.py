@@ -40,9 +40,7 @@ CONFIG_SCHEMA_VERSION: Final = 1
 LOCKED_CONFIG_FIELDS: Final = frozenset(
     {"width", "height", "fps", "crf", "codec", "pixel_format"}
 )
-LOCKED_CONFIG_REASON: Final = (
-    "certified output spec (PRD.md:48, PRD.md:59, PRD.md:236)"
-)
+LOCKED_CONFIG_REASON: Final = "certified output spec (PRD.md:48, PRD.md:59, PRD.md:236)"
 OVERRIDABLE_CONFIG_FIELDS: Final = frozenset(
     {"preset", "output_dir", "workspace_dir", "cleanup_on_failure"}
 )

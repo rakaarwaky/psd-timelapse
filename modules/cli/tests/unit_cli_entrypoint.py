@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess  # nosec B404
 import sys
 from pathlib import Path
@@ -29,9 +30,7 @@ def test_no_args_launches_interactive_studio(monkeypatch) -> None:
         called["count"] += 1
         return 0
 
-    monkeypatch.setattr(
-        "modules.root_cli_main_entry.run_studio", fake_studio
-    )
+    monkeypatch.setattr("modules.root_cli_main_entry.run_studio", fake_studio)
     assert entrypoint.main([]) == 0
     assert called["count"] == 1
 
@@ -98,6 +97,7 @@ def test_python_entrypoint_help_is_executable() -> None:
             str(repository_root / "modules/root_cli_main_entry.py"),
             "--help",
         ],
+        env={**os.environ, "PYTHONPATH": str(repository_root)},
         check=False,
         capture_output=True,
         text=True,
@@ -118,9 +118,12 @@ def test_init_dispatch_creates_workspace_and_symlinks(tmp_path: Path, capsys) ->
     assert entrypoint.main(["init", str(tmp_path)]) == 0
     output = capsys.readouterr().out
     assert ".psdtimelapse" in output
-    assert (tmp_path / ".psdtimelapse").is_symlink() or (tmp_path / ".psdtimelapse").is_dir()
+    assert (tmp_path / ".psdtimelapse").is_symlink() or (
+        tmp_path / ".psdtimelapse"
+    ).is_dir()
     assert (tmp_path / ".gitignore").is_file()
     assert ".psdtimelapse" in (tmp_path / ".gitignore").read_text(encoding="utf-8")
+
 
 def test_take_config_path_reads_both_flag_forms(tmp_path: Path, monkeypatch) -> None:
     """--config and --config=path both pop themselves out of the argument list."""
@@ -136,12 +139,16 @@ def test_take_config_path_reads_both_flag_forms(tmp_path: Path, monkeypatch) -> 
     assert entrypoint._take_config_path(equals) == FilePath(value=str(config_file))
     assert equals == ["status"]
 
-def test_take_config_path_falls_back_to_environment(tmp_path: Path, monkeypatch) -> None:
+
+def test_take_config_path_falls_back_to_environment(
+    tmp_path: Path, monkeypatch
+) -> None:
     """$PSD_TIMELAPSE_CONFIG matches the API entrypoint's contract."""
     config_file = tmp_path / "env-config.json"
     config_file.write_text("{}", encoding="utf-8")
     monkeypatch.setenv("PSD_TIMELAPSE_CONFIG", str(config_file))
     assert entrypoint._take_config_path([]) == FilePath(value=str(config_file))
+
 
 def test_take_config_path_prefers_flag_over_environment(
     tmp_path: Path, monkeypatch
@@ -156,6 +163,7 @@ def test_take_config_path_prefers_flag_over_environment(
         flag_file
     )
 
+
 def test_missing_config_file_reports_missing_file(
     tmp_path: Path, monkeypatch, capsys
 ) -> None:
@@ -163,8 +171,12 @@ def test_missing_config_file_reports_missing_file(
     monkeypatch.delenv("PSD_TIMELAPSE_CONFIG", raising=False)
     psd = tmp_path / "fixture.psd"
     psd.write_bytes(b"")
-    assert entrypoint.main(["render", str(psd), "--config", str(tmp_path / "nope.json")]) == 2
+    assert (
+        entrypoint.main(["render", str(psd), "--config", str(tmp_path / "nope.json")])
+        == 2
+    )
     assert "missing-file" in capsys.readouterr().out
+
 
 def test_locked_field_in_config_is_a_usage_error(
     tmp_path: Path, monkeypatch, capsys
@@ -181,9 +193,8 @@ def test_locked_field_in_config_is_a_usage_error(
     assert "certified output spec" in output
     assert "PRD.md" in output
 
-def test_job_config_reports_file_overrides(
-    tmp_path: Path, monkeypatch, capsys
-) -> None:
+
+def test_job_config_reports_file_overrides(tmp_path: Path, monkeypatch, capsys) -> None:
     """job config shows preset overrides while locked fields stay certified."""
     monkeypatch.delenv("PSD_TIMELAPSE_CONFIG", raising=False)
     config_file = tmp_path / "preset.json"
@@ -195,4 +206,3 @@ def test_job_config_reports_file_overrides(
     assert '"preset": "slow"' in output
     assert '"width": 1080' in output
     assert '"fps": 30.0' in output
-

@@ -368,9 +368,7 @@ def test_prepare_uses_per_psd_xdg_layout(tmp_path, monkeypatch) -> None:
         workspace_dir=FilePath(value=str(tmp_path / "ws")),
         output_dir=FilePath(value=str(tmp_path / "legacy-out")),
     )
-    paths = CapabilitiesSystemWorkspace().prepare(
-        Uuid(), request, config
-    )
+    paths = CapabilitiesSystemWorkspace().prepare(Uuid(), request, config)
 
     out_path = Path(paths.output_path.value)
     log_path = Path(paths.log_path.value)
@@ -396,9 +394,7 @@ def test_init_workspace_creates_psd_and_venv_symlinks(
     target_dir = tmp_path / "project"
     target_dir.mkdir()
 
-    res = CapabilitiesSystemWorkspace().init_workspace(
-        FilePath(value=str(target_dir))
-    )
+    res = CapabilitiesSystemWorkspace().init_workspace(FilePath(value=str(target_dir)))
     assert "workspace" in res
     assert "venv" in res
     assert (target_dir / ".psdtimelapse").is_symlink()

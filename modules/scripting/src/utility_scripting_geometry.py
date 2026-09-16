@@ -102,4 +102,3 @@ __all__ = [
     "sanitize_name",
     "tight_content_bbox",
 ]
-

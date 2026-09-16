@@ -54,10 +54,10 @@ The four capabilities are the only feature owners in the renderer. The orchestra
 
 ### FR-003: Frame Rasterizer Capability
 
-- **Description**: The Frame Rasterizer capability executes quad drawing for one complete `SceneFrame`, binds MVP matrices, applies alpha blending and design-only clipping, and reads back raw pixel bytes.
+- **Description**: The Frame Rasterizer capability executes quad drawing for one complete `SceneFrame`, binds MVP matrices, applies alpha blending, and reads back raw pixel bytes.
 - **Input**: One immutable `SceneFrame`, the active render session, and bound surfaces from the Surface Manager.
 - **Output**: One `FrameBufferBytesVO` containing raw RGBA bytes at the exact configured output dimensions.
-- **Business Rules**: Planes are drawn in declared z-order with depth testing and `SRC_ALPHA / ONE_MINUS_SRC_ALPHA` blending. UV orientation must survive readback (bottom-up GL buffers are flipped to top-down). Clipping applies only to design planes and never clips the base, Photoshop UI, canvas, cursor, or brush plane. Per-frame resources must be released deterministically after readback.
+- **Business Rules**: Planes are drawn in declared z-order with depth testing and `SRC_ALPHA / ONE_MINUS_SRC_ALPHA` blending. UV orientation must survive readback (bottom-up GL buffers are flipped to top-down). The rasterizer performs no clipping. Design planes reach it already masked to the mockup silhouette by the Compositor's Design Mockup capability, so the base, Photoshop UI, canvas, cursor, and brush planes carry no clip input and cannot be clipped here. Per-frame resources must be released deterministically after readback.
 - **Edge Cases**: A plane marked invisible is skipped without changing other plane depth. Readback preserves the expected RGBA channel order and exact output size. Identical frames produce byte-identical rasters.
 - **Error Handling**: Invalid SceneFrame geometry, failed readback, or an inactive render session produces a capability-owned rasterization error.
 

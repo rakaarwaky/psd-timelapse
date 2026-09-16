@@ -12,6 +12,7 @@ from modules.compositor.src.utility_camera_framing import (
 from modules.compositor.src.utility_camera_framing import (
     world_anchor_for_output_point as _world_anchor,
 )
+from modules.shared.src.animator.utility_animator_silk_easing import silk_ease
 from modules.shared.src.compositor.contract_camera_projection_protocol import (
     CameraProjectionProtocol,
 )
@@ -60,6 +61,7 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
             scene_origin,
             scene_scale,
             camera_distance,
+            ease=silk_ease,
         )
 
     def camera_state_from_motion(

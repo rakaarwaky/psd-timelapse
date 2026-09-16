@@ -17,6 +17,7 @@ from time import monotonic, sleep
 
 import pytest
 
+from modules.shared.src.common.contract_logging_protocol import AppLoggerProtocol
 from modules.shared.src.common.taxonomy_common_error import PipelineTimeoutError
 from modules.shared.src.common.taxonomy_common_vo import (
     Duration,
@@ -85,6 +86,52 @@ _TERMINAL_STAGES = {
 
 
 # ─── Doubles: shaped for lifecycle promises, unlike the controller suite ──
+class CollectedAppLog(AppLoggerProtocol):
+    """Hold the logging port's records instead of opening the real app log.
+
+    The evidence capability receives its logger from the root (X-A1), so a
+    lifecycle test names what was reported without touching the XDG state dir.
+    """
+
+    def __init__(self) -> None:
+        self.records: list[tuple[str, str]] = []
+
+    def _record(self, level: str, message: str, *args: object) -> None:
+        self.records.append((level, message % args if args else message))
+
+    def debug(
+        self,
+        message: str,
+        *args: object,
+        exc_info: bool = False,
+    ) -> None:
+        self._record("DEBUG", message, *args)
+
+    def info(
+        self,
+        message: str,
+        *args: object,
+        exc_info: bool = False,
+    ) -> None:
+        self._record("INFO", message, *args)
+
+    def warning(
+        self,
+        message: str,
+        *args: object,
+        exc_info: bool = False,
+    ) -> None:
+        self._record("WARNING", message, *args)
+
+    def error(
+        self,
+        message: str,
+        *args: object,
+        exc_info: bool = False,
+    ) -> None:
+        self._record("ERROR", message, *args)
+
+
 class ServingConfig(SystemConfigurationProtocol):
     """Serve one configuration so a test can swap a single field."""
 
@@ -184,12 +231,14 @@ class StagedPipeline(SystemPipelineProtocol):
     """Walk a scripted list of stage names, honouring a cancellation request.
 
     ``hold`` waits inside the current stage without emitting, ``loop`` emits the
-    compositing stage until cancelled, and ``raise`` aborts the run.
+    compositing stage until cancelled, and ``raise`` aborts the run. ``cancel``
+    arms the stop flag only: the terminal CANCELLED stage is never published
+    by the request itself but by the worker's unwind, so a double can stand in
+    for the real pipeline's arm-then-unwind ordering (SYSTEM-06) without the
+    double racing against its own unwind.
     """
 
-    def __init__(
-        self, script: tuple[str, ...], hold_seconds: float = 0.2
-    ) -> None:
+    def __init__(self, script: tuple[str, ...], hold_seconds: float = 0.2) -> None:
         self._script = script
         self._hold = hold_seconds
         self._stop = Event()
@@ -398,10 +447,52 @@ def test_active_run_rejects_a_second_request_before_any_spawn(
     assert _await(controller, handle.run_id).state is PipelineStage.CANCELLED
 
 
+# ─── SYSTEM-06: terminal visibility and slot release are one step ─────
+class TerminalSnapshotSink:
+    """Record the instant a progress sink is told a run reached its terminal stage."""
+
+    def __init__(self) -> None:
+        self.terminal: list[float] = []
+
+    def __call__(self, snapshot: ProgressSnapshotVO) -> None:
+        if snapshot.progress.stage in _TERMINAL_STAGES:
+            self.terminal.append(monotonic())
+
+
+def test_cancel_window_release_is_atomic_with_the_terminal_publication(
+    tmp_path: Path,
+) -> None:
+    """A cancel-then-retry and a cancel-then-start inside the cancel window succeed.
+
+    SYSTEM-06 (DASH-05, live at `ac64495` and `ddf0f83`): the first Retry click
+    ~250 ms after the Cancel click was refused 409 `ACTIVE_JOB_CONFLICT`
+    `stage: cancelled` — the state was terminal to every surface while the slot
+    was still claimed. The regression pin: the moment the progress sink observes
+    the terminal stage, a retry and a fresh start must already be accepted,
+    with no release window after the publication.
+    """
+    pipeline = StagedPipeline(("compositing", "hold"))
+    controller, _, _ = _wired(tmp_path, pipeline)
+    sink = TerminalSnapshotSink()
+    handle = controller.start_render(_request(), progress_callback=sink)
+    assert pipeline.entered
+    controller.cancel_render(handle.run_id)
+    assert _await(controller, handle.run_id).state is PipelineStage.CANCELLED
+    assert len(sink.terminal) == 1
+
+    retry_start = monotonic()
+    retried = controller.retry_render(handle.run_id)
+    assert retry_start >= sink.terminal[0]
+    assert _await(controller, retried.run_id).state is PipelineStage.CANCELLED
+
+    fresh = controller.start_render(_request())
+    assert _await(controller, fresh.run_id).state is PipelineStage.CANCELLED
+
+
 # ─── 2.3 / E2: evidence is best effort and cannot decide the outcome ──
 def test_unwritable_evidence_is_dropped_not_raised(tmp_path: Path) -> None:
     """A record that cannot land is reported to the log and skipped (E2)."""
-    evidence = CapabilitiesSystemEvidence()
+    evidence = CapabilitiesSystemEvidence(CollectedAppLog())
     paths = ScratchWorkspace(tmp_path).prepare(Uuid(), _request(), SystemConfigVO())
     assert evidence.initialize(paths).value is True
     # Release the handle and make the destination unwritable: the next record
@@ -424,7 +515,7 @@ def test_run_evidence_carries_the_request_id_that_started_it(tmp_path: Path) -> 
     This is the whole point of the shared identifier (O-01): the records written
     while the request is long gone still name it.
     """
-    evidence = CapabilitiesSystemEvidence()
+    evidence = CapabilitiesSystemEvidence(CollectedAppLog())
     controller = _onto_evidence(
         tmp_path,
         StagedPipeline(("planning", "compositing", "completed")),
@@ -444,9 +535,50 @@ def test_run_evidence_carries_the_request_id_that_started_it(tmp_path: Path) -> 
     assert all('"request_id": "req-lifecycle-1"' in line for line in lines)
 
 
+def test_every_documented_in_flight_stage_is_observed_by_evidence(
+    tmp_path: Path,
+) -> None:
+    """X-T2 / SYSTEM-03: the FRD claims every documented stage is observable.
+
+    ANIMATING in particular was emitted by the real pipeline but seen by no
+    test. Walk the full in-flight stage sequence through the controller and
+    assert the evidence sink actually captured each one, so a stage that stops
+    reaching ``progress_callback`` reddens the gate.
+    """
+    controller, _, evidence = _wired(
+        tmp_path,
+        StagedPipeline(
+            (
+                "validating",
+                "planning",
+                "animating",
+                "compositing",
+                "encoding",
+                "completed",
+            )
+        ),
+    )
+    handle = controller.start_render(_request())
+    assert _await(controller, handle.run_id).state is PipelineStage.COMPLETED
+
+    observed = [snapshot.progress.stage for snapshot in evidence.progress]
+    for stage in (
+        PipelineStage.VALIDATING,
+        PipelineStage.PLANNING,
+        PipelineStage.ANIMATING,
+        PipelineStage.COMPOSITING,
+        PipelineStage.ENCODING,
+    ):
+        assert stage in observed, f"{stage.value} never reached the evidence sink"
+    # Emitted in script order, with ANIMATING captured between planning and compositing.
+    assert observed.index(PipelineStage.ANIMATING) < observed.index(
+        PipelineStage.COMPOSITING
+    )
+
+
 def test_run_without_a_bound_request_stays_untagged(tmp_path: Path) -> None:
     """No identifier is invented for a run nobody correlated (1.8)."""
-    evidence = CapabilitiesSystemEvidence()
+    evidence = CapabilitiesSystemEvidence(CollectedAppLog())
     controller = _onto_evidence(
         tmp_path, StagedPipeline(("planning", "completed")), evidence
     )
@@ -492,6 +624,27 @@ def test_cancellation_flushes_evidence_and_tags_the_cancel_code(
     assert _await(controller, handle.run_id).state is PipelineStage.CANCELLED
     assert evidence.flushes == [handle.run_id]
     assert SystemErrorCode.CANCELED_BY_CALLER.value in evidence.codes
+
+
+def test_raising_progress_callback_does_not_fail_the_run(tmp_path: Path) -> None:
+    """FR-004: a caller callback that raises is logged and cannot fail the render.
+
+    The guard sits on the single internal emission path, so it covers every
+    stage's callback delivery, not just the caller-facing one.
+    """
+
+    def poison(snapshot: ProgressSnapshotVO) -> None:
+        raise RuntimeError("caller progress callback failure")
+
+    controller, _, evidence = _wired(
+        tmp_path, StagedPipeline(("planning", "compositing", "completed"))
+    )
+    handle = controller.start_render(_request(), progress_callback=poison)
+    result = _await(controller, handle.run_id)
+    assert result.state is PipelineStage.COMPLETED
+    assert result.error is None
+    # Evidence still recorded every emission the poisoned callback saw.
+    assert len(evidence.progress) >= 4
 
 
 # ─── 2.8 / R-03: stage budgets and the bounded wait ──────────────────

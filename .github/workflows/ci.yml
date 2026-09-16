@@ -22,45 +22,19 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
-        with:
-          version: ${{ env.UV_VERSION }}
-          enable-cache: true
-
-      - name: Set up Python
-        run: uv python install ${{ env.PYTHON_VERSION }}
-
-      - name: Install system GL libraries
+      - name: Set up environment
         # PyOpenGL's EGL platform loads libEGL.so.1/libGL.so.1 at import time;
         # without them `import OpenGL.EGL` raises AttributeError (None.platform),
         # breaking every test that imports the renderer container.
         # The ffmpeg binary is a hard renderer dependency and is not shipped by
         # ubuntu runners; `ffmpeg-python` alone provides bindings only. Without it
         # the real-encode integration and unit tests silently skip instead of running.
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libegl1 libgl1 ffmpeg
-
-      - name: Install project
-        run: uv sync --locked --python ${{ env.PYTHON_VERSION }}
-
-      - name: Install runtime and test dependencies
-        run: |
-          uv pip install --python .venv/bin/python \
-            psd-tools==1.11.1 \
-            numpy==2.4.2 \
-            Pillow==12.3.0 \
-            ffmpeg-python==0.2.0 \
-            psutil==7.2.2 \
-            pydantic==2.13.4 \
-            pydantic-settings==2.1.0 \
-            redis==7.2.0 \
-            rich==14.3.3 \
-            fastapi==0.141.1 \
-            httpx==0.28.1 \
-            PyOpenGL==3.1.10 \
-            pytest==9.0.2 \
-            pytest-asyncio==0.21.1 \
-            pytest-benchmark==5.2.3
+        uses: ./.github/actions/setup-psd-env
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          uv-version: ${{ env.UV_VERSION }}
+          apt-packages: libegl1 libgl1 ffmpeg
+          test-dependencies: 'true'
 
       - name: Run tests
         # ubuntu runners ship Mesa's software EGL, so the GPU raster probe
@@ -77,6 +51,21 @@ jobs:
         run: >-
           uv run --python ${{ env.PYTHON_VERSION }} python -m pytest modules/ -q
           --disable-warnings --durations=10
+
+      - name: Upload test artifacts on failure
+        # The renderer/compositor suites drop MP4/JSONL/PNG artifacts a green run
+        # never inspects; on failure they are the fastest triage signal, so keep
+        # them for a week instead of losing them to the ephemeral runner.
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-artifacts-${{ github.run_id }}
+          path: |
+            modules/renderer/tests/**/*.mp4
+            modules/renderer/tests/**/*.jsonl
+            modules/compositor/tests/**/*.png
+          retention-days: 7
+          if-no-files-found: ignore
 
       - name: Collect benchmarks
         # `python_files` no longer lists `bench_*.py`, so the gate skips their
@@ -96,10 +85,9 @@ jobs:
     name: Dashboard (vitest + vite build)
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # `packages/dashboard` ships no lockfile: root `.gitignore` line 23 ignores
-    # `package-lock.json`, so `npm ci` — what DEPLOYMENT.md § 5 tells people to
-    # run — cannot work on a fresh clone. `DASH-04` tracks committing a lockfile;
-    # until then this job resolves from the registry with `npm install`.
+    # `packages/dashboard/package-lock.json` is tracked (DASH-04), so this job
+    # installs it reproducibly with `npm ci` — the command DEPLOYMENT.md § 5
+    # documents — instead of re-resolving from the registry on every run.
     defaults:
       run:
         working-directory: packages/dashboard
@@ -115,10 +103,10 @@ jobs:
         with:
           node-version: "24"
           cache: npm
-          cache-dependency-path: packages/dashboard/package.json
+          cache-dependency-path: packages/dashboard/package-lock.json
 
       - name: Install dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
 
       - name: Test
         # `npm test` is bare `vitest`, which watches when it owns a TTY; `--run`
@@ -135,23 +123,20 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+      - name: Set up environment
+        uses: ./.github/actions/setup-psd-env
         with:
-          version: ${{ env.UV_VERSION }}
-          enable-cache: true
-
-      - name: Set up Python
-        run: uv python install ${{ env.PYTHON_VERSION }}
-
-      - name: Install project
-        run: uv sync --locked --python ${{ env.PYTHON_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          uv-version: ${{ env.UV_VERSION }}
 
       - name: Install lint tools
         run: uv pip install --python .venv/bin/python ruff==0.15.6 mypy==1.19.1
 
       - name: Ruff check
         run: uv run --python ${{ env.PYTHON_VERSION }} ruff check modules/
+
+      - name: Ruff format check
+        run: uv run --python ${{ env.PYTHON_VERSION }} ruff format --check modules/
 
       - name: Mypy check
         run: |
@@ -170,17 +155,11 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+      - name: Set up environment
+        uses: ./.github/actions/setup-psd-env
         with:
-          version: ${{ env.UV_VERSION }}
-          enable-cache: true
-
-      - name: Set up Python
-        run: uv python install ${{ env.PYTHON_VERSION }}
-
-      - name: Install project
-        run: uv sync --locked --python ${{ env.PYTHON_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          uv-version: ${{ env.UV_VERSION }}
 
       - name: Install Bandit
         run: uv pip install --python .venv/bin/python bandit==1.9.4
@@ -380,14 +359,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+      - name: Set up environment
+        # No `uv sync`: this job only checks the lockfile and builds, so a venv
+        # would be dead weight.
+        uses: ./.github/actions/setup-psd-env
         with:
-          version: ${{ env.UV_VERSION }}
-          enable-cache: true
-
-      - name: Set up Python
-        run: uv python install ${{ env.PYTHON_VERSION }}
+          python-version: ${{ env.PYTHON_VERSION }}
+          uv-version: ${{ env.UV_VERSION }}
+          sync-project: 'false'
 
       - name: Verify lockfile
         run: uv lock --check

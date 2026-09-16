@@ -40,4 +40,3 @@ def test_bench_canvas_mapping_coordinate_conversions(benchmark):
         return w, o, s, c
 
     benchmark(_run_conversions)
-

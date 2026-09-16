@@ -35,6 +35,7 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
 
 _LOGGER = logging.getLogger(__name__)
 
+
 class RendererOrchestrator(RendererAggregate):
     """Rasterize a scene stream and encode one sequential MP4 output."""
 
@@ -119,9 +120,7 @@ class RendererOrchestrator(RendererAggregate):
                 f"Cannot render {total_frames} frames: total_frames must be positive"
             )
         if fps < 1:
-            raise RendererError(
-                f"Unsupported fps {fps}: must be >= 1 for H.264 output"
-            )
+            raise RendererError(f"Unsupported fps {fps}: must be >= 1 for H.264 output")
         if progress_callback is not None:
             self.set_progress_callback(progress_callback)
         resolved_output = output_path.expanduser().resolve()
@@ -131,9 +130,7 @@ class RendererOrchestrator(RendererAggregate):
             message="Acquiring render context",
         )
         self._render_context.acquire_session(
-            RenderDeviceConfigVO(
-                width=render_config.width, height=render_config.height
-            )
+            RenderDeviceConfigVO(width=render_config.width, height=render_config.height)
         )
         try:
             return self._run_encoding_loop(

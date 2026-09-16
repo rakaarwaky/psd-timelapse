@@ -43,42 +43,12 @@ LOOPBACK_ORIGIN_REGEX: Final = r"https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)
 
 
 # ─── Block 2: Predicates ──────────────────────────────────
-def is_loopback_host(host: str) -> bool:
-    """Return True when binding ``host`` keeps the API reachable locally only."""
-    normalized = host.strip().lower()
-    if normalized in WILDCARD_HOSTS:
-        return False
-    return normalized in LOOPBACK_API_HOSTS or normalized.startswith("127.")
-
-
 def hosted_profile_enabled(
     environ: Mapping[str, str] | None = None,
 ) -> bool:
     """Return True when the operator approved serving beyond loopback."""
     source = os.environ if environ is None else environ
-    return source.get(HOSTED_PROFILE_ENV_VAR, "").strip().lower() in (
-        _TRUTHY_VALUES
-    )
-
-
-# ─── Block 3: Origin sets ─────────────────────────────────
-def extra_cors_origins(
-    environ: Mapping[str, str] | None = None,
-) -> tuple[str, ...]:
-    """Return the operator-added browser origins, never a wildcard.
-
-    ``PSD_API_CORS_ORIGINS`` is a comma-separated list for a dashboard served
-    from somewhere other than loopback. A ``*`` entry is dropped: an
-    unauthenticated local transport does not grant every origin just because
-    one was typed, and the loopback set is already allowed by regex.
-    """
-    source = os.environ if environ is None else environ
-    raw = source.get(API_CORS_ORIGINS_ENV_VAR, "")
-    return tuple(
-        origin
-        for origin in (entry.strip() for entry in raw.split(","))
-        if origin and origin != "*"
-    )
+    return source.get(HOSTED_PROFILE_ENV_VAR, "").strip().lower() in (_TRUTHY_VALUES)
 
 
 __all__ = [
@@ -93,7 +63,5 @@ __all__ = [
     "MAX_API_PORT",
     "MIN_API_PORT",
     "WILDCARD_HOSTS",
-    "extra_cors_origins",
     "hosted_profile_enabled",
-    "is_loopback_host",
 ]

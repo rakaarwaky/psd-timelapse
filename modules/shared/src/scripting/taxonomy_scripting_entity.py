@@ -71,9 +71,7 @@ class TimelineEntity:
             return 0.0
         return max(
             (
-                action.start_time
-                + action.duration
-                + action.clip_duration
+                action.start_time + action.duration + action.clip_duration
                 for action in self._actions
             ),
             default=0.0,

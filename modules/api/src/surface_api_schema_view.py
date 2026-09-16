@@ -27,7 +27,9 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-_LOOPBACK_NOTE = "Local profile only: the API binds loopback unless approved for hosting."
+_LOOPBACK_NOTE = (
+    "Local profile only: the API binds loopback unless approved for hosting."
+)
 
 
 class ErrorDetail(BaseModel):

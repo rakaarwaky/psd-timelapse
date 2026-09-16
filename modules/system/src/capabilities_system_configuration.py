@@ -85,7 +85,9 @@ class CapabilitiesSystemConfiguration(SystemConfigurationProtocol):
             Path.cwd() / WORKSPACE_DIR_NAME / CONFIG_FILE_NAME,
             XDGPaths.config_dir() / CONFIG_FILE_NAME,
         )
-        return next((candidate for candidate in candidates if candidate.is_file()), None)
+        return next(
+            (candidate for candidate in candidates if candidate.is_file()), None
+        )
 
     @staticmethod
     def _check_schema_version(
@@ -195,5 +197,6 @@ class CapabilitiesSystemConfiguration(SystemConfigurationProtocol):
         if not isinstance(value, bool):
             raise ConfigurationError(f"{name} must be true or false")
         return value
+
 
 __all__ = ["CapabilitiesSystemConfiguration"]

@@ -28,6 +28,7 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import blank_texture
 
 _LOGGER_NAME = "modules.renderer.src.capabilities_surface_manager"
 
+
 @pytest.fixture(autouse=True)
 def _isolate_process_global_state() -> object:
     """The GPU fallback consults the process-global manager bind and cache."""
@@ -36,6 +37,7 @@ def _isolate_process_global_state() -> object:
     yield
     _TEXTURE_CACHE.clear()
     utility_gpu_rasterizer.bind_surface_manager(None)
+
 
 def _layer(
     texture_path: str,
@@ -50,6 +52,7 @@ def _layer(
         transform=SceneTransform(),
         opacity=opacity,
     )
+
 
 def _write_fake_png(path: Path, w: int, h: int) -> None:
     sig = b"\x89PNG\r\n\x1a\n"
@@ -74,6 +77,7 @@ def _write_fake_png(path: Path, w: int, h: int) -> None:
     )
     path.write_bytes(sig + ihdr + idat + iend)
 
+
 def test_decompression_bomb_degrades_to_blank_and_is_not_cached(
     tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
@@ -93,6 +97,7 @@ def test_decompression_bomb_degrades_to_blank_and_is_not_cached(
         or "texture rejected oversized" in record.getMessage()
         for record in caplog.records
     )
+
 
 def test_gpu_fallback_resolve_pixels_degrades_on_bomb(tmp_path: Path) -> None:
     """The unbound GPU fallback returns the blank placeholder for a bomb."""

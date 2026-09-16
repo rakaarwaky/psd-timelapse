@@ -27,6 +27,7 @@ from modules.api.src.surface_api_response_view import (
     progress_payload,
     run_not_found,
     run_result_payload,
+    state_payload,
 )
 from modules.api.src.surface_api_schema_view import error_responses
 from modules.shared.src.common.taxonomy_common_vo import Uuid
@@ -88,12 +89,35 @@ class EventsController:
             return False
         return snapshot.run_id == run_id
 
-    async def _frames(
-        self, run_id: Uuid, request: Request
-    ) -> AsyncIterator[str]:
+    def _opening_state(self, run_id: Uuid) -> dict[str, object] | None:
+        """Return the run's current state payload for the stream's first frame.
+
+        A terminal result wins because a finished run has forgotten its
+        progress snapshot; a run that vanished between the 404 guard and this
+        read yields ``None`` and the stream simply carries no state frame.
+        """
+        result = self._orchestrator.get_run_result(run_id)
+        if result is not None and result.state in _TERMINAL_STAGES:
+            return state_payload(result.state, run_id, terminal=True)
+        try:
+            snapshot = self._orchestrator.get_progress(run_id)
+        except (KeyError, RuntimeError):
+            return None
+        if snapshot.run_id != run_id:
+            return None
+        return state_payload(snapshot.progress.stage, run_id, terminal=False)
+
+    async def _frames(self, run_id: Uuid, request: Request) -> AsyncIterator[str]:
         """Yield SSE frames until the run reaches a terminal state."""
         yield f"retry: {_RETRY_MS}\n\n"
+        # FRD § 3.1: the stream opens with the run's current ``state`` event.
+        # A reconnecting client re-issues this GET, so the same opening frame
+        # doubles as the post-reconnect state re-emit without replay.
         seq = 0
+        opening = self._opening_state(run_id)
+        if opening is not None:
+            yield _event("state", opening, seq)
+            seq += 1
         last_progress: dict[str, object] | None = None
         while True:
             result = self._orchestrator.get_run_result(run_id)
@@ -107,9 +131,9 @@ class EventsController:
             if snapshot is not None and snapshot.run_id == run_id:
                 payload = progress_payload(snapshot)
                 if payload != last_progress:
-                    seq += 1
                     last_progress = payload
                     yield _event("progress", payload, seq)
+                    seq += 1
             if await request.is_disconnected():
                 return
             await asyncio.sleep(_POLL_SECONDS)

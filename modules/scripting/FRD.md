@@ -13,7 +13,7 @@ PSD file → ScriptingOrchestrator.orchestrate()
           → validate → parse → classify → sequential timeline → manifest
 ```
 
-`ScriptingOrchestrator` is the only production agent entrypoint. `AdapterPsdTools`, `LayerClassifier`, `TimelineCalculator`, and `AdapterScriptingManifestWriter` are the only capabilities in its root wiring. Legacy timeline planning, world loading, image extraction, and PSD validator surfaces are not part of this module.
+`ScriptingOrchestrator` is the only production agent entrypoint. `CapabilitiesPsdToolsAdapter`, `LayerClassifier`, `TimelineCalculator`, and `CapabilitiesScriptingManifestWriter` are the only capabilities in its root wiring. Legacy timeline planning, world loading, image extraction, and PSD validator surfaces are not part of this module.
 
 ## Functional Requirements
 

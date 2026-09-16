@@ -1,21 +1,77 @@
-"""Photoshop UI capability delegating rendering to stateless utilities."""
+"""Photoshop UI capability: owns the shell rasters, delegates all drawing.
 
+The utilities it calls are stateless, so every cache that outlives one frame is
+held here and passed in. One instance exists per compositor container, which is
+what keeps two containers in one process from evicting - or being served by -
+each other's frames.
+"""
+
+from collections import OrderedDict
 from collections.abc import Mapping, Sequence
 
 from PIL import Image
 
-from modules.compositor.src.utility_photoshop_ui import prepare_photoshop_ui_shell
+from modules.compositor.src.utility_photoshop_assets import (
+    IconFallbackCache,
+    header_logo,
+    load_ui_icon,
+    scaled_font,
+)
+from modules.compositor.src.utility_photoshop_chrome import paint_static_shell
+from modules.compositor.src.utility_photoshop_geometry import (
+    PhotoshopShellLayout,
+    shell_layout,
+)
+from modules.compositor.src.utility_photoshop_layers import (
+    LayerThumbnailCache,
+    active_layer_id,
+    held_ui_manifest,
+    panel_content_stamp,
+    render_layers_rows,
+    visibility_states,
+)
 from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
     PhotoshopUIProtocol,
 )
-from modules.shared.src.compositor.taxonomy_compositor_vo import CanvasRect
+from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    DYNAMIC_SHELL_CACHE_LIMIT,
+    DYNAMIC_SHELL_CACHE_MAX_BYTES,
+    STATIC_SHELL_CACHE_LIMIT,
+    STATIC_SHELL_CACHE_MAX_BYTES,
+)
+from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    CanvasRect,
+    lru_lookup,
+    lru_store_bounded,
+    raster_bytes,
+)
+
+# One fully painted shell per output size; the value is a whole RGBA frame.
+StaticShellCache = OrderedDict[tuple[int, int], Image.Image]
+# One Layers rows strip per panel state, keyed by everything the rows read.
+LayerRowsKey = tuple[
+    tuple[int, int],
+    str | None,
+    tuple[bool, ...],
+    tuple[tuple[str, str], ...],
+]
+LayerRowsCache = OrderedDict[LayerRowsKey, Image.Image]
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
 class CapabilitiesPhotoshopUI(PhotoshopUIProtocol):
-    """Implement the Photoshop UI protocol through utility functions."""
+    """Implement the Photoshop UI protocol through stateless utilities."""
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ─────
+    def __init__(self) -> None:
+        # Every value below is a decoded raster sized by the output resolution,
+        # so each cache is bounded twice over - entry count and retained bytes -
+        # and belongs to this instance rather than to the process.
+        self._static_shell_cache: StaticShellCache = OrderedDict()
+        self._layer_rows_cache: LayerRowsCache = OrderedDict()
+        self._thumbnail_cache: LayerThumbnailCache = OrderedDict()
+        self._icon_fallback_cache: IconFallbackCache = OrderedDict()
+
+    # ─── Block 2: Public Contract ─────
     def generate_photoshop_ui(
         self,
         layers: Sequence[Mapping[str, object]],
@@ -25,24 +81,106 @@ class CapabilitiesPhotoshopUI(PhotoshopUIProtocol):
         document_rect: CanvasRect,
         total_frames: int,
     ) -> Image.Image:
-        """Render one transparent Photoshop shell frame."""
-        # Step 1: Delegate shell rendering to the stateless utility while
-        # rounding the document rect into integer pixel bounds.
-        return prepare_photoshop_ui_shell(
-            layers,
-            layer_images,
-            frame_index,
-            output_size,
-            (
-                round(document_rect.left),
-                round(document_rect.top),
-                round(document_rect.right),
-                round(document_rect.bottom),
-            ),
-            total_frames,
+        """Render one transparent Photoshop shell frame.
+
+        ``document_rect`` stays on the signature because the caller owns the
+        viewport, but the shell never paints it, so it is out of the rows cache
+        key: a viewport that moves between frames must not rebuild an invariant
+        shell.
+        """
+        # Step 1: Resolve the output-space geometry once, then reuse it for both
+        # the cached chrome and the cached rows band.
+        del document_rect
+        layout = shell_layout(output_size)
+        shell = self._static_shell_base(output_size, layout)
+        rows = self._layer_rows_strip(
+            layers, layer_images, frame_index, output_size, layout, total_frames
         )
+        # Step 2: Composite the repainted band over the copy of the static base.
+        shell.alpha_composite(rows, dest=(0, layout.rows_region[1]))
+        return shell
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    def _static_shell_base(
+        self, output_size: tuple[int, int], layout: PhotoshopShellLayout
+    ) -> Image.Image:
+        """Return the frame-invariant shell for one size as a fresh copy.
+
+        The header, both toolbars, the tab strip, the controls row and the
+        footer depend on nothing but the output size, so they are built once per
+        size and every frame composites its rows onto a copy of that base (P-2).
+        """
+        cache_key = (output_size[0], output_size[1])
+        cached = lru_lookup(self._static_shell_cache, cache_key)
+        if cached is not None:
+            return cached.copy()
+
+        shell = paint_static_shell(
+            output_size,
+            layout,
+            scaled_font("display", output_size[0]),
+            scaled_font("body", output_size[0]),
+            scaled_font("caption", output_size[0]),
+            header_logo,
+            self._load_icon,
+        )
+        lru_store_bounded(
+            self._static_shell_cache,
+            cache_key,
+            shell,
+            STATIC_SHELL_CACHE_LIMIT,
+            STATIC_SHELL_CACHE_MAX_BYTES,
+            raster_bytes,
+        )
+        return shell.copy()
+
+    def _layer_rows_strip(
+        self,
+        layers: Sequence[Mapping[str, object]],
+        layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]],
+        frame_index: int,
+        output_size: tuple[int, int],
+        layout: PhotoshopShellLayout,
+        total_frames: int,
+    ) -> Image.Image:
+        """Return the rows band for one panel state, rebuilding only on a miss."""
+        active_id = active_layer_id(layers, frame_index)
+        vis_states = visibility_states(layers, frame_index, total_frames)
+        cache_key: LayerRowsKey = (
+            output_size,
+            active_id,
+            vis_states,
+            panel_content_stamp(layers),
+        )
+        rows = lru_lookup(self._layer_rows_cache, cache_key)
+        if rows is None:
+            held = held_ui_manifest(layers, total_frames)
+            rows = render_layers_rows(
+                layout,
+                held,
+                layer_images,
+                active_id,
+                vis_states,
+                self._thumbnail_cache,
+                scaled_font("title", output_size[0]),
+                scaled_font("caption", output_size[0]),
+            )
+            lru_store_bounded(
+                self._layer_rows_cache,
+                cache_key,
+                rows,
+                DYNAMIC_SHELL_CACHE_LIMIT,
+                DYNAMIC_SHELL_CACHE_MAX_BYTES,
+                raster_bytes,
+            )
+        return rows
+
+    def _load_icon(
+        self, category: str, name: str, size: tuple[int, int]
+    ) -> Image.Image:
+        """Resolve one decorative icon against this instance's fallback cache."""
+        return load_ui_icon(self._icon_fallback_cache, category, name, size)
+
     def __repr__(self) -> str:
         return "CapabilitiesPhotoshopUI()"
 

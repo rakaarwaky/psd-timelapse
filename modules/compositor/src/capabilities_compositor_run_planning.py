@@ -1,0 +1,122 @@
+"""Run-planning capability: work layout, manifest reading, archival, and timing."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+from modules.compositor.src.utility_manifest_archive import archive_run_manifests
+from modules.shared.src.compositor.contract_compositor_run_planning_protocol import (
+    CompositorRunPlanningProtocol,
+)
+from modules.shared.src.compositor.taxonomy_compositor_preparation_vo import (
+    SCENE_TEXTURE_DIR,
+    CompositorManifestsVO,
+    CompositorRunPathsVO,
+    CompositorTimingVO,
+)
+
+
+# ─── Block 1: Class Definition & Constructor ──────────────
+class CapabilitiesCompositorRunPlanning(CompositorRunPlanningProtocol):
+    """Reserve one run's folders and validate the manifests its planners wrote."""
+
+    def __init__(self) -> None:
+        pass
+
+    # ─── Block 2: Public Contract  ──
+    def reserve_run_paths(
+        self, source_path: Path, work_dir: Path
+    ) -> CompositorRunPathsVO:
+        """Create the run's work folders and name both manifests after the PSD."""
+        # Step 1: Resolve the work directory and make it exist.
+        resolved_work_dir = work_dir.expanduser().resolve()
+        resolved_work_dir.mkdir(parents=True, exist_ok=True)
+        # Step 2: Create the folder every generated scene texture lands in.
+        scene_tex_dir = resolved_work_dir / SCENE_TEXTURE_DIR
+        scene_tex_dir.mkdir(parents=True, exist_ok=True)
+        # Step 3: Name both planned manifests from the source stem.
+        stem = source_path.stem
+        return CompositorRunPathsVO(
+            source_path=source_path,
+            work_dir=resolved_work_dir,
+            scene_tex_dir=scene_tex_dir,
+            scripting_manifest_path=resolved_work_dir
+            / f"scripting-manifest-{stem}.json",
+            animator_manifest_path=resolved_work_dir / f"animator-manifest-{stem}.json",
+        )
+
+    def read_generated_manifests(
+        self, paths: CompositorRunPathsVO
+    ) -> CompositorManifestsVO:
+        """Read both manifests and reject layer structures the pipeline cannot use."""
+        animator_manifest = self._read_json_manifest(paths.animator_manifest_path)
+        scripting_manifest = self._read_json_manifest(paths.scripting_manifest_path)
+        return CompositorManifestsVO(
+            scripting_layers=self._scripting_layers(scripting_manifest),
+            animator_layers=self._animator_layers(animator_manifest),
+            declared_total_frames=int(animator_manifest["total_frames"]),
+            declared_fps=float(animator_manifest["fps"]),
+        )
+
+    def archive_generated_manifests(self, paths: CompositorRunPathsVO) -> None:
+        """Copy both generated manifests into this run's archive folder."""
+        archive_run_manifests(
+            paths.source_path,
+            paths.scripting_manifest_path,
+            paths.animator_manifest_path,
+            target_dir=paths.work_dir,
+        )
+
+    def validate_frame_timing(
+        self, manifests: CompositorManifestsVO
+    ) -> CompositorTimingVO:
+        """Accept only a positive frame count and frame rate to composite."""
+        if manifests.declared_total_frames <= 0 or manifests.declared_fps <= 0:
+            raise ValueError(
+                "Animator manifest must contain positive frame count and FPS"
+            )
+        return CompositorTimingVO(
+            total_frames=manifests.declared_total_frames,
+            fps=manifests.declared_fps,
+        )
+
+    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    def __repr__(self) -> str:
+        return "CapabilitiesCompositorRunPlanning()"
+
+    @classmethod
+    def create_default(cls) -> CapabilitiesCompositorRunPlanning:
+        """Return a run-planning capability with default configuration."""
+        return cls()
+
+    @staticmethod
+    def _read_json_manifest(manifest_path: Path) -> dict[str, Any]:
+        """Read one generated manifest and report malformed JSON with its position."""
+        try:
+            return json.loads(manifest_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as error:
+            raise ValueError(
+                f"Pipeline manifest is not valid JSON "
+                f"({error.msg}, line {error.lineno})"
+            ) from error
+
+    @staticmethod
+    def _scripting_layers(manifest: dict[str, Any]) -> list[dict[str, object]]:
+        """Return the scripting manifest layers or reject the manifest shape."""
+        manifest_layers = manifest.get("layers")
+        if not isinstance(manifest_layers, list):
+            raise TypeError("Pipeline manifests have incompatible layer structures")
+        return manifest_layers
+
+    @staticmethod
+    def _animator_layers(manifest: dict[str, Any]) -> dict[str, object]:
+        """Return the animator manifest layers or reject the manifest shape."""
+        animator_layers = manifest.get("layers")
+        if not isinstance(animator_layers, dict):
+            raise TypeError("Pipeline manifests have incompatible layer structures")
+        return animator_layers
+
+
+__all__ = ["CapabilitiesCompositorRunPlanning"]

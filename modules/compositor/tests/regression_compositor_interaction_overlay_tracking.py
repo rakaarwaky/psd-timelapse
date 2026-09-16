@@ -89,7 +89,8 @@ _SCENE = _compositor.prepare_scene(
     FIXTURE_PSD, Path("~/.local/share/psd-timelapse/probe-overlay-tests").expanduser()
 )
 _DRAG_MANIFEST = next(
-    m for m in _SCENE.manifest_layers
+    m
+    for m in _SCENE.manifest_layers
     if str(m.get("animation_type", "")).lower() == "drag"
 )
 DRAG_ID = str(_DRAG_MANIFEST["id"])
@@ -97,9 +98,7 @@ DRAG_ID = str(_DRAG_MANIFEST["id"])
 
 def _drag_visible_range() -> tuple[int, int]:
     vr = _DRAG_MANIFEST.get("visible_range", [0, 0])
-    assert isinstance(vr, Sequence), (
-        "drag manifest visible_range must be a sequence"
-    )
+    assert isinstance(vr, Sequence), "drag manifest visible_range must be a sequence"
     return int(vr[0]), int(vr[1])
 
 
@@ -121,7 +120,9 @@ _FRAMES: dict[int, SceneFrame] = {
 
 
 # ── Independent ground truth (renderer matrices, never the capability) ─────
-def _project_points(frame: SceneFrame, points: list[np.ndarray]) -> list[tuple[float, float]]:
+def _project_points(
+    frame: SceneFrame, points: list[np.ndarray]
+) -> list[tuple[float, float]]:
     mvp = perspective(frame.camera, frame.output_size) @ look_at(frame.camera)
     out: list[tuple[float, float]] = []
     for point in points:
@@ -154,9 +155,7 @@ def _plane_screen_bbox(
 
 def _artwork_planes(frame: SceneFrame) -> list[SceneLayer]:
     return [
-        layer
-        for layer in frame.layers
-        if layer.kind in ARTWORK_KINDS and layer.visible
+        layer for layer in frame.layers if layer.kind in ARTWORK_KINDS and layer.visible
     ]
 
 
@@ -263,7 +262,9 @@ def _output_clamped_pointer_point(point: tuple[float, float]) -> tuple[float, fl
     width, height = _SCENE.output_size
     dest_x = max(0.0, min(point[0] - POINTER_HOTSPOT[0], float(width) - POINTER_SIZE))
     dest_y = max(0.0, min(point[1] - POINTER_HOTSPOT[1], float(height) - POINTER_SIZE))
-    return math.floor(dest_x) + POINTER_HOTSPOT[0], math.floor(dest_y) + POINTER_HOTSPOT[1]
+    return math.floor(dest_x) + POINTER_HOTSPOT[0], math.floor(
+        dest_y
+    ) + POINTER_HOTSPOT[1]
 
 
 def _plane_pixels_per_scene(frame: SceneFrame, plane: SceneLayer) -> float:
@@ -392,9 +393,7 @@ def test_drag_cursor_x_follows_plane_center_column() -> None:
     """On the sycan fixture the drag descends/ascends vertically: the plane
     center column sits at x≈540 and the tip must track that column every
     sample frame while y rides the full 2069→850 sweep (no frozen row)."""
-    tips = [
-        _pointer_tip(_rendered_overlay(_FRAMES[f])) for f in DRAG_FRAMES
-    ]
+    tips = [_pointer_tip(_rendered_overlay(_FRAMES[f])) for f in DRAG_FRAMES]
     ys = [t[1] for t in tips]
     assert max(ys) - min(ys) > 100.0, (
         f"cursor y must ride the design-center sweep: {tips}"
@@ -412,9 +411,7 @@ def test_drag_cursor_not_frozen_in_chrome_band() -> None:
     allowed below the hole ONLY while the design center itself is there
     (gated frame-by-frame above); across the whole sweep the positions must
     track the expected series, not a constant row."""
-    tips = [
-        _pointer_tip(_rendered_overlay(_FRAMES[f])) for f in DRAG_SWEEP
-    ]
+    tips = [_pointer_tip(_rendered_overlay(_FRAMES[f])) for f in DRAG_SWEEP]
     expected = [
         _output_clamped_pointer_point(_plane_center_point(_FRAMES[f]))
         for f in DRAG_SWEEP
@@ -422,7 +419,8 @@ def test_drag_cursor_not_frozen_in_chrome_band() -> None:
     ys = [t[1] for t in tips]
     assert len(set(ys)) > 50, f"cursor frozen at one row across the drag: {ys[:5]}"
     worst = max(
-        math.hypot(t[0] - e[0], t[1] - e[1]) for t, e in zip(tips, expected, strict=True)
+        math.hypot(t[0] - e[0], t[1] - e[1])
+        for t, e in zip(tips, expected, strict=True)
     )
     assert worst <= POINTER_TOL_PX, f"max tip-vs-design-center drift {worst:.1f}px"
 
@@ -545,12 +543,13 @@ def test_interaction_plane_renders_above_chrome_in_depth_and_order() -> None:
         assert ids.index("interaction-overlay") > ids.index("photoshop-ui")
         by_id = {layer.layer_id: layer for layer in frame.layers}
         # Camera looks down -Z from +Z, so a LARGER z is CLOSER to the lens.
-        assert by_id["interaction-overlay"].transform.position.z > by_id[
-            "photoshop-ui"
-        ].transform.position.z
-        assert frame.camera.position.z > by_id[
-            "interaction-overlay"
-        ].transform.position.z
+        assert (
+            by_id["interaction-overlay"].transform.position.z
+            > by_id["photoshop-ui"].transform.position.z
+        )
+        assert (
+            frame.camera.position.z > by_id["interaction-overlay"].transform.position.z
+        )
 
 
 def test_cursor_pixels_composite_above_chrome_mid_flight() -> None:
@@ -566,14 +565,10 @@ def test_cursor_pixels_composite_above_chrome_mid_flight() -> None:
     stripped = replace(
         frame,
         layers=tuple(
-            layer
-            for layer in frame.layers
-            if layer.layer_id != "interaction-overlay"
+            layer for layer in frame.layers if layer.layer_id != "interaction-overlay"
         ),
     )
-    without = np.asarray(
-        render_scene_software(stripped).convert("RGB"), dtype=np.int16
-    )
+    without = np.asarray(render_scene_software(stripped).convert("RGB"), dtype=np.int16)
     diff = np.abs(with_overlay - without).sum(axis=2)
     ys, xs = np.nonzero(diff > 60)
     assert len(xs) > 300, "cursor must paint a visible cluster in the composited frame"
@@ -584,8 +579,12 @@ def test_cursor_pixels_composite_above_chrome_mid_flight() -> None:
     cx = (int(xs.min()) + int(xs.max())) / 2.0
     cy = (int(ys.min()) + int(ys.max())) / 2.0
     # Cluster center = tip + half the ~55px opaque glyph extent; allow tip at ±40.
-    assert abs(cx - expected[0]) <= TOLERANCE_PX + 50, f"cluster {cx},{cy} vs {expected}"
-    assert abs(cy - expected[1]) <= TOLERANCE_PX + 50, f"cluster {cx},{cy} vs {expected}"
+    assert abs(cx - expected[0]) <= TOLERANCE_PX + 50, (
+        f"cluster {cx},{cy} vs {expected}"
+    )
+    assert abs(cy - expected[1]) <= TOLERANCE_PX + 50, (
+        f"cluster {cx},{cy} vs {expected}"
+    )
 
 
 def test_cursor_pixels_composite_on_art_when_settled() -> None:
@@ -599,14 +598,10 @@ def test_cursor_pixels_composite_on_art_when_settled() -> None:
     stripped = replace(
         frame,
         layers=tuple(
-            layer
-            for layer in frame.layers
-            if layer.layer_id != "interaction-overlay"
+            layer for layer in frame.layers if layer.layer_id != "interaction-overlay"
         ),
     )
-    without = np.asarray(
-        render_scene_software(stripped).convert("RGB"), dtype=np.int16
-    )
+    without = np.asarray(render_scene_software(stripped).convert("RGB"), dtype=np.int16)
     diff = np.abs(with_overlay - without).sum(axis=2)
     ys, xs = np.nonzero(diff > 60)
     assert len(xs) > 300, "cursor must paint a visible cluster in the composited frame"
@@ -617,8 +612,12 @@ def test_cursor_pixels_composite_on_art_when_settled() -> None:
     cx = (int(xs.min()) + int(xs.max())) / 2.0
     cy = (int(ys.min()) + int(ys.max())) / 2.0
     # Cluster center = tip + half the ~55px opaque glyph extent; allow tip at ±40.
-    assert abs(cx - expected[0]) <= TOLERANCE_PX + 50, f"cluster {cx},{cy} vs {expected}"
-    assert abs(cy - expected[1]) <= TOLERANCE_PX + 50, f"cluster {cx},{cy} vs {expected}"
+    assert abs(cx - expected[0]) <= TOLERANCE_PX + 50, (
+        f"cluster {cx},{cy} vs {expected}"
+    )
+    assert abs(cy - expected[1]) <= TOLERANCE_PX + 50, (
+        f"cluster {cx},{cy} vs {expected}"
+    )
     assert DOC_RECT[1] <= cy <= DOC_RECT[3], f"cluster y {cy} outside document hole"
 
 
@@ -643,9 +642,7 @@ def test_legacy_context_drag_frame_static_pointer_at_recorded_point() -> None:
     path is the debug-CLI/bench fallback: t_e5769cda changed only the camera
     path, this stays as #47 left it (779, 865.55 = f280 recorded point)."""
     frame = _FRAMES[280]
-    legacy = replace(
-        _interaction_context(frame), camera_state=None, frame_planes=None
-    )
+    legacy = replace(_interaction_context(frame), camera_state=None, frame_planes=None)
     path = CapabilitiesInteractionUI().generate_interaction_ui(legacy, 280)
     texture = peek_texture(str(path))
     assert texture is not None

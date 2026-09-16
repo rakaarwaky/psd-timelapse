@@ -56,9 +56,7 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
         # before starting a fresh one.
         self.prune_orphan_runs()
         psd_stem = Path(request.input_path.value).stem
-        timestamp = datetime.now(UTC).astimezone().strftime(
-            RUN_FOLDER_TIMESTAMP_FORMAT
-        )
+        timestamp = datetime.now(UTC).astimezone().strftime(RUN_FOLDER_TIMESTAMP_FORMAT)
         run_dir = self._run_dir(config.output_dir, psd_stem, timestamp)
 
         workspace_dir = self._run_dir(config.workspace_dir, psd_stem, timestamp)
@@ -113,11 +111,12 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
 
     @staticmethod
     def prune_orphan_runs(data_dir: Path | None = None) -> int:
-        """Delete orphan run folders (no ``.mp4``) under the data dir.
+        """Delete orphan run folders (no ``.mp4``, no completed evidence) under the data dir.
 
-        Best-effort sweep: folders containing an ``.mp4``, the ``venv``
-        directory, and symlinks are never touched. Returns the count removed.
-        Invoked automatically at the start of every render via ``prepare()``.
+        Best-effort sweep: folders containing an ``.mp4``, folders whose
+        evidence recorded a completed render, the ``venv`` directory, and
+        symlinks are never touched. Returns the count removed. Invoked
+        automatically at the start of every render via ``prepare()``.
         """
         return prune_orphan_runs(data_dir)
 

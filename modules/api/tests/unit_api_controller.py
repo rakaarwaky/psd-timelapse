@@ -196,10 +196,14 @@ class FakeScripting(ScriptingAggregate):
             layer_count=2,
             top_level_count=2,
         )
-        self.layers = layers if layers is not None else [
-            fake_layer("backdrop"),
-            fake_layer("foreground"),
-        ]
+        self.layers = (
+            layers
+            if layers is not None
+            else [
+                fake_layer("backdrop"),
+                fake_layer("foreground"),
+            ]
+        )
         self.classifications = (
             classifications
             if classifications is not None
@@ -230,9 +234,7 @@ class FakeScripting(ScriptingAggregate):
             raise self.failure
         return list(self.layers)
 
-    def classify_layers(
-        self, layers: list[LayerVO]
-    ) -> list[LayerClassificationVO]:
+    def classify_layers(self, layers: list[LayerVO]) -> list[LayerClassificationVO]:
         del layers
         return list(self.classifications)
 
@@ -283,9 +285,7 @@ def build_controller(
     return ApiController(orchestrator=orchestrator, scripting=scripting), orchestrator
 
 
-def _client(
-    pipeline: FakePipeline, config: SystemConfigVO | None = None
-) -> TestClient:
+def _client(pipeline: FakePipeline, config: SystemConfigVO | None = None) -> TestClient:
     controller, _ = build_controller(pipeline, FakeScripting(), config)
     return TestClient(controller.app)
 
@@ -329,9 +329,7 @@ def test_api_config_matches_prd_defaults() -> None:
 
 def test_api_start_render_returns_handle() -> None:
     client = _client(FakePipeline())
-    response = client.post(
-        "/api/renders", json={"input_path": "fixture.psd"}
-    )
+    response = client.post("/api/renders", json={"input_path": "fixture.psd"})
     assert response.status_code == 200
     body = response.json()
     assert UUID(body["run_id"])
@@ -362,9 +360,7 @@ def test_api_conflict_envelope_carries_stage() -> None:
 def test_api_progress_and_result_after_slow_run() -> None:
     pipeline = FakePipeline(slow=True)
     client = _client(pipeline)
-    handle = client.post(
-        "/api/renders", json={"input_path": "fixture.psd"}
-    ).json()
+    handle = client.post("/api/renders", json={"input_path": "fixture.psd"}).json()
     run_id = handle["run_id"]
     sleep(0.02)
     progress = client.get(f"/api/renders/{run_id}/progress").json()
@@ -386,9 +382,7 @@ def test_api_unknown_run_returns_404() -> None:
 def test_api_unknown_run_progress_returns_404() -> None:
     pipeline = FakePipeline(slow=True)
     client = _client(pipeline)
-    handle = client.post(
-        "/api/renders", json={"input_path": "fixture.psd"}
-    ).json()
+    handle = client.post("/api/renders", json={"input_path": "fixture.psd"}).json()
     sleep(0.02)
     assert client.get(f"/api/renders/{handle['run_id']}/progress").status_code == 200
     response = client.get(f"/api/renders/{UUID(int=7)}/progress")
@@ -449,26 +443,20 @@ def test_inspect_leaves_controller_state_untouched(tmp_path: Path) -> None:
     controller, orchestrator = build_controller(pipeline, FakeScripting())
     client = TestClient(controller.app)
     before = orchestrator.get_state()
-    response = client.post(
-        "/api/inspect", json={"input_path": str(target)}
-    )
+    response = client.post("/api/inspect", json={"input_path": str(target)})
     assert response.status_code == 200
     assert orchestrator.get_state() is before
     assert pipeline.calls == 0
     assert client.get(f"/api/renders/{UUID(int=0)}").status_code == 404
 
 
-def test_inspect_delegates_to_scripting_with_the_requested_path(
-    tmp_path: Path
-) -> None:
+def test_inspect_delegates_to_scripting_with_the_requested_path(tmp_path: Path) -> None:
     target = tmp_path / "any.psd"
     target.write_bytes(b"%PDSP")
     scripting = FakeScripting()
     controller, _ = build_controller(FakePipeline(), scripting)
     client = TestClient(controller.app)
-    response = client.post(
-        "/api/inspect", json={"input_path": str(target)}
-    )
+    response = client.post("/api/inspect", json={"input_path": str(target)})
     assert response.status_code == 200
     assert scripting.validated == [str(target)]
 

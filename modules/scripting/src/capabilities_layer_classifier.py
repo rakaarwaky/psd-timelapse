@@ -99,9 +99,7 @@ class LayerClassifier(LayerClassifierProtocol):
 
     @staticmethod
     def _is_diagonal(angle: float) -> bool:
-        distance_from_cardinal = min(
-            abs(angle), abs(angle - 90.0), abs(angle - 180.0)
-        )
+        distance_from_cardinal = min(abs(angle), abs(angle - 90.0), abs(angle - 180.0))
         return distance_from_cardinal >= (45.0 - DIAGONAL_ANGLE_TOLERANCE)
 
     @staticmethod
@@ -166,5 +164,6 @@ class LayerClassifier(LayerClassifierProtocol):
         if "top" in name:
             return "top"
         return "top" if previous == "bottom" else "bottom"
+
 
 __all__ = ["LayerClassifier"]

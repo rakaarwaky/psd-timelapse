@@ -7,8 +7,13 @@ from PIL import Image
 
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     TEXTURE_STORE_LIMIT,
+    TEXTURE_STORE_MAX_BYTES,
 )
-from modules.shared.src.compositor.taxonomy_compositor_vo import SceneLayer
+from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    SceneLayer,
+    lru_store_bounded,
+    raster_bytes,
+)
 from modules.shared.src.renderer.contract_surface_manager_protocol import (
     SurfaceManagerProtocol,
 )
@@ -19,16 +24,22 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
     SurfaceHandleVO,
     blank_texture,
     lru_lookup,
-    lru_store,
     resolve_layer_pixels,
     surface_cache_key,
 )
 
 _LOGGER = logging.getLogger(__name__)
 
+
 # ─── Block 1: Class Definition & Constructor ──────────────
 class CapabilitiesSurfaceManager(SurfaceManagerProtocol):
-    """Resolve layer textures into pixels with an LRU surface cache."""
+    """Resolve layer textures into pixels with an LRU surface cache.
+
+    The cache is one owner of decoded RGBA planes, so it is bounded twice on
+    every insert: by ``cache_limit`` entries and by
+    ``TEXTURE_STORE_MAX_BYTES``, the ceiling it shares with the compositor
+    texture store rather than a second number for the same payload.
+    """
 
     def __init__(self, cache_limit: int = TEXTURE_STORE_LIMIT) -> None:
         self._cache_limit = cache_limit
@@ -65,7 +76,14 @@ class CapabilitiesSurfaceManager(SurfaceManagerProtocol):
             )
             return blank_texture()
         if key is not None:
-            lru_store(self._pixel_cache, key, resolved, self._cache_limit)
+            lru_store_bounded(
+                self._pixel_cache,
+                key,
+                resolved,
+                self._cache_limit,
+                TEXTURE_STORE_MAX_BYTES,
+                raster_bytes,
+            )
         return resolved
 
     def surface_handle(self, layer: SceneLayer) -> SurfaceHandleVO:
@@ -106,9 +124,7 @@ class CapabilitiesSurfaceManager(SurfaceManagerProtocol):
             probe.close()
 
     @classmethod
-    def _oversized_source(
-        cls, layer: SceneLayer
-    ) -> tuple[int, int] | None:
+    def _oversized_source(cls, layer: SceneLayer) -> tuple[int, int] | None:
         """Return the first source beyond the pixel budget, header-only.
 
         The budget must fire before PIL materializes a decode bomb's pixels:
@@ -140,5 +156,6 @@ class CapabilitiesSurfaceManager(SurfaceManagerProtocol):
             f"CapabilitiesSurfaceManager(entries={len(self._pixel_cache)}, "
             f"limit={self._cache_limit})"
         )
+
 
 __all__ = ["CapabilitiesSurfaceManager"]

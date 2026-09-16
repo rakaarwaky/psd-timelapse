@@ -20,8 +20,8 @@ from modules.shared.src.animator.taxonomy_animator_vo import (
     FrameRangeVO,
     MotionKeyframeVO,
     SourceDirectionVO,
-    silk_ease,
 )
+from modules.shared.src.animator.utility_animator_silk_easing import silk_ease
 from modules.shared.src.common.taxonomy_common_vo import Rect2D
 
 
@@ -96,18 +96,15 @@ class DragPathAnimator(DragPathGeneratorProtocol):
     @staticmethod
     def _sanitize_bounds(bounds: Rect2D) -> Rect2D:
         """Clamp non-finite values to origin and dimensions to a minimum."""
+
         def finite_or_zero(value: float) -> float:
             return value if math.isfinite(value) else 0.0
 
         return Rect2D(
             x=finite_or_zero(bounds.x),
             y=finite_or_zero(bounds.y),
-            width=max(
-                finite_or_zero(bounds.width), DRAG_MIN_SANITIZED_DIMENSION
-            ),
-            height=max(
-                finite_or_zero(bounds.height), DRAG_MIN_SANITIZED_DIMENSION
-            ),
+            width=max(finite_or_zero(bounds.width), DRAG_MIN_SANITIZED_DIMENSION),
+            height=max(finite_or_zero(bounds.height), DRAG_MIN_SANITIZED_DIMENSION),
         )
 
     @staticmethod
@@ -158,7 +155,7 @@ class DragPathAnimator(DragPathGeneratorProtocol):
         arc_strength = min(
             PATH_MARGIN / 2.0,
             math.hypot(target_x - start_x, target_y - start_y)
-                * DRAG_ARC_DISTANCE_RATIO,
+            * DRAG_ARC_DISTANCE_RATIO,
         )
         arc = natural_arc(progress) * arc_strength
         x = start_x + (target_x - start_x) * progress

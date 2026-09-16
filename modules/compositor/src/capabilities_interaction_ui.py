@@ -124,13 +124,16 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
         context: InteractionFrameContext,
         manifest: Mapping[str, object],
         frame_index: int,
-    ) -> tuple[
-        Mapping[str, object],
-        Mapping[str, object],
-        Image.Image,
-        tuple[int, int, int, int],
-        Mapping[str, object],
-    ] | None:
+    ) -> (
+        tuple[
+            Mapping[str, object],
+            Mapping[str, object],
+            Image.Image,
+            tuple[int, int, int, int],
+            Mapping[str, object],
+        ]
+        | None
+    ):
         """Resolve every asset required to draw one overlay, or None."""
         if not is_layer_active_at_frame(manifest, frame_index):
             return None
@@ -336,18 +339,12 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
         if context.screen_transform is not None:
             return context.screen_transform.native_to_output(point)
         left, top, right, bottom = context.document_rect
-        x = (
-            left
-            + (point[0] - context.scene_origin[0])
-            / max(context.scene_size[0], 1)
-            * (right - left)
-        )
-        y = (
-            top
-            + (point[1] - context.scene_origin[1])
-            / max(context.scene_size[1], 1)
-            * (bottom - top)
-        )
+        x = left + (point[0] - context.scene_origin[0]) / max(
+            context.scene_size[0], 1
+        ) * (right - left)
+        y = top + (point[1] - context.scene_origin[1]) / max(
+            context.scene_size[1], 1
+        ) * (bottom - top)
         return x, y
 
 

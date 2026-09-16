@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import math
 from collections import OrderedDict
-from collections.abc import Hashable, Mapping, Sequence
+from collections.abc import Callable, Hashable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum, StrEnum
 from pathlib import Path
+from typing import Protocol
 
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     ANIMATED_TEXTURE_TYPES,
@@ -45,6 +46,11 @@ def as_float(value: object, default: float = 0.0) -> float:
 def clean_layer_name(raw: object) -> str:
     """Strip null-suffixed PSD layer names to their display form."""
     return LayerName.clean(raw)
+
+
+def animation_type_of(manifest_layer: Mapping[str, object]) -> str:
+    """Return the lowercase animation type a manifest layer declares."""
+    return str(manifest_layer.get("animation_type", "none")).lower()
 
 
 def select_keyframe_at_frame(
@@ -104,6 +110,53 @@ def lru_store[KeyT: Hashable, ValueT](
     cache.move_to_end(key)
     while len(cache) > limit:
         cache.popitem(last=False)
+
+
+class RasterLike(Protocol):
+    """The structural surface a cached raster must expose for byte accounting.
+
+    ``size`` is declared read-only because PIL exposes it as a property, and a
+    writable protocol attribute would not be satisfied by that read-only one.
+    """
+
+    @property
+    def size(self) -> tuple[int, int]: ...
+
+    def getbands(self) -> tuple[str, ...]: ...
+
+
+def raster_bytes(raster: RasterLike) -> int:
+    """Return the resident byte size of one uncompressed raster image.
+
+    Duck-typed on purpose: PIL ``Image.Image`` satisfies it, so the cache helpers
+    do not have to import an imaging library into the taxonomy layer.
+    """
+    width, height = raster.size
+    return width * height * len(raster.getbands())
+
+
+def lru_store_bounded[KeyT: Hashable, ValueT](
+    cache: OrderedDict[KeyT, ValueT],
+    key: KeyT,
+    value: ValueT,
+    limit: int,
+    max_bytes: int,
+    sizeof: Callable[[ValueT], int],
+) -> None:
+    """Insert one entry, evicting least-recently-used items past either budget.
+
+    An entry-count budget alone cannot bound memory: the cached values are images
+    whose size varies by orders of magnitude with the document and output
+    resolution. The byte budget is what makes the worst case predictable, so both
+    are enforced on every insert and the oldest entries leave first.
+    """
+    cache.pop(key, None)
+    total = sum(sizeof(item) for item in cache.values()) + sizeof(value)
+    cache[key] = value
+    cache.move_to_end(key)
+    while cache and (len(cache) > limit or total > max_bytes):
+        _, dropped = cache.popitem(last=False)
+        total -= sizeof(dropped)
 
 
 # ── 3D Scene & Camera VOs ──
@@ -209,7 +262,6 @@ class SceneFrame:
     camera: CameraState
     output_size: tuple[int, int]
     frame_index: int
-    clip_bounds: tuple[float, float, float, float] | None = None
 
     def __post_init__(self) -> None:
         validate_positive_size(
@@ -268,9 +320,8 @@ class ScreenSpaceTransform:
         return cls(
             source_bounds=source_bounds,
             safe_rect=safe_rect,
-            pixels_per_scene=min(
-                safe_width / source_width, safe_height / source_height
-            ) * fit_factor,
+            pixels_per_scene=min(safe_width / source_width, safe_height / source_height)
+            * fit_factor,
         )
 
     @staticmethod
@@ -381,10 +432,13 @@ class CanvasMapping:
     def scene_fit_scale(self) -> float:
         """Scale factor to fit the scene in the output."""
         scene_width, scene_height = self.scene_size
-        return min(
-            self.document_rect.width / max(scene_width, 1),
-            self.document_rect.height / max(scene_height, 1),
-        ) * 0.92
+        return (
+            min(
+                self.document_rect.width / max(scene_width, 1),
+                self.document_rect.height / max(scene_height, 1),
+            )
+            * 0.92
+        )
 
     @property
     def canvas_scale(self) -> float:
@@ -408,9 +462,11 @@ class CanvasMapping:
         scene_width, scene_height = self.scene_size
         return (
             (point[0] - CANONICAL_ANIMATOR_WIDTH / 2.0)
-            * scene_width / CANONICAL_ANIMATOR_WIDTH,
+            * scene_width
+            / CANONICAL_ANIMATOR_WIDTH,
             (point[1] - CANONICAL_ANIMATOR_HEIGHT / 2.0)
-            * scene_height / CANONICAL_ANIMATOR_HEIGHT,
+            * scene_height
+            / CANONICAL_ANIMATOR_HEIGHT,
         )
 
     def scene_to_output(self, point: tuple[float, float]) -> tuple[float, float]:
@@ -430,10 +486,12 @@ class CanvasMapping:
         return Vector3(
             origin_x
             + (point[0] - self.document_rect.left)
-            / max(self.document_rect.width, 1.0) * self.scene_size[0],
+            / max(self.document_rect.width, 1.0)
+            * self.scene_size[0],
             origin_y
             + (point[1] - self.document_rect.top)
-            / max(self.document_rect.height, 1.0) * self.scene_size[1],
+            / max(self.document_rect.height, 1.0)
+            * self.scene_size[1],
             0.0,
         )
 
@@ -474,12 +532,14 @@ class CanvasMapping:
             return (0.0, 0.0)
         bounds = manifest_layer.get("bounds", {})
         if isinstance(bounds, Mapping):
-            center_x = as_float(bounds.get("x"), default=0.0) + as_float(
-                bounds.get("width"), default=0.0
-            ) / 2.0
-            center_y = as_float(bounds.get("y"), default=0.0) + as_float(
-                bounds.get("height"), default=0.0
-            ) / 2.0
+            center_x = (
+                as_float(bounds.get("x"), default=0.0)
+                + as_float(bounds.get("width"), default=0.0) / 2.0
+            )
+            center_y = (
+                as_float(bounds.get("y"), default=0.0)
+                + as_float(bounds.get("height"), default=0.0) / 2.0
+            )
         else:
             center_x, center_y = 0.0, 0.0
         return (
@@ -500,9 +560,7 @@ class CanvasMapping:
             )
         value = float(raw)
         if not math.isfinite(value):
-            raise ValueError(
-                f"Animator keyframe '{axis}' must be finite, got {value}"
-            )
+            raise ValueError(f"Animator keyframe '{axis}' must be finite, got {value}")
         return value
 
     def safe_zone_world_scale(
@@ -637,8 +695,8 @@ class LayerName:
 
     @property
     def display_name(self) -> str:
-        """Display name truncated to 50 characters."""
-        return self.value.strip()[:50]
+        """Return the name whitespace-trimmed; the row owns the display cut."""
+        return self.value.strip()
 
 
 @dataclass(frozen=True)
@@ -805,7 +863,6 @@ class CompositedSceneVO:
     ui_scale: float
     canvas_scale: float
     interaction_scale: float
-    clip_bounds: tuple[float, float, float, float] | None
 
     def __post_init__(self) -> None:
         """Validate timeline and output invariants for one composited scene."""
@@ -838,6 +895,7 @@ __all__ = [
     "OverlayAnchor",
     "OverlayContent",
     "OverlayType",
+    "RasterLike",
     "RenderPass",
     "Rotation3",
     "Scale3",
@@ -847,11 +905,14 @@ __all__ = [
     "SceneTransform",
     "ScreenSpaceTransform",
     "Vector3",
+    "animation_type_of",
     "as_float",
     "clean_layer_name",
     "is_layer_active_at_frame",
     "lru_lookup",
     "lru_store",
+    "lru_store_bounded",
+    "raster_bytes",
     "select_keyframe_at_frame",
     "validate_positive_size",
     "validate_visible_range",

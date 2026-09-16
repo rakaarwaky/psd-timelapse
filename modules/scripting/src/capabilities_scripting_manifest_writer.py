@@ -12,8 +12,8 @@ from modules.shared.src.common.taxonomy_manifest_vo import (
     ScriptingManifest,
 )
 from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO
-from modules.shared.src.common.taxonomy_xdg_paths_vo import (
-    XDGPaths,
+from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+from modules.shared.src.common.utility_common_filesystem import (
     manifest_timestamp,
 )
 from modules.shared.src.scripting.contract_manifest_writer_protocol import (
@@ -30,7 +30,7 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
 )
 
 
-class AdapterScriptingManifestWriter(ManifestWriterProtocol):
+class CapabilitiesScriptingManifestWriter(ManifestWriterProtocol):
     """Infrastructure writer implementation for manifests and scripts.
 
     Handles low-level file write operations and directory creation.
@@ -63,9 +63,7 @@ class AdapterScriptingManifestWriter(ManifestWriterProtocol):
         )
         layers = [
             self._build_layer_manifest(layer_id, actions, context)
-            for layer_id, actions in self._actions_by_layer(
-                timeline.actions
-            ).items()
+            for layer_id, actions in self._actions_by_layer(timeline.actions).items()
             if actions
         ]
 
@@ -158,17 +156,13 @@ class AdapterScriptingManifestWriter(ManifestWriterProtocol):
     @staticmethod
     def _display_name(layer_id: str, context: ManifestContextVO) -> str:
         """Resolve the display name for one layer."""
-        return (
-            context.names.get(layer_id, layer_id) if context.names else layer_id
-        )
+        return context.names.get(layer_id, layer_id) if context.names else layer_id
 
     @staticmethod
     def _is_visible(layer_id: str, context: ManifestContextVO) -> bool:
         """Resolve the default visibility for one layer."""
         return (
-            bool(context.visibility.get(layer_id, True))
-            if context.visibility
-            else True
+            bool(context.visibility.get(layer_id, True)) if context.visibility else True
         )
 
     @staticmethod
@@ -195,8 +189,6 @@ class AdapterScriptingManifestWriter(ManifestWriterProtocol):
             reveal_end - min_start,
             clip_duration,
         )
-
-        
 
     @classmethod
     def _resolve_output_file(
@@ -227,9 +219,7 @@ class AdapterScriptingManifestWriter(ManifestWriterProtocol):
         if psd_path:
             stem = os.path.splitext(os.path.basename(psd_path))[0]
             return str(
-                XDGPaths.psd_output_dir(stem)
-                / "manifest"
-                / "scripting-manifest.json"
+                XDGPaths.psd_output_dir(stem) / "manifest" / "scripting-manifest.json"
             )
         return str(
             XDGPaths.manifest_dir() / f"scripting-manifest-{manifest_timestamp()}.json"

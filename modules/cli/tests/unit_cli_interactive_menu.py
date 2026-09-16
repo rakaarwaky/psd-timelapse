@@ -62,8 +62,8 @@ def test_scripting_manifest_flow_writes_file(monkeypatch, tmp_path: Path) -> Non
     _feed(
         monkeypatch,
         [
-            "",                      # reuse current PSD
-            str(target),             # explicit manifest output
+            "",  # reuse current PSD
+            str(target),  # explicit manifest output
         ],
     )
     buffer = io.StringIO()
@@ -79,9 +79,9 @@ def test_missing_and_wrong_extension_reprompt(monkeypatch, tmp_path: Path) -> No
     _feed(
         monkeypatch,
         [
-            "/does/not/exist.psd",          # not found
+            "/does/not/exist.psd",  # not found
             str(tmp_path / "artwork.psb"),  # wrong extension
-            "q",                            # cancel
+            "q",  # cancel
         ],
     )
     buffer = io.StringIO()
@@ -111,7 +111,9 @@ def test_classic_no_args_launches_interactive(monkeypatch) -> None:
 
 def test_classic_with_args_stays_non_interactive(monkeypatch) -> None:
     monkeypatch.setattr(
-        builtins, "input", lambda *a: (_ for _ in ()).throw(AssertionError("input called"))
+        builtins,
+        "input",
+        lambda *a: (_ for _ in ()).throw(AssertionError("input called")),
     )
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):

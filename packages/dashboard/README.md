@@ -53,9 +53,12 @@ psd-api            # or the repo's equivalent entrypoint, bound to 127.0.0.1:800
 npm run dev        # http://localhost:5173
 ```
 
-The API already serves `Access-Control-Allow-Origin: *` on `/api/*`, so no dev
+The API answers CORS for loopback origins only: it matches
+`Access-Control-Allow-Origin` against a loopback regex and never installs a wildcard,
+so `http://127.0.0.1:5173` is accepted against `http://127.0.0.1:8000` and no dev
 proxy is needed (and none is configured — the dashboard talks cross-origin to
-the API directly).
+the API directly). Serving this dashboard from a non-loopback host requires adding its
+origin to the API's configured CORS extras.
 
 ## Scripts
 
@@ -98,7 +101,7 @@ separate follow-up task — this package deliberately does not modify
 2. Kill the API → red `API: OFFLINE` banner within ~1s; restart → auto-recovers.
 3. Type a fixture PSD path → **Inspect PSD** → layer summary; wrong path → actionable `INPUT_MISSING`/`INPUT_UNSUPPORTED`, Start stays disabled.
 4. **Start render** → run id + progress bar mirror `/progress` at 1s; rapid double-click posts once.
-5. CLI-start a second render attempt while busy → dashboard shows `ACTIVE_JOB_CONFLICT` and keeps a single run.
+5. Post a second render to the **same** API process while one is active → `409 ACTIVE_JOB_CONFLICT`, dashboard keeps a single run. A CLI render started at the same time is a different process with its own reservation, so it completes independently and is not this check.
 6. **Cancel render** → controller reports `cancelled`, badge mirrors it, retry appears.
 7. On completion → Output panel links `Download MP4` only after `output/meta` says `available:true`.
 8. **Retry render** → new run id adopted; polling moves to the new run.

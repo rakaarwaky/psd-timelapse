@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import signal as _signal
 import sys
@@ -16,7 +17,9 @@ try:
 
     # Editable installs resolve `modules` back to this checkout, so the insert
     # below is dead code there; a standalone install must not shadow the tree.
-    _ROOT_INSTALLED = Path(_packages_root.__file__).resolve().parent.parent == _REPO_ROOT
+    _ROOT_INSTALLED = (
+        Path(_packages_root.__file__).resolve().parent.parent == _REPO_ROOT
+    )
 except ImportError:
     _ROOT_INSTALLED = False
 if not _ROOT_INSTALLED and str(_REPO_ROOT) not in sys.path:
@@ -43,7 +46,7 @@ from modules.shared.src.common.taxonomy_common_error import (
     ConfigurationError,
 )
 from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_logging_vo import get_logger
+from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
 from modules.shared.src.common.taxonomy_pipeline_state_error import PipelineStateError
 from modules.shared.src.common.utility_common_request_context import (
@@ -53,7 +56,12 @@ from modules.shared.src.common.utility_common_request_context import (
 )
 from modules.shared.src.compositor.taxonomy_compositor_error import CompositorError
 from modules.shared.src.renderer.taxonomy_renderer_error import RendererError
+from modules.system.src.capabilities_system_logging import app_logger
 from modules.system.src.root_system_container import SystemContainer
+
+#: The app logger the root configures below in ``main()``; every layer reaches the
+#: same stdlib-manager object by name (ARCHITECTURE.md § 12).
+_LOGGER = logging.getLogger(LOGGER_NAME)
 
 _ACTIVE_ORCHESTRATOR: SystemContainer | None = None
 _SHUTDOWN_REQUESTED = False
@@ -75,7 +83,7 @@ def _cancel_active_render() -> None:
     try:
         _ACTIVE_ORCHESTRATOR.orchestrator.cancel_render()
     except _SHUTDOWN_FAILURES as exc:
-        get_logger().error("cancel-on-shutdown-failed: %s", exc)
+        _LOGGER.error("cancel-on-shutdown-failed: %s", exc)
 
 
 def _install_signal_handlers() -> None:
@@ -87,10 +95,11 @@ def _install_signal_handlers() -> None:
     The second signal leaves immediately: the worker is deliberately non-daemon,
     so a wedged FFmpeg child would otherwise hold the process open forever.
     """
+
     def _handler(signum: int, frame: FrameType | None) -> None:
         global _SHUTDOWN_REQUESTED
         if _SHUTDOWN_REQUESTED:
-            get_logger().error("forced-exit: second shutdown signal received")
+            _LOGGER.error("forced-exit: second shutdown signal received")
             os._exit(1)
         _SHUTDOWN_REQUESTED = True
         _cancel_active_render()
@@ -98,6 +107,7 @@ def _install_signal_handlers() -> None:
 
     _signal.signal(_signal.SIGTERM, _handler)
     _signal.signal(_signal.SIGINT, _handler)
+
 
 USAGE = """Usage: psd-timelapse <command> [args] [--flags]
 
@@ -193,6 +203,7 @@ def _print_json(value: object) -> None:
 # 1. RENDER (Unified Pipeline Execution)
 # =============================================================================
 
+
 def _cmd_render(args: list[str]) -> int:
     """Render a PSD to timelapse MP4 using the sequential System controller."""
     if not args:
@@ -226,6 +237,7 @@ def _cmd_render(args: list[str]) -> int:
 # =============================================================================
 # 2. INSPECT (PSD Analysis & Diagnostics)
 # =============================================================================
+
 
 def _cmd_inspect(args: list[str]) -> int:
     """Inspect PSD dimensions, layer hierarchy, classification, and geometry."""
@@ -319,6 +331,7 @@ def _cmd_inspect(args: list[str]) -> int:
 # 3. MANIFEST (Scripting & Animator Manifest Export)
 # =============================================================================
 
+
 def _cmd_manifest(args: list[str]) -> int:
     """Generate Scripting or Animator manifest JSON files."""
     if not args:
@@ -375,12 +388,22 @@ def _cmd_manifest(args: list[str]) -> int:
 
     if stage == "all":
         script_out = (
-            ManifestPathVO(value=str(Path(output_path).with_name(f"scripting-{Path(file_path).stem}.json")))
+            ManifestPathVO(
+                value=str(
+                    Path(output_path).with_name(
+                        f"scripting-{Path(file_path).stem}.json"
+                    )
+                )
+            )
             if output_path
             else None
         )
         anim_out = (
-            FilePath(value=str(Path(output_path).with_name(f"animator-{Path(file_path).stem}.json")))
+            FilePath(
+                value=str(
+                    Path(output_path).with_name(f"animator-{Path(file_path).stem}.json")
+                )
+            )
             if output_path
             else None
         )
@@ -393,12 +416,15 @@ def _cmd_manifest(args: list[str]) -> int:
         )
         return 0
 
-    raise CliUsageError(f"Invalid stage: {stage}. Must be 'all', 'scripting', or 'animator'.")
+    raise CliUsageError(
+        f"Invalid stage: {stage}. Must be 'all', 'scripting', or 'animator'."
+    )
 
 
 # =============================================================================
 # 4. DEBUG (Visual Debugging & Audits)
 # =============================================================================
+
 
 def build_debug_command() -> DebugCommand:
     """Compose the debug command from feature containers."""
@@ -409,6 +435,7 @@ def build_debug_command() -> DebugCommand:
         design_mockup=compositor.design_mockup,
         photoshop_ui=compositor.photoshop_ui,
         interaction_ui=compositor.interaction_ui,
+        debug_inspection=compositor.debug_inspection,
     )
 
 
@@ -424,7 +451,9 @@ def _debug_inspect(debug_cmd: DebugCommand, subargs: list[str]) -> int:
 def _debug_ui(debug_cmd: DebugCommand, subargs: list[str]) -> int:
     """Render Photoshop UI shell debug frames for a PSD file."""
     if not subargs:
-        raise CliUsageError("Usage: debug ui <file.psd> [-f|--frame index] [-o|--output path]")
+        raise CliUsageError(
+            "Usage: debug ui <file.psd> [-f|--frame index] [-o|--output path]"
+        )
     file_path = _require_file(subargs[0])
     frame_idx = 0
     output_path: Path | None = None
@@ -507,7 +536,9 @@ _DEBUG_SUBCOMMAND_RUNNERS: dict[str, Callable[[DebugCommand, list[str]], int]] =
 def _cmd_debug(args: list[str]) -> int:
     """Dispatch visual debugging and safe-area auditing."""
     if not args:
-        raise CliUsageError("Usage: debug <mockup|ui|cursor|inspect> <file.psd> [options]")
+        raise CliUsageError(
+            "Usage: debug <mockup|ui|cursor|inspect> <file.psd> [options]"
+        )
 
     subcommand = args[0]
     debug_cmd = build_debug_command()
@@ -533,7 +564,9 @@ def _cmd_job(args: list[str]) -> int:
     """Dispatch Job and controller operations."""
     config_path = _take_config_path(args)
     if not args:
-        raise CliUsageError("Usage: job <status|progress|cancel|result|retry|config> [run-id]")
+        raise CliUsageError(
+            "Usage: job <status|progress|cancel|result|retry|config> [run-id]"
+        )
 
     subcommand = args[0]
     command = SystemCommand(_system_container(config_path).orchestrator)
@@ -554,6 +587,7 @@ def _cmd_job(args: list[str]) -> int:
 # =============================================================================
 # 6. INIT & STUDIO
 # =============================================================================
+
 
 def _cmd_init(args: list[str]) -> int:
     """Initialize local .psdtimelapse workspace direct symlink to XDG data."""
@@ -615,7 +649,9 @@ def _warn_alias_ignores_json(argv: list[str]) -> None:
 
 def _cmd_system_compat(args: list[str]) -> int:
     if not args:
-        raise CliUsageError("Usage: system <run|status|progress|cancel|result|retry|config> [args]")
+        raise CliUsageError(
+            "Usage: system <run|status|progress|cancel|result|retry|config> [args]"
+        )
     if args[0] == "run":
         return _cmd_render(args[1:])
     return _cmd_job(args)
@@ -623,7 +659,9 @@ def _cmd_system_compat(args: list[str]) -> int:
 
 def _cmd_scripting_compat(args: list[str]) -> int:
     if not args:
-        raise CliUsageError("Usage: scripting <parse|classify|validate|run-pipeline> <file.psd>")
+        raise CliUsageError(
+            "Usage: scripting <parse|classify|validate|run-pipeline> <file.psd>"
+        )
     _warn_alias_ignores_json(args)
     sub = args[0]
     if sub in {"parse", "validate", "classify"}:
@@ -651,6 +689,7 @@ def _cmd_compositor_compat(args: list[str]) -> int:
 # =============================================================================
 # DISPATCH & MAIN ENTRY
 # =============================================================================
+
 
 def _cli_handlers() -> dict[str, Callable[[list[str]], int]]:
     """Build the top-level command map; resolved at call time."""
@@ -697,8 +736,13 @@ def _report_failure(
         print(prose)
     return exit_code
 
+
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the local CLI and return a process-compatible status code."""
+    # Open the rotating app log first: every failure path below, the signal
+    # handler, and anything the commands log, writes through that one logger
+    # (merged-plan X-A1 moved this out of the logger's construction).
+    app_logger()
     _install_signal_handlers()
     # One correlation id per command run: the app log, the per-run evidence
     # records, and any error envelope quote the same value (O-01). The binding
@@ -714,14 +758,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         # The signal handler already asked the run to stop; the orchestrator
         # records CANCELLED and flushes evidence, so the CLI only reports the
         # interruption and leaves with the shell convention for SIGINT (R-01).
-        get_logger().warning("interrupted: active render cancelled")
+        _LOGGER.warning("interrupted: active render cancelled")
         print("Interrupted: active render cancelled.")
         return 130
     except CliUsageError as exc:
-        get_logger().warning("usage-error: %s", exc)
+        _LOGGER.warning("usage-error: %s", exc)
         return _report_failure(exc, f"Error: {exc}", 2, diagnostics, json_mode)
     except FileNotFoundError as exc:
-        get_logger().warning("missing-file: %s", exc)
+        _LOGGER.warning("missing-file: %s", exc)
         return _report_failure(
             exc, f"Error: missing-file - {exc}", 2, diagnostics, json_mode
         )
@@ -737,7 +781,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         TypeError,
         ValueError,
     ) as exc:
-        get_logger().error("execution-failed: %s", exc, exc_info=True)
+        _LOGGER.error("execution-failed: %s", exc, exc_info=exc)
         return _report_failure(
             exc, f"Error: execution-failed - {exc}", 1, diagnostics, json_mode
         )

@@ -37,6 +37,11 @@ DOCUMENT_TOP_RATIO: Final = 0.135
 DOCUMENT_BOTTOM_RATIO: Final = 0.559375
 LAYERS_PANEL_WIDTH_RATIO: Final = 0.52
 MIN_LAYERS_PANEL_HEIGHT: Final = 420.0
+# The panel band is sized from the canvas width; on landscape or short layouts
+# that derived height can exceed the space left under the document viewport and
+# push the panel top above the document top, inverting the safe-area rects. The
+# band may never take more than this fraction of the output height (X-C3).
+LAYERS_PANEL_MAX_HEIGHT_RATIO: Final = 0.5
 
 # ── Frame Rate ──
 DEFAULT_FPS: Final = _DEFAULT_FPS
@@ -92,12 +97,31 @@ MOUSE_POINTER_HOTSPOT: Final = (4, 5)
 
 # ── Texture Store ──
 TEXTURE_STORE_LIMIT: Final = 512
+# The entry count above is not a memory ceiling: every stored value is a whole
+# rendered plane, and for the textures that never reach disk (the PSD's base
+# layers, the per-frame brush reveals, the per-frame interaction overlay) this
+# store is their only owner. A 300-frame CPU render of
+# fixtures/sycan-front-shirt.psd at 1080x1920 measured it saturated at 512
+# entries / 1293.8 MiB, flat from frame 150, while one frame only ever reads
+# back 24.2 MiB of base planes plus the 10.1 MiB it wrote (4 keys x 2.53 MiB
+# mean). The budget is therefore sized in full certified frames:
+#   16 x 1080x1920 RGBA (8,294,400 B) = 132,710,400 B -> 128 MiB = 134,217,728 B
+# which keeps ~3.7x the measured per-frame working set, a quarter of
+# DEFAULT_MEMORY_LIMIT_MB, and one tenth of the unbounded peak.
+TEXTURE_STORE_MAX_BYTES: Final = 128 * 1024 * 1024
 
 # ── Brush Reveal & Caches ──
 REVEAL_AXIS_Y: Final = "y"
 REVEAL_AXIS_X: Final = "x"
 SILHOUETTE_CACHE_LIMIT: Final = 32
 REVEAL_CACHE_LIMIT: Final = 512
+# Entry counts alone cannot bound these caches: every value is a decoded raster
+# whose size follows the document and the output resolution, so a 512-entry
+# reveal cache is 512 x (up to 8.29 MB at 1080x1920 RGBA). The byte budgets are
+# the real ceiling, sized from one full frame at that output: ~15 frames' worth
+# of revealed tiles, and ~15 full-size silhouette alphas (mode L, 1 byte/px).
+REVEAL_CACHE_MAX_BYTES: Final = 128 * 1024 * 1024
+SILHOUETTE_CACHE_MAX_BYTES: Final = 32 * 1024 * 1024
 
 # ── Photoshop UI palette (UIUX V-3) ──
 # Field names say what a colour means on screen, not which widget happens to use
@@ -171,12 +195,11 @@ MUTED_COLOR: Final = PHOTOSHOP_UI_PALETTE.text_muted
 ACCENT_COLOR: Final = PHOTOSHOP_UI_PALETTE.accent_primary
 SELECTED_COLOR: Final = PHOTOSHOP_UI_PALETTE.surface_selected
 LAYER_ROW_HEIGHT: Final = 66
-DOCUMENT_FILL_SCALE: Final = 1.54
 
 # ── Photoshop UI typography (UIUX V-2) ──
 # One token per visual role, measured in reference-space pixels at
 # REFERENCE_SIZE[0] with the floor the previous per-call-site formulas used.
-# `scaled_font()` in utility_photoshop_ui.py is the only place that turns a
+# `scaled_font()` in utility_photoshop_assets.py is the only place that turns a
 # token plus an output width into a font, so the hierarchy survives a
 # resolution change. `display` is not a round number because it converts the
 # header label ratio (0.018 * REFERENCE_SIZE[0]) that produced the certified
@@ -216,11 +239,41 @@ CONTROLS_MIN_GUTTER_PX: Final = 16
 
 # ── Layers panel rows ──
 LAYERS_OVERFLOW_INSET_PX: Final = 24
-# Mirrors the 50-character cap LayerName.display_name applies upstream; the row
-# shows the cut instead of running silently past the panel edge (UIUX A-5).
+# Single owner of the layer-name character cap (UIUX A-5). Truncation is display
+# policy, so only the layers-panel row renderer applies it; VOs and the manifest
+# carry the full PSD name.
 LAYER_NAME_MAX_CHARS: Final = 50
 LAYER_NAME_ELLIPSIS: Final = "…"
 LAYERS_ROW_TEXT_TRAILING_PX: Final = 16
+
+# ── Photoshop UI resolved shell layout (output space) ──
+# Every pixel edge the shell draws, resolved once from an output size. The
+# geometry utility is the only producer and the chrome, rows and safe-area
+# consumers all read the same instance, so a region boundary cannot drift
+# between the frame that is painted and the diagnostics that describe it.
+# `namedtuple` rather than a class statement because a `_constant` file may only
+# hold constant declarations (AES401); the generated type is still frozen.
+PhotoshopShellLayout: Final = namedtuple(
+    "PhotoshopShellLayout",
+    (
+        "header_height",
+        "header_logo_px",
+        "left_toolbar",
+        "right_toolbar",
+        "toolbar_icon_px",
+        "sidebar_icon_px",
+        "panel_bounds",
+        "tab_height",
+        "controls_height",
+        "footer_height",
+        "footer_icon_px",
+        "document_viewport",
+        "rows_top",
+        "rows_region",
+        "row_height",
+        "row_thumbnail_px",
+    ),
+)
 LEFT_TOOLBAR_ICONS: Final = (
     "icon_move.png",
     "icon_marquee.png",
@@ -258,9 +311,34 @@ SIDEBAR_ICONS: Final = (
     "icon_history.png",
 )
 SIDEBAR_YS: Final = (112, 180, 248, 316)
+
+# Entry counts alone cannot bound the shell caches: every value is a decoded
+# raster whose size follows the output resolution, so the limits below are the
+# *count* ceiling and the *_MAX_BYTES ceilings are the real ones. Arithmetic, at
+# 4 bytes per RGBA pixel:
+#   static base  1080x1920 = 8,294,400 B -> 16 entries = 126.6 MiB, so 24 MiB
+#     keeps three full frames' worth (the certified size plus two other
+#     resolutions one session touches: 720x1280 = 3,686,400 B, 540x960 =
+#     2,073,600 B; all three together are 14.1 MB).
+#   rows strip   1080x385  = 1,663,200 B -> 64 entries = 101.5 MiB, so 32 MiB
+#     keeps ~20 strips, one per visibility pattern of a 20-layer manifest, and
+#     never evicts a pattern the certified 4-row panel renders.
+#   layer thumb  the value pins its source layer, so the entry costs the whole
+#     layer: 1254x1298 = 6,510,768 B plus the certified 64x64 row thumbnail =
+#     16,384 B -> 256 entries = 1.56 GiB, so 128 MiB keeps ~20 full-size layer
+#     sources pinned, which is more layers than a single PSD's rows band ever
+#     shows at once.
+#   icon fallback was an uncapped dict; a certified placeholder is 28x28 =
+#     3,136 B, so 64 entries are 200,704 B and 1 MiB still bounds a session
+#     rendering at output sizes where an icon edge exceeds 64 px.
 STATIC_SHELL_CACHE_LIMIT: Final = 16
-THUMBNAIL_CACHE_LIMIT: Final = 256
+STATIC_SHELL_CACHE_MAX_BYTES: Final = 24 * 1024 * 1024
 DYNAMIC_SHELL_CACHE_LIMIT: Final = 64
+DYNAMIC_SHELL_CACHE_MAX_BYTES: Final = 32 * 1024 * 1024
+THUMBNAIL_CACHE_LIMIT: Final = 256
+THUMBNAIL_CACHE_MAX_BYTES: Final = 128 * 1024 * 1024
+ICON_FALLBACK_CACHE_LIMIT: Final = 64
+ICON_FALLBACK_CACHE_MAX_BYTES: Final = 1024 * 1024
 
 # ── Debug Visualiser Colours (UIUX V-4) ──
 # The safe-area overlay shares the shell's neutrals so a debug frame reads on the
@@ -290,17 +368,17 @@ DEBUG_SAFE_AREA_GRID: Final = (40, 150, 220, 220)
 DEBUG_CENTER_CROSS: Final = (235, 35, 45, 255)
 # Keys match the region names photoshop_safe_area_geometry() returns, in the
 # draw order the overlay has always used.
-DEBUG_REGION_OUTLINES: Final[
-    Mapping[str, tuple[tuple[int, int, int, int], int]]
-] = MappingProxyType(
-    {
-        "header": ((255, 110, 110, 255), 4),
-        "workspace": ((90, 190, 255, 255), 3),
-        "left_toolbar": ((70, 150, 255, 255), 4),
-        "right_toolbar": ((170, 100, 255, 255), 4),
-        "document_viewport": ((250, 190, 20, 255), 6),
-        "layers_panel": ((180, 120, 255, 255), 4),
-    }
+DEBUG_REGION_OUTLINES: Final[Mapping[str, tuple[tuple[int, int, int, int], int]]] = (
+    MappingProxyType(
+        {
+            "header": ((255, 110, 110, 255), 4),
+            "workspace": ((90, 190, 255, 255), 3),
+            "left_toolbar": ((70, 150, 255, 255), 4),
+            "right_toolbar": ((170, 100, 255, 255), 4),
+            "document_viewport": ((250, 190, 20, 255), 6),
+            "layers_panel": ((180, 120, 255, 255), 4),
+        }
+    )
 )
 
 # ── Messages ──
@@ -349,16 +427,19 @@ __all__ = [
     "DEFAULT_MEMORY_LIMIT_MB",
     "DEFAULT_WIDTH",
     "DOCUMENT_BOTTOM_RATIO",
-    "DOCUMENT_FILL_SCALE",
     "DOCUMENT_LEFT_RATIO",
     "DOCUMENT_RECT",
     "DOCUMENT_RIGHT_RATIO",
     "DOCUMENT_SAFE_INSET_PX",
     "DOCUMENT_TOP_RATIO",
     "DYNAMIC_SHELL_CACHE_LIMIT",
+    "DYNAMIC_SHELL_CACHE_MAX_BYTES",
+    "ICON_FALLBACK_CACHE_LIMIT",
+    "ICON_FALLBACK_CACHE_MAX_BYTES",
     "ICON_MIN_PX",
     "LAYERS_FOOTER_ICON_PX",
     "LAYERS_OVERFLOW_INSET_PX",
+    "LAYERS_PANEL_MAX_HEIGHT_RATIO",
     "LAYERS_PANEL_WIDTH_RATIO",
     "LAYERS_ROW_TEXT_TRAILING_PX",
     "LAYER_NAME_ELLIPSIS",
@@ -383,6 +464,7 @@ __all__ = [
     "REVEAL_AXIS_X",
     "REVEAL_AXIS_Y",
     "REVEAL_CACHE_LIMIT",
+    "REVEAL_CACHE_MAX_BYTES",
     "SAFE_GRID_DIVISIONS",
     "SAFE_ZONE_FIT_FACTOR",
     "SAFE_ZONE_MARGIN_PX",
@@ -393,10 +475,14 @@ __all__ = [
     "SIDEBAR_ICON_PX",
     "SIDEBAR_YS",
     "SILHOUETTE_CACHE_LIMIT",
+    "SILHOUETTE_CACHE_MAX_BYTES",
     "STATIC_SHELL_CACHE_LIMIT",
+    "STATIC_SHELL_CACHE_MAX_BYTES",
     "TEXTURE_STORE_LIMIT",
+    "TEXTURE_STORE_MAX_BYTES",
     "TEXT_COLOR",
     "THUMBNAIL_CACHE_LIMIT",
+    "THUMBNAIL_CACHE_MAX_BYTES",
     "TILE_SIZE",
     "TOOLBAR_COLOR",
     "TYPE_SCALE",
@@ -405,6 +491,7 @@ __all__ = [
     "UI_ZOOM_FACTOR",
     "VIEWPORT_TRANSPARENT",
     "WORKSPACE_TOP",
+    "PhotoshopShellLayout",
     "PhotoshopUiPalette",
     "Typeface",
 ]

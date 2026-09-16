@@ -10,6 +10,9 @@ from modules.compositor.src.agent_compositor_orchestrator import (
     CompositorDependencies,
     CompositorOrchestrator,
 )
+from modules.compositor.src.capabilities_compositor_frame_composition import (
+    CapabilitiesCompositorFrameComposition,
+)
 from modules.compositor.src.root_compositor_container import CompositorContainer
 from modules.renderer.src.utility_software_rasterizer import render_scene_software
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
@@ -106,7 +109,6 @@ def test_orchestrator_locks_ui_and_interaction_planes_to_camera(
         ui_scale=mapping.ui_scale,
         canvas_scale=mapping.output_plane_world_scale(plane_z=-100.0),
         interaction_scale=mapping.output_plane_world_scale(plane_z=100.0),
-        clip_bounds=mapping.clip_bounds_world(),
     )
 
     design_mockup = MagicMock()
@@ -131,6 +133,12 @@ def test_orchestrator_locks_ui_and_interaction_planes_to_camera(
             design_mockup=design_mockup,
             camera_projection=camera_projection,
             config=PsdToMp4Config(width=1080, height=1920),
+            frame_composition=CapabilitiesCompositorFrameComposition(
+                interaction_ui=interaction_ui,
+                photoshop_ui=photoshop_ui,
+                design_mockup=design_mockup,
+                camera_projection=camera_projection,
+            ),
         )
     )
 
@@ -175,8 +183,7 @@ def test_orchestrator_locks_ui_and_interaction_planes_to_camera(
         )
         assert canvas_plane.transform.position.z == -100.0
         expected_canvas_scale = (
-            mapping.output_plane_world_scale(frame.camera, plane_z=-100.0)
-            * ui_zoom
+            mapping.output_plane_world_scale(frame.camera, plane_z=-100.0) * ui_zoom
         )
         assert canvas_plane.transform.scale.x == pytest.approx(expected_canvas_scale)
 
@@ -217,4 +224,3 @@ def test_rasterized_ui_shell_retains_header_and_layers_panel_within_viewport(
     # Bottom layers panel region (y in 1400..1900) must have non-zero UI elements
     bottom_crop = pixels[1400:1900, :, :3]
     assert np.any(bottom_crop != bottom_crop[0, 0])
-

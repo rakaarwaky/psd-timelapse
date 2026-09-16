@@ -1,5 +1,6 @@
 """Agent orchestration for one local sequential PSD-to-MP4 run."""
 
+import logging
 from collections.abc import Callable
 from dataclasses import replace
 from threading import Event, RLock, Thread
@@ -11,7 +12,7 @@ from modules.shared.src.common.taxonomy_common_vo import (
     FilePath,
     Uuid,
 )
-from modules.shared.src.common.taxonomy_logging_vo import get_logger
+from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.common.taxonomy_pipeline_state_error import (
     PipelineCancelledError,
     PipelineStateError,
@@ -68,7 +69,7 @@ class SystemOrchestrator(SystemAggregate):
         pipeline: SystemPipelineProtocol,
         stage_timeouts: SystemStageTimeouts | None = None,
     ) -> None:
-        self._logger = get_logger()
+        self._logger = logging.getLogger(LOGGER_NAME)
         self._configuration = configuration
         self._workspace = workspace
         self._progress_service = progress
@@ -285,7 +286,9 @@ class SystemOrchestrator(SystemAggregate):
         a ``TimeoutError`` for callers that only catch the builtin.
         """
         bound = (
-            timeout.seconds if timeout is not None else self._stage_timeouts.total.seconds
+            timeout.seconds
+            if timeout is not None
+            else self._stage_timeouts.total.seconds
         )
         deadline = monotonic() + bound
         while True:
@@ -340,13 +343,12 @@ class SystemOrchestrator(SystemAggregate):
                 evidence_paths=(paths.log_path,),
                 ended_at=self._now(),
             )
-            self._emit_stage(
-                run_id,
+            self._publish_terminal(
+                completed,
                 PipelineStage.COMPLETED,
                 "Sequential render completed",
                 progress_callback,
             )
-            self._store_result(completed)
         except PipelineCancelledError as exc:
             self._finish_cancelled(
                 run_id, request, paths, config, progress_callback, exc
@@ -377,6 +379,44 @@ class SystemOrchestrator(SystemAggregate):
             progress_callback,
         )
 
+    def _publish_terminal(
+        self,
+        result: RunResultVO,
+        stage: PipelineStage,
+        message: str,
+        progress_callback: Callable[[ProgressSnapshotVO], None] | None,
+    ) -> None:
+        """Publish a terminal snapshot and release the run in one critical section.
+
+        SYSTEM-06: the worker must not make a terminal state visible to pollers
+        while ``_active_run_id`` still claims the one-job slot. Until the fix,
+        a retry or a fresh start inside the release window (~250 ms live) was
+        refused with ``ACTIVE_JOB_CONFLICT`` even though every surface already
+        reported the run terminal. The lock makes the two steps one.
+        """
+        snapshot = self._progress_service.snapshot(
+            result.run_id,
+            PipelineProgress(stage=stage, message=message),
+        )
+        with self._lock:
+            self._state = stage
+            self._last_snapshot = snapshot
+            self._last_result = result
+            self._active_run_id = None
+            self._thread = None
+        self._done_event.set()
+        self._evidence.flush(result.run_id)
+        self._progress_service.reset(result.run_id)
+        if callable(progress_callback):
+            try:
+                progress_callback(snapshot)
+            except Exception:  # FR-004: progress failures never fail the render
+                self._logger.warning(
+                    "progress callback raised for run %s; continuing",
+                    result.run_id,
+                    exc_info=True,
+                )
+
     def _emit_progress(
         self,
         run_id: Uuid,
@@ -391,7 +431,7 @@ class SystemOrchestrator(SystemAggregate):
         caller's callback deliberately run outside it. The lock is re-entrant,
         so a callback that calls back into the controller from that thread is
         safe; no other thread writes this state. The terminal ``reset`` in
-        ``_store_result`` makes the ordering observable — after a terminal
+        ``_publish_terminal`` makes the ordering observable — after a terminal
         snapshot the progress service has forgotten the run, so a late emission
         cannot resurrect a stale percentage (F-3).
         """
@@ -402,7 +442,14 @@ class SystemOrchestrator(SystemAggregate):
             self._last_snapshot = snapshot
         self._evidence.record_progress(snapshot)
         if callable(progress_callback):
-            progress_callback(snapshot)
+            try:
+                progress_callback(snapshot)
+            except Exception:  # FR-004: progress failures never fail the render
+                self._logger.warning(
+                    "progress callback raised for run %s; continuing",
+                    run_id,
+                    exc_info=True,
+                )
 
     def _guard_stage_budget(self, stage: PipelineStage) -> None:
         """Fail a run whose emitting stage has outlived its budget (2.8).
@@ -434,16 +481,6 @@ class SystemOrchestrator(SystemAggregate):
                 f"Stage {stage.value} exceeded its {budget.seconds:.0f}s budget"
             )
 
-    def _store_result(self, result: RunResultVO) -> None:
-        with self._lock:
-            self._last_result = result
-            self._state = result.state
-            self._active_run_id = None
-            self._thread = None
-        self._done_event.set()
-        self._evidence.flush(result.run_id)
-        self._progress_service.reset(result.run_id)
-
     def _finish_cancelled(
         self,
         run_id: Uuid,
@@ -453,9 +490,7 @@ class SystemOrchestrator(SystemAggregate):
         progress_callback: Callable[[ProgressSnapshotVO], None] | None,
         exc: Exception,
     ) -> None:
-        self._cleanup(
-            run_id, paths, config, PipelineStage.CANCELLED
-        )
+        self._cleanup(run_id, paths, config, PipelineStage.CANCELLED)
         error = RunErrorVO(
             code=SystemErrorCode.CANCELED_BY_CALLER,
             message=MessageVO(value=str(exc)),
@@ -475,10 +510,9 @@ class SystemOrchestrator(SystemAggregate):
             code=error.code.value,
             stage=error.stage.value,
         )
-        self._emit_stage(
-            run_id, PipelineStage.CANCELLED, "Render cancelled", progress_callback
+        self._publish_terminal(
+            result, PipelineStage.CANCELLED, "Render cancelled", progress_callback
         )
-        self._store_result(result)
 
     def _finish_failed(
         self,
@@ -492,7 +526,11 @@ class SystemOrchestrator(SystemAggregate):
         # The stage a structured error names is where it actually failed; the
         # controller's own state can still be an earlier stage when the error
         # was raised before the next emission.
-        stage = exc.stage if isinstance(exc, SystemControllerError) else self.get_state(run_id)
+        stage = (
+            exc.stage
+            if isinstance(exc, SystemControllerError)
+            else self.get_state(run_id)
+        )
         self._cleanup(run_id, paths, config, stage)
         error = RunErrorVO(
             # A structured controller failure already carries its own code;
@@ -520,8 +558,9 @@ class SystemOrchestrator(SystemAggregate):
             code=error.code.value,
             stage=error.stage.value,
         )
-        self._emit_stage(run_id, PipelineStage.FAILED, str(exc), progress_callback)
-        self._store_result(result)
+        self._publish_terminal(
+            result, PipelineStage.FAILED, str(exc), progress_callback
+        )
 
     def _cleanup(
         self,

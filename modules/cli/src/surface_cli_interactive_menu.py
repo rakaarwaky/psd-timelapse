@@ -205,7 +205,9 @@ class InteractiveStudio:
             return 0
 
         print()
-        return self._render_with_progress(psd.value, None if output is None else output.value)
+        return self._render_with_progress(
+            psd.value, None if output is None else output.value
+        )
 
     def _render_with_progress(self, psd: str, output: str | None) -> int:
         """Drive one render behind a live rich progress bar (6.1).
@@ -307,36 +309,73 @@ class InteractiveStudio:
         return psd
 
     def _menu_rows(self) -> list[tuple[str, str, str, Callable[[], int]]]:
-        psd = self._session.current_psd.value if self._session.current_psd else "(not set)"
+        psd = (
+            self._session.current_psd.value
+            if self._session.current_psd
+            else "(not set)"
+        )
         return [
-            ("1", "r", "Full render — PSD → MP4 (lands per-PSD XDG layout)", self.action_full_render),
-            ("2", "s", f"Scripting manifest — plan the reveal layers ({psd})", self.action_scripting_manifest),
-            ("3", "a", "Animator manifest — keyframe motion from the plan", self.action_animator_manifest),
-            ("4", "v", "Validate a PSD — check it opens and has layers", self.action_validate),
-            ("5", "c", "Classify layers — show reveal style per layer", self.action_classify),
+            (
+                "1",
+                "r",
+                "Full render — PSD → MP4 (lands per-PSD XDG layout)",
+                self.action_full_render,
+            ),
+            (
+                "2",
+                "s",
+                f"Scripting manifest — plan the reveal layers ({psd})",
+                self.action_scripting_manifest,
+            ),
+            (
+                "3",
+                "a",
+                "Animator manifest — keyframe motion from the plan",
+                self.action_animator_manifest,
+            ),
+            (
+                "4",
+                "v",
+                "Validate a PSD — check it opens and has layers",
+                self.action_validate,
+            ),
+            (
+                "5",
+                "c",
+                "Classify layers — show reveal style per layer",
+                self.action_classify,
+            ),
             ("8", "x", "Cancel the active render", self.action_cancel),
             ("6", "h", "Help & CLI equivalents", self.action_help),
         ]
 
     def render_menu(self) -> str:
-        psd = self._session.current_psd.value if self._session.current_psd else "(not set)"
+        psd = (
+            self._session.current_psd.value
+            if self._session.current_psd
+            else "(not set)"
+        )
         cols = shutil.get_terminal_size().columns
         self._console.print(_render_banner(cols))
         self._console.print(f" PSD file : {psd}")
         self._console.print(" Output   : per-PSD XDG layout (or asked when needed)\n")
         for number, letter, outcome, _action in self._menu_rows():
-            self._console.print(f" [bold]{number})[/bold] [bold cyan]{letter.upper()}[/bold cyan] {outcome}")
+            self._console.print(
+                f" [bold]{number})[/bold] [bold cyan]{letter.upper()}[/bold cyan] {outcome}"
+            )
         self._console.print(" [bold]0[/bold] [bold cyan]Q[/bold cyan] Exit\n")
         return _prompt(self._console, "Choose an option: ")
 
     def run_once(self, choice: str) -> int | None:
         """Execute one menu choice. Returns None when choice exits the loop."""
         actions = {
-            number: action
-            for number, _letter, _outcome, action in self._menu_rows()
+            number: action for number, _letter, _outcome, action in self._menu_rows()
         }
         actions.update(
-            {letter.lower(): action for _number, letter, _outcome, action in self._menu_rows()}
+            {
+                letter.lower(): action
+                for _number, letter, _outcome, action in self._menu_rows()
+            }
         )
         if choice in {"0", "", "q"}:
             return None

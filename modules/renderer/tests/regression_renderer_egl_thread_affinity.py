@@ -169,9 +169,9 @@ def test_egl_make_current_returns_false_on_bare_eglerror() -> None:
             result=0,
         ),
     ):
-        assert (
-            _egl_make_current(display, surface, ctx) is False
-        ), "EGLError should be caught and returned as False"
+        assert _egl_make_current(display, surface, ctx) is False, (
+            "EGLError should be caught and returned as False"
+        )
 
 
 # ─── Integration test: real probe + worker render ──────────
@@ -308,8 +308,7 @@ def test_orchestrator_catches_broad_exception_via_clean_failed() -> None:
 
     result = controller.wait_for_completion(handle.run_id, timeout=Duration(seconds=30))
     assert result.state is PipelineStage.FAILED, (
-        f"EGLError-like exception must produce a FAILED record, "
-        f"got {result.state}"
+        f"EGLError-like exception must produce a FAILED record, got {result.state}"
     )
     assert result.error is not None
     assert "EGL_BAD_ACCESS" in str(result.error.message.value)

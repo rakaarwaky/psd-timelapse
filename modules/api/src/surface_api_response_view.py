@@ -39,6 +39,7 @@ class ApiErrorCode(StrEnum):
     CONTROLLER_ERROR = "CONTROLLER_ERROR"
     UNSUPPORTED_OPERATION = "UNSUPPORTED_OPERATION"
 
+
 class ApiTransportError(RuntimeError):
     """One API operation that must be answered with a structured envelope."""
 
@@ -54,6 +55,7 @@ class ApiTransportError(RuntimeError):
         self.message = message
         self.stage = stage
         super().__init__(message)
+
 
 #: How a controller failure becomes an HTTP status, and why the split is drawn
 #: where it is (FRD §8, decision 12). ``400`` answers a request the transport
@@ -72,10 +74,12 @@ _STATUS_BY_CODE: dict[SystemErrorCode, int] = {
     SystemErrorCode.OUTPUT_UNAVAILABLE: 409,
 }
 
+
 # ─── Block 2: Error envelope ──────────────────────────────
 def status_for_code(code: SystemErrorCode) -> int:
     """Return the HTTP status that preserves existing error semantics."""
     return _STATUS_BY_CODE.get(code, 500)
+
 
 def error_envelope(
     code: str, message: str, stage: PipelineStage | None = None
@@ -89,6 +93,7 @@ def error_envelope(
         }
     }
 
+
 def error_envelope_for_status(status_code: int, message: str) -> dict[str, object]:
     """Derive a stable code for framework-generated failures."""
     if status_code == 404:
@@ -99,9 +104,8 @@ def error_envelope_for_status(status_code: int, message: str) -> dict[str, objec
         code = ApiErrorCode.CONTROLLER_ERROR.value
     return error_envelope(code, message, None)
 
-def unexpected_error_message(
-    detail: str, hosted: bool, request_id: str = ""
-) -> str:
+
+def unexpected_error_message(detail: str, hosted: bool, request_id: str = "") -> str:
     """Return the text an unmapped failure may show a client (E5).
 
     The local profile is the developer's own machine, so the raw exception text
@@ -124,6 +128,7 @@ def transport_error(exc: SystemControllerError) -> ApiTransportError:
         stage=exc.stage,
     )
 
+
 def run_not_found(run_id: str) -> ApiTransportError:
     """Return the not-found failure for an unknown run identifier."""
     return ApiTransportError(
@@ -132,6 +137,7 @@ def run_not_found(run_id: str) -> ApiTransportError:
         message=f"No run result for {run_id}",
         stage=None,
     )
+
 
 def invalid_run_id(run_id: str) -> ApiTransportError:
     """Return the bad-input failure for a malformed run identifier."""
@@ -142,12 +148,14 @@ def invalid_run_id(run_id: str) -> ApiTransportError:
         stage=None,
     )
 
+
 def parse_run_id(value: str) -> Uuid | None:
     """Parse one path identifier into a run UUID value object."""
     try:
         return Uuid(value=UUID(value))
     except ValueError:
         return None
+
 
 # ─── Block 3: Success payloads ────────────────────────────
 def config_payload(config: SystemConfigVO) -> dict[str, object]:
@@ -165,6 +173,7 @@ def config_payload(config: SystemConfigVO) -> dict[str, object]:
         "cleanup_on_failure": config.cleanup_on_failure,
     }
 
+
 def run_handle_payload(handle: RunHandleVO) -> dict[str, object]:
     """Serialize one accepted run handle."""
     return {
@@ -172,6 +181,7 @@ def run_handle_payload(handle: RunHandleVO) -> dict[str, object]:
         "state": handle.state.value,
         "input_path": handle.input_path.value,
     }
+
 
 def progress_payload(snapshot: ProgressSnapshotVO) -> dict[str, object]:
     """Serialize one controller progress snapshot."""
@@ -183,6 +193,7 @@ def progress_payload(snapshot: ProgressSnapshotVO) -> dict[str, object]:
         "percent": snapshot.percent,
         "message": snapshot.message.value,
     }
+
 
 def run_result_payload(result: RunResultVO) -> dict[str, object]:
     """Serialize terminal run evidence."""
@@ -211,6 +222,23 @@ def run_result_payload(result: RunResultVO) -> dict[str, object]:
             "stage": result.error.stage.value,
         },
     }
+
+
+def state_payload(
+    stage: PipelineStage, run_id: Uuid, terminal: bool
+) -> dict[str, object]:
+    """Serialize the controller's current state for the stream's ``state`` event.
+
+    FRD § 3.1: the event carries the run identifier, the controller state, and
+    the in-flight stage. ``stage`` is null once the run is terminal, because no
+    stage is active any more and the terminal ``state`` speaks for itself.
+    """
+    return {
+        "run_id": str(run_id),
+        "state": stage.value,
+        "stage": None if terminal else stage.value,
+    }
+
 
 def inspect_payload(
     info: PsdInfoVO,
@@ -245,6 +273,7 @@ def inspect_payload(
         ],
     }
 
+
 def output_meta_payload(
     state: PipelineStage,
     video_path: str | None,
@@ -257,6 +286,7 @@ def output_meta_payload(
         "size_bytes": size_bytes,
         "state": state.value,
     }
+
 
 __all__ = [
     "ApiErrorCode",
@@ -272,6 +302,7 @@ __all__ = [
     "run_handle_payload",
     "run_not_found",
     "run_result_payload",
+    "state_payload",
     "status_for_code",
     "transport_error",
 ]

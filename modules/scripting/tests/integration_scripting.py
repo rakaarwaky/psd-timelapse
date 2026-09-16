@@ -33,7 +33,9 @@ class TestScriptingMainStream(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = container.orchestrator.orchestrate(
                 PsdFilePathVO(value=str(FIXTURE)),
-                output_path=ManifestPathVO(value=str(Path(directory) / "manifest.json")),
+                output_path=ManifestPathVO(
+                    value=str(Path(directory) / "manifest.json")
+                ),
             )
             payload = json.loads(Path(path.value).read_text(encoding="utf-8"))
 
@@ -48,7 +50,9 @@ class TestScriptingMainStream(unittest.TestCase):
             self.assertEqual(previous[1], current[0])
 
         animated = payload["layers"][1:]
-        self.assertTrue(all(layer["animation_type"] in {"brush", "drag"} for layer in animated))
+        self.assertTrue(
+            all(layer["animation_type"] in {"brush", "drag"} for layer in animated)
+        )
         self.assertEqual(payload["layers"][0]["animation_type"], "none")
 
     def test_missing_input_fails_before_manifest_write(self):

@@ -9,7 +9,9 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
 class PipelineStateError(CommonDomainError, RuntimeError):
     """Raised when pipeline state transitions or validations fail."""
 
-    def __init__(self, message: object = "", stage: PipelineStage | None = None) -> None:
+    def __init__(
+        self, message: object = "", stage: PipelineStage | None = None
+    ) -> None:
         super().__init__(str(message))
         self.stage = stage
 

@@ -1,4 +1,4 @@
-"""Unit tests for AdapterPsdTools z-order mapping and tight content bbox.
+"""Unit tests for CapabilitiesPsdToolsAdapter z-order mapping and tight content bbox.
 
 Regression guards:
 - z-order swap bug: psd-tools yields layers top-to-bottom; the topmost layer
@@ -13,7 +13,7 @@ import unittest
 from PIL import Image
 
 from modules.scripting.src.capabilities_psdtools_adapter import (
-    AdapterPsdTools,
+    CapabilitiesPsdToolsAdapter,
 )
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
     PsdLayerDataVO,
@@ -52,27 +52,38 @@ class TestZLayerMapping(unittest.TestCase):
 
     def test_ut_pa_01_first_index_is_bottom(self):
         """UT-PA-01: index 0 (first in psd-tools list) maps to BOTTOM."""
-        self.assertEqual(AdapterPsdTools._z_layer_for_index(0, 4), ZLayer.BOTTOM)
+        self.assertEqual(
+            CapabilitiesPsdToolsAdapter._z_layer_for_index(0, 4), ZLayer.BOTTOM
+        )
 
     def test_ut_pa_02_last_index_is_topmost(self):
         """UT-PA-02: last index maps to TOPMOST (visually highest layer)."""
-        self.assertEqual(AdapterPsdTools._z_layer_for_index(3, 4), ZLayer.TOPMOST)
+        self.assertEqual(
+            CapabilitiesPsdToolsAdapter._z_layer_for_index(3, 4), ZLayer.TOPMOST
+        )
 
     def test_ut_pa_03_middle_index_is_middle(self):
         """UT-PA-03: interior indices map to MIDDLE."""
-        self.assertEqual(AdapterPsdTools._z_layer_for_index(1, 4), ZLayer.MIDDLE)
-        self.assertEqual(AdapterPsdTools._z_layer_for_index(2, 4), ZLayer.MIDDLE)
+        self.assertEqual(
+            CapabilitiesPsdToolsAdapter._z_layer_for_index(1, 4), ZLayer.MIDDLE
+        )
+        self.assertEqual(
+            CapabilitiesPsdToolsAdapter._z_layer_for_index(2, 4), ZLayer.MIDDLE
+        )
 
     def test_ut_pa_04_single_layer_is_background(self):
         """UT-PA-04: a single layer maps to BOTTOM (background, owner ruling 2026-09-15)."""
-        self.assertEqual(AdapterPsdTools._z_layer_for_index(0, 1), ZLayer.BOTTOM)
+        self.assertEqual(
+            CapabilitiesPsdToolsAdapter._z_layer_for_index(0, 1), ZLayer.BOTTOM
+        )
 
     def test_ut_pa_05_topmost_not_background(self):
         """UT-PA-05: the topmost layer must NOT map to BOTTOM (root-cause guard)."""
         num_layers = 4
         topmost_idx = num_layers - 1
         self.assertNotEqual(
-            AdapterPsdTools._z_layer_for_index(topmost_idx, num_layers), ZLayer.BOTTOM
+            CapabilitiesPsdToolsAdapter._z_layer_for_index(topmost_idx, num_layers),
+            ZLayer.BOTTOM,
         )
 
 
@@ -83,7 +94,7 @@ class TestTightContentBbox(unittest.TestCase):
         """UT-PA-10: padded horizontal streak -> wide content bbox (~9:1)."""
         # Full bbox is square 100x100 at doc offset (100,100).
         fake = _FakeLayer((100, 100, 200, 200), "horizontal")
-        adapter = AdapterPsdTools.__new__(AdapterPsdTools)
+        adapter = CapabilitiesPsdToolsAdapter.__new__(CapabilitiesPsdToolsAdapter)
         cl, ct, cw, ch = adapter._tight_content_bbox(fake)
         self.assertEqual((cl, ct), (105, 145))  # doc offset + in-image extent start
         self.assertGreater(cw, 80)  # streak spans almost full width
@@ -93,7 +104,7 @@ class TestTightContentBbox(unittest.TestCase):
     def test_ut_pa_11_square_layer_content_matches_bbox(self):
         """UT-PA-11: fully-inked square -> content equals full bbox."""
         fake = _FakeLayer((50, 60, 150, 160), "square")
-        adapter = AdapterPsdTools.__new__(AdapterPsdTools)
+        adapter = CapabilitiesPsdToolsAdapter.__new__(CapabilitiesPsdToolsAdapter)
         cl, ct, cw, ch = adapter._tight_content_bbox(fake)
         self.assertEqual((cl, ct, cw, ch), (50, 60, 100, 100))
 
@@ -143,27 +154,29 @@ class TestNameSanitization(unittest.TestCase):
 
     def test_ut_pa_30_null_bytes_and_edge_whitespace_removed(self):
         """UT-PA-30: 'pants\\x00' -> 'pants' (real fixture artifact)."""
-        self.assertEqual(AdapterPsdTools._sanitize_name("pants\x00"), "pants")
+        self.assertEqual(
+            CapabilitiesPsdToolsAdapter._sanitize_name("pants\x00"), "pants"
+        )
 
     def test_ut_pa_31_meaningful_content_preserved(self):
         """UT-PA-31: case, inner spaces, and unicode survive untouched."""
         self.assertEqual(
-            AdapterPsdTools._sanitize_name("Design Left 前景"),
+            CapabilitiesPsdToolsAdapter._sanitize_name("Design Left 前景"),
             "Design Left 前景",
         )
 
     def test_ut_pa_32_control_chars_and_trim(self):
         """UT-PA-32: control range \\x00-\\x1f/\\x7f removed, edges trimmed."""
         self.assertEqual(
-            AdapterPsdTools._sanitize_name("\x07 design \x1f center \x7f"),
+            CapabilitiesPsdToolsAdapter._sanitize_name("\x07 design \x1f center \x7f"),
             "design  center",
         )
 
     def test_ut_pa_33_empty_falls_back_to_caller(self):
         """UT-PA-33: empty/None sanitizes to '' so caller applies fallback."""
-        self.assertEqual(AdapterPsdTools._sanitize_name(None), "")
-        self.assertEqual(AdapterPsdTools._sanitize_name(""), "")
-        self.assertEqual(AdapterPsdTools._sanitize_name("\x00\x00"), "")
+        self.assertEqual(CapabilitiesPsdToolsAdapter._sanitize_name(None), "")
+        self.assertEqual(CapabilitiesPsdToolsAdapter._sanitize_name(""), "")
+        self.assertEqual(CapabilitiesPsdToolsAdapter._sanitize_name("\x00\x00"), "")
 
 
 class TestOrientedExtent(unittest.TestCase):
@@ -185,7 +198,7 @@ class TestOrientedExtent(unittest.TestCase):
         fake = type("L", (), {})()
         fake.bbox = (0, 0, 800, 800)
         fake.topil = lambda *a, **k: self._rotated_streak_layer(45)
-        adapter = AdapterPsdTools.__new__(AdapterPsdTools)
+        adapter = CapabilitiesPsdToolsAdapter.__new__(CapabilitiesPsdToolsAdapter)
         major, minor, angle = adapter._oriented_extent(fake)
         self.assertGreater(major, 0)
         self.assertGreater(minor, 0)
@@ -196,10 +209,8 @@ class TestOrientedExtent(unittest.TestCase):
         """UT-PA-21: fully-inked square -> oriented ratio ~1."""
         fake = type("L", (), {})()
         fake.bbox = (0, 0, 200, 200)
-        fake.topil = lambda *a, **k: Image.new(
-            "RGBA", (200, 200), (255, 255, 255, 255)
-        )
-        adapter = AdapterPsdTools.__new__(AdapterPsdTools)
+        fake.topil = lambda *a, **k: Image.new("RGBA", (200, 200), (255, 255, 255, 255))
+        adapter = CapabilitiesPsdToolsAdapter.__new__(CapabilitiesPsdToolsAdapter)
         major, minor, _angle = adapter._oriented_extent(fake)
         self.assertLess(major / max(minor, 1), 1.5)
 
@@ -210,7 +221,7 @@ class TestPsdValidation(unittest.TestCase):
     def test_rejects_psb_extension(self):
         from unittest.mock import patch
 
-        adapter = AdapterPsdTools()
+        adapter = CapabilitiesPsdToolsAdapter()
         with (
             patch("os.path.isfile", return_value=True),
             self.assertRaisesRegex(ValueError, "Only .psd is supported"),
@@ -220,7 +231,7 @@ class TestPsdValidation(unittest.TestCase):
     def test_rejects_pdd_extension(self):
         from unittest.mock import patch
 
-        adapter = AdapterPsdTools()
+        adapter = CapabilitiesPsdToolsAdapter()
         with (
             patch("os.path.isfile", return_value=True),
             self.assertRaisesRegex(ValueError, "Only .psd is supported"),
@@ -228,7 +239,7 @@ class TestPsdValidation(unittest.TestCase):
             adapter.validate_psd("drawing.pdd")
 
     def test_missing_input_raises_file_not_found(self):
-        adapter = AdapterPsdTools()
+        adapter = CapabilitiesPsdToolsAdapter()
         with self.assertRaisesRegex(FileNotFoundError, "PSD file not found"):
             adapter.validate_psd("missing.psd")
 
@@ -245,11 +256,9 @@ class TestPsdValidation(unittest.TestCase):
             def is_group(self):
                 return False
 
-        adapter = AdapterPsdTools()
+        adapter = CapabilitiesPsdToolsAdapter()
         with self.assertRaisesRegex(ValueError, "no usable bounds") as ctx:
-            adapter._process_layers(
-                [_ZeroBboxLayer()], [], parent_id=None, depth=0
-            )
+            adapter._process_layers([_ZeroBboxLayer()], [], parent_id=None, depth=0)
         self.assertIn("bad", str(ctx.exception))
 
 

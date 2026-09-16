@@ -1,7 +1,7 @@
 """Benchmark manifest generation (in-memory, no disk I/O)."""
 
 from modules.scripting.src.capabilities_scripting_manifest_writer import (
-    AdapterScriptingManifestWriter,
+    CapabilitiesScriptingManifestWriter,
 )
 
 
@@ -12,7 +12,7 @@ def test_bench_generate_manifest(benchmark, build_manifest):
 
 def test_bench_write_manifest_json(benchmark, timeline, layer_bounds, tmp_path):
     """Serialize a manifest to JSON on disk (temp path, isolated)."""
-    writer = AdapterScriptingManifestWriter()
+    writer = CapabilitiesScriptingManifestWriter()
     manifest = writer.generate_manifest(timeline, layer_bounds)
     out = tmp_path / "manifest.json"
 

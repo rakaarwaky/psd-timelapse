@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from collections import OrderedDict
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
@@ -33,40 +34,17 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
     ZLayer,
 )
 
-_PSD_OBJECT_CACHE: dict[tuple[str, float], Any] = {}
-_PSD_OBJECT_CACHE_MAX_SIZE: int = 16
-
-
-def clear_psd_object_cache() -> None:
-    """Clear the process-wide PSD object cache (test isolation, lifecycle)."""
-    _PSD_OBJECT_CACHE.clear()
-
-
-def _cached_open_psd(file_path: str) -> Any:
-    from psd_tools import PSDImage
-
-    mtime = os.path.getmtime(file_path) if os.path.exists(file_path) else 0.0
-    key = (file_path, mtime)
-    if key in _PSD_OBJECT_CACHE:
-        return _PSD_OBJECT_CACHE[key]
-    try:
-        psd = PSDImage.open(file_path)
-    except (FileNotFoundError, RuntimeError):
-        raise
-    except Exception as error:
-        raise PsdParseError(f"Invalid or corrupt PSD input: {file_path}") from error
-
-    if len(_PSD_OBJECT_CACHE) >= _PSD_OBJECT_CACHE_MAX_SIZE:
-        oldest_key = next(iter(_PSD_OBJECT_CACHE))
-        _PSD_OBJECT_CACHE.pop(oldest_key, None)
-
-    _PSD_OBJECT_CACHE[key] = psd
-    return psd
-
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class AdapterPsdTools(PsdInputProtocol):
+class CapabilitiesPsdToolsAdapter(PsdInputProtocol):
     """Read PSD metadata and ordered top-level visual layers."""
+
+    #: Parsed documents live and die with the adapter that opened them (ARCH S2).
+    _PSD_OBJECT_CACHE_MAX_SIZE = 16
+
+    def __init__(self) -> None:
+        self._psd_objects: OrderedDict[tuple[str, float], Any] = OrderedDict()
+        self._psd_object_cache_max_size = self._PSD_OBJECT_CACHE_MAX_SIZE
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     def validate_psd(self, file_path: PsdFilePathVO | str) -> None:
@@ -81,7 +59,7 @@ class AdapterPsdTools(PsdInputProtocol):
         if not psd_tools_available():
             raise RuntimeError("psd-tools dependency is not installed.")
         try:
-            if _cached_open_psd(path) is None:
+            if self._cached_open_psd(path) is None:
                 raise PsdParseError(f"Invalid or corrupt PSD input: {path}")
         except (FileNotFoundError, RuntimeError, ValueError, PsdValidationError):
             raise
@@ -93,7 +71,7 @@ class AdapterPsdTools(PsdInputProtocol):
         path = self._resolve_path_str(file_path)
         if not os.path.isfile(path):
             raise FileNotFoundError(f"PSD file not found: {path}")
-        psd = _cached_open_psd(path)
+        psd = self._cached_open_psd(path)
         top_level = list(psd)
         layer_count = len(list(psd.descendants()))
         return PsdInfoVO(
@@ -127,6 +105,31 @@ class AdapterPsdTools(PsdInputProtocol):
         ]
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    def _cached_open_psd(self, file_path: str) -> Any:
+        """Open one PSD at most once per (path, mtime) for this adapter.
+
+        A fresh adapter starts with an empty cache, so no run can be served a
+        document another run parsed, and the cap bounds one instance only.
+        """
+        from psd_tools import PSDImage
+
+        mtime = os.path.getmtime(file_path) if os.path.exists(file_path) else 0.0
+        key = (file_path, mtime)
+        cached = self._psd_objects.get(key)
+        if cached is not None:
+            return cached
+        try:
+            psd = PSDImage.open(file_path)
+        except (FileNotFoundError, RuntimeError):
+            raise
+        except Exception as error:
+            raise PsdParseError(f"Invalid or corrupt PSD input: {file_path}") from error
+
+        self._psd_objects[key] = psd
+        while len(self._psd_objects) > self._psd_object_cache_max_size:
+            self._psd_objects.popitem(last=False)
+        return psd
+
     @staticmethod
     def _resolve_path_str(file_path: object) -> str:
         """Normalize a value object or string into a filesystem path."""
@@ -150,7 +153,7 @@ class AdapterPsdTools(PsdInputProtocol):
         """Parse one PSD into internal layer records used by the active path."""
         if not os.path.isfile(file_path):
             raise FileNotFoundError(f"PSD file not found: {file_path}")
-        psd = _cached_open_psd(file_path)
+        psd = self._cached_open_psd(file_path)
         dtos: list[PsdLayerDataVO] = []
         self._process_layers(psd, dtos, parent_id=None, depth=0)
         return dtos
@@ -254,7 +257,4 @@ class AdapterPsdTools(PsdInputProtocol):
         return oriented_extent(layer, alpha=alpha)
 
 
-__all__ = [
-    "AdapterPsdTools",
-    "clear_psd_object_cache",
-]
+__all__ = ["CapabilitiesPsdToolsAdapter"]
