@@ -231,7 +231,11 @@ class StagedPipeline(SystemPipelineProtocol):
     """Walk a scripted list of stage names, honouring a cancellation request.
 
     ``hold`` waits inside the current stage without emitting, ``loop`` emits the
-    compositing stage until cancelled, and ``raise`` aborts the run.
+    compositing stage until cancelled, and ``raise`` aborts the run. ``cancel``
+    arms the stop flag only: the terminal CANCELLED stage is never published
+    by the request itself but by the worker's unwind, so a double can stand in
+    for the real pipeline's arm-then-unwind ordering (SYSTEM-06) without the
+    double racing against its own unwind.
     """
 
     def __init__(self, script: tuple[str, ...], hold_seconds: float = 0.2) -> None:
@@ -441,6 +445,48 @@ def test_active_run_rejects_a_second_request_before_any_spawn(
     assert error.value.code is SystemErrorCode.ACTIVE_JOB_CONFLICT
     controller.cancel_render(handle.run_id)
     assert _await(controller, handle.run_id).state is PipelineStage.CANCELLED
+
+
+# ─── SYSTEM-06: terminal visibility and slot release are one step ─────
+class TerminalSnapshotSink:
+    """Record the instant a progress sink is told a run reached its terminal stage."""
+
+    def __init__(self) -> None:
+        self.terminal: list[float] = []
+
+    def __call__(self, snapshot: ProgressSnapshotVO) -> None:
+        if snapshot.progress.stage in _TERMINAL_STAGES:
+            self.terminal.append(monotonic())
+
+
+def test_cancel_window_release_is_atomic_with_the_terminal_publication(
+    tmp_path: Path,
+) -> None:
+    """A cancel-then-retry and a cancel-then-start inside the cancel window succeed.
+
+    SYSTEM-06 (DASH-05, live at `ac64495` and `ddf0f83`): the first Retry click
+    ~250 ms after the Cancel click was refused 409 `ACTIVE_JOB_CONFLICT`
+    `stage: cancelled` — the state was terminal to every surface while the slot
+    was still claimed. The regression pin: the moment the progress sink observes
+    the terminal stage, a retry and a fresh start must already be accepted,
+    with no release window after the publication.
+    """
+    pipeline = StagedPipeline(("compositing", "hold"))
+    controller, _, _ = _wired(tmp_path, pipeline)
+    sink = TerminalSnapshotSink()
+    handle = controller.start_render(_request(), progress_callback=sink)
+    assert pipeline.entered
+    controller.cancel_render(handle.run_id)
+    assert _await(controller, handle.run_id).state is PipelineStage.CANCELLED
+    assert len(sink.terminal) == 1
+
+    retry_start = monotonic()
+    retried = controller.retry_render(handle.run_id)
+    assert retry_start >= sink.terminal[0]
+    assert _await(controller, retried.run_id).state is PipelineStage.CANCELLED
+
+    fresh = controller.start_render(_request())
+    assert _await(controller, fresh.run_id).state is PipelineStage.CANCELLED
 
 
 # ─── 2.3 / E2: evidence is best effort and cannot decide the outcome ──

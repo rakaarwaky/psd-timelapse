@@ -97,12 +97,19 @@ class CompositorOrchestrator(CompositorAggregate):
         self._progress_callback = callback
 
     def cancel(self) -> None:
-        """Signal that the active scene generation must stop safely."""
+        """Signal that the active scene generation must stop safely.
+
+        Arms the flag only. The terminal ``CANCELLED`` is published by the
+        active stream at the frame boundary where it actually stops
+        (``_ensure_not_cancelled``), just before the reservation is released.
+        Publishing it here, at request time, would make a terminal state
+        visible to the controller's shared progress callback while the slot is
+        still held, which is the release-ordering defect behind SYSTEM-06 /
+        DASH-05: a retry or a fresh start inside the unwind window is refused
+        409 ``ACTIVE_JOB_CONFLICT`` even though every surface already calls
+        the run terminal.
+        """
         self._cancel_requested = True
-        self._emit_progress(
-            PipelineStage.CANCELLED,
-            message="Cancel requested by caller",
-        )
 
     def prepare_scene(self, psd_path: Path, work_dir: Path) -> CompositedSceneVO:
         """Plan manifests and resolve the run-static scene description."""
@@ -152,17 +159,26 @@ class CompositorOrchestrator(CompositorAggregate):
                     "A compositor pipeline already processes one video"
                 )
             self._active = True
+            # A terminal `cancel()` only arms the flag; the reservation is what
+            # carries the run. Clear it on acquisition so a cancelled run's flag
+            # cannot poison the next one's stream (`_ensure_not_cancelled` reads
+            # it at every frame boundary).
+            self._cancel_requested = False
 
     def _release_run(self) -> None:
         """Release the scene-preparation reservation.
 
-        Retires the reported stage with it: ``_guard_idle_stage`` reads the
-        stage as a re-entrancy check, so a stage left behind by a finished run
-        would reject the next video on this instance forever.
+        Retires the reported stage and the arm flag with it, as one step:
+        ``_guard_idle_stage`` reads the stage as a re-entrancy check, so a
+        stage left behind by a finished run would reject the next video on
+        this instance, and a ``CANCELLED`` arm left set would make
+        ``_ensure_not_cancelled`` abort the next run's first frame boundary
+        instead of the one that requested it (SYSTEM-06, DASH-05).
         """
         with self._run_lock:
             self._active = False
             self._stage = PipelineStage.IDLE
+            self._cancel_requested = False
 
     def _emit_progress(
         self,
