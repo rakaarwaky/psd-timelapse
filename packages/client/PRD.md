@@ -6,6 +6,8 @@
 
 Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
+**Architecture:** this module follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
+
 ## 1. System Overview
 
 The SaaS Web Client module is the hosted frontend used by end-user customers to upload PSD files, submit render jobs, monitor progress, cancel jobs, and download generated MP4 outputs. It is implemented in TypeScript and communicates with the Python API hosted profile.

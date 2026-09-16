@@ -1,5 +1,7 @@
 # FRD — Scripting
 
+**Architecture:** this module follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
+
 ## System Overview
 
 The Scripting module is the planning stage of the sequential PSD-to-MP4 pipeline. It reads one PSD, validates the document, maps the top-level layer structure into domain objects, classifies each layer, computes timing, and writes the scripting manifest consumed by Animator.

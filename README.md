@@ -284,6 +284,11 @@ Manifest   Keyframes   SceneFrame Stream ──────┘              │
 - [DEPLOYMENT](DEPLOYMENT.md) — Install, smoke test, API service, release flow
 - [CLI FRD](modules/cli/FRD.md) — CLI commands, JSON error envelope, exit-code behavior
 - [RULES_AES](.agents/rules/RULES_AES.md) — 24 AES architecture rules
+- [SKILL](SKILL.md) — lint-arwaky CLI reference behind the self-lint gate
+- [MIGRATION_PYTHON](MIGRATION_PYTHON.md) — skill-driven migration of a Python project onto AES
+- [MIGRATION_TYPESCRIPT](MIGRATION_TYPESCRIPT.md) — the same migration flow for TypeScript packages
+- Quality rules: [RULES_RUFF](.agents/rules/RULES_RUFF.md) · [RULES_MYPY](.agents/rules/RULES_MYPY.md) · [RULES_BANDIT](.agents/rules/RULES_BANDIT.md) · [RULES_RADON](.agents/rules/RULES_RADON.md) · [RULES_TSC](.agents/rules/RULES_TSC.md) · [RULES_ESLINT](.agents/rules/RULES_ESLINT.md) · [RULES_CLIPPY](.agents/rules/RULES_CLIPPY.md) · [RULES_RUSTFMT](.agents/rules/RULES_RUSTFMT.md) · [RULES_CARGO_AUDIT](.agents/rules/RULES_CARGO_AUDIT.md)
+- [Skills index](.agents/skills/README.md) — guided workflows for creating or auditing each AES layer
 
 ---
 

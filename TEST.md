@@ -60,6 +60,7 @@ lint-arwaky-cli scan modules/
 - `fixtures/sycan-pants.psd` — Pants PSD with mockup base and 2 design layers
 - Layer order is the PSD file's bottom-to-top layer stack order
 - Base/mockup is the bottom-most layer; upper layers follow in file order
+- Provenance, crops, and the corrupt/empty reject fixtures: [fixtures/README.md](fixtures/README.md)
 
 ## Reference
 

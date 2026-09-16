@@ -129,7 +129,7 @@ lint-arwaky-cli fix modules/ --dry-run                # preview only
 
 ## Guided Skills
 
-Use `.agents/skills/` when a task matches a guided workflow. Read the matching skill before generating structural code.
+Use [.agents/skills/](.agents/skills/README.md) when a task matches a guided workflow. Read the matching skill before generating structural code.
 
 ## Definition of Done
 
@@ -193,12 +193,12 @@ let's dive in
 
 ## Related Documents
 
-- `PRD.md`: product vision, feature matrix, output specs.
-- `BACKLOG.md`: cross-cutting status plus links to one backlog per feature folder.
-- `.agents/rules/RULES_AES.md`: AES rules for naming, imports, roles, orphans.
-- `ARCHITECTURE.md`: layer hierarchy and dependency direction.
-- `DEBUGGING.md`: diagnostic commands and geometry debug.
-- `TEST.md`: testing guide and acceptance matrix.
-- `DEPLOYMENT.md`: install, smoke test, API service, release flow.
-- `SKILL.md`: lint-arwaky CLI reference.
-- `README.md`: workspace structure and dev setup.
+- [PRD.md](PRD.md): product vision, feature matrix, output specs.
+- [BACKLOG.md](BACKLOG.md): cross-cutting status plus links to one backlog per feature folder.
+- [.agents/rules/RULES_AES.md](.agents/rules/RULES_AES.md): AES rules for naming, imports, roles, orphans.
+- [ARCHITECTURE.md](ARCHITECTURE.md): layer hierarchy and dependency direction.
+- [DEBUGGING.md](DEBUGGING.md): diagnostic commands and geometry debug.
+- [TEST.md](TEST.md): testing guide and acceptance matrix.
+- [DEPLOYMENT.md](DEPLOYMENT.md): install, smoke test, API service, release flow.
+- [SKILL.md](SKILL.md): lint-arwaky CLI reference.
+- [README.md](README.md): workspace structure and dev setup.

@@ -6,6 +6,8 @@
 
 Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
+**Architecture:** this module follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
+
 ## 1. System Overview
 
 The Admin Dashboard module is the local web frontend used by a product owner or admin to operate one local PSD Timelapse render. It is implemented in TypeScript and runs in the browser. It communicates only with the Python API local profile and must not directly invoke Scripting, Animator, Compositor, Renderer, FFmpeg, ModernGL, or local pipeline internals.
