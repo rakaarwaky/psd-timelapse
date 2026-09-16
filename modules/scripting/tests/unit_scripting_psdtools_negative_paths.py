@@ -12,7 +12,8 @@ Guards (QA P0 t_4f4b12fb / qwen F-5):
   zero layers -> ValueError from the orchestrator ("no usable layers").
 - A corrupt input must never leave a manifest behind (orchestrate stops
   before any write).
-- _PSD_OBJECT_CACHE must stay bounded (LRU/FIFO cap, no unbounded growth).
+- The adapter's parsed-PSD cache is instance-scoped and stays bounded
+  (FIFO cap); a fresh adapter never sees another adapter's documents.
 
 The corrupt and zero-layer inputs are the committed fixtures
 ``fixtures/corrupt.psd`` (truncated header) and ``fixtures/empty.psd`` (valid
@@ -26,8 +27,6 @@ from pathlib import Path
 from unittest.mock import patch
 
 from modules.scripting.src.capabilities_psdtools_adapter import (
-    _PSD_OBJECT_CACHE,
-    _PSD_OBJECT_CACHE_MAX_SIZE,
     CapabilitiesPsdToolsAdapter,
     PsdParseError,
 )
@@ -44,10 +43,8 @@ class TestNegativePathCorruptInput(unittest.TestCase):
     """Corrupt/truncated/zero-layer .psd must raise a structured, actionable error."""
 
     def setUp(self) -> None:
-        # Give every test a private cache so eviction/capacity tests are
-        # deterministic and never observe entries from other tests.
-        self._old_cache = _PSD_OBJECT_CACHE.copy()
-        _PSD_OBJECT_CACHE.clear()
+        # Each test builds its own adapter, and the parsed-PSD cache lives on
+        # the instance, so capacity assertions start from an empty cache.
         self.adapter = CapabilitiesPsdToolsAdapter()
         self._tmpdir = Path(self._make_tmpdir())
         self._garbage = self._write(
@@ -56,10 +53,6 @@ class TestNegativePathCorruptInput(unittest.TestCase):
         self._corrupt = str(_CORRUPT_FIXTURE)
         self._empty = self._write("zero-byte.psd", b"")
         self._no_layers = str(_EMPTY_FIXTURE)
-
-    def tearDown(self) -> None:
-        _PSD_OBJECT_CACHE.clear()
-        _PSD_OBJECT_CACHE.update(self._old_cache)
 
     @staticmethod
     def _make_tmpdir() -> str:
@@ -170,20 +163,26 @@ class TestNegativePathDistinctFailures(unittest.TestCase):
 
 
 class TestPsdObjectCacheBounded(unittest.TestCase):
-    """_PSD_OBJECT_CACHE must not grow without bound."""
+    """The adapter's parsed-PSD cache must stay bounded."""
 
     def setUp(self) -> None:
-        self._old_cache = _PSD_OBJECT_CACHE.copy()
-        _PSD_OBJECT_CACHE.clear()
-        self._old_max = _PSD_OBJECT_CACHE_MAX_SIZE
+        self.adapter = CapabilitiesPsdToolsAdapter()
 
-    def tearDown(self) -> None:
-        _PSD_OBJECT_CACHE.clear()
-        _PSD_OBJECT_CACHE.update(self._old_cache)
-        # restore the module-level cap
-        import modules.scripting.src.capabilities_psdtools_adapter as m
+    def _copies_of_fixture(self, count: int) -> list[str]:
+        """Write `count` copies of the real fixture with distinct mtimes."""
+        import tempfile
 
-        m._PSD_OBJECT_CACHE_MAX_SIZE = self._old_max
+        tmpdir = Path(tempfile.mkdtemp(prefix="psd-cache-"))
+        src = _FIXTURE.read_bytes()
+        paths: list[str] = []
+        for index in range(count):
+            path = tmpdir / f"f{index}.psd"
+            path.write_bytes(src)
+            # Distribute mtimes one second apart so cache keys stay distinct.
+            mtime = 1_000_000 + index
+            os.utime(path, (mtime, mtime))
+            paths.append(str(path))
+        return paths
 
     def test_cache_caps_at_max_size_with_fifo_eviction(self):
         """Cache must evict the oldest entry once it exceeds the cap.
@@ -191,35 +190,24 @@ class TestPsdObjectCacheBounded(unittest.TestCase):
         Uses copies of a real fixture (distinct paths, distinct mtimes) so the
         open actually succeeds and exercises the eviction path, not parse errors.
         """
-        import tempfile
+        self.adapter._psd_object_cache_max_size = 4
+        paths = self._copies_of_fixture(6)
 
-        import modules.scripting.src.capabilities_psdtools_adapter as m
-
-        m._PSD_OBJECT_CACHE_MAX_SIZE = 4
-        tmpdir = Path(tempfile.mkdtemp(prefix="psd-cache-"))
-
-        from modules.scripting.src.capabilities_psdtools_adapter import (
-            _cached_open_psd,
-        )
-
-        paths: list[str] = []
-        src = _FIXTURE.read_bytes()
-        for i in range(6):
-            p = tmpdir / f"f{i}.psd"
-            p.write_bytes(src)
-            # Distribute mtimes one second apart so cache keys stay distinct.
-            mtime = 1_000_000 + i
-            os.utime(p, (mtime, mtime))
-            paths.append(str(p))
-
-        for p in paths:
-            _cached_open_psd(p)
-        self.assertLessEqual(len(_PSD_OBJECT_CACHE), 4)
-        # FIFO eviction: the two oldest entries are gone.
-        keys = [k[0] for k in _PSD_OBJECT_CACHE]
+        for path in paths:
+            self.adapter._cached_open_psd(path)
+        keys = [key[0] for key in self.adapter._psd_objects]
+        self.assertLessEqual(len(self.adapter._psd_objects), 4)
         self.assertNotIn(paths[0], keys)
         self.assertNotIn(paths[1], keys)
         self.assertIn(paths[5], keys)
+
+    def test_a_second_adapter_starts_with_an_empty_cache(self):
+        """Instance scope: one adapter cannot serve another's parsed document."""
+        paths = self._copies_of_fixture(1)
+        opened = self.adapter._cached_open_psd(paths[0])
+        self.assertEqual(len(self.adapter._psd_objects), 1)
+        self.assertEqual(len(CapabilitiesPsdToolsAdapter()._psd_objects), 0)
+        self.assertIs(self.adapter._cached_open_psd(paths[0]), opened)
 
 
 if __name__ == "__main__":
