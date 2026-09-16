@@ -8,7 +8,10 @@ from PIL import Image
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     TEXTURE_STORE_LIMIT,
 )
-from modules.shared.src.compositor.taxonomy_compositor_vo import SceneLayer
+from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    SceneLayer,
+    lru_store,
+)
 from modules.shared.src.renderer.contract_surface_manager_protocol import (
     SurfaceManagerProtocol,
 )
@@ -19,7 +22,6 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
     SurfaceHandleVO,
     blank_texture,
     lru_lookup,
-    lru_store,
     resolve_layer_pixels,
     surface_cache_key,
 )

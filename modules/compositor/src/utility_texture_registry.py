@@ -8,20 +8,47 @@ from PIL import Image
 
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     TEXTURE_STORE_LIMIT,
+    TEXTURE_STORE_MAX_BYTES,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    RasterLike,
     SceneLayer,
     lru_lookup,
-    lru_store,
+    lru_store_bounded,
+    raster_bytes,
 )
 
 _texture_store: OrderedDict[str, Image.Image] = OrderedDict()
 
 
+def _entry_bytes(raster: RasterLike) -> int:
+    """Price one stored entry, counting an unmeasurable payload as zero bytes.
+
+    ``raster_bytes`` reads the ``RasterLike`` surface (a two-field ``size`` plus
+    ``getbands``). A payload that does not carry it - a foreign object a consumer
+    left in this process-global store - makes the arithmetic fail instead of
+    reporting a size, and one entry nobody can price must not stall eviction of
+    the planes that share the budget with it. Such a value is therefore priced at
+    zero bytes and still leaves the store through the entry-count limit.
+    """
+    size = getattr(raster, "size", None)
+    bands = getattr(raster, "getbands", None)
+    if not (isinstance(size, tuple) and len(size) == 2 and callable(bands)):
+        return 0
+    return raster_bytes(raster)
+
+
 def store_texture(path_str: str, image: object) -> None:
     """Register one rendered frame texture under its virtual path."""
     if isinstance(image, Image.Image):
-        lru_store(_texture_store, path_str, image, TEXTURE_STORE_LIMIT)
+        lru_store_bounded(
+            _texture_store,
+            path_str,
+            image,
+            TEXTURE_STORE_LIMIT,
+            TEXTURE_STORE_MAX_BYTES,
+            _entry_bytes,
+        )
 
 
 def peek_texture(path_str: str) -> Image.Image | None:

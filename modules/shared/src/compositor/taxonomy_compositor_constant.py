@@ -97,6 +97,18 @@ MOUSE_POINTER_HOTSPOT: Final = (4, 5)
 
 # ── Texture Store ──
 TEXTURE_STORE_LIMIT: Final = 512
+# The entry count above is not a memory ceiling: every stored value is a whole
+# rendered plane, and for the textures that never reach disk (the PSD's base
+# layers, the per-frame brush reveals, the per-frame interaction overlay) this
+# store is their only owner. A 300-frame CPU render of
+# fixtures/sycan-front-shirt.psd at 1080x1920 measured it saturated at 512
+# entries / 1293.8 MiB, flat from frame 150, while one frame only ever reads
+# back 24.2 MiB of base planes plus the 10.1 MiB it wrote (4 keys x 2.53 MiB
+# mean). The budget is therefore sized in full certified frames:
+#   16 x 1080x1920 RGBA (8,294,400 B) = 132,710,400 B -> 128 MiB = 134,217,728 B
+# which keeps ~3.7x the measured per-frame working set, a quarter of
+# DEFAULT_MEMORY_LIMIT_MB, and one tenth of the unbounded peak.
+TEXTURE_STORE_MAX_BYTES: Final = 128 * 1024 * 1024
 
 # ── Brush Reveal & Caches ──
 REVEAL_AXIS_Y: Final = "y"
@@ -467,6 +479,7 @@ __all__ = [
     "STATIC_SHELL_CACHE_LIMIT",
     "STATIC_SHELL_CACHE_MAX_BYTES",
     "TEXTURE_STORE_LIMIT",
+    "TEXTURE_STORE_MAX_BYTES",
     "TEXT_COLOR",
     "THUMBNAIL_CACHE_LIMIT",
     "THUMBNAIL_CACHE_MAX_BYTES",
