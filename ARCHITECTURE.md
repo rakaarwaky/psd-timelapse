@@ -355,14 +355,34 @@ where the architecture review's AES401 findings (merged-plan X-A1) actually come
 from. Resolving one of these means removing the utility's dependency on it, not
 moving the helper.
 
-Current instances, all pure functions or value-shaped types:
+Current instances — the table lists what is still there, and the paragraph after
+it names the one file that holds a forced remainder rather than pure derivation:
 
 | Taxonomy file | Helpers placed there because a utility imports them |
 | --- | --- |
 | `modules/shared/src/compositor/taxonomy_compositor_vo.py` | cache primitives `lru_lookup` / `lru_store` / `lru_store_bounded`, `raster_bytes`, `RasterLike`, `animation_type_of` |
 | `modules/shared/src/renderer/taxonomy_renderer_vo.py` | camera/projection math `look_at` / `perspective`, `resolve_layer_pixels`, the raster-cache key builder |
 | `modules/shared/src/common/taxonomy_xdg_paths_vo.py` | XDG path resolution only — directory creation moved out to `utility_common_filesystem.py` |
-| `modules/shared/src/common/taxonomy_logging_vo.py` | the app logger, reached by three utilities; the open X-A1 item is to stop utilities acquiring a logger at all, after which it can become a capability behind a contract |
+| `modules/shared/src/common/taxonomy_logging_constant.py` | logging vocabulary only. The two statements that park a `NullHandler` on `psd_timelapse` and clear its `propagate` are the forced remainder: see below |
+
+Closed instances. The app logger used to be the clearest X-A1 finding:
+`taxonomy_logging_vo.py` held a `RotatingFileHandler` subclass, the
+`PSD_TL_LOG_FILE` / `PSD_TL_LOG_LEVEL` reads, the state-directory creation and a
+`get_logger()` accessor every layer called. It is gone. The behaviour now lives in
+`modules/system/src/capabilities_system_logging.py`, behind the
+`AppLoggerProtocol` port in `modules/shared/src/common/contract_logging_protocol.py`,
+and the root wires it (`SystemContainer` injects the port into the evidence
+capability; both `_entry` files open the log at the top of `main()`). The
+accessor itself was the trap: it hid a side effect behind a name that looked like
+a lookup, so the three utilities that log diagnostics — the output-confinement
+audits, the Photoshop icon fallback, the orphan-run sweep — now resolve the one
+process-wide logger through the stdlib manager, `logging.getLogger(LOGGER_NAME)`.
+That is legal in every layer because stdlib is not a layer import, and it names
+what it does. What still cannot move is the two-line quarantine in
+`taxonomy_logging_constant.py`: `logging.lastResort` writes WARNING-and-above
+records to stderr when a logger has no handlers, and stderr belongs to the CLI and
+API surfaces, so an unconfigured process must not reach it. That is the only
+executable statement the file is allowed, and no other taxonomy file may copy it.
 
 Rules for new code:
 

@@ -1,5 +1,6 @@
 """Agent orchestration for one local sequential PSD-to-MP4 run."""
 
+import logging
 from collections.abc import Callable
 from dataclasses import replace
 from threading import Event, RLock, Thread
@@ -11,7 +12,7 @@ from modules.shared.src.common.taxonomy_common_vo import (
     FilePath,
     Uuid,
 )
-from modules.shared.src.common.taxonomy_logging_vo import get_logger
+from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.common.taxonomy_pipeline_state_error import (
     PipelineCancelledError,
     PipelineStateError,
@@ -68,7 +69,7 @@ class SystemOrchestrator(SystemAggregate):
         pipeline: SystemPipelineProtocol,
         stage_timeouts: SystemStageTimeouts | None = None,
     ) -> None:
-        self._logger = get_logger()
+        self._logger = logging.getLogger(LOGGER_NAME)
         self._configuration = configuration
         self._workspace = workspace
         self._progress_service = progress

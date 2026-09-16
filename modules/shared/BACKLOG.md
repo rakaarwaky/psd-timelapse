@@ -5,7 +5,7 @@ Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
 State: Done
 Health: Ready for QA
-Last Updated: 2026-09-15
+Last Updated: 2026-09-16
 
 ## Current Condition
 
@@ -52,3 +52,4 @@ None.
 | 2026-09-15 | SHARED-01 fixed and merged (PR #65, `23539d5`) — per-module pytest collection restored | @raka |
 | 2026-09-15 | 28 tests re-run green at `b8a624d` | @raka |
 | 2026-09-15 | Migrated to backlog format v3; per-FR rows split from the lumped Done row | @raka |
+| 2026-09-16 | Merged-plan `X-A1` closed for the logging path: `common/taxonomy_logging_vo.py` is deleted — the `DegradingRotatingFileHandler` class, the env reads, the state-dir creation, the level resolution and the `get_logger()` accessor now live in `modules/system/src/capabilities_system_logging.py` behind `contract_logging_protocol.AppLoggerProtocol`, wired by `root_system_container.py` and opened by both `_entry` files. Shared keeps only the vocabulary in `common/taxonomy_logging_constant.py` plus the two statements that park a `NullHandler` on `psd_timelapse` and clear its `propagate` — the AES201-forced minimum documented in ARCHITECTURE.md § 12. `unit_taxonomy_logging.py` retargeted to the constants and the quarantine (no assertion dropped), `unit_taxonomy_purity_lock.py` added as the no-behaviour-in-taxonomy lock; `pytest modules/shared -q` 35 → 41 green | @raka |

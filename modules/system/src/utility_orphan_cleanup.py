@@ -18,13 +18,19 @@ folders matching the run-folder pattern, so unrelated data is left untouched.
 """
 
 import json
+import logging
 import re
 import shutil
 from pathlib import Path
 
-from modules.shared.src.common.taxonomy_logging_vo import get_logger
+from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+
+#: App logger held by the stdlib manager: a utility may import nothing above
+#: Taxonomy, so it writes through the one logger the app logging capability
+#: configures (ARCHITECTURE.md § 12).
+_LOGGER = logging.getLogger(LOGGER_NAME)
 
 # Run-folder name pattern: anything followed by either the legacy timestamp
 # (%S-%M-%H-%d-%m-%Y) or the new ISO-like timestamp (%Y-%m-%d_%Hh%Mm%Ss)
@@ -56,7 +62,7 @@ def is_orphan_run_dir(path: Path) -> bool:
             return False
         return not _records_completed_run(path / "log")
     except OSError as exc:
-        get_logger().warning(
+        _LOGGER.warning(
             "CLEANUP_FAILED: cannot inspect orphan run folder %s: %s", path, exc
         )
         return False
@@ -118,7 +124,7 @@ def _remove_orphan(path: Path) -> bool:
     try:
         shutil.rmtree(path)
     except OSError as exc:
-        get_logger().error(
+        _LOGGER.error(
             "CLEANUP_FAILED: orphan run folder %s could not be removed: %s",
             path,
             exc,

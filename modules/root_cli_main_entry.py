@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import signal as _signal
 import sys
@@ -43,7 +44,7 @@ from modules.shared.src.common.taxonomy_common_error import (
     ConfigurationError,
 )
 from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_logging_vo import get_logger
+from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
 from modules.shared.src.common.taxonomy_pipeline_state_error import PipelineStateError
 from modules.shared.src.common.utility_common_request_context import (
@@ -53,7 +54,12 @@ from modules.shared.src.common.utility_common_request_context import (
 )
 from modules.shared.src.compositor.taxonomy_compositor_error import CompositorError
 from modules.shared.src.renderer.taxonomy_renderer_error import RendererError
+from modules.system.src.capabilities_system_logging import app_logger
 from modules.system.src.root_system_container import SystemContainer
+
+#: The app logger the root configures below in ``main()``; every layer reaches the
+#: same stdlib-manager object by name (ARCHITECTURE.md § 12).
+_LOGGER = logging.getLogger(LOGGER_NAME)
 
 _ACTIVE_ORCHESTRATOR: SystemContainer | None = None
 _SHUTDOWN_REQUESTED = False
@@ -75,7 +81,7 @@ def _cancel_active_render() -> None:
     try:
         _ACTIVE_ORCHESTRATOR.orchestrator.cancel_render()
     except _SHUTDOWN_FAILURES as exc:
-        get_logger().error("cancel-on-shutdown-failed: %s", exc)
+        _LOGGER.error("cancel-on-shutdown-failed: %s", exc)
 
 
 def _install_signal_handlers() -> None:
@@ -90,7 +96,7 @@ def _install_signal_handlers() -> None:
     def _handler(signum: int, frame: FrameType | None) -> None:
         global _SHUTDOWN_REQUESTED
         if _SHUTDOWN_REQUESTED:
-            get_logger().error("forced-exit: second shutdown signal received")
+            _LOGGER.error("forced-exit: second shutdown signal received")
             os._exit(1)
         _SHUTDOWN_REQUESTED = True
         _cancel_active_render()
@@ -700,6 +706,10 @@ def _report_failure(
 
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the local CLI and return a process-compatible status code."""
+    # Open the rotating app log first: every failure path below, the signal
+    # handler, and anything the commands log, writes through that one logger
+    # (merged-plan X-A1 moved this out of the logger's construction).
+    app_logger()
     _install_signal_handlers()
     # One correlation id per command run: the app log, the per-run evidence
     # records, and any error envelope quote the same value (O-01). The binding
@@ -715,14 +725,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         # The signal handler already asked the run to stop; the orchestrator
         # records CANCELLED and flushes evidence, so the CLI only reports the
         # interruption and leaves with the shell convention for SIGINT (R-01).
-        get_logger().warning("interrupted: active render cancelled")
+        _LOGGER.warning("interrupted: active render cancelled")
         print("Interrupted: active render cancelled.")
         return 130
     except CliUsageError as exc:
-        get_logger().warning("usage-error: %s", exc)
+        _LOGGER.warning("usage-error: %s", exc)
         return _report_failure(exc, f"Error: {exc}", 2, diagnostics, json_mode)
     except FileNotFoundError as exc:
-        get_logger().warning("missing-file: %s", exc)
+        _LOGGER.warning("missing-file: %s", exc)
         return _report_failure(
             exc, f"Error: missing-file - {exc}", 2, diagnostics, json_mode
         )
@@ -738,7 +748,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         TypeError,
         ValueError,
     ) as exc:
-        get_logger().error("execution-failed: %s", exc, exc_info=True)
+        _LOGGER.error("execution-failed: %s", exc, exc_info=exc)
         return _report_failure(
             exc, f"Error: execution-failed - {exc}", 1, diagnostics, json_mode
         )

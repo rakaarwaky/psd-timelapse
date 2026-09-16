@@ -14,11 +14,11 @@ from pathlib import Path
 from time import monotonic
 from typing import TextIO
 
+from modules.shared.src.common.contract_logging_protocol import AppLoggerProtocol
 from modules.shared.src.common.taxonomy_common_vo import (
     FilePath,
     Uuid,
 )
-from modules.shared.src.common.taxonomy_logging_vo import get_logger
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
 from modules.shared.src.common.utility_common_request_context import (
     current_request_id,
@@ -47,8 +47,9 @@ _TERMINAL_STATUSES = frozenset(
 class CapabilitiesSystemEvidence(SystemEvidenceProtocol):
     """Write lifecycle evidence as newline-delimited JSON records."""
 
-    def __init__(self) -> None:
-        self._logger = get_logger()
+    def __init__(self, logger: AppLoggerProtocol) -> None:
+        """Take the app logging port the root layer wired in."""
+        self._logger = logger
         self._paths: dict[Uuid, FilePath] = {}
         self._handles: dict[Uuid, TextIO] = {}
         self._opened_at: dict[Uuid, float] = {}

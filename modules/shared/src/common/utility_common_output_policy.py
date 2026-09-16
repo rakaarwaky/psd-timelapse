@@ -17,12 +17,13 @@ hosted profile and every effective lift is audit-logged.
 
 from __future__ import annotations
 
+import logging
 import os
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Final
 
-from modules.shared.src.common.taxonomy_logging_vo import get_logger
+from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.system.taxonomy_system_utility_vo import (
     HOSTED_PROFILE_ENV_VAR,
     hosted_profile_enabled,
@@ -30,6 +31,11 @@ from modules.shared.src.system.taxonomy_system_utility_vo import (
 
 #: Operator switch that lifts confinement for a local terminal session.
 ALLOW_ANY_OUTPUT_ENV_VAR: Final = "PSD_TL_ALLOW_ANY_OUTPUT"
+
+#: Process-wide app logger, held and configured by the stdlib manager: a utility
+#: may import nothing above Taxonomy, so the rotating file is written through the
+#: one logger object the app logging capability owns (ARCHITECTURE.md § 12).
+_LOGGER = logging.getLogger(LOGGER_NAME)
 
 
 def any_output_allowed() -> bool:
@@ -44,13 +50,13 @@ def any_output_allowed() -> bool:
     if os.environ.get(ALLOW_ANY_OUTPUT_ENV_VAR, "").strip() != "1":
         return False
     if hosted_profile_enabled():
-        get_logger().warning(
+        _LOGGER.warning(
             "audit: %s ignored under %s=1; output confinement stays on",
             ALLOW_ANY_OUTPUT_ENV_VAR,
             HOSTED_PROFILE_ENV_VAR,
         )
         return False
-    get_logger().warning(
+    _LOGGER.warning(
         "audit: output confinement lifted for this request by %s=1",
         ALLOW_ANY_OUTPUT_ENV_VAR,
     )

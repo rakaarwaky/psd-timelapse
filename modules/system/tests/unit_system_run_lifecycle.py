@@ -17,6 +17,7 @@ from time import monotonic, sleep
 
 import pytest
 
+from modules.shared.src.common.contract_logging_protocol import AppLoggerProtocol
 from modules.shared.src.common.taxonomy_common_error import PipelineTimeoutError
 from modules.shared.src.common.taxonomy_common_vo import (
     Duration,
@@ -85,6 +86,52 @@ _TERMINAL_STAGES = {
 
 
 # ─── Doubles: shaped for lifecycle promises, unlike the controller suite ──
+class CollectedAppLog(AppLoggerProtocol):
+    """Hold the logging port's records instead of opening the real app log.
+
+    The evidence capability receives its logger from the root (X-A1), so a
+    lifecycle test names what was reported without touching the XDG state dir.
+    """
+
+    def __init__(self) -> None:
+        self.records: list[tuple[str, str]] = []
+
+    def _record(self, level: str, message: str, *args: object) -> None:
+        self.records.append((level, message % args if args else message))
+
+    def debug(
+        self,
+        message: str,
+        *args: object,
+        exc_info: bool = False,
+    ) -> None:
+        self._record("DEBUG", message, *args)
+
+    def info(
+        self,
+        message: str,
+        *args: object,
+        exc_info: bool = False,
+    ) -> None:
+        self._record("INFO", message, *args)
+
+    def warning(
+        self,
+        message: str,
+        *args: object,
+        exc_info: bool = False,
+    ) -> None:
+        self._record("WARNING", message, *args)
+
+    def error(
+        self,
+        message: str,
+        *args: object,
+        exc_info: bool = False,
+    ) -> None:
+        self._record("ERROR", message, *args)
+
+
 class ServingConfig(SystemConfigurationProtocol):
     """Serve one configuration so a test can swap a single field."""
 
@@ -401,7 +448,7 @@ def test_active_run_rejects_a_second_request_before_any_spawn(
 # ─── 2.3 / E2: evidence is best effort and cannot decide the outcome ──
 def test_unwritable_evidence_is_dropped_not_raised(tmp_path: Path) -> None:
     """A record that cannot land is reported to the log and skipped (E2)."""
-    evidence = CapabilitiesSystemEvidence()
+    evidence = CapabilitiesSystemEvidence(CollectedAppLog())
     paths = ScratchWorkspace(tmp_path).prepare(Uuid(), _request(), SystemConfigVO())
     assert evidence.initialize(paths).value is True
     # Release the handle and make the destination unwritable: the next record
@@ -424,7 +471,7 @@ def test_run_evidence_carries_the_request_id_that_started_it(tmp_path: Path) -> 
     This is the whole point of the shared identifier (O-01): the records written
     while the request is long gone still name it.
     """
-    evidence = CapabilitiesSystemEvidence()
+    evidence = CapabilitiesSystemEvidence(CollectedAppLog())
     controller = _onto_evidence(
         tmp_path,
         StagedPipeline(("planning", "compositing", "completed")),
@@ -480,7 +527,7 @@ def test_every_documented_in_flight_stage_is_observed_by_evidence(
 
 def test_run_without_a_bound_request_stays_untagged(tmp_path: Path) -> None:
     """No identifier is invented for a run nobody correlated (1.8)."""
-    evidence = CapabilitiesSystemEvidence()
+    evidence = CapabilitiesSystemEvidence(CollectedAppLog())
     controller = _onto_evidence(
         tmp_path, StagedPipeline(("planning", "completed")), evidence
     )

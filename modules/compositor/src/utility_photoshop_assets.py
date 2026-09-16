@@ -6,12 +6,13 @@ container in the process and could not be bounded per owner.
 """
 
 import functools
+import logging
 from collections import OrderedDict
 from pathlib import Path
 
 from PIL import Image, ImageFont
 
-from modules.shared.src.common.taxonomy_logging_vo import get_logger
+from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     ICON_FALLBACK_CACHE_LIMIT,
     ICON_FALLBACK_CACHE_MAX_BYTES,
@@ -30,6 +31,12 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     lru_store_bounded,
     raster_bytes,
 )
+
+#: App logger held by the stdlib manager: a utility may import nothing above
+#: Taxonomy, so it writes through the one logger the app logging capability
+#: configures (ARCHITECTURE.md § 12).
+_LOGGER = logging.getLogger(LOGGER_NAME)
+
 
 # Neutral fallback for optional decorative assets (FRD FR-002 edge case), cached
 # per size so a permanently missing icon costs one dict lookup per frame instead
@@ -112,7 +119,7 @@ def _load_icon(category: str, name: str, size: tuple[int, int]) -> Image.Image |
     """
     path = _asset_path("ui_icons", category, name)
     if not path.is_file():
-        get_logger().warning(
+        _LOGGER.warning(
             "Photoshop UI icon missing, neutral fallback in use: %s", path
         )
         return None

@@ -8,6 +8,7 @@ envelope (FRD §FR-001).
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from pathlib import Path
 from typing import cast
@@ -49,7 +50,7 @@ from modules.api.src.surface_api_schema_view import (
     error_responses,
 )
 from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_logging_vo import get_logger
+from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 from modules.shared.src.common.utility_common_output_policy import (
@@ -72,6 +73,10 @@ from modules.shared.src.system.taxonomy_system_utility_vo import (
     hosted_profile_enabled,
 )
 from modules.shared.src.system.taxonomy_system_vo import RenderRequestVO
+
+#: App logger held by the stdlib manager, configured by the app logging
+#: capability through the wiring in the root layer (ARCHITECTURE.md § 12).
+_LOGGER = logging.getLogger(LOGGER_NAME)
 
 
 class StartRenderRequest(BaseModel):
@@ -338,7 +343,7 @@ def _handle_validation_error(
 
 def _handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
     """Answer an unmapped failure, hiding internals once the API is hosted (E5)."""
-    get_logger().error("unhandled-api-error: %s", exc, exc_info=True)
+    _LOGGER.error("unhandled-api-error: %s", exc, exc_info=exc)
     return JSONResponse(
         status_code=500,
         content=error_envelope(

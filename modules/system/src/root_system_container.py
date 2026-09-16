@@ -29,6 +29,7 @@ from modules.system.src.capabilities_system_configuration import (
     CapabilitiesSystemConfiguration,
 )
 from modules.system.src.capabilities_system_evidence import CapabilitiesSystemEvidence
+from modules.system.src.capabilities_system_logging import CapabilitiesSystemLogging
 from modules.system.src.capabilities_system_pipeline import CapabilitiesSystemPipeline
 from modules.system.src.capabilities_system_progress import CapabilitiesSystemProgress
 from modules.system.src.capabilities_system_workspace import CapabilitiesSystemWorkspace
@@ -87,7 +88,11 @@ class SystemContainer:
         )
         self._workspace = workspace or CapabilitiesSystemWorkspace()
         self._progress = progress or CapabilitiesSystemProgress()
-        self._evidence = evidence or CapabilitiesSystemEvidence()
+        # The logging port is the one capability the root hands to another
+        # capability: capabilities may not import each other (AES201), so the
+        # evidence writer receives the app logger instead of reaching for it.
+        self._logging = CapabilitiesSystemLogging()
+        self._evidence = evidence or CapabilitiesSystemEvidence(self._logging)
         if pipeline is None:
             pipeline = _DeferredPipeline(self._build_default_pipeline)
         self._pipeline = pipeline

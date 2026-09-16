@@ -337,7 +337,7 @@ def test_missing_optional_icon_degrades_to_transparent_placeholder(
             warnings.append(message % args)
 
     recorder = _RecordingLogger()
-    monkeypatch.setattr(assets, "get_logger", lambda: recorder)
+    monkeypatch.setattr(assets, "_LOGGER", recorder)
     cache = _SHELL._icon_fallback_cache
     first = assets.load_ui_icon(cache, "toolbar", "icon_absent_for_test.png", (28, 28))
     assert first.size == (28, 28)

@@ -298,8 +298,8 @@ def test_confinement_lift_and_hosted_refusal_write_audit_lines(
             lines.append(message % args)
 
     monkeypatch.setattr(
-        "modules.shared.src.common.utility_common_output_policy.get_logger",
-        lambda *args, **kwargs: _RecordingLogger(),
+        "modules.shared.src.common.utility_common_output_policy._LOGGER",
+        _RecordingLogger(),
     )
     monkeypatch.setenv(ALLOW_ANY_OUTPUT_ENV_VAR, "1")
     client, orchestrator = _client(tmp_path)

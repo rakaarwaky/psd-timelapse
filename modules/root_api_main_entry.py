@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import signal as _signal
 import sys
@@ -24,7 +25,7 @@ if not _ROOT_INSTALLED and str(_REPO_ROOT) not in sys.path:
 from modules.api.src.root_api_container import ApiContainer
 from modules.shared.src.common.taxonomy_common_error import CommonDomainError
 from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_logging_vo import get_logger
+from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.common.utility_common_request_context import (
     REQUEST_ID_ENV_VAR,
     bind_request_id,
@@ -42,6 +43,11 @@ from modules.shared.src.system.taxonomy_system_utility_vo import (
     hosted_profile_enabled,
     is_loopback_host,
 )
+from modules.system.src.capabilities_system_logging import app_logger
+
+#: The app logger the root configures below in ``main()``. Every layer resolves
+#: the same stdlib-manager object by name (ARCHITECTURE.md § 12).
+_LOGGER = logging.getLogger(LOGGER_NAME)
 
 #: What the shutdown path may legitimately hit: every declared domain/controller
 #: failure plus the I/O and thread failures a wedged worker can surface. A
@@ -64,7 +70,7 @@ def _cancel_active_render() -> None:
     try:
         orchestrator.cancel_render()
     except _SHUTDOWN_FAILURES as exc:
-        get_logger().error("cancel-on-shutdown-failed: %s", exc)
+        _LOGGER.error("cancel-on-shutdown-failed: %s", exc)
 
 
 def _install_signal_handlers(cancel: Callable[[], None]) -> None:
@@ -106,7 +112,7 @@ def _resolve_bind_host() -> str:
             file=sys.stderr,
         )
         raise SystemExit(2)
-    get_logger().warning("hosted-profile: binding API on non-loopback %s", host)
+    _LOGGER.warning("hosted-profile: binding API on non-loopback %s", host)
     print(
         f"WARNING: Binding API to {host} (non-loopback): every host that can "
         "reach this port may start, cancel, and download renders.",
@@ -134,6 +140,10 @@ def _resolve_bind_port() -> int:
 
 def main() -> int:
     """Launch the local API server with uvicorn."""
+    # Open the rotating app log before anything can log: the bind checks below
+    # and the shutdown path write to it (merged-plan X-A1 moved this out of the
+    # logger's construction).
+    app_logger()
     import uvicorn
 
     config_path = os.environ.get("PSD_TIMELAPSE_CONFIG")
