@@ -1,0 +1,123 @@
+"""Stateless OpenGL primitives for the GPU rasterizer.
+
+Fullscreen-quad vertex/index data, VAO/VBO/EBO creation, shader uniform
+location lookup and the textured draw call for one layer. Each function is
+passed everything it needs — the shader program, the uniform locations, the
+layer — and returns handles or issues GL commands against the context the
+caller already made current, so no pipeline state lives here.
+
+The home is taxonomy for the same AES201 reason as the EGL acquisition
+helpers: a utility may not import a sibling utility, so a stateless helper the
+rasterizer calls has no legal utility home. The process-global ``_PIPELINE``,
+its lock and its texture cache stay in
+``modules.renderer.src.utility_gpu_rasterizer``, which imports this module.
+"""
+
+from __future__ import annotations
+
+import ctypes
+from typing import Any
+
+import numpy as np
+from OpenGL.GL import (
+    GL_ARRAY_BUFFER,
+    GL_ELEMENT_ARRAY_BUFFER,
+    GL_FALSE,
+    GL_FLOAT,
+    GL_STATIC_DRAW,
+    GL_TRIANGLES,
+    GL_TRUE,
+    GL_UNSIGNED_INT,
+    glBindBuffer,
+    glBindVertexArray,
+    glBufferData,
+    glDrawElements,
+    glEnableVertexAttribArray,
+    glGenBuffers,
+    glGenVertexArrays,
+    glGetAttribLocation,
+    glGetUniformLocation,
+    glUniformMatrix4fv,
+    glVertexAttribPointer,
+)
+
+from modules.shared.src.compositor.taxonomy_compositor_vo import SceneLayer
+from modules.shared.src.renderer.taxonomy_renderer_vo import layer_model_matrix
+
+
+def shader_uniform_locations(program: object) -> dict[str, Any]:
+    """Resolve shader uniform locations."""
+    names = ("view", "projection", "model", "source_texture")
+    return {name: glGetUniformLocation(program, name) for name in names}
+
+
+def _quad_geometry_arrays() -> tuple[np.ndarray, np.ndarray]:
+    """Return the shared fullscreen-quad vertex and index arrays."""
+    vertices = np.array(
+        [
+            -0.5,
+            -0.5,
+            0.0,
+            0.0,
+            0.0,
+            0.5,
+            -0.5,
+            0.0,
+            1.0,
+            0.0,
+            0.5,
+            0.5,
+            0.0,
+            1.0,
+            1.0,
+            -0.5,
+            0.5,
+            0.0,
+            0.0,
+            1.0,
+        ],
+        dtype=np.float32,
+    )
+    indices = np.array([0, 1, 2, 0, 2, 3], dtype=np.uint32)
+    return vertices, indices
+
+
+def _create_quad_buffers(program: object) -> tuple[object, object, object]:
+    """Compile the fullscreen quad VAO/VBO/EBO bound to one shader program."""
+    vertices, indices = _quad_geometry_arrays()
+
+    vao = glGenVertexArrays(1)
+    glBindVertexArray(vao)
+    vbo = glGenBuffers(1)
+    glBindBuffer(GL_ARRAY_BUFFER, vbo)
+    glBufferData(GL_ARRAY_BUFFER, vertices.nbytes, vertices, GL_STATIC_DRAW)
+    ebo = glGenBuffers(1)
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo)
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.nbytes, indices, GL_STATIC_DRAW)
+
+    pos_loc = glGetAttribLocation(program, "in_position")
+    uv_loc = glGetAttribLocation(program, "in_uv")
+    glEnableVertexAttribArray(pos_loc)
+    glVertexAttribPointer(pos_loc, 3, GL_FLOAT, GL_FALSE, 5 * 4, ctypes.c_void_p(0))
+    glEnableVertexAttribArray(uv_loc)
+    glVertexAttribPointer(uv_loc, 2, GL_FLOAT, GL_FALSE, 5 * 4, ctypes.c_void_p(3 * 4))
+    return vao, vbo, ebo
+
+
+def _draw_scene_layer(
+    layer: SceneLayer,
+    locations: dict[str, Any],
+    texture_size: tuple[int, int],
+) -> None:
+    """Render one textured quad layer using its model transform matrix."""
+    model = layer_model_matrix(layer, texture_size[0], texture_size[1])
+    glUniformMatrix4fv(locations["model"], 1, GL_TRUE, model)
+    glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, None)
+
+
+__all__ = [
+    "_create_quad_buffers",
+    "_draw_scene_layer",
+    "_quad_geometry_arrays",
+    "shader_uniform_locations",
+]
