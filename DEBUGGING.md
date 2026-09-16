@@ -12,7 +12,6 @@ All diagnostic features can be executed directly using the `psd-timelapse` CLI o
 
 | Command | Options | Primary Function |
 |---|---|---|
-| `psd-timelapse compositor inspect <file.psd>` | `--json` | Calculates 2.5D geometry metrics, fitting scale ratios, viewport bounds, and 3D layer positions. |
 | `psd-timelapse debug inspect <file.psd>` | `--json` | Structured JSON or formatted summary of scene space geometry diagnostics. |
 | `psd-timelapse debug mockup <file.psd>` | `--frame <idx>`, `--output-dir <dir>`, `--contact-sheet` | Renders visual debug frames with Photoshop safe-area grid overlays, panel outlines, and contact sheet strips. |
 | `psd-timelapse debug ui <file.psd>` | `--frame <idx>`, `--output <path>` | Renders a single transparent Photoshop UI shell frame (layers panel, toolbars, active layer highlight). |
@@ -31,29 +30,43 @@ All diagnostic features can be executed directly using the `psd-timelapse` CLI o
 
 **Diagnostic Command:**
 ```bash
-psd-timelapse compositor inspect fixtures/sycan-front-shirt.psd
+psd-timelapse inspect fixtures/sycan-front-shirt.psd -l -g
 ```
 
 **Example Output:**
 ```text
-=== PSD Scene Geometry Diagnostics: sycan-front-shirt.psd ===
-  Scene Size        : 1254 x 1298 px
-  Scene Origin      : (145, 80)
-  Document Viewport : (107, 258, 973, 1358)
-  Scene Fit Scale   : 0.7377
-  UI Scale          : 1.16111
-  World Clip Bounds : [-502.761, -462.122, 502.761, 815.1]
-  Extracted Layers  : 4
-    - mockup only hoodie   bounds=(145, 80, 1399, 1378) alpha=(0, 0, 1254, 1298) world=(0.0, 0.0, 0.0)
-    - design left          bounds=(160, 756, 290, 1040) alpha=(0, 0, 130, 284)  world=(-403.524, -124.672, 0.0)
-    - design right         bounds=(1244, 764, 1389, 1039) alpha=(0, 0, 145, 275) world=(401.68, -127.254, 0.0)
-    - design center        bounds=(406, 482, 1152, 1156) alpha=(0, 0, 746, 674) world=(5.164, -66.393, 0.0)
+Parsed 4 layers from fixtures/sycan-front-shirt.psd:
+  1. mockup only hoodie
+  2. design left
+  3. design right
+  4. design center
+2.5D Scene Geometry for fixtures/sycan-front-shirt.psd:
+  Scene Size   : 1254 x 1298 px
+  Scene Origin : (145, 80)
+  Doc Rect     : (109, 259) 971 x 1358 px
+  Output Size  : 1080 x 1920 px
+```
+
+Add `-j` to `debug inspect` for the machine-readable form of the same geometry:
+
+```bash
+psd-timelapse debug inspect fixtures/sycan-front-shirt.psd -j
+```
+
+```json
+{
+  "file": "fixtures/sycan-front-shirt.psd",
+  "scene_size": { "width": 1254, "height": 1298 },
+  "scene_origin": { "x": 145, "y": 80 },
+  "document_rect": { "x": 109, "y": 259, "width": 971, "height": 1358 },
+  "output_size": { "width": 1080, "height": 1920 }
+}
 ```
 
 **Inspection Checklist:**
-1. **`world` coordinate**: The base template layer (`mockup only hoodie`) must always sit at `(0.0, 0.0, 0.0)` as the reference center.
-2. **`World Clip Bounds`**: The `[-left, -top, right, bottom]` bounds constrain the orthographic projection inside the document viewport.
-3. **`alpha_bbox`**: If `alpha_bbox` is `None`, the layer is empty or fully transparent.
+1. **Scene Size / Scene Origin**: the tight bounds of all visible layer content in scene space. Values that are larger than the artwork expects point at a layer carrying stray or fully-transparent pixels.
+2. **Doc Rect**: the fixed document viewport the scene is fit into for the 1080×1920 output. Scene content projected outside it is clipped at the canvas edge.
+3. **Parsed layer count**: confirms which root layers the loader picked up. A missing artwork layer here means it is hidden or empty in the PSD, not that the projector dropped it.
 
 ---
 
