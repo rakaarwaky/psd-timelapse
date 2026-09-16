@@ -20,6 +20,7 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneLayer,
     SceneLayerKind,
     SceneTransform,
+    raster_bytes,
 )
 from modules.shared.src.renderer.taxonomy_renderer_vo import (
     blank_texture,
@@ -173,3 +174,36 @@ def test_surface_handle_reports_canonical_key_and_cached(
     assert handle.key == surface_cache_key(layer)
     assert (handle.width, handle.height) == (6, 4)
     assert handle.cached is True
+
+
+def test_byte_ceiling_evicts_the_oldest_plane_from_the_instance_cache(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """X-M1: the per-instance cache is bounded in bytes, not only by entry count.
+
+    ``cache_limit`` is set far above the number of textures fed in, so the only
+    rule that can evict anything here is the byte budget.
+    """
+    budget = 2 * raster_bytes(Image.new("RGBA", (8, 8)))
+    monkeypatch.setattr(capabilities_surface_manager, "TEXTURE_STORE_MAX_BYTES", budget)
+    paths = [
+        _solid_texture(tmp_path / f"tex{i}.png", (8, 8), (i, 0, 0, 255))
+        for i in range(3)
+    ]
+    manager = CapabilitiesSurfaceManager(cache_limit=99)
+
+    first = manager.resolve_layer_image(_layer(str(paths[0])))
+    second = manager.resolve_layer_image(_layer(str(paths[1])))
+    third = manager.resolve_layer_image(_layer(str(paths[2])))
+
+    assert manager.resolve_layer_image(_layer(str(paths[2]))) is third
+    assert manager.resolve_layer_image(_layer(str(paths[1]))) is second
+    assert manager.resolve_layer_image(_layer(str(paths[0]))) is not first
+
+
+def test_instance_cache_reuses_the_shared_texture_store_ceiling() -> None:
+    """The capability imports one budget for all RGBA planes; it declares none."""
+    source = Path(capabilities_surface_manager.__file__).read_text(encoding="utf-8")
+    assert "TEXTURE_STORE_MAX_BYTES" in source
+    assert "_MAX_BYTES" not in source.replace("TEXTURE_STORE_MAX_BYTES", "")
