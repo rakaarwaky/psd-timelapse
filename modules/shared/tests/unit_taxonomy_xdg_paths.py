@@ -1,4 +1,4 @@
-"""Unit tests for XDG Base Directory path resolution (taxonomy layer)."""
+"""Unit tests for XDG path resolution (taxonomy) and directory provisioning (utility)."""
 
 import os
 import stat
@@ -13,6 +13,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 from modules.shared.src.common.taxonomy_xdg_paths_vo import (
     XDGPaths,
     manifest_timestamp,
+)
+from modules.shared.src.common.utility_common_filesystem import (
+    ensure_base_dirs,
+    ensure_runtime_dir,
 )
 
 # The five Base Directory variables this app resolves (runtime has no fallback).
@@ -51,7 +55,7 @@ class TestRuntimeDirSpecContract(unittest.TestCase):
             home = Path(tmp)
             with patch.dict(os.environ, _clean_xdg_env(home), clear=True):
                 self.assertIsNone(XDGPaths.runtime_dir())
-                self.assertIsNone(XDGPaths.ensure_runtime_dir())
+                self.assertIsNone(ensure_runtime_dir())
             self.assertEqual(
                 sorted(p.name for p in home.iterdir()),
                 [],
@@ -64,7 +68,7 @@ class TestRuntimeDirSpecContract(unittest.TestCase):
             self.assertIsNone(XDGPaths.runtime_dir())
 
     def test_runtime_dir_set_and_created_private(self):
-        """When set, ensure_runtime_dir creates the app dir with mode 0700."""
+        """When set, ensure_runtime_dir() creates the app dir with mode 0700."""
         with TemporaryDirectory() as tmp:
             runtime_root = Path(tmp) / "run"
             with patch.dict(
@@ -73,7 +77,7 @@ class TestRuntimeDirSpecContract(unittest.TestCase):
                 self.assertEqual(
                     XDGPaths.runtime_dir(), runtime_root / "psd-timelapse"
                 )
-                created = XDGPaths.ensure_runtime_dir()
+                created = ensure_runtime_dir()
             self.assertIsNotNone(created)
             assert created is not None
             self.assertTrue(created.is_dir())
@@ -95,7 +99,7 @@ class TestRuntimeDirSpecContract(unittest.TestCase):
             with patch.dict(
                 os.environ, {"XDG_RUNTIME_DIR": str(runtime_root)}, clear=True
             ):
-                returned = XDGPaths.ensure_runtime_dir()
+                returned = ensure_runtime_dir()
             self.assertEqual(returned, app_dir)
             mode = stat.S_IMODE(app_dir.stat().st_mode)
             self.assertEqual(
@@ -118,14 +122,14 @@ class TestNoNonSpecEnvReads(unittest.TestCase):
 
 
 class TestEnsureDirsScope(unittest.TestCase):
-    """ensure_dirs() creates exactly config/data/cache/state and nothing else."""
+    """ensure_base_dirs() creates exactly config/data/cache/state and nothing else."""
 
     def test_creates_exactly_four_base_dirs(self):
         """Only the four fallback-capable base dirs are created under $HOME."""
         with TemporaryDirectory() as tmp:
             home = Path(tmp)
             with patch.dict(os.environ, _clean_xdg_env(home), clear=True):
-                XDGPaths.ensure_dirs()
+                ensure_base_dirs()
             created = sorted(
                 str(path.relative_to(home))
                 for path in home.rglob("*")
@@ -149,6 +153,18 @@ class TestEnsureDirsScope(unittest.TestCase):
             )
             self.assertFalse((home / ".local/run").exists())
             self.assertFalse((home / "Videos").exists())
+
+    def test_taxonomy_path_module_writes_nothing(self) -> None:
+        """XDG resolution stays side-effect free: provisioning left taxonomy."""
+        import modules.shared.src.common.taxonomy_xdg_paths_vo as xdg_module
+
+        source = Path(xdg_module.__file__).read_text(encoding="utf-8")
+        for line in source.splitlines():
+            code = line.split("#", 1)[0]
+            for call in (".mkdir(", "os.chmod(", "os.remove(", "open("):
+                self.assertNotIn(call, code, f"taxonomy performs I/O: {code.strip()}")
+        self.assertFalse(hasattr(XDGPaths, "ensure_dirs"))
+        self.assertFalse(hasattr(XDGPaths, "ensure_runtime_dir"))
 
 
 class TestXdgEnvIsolation(unittest.TestCase):
@@ -186,7 +202,7 @@ class TestXdgEnvIsolation(unittest.TestCase):
                     ),
                     root / "data/psd-timelapse/sycan-pants-2026-08-29_10h51m06s",
                 )
-                XDGPaths.ensure_dirs()
+                ensure_base_dirs()
             self.assertFalse((root / "home").exists())
 
     def test_relative_env_values_fall_back_to_home(self):

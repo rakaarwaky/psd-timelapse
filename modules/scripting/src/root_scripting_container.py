@@ -11,7 +11,7 @@ from modules.scripting.src.capabilities_scripting_manifest_writer import (
     CapabilitiesScriptingManifestWriter,
 )
 from modules.scripting.src.capabilities_timeline_calculator import TimelineCalculator
-from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+from modules.shared.src.common.utility_common_filesystem import ensure_base_dirs
 from modules.shared.src.scripting.contract_layer_classifier_protocol import (
     LayerClassifierProtocol,
 )
@@ -61,7 +61,7 @@ class ScriptingContainer:
     """Own the dependencies for the single Scripting main stream."""
 
     def __init__(self) -> None:
-        XDGPaths.ensure_dirs()
+        ensure_base_dirs()
         self._psd_adapter = CapabilitiesPsdToolsAdapter()
         self._layer_classifier = LayerClassifier()
         self._timeline_calculator = TimelineCalculator()

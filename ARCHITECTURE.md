@@ -345,7 +345,38 @@ Root may depend on all layers.
 
 ---
 
-## 12. Related Documents
+## 12. Shared Helpers a Utility Needs
+
+Two rules interact: Utility may depend only on Taxonomy (§7, AES201), and Taxonomy
+must not carry behavior (§5, AES401). A stateless helper that at least one utility
+imports therefore has exactly one legal home below it — Taxonomy — even though it
+is code, not vocabulary. This is a forced placement, not an oversight, and it is
+where the architecture review's AES401 findings (merged-plan X-A1) actually come
+from. Resolving one of these means removing the utility's dependency on it, not
+moving the helper.
+
+Current instances, all pure functions or value-shaped types:
+
+| Taxonomy file | Helpers placed there because a utility imports them |
+| --- | --- |
+| `modules/shared/src/compositor/taxonomy_compositor_vo.py` | cache primitives `lru_lookup` / `lru_store` / `lru_store_bounded`, `raster_bytes`, `RasterLike`, `animation_type_of` |
+| `modules/shared/src/renderer/taxonomy_renderer_vo.py` | camera/projection math `look_at` / `perspective`, `resolve_layer_pixels`, the raster-cache key builder |
+| `modules/shared/src/common/taxonomy_xdg_paths_vo.py` | XDG path resolution only — directory creation moved out to `utility_common_filesystem.py` |
+| `modules/shared/src/common/taxonomy_logging_vo.py` | the app logger, reached by three utilities; the open X-A1 item is to stop utilities acquiring a logger at all, after which it can become a capability behind a contract |
+
+Rules for new code:
+
+- Behavior with a side effect (disk, network, process, clock-driven mutation) never
+  goes into Taxonomy, even when a utility needs it. Give the utility the value it
+  wants, and put the effect in a capability or the root that already owns it.
+- Pure derivation shared with a utility may sit in Taxonomy as a `_vo` file, must
+  stay free of I/O, and must be listed in the table above when added.
+- A helper needed only by capabilities, agents and surfaces goes into Utility —
+  those layers are all allowed to import it — never into Taxonomy.
+
+---
+
+## 13. Related Documents
 
 - [.agents/rules/RULES_AES.md](.agents/rules/RULES_AES.md): the AES101–AES506 checks behind these layer rules, enforced in CI by `lint-arwaky-cli scan .`.
 - [README.md](README.md): workspace layout plus the feature table that links every folder's spec and backlog.

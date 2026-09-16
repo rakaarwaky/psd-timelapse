@@ -4,6 +4,10 @@ Linux XDG standard paths for PSD Timelapse. This module is the SINGLE
 source of truth for filesystem locations: no other module may re-implement
 XDG env-var fallbacks.
 
+Resolution only — this module never creates a directory or touches the disk.
+The provisioning side effects live in
+``modules/shared/src/common/utility_common_filesystem.py``.
+
 Spec notes (https://specifications.freedesktop.org/basedir-spec/latest/):
 - config/data/cache/state have $HOME-relative fallbacks.
 - XDG_RUNTIME_DIR has NO fallback: when unset, runtime files are skipped.
@@ -95,22 +99,6 @@ class XDGPaths:
         return path / APP_NAME
 
     @staticmethod
-    def ensure_runtime_dir() -> Path | None:
-        """Create and return runtime_dir() with mode 0700, or None if unset.
-
-        The XDG spec requires the runtime directory to be private (0700);
-        it is never created under $HOME as a fallback. mkdir's mode is
-        ignored for pre-existing directories, so the permission is enforced
-        with an explicit chmod to tighten any inherited group/world access.
-        """
-        runtime = XDGPaths.runtime_dir()
-        if runtime is None:
-            return None
-        runtime.mkdir(mode=0o700, parents=True, exist_ok=True)
-        os.chmod(runtime, 0o700)
-        return runtime
-
-    @staticmethod
     def psd_output_dir(psd_stem: str, timestamp: str | None = None) -> Path:
         """<data_dir>/<psd-stem>-<timestamp>/ - Per-PSD output root.
 
@@ -121,22 +109,6 @@ class XDGPaths:
             RUN_FOLDER_TIMESTAMP_FORMAT
         )
         return XDGPaths.data_dir() / f"{psd_stem}-{ts}"
-
-    @staticmethod
-    def ensure_dirs() -> None:
-        """Create the four XDG base directories (config, data, cache, state).
-
-        The runtime directory is intentionally excluded: it has no fallback
-        and must only be created via ensure_runtime_dir() when the
-        environment provides XDG_RUNTIME_DIR.
-        """
-        for dir_fn in [
-            XDGPaths.config_dir,
-            XDGPaths.data_dir,
-            XDGPaths.cache_dir,
-            XDGPaths.state_dir,
-        ]:
-            dir_fn().mkdir(parents=True, exist_ok=True)
 
 
 __all__ = [
