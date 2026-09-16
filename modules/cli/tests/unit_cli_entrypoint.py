@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess  # nosec B404
 import sys
 from pathlib import Path
@@ -98,6 +99,7 @@ def test_python_entrypoint_help_is_executable() -> None:
             str(repository_root / "modules/root_cli_main_entry.py"),
             "--help",
         ],
+        env={**os.environ, "PYTHONPATH": str(repository_root)},
         check=False,
         capture_output=True,
         text=True,

@@ -8,6 +8,7 @@ and the ``DiagnosticsCommand`` formatter the entrypoint delegates to.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -51,10 +52,17 @@ SYSTEM_CODES = {code.value for code in SystemErrorCode}
 
 
 def _run_cli(*args: str) -> subprocess.CompletedProcess[str]:
-    """Invoke the repository entrypoint from the repository root, as CI would."""
+    """Invoke the repository entrypoint from the repository root, as CI would.
+
+    ``PYTHONPATH`` is pinned to this checkout: running the entrypoint as a
+    script puts ``modules/`` on the path, so an editable install of the same
+    package located in another tree would answer ``import modules.*`` and the
+    subprocess would test code that is not under review.
+    """
     return subprocess.run(
         [sys.executable, str(ENTRYPOINT), *args],
         cwd=REPOSITORY_ROOT,
+        env={**os.environ, "PYTHONPATH": str(REPOSITORY_ROOT)},
         check=False,
         capture_output=True,
         text=True,

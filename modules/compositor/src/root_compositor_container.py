@@ -11,6 +11,9 @@ from modules.compositor.src.capabilities_camera_projection import (
     CapabilitiesCameraProjection,
 )
 from modules.compositor.src.capabilities_canvas_mapping import CapabilitiesCanvasMapping
+from modules.compositor.src.capabilities_debug_inspection import (
+    CapabilitiesDebugInspection,
+)
 from modules.compositor.src.capabilities_design_mockup import CapabilitiesDesignMockup
 from modules.compositor.src.capabilities_interaction_ui import CapabilitiesInteractionUI
 from modules.compositor.src.capabilities_photoshop_ui import CapabilitiesPhotoshopUI
@@ -25,6 +28,9 @@ from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
 )
 from modules.shared.src.compositor.contract_compositor_aggregate import (
     CompositorAggregate,
+)
+from modules.shared.src.compositor.contract_compositor_debug_protocol import (
+    CompositorDebugProtocol,
 )
 from modules.shared.src.compositor.contract_design_mockup_protocol import (
     DesignMockupProtocol,
@@ -57,6 +63,7 @@ class CompositorContainer:
             interaction_ui,
             photoshop_ui,
             design_mockup,
+            debug_inspection,
         ) = self._create_capabilities()
         render_config = config or PsdToMp4Config()
         self._scripting = scripting_aggregate
@@ -66,12 +73,14 @@ class CompositorContainer:
         self._photoshop_ui = photoshop_ui
         self._design_mockup = design_mockup
         self._camera_projection = camera_projection
+        self._debug_inspection = debug_inspection
         self._capabilities = self._wire_capabilities(
             canvas_mapping=canvas_mapping,
             interaction_ui=interaction_ui,
             photoshop_ui=photoshop_ui,
             design_mockup=design_mockup,
             camera_projection=camera_projection,
+            debug_inspection=debug_inspection,
         )
         dependencies = CompositorDependencies(
             scripting=scripting_aggregate,
@@ -92,6 +101,7 @@ class CompositorContainer:
         CapabilitiesInteractionUI,
         CapabilitiesPhotoshopUI,
         CapabilitiesDesignMockup,
+        CapabilitiesDebugInspection,
     ]:
         """Instantiate all capability collaborators."""
         canvas_mapping = CapabilitiesCanvasMapping()
@@ -99,12 +109,14 @@ class CompositorContainer:
         interaction_ui = CapabilitiesInteractionUI()
         photoshop_ui = CapabilitiesPhotoshopUI()
         design_mockup = CapabilitiesDesignMockup()
+        debug_inspection = CapabilitiesDebugInspection()
         return (
             canvas_mapping,
             camera_projection,
             interaction_ui,
             photoshop_ui,
             design_mockup,
+            debug_inspection,
         )
 
     @staticmethod
@@ -115,6 +127,7 @@ class CompositorContainer:
         photoshop_ui: CapabilitiesPhotoshopUI,
         design_mockup: CapabilitiesDesignMockup,
         camera_projection: CapabilitiesCameraProjection,
+        debug_inspection: CapabilitiesDebugInspection,
     ) -> dict[str, object]:
         """Collect wired capability instances into a lookup dict."""
         return {
@@ -123,6 +136,7 @@ class CompositorContainer:
             "photoshop_ui": photoshop_ui,
             "design_mockup": design_mockup,
             "camera_projection": camera_projection,
+            "debug_inspection": debug_inspection,
         }
 
     @staticmethod
@@ -166,6 +180,11 @@ class CompositorContainer:
     def camera_projection(self) -> CameraProjectionProtocol:
         """Return the injected Camera Projection capability."""
         return self._camera_projection
+
+    @property
+    def debug_inspection(self) -> CompositorDebugProtocol:
+        """Return the visual-debug composition capability."""
+        return self._debug_inspection
 
     @property
     def orchestrator(self) -> CompositorAggregate:

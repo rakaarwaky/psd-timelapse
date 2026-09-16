@@ -409,6 +409,7 @@ def build_debug_command() -> DebugCommand:
         design_mockup=compositor.design_mockup,
         photoshop_ui=compositor.photoshop_ui,
         interaction_ui=compositor.interaction_ui,
+        debug_inspection=compositor.debug_inspection,
     )
 
 

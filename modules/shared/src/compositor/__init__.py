@@ -10,6 +10,9 @@ from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
 from modules.shared.src.compositor.contract_compositor_aggregate import (
     CompositorAggregate,
 )
+from modules.shared.src.compositor.contract_compositor_debug_protocol import (
+    CompositorDebugProtocol,
+)
 from modules.shared.src.compositor.contract_design_mockup_protocol import (
     DesignMockupProtocol,
 )
@@ -72,6 +75,7 @@ __all__ = [
     "ColorTuple",
     "CompositedSceneVO",
     "CompositorAggregate",
+    "CompositorDebugProtocol",
     "CompositorError",
     "CursorStyle",
     "CursorTrailPoint",

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import shutil
-from collections.abc import Sequence
 from pathlib import Path
 
 from PIL import Image
@@ -13,21 +12,14 @@ from modules.compositor.src.utility_camera_framing import (
     compute_frame_camera_state,
 )
 from modules.compositor.src.utility_debug_visualizer import (
-    checkerboard,
-    draw_safe_area_grid,
     infer_scene_bounds,
     render_debug_contact_sheet,
 )
 from modules.compositor.src.utility_photoshop_ui import (
     photoshop_document_rect,
-    photoshop_safe_area_geometry,
 )
 from modules.compositor.src.utility_psd_loader import (
     load_psd_root_layers,
-)
-from modules.compositor.src.utility_texture_registry import with_inline_pixels
-from modules.renderer.src.utility_software_rasterizer import (
-    render_scene_software,
 )
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
 from modules.shared.src.animator.utility_animator_silk_easing import silk_ease
@@ -37,6 +29,9 @@ from modules.shared.src.common.taxonomy_path_vo import (
     PsdFilePathVO,
 )
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+from modules.shared.src.compositor.contract_compositor_debug_protocol import (
+    CompositorDebugProtocol,
+)
 from modules.shared.src.compositor.contract_design_mockup_protocol import (
     DesignMockupProtocol,
 )
@@ -46,13 +41,14 @@ from modules.shared.src.compositor.contract_interaction_ui_protocol import (
 from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
     PhotoshopUIProtocol,
 )
+from modules.shared.src.compositor.taxonomy_compositor_debug_vo import (
+    DebugCursorFrameRequestVO,
+    DebugFrameRequestVO,
+)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
-    CameraState,
     CanvasMapping,
     CanvasRect,
     InteractionFrameContext,
-    SceneFrame,
-    SceneLayer,
     ScreenSpaceTransform,
 )
 from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
@@ -90,12 +86,14 @@ class DebugCommand:
         design_mockup: DesignMockupProtocol,
         photoshop_ui: PhotoshopUIProtocol,
         interaction_ui: InteractionUIProtocol,
+        debug_inspection: CompositorDebugProtocol,
     ) -> None:
         self._scripting = scripting
         self._animator = animator
         self._design_mockup = design_mockup
         self._photoshop_ui = photoshop_ui
         self._interaction_ui = interaction_ui
+        self._debug_inspection = debug_inspection
 
     def run_ui(
         self,
@@ -277,10 +275,17 @@ class DebugCommand:
                     mapping=mapping,
                 )
             )
-            frame_img = self._composite_debug_frame(mockup_layers, cam, idx, fps)
             frame_out = out_dir / f"frame-{idx:04d}.png"
-            frame_img.save(frame_out)
-            rendered_frames.append((idx, frame_img))
+            self._debug_inspection.compose_debug_frame(
+                DebugFrameRequestVO(
+                    camera=cam,
+                    output_path=FilePath(value=str(frame_out)),
+                    layers=tuple(mockup_layers),
+                    frame_index=idx,
+                    fps=fps,
+                )
+            )
+            rendered_frames.append((idx, Image.open(frame_out).convert("RGBA")))
             print(f"Rendered mockup debug frame {idx} -> {frame_out}")
         return rendered_frames
 
@@ -379,12 +384,16 @@ class DebugCommand:
         )
         for idx in target_indices:
             cursor_path = self._interaction_ui.generate_interaction_ui(context, idx)
-            bg = checkerboard((1080, 1920))
-            if cursor_path and Path(cursor_path).exists():
-                overlay = Image.open(cursor_path).convert("RGBA")
-                bg.alpha_composite(overlay)
             frame_out = out_dir / f"cursor-frame-{idx:04d}.png"
-            bg.save(frame_out)
+            self._debug_inspection.compose_cursor_frame(
+                DebugCursorFrameRequestVO(
+                    output_path=FilePath(value=str(frame_out)),
+                    cursor_path=(
+                        FilePath(value=str(cursor_path)) if cursor_path else None
+                    ),
+                    frame_index=idx,
+                )
+            )
             print(f"Rendered cursor debug frame {idx} -> {frame_out}")
 
     def run_cursor(
@@ -414,27 +423,6 @@ class DebugCommand:
             out_dir,
         )
         return 0
-
-    def _composite_debug_frame(
-        self,
-        mockup_layers: Sequence[SceneLayer],
-        camera_state: CameraState,
-        frame_index: int,
-        fps: float,
-    ) -> Image.Image:
-        scene_frame = SceneFrame(
-            frame_index=frame_index,
-            layers=tuple(with_inline_pixels(mockup_layers)),
-            camera=camera_state,
-            output_size=(1080, 1920),
-        )
-        rendered_3d = render_scene_software(scene_frame)
-        output_size = (1080, 1920)
-        output = checkerboard(output_size)
-        output.alpha_composite(rendered_3d)
-        regions = photoshop_safe_area_geometry(output_size)
-        draw_safe_area_grid(output, regions, frame_index=frame_index, fps=fps)
-        return output
 
     def run_inspect(
         self,
