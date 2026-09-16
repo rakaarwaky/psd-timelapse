@@ -110,6 +110,14 @@ you knowingly expose it.
 
 ## 6. Release flow (repo maintainers)
 
+Before step 1, `main` needs a branch-protection ruleset, or every gate listed below
+stays advisory and a red CI run still merges. `./scripts/github-rulesets.sh` prints the
+current rulesets and the payload it would send (dry run by default); `--apply` creates
+or updates "Protect main - quality gates": PR required, the six `ci.yml` job checks
+green, stale reviews dismissed, no force push, no branch deletion. Scope is `main`
+alone by owner decision (2026-09-16): `develop` is where every lane lands its PRs, and
+protecting it would add an up-to-date-branch gate to each of them.
+
 1. Feature/fix branches merge via PR → `develop`. CI gates: `pytest modules/`,
    `ruff check modules/`, mypy on `modules/scripting/src` and `modules/shared/src`,
    bandit, `lint-arwaky-cli scan .`, and `uv build`. The dashboard is not gated yet —
