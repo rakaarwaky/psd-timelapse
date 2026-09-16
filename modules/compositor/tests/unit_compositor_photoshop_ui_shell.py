@@ -277,6 +277,25 @@ def test_cached_thumbnail_is_returned_without_a_copy() -> None:
     assert list(shell._THUMBNAIL_CACHE) == [(id(source), 32, 32)]
 
 
+def test_reused_source_address_cannot_serve_another_layers_thumbnail() -> None:
+    """COMP-04: a stale entry under a recycled id() is evicted, not trusted.
+
+    CPython reuses the address of a freed object, so an ``id()`` key alone can
+    point one layer's request at another layer's cached thumbnail. The forged
+    entry below is exactly that collision; the identity check must catch it.
+    """
+    source_a = Image.new("RGBA", (128, 128), (1, 2, 3, 255))
+    thumbnail_a = shell._get_layer_thumbnail(source_a, 32, 32)
+    source_b = Image.new("RGBA", (64, 64), (200, 0, 0, 255))
+    shell._THUMBNAIL_CACHE[(id(source_b), 32, 32)] = (source_a, thumbnail_a)
+    fresh = shell._get_layer_thumbnail(source_b, 32, 32)
+    assert fresh is not thumbnail_a
+    assert fresh.size == (32, 32)
+    stored_source, stored_thumbnail = shell._THUMBNAIL_CACHE[(id(source_b), 32, 32)]
+    assert stored_source is source_b
+    assert stored_thumbnail is fresh
+
+
 def test_missing_optional_icon_degrades_to_transparent_placeholder(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

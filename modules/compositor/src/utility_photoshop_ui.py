@@ -229,11 +229,18 @@ def _load_structural_asset(path: Path, role: str) -> Image.Image:
     return Image.open(path).convert("RGBA")
 
 
-_THUMBNAIL_CACHE: OrderedDict[tuple[int, int, int], Image.Image] = OrderedDict()
+_THUMBNAIL_CACHE: OrderedDict[
+    tuple[int, int, int], tuple[Image.Image, Image.Image]
+] = OrderedDict()
 
 
 def _get_layer_thumbnail(raw_image: Image.Image, thumb_w: int, thumb_h: int) -> Image.Image:
     """Return the cached thumbnail for a layer, without copying on a hit (P-1).
+
+    The key carries the source's ``id()``, and CPython reuses the address of a
+    freed object, so an entry also holds the source image and a hit is served
+    only after an identity check (COMP-04): a stale entry whose source is not
+    *this* object is evicted and recomputed, never handed to another layer.
 
     Callers composite the result and must not mutate it; the only caller is
     ``_paste_row_thumbnail``, which reads it through ``alpha_composite``. A copy
@@ -243,9 +250,12 @@ def _get_layer_thumbnail(raw_image: Image.Image, thumb_w: int, thumb_h: int) -> 
     cache_key = (id(raw_image), thumb_w, thumb_h)
     cached = lru_lookup(_THUMBNAIL_CACHE, cache_key)
     if cached is not None:
-        return cached
+        source, thumbnail = cached
+        if source is raw_image:
+            return thumbnail
+        _THUMBNAIL_CACHE.pop(cache_key, None)
     thumbnail = raw_image.convert("RGBA").resize((thumb_w, thumb_h), Image.Resampling.BILINEAR)
-    lru_store(_THUMBNAIL_CACHE, cache_key, thumbnail, THUMBNAIL_CACHE_LIMIT)
+    lru_store(_THUMBNAIL_CACHE, cache_key, (raw_image, thumbnail), THUMBNAIL_CACHE_LIMIT)
     return thumbnail
 
 
