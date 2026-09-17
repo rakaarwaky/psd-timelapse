@@ -53,11 +53,18 @@ class CapabilitiesCompositorRunPlanning(CompositorRunPlanningProtocol):
         """Read both manifests and reject layer structures the pipeline cannot use."""
         animator_manifest = self._read_json_manifest(paths.animator_manifest_path)
         scripting_manifest = self._read_json_manifest(paths.scripting_manifest_path)
+        try:
+            declared_total_frames = int(animator_manifest["total_frames"])
+            declared_fps = float(animator_manifest["fps"])
+        except KeyError as error:
+            raise ValueError(
+                f"Animator manifest is missing required key: {error}"
+            ) from error
         return CompositorManifestsVO(
             scripting_layers=self._scripting_layers(scripting_manifest),
             animator_layers=self._animator_layers(animator_manifest),
-            declared_total_frames=int(animator_manifest["total_frames"]),
-            declared_fps=float(animator_manifest["fps"]),
+            declared_total_frames=declared_total_frames,
+            declared_fps=declared_fps,
         )
 
     def archive_generated_manifests(self, paths: CompositorRunPathsVO) -> None:
