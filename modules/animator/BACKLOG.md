@@ -64,12 +64,18 @@ None.
 
 ## Deferred
 
-None.
+| ID | FRD Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
+|---|---|---|---:|---|---|---|---|---|
+| ANIM-DEF-01 | FR-001 | Diagonal source directions compute arc_strength and natural_arc but neither branch in _apply_arc matches, so the arc is silently discarded. Observable behavior is linear. Documented at DRAG_ARC_DISTANCE_RATIO and _apply_arc. | P3 | Deferred | Recorded 2026-09-17; no code change. If a 4th animation type is added, revisit arc deflection. | @raka | None | 2026-09-17 |
+| ANIM-DEF-02 | FR-002 | compute_reveal_frame_range does not validate full_start <= full_end or clip_duration >= 0. An inverted range or negative clip from a corrupt manifest produces a reveal window extending beyond full_end. Scripting validates ranges upstream; the Animator trusts its input contract. Add guards if corrupt-manifest scenarios surface in practice. | P3 | Deferred | Recorded 2026-09-17; owner ruled skip this cycle. | @raka | None | 2026-09-17 |
+| ANIM-DEF-03 | FR-001/FR-002 | Keyframe generation is O(n) per layer with no MAX_KEYFRAME_COUNT ceiling. A malformed manifest with an enormous visible_range (e.g. 0-10 000 000) would allocate millions of keyframes before OOM. Scripting validates frame spans; the Animator trusts its input contract. Add a defensive ceiling (e.g. MAX_KEYFRAME_COUNT = 100_000) if the OOM scenario is confirmed. | P3 | Deferred | Recorded 2026-09-17; owner ruled skip this cycle. | @raka | None | 2026-09-17 |
 
 ## Change Log
 
 | Date | Change | By |
 |---|---|---|
+| 2026-09-17 | ANIM-DEF-01 recorded: diagonal arc limitation documented, no code change | @raka |
+| 2026-09-17 | ANIM-DEF-02/03 recorded: defensive-guard known limitations documented, no code change | @raka |
 | 2026-09-15 | Backlog decentralized out of root FRDs (PR #62, `342bb4c`) | @raka |
 | 2026-09-15 | Benches taken out of the pass/fail gate (`7950553`) | @raka |
 | 2026-09-15 | 28 tests re-run green at `b8a624d` | @raka |
