@@ -82,10 +82,6 @@ class TestInfrastructureManifestWriter(unittest.TestCase):
             self.assertEqual(data_again["total_frames"], 999)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class TestManifestNameIsCanonical(unittest.TestCase):
     """The character cap is display-only; names stay canonical upstream (X-C4)."""
 
@@ -114,3 +110,7 @@ class TestManifestNameIsCanonical(unittest.TestCase):
         long_name = "brush-stroke-outline-for-the-front-hoodie-print-panel-0123456789"
         layer = LayerVO(LayerId("l1"), f"  {long_name}  ")
         self.assertEqual(layer.display_name, long_name)
+
+
+if __name__ == "__main__":
+    unittest.main()
