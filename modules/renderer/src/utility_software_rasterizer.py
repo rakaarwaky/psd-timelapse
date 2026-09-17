@@ -9,9 +9,6 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneFrame,
     SceneLayer,
 )
-from modules.shared.src.renderer.contract_rasterizer_protocol import (
-    RasterizerProtocol,
-)
 from modules.shared.src.renderer.taxonomy_renderer_constant import (
     PERSPECTIVE_COEFF_CACHE_LIMIT,
 )
@@ -169,19 +166,3 @@ def render_scene_software(
         )
 
     return canvas
-
-
-class SoftwareRasterizerAdapter(RasterizerProtocol):
-    """Concrete ``RasterizerProtocol`` over the CPU software rasterizer.
-
-    The Compositor debug capability depends on the shared
-    ``RasterizerProtocol`` contract, not on this module directly, so the
-    compositor -> renderer implementation edge is restored to
-    compositor -> shared contract <- renderer.
-    """
-
-    def __init__(self, surface_manager: SurfaceImageResolver | None = None) -> None:
-        self._surface_manager = surface_manager
-
-    def rasterize(self, scene_frame: SceneFrame) -> Image.Image:
-        return render_scene_software(scene_frame, self._surface_manager)
