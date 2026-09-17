@@ -1,6 +1,7 @@
 """Coordinate the Scripting-to-Animator manifest transformation."""
 
 import logging
+from collections.abc import Callable
 
 from modules.animator.src.utility_animator_timeline import (
     compute_reveal_frame_range,
@@ -82,13 +83,19 @@ class AnimatorOrchestrator(AnimatorAggregate):
             raise AnimatorError(_NOT_WIRED_MESSAGE)
         return self._manifest_writer.read_scripting_manifest(file_path)
 
-    def calculate_timeline(self, manifest: ScriptingManifest) -> AnimatorManifestVO:
+    def calculate_timeline(
+        self,
+        manifest: ScriptingManifest,
+        progress_callback: Callable[[int, int, str], None] | None = None,
+    ) -> AnimatorManifestVO:
         """Generate geometry-aware keyframes while preserving layer metadata."""
         if self._drag_animator is None or self._brush_animator is None:
             raise AnimatorError(_NOT_WIRED_MESSAGE)
 
         layers_keyframes: dict[str, AnimatorLayerManifestVO] = {}
-        for layer in manifest.layers:
+        for index, layer in enumerate(manifest.layers):
+            if progress_callback is not None:
+                progress_callback(index + 1, len(manifest.layers), layer.id)
             full_start, full_end = layer.visible_range
             reveal_start, reveal_end, clip_clamped = compute_reveal_frame_range(
                 full_start,
@@ -180,10 +187,14 @@ class AnimatorOrchestrator(AnimatorAggregate):
         manifest_path: FilePath,
         output_path: FilePath | None = None,
         psd_path: FilePath | None = None,
+        progress_callback: Callable[[int, int, str], None] | None = None,
     ) -> FilePath:
         """Run read, geometry-aware calculation, and write in order."""
         scripting_manifest = self.read_manifest(manifest_path)
-        animator_manifest = self.calculate_timeline(scripting_manifest)
+        animator_manifest = self.calculate_timeline(
+            scripting_manifest,
+            progress_callback=progress_callback,
+        )
         resolved_psd_path = psd_path
         if resolved_psd_path is None and scripting_manifest.psd_path is not None:
             resolved_psd_path = FilePath(value=scripting_manifest.psd_path)
