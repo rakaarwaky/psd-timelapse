@@ -72,9 +72,7 @@ def test_rasterize_releases_backend_when_render_fails() -> None:
     def _fail_render(_scene_frame: SceneFrame) -> Image.Image:
         raise RuntimeError("shader compilation failed")
 
-    capability = CapabilitiesFrameRasterizer(
-        render_fn=_fail_render, release_fn=lambda: released.append(True)
-    )
+    capability = CapabilitiesFrameRasterizer(render_fn=_fail_render, release_fn=lambda: released.append(True))
 
     with pytest.raises(RuntimeError, match="shader compilation failed"):
         try:
@@ -87,7 +85,14 @@ def test_rasterize_releases_backend_when_render_fails() -> None:
 
 def test_rasterize_release_invokes_injected_release_fn() -> None:
     released: list[bool] = []
-    capability = CapabilitiesFrameRasterizer(release_fn=lambda: released.append(True))
+
+    def _noop_render(_scene_frame: SceneFrame) -> Image.Image:
+        return Image.new("RGBA", (16, 16))
+
+    capability = CapabilitiesFrameRasterizer(
+        render_fn=_noop_render,
+        release_fn=lambda: released.append(True),
+    )
 
     capability.release()
 

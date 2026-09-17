@@ -5,6 +5,9 @@ from PIL import Image
 from modules.renderer.src.capabilities_frame_rasterizer import (
     CapabilitiesFrameRasterizer,
 )
+from modules.renderer.src.utility_software_rasterizer import (
+    render_scene_software,
+)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
     Scale3,
@@ -47,7 +50,7 @@ def _build_sample_scene_frame(layer_count: int = 5) -> SceneFrame:
 
 def test_bench_frame_rasterizer_software_pass(benchmark):
     """Benchmark full software raster pass of 5 composite planes to raw RGBA."""
-    rasterizer = CapabilitiesFrameRasterizer()
+    rasterizer = CapabilitiesFrameRasterizer(render_fn=render_scene_software)
     scene_frame = _build_sample_scene_frame(5)
 
     benchmark(rasterizer.rasterize, scene_frame)

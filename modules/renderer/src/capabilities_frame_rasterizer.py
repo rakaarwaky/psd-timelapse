@@ -4,7 +4,6 @@ from collections.abc import Callable
 
 from PIL import Image
 
-from modules.renderer.src.utility_software_rasterizer import render_scene_software
 from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
 from modules.shared.src.renderer.contract_frame_rasterizer_protocol import (
     FrameRasterizerProtocol,
@@ -18,10 +17,10 @@ class CapabilitiesFrameRasterizer(FrameRasterizerProtocol):
 
     def __init__(
         self,
-        render_fn: Callable[[SceneFrame], Image.Image] | None = None,
+        render_fn: Callable[[SceneFrame], Image.Image],
         release_fn: Callable[[], None] | None = None,
     ) -> None:
-        self._render_fn = render_fn or render_scene_software
+        self._render_fn = render_fn
         self._release_fn = release_fn or (lambda: None)
         target = getattr(self._render_fn, "func", self._render_fn)
         self._render_name = getattr(target, "__name__", repr(target))
