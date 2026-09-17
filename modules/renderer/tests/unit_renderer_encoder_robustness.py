@@ -314,6 +314,7 @@ def test_ffmpeg_failure_message_is_truncated_to_last_20_lines() -> None:
     assert "80 earlier lines omitted" in lines[0]
     assert lines[-1] == "line-99"
 
+
 def test_prepare_output_file_refuses_symlink(tmp_path: Path) -> None:
     """A symlink planted at the output path is not followed for deletion."""
     target = tmp_path / "target.mp4"
