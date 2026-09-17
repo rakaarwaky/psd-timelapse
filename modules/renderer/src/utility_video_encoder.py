@@ -1,7 +1,7 @@
 """FFmpeg video encoder utility with stateless helper functions and hardware acceleration."""
 
 import os
-import subprocess  # nosec B404 - argument-list FFmpeg invocation only, no shell
+import subprocess
 
 import numpy as np
 from PIL import Image
@@ -45,6 +45,8 @@ def _probe_codec(ffmpeg_path: str, codec: str) -> bool:
             "null",
             "-",
         ]
+        # Invariant: cmd is a fixed argv list (no shell); codec is drawn from the
+        # candidate list in resolve_ffmpeg_codec, never from user input.
         res = subprocess.run(cmd, capture_output=True, check=False)  # nosec B603
         return res.returncode == 0
     except (OSError, subprocess.SubprocessError):
@@ -54,7 +56,8 @@ def _probe_codec(ffmpeg_path: str, codec: str) -> bool:
 def resolve_ffmpeg_codec(ffmpeg_path: str, requested_codec: str) -> str:
     """Detect available hardware/software codecs and choose the best candidate."""
     try:
-        res = subprocess.run(  # nosec B603 - fixed argv probe, no shell
+        # Invariant: fixed argv probe (`ffmpeg -encoders`), no shell, no user input.
+        res = subprocess.run(  # nosec B603
             [ffmpeg_path, "-encoders"],
             capture_output=True,
             text=True,
