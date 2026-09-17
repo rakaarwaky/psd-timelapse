@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import logging
 import os
 from collections import OrderedDict
-from collections.abc import Iterable
-from typing import TYPE_CHECKING, Any
+from collections.abc import Iterable, Sized
+from typing import TYPE_CHECKING, Any, cast
 
 if TYPE_CHECKING:
     import numpy as np
@@ -20,6 +21,7 @@ from modules.scripting.src.utility_scripting_geometry import (
 )
 from modules.scripting.src.utility_scripting_psdtools_helpers import psd_tools_available
 from modules.shared.src.common.taxonomy_common_vo import Bounds, Opacity
+from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.scripting.contract_psd_reader_protocol import PsdInputProtocol
 from modules.shared.src.scripting.taxonomy_scripting_error import (
@@ -120,7 +122,7 @@ class CapabilitiesPsdToolsAdapter(PsdInputProtocol):
             return cached
         try:
             psd = PSDImage.open(file_path)
-        except (FileNotFoundError, RuntimeError):
+        except FileNotFoundError:
             raise
         except Exception as error:
             raise PsdParseError(f"Invalid or corrupt PSD input: {file_path}") from error
@@ -153,10 +155,15 @@ class CapabilitiesPsdToolsAdapter(PsdInputProtocol):
         """Parse one PSD into internal layer records used by the active path."""
         if not os.path.isfile(file_path):
             raise FileNotFoundError(f"PSD file not found: {file_path}")
-        psd = self._cached_open_psd(file_path)
-        dtos: list[PsdLayerDataVO] = []
-        self._process_layers(psd, dtos, parent_id=None, depth=0)
-        return dtos
+        try:
+            psd = self._cached_open_psd(file_path)
+            dtos: list[PsdLayerDataVO] = []
+            self._process_layers(psd, dtos, parent_id=None, depth=0)
+            return dtos
+        except (FileNotFoundError, PsdParseError, PsdValidationError):
+            raise
+        except Exception as error:
+            raise PsdParseError(f"Invalid or corrupt PSD input: {file_path}") from error
 
     def _process_layers(
         self,
@@ -166,7 +173,10 @@ class CapabilitiesPsdToolsAdapter(PsdInputProtocol):
         depth: int,
     ) -> None:
         """Extract geometry and hierarchy metadata for PSD layers."""
+        total = len(cast(Sized, parent_node)) if hasattr(parent_node, "__len__") else -1
+        logger = logging.getLogger(LOGGER_NAME)
         for index, layer in enumerate(parent_node):
+            logger.debug("Parsed layer %d/%d: %s", index, total, layer.name)
             layer_id = self._generate_layer_id(layer, index, depth)
             left, top, width, height = self._extract_bbox(layer.bbox)
             if width == 0 or height == 0:

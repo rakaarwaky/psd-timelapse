@@ -13,7 +13,7 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import RevealStyleVO
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class TimelineCalculator(TimelineCalculatorProtocol):
+class CapabilitiesTimelineCalculator(TimelineCalculatorProtocol):
     """Calculate the sequential duration for a layer based on its animation style (FR-003)."""
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────
@@ -35,7 +35,7 @@ class TimelineCalculator(TimelineCalculatorProtocol):
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
     def __repr__(self) -> str:
-        return "TimelineCalculator()"
+        return "CapabilitiesTimelineCalculator()"
 
 
-__all__ = ["TimelineCalculator"]
+__all__ = ["CapabilitiesTimelineCalculator"]

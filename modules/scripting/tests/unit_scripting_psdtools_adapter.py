@@ -1,7 +1,7 @@
 """Unit tests for CapabilitiesPsdToolsAdapter z-order mapping and tight content bbox.
 
 Regression guards:
-- z-order swap bug: psd-tools yields layers top-to-bottom; the topmost layer
+- z-order swap bug: psd-tools yields layers bottom-to-top; the topmost layer
   must NOT be classified as BACKGROUND. (UT-PA-01 to UT-PA-05)
 - tight content bbox: classification must use the inked extent (alpha > 0),
   not the full layer bbox, so transparent padding does not distort the
@@ -242,6 +242,37 @@ class TestPsdValidation(unittest.TestCase):
         adapter = CapabilitiesPsdToolsAdapter()
         with self.assertRaisesRegex(FileNotFoundError, "PSD file not found"):
             adapter.validate_psd("missing.psd")
+
+    def test_layer_alpha_oversized_bounds_degrade_to_none(self):
+        """A bounding box over MAX_LAYER_RASTER_PIXELS skips topil entirely."""
+        from modules.shared.src.scripting.taxonomy_scripting_constant import (
+            MAX_LAYER_RASTER_PIXELS,
+        )
+
+        class _OversizedBboxLayer:
+            name = "big"
+            # 200000 x 400 = 80,000,000 px, above the 64,000,000 cap.
+            bbox = (0, 0, 200_000, 400)
+            visible = True
+            opacity = 255
+            layer_id = 1
+
+            def __init__(self) -> None:
+                self.calls: list[str] = []
+
+            def is_group(self) -> bool:
+                return False
+
+            def topil(self, *args: object, **kwargs: object) -> object:
+                self.calls.append("topil")
+                raise AssertionError("topil must not run on an oversized bbox")
+
+        adapter = CapabilitiesPsdToolsAdapter()
+        layer = _OversizedBboxLayer()
+        result = adapter._layer_alpha(layer)
+        self.assertIsNone(result)
+        self.assertLess(MAX_LAYER_RASTER_PIXELS, 200_000 * 400)
+        self.assertEqual(layer.calls, [])
 
     def test_ut_pa_40_zero_bounds_layer_stops_with_actionable_error(self):
         """UT-PA-40: a layer without usable bounds stops with a named error."""

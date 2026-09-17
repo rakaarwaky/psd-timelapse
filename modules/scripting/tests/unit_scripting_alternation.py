@@ -4,8 +4,12 @@ import unittest
 from unittest.mock import MagicMock
 
 from modules.scripting.src.agent_scripting_orchestrator import ScriptingOrchestrator
-from modules.scripting.src.capabilities_layer_classifier import LayerClassifier
-from modules.scripting.src.capabilities_timeline_calculator import TimelineCalculator
+from modules.scripting.src.capabilities_layer_classifier import (
+    CapabilitiesLayerClassifier,
+)
+from modules.scripting.src.capabilities_timeline_calculator import (
+    CapabilitiesTimelineCalculator,
+)
 from modules.shared.src.common.taxonomy_common_vo import Bounds, Opacity
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
     LayerId,
@@ -34,7 +38,10 @@ class TestDeterministicDirections(unittest.TestCase):
 
     def setUp(self) -> None:
         self.agent = ScriptingOrchestrator(
-            MagicMock(), LayerClassifier(), TimelineCalculator(), MagicMock()
+            MagicMock(),
+            CapabilitiesLayerClassifier(),
+            CapabilitiesTimelineCalculator(),
+            MagicMock(),
         )
 
     def test_background_is_static_and_semantic_directions_are_stable(self):
@@ -57,7 +64,7 @@ class TestDeterministicDirections(unittest.TestCase):
 
     def test_diagonal_brush_classification_is_preserved(self):
         diagonal = _make("diagonal design", 600, 100, ZLayer.TOP, angle_degrees=45.0)
-        result = LayerClassifier.classify_layer(diagonal)
+        result = CapabilitiesLayerClassifier.classify_layer(diagonal)
         self.assertEqual(result.reveal_style.value, "brush")
         self.assertEqual(result.motion, "diagonal")
         self.assertEqual(result.source_direction, "bottom-left")
@@ -66,7 +73,7 @@ class TestDeterministicDirections(unittest.TestCase):
     # unittest.main() — unreachable by pytest and by direct execution alike.
     def test_side_name_does_not_override_vertical_content_geometry(self):
         vertical_side = _make("design right", 100, 600, ZLayer.TOP)
-        result = LayerClassifier.classify_layer(vertical_side)
+        result = CapabilitiesLayerClassifier.classify_layer(vertical_side)
         self.assertEqual(result.reveal_style.value, "brush")
         self.assertEqual(result.motion, "vertical")
         self.assertEqual(result.source_direction, "top")

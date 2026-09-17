@@ -17,6 +17,11 @@ DIAGONAL_ANGLE_TOLERANCE = 22.5
 VIDEO_WIDTH = DEFAULT_WIDTH
 VIDEO_HEIGHT = DEFAULT_HEIGHT
 DEFAULT_FPS = DEFAULT_FRAME_RATE
+# Per-layer raster budget: a layer whose bounding box exceeds this many pixels
+# is degraded (alpha None, axis-aligned bbox only) instead of being
+# rasterized, capping the memory a single pathologically large layer can
+# pull into the process (S2/R-1, security).
+MAX_LAYER_RASTER_PIXELS = 64_000_000
 
 __all__ = [
     "BRUSH_DURATION",
@@ -26,6 +31,7 @@ __all__ = [
     "FPS",
     "HORIZONTAL_ASPECT_RATIO_THRESHOLD",
     "INTRO_DURATION",
+    "MAX_LAYER_RASTER_PIXELS",
     "VIDEO_HEIGHT",
     "VIDEO_WIDTH",
 ]

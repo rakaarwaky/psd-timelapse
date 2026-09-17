@@ -1,6 +1,6 @@
 # FRD — Web API Transport Module
 
-**Audience:** Engineers designing the web API transport used by Admin Dashboard and SaaS Web frontends.
+**Audience:** Engineers designing the web API transport used by the web UI feature units and SaaS frontends.
 
 Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
@@ -10,9 +10,9 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 The Web API module is the transport boundary for web-based surfaces that operate the PSD Timelapse pipeline. It is intended to be shared by two frontend families:
 
-1. **Admin Dashboard**
-   - Local admin dashboard in P2.
-   - May later be hosted as part of the P3 admin experience.
+1. **Local web UI**
+   - The P2 web UI shipped as feature units under `packages/`, local-first, no accounts.
+   - The same UI in hosted mode (`VITE_DEPLOYMENT=hosted`) later serves the P3 admin experience.
 
 2. **SaaS Web**
    - Hosted end-user web app in P3.
@@ -26,9 +26,9 @@ The API module is a transport and delegation layer. It does not own PSD parsing,
 The API must not create a second pipeline implementation, duplicate controller state, bypass validation rules, or introduce hidden rendering behavior.
 
 ```text
-Admin Dashboard ─────┐
-                     ├──── Web API transport ──── authorized execution backend
-SaaS Web ────────────┘              |
+Local web UI ──────┐
+                  ├──── Web API transport ──── authorized execution backend
+SaaS Web ──────────┘              |
                                     ├─ local profile → sequential System controller
                                     └─ hosted profile → auth/tenant/upload/queue/managed renderer
 ```
@@ -39,7 +39,7 @@ The same API contract may be exposed through different deployment profiles.
 
 ### 2.1 Local profile
 
-Used by P1 internal transport and P2 local Admin Dashboard.
+Used by P1 internal transport and P2 local web UI.
 
 Constraints:
 
@@ -119,7 +119,7 @@ These are P3 hosted-profile concerns and must not leak into the P0/P1/P2 local c
 
 ### FR-001: Shared operation contract
 
-- **Description**: The API shall expose one consistent operation contract consumed by Admin Dashboard and SaaS Web frontends.
+- **Description**: The API shall expose one consistent operation contract consumed by the local web UI and SaaS Web frontends.
 - **Input**: API requests containing operation type, run/job identifier where applicable, input source, and profile-specific context.
 - **Output**: Structured result containing state, metadata, progress, output reference, or structured error.
 - **Business Rules**:
@@ -220,7 +220,7 @@ These are P3 hosted-profile concerns and must not leak into the P0/P1/P2 local c
 
 ### FR-007: List runs or jobs
 
-- **Description**: The API may expose run/job listing for dashboard inspection.
+- **Description**: The API may expose run/job listing for web UI inspection.
 - **Input**: Profile-specific filter or pagination data.
 - **Output**: List of run/job summaries.
 - **Business Rules**:
@@ -396,7 +396,7 @@ The CLI machine envelope is `{"ok": false, "error": {…}}` (`modules/cli/FRD.md
 
 Transport failures (connection refused, timeout, DNS, TLS) originate below this contract, so the
 API emits no error identifier for them. Detecting an unreachable API and presenting an offline
-state is frontend-owned; see `packages/dashboard/PRD.md` FR-007.
+state is frontend-owned; see `packages/progress/FRD.md` FR-007 (offline state display).
 
 ## 9. Acceptance Criteria
 
@@ -421,7 +421,7 @@ state is frontend-owned; see `packages/dashboard/PRD.md` FR-007.
 - **Local-first for P1/P2**: The local profile must operate without remote services.
 - **Observability**: API requests and delegated backend failures should produce structured logs and error identifiers.
 - **Security**: Hosted profile must enforce authentication, authorization, and tenant isolation. Local profile should remain local-only by default.
-- **Compatibility**: The same core operation contract should serve Admin Dashboard and SaaS Web without forcing P1/P2 to implement P3 concerns.
+- **Compatibility**: The same core operation contract should serve the local web UI and SaaS Web without forcing P1/P2 to implement P3 concerns.
 - **Extensibility**: P3 features such as webhooks, public versioning, billing hooks, and queue metadata may be added without changing the core pipeline contract.
 
 ## 11. Testing Strategy
@@ -446,19 +446,19 @@ Hosted profile tests shall verify:
 - hosted output metadata,
 - cross-tenant isolation.
 
-Browser integration tests belong to the Admin Dashboard and SaaS Web phases and must not bypass the API or controller contracts.
+Browser integration tests belong to the web UI feature units and SaaS Web phases and must not bypass the API or controller contracts.
 
 ## 12. Assumptions & Constraints
 
-- Admin Dashboard and SaaS Web do not directly invoke Scripting, Animator, Compositor, or Renderer internals.
+- The web UI feature units and SaaS Web do not directly invoke Scripting, Animator, Compositor, or Renderer internals.
 - The API is the transport boundary for web frontends.
-- Local P2 dashboard behavior remains local-first.
+- Local P2 web UI behavior remains local-first.
 - Hosted SaaS behavior is enabled only in P3.
 - The hosted profile may introduce queue and storage boundaries, but the core PSD-to-MP4 pipeline contract remains unchanged.
 
 ## 13. Glossary
 
-- **Local profile**: API deployment mode for internal local transport and local Admin Dashboard.
+- **Local profile**: API deployment mode for internal local transport and the local web UI.
 - **Hosted profile**: API deployment mode for hosted SaaS Web and hosted admin experiences.
 - **Run**: One logical render execution in the local controller.
 - **Job**: A hosted render submission that may be queued before becoming an active render.
