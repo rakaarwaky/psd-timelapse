@@ -313,3 +313,18 @@ def test_ffmpeg_failure_message_is_truncated_to_last_20_lines() -> None:
     assert len(lines) == 21  # 20 kept + 1 truncation note
     assert "80 earlier lines omitted" in lines[0]
     assert lines[-1] == "line-99"
+
+
+def test_prepare_output_file_refuses_symlink(tmp_path: Path) -> None:
+    """A symlink planted at the output path is not followed for deletion."""
+    target = tmp_path / "target.mp4"
+    target.write_bytes(b"do not delete me")
+    link = tmp_path / "link.mp4"
+    link.symlink_to(target)
+
+    from modules.renderer.src.utility_video_encoder import prepare_output_file
+
+    with pytest.raises(FileNotFoundError, match="symlink"):
+        prepare_output_file(str(link))
+
+    assert target.is_file(), "symlink target must survive"
