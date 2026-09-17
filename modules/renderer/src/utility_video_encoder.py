@@ -218,11 +218,20 @@ def normalize_recording_size(size: tuple[int, int] | object) -> tuple[int, int]:
 
 
 def prepare_output_file(output_path: str) -> str:
-    """Create the output directory and clear any stale file at the path."""
+    """Create the output directory and clear any stale file at the path.
+
+    Refuses to remove the file when it is a symlink, to avoid deleting an
+    unintended target.
+    """
     abs_output_path = os.path.abspath(output_path)
     output_dir = os.path.dirname(abs_output_path)
     if output_dir:
         os.makedirs(output_dir, exist_ok=True)
+    if os.path.islink(abs_output_path):
+        raise FileNotFoundError(
+            f"Refusing to remove symlink at {abs_output_path!r}; "
+            "output path must not be a symlink"
+        )
     if os.path.exists(abs_output_path):
         try:
             os.remove(abs_output_path)
