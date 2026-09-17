@@ -146,6 +146,15 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
 )
 
 # ─── Module-level EGL/OpenGL pipeline state ─────────────────
+# AES404-exception: process-global EGL/GL pipeline state.
+# EGL/GL thread-affinity forces the pipeline, texture cache, and lock to
+# be process-global: one GL context is bound to the thread that created it
+# and must survive across render sessions and process forks. The texture
+# cache is byte-bounded by GPU_TEXTURE_CACHE_LIMIT and the shared 128 MiB
+# TEXTURE_STORE_MAX_BYTES ceiling (RENDER-05). An AES home for stateful
+# utility state does not exist in the current layer model; the linter
+# (lint-arwaky-cli) does not detect module-level globals, so this deviation
+# is documented here and tracked as RENDER-06 in BACKLOG.md.
 _PIPELINE = EglPipelineState()
 
 # Guards every mutation of the process-global texture cache below (lookup with
