@@ -296,7 +296,7 @@ Provide clean CLI script bindings, structured JSON diagnostics, and machine-read
 
 Acceptance criteria:
 
-- CLI diagnostics commands (`scripting parse`, `scripting classify`, `animator`, `system progress`) output deterministic JSON.
+- CLI diagnostics commands (`scripting parse`, `scripting classify`, `system progress`) output deterministic JSON. The legacy `animator` alias and `manifest` have no JSON success payload (CLI FR-007); `-j` on either is an FR-004 usage failure with a stderr notice on the alias path.
 - Error codes and failure logs provide structured context for automated diagnosis and retry.
 
 ## 8. P2 Scope — Web UI feature units

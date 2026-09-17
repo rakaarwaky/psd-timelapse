@@ -4,12 +4,13 @@ FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
 State: Done
-Health: Ready for QA
-Last Updated: 2026-09-15
+Health: QA verified at 9f60abc
+Last Updated: 2026-09-17
 
 ## Current Condition
 
 - Done: FR-001..FR-003 shipped and green — `pytest modules/animator -q` → 36 passed at `fa19c37` (2026-09-15), up from 28 at `b8a624d`: the 8 new tests cover the clip-mask clamp in `compute_reveal_frame_range` (`unit_animator_timeline.py`, `9f4385a`); 7 benchmark tests across 3 files in `benches/` run outside the pass/fail gate since `7950553`. All 3 FRD Test Scenarios carry named tests in [Scenario evidence](#scenario-evidence).
+- QA sweep at `9f60abc` (2026-09-17): 38 tests green, ruff clean, mypy clean, AES scan 0 findings. Includes T5 clamp 3-tuple refactor.
 - In Progress: None
 - Blocked: None
 - Next Action: None open. `modules/animator/src` is now in the CI mypy scope (root `WS-03` closed at `c418256`), checked inline next to scripting and shared.
@@ -63,14 +64,24 @@ None.
 
 ## Deferred
 
-None.
+| ID | FRD Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
+|---|---|---|---:|---|---|---|---|---|
+| ANIM-DEF-01 | FR-001 | Diagonal source directions compute arc_strength and natural_arc but neither branch in _apply_arc matches, so the arc is silently discarded. Observable behavior is linear. Documented at DRAG_ARC_DISTANCE_RATIO and _apply_arc. | P3 | Deferred | Recorded 2026-09-17; no code change. If a 4th animation type is added, revisit arc deflection. | @raka | None | 2026-09-17 |
+| ANIM-DEF-02 | FR-002 | compute_reveal_frame_range does not validate full_start <= full_end or clip_duration >= 0. An inverted range or negative clip from a corrupt manifest produces a reveal window extending beyond full_end. Scripting validates ranges upstream; the Animator trusts its input contract. Add guards if corrupt-manifest scenarios surface in practice. | P3 | Deferred | Recorded 2026-09-17; owner ruled skip this cycle. | @raka | None | 2026-09-17 |
+| ANIM-DEF-03 | FR-001/FR-002 | Keyframe generation is O(n) per layer with no MAX_KEYFRAME_COUNT ceiling. A malformed manifest with an enormous visible_range (e.g. 0-10 000 000) would allocate millions of keyframes before OOM. Scripting validates frame spans; the Animator trusts its input contract. Add a defensive ceiling (e.g. MAX_KEYFRAME_COUNT = 100_000) if the OOM scenario is confirmed. | P3 | Deferred | Recorded 2026-09-17; owner ruled skip this cycle. | @raka | None | 2026-09-17 |
 
 ## Change Log
 
 | Date | Change | By |
 |---|---|---|
+| 2026-09-17 | QA sweep at `9f60abc` post-T5: 38 tests green, 0 AES violations | @raka |
+| 2026-09-17 | U-2: per-layer progress_callback added to calculate_timeline/orchestrate (optional, backward-compatible) | @raka |
+| 2026-09-17 | Clip-clamp latch moved from utility to orchestrator (AES404); compute_reveal_frame_range now returns 3-tuple (start, end, clamped) | @raka |
+| 2026-09-17 | ANIM-DEF-01 recorded: diagonal arc limitation documented, no code change | @raka |
+| 2026-09-17 | ANIM-DEF-02/03 recorded: defensive-guard known limitations documented, no code change | @raka |
 | 2026-09-15 | Backlog decentralized out of root FRDs (PR #62, `342bb4c`) | @raka |
 | 2026-09-15 | Benches taken out of the pass/fail gate (`7950553`) | @raka |
 | 2026-09-15 | 28 tests re-run green at `b8a624d` | @raka |
 | 2026-09-15 | Clip-mask clamp in `compute_reveal_frame_range` plus 8 tests (`9f4385a`); 3 scenarios mapped and `ANIM-01` closed at `fa19c37` — 28 → 36 tests | @raka |
 | 2026-09-15 | Migrated to backlog format v3; per-FR rows split from the lumped Done row | @raka |
+| 2026-09-17 | QA sweep at `6c72ec4`: 36 tests, ruff/mypy/AES clean | @raka |
