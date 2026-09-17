@@ -293,6 +293,11 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
         delta_x, delta_y = self._motion_delta(keyframe, manifest, context)
         destination = (int(bbox[0] + delta_x), int(bbox[1] + delta_y))
         animation_type = str(manifest.get("animation_type", "none")).lower()
+        if animation_type not in {"brush", "drag", "none"}:
+            raise ValueError(
+                f"Unsupported animation_type {animation_type!r}; "
+                "expected one of 'brush', 'drag', 'none'"
+            )
         if animation_type == "brush":
             self._draw_brush_cursor(
                 context,
