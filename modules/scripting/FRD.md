@@ -13,7 +13,7 @@ PSD file → ScriptingOrchestrator.orchestrate()
           → validate → parse → classify → sequential timeline → manifest
 ```
 
-`ScriptingOrchestrator` is the only production agent entrypoint. `CapabilitiesPsdToolsAdapter`, `LayerClassifier`, `TimelineCalculator`, and `CapabilitiesScriptingManifestWriter` are the only capabilities in its root wiring. Legacy timeline planning, world loading, image extraction, and PSD validator surfaces are not part of this module.
+`ScriptingOrchestrator` is the only production agent entrypoint. `CapabilitiesPsdToolsAdapter`, `CapabilitiesLayerClassifier`, `CapabilitiesTimelineCalculator`, and `CapabilitiesScriptingManifestWriter` are the only capabilities in its root wiring. Legacy timeline planning, world loading, image extraction, and PSD validator surfaces are not part of this module.
 
 ## Functional Requirements
 
@@ -31,7 +31,7 @@ PSD file → ScriptingOrchestrator.orchestrate()
 - **Description**: The module shall preserve the PSD bottom-to-top order and classify each layer to produce supported reveal styles (`NONE`, `BRUSH`, or `DRAG`).
 - **Input**: PSD top-level layers, geometry, and semantic layer names.
 - **Output**: Ordered list of top-level PSD layers with their animation type and source direction.
-- **Business Rules**: The background layer (`NONE`) shall remain visible for the whole render. The lowest top-level layer is the background, and a background never animates: a document with a single top-level layer is that layer alone, classified `BACKGROUND` with reveal `NONE`, never a drag or brush candidate. Animated layers shall use sequential, non-overlapping visible ranges. Artwork classification and source direction must be deterministic.
+- **Business Rules**: The PSD eye-toggle is authoritative for a layer's visibility. The background layer (`NONE`) shall remain visible for the whole render; "visible throughout" describes the timeline behavior of a *visible* background layer, not of a hidden one. The lowest top-level layer is the background, and a background never animates: a document with a single top-level layer is that layer alone, classified `BACKGROUND` with reveal `NONE`, never a drag or brush candidate. Animated layers shall use sequential, non-overlapping visible ranges. Artwork classification and source direction must be deterministic.
 - **Edge Cases**: Empty layers, layers without bounds, unrecognized names, a one-layer document (the lone layer is the background, so the document carries no reveal).
 - **Error Handling**: Stop with validation error or fallback to deterministic defaults.
 
@@ -40,7 +40,7 @@ PSD file → ScriptingOrchestrator.orchestrate()
 - **Description**: The module shall calculate each animated layer's start frame and duration.
 - **Input**: Animation type.
 - **Output**: Start frame, duration, and visible range.
-- **Business Rules**: The approved P0 durations are `DRAG = 3.0s`, `BRUSH = 2.5s`, and `NONE = 0.0s`. The timeline opens with an intro hold of `INTRO_DURATION` (= 1.0s) on the base layer, so the first animated reveal starts at t=1.0s. Each animated reveal is followed by a clip-mask hold of `CLIP_MASK_DURATION_SECONDS` (= 0.5s); the timeline advances by `duration + clip_duration` per animated layer, and static (`NONE`) layers remain visible for the full timeline window. A document with no reveal at all (the background-only case FR-002 names) begins its actions at t=0 and lasts `INTRO_DURATION`, so downstream stages receive a positive frame count instead of an empty manifest. The timeline shall process one video sequentially and shall not create batch jobs, parallel workers, schedulers, or distributed locks.
+- **Business Rules**: The approved P0 durations are `DRAG = 3.0s`, `BRUSH = 2.5s`, and `NONE = 0.0s` is the *reveal* duration of a static layer; the manifest `duration` field of a static layer is its *visibility window* — the full timeline, not a reveal. The timeline opens with an intro hold of `INTRO_DURATION` (= 1.0s) on the base layer, so the first animated reveal starts at t=1.0s. Each animated reveal is followed by a clip-mask hold of `CLIP_MASK_DURATION_SECONDS` (= 0.5s); the timeline advances by `duration + clip_duration` per animated layer, and static (`NONE`) layers remain visible for the full timeline window. A document with no reveal at all (the background-only case FR-002 names) begins its actions at t=0 and lasts `INTRO_DURATION`, so downstream stages receive a positive frame count instead of an empty manifest. The timeline shall process one video sequentially and shall not create batch jobs, parallel workers, schedulers, or distributed locks.
 - **Edge Cases**: Layers without animations; a document whose layers are all static, which starts at t=0 and holds for the intro duration.
 - **Error Handling**: Raise validation error if timing cannot be calculated.
 
@@ -49,7 +49,7 @@ PSD file → ScriptingOrchestrator.orchestrate()
 - **Description**: The manifest writer shall persist valid JSON containing the PSD information and calculated layer metadata.
 - **Input**: PSD path, canvas dimensions, frame rate, total frames, layer metadata, animation type, source direction, visible range, and timing.
 - **Output**: JSON manifest file.
-- **Business Rules**: The manifest shall contain enough information for downstream stages to answer which layers are visible at a frame without re-reading PSD semantics.
+- **Business Rules**: The manifest shall contain enough information for downstream stages to answer which layers are visible at a frame without re-reading PSD semantics. A layer is rendered at a frame only when both `visible` (the initial PSD eye state) and `visible_range` (the layer's action window) are true for that frame.
 - **Edge Cases**: File permission issues, disk full.
 - **Error Handling**: Manifest write failure shall propagate to the controller.
 
@@ -60,7 +60,18 @@ PSD file → ScriptingOrchestrator.orchestrate()
 | `load_psd_for_input` | PSD file path (`PsdFilePathVO`) | List of `LayerVO`: `layer_id`, `name`, `bounds`, `z_layer`, `is_visible` | Reads PSD, maps top-level layer structure, preserves PSD bottom-to-top order |
 | `classify_layer` | `LayerVO` | `ClassificationResult`: `category`, `reveal_style`, `motion`, `source_direction` | Determines deterministic animation style and source direction |
 | `calculate_duration` | `RevealStyleVO` | `Duration` | Calculates layer sequential reveal duration |
-| `create_scripting_manifest` | `ScriptingManifest`, output file path, source PSD path (optional, for default naming) | Saved JSON file path; layer entries: `id`, `name`, `bounds`, `visible`, `animation_type`, `motion`, `source_direction`, `visible_range`, `duration`, `clip_duration` | Persists valid JSON containing layer metadata and timing |
+| `create_scripting_manifest` | `ScriptingManifest`, output file path, source PSD path (optional, for default naming) | Saved JSON file path; layer entries: `id`, `name`, `bounds`, `visible`, `animation_type`, `motion`, `source_direction`, `visible_range`, `duration`, `clip_duration`, `sequence_folder` | Persists valid JSON containing layer metadata and timing |
+
+The table above lists capability operations only. The orchestrator aggregate operations below are the production entrypoints on `ScriptingOrchestrator` (`agent_scripting_orchestrator.py`):
+
+| Operation | Input | Output | Description |
+|-----------|-------|--------|-------------|
+| `parse_psd` | PSD file path (`PsdFilePathVO`), `TimelineConfigVO` (optional) | List of `LayerVO` | Reads ordered top-level layers from one PSD |
+| `validate_psd` | PSD file path (`PsdFilePathVO`) | `PsdInfoVO` | Validates the input path and returns PSD metadata before planning; a zero-layer PSD raises |
+| `classify_layers` | List of `LayerVO` | List of `LayerClassificationVO` | Classifies ordered layers and attaches deterministic semantic source directions |
+| `generate_timeline` | List of `LayerVO`, `TimelineConfigVO` (optional) | `TimelineEntity` | Builds one sequential timeline from ordered layers |
+| `generate_manifest` | `TimelineEntity`, layer bounds mapping, `ManifestPathVO` / PSD path / layer names / layer visibility (optional) | `ManifestPathVO` | Serializes one timeline manifest and returns its saved path |
+| `orchestrate` | PSD file path (`PsdFilePathVO`), `TimelineConfigVO` and `ManifestPathVO` (optional) | `ManifestPathVO` | Runs parse, validation, classification, sequencing, and manifest write end to end |
 
 ## Integration Points
 

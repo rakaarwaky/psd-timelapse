@@ -10,7 +10,7 @@ Linux (XDG spec), not as a hosted service. Hosting/SaaS is P3 and out of scope.
   reads `pyproject.toml` and `uv.lock`
 - FFmpeg (H.264 encoding)
 - EGL/GL capable GPU **or** software fallback (PyOpenGL: needs `libegl1`, `libgl1`)
-- Node.js ≥ 24 (only for the P2 dashboard)
+- Node.js ≥ 24 (only for the P2 web UI)
 
 ## 2. Install (automated, XDG-strict)
 
@@ -97,15 +97,15 @@ WantedBy=default.target
 
 `systemctl --user enable --now psd-api`
 
-## 5. Dashboard (P2)
+## 5. Web UI (P2)
 
 ```bash
-cd packages/dashboard
+cd packages
 npm ci && npm run build          # static SPA, served by any static server
 npm run preview -- --port 5173   # dev/preview; point VITE_API_BASE at the API
 ```
 
-The dashboard talks only to the local API; keep the API localhost-bound unless
+The web UI talks only to the local API; keep the API localhost-bound unless
 you knowingly expose it.
 
 ## 6. Release flow (repo maintainers)
@@ -120,8 +120,8 @@ protecting it would add an up-to-date-branch gate to each of them.
 
 1. Feature/fix branches merge via PR → `develop`. CI gates: `pytest modules/`,
    `ruff check modules/`, mypy on `modules/scripting/src` and `modules/shared/src`,
-   bandit, `lint-arwaky-cli scan .`, and `uv build`. The dashboard is not gated yet —
-   see [packages/dashboard/BACKLOG.md](packages/dashboard/BACKLOG.md) `DASH-02`.
+   bandit, `lint-arwaky-cli scan .`, and `uv build`. The web UI is gated by the `web`
+   CI job (vitest + build + count guard) — see `packages/BACKLOG.md` `DASH-02`.
 2. `auto-release.yml` opens a versioned release PR `develop → main` after green CI.
 3. Tag on merge (`release.yml`); `main` is the stable deployment ref.
 

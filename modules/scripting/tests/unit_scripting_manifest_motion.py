@@ -9,7 +9,9 @@ Rule (per product decision):
 import dataclasses
 import unittest
 
-from modules.scripting.src.capabilities_layer_classifier import LayerClassifier
+from modules.scripting.src.capabilities_layer_classifier import (
+    CapabilitiesLayerClassifier,
+)
 from modules.scripting.src.capabilities_scripting_manifest_writer import (
     CapabilitiesScriptingManifestWriter,
 )
@@ -46,7 +48,7 @@ class TestClassifyAxisFields(unittest.TestCase):
     def test_classify_horizontal_texture_motion(self):
         """Wide layer (>2:1) -> BRUSH + motion 'horizontal', no direction."""
         layer = _make_visual_layer(width=600, height=100)
-        result = LayerClassifier.classify_layer(layer)
+        result = CapabilitiesLayerClassifier.classify_layer(layer)
         self.assertEqual(result.reveal_style, RevealStyleVO.BRUSH.value)
         self.assertEqual(result.motion, "horizontal")
         self.assertEqual(result.source_direction, "left")
@@ -54,7 +56,7 @@ class TestClassifyAxisFields(unittest.TestCase):
     def test_classify_vertical_texture_motion(self):
         """Tall layer (<1:2) -> BRUSH + motion 'vertical', source 'top'."""
         layer = _make_visual_layer(width=100, height=600)
-        result = LayerClassifier.classify_layer(layer)
+        result = CapabilitiesLayerClassifier.classify_layer(layer)
         self.assertEqual(result.reveal_style, RevealStyleVO.BRUSH.value)
         self.assertEqual(result.motion, "vertical")
         self.assertEqual(result.source_direction, "top")
@@ -62,7 +64,7 @@ class TestClassifyAxisFields(unittest.TestCase):
     def test_classify_standard_drag_uses_direction(self):
         """Square-ish element -> DRAG + motion 'vertical', source 'top'."""
         layer = _make_visual_layer(width=200, height=150)
-        result = LayerClassifier.classify_layer(layer)
+        result = CapabilitiesLayerClassifier.classify_layer(layer)
         self.assertEqual(result.reveal_style, RevealStyleVO.DRAG.value)
         self.assertEqual(result.source_direction, "top")
         self.assertEqual(result.motion, "vertical")
@@ -70,7 +72,7 @@ class TestClassifyAxisFields(unittest.TestCase):
     def test_classify_background_uses_direction(self):
         """Background layer -> NONE with no motion or source direction."""
         layer = _make_visual_layer(width=1920, height=1080, z_value=-1)
-        result = LayerClassifier.classify_layer(layer)
+        result = CapabilitiesLayerClassifier.classify_layer(layer)
         self.assertEqual(result.reveal_style, RevealStyleVO.NONE.value)
         self.assertEqual(result.source_direction, "")
         self.assertEqual(result.motion, "")

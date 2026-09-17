@@ -17,7 +17,7 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class LayerClassifier(LayerClassifierProtocol):
+class CapabilitiesLayerClassifier(LayerClassifierProtocol):
     """Classify one PSD layer to determine its animation type and direction (FR-002)."""
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────
@@ -25,23 +25,25 @@ class LayerClassifier(LayerClassifierProtocol):
     def classify_layer(layer: LayerVO) -> ClassificationResult:
         """Return the deterministic animation contract for one layer."""
         if layer.z_layer == ZLayer.BOTTOM:
-            return LayerClassifier._background_result()
+            return CapabilitiesLayerClassifier._background_result()
 
         name = layer.display_name.lower()
         width = float(layer.bounds.width)
         height = float(layer.bounds.height)
 
-        directional = LayerClassifier._classify_directional_side(name, width, height)
+        directional = CapabilitiesLayerClassifier._classify_directional_side(
+            name, width, height
+        )
         if directional is not None:
             return directional
 
         if width <= 0 or height <= 0:
-            return LayerClassifier._drag_result(name)
+            return CapabilitiesLayerClassifier._drag_result(name)
 
         aspect_ratio = width / height
         angle = float(layer.bounds.angle_degrees) % 180.0
-        is_diagonal = LayerClassifier._is_diagonal(angle)
-        return LayerClassifier._classify_by_proportion(
+        is_diagonal = CapabilitiesLayerClassifier._is_diagonal(angle)
+        return CapabilitiesLayerClassifier._classify_by_proportion(
             name, aspect_ratio, angle, is_diagonal
         )
 
@@ -56,9 +58,13 @@ class LayerClassifier(LayerClassifierProtocol):
         """
         name = layer.display_name.lower()
         if axis == "horizontal":
-            return LayerClassifier._resolve_horizontal_direction(name, previous)
+            return CapabilitiesLayerClassifier._resolve_horizontal_direction(
+                name, previous
+            )
         if axis == "vertical":
-            return LayerClassifier._resolve_vertical_direction(name, previous)
+            return CapabilitiesLayerClassifier._resolve_vertical_direction(
+                name, previous
+            )
         return "bottom-right" if previous == "bottom-left" else "bottom-left"
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
@@ -107,7 +113,9 @@ class LayerClassifier(LayerClassifierProtocol):
         name: str, aspect_ratio: float, angle: float, is_diagonal: bool
     ) -> ClassificationResult:
         if aspect_ratio >= HORIZONTAL_ASPECT_RATIO_THRESHOLD:
-            return LayerClassifier._horizontal_result(name, angle, is_diagonal)
+            return CapabilitiesLayerClassifier._horizontal_result(
+                name, angle, is_diagonal
+            )
         if aspect_ratio <= VERTICAL_ASPECT_RATIO_THRESHOLD and not is_diagonal:
             return ClassificationResult(
                 category=name,
@@ -116,7 +124,7 @@ class LayerClassifier(LayerClassifierProtocol):
                 motion="vertical",
                 source_direction="top",
             )
-        return LayerClassifier._drag_result(name)
+        return CapabilitiesLayerClassifier._drag_result(name)
 
     @staticmethod
     def _horizontal_result(
@@ -166,4 +174,4 @@ class LayerClassifier(LayerClassifierProtocol):
         return "top" if previous == "bottom" else "bottom"
 
 
-__all__ = ["LayerClassifier"]
+__all__ = ["CapabilitiesLayerClassifier"]

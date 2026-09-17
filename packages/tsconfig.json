@@ -1,0 +1,35 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "forceConsistentCasingInFileNames": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom", "node"],
+    "baseUrl": ".",
+    "paths": {
+      "@shared/*": ["shared/src/*"],
+      "@shell/*": ["shell/src/*"],
+      "@input/*": ["input/src/*"],
+      "@config/*": ["config/src/*"],
+      "@run/*": ["run/src/*"],
+      "@progress/*": ["progress/src/*"],
+      "@errors/*": ["errors/src/*"],
+      "@output/*": ["output/src/*"]
+    }
+  },
+  "include": [
+    "shared/src", "shell/src", "input/src", "config/src", "run/src",
+    "progress/src", "errors/src", "output/src",
+    "shared/tests", "shell/tests", "input/tests", "config/tests", "run/tests",
+    "progress/tests", "errors/tests", "output/tests", "tests", "vite.config.ts"
+  ]
+}

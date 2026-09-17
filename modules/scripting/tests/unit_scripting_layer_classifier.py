@@ -1,8 +1,10 @@
-"""Unit tests for active LayerClassifier decisions."""
+"""Unit tests for active CapabilitiesLayerClassifier decisions."""
 
 import unittest
 
-from modules.scripting.src.capabilities_layer_classifier import LayerClassifier
+from modules.scripting.src.capabilities_layer_classifier import (
+    CapabilitiesLayerClassifier,
+)
 from modules.shared.src.common.taxonomy_common_vo import Bounds, Opacity
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
     LayerId,
@@ -27,18 +29,20 @@ class TestLayerClassifier(unittest.TestCase):
     """Verify the two supported animated modes and static background."""
 
     def test_background_is_none(self):
-        result = LayerClassifier.classify_layer(_layer(1500, 1500, ZLayer.BOTTOM))
+        result = CapabilitiesLayerClassifier.classify_layer(
+            _layer(1500, 1500, ZLayer.BOTTOM)
+        )
         self.assertEqual(result.reveal_style, RevealStyleVO.NONE)
         self.assertEqual(result.motion, "")
         self.assertEqual(result.source_direction, "")
 
     def test_elongated_layer_is_brush(self):
-        result = LayerClassifier.classify_layer(_layer(600, 100))
+        result = CapabilitiesLayerClassifier.classify_layer(_layer(600, 100))
         self.assertEqual(result.reveal_style, RevealStyleVO.BRUSH)
         self.assertEqual(result.motion, "horizontal")
 
     def test_standard_layer_is_drag(self):
-        result = LayerClassifier.classify_layer(_layer(200, 200))
+        result = CapabilitiesLayerClassifier.classify_layer(_layer(200, 200))
         self.assertEqual(result.reveal_style, RevealStyleVO.DRAG)
         self.assertEqual(result.motion, "vertical")
 
