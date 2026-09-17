@@ -18,7 +18,6 @@ from modules.compositor.src.utility_photoshop_geometry import (
     photoshop_safe_area_geometry,
 )
 from modules.compositor.src.utility_texture_registry import with_inline_pixels
-from modules.renderer.src.utility_software_rasterizer import render_scene_software
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.compositor.contract_compositor_debug_protocol import (
     CompositorDebugProtocol,
@@ -28,11 +27,17 @@ from modules.shared.src.compositor.taxonomy_compositor_debug_vo import (
     DebugFrameRequestVO,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
+from modules.shared.src.renderer.contract_rasterizer_protocol import (
+    RasterizerProtocol,
+)
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
 class CapabilitiesDebugInspection(CompositorDebugProtocol):
     """Renders the diagnostic frames the debug surfaces request."""
+
+    def __init__(self, rasterizer: RasterizerProtocol) -> None:
+        self._rasterizer = rasterizer
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     def compose_debug_frame(self, request: DebugFrameRequestVO) -> FilePath:
@@ -44,7 +49,7 @@ class CapabilitiesDebugInspection(CompositorDebugProtocol):
             output_size=request.output_size,
         )
         output = checkerboard(request.output_size)
-        output.alpha_composite(render_scene_software(scene_frame))
+        output.alpha_composite(self._rasterizer.rasterize(scene_frame))
         regions = photoshop_safe_area_geometry(request.output_size)
         draw_safe_area_grid(
             output, regions, frame_index=request.frame_index, fps=request.fps

@@ -25,6 +25,9 @@ from modules.compositor.src.capabilities_debug_inspection import (
 from modules.compositor.src.capabilities_design_mockup import CapabilitiesDesignMockup
 from modules.compositor.src.capabilities_interaction_ui import CapabilitiesInteractionUI
 from modules.compositor.src.capabilities_photoshop_ui import CapabilitiesPhotoshopUI
+from modules.renderer.src.capabilities_rasterizer_adapter import (
+    SoftwareRasterizerAdapter,
+)
 from modules.scripting.src.root_scripting_container import ScriptingContainer
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
@@ -142,7 +145,9 @@ class CompositorContainer:
         interaction_ui = CapabilitiesInteractionUI()
         photoshop_ui = CapabilitiesPhotoshopUI()
         design_mockup = CapabilitiesDesignMockup()
-        debug_inspection = CapabilitiesDebugInspection()
+        debug_inspection = CapabilitiesDebugInspection(
+            rasterizer=SoftwareRasterizerAdapter()
+        )
         run_planning = CapabilitiesCompositorRunPlanning()
         scene_assembly = CapabilitiesCompositorSceneAssembly(
             design_mockup=design_mockup,
