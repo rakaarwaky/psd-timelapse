@@ -337,6 +337,21 @@ def test_zero_total_frames_fails_before_encoder_spawn(tmp_path: Path) -> None:
     assert orchestrator.active is False
 
 
+def test_short_stream_raises_renderer_error(tmp_path: Path) -> None:
+    """A frame stream that yields fewer frames than total_frames fails loudly."""
+    encoder = _SpyEncoder()
+    orchestrator = _orchestrator(encoder)
+
+    def frames() -> Iterator[SceneFrame]:
+        yield _scene()  # yields 1 frame, but total_frames=3
+
+    with pytest.raises(RendererError, match="yielded 1 of 3"):
+        orchestrator.render_video(frames(), 3, 30.0, tmp_path / "output.mp4")
+
+    assert encoder.started != []  # recording did start
+    assert orchestrator.active is False
+
+
 def test_fps_below_one_fails_before_encoder_spawn(tmp_path: Path) -> None:
     encoder = _SpyEncoder()
     orchestrator = _orchestrator(encoder)

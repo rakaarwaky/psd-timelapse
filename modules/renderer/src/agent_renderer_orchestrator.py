@@ -175,6 +175,11 @@ class RendererOrchestrator(RendererAggregate):
             encoded_count = self._stream_frames(
                 frames, encoder, total_frames, resolved_output
             )
+            if encoded_count != total_frames:
+                raise RendererError(
+                    f"Frame stream yielded {encoded_count} of {total_frames} "
+                    "declared frames; refusing to finalize a short output"
+                )
             self._finalize_encoding(encoder, resolved_output)
             self._emit_progress(
                 PipelineStage.COMPLETED,
