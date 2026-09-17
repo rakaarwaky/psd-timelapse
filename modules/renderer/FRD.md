@@ -18,7 +18,7 @@ Agent Renderer Orchestrator
 Render Context & Driver
      |
      v
-Texture & Surface Cache
+Texture & Surface Manager
      |
      v
 Frame Rasterizer
@@ -48,7 +48,7 @@ The four capabilities are the only feature owners in the renderer. The orchestra
 - **Description**: The Surface Manager capability resolves layer textures into uploadable RGBA images and manages their caching in GPU VRAM or CPU RAM with LRU eviction.
 - **Input**: `SceneLayer` value objects carrying inline image data, texture paths, optional masks, and opacity values.
 - **Output**: Bound surface handles (`SurfaceHandleVO`) and resolved RGBA images ready for upload or direct sampling.
-- **Business Rules**: Inline image data takes precedence over texture paths. Mask compositing scales the base alpha channel; opacity multiplies it. Cache entries are deduplicated per layer identity and evicted least-recently-used beyond the configured limit. Invisible planes never allocate surfaces.
+- **Business Rules**: Inline image data takes precedence over texture paths. Mask compositing scales the base alpha channel; opacity multiplies it. Cache entries are deduplicated per layer identity and evicted least-recently-used beyond the configured limit. Rasterization never resolves invisible planes; the rasterizer skips them before resolution so no surface is allocated for an invisible layer.
 - **Edge Cases**: A missing texture file resolves to a transparent 1×1 pixel placeholder rather than failing the whole frame. A transparent texture is valid and must remain transparent.
 - **Error Handling**: Undecodable image data, invalid cache limits, or non-finite opacity values produce a capability-owned surface error.
 
@@ -65,9 +65,10 @@ The four capabilities are the only feature owners in the renderer. The orchestra
 
 - **Description**: The Video Encoder capability manages the FFmpeg subprocess stdin stream, monitors H.264 compression progress, and finalizes the MP4 container.
 - **Input**: One encoding request (output path, size, FPS, codec, CRF/preset, target frame count, aspect ratio), raw RGBA frames in sequential order, and a progress callback.
-- **Output**: One `RenderResultVO` reporting the finalized video path, encoded frame count, and duration.
+- **Output**: One `RenderResultVO` reporting the finalized video path, encoded frame count, and fps.
 - **Business Rules**: Frames are written as rawvideo RGBA on stdin in monotonically increasing order. Codec resolution probes available hardware/software encoders and prefers the requested codec. Output dimensions are normalized to even integers for macroblock alignment. The moov atom is moved to the file head when the codec supports faststart. Cancellation kills the subprocess and removes partial output.
-- **Edge Cases**: Zero encoded frames still finalize through the normal path and fail loudly if no file is produced. FFmpeg absence raises a capability-owned encoder error at start instead of mid-stream.
+- **Edge Cases**: A zero-frame stream travels the normal finalize path and surfaces as a loud failure — never a silent success or an empty artifact. FFmpeg absence raises a capability-owned encoder error at start instead of mid-stream. A frame stream that yields fewer frames than `total_frames` fails loudly with a renderer error naming both counts; the renderer never finalizes a short output as success.
+- **Input Validation**: `render_video` rejects `total_frames <= 0` and `fps < 1` with a renderer error before the encoder subprocess spawns.
 - **Error Handling**: Non-zero FFmpeg exit codes surface stderr content in the error; stdin write failures include collected stderr context; timeouts kill the process after the configured deadline.
 
 ## API Contract
@@ -76,7 +77,7 @@ Aggregate operations (consumed by the System controller):
 
 | Operation      | Owner                     | Input                                                          | Output             | Description                                                        |
 | -------------- | ------------------------- | -------------------------------------------------------------- | ------------------ | ------------------------------------------------------------------ |
-| `render_video` | `RendererOrchestrator`    | `Iterator[SceneFrame]`, total frames, output path, config, callback | `RenderResultVO` | Rasterize and encode the scene stream into one MP4 sequentially.   |
+| `render_video` | `RendererOrchestrator`    | `Iterator[SceneFrame]`, total frames, fps, output path, config, callback | `RenderResultVO` | Rasterize and encode the scene stream into one MP4 sequentially.   |
 | `cancel`       | `RendererOrchestrator`    | —                                                              | —                  | Request cancellation at the next safe sequential frame boundary.   |
 
 Capability operations (real implementations):
@@ -84,7 +85,8 @@ Capability operations (real implementations):
 | Operation          | Owner                              | Input                                   | Output                            | Description                                          |
 | ------------------ | ---------------------------------- | --------------------------------------- | --------------------------------- | ---------------------------------------------------- |
 | `acquire_session`  | `CapabilitiesRenderContext`        | Render device config                    | `RenderSessionVO`                 | Resolve backend and bind one compute context.         |
-| `bind_layer_image` | `CapabilitiesSurfaceManager`       | SceneLayer                              | Resolved RGBA image               | Resolve inline/path/mask/opacity into pixels.         |
+| `resolve_layer_image` | `CapabilitiesSurfaceManager` | SceneLayer                              | Resolved RGBA image               | Resolve inline/path/mask/opacity into pixels.         |
+| `surface_handle`   | `CapabilitiesSurfaceManager`       | SceneLayer                              | `SurfaceHandleVO`                   | Report the cached surface identity for one layer.     |
 | `rasterize`        | `CapabilitiesFrameRasterizer`      | SceneFrame                              | `FrameBufferBytesVO`              | Draw all planes and read back raw RGBA bytes.         |
 | `start_recording` / `add_frame` / `save` | `CapabilitiesVideoEncoder` | Encoding request + raw frame bytes | `RenderResultVO`            | Stream frames into FFmpeg and finalize the MP4.       |
 
@@ -96,7 +98,8 @@ Capability operations (real implementations):
 ## Non-functional Requirements (Detailed)
 
 - **Performance**: Streaming is O(1) in memory with respect to total frame count; RAM consumption stays flat during long renders because frames are processed one at a time.
-- **Determinism**: Identical scene streams and encoding configuration produce byte-identical output videos.
+- **Determinism**: Identical scene streams and encoding configuration produce byte-identical output videos on the CPU software backend (the pinned PR-gate condition). On the GPU backend, byte equality depends on the driver and Mesa build and is not a reproducible CI claim.
+- **Cancellation latency**: Bounded by the slowest single frame — one rasterize plus one FFmpeg stdin write. Cancellation is observed at the next safe sequential frame boundary, not mid-frame. A multi-second GPU readback or a stalled FFmpeg stdin pipe can delay cancel response by one frame.
 - **Portability**: The renderer is headless-CI compatible and automatically selects the CPU software rasterizer when GPU drivers are unavailable.
 - **Maintainability**: Each of the four capabilities has one owner, one implementation boundary, and one contract protocol. No capability may duplicate another capability's responsibility.
 - **Resource safety**: FFmpeg subprocesses are cleanly terminated and temporary resources removed on completion, failure, or cancellation signals.
@@ -120,6 +123,7 @@ Verification state for these scenarios lives in [BACKLOG.md](BACKLOG.md).
 - The default output is 1080×1920 at 30 FPS, CRF 18, yuv420p, H.264.
 - FFmpeg is assumed present on PATH; its absence fails fast at recording start.
 - GPU availability is probed at container wiring time and may differ per environment without changing contracts.
+- `PSD_RASTER_BACKEND=cpu` forces the CPU software rasterizer and skips GPU probing entirely; it is the setting the PR gate pins.
 
 ## Glossary
 
