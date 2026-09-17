@@ -146,6 +146,8 @@ Definition of "deployment ready" (target v1.0):
   Widening the floor would mean re-verifying every gate against a second interpreter, which
   nothing asked for. Recorded so it is not re-litigated per release.
 
+| WS-19 | — | No release tag exists (git ls-remote --tags origin returns zero tags as of 2026-09-17). DEPLOYMENT.md §2/§7 tag-pinned install and rollback paths are documented but not exercisable. Cut the first tag through auto-release.yml → release.yml before v1.0 sign-off. | P3 | Deferred | Recorded 2026-09-17; workspace-level item, not animator-owned. | Unassigned | None | 2026-09-17 |
+
 ## Change Log
 
 | Date | Change | By |
@@ -165,6 +167,7 @@ Definition of "deployment ready" (target v1.0):
 | 2026-09-16 | `WS-08` closed: `scripts/github-rulesets.sh` landed at `104ed29` and applied ruleset 23533044 to `main` on the owner's approval, scoped to `main` only by their correction of merged-plan `X-G1`. Recorded the two probes that mislead: `/branches/main/protection` still answers 404 while a ruleset is active, and `PATCH` 404s on a repository ruleset, so updates go through `PUT` | @raka |
 | 2026-09-17 | `WS-17` closed (`X-T3` + `X-T6`): `X-T3` per-plane design-clip pixel assertion added to `modules/renderer/tests/unit_renderer_frame_rasterizer.py` (`e1828e8`) and recorded in renderer BACKLOG; `X-T6` performance-budget decision settled in `PRD.md` § 2.4 + § 13 — the enforced budget is the 32-test per-unit bench regression threshold against `.github/benchmarks/baseline.json` (nightly, `b357cc5`), not a wall-clock E2E gate; all 32 benches re-verified passing under `PSD_RASTER_BACKEND=cpu` | @raka |
 | 2026-09-17 | G-2 recorded as known risk (`WS-18`): `develop` has no branch protection by owner decision (`WS-08`, `104ed29`); only `main` carries the active ruleset, so a red gate can merge into `develop` and the ruleset bites only on `develop → main` release PRs; mitigation is manual full-gate verification of every scripting PR before merge to `develop` | @raka |
+| 2026-09-17 | WS-19 recorded: no release tag exists; DEPLOYMENT.md install/rollback paths not yet exercisable | @raka |
 
 ## Branches in flight
 

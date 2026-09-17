@@ -83,6 +83,7 @@ Verification state for these scenarios lives in [BACKLOG.md](BACKLOG.md).
 ## Assumptions & Constraints
 
 - Requires valid input manifest from Scripting module.
+- `compute_reveal_frame_range` returns `(reveal_start, reveal_end, clamped)`; the log-once clamp warning lives in the orchestrator (agent layer may hold state; the utility stays stateless per AES404).
 
 ## Glossary
 

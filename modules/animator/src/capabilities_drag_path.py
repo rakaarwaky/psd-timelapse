@@ -162,8 +162,7 @@ class DragPathAnimator(DragPathGeneratorProtocol):
         y = start_y + (target_y - start_y) * progress
         if source in {"left", "right"}:
             y += arc
-        elif source in {"top", "bottom"}:
-            x += arc
+        # top/bottom take the linear path in generate_drag_path; no arc deflection for vertical directions.
         return x, y
 
 
