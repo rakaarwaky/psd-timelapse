@@ -72,7 +72,13 @@ None — `RENDER-01`..`RENDER-03` closed together in the scenario-evidence pass;
 
 ## Deferred
 
-None.
+| ID | Item | Priority | Notes |
+|---|---|---|---|
+| RENDER-08 | GPU-side GL texture residency over a long render is unmeasured. Host-side caches are byte-bounded (RENDER-05); VRAM residency requires a real-GPU runner (owner-side `X-G2`). Scope the Performance NFR to the CPU backend until `X-G2` lands. | P3 | Scenario evidence row 8 (memory flatness) carries CPU-path evidence only (`ru_maxrss` over 2000 frames). |
+| RENDER-09 | The live-EGL release-determinism scenario is a Proxy and runs only on the nightly GPU job (skips under `PSD_RASTER_BACKEND=cpu`). The FRD scenario line carries the "(nightly GPU job)" qualifier. No action this cycle. | P3 | `tests/regression_renderer_egl_thread_affinity.py` — skip markers at `:52` and `:78`. |
+| RENDER-10 | `_PATH_PIXEL_CACHE` in the shared taxonomy held 0 entries when a surface manager is bound (gc census behind COMP-06). The module-level path cache is defensive-only on the certified route. Remove when a gc census confirms it is never populated on any production path. | P3 | Owner: shared taxonomy (cross-module). |
+| RENDER-11 | `CapabilitiesVideoEncoder` creates and destroys an `asyncio.AbstractEventLoop` per recording session. The pattern works under the one-video contract; if the encoder is ever reused concurrently, migrate to a long-lived loop or `asyncio.run`. No action this cycle. | P3 | Documented in the class docstring. |
+| RENDER-12 | `_on_encoder_progress` in the orchestrator accepts `info: object` with runtime `isinstance` checks; a `TypedDict` or protocol for the encoder progress dict in shared taxonomy would give mypy a compile-time contract. P3, no action this cycle. | P3 | Low priority — runtime checks are correct. |
 
 ## Change Log
 
@@ -90,3 +96,4 @@ None.
 | 2026-09-17 | `X-T3` follow-up: added `test_design_only_clipping_never_clips_non_design_planes` to `tests/unit_renderer_frame_rasterizer.py` — a per-plane pixel assertion that design planes arrive pre-masked to the mockup silhouette while mockup/canvas planes keep their source pixels unclipped. Scenario Kind moves Proxy + Manual → Automated + Manual; the RENDER-01 count is now 6 Automated, 2 Proxy, 0 Gap | @raka |
 | 2026-09-16 | Merged-plan `X-A4` rasterizer split landed at `38efc93` (856 → 567 + `taxonomy_renderer_egl_vo.py` 317 + `taxonomy_renderer_gl_vo.py` 123, `__all__` unchanged); opened `RENDER-04`/`RENDER-05`. Gated on this host's real GPU path (EGL surfaceless on radeonsi/Renoir, Mesa 24.3): renderer 83 passed / 1 skipped, scan 0 violations | @raka |
 | 2026-09-16 | Merged-plan `X-M1` closed in this module: `9307e05` gave `CapabilitiesSurfaceManager._pixel_cache` the shared 128 MiB byte ceiling (`_PATH_PIXEL_CACHE` and the texture store were bounded at `f0e9241`), measured over 250 frames through the manager as 817.6 MiB holding 213 planes → 527.3 MiB holding 19 at 331.1 → 329.0 ms/frame; `RENDER-05` Done | @raka |
+| 2026-09-18 | `RENDER-08`..`RENDER-12` recorded as deferred known limitations | @raka |
