@@ -18,7 +18,6 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     Vector3,
     as_float,
     clean_layer_name,
-    is_layer_active_at_frame,
 )
 
 
@@ -274,24 +273,6 @@ def compute_frame_camera_state(
     )
 
 
-def find_active_animated_layer(
-    manifest_layers: Sequence[Mapping[str, object]], frame_index: int
-) -> tuple[int, Mapping[str, object]] | None:
-    """Return the index and mapping of the first animated layer active at a frame."""
-    for index, layer in enumerate(manifest_layers):
-        if is_layer_active_at_frame(layer, frame_index):
-            return index, layer
-    return None
-
-
-def active_camera_layer_index(
-    manifest_layers: Sequence[Mapping[str, object]], frame_index: int
-) -> int | None:
-    """Return the first animated layer active at a frame."""
-    found = find_active_animated_layer(manifest_layers, frame_index)
-    return None if found is None else found[0]
-
-
 def scale_scene_layers(
     layers: Sequence[SceneLayer], scale: float
 ) -> tuple[SceneLayer, ...]:
@@ -437,39 +418,11 @@ def world_to_output_point(
     )
 
 
-def plane_screen_quad(
-    output_size: tuple[int, int],
-    camera: CameraState,
-    plane: SceneLayer,
-    texture_size: tuple[int, int],
-) -> tuple[tuple[float, float], ...]:
-    """Project the four corners of an axis-aligned textured plane to pixels.
-
-    Returns screen-space corners in texture order: top-left, bottom-left,
-    bottom-right, top-right — the unit quad scaled by the plane transform.
-    """
-    transform = plane.transform
-    half_width = texture_size[0] * transform.scale.x / 2.0
-    half_height = texture_size[1] * transform.scale.y / 2.0
-    position = transform.position
-    return tuple(
-        world_to_output_point(
-            output_size,
-            camera,
-            (position.x + sx * half_width, position.y + sy * half_height, position.z),
-        )
-        for sx, sy in ((-1, 1), (-1, -1), (1, -1), (1, 1))
-    )
-
-
 __all__ = [
-    "active_camera_layer_index",
     "anchor_scene_layers",
     "camera_target_for_layer",
     "compute_frame_camera_state",
-    "find_active_animated_layer",
     "manifest_motion_keyframe",
-    "plane_screen_quad",
     "scale_scene_layers",
     "world_anchor_for_output_point",
     "world_to_output_point",
