@@ -49,7 +49,7 @@ The pipeline is designed to run deterministically on a local machine, be operabl
 - **Compute agnostic** — GPU (ModernGL/EGL) with automatic CPU software fallback
 - **Local-first** — no cloud, no accounts, no queue required for P0
 - **Automated & headless** — Web API, CLI automation, machine-readable contracts
-- **SaaS-ready** — hosted dashboard, multi-tenant, queued rendering in P3
+- **SaaS-ready** — hosted web UI, multi-tenant, queued rendering in P3
 
 ---
 
@@ -66,9 +66,10 @@ psd-timelapse/
 │   ├── cli/              # Local CLI commands & interactive terminal studio
 │   ├── api/              # Web API transport (local + hosted profiles)
 │   └── shared/           # Pure ABC contracts, protocols, taxonomy, domain value objects
-├── packages/
-│   ├── dashboard/        # P2 local admin dashboard (TypeScript)
-│   └── client/           # P3 hosted SaaS web client (TypeScript)
+├── packages/                       # P2 web UI: one app as feature units (TypeScript)
+│   ├── shared/ shell/ input/ config/ run/ progress/ errors/ output/   # built units
+│   ├── auth/ tenant/ upload/ jobs/                                    # P3 spec-only units
+│   └── root_web_main_entry.ts
 ├── fixtures/             # PSD test fixtures
 ├── PRD.md                # Product requirements and tiered roadmap
 ├── ARCHITECTURE.md       # AES 7-layer architecture definition
@@ -86,7 +87,7 @@ psd-timelapse/
 | ------------ | ------------------------------ | ------------------- | ------------------------- |
 | **P0** | Developer / power user         | Local CLI           | ✅ Core pipeline complete |
 | **P1** | Integration engineer / backend | Web API (REST/WS)   | 🔧 In progress            |
-| **P2** | Product owner / admin          | Local web dashboard | 📋 Planned                |
+| **P2** | Product owner / admin          | Web UI feature units | 📋 Planned                |
 | **P3** | End-user / customer            | Hosted SaaS web app | 🗓 Future                 |
 
 See [PRD.md](PRD.md) for full tier contracts and acceptance criteria.
@@ -135,8 +136,8 @@ cd psd-timelapse
 # Test all modules via XDG environment
 ~/.local/share/psd-timelapse/venv/bin/pytest modules/
 
-# Frontend (Dashboard & Client)
-cd packages/dashboard && npm test
+# Frontend (web UI feature units)
+cd packages && npm test
 ```
 
 ---
@@ -205,10 +206,9 @@ run_handle = controller.start_render(
 | `renderer`     | Render context, surface cache, rasterization, H.264 encode      | [FRD](modules/renderer/FRD.md)   | [BACKLOG](modules/renderer/BACKLOG.md)       |
 | `system`       | Sequential controller, config, logs, progress, cancel           | [FRD](modules/system/FRD.md)     | [BACKLOG](modules/system/BACKLOG.md)         |
 | `cli`          | Smart CLI surfaces and interactive terminal studio              | [FRD](modules/cli/FRD.md)        | [BACKLOG](modules/cli/BACKLOG.md)            |
-| `api`          | Web API transport for dashboard & client                        | [FRD](modules/api/FRD.md)        | [BACKLOG](modules/api/BACKLOG.md)            |
+| `api`          | Web API transport for the web UI (local + hosted)               | [FRD](modules/api/FRD.md)        | [BACKLOG](modules/api/BACKLOG.md)            |
 | `shared`       | Pure ABC contracts, protocols, taxonomy, domain value objects   | [FRD](modules/shared/FRD.md)     | [BACKLOG](modules/shared/BACKLOG.md)         |
-| `dashboard`    | Local admin dashboard                                           | [PRD](packages/dashboard/PRD.md) | [BACKLOG](packages/dashboard/BACKLOG.md)     |
-| `client`       | Hosted SaaS web client                                          | [PRD](packages/client/PRD.md)    | [BACKLOG](packages/client/BACKLOG.md)        |
+| `packages/*`   | Web UI feature units: built `shared shell input config run progress errors output`, spec-only `auth tenant upload jobs` | [README](packages/README.md) | [BACKLOG](packages/BACKLOG.md) |
 
 ---
 
@@ -247,7 +247,7 @@ See [TEST.md](TEST.md) for full testing strategy and acceptance criteria.
 ```text
 ┌─────────────────────────────────────────────────────────────┐
 │                        Surface Layer                        │
-│   CLI  ·  Web API  ·  Dashboard (TS)  ·  SaaS Client (TS)   │
+│   CLI  ·  Web API  ·  Web UI feature units (TS)  ·  Hosted SaaS mode  │
 └────────────────────────────┬────────────────────────────────┘
                              │
 ┌────────────────────────────▼────────────────────────────────┐

@@ -10,8 +10,18 @@
 | `modules/shared`            | P0   | [FRD](modules/shared/FRD.md)                                       | [BACKLOG](modules/shared/BACKLOG.md)                                          |
 | `modules/cli`               | P0   | [FRD](modules/cli/FRD.md)                                          | [BACKLOG](modules/cli/BACKLOG.md)                                             |
 | `modules/api`               | P1   | [FRD](modules/api/FRD.md)                                          | [BACKLOG](modules/api/BACKLOG.md)                                             |
-| `packages/dashboard`        | P2   | [PRD](packages/dashboard/PRD.md)                                   | [BACKLOG](packages/dashboard/BACKLOG.md)                                      |
-| `packages/client`           | P3   | [PRD](packages/client/PRD.md)                                      | [BACKLOG](packages/client/BACKLOG.md)                                         |
+| `packages/shared`         | P2   | [FRD](packages/shared/FRD.md)                                       | [BACKLOG](packages/shared/BACKLOG.md)                                         |
+| `packages/shell`          | P2   | [FRD](packages/shell/FRD.md)                                        | [BACKLOG](packages/shell/BACKLOG.md)                                          |
+| `packages/input`          | P2   | [FRD](packages/input/FRD.md)                                        | [BACKLOG](packages/input/BACKLOG.md)                                          |
+| `packages/config`         | P2   | [FRD](packages/config/FRD.md)                                       | [BACKLOG](packages/config/BACKLOG.md)                                          |
+| `packages/run`            | P2   | [FRD](packages/run/FRD.md)                                          | [BACKLOG](packages/run/BACKLOG.md)                                            |
+| `packages/progress`       | P2   | [FRD](packages/progress/FRD.md)                                     | [BACKLOG](packages/progress/BACKLOG.md)                                       |
+| `packages/errors`         | P2   | [FRD](packages/errors/FRD.md)                                       | [BACKLOG](packages/errors/BACKLOG.md)                                          |
+| `packages/output`         | P2   | [FRD](packages/output/FRD.md)                                       | [BACKLOG](packages/output/BACKLOG.md)                                          |
+| `packages/auth`           | P3   | [FRD](packages/auth/FRD.md)                                         | [BACKLOG](packages/auth/BACKLOG.md)                                            |
+| `packages/tenant`         | P3   | [FRD](packages/tenant/FRD.md)                                       | [BACKLOG](packages/tenant/BACKLOG.md)                                          |
+| `packages/upload`         | P3   | [FRD](packages/upload/FRD.md)                                       | [BACKLOG](packages/upload/BACKLOG.md)                                          |
+| `packages/jobs`           | P3   | [FRD](packages/jobs/FRD.md)                                         | [BACKLOG](packages/jobs/BACKLOG.md)                                            |
 
 State: In Progress
 Health: At Risk
@@ -67,9 +77,9 @@ Feature Health, the header field on feature backlogs:
 | `modules/system` | P0 | Done | Ready for QA | None open; `SYSTEM-03` closed at `695acf2`, `SYSTEM-04` at `83e781e`, orphan evidence retention at `008bae7` |
 | `modules/shared` | P0 | Done | Ready for QA | None open; evidence accrues in consumer audits |
 | `modules/cli` | P0 | Done | Ready for QA | FR-001..FR-007 green (89 tests re-run at `898bb94`); CLI-01/CLI-02 closed by FR-007 and the alias `-j` notice |
-| `modules/api` | P1 | Done | Ready for QA | None open; API-01 SSE `state` event closed at `a060f58` and the AC-001..AC-011 mapping at `48bed30`. `X-T5` (live-API dashboard walkthrough) is the P2 gate, not an API row |
-| `packages/dashboard` | P2 | Done | Ready for QA | `P2-02` AC-001..AC-010 live-API walkthrough closed at `f983641` (`X-T5`): all 8 steps green, step 8 (retry-after-cancel) passes on the first click after the `SYSTEM-06`/`DASH-05` fix; per-step evidence in `packages/dashboard/BACKLOG.md` and `.qwen/tmp/xt5-walk-evidence.json` |
-| `packages/client` | P3 | Idea | On Track | CLIENT-01 when P3 opens |
+| `modules/api` | P1 | Done | Ready for QA | None open; API-01 SSE `state` event closed at `a060f58` and the AC-001..AC-011 mapping at `48bed30`. `X-T5` (live-API web UI walkthrough) is the P2 gate, not an API row |
+| `packages/*` (shared, shell, input, config, run, progress, errors, output) | P2 | Done | Ready for QA | `P2-02` LAC-001..LAC-010 live-API walkthrough closed at `f983641` (`X-T5`): all 8 steps green, step 8 (retry-after-cancel) passes on the first click after the `SYSTEM-06`/`DASH-05` fix; per-unit evidence in each feature's `BACKLOG.md` and `.qwen/tmp/xt5-walk-evidence.json` |
+| `packages/*` (auth, tenant, upload, jobs) | P3 | Idea | On Track | CLIENT-01 when P3 opens; hosted routes drop the `/api/v1` version segment (closes `CLIENT-01` spec drift), gated on `API-04` |
 
 ## Backlog
 
@@ -103,7 +113,7 @@ None.
 
 ## Dependencies
 
-- `packages/client` `P3-SAAS` ← modules/api `API-04` (hosted profile unbuilt); `WS-04` follows whatever scope decision `WS-03` lands.
+- `packages/auth tenant upload jobs` `P3-SAAS` ← modules/api `API-04` (hosted profile unbuilt); `WS-04` follows whatever scope decision `WS-03` lands.
 - `API-01` and `CLI-01` wait on spec decisions by @raka before their work can start; `P2-02` depends on nothing open — the API local profile it walks against is Done.
 - Shared contracts have no scenario section of their own; their evidence accrues through `COMP-01`, `RENDER-01` and `SYSTEM-01`.
 - The CI gates WP-11 added depend on rows owned elsewhere: `WS-12` (three bandit B110 findings in the root entry points) is what keeps the `security` job red, and `WS-11` (installed pins carrying open advisories, with `WS-15` owning the bump) is what keeps `.github/pip-audit-ignore.txt` empty. `nightly.yml`'s `gpu-path` job needs no other row to run; `RENDER-01` still owns the scenario-to-test mapping those regressions evidence.
@@ -116,9 +126,9 @@ Definition of "deployment ready" (target v1.0):
 |---|---|---|
 | All P0 done | Done | Pipeline built and green (`P0-CORE`); scenario-evidence audits remain open in the feature backlogs (`SCRIPT-01`, `COMP-01`, `RENDER-01`..`03`, `SYSTEM-01`). |
 | All P1 done + verified | Done | API contract merged (PR #51, `61072a3`); CLI JSON error envelope green (`FR-004`/`P1-02`); 43 + 79 tests at `b8a624d`. |
-| P2 dashboard done + verified | Done | Automated half recorded (`DASH-01`: 49 tests, build OK, 2026-09-15) and gated in CI (`DASH-02` closed at `9f4385a`); the manual AC-001..AC-010 walkthrough `P2-02` closed at `f983641` (2026-09-17): all 8 README steps live-walked against a real `psd-api`, step 8 (retry after cancel) passes on the first click since the `SYSTEM-06`/`DASH-05` fix; per-step evidence in `packages/dashboard/BACKLOG.md` and `.qwen/tmp/xt5-walk-evidence.json`. |
-| P3 documented as deferred | Done | `packages/client/BACKLOG.md` records the PRD-only state as the intended v1.0 outcome. |
-| Tests pass, lint clean, build works | In Progress | Backend 558 + benches 34 + dashboard 49 green; `ruff check modules/` clean; `npm run build` OK — all at `b8a624d` (2026-09-15). Every one of those claims is now a CI job rather than a local habit: `ci.yml` runs `test`, `dashboard`, `lint`, `security` (bandit + pip-audit) and `build`, `nightly.yml` runs the GPU raster path and the benchmark regression (`9f4385a`, `b357cc5`). Not Done because the `security` job is red on this branch (`WS-12`) and no nightly run has executed on a runner yet. |
+| P2 web UI done + verified | Done | Automated half recorded (`DASH-01`: 49 tests, build OK, 2026-09-15; re-verified at 11 files / 49 tests after the feature-unit move, `e9e4033`) and gated in CI (`DASH-02` closed at `9f4385a`, re-wired to the `web` job); the manual LAC-001..LAC-010 walkthrough `P2-02` closed at `f983641` (2026-09-17): all 8 README steps live-walked against a real `psd-api`, step 8 (retry after cancel) passes on the first click since the `SYSTEM-06`/`DASH-05` fix; per-step evidence in `.qwen/tmp/xt5-walk-evidence.json`. |
+| P3 documented as deferred | Done | `packages/` spec-only units `auth tenant upload jobs` record the FRD-only state as the intended v1.0 outcome. |
+| Tests pass, lint clean, build works | In Progress | Backend 558 + benches 34 + web UI 49 green; `ruff check modules/` clean; `npm run build` OK — all at `b8a624d` (2026-09-15); web UI re-verified at `e9e4033` (11 files / 49 tests, one chunk). Every one of those claims is now a CI job rather than a local habit: `ci.yml` runs `test`, `web`, `lint`, `security` (bandit + pip-audit) and `build`, `nightly.yml` runs the GPU raster path and the benchmark regression (`9f4385a`, `b357cc5`). Not Done because the `security` job is red on this branch (`WS-12`) and no nightly run has executed on a runner yet. |
 | Docs complete | Refinement | Root [README](README.md), [ARCHITECTURE](ARCHITECTURE.md), [DEBUGGING](DEBUGGING.md), [TEST](TEST.md), [DEPLOYMENT](DEPLOYMENT.md), this file and one FRD/PRD + one BACKLOG per feature exist; the type-gate docs-vs-CI gap (`WS-03`/`WS-04`) closed at `c418256`, leaving `WS-02` (README links a `LICENSE` the repo lacks) and `WS-05` (dead `pyrightconfig.json`) as the open doc/config defects. |
 
 ## Deferred
@@ -171,7 +181,7 @@ No open PRs as of 2026-09-15: PRs #61–#66 are all merged into `develop` and `g
 
 ## Risk register
 
-- **Risk:** the dashboard now has a recorded vitest run (49 tests, `DASH-01` closed 2026-09-15), but none of PRD AC-001..AC-010 has an observed walkthrough against a live local API, and v1.0 is gated on P2. **Mitigation:** run the walkthrough and record per-AC evidence (`P2-02`) before any P2 sign-off.
+- **Risk:** the web UI has a recorded vitest run (49 tests, `DASH-01` closed 2026-09-15), but none of LAC-001..LAC-010 has an observed walkthrough against a live local API, and v1.0 is gated on P2. **Mitigation:** run the walkthrough and record per-AC evidence (`P2-02`) before any P2 sign-off.
 - **Risk (closed 2026-09-15):** an agent following `AGENTS.md` ran `pytest modules/shared`, collected zero tests, and read that as a green module when the command in fact executed nothing. **Resolved by** `23539d5` (PR #65): `pytest modules/shared -q` → 28 passed; see `SHARED-01`.
 - **Risk (closed at `c418256`):** docs pushed agents toward `mypy modules/`, which fails on untyped modules, so agents reported false breakage or skipped the gate. **Resolved by** widening the `ci.yml` Lint job to a six-command matrix (every `modules/*/src` + both root entries) and printing that same matrix in `AGENTS.md`/`TEST.md` (`WS-03`).
 - **Risk (closed at `104ed29`):** `WS-08` left every CI result advisory because no branch protection blocked a merge. **Resolved by** the active ruleset on `main` (PR required, the six `ci.yml` checks green, no force push, no deletion, no bypass). Residual by owner decision: `develop` stays unprotected, so a red gate still merges there, and the `main` ruleset only bites on `develop → main` release PRs. Verification must use `/repos/…/rulesets`: the legacy `/branches/main/protection` endpoint answers 404 even while the ruleset is active.

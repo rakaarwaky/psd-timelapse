@@ -105,7 +105,7 @@ terminal state + local MP4 + run evidence
 - **Output**: Progress snapshot containing stage, current value, total value, percentage, and human-readable message.
 - **Business Rules**:
   - Overall progress percentage shall be monotonic within one render run.
-  - Progress shall be consumable by CLI, Web API, and local dashboard surfaces.
+  - Progress shall be consumable by CLI, Web API, and local web UI surfaces.
   - Progress shall not duplicate business logic from Scripting, Animator, Compositor, or Renderer.
   - Progress may include sub-stage or capability labels when useful, but the external contract shall remain one run-level progress source.
 - **Edge Cases**:
@@ -132,7 +132,7 @@ terminal state + local MP4 + run evidence
 ### FR-006: Handle cancellation and cleanup
 
 - **Description**: The controller shall support caller cancellation and deterministic cleanup for active runs.
-- **Input**: Cancel request from CLI, Web API, dashboard, or internal failure policy.
+- **Input**: Cancel request from CLI, Web API, web UI, or internal failure policy.
 - **Output**: Terminal `CANCELLED` state and cleaned local artifacts.
 - **Business Rules**:
   - Cancellation shall be observed at sequential stage or frame boundaries.
@@ -290,7 +290,7 @@ Verification state for these scenarios lives in [BACKLOG.md](BACKLOG.md).
 - A second render is rejected while the first render is active.
 - Active-run rejection does not mutate or cancel the active run.
 - Progress is monotonic and includes stage, current value, total value, percentage, and message.
-- Progress can be consumed by CLI and Web API / dashboard surfaces.
+- Progress can be consumed by CLI and Web API / web UI surfaces.
 - Cancellation removes partial output and exposes `CANCELLED`.
 - Failure exposes an actionable message, error identifier, and log context.
 - Encoding failure is reported as failure and does not leave partial MP4 as completed output.

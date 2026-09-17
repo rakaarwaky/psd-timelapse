@@ -112,7 +112,7 @@ Merge strategy: `merge/*` squashes into `develop`. `feat/*`, `fix/*`, `docs/*`, 
 pytest modules/                                       # all Python modules
 cd modules/scripting && pytest                        # one module
 cd modules/scripting && pytest tests/unit_scripting_geometry.py   # one file
-cd packages/dashboard && npm test                     # frontend, if it changed
+cd packages && npm test                            # frontend, if it changed
 
 # Lint
 ruff check modules/                                   # matches ci.yml Lint
@@ -138,7 +138,7 @@ A change is done when:
 - Work happened inside the correct `.worktrees/<branch-name>` worktree.
 - Tests pass for touched modules.
 - `ruff`, `mypy`, and `lint-arwaky-cli` pass for touched Python paths.
-- Frontend tests pass if `packages/dashboard` changed.
+- Frontend tests pass if `packages/` changed.
 - PR title and body follow conventions.
 - Verification steps are included.
 - A PR that merges a fix updates every backlog row that fix invalidates, in the same PR. `Last verified` in any BACKLOG.md must name a commit hash.

@@ -81,37 +81,43 @@ jobs:
           modules/renderer/benches modules/scripting/benches
           --collect-only -q -o "python_files=bench_*.py"
 
-  dashboard:
-    name: Dashboard (vitest + vite build)
+  web:
+    name: Web UI (vitest + vite build)
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # `packages/dashboard/package-lock.json` is tracked (DASH-04), so this job
+    # `packages/package-lock.json` is tracked (DASH-04), so this job
     # installs it reproducibly with `npm ci` — the command DEPLOYMENT.md § 5
     # documents — instead of re-resolving from the registry on every run.
     defaults:
       run:
-        working-directory: packages/dashboard
+        working-directory: packages
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Node
         # Node 24 is the single floor: DEPLOYMENT.md § 1 and
-        # packages/dashboard/README.md already named it, and `engines.node` in
-        # package.json now matches it (packages/dashboard/BACKLOG.md `DASH-03`).
+        # packages/README.md already named it, and `engines.node` in
+        # package.json now matches it (packages/BACKLOG.md `DASH-03`).
         # Node 20, the old `engines` floor, reached end of life in April 2026.
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: "24"
           cache: npm
-          cache-dependency-path: packages/dashboard/package-lock.json
+          cache-dependency-path: packages/package-lock.json
 
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
       - name: Test
         # `npm test` is bare `vitest`, which watches when it owns a TTY; `--run`
-        # is the headless form packages/dashboard/README.md names as the CI gate.
+        # is the headless form packages/README.md names as the CI gate.
         run: npm test -- --run
+
+      - name: Test count guard
+        # DASH-01 baseline: 11 test files / 49 tests. Fails loudly if a
+        # discovery regression (renamed or deleted test file) is masked by
+        # the suite still passing.
+        run: npm run test:count
 
       - name: Build
         run: npm run build

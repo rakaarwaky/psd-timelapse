@@ -37,8 +37,7 @@ body:
         - "modules/cli (Command Line Interface)"
         - "modules/api (REST/Websockets API)"
         - "modules/shared (Shared types & Taxonomy)"
-        - "packages/client-web (Web interface)"
-        - "packages/dev-web (Developer dashboard)"
+        - "packages/* (Web UI feature units)"
         - "Multiple / Whole System"
     validations:
       required: true
