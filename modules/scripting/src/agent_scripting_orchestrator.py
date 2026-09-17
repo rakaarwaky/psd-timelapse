@@ -1,6 +1,6 @@
 """Single agent orchestrator for the active Scripting main stream."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
 from modules.shared.src.common.taxonomy_common_vo import FrameRate, Rect2D
 from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
@@ -217,11 +217,20 @@ class ScriptingOrchestrator(ScriptingAggregate):
         file_path: PsdFilePathVO,
         options: TimelineConfigVO | None = None,
         output_path: ManifestPathVO | None = None,
+        stage_progress: Callable[[str], None] | None = None,
     ) -> ManifestPathVO:
         """Run parse, validation, classification, sequencing, and manifest write."""
+        if stage_progress is not None:
+            stage_progress("parse")
         self.validate_psd(file_path)
         layers = self.parse_psd(file_path, options)
+        if stage_progress is not None:
+            stage_progress("classify")
+        if stage_progress is not None:
+            stage_progress("timeline")
         timeline = self.generate_timeline(layers, options)
+        if stage_progress is not None:
+            stage_progress("manifest")
         layer_names = {
             self._canonical_layer_id(layer): self._canonical_layer_name(layer)
             for layer in layers
