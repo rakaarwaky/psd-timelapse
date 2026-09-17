@@ -20,7 +20,7 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
 )
 
 # Deterministic display-name variants that exercise every branch of
-# LayerClassifier.classify_layer without touching psd-tools.
+# CapabilitiesLayerClassifier.classify_layer without touching psd-tools.
 _CLASSIFY_NAMES = (
     "Background",
     "right-side",

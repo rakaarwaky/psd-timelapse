@@ -3,14 +3,18 @@
 import unittest
 
 from modules.scripting.src.agent_scripting_orchestrator import ScriptingOrchestrator
-from modules.scripting.src.capabilities_layer_classifier import LayerClassifier
+from modules.scripting.src.capabilities_layer_classifier import (
+    CapabilitiesLayerClassifier,
+)
 from modules.scripting.src.capabilities_psdtools_adapter import (
     CapabilitiesPsdToolsAdapter,
 )
 from modules.scripting.src.capabilities_scripting_manifest_writer import (
     CapabilitiesScriptingManifestWriter,
 )
-from modules.scripting.src.capabilities_timeline_calculator import TimelineCalculator
+from modules.scripting.src.capabilities_timeline_calculator import (
+    CapabilitiesTimelineCalculator,
+)
 from modules.shared.src.scripting.contract_layer_classifier_protocol import (
     LayerClassifierProtocol,
 )
@@ -32,8 +36,8 @@ class TestActiveScriptingContracts(unittest.TestCase):
         self.assertEqual(ScriptingOrchestrator.__name__, "ScriptingOrchestrator")
 
     def test_active_capabilities_implement_contracts(self):
-        self.assertTrue(issubclass(LayerClassifier, LayerClassifierProtocol))
-        self.assertTrue(issubclass(TimelineCalculator, TimelineCalculatorProtocol))
+        self.assertTrue(issubclass(CapabilitiesLayerClassifier, LayerClassifierProtocol))
+        self.assertTrue(issubclass(CapabilitiesTimelineCalculator, TimelineCalculatorProtocol))
         self.assertTrue(issubclass(CapabilitiesPsdToolsAdapter, PsdInputProtocol))
         self.assertTrue(
             issubclass(CapabilitiesScriptingManifestWriter, ManifestWriterProtocol)
@@ -41,7 +45,7 @@ class TestActiveScriptingContracts(unittest.TestCase):
 
     def test_layer_pipeline_surface_is_minimal(self):
         public_names = {
-            name for name in dir(LayerClassifier) if not name.startswith("_")
+            name for name in dir(CapabilitiesLayerClassifier) if not name.startswith("_")
         }
         self.assertEqual(public_names, {"classify_layer", "resolve_source_direction"})
 
