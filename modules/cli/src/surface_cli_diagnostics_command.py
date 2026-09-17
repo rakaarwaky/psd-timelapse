@@ -7,6 +7,7 @@ from collections.abc import Sequence
 
 from modules.shared.src.cli.taxonomy_cli_error import CliError, CliErrorCode
 from modules.shared.src.common.taxonomy_pipeline_state_error import PipelineStateError
+from modules.shared.src.scripting.taxonomy_scripting_error import PsdValidationError
 from modules.shared.src.system.taxonomy_system_error import (
     SystemControllerError,
     SystemErrorCode,
@@ -66,6 +67,8 @@ class DiagnosticsCommand:
         if isinstance(exc, PipelineStateError):
             stage = None if exc.stage is None else exc.stage.value
             return CliErrorCode.EXECUTION_FAILED, str(exc), stage
+        if isinstance(exc, PsdValidationError):
+            return CliErrorCode.VALIDATION_FAILED, str(exc), None
         if isinstance(exc, FileNotFoundError):
             return CliErrorCode.MISSING_FILE, str(exc), None
         return CliErrorCode.EXECUTION_FAILED, str(exc), None

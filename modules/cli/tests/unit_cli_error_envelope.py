@@ -39,6 +39,7 @@ from modules.shared.src.system.taxonomy_system_vo import MessageVO, RunResultVO
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 ENTRYPOINT = REPOSITORY_ROOT / "modules/root_cli_main_entry.py"
 FIXTURE = "fixtures/sycan-pants.psd"
+ZERO_LAYER_FIXTURE = "fixtures/empty.psd"
 
 ENVELOPE_KEYS = frozenset({"ok", "error"})
 ENVELOPE_ERROR_KEYS = frozenset({"code", "message", "stage"})
@@ -163,6 +164,7 @@ def test_manifest_is_deterministic_for_a_fixed_destination(
     ("args", "expected_code", "expected_exit"),
     [
         (["inspect", MISSING_FILE, "-j"], CliErrorCode.MISSING_FILE, 2),
+        (["inspect", ZERO_LAYER_FIXTURE, "-j"], CliErrorCode.VALIDATION_FAILED, 2),
         (["render", MISSING_FILE, "-j"], CliErrorCode.MISSING_FILE, 2),
         (["job", "result", "not-a-uuid"], CliErrorCode.EXECUTION_FAILED, 1),
         (["job", "bogus"], CliErrorCode.UNKNOWN_COMMAND, 2),
@@ -192,6 +194,17 @@ def test_missing_file_message_echoes_the_argument_verbatim() -> None:
     error = _envelope(completed.stdout)["error"]
     assert isinstance(error, dict)
     assert error["message"] == MISSING_FILE
+
+
+def test_zero_layer_fixture_surfaces_the_validation_code() -> None:
+    """A zero-layer PSD reports ``validation-failed`` with the orchestrator message."""
+    completed = _run_cli("inspect", ZERO_LAYER_FIXTURE, "-j")
+    assert completed.returncode == 2
+    error = _envelope(completed.stdout)["error"]
+    assert isinstance(error, dict)
+    assert error["code"] == CliErrorCode.VALIDATION_FAILED.value
+    assert "no usable layers" in error["message"]
+    assert error["stage"] is None
 
 
 def test_success_never_carries_the_envelope_keys_and_exits_zero() -> None:

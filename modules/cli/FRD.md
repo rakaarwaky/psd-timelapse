@@ -125,11 +125,13 @@ The CLI must work locally without a remote account, JWT, SaaS service, or cloud 
 | Missing command | Print the usage block and exit `2`. |
 | Missing input | Print `missing-file` and exit `2` before constructing an expensive pipeline. |
 | Unknown command or subcommand | Print `unknown-command` and valid usage context; exit `2`. |
+| PSD validation failure (zero layers, bad structure) | Print `validation-failed` with the underlying actionable error; exit `2`. |
 | Orchestrator failure | Print `execution-failed` with the underlying actionable error; exit `1`. |
 
-The identifiers above (`missing-file`, `unknown-command`, `execution-failed`, plus the
-`usage-error` log token) are the values of `CliErrorCode` and are what FR-004 puts in
-`error.code`; `SystemControllerError` failures emit their `SystemErrorCode` value instead.
+The identifiers above (`missing-file`, `validation-failed`, `unknown-command`,
+`execution-failed`, plus the `usage-error` log token) are the values of `CliErrorCode`
+and are what FR-004 puts in `error.code`; `SystemControllerError` failures emit their
+`SystemErrorCode` value instead.
 
 ## 6. Acceptance Criteria
 
