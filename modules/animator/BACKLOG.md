@@ -74,6 +74,7 @@ None.
 
 | Date | Change | By |
 |---|---|---|
+| 2026-09-17 | Clip-clamp latch moved from utility to orchestrator (AES404); compute_reveal_frame_range now returns 3-tuple (start, end, clamped) | @raka |
 | 2026-09-17 | ANIM-DEF-01 recorded: diagonal arc limitation documented, no code change | @raka |
 | 2026-09-17 | ANIM-DEF-02/03 recorded: defensive-guard known limitations documented, no code change | @raka |
 | 2026-09-15 | Backlog decentralized out of root FRDs (PR #62, `342bb4c`) | @raka |

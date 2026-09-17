@@ -1,5 +1,7 @@
 """Coordinate the Scripting-to-Animator manifest transformation."""
 
+import logging
+
 from modules.animator.src.utility_animator_timeline import (
     compute_reveal_frame_range,
 )
@@ -37,6 +39,27 @@ from modules.shared.src.common.taxonomy_manifest_vo import ScriptingManifest
 
 _NOT_WIRED_MESSAGE = "AnimatorOrchestrator is not wired"
 
+_LOGGER = logging.getLogger(__name__)
+_CLIP_CLAMP_WARNED = False  # process-wide log-once latch (agent may hold state)
+
+
+def _warn_clip_clamped(
+    full_start: int, full_end: int, clip_duration: float, fps: float
+) -> None:
+    """Report the first collapsed clip mask; repeats would only add noise."""
+    global _CLIP_CLAMP_WARNED
+    if _CLIP_CLAMP_WARNED:
+        return
+    _CLIP_CLAMP_WARNED = True
+    _LOGGER.warning(
+        "Clip mask %.3fs at %.1f fps is at least as long as the reveal window "
+        "frames %d-%d; clamping the hold so the reveal keeps its tail.",
+        clip_duration,
+        fps,
+        full_start,
+        full_end,
+    )
+
 
 class AnimatorOrchestrator(AnimatorAggregate):
     """Coordinate manifest reading, geometry-aware keyframe generation, and writing."""
@@ -67,12 +90,19 @@ class AnimatorOrchestrator(AnimatorAggregate):
         layers_keyframes: dict[str, AnimatorLayerManifestVO] = {}
         for layer in manifest.layers:
             full_start, full_end = layer.visible_range
-            reveal_start, reveal_end = compute_reveal_frame_range(
+            reveal_start, reveal_end, clip_clamped = compute_reveal_frame_range(
                 full_start,
                 full_end,
                 layer.clip_duration,
                 manifest.fps,
             )
+            if clip_clamped:
+                _warn_clip_clamped(
+                    full_start,
+                    full_end,
+                    layer.clip_duration,
+                    manifest.fps,
+                )
             full_frame_range = FrameRangeVO(
                 start=FrameNumber(value=full_start),
                 end=FrameNumber(value=full_end),
