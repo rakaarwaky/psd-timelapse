@@ -56,6 +56,7 @@ from modules.shared.src.common.utility_common_request_context import (
 )
 from modules.shared.src.compositor.taxonomy_compositor_error import CompositorError
 from modules.shared.src.renderer.taxonomy_renderer_error import RendererError
+from modules.shared.src.scripting.taxonomy_scripting_error import PsdValidationError
 from modules.system.src.capabilities_system_logging import app_logger
 from modules.system.src.root_system_container import SystemContainer
 
@@ -768,6 +769,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         _LOGGER.warning("missing-file: %s", exc)
         return _report_failure(
             exc, f"Error: missing-file - {exc}", 2, diagnostics, json_mode
+        )
+    except PsdValidationError as exc:
+        _LOGGER.error("validation-failed: %s", exc)
+        return _report_failure(
+            exc, f"Error: validation-failed - {exc}", 2, diagnostics, json_mode
         )
     except (
         CliError,

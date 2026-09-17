@@ -15,6 +15,7 @@ class CliErrorCode(StrEnum):
     USAGE_ERROR = "usage-error"
     UNKNOWN_COMMAND = "unknown-command"
     MISSING_FILE = "missing-file"
+    VALIDATION_FAILED = "validation-failed"
     EXECUTION_FAILED = "execution-failed"
 
 
