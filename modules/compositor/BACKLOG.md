@@ -109,6 +109,9 @@ None.
 | ID | FRD Ref | Item | Reason |
 |---|---|---|---|
 | COMP-02 | FR-002 | Ease the active-layer highlight instead of popping it (plan WP-07.13, V-5) | The merged shell at `8eb12a9` still switches the highlight in one frame. Easing its alpha changes every certified frame after a layer switch, so it needs a re-certification decision, not a refactor. |
+| COMP-13 | FR-002 | Layers panel rows region can collapse to zero height on extreme short outputs (e.g. 600×4000) when `rows_top >= panel_bottom` | The COMP-05 cap (`LAYERS_PANEL_MAX_HEIGHT_RATIO`) is intentional; a zero-row strip on very short outputs is a geometry consequence, not a data bug. A debug-level log would make the elision observable; a clamp change requires owner sign-off. |
+| COMP-14 | § Test Scenarios | Photoshop-chrome proportions and bounded per-plane frame-to-frame delta are manual QA proxies | The structural halves are automated (`test_ui_scale_matches_perspective_projection_exact_1to1`, `test_orchestrator_locks_ui_and_interaction_planes_to_camera`); the pixel-level claims (chrome proportion vs design spec, bounded Δ across consecutive frames) remain manual. Automating them requires a golden-image fixture or a threshold fixture that does not exist yet. |
+| COMP-15 | § Non-functional Requirements | Cancellation latency is bounded by the slowest single frame (FRD NFR: "no in-frame abort") | A pathological PSD layer (very large brush-reveal texture) can delay a cancel request for >30 s. No per-frame watchdog in P0–P2; a configurable per-frame deadline that raises `PipelineCancelledError` is a post-v1.0 consideration. |
 
 ## Change Log
 
