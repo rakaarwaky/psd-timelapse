@@ -18,6 +18,9 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     raster_bytes,
 )
 
+# AES404-exception: process-global texture store. Bounded at TEXTURE_STORE_MAX_BYTES
+# (128 MiB) and TEXTURE_STORE_LIMIT entries. Shared across containers by design;
+# per-container ownership tracked in BACKLOG COMP-06 / ARCHITECTURE.md § 12.
 _texture_store: OrderedDict[str, Image.Image] = OrderedDict()
 
 
