@@ -8,7 +8,7 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 ## 1. System Overview
 
-The Shared module contains contracts, protocols, value objects, entities, constants, and domain errors used by feature modules. It does not own PSD parsing, animation algorithms, composition, encoding, dashboard transport, or orchestration logic.
+The Shared module contains contracts, protocols, value objects, entities, constants, and domain errors used by feature modules. It does not own PSD parsing, animation algorithms, composition, encoding, web transport, or orchestration logic.
 
 ```text
 shared contracts/taxonomy

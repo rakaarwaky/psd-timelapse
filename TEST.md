@@ -5,7 +5,7 @@
 - Primary runner: `pytest`
 - Module tests: run unit and contract test suites inside each `modules/*` package (`pytest modules/`)
 - End-to-End Rendering: executed directly via CLI tool (`psd-timelapse render fixtures/<file>.psd`)
-- Frontend: run from `packages/dashboard` or `packages/client` with `npm test`
+- Frontend: run from `packages` with `npm test` (web UI feature units; the `test:count` script asserts the 11-file / 49-test baseline so a discovery regression fails loudly)
 - P0 acceptance is end-to-end: one `.psd` in, one `.mp4` out, through the sequential controller
 
 ## Module Test Map
@@ -25,7 +25,7 @@
 
 - [x] One PSD render produces one valid H.264 1080×1920 30fps MP4
 - [x] Only one render job is active at a time; a second start is rejected
-- [x] Progress is monotonic and observable from dashboard/CLI
+- [x] Progress is monotonic and observable from the web UI/CLI
 - [x] Cancellation stops active work, cleans partial output, and exposes `CANCELLED`
 - [x] Failure exposes actionable error context and permits retry
 - [x] Layer order follows PSD bottom-to-top manifest order

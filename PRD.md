@@ -1,6 +1,6 @@
 # PSD Timelapse Engine — PRD v4.1
 
-**Status:** Tiered roadmap contract — P0 CLI-only core, P1 AI agent surface, P2 admin dashboard, P3 SaaS expansion; aligned with the Scripting, Animator, and Compositor FRDs
+**Status:** Tiered roadmap contract — P0 CLI-only core, P1 AI agent surface, P2 web UI feature units under `packages/`, P3 SaaS expansion; aligned with the Scripting, Animator, and Compositor FRDs
 
 **Product:** Local-first PSD-to-MP4 cinematic timelapse controller, extensible to hosted multi-user SaaS
 
@@ -16,13 +16,13 @@
 
 Users or design studios often manually screen record to showcase the design process of a PSD. This approach is time-consuming, inconsistent across devices, and difficult to synchronize with the actual sequence driven by different layer actions.
 
-PSD Timelapse Engine solves this problem by reading the PSD layer structure, defining the sequence of layer actions based on the layer order in the file, generating cinematic motion, and combining it into a single consistent MP4 without manual screen recording. The roadmap expands the product from a local CLI core into an AI-agent-friendly platform, then an admin dashboard, and finally a hosted multi-user SaaS.
+PSD Timelapse Engine solves this problem by reading the PSD layer structure, defining the sequence of layer actions based on the layer order in the file, generating cinematic motion, and combining it into a single consistent MP4 without manual screen recording. The roadmap expands the product from a local CLI core into an AI-agent-friendly platform, then a single web UI shipped as feature units under `packages/`, and finally a hosted multi-user SaaS.
 
 ## 2. Goals, non-goals, and quality constraints
 
 ### 2.1 Primary goals
 
-Deliver a deterministic, repeatable PSD-to-MP4 pipeline that can be operated from a local CLI surface first, then through AI-agent tools, then through an admin dashboard, and finally through a hosted SaaS surface without changing the core rendering contract.
+Deliver a deterministic, repeatable PSD-to-MP4 pipeline that can be operated from a local CLI surface first, then through AI-agent tools, then through the web UI feature units, and finally through a hosted SaaS surface without changing the core rendering contract.
 
 ### 2.2 Tiered scope
 
@@ -31,8 +31,8 @@ Deliver a deterministic, repeatable PSD-to-MP4 pipeline that can be operated fro
 | ------ | ------------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------- |
 | P0   | Developer / power user        | Local CLI only          | Core PSD-to-MP4 pipeline is complete, deterministic, and test-driven                                   |
 | P1   | Integration engineer / client | Local Web API (REST/WS) | The product is operable headlessly and programmatically through typed Web API and automation contracts |
-| P2   | Product owner / admin         | Local web dashboard     | Admin-facing local dashboard exposes control, logs, progress, and output management                    |
-| P3   | End-user / customer           | Hosted web app SaaS     | Multi-user hosting, account model, upload queue, and managed rendering service                         |
+| P2   | Product owner / admin         | Web UI feature units  | One local web UI (`packages/`) exposes control, logs, progress, and output management as built feature folders |
+| P3   | End-user / customer           | Hosted web app SaaS   | The same web UI in hosted mode (`VITE_DEPLOYMENT=hosted`) plus multi-user hosting, account model, upload queue, and managed rendering service |
 
 ### 2.3 Non-goals
 
@@ -55,7 +55,7 @@ Deliver a deterministic, repeatable PSD-to-MP4 pipeline that can be operated fro
 - **Determinism:** identical input PSD, Scripting manifest, Animator manifest, configuration must produce identical capability outputs, camera states, manifest/state transitions, and output MP4.
 - **Performance:** the reference multi-layer fixture renders end to end in about 13.3–13.9 seconds on the CPU raster backend (the backend the pull-request gate pins), measured 2026-09-15; a single-layer fixture is a strict subset of that work. This number is a tracked regression reference, not a blocking pull-request wall-clock gate. The enforced numeric safety net is the per-unit benchmark suite's relative regression threshold (1.2× the recorded baseline minimum, with a 0.25 ms dead-band). An absolute end-to-end timing gate is deliberately not asserted while the benchmark baseline is still workstation-captured and render time is runner-noise dominated; it can be promoted to a gate once a runner-recaptured baseline exists. See section 13. X-T6 (merged plan): the decision "set a number and wire it into CI" is settled as *the number is not a wall-clock E2E budget* — the per-unit benchmark suite (32 tests) already encodes the enforced budget at 1.2× the recorded minimum per bench, run nightly against `.github/benchmarks/baseline.json`; the ~13.3–13.9 s E2E figure is a workstation regression reference only, and promoting it to a CI wall-clock gate remains gated on X-G3 (runner-recaptured baseline). Re-measured 2026-09-17: all 32 benches pass at commit `e1828e8` (workstation, `PSD_RASTER_BACKEND=cpu`); E2E pipeline test `test_system_pipeline_renders_fixture_psd_to_mp4` re-timed at 3.45 s on this host.
 - **Reliability:** one active render job is enforced; a second job start must be rejected with a clear status. The Compositor orchestrator must also reject a concurrent second video within the same pipeline run.
-- **Observability:** every run must emit structured logs, controller state, progress percentage, and final success/failure evidence for dashboard/API display.
+- **Observability:** every run must emit structured logs, controller state, progress percentage, and final success/failure evidence for web UI/API display.
 - **Portability:** output must be playable on standard MP4 players with H.264 + yuv420p.
 - **Headless operability:** P1 surfaces must expose machine-readable contracts, error codes, and progress events suitable for API clients.
 - **Coordinate ownership:** Canvas Mapping is the shared coordinate contract for the Compositor. No capability may define a private coordinate formula that bypasses Canvas Mapping.
@@ -68,7 +68,7 @@ Deliver a deterministic, repeatable PSD-to-MP4 pipeline that can be operated fro
 | ------------------------------- | ------------------------------------------------------------------------------------ |
 | Developer / power user        | Run deterministic PSD-to-MP4 locally from CLI                                      |
 | Integration engineer / client | Operate, inspect, and control the pipeline through Web API and CLI automation      |
-| Product owner / admin         | Monitor, manage, and operate local/admin dashboard with logs, progress, and output |
+| Product owner / admin         | Monitor, manage, and operate the local web UI with logs, progress, and output  |
 | End-user / customer           | Upload PSD through hosted SaaS and receive rendered MP4                            |
 
 Studio managers with needs for batch processing, multi-tenant orchestration, and queue management are in scope only for P3.
@@ -131,7 +131,7 @@ On error or cancellation, the controller transitions to `FAILED` or `CANCELLED`.
 
 ## 6. P0 Scope — CLI-only core
 
-P0 is the local CLI-only core. The only required surface is the local CLI. No dashboard, no remote API, and no SaaS behavior is required in P0.
+P0 is the local CLI-only core. The only required surface is the local CLI. No web UI, no remote API, and no SaaS behavior is required in P0.
 
 ### P0.1 Scripting and PSD analysis
 
@@ -276,11 +276,11 @@ Acceptance criteria:
 
 ## 7. P1 Scope — Local Web API & Automation
 
-P1 starts only after P0 passes end-to-end acceptance tests. P1 provides a typed local Web API (REST endpoints with server-sent progress streaming) for headless integrations, dashboard backends, and external service control.
+P1 starts only after P0 passes end-to-end acceptance tests. P1 provides a typed local Web API (REST endpoints with server-sent progress streaming) for headless integrations, web UI backends, and external service control.
 
 ### P1.1 Web API module for local transport
 
-Formalize the internal local transport boundary used by dashboard and automated client surfaces. It exposes REST endpoints for render initiation, cancellation, and artifact retrieval, plus one server-sent progress stream per run. It delegates all behavior to the sequential controller.
+Formalize the internal local transport boundary used by the web UI and automated client surfaces. It exposes REST endpoints for render initiation, cancellation, and artifact retrieval, plus one server-sent progress stream per run. It delegates all behavior to the sequential controller.
 
 Acceptance criteria:
 
@@ -299,22 +299,22 @@ Acceptance criteria:
 - CLI diagnostics commands (`scripting parse`, `scripting classify`, `animator`, `system progress`) output deterministic JSON.
 - Error codes and failure logs provide structured context for automated diagnosis and retry.
 
-## 8. P2 Scope — Admin web dashboard
+## 8. P2 Scope — Web UI feature units
 
-P2 starts only after P1 acceptance is complete. P2 provides a local web dashboard for the product owner/admin.
+P2 starts only after P1 acceptance is complete. P2 ships one local web UI built as feature units under `packages/` — `shared/ shell/ input/ config/ run/ progress/ errors/ output/` are built, `auth/ tenant/ upload/ jobs/` are spec-only ahead of P3.
 
-### P2.1 Dashboard controller
+### P2.1 Web UI controller
 
-The local web dashboard can select or upload one local PSD, choose basic output configurations, start the process, display state and progress per stage, display logs/errors, cancel the process, and provide a link to the MP4 when finished.
+The local web UI can select or upload one local PSD, choose basic output configurations, start the process, display state and progress per stage, display logs/errors, cancel the process, and provide a link to the MP4 when finished.
 
 Acceptance criteria:
 
-- A user can run a single render from the dashboard until MP4 is available.
+- A user can run a single render from the web UI until MP4 is available.
 - The start button is disabled when a process is active.
 - Cancel updates state.
 - Errors display actionable messages.
 - Output can be downloaded locally.
-- Dashboard progress reflects the same controller state used by CLI and Web API.
+- Web UI progress reflects the same controller state used by CLI and Web API.
 
 ### P2.2 Admin features
 
@@ -322,7 +322,7 @@ Admin features may include local user/task inspection, log search, output cleanu
 
 Acceptance criteria:
 
-- Admin tasks are performed through local dashboard actions.
+- Admin tasks are performed through local web UI actions.
 - No remote account model is required.
 - All admin actions preserve the single-job controller contract.
 - Cleanup actions do not delete active-run artifacts required for deterministic failure diagnosis.
@@ -377,7 +377,7 @@ Acceptance criteria:
 | Local CLI surface                                           |    P0    | Mandatory              |
 | Local Web API transport module                              |    P1    | After P0               |
 | CLI automation diagnostics and JSON output                  |    P1    | After P0               |
-| Local admin web dashboard                                   |    P2    | After P1               |
+| Local web UI feature units (`packages/`)                |    P2    | After P1               |
 | Admin inspection and cleanup                                |    P2    | After P1               |
 | Hosted SaaS multi-user app                                  |    P3    | After P2               |
 | Public REST API/webhooks                                    |    P3    | After P2               |
@@ -403,7 +403,7 @@ Acceptance criteria:
 |     3 | P0 acceptance tests                       | Scripting, Animator, Compositor, controller, and CLI tests                                                |
 |     4 | P1 local Web API module                   | REST endpoints with server-sent progress streaming, cancellation, and artifact download               |
 |     5 | P1 CLI automation & JSON diagnostics      | Deterministic JSON outputs, machine-readable errors, automated pipeline runner                            |
-|     6 | P2 local dashboard                        | Start, progress, logs, cancel, output metadata, local download                                            |
+|     6 | P2 web UI feature units                   | Start, progress, logs, cancel, output metadata, local download                                            |
 |     7 | P2 admin hardening                        | Admin fixtures, cleanup, local config review                                                              |
 |     8 | P3 SaaS expansion                         | Hosting, accounts, upload queue, managed rendering, public API                                            |
 
@@ -411,8 +411,8 @@ Acceptance criteria:
 
 - P0 is complete when one user can run one PSD through the local CLI, the pipeline processes all stages sequentially, Scripting produces a valid manifest, Animator preserves manifest order and produces deterministic keyframes, the Compositor's five capabilities produce a correct scene stream and the Renderer's four capabilities produce a correct MP4, output MP4 meets specifications, progress and cancellation work, errors are explainable through logs, a second process is rejected when the first is active, and all test/lint/type/security/build gates pass.
 - P1 is complete when a client or frontend can operate the same pipeline through the local Web API and CLI automation with deterministic outcomes, structured errors, and real-time progress events.
-- P2 is complete when the product owner can operate the local dashboard for control, logs, progress, and output management without remote services.
-- P3 is complete when the project is hosted, multi-user upload is supported, job execution is managed, and public integration points are versioned and billed separately from core pipeline logic.
+- P2 is complete when the product owner can operate the local web UI for control, logs, progress, and output management without remote services.
+- P3 is complete when the project is hosted, the web UI runs in hosted mode with multi-user upload supported, job execution is managed, and public integration points are versioned and billed separately from core pipeline logic.
 
 ## 13. Open Questions / Risks
 
@@ -438,5 +438,4 @@ Acceptance criteria:
 - [System FRD](modules/system/FRD.md)
 - [CLI FRD](modules/cli/FRD.md)
 - [API FRD](modules/api/FRD.md)
-- [Dashboard PRD](packages/dashboard/PRD.md)
-- [Client PRD](packages/client/PRD.md)
+- [Web UI features](packages/README.md): [shared](packages/shared/FRD.md) · [shell](packages/shell/FRD.md) · [input](packages/input/FRD.md) · [config](packages/config/FRD.md) · [run](packages/run/FRD.md) · [progress](packages/progress/FRD.md) · [errors](packages/errors/FRD.md) · [output](packages/output/FRD.md) · [auth](packages/auth/FRD.md) · [tenant](packages/tenant/FRD.md) · [upload](packages/upload/FRD.md) · [jobs](packages/jobs/FRD.md)
