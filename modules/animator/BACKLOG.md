@@ -4,13 +4,13 @@ FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
 State: Done
-Health: QA verified at 6c72ec4
+Health: QA verified at 9f60abc
 Last Updated: 2026-09-17
 
 ## Current Condition
 
 - Done: FR-001..FR-003 shipped and green — `pytest modules/animator -q` → 36 passed at `fa19c37` (2026-09-15), up from 28 at `b8a624d`: the 8 new tests cover the clip-mask clamp in `compute_reveal_frame_range` (`unit_animator_timeline.py`, `9f4385a`); 7 benchmark tests across 3 files in `benches/` run outside the pass/fail gate since `7950553`. All 3 FRD Test Scenarios carry named tests in [Scenario evidence](#scenario-evidence).
-- QA sweep at `6c72ec4` (2026-09-17): 36 tests green, ruff clean, mypy clean, AES scan 0 findings on `modules/animator` (2 pre-existing TAXONOMY_ORPHAN findings on `modules/shared`, unrelated to animator).
+- QA sweep at `9f60abc` (2026-09-17): 38 tests green, ruff clean, mypy clean, AES scan 0 findings. Includes T5 clamp 3-tuple refactor.
 - In Progress: None
 - Blocked: None
 - Next Action: None open. `modules/animator/src` is now in the CI mypy scope (root `WS-03` closed at `c418256`), checked inline next to scripting and shared.
@@ -74,6 +74,8 @@ None.
 
 | Date | Change | By |
 |---|---|---|
+| 2026-09-17 | QA sweep at `9f60abc` post-T5: 38 tests green, 0 AES violations | @raka |
+| 2026-09-17 | U-2: per-layer progress_callback added to calculate_timeline/orchestrate (optional, backward-compatible) | @raka |
 | 2026-09-17 | Clip-clamp latch moved from utility to orchestrator (AES404); compute_reveal_frame_range now returns 3-tuple (start, end, clamped) | @raka |
 | 2026-09-17 | ANIM-DEF-01 recorded: diagonal arc limitation documented, no code change | @raka |
 | 2026-09-17 | ANIM-DEF-02/03 recorded: defensive-guard known limitations documented, no code change | @raka |
