@@ -108,8 +108,7 @@ def test_try_get_layer_image_logs_warning_when_all_fallbacks_fail(
 
     assert result is None
     assert any(
-        "invisible-layer" in record.message
-        and "produced no image" in record.message
+        "invisible-layer" in record.message and "produced no image" in record.message
         for record in caplog.records
     )
 
@@ -145,6 +144,4 @@ def test_group_fallback_succeeds_silently_when_sub_layers_composite(
 
     result = utility_psd_loader._composite_group_fallback(_GoodGroup())  # type: ignore[attr-defined]
     assert result is not None
-    assert not any(
-        "failed to composite" in record.message for record in caplog.records
-    )
+    assert not any("failed to composite" in record.message for record in caplog.records)
