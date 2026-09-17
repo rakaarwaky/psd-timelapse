@@ -3,7 +3,7 @@
 FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
-State: Complete
+State: Done
 Health: QA verified at 0af2cd2
 Last Updated: 2026-09-18
 
@@ -102,4 +102,4 @@ None — `RENDER-01`..`RENDER-03` closed together in the scenario-evidence pass;
 | 2026-09-18 | `RENDER-06` opened: AES404 exception annotated in `utility_gpu_rasterizer.py`; no code restructuring | @raka |
 | 2026-09-18 | `RENDER-07` opened: scoped `# nosec` comments with invariant notes; kept blanket B404 import suppression while adding call-site B603 suppressions | @raka |
 | 2026-09-18 | QA verification sweep at `0af2cd2`: 95 passed + 3 skipped (`PSD_RASTER_BACKEND=cpu`), `ruff check` clean, `ruff format --check` clean, mypy clean (11 files), `lint-arwaky-cli scan` 0 violations. All `Last verified` rows re-pointed from `fa19c37` to `0af2cd2` | @raka |
-| 2026-09-18 | `RENDER-06` closed as documented exception (AES404 annotation in place, no restructuring this cycle); `RENDER-07` closed — renderer `nosec` usage fully scoped with invariant comments. Both open items resolved; header state moved to `Complete`. | @raka |
+| 2026-09-18 | `RENDER-06` closed as documented exception (AES404 annotation in place, no restructuring this cycle); `RENDER-07` closed — renderer `nosec` usage fully scoped with invariant comments. Both open items resolved; header state moved to `Done`. | @raka |
