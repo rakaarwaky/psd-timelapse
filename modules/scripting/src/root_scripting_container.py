@@ -3,14 +3,18 @@
 from collections.abc import Callable
 
 from modules.scripting.src.agent_scripting_orchestrator import ScriptingOrchestrator
-from modules.scripting.src.capabilities_layer_classifier import LayerClassifier
+from modules.scripting.src.capabilities_layer_classifier import (
+    CapabilitiesLayerClassifier,
+)
 from modules.scripting.src.capabilities_psdtools_adapter import (
     CapabilitiesPsdToolsAdapter,
 )
 from modules.scripting.src.capabilities_scripting_manifest_writer import (
     CapabilitiesScriptingManifestWriter,
 )
-from modules.scripting.src.capabilities_timeline_calculator import TimelineCalculator
+from modules.scripting.src.capabilities_timeline_calculator import (
+    CapabilitiesTimelineCalculator,
+)
 from modules.shared.src.common.utility_common_filesystem import ensure_base_dirs
 from modules.shared.src.scripting.contract_layer_classifier_protocol import (
     LayerClassifierProtocol,
@@ -46,8 +50,8 @@ def build_scripting_feature() -> dict[str, object]:
     manifest_writer = CapabilitiesScriptingManifestWriter()
     orchestrator = build_scripting_orchestrator(
         psd_adapter=psd_adapter,
-        layer_classifier=LayerClassifier(),
-        timeline_calculator=TimelineCalculator(),
+        layer_classifier=CapabilitiesLayerClassifier(),
+        timeline_calculator=CapabilitiesTimelineCalculator(),
         manifest_writer=manifest_writer,
     )
     return {
@@ -63,8 +67,8 @@ class ScriptingContainer:
     def __init__(self) -> None:
         ensure_base_dirs()
         self._psd_adapter = CapabilitiesPsdToolsAdapter()
-        self._layer_classifier = LayerClassifier()
-        self._timeline_calculator = TimelineCalculator()
+        self._layer_classifier = CapabilitiesLayerClassifier()
+        self._timeline_calculator = CapabilitiesTimelineCalculator()
         self._manifest_writer = CapabilitiesScriptingManifestWriter()
         self._orchestrator = build_scripting_orchestrator(
             psd_adapter=self._psd_adapter,
