@@ -46,7 +46,7 @@ Last Updated: 2026-09-16
 | In Review | PR open, awaiting review/CI. |
 | QA | Implemented; awaiting a verification pass against recorded evidence. |
 | Done | Evidenced complete — cite the command/commit/PR. |
-| Released | Done and shipped in a release. |
+| Released | Done and shipped in a release. A release cut is gated on every module reaching Done; no module is released in isolation (see Status policy, release-gate rule). |
 | Deferred | Intentionally out of current scope; reason in Actual Condition. |
 
 Feature Health, the header field on feature backlogs:
@@ -61,6 +61,7 @@ Feature Health, the header field on feature backlogs:
 ## Status policy
 
 - Status is **verified, not self-reported**. A row reaches Done only after someone re-ran the evidence command and read its output; `Ready` means "specified, not started", not "broken".
+- **Release gate:** no release cut (a tag on `main`) happens until **every module's backlog is `Done`** and its `Health` is at least `Ready for Release`. Modules reach `Done` individually on `develop`; they all move to `Released` together at one owner-approved release cut. Until that cut, `main` holds the last released state and is not targeted by task or consolidation work. This is the gating rule behind `WS-19`.
 - A PR that merges a fix updates every backlog row that fix invalidates, in the same PR. A recorded verification must name a commit hash.
 - Legacy ids (`P0-CORE`, `P0-CTRL`, `P0-CURSOR`, `P0-48`, `P1-01`, `P1-02`, `P2-01`, `P2-02`, `P3-01`, `P3-02`, `P3-SAAS`) keep their meaning inside the feature that owns them. New items use a scope prefix: `WS-*` here, `SCRIPT-*`, `ANIM-*`, `COMP-*`, `RENDER-*`, `SYSTEM-*`, `SHARED-*`, `CLI-*`, `API-*`, `DASH-*`, `CLIENT-*`.
 - Requirement text belongs to `FRD.md`/`PRD.md` only. If a backlog row needs a requirement to make sense, the requirement is missing from the spec — say so in Actual Condition.
