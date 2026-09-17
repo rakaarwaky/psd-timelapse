@@ -27,6 +27,7 @@ def test_extract_bbox():
 
 def test_layer_alpha_handles_exceptions():
     layer = MagicMock()
+    layer.bbox = None
     layer.topil.side_effect = AttributeError
     assert layer_alpha(layer) is None
 
@@ -55,6 +56,7 @@ def test_oriented_extent_with_mock():
         for y in range(20, 30):
             img.putpixel((x, y), (255, 0, 0, 255))
     layer.topil.return_value = img
+    layer.bbox = (0, 0, 100, 100)
 
     major, minor, _angle = oriented_extent(layer)
     assert major > 0
