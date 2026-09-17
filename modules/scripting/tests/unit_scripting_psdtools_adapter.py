@@ -1,7 +1,7 @@
 """Unit tests for CapabilitiesPsdToolsAdapter z-order mapping and tight content bbox.
 
 Regression guards:
-- z-order swap bug: psd-tools yields layers top-to-bottom; the topmost layer
+- z-order swap bug: psd-tools yields layers bottom-to-top; the topmost layer
   must NOT be classified as BACKGROUND. (UT-PA-01 to UT-PA-05)
 - tight content bbox: classification must use the inked extent (alpha > 0),
   not the full layer bbox, so transparent padding does not distort the
