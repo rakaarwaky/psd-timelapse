@@ -72,7 +72,9 @@ def test_rasterize_releases_backend_when_render_fails() -> None:
     def _fail_render(_scene_frame: SceneFrame) -> Image.Image:
         raise RuntimeError("shader compilation failed")
 
-    capability = CapabilitiesFrameRasterizer(render_fn=_fail_render, release_fn=lambda: released.append(True))
+    capability = CapabilitiesFrameRasterizer(
+        render_fn=_fail_render, release_fn=lambda: released.append(True)
+    )
 
     with pytest.raises(RuntimeError, match="shader compilation failed"):
         try:
