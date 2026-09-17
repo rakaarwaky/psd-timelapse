@@ -1,7 +1,7 @@
 """FFmpeg video encoder utility with stateless helper functions and hardware acceleration."""
 
 import os
-import subprocess
+import subprocess  # nosec B404 - argument-list FFmpeg invocation only, no shell
 
 import numpy as np
 from PIL import Image
