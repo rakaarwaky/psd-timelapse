@@ -1,6 +1,7 @@
 """Video encoder capability for streaming raw frames into FFmpeg."""
 
 import asyncio
+import logging
 import os
 from collections.abc import Callable, Sequence
 from typing import Any, cast
@@ -24,7 +25,12 @@ from modules.shared.src.renderer.taxonomy_renderer_constant import (
     FFMPEG_TIMEOUT_MESSAGE,
     PROGRESS_REPORT_INTERVAL,
 )
+from modules.shared.src.renderer.taxonomy_renderer_error import VideoEncodingError
 from modules.shared.src.renderer.taxonomy_renderer_vo import RecordingParams
+
+_LOGGER = logging.getLogger(__name__)
+
+_STDERR_TAIL_LINES: int = 20
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
@@ -53,7 +59,7 @@ class CapabilitiesVideoEncoder(VideoEncoderProtocol):
     def start_recording(self, request: RecordingParams) -> None:
         """Spawn the encoder subprocess for one output video."""
         if self._process is not None:
-            raise RuntimeError(
+            raise VideoEncodingError(
                 "Recording already in progress. Call save() or cancel() first."
             )
         codec, normalized_size, abs_output_path, encoding_config = (
@@ -67,7 +73,9 @@ class CapabilitiesVideoEncoder(VideoEncoderProtocol):
     def add_frame(self, image: object) -> None:
         """Stream one raw RGBA frame into the encoder stdin pipe."""
         if self._process is None or self._process.stdin is None:
-            raise RuntimeError("Recording not started. Call start_recording() first.")
+            raise VideoEncodingError(
+                "Recording not started. Call start_recording() first."
+            )
         raw_bytes = image_to_raw_bytes(image)
         self._write_frame_bytes(raw_bytes)
 
@@ -75,11 +83,11 @@ class CapabilitiesVideoEncoder(VideoEncoderProtocol):
         """Finalize the encoding and return the written video path."""
         proc = self._process
         if proc is None:
-            raise RuntimeError("No recording in progress.")
+            raise VideoEncodingError("No recording in progress.")
         try:
             self._notify_progress("finalizing")
             if self._loop is None:
-                raise RuntimeError(FFMPEG_EVENT_LOOP_UNAVAILABLE)
+                raise VideoEncodingError(FFMPEG_EVENT_LOOP_UNAVAILABLE)
             self._close_stdin(proc)
             stderr = self._drain_and_wait(proc)
             self._ensure_ffmpeg_success(proc, stderr)
@@ -186,8 +194,9 @@ class CapabilitiesVideoEncoder(VideoEncoderProtocol):
         except FileNotFoundError as exc:
             self._loop.close()
             self._loop = None
-            raise RuntimeError(
-                f"FFmpeg binary not found at '{self._ffmpeg_path}'"
+            raise VideoEncodingError(
+                f"FFmpeg binary not found at '{self._ffmpeg_path}'. "
+                "Install FFmpeg and ensure it is on PATH."
             ) from exc
         self._stderr_task = self._loop.create_task(self._pump_stderr(process))
         self._notify_progress("started")
@@ -199,10 +208,10 @@ class CapabilitiesVideoEncoder(VideoEncoderProtocol):
         try:
             process.stdin.write(raw_bytes)
             if self._loop is None:
-                raise RuntimeError(FFMPEG_EVENT_LOOP_UNAVAILABLE)
+                raise VideoEncodingError(FFMPEG_EVENT_LOOP_UNAVAILABLE)
             self._loop.run_until_complete(process.stdin.drain())
         except OSError as exc:
-            raise RuntimeError(
+            raise VideoEncodingError(
                 f"FFmpeg pipe error: {exc} | stderr: "
                 f"{self._collect_stderr().decode('utf-8', errors='replace')}"
             ) from exc
@@ -236,13 +245,13 @@ class CapabilitiesVideoEncoder(VideoEncoderProtocol):
         try:
             proc.stdin.close()
         except OSError as exc:
-            raise RuntimeError(f"FFmpeg stdin close failed: {exc}") from exc
+            raise VideoEncodingError(f"FFmpeg stdin close failed: {exc}") from exc
 
     def _drain_and_wait(self, proc: Any) -> bytes:
         """Wait for FFmpeg to exit, then collect the stderr the pump drained."""
         loop = self._loop
         if loop is None:
-            raise RuntimeError(FFMPEG_EVENT_LOOP_UNAVAILABLE)
+            raise VideoEncodingError(FFMPEG_EVENT_LOOP_UNAVAILABLE)
         try:
             loop.run_until_complete(
                 asyncio.wait_for(proc.wait(), timeout=ENCODING_TIMEOUT_SECONDS)
@@ -254,15 +263,30 @@ class CapabilitiesVideoEncoder(VideoEncoderProtocol):
         except (TimeoutError, asyncio.CancelledError) as exc:
             proc.kill()
             loop.run_until_complete(proc.wait())
-            raise RuntimeError(FFMPEG_TIMEOUT_MESSAGE) from exc
+            raise VideoEncodingError(FFMPEG_TIMEOUT_MESSAGE) from exc
         return b"".join(self._stderr_chunks)
+
+    @staticmethod
+    def _tail_stderr(stderr: bytes, max_lines: int = _STDERR_TAIL_LINES) -> str:
+        """Return the last *max_lines* of stderr, prefixed with a truncation note."""
+        text = stderr.decode("utf-8", errors="replace")
+        lines = text.splitlines()
+        if len(lines) <= max_lines:
+            return text
+        kept = lines[-max_lines:]
+        return f"[{len(lines) - max_lines} earlier lines omitted]\n" + "\n".join(kept)
 
     @staticmethod
     def _ensure_ffmpeg_success(proc: Any, stderr: bytes) -> None:
         """Raise when FFmpeg exited with a non-zero status."""
         if proc.returncode != 0:
-            raise RuntimeError(
-                f"FFmpeg encoding failed: {stderr.decode('utf-8', errors='replace')}"
+            _LOGGER.error(
+                "FFmpeg encoding failed (full stderr follows)\n%s",
+                stderr.decode("utf-8", errors="replace"),
+            )
+            raise VideoEncodingError(
+                f"FFmpeg encoding failed:\n"
+                f"{CapabilitiesVideoEncoder._tail_stderr(stderr)}"
             )
 
     def _release_recording_loop(self) -> None:
@@ -302,7 +326,12 @@ class CapabilitiesVideoEncoder(VideoEncoderProtocol):
                 progress_info["status"] = status
                 self._progress_callback(progress_info)
             except (TypeError, ValueError, RuntimeError, OSError):
-                pass
+                _LOGGER.warning(
+                    "progress callback failed (status=%s); "
+                    "the UI may stop receiving updates",
+                    status,
+                    exc_info=True,
+                )
 
     @staticmethod
     def _coerce_progress_callback(

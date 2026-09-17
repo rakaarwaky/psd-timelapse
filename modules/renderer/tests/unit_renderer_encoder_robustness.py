@@ -14,6 +14,7 @@ from PIL import Image
 from modules.renderer.src import capabilities_video_encoder as encoder_module
 from modules.renderer.src.capabilities_video_encoder import CapabilitiesVideoEncoder
 from modules.shared.src.common.taxonomy_common_vo import FilePath
+from modules.shared.src.renderer.taxonomy_renderer_error import VideoEncodingError
 from modules.shared.src.renderer.taxonomy_renderer_vo import RecordingParams
 
 PIPE_BUFFER_BYTES = 65_536
@@ -200,7 +201,7 @@ def test_drain_and_wait_kills_ffmpeg_on_encoding_timeout(
     capability._loop = loop
     capability._process = process
     try:
-        with pytest.raises(RuntimeError, match="timed out"):
+        with pytest.raises(VideoEncodingError, match="timed out"):
             capability._drain_and_wait(process)
     finally:
         loop.close()
@@ -216,7 +217,7 @@ def test_drain_and_wait_kills_ffmpeg_when_cancelled_mid_finalize() -> None:
     capability._loop = loop
     capability._process = process
     try:
-        with pytest.raises(RuntimeError, match="timed out"):
+        with pytest.raises(VideoEncodingError, match="timed out"):
             capability._drain_and_wait(process)
     finally:
         loop.close()
@@ -302,3 +303,13 @@ def test_idle_cancel_without_recording_keeps_any_existing_file(
     capability.cancel()
 
     assert output_path.is_file()
+
+
+def test_ffmpeg_failure_message_is_truncated_to_last_20_lines() -> None:
+    """A large stderr body is truncated in the raised message but logged in full."""
+    stderr = b"\n".join(f"line-{i}".encode() for i in range(100))
+    result = CapabilitiesVideoEncoder._tail_stderr(stderr, 20)
+    lines = result.splitlines()
+    assert len(lines) == 21  # 20 kept + 1 truncation note
+    assert "80 earlier lines omitted" in lines[0]
+    assert lines[-1] == "line-99"
