@@ -256,24 +256,23 @@ class TestPsdValidation(unittest.TestCase):
             visible = True
             opacity = 255
             layer_id = 1
-            calls: list[str] = []
+
+            def __init__(self) -> None:
+                self.calls: list[str] = []
 
             def is_group(self) -> bool:
                 return False
 
             def topil(self, *args: object, **kwargs: object) -> object:
-                type(self).calls.append("topil")
+                self.calls.append("topil")
                 raise AssertionError("topil must not run on an oversized bbox")
 
         adapter = CapabilitiesPsdToolsAdapter()
-        result = adapter._layer_alpha(_OversizedBboxLayer())
+        layer = _OversizedBboxLayer()
+        result = adapter._layer_alpha(layer)
         self.assertIsNone(result)
         self.assertLess(MAX_LAYER_RASTER_PIXELS, 200_000 * 400)
-        self.assertEqual(_OversizedBboxLayer.calls, [])
-
-
-class TestPsdValidation(unittest.TestCase):
-    """FR-001 validation errors must be explicit and actionable."""
+        self.assertEqual(layer.calls, [])
 
     def test_ut_pa_40_zero_bounds_layer_stops_with_actionable_error(self):
         """UT-PA-40: a layer without usable bounds stops with a named error."""
