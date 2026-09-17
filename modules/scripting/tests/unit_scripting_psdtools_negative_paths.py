@@ -114,6 +114,21 @@ class TestNegativePathCorruptInput(unittest.TestCase):
                 call()
             self.assertIn("Invalid or corrupt PSD input", str(ctx.exception))
 
+    def test_runtime_error_from_open_surfaces_as_psd_parse_error(self):
+        """A RuntimeError raised by PSDImage.open must surface as PsdParseError."""
+
+        def _raise_corrupt(_path: object) -> None:
+            raise RuntimeError("corrupt document")
+
+        with (
+            patch("psd_tools.PSDImage.open", side_effect=_raise_corrupt),
+            self.assertRaises(PsdParseError) as ctx,
+        ):
+            self.adapter._load_psd(self._corrupt)
+        self.assertIn("Invalid or corrupt PSD input", str(ctx.exception))
+        self.assertIsInstance(ctx.exception.__cause__, RuntimeError)
+        self.assertEqual(str(ctx.exception.__cause__), "corrupt document")
+
     def test_corrupt_psd_fails_through_orchestrator_without_manifest(self):
         """orchestrate must stop on corrupt input and write no manifest."""
         orchestrator = ScriptingContainer().orchestrator

@@ -120,7 +120,7 @@ class CapabilitiesPsdToolsAdapter(PsdInputProtocol):
             return cached
         try:
             psd = PSDImage.open(file_path)
-        except (FileNotFoundError, RuntimeError):
+        except FileNotFoundError:
             raise
         except Exception as error:
             raise PsdParseError(f"Invalid or corrupt PSD input: {file_path}") from error
@@ -153,10 +153,15 @@ class CapabilitiesPsdToolsAdapter(PsdInputProtocol):
         """Parse one PSD into internal layer records used by the active path."""
         if not os.path.isfile(file_path):
             raise FileNotFoundError(f"PSD file not found: {file_path}")
-        psd = self._cached_open_psd(file_path)
-        dtos: list[PsdLayerDataVO] = []
-        self._process_layers(psd, dtos, parent_id=None, depth=0)
-        return dtos
+        try:
+            psd = self._cached_open_psd(file_path)
+            dtos: list[PsdLayerDataVO] = []
+            self._process_layers(psd, dtos, parent_id=None, depth=0)
+            return dtos
+        except (FileNotFoundError, PsdParseError, PsdValidationError):
+            raise
+        except Exception as error:
+            raise PsdParseError(f"Invalid or corrupt PSD input: {file_path}") from error
 
     def _process_layers(
         self,
