@@ -4,12 +4,13 @@ FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
 State: Done
-Health: Ready for QA
-Last Updated: 2026-09-15
+Health: QA verified at 6c72ec4
+Last Updated: 2026-09-17
 
 ## Current Condition
 
 - Done: FR-001..FR-003 shipped and green — `pytest modules/animator -q` → 36 passed at `fa19c37` (2026-09-15), up from 28 at `b8a624d`: the 8 new tests cover the clip-mask clamp in `compute_reveal_frame_range` (`unit_animator_timeline.py`, `9f4385a`); 7 benchmark tests across 3 files in `benches/` run outside the pass/fail gate since `7950553`. All 3 FRD Test Scenarios carry named tests in [Scenario evidence](#scenario-evidence).
+- QA sweep at `6c72ec4` (2026-09-17): 36 tests green, ruff clean, mypy clean, AES scan 0 findings on `modules/animator` (2 pre-existing TAXONOMY_ORPHAN findings on `modules/shared`, unrelated to animator).
 - In Progress: None
 - Blocked: None
 - Next Action: None open. `modules/animator/src` is now in the CI mypy scope (root `WS-03` closed at `c418256`), checked inline next to scripting and shared.
@@ -74,3 +75,4 @@ None.
 | 2026-09-15 | 28 tests re-run green at `b8a624d` | @raka |
 | 2026-09-15 | Clip-mask clamp in `compute_reveal_frame_range` plus 8 tests (`9f4385a`); 3 scenarios mapped and `ANIM-01` closed at `fa19c37` — 28 → 36 tests | @raka |
 | 2026-09-15 | Migrated to backlog format v3; per-FR rows split from the lumped Done row | @raka |
+| 2026-09-17 | QA sweep at `6c72ec4`: 36 tests, ruff/mypy/AES clean | @raka |
