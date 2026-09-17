@@ -99,9 +99,9 @@ None.
 
 | Area | Status | Notes |
 |---|---|---|
-| Tests | Done | 206 functional tests across 16 committed files green at `8eb12a9`; benches (12 tests, 6 files) out of the gate since root `WS-07` (`7950553`). |
+| Tests | Done | 259 functional tests across 17 committed files green at `faa84ea` (QA sweep 2026-09-18); benches (12 tests, 6 files) out of the gate since root `WS-07` (`7950553`). |
 | Type gate | Done | `mypy --config-file mypy-compositor.ini modules/compositor/src` now runs in the `ci.yml` Lint job as of root `WS-03`/`WS-04` closure at `c418256`. |
-| Scenario evidence | Done | All 10 FRD Test Scenarios carry named tests in [Scenario evidence](#scenario-evidence), re-run green at `fa19c37` and re-checked against the WP-07 shell suite at `8eb12a9`. 6 rows are Automated; the 4 Proxy rows say so, with their proxy definitions and a manual visual QA checklist written down rather than claimed as automated. |
+| Scenario evidence | Done | All 10 FRD Test Scenarios carry named tests in [Scenario evidence](#scenario-evidence), re-run green at `faa84ea` (QA sweep 2026-09-18). 6 rows are Automated; the 4 Proxy rows say so, with their proxy definitions and a manual visual QA checklist written down rather than claimed as automated. |
 | Docs | Done | [FRD.md](FRD.md) is specification-only; status lives in this file. |
 
 ## Deferred
