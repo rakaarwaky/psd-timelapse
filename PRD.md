@@ -192,9 +192,9 @@ The Compositor has five capability owners:
 
 The Renderer has four capability owners:
 
-1. **Render Context & Driver** — initializes and manages the graphics compute context (headless ModernGL/GPU with CPU software fallback) and shader compilation.
+1. **Render Context & Driver** — initializes and manages the graphics compute context (headless EGL/PyOpenGL GPU with CPU software fallback) and shader compilation.
 2. **Texture & Surface Cache** — manages texture allocations in GPU VRAM or CPU RAM, including LRU caching and texture handle binding.
-3. **Frame Rasterizer** — executes multi-pass framebuffer drawing with alpha blending and scissor/design clipping, then reads back raw RGBA pixels.
+3. **Frame Rasterizer** — draws each projected scene frame with alpha blending and reads back raw RGBA pixels. Design planes arrive already masked to the mockup silhouette by the Compositor's Design Mockup capability; the rasterizer carries no clip input and performs no clipping.
 4. **Video Encoder** — streams raw frames sequentially into FFmpeg and finalizes one H.264 MP4 container.
 
 The Compositor does not flatten the extracted PSD layer set before scene assembly. It preserves the manifest-declared order from Scripting.
@@ -237,7 +237,7 @@ The Renderer module produces H.264 MP4 output from the Compositor's `SceneFrame`
 
 Acceptance criteria:
 
-- The framebuffer clears to transparent `(0, 0, 0, 0)`, preserves alpha, and applies clipping only to design planes where required.
+- The framebuffer clears to transparent `(0, 0, 0, 0)` and preserves alpha. Design-only clipping is applied upstream by the Compositor; the renderer receives no clip input.
 - Per-frame GPU resources are released deterministically.
 - A real PSD fixture produces a valid MP4 that passes ffprobe.
 - The frame count, frame rate, resolution, codec, and pixel format match the configuration.

@@ -46,7 +46,7 @@ The pipeline is designed to run deterministically on a local machine, be operabl
 - **Photoshop UI shell** — adaptive header, sidebar, Layers panel
 - **Cursor & brush overlay** — shows the design process, not just the result
 - **H.264 MP4 output** — 1080×1920, 30 FPS, yuv420p by default
-- **Compute agnostic** — GPU (ModernGL/EGL) with automatic CPU software fallback
+- **Compute agnostic** — GPU (EGL/PyOpenGL) with automatic CPU software fallback
 - **Local-first** — no cloud, no accounts, no queue required for P0
 - **Automated & headless** — Web API, CLI automation, machine-readable contracts
 - **SaaS-ready** — hosted web UI, multi-tenant, queued rendering in P3
