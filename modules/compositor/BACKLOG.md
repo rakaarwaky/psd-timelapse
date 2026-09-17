@@ -3,17 +3,18 @@
 FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
-State: In Progress
+State: Done
 Health: QA verified at faa84ea
 Last Updated: 2026-09-18
 
 ## Current Condition
 
-- Done: FR-001..FR-005 shipped and green — `pytest modules/compositor -q` → 206 passed across the 16 committed test files at `8eb12a9` (2026-09-15), up from the 180 across 15 files at `fa19c37`, with orchestration and frame streaming covered by `unit_compositor_orchestrator.py`, `unit_compositor_frame_stream.py` and `unit_compositor_hardening.py`; 12 benchmark tests across 6 files run outside the gate since `7950553`. All 10 FRD Test Scenarios now carry named tests in [Scenario evidence](#scenario-evidence), and every row there cites a committed file. The 16th suite, `unit_compositor_photoshop_ui_shell.py` (26 tests), landed with the merged WP-07 shell and pins the palette tuples, chrome geometry and cache behaviour behind the Photoshop UI rows; the scenario rows above it still cite the 180-test run.
-- In Progress: `COMP-09` only, and only for the 29 lines by which `agent_compositor_orchestrator.py` still exceeds the AES skill's *soft* 500-line target (the enforced `AES301` ceiling is met, `lint-arwaky-cli scan` is 0 violations). The merged plan's `X-M1`/`X-M2` cache work is closed: all five raster owners are byte-bounded and per-class, proven in `COMP-06`. `COMP-07`, the P0 the `X-T5` walkthrough surfaced, is closed at `a5fb0b0`.
-- Closed at `b3ba94a` (2026-09-17): the `COMP-09` residual — the per-frame plane cluster moved out of the agent into `capabilities_compositor_frame_composition.py` behind `CompositorFrameCompositionProtocol`; `agent_compositor_orchestrator.py` is now 283 lines, 217 under the soft 500 target, AES `lint-arwaky-cli scan` 0 violations, 377 compositor+system tests green. `COMP-09` is Done.
+- Done: FR-001..FR-005 shipped and green — `pytest modules/compositor -q` → 266 passed across 17 committed test files at `ffeda22` (2026-09-18), up from the 206 across 16 files at `8eb12a9` (2026-09-15) and the 180 across 15 files at `fa19c37`. 12 benchmark tests across 6 files run outside the gate since `7950553`. All 10 FRD Test Scenarios carry named tests in [Scenario evidence](#scenario-evidence); the 16th suite, `unit_compositor_photoshop_ui_shell.py` (26 tests), landed with the merged WP-07 shell.
+- Done: `COMP-09` closed at `b3ba94a` (2026-09-17) — the per-frame plane cluster moved out of `agent_compositor_orchestrator.py` into `capabilities_compositor_frame_composition.py` behind `CompositorFrameCompositionProtocol`; the agent is now 283 lines, 217 under the soft 500-line target, `lint-arwaky-cli scan` 0 violations.
+- Done: `COMP-07` (P0, pipeline-already-running brick) closed at `a5fb0b0` with 3 regression tests in CI.
+- Done: `COMP-06` (X-M1/X-M2 cache bounding) closed — all five raster owners are byte-bounded and per-class.
 - Blocked: None
-- Next Action: either finish the `COMP-09` residual — rework the 3 test files that build `CompositorDependencies` positionally so the per-frame plane cluster can move into `capabilities_compositor_scene_assembly.py` — or accept 529 lines and record the soft-target overrun as standing. The dashboard README steps 5-7 that this row used to block were re-run green on 2026-09-16 (`X-T5` closed at `3b41e6f`), and the byte-bounding of `_texture_store` that the previous Next Action named landed at `f0e9241`. Two proxies remain unautomated: the Photoshop-chrome proportions and the bounded per-plane frame-to-frame delta behind "without jitter".
+- Next Action: no open P0/P1 work in this module. Two visual-QA proxies remain unautomated (Photoshop-chrome proportions and bounded per-plane frame-to-frame delta, COMP-14); deferred items are COMP-02 (highlight easing) and COMP-13/15 (geometry cap consequence, cancellation-latency watchdog, post-v1.0).
 
 ## Backlog
 
@@ -101,7 +102,7 @@ None.
 
 | Area | Status | Notes |
 |---|---|---|
-| Tests | Done | 259 functional tests across 17 committed files green at `faa84ea` (QA sweep 2026-09-18); benches (12 tests, 6 files) out of the gate since root `WS-07` (`7950553`). |
+| Tests | Done | 266 functional tests across 17 committed files green at `ffeda22`; benches (12 tests, 6 files) out of the gate since root `WS-07` (`7950553`). |
 | Type gate | Done | `mypy --config-file mypy-compositor.ini modules/compositor/src` now runs in the `ci.yml` Lint job as of root `WS-03`/`WS-04` closure at `c418256`. |
 | Scenario evidence | Done | All 10 FRD Test Scenarios carry named tests in [Scenario evidence](#scenario-evidence), re-run green at `faa84ea` (QA sweep 2026-09-18). 6 rows are Automated; the 4 Proxy rows say so, with their proxy definitions and a manual visual QA checklist written down rather than claimed as automated. |
 | Docs | Done | [FRD.md](FRD.md) is specification-only; status lives in this file. |
@@ -120,6 +121,7 @@ None.
 | Date | Change | By |
 |---|---|---|
 | 2026-09-18 | QA sweep at `faa84ea`: 259 compositor tests green, 0 AES violations, mypy clean (compositor + renderer configs), ruff check + format clean | @raka |
+| 2026-09-18 | State header moved `In Progress` → `Done`; Current Condition and Release Readiness refreshed to `ffeda22` (266 tests, 17 files). COMP-09/07/06 all closed; remaining items are Deferred (COMP-02, COMP-13, COMP-14, COMP-15) or follow-up tasks pending owner sign-off. | @raka |
 | 2026-09-14 | P0-48 merged as `cd0e397` (PR #48) after 433/433 on the merge branch | @raka |
 | 2026-09-15 | Backlog decentralized out of root FRDs (PR #62, `342bb4c`) | @raka |
 | 2026-09-15 | Benches taken out of the pass/fail gate (`7950553`) | @raka |
