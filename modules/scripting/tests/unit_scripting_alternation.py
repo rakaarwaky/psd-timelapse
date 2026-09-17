@@ -38,7 +38,10 @@ class TestDeterministicDirections(unittest.TestCase):
 
     def setUp(self) -> None:
         self.agent = ScriptingOrchestrator(
-            MagicMock(), CapabilitiesLayerClassifier(), CapabilitiesTimelineCalculator(), MagicMock()
+            MagicMock(),
+            CapabilitiesLayerClassifier(),
+            CapabilitiesTimelineCalculator(),
+            MagicMock(),
         )
 
     def test_background_is_static_and_semantic_directions_are_stable(self):

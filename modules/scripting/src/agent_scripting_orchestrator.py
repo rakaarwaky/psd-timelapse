@@ -57,7 +57,9 @@ class ScriptingOrchestrator(ScriptingAggregate):
         self._psd_adapter.validate_psd(file_path)
         info = self._psd_adapter.get_psd_info(file_path)
         if not info.has_layers:
-            raise PsdValidationError(f"PSD contains no usable layers: {file_path.value}")
+            raise PsdValidationError(
+                f"PSD contains no usable layers: {file_path.value}"
+            )
         return info
 
     def _source_direction_for_layer(

@@ -29,7 +29,9 @@ class TestLayerClassifier(unittest.TestCase):
     """Verify the two supported animated modes and static background."""
 
     def test_background_is_none(self):
-        result = CapabilitiesLayerClassifier.classify_layer(_layer(1500, 1500, ZLayer.BOTTOM))
+        result = CapabilitiesLayerClassifier.classify_layer(
+            _layer(1500, 1500, ZLayer.BOTTOM)
+        )
         self.assertEqual(result.reveal_style, RevealStyleVO.NONE)
         self.assertEqual(result.motion, "")
         self.assertEqual(result.source_direction, "")

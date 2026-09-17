@@ -26,5 +26,7 @@ def test_timeline_calculator_calculates_none_duration():
 
 def test_timeline_calculator_calculates_clip_duration():
     """Test that animated layers receive a clip mask padding."""
-    clip_duration = CapabilitiesTimelineCalculator.calculate_clip_duration(RevealStyleVO.BRUSH)
+    clip_duration = CapabilitiesTimelineCalculator.calculate_clip_duration(
+        RevealStyleVO.BRUSH
+    )
     assert clip_duration.seconds == 0.5

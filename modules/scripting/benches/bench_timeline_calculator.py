@@ -18,4 +18,6 @@ def test_bench_calculate_duration_drag(benchmark):
 
 def test_bench_calculate_clip_duration(benchmark):
     """Resolve post-reveal clip duration for an animated layer."""
-    benchmark(CapabilitiesTimelineCalculator.calculate_clip_duration, RevealStyleVO.BRUSH)
+    benchmark(
+        CapabilitiesTimelineCalculator.calculate_clip_duration, RevealStyleVO.BRUSH
+    )

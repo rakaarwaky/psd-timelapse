@@ -31,7 +31,9 @@ class CapabilitiesLayerClassifier(LayerClassifierProtocol):
         width = float(layer.bounds.width)
         height = float(layer.bounds.height)
 
-        directional = CapabilitiesLayerClassifier._classify_directional_side(name, width, height)
+        directional = CapabilitiesLayerClassifier._classify_directional_side(
+            name, width, height
+        )
         if directional is not None:
             return directional
 
@@ -56,9 +58,13 @@ class CapabilitiesLayerClassifier(LayerClassifierProtocol):
         """
         name = layer.display_name.lower()
         if axis == "horizontal":
-            return CapabilitiesLayerClassifier._resolve_horizontal_direction(name, previous)
+            return CapabilitiesLayerClassifier._resolve_horizontal_direction(
+                name, previous
+            )
         if axis == "vertical":
-            return CapabilitiesLayerClassifier._resolve_vertical_direction(name, previous)
+            return CapabilitiesLayerClassifier._resolve_vertical_direction(
+                name, previous
+            )
         return "bottom-right" if previous == "bottom-left" else "bottom-left"
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
@@ -107,7 +113,9 @@ class CapabilitiesLayerClassifier(LayerClassifierProtocol):
         name: str, aspect_ratio: float, angle: float, is_diagonal: bool
     ) -> ClassificationResult:
         if aspect_ratio >= HORIZONTAL_ASPECT_RATIO_THRESHOLD:
-            return CapabilitiesLayerClassifier._horizontal_result(name, angle, is_diagonal)
+            return CapabilitiesLayerClassifier._horizontal_result(
+                name, angle, is_diagonal
+            )
         if aspect_ratio <= VERTICAL_ASPECT_RATIO_THRESHOLD and not is_diagonal:
             return ClassificationResult(
                 category=name,
