@@ -243,6 +243,38 @@ class TestPsdValidation(unittest.TestCase):
         with self.assertRaisesRegex(FileNotFoundError, "PSD file not found"):
             adapter.validate_psd("missing.psd")
 
+    def test_layer_alpha_oversized_bounds_degrade_to_none(self):
+        """A bounding box over MAX_LAYER_RASTER_PIXELS skips topil entirely."""
+        from modules.shared.src.scripting.taxonomy_scripting_constant import (
+            MAX_LAYER_RASTER_PIXELS,
+        )
+
+        class _OversizedBboxLayer:
+            name = "big"
+            # 200000 x 400 = 80,000,000 px, above the 64,000,000 cap.
+            bbox = (0, 0, 200_000, 400)
+            visible = True
+            opacity = 255
+            layer_id = 1
+            calls: list[str] = []
+
+            def is_group(self) -> bool:
+                return False
+
+            def topil(self, *args: object, **kwargs: object) -> object:
+                type(self).calls.append("topil")
+                raise AssertionError("topil must not run on an oversized bbox")
+
+        adapter = CapabilitiesPsdToolsAdapter()
+        result = adapter._layer_alpha(_OversizedBboxLayer())
+        self.assertIsNone(result)
+        self.assertLess(MAX_LAYER_RASTER_PIXELS, 200_000 * 400)
+        self.assertEqual(_OversizedBboxLayer.calls, [])
+
+
+class TestPsdValidation(unittest.TestCase):
+    """FR-001 validation errors must be explicit and actionable."""
+
     def test_ut_pa_40_zero_bounds_layer_stops_with_actionable_error(self):
         """UT-PA-40: a layer without usable bounds stops with a named error."""
 

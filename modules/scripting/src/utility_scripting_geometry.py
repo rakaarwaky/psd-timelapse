@@ -7,6 +7,10 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
+from modules.shared.src.scripting.taxonomy_scripting_constant import (
+    MAX_LAYER_RASTER_PIXELS,
+)
+
 if TYPE_CHECKING:
     from psd_tools.api.layers import Layer
 
@@ -38,7 +42,18 @@ def layer_alpha(layer: Layer) -> np.ndarray | None:
     psd-tools `topil()` rasterizes the layer (including its mask) far
     cheaper than `composite()`, which flattens the entire layer stack.
     Only the alpha channel is needed for content bounds and orientation.
+
+    A bounding box that would rasterize more than MAX_LAYER_RASTER_PIXELS
+    pixels is skipped (returns None) to cap the memory a single pathologically
+    large layer can pull into the process; the caller degrades to the
+    axis-aligned bbox instead.
     """
+    bbox = layer.bbox
+    if bbox is not None:
+        _, _, right, bottom = bbox
+        left, top = bbox[0], bbox[1]
+        if (right - left) * (bottom - top) > MAX_LAYER_RASTER_PIXELS:
+            return None
     try:
         image = layer.topil()
     except (AttributeError, IndexError, TypeError, ValueError):
