@@ -1,7 +1,5 @@
 """Unit tests for AnimatorOrchestrator per-layer progress callback."""
 
-from collections.abc import Callable
-
 from modules.animator.src.agent_animator_orchestrator import AnimatorOrchestrator
 from modules.animator.src.capabilities_brush_path import BrushPathAnimator
 from modules.animator.src.capabilities_drag_path import DragPathAnimator
@@ -44,9 +42,9 @@ def _orchestrator() -> AnimatorOrchestrator:
 def test_progress_callback_fires_per_layer() -> None:
     """progress_callback receives (current, total, layer_id) for each layer."""
     calls: list[tuple[int, int, str]] = []
-    callback: Callable[[int, int, str], None] = lambda current, total, layer_id: (
+
+    def callback(current: int, total: int, layer_id: str) -> None:
         calls.append((current, total, layer_id))
-    )
 
     _orchestrator().calculate_timeline(_manifest(), progress_callback=callback)
 
