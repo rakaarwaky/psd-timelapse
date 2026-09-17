@@ -7,6 +7,9 @@ from PIL import Image, ImageDraw
 from modules.renderer.src.capabilities_frame_rasterizer import (
     CapabilitiesFrameRasterizer,
 )
+from modules.renderer.src.utility_software_rasterizer import (
+    render_scene_software,
+)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
     SceneFrame,
@@ -61,7 +64,7 @@ def _nontransparent_bbox(
 
 
 def test_scene_renderer_composites_independent_depth_layers(tmp_path: Path) -> None:
-    capability = CapabilitiesFrameRasterizer()
+    capability = CapabilitiesFrameRasterizer(render_fn=render_scene_software)
     frame = capability.rasterize(_scene(tmp_path))
 
     assert frame.width == 320
@@ -74,7 +77,7 @@ def test_scene_renderer_composites_independent_depth_layers(tmp_path: Path) -> N
 
 
 def test_camera_translation_projects_the_complete_scene(tmp_path: Path) -> None:
-    capability = CapabilitiesFrameRasterizer()
+    capability = CapabilitiesFrameRasterizer(render_fn=render_scene_software)
     base = capability.rasterize(_scene(tmp_path, camera_x=0.0))
     shifted = capability.rasterize(_scene(tmp_path, camera_x=100.0))
 
