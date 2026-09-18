@@ -432,9 +432,7 @@ def test_start_render_maps_missing_input_to_input_missing() -> None:
 
 def test_start_render_maps_extension_rejection_to_input_unsupported() -> None:
     """ERR-2: ValueError from validate_input maps to INPUT_UNSUPPORTED."""
-    ws = FailingWorkspace(
-        validate_error=ValueError("Unsupported PSD extension: .psb")
-    )
+    ws = FailingWorkspace(validate_error=ValueError("Unsupported PSD extension: .psb"))
     controller, _ = _controller_with_workspace(FakePipeline(), ws)
     with pytest.raises(SystemControllerError) as error:
         controller.start_render(_request())
@@ -466,13 +464,13 @@ def test_retry_render_maps_missing_input_structured() -> None:
     assert error.value.code is SystemErrorCode.INPUT_MISSING
 
 
-def test_non_oserror_cleanup_failure_still_publishes_terminal_and_records_cleanup_failed() -> None:
+def test_non_oserror_cleanup_failure_still_publishes_terminal_and_records_cleanup_failed() -> (
+    None
+):
     """BF-2: a non-OSError cleanup failure must not prevent terminal publication;
     the run result is still published and CLEANUP_FAILED is recorded."""
     ws = FailingWorkspace(cleanup_error=RuntimeError("workspace double: unexpected"))
-    controller, evidence = _controller_with_workspace(
-        FakePipeline(fail_once=True), ws
-    )
+    controller, evidence = _controller_with_workspace(FakePipeline(fail_once=True), ws)
     handle = controller.start_render(_request())
     result = controller.wait_for_completion(handle.run_id)
     assert result.state is PipelineStage.FAILED
