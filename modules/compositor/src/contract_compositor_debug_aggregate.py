@@ -627,7 +627,7 @@ class CompositorDebugAggregate(DebugAggregate):
 
 
 __all__ = [
-        "CompositorDebugAggregate",
+    "CompositorDebugAggregate",
     "DebugAggregate",
     "DebugAssetBundle",
 ]
