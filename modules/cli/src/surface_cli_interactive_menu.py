@@ -29,12 +29,19 @@ from modules.cli.src.surface_cli_animator_command import AnimatorCommand
 from modules.cli.src.surface_cli_diagnostics_command import DiagnosticsCommand
 from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
 from modules.cli.src.surface_cli_system_command import SystemCommand
+from modules.shared.src.animator.taxonomy_animator_error import AnimatorError
+from modules.shared.src.cli.taxonomy_cli_error import CliError
+from modules.shared.src.common.taxonomy_common_error import CommonDomainError
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_path_vo import (
     ManifestPathVO,
     PsdFilePathVO,
 )
+from modules.shared.src.common.taxonomy_pipeline_state_error import PipelineStateError
+from modules.shared.src.compositor.taxonomy_compositor_error import CompositorError
+from modules.shared.src.renderer.taxonomy_renderer_error import RendererError
 from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
+from modules.shared.src.scripting.taxonomy_scripting_error import PsdValidationError
 from modules.shared.src.system.taxonomy_system_vo import ProgressSnapshotVO
 
 #: Tab completion is provided by the optional ``readline`` module, absent on bare
@@ -386,6 +393,13 @@ class InteractiveStudio:
         try:
             return action()
         except (
+            CliError,
+            CommonDomainError,
+            PipelineStateError,
+            PsdValidationError,
+            AnimatorError,
+            CompositorError,
+            RendererError,
             FileNotFoundError,
             OSError,
             RuntimeError,

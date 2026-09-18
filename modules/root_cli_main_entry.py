@@ -621,9 +621,9 @@ def run_studio() -> int:
     while True:
         try:
             choice = studio.render_menu()
+            result = studio.run_once(choice)
         except StopIteration:
             break
-        result = studio.run_once(choice)
         if result is None:
             print("Goodbye!")
             break
