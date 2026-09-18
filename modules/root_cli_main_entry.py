@@ -10,6 +10,7 @@ import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from types import FrameType
+from typing import TYPE_CHECKING
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 try:
@@ -27,7 +28,6 @@ if not _ROOT_INSTALLED and str(_REPO_ROOT) not in sys.path:
 
 from modules.animator.src.root_animator_container import AnimatorContainer
 from modules.cli.src.surface_cli_animator_command import AnimatorCommand
-from modules.cli.src.surface_cli_debug_command import DebugCommand
 from modules.cli.src.surface_cli_diagnostics_command import DiagnosticsCommand
 from modules.cli.src.surface_cli_interactive_menu import InteractiveStudio
 from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
@@ -59,6 +59,9 @@ from modules.shared.src.renderer.taxonomy_renderer_error import RendererError
 from modules.shared.src.scripting.taxonomy_scripting_error import PsdValidationError
 from modules.system.src.capabilities_system_logging import app_logger
 from modules.system.src.root_system_container import SystemContainer
+
+if TYPE_CHECKING:
+    from modules.cli.src.surface_cli_debug_command import DebugCommand
 
 #: The app logger the root configures below in ``main()``; every layer reaches the
 #: same stdlib-manager object by name (ARCHITECTURE.md § 12).
@@ -429,6 +432,8 @@ def _cmd_manifest(args: list[str]) -> int:
 
 def build_debug_command() -> DebugCommand:
     """Compose the debug command from feature containers."""
+    from modules.cli.src.surface_cli_debug_command import DebugCommand
+
     compositor = CompositorContainer()
     return DebugCommand(
         scripting=ScriptingContainer().orchestrator,
@@ -542,11 +547,10 @@ def _cmd_debug(args: list[str]) -> int:
         )
 
     subcommand = args[0]
-    debug_cmd = build_debug_command()
     runner = _DEBUG_SUBCOMMAND_RUNNERS.get(subcommand)
     if runner is None:
         raise UnknownCommandError(f"debug {subcommand}")
-    return runner(debug_cmd, args[1:])
+    return runner(build_debug_command(), args[1:])
 
 
 # =============================================================================
