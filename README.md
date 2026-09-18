@@ -183,15 +183,16 @@ psd-timelapse studio
 ### Python API
 
 ```python
-from modules.system.src.root_system_container import RootSystemContainer
+from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
+from modules.shared.src.system.taxonomy_system_vo import RenderRequestVO
+from modules.system.src.root_system_container import SystemContainer
 
-container = RootSystemContainer()
-controller = container.system_controller()
-
-run_handle = controller.start_render(
-    psd_path="fixtures/sycan-front-shirt.psd",
-    output_path="output.mp4",
+container = SystemContainer()
+controller = container.orchestrator
+handle = controller.start_render(
+    RenderRequestVO(input_path=PsdFilePathVO(value="fixtures/sycan-front-shirt.psd"))
 )
+result = controller.wait_for_completion(handle.run_id)
 ```
 
 ---
