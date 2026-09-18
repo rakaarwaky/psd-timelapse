@@ -100,7 +100,9 @@ def test_studio_in_action_stop_iteration_exits_cleanly(monkeypatch) -> None:
         def run_once(self, _choice: str) -> int | None:
             raise StopIteration
 
-    monkeypatch.setattr("modules.root_cli_main_entry.build_studio", lambda: _FlakyStudio())
+    monkeypatch.setattr(
+        "modules.root_cli_main_entry.build_studio", lambda: _FlakyStudio()
+    )
     buffer_out = io.StringIO()
     with contextlib.redirect_stdout(buffer_out):
         assert entrypoint.run_studio() == 0
