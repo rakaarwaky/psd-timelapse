@@ -446,18 +446,11 @@ def _cmd_manifest(args: list[str]) -> int:
 
 
 def build_debug_command() -> DebugCommand:
-    """Compose the debug command from feature containers."""
+    """Compose the debug command from the compositor debug aggregate."""
     from modules.cli.src.surface_cli_debug_command import DebugCommand
 
     compositor = CompositorContainer()
-    return DebugCommand(
-        scripting=ScriptingContainer().orchestrator,
-        animator=AnimatorContainer().orchestrator,
-        design_mockup=compositor.design_mockup,
-        photoshop_ui=compositor.photoshop_ui,
-        interaction_ui=compositor.interaction_ui,
-        debug_inspection=compositor.debug_inspection,
-    )
+    return DebugCommand(compositor.debug_aggregate)
 
 
 def _debug_inspect(debug_cmd: DebugCommand, subargs: list[str]) -> int:

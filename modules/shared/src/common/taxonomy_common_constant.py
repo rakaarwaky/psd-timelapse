@@ -12,6 +12,11 @@ DEFAULT_OUTPUT_WIDTH: Final = 1080
 DEFAULT_OUTPUT_HEIGHT: Final = 1920
 VIDEO_WIDTH: Final = 1080
 VIDEO_HEIGHT: Final = 1920
+# Certified locked output spec (PRD §2.4); one source for width and height.
+DEFAULT_OUTPUT_SIZE: Final[tuple[int, int]] = (
+    DEFAULT_OUTPUT_WIDTH,
+    DEFAULT_OUTPUT_HEIGHT,
+)
 
 # ── Canvas Center (1920x1080) ──
 CANVAS_CENTER_X: Final = 960.0
@@ -30,6 +35,7 @@ __all__ = [
     "DEFAULT_FRAME_RATE",
     "DEFAULT_HEIGHT",
     "DEFAULT_OUTPUT_HEIGHT",
+    "DEFAULT_OUTPUT_SIZE",
     "DEFAULT_OUTPUT_WIDTH",
     "DEFAULT_WIDTH",
     "FPS",
