@@ -12,6 +12,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from unittest.mock import patch
 from uuid import UUID
 
 import pytest
@@ -379,6 +380,37 @@ def test_alias_verb_without_json_is_silent_on_stderr(
     assert entrypoint.main(["animator", FIXTURE_ABSOLUTE]) == 0
 
     assert capsys.readouterr().err == ""
+
+
+def test_interrupt_in_json_mode_emits_the_envelope_and_exit_130(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """FR-004: a Ctrl-C mid-render in JSON mode is one envelope, never prose."""
+    with patch.object(
+        entrypoint, "_dispatch", side_effect=KeyboardInterrupt
+    ):
+        assert entrypoint.main(["render", FIXTURE_ABSOLUTE, "-j"]) == 130
+
+    error = _envelope(capsys.readouterr().out)["error"]
+    assert isinstance(error, dict)
+    assert error["code"] == CliErrorCode.EXECUTION_FAILED.value
+    assert error["message"] == "interrupted: active render cancelled"
+    assert error["stage"] is None
+
+
+def test_interrupt_without_json_keeps_the_prose_notice(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The one-line prose notice stays for the non-JSON path, exit 130."""
+    with patch.object(
+        entrypoint, "_dispatch", side_effect=KeyboardInterrupt
+    ):
+        assert entrypoint.main(["render", FIXTURE_ABSOLUTE]) == 130
+
+    captured = capsys.readouterr()
+    assert captured.out == "Interrupted: active render cancelled.\n"
+    with pytest.raises(json.JSONDecodeError):
+        json.loads(captured.out)
 
 
 RENDER_RESULT_KEYS = frozenset(
