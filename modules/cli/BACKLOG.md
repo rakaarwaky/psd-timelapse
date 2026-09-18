@@ -5,7 +5,7 @@ Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
 State: Done
 Health: Ready for QA
-Last Updated: 2026-09-16
+Last Updated: 2026-09-18
 
 ## Current Condition
 
@@ -47,7 +47,46 @@ None.
 
 ## Deferred
 
-None.
+| ID | Work Item | State | Rationale |
+|---|---|---|---|
+| CLI-DF-01 | `_cmd_debug` constructs all three feature containers before validating the subcommand (tech-lead P-1) | Deferred (fixed in T9) | Lazy `build_debug_command` in T9 removed the eager container construction. |
+| CLI-DF-02 | `_build_mockup_assets`/`_build_cursor_assets` duplicate ~80% of their body (tech-lead SO-2) | Deferred (fixed in T3) | Folded into the `CompositorDebugAggregate` shared asset-preparation path. |
+| CLI-DF-03 | Magic fallback `int(scripting_data.get('total_frames', 30))` (tech-lead Q-3) | Deferred (fixed in T3) | Replaced by the shared `DEFAULT_TOTAL_FRAMES` constant in the aggregate. |
+| CLI-DF-04 | Output size `(1080, 1920)` hardcoded at 5 sites (tech-lead Q-4) | Deferred (fixed in T3) | Routed through the shared `DEFAULT_OUTPUT_SIZE` / `DEBUG_OUTPUT_SIZE` constants. |
+| CLI-DF-05 | `inspect -g -j` silently drops geometry (tech-lead Q-6) | Deferred | Spec-accepted per FR-007; document in `--help` or route to debug-inspect payload when the help text next changes. |
+| CLI-DF-06 | `zip(layers, classifications, strict=False)` masks a length mismatch (tech-lead Q-7) | Deferred | Switch to `strict=True` when the call site is next touched. |
+| CLI-DF-07 | Help-block assertion covers `render`/`inspect`/`manifest`/`debug`/`job` but not `init`/`studio` (tech-lead M-1) | Deferred | Extend when the help text next changes. |
+| CLI-DF-08 | `_REMEDIATION_HINTS` covers 4 of the CLI+System code space; `SystemErrorCode` failures render message-only (tech-lead M-2, UI/UX A2) | Deferred | Add hints for common `SystemErrorCode`s (e.g. `ENCODING_FAILED`) when the hints table next changes. |
+| CLI-DF-09 | Two undocumented failure-adjacent shapes (`{"result": null}`, `{"cancelled": false}`) specified nowhere (tech-lead M-3, analyst BF-2) | Deferred (resolved by T10) | T10's `job result`/`job cancel` envelope shapes close this row. |
+| CLI-DF-10 | Studio menu renders option 8 before 6 (tech-lead Q-5, UI/UX U3) | Deferred (fixed in T8) | T8 renumbered the studio menu. |
+| CLI-DF-11 | `_current_psd` compat property (architect N-3, UI/UX C1) | Deferred | Remove when tests migrate off it. |
+| CLI-DF-12 | `_menu` suffix not in AES102 strict allow-list (architect N-1) | Deferred (reconciled in T8/OD-7) | T8 added the allow-list entry. |
+| CLI-DF-13 | FRD §7 says integration tests boot the installed entrypoint; `integration_cli.py` runs the repository entrypoint via subprocess with pinned `PYTHONPATH` (analyst TR-4) | Deferred | Wording overstates coverage; reword to "the repository entrypoint" when the FRD next changes. |
+| CLI-DF-14 | SIGINT/SIGTERM handling hardened at `22d5626` but unspecified in FRD (analyst BF-4) | Deferred (documented in T1 §5) | T1's FRD amendment records the signal-handling row. |
+| CLI-DF-15 | Extra positionals silently ignored by `render`/`inspect`/`manifest` while `init` rejects them (analyst BF-3) | Deferred (fixed in T6) | T6 raises `CliUsageError` on a second positional in all three commands. |
+| CLI-DF-16 | `manifest -o` has two meanings: file path for `--stage scripting\|animator`, directory for `--stage all` (architect F-3) | Deferred | Document the split semantics in FRD §2 or normalize both stages. |
+| CLI-DF-17 | WP-06 studio behaviors (live rich progress bar, collapsible banner, letter+number mnemonics, PSD-preferring tab completion, resolved output echo, taxonomy error codes, XDG-cache debug output) live only in BACKLOG change-log prose (analyst RC-5) | Deferred | Fold into FR-006 as business rules or mark as implementation notes. |
+| CLI-DF-18 | Malformed run id exits 1 as `execution-failed` (devops R-3) | Deferred | Pinned by `unit_cli_error_envelope.py`; spec decision: reclassify as `usage-error`/exit 2 in a contract-change PR, or document the pinned behavior in FRD §5. |
+| CLI-DF-19 | `_prompt` converts EOF/Ctrl+C into `StopIteration` (tech-lead E-3, devops R-1) | Deferred (fixed in T4) | T4 moved the `StopIteration` guard to cover `render_menu()` + `run_once()` together. |
+| CLI-DF-20 | `SessionState.last_output_dir` written but never read (architect D-1, UI/UX U5) | Deferred (dropped in T7) | T7 removed the dead state; pre-fill as a suggested default if the output prompt next changes. |
+| CLI-DF-21 | `DebugCommand` performs agent-level orchestration (architect S-2, tech-lead SO-1) | Deferred (moved behind T3 aggregate) | T3's `CompositorDebugAggregate` owns manifest staging and asset preparation. |
+| CLI-DF-22 | Debug subcommands re-run Scripting + Animator end to end and re-parse both manifests per invocation (tech-lead P-1) | Deferred | Acceptable for diagnostics today; becomes a bottleneck if debug verbs enter a CI loop. T3's aggregate accepts a cached scene VO to avoid the re-run. |
+| CLI-DF-23 | Bare `-> tuple` return annotations defeat mypy (tech-lead Q-2) | Deferred (fixed in T3) | T3 replaces the bare tuple with the typed `DebugAssetBundle` carrier. |
+| CLI-DF-24 | `shutil.rmtree(out, ignore_errors=True)` in cache sweep silently swallows removal failures (tech-lead E-6) | Deferred | Acceptable for cache semantics; log a warning on sweep failure if the debug output dir next changes. |
+| CLI-DF-25 | `_path_matches` runs a `glob` per completion keystroke (UI/UX P3) | Deferred | Fine at current scale. |
+| CLI-DF-26 | Status conveyed partly by color (`[red]`, `[yellow]`, `[dim]`) (UI/UX A4) | Deferred | Keep the non-color prefix (`!`/`i`/`→`) as the primary signal; the color is a secondary cue. |
+| CLI-DF-27 | Rich style strings scattered inline; no central style tokens (UI/UX V1) | Deferred | Centralize a small set of named styles when the studio TUI next changes. |
+| CLI-DF-28 | Status glyph set ad hoc (`!`, `i`, `→`, `•`) (UI/UX V2) | Deferred | Define a fixed glyph legend and use uniformly when the studio TUI next changes. |
+| CLI-DF-29 | Tab completion silently disappears where `readline` is absent (UI/UX A3) | Deferred | Print a one-time dim note when `_HAS_READLINE` is false. |
+| CLI-DF-30 | Menu outcome strings not truncated/wrapped on narrow windows (UI/UX L2) | Deferred | Truncate or wrap to console width when the banner-width unification lands. |
+| CLI-DF-31 | Classic inline progress line pads using `len(line)`; wide/multibyte characters break the `\r` padding math (UI/UX L3) | Deferred | Pad using display width or over-pad with a fixed max when the progress line next changes. |
+| CLI-DF-32 | Render confirmation defaults to Yes (UI/UX U4) | Deferred | Flip to default-No for the expensive operation when the confirm prompt next changes. |
+| CLI-DF-33 | Cancel words inconsistent: `q`/`quit`/`back` abort at PSD prompt but switch to automatic at output prompt (UI/UX U2) | Deferred | Make cancel words abort consistently when the output prompt next changes. |
+| CLI-DF-34 | `job result` with no terminal evidence prints `{"result": null}` and exits 1 with no human explanation (UI/UX U6) | Deferred (resolved by T10) | T10's envelope shapes close this row. |
+| CLI-DF-35 | `_DEBUG_SUBCOMMAND_RUNNERS` and the debug runners are tested only for happy-path output; the four negative-path cases (BF-1, TA-2) | Deferred (added in T6) | T6 adds the negative-path regression tests. |
+| CLI-DF-36 | Scripting alias without file argument raises uncaught `IndexError` (tech-lead E-1) | Deferred (guarded in T6) | T6 guards the empty-argument case. |
+| CLI-DF-37 | `scripting validate` forwards to `inspect` with no selection flags, which prints validate **and** classify prose (analyst LI-2) | Deferred | Either forward to a validate-only path or state in FRD §2 that aliases forward to the fuller `inspect` default. |
+| CLI-DF-38 | Two failure channels for a failed render: raised exception → FR-004 envelope; terminal `FAILED` result → FR-007 result shape with `error` populated (analyst LI-3) | Deferred (boundary stated in T10 FR-004) | T10's FR-004 amendment states the boundary explicitly. |
 
 ## Change Log
 
@@ -63,3 +102,4 @@ None.
 | 2026-09-16 | `898bb94` restores locked-field config faults to exit `2` after 6.9 deferred the config load; 89 tests re-run green; module State → Done / Ready for QA | @raka |
 | 2026-09-17 | CLI-02 PRD conflict resolved: P1.2 amended to remove `animator` from JSON-diagnostics list | @raka |
 | 2026-09-18 | P1.2 amended (T1+T2): JSON diagnostics named as `inspect -l -j`, `inspect -c -j`, `system progress`; `scripting parse`/`classify`/`animator` moved into the deviation sentence with the CLI-02 reference. CLI FRD render row drops the `--fps`/`--crf` phantom flags, adds `--config`, and pins the certified locked output spec | @raka |
+| 2026-09-18 | T12: recorded CLI-DF-01 through CLI-DF-38 in the Deferred table; re-pinned test count to 101 (up from 89) at `1708a3f` after T3/T6/T8/T9/T10 landed | @raka |
