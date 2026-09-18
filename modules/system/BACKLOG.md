@@ -5,7 +5,7 @@ Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
 State: In Progress
 Health: On Track
-Last Updated: 2026-09-16
+Last Updated: 2026-09-18
 
 ## Current Condition
 
@@ -46,8 +46,7 @@ Each [FRD Test Scenario](FRD.md#test-scenarios) mapped to the test that carries 
 Automated — a named test asserts the scenario; Proxy — a named test asserts a stand-in
 measurement for the scenario's claim; Manual — a human must check it; Gap — nothing asserts it.
 `Last verified` pins the commit whose tree the whole suite ran green on
-(`PSD_RASTER_BACKEND=cpu pytest modules/system -q` → 95 passed at `22d5626`, 76 at
-`fa19c37`).
+(`PSD_RASTER_BACKEND=cpu pytest modules/system -q` → 119 passed at `643f0be`; 95 at `22d5626`, 76 at `fa19c37`).
 
 | Scenario | Kind | Test file | Test name | Last verified |
 |---|---|---|---|---|
@@ -93,7 +92,24 @@ None.
 
 ## Deferred
 
-None.
+Known limitations and deferred follow-ups recorded by the consolidation plan (2026-09-18):
+
+| ID | Limitation | Status | Source |
+|---|---|---|---|
+| SYS-DF-01 | Orphan sweep JSONL scan cost grows with run history (backend PERF-2). The age guard (T1) makes fresh folders skip the scan; a bounded tail read is a follow-up if history depth justifies it. | Deferred | Consolidation plan 2026-09-18 |
+| SYS-DF-02 | `_append` drops the cached handle on failure and reopens the file per subsequent record instead of re-caching the reopened handle (backend PERF-3). Fix when evidence write frequency increases. | Deferred | Consolidation plan 2026-09-18 |
+| SYS-DF-03 | Evidence JSONL records absolute local paths (`input_path`, `output_path`). FR-005 permits this for the local-first P0 profile; records must be sanitized/redacted before any P3 hosted transport consumes them (backend SEC-2). | Deferred | Consolidation plan 2026-09-18 |
+| SYS-DF-04 | `record_progress`/`record_error` return `ToggleVO(value=True)` even when the record was dropped best-effort. Document the Toggle as 'accepted for writing' or add drop counters (backend ERR-5). | Deferred | Consolidation plan 2026-09-18 |
+| SYS-DF-05 | Unknown-run getter contract is inconsistent: `get_state` returns `IDLE`, `get_progress` raises `KeyError`, `get_run_result` returns `None`. Harmless today (API maps `KeyError` → 404); align on one policy when a surface next consumes it (backend ERR-4). | Deferred | Consolidation plan 2026-09-18 |
+| SYS-DF-06 | Run-folder timestamps are second-resolution; two renders of the same PSD in the same wall-clock second collide on `<stem>.mp4`. Unlikely under sequential single-job (a render takes >1 s) but possible on a fast-fail retry (backend CQ-4). Add a short run-id fragment on collision when observed. | Deferred | Consolidation plan 2026-09-18 |
+| SYS-DF-07 | Capabilities file imports cross-module contract aggregates (`CompositorAggregate`, `RendererAggregate`). AES201 row 7 does not list aggregates in the capabilities allow-list, but the scanner passes. Record the ruling: aggregates here are shared contract types, not implementation coupling (architect S-1). | Deferred | Consolidation plan 2026-09-18 |
+| SYS-DF-08 | `root_system_container.py` imports sibling root containers at module import time. Audit compositor/renderer root modules for import-time native work; if any exists, move the imports inside `_build_default_pipeline` (architect S-2). | Deferred | Consolidation plan 2026-09-18 |
+| SYS-DF-09 | System trusts a caller-supplied `output_path`; confinement to managed directories is enforced at the API surface, not in the System module. A library caller bypasses it. Defence-in-depth: assert output-path containment in `prepare` as well, or keep the documented boundary (architect SEC-1, backend SEC-1 — same finding, deduped). | Deferred | Consolidation plan 2026-09-18 |
+| SYS-DF-10 | The full-state scenario and `ANIMATING` observation are Proxy walks over a scripted `StagedPipeline`; no module test drives one real render through every state. The real-render half lives in `modules/renderer`. Accept the Proxy for P0; file a follow-up to assert stage evidence from the renderer integration test's JSONL output (analyst TA-2). | Deferred | Consolidation plan 2026-09-18 |
+| SYS-DF-11 | Lifecycle tests use wall-clock `sleep` (0.005–0.02 s). Slow CI runners could flake on `sleep(0.02)` ordering. Move the two cancellation tests onto the `StagedPipeline` entered-event if flakes appear (analyst TA-3). | Deferred | Consolidation plan 2026-09-18 |
+| SYS-DF-12 | Evidence/log drop counters exist (`DegradingRotatingFileHandler.emit_failures`, evidence warnings) but no surface reads them. Optionally expose on `job status` / `GET /api/health` in a later cycle (devops O-2). | Deferred | Consolidation plan 2026-09-18 |
+| SYS-DF-13 | Cancellation latency is bounded by the slowest single frame (no in-frame abort, compositor FRD NFR). A pathological PSD layer can delay a cancel request >30 s. Deferred as `COMP-15` in the compositor BACKLOG; document the bound in the runbook (devops R2). | Deferred | Consolidation plan 2026-09-18 |
+| SYS-DF-14 | UI/UX P2 bundle: production chunk 239.79 kB is fine for now; revisit splitting when hosted code lands in the same bundle (UI/UX P2). Idle health-poll interval: confirm it does not run faster than needed when idle (UI/UX P1). Empty-state copy for no-data panels: add when the panels next change (UI/UX U4). | Deferred | Consolidation plan 2026-09-18 |
 
 ## Change Log
 
@@ -108,3 +124,4 @@ None.
 | 2026-09-15 | WP-02 run lifecycle landed (`22d5626`): `SYSTEM-02` closed, 95 tests green, whole scenario table re-verified at that hash. Spawn rollback, per-stage `SystemStageTimeouts`, bounded `wait_for_completion`, best-effort evidence with a terminal flush, and progress reset are now asserted in `unit_system_run_lifecycle.py` | @raka |
 | 2026-09-16 | Merged-plan rows closed: `SYSTEM-04` at `83e781e` (smoke script collected 0 tests → 1 collected test that can fail a gate), `SYSTEM-03` at `695acf2` (`ANIMATING` now asserted through the evidence sink). The orphan sweep also stopped destroying completed-run evidence at `008bae7` (merged-plan `X-C5`): it now requires that no `log/*.jsonl` record reports a completed render. `pytest modules/system -q` → 105 passed at branch tip `008bae7` | @raka |
 | 2026-09-16 | `SYSTEM-05` opened and closed on the release side at `d06c1aa`: `CapabilitiesSystemPipeline.render` now closes the compositor stream it composed, so an encoder that dies mid-run releases the one-video reservation instead of refusing every later render for the life of the process. The brick was observed live before the fix; the cure is unit-proven (2 of 3 tests red without the `close()`) and still unobserved live. Scenario table re-verified at that hash — the full-state row's `ANIMATING` gap is gone, the no-state-leak row gained the reservation test — and the stale `Next Action`, `smoke_orphan_cleanup` and count claims were corrected against `83e781e`/`695acf2` | @raka |
+| 2026-09-18 | `SYS-DF-01`–`SYS-DF-14` recorded as Deferred known limitations from the consolidation plan; `Last verified` re-pinned at `643f0be` | @raka |
