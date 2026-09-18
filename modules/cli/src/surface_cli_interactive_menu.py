@@ -30,7 +30,7 @@ from modules.cli.src.surface_cli_diagnostics_command import DiagnosticsCommand
 from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
 from modules.cli.src.surface_cli_system_command import SystemCommand
 from modules.shared.src.animator.taxonomy_animator_error import AnimatorError
-from modules.shared.src.cli.taxonomy_cli_error import CliError
+from modules.shared.src.cli.taxonomy_cli_error import CliError, CliExecutionError
 from modules.shared.src.cli.taxonomy_cli_vo import CliErrorCode
 from modules.shared.src.common.taxonomy_common_error import CommonDomainError
 from modules.shared.src.common.taxonomy_common_vo import FilePath
@@ -276,11 +276,12 @@ class InteractiveStudio:
         return self._scripting_command.run_classify(psd)
 
     def action_cancel(self) -> int:
-        code = self._system_command.run_cancel()
-        if code == 0:
-            self._console.print("  [yellow]i Cancellation requested.[/yellow]")
-        else:
+        try:
+            code = self._system_command.run_cancel()
+        except CliExecutionError:
             self._console.print("  [red]! No active render to cancel.[/red]")
+            return 1
+        self._console.print("  [yellow]i Cancellation requested.[/yellow]")
         return code
 
     def action_help(self) -> int:
