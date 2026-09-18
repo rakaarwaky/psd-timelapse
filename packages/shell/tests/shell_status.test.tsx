@@ -47,6 +47,20 @@ describe("FR-001: local API status", () => {
     expect(screen.getByText(/Controller state: planning/)).toBeInTheDocument();
   });
 
+  it("moves focus to the offline banner when the API becomes unreachable", async () => {
+    const api = new MockApi();
+    setupDashboard(api); // healthy first
+    await tick(0);
+    expect(screen.getByText("API: CONNECTED")).toBeInTheDocument();
+
+    // API goes down; the next health poll (1s) flips the banner into view.
+    api.on("GET /api/health", down());
+    await tick(1000);
+    const banner = screen.getByText(/Local API unreachable/i);
+    expect(banner).toHaveAttribute("tabindex", "-1");
+    expect(document.activeElement).toBe(banner);
+  });
+
   it("sends no authorization or cookie headers to the local API (AC-008)", async () => {
     const api = new MockApi();
     setupDashboard(api);

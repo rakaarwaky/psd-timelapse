@@ -103,6 +103,12 @@ class CapabilitiesCompositorFrameComposition(CompositorFrameCompositionProtocol)
         self, scene: CompositedSceneVO, frame_index: int
     ) -> tuple[CameraState, Sequence[SceneLayer]]:
         """Resolve the frame camera state and its design mockup planes."""
+        # Canonical reference camera: neutral distance equal to the run's
+        # camera_distance (== DEFAULT_CAMERA_DISTANCE for the current single-
+        # config pipeline).  The per-frame animated camera is computed
+        # separately via compute_frame_camera_state below; building the
+        # reference here (not in utility_design_mockup_geometry) keeps one
+        # source of truth when a future config overrides camera_distance.
         ref_cam = CameraState(
             position=Vector3(0.0, 0.0, scene.camera_distance),
             target=Vector3(0.0, 0.0, 0.0),

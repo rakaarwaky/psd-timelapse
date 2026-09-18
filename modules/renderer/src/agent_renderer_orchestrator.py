@@ -25,10 +25,14 @@ from modules.shared.src.renderer.contract_video_encoder_protocol import (
 from modules.shared.src.renderer.taxonomy_renderer_constant import (
     PROGRESS_REPORT_INTERVAL,
 )
-from modules.shared.src.renderer.taxonomy_renderer_error import RendererError
+from modules.shared.src.renderer.taxonomy_renderer_error import (
+    RendererError,
+    VideoEncodingError,
+)
 from modules.shared.src.renderer.taxonomy_renderer_vo import (
     AspectRatio,
     RecordingParams,
+    RenderBackendKind,
     RenderDeviceConfigVO,
     RenderResultVO,
 )
@@ -129,8 +133,17 @@ class RendererOrchestrator(RendererAggregate):
             PipelineStage.ENCODING,
             message="Acquiring render context",
         )
-        self._render_context.acquire_session(
+        session = self._render_context.acquire_session(
             RenderDeviceConfigVO(width=render_config.width, height=render_config.height)
+        )
+        backend_label = (
+            "GPU"
+            if session.context.backend is RenderBackendKind.GPU
+            else "CPU fallback"
+        )
+        self._emit_progress(
+            PipelineStage.ENCODING,
+            message=f"Render context ready ({backend_label})",
         )
         try:
             return self._run_encoding_loop(
@@ -162,6 +175,11 @@ class RendererOrchestrator(RendererAggregate):
             encoded_count = self._stream_frames(
                 frames, encoder, total_frames, resolved_output
             )
+            if encoded_count != total_frames:
+                raise RendererError(
+                    f"Frame stream yielded {encoded_count} of {total_frames} "
+                    "declared frames; refusing to finalize a short output"
+                )
             self._finalize_encoding(encoder, resolved_output)
             self._emit_progress(
                 PipelineStage.COMPLETED,
@@ -175,12 +193,10 @@ class RendererOrchestrator(RendererAggregate):
                 fps=fps,
             )
         except PipelineCancelledError:
-            if encoder is not None:
-                encoder.cancel()
+            self._safe_encoder_cancel(encoder)
             raise
         except Exception:
-            if encoder is not None:
-                encoder.cancel()
+            self._safe_encoder_cancel(encoder)
             raise
 
     def _stream_frames(
@@ -237,7 +253,7 @@ class RendererOrchestrator(RendererAggregate):
         self._ensure_not_cancelled(encoder, resolved_output)
         encoder.save()
         if not resolved_output.is_file() or resolved_output.stat().st_size == 0:
-            raise RuntimeError(
+            raise VideoEncodingError(
                 f"FFmpeg did not produce a non-empty video: {resolved_output}"
             )
 
@@ -247,13 +263,22 @@ class RendererOrchestrator(RendererAggregate):
         """Raise and clean up when a cancellation was requested."""
         if not self._cancel_event.is_set():
             return
-        encoder.cancel()
+        self._safe_encoder_cancel(encoder)
         output_path.unlink(missing_ok=True)
         self._emit_progress(
             PipelineStage.CANCELLED,
-            message="Sequential render cancelled by the caller",
+            message="Render cancelled",
         )
         raise PipelineCancelledError("Sequential render cancelled")
+
+    def _safe_encoder_cancel(self, encoder: VideoEncoderProtocol | None) -> None:
+        """Cancel the encoder without letting cleanup mask the in-flight error."""
+        if encoder is None:
+            return
+        try:
+            encoder.cancel()
+        except Exception:
+            _LOGGER.warning("encoder.cancel() raised during cleanup", exc_info=True)
 
     def _fail_render(self, exc: Exception) -> None:
         """Release every raster resource, then report the pipeline failure."""
@@ -287,12 +312,21 @@ class RendererOrchestrator(RendererAggregate):
         total: int = 0,
         message: str = "",
     ) -> None:
-        """Forward one progress snapshot to the registered callback."""
+        """Forward one progress snapshot; never let a bad callback mask pipeline state."""
         if self._progress_callback is None:
             return
-        self._progress_callback(
-            PipelineProgress(stage=stage, current=current, total=total, message=message)
-        )
+        try:
+            self._progress_callback(
+                PipelineProgress(
+                    stage=stage, current=current, total=total, message=message
+                )
+            )
+        except Exception:
+            _LOGGER.warning(
+                "progress callback raised during %s report",
+                stage,
+                exc_info=True,
+            )
 
 
 __all__ = ["RendererOrchestrator"]

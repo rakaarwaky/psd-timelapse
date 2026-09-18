@@ -18,6 +18,9 @@ from modules.compositor.src.utility_texture_registry import with_inline_pixels
 from modules.renderer.src.capabilities_frame_rasterizer import (
     CapabilitiesFrameRasterizer,
 )
+from modules.renderer.src.utility_software_rasterizer import (
+    render_scene_software,
+)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
     CanvasRect,
@@ -116,7 +119,7 @@ def test_bench_full_compositor_single_frame_pipeline(benchmark, tmp_path):
     design_mockup = CapabilitiesDesignMockup()
     photoshop_ui = CapabilitiesPhotoshopUI()
     interaction_ui = CapabilitiesInteractionUI()
-    frame_rasterizer = CapabilitiesFrameRasterizer()
+    frame_rasterizer = CapabilitiesFrameRasterizer(render_fn=render_scene_software)
 
     tex_dir = tmp_path / "e2e_textures"
     base_layers = design_mockup.map_layers(

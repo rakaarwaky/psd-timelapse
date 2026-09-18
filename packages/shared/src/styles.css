@@ -1,7 +1,27 @@
 :root {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  color: #17202a;
-  background: #f4f6f8;
+
+  /* Design tokens: colors */
+  --color-bg: #f4f6f8;
+  --color-fg: #17202a;
+  --color-error-bg: #fbe4e4;
+  --color-error-fg: #6e1717;
+  --color-offline-bg: #fbe4e4;
+  --color-offline-fg: #8f1d1d;
+  --color-connected-fg: #15692f;
+
+  /* Design tokens: spacing */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+
+  /* Design tokens: shape + touch */
+  --radius: 6px;
+  --touch-target: 44px;
+
+  color: var(--color-fg);
+  background: var(--color-bg);
 }
 
 * {
@@ -59,7 +79,7 @@ h2 {
 .badge.ok {
   background: #e2f5e9;
   border-color: #94cfa8;
-  color: #15692f;
+  color: var(--color-connected-fg);
 }
 
 .badge.bad {
@@ -84,12 +104,12 @@ h2 {
 }
 
 .offline-banner {
-  margin-top: 0.6rem;
-  padding: 0.55rem 0.7rem;
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-3);
   border: 1px solid #e0a2a2;
-  border-radius: 6px;
-  background: #fbe4e4;
-  color: #8f1d1d;
+  border-radius: var(--radius);
+  background: var(--color-offline-bg);
+  color: var(--color-offline-fg);
   font-weight: 600;
 }
 
@@ -134,13 +154,19 @@ button,
   margin-top: 0.4rem;
   padding: 0.4rem 0.9rem;
   border: 1px solid #31699e;
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: #fff;
   color: #1f4e79;
   font-size: 0.85rem;
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
+}
+
+button,
+input {
+  min-width: var(--touch-target);
+  min-height: var(--touch-target);
 }
 
 button.primary,
@@ -166,6 +192,15 @@ input:focus-visible {
   display: flex;
   gap: 0.5rem;
   flex-wrap: wrap;
+}
+
+.confirm-dialog {
+  margin-top: 0.6rem;
+  padding: 0.7rem;
+  border: 1px solid #e0a2a2;
+  border-radius: 6px;
+  background: #fff6f6;
+  font-size: 0.85rem;
 }
 
 .hint {
@@ -225,14 +260,27 @@ input:focus-visible {
 
 .error-box {
   border: 1px solid #e0a2a2;
-  background: #fbe4e4;
-  color: #6e1717;
-  border-radius: 6px;
-  padding: 0.5rem 0.7rem;
+  background: var(--color-error-bg);
+  color: var(--color-error-fg);
+  border-radius: var(--radius);
+  padding: var(--space-2) var(--space-3);
   font-size: 0.85rem;
-  margin-top: 0.4rem;
+  margin-top: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.error-box code,
+.output-path {
+  overflow-wrap: anywhere;
 }
 
 .error-box code {
   font-weight: 700;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none;
+    transition: none;
+  }
 }

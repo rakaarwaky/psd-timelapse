@@ -33,7 +33,7 @@ Interaction UI    Photoshop UI       Design Mockup
               Renderer (modules/renderer)
 ```
 
-The five capabilities are the only feature owners in the compositor. The orchestrator owns coordination and dependency order; it does not duplicate capability responsibilities.
+The nine capabilities are the feature owners in the compositor: `CapabilitiesCanvasMapping`, `CapabilitiesInteractionUI`, `CapabilitiesPhotoshopUI`, `CapabilitiesDesignMockup`, `CapabilitiesCameraProjection`, `CapabilitiesCompositorRunPlanning`, `CapabilitiesCompositorSceneAssembly`, `CapabilitiesCompositorFrameComposition`, and `CapabilitiesDebugInspection` (the latter four introduced by the X-A4 split). The orchestrator owns coordination and dependency order; it does not duplicate capability responsibilities.
 
 ## Functional Requirements
 
@@ -78,7 +78,7 @@ The five capabilities are the only feature owners in the compositor. The orchest
 
 - **Description**: The Camera Projection capability assembles all mapped planes (Photoshop UI shell, Interaction UI overlays, Design Mockup artwork layers) and applies one deterministic perspective 3D camera to produce final frame descriptors for every frame.
 - **Input**: Canvas Mapping, Interaction UI output, Photoshop UI output, Design Mockup output, frame index, action focus state, camera transition parameters, and output size.
-- **Output**: An immutable `SceneFrame` containing every visible plane, one CameraState, transforms, z-depth, output dimensions, and frame index.
+- **Output**: An immutable `SceneFrame` (produced by `CapabilitiesCompositorFrameComposition.build_scene_frame`) containing every visible plane, one CameraState, transforms, z-depth, output dimensions, and frame index. `SceneFrame` no longer carries `clip_bounds` (removed in X-T3; no production consumer).
 - **Business Rules**: The same camera must affect the canvas, mockup, design layers, Photoshop UI, cursor, and brush planes simultaneously. Camera motion must be deterministic and free of random vibration or duplicated transforms. During a brush action it may follow the active brush target with a close-up; when the active action changes it must transition to the next target. The camera must preserve the complete base artwork and required Photoshop shell regions in frame. No plane may be composited afterward in screen space to bypass the camera.
 - **Edge Cases**: No active action uses the neutral scene target. A missing optional focus target falls back to the mapped scene center. A requested zoom that would crop required content is clamped to a safe camera state. Numerical bounds: `SAFE_ZONE_FIT_FACTOR` = 0.92, `SAFE_ZONE_MARGIN_PX` = 24, `SAFE_ZONE_MARGIN_RATIO` = 0.04, `DOCUMENT_SAFE_INSET_PX` = 12; camera projection margin default = 1.02.
 - **Error Handling**: Invalid focal length, invalid near/far clip range, non-finite camera coordinates, or an incomplete stage-2 result produces a capability-owned projection error and blocks downstream rendering.
@@ -100,7 +100,13 @@ Capability operations (real implementations):
 | `generate_interaction_ui`   | `CapabilitiesInteractionUI`                                  | Canvas Mapping, animator action data, frame index        | Transparent interaction plane (PNG)     | Render cursor or brush UI and determine visibility.    |
 | `generate_photoshop_ui`     | `CapabilitiesPhotoshopUI`                                    | Canvas Mapping, UI assets, layer metadata                | Transparent Photoshop UI plane (Image)  | Render adaptive shell and Layers panel.                |
 | `generate_design_mockup`    | `CapabilitiesDesignMockup`                                   | Extracted layers, manifests, Canvas Mapping, frame index | Ordered scene planes                    | Map motion, visibility, reveal, and clipping.          |
-| `project_frame`             | `CapabilitiesCameraProjection`                               | Stage-2 plane outputs and camera state                   | SceneFrame                              | Project all planes through one 3D camera.              |
+| `build_scene_frame`         | `CapabilitiesCompositorFrameComposition`                      | Stage-2 plane outputs and camera state                   | SceneFrame                              | Assemble all mapped planes into one immutable frame.   |
+| `reserve_run_paths`         | `CapabilitiesCompositorRunPlanning`                           | Source path and work directory                           | CompositorRunPathsVO                    | Reserve per-run texture and manifest directories.      |
+| `read_generated_manifests`  | `CapabilitiesCompositorRunPlanning`                           | CompositorRunPathsVO                                     | CompositorManifestsVO                   | Read and validate both generated manifests.            |
+| `archive_generated_manifests` | `CapabilitiesCompositorRunPlanning`                         | CompositorRunPathsVO                                     | None                                    | Move manifests into the run's XDG archive folder.      |
+| `validate_frame_timing`     | `CapabilitiesCompositorRunPlanning`                           | CompositorManifestsVO                                    | CompositorTimingVO                      | Assert frame timing consistency.                       |
+| `resolve_layout`            | `CapabilitiesCompositorSceneAssembly`                         | Output size                                              | PhotoshopShellLayout                    | Resolve shell geometry for the output.                 |
+| `assemble_scene`            | `CapabilitiesCompositorSceneAssembly`                         | Resolved layout and extracted layers                     | CompositedSceneVO                       | Build the static scene graph.                          |
 
 Out of scope: pixel rasterization, GPU context management, texture VRAM management, and FFmpeg encoding belong to the Renderer module (`modules/renderer/FRD.md`).
 
@@ -114,7 +120,7 @@ Out of scope: pixel rasterization, GPU context management, texture VRAM manageme
 - **Performance**: The compositor processes one video sequentially, bounds temporary frame resources, and may parallelize only Interaction UI, Photoshop UI, and Design Mockup after Canvas Mapping within the same run.
 - **Determinism**: Identical PSD pixels, manifests, configuration, and frame index produce identical capability outputs, camera states, and `SceneFrame` sequences.
 - **Streaming**: Frames are generated lazily on demand so that memory stays O(1) with respect to total frame count.
-- **Maintainability**: Each of the five capabilities has one owner, one implementation boundary, and one contract protocol. No capability may duplicate another capability's responsibility.
+- **Maintainability**: Each of the nine capabilities has one owner, one implementation boundary, and one contract protocol. No capability may duplicate another capability's responsibility.
 - **Error isolation**: A failed dependency prevents only dependent stages from running and produces a structured error at the capability boundary.
 - **Sequential output**: Frame descriptors are produced in monotonically increasing frame order. Multiple videos are not processed concurrently.
 - **Cancellation latency**: The orchestrator tests the cancel flag only between frames, never inside a frame build, so a cancel request takes effect before the next `SceneFrame` is produced. Cancel latency is therefore bounded by the slowest single frame of the run; there is no in-frame abort.
@@ -152,6 +158,7 @@ Verification state for these scenarios lives in [BACKLOG.md](BACKLOG.md).
 - **CompositedSceneVO**: The immutable run-static scene description (mappings, planes, timeline metadata) consumed by `iter_frames`.
 - **DRAG**: Full-alpha layer motion from a declared start position to the native target anchor.
 - **BRUSH**: Progressive organic reveal driven by brush path, direction, pressure, and progress.
+- **NONE**: Static layer with no animation; remains visible throughout the timeline (base/mockup layer).
 - **Clipping wipe**: The post-action progressive transition that clips a design to the mockup silhouette.
 
 ## Reference

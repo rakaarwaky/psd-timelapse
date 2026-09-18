@@ -23,7 +23,9 @@ from modules.root_cli_main_entry import (
 from modules.root_cli_main_entry import (
     main as interactive_main,
 )
+from modules.shared.src.cli.taxonomy_cli_error import CliExecutionError
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
+from modules.shared.src.scripting.taxonomy_scripting_error import PsdValidationError
 
 
 def _studio() -> InteractiveStudio:
@@ -48,7 +50,7 @@ def test_unknown_option_prints_error_then_exit(monkeypatch) -> None:
 
 
 def test_help_option_lists_cli_equivalents(monkeypatch) -> None:
-    _feed(monkeypatch, ["6", "0"])
+    _feed(monkeypatch, ["7", "0"])
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
         assert run_studio() == 0
@@ -164,7 +166,7 @@ def test_letter_mnemonic_and_number_reach_the_same_action(monkeypatch) -> None:
     _feed(monkeypatch, [])
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
-        assert studio.run_once("h") == studio.run_once("6") == 0
+        assert studio.run_once("h") == studio.run_once("7") == 0
     out = buffer.getvalue()
     assert out.count("psd-timelapse system run") == 2
 
@@ -192,20 +194,47 @@ def test_failed_action_prints_taxonomy_code_not_bare_message(monkeypatch) -> Non
     assert "! Error:" not in out  # the discarded-taxonomy format is gone
 
 
+def test_taxonomy_error_is_reported_and_loop_survives(monkeypatch) -> None:
+    studio = build_studio()
+
+    def _boom() -> int:
+        raise PsdValidationError("no layers found")
+
+    monkeypatch.setattr(studio, "action_validate", _boom)
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        assert studio.run_once("4") == 1
+    out = buffer.getvalue()
+    assert "validation-failed" in out
+    with contextlib.redirect_stdout(buffer):
+        assert studio.run_once("z") == 1
+    assert "Unknown option: z" in buffer.getvalue()
+
+
+def test_cli_domain_error_is_caught_like_a_builtin(monkeypatch) -> None:
+    studio = build_studio()
+
+    def _boom() -> int:
+        raise CliExecutionError("pipeline wedged")
+
+    monkeypatch.setattr(studio, "action_validate", _boom)
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        assert studio.run_once("4") == 1
+    assert "execution-failed" in buffer.getvalue()
+
+
 def test_explicit_output_path_is_echoed_resolved(monkeypatch, tmp_path: Path) -> None:
     from rich.console import Console
 
-    from modules.cli.src.surface_cli_interactive_menu import (
-        SessionState,
-        _ask_optional_output,
-    )
+    from modules.cli.src.surface_cli_interactive_menu import _ask_optional_output
 
     target = tmp_path / "movie.mp4"
     _feed(monkeypatch, [str(target)])
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
         result = _ask_optional_output(
-            Console(width=100, file=buffer), SessionState(), "MP4 output path"
+            Console(width=100, file=buffer), "MP4 output path"
         )
     assert result is not None and result.value == str(target.resolve())
     assert str(target.resolve()) in buffer.getvalue()

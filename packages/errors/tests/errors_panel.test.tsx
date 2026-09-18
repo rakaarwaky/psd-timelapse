@@ -4,7 +4,7 @@
  * is ever blank.
  */
 
-import { fireEvent, screen } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { FIXTURES, MockApi, envelope } from "../../tests/helpers/api";
@@ -74,6 +74,29 @@ describe("AC-006: error panel", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Dismiss error" }));
     await tick(0);
+    expect(errorRegion()).toHaveTextContent("No errors reported");
+  });
+
+  it("moves focus to the panel when a new error appears", async () => {
+    const api = new MockApi();
+    api.on("GET /api/config", envelope(500, "BOOM", "kaboom", "config"));
+    setupDashboard(api);
+    await tick(0);
+    // The panel is the role=alert inside the Errors region.
+    const alert = within(errorRegion()).getByRole("alert");
+    expect(document.activeElement).toBe(alert);
+  });
+
+  it("dismiss calls the controller's dismissError and clears the panel", async () => {
+    const api = new MockApi();
+    api.on("GET /api/config", envelope(500, "BOOM", "kaboom", "config"));
+    setupDashboard(api);
+    await tick(0);
+    expect(errorRegion()).toHaveTextContent("BOOM");
+
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss error" }));
+    await tick(0);
+    // dismissError clears the error; the panel shows the empty state.
     expect(errorRegion()).toHaveTextContent("No errors reported");
   });
 });

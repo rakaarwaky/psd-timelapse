@@ -21,6 +21,7 @@ import json
 import logging
 import re
 import shutil
+import time
 from pathlib import Path
 
 from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
@@ -39,15 +40,52 @@ _RUN_FOLDER_RE = re.compile(
     r"^.+-(\d{2}-\d{2}-\d{2}-\d{2}-\d{2}-\d{4}|\d{4}-\d{2}-\d{2}_\d{2}h\d{2}m\d{2}s)$"
 )
 
+# Cross-process safety guard: a folder whose newest evidence log (or the folder
+# itself, before logs exist) was touched within this window is considered
+# recently active and never swept, so a second process cannot rmtree a
+# healthy in-flight run's output, workspace, and evidence (ERR-1).
+# Fixed 2× the default whole-run budget (5400 s) — OD-3.
+_MIN_ORPHAN_AGE_SECONDS = 36000.0
+
+
+def _looks_recently_active(path: Path) -> bool:
+    """Return True when *path* shows activity within the age guard.
+
+    The newest ``log/*.jsonl`` mtime is the freshest signal of a live run.
+    Before evidence exists, the folder's own mtime stands in. An unreadable
+    mtime is treated as active (fail-safe): the sweep must never rmtree a
+    folder it cannot inspect.
+    """
+    newest: float | None = None
+    log_dir = path / "log"
+    if log_dir.is_dir():
+        for evidence in log_dir.glob("*.jsonl"):
+            try:
+                mtime = evidence.stat().st_mtime
+            except OSError:
+                return True
+            if newest is None or mtime > newest:
+                newest = mtime
+    if newest is None:
+        try:
+            newest = path.stat().st_mtime
+        except OSError:
+            return True
+    return (time.time() - newest) < _MIN_ORPHAN_AGE_SECONDS
+
 
 def is_orphan_run_dir(path: Path) -> bool:
     """Return True if *path* is an orphan run folder.
 
     A run folder is orphaned when it is a real directory (not a symlink), its
-    name matches the run-folder timestamp pattern, no ``*.mp4`` file exists
-    anywhere inside it (recursive check — chosen to be safe so even a video
-    nested in a subfolder marks the run as non-orphan), and its ``log/``
-    evidence never recorded a completed render.
+    name matches the run-folder timestamp pattern, it is older than the
+    cross-process age guard, no ``*.mp4`` file exists anywhere inside it
+    (recursive check — chosen to be safe so even a video nested in a
+    subfolder marks the run as non-orphan), and its ``log/`` evidence never
+    recorded a completed render.
+
+    A folder that the age guard still considers active is not an orphan:
+    another process may be writing into it right now (ERR-1).
 
     A folder whose contents cannot be read is reported as *not* orphaned: the
     sweep cannot prove the video is absent, so it leaves the folder alone and
@@ -56,6 +94,8 @@ def is_orphan_run_dir(path: Path) -> bool:
     if not path.is_dir() or path.is_symlink():
         return False
     if not _RUN_FOLDER_RE.match(path.name):
+        return False
+    if _looks_recently_active(path):
         return False
     try:
         if any(path.rglob("*.mp4")):
@@ -94,6 +134,11 @@ def _records_completed_run(log_dir: Path) -> bool:
 
 def prune_orphan_runs(data_dir: Path | None = None) -> int:
     """Delete orphan run folders under *data_dir* and return the count removed.
+
+    Callers may invoke this once per sweep root (the workspace capability
+    passes the XDG data dir and each configured output/workspace directory),
+    so multiple roots of a single render sweep are handled by the caller, not
+    by a multi-root argument here.
 
     Removal is best-effort but never silent: a folder that survives the sweep
     is reported to the app log with the ``CLEANUP_FAILED`` identifier the System

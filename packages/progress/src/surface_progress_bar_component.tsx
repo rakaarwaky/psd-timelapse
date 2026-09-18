@@ -34,6 +34,7 @@ export function ProgressPanel({ ctrl }: { ctrl: DashboardController }) {
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={progress.percent}
+            aria-valuetext={`${progress.percent}%: ${progress.message}`}
           >
             <div className="progress-fill" style={{ width: `${Math.min(Math.max(progress.percent, 0), 100)}%` }} />
           </div>

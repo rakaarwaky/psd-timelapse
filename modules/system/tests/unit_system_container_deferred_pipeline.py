@@ -14,7 +14,10 @@ from collections.abc import Callable
 import pytest
 
 import modules.system.src.root_system_container as container_module
-from modules.shared.src.common.taxonomy_common_vo import Uuid
+from modules.shared.src.common.taxonomy_common_vo import (
+    FilePath,
+    Uuid,
+)
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineProgress
 from modules.shared.src.system.contract_system_pipeline_protocol import (
     SystemPipelineProtocol,
@@ -52,6 +55,34 @@ class _StubPipeline(SystemPipelineProtocol):
 def test_deferred_pipeline_builds_once_and_caches() -> None:
     calls: list[int] = []
 
+    class _StubPipeline(SystemPipelineProtocol):
+        """Duck-typed pipeline that records how often it is reached."""
+
+        def __init__(self) -> None:
+            self.renders = 0
+
+        @property
+        def active(self) -> bool:
+            return False
+
+        def render(
+            self,
+            run_id: Uuid,
+            request: RenderRequestVO,
+            progress_callback: Callable[[PipelineProgress], None],
+        ) -> SystemPipelineResultVO:
+            self.renders += 1
+            return SystemPipelineResultVO(
+                video_path=FilePath(value="/scratch/out.mp4"),
+                scripting_manifest_path=FilePath(value="/scratch/scripting.json"),
+                animator_manifest_path=FilePath(value="/scratch/animator.json"),
+                total_frames=1,
+                frame_rate=30.0,
+            )
+
+        def cancel(self) -> ToggleVO:
+            return ToggleVO(value=False)
+
     def _factory() -> _StubPipeline:
         calls.append(1)
         return _StubPipeline()
@@ -60,10 +91,22 @@ def test_deferred_pipeline_builds_once_and_caches() -> None:
     assert calls == []  # nothing built at construction
 
     assert deferred.active is False
-    assert len(calls) == 1  # first touch resolves
+    assert len(calls) == 0  # active uses cache, does not construct
     deferred.cancel()
     assert deferred.active is False
-    assert len(calls) == 1  # cached, never rebuilt
+    assert len(calls) == 0  # cancel uses cache, does not construct
+
+    # The first render on THIS deferred instance triggers construction.
+    deferred.render(
+        Uuid(),
+        RenderRequestVO(input_path=FilePath(value="fixture.psd")),
+        lambda _: None,
+    )
+    assert calls == [1]
+
+    # A subsequent active/cancel call uses the cache.
+    assert deferred.active is False
+    assert len(calls) == 1
 
 
 def test_container_construction_never_builds_compositor_or_renderer(

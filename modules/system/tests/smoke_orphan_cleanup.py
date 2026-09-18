@@ -10,7 +10,9 @@ and a symlink to the completed run.
 
 from __future__ import annotations
 
+import os
 import re
+import time
 from pathlib import Path
 
 import pytest
@@ -26,6 +28,17 @@ from modules.system.src.capabilities_system_workspace import (
     CapabilitiesSystemWorkspace,
 )
 
+_BACKDATE_SECONDS = 40 * 3600
+
+
+def _age(path: Path) -> None:
+    """Backdate *path* and all children past the orphan age guard."""
+    past = time.time() - _BACKDATE_SECONDS
+    entries = list(path.rglob("*"))
+    entries.insert(0, path)
+    for entry in entries:
+        os.utime(entry, (past, past))
+
 
 def test_prepare_sweeps_orphans_and_preserves_completed_runs(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -39,10 +52,12 @@ def test_prepare_sweeps_orphans_and_preserves_completed_runs(
     old_orphan = data / "sycan-old-06-51-10-29-08-2026"
     (old_orphan / "manifest").mkdir(parents=True)
     (old_orphan / "log").mkdir()
+    _age(old_orphan)
     # 2. Orphan with the new ISO-like timestamp.
     new_orphan = data / "sycan-new-2026-08-29_10h51m06s"
     (new_orphan / "manifest").mkdir(parents=True)
     (new_orphan / "log").mkdir()
+    _age(new_orphan)
     # 3. A completed run that carries its MP4.
     completed = data / "sycan-good-2026-08-29_10h51m06s"
     (completed / "manifest").mkdir(parents=True)

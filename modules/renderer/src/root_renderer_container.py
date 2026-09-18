@@ -70,7 +70,7 @@ def _select_raster_backend(
     render_context: RenderContextProtocol,
     surface_manager: SurfaceManagerProtocol,
 ) -> tuple[
-    Callable[[SceneFrame], Image.Image] | None,
+    Callable[[SceneFrame], Image.Image],
     Callable[[], None] | None,
 ]:
     """Resolve the raster backend from the render context's single probe.

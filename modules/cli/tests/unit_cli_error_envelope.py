@@ -12,6 +12,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from unittest.mock import Mock, patch
 from uuid import UUID
 
 import pytest
@@ -34,7 +35,11 @@ from modules.shared.src.system.taxonomy_system_error import (
     SystemControllerError,
     SystemErrorCode,
 )
-from modules.shared.src.system.taxonomy_system_vo import MessageVO, RunResultVO
+from modules.shared.src.system.taxonomy_system_vo import (
+    MessageVO,
+    RunResultVO,
+    ToggleVO,
+)
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 ENTRYPOINT = REPOSITORY_ROOT / "modules/root_cli_main_entry.py"
@@ -170,6 +175,19 @@ def test_manifest_is_deterministic_for_a_fixed_destination(
         (["job", "bogus"], CliErrorCode.UNKNOWN_COMMAND, 2),
         (["legacy-unknown-verb", "-j"], CliErrorCode.UNKNOWN_COMMAND, 2),
         (["inspect", "-j"], CliErrorCode.USAGE_ERROR, 2),
+        (["render", FIXTURE, "extra.psd", "-j"], CliErrorCode.USAGE_ERROR, 2),
+        (["inspect", FIXTURE, "extra.psd", "-j"], CliErrorCode.USAGE_ERROR, 2),
+        (["manifest", FIXTURE, "extra.psd", "-j"], CliErrorCode.USAGE_ERROR, 2),
+        (["debug", "ui", FIXTURE, "--bogus", "-j"], CliErrorCode.USAGE_ERROR, 2),
+        (["debug", "ui", FIXTURE, "stray", "-j"], CliErrorCode.USAGE_ERROR, 2),
+        (["init", "one-dir", "two-dir", "-j"], CliErrorCode.USAGE_ERROR, 2),
+        (["manifest", FIXTURE, "--stage", "bogus", "-j"], CliErrorCode.USAGE_ERROR, 2),
+        (["debug", "bogus", FIXTURE, "-j"], CliErrorCode.UNKNOWN_COMMAND, 2),
+        (
+            ["compositor", "compose", "a.psd", "b.psd", "-j"],
+            CliErrorCode.USAGE_ERROR,
+            2,
+        ),
     ],
 )
 def test_failures_emit_the_envelope_and_a_non_zero_exit(
@@ -184,6 +202,67 @@ def test_failures_emit_the_envelope_and_a_non_zero_exit(
     error = _envelope(completed.stdout)["error"]
     assert isinstance(error, dict)
     assert error["code"] == expected_code.value
+    assert error["stage"] is None
+
+
+def test_job_cancel_no_active_run_emits_the_envelope() -> None:
+    """T10: ``job cancel`` with no active run is ``execution-failed``, exit 1."""
+    aggregate = Mock()
+    aggregate.cancel_render.return_value = ToggleVO(value=False)
+    command = SystemCommand(aggregate)
+    with pytest.raises(CliExecutionError, match="no active render to cancel"):
+        command.run_cancel()
+
+
+def test_job_result_no_terminal_evidence_emits_the_envelope() -> None:
+    """T10: ``job result`` with no terminal run is ``execution-failed``, exit 1."""
+    aggregate = Mock()
+    aggregate.get_run_result.return_value = None
+    command = SystemCommand(aggregate)
+    with pytest.raises(CliExecutionError, match="no terminal run result available"):
+        command.run_result()
+
+
+def test_job_cancel_no_active_run_envelope_shape() -> None:
+    """T10: the subprocess contract for a no-op cancel matches the envelope shape."""
+    completed = _run_cli("job", "cancel")
+    assert completed.returncode == 1
+    error = _envelope(completed.stdout)["error"]
+    assert isinstance(error, dict)
+    assert error["code"] == CliErrorCode.EXECUTION_FAILED.value
+    assert "no active render to cancel" in error["message"]
+
+
+def test_job_result_no_terminal_evidence_envelope_shape() -> None:
+    """T10: the subprocess contract for a no-op result matches the envelope shape."""
+    completed = _run_cli("job", "result")
+    assert completed.returncode == 1
+    error = _envelope(completed.stdout)["error"]
+    assert isinstance(error, dict)
+    assert error["code"] == CliErrorCode.EXECUTION_FAILED.value
+    assert "no terminal run result available" in error["message"]
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["debug", "ui", FIXTURE, "--frame", "abc", "-j"],
+        ["debug", "mockup", FIXTURE, "--frame", "abc", "-j"],
+        ["debug", "cursor", FIXTURE, "--frame", "abc", "-j"],
+    ],
+    ids=" ".join,
+)
+def test_malformed_frame_value_is_an_execution_failure(
+    args: list[str],
+) -> None:
+    """--frame abc fails int() before any render; the envelope stays one document."""
+    completed = _run_cli(*args)
+
+    assert completed.returncode == 1
+    assert completed.stderr == ""
+    error = _envelope(completed.stdout)["error"]
+    assert isinstance(error, dict)
+    assert error["code"] == CliErrorCode.EXECUTION_FAILED.value
     assert error["stage"] is None
 
 
@@ -379,6 +458,33 @@ def test_alias_verb_without_json_is_silent_on_stderr(
     assert entrypoint.main(["animator", FIXTURE_ABSOLUTE]) == 0
 
     assert capsys.readouterr().err == ""
+
+
+def test_interrupt_in_json_mode_emits_the_envelope_and_exit_130(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """FR-004: a Ctrl-C mid-render in JSON mode is one envelope, never prose."""
+    with patch.object(entrypoint, "_dispatch", side_effect=KeyboardInterrupt):
+        assert entrypoint.main(["render", FIXTURE_ABSOLUTE, "-j"]) == 130
+
+    error = _envelope(capsys.readouterr().out)["error"]
+    assert isinstance(error, dict)
+    assert error["code"] == CliErrorCode.EXECUTION_FAILED.value
+    assert error["message"] == "interrupted: active render cancelled"
+    assert error["stage"] is None
+
+
+def test_interrupt_without_json_keeps_the_prose_notice(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """The one-line prose notice stays for the non-JSON path, exit 130."""
+    with patch.object(entrypoint, "_dispatch", side_effect=KeyboardInterrupt):
+        assert entrypoint.main(["render", FIXTURE_ABSOLUTE]) == 130
+
+    captured = capsys.readouterr()
+    assert captured.out == "Interrupted: active render cancelled.\n"
+    with pytest.raises(json.JSONDecodeError):
+        json.loads(captured.out)
 
 
 RENDER_RESULT_KEYS = frozenset(

@@ -268,9 +268,23 @@ Constant purity violation or primitive usage in domain models. Two sub-checks:
 
 Contract trait/method must use taxonomy VO/constant types, not primitive types.
 
-Checks for primitive types (`String`, `i32`, `bool`, `int`, `float`, etc.) in contract trait method signatures. Test projects are the primary target.
+Checks for primitive types (`String`, `i32`, `bool`, `int`, `float`, etc.) in
+public contract method signatures (`_protocol` and `_aggregate` types). The
+check does not apply to:
 
-**FIX:** Replace primitives with VO/constant from the taxonomy layer.
+- `__init__` / constructor parameter lists (dependency injection of
+  protocol-typed collaborators, or plain data like `dict[str, object]`
+  manifest payloads);
+- private helper methods (leading underscore) on aggregate classes;
+- module-level named constants or re-exported constants in
+  `contract_*_aggregate` files (e.g. `DEFAULT_TOTAL_FRAMES`,
+  `SAFE_ZONE_INSET`) — those are the certified constants the rule exists
+  to keep in one place.
+
+Test projects are the primary target.
+
+**FIX:** Replace public-signature primitives with VO/constant from the
+taxonomy layer.
 
 ---
 
