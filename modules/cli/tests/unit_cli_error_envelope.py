@@ -386,9 +386,7 @@ def test_interrupt_in_json_mode_emits_the_envelope_and_exit_130(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """FR-004: a Ctrl-C mid-render in JSON mode is one envelope, never prose."""
-    with patch.object(
-        entrypoint, "_dispatch", side_effect=KeyboardInterrupt
-    ):
+    with patch.object(entrypoint, "_dispatch", side_effect=KeyboardInterrupt):
         assert entrypoint.main(["render", FIXTURE_ABSOLUTE, "-j"]) == 130
 
     error = _envelope(capsys.readouterr().out)["error"]
@@ -402,9 +400,7 @@ def test_interrupt_without_json_keeps_the_prose_notice(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """The one-line prose notice stays for the non-JSON path, exit 130."""
-    with patch.object(
-        entrypoint, "_dispatch", side_effect=KeyboardInterrupt
-    ):
+    with patch.object(entrypoint, "_dispatch", side_effect=KeyboardInterrupt):
         assert entrypoint.main(["render", FIXTURE_ABSOLUTE]) == 130
 
     captured = capsys.readouterr()
