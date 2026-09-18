@@ -366,19 +366,6 @@ class SystemOrchestrator(SystemAggregate):
             if token is not None:
                 reset_request_id(token)
 
-    def _emit_stage(
-        self,
-        run_id: Uuid,
-        stage: PipelineStage,
-        message: str,
-        progress_callback: Callable[[ProgressSnapshotVO], None] | None,
-    ) -> None:
-        self._emit_progress(
-            run_id,
-            PipelineProgress(stage=stage, message=message),
-            progress_callback,
-        )
-
     def _publish_terminal(
         self,
         result: RunResultVO,
