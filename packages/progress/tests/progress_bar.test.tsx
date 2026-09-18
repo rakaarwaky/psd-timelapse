@@ -34,7 +34,12 @@ describe("AC-004: progress mirroring and polling lifecycle", () => {
     expect(progressRegion()).toHaveTextContent("33%");
     expect(progressRegion()).toHaveTextContent("(3/9)");
     expect(progressRegion()).toHaveTextContent("compositing layer 3");
-    expect(within(progressRegion()).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "33");
+    const bar = within(progressRegion()).getByRole("progressbar");
+    expect(bar).toHaveAttribute("aria-valuenow", "33");
+    // A11y: the percent is exposed as text too, with the API message.
+    expect(bar).toHaveAttribute("aria-valuemin", "0");
+    expect(bar).toHaveAttribute("aria-valuemax", "100");
+    expect(bar).toHaveAttribute("aria-valuetext", "33%: compositing layer 3");
   });
 
   it("updates to each new snapshot on the 1s poll", async () => {

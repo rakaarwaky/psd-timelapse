@@ -236,3 +236,10 @@ input:focus-visible {
 .error-box code {
   font-weight: 700;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none;
+    transition: none;
+  }
+}
