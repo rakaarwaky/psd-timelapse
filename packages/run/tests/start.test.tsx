@@ -71,6 +71,7 @@ describe("AC-003: a second start cannot create a second render", () => {
     expect(startButton()).toBeDisabled();
     expect(startButton()).toHaveTextContent(/Starting/i);
 
+    // A second click while pending is a no-op (single-flight).
     // fireEvent bypasses the disabled-control suppression, proving the hook's
     // own single-flight guard, not just the UI attribute.
     fireEvent.click(startButton());
@@ -80,9 +81,39 @@ describe("AC-003: a second start cannot create a second render", () => {
     await act(async () => {
       release(undefined);
     });
-    await tick(0);
+    await tick(1000);
     expect(api.count("POST /api/renders")).toBe(1);
     expect(within(progressRegion()).getByText("r1")).toBeInTheDocument();
+  });
+
+  it("shows the pending indicator and disables the button while starting", async () => {
+    const api = new MockApi();
+    let release: (v: unknown) => void = () => {};
+    const wait = new Promise((resolve) => {
+      release = resolve;
+    });
+    api.on("POST /api/renders", () => ({ body: FIXTURES.handle("r1"), wait }));
+    const user = setupDashboard(api);
+    await startRenderThroughUi(user, api);
+
+    // After clicking Start the button is pending before the POST resolves.
+    expect(startButton()).toBeDisabled();
+    expect(startButton()).toHaveTextContent(/Starting/i);
+
+    await act(async () => {
+      release(undefined);
+    });
+    await tick(1000);
+    // After the POST resolves the run is adopted (runActive = true),
+    // so the button stays disabled until the run terminates.
+    expect(startButton()).toBeDisabled();
+    // Terminal the run so controls unlock.
+    api.controllerState = "completed";
+    api.on("GET /api/renders/r1", { body: FIXTURES.resultCompleted("r1") });
+    api.on("GET /api/renders/r1/output/meta", { body: FIXTURES.metaAvailable });
+    await tick(1000);
+    expect(startButton()).toBeEnabled();
+    expect(startButton()).toHaveTextContent(/Start render/i);
   });
 
   it("409 ACTIVE_JOB_CONFLICT: error code + message shown, state refreshed, no run adopted", async () => {
