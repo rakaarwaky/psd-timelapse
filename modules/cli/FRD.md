@@ -19,7 +19,7 @@ Format: `psd-timelapse <command> [args] [--flags]`
 | Command | Purpose | Flags / Options |
 |---|---|---|
 | `--help`, `-h` | Print the complete usage block. | — |
-| `render <file.psd>` | Full pipeline render (PSD -> MP4) through System controller. | `-o, --output <path>`, `--fps <int>`, `--crf <int>` |
+| `render <file.psd>` | Full pipeline render (PSD -> MP4) through System controller. | `-o, --output <path>`, `--config <path>` (JSON render config; default is auto-discover) |
 | `inspect <file.psd>` | Inspect PSD structure, layer list, classification, and geometry. | `-l, --layers`, `-c, --classify`, `-g, --geometry`, `-j, --json` |
 | `manifest <file.psd>` | Generate Scripting and Animator manifests. | `-s, --stage <all\|scripting\|animator>`, `-o, --output <path>` |
 | `debug mockup <file.psd>` | Render safe-area mockup audit frames. | `-f, --frame <int>`, `-o, --output-dir <dir>`, `--contact-sheet` |
@@ -37,6 +37,8 @@ Format: `psd-timelapse <command> [args] [--flags]`
 
 Legacy module-prefixed commands (`system run`, `scripting parse`, `compositor compose`) are forwarded to the new verbs for backward compatibility.
 
+The output dimensions, fps, codec, CRF, and pixel format are the certified locked output spec (PRD § 2.4). No CLI flag moves them.
+
 ## 3. Functional Requirements
 
 ### FR-001: Parse and validate arguments
@@ -45,7 +47,7 @@ The CLI shall show the actual usage block for help and missing command input, re
 
 ### FR-002: Delegate business operations
 
-The CLI shall call Scripting, Animator, or System aggregates. It shall not duplicate parsing, classification, duration, sequencing, compositing, state-machine, or encoding logic. Complete PSD-to-MP4 execution shall use the already-implemented System controller.
+The CLI shall call Scripting, Animator, or System aggregates. It shall not duplicate parsing, classification, duration, sequencing, compositing, state-machine, or encoding logic. Complete PSD-to-MP4 execution shall use the already-implemented System controller. The `debug` surface consumes Compositor capabilities through the typed debug protocols `DesignMockupProtocol`, `PhotoshopUIProtocol`, `InteractionUIProtocol`, and `CompositorDebugProtocol`; naming the protocols here keeps the CLI-to-Compositor dependency direction auditable.
 
 ### FR-003: Format diagnostic output
 
@@ -104,7 +106,10 @@ pinned sets are:
 | `inspect -j` | `file`, `canvas`, `layers_count`, and `layers`/`classifications` per the `-l`/`-c`/`-g`/default selection |
 | `debug inspect -j` | `file`, `scene_size`, `scene_origin`, `document_rect`, `output_size` |
 | `job status` / `system status` | `state`, `percent`, `stage`, `message` |
+| `job progress` / `system progress` | `run_id`, `stage`, `current`, `total`, `percent`, `message` |
+| `job cancel` / `system cancel` | `cancelled` |
 | `job config` | `width`, `height`, `fps`, `codec`, `crf`, `preset`, `pixel_format`, `output_dir`, `workspace_dir` |
+| `init` | The System controller's `init_workspace` result object (key set pinned by test) |
 | `render` / `job result` | `run_id`, `state`, `input_path`, `video_path`, `scripting_manifest_path`, `animator_manifest_path`, `total_frames`, `fps`, `error` |
 
 `manifest` writes files and prints human-readable progress, so it has no JSON success payload; a
@@ -122,10 +127,15 @@ The CLI must work locally without a remote account, JWT, SaaS service, or cloud 
 | Scenario | Required behavior |
 |---|---|
 | `--help` | Print the usage block and exit `0`. |
-| Missing command | Print the usage block and exit `2`. |
+| No arguments | Launch the interactive studio (FR-006); exit `0` on normal exit. |
 | Missing input | Print `missing-file` and exit `2` before constructing an expensive pipeline. |
 | Unknown command or subcommand | Print `unknown-command` and valid usage context; exit `2`. |
 | PSD validation failure (zero layers, bad structure) | Print `validation-failed` with the underlying actionable error; exit `2`. |
+| Malformed flag value | Print `execution-failed` with the underlying actionable error; exit `1`. |
+| `job cancel` with no active run | Print `{"cancelled": false}`; exit `1`. |
+| `--config` file missing | Print `missing-file` and exit `2`. |
+| Config sets a locked field | Print a `usage-error` naming the field and the certified output spec; exit `2`. |
+| SIGINT or SIGTERM during a render | Cancel the active run, record a `CANCELLED` result; exit `130`. A second signal force-exits. |
 | Orchestrator failure | Print `execution-failed` with the underlying actionable error; exit `1`. |
 
 The identifiers above (`missing-file`, `validation-failed`, `unknown-command`,
@@ -137,7 +147,7 @@ and are what FR-004 puts in `error.code`; `SystemControllerError` failures emit 
 
 | ID | Acceptance criterion |
 |---|---|
-| AC-001 | `--help` and missing command show the actual usage block; the installed `psd-timelapse` entrypoint resolves to the local root entry. |
+| AC-001 | `--help` prints the actual usage block and exits `0`; a bare entrypoint launches the interactive studio (FR-006). The installed `psd-timelapse` entrypoint resolves to the local root entry. |
 | AC-002 | Every supported command dispatches to the corresponding current aggregate contract; removed legacy commands fail explicitly. |
 | AC-003 | Invalid files fail before expensive pipeline work starts and return a deterministic non-zero code. |
 | AC-004 | CLI surfaces remain thin typed delegates with no duplicate product controller or remote-service initialization. |
