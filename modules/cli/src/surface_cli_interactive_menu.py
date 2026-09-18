@@ -29,9 +29,7 @@ from modules.cli.src.surface_cli_animator_command import AnimatorCommand
 from modules.cli.src.surface_cli_diagnostics_command import DiagnosticsCommand
 from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
 from modules.cli.src.surface_cli_system_command import SystemCommand
-from modules.shared.src.animator.taxonomy_animator_error import AnimatorError
-from modules.shared.src.cli.taxonomy_cli_error import CliError
-from modules.shared.src.common.taxonomy_common_error import CommonDomainError
+from modules.shared.src.cli.taxonomy_cli_vo import CliErrorCode
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_path_vo import (
     ManifestPathVO,
@@ -41,7 +39,7 @@ from modules.shared.src.common.taxonomy_pipeline_state_error import PipelineStat
 from modules.shared.src.compositor.taxonomy_compositor_error import CompositorError
 from modules.shared.src.renderer.taxonomy_renderer_error import RendererError
 from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
-from modules.shared.src.scripting.taxonomy_scripting_error import PsdValidationError
+from modules.shared.src.system.taxonomy_system_error import SystemErrorCode
 from modules.shared.src.system.taxonomy_system_vo import ProgressSnapshotVO
 
 #: Tab completion is provided by the optional ``readline`` module, absent on bare
@@ -54,14 +52,14 @@ _BANNER_NARROW_COLS = 40
 _BANNER_MAX_COLS = 60
 _CANCEL_WORDS = frozenset({"q", "quit", "cancel", "back"})
 
-# One remediation line per error class the studio can surface (6.3), keyed on
-# the taxonomy code the shared DiagnosticsCommand resolves. Unknown codes fall
-# back to the message alone, so nothing is silently dropped.
-_REMEDIATION_HINTS: dict[str, str] = {
-    "missing-file": "Check the path; it is shown exactly as the CLI received it.",
-    "usage-error": "Run the command with --help to see the accepted arguments.",
-    "execution-failed": "Re-run with -j for the machine-readable envelope, or inspect the log.",
-    "active-job-conflict": "A render is already running; cancel it first (option 6).",
+#: One remediation line per error class the studio can surface (6.3), keyed on
+#: the taxonomy enum values DiagnosticsCommand resolves. Unknown codes fall
+#: back to the message alone, so nothing is silently dropped.
+_REMEDIATION_HINTS: dict[CliErrorCode | SystemErrorCode, str] = {
+    CliErrorCode.MISSING_FILE: "Check the path; it is shown exactly as the CLI received it.",
+    CliErrorCode.USAGE_ERROR: "Run the command with --help to see the accepted arguments.",
+    CliErrorCode.EXECUTION_FAILED: "Re-run with -j for the machine-readable envelope, or inspect the log.",
+    SystemErrorCode.ACTIVE_JOB_CONFLICT: "A render is already running; cancel it first (option 8).",
 }
 
 
@@ -124,13 +122,12 @@ def _prompt(console: Console, message: str) -> str:
 class SessionState:
     """The mutable session the studio view reads and the dispatcher mutates (6.11).
 
-    Presentation code never owns state; the current PSD and the last output
-    directory live here so the studio stays a view-and-dispatch layer and the
-    prompt helpers take and return data instead of reaching into the menu.
+    Presentation code never owns state; the current PSD lives here so the
+    studio stays a view-and-dispatch layer and the prompt helpers take and
+    return data instead of reaching into the menu.
     """
 
     current_psd: PsdFilePathVO | None = None
-    last_output_dir: Path | None = None
 
 
 def _ask_psd_path(console: Console) -> PsdFilePathVO | None:
@@ -153,7 +150,7 @@ def _ask_psd_path(console: Console) -> PsdFilePathVO | None:
 
 
 def _ask_optional_output(
-    console: Console, state: SessionState, label: str = "Output path"
+    console: Console, label: str = "Output path"
 ) -> FilePath | None:
     raw = _prompt(console, f"{label} (press Enter for automatic per-PSD location): ")
     if not raw or raw.lower() in _CANCEL_WORDS:
@@ -161,10 +158,6 @@ def _ask_optional_output(
         return None
     resolved = Path(raw).expanduser().resolve()
     console.print(f"  [green]→ {label}:[/green] {resolved}")
-    if resolved.suffix:
-        state.last_output_dir = resolved.parent
-    else:
-        state.last_output_dir = resolved
     return FilePath(value=str(resolved))
 
 
@@ -201,7 +194,7 @@ class InteractiveStudio:
         psd = self._ensure_psd()
         if psd is None:
             return 1
-        output = _ask_optional_output(self._console, self._session, "MP4 output path")
+        output = _ask_optional_output(self._console, "MP4 output path")
 
         confirm = _prompt(
             self._console,
@@ -251,7 +244,7 @@ class InteractiveStudio:
         if psd is None:
             return 1
         output = _ask_optional_output(
-            self._console, self._session, "Manifest output path"
+            self._console, "Manifest output path"
         )
         manifest_output = ManifestPathVO(value=output.value) if output else None
         return self._scripting_command.run_pipeline(
@@ -416,9 +409,13 @@ class InteractiveStudio:
         message from the same ``DiagnosticsCommand`` the ``-j`` path serializes,
         so the human path and the machine path agree on what failed.
         """
-        code, message = self._diagnostics.error_fields(exc)
-        self._console.print(f"  [red]! {code}: {message}[/red]")
-        hint = _REMEDIATION_HINTS.get(code)
+        raw, message = self._diagnostics.error_fields(exc)
+        code = (
+            next((c for c in SystemErrorCode if c.value == raw), None)
+            or next((c for c in CliErrorCode if c.value == raw), None)
+        )
+        self._console.print(f"  [red]! {raw}: {message}[/red]")
+        hint = _REMEDIATION_HINTS.get(code) if code is not None else None
         if hint:
             self._console.print(f"    [dim]→ {hint}[/dim]")
         return 1
