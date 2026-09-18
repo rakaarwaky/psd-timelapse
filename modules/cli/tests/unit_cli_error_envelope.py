@@ -175,6 +175,15 @@ def test_manifest_is_deterministic_for_a_fixed_destination(
         (["job", "bogus"], CliErrorCode.UNKNOWN_COMMAND, 2),
         (["legacy-unknown-verb", "-j"], CliErrorCode.UNKNOWN_COMMAND, 2),
         (["inspect", "-j"], CliErrorCode.USAGE_ERROR, 2),
+        (["render", FIXTURE, "extra.psd", "-j"], CliErrorCode.USAGE_ERROR, 2),
+        (["inspect", FIXTURE, "extra.psd", "-j"], CliErrorCode.USAGE_ERROR, 2),
+        (["manifest", FIXTURE, "extra.psd", "-j"], CliErrorCode.USAGE_ERROR, 2),
+        (["debug", "ui", FIXTURE, "--bogus", "-j"], CliErrorCode.USAGE_ERROR, 2),
+        (["debug", "ui", FIXTURE, "stray", "-j"], CliErrorCode.USAGE_ERROR, 2),
+        (["init", "one-dir", "two-dir", "-j"], CliErrorCode.USAGE_ERROR, 2),
+        (["manifest", FIXTURE, "--stage", "bogus", "-j"], CliErrorCode.USAGE_ERROR, 2),
+        (["debug", "bogus", FIXTURE, "-j"], CliErrorCode.UNKNOWN_COMMAND, 2),
+        (["compositor", "compose", "a.psd", "b.psd", "-j"], CliErrorCode.USAGE_ERROR, 2),
     ],
 )
 def test_failures_emit_the_envelope_and_a_non_zero_exit(
@@ -228,6 +237,29 @@ def test_job_result_no_terminal_evidence_envelope_shape() -> None:
     assert isinstance(error, dict)
     assert error["code"] == CliErrorCode.EXECUTION_FAILED.value
     assert "no terminal run result available" in error["message"]
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["debug", "ui", FIXTURE, "--frame", "abc", "-j"],
+        ["debug", "mockup", FIXTURE, "--frame", "abc", "-j"],
+        ["debug", "cursor", FIXTURE, "--frame", "abc", "-j"],
+    ],
+    ids=" ".join,
+)
+def test_malformed_frame_value_is_an_execution_failure(
+    args: list[str],
+) -> None:
+    """--frame abc fails int() before any render; the envelope stays one document."""
+    completed = _run_cli(*args)
+
+    assert completed.returncode == 1
+    assert completed.stderr == ""
+    error = _envelope(completed.stdout)["error"]
+    assert isinstance(error, dict)
+    assert error["code"] == CliErrorCode.EXECUTION_FAILED.value
+    assert error["stage"] is None
 
 
 def test_missing_file_message_echoes_the_argument_verbatim() -> None:
