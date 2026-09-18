@@ -25,6 +25,9 @@ from modules.compositor.src.capabilities_debug_inspection import (
 from modules.compositor.src.capabilities_design_mockup import CapabilitiesDesignMockup
 from modules.compositor.src.capabilities_interaction_ui import CapabilitiesInteractionUI
 from modules.compositor.src.capabilities_photoshop_ui import CapabilitiesPhotoshopUI
+from modules.compositor.src.contract_compositor_debug_aggregate import (
+    CompositorDebugAggregate,
+)
 from modules.renderer.src.capabilities_rasterizer_adapter import (
     SoftwareRasterizerAdapter,
 )
@@ -125,7 +128,16 @@ class CompositorContainer:
             scene_assembly=scene_assembly,
             frame_composition=frame_composition,
         )
+        debug_aggregate = CompositorDebugAggregate(
+            scripting=scripting_aggregate,
+            animator=animator_aggregate,
+            design_mockup=design_mockup,
+            photoshop_ui=photoshop_ui,
+            interaction_ui=interaction_ui,
+            debug_inspection=debug_inspection,
+        )
         self._orchestrator = self._build_orchestrator(dependencies)
+        self._debug_aggregate = debug_aggregate
 
     @staticmethod
     def _create_capabilities() -> tuple[
@@ -243,6 +255,11 @@ class CompositorContainer:
     def debug_inspection(self) -> CompositorDebugProtocol:
         """Return the visual-debug composition capability."""
         return self._debug_inspection
+
+    @property
+    def debug_aggregate(self) -> CompositorDebugAggregate:
+        """Return the compositor debug aggregate wiring the four debug protocols."""
+        return self._debug_aggregate
 
     @property
     def run_planning(self) -> CompositorRunPlanningProtocol:
