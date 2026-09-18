@@ -217,6 +217,7 @@ The System module’s API is a coordination contract. It must not expose operati
 | Encoding failure                     | Request encoder cancellation, remove partial output, transition to`FAILED`                        |
 | User cancellation                    | Remove partial output and transition to`CANCELLED`                                                |
 | Cleanup failure                      | Preserve primary terminal result and log secondary cleanup error                                    |
+| Unwritable output/workspace dir or disk full at prepare | Reject before planning with `OUTPUT_UNAVAILABLE`; do not report a missing input |
 | Logging failure                      | Preserve primary operation result and continue with safe fallback logging                           |
 
 Recommended structured error identifiers include:
@@ -255,7 +256,7 @@ API payload is the standard `{error:{code,message,stage}}` envelope; `code` carr
 | `ENCODING_FAILED` | Stage `ENCODING` failure | `ENCODING_FAILED` | Read stderr / poll run error for stage detail |
 | `CANCELED_BY_CALLER` | `CANCELLED` terminal status | `CANCELED_BY_CALLER` | Re-run after cancellation; no fix required |
 | `CLEANUP_FAILED` | Cleanup failure accompanying a terminal result | `CLEANUP_FAILED` | Non-fatal; logged alongside terminal result |
-| `OUTPUT_UNAVAILABLE` | Output-not-ready error | `OUTPUT_UNAVAILABLE` | Wait for `COMPLETED` before download |
+| `OUTPUT_UNAVAILABLE` | Output-not-ready error | `OUTPUT_UNAVAILABLE` | Prepare failed (output dir unwritable or disk full): fix the output destination, then retry. A terminal run with `OUTPUT_UNAVAILABLE` after completion does not apply; completion always publishes `COMPLETED` to evidence before download. |
 
 ## Integration Points
 
