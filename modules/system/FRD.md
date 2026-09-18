@@ -48,7 +48,7 @@ terminal state + local MP4 + run evidence
 - **Edge Cases**:
   - Missing config file uses validated defaults.
   - A config file may declare an integer `schema_version`. Absent means the current version; a version the build cannot read is rejected before any key is interpreted.
-  - Unknown config fields are ignored or reported as non-fatal warnings, depending on repository policy.
+  - Unknown config fields are rejected with a configuration error that names them and lists the supported keys.
   - Invalid output dimensions, non-positive frame rate, unsupported codec, or unwritable output path are rejected.
 - **Error Handling**: Invalid configuration produces a structured configuration error and prevents transition into an active render state.
 
@@ -61,6 +61,7 @@ terminal state + local MP4 + run evidence
   - A render may start only from `IDLE`, `COMPLETED`, `FAILED`, or `CANCELLED`.
   - Only one active render job is allowed at any time.
   - A second request while a render is active shall be rejected without mutating the active run state.
+  - The one-active-render rule is per process. P0 takes no machine-wide lock: a CLI process and an API process hold separate reservations.
   - The controller may perform lightweight request validation, such as missing path detection, but detailed PSD validation belongs to Scripting.
 - **Edge Cases**:
   - Repeated request after a terminal state is allowed as a new run.
@@ -112,6 +113,7 @@ terminal state + local MP4 + run evidence
   - A stage that does not emit fine-grained progress may report coarse start/end progress.
   - Missing progress details fall back to a valid generic stage message.
   - Progress reporter failure shall not conceal or replace the primary render result.
+  - A failed or cancelled run freezes at the last *reported* percentage, which may lag the stage that actually failed.
 - **Error Handling**: Progress aggregation failures produce non-fatal warnings unless they prevent controller observability, in which case the run fails with a structured controller error.
 
 ### FR-005: Provide structured logging and error context
@@ -120,7 +122,8 @@ terminal state + local MP4 + run evidence
 - **Input**: Runtime events from controller and pipeline stages.
 - **Output**: Structured log records.
 - **Business Rules**:
-  - Each log record shall include at least severity, stage or component, message, and run identifier.
+  - Logging runs two channels with a shared correlation point (request id / run id). The rotating app log carries severity but no run id (by design, ARCHITECTURE §12); the per-run JSONL evidence carries run id and stage but no severity field (status is lifecycle state, not severity).
+  - Each app-log record shall include at least severity, stage or component, and message.
   - Logs may include input path, output path, frame index, stage name, error identifier, and timing context.
   - Failure logs shall preserve the primary error identifier and enough context for diagnosis.
   - Logging shall not execute remote calls in P0.
@@ -137,7 +140,7 @@ terminal state + local MP4 + run evidence
 - **Business Rules**:
   - Cancellation shall be observed at sequential stage or frame boundaries.
   - Upon cancellation, the controller shall stop starting new work, signal the active stage, request encoder cancellation when active, remove partial output, and expose `CANCELLED`.
-  - Partial MP4 output shall not remain as a valid completed artifact unless the configuration explicitly preserves failed/cancelled debug artifacts.
+  - Partial MP4 output shall not remain as a valid completed artifact. This build exposes no preserve-debug-artifacts setting; `cleanup_on_failure = false` is the only retention switch.
   - Cleanup shall also remove temporary run state that could leak into a future run.
 - **Edge Cases**:
   - Cancel after a terminal state is a no-op.
@@ -177,14 +180,14 @@ terminal state + local MP4 + run evidence
 
 ## API Contract
 
-| Operation              | Input                                 | Output                                | Description                                                                    |
-| ---------------------- | ------------------------------------- | ------------------------------------- | ------------------------------------------------------------------------------ |
-| `load_system_config` | Optional local config source          | `SystemConfig`                      | Load and validate typed local configuration.                                   |
-| `start_render`       | PSD input path and optional overrides | `RunHandle` or structured rejection | Start one sequential render if no active job exists.                           |
-| `get_state`          | Optional run identifier               | Controller state                      | Return current controller state.                                               |
-| `get_progress`       | Optional run identifier               | Progress snapshot                     | Return stage, current value, total value, percentage, and message.             |
-| `cancel_render`      | Optional run identifier               | Cancellation result                   | Request cancellation and cleanup of the active render.                         |
-| `get_run_result`     | Optional run identifier               | Run result metadata                   | Return terminal state, output path, error identifier, and evidence references. |
+| Operation       | Input                                   | Output                               | Description                                                                  |
+| --------------- | --------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------- |
+| `load_config`   | Optional local config source            | `SystemConfig`                       | Load and validate typed local configuration.                                 |
+| `start_render`  | PSD input path and optional overrides   | `RunHandle` or structured rejection | Start one sequential render if no active job exists.                         |
+| `get_state`     | Optional run identifier                 | Controller state                     | Return current controller state.                                             |
+| `get_progress`  | Optional run identifier                 | Progress snapshot                    | Return stage, current value, total value, percentage, and message.           |
+| `cancel_render` | Optional run identifier                 | Cancellation result                  | Request cancellation and cleanup of the active render.                       |
+| `get_run_result`| Optional run identifier                 | Run result metadata                  | Return terminal state, output path, error identifier, and evidence references. |
 
 The System module’s API is a coordination contract. It must not expose operations that bypass Scripting validation, Animator determinism, or Compositor capability ownership.
 
@@ -192,7 +195,7 @@ The System module’s API is a coordination contract. It must not expose operati
 
 | State           | Meaning                                                                 | New render allowed |
 | --------------- | ----------------------------------------------------------------------- | -----------------: |
-| `IDLE`        | No render has started or controller has been reset after terminal state |                Yes |
+| `IDLE`        | No render has started. After a terminal state the controller reports that terminal state as the ready state; a new start transitions directly to `VALIDATING` |                Yes |
 | `VALIDATING`  | Input and pre-planning validation are active                            |                 No |
 | `PLANNING`    | Scripting manifest generation is active                                 |                 No |
 | `ANIMATING`   | Animator keyframe generation is active                                  |                 No |
