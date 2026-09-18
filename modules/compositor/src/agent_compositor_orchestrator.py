@@ -12,9 +12,6 @@ from typing import cast
 
 from PIL import Image
 
-from modules.compositor.src.contract_compositor_debug_aggregate import (
-    DebugAggregate,
-)
 from modules.compositor.src.utility_camera_framing import (
     compute_frame_camera_state,
 )
@@ -380,7 +377,7 @@ class DebugAssetBundle:
     base_layers: Sequence[SceneLayer] | None
 
 
-class CompositorDebugAggregate(DebugAggregate):
+class CompositorDebugAggregate:
     """Compositor-owned aggregate wiring the four debug protocols together.
 
     This is the only aggregate that re-exposes all four compositor debug
