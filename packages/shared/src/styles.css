@@ -194,6 +194,15 @@ input:focus-visible {
   flex-wrap: wrap;
 }
 
+.confirm-dialog {
+  margin-top: 0.6rem;
+  padding: 0.7rem;
+  border: 1px solid #e0a2a2;
+  border-radius: 6px;
+  background: #fff6f6;
+  font-size: 0.85rem;
+}
+
 .hint {
   color: #62778c;
   font-size: 0.8rem;
