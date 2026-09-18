@@ -74,10 +74,10 @@ from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
 from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
 
 #: Fallback frame count for a PSD whose Scripting manifest declares none.
-DEFAULT_TOTAL_FRAMES: int = DEFAULT_FPS
+_DEFAULT_TOTAL_FRAMES = DEFAULT_FPS
 
 #: The safe-zone inset the Photoshop shell reserves around its document rect.
-SAFE_ZONE_INSET: float = 12.0
+_SAFE_ZONE_INSET = 12.0
 
 
 @dataclass(frozen=True)
@@ -263,10 +263,10 @@ class CompositorDebugAggregate(DebugAggregate):
     ) -> ScreenSpaceTransform:
         """Fit the extracted artwork silhouette inside the Photoshop safe area."""
         doc_safe = (
-            doc_rect[0] + SAFE_ZONE_INSET,
-            doc_rect[1] + SAFE_ZONE_INSET,
-            doc_rect[2] - SAFE_ZONE_INSET,
-            doc_rect[3] - SAFE_ZONE_INSET,
+            doc_rect[0] + _SAFE_ZONE_INSET,
+            doc_rect[1] + _SAFE_ZONE_INSET,
+            doc_rect[2] - _SAFE_ZONE_INSET,
+            doc_rect[3] - _SAFE_ZONE_INSET,
         )
         document_viewport = (
             float(doc_rect[0]),
@@ -329,7 +329,7 @@ class CompositorDebugAggregate(DebugAggregate):
             animator_layers=cast(dict[str, object], animator_data.get("layers", {})),
             tex_dir=tex_dir,
             total_frames=self._manifest_int(
-                animator_data, "total_frames", DEFAULT_TOTAL_FRAMES
+                animator_data, "total_frames", _DEFAULT_TOTAL_FRAMES
             ),
             fps=self._manifest_float(animator_data, "fps", DEFAULT_FPS),
             base_layers=base_layers,
@@ -413,7 +413,7 @@ class CompositorDebugAggregate(DebugAggregate):
         )
         scripting_data = json.loads(scripting_manifest_path.read_text(encoding="utf-8"))
         manifest_layers = self._manifest_layers_from_data(scripting_data)
-        total_frames = int(scripting_data.get("total_frames", DEFAULT_TOTAL_FRAMES))
+        total_frames = int(scripting_data.get("total_frames", _DEFAULT_TOTAL_FRAMES))
 
         layer_images = load_psd_root_layers(psd_path)
         doc_rect = photoshop_document_rect(DEBUG_OUTPUT_SIZE)
@@ -627,9 +627,7 @@ class CompositorDebugAggregate(DebugAggregate):
 
 
 __all__ = [
-    "DEFAULT_TOTAL_FRAMES",
-    "SAFE_ZONE_INSET",
-    "CompositorDebugAggregate",
+        "CompositorDebugAggregate",
     "DebugAggregate",
     "DebugAssetBundle",
 ]
