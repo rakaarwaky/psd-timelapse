@@ -142,10 +142,6 @@ def test_is_orphan_run_dir_detects_pattern_and_mp4(tmp_path: Path) -> None:
     assert is_orphan_run_dir(plain) is False
 
 
-if __name__ == "__main__":
-    raise SystemExit(pytest.main([__file__, "-v"]))
-
-
 def test_completed_run_without_mp4_keeps_its_evidence(tmp_path: Path) -> None:
     """A moved video must not cost the completed run its log/ trail (BF-03)."""
     kept = _make_run_dir(tmp_path, "sycan-moved", evidence_status="completed")
@@ -185,3 +181,7 @@ def test_is_orphan_run_dir_requires_missing_completion_evidence(tmp_path: Path) 
         )
         is True
     )
+
+
+if __name__ == "__main__":
+    raise SystemExit(pytest.main([__file__, "-v"]))

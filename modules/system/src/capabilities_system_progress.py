@@ -18,8 +18,6 @@ _STAGE_INDEX = {
     PipelineStage.COMPOSITING: 4,
     PipelineStage.ENCODING: 5,
     PipelineStage.COMPLETED: 6,
-    PipelineStage.FAILED: 6,
-    PipelineStage.CANCELLED: 6,
 }
 _STAGE_COUNT = 6
 
@@ -38,6 +36,9 @@ class CapabilitiesSystemProgress(SystemProgressProtocol):
         progress: PipelineProgress,
     ) -> ProgressSnapshotVO:
         """Return a bounded snapshot that never regresses for a run."""
+        # Terminal stages (FAILED/CANCELLED) are frozen at the last active
+        # percentage by `snapshot()` before any index lookup; the index
+        # below is only consulted for the five active stages.
         if progress.stage in (PipelineStage.FAILED, PipelineStage.CANCELLED):
             # A terminal non-completed run freezes at its last active-stage
             # percentage instead of jumping to 100% (LI-3).
