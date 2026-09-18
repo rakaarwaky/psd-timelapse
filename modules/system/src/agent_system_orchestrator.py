@@ -405,6 +405,10 @@ class SystemOrchestrator(SystemAggregate):
             self._active_run_id = None
             self._thread = None
         self._done_event.set()
+        # The orphan sweep's completed-run guard reads a `status: "completed"`
+        # record from `log/*.jsonl`; `_publish_terminal` is the only production
+        # writer of that record, so it must land before `flush` closes the handle.
+        self._evidence.record_progress(snapshot)
         self._evidence.flush(result.run_id)
         self._progress_service.reset(result.run_id)
         if callable(progress_callback):

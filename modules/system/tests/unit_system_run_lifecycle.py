@@ -861,3 +861,33 @@ def test_cleanup_is_skipped_when_the_configuration_turns_it_off(
 def test_controller_stays_a_system_aggregate() -> None:
     """These lifecycle tests bind to the aggregate the surfaces depend on."""
     assert issubclass(SystemOrchestrator, SystemAggregate)
+
+
+def test_terminal_publication_records_the_terminal_stage_in_evidence(
+    tmp_path: Path,
+) -> None:
+    """F-1: the last evidence record is the terminal snapshot, not the pipeline's.
+
+    A ``StagedPipeline`` that emits no terminal stage still ends with a
+    ``COMPLETED`` record in the evidence sink, proving the record originates in
+    ``_publish_terminal`` and not in the pipeline callback.
+    """
+    # "raise" then "completed" — the pipeline raises before the terminal stage;
+    # the controller's unwind publishes COMPLETED through _publish_terminal.
+    # Use a script that reaches the terminal via the controller, not the callback.
+    pipeline = StagedPipeline(("planning",))
+    evidence = CollectingEvidence()
+    controller = SystemOrchestrator(
+        configuration=ServingConfig(),
+        workspace=ScratchWorkspace(tmp_path),
+        progress=CapabilitiesSystemProgress(),
+        evidence=evidence,
+        pipeline=pipeline,
+    )
+    handle = controller.start_render(_request())
+    assert _await(controller, handle.run_id).state is PipelineStage.COMPLETED
+    # The last progress record must be the terminal COMPLETED snapshot written
+    # by _publish_terminal, not a pipeline emission (the pipeline never emitted
+    # a terminal stage in this script).
+    assert len(evidence.progress) >= 2
+    assert evidence.progress[-1].progress.stage is PipelineStage.COMPLETED
