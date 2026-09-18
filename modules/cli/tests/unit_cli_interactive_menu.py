@@ -23,7 +23,9 @@ from modules.root_cli_main_entry import (
 from modules.root_cli_main_entry import (
     main as interactive_main,
 )
+from modules.shared.src.cli.taxonomy_cli_error import CliExecutionError
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
+from modules.shared.src.scripting.taxonomy_scripting_error import PsdValidationError
 
 
 def _studio() -> InteractiveStudio:
@@ -190,6 +192,36 @@ def test_failed_action_prints_taxonomy_code_not_bare_message(monkeypatch) -> Non
     out = buffer.getvalue()
     assert "missing-file" in out
     assert "! Error:" not in out  # the discarded-taxonomy format is gone
+
+
+def test_taxonomy_error_is_reported_and_loop_survives(monkeypatch) -> None:
+    studio = build_studio()
+
+    def _boom() -> int:
+        raise PsdValidationError("no layers found")
+
+    monkeypatch.setattr(studio, "action_validate", _boom)
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        assert studio.run_once("4") == 1
+    out = buffer.getvalue()
+    assert "validation-failed" in out
+    with contextlib.redirect_stdout(buffer):
+        assert studio.run_once("z") == 1
+    assert "Unknown option: z" in buffer.getvalue()
+
+
+def test_cli_domain_error_is_caught_like_a_builtin(monkeypatch) -> None:
+    studio = build_studio()
+
+    def _boom() -> int:
+        raise CliExecutionError("pipeline wedged")
+
+    monkeypatch.setattr(studio, "action_validate", _boom)
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        assert studio.run_once("4") == 1
+    assert "execution-failed" in buffer.getvalue()
 
 
 def test_explicit_output_path_is_echoed_resolved(monkeypatch, tmp_path: Path) -> None:

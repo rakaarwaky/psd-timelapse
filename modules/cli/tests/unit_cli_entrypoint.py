@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import os
 import subprocess  # nosec B404
 import sys
@@ -86,6 +88,23 @@ def test_job_dispatch_delegates_to_job_command(monkeypatch) -> None:
     monkeypatch.setattr(entrypoint, "_cmd_job", fake_job)
     assert entrypoint.main(["job", "status"]) == 0
     assert called == [["status"]]
+
+
+def test_studio_in_action_stop_iteration_exits_cleanly(monkeypatch) -> None:
+    """EOF at an in-action prompt ends the loop without a traceback."""
+
+    class _FlakyStudio:
+        def render_menu(self) -> str:
+            return "4"
+
+        def run_once(self, _choice: str) -> int | None:
+            raise StopIteration
+
+    monkeypatch.setattr("modules.root_cli_main_entry.build_studio", lambda: _FlakyStudio())
+    buffer_out = io.StringIO()
+    with contextlib.redirect_stdout(buffer_out):
+        assert entrypoint.run_studio() == 0
+    assert "Traceback" not in buffer_out.getvalue()
 
 
 def test_python_entrypoint_help_is_executable() -> None:
