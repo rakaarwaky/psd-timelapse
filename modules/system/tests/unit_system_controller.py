@@ -357,6 +357,128 @@ def test_system_root_does_not_require_redis() -> None:
     assert isinstance(container.pipeline, SystemPipelineProtocol)
 
 
+class FailingWorkspace(SystemWorkspaceProtocol):
+    """Workspace double that can be scripted to raise specific exceptions."""
+
+    def __init__(
+        self,
+        validate_error: Exception | None = None,
+        prepare_error: Exception | None = None,
+        cleanup_error: Exception | None = None,
+    ) -> None:
+        self._validate_error = validate_error
+        self._prepare_error = prepare_error
+        self._cleanup_error = cleanup_error
+        self.cleaned = False
+
+    def validate_input(self, request: RenderRequestVO) -> ToggleVO:
+        del request
+        if self._validate_error is not None:
+            raise self._validate_error
+        return ToggleVO(value=True)
+
+    def prepare(
+        self,
+        run_id: Uuid,
+        request: RenderRequestVO,
+        config: SystemConfigVO,
+    ) -> RunPathsVO:
+        if self._prepare_error is not None:
+            raise self._prepare_error
+        return RunPathsVO(
+            run_id=run_id,
+            output_path=request.output_path or _placeholder_path("result.mp4"),
+            workspace_path=request.workspace_path or _placeholder_path("work"),
+            log_path=_placeholder_path("run-evidence.jsonl"),
+        )
+
+    def cleanup(self, paths: RunPathsVO, preserve_debug: bool = False) -> ToggleVO:
+        if self._cleanup_error is not None:
+            raise self._cleanup_error
+        self.cleaned = True
+        return ToggleVO(value=True)
+
+    def init_workspace(self, target_dir: FilePath | None = None) -> WorkspaceInitResult:
+        del target_dir
+        return {"workspace": str(Path(tempfile.gettempdir()) / ".psdtimelapse")}
+
+
+def _controller_with_workspace(
+    pipeline: FakePipeline,
+    workspace: SystemWorkspaceProtocol,
+) -> tuple[SystemOrchestrator, FakeEvidence]:
+    """Wire a controller with a custom workspace double."""
+    evidence = FakeEvidence()
+    controller = SystemOrchestrator(
+        configuration=FakeConfiguration(),
+        workspace=workspace,
+        progress=CapabilitiesSystemProgress(),
+        evidence=evidence,
+        pipeline=pipeline,
+    )
+    return controller, evidence
+
+
+def test_start_render_maps_missing_input_to_input_missing() -> None:
+    """ERR-2: FileNotFoundError from validate_input maps to INPUT_MISSING."""
+    ws = FailingWorkspace(
+        validate_error=FileNotFoundError("PSD input not found: /absent.psd")
+    )
+    controller, _ = _controller_with_workspace(FakePipeline(), ws)
+    with pytest.raises(SystemControllerError) as error:
+        controller.start_render(_request())
+    assert error.value.code is SystemErrorCode.INPUT_MISSING
+
+
+def test_start_render_maps_extension_rejection_to_input_unsupported() -> None:
+    """ERR-2: ValueError from validate_input maps to INPUT_UNSUPPORTED."""
+    ws = FailingWorkspace(
+        validate_error=ValueError("Unsupported PSD extension: .psb")
+    )
+    controller, _ = _controller_with_workspace(FakePipeline(), ws)
+    with pytest.raises(SystemControllerError) as error:
+        controller.start_render(_request())
+    assert error.value.code is SystemErrorCode.INPUT_UNSUPPORTED
+
+
+def test_start_render_maps_prepare_failure_to_output_unavailable() -> None:
+    """ERR-2 / LI-1: OSError from prepare maps to OUTPUT_UNAVAILABLE, not INPUT_MISSING."""
+    ws = FailingWorkspace(prepare_error=OSError("No space left on device"))
+    controller, _ = _controller_with_workspace(FakePipeline(), ws)
+    with pytest.raises(SystemControllerError) as error:
+        controller.start_render(_request())
+    assert error.value.code is SystemErrorCode.OUTPUT_UNAVAILABLE
+
+
+def test_retry_render_maps_missing_input_structured() -> None:
+    """ERR-3: retry_render re-validates; a deleted PSD raises SystemControllerError,
+    not a raw FileNotFoundError leaking to the surface (FR-008)."""
+    # Scripted workspace: first prepare succeeds (first run completes),
+    # second validate_input fails (PSD deleted between runs).
+    ws = FailingWorkspace()
+    controller, _ = _controller_with_workspace(FakePipeline(), ws)
+    first = controller.start_render(_request())
+    controller.wait_for_completion(first.run_id)
+    # Now simulate the PSD having been deleted: validate_input raises.
+    ws._validate_error = FileNotFoundError("PSD input not found: fixture.psd")
+    with pytest.raises(SystemControllerError) as error:
+        controller.retry_render(first.run_id)
+    assert error.value.code is SystemErrorCode.INPUT_MISSING
+
+
+def test_non_oserror_cleanup_failure_still_publishes_terminal_and_records_cleanup_failed() -> None:
+    """BF-2: a non-OSError cleanup failure must not prevent terminal publication;
+    the run result is still published and CLEANUP_FAILED is recorded."""
+    ws = FailingWorkspace(cleanup_error=RuntimeError("workspace double: unexpected"))
+    controller, evidence = _controller_with_workspace(
+        FakePipeline(fail_once=True), ws
+    )
+    handle = controller.start_render(_request())
+    result = controller.wait_for_completion(handle.run_id)
+    assert result.state is PipelineStage.FAILED
+    assert SystemErrorCode.CLEANUP_FAILED.value in evidence.error_codes
+
+
 def test_prepare_uses_per_psd_xdg_layout(tmp_path, monkeypatch) -> None:
     """Outputs follow <data_dir>/<stem>-<YYYY-MM-DD_HHhMMmSSs>/{manifest/,log/,<stem>.mp4}."""
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
