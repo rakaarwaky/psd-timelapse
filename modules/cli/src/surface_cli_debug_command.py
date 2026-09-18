@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from pathlib import Path
 
-from modules.compositor.src.contract_compositor_debug_aggregate import (
+from modules.compositor.src.agent_compositor_orchestrator import (
     CompositorDebugAggregate,
 )
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
@@ -27,7 +27,7 @@ class DebugCommand:
     @staticmethod
     def debug_dir(subdir: str, explicit: Path | None) -> Path:
         """Resolve a debug output directory owned by the compositor aggregate."""
-        return CompositorDebugAggregate.debug_dir(subdir, explicit)
+        return CompositorDebugAggregate._debug_dir(subdir, explicit)
 
     def run_ui(
         self,
