@@ -12,7 +12,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from uuid import UUID
 
 import pytest
@@ -35,7 +35,11 @@ from modules.shared.src.system.taxonomy_system_error import (
     SystemControllerError,
     SystemErrorCode,
 )
-from modules.shared.src.system.taxonomy_system_vo import MessageVO, RunResultVO
+from modules.shared.src.system.taxonomy_system_vo import (
+    MessageVO,
+    RunResultVO,
+    ToggleVO,
+)
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 ENTRYPOINT = REPOSITORY_ROOT / "modules/root_cli_main_entry.py"
@@ -186,6 +190,44 @@ def test_failures_emit_the_envelope_and_a_non_zero_exit(
     assert isinstance(error, dict)
     assert error["code"] == expected_code.value
     assert error["stage"] is None
+
+
+def test_job_cancel_no_active_run_emits_the_envelope() -> None:
+    """T10: ``job cancel`` with no active run is ``execution-failed``, exit 1."""
+    aggregate = Mock()
+    aggregate.cancel_render.return_value = ToggleVO(value=False)
+    command = SystemCommand(aggregate)
+    with pytest.raises(CliExecutionError, match="no active render to cancel"):
+        command.run_cancel()
+
+
+def test_job_result_no_terminal_evidence_emits_the_envelope() -> None:
+    """T10: ``job result`` with no terminal run is ``execution-failed``, exit 1."""
+    aggregate = Mock()
+    aggregate.get_run_result.return_value = None
+    command = SystemCommand(aggregate)
+    with pytest.raises(CliExecutionError, match="no terminal run result available"):
+        command.run_result()
+
+
+def test_job_cancel_no_active_run_envelope_shape() -> None:
+    """T10: the subprocess contract for a no-op cancel matches the envelope shape."""
+    completed = _run_cli("job", "cancel")
+    assert completed.returncode == 1
+    error = _envelope(completed.stdout)["error"]
+    assert isinstance(error, dict)
+    assert error["code"] == CliErrorCode.EXECUTION_FAILED.value
+    assert "no active render to cancel" in error["message"]
+
+
+def test_job_result_no_terminal_evidence_envelope_shape() -> None:
+    """T10: the subprocess contract for a no-op result matches the envelope shape."""
+    completed = _run_cli("job", "result")
+    assert completed.returncode == 1
+    error = _envelope(completed.stdout)["error"]
+    assert isinstance(error, dict)
+    assert error["code"] == CliErrorCode.EXECUTION_FAILED.value
+    assert "no terminal run result available" in error["message"]
 
 
 def test_missing_file_message_echoes_the_argument_verbatim() -> None:

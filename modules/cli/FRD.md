@@ -67,7 +67,9 @@ subcommand), a failure shall print exactly one JSON envelope to stdout instead o
 raise site — and `stage` is populated only when the failing error carries a
 `PipelineStage`. Prose mode is unchanged, and success payloads stay byte-identical (no
 `"ok": true` key is appended) so deterministic-output acceptance and existing consumers do
-not regress.
+not regress. Exceptions raised before or around a run (including a `job cancel` with no
+active run and a `job result` with no terminal evidence) produce the envelope; a run that
+reaches a terminal state reports through the FR-007 result shape instead.
 
 The envelope differs from the Web API failure body on purpose. The API returns
 `{"error": {"code", "message", "stage"}}` with no `ok` key, because its HTTP status code already
