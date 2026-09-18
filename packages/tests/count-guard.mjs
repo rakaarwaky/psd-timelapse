@@ -7,10 +7,10 @@ const report = JSON.parse(readFileSync(process.argv[2], "utf8"));
 const files = report.testResults.length;
 const tests = report.testResults.reduce((a, r) => a + r.assertionResults.length, 0);
 console.log(`test-count: ${files} files / ${tests} tests`);
-if (files !== 12 || tests !== 57) {
+if (files !== 12 || tests !== 58) {
   console.error(
-    `count guard failed: expected 12 files / 57 tests, got ${files} files / ${tests} tests`,
+    `count guard failed: expected 12 files / 58 tests, got ${files} files / ${tests} tests`,
   );
   process.exit(1);
 }
-console.log("count guard: 12 files / 57 tests OK");
+console.log("count guard: 12 files / 58 tests OK");
