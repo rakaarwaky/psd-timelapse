@@ -48,7 +48,7 @@ def test_unknown_option_prints_error_then_exit(monkeypatch) -> None:
 
 
 def test_help_option_lists_cli_equivalents(monkeypatch) -> None:
-    _feed(monkeypatch, ["6", "0"])
+    _feed(monkeypatch, ["7", "0"])
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
         assert run_studio() == 0
@@ -164,7 +164,7 @@ def test_letter_mnemonic_and_number_reach_the_same_action(monkeypatch) -> None:
     _feed(monkeypatch, [])
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
-        assert studio.run_once("h") == studio.run_once("6") == 0
+        assert studio.run_once("h") == studio.run_once("7") == 0
     out = buffer.getvalue()
     assert out.count("psd-timelapse system run") == 2
 
