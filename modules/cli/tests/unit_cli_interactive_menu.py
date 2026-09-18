@@ -195,17 +195,12 @@ def test_failed_action_prints_taxonomy_code_not_bare_message(monkeypatch) -> Non
 def test_explicit_output_path_is_echoed_resolved(monkeypatch, tmp_path: Path) -> None:
     from rich.console import Console
 
-    from modules.cli.src.surface_cli_interactive_menu import (
-        SessionState,
-        _ask_optional_output,
-    )
+    from modules.cli.src.surface_cli_interactive_menu import _ask_optional_output
 
     target = tmp_path / "movie.mp4"
     _feed(monkeypatch, [str(target)])
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
-        result = _ask_optional_output(
-            Console(width=100, file=buffer), SessionState(), "MP4 output path"
-        )
+        result = _ask_optional_output(Console(width=100, file=buffer), "MP4 output path")
     assert result is not None and result.value == str(target.resolve())
     assert str(target.resolve()) in buffer.getvalue()
