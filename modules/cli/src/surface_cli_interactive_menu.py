@@ -1,7 +1,7 @@
 """Interactive terminal studio for PSD Timelapse (English UI).
 
 A guided menu so users never have to memorize CLI commands. This is an
-additional convenience layer — every action delegates to the same typed
+additional convenience layer; every action delegates to the same typed
 command surfaces that the classic ``psd-timelapse`` commands use. All
 collaborators are injected by the root entrypoint (no root-layer imports
 here, keeping the dependency direction one-way).
@@ -54,14 +54,14 @@ _REMEDIATION_HINTS: dict[str, str] = {
     "missing-file": "Check the path; it is shown exactly as the CLI received it.",
     "usage-error": "Run the command with --help to see the accepted arguments.",
     "execution-failed": "Re-run with -j for the machine-readable envelope, or inspect the log.",
-    "active-job-conflict": "A render is already running; cancel it first (option 8).",
+    "active-job-conflict": "A render is already running; cancel it first (option 6).",
 }
 
 
 def _render_banner(cols: int) -> str:
     """Build the studio banner sized to the terminal, collapsing when very narrow.
 
-    ``shutil.get_terminal_size()`` reports the live width so the rule never
+    The caller derives ``cols`` from the console width so the rule never
     overflows or leaves a ragged edge on a resized window (6.10); below
     :data:`_BANNER_NARROW_COLS` the box cannot hold its frame, so it becomes a
     single line rather than wrapping mid-title.
@@ -139,7 +139,7 @@ def _ask_psd_path(console: Console) -> PsdFilePathVO | None:
         if candidate.suffix.lower() != ".psd":
             console.print(
                 f"  [red]! Unsupported extension '{candidate.suffix}'[/red]"
-                " — only .psd is accepted"
+                ": only .psd is accepted"
             )
             continue
         return PsdFilePathVO(value=str(candidate.resolve()))
@@ -176,7 +176,7 @@ class InteractiveStudio:
         self._animator_command = animator_command
         self._system_command = system_command
         self._scripting_orchestrator = scripting_orchestrator
-        self._console = console if console is not None else Console(width=100)
+        self._console = console if console is not None else Console()
         self._diagnostics = DiagnosticsCommand()
         self._session = SessionState()
 
@@ -318,35 +318,35 @@ class InteractiveStudio:
             (
                 "1",
                 "r",
-                "Full render — PSD → MP4 (lands per-PSD XDG layout)",
+                "Full render: PSD → MP4 (lands per-PSD XDG layout)",
                 self.action_full_render,
             ),
             (
                 "2",
                 "s",
-                f"Scripting manifest — plan the reveal layers ({psd})",
+                f"Scripting manifest: plan the reveal layers ({psd})",
                 self.action_scripting_manifest,
             ),
             (
                 "3",
                 "a",
-                "Animator manifest — keyframe motion from the plan",
+                "Animator manifest: keyframe motion from the plan",
                 self.action_animator_manifest,
             ),
             (
                 "4",
                 "v",
-                "Validate a PSD — check it opens and has layers",
+                "Validate a PSD: check it opens and has layers",
                 self.action_validate,
             ),
             (
                 "5",
                 "c",
-                "Classify layers — show reveal style per layer",
+                "Classify layers: show reveal style per layer",
                 self.action_classify,
             ),
-            ("8", "x", "Cancel the active render", self.action_cancel),
-            ("6", "h", "Help & CLI equivalents", self.action_help),
+            ("6", "x", "Cancel the active render", self.action_cancel),
+            ("7", "h", "Help & CLI equivalents", self.action_help),
         ]
 
     def render_menu(self) -> str:
@@ -355,7 +355,7 @@ class InteractiveStudio:
             if self._session.current_psd
             else "(not set)"
         )
-        cols = shutil.get_terminal_size().columns
+        cols = self._console.width or shutil.get_terminal_size().columns
         self._console.print(_render_banner(cols))
         self._console.print(f" PSD file : {psd}")
         self._console.print(" Output   : per-PSD XDG layout (or asked when needed)\n")
