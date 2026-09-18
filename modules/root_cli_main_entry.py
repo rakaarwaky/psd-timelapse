@@ -37,6 +37,7 @@ from modules.scripting.src.root_scripting_container import ScriptingContainer
 from modules.shared.src.animator.taxonomy_animator_error import AnimatorError
 from modules.shared.src.cli.taxonomy_cli_error import (
     CliError,
+    CliExecutionError,
     CliMissingFileError,
     CliUsageError,
     UnknownCommandError,
@@ -763,9 +764,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         # The signal handler already asked the run to stop; the orchestrator
         # records CANCELLED and flushes evidence, so the CLI only reports the
         # interruption and leaves with the shell convention for SIGINT (R-01).
+        # JSON mode keeps the FR-004 contract: one envelope, exit 130.
         _LOGGER.warning("interrupted: active render cancelled")
-        print("Interrupted: active render cancelled.")
-        return 130
+        return _report_failure(
+            CliExecutionError("interrupted: active render cancelled"),
+            "Interrupted: active render cancelled.",
+            130,
+            diagnostics,
+            json_mode,
+        )
     except CliUsageError as exc:
         _LOGGER.warning("usage-error: %s", exc)
         return _report_failure(exc, f"Error: {exc}", 2, diagnostics, json_mode)
