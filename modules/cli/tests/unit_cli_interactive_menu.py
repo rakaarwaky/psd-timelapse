@@ -233,6 +233,8 @@ def test_explicit_output_path_is_echoed_resolved(monkeypatch, tmp_path: Path) ->
     _feed(monkeypatch, [str(target)])
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
-        result = _ask_optional_output(Console(width=100, file=buffer), "MP4 output path")
+        result = _ask_optional_output(
+            Console(width=100, file=buffer), "MP4 output path"
+        )
     assert result is not None and result.value == str(target.resolve())
     assert str(target.resolve()) in buffer.getvalue()

@@ -29,7 +29,10 @@ from modules.cli.src.surface_cli_animator_command import AnimatorCommand
 from modules.cli.src.surface_cli_diagnostics_command import DiagnosticsCommand
 from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
 from modules.cli.src.surface_cli_system_command import SystemCommand
+from modules.shared.src.animator.taxonomy_animator_error import AnimatorError
+from modules.shared.src.cli.taxonomy_cli_error import CliError
 from modules.shared.src.cli.taxonomy_cli_vo import CliErrorCode
+from modules.shared.src.common.taxonomy_common_error import CommonDomainError
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_path_vo import (
     ManifestPathVO,
@@ -39,6 +42,7 @@ from modules.shared.src.common.taxonomy_pipeline_state_error import PipelineStat
 from modules.shared.src.compositor.taxonomy_compositor_error import CompositorError
 from modules.shared.src.renderer.taxonomy_renderer_error import RendererError
 from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
+from modules.shared.src.scripting.taxonomy_scripting_error import PsdValidationError
 from modules.shared.src.system.taxonomy_system_error import SystemErrorCode
 from modules.shared.src.system.taxonomy_system_vo import ProgressSnapshotVO
 
@@ -243,9 +247,7 @@ class InteractiveStudio:
         psd = self._ensure_psd()
         if psd is None:
             return 1
-        output = _ask_optional_output(
-            self._console, "Manifest output path"
-        )
+        output = _ask_optional_output(self._console, "Manifest output path")
         manifest_output = ManifestPathVO(value=output.value) if output else None
         return self._scripting_command.run_pipeline(
             psd,
@@ -410,9 +412,8 @@ class InteractiveStudio:
         so the human path and the machine path agree on what failed.
         """
         raw, message = self._diagnostics.error_fields(exc)
-        code = (
-            next((c for c in SystemErrorCode if c.value == raw), None)
-            or next((c for c in CliErrorCode if c.value == raw), None)
+        code = next((c for c in SystemErrorCode if c.value == raw), None) or next(
+            (c for c in CliErrorCode if c.value == raw), None
         )
         self._console.print(f"  [red]! {raw}: {message}[/red]")
         hint = _REMEDIATION_HINTS.get(code) if code is not None else None
