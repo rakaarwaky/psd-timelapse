@@ -248,7 +248,9 @@ def test_debug_ui_rejects_unknown_flags(tmp_path: Path, capsys) -> None:
     assert "Usage: debug ui <file.psd>" in output
 
 
-def test_debug_subcommands_reject_unexpected_positionals(tmp_path: Path, capsys) -> None:
+def test_debug_subcommands_reject_unexpected_positionals(
+    tmp_path: Path, capsys
+) -> None:
     """A stray positional after the flags is a usage error, not a silent skip."""
     fixture = tmp_path / "fixture.psd"
     fixture.write_bytes(b"")
@@ -263,7 +265,9 @@ def test_scripting_alias_missing_file_is_a_usage_error(capsys) -> None:
     """scripting parse without a file argument is a usage error, not a traceback."""
     assert entrypoint.main(["scripting", "parse"]) == 2
     output = capsys.readouterr().out
-    assert "Usage: scripting <parse|classify|validate|run-pipeline> <file.psd>" in output
+    assert (
+        "Usage: scripting <parse|classify|validate|run-pipeline> <file.psd>" in output
+    )
 
 
 def test_scripting_alias_missing_file_is_a_usage_error_json(capsys) -> None:

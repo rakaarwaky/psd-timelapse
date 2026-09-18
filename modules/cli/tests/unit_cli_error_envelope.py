@@ -183,7 +183,11 @@ def test_manifest_is_deterministic_for_a_fixed_destination(
         (["init", "one-dir", "two-dir", "-j"], CliErrorCode.USAGE_ERROR, 2),
         (["manifest", FIXTURE, "--stage", "bogus", "-j"], CliErrorCode.USAGE_ERROR, 2),
         (["debug", "bogus", FIXTURE, "-j"], CliErrorCode.UNKNOWN_COMMAND, 2),
-        (["compositor", "compose", "a.psd", "b.psd", "-j"], CliErrorCode.USAGE_ERROR, 2),
+        (
+            ["compositor", "compose", "a.psd", "b.psd", "-j"],
+            CliErrorCode.USAGE_ERROR,
+            2,
+        ),
     ],
 )
 def test_failures_emit_the_envelope_and_a_non_zero_exit(
