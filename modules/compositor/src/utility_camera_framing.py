@@ -134,6 +134,15 @@ def camera_target_for_layer(
     return center_x, center_y, zoom
 
 
+def _spring_progress(progress: float) -> float:
+    """Return normalized critically damped motion with no oscillation."""
+    clamped = min(max(progress, 0.0), 1.0)
+    response = 6.0
+    raw = 1.0 - (1.0 + response * clamped) * math.exp(-response * clamped)
+    end = 1.0 - (1.0 + response) * math.exp(-response)
+    return min(1.0, max(0.0, raw / end))
+
+
 def _layer_transition_weights(
     manifest_layers: Sequence[Mapping[str, object]],
     frame_index: int,
@@ -153,7 +162,7 @@ def _layer_transition_weights(
     if not animated:
         return {}
     for i in range(len(animated) - 1):
-        curr_idx, _, _ = animated[i]
+        curr_idx, _, current_end = animated[i]
         next_idx, next_start, _ = animated[i + 1]
         # The pan into the next shot occupies the frames leading into that
         # shot's start. With contiguous ranges this is the current range's
@@ -161,10 +170,16 @@ def _layer_transition_weights(
         # camera parks on the finished design first and only moves during
         # the final frames of the hold.
         trans_end = next_start
-        trans_start = max(0, next_start - transition_frames)
+        # AN-18: automatically direct the pan from available hold time. Short
+        # gaps remain responsive; longer gaps let the heavier camera breathe.
+        available_hold = max(0, next_start - current_end)
+        directed_frames = min(transition_frames + 9, max(12, available_hold))
+        trans_start = max(0, next_start - directed_frames)
         if trans_start <= frame_index <= trans_end and trans_end > trans_start:
             t = (frame_index - trans_start) / (trans_end - trans_start)
-            w_next = 0.5 * (1.0 - math.cos(math.pi * t))
+            # AN-15/18: a critically damped camera behaves like a weighted
+            # physical rig and settles before the next reveal takes focus.
+            w_next = _spring_progress(t)
             w_curr = 1.0 - w_next
             return {curr_idx: w_curr, next_idx: w_next}
     for idx, start, end in animated:
@@ -248,7 +263,7 @@ def compute_frame_camera_state(
                 else ((frame_index - still_frames) / zoom_frames)
             )
             t = min(1.0, max(0.0, t))
-            blend = 0.5 * (1.0 - math.cos(math.pi * t))
+            blend = _spring_progress(t)
             cur_x = target_cam.position.x * blend
             cur_y = target_cam.position.y * blend
             cur_z = camera_distance * (1.0 - blend) + target_cam.position.z * blend

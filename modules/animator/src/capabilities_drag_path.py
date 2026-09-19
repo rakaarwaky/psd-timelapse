@@ -23,7 +23,6 @@ from modules.shared.src.animator.taxonomy_animator_vo import (
     MotionKeyframeVO,
     SourceDirectionVO,
 )
-from modules.shared.src.animator.utility_animator_silk_easing import silk_ease
 from modules.shared.src.common.taxonomy_common_vo import Rect2D
 
 
@@ -151,8 +150,11 @@ class DragPathAnimator(DragPathGeneratorProtocol):
         clamped = min(max(progress, 0.0), 1.0)
         settle_start = 1.0 - DRAG_SETTLE_PORTION
         if clamped < settle_start:
-            # Remap the travel phase to arrive at the target before settlement.
-            return silk_ease(clamped / settle_start)
+            # AN-13: minimum-jerk travel gives continuous velocity and
+            # acceleration at lift-off and braking, the standard trajectory
+            # used for natural point-to-point motion.
+            travel = clamped / settle_start
+            return travel**3 * (travel * (travel * 6.0 - 15.0) + 10.0)
         settle = (clamped - settle_start) / DRAG_SETTLE_PORTION
         # One positive sine lobe starts and ends at the exact destination.
         return 1.0 + math.sin(math.pi * settle) * DRAG_OVERSHOOT_RATIO

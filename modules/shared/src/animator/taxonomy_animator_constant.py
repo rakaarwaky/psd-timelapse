@@ -23,6 +23,9 @@ PATH_MARGIN = 80
 # --- Brush ---
 BRUSH_SIZE_BASE = 10.0
 BRUSH_SIZE_PROGRESS_SCALE = 10.0
+# Automatic organic stroke treatment; intentionally not user-configurable.
+BRUSH_WOBBLE_RATIO = 0.018
+BRUSH_SIZE_PULSE_RATIO = 0.12
 
 # --- Opacity ---
 OPACITY_FULL = 1.0

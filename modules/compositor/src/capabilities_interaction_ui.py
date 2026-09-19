@@ -220,6 +220,21 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
             if plane is None or not plane.visible:
                 return
             tip_x, tip_y = self._plane_center_to_output(context, plane)
+            # AN-16: grip near the entering edge instead of the mathematically
+            # perfect center. The offset is derived from layer geometry, so the
+            # gesture looks intentional while remaining fully deterministic.
+            grip = 0.08 * self._plane_pixels_per_scene(context, plane)
+            direction = str(manifest.get("source_direction", "center"))
+            horizontal = raw_image.size[0] * grip
+            vertical = raw_image.size[1] * grip
+            if "left" in direction:
+                tip_x -= horizontal
+            elif "right" in direction:
+                tip_x += horizontal
+            if "top" in direction:
+                tip_y -= vertical
+            elif "bottom" in direction:
+                tip_y += vertical
             # AN-05: the pointer has less mass than the camera but still trails
             # the artwork very slightly, then catches up over the first frames
             # after the artwork settles. Derive velocity from manifest poses so
