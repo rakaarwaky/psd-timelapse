@@ -22,6 +22,7 @@ from modules.shared.src.common.taxonomy_path_vo import (
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     HOLD_AFTER_REVEAL_SECONDS,
     INTRO_DURATION,
+    INTRO_ZOOM_DURATION,
     OUTRO_DURATION,
 )
 
@@ -46,7 +47,11 @@ class TestAcceptanceFR003SequentialTiming(unittest.TestCase):
     def test_fr003_p0_durations_and_clip_hold_per_layer(self):
         # Animated layers honor P0 durations + clip hold; the static
         # background spans the full window (no reveal, no hold).
-        total = INTRO_DURATION + 2 * (2.5 + 0.5 + HOLD_AFTER_REVEAL_SECONDS)
+        total = (
+            INTRO_DURATION
+            + INTRO_ZOOM_DURATION
+            + 2 * (2.5 + 0.5 + HOLD_AFTER_REVEAL_SECONDS)
+        )
         total += 3.0 + 0.5 + OUTRO_DURATION
         expected = {
             "mockup only hoodie": (round(total, 3), 0.0),
@@ -65,15 +70,19 @@ class TestAcceptanceFR003SequentialTiming(unittest.TestCase):
         ranges = [tuple(layer["visible_range"]) for layer in self.payload["layers"]]
         self.assertEqual(ranges[0], (0, self.payload["total_frames"]))
         animated = ranges[1:]
-        self.assertEqual(animated[0][0], round(INTRO_DURATION * fps))
+        # The intro is a still beat plus the camera's zoom-in glide into the
+        # first shot, so the first reveal starts after both.
+        intro_total = INTRO_DURATION + INTRO_ZOOM_DURATION
+        self.assertEqual(animated[0][0], round(intro_total * fps))
         # Between two animated shots the timeline carries the
         # shot-transition hold on top of the previous window's end.
         hold_frames = round(HOLD_AFTER_REVEAL_SECONDS * fps)
         for (_, prev_end), (start, _) in itertools.pairwise(animated):
             self.assertEqual(start, prev_end + hold_frames)
         # visible_range spans reveal + clip hold: brush 3.0s, drag 3.5s
-        # (0.2s intro | brush | hold | brush | hold | drag | 2.0s outro)
-        second_start = INTRO_DURATION + 3.0 + HOLD_AFTER_REVEAL_SECONDS
+        # (0.2s still + 1.0s zoom-in intro | brush | hold | brush | hold |
+        #  drag | 2.0s outro)
+        second_start = intro_total + 3.0 + HOLD_AFTER_REVEAL_SECONDS
         self.assertEqual(
             animated[1],
             (round(second_start * fps), round((second_start + 3.0) * fps)),
@@ -92,8 +101,8 @@ class TestAcceptanceFR003SequentialTiming(unittest.TestCase):
         self.assertEqual(
             self.payload["total_frames"], last_end + round(OUTRO_DURATION * fps)
         )
-        self.assertEqual(self.payload["duration_seconds"], 13.7)
-        self.assertEqual(self.payload["total_frames"], 411)
+        self.assertEqual(self.payload["duration_seconds"], 14.7)
+        self.assertEqual(self.payload["total_frames"], 441)
 
 
 class TestAcceptanceFR003BackgroundOnlyTimeline(unittest.TestCase):

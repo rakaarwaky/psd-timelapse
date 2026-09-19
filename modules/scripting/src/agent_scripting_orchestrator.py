@@ -17,6 +17,7 @@ from modules.shared.src.scripting.contract_timeline_calculator_protocol import (
 )
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     INTRO_DURATION,
+    INTRO_ZOOM_DURATION,
     OUTRO_DURATION,
 )
 from modules.shared.src.scripting.taxonomy_scripting_entity import TimelineEntity
@@ -152,7 +153,10 @@ class ScriptingOrchestrator(ScriptingAggregate):
         classifications = self.classify_layers(ordered_layers)
         actions: list[TimelineAction] = []
         has_animated = any(c.reveal_style.value != "none" for c in classifications)
-        current_time = INTRO_DURATION if has_animated else 0.0
+        # The intro before the first reveal: a still beat (INTRO_DURATION)
+        # followed by the camera's zoom-in glide into the first shot
+        # (INTRO_ZOOM_DURATION).
+        current_time = INTRO_DURATION + INTRO_ZOOM_DURATION if has_animated else 0.0
         animated_remaining = sum(
             1 for c in classifications if c.reveal_style.value != "none"
         )

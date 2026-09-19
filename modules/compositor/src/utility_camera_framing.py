@@ -19,6 +19,10 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     as_float,
     clean_layer_name,
 )
+from modules.shared.src.scripting.taxonomy_scripting_constant import (
+    INTRO_DURATION,
+    INTRO_ZOOM_DURATION,
+)
 
 
 def _get_keyframes_from_layer(
@@ -209,12 +213,47 @@ def compute_frame_camera_state(
     if animated and frame_index < animated[0][1]:
         first_start = animated[0][1]
         if first_start > 0:
-            # Still opening beat (FR-003): hold the neutral overview framing
-            # for the whole intro so the video starts calm; the first shot
-            # then cuts straight in at its start frame.
+            # Intro (FR-003): a still opening beat on the neutral full-product
+            # overview for INTRO_DURATION, then a zoom-in glide into the first
+            # shot's framing over INTRO_ZOOM_DURATION. The split between the
+            # two phases is derived from the constants' ratio, so it holds at
+            # any fps without plumbing one in here.
+            still_frames = min(
+                first_start,
+                round(
+                    first_start
+                    * INTRO_DURATION
+                    / (INTRO_DURATION + INTRO_ZOOM_DURATION)
+                ),
+            )
+            target_cam = compute_frame_camera_state(
+                manifest_layers,
+                layer_images,
+                animator_layers,
+                first_start,
+                scene_size,
+                scene_origin,
+                scene_scale,
+                camera_distance,
+                target_center,
+                output_size,
+                focal_length,
+                ease=ease,
+            )
+            zoom_frames = max(1, first_start - still_frames)
+            t = (
+                0.0
+                if frame_index < still_frames
+                else ((frame_index - still_frames) / zoom_frames)
+            )
+            t = min(1.0, max(0.0, t))
+            blend = 0.5 * (1.0 - math.cos(math.pi * t))
+            cur_x = target_cam.position.x * blend
+            cur_y = target_cam.position.y * blend
+            cur_z = camera_distance * (1.0 - blend) + target_cam.position.z * blend
             return CameraState(
-                position=Vector3(0.0, 0.0, camera_distance),
-                target=Vector3(),
+                position=Vector3(cur_x, cur_y, cur_z),
+                target=Vector3(cur_x, cur_y, 0.0),
                 focal_length=focal_length,
             )
 

@@ -63,8 +63,8 @@ class TestAcceptanceFR004WriteManifest(unittest.TestCase):
         probes = {
             "frame 0: bg only during intro": (0, {"layer_0_0"}),
             "frame 45: bg + first brush": (45, {"layer_0_0", "layer_0_1"}),
-            "frame 150: bg + second brush": (150, {"layer_0_0", "layer_0_2"}),
-            "frame 231: hold gap — no design range active": (231, {"layer_0_0"}),
+            "frame 180: bg + second brush": (180, {"layer_0_0", "layer_0_2"}),
+            "frame 261: hold gap — no design range active": (261, {"layer_0_0"}),
             "frame 300: bg + drag": (300, {"layer_0_0", "layer_0_3"}),
         }
         for label, (frame, expected) in probes.items():

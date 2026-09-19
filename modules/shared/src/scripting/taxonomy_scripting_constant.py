@@ -14,10 +14,12 @@ CLIP_MASK_DURATION_SECONDS = 0.5
 # reveal runs straight into the end-of-video zoom-out.
 HOLD_AFTER_REVEAL_SECONDS = 1.0
 # Still opening/closing beats (FR-003): the video opens on a static
-# full-product view for INTRO_DURATION before the first reveal cuts in, and
-# after the final zoom-out it holds the finished frame for OUTRO_DURATION so
-# viewers have time to take the result in.
+# full-product view for INTRO_DURATION, then the camera glides (zoom-in)
+# into the first shot's framing over INTRO_ZOOM_DURATION; after the final
+# zoom-out it holds the finished frame for OUTRO_DURATION so viewers have
+# time to take the result in.
 INTRO_DURATION = 0.2
+INTRO_ZOOM_DURATION = 1.0
 OUTRO_DURATION = 2.0
 HORIZONTAL_ASPECT_RATIO_THRESHOLD = 2.0
 VERTICAL_ASPECT_RATIO_THRESHOLD = 1.0 / 2.0
@@ -42,6 +44,7 @@ __all__ = [
     "HOLD_AFTER_REVEAL_SECONDS",
     "HORIZONTAL_ASPECT_RATIO_THRESHOLD",
     "INTRO_DURATION",
+    "INTRO_ZOOM_DURATION",
     "MAX_LAYER_RASTER_PIXELS",
     "OUTRO_DURATION",
     "VIDEO_HEIGHT",
