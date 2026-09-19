@@ -27,6 +27,8 @@ from modules.shared.src.compositor.contract_interaction_ui_protocol import (
     InteractionUIProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    CURSOR_FOLLOW_THROUGH_FRAMES,
+    CURSOR_FOLLOW_THROUGH_STRENGTH,
     MOUSE_POINTER_HOTSPOT,
     MOUSE_POINTER_SIZE,
 )
@@ -192,6 +194,8 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
         context: InteractionFrameContext,
         overlay: Image.Image,
         manifest: Mapping[str, object],
+        animator_layer: Mapping[str, object],
+        frame_index: int,
         raw_image: Image.Image,
         destination: tuple[int, int],
     ) -> None:
@@ -216,6 +220,25 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
             if plane is None or not plane.visible:
                 return
             tip_x, tip_y = self._plane_center_to_output(context, plane)
+            # AN-05: the pointer has less mass than the camera but still trails
+            # the artwork very slightly, then catches up over the first frames
+            # after the artwork settles. Derive velocity from manifest poses so
+            # random-access and sequential renders remain byte-identical.
+            current = manifest_motion_keyframe(animator_layer, frame_index)
+            previous = manifest_motion_keyframe(
+                animator_layer,
+                frame_index - CURSOR_FOLLOW_THROUGH_FRAMES,
+            )
+            if current is not None and previous is not None:
+                velocity_x = as_float(current.get("x"), 0.0) - as_float(
+                    previous.get("x"), 0.0
+                )
+                velocity_y = as_float(current.get("y"), 0.0) - as_float(
+                    previous.get("y"), 0.0
+                )
+                pixels_per_scene = self._plane_pixels_per_scene(context, plane)
+                tip_x -= velocity_x * pixels_per_scene * CURSOR_FOLLOW_THROUGH_STRENGTH
+                tip_y -= velocity_y * pixels_per_scene * CURSOR_FOLLOW_THROUGH_STRENGTH
         else:
             center = (
                 destination[0] + raw_image.size[0] / 2.0,
@@ -313,6 +336,8 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
                 context,
                 overlay,
                 manifest,
+                animator_layer,
+                frame_index,
                 candidate_image,
                 destination,
             )

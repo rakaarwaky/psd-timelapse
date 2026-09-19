@@ -6,6 +6,7 @@ import math
 from collections.abc import Callable, Mapping, Sequence
 
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    CAMERA_FOLLOW_THROUGH_FRAMES,
     CAMERA_ZOOM_MAX,
     CAMERA_ZOOM_MIN,
     DEFAULT_FOCAL_LENGTH,
@@ -257,7 +258,11 @@ def compute_frame_camera_state(
                 focal_length=focal_length,
             )
 
-    weights = _layer_transition_weights(manifest_layers, frame_index)
+    # AN-05: let the artwork lead and the heavier camera arrive a few frames
+    # later. Sampling a deterministic earlier timeline pose gives follow-through
+    # without mutable smoothing state, preserving random-access frame rendering.
+    tracking_frame = max(0, frame_index - CAMERA_FOLLOW_THROUGH_FRAMES)
+    weights = _layer_transition_weights(manifest_layers, tracking_frame)
     if not weights:
         return CameraState(
             position=Vector3(0.0, 0.0, camera_distance),
@@ -275,7 +280,7 @@ def compute_frame_camera_state(
             manifest_layers[idx],
             layer_images,
             animator_layers,
-            frame_index,
+            tracking_frame,
             scene_size,
             ease=ease,
             final_end_frame=final_end_frame,

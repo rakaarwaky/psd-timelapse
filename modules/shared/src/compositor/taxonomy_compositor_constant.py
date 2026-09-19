@@ -75,12 +75,19 @@ CAMERA_PAN_ATTENUATION: Final = 1.0
 CAMERA_PAN_BOUND: Final = 600.0
 CAMERA_ZOOM_MIN: Final = 1.0
 CAMERA_ZOOM_MAX: Final = 2.5
-UI_PARALLAX_FACTOR: Final = 0.0
-UI_OVERSCAN_MARGIN: Final = 1.0
-# Chrome must stay screen-fixed like a real screen recording; camera zoom is
-# canvas-zoom behind the UI hole. output_plane_world_scale already cancels
-# perspective, so any nonzero coupling here re-scales the shell off-screen.
-UI_ZOOM_FACTOR: Final = 0.0
+# The Photoshop chrome participates subtly in camera movement instead of being
+# perfectly screen-fixed. Overscan keeps frame edges covered while parallax and
+# restrained zoom coupling make the shell feel attached to the filmed scene.
+UI_PARALLAX_FACTOR: Final = 0.08
+UI_OVERSCAN_MARGIN: Final = 1.12
+UI_ZOOM_FACTOR: Final = 0.04
+
+# AN-05: camera and cursor trail the primary artwork by a few frames. These are
+# deterministic temporal offsets, not runtime state, so random-access rendering
+# produces the same frame as sequential rendering.
+CAMERA_FOLLOW_THROUGH_FRAMES: Final = 3
+CURSOR_FOLLOW_THROUGH_FRAMES: Final = 2
+CURSOR_FOLLOW_THROUGH_STRENGTH: Final = 0.35
 
 # ── Debug Renderer ──
 TILE_SIZE: Final = 32
@@ -391,6 +398,9 @@ __all__ = [
     "BLEND_FIELD_RIGHT_RATIO",
     "BLEND_FIELD_TEXT_RATIO",
     "BORDER_COLOR",
+    "CAMERA_FOLLOW_THROUGH_FRAMES",
+    "CURSOR_FOLLOW_THROUGH_FRAMES",
+    "CURSOR_FOLLOW_THROUGH_STRENGTH",
     "BRUSH_MIN_RADIUS",
     "BRUSH_OBJECT_RADIUS_SCALE",
     "CAMERA_DAMPING_FACTOR",
