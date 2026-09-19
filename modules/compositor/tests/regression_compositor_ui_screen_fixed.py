@@ -1,9 +1,8 @@
-"""Regression: Photoshop chrome follows camera motion without exposing edges.
+"""Regression: Photoshop chrome and artwork inhabit one camera-projected world.
 
-The z=31 shell now receives restrained pan parallax and zoom coupling so it
-feels attached to the filmed Photoshop scene rather than pinned to the output
-screen. Its overscan must keep covering the viewport throughout every supported
-camera pose; otherwise transparent frame edges or missing chrome become visible.
+The z=31 shell keeps one canonical world transform. It receives no independent
+parallax, zoom coupling, or per-frame camera compensation: the same view and
+projection matrices that move the artwork supply all visible shell motion.
 
 These tests project the composited ``photoshop-ui`` quad through the exact
 rasterizer matrices across zoom in {1.0, 1.5, 2.5} and pan in
@@ -170,10 +169,10 @@ def _projected_screen_corners(layer: SceneLayer, frame: SceneFrame):
 
 
 @pytest.mark.parametrize("zoom,pan_x,pan_y", CAMERA_PROFILES)
-def test_ui_chrome_participates_in_camera_motion_with_safe_overscan(
+def test_ui_chrome_is_world_attached_and_projected_by_camera(
     tmp_path: Path, zoom: float, pan_x: float, pan_y: float
 ) -> None:
-    """Chrome moves with camera parallax while its overscan still covers the frame."""
+    """Chrome keeps one world pose while camera projection supplies all motion."""
     frame = next(
         _orchestrator([_camera(zoom, pan_x, pan_y)]).iter_frames(
             _scene(tmp_path, total_frames=1)
@@ -185,12 +184,16 @@ def test_ui_chrome_participates_in_camera_motion_with_safe_overscan(
     ys = [p[1] for p in points]
     width, height = OUTPUT_SIZE
 
-    assert min(xs) <= EDGE_TOLERANCE_PX
-    assert max(xs) >= float(width) - EDGE_TOLERANCE_PX
-    assert min(ys) <= EDGE_TOLERANCE_PX
-    assert max(ys) >= float(height) - EDGE_TOLERANCE_PX
-    assert max(xs) - min(xs) > width
-    assert max(ys) - min(ys) > height
+    assert ui_plane.transform.position == Vector3(0.0, 0.0, UI_PLANE_Z)
+    projected_center_x = (min(xs) + max(xs)) / 2.0
+    projected_center_y = (min(ys) + max(ys)) / 2.0
+    if pan_x:
+        assert projected_center_x != pytest.approx(width / 2.0)
+    if pan_y:
+        assert projected_center_y != pytest.approx(height / 2.0)
+    if zoom > 1.0:
+        assert max(xs) - min(xs) > width
+        assert max(ys) - min(ys) > height
 
 
 def test_ui_plane_depth_position_stable(tmp_path: Path) -> None:
@@ -205,13 +208,5 @@ def test_ui_plane_depth_position_stable(tmp_path: Path) -> None:
             layer for layer in frame.layers if layer.layer_id == "photoshop-ui"
         )
         assert ui_plane.transform.position.z == UI_PLANE_Z
-        from modules.shared.src.compositor.taxonomy_compositor_constant import (
-            UI_PARALLAX_FACTOR,
-        )
-
-        assert ui_plane.transform.position.x == pytest.approx(
-            frame.camera.position.x * (1.0 - UI_PARALLAX_FACTOR)
-        )
-        assert ui_plane.transform.position.y == pytest.approx(
-            frame.camera.position.y * (1.0 - UI_PARALLAX_FACTOR)
-        )
+        assert ui_plane.transform.position.x == 0.0
+        assert ui_plane.transform.position.y == 0.0

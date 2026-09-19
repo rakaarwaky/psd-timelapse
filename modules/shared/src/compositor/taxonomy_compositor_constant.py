@@ -75,12 +75,9 @@ CAMERA_PAN_ATTENUATION: Final = 1.0
 CAMERA_PAN_BOUND: Final = 600.0
 CAMERA_ZOOM_MIN: Final = 1.0
 CAMERA_ZOOM_MAX: Final = 2.5
-# The Photoshop chrome participates subtly in camera movement instead of being
-# perfectly screen-fixed. Overscan keeps frame edges covered while parallax and
-# restrained zoom coupling make the shell feel attached to the filmed scene.
-UI_PARALLAX_FACTOR: Final = 0.08
-UI_OVERSCAN_MARGIN: Final = 1.12
-UI_ZOOM_FACTOR: Final = 0.04
+# The Photoshop shell is sized once in canonical world space. A small margin
+# avoids sampling seams; all visible movement comes from the shared camera.
+UI_OVERSCAN_MARGIN: Final = 1.02
 
 # AN-05: camera and cursor trail the primary artwork by a few frames. These are
 # deterministic temporal offsets, not runtime state, so random-access rendering
@@ -497,8 +494,6 @@ __all__ = [
     "TOOLBAR_COLOR",
     "TYPE_SCALE",
     "UI_OVERSCAN_MARGIN",
-    "UI_PARALLAX_FACTOR",
-    "UI_ZOOM_FACTOR",
     "VIEWPORT_TRANSPARENT",
     "WORKSPACE_TOP",
     "PhotoshopShellLayout",

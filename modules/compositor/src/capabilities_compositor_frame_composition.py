@@ -28,8 +28,6 @@ from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     DEFAULT_FOCAL_LENGTH,
     UI_OVERSCAN_MARGIN,
-    UI_PARALLAX_FACTOR,
-    UI_ZOOM_FACTOR,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
@@ -173,19 +171,16 @@ class CapabilitiesCompositorFrameComposition(CompositorFrameCompositionProtocol)
         camera_state: CameraState,
         plane_z: float,
     ) -> SceneLayer:
-        """Rescale and position a screen-space plane locked to the perspective camera."""
-        base_scale = scene.mapping.output_plane_world_scale(
-            camera_state, plane_z=plane_z
-        )
-        cam_zoom_ratio = scene.camera_distance / max(1.0, camera_state.position.z)
-        ui_zoom = 1.0 + (cam_zoom_ratio - 1.0) * UI_ZOOM_FACTOR
-        scale = base_scale * ui_zoom
-        pos_x = camera_state.position.x * (1.0 - UI_PARALLAX_FACTOR)
-        pos_y = camera_state.position.y * (1.0 - UI_PARALLAX_FACTOR)
+        """Keep the document plane in world space so the scene camera moves it."""
+        # The plane is assembled against the canonical camera once. Recomputing
+        # its position/scale from every animated camera pose cancels projection
+        # and makes it slide independently from the artwork and Photoshop shell.
+        del camera_state
+        scale = scene.mapping.output_plane_world_scale(plane_z=plane_z)
         return replace(
             plane,
             transform=SceneTransform(
-                position=Vector3(pos_x, pos_y, plane_z),
+                position=Vector3(0.0, 0.0, plane_z),
                 rotation=plane.transform.rotation,
                 scale=Scale3(scale, scale, plane.transform.scale.z),
             ),
@@ -256,13 +251,16 @@ class CapabilitiesCompositorFrameComposition(CompositorFrameCompositionProtocol)
         frame_index: int,
         camera_state: CameraState,
     ) -> SceneLayer:
-        """Build the Photoshop UI shell plane with optional parallax and zoom factors."""
-        base_scale = scene.mapping.output_plane_world_scale(camera_state, plane_z=31.0)
-        cam_zoom_ratio = scene.camera_distance / max(1.0, camera_state.position.z)
-        ui_zoom = 1.0 + (cam_zoom_ratio - 1.0) * UI_ZOOM_FACTOR
-        scale = base_scale * UI_OVERSCAN_MARGIN * ui_zoom
-        pos_x = camera_state.position.x * (1.0 - UI_PARALLAX_FACTOR)
-        pos_y = camera_state.position.y * (1.0 - UI_PARALLAX_FACTOR)
+        """Build a world-attached Photoshop shell projected by the scene camera."""
+        # Size and place the shell once against the canonical camera. The live
+        # frame camera then pans and zooms this plane with the canvas/artwork.
+        # Do not compensate from camera_state here: doing so creates a second,
+        # artificial motion system and makes the chrome appear to float.
+        del camera_state
+        scale = (
+            scene.mapping.output_plane_world_scale(plane_z=31.0)
+            * UI_OVERSCAN_MARGIN
+        )
         return SceneLayer(
             layer_id="photoshop-ui",
             name="Photoshop UI",
@@ -270,7 +268,7 @@ class CapabilitiesCompositorFrameComposition(CompositorFrameCompositionProtocol)
             texture_path=str(scene.scene_tex_dir / f"ui-{frame_index:06d}.png"),
             image_data=ui_shell,
             transform=SceneTransform(
-                position=Vector3(pos_x, pos_y, 31.0),
+                position=Vector3(0.0, 0.0, 31.0),
                 scale=Scale3(scale, scale, 1.0),
             ),
             visible=True,
