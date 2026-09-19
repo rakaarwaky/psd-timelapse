@@ -6,6 +6,7 @@ from modules.compositor.src.capabilities_camera_projection import (
     CapabilitiesCameraProjection,
 )
 from modules.compositor.src.utility_camera_framing import (
+    camera_target_for_layer,
     compute_frame_camera_state,
 )
 from modules.shared.src.animator.utility_animator_silk_easing import silk_ease
@@ -15,6 +16,39 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
     Vector3,
 )
+
+
+def test_outro_camera_has_fallback_offset_then_settles() -> None:
+    """Final framing must retain subtle motion before reaching the exact overview."""
+    layer = {
+        "id": "hero",
+        "name": "hero",
+        "animation_type": "drag",
+        "visible_range": [30, 120],
+    }
+    images = {"hero": ((400, 300, 600, 500), None)}
+
+    mid = camera_target_for_layer(
+        layer,
+        images,
+        {},
+        125,
+        (1000, 800),
+        ease=silk_ease,
+        final_end_frame=120,
+    )
+    settled = camera_target_for_layer(
+        layer,
+        images,
+        {},
+        170,
+        (1000, 800),
+        ease=silk_ease,
+        final_end_frame=120,
+    )
+
+    assert mid != settled
+    assert settled == pytest.approx((500.0, 400.0, 1.0))
 
 
 def test_camera_motion_interpolates_pan_tilt_and_zoom() -> None:

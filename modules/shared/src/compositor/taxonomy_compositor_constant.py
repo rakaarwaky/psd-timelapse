@@ -75,6 +75,12 @@ CAMERA_PAN_ATTENUATION: Final = 1.0
 CAMERA_PAN_BOUND: Final = 600.0
 CAMERA_ZOOM_MIN: Final = 1.0
 CAMERA_ZOOM_MAX: Final = 2.5
+# Automatic outro direction: begin the pull-back before the final action ends,
+# retain a little camera energy, then settle exactly on the overview.
+OUTRO_CAMERA_LEAD_FRAMES: Final = 18
+OUTRO_CAMERA_SETTLE_FRAMES: Final = 54
+OUTRO_CAMERA_RESIDUAL_ZOOM: Final = 0.035
+OUTRO_CAMERA_DRIFT_MAX: Final = 24.0
 # The Photoshop shell is sized once in canonical world space. A small margin
 # avoids sampling seams; all visible movement comes from the shared camera.
 UI_OVERSCAN_MARGIN: Final = 1.02
@@ -465,6 +471,10 @@ __all__ = [
     "OPACITY_LABEL_RATIO",
     "OPACITY_VALUE_RATIO",
     "OUTPUT_SIZE_ERROR",
+    "OUTRO_CAMERA_DRIFT_MAX",
+    "OUTRO_CAMERA_LEAD_FRAMES",
+    "OUTRO_CAMERA_RESIDUAL_ZOOM",
+    "OUTRO_CAMERA_SETTLE_FRAMES",
     "PANEL_COLOR",
     "PHOTOSHOP_UI_PALETTE",
     "REFERENCE_SIZE",
