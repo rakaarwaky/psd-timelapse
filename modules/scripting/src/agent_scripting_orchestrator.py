@@ -17,6 +17,7 @@ from modules.shared.src.scripting.contract_timeline_calculator_protocol import (
 )
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     INTRO_DURATION,
+    OUTRO_DURATION,
 )
 from modules.shared.src.scripting.taxonomy_scripting_entity import TimelineEntity
 from modules.shared.src.scripting.taxonomy_scripting_error import PsdValidationError
@@ -189,8 +190,12 @@ class ScriptingOrchestrator(ScriptingAggregate):
         # A timeline with no reveal at all (a background-only PSD, per the
         # 2026-09-15 owner ruling) still holds the background for the intro
         # duration, so downstream stages get a positive frame count instead
-        # of an empty manifest.
-        total_duration = current_time if has_animated else INTRO_DURATION
+        # of an empty manifest. An animated timeline closes with the outro
+        # hold: after the final zoom-out the finished frame stays on screen
+        # for OUTRO_DURATION so viewers can take the result in.
+        total_duration = (
+            current_time + OUTRO_DURATION if has_animated else INTRO_DURATION
+        )
 
         return TimelineEntity(
             frame_rate=resolved_config.fps,

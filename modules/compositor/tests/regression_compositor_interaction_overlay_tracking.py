@@ -68,8 +68,8 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
 FIXTURE_PSD = Path("fixtures/sycan-front-shirt.psd")
 DOC_RECT = (109, 259, 971, 1358)
 LAYERS_PANEL_TOP = DOC_RECT[3]
-BRUSH_FRAMES = (35, 60, 90, 119, 180)
-DRAG_FRAMES = (275, 300, 320, 340, 370)
+BRUSH_FRAMES = (11, 36, 66, 95, 156)
+DRAG_FRAMES = (251, 276, 296, 316, 346)
 GATE_FRAMES = BRUSH_FRAMES + DRAG_FRAMES
 TOLERANCE_PX = 40.0
 # t_e5769cda acceptance: the tip rides the projected plane center within 30 px
@@ -336,7 +336,7 @@ def _pointer_tip(overlay: Image.Image) -> tuple[float, float]:
 # ── Drag-phase position gates (t_e5769cda: tip rides the projected center) ──
 @pytest.mark.parametrize("frame_index", DRAG_SWEEP)
 def test_drag_cursor_tip_follows_projected_plane_center(frame_index: int) -> None:
-    """EVERY drag frame f210..f314: arrow tip within 30 px of the output-
+    """EVERY drag frame f247..f351: arrow tip within 30 px of the output-
     clamped projected center of the dragged artwork plane — the cursor grips
     the design center from the first drag frame, never the recorded keyframe
     numbers re-read as a pointer path (that double-applied the motion and let
@@ -378,7 +378,7 @@ def test_drag_cursor_no_spawn_and_wait_plateau() -> None:
         run_start = i
 
 
-@pytest.mark.parametrize("frame_index", (275, 280, 290, 300))
+@pytest.mark.parametrize("frame_index", (251, 256, 266, 276))
 def test_drag_cursor_rides_over_chrome_while_design_is_in_flight(
     frame_index: int,
 ) -> None:
@@ -443,11 +443,11 @@ def test_drag_cursor_not_frozen_in_chrome_band() -> None:
 
 def test_late_drag_tip_grips_visible_design_center() -> None:
     """PM acceptance proxy on live geometry: once the dragged plane is fully
-    inside the hole (f320 onward — before that the design itself is off-hole
+    inside the hole (f296 onward — before that the design itself is off-hole
     and the tip must ride off-hole WITH it, requirement 2), the tip sits
     within 40 px of the center of the design's own projected quad: on-art
     grip, not a spot the design has to travel to."""
-    settled = [f for f in DRAG_SWEEP if f >= 320]
+    settled = [f for f in DRAG_SWEEP if f >= 296]
     assert len(settled) >= 40, "expected a long settled tail on this fixture"
     for frame_index in settled:
         frame = _FRAMES[frame_index]
@@ -514,25 +514,25 @@ def test_brush_ring_y_inside_document_hole_when_visible() -> None:
 
 
 def test_brush_ring_moves_with_artwork_across_camera_pan() -> None:
-    """f90→f149: the shot-transition hold keeps the camera parked on
-    layer_0_1 at the clip tail (f119: frontier still on-frame), then the
+    """f66→f125: the shot-transition hold keeps the camera parked on
+    layer_0_1 at the clip tail (f95: frontier still on-frame), then the
     pan moves the artwork fully off-frame left by the hold's last frame
-    (f149, the frame before design-right starts) and the ring leaves with
+    (f125, the frame before design-right starts) and the ring leaves with
     it. The static mapping pinned the ring at x~194..283 for every brush
     frame — the bug."""
-    bbox_90 = _rendered_overlay(_FRAMES[90]).getchannel("A").getbbox()
-    expected_90 = _expected_brush_point(_FRAMES[90])
-    assert bbox_90 is not None
-    assert abs(_bbox_center(bbox_90)[0] - expected_90[0]) <= TOLERANCE_PX
+    bbox_66 = _rendered_overlay(_FRAMES[66]).getchannel("A").getbbox()
+    expected_66 = _expected_brush_point(_FRAMES[66])
+    assert bbox_66 is not None
+    assert abs(_bbox_center(bbox_66)[0] - expected_66[0]) <= TOLERANCE_PX
     # During the hold the camera stays parked on the finished design.
-    expected_119 = _expected_brush_point(_FRAMES[119])
-    assert expected_119[0] >= 0, "camera must stay parked on the design during the hold"
+    expected_95 = _expected_brush_point(_FRAMES[95])
+    assert expected_95[0] >= 0, "camera must stay parked on the design during the hold"
     # By the hold's last frame the pan has carried the artwork off-frame.
-    center_149 = _plane_center_projection(_ALL_FRAMES[149], "layer_0_1")
-    assert center_149[0] < 0, "artwork panned off-frame left by the end of the hold"
-    bbox_149 = _rendered_overlay(_ALL_FRAMES[149]).getchannel("A").getbbox()
-    assert bbox_149 is None, (
-        f"ring still painted at {bbox_149} with no active layer in the hold gap"
+    center_125 = _plane_center_projection(_ALL_FRAMES[125], "layer_0_1")
+    assert center_125[0] < 0, "artwork panned off-frame left by the end of the hold"
+    bbox_125 = _rendered_overlay(_ALL_FRAMES[125]).getchannel("A").getbbox()
+    assert bbox_125 is None, (
+        f"ring still painted at {bbox_125} with no active layer in the hold gap"
     )
 
 
@@ -577,12 +577,12 @@ def test_interaction_plane_renders_above_chrome_in_depth_and_order() -> None:
 
 
 def test_cursor_pixels_composite_above_chrome_mid_flight() -> None:
-    """f275: the design center projects BELOW the hole (over the Layers
+    """f251: the design center projects BELOW the hole (over the Layers
     panel), and the software-render diff must show the cursor cluster ON TOP
     of the composited chrome at that output-clamped spot — proof the glyph
     rides the chrome instead of being clamped back into the hole (#46 z-order
     + t_e5769cda requirement 2)."""
-    frame = _FRAMES[275]
+    frame = _FRAMES[251]
     with_overlay = np.asarray(
         render_scene_software(frame).convert("RGB"), dtype=np.int16
     )
@@ -598,7 +598,7 @@ def test_cursor_pixels_composite_above_chrome_mid_flight() -> None:
     assert len(xs) > 300, "cursor must paint a visible cluster in the composited frame"
     expected = _output_clamped_pointer_point(_plane_center_point(frame))
     assert expected[1] > float(LAYERS_PANEL_TOP), (
-        f"premise: f275 glyph rides below the hole at {expected}"
+        f"premise: f251 glyph rides below the hole at {expected}"
     )
     cx = (int(xs.min()) + int(xs.max())) / 2.0
     cy = (int(ys.min()) + int(ys.max())) / 2.0
@@ -612,10 +612,10 @@ def test_cursor_pixels_composite_above_chrome_mid_flight() -> None:
 
 
 def test_cursor_pixels_composite_on_art_when_settled() -> None:
-    """f340: the design is fully inside the hole — the same diff must place
+    """f316: the design is fully inside the hole — the same diff must place
     the cluster gripping the design's projected quad, inside the document
     hole (the tip here equals the raw plane center; no clamp active)."""
-    frame = _FRAMES[340]
+    frame = _FRAMES[316]
     with_overlay = np.asarray(
         render_scene_software(frame).convert("RGB"), dtype=np.int16
     )
@@ -650,9 +650,9 @@ def test_legacy_context_without_camera_keeps_static_path() -> None:
     """Contexts without camera_state (debug CLI, benches) keep the static
     ScreenSpaceTransform mapping and remain visible (t_c5460d01 preserved)."""
     legacy = replace(
-        _interaction_context(_FRAMES[60]), camera_state=None, frame_planes=None
+        _interaction_context(_FRAMES[36]), camera_state=None, frame_planes=None
     )
-    path = CapabilitiesInteractionUI().generate_interaction_ui(legacy, 60)
+    path = CapabilitiesInteractionUI().generate_interaction_ui(legacy, 36)
     overlay = peek_texture(str(path))
     assert overlay is not None
     assert overlay.convert("RGBA").getchannel("A").getbbox() is not None
@@ -664,10 +664,10 @@ def test_legacy_context_drag_frame_static_pointer_at_recorded_point() -> None:
     destination-moved bounds center equals the keyframe exactly (delta
     contract), so the tip must not sit at a sprite-corner offset. The legacy
     path is the debug-CLI/bench fallback: t_e5769cda changed only the camera
-    path, this stays as #47 left it (779, 865.55 = f340 recorded point)."""
+    path, this stays as #47 left it (779, 865.55 = f316 recorded point)."""
     frame = _FRAMES[340]
     legacy = replace(_interaction_context(frame), camera_state=None, frame_planes=None)
-    path = CapabilitiesInteractionUI().generate_interaction_ui(legacy, 340)
+    path = CapabilitiesInteractionUI().generate_interaction_ui(legacy, 316)
     texture = peek_texture(str(path))
     assert texture is not None
     overlay = texture.convert("RGBA")

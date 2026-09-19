@@ -209,28 +209,12 @@ def compute_frame_camera_state(
     if animated and frame_index < animated[0][1]:
         first_start = animated[0][1]
         if first_start > 0:
-            target_cam = compute_frame_camera_state(
-                manifest_layers,
-                layer_images,
-                animator_layers,
-                first_start,
-                scene_size,
-                scene_origin,
-                scene_scale,
-                camera_distance,
-                target_center,
-                output_size,
-                focal_length,
-                ease=ease,
-            )
-            t = max(0.0, min(1.0, frame_index / first_start))
-            blend = 0.5 * (1.0 - math.cos(math.pi * t))
-            cur_x = target_cam.position.x * blend
-            cur_y = target_cam.position.y * blend
-            cur_z = camera_distance * (1.0 - blend) + target_cam.position.z * blend
+            # Still opening beat (FR-003): hold the neutral overview framing
+            # for the whole intro so the video starts calm; the first shot
+            # then cuts straight in at its start frame.
             return CameraState(
-                position=Vector3(cur_x, cur_y, cur_z),
-                target=Vector3(cur_x, cur_y, 0.0),
+                position=Vector3(0.0, 0.0, camera_distance),
+                target=Vector3(),
                 focal_length=focal_length,
             )
 

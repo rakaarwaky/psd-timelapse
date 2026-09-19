@@ -13,7 +13,12 @@ CLIP_MASK_DURATION_SECONDS = 0.5
 # next shot (FR-003). Only inserted between two animated layers; the final
 # reveal runs straight into the end-of-video zoom-out.
 HOLD_AFTER_REVEAL_SECONDS = 1.0
-INTRO_DURATION = 1.0
+# Still opening/closing beats (FR-003): the video opens on a static
+# full-product view for INTRO_DURATION before the first reveal cuts in, and
+# after the final zoom-out it holds the finished frame for OUTRO_DURATION so
+# viewers have time to take the result in.
+INTRO_DURATION = 0.2
+OUTRO_DURATION = 2.0
 HORIZONTAL_ASPECT_RATIO_THRESHOLD = 2.0
 VERTICAL_ASPECT_RATIO_THRESHOLD = 1.0 / 2.0
 # A layer is considered "diagonal" (and thus not a clean BRUSH axis) when its
@@ -38,6 +43,7 @@ __all__ = [
     "HORIZONTAL_ASPECT_RATIO_THRESHOLD",
     "INTRO_DURATION",
     "MAX_LAYER_RASTER_PIXELS",
+    "OUTRO_DURATION",
     "VIDEO_HEIGHT",
     "VIDEO_WIDTH",
 ]
