@@ -138,10 +138,15 @@ def _layer_transition_weights(
     if not animated:
         return {}
     for i in range(len(animated) - 1):
-        curr_idx, _, curr_end = animated[i]
-        next_idx, _, _ = animated[i + 1]
-        trans_end = curr_end
-        trans_start = max(0, curr_end - transition_frames)
+        curr_idx, _, _ = animated[i]
+        next_idx, next_start, _ = animated[i + 1]
+        # The pan into the next shot occupies the frames leading into that
+        # shot's start. With contiguous ranges this is the current range's
+        # tail (the historical behaviour); with a shot-transition hold the
+        # camera parks on the finished design first and only moves during
+        # the final frames of the hold.
+        trans_end = next_start
+        trans_start = max(0, next_start - transition_frames)
         if trans_start <= frame_index <= trans_end and trans_end > trans_start:
             t = (frame_index - trans_start) / (trans_end - trans_start)
             w_next = 0.5 * (1.0 - math.cos(math.pi * t))
@@ -150,7 +155,13 @@ def _layer_transition_weights(
     for idx, start, end in animated:
         if start <= frame_index <= end:
             return {idx: 1.0}
-    return {animated[-1][0]: 1.0}
+    # No range contains the frame — a shot-transition hold gap. Keep the most
+    # recently started animated layer framed so the finished design stays on
+    # screen instead of jumping to the timeline's last shot.
+    for idx, start, _end in reversed(animated):
+        if start <= frame_index:
+            return {idx: 1.0}
+    return {animated[0][0]: 1.0}
 
 
 def compute_frame_camera_state(

@@ -8,6 +8,11 @@ FPS = DEFAULT_FRAME_RATE
 BRUSH_DURATION = 2.5
 DRAG_DURATION = 3.0
 CLIP_MASK_DURATION_SECONDS = 0.5
+# Shot-transition hold: after an animated layer's reveal + clip-mask hold, the
+# finished design stays on screen for this long before the camera moves to the
+# next shot (FR-003). Only inserted between two animated layers; the final
+# reveal runs straight into the end-of-video zoom-out.
+HOLD_AFTER_REVEAL_SECONDS = 1.0
 INTRO_DURATION = 1.0
 HORIZONTAL_ASPECT_RATIO_THRESHOLD = 2.0
 VERTICAL_ASPECT_RATIO_THRESHOLD = 1.0 / 2.0
@@ -29,6 +34,7 @@ __all__ = [
     "DEFAULT_FPS",
     "DRAG_DURATION",
     "FPS",
+    "HOLD_AFTER_REVEAL_SECONDS",
     "HORIZONTAL_ASPECT_RATIO_THRESHOLD",
     "INTRO_DURATION",
     "MAX_LAYER_RASTER_PIXELS",
