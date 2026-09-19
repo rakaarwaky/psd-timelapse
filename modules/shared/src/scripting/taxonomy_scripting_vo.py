@@ -14,6 +14,7 @@ from modules.shared.src.common.taxonomy_common_vo import (
 )
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     DEFAULT_FPS,
+    HOLD_AFTER_REVEAL_SECONDS,
     VIDEO_HEIGHT,
     VIDEO_WIDTH,
 )
@@ -129,6 +130,10 @@ class TimelineConfigVO:
     max_duration_seconds: float = 60.0
     canvas_width: int = VIDEO_WIDTH
     canvas_height: int = VIDEO_HEIGHT
+    # Shot-transition hold inserted after an animated layer's reveal + clip
+    # when another animated layer follows (FR-003); 0.0 restores the
+    # contiguous pre-hold sequencing.
+    hold_after_reveal: float = HOLD_AFTER_REVEAL_SECONDS
 
 
 @dataclass(frozen=True)

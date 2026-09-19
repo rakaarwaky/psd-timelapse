@@ -36,8 +36,8 @@ def test_system_pipeline_renders_fixture_psd_to_mp4(tmp_path: Path) -> None:
     """One fixture PSD flows through the compositor scene graph into a real MP4.
 
     The fixture carries a single top-level layer, so it is one background with
-    no animation (System/Scripting rule 3.1) and the video is the 1.0 s intro
-    hold rather than zero frames.
+    no animation (System/Scripting rule 3.1) and the video is the intro hold
+    rather than zero frames.
     """
     config = PsdToMp4Config(width=540, height=960, crf=28, preset="veryfast")
     compositor = CompositorContainer(config=config)

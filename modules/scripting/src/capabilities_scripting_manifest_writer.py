@@ -55,7 +55,10 @@ class CapabilitiesScriptingManifestWriter(ManifestWriterProtocol):
         total_duration = max(timeline.duration, timeline.total_duration)
         context = ManifestContextVO(
             fps=fps_val,
-            total_frames=int(total_duration * fps_val),
+            # round(), not int(): accumulated second values carry float error
+            # (e.g. 8.2 * 30 == 245.999...), and truncating would shift a
+            # shot boundary down a frame.
+            total_frames=round(total_duration * fps_val),
             total_duration=total_duration,
             names=self._name_mapping(layer_names),
             visibility=self._visibility_mapping(layer_visibility),
@@ -183,9 +186,10 @@ class CapabilitiesScriptingManifestWriter(ManifestWriterProtocol):
             float(getattr(action, "clip_duration", 0.0)) for action in actions
         )
         window_end = reveal_end + clip_duration
+        # round() for the same float-error reason as total_frames above.
         return (
-            int(min_start * context.fps),
-            int(window_end * context.fps),
+            round(min_start * context.fps),
+            round(window_end * context.fps),
             reveal_end - min_start,
             clip_duration,
         )

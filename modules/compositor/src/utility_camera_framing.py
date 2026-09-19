@@ -19,6 +19,10 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     as_float,
     clean_layer_name,
 )
+from modules.shared.src.scripting.taxonomy_scripting_constant import (
+    INTRO_DURATION,
+    INTRO_ZOOM_DURATION,
+)
 
 
 def _get_keyframes_from_layer(
@@ -66,12 +70,17 @@ def camera_target_for_layer(
     scene_size: tuple[int, int],
     *,
     ease: Callable[[float], float],
+    final_end_frame: int | None = None,
 ) -> tuple[float, float, float]:
     """Compute a camera target from native layer geometry and active motion.
 
     ``ease`` is the progress curve applied to the drag focus dive, injected by
     the capability that composes this utility: a utility file may not import
     another utility (AES201), so the shared silk curve arrives as a parameter.
+
+    ``final_end_frame`` is the last animated layer's range end (the video's
+    final frame). Only that layer eases its zoom out at the end; mid-timeline
+    shots keep their framing until the camera pans to the next shot.
     """
     name = clean_layer_name(manifest_layer.get("name", ""))
     layer_data = layer_images.get(name)
@@ -109,10 +118,15 @@ def camera_target_for_layer(
     zoom = 1.6 + max(0.0, min(0.7, (0.5 - rel_size) * 2.0))
 
     raw_vr = manifest_layer.get("visible_range")
-    if isinstance(raw_vr, (list, tuple)) and len(raw_vr) == 2:
+    if (
+        final_end_frame is not None
+        and isinstance(raw_vr, (list, tuple))
+        and len(raw_vr) == 2
+    ):
         end_frame = int(raw_vr[1])
-        # Smooth zoom out at the end of the video timeline
-        if frame_index > end_frame - 15:
+        # Smooth zoom out at the end of the video timeline. Mid-timeline shots
+        # must NOT ease out here: their design holds the frame until the pan.
+        if end_frame >= final_end_frame and frame_index > end_frame - 15:
             t = min(1.0, max(0.0, (frame_index - (end_frame - 15)) / 15.0))
             zoom = zoom * (1.0 - t) + 1.0 * t
 
@@ -138,10 +152,15 @@ def _layer_transition_weights(
     if not animated:
         return {}
     for i in range(len(animated) - 1):
-        curr_idx, _, curr_end = animated[i]
-        next_idx, _, _ = animated[i + 1]
-        trans_end = curr_end
-        trans_start = max(0, curr_end - transition_frames)
+        curr_idx, _, _ = animated[i]
+        next_idx, next_start, _ = animated[i + 1]
+        # The pan into the next shot occupies the frames leading into that
+        # shot's start. With contiguous ranges this is the current range's
+        # tail (the historical behaviour); with a shot-transition hold the
+        # camera parks on the finished design first and only moves during
+        # the final frames of the hold.
+        trans_end = next_start
+        trans_start = max(0, next_start - transition_frames)
         if trans_start <= frame_index <= trans_end and trans_end > trans_start:
             t = (frame_index - trans_start) / (trans_end - trans_start)
             w_next = 0.5 * (1.0 - math.cos(math.pi * t))
@@ -150,7 +169,13 @@ def _layer_transition_weights(
     for idx, start, end in animated:
         if start <= frame_index <= end:
             return {idx: 1.0}
-    return {animated[-1][0]: 1.0}
+    # No range contains the frame — a shot-transition hold gap. Keep the most
+    # recently started animated layer framed so the finished design stays on
+    # screen instead of jumping to the timeline's last shot.
+    for idx, start, _end in reversed(animated):
+        if start <= frame_index:
+            return {idx: 1.0}
+    return {animated[0][0]: 1.0}
 
 
 def compute_frame_camera_state(
@@ -188,6 +213,19 @@ def compute_frame_camera_state(
     if animated and frame_index < animated[0][1]:
         first_start = animated[0][1]
         if first_start > 0:
+            # Intro (FR-003): a still opening beat on the neutral full-product
+            # overview for INTRO_DURATION, then a zoom-in glide into the first
+            # shot's framing over INTRO_ZOOM_DURATION. The split between the
+            # two phases is derived from the constants' ratio, so it holds at
+            # any fps without plumbing one in here.
+            still_frames = min(
+                first_start,
+                round(
+                    first_start
+                    * INTRO_DURATION
+                    / (INTRO_DURATION + INTRO_ZOOM_DURATION)
+                ),
+            )
             target_cam = compute_frame_camera_state(
                 manifest_layers,
                 layer_images,
@@ -202,7 +240,13 @@ def compute_frame_camera_state(
                 focal_length,
                 ease=ease,
             )
-            t = max(0.0, min(1.0, frame_index / first_start))
+            zoom_frames = max(1, first_start - still_frames)
+            t = (
+                0.0
+                if frame_index < still_frames
+                else ((frame_index - still_frames) / zoom_frames)
+            )
+            t = min(1.0, max(0.0, t))
             blend = 0.5 * (1.0 - math.cos(math.pi * t))
             cur_x = target_cam.position.x * blend
             cur_y = target_cam.position.y * blend
@@ -220,6 +264,9 @@ def compute_frame_camera_state(
             target=Vector3(),
             focal_length=focal_length,
         )
+    # Only the last animated layer closes the video with a zoom-out; earlier
+    # shots hold their framing through the shot-transition hold.
+    final_end_frame = max(end for _, _, end in animated) if animated else None
     total_focus_x = 0.0
     total_focus_y = 0.0
     total_zoom = 0.0
@@ -231,6 +278,7 @@ def compute_frame_camera_state(
             frame_index,
             scene_size,
             ease=ease,
+            final_end_frame=final_end_frame,
         )
         total_focus_x += fx * weight
         total_focus_y += fy * weight

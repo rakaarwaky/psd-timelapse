@@ -17,6 +17,8 @@ from modules.shared.src.scripting.contract_timeline_calculator_protocol import (
 )
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     INTRO_DURATION,
+    INTRO_ZOOM_DURATION,
+    OUTRO_DURATION,
 )
 from modules.shared.src.scripting.taxonomy_scripting_entity import TimelineEntity
 from modules.shared.src.scripting.taxonomy_scripting_error import PsdValidationError
@@ -151,7 +153,13 @@ class ScriptingOrchestrator(ScriptingAggregate):
         classifications = self.classify_layers(ordered_layers)
         actions: list[TimelineAction] = []
         has_animated = any(c.reveal_style.value != "none" for c in classifications)
-        current_time = INTRO_DURATION if has_animated else 0.0
+        # The intro before the first reveal: a still beat (INTRO_DURATION)
+        # followed by the camera's zoom-in glide into the first shot
+        # (INTRO_ZOOM_DURATION).
+        current_time = INTRO_DURATION + INTRO_ZOOM_DURATION if has_animated else 0.0
+        animated_remaining = sum(
+            1 for c in classifications if c.reveal_style.value != "none"
+        )
 
         for layer, classification in zip(ordered_layers, classifications):
             duration = 0.0
@@ -163,6 +171,7 @@ class ScriptingOrchestrator(ScriptingAggregate):
                 clip_duration = self._timeline_calculator.calculate_clip_duration(
                     classification.reveal_style
                 ).seconds
+                animated_remaining -= 1
             actions.append(
                 TimelineAction(
                     layer_id=self._canonical_layer_id(layer),
@@ -175,12 +184,22 @@ class ScriptingOrchestrator(ScriptingAggregate):
                 )
             )
             current_time += duration + clip_duration
+            # Shot-transition hold (FR-003): keep the finished design on screen
+            # before the camera moves to the next shot. Only between two
+            # animated layers — the final reveal runs into the end-of-video
+            # zoom-out, and a 0.0 config restores contiguous sequencing.
+            if duration > 0.0 and animated_remaining > 0:
+                current_time += max(0.0, resolved_config.hold_after_reveal)
 
         # A timeline with no reveal at all (a background-only PSD, per the
         # 2026-09-15 owner ruling) still holds the background for the intro
         # duration, so downstream stages get a positive frame count instead
-        # of an empty manifest.
-        total_duration = current_time if has_animated else INTRO_DURATION
+        # of an empty manifest. An animated timeline closes with the outro
+        # hold: after the final zoom-out the finished frame stays on screen
+        # for OUTRO_DURATION so viewers can take the result in.
+        total_duration = (
+            current_time + OUTRO_DURATION if has_animated else INTRO_DURATION
+        )
 
         return TimelineEntity(
             frame_rate=resolved_config.fps,

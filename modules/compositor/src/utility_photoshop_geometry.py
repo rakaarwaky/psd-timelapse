@@ -69,8 +69,18 @@ def icon_edge(reference_px: int, output_size: tuple[int, int]) -> int:
 
 
 def header_height(output_size: tuple[int, int]) -> int:
-    """Return the native header band, sized from the canvas width."""
-    return max(64, round(output_size[0] * 0.074))
+    """Return the header band's height, flush with the workspace top.
+
+    The header must end exactly where the toolbars begin — no transparent
+    gap between the two. Both edges therefore resolve from the same
+    ``WORKSPACE_TOP`` reference line, scaled by the output height (the
+    previous width-based formula painted an 80 px header against a 100 px
+    toolbar top at the certified 1080x1920, leaving a 19 px hole).
+    """
+    return max(
+        1,
+        round(WORKSPACE_TOP * output_size[1] / REFERENCE_SIZE[1]),
+    )
 
 
 def layers_panel_bounds(output_size: tuple[int, int]) -> ShellRect:
