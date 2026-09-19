@@ -66,12 +66,17 @@ def camera_target_for_layer(
     scene_size: tuple[int, int],
     *,
     ease: Callable[[float], float],
+    final_end_frame: int | None = None,
 ) -> tuple[float, float, float]:
     """Compute a camera target from native layer geometry and active motion.
 
     ``ease`` is the progress curve applied to the drag focus dive, injected by
     the capability that composes this utility: a utility file may not import
     another utility (AES201), so the shared silk curve arrives as a parameter.
+
+    ``final_end_frame`` is the last animated layer's range end (the video's
+    final frame). Only that layer eases its zoom out at the end; mid-timeline
+    shots keep their framing until the camera pans to the next shot.
     """
     name = clean_layer_name(manifest_layer.get("name", ""))
     layer_data = layer_images.get(name)
@@ -109,10 +114,15 @@ def camera_target_for_layer(
     zoom = 1.6 + max(0.0, min(0.7, (0.5 - rel_size) * 2.0))
 
     raw_vr = manifest_layer.get("visible_range")
-    if isinstance(raw_vr, (list, tuple)) and len(raw_vr) == 2:
+    if (
+        final_end_frame is not None
+        and isinstance(raw_vr, (list, tuple))
+        and len(raw_vr) == 2
+    ):
         end_frame = int(raw_vr[1])
-        # Smooth zoom out at the end of the video timeline
-        if frame_index > end_frame - 15:
+        # Smooth zoom out at the end of the video timeline. Mid-timeline shots
+        # must NOT ease out here: their design holds the frame until the pan.
+        if end_frame >= final_end_frame and frame_index > end_frame - 15:
             t = min(1.0, max(0.0, (frame_index - (end_frame - 15)) / 15.0))
             zoom = zoom * (1.0 - t) + 1.0 * t
 
@@ -231,6 +241,9 @@ def compute_frame_camera_state(
             target=Vector3(),
             focal_length=focal_length,
         )
+    # Only the last animated layer closes the video with a zoom-out; earlier
+    # shots hold their framing through the shot-transition hold.
+    final_end_frame = max(end for _, _, end in animated) if animated else None
     total_focus_x = 0.0
     total_focus_y = 0.0
     total_zoom = 0.0
@@ -242,6 +255,7 @@ def compute_frame_camera_state(
             frame_index,
             scene_size,
             ease=ease,
+            final_end_frame=final_end_frame,
         )
         total_focus_x += fx * weight
         total_focus_y += fy * weight
