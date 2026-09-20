@@ -170,8 +170,12 @@ class _FakeRasterizer:
         self.rasterize_calls += 1
         if self._rasterize_error is not None:
             raise RuntimeError(self._rasterize_error)
+        width, height = scene_frame.output_size
         return FrameBufferBytesVO(
-            data=b"\x00" * 16, width=2, height=2, frame_index=scene_frame.frame_index
+            data=b"\x00" * (width * height * 4),
+            width=width,
+            height=height,
+            frame_index=scene_frame.frame_index,
         )
 
     def release(self) -> None:

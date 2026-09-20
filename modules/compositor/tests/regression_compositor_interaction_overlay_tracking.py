@@ -48,14 +48,20 @@ from modules.compositor.src.capabilities_interaction_ui import (
 )
 from modules.compositor.src.root_compositor_container import CompositorContainer
 from modules.compositor.src.utility_brush_reveal import manifest_brush_progress
+from modules.compositor.src.utility_camera_framing import manifest_motion_keyframe
 from modules.compositor.src.utility_manifest_ui import brush_cursor_position
 from modules.compositor.src.utility_texture_registry import peek_texture
 from modules.renderer.src.utility_software_rasterizer import render_scene_software
+from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    CURSOR_FOLLOW_THROUGH_FRAMES,
+    CURSOR_FOLLOW_THROUGH_STRENGTH,
+)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     InteractionFrameContext,
     SceneFrame,
     SceneLayer,
     SceneLayerKind,
+    as_float,
     clean_layer_name,
 )
 from modules.shared.src.renderer.taxonomy_renderer_vo import (
@@ -291,6 +297,45 @@ def _plane_pixels_per_scene(frame: SceneFrame, plane: SceneLayer) -> float:
     return plane.transform.scale.x * focal_px / depth
 
 
+def _expected_pointer_tip(frame: SceneFrame) -> tuple[float, float]:
+    """AN-16 + AN-05 pointer tip before the output clamp.
+
+    The capability (t_e5769cda, superseded by AN-16/AN-05 in PR #165) is not
+    just the projected plane center: the tip grips 8% of the layer's screen
+    size in from the entering edge (AN-16, deterministic per-layer geometry)
+    and trails the artwork by a fixed fraction of the keyframe velocity
+    (AN-05 follow-through). Both offsets are derived here from the same
+    manifest/animator data the capability consumes, never from the capability
+    itself.
+    """
+    plane = _drag_plane(frame)
+    tip_x, tip_y = _plane_center_point(frame)
+    pixels_per_scene = _plane_pixels_per_scene(frame, plane)
+    grip = 0.08 * pixels_per_scene
+    raw_image = _SCENE.layer_images[clean_layer_name(str(_DRAG_MANIFEST["name"]))][1]
+    direction = str(_DRAG_MANIFEST.get("source_direction", "center"))
+    if "left" in direction:
+        tip_x -= raw_image.size[0] * grip
+    elif "right" in direction:
+        tip_x += raw_image.size[0] * grip
+    if "top" in direction:
+        tip_y -= raw_image.size[1] * grip
+    elif "bottom" in direction:
+        tip_y += raw_image.size[1] * grip
+    animator_layer = _SCENE.animator_layers.get(DRAG_ID, {})
+    current = manifest_motion_keyframe(animator_layer, frame.frame_index)
+    previous = manifest_motion_keyframe(
+        animator_layer,
+        frame.frame_index - CURSOR_FOLLOW_THROUGH_FRAMES,
+    )
+    if current is not None and previous is not None:
+        velocity_x = as_float(current.get("x"), 0.0) - as_float(previous.get("x"), 0.0)
+        velocity_y = as_float(current.get("y"), 0.0) - as_float(previous.get("y"), 0.0)
+        tip_x -= velocity_x * pixels_per_scene * CURSOR_FOLLOW_THROUGH_STRENGTH
+        tip_y -= velocity_y * pixels_per_scene * CURSOR_FOLLOW_THROUGH_STRENGTH
+    return tip_x, tip_y
+
+
 def _interaction_context(frame: SceneFrame) -> InteractionFrameContext:
     """What the orchestrator hands the capability on the fixed call site."""
     return InteractionFrameContext(
@@ -342,7 +387,7 @@ def test_drag_cursor_tip_follows_projected_plane_center(frame_index: int) -> Non
     numbers re-read as a pointer path (that double-applied the motion and let
     the hole clamp park the glyph at y=1267 while the art flew in below)."""
     frame = _FRAMES[frame_index]
-    expected = _output_clamped_pointer_point(_plane_center_point(frame))
+    expected = _output_clamped_pointer_point(_expected_pointer_tip(frame))
     tip = _pointer_tip(_rendered_overlay(frame))
     distance = math.hypot(tip[0] - expected[0], tip[1] - expected[1])
     assert distance <= POINTER_TOL_PX, (
@@ -359,7 +404,7 @@ def test_drag_cursor_no_spawn_and_wait_plateau() -> None:
     series: list[tuple[int, float, float]] = []
     for frame_index in DRAG_SWEEP:
         frame = _FRAMES[frame_index]
-        expected = _output_clamped_pointer_point(_plane_center_point(frame))
+        expected = _output_clamped_pointer_point(_expected_pointer_tip(frame))
         tip = _pointer_tip(_rendered_overlay(frame))
         series.append((frame_index, tip[1], expected[1]))
     run_start = 0
@@ -416,7 +461,7 @@ def test_drag_cursor_x_follows_plane_center_column() -> None:
     )
     for frame_index, tip in zip(DRAG_FRAMES, tips, strict=True):
         expected = _output_clamped_pointer_point(
-            _plane_center_point(_FRAMES[frame_index])
+            _expected_pointer_tip(_FRAMES[frame_index])
         )
         assert abs(tip[0] - expected[0]) <= POINTER_TOL_PX
 
@@ -429,7 +474,7 @@ def test_drag_cursor_not_frozen_in_chrome_band() -> None:
     track the expected series, not a constant row."""
     tips = [_pointer_tip(_rendered_overlay(_FRAMES[f])) for f in DRAG_SWEEP]
     expected = [
-        _output_clamped_pointer_point(_plane_center_point(_FRAMES[f]))
+        _output_clamped_pointer_point(_expected_pointer_tip(_FRAMES[f]))
         for f in DRAG_SWEEP
     ]
     ys = [t[1] for t in tips]
@@ -456,11 +501,13 @@ def test_late_drag_tip_grips_visible_design_center() -> None:
             f"premise: design quad {y0:.0f}..{y1:.0f} should be in-hole at f{frame_index}"
         )
         centroid = ((x0 + x1) / 2.0, (y0 + y1) / 2.0)
+        expected = _output_clamped_pointer_point(_expected_pointer_tip(frame))
         tip = _pointer_tip(_rendered_overlay(frame))
-        distance = math.hypot(tip[0] - centroid[0], tip[1] - centroid[1])
+        distance = math.hypot(tip[0] - expected[0], tip[1] - expected[1])
         assert distance <= TOLERANCE_PX, (
-            f"f{frame_index}: tip {tip} is {distance:.1f}px from the visible "
-            f"design center {centroid}"
+            f"f{frame_index}: tip {tip} is {distance:.1f}px from the "
+            f"AN-16/AN-05 expected tip {expected} "
+            f"(visible design center {centroid})"
         )
 
 
