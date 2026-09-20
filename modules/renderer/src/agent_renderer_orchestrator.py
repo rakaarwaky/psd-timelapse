@@ -5,6 +5,9 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from threading import Event, Lock
 
+from modules.renderer.src.utility_camera_relative_motion_blur import (
+    camera_relative_motion_blur,
+)
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_pipeline_state_error import (
     PipelineCancelledError,
@@ -208,10 +211,21 @@ class RendererOrchestrator(RendererAggregate):
     ) -> int:
         """Rasterize and hand off every scene frame, honoring cancellation."""
         encoded_count = 0
+        previous_unblurred: bytes | None = None
         for scene_frame in frames:
             self._ensure_not_cancelled(encoder, resolved_output)
             raw = self._rasterizer.rasterize(scene_frame)
-            encoder.add_frame(raw.data)
+            # RMB-01..04: compare complete camera-projected, depth-resolved
+            # frames. Camera-matched objects remain aligned and sharp; only
+            # relative screen-space movement accumulates a shutter trail.
+            shuttered = camera_relative_motion_blur(
+                raw.data,
+                previous_unblurred,
+                raw.width,
+                raw.height,
+            )
+            encoder.add_frame(shuttered)
+            previous_unblurred = raw.data
             encoded_count += 1
             if (
                 encoded_count % PROGRESS_REPORT_INTERVAL == 0
