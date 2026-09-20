@@ -83,7 +83,9 @@ def interpolate_scene_frame(
                 name=end_layer.name,
                 kind=end_layer.kind,
                 texture_path=end_layer.texture_path,
-                transform=_transform(start_layer.transform, end_layer.transform, clamped),
+                transform=_transform(
+                    start_layer.transform, end_layer.transform, clamped
+                ),
                 opacity=_mix(start_layer.opacity, end_layer.opacity, clamped),
                 blend_mode=end_layer.blend_mode,
                 mask_texture_path=end_layer.mask_texture_path,
@@ -111,7 +113,9 @@ def _has_temporal_discontinuity(start: SceneFrame, end: SceneFrame) -> bool:
     )
 
 
-def _project_layer_center(frame: SceneFrame, layer: SceneLayer) -> tuple[float, float] | None:
+def _project_layer_center(
+    frame: SceneFrame, layer: SceneLayer
+) -> tuple[float, float] | None:
     """Project one plane origin to output pixels for relative-motion measurement."""
     world = np.array(
         [

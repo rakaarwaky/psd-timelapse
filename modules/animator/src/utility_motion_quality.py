@@ -33,8 +33,7 @@ def motion_quality_issues(keyframes: Sequence[MotionKeyframeVO]) -> tuple[str, .
         if peak > 1e-6 and speeds[-1] > peak * 0.35:
             issues.append("terminal velocity is too high for a clean settlement")
         accelerations = [
-            abs(current - previous)
-            for previous, current in itertools.pairwise(speeds)
+            abs(current - previous) for previous, current in itertools.pairwise(speeds)
         ]
         if accelerations and peak > 1e-6 and max(accelerations) > peak * 1.25:
             issues.append("motion acceleration contains a visible discontinuity")

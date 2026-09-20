@@ -258,8 +258,7 @@ class CapabilitiesCompositorFrameComposition(CompositorFrameCompositionProtocol)
         # artificial motion system and makes the chrome appear to float.
         del camera_state
         scale = (
-            scene.mapping.output_plane_world_scale(plane_z=31.0)
-            * UI_OVERSCAN_MARGIN
+            scene.mapping.output_plane_world_scale(plane_z=31.0) * UI_OVERSCAN_MARGIN
         )
         return SceneLayer(
             layer_id="photoshop-ui",

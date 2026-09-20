@@ -17,7 +17,9 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 )
 
 
-def _frame(index: int, object_x: float, camera_x: float, *, visible: bool = True) -> SceneFrame:
+def _frame(
+    index: int, object_x: float, camera_x: float, *, visible: bool = True
+) -> SceneFrame:
     layer = SceneLayer(
         layer_id="object",
         name="Object",
