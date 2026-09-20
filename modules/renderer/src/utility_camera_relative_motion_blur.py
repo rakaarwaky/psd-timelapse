@@ -1,4 +1,4 @@
-"""Camera-relative temporal supersampling and linear-light accumulation."""
+"""Adaptive camera-relative temporal supersampling in linear light."""
 
 from collections.abc import Sequence
 
@@ -16,8 +16,10 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 from modules.shared.src.renderer.taxonomy_renderer_constant import (
     MOTION_BLUR_CHUNK_ROWS,
     MOTION_BLUR_GAMMA,
-    MOTION_BLUR_SAMPLE_TIMES,
+    MOTION_BLUR_HIGH_VELOCITY_PX,
+    MOTION_BLUR_LOW_VELOCITY_PX,
 )
+from modules.shared.src.renderer.taxonomy_renderer_vo import look_at, perspective
 
 _LINEAR_LUT = (np.arange(256, dtype=np.float32) / 255.0) ** MOTION_BLUR_GAMMA
 
@@ -64,118 +66,164 @@ def _camera(start: CameraState, end: CameraState, progress: float) -> CameraStat
 
 
 def interpolate_scene_frame(
-    previous: SceneFrame, current: SceneFrame, progress: float
+    start: SceneFrame, end: SceneFrame, progress: float
 ) -> SceneFrame:
-    """Build one true geometry/camera subframe inside the shutter interval."""
+    """Build one true geometry/camera subframe inside a shutter interval."""
     clamped = min(max(progress, 0.0), 1.0)
-    previous_layers = {layer.layer_id: layer for layer in previous.layers}
+    start_layers = {layer.layer_id: layer for layer in start.layers}
     layers: list[SceneLayer] = []
-    for current_layer in current.layers:
-        previous_layer = previous_layers.get(current_layer.layer_id)
-        if previous_layer is None:
-            layers.append(current_layer)
+    for end_layer in end.layers:
+        start_layer = start_layers.get(end_layer.layer_id)
+        if start_layer is None:
+            layers.append(end_layer)
             continue
         layers.append(
             SceneLayer(
-                layer_id=current_layer.layer_id,
-                name=current_layer.name,
-                kind=current_layer.kind,
-                texture_path=current_layer.texture_path,
-                transform=_transform(
-                    previous_layer.transform,
-                    current_layer.transform,
-                    clamped,
-                ),
-                opacity=_mix(
-                    previous_layer.opacity,
-                    current_layer.opacity,
-                    clamped,
-                ),
-                blend_mode=current_layer.blend_mode,
-                mask_texture_path=current_layer.mask_texture_path,
-                visible=current_layer.visible,
-                # Current-frame pixels are sampled at multiple projected poses;
-                # geometry and camera—not a faded old image—form the blur.
-                image_data=current_layer.image_data,
+                layer_id=end_layer.layer_id,
+                name=end_layer.name,
+                kind=end_layer.kind,
+                texture_path=end_layer.texture_path,
+                transform=_transform(start_layer.transform, end_layer.transform, clamped),
+                opacity=_mix(start_layer.opacity, end_layer.opacity, clamped),
+                blend_mode=end_layer.blend_mode,
+                mask_texture_path=end_layer.mask_texture_path,
+                visible=end_layer.visible,
+                image_data=end_layer.image_data,
             )
         )
     return SceneFrame(
         layers=tuple(layers),
-        camera=_camera(previous.camera, current.camera, clamped),
-        output_size=current.output_size,
-        frame_index=current.frame_index,
+        camera=_camera(start.camera, end.camera, clamped),
+        output_size=end.output_size,
+        frame_index=end.frame_index,
     )
 
 
-def _has_temporal_discontinuity(previous: SceneFrame, current: SceneFrame) -> bool:
-    """Detect cuts/spawns that must never be smeared across the shutter."""
-    previous_layers = {layer.layer_id: layer for layer in previous.layers}
-    current_layers = {layer.layer_id: layer for layer in current.layers}
-    if previous_layers.keys() != current_layers.keys():
+def _has_temporal_discontinuity(start: SceneFrame, end: SceneFrame) -> bool:
+    """Detect cuts/spawns that have no physically meaningful intermediate pose."""
+    start_layers = {layer.layer_id: layer for layer in start.layers}
+    end_layers = {layer.layer_id: layer for layer in end.layers}
+    if start_layers.keys() != end_layers.keys():
         return True
     return any(
-        previous_layers[layer_id].visible != current_layers[layer_id].visible
-        for layer_id in current_layers
+        start_layers[layer_id].visible != end_layers[layer_id].visible
+        for layer_id in end_layers
     )
 
 
-def shutter_scene_samples(
-    previous: SceneFrame | None, current: SceneFrame
-) -> tuple[SceneFrame, ...]:
-    """Return deterministic trailing-shutter samples, excluding visual cuts."""
+def _project_layer_center(frame: SceneFrame, layer: SceneLayer) -> tuple[float, float] | None:
+    """Project one plane origin to output pixels for relative-motion measurement."""
+    world = np.array(
+        [
+            layer.transform.position.x,
+            layer.transform.position.y,
+            layer.transform.position.z,
+            1.0,
+        ],
+        dtype=np.float32,
+    )
+    clip = perspective(frame.camera, frame.output_size) @ look_at(frame.camera) @ world
+    if abs(float(clip[3])) <= 1e-6:
+        return None
+    ndc_x = float(clip[0] / clip[3])
+    ndc_y = float(clip[1] / clip[3])
+    width, height = frame.output_size
+    return (ndc_x + 1.0) * width * 0.5, (1.0 - ndc_y) * height * 0.5
+
+
+def _relative_screen_velocity(start: SceneFrame, end: SceneFrame) -> float:
+    """Return maximum projected plane displacement relative to the live camera."""
+    start_layers = {layer.layer_id: layer for layer in start.layers if layer.visible}
+    maximum = 0.0
+    for end_layer in end.layers:
+        start_layer = start_layers.get(end_layer.layer_id)
+        if start_layer is None or not end_layer.visible:
+            continue
+        first = _project_layer_center(start, start_layer)
+        last = _project_layer_center(end, end_layer)
+        if first is None or last is None:
+            continue
+        maximum = max(maximum, float(np.hypot(last[0] - first[0], last[1] - first[1])))
+    return maximum
+
+
+def centered_shutter_samples(
+    previous: SceneFrame | None,
+    current: SceneFrame,
+    following: SceneFrame | None,
+) -> tuple[tuple[SceneFrame, ...], tuple[float, ...]]:
+    """Choose 1/3/5 centered shutter samples from relative screen velocity."""
+    if previous is None or following is None:
+        return (current,), (1.0,)
     if (
-        previous is None
-        or previous.output_size != current.output_size
+        previous.output_size != current.output_size
+        or following.output_size != current.output_size
         or _has_temporal_discontinuity(previous, current)
+        or _has_temporal_discontinuity(current, following)
     ):
-        # A layer spawn/cut has no physically meaningful in-between pose. Using
-        # the current layer at earlier shutter times creates the one-frame
-        # pre-echo/teleport glitch seen at shot boundaries.
-        return (current,)
-    return tuple(
-        interpolate_scene_frame(previous, current, progress)
-        for progress in MOTION_BLUR_SAMPLE_TIMES
+        return (current,), (1.0,)
+
+    velocity = max(
+        _relative_screen_velocity(previous, current),
+        _relative_screen_velocity(current, following),
     )
+    if velocity < MOTION_BLUR_LOW_VELOCITY_PX:
+        return (current,), (1.0,)
+    if velocity < MOTION_BLUR_HIGH_VELOCITY_PX:
+        return (
+            interpolate_scene_frame(previous, current, 0.85),
+            current,
+            interpolate_scene_frame(current, following, 0.15),
+        ), (0.20, 0.60, 0.20)
+    return (
+        interpolate_scene_frame(previous, current, 0.80),
+        interpolate_scene_frame(previous, current, 0.90),
+        current,
+        interpolate_scene_frame(current, following, 0.10),
+        interpolate_scene_frame(current, following, 0.20),
+    ), (0.08, 0.22, 0.40, 0.22, 0.08)
 
 
 def accumulate_linear_light(
-    samples: Sequence[bytes], width: int, height: int
+    samples: Sequence[bytes],
+    weights: Sequence[float],
+    width: int,
+    height: int,
 ) -> bytes:
-    """Average RGBA raster samples in linear light with bounded working memory."""
-    if not samples:
-        raise ValueError("motion blur requires at least one raster sample")
+    """Combine raster samples with a weighted shutter curve in linear light."""
+    if not samples or len(samples) != len(weights):
+        raise ValueError("motion blur requires matching samples and weights")
     expected = width * height * 4
     if any(len(sample) != expected for sample in samples):
         raise ValueError("motion-blur sample must contain width*height*4 RGBA bytes")
+    total_weight = float(sum(weights))
+    if total_weight <= 0.0:
+        raise ValueError("motion-blur weights must have a positive sum")
     if len(samples) == 1:
         return samples[0]
 
+    normalized = tuple(weight / total_weight for weight in weights)
     views = [
         np.frombuffer(sample, dtype=np.uint8).reshape(height, width, 4)
         for sample in samples
     ]
     output = np.empty_like(views[-1])
-    weight = 1.0 / len(views)
     for top in range(0, height, MOTION_BLUR_CHUNK_ROWS):
         bottom = min(height, top + MOTION_BLUR_CHUNK_ROWS)
         linear = np.zeros((bottom - top, width, 3), dtype=np.float32)
         alpha = np.zeros((bottom - top, width), dtype=np.float32)
-        for view in views:
+        for view, weight in zip(views, normalized):
             linear += _LINEAR_LUT[view[top:bottom, :, :3]] * weight
             alpha += view[top:bottom, :, 3].astype(np.float32) * weight
         output[top:bottom, :, :3] = np.clip(
-            np.rint(linear ** (1.0 / MOTION_BLUR_GAMMA) * 255.0),
-            0.0,
-            255.0,
+            np.rint(linear ** (1.0 / MOTION_BLUR_GAMMA) * 255.0), 0.0, 255.0
         ).astype(np.uint8)
-        output[top:bottom, :, 3] = np.clip(np.rint(alpha), 0.0, 255.0).astype(
-            np.uint8
-        )
+        output[top:bottom, :, 3] = np.clip(np.rint(alpha), 0.0, 255.0).astype(np.uint8)
     return output.tobytes()
 
 
 __all__ = [
     "accumulate_linear_light",
+    "centered_shutter_samples",
     "interpolate_scene_frame",
-    "shutter_scene_samples",
 ]

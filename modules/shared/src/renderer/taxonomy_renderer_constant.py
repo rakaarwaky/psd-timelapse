@@ -8,10 +8,10 @@ GPU_TEXTURE_CACHE_LIMIT: Final = 64
 MAX_TEXTURE_PIXELS: Final = 64 * 1024 * 1024
 PERSPECTIVE_COEFF_CACHE_LIMIT: Final = 256
 PROGRESS_REPORT_INTERVAL: Final = 10
-# Camera-relative temporal supersampling. Three true scene/camera poses cover
-# the trailing 40% of one frame (a restrained 144-degree shutter equivalent).
-# Product-owned smart defaults keep motion natural without user configuration.
-MOTION_BLUR_SAMPLE_TIMES: Final = (0.60, 0.80, 1.0)
+# Adaptive centered shutter. Projected displacement—not world speed—selects
+# 1, 3, or 5 samples automatically, with no user-facing controls.
+MOTION_BLUR_LOW_VELOCITY_PX: Final = 0.75
+MOTION_BLUR_HIGH_VELOCITY_PX: Final = 4.0
 MOTION_BLUR_GAMMA: Final = 2.2
 MOTION_BLUR_CHUNK_ROWS: Final = 128
 CANCEL_WAIT_TIMEOUT_SECONDS: Final = 5
@@ -92,7 +92,8 @@ __all__ = [
     "MAX_TEXTURE_PIXELS",
     "MOTION_BLUR_CHUNK_ROWS",
     "MOTION_BLUR_GAMMA",
-    "MOTION_BLUR_SAMPLE_TIMES",
+    "MOTION_BLUR_HIGH_VELOCITY_PX",
+    "MOTION_BLUR_LOW_VELOCITY_PX",
     "PERSPECTIVE_COEFF_CACHE_LIMIT",
     "PROGRESS_REPORT_INTERVAL",
     "RENDER_TEXTURE_CACHE_LIMIT",
