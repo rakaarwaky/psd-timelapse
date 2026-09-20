@@ -5,6 +5,10 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from threading import Event, Lock
 
+from modules.renderer.src.utility_camera_relative_motion_blur import (
+    accumulate_linear_light,
+    centered_shutter_samples,
+)
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_pipeline_state_error import (
     PipelineCancelledError,
@@ -208,10 +212,27 @@ class RendererOrchestrator(RendererAggregate):
     ) -> int:
         """Rasterize and hand off every scene frame, honoring cancellation."""
         encoded_count = 0
-        for scene_frame in frames:
+        previous_scene: SceneFrame | None = None
+        current_scene = next(frames, None)
+        following_scene = next(frames, None)
+        while current_scene is not None:
             self._ensure_not_cancelled(encoder, resolved_output)
-            raw = self._rasterizer.rasterize(scene_frame)
-            encoder.add_frame(raw.data)
+            # Center exposure around the output frame using one-frame lookahead.
+            # Projected velocity automatically selects 1, 3, or 5 real scene
+            # samples, so camera-matched objects stay sharp without wasting work.
+            samples, weights = centered_shutter_samples(
+                previous_scene, current_scene, following_scene
+            )
+            raster_samples = [
+                self._rasterizer.rasterize(sample).data for sample in samples
+            ]
+            width, height = current_scene.output_size
+            encoder.add_frame(
+                accumulate_linear_light(raster_samples, weights, width, height)
+            )
+            previous_scene = current_scene
+            current_scene = following_scene
+            following_scene = next(frames, None)
             encoded_count += 1
             if (
                 encoded_count % PROGRESS_REPORT_INTERVAL == 0

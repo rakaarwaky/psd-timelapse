@@ -31,6 +31,19 @@ def test_drag_ends_at_psd_native_layer_center() -> None:
     assert drag[-1].y == 450.0
 
 
+def test_drag_overshoots_then_settles_exactly_on_target() -> None:
+    """AN-03: the final travel phase passes the target before exact settlement."""
+    bounds = Rect2D(x=300.0, y=400.0, width=200.0, height=100.0)
+    _, drag = DragPathAnimator.generate_drag_path(
+        SourceDirectionVO("left"), bounds, _frame_range()
+    )
+
+    target_x = 400.0
+    assert max(keyframe.x for keyframe in drag[:-1]) > target_x
+    assert drag[-1].x == pytest.approx(target_x)
+    assert drag[-1].y == pytest.approx(450.0)
+
+
 def test_drag_supports_diagonal_source_direction() -> None:
     bounds = Rect2D(x=300.0, y=400.0, width=200.0, height=100.0)
     _, drag = DragPathAnimator.generate_drag_path(

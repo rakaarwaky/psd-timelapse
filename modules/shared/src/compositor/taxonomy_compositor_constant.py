@@ -75,12 +75,22 @@ CAMERA_PAN_ATTENUATION: Final = 1.0
 CAMERA_PAN_BOUND: Final = 600.0
 CAMERA_ZOOM_MIN: Final = 1.0
 CAMERA_ZOOM_MAX: Final = 2.5
-UI_PARALLAX_FACTOR: Final = 0.0
-UI_OVERSCAN_MARGIN: Final = 1.0
-# Chrome must stay screen-fixed like a real screen recording; camera zoom is
-# canvas-zoom behind the UI hole. output_plane_world_scale already cancels
-# perspective, so any nonzero coupling here re-scales the shell off-screen.
-UI_ZOOM_FACTOR: Final = 0.0
+# Automatic outro direction: begin the pull-back before the final action ends,
+# retain a little camera energy, then settle exactly on the overview.
+OUTRO_CAMERA_LEAD_FRAMES: Final = 18
+OUTRO_CAMERA_SETTLE_FRAMES: Final = 54
+OUTRO_CAMERA_RESIDUAL_ZOOM: Final = 0.035
+OUTRO_CAMERA_DRIFT_MAX: Final = 24.0
+# The Photoshop shell is sized once in canonical world space. A small margin
+# avoids sampling seams; all visible movement comes from the shared camera.
+UI_OVERSCAN_MARGIN: Final = 1.02
+
+# AN-05: camera and cursor trail the primary artwork by a few frames. These are
+# deterministic temporal offsets, not runtime state, so random-access rendering
+# produces the same frame as sequential rendering.
+CAMERA_FOLLOW_THROUGH_FRAMES: Final = 3
+CURSOR_FOLLOW_THROUGH_FRAMES: Final = 2
+CURSOR_FOLLOW_THROUGH_STRENGTH: Final = 0.35
 
 # ── Debug Renderer ──
 TILE_SIZE: Final = 32
@@ -394,6 +404,7 @@ __all__ = [
     "BRUSH_MIN_RADIUS",
     "BRUSH_OBJECT_RADIUS_SCALE",
     "CAMERA_DAMPING_FACTOR",
+    "CAMERA_FOLLOW_THROUGH_FRAMES",
     "CAMERA_PAN_ATTENUATION",
     "CAMERA_PAN_BOUND",
     "CAMERA_ZOOM_MAX",
@@ -405,6 +416,8 @@ __all__ = [
     "CANVAS_COLOR",
     "CONTROLS_EDGE_INSET_PX",
     "CONTROLS_MIN_GUTTER_PX",
+    "CURSOR_FOLLOW_THROUGH_FRAMES",
+    "CURSOR_FOLLOW_THROUGH_STRENGTH",
     "DEBUG_CENTER_CROSS",
     "DEBUG_CHECKER_DARK",
     "DEBUG_CHECKER_LIGHT",
@@ -458,6 +471,10 @@ __all__ = [
     "OPACITY_LABEL_RATIO",
     "OPACITY_VALUE_RATIO",
     "OUTPUT_SIZE_ERROR",
+    "OUTRO_CAMERA_DRIFT_MAX",
+    "OUTRO_CAMERA_LEAD_FRAMES",
+    "OUTRO_CAMERA_RESIDUAL_ZOOM",
+    "OUTRO_CAMERA_SETTLE_FRAMES",
     "PANEL_COLOR",
     "PHOTOSHOP_UI_PALETTE",
     "REFERENCE_SIZE",
@@ -487,8 +504,6 @@ __all__ = [
     "TOOLBAR_COLOR",
     "TYPE_SCALE",
     "UI_OVERSCAN_MARGIN",
-    "UI_PARALLAX_FACTOR",
-    "UI_ZOOM_FACTOR",
     "VIEWPORT_TRANSPARENT",
     "WORKSPACE_TOP",
     "PhotoshopShellLayout",

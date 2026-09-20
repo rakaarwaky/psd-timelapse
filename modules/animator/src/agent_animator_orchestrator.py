@@ -6,6 +6,7 @@ from collections.abc import Callable
 from modules.animator.src.utility_animator_timeline import (
     compute_reveal_frame_range,
 )
+from modules.animator.src.utility_motion_quality import motion_quality_issues
 from modules.shared.src.animator.contract_animate_brush_protocol import (
     AnimateBrushProtocol,
 )
@@ -144,6 +145,15 @@ class AnimatorOrchestrator(AnimatorAggregate):
                 raise TrajectoryGenerationError(
                     f"Unsupported animation type for layer {layer.id}: "
                     f"{layer.animation_type!r}"
+                )
+
+            # AN-22: reject technically valid but visibly broken trajectories
+            # before expensive composition and encoding begin.
+            quality_issues = motion_quality_issues(motion_keyframes)
+            if quality_issues:
+                raise TrajectoryGenerationError(
+                    f"Motion quality check failed for layer {layer.id}: "
+                    + "; ".join(quality_issues)
                 )
 
             layers_keyframes[layer.id] = AnimatorLayerManifestVO(

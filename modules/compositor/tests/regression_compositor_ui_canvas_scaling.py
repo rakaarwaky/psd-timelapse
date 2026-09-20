@@ -153,38 +153,18 @@ def test_orchestrator_locks_ui_and_interaction_planes_to_camera(
 
         from modules.shared.src.compositor.taxonomy_compositor_constant import (
             UI_OVERSCAN_MARGIN,
-            UI_PARALLAX_FACTOR,
-            UI_ZOOM_FACTOR,
         )
 
-        # UI plane position and scale accounting for UI_PARALLAX_FACTOR and UI_ZOOM_FACTOR
-        assert ui_plane.transform.position.x == pytest.approx(
-            frame.camera.position.x * (1.0 - UI_PARALLAX_FACTOR)
-        )
-        assert ui_plane.transform.position.y == pytest.approx(
-            frame.camera.position.y * (1.0 - UI_PARALLAX_FACTOR)
-        )
-        assert ui_plane.transform.position.z == 31.0
-        cam_zoom_ratio = scene.camera_distance / max(1.0, frame.camera.position.z)
-        ui_zoom = 1.0 + (cam_zoom_ratio - 1.0) * UI_ZOOM_FACTOR
+        # UI and document canvas retain canonical world transforms. The live
+        # frame camera alone supplies their visible pan and zoom.
+        assert ui_plane.transform.position == Vector3(0.0, 0.0, 31.0)
         expected_ui_scale = (
-            mapping.output_plane_world_scale(frame.camera, plane_z=31.0)
-            * UI_OVERSCAN_MARGIN
-            * ui_zoom
+            mapping.output_plane_world_scale(plane_z=31.0) * UI_OVERSCAN_MARGIN
         )
         assert ui_plane.transform.scale.x == pytest.approx(expected_ui_scale)
 
-        # Canvas plane must follow camera position and have correct world scale at z=-100.0
-        assert canvas_plane.transform.position.x == pytest.approx(
-            frame.camera.position.x * (1.0 - UI_PARALLAX_FACTOR)
-        )
-        assert canvas_plane.transform.position.y == pytest.approx(
-            frame.camera.position.y * (1.0 - UI_PARALLAX_FACTOR)
-        )
-        assert canvas_plane.transform.position.z == -100.0
-        expected_canvas_scale = (
-            mapping.output_plane_world_scale(frame.camera, plane_z=-100.0) * ui_zoom
-        )
+        assert canvas_plane.transform.position == Vector3(0.0, 0.0, -100.0)
+        expected_canvas_scale = mapping.output_plane_world_scale(plane_z=-100.0)
         assert canvas_plane.transform.scale.x == pytest.approx(expected_canvas_scale)
 
         # Interaction plane must follow camera position and have correct world scale at z=100.0

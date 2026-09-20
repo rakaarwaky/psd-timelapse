@@ -6,9 +6,14 @@ import math
 from collections.abc import Callable, Mapping, Sequence
 
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    CAMERA_FOLLOW_THROUGH_FRAMES,
     CAMERA_ZOOM_MAX,
     CAMERA_ZOOM_MIN,
     DEFAULT_FOCAL_LENGTH,
+    OUTRO_CAMERA_DRIFT_MAX,
+    OUTRO_CAMERA_LEAD_FRAMES,
+    OUTRO_CAMERA_RESIDUAL_ZOOM,
+    OUTRO_CAMERA_SETTLE_FRAMES,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
@@ -124,13 +129,62 @@ def camera_target_for_layer(
         and len(raw_vr) == 2
     ):
         end_frame = int(raw_vr[1])
-        # Smooth zoom out at the end of the video timeline. Mid-timeline shots
-        # must NOT ease out here: their design holds the frame until the pan.
-        if end_frame >= final_end_frame and frame_index > end_frame - 15:
-            t = min(1.0, max(0.0, (frame_index - (end_frame - 15)) / 15.0))
-            zoom = zoom * (1.0 - t) + 1.0 * t
+        # The final shot keeps some residual energy instead of snapping from a
+        # close-up to a mathematically exact overview. It starts pulling back
+        # before the action ends, drifts a few pixels opposite the composition,
+        # and settles exactly during the outro hold. No user tuning required.
+        if end_frame >= final_end_frame:
+            outro_start = end_frame - OUTRO_CAMERA_LEAD_FRAMES
+            if frame_index > outro_start:
+                t = min(
+                    1.0,
+                    max(
+                        0.0,
+                        (frame_index - outro_start) / OUTRO_CAMERA_SETTLE_FRAMES,
+                    ),
+                )
+                smooth = t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
+                residual = math.sin(math.pi * t)
+                zoom = (
+                    zoom * (1.0 - smooth)
+                    + smooth
+                    + OUTRO_CAMERA_RESIDUAL_ZOOM * residual
+                )
+                scene_center_x = scene_size[0] / 2.0
+                scene_center_y = scene_size[1] / 2.0
+                drift_x = max(
+                    -OUTRO_CAMERA_DRIFT_MAX,
+                    min(
+                        OUTRO_CAMERA_DRIFT_MAX,
+                        (scene_center_x - center_x) * 0.06,
+                    ),
+                )
+                drift_y = max(
+                    -OUTRO_CAMERA_DRIFT_MAX,
+                    min(
+                        OUTRO_CAMERA_DRIFT_MAX,
+                        (scene_center_y - center_y) * 0.04,
+                    ),
+                )
+                # A centered hero still receives a visible but restrained
+                # diagonal fallback rather than stopping dead.
+                if abs(drift_x) < 1.0:
+                    drift_x = OUTRO_CAMERA_DRIFT_MAX * 0.35
+                if abs(drift_y) < 1.0:
+                    drift_y = -OUTRO_CAMERA_DRIFT_MAX * 0.2
+                center_x += drift_x * residual
+                center_y += drift_y * residual
 
     return center_x, center_y, zoom
+
+
+def _spring_progress(progress: float) -> float:
+    """Return normalized critically damped motion with no oscillation."""
+    clamped = min(max(progress, 0.0), 1.0)
+    response = 6.0
+    raw = 1.0 - (1.0 + response * clamped) * math.exp(-response * clamped)
+    end = 1.0 - (1.0 + response) * math.exp(-response)
+    return min(1.0, max(0.0, raw / end))
 
 
 def _layer_transition_weights(
@@ -152,7 +206,7 @@ def _layer_transition_weights(
     if not animated:
         return {}
     for i in range(len(animated) - 1):
-        curr_idx, _, _ = animated[i]
+        curr_idx, _, current_end = animated[i]
         next_idx, next_start, _ = animated[i + 1]
         # The pan into the next shot occupies the frames leading into that
         # shot's start. With contiguous ranges this is the current range's
@@ -160,10 +214,16 @@ def _layer_transition_weights(
         # camera parks on the finished design first and only moves during
         # the final frames of the hold.
         trans_end = next_start
-        trans_start = max(0, next_start - transition_frames)
+        # AN-18: automatically direct the pan from available hold time. Short
+        # gaps remain responsive; longer gaps let the heavier camera breathe.
+        available_hold = max(0, next_start - current_end)
+        directed_frames = min(transition_frames + 9, max(12, available_hold))
+        trans_start = max(0, next_start - directed_frames)
         if trans_start <= frame_index <= trans_end and trans_end > trans_start:
             t = (frame_index - trans_start) / (trans_end - trans_start)
-            w_next = 0.5 * (1.0 - math.cos(math.pi * t))
+            # AN-15/18: a critically damped camera behaves like a weighted
+            # physical rig and settles before the next reveal takes focus.
+            w_next = _spring_progress(t)
             w_curr = 1.0 - w_next
             return {curr_idx: w_curr, next_idx: w_next}
     for idx, start, end in animated:
@@ -247,7 +307,7 @@ def compute_frame_camera_state(
                 else ((frame_index - still_frames) / zoom_frames)
             )
             t = min(1.0, max(0.0, t))
-            blend = 0.5 * (1.0 - math.cos(math.pi * t))
+            blend = _spring_progress(t)
             cur_x = target_cam.position.x * blend
             cur_y = target_cam.position.y * blend
             cur_z = camera_distance * (1.0 - blend) + target_cam.position.z * blend
@@ -257,7 +317,11 @@ def compute_frame_camera_state(
                 focal_length=focal_length,
             )
 
-    weights = _layer_transition_weights(manifest_layers, frame_index)
+    # AN-05: let the artwork lead and the heavier camera arrive a few frames
+    # later. Sampling a deterministic earlier timeline pose gives follow-through
+    # without mutable smoothing state, preserving random-access frame rendering.
+    tracking_frame = max(0, frame_index - CAMERA_FOLLOW_THROUGH_FRAMES)
+    weights = _layer_transition_weights(manifest_layers, tracking_frame)
     if not weights:
         return CameraState(
             position=Vector3(0.0, 0.0, camera_distance),
@@ -275,7 +339,7 @@ def compute_frame_camera_state(
             manifest_layers[idx],
             layer_images,
             animator_layers,
-            frame_index,
+            tracking_frame,
             scene_size,
             ease=ease,
             final_end_frame=final_end_frame,
