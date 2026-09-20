@@ -41,6 +41,29 @@ def test_first_frame_has_one_unmodified_shutter_sample() -> None:
     assert shutter_scene_samples(None, current) == (current,)
 
 
+def test_visibility_change_disables_shutter_interpolation() -> None:
+    previous = _frame(0, 0.0, 0.0)
+    current = _frame(1, 100.0, 0.0)
+    hidden = previous.layers[0]
+    previous = SceneFrame(
+        layers=(
+            SceneLayer(
+                layer_id=hidden.layer_id,
+                name=hidden.name,
+                kind=hidden.kind,
+                texture_path=hidden.texture_path,
+                transform=hidden.transform,
+                visible=False,
+            ),
+        ),
+        camera=previous.camera,
+        output_size=previous.output_size,
+        frame_index=previous.frame_index,
+    )
+
+    assert shutter_scene_samples(previous, current) == (current,)
+
+
 def test_subframe_interpolates_object_and_camera_together() -> None:
     previous = _frame(0, 0.0, 0.0)
     current = _frame(1, 100.0, 100.0)

@@ -107,11 +107,30 @@ def interpolate_scene_frame(
     )
 
 
+def _has_temporal_discontinuity(previous: SceneFrame, current: SceneFrame) -> bool:
+    """Detect cuts/spawns that must never be smeared across the shutter."""
+    previous_layers = {layer.layer_id: layer for layer in previous.layers}
+    current_layers = {layer.layer_id: layer for layer in current.layers}
+    if previous_layers.keys() != current_layers.keys():
+        return True
+    return any(
+        previous_layers[layer_id].visible != current_layers[layer_id].visible
+        for layer_id in current_layers
+    )
+
+
 def shutter_scene_samples(
     previous: SceneFrame | None, current: SceneFrame
 ) -> tuple[SceneFrame, ...]:
-    """Return deterministic trailing-shutter scene samples for one output frame."""
-    if previous is None or previous.output_size != current.output_size:
+    """Return deterministic trailing-shutter samples, excluding visual cuts."""
+    if (
+        previous is None
+        or previous.output_size != current.output_size
+        or _has_temporal_discontinuity(previous, current)
+    ):
+        # A layer spawn/cut has no physically meaningful in-between pose. Using
+        # the current layer at earlier shutter times creates the one-frame
+        # pre-echo/teleport glitch seen at shot boundaries.
         return (current,)
     return tuple(
         interpolate_scene_frame(previous, current, progress)
