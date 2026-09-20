@@ -1,91 +1,68 @@
+```
+# Environment
+.env
+.env.local
+*.env.*
+
+# Logs and temporary files
+*.log
+*.tmp
+*.swp
+
+# Editors
+.vscode/
+.idea/
+
 # Python
 __pycache__/
 *.pyc
 *.pyo
-*.egg-info/
-.eggs/
-*.egg
+*.pyd
+.Python
+env/
+venv/
+.venv/
+.venv.bak/
+pip-log.txt
+pip-delete-this-directory.txt
+.tox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.log
+.ipynb_checkpoints
+
+# Distribution / packaging
+.Python
+env/
+venv/
+.venv/
+pip-log.txt
+pip-delete-this-directory.txt
+.tox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+*.cover
+*.log
+.ipynb_checkpoints
+
+# Build artifacts
 dist/
 build/
-.mypy_cache/
-.pytest_cache/
-.ruff_cache/
-
-# Virtual environment
-venv/
-.venv
-.venv/
-.env/
-ENV/
-
-# Node
-node_modules/
-
-# IDE
-# Ignore editor state, but track the mypy wiring so the editor matches CI.
-.vscode/*
-!.vscode/settings.json
-.idea/
-*.swp
-*.swo
-[0-9]*-*
-
-# Logs
-logs/
-*.log
-
-# ai
-.qwen/
-.kilo/
-.mimocode/
-
-# Storage/artifacts
-storage/
-artifacts/
-uploads/
-media/
-extracted_layers/   
-# OS
-.DS_Store
-Thumbs.db
-
-# Environment
-.env
-
-# Large binary files
-*.psd
-!fixtures/*.psd
-*.mp4
-!fixtures/*.mp4
-!result/*.mp4
-
-# Output lives under $XDG_DATA_HOME/psd-timelapse/ (per-PSD run dirs);
-# manifest/ entries below are for local dev leftovers only
-manifest/
-
-.qwen-web/
-.agents/finding
-.agents/plan
-.agents/prompts
-graphify-out/
-# Local caches & Workspaces
-.repowise/
-!.repowise/bot.yaml
-.work/
-.psdtimelapse/
-.claude/
-.codacy/tools-configs/
-.codacy/generated/
-.codacy/logs/
-.codacy/*.json
-.codacy/cli.sh
-.commandcode/
-# Git worktrees
-worktrees/
-.worktrees/
-.fuse_hidden*
-# pytest-cov artifact
-.coverage
-.agents/plans
-.agents/state
-.agents/tmp
+*.egg-info/
+.eggs/
+.installed.cfg
+lib/
+lib64/
+parts/
+sdist/
+develop-eggs/
+.easy-install.pth
+.aliases
+```
