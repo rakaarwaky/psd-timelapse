@@ -1,43 +1,68 @@
-"""Tests for camera-relative temporal motion blur."""
+"""Tests for camera-relative temporal supersampling."""
 
 import numpy as np
 
 from modules.renderer.src.utility_camera_relative_motion_blur import (
-    camera_relative_motion_blur,
+    accumulate_linear_light,
+    interpolate_scene_frame,
+    shutter_scene_samples,
+)
+from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    CameraState,
+    SceneFrame,
+    SceneLayer,
+    SceneLayerKind,
+    SceneTransform,
+    Vector3,
 )
 
 
-def _rgba(values: list[list[tuple[int, int, int, int]]]) -> bytes:
-    return np.asarray(values, dtype=np.uint8).tobytes()
+def _frame(index: int, object_x: float, camera_x: float) -> SceneFrame:
+    layer = SceneLayer(
+        layer_id="object",
+        name="Object",
+        kind=SceneLayerKind.DESIGN,
+        texture_path="object.png",
+        transform=SceneTransform(position=Vector3(object_x, 0.0, 0.0)),
+    )
+    return SceneFrame(
+        layers=(layer,),
+        camera=CameraState(
+            position=Vector3(camera_x, 0.0, 1800.0),
+            target=Vector3(camera_x, 0.0, 0.0),
+        ),
+        output_size=(2, 1),
+        frame_index=index,
+    )
 
 
-def test_first_frame_remains_unmodified() -> None:
-    current = _rgba([[(20, 30, 40, 255), (80, 90, 100, 255)]])
-    assert camera_relative_motion_blur(current, None, 2, 1) == current
+def test_first_frame_has_one_unmodified_shutter_sample() -> None:
+    current = _frame(0, 0.0, 0.0)
+    assert shutter_scene_samples(None, current) == (current,)
 
 
-def test_camera_matched_pixels_remain_byte_identical() -> None:
-    """An object stationary on sensor stays sharp regardless of world speed."""
-    frame = _rgba([[(10, 20, 30, 255), (200, 180, 160, 255)]])
-    assert camera_relative_motion_blur(frame, frame, 2, 1) == frame
+def test_subframe_interpolates_object_and_camera_together() -> None:
+    previous = _frame(0, 0.0, 0.0)
+    current = _frame(1, 100.0, 100.0)
+    midpoint = interpolate_scene_frame(previous, current, 0.5)
+
+    assert midpoint.layers[0].transform.position.x == 50.0
+    assert midpoint.camera.position.x == 50.0
+    assert midpoint.camera.target.x == 50.0
 
 
-def test_relative_screen_motion_receives_linear_light_history() -> None:
-    previous = _rgba([[(255, 255, 255, 255)]])
-    current = _rgba([[(0, 0, 0, 255)]])
+def test_shutter_samples_trace_continuous_geometry_not_old_frame_ghosts() -> None:
+    samples = shutter_scene_samples(_frame(0, 0.0, 0.0), _frame(1, 100.0, 0.0))
+    positions = [sample.layers[0].transform.position.x for sample in samples]
+    assert positions == [60.0, 80.0, 100.0]
+
+
+def test_linear_light_accumulation_is_brighter_than_srgb_average() -> None:
+    black = np.array([[[0, 0, 0, 255]]], dtype=np.uint8).tobytes()
+    white = np.array([[[255, 255, 255, 255]]], dtype=np.uint8).tobytes()
     result = np.frombuffer(
-        camera_relative_motion_blur(current, previous, 1, 1), dtype=np.uint8
+        accumulate_linear_light((black, white), 1, 1), dtype=np.uint8
     ).reshape(1, 1, 4)
 
-    assert 0 < result[0, 0, 0] < 255
-    assert result[0, 0, 0] == result[0, 0, 1] == result[0, 0, 2]
+    assert 127 < result[0, 0, 0] < 255
     assert result[0, 0, 3] == 255
-
-
-def test_current_occlusion_alpha_is_not_revived_from_history() -> None:
-    previous = _rgba([[(255, 0, 0, 255)]])
-    current = _rgba([[(0, 0, 0, 0)]])
-    result = np.frombuffer(
-        camera_relative_motion_blur(current, previous, 1, 1), dtype=np.uint8
-    ).reshape(1, 1, 4)
-    assert result[0, 0, 3] == 0

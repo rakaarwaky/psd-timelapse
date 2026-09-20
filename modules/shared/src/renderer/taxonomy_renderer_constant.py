@@ -8,11 +8,10 @@ GPU_TEXTURE_CACHE_LIMIT: Final = 64
 MAX_TEXTURE_PIXELS: Final = 64 * 1024 * 1024
 PERSPECTIVE_COEFF_CACHE_LIMIT: Final = 256
 PROGRESS_REPORT_INTERVAL: Final = 10
-# Camera-relative temporal accumulation. These are product-owned smart defaults:
-# users never need to understand shutter angle or sampling thresholds.
-MOTION_BLUR_MAX_HISTORY_WEIGHT: Final = 0.22
-MOTION_BLUR_DIFFERENCE_FLOOR: Final = 6.0
-MOTION_BLUR_DIFFERENCE_CEILING: Final = 42.0
+# Camera-relative temporal supersampling. Three true scene/camera poses cover
+# the trailing 40% of one frame (a restrained 144-degree shutter equivalent).
+# Product-owned smart defaults keep motion natural without user configuration.
+MOTION_BLUR_SAMPLE_TIMES: Final = (0.60, 0.80, 1.0)
 MOTION_BLUR_GAMMA: Final = 2.2
 MOTION_BLUR_CHUNK_ROWS: Final = 128
 CANCEL_WAIT_TIMEOUT_SECONDS: Final = 5
@@ -92,10 +91,8 @@ __all__ = [
     "GPU_TEXTURE_CACHE_LIMIT",
     "MAX_TEXTURE_PIXELS",
     "MOTION_BLUR_CHUNK_ROWS",
-    "MOTION_BLUR_DIFFERENCE_CEILING",
-    "MOTION_BLUR_DIFFERENCE_FLOOR",
     "MOTION_BLUR_GAMMA",
-    "MOTION_BLUR_MAX_HISTORY_WEIGHT",
+    "MOTION_BLUR_SAMPLE_TIMES",
     "PERSPECTIVE_COEFF_CACHE_LIMIT",
     "PROGRESS_REPORT_INTERVAL",
     "RENDER_TEXTURE_CACHE_LIMIT",

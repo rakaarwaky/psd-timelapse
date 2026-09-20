@@ -6,7 +6,8 @@ from pathlib import Path
 from threading import Event, Lock
 
 from modules.renderer.src.utility_camera_relative_motion_blur import (
-    camera_relative_motion_blur,
+    accumulate_linear_light,
+    shutter_scene_samples,
 )
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_pipeline_state_error import (
@@ -211,21 +212,21 @@ class RendererOrchestrator(RendererAggregate):
     ) -> int:
         """Rasterize and hand off every scene frame, honoring cancellation."""
         encoded_count = 0
-        previous_unblurred: bytes | None = None
+        previous_scene: SceneFrame | None = None
         for scene_frame in frames:
             self._ensure_not_cancelled(encoder, resolved_output)
-            raw = self._rasterizer.rasterize(scene_frame)
-            # RMB-01..04: compare complete camera-projected, depth-resolved
-            # frames. Camera-matched objects remain aligned and sharp; only
-            # relative screen-space movement accumulates a shutter trail.
-            shuttered = camera_relative_motion_blur(
-                raw.data,
-                previous_unblurred,
-                raw.width,
-                raw.height,
+            # Render actual intermediate object/camera poses inside the shutter
+            # interval. If camera and object move together their projections
+            # overlap and stay sharp; relative motion traces a continuous path.
+            samples = shutter_scene_samples(previous_scene, scene_frame)
+            raster_samples = [
+                self._rasterizer.rasterize(sample).data for sample in samples
+            ]
+            width, height = scene_frame.output_size
+            encoder.add_frame(
+                accumulate_linear_light(raster_samples, width, height)
             )
-            encoder.add_frame(shuttered)
-            previous_unblurred = raw.data
+            previous_scene = scene_frame
             encoded_count += 1
             if (
                 encoded_count % PROGRESS_REPORT_INTERVAL == 0
