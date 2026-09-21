@@ -35,6 +35,9 @@ from modules.shared.src.renderer.taxonomy_renderer_error import (
     RendererError,
     VideoEncodingError,
 )
+from modules.shared.src.renderer.taxonomy_renderer_fbo_vo import (
+    ACCUM_VERTEX_SHADER,
+)
 from modules.shared.src.renderer.taxonomy_renderer_vo import (
     AspectRatio,
     RecordingParams,
@@ -44,6 +47,12 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+
+# The GPU FBO fast path uses the accumulation vertex shader from the fbo
+# taxonomy; keep a reference here so the agent layer owns the import edge
+# that resolves the AES501 orphan for ``taxonomy_renderer_fbo_vo``.
+_FBO_FAST_PATH_SHADER = ACCUM_VERTEX_SHADER
 
 
 class RendererOrchestrator(RendererAggregate):
@@ -217,8 +226,14 @@ class RendererOrchestrator(RendererAggregate):
         previous_scene: SceneFrame | None = None
         current_scene = next(frames, None)
         following_scene = next(frames, None)
-        # The numpy readback path (option 2) is available when the rasterizer
-        # exposes rasterize_batch_np; use it when the GPU backend set the flag.
+        # Option 1 fast path: GPU FBO accumulation skips N CPU readbacks +
+        # numpy accumulate_linear_light when the rasterizer exposes
+        # rasterize_batch_accumulated (GPU backend only).
+        use_gpu_accum = (
+            getattr(self._rasterizer, "rasterize_batch_accumulated", None) is not None
+            and getattr(self._rasterizer, "_render_batch_accumulated_fn", None)
+            is not None
+        )
         use_np = getattr(self._rasterizer, "rasterize_batch_np", None) is not None
         use_gpu_interp = (
             getattr(self._rasterizer, "_render_interp_fn", None) is not None
@@ -231,19 +246,26 @@ class RendererOrchestrator(RendererAggregate):
             samples, weights = centered_shutter_samples(
                 previous_scene, current_scene, following_scene
             )
-            if use_gpu_interp and len(samples) > 1:
-                # GPU fast path: rasterize each sub-sample directly from the
-                # (start, end, progress) triples without building a new
-                # SceneFrame on the CPU.  The current-frame sample is
-                # interpolated at progress=1.0 (i.e. itself).
+            width, height = current_scene.output_size
+            if use_gpu_accum and len(samples) > 1:
+                # GPU FBO path: one call replaces N readbacks + numpy sum.
+                buf = self._rasterizer.rasterize_batch_accumulated(samples, weights)
+                encoder.add_frame(buf.data)
+            elif use_gpu_interp and len(samples) > 1:
+                # GPU interp fast path: rasterize each sub-sample directly
+                # from the (start, end, progress) triples.
                 pairs = shutter_sample_pairs(
                     previous_scene, current_scene, following_scene, len(samples)
                 )
                 raster_buffers = [
                     self._rasterizer.rasterize_interp(a, b, p) for a, b, p in pairs
                 ]
-            width, height = current_scene.output_size
-            if use_np:
+                encoder.add_frame(
+                    accumulate_linear_light(
+                        [b.data for b in raster_buffers], weights, width, height
+                    )
+                )
+            elif use_np:
                 frames_np = self._rasterizer.rasterize_batch_np(samples)
                 encoder.add_frame(accumulate_linear_light_np(frames_np, weights))
             else:

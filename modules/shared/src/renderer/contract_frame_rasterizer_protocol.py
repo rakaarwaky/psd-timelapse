@@ -62,6 +62,33 @@ class FrameRasterizerProtocol(ABC):
             "override in the concrete capability"
         )
 
+    def rasterize_batch_accumulated(
+        self,
+        scene_frames: Sequence[SceneFrame],
+        weights: Sequence[float],
+    ) -> FrameBufferBytesVO:
+        """Rasterize a shutter group and return the single accumulated frame.
+
+        The GPU implementation (RENDER-13 option 1) accumulates all sub-samples
+        in a float32 FBO with weighted linear-light blending, then resolves to
+        sRGB uint8 — one readback instead of N.  CPU backends fall back to
+        sequential rasterization + numpy accumulation.
+        """
+        from modules.renderer.src.utility_camera_relative_motion_blur import (
+            accumulate_linear_light,
+        )
+
+        bufs = self.rasterize_batch(scene_frames)
+        width, height = scene_frames[0].output_size
+        return FrameBufferBytesVO(
+            data=accumulate_linear_light(
+                [b.data for b in bufs], weights, width, height
+            ),
+            width=width,
+            height=height,
+            frame_index=scene_frames[0].frame_index,
+        )
+
     @abstractmethod
     def release(self) -> None:
         """Release per-session raster resources deterministically."""

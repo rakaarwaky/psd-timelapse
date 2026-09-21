@@ -31,12 +31,16 @@ class CapabilitiesFrameRasterizer(FrameRasterizerProtocol):
         render_interp_fn: (
             Callable[[SceneFrame, SceneFrame, float], Image.Image] | None
         ) = None,
+        render_batch_accumulated_fn: (
+            Callable[[Sequence[SceneFrame], Sequence[float]], Image.Image] | None
+        ) = None,
     ) -> None:
         self._render_fn = render_fn
         self._release_fn = release_fn or (lambda: None)
         self._render_batch_fn = render_batch_fn
         self._render_batch_np_fn = render_batch_np_fn
         self._render_interp_fn = render_interp_fn
+        self._render_batch_accumulated_fn = render_batch_accumulated_fn
         target = getattr(self._render_fn, "func", self._render_fn)
         self._render_name = getattr(target, "__name__", repr(target))
 
@@ -124,6 +128,30 @@ class CapabilitiesFrameRasterizer(FrameRasterizerProtocol):
             )
         interp = interpolate_scene_frame(start_frame, end_frame, progress)
         return self.rasterize(interp)
+
+    def rasterize_batch_accumulated(
+        self,
+        scene_frames: Sequence[SceneFrame],
+        weights: Sequence[float],
+    ) -> FrameBufferBytesVO:
+        """Rasterize a shutter group and return the single accumulated frame.
+
+        Uses the GPU FBO accumulation path when ``render_batch_accumulated_fn``
+        is set; otherwise falls back to sequential rasterization + CPU
+        accumulation.
+        """
+        if self._render_batch_accumulated_fn is not None:
+            image = self._render_batch_accumulated_fn(scene_frames, weights)
+            if image.mode != "RGBA":
+                image = image.convert("RGBA")
+            width, height = scene_frames[0].output_size
+            return FrameBufferBytesVO(
+                data=image.tobytes(),
+                width=width,
+                height=height,
+                frame_index=scene_frames[0].frame_index,
+            )
+        return super().rasterize_batch_accumulated(scene_frames, weights)
 
     def release(self) -> None:
         """Release per-session raster resources deterministically."""
