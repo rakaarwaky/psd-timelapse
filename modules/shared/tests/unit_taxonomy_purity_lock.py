@@ -79,7 +79,8 @@ KNOWN_TAXONOMY_HELPER_DEBT: dict[str, frozenset[str]] = {
             "blank_texture",
             "apply_mask_and_opacity",
             "resolve_layer_pixels",
-            "_inline_source_digest",
+            "_memoised_digest",
+            "invalidate_digest_cache",
             "surface_cache_key",
         }
     ),

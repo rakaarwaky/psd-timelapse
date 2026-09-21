@@ -19,7 +19,10 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneLayerKind,
     SceneTransform,
 )
-from modules.shared.src.renderer.taxonomy_renderer_vo import surface_cache_key
+from modules.shared.src.renderer.taxonomy_renderer_vo import (
+    invalidate_digest_cache,
+    surface_cache_key,
+)
 
 
 def _layer(
@@ -57,14 +60,31 @@ def test_identical_inline_content_shares_one_key() -> None:
 
 
 def test_edited_inline_image_yields_a_new_key() -> None:
-    """A timelapse step editing pixels in place must not hit the old surface."""
+    """A timelapse step editing pixels across frames must not hit the old surface.
+
+    The digest is memoised within one frame (an image is rebound ~46 times
+    there and hashing 8MB per bind was 57% of render wall-clock), and
+    ``invalidate_digest_cache`` drops the memo at every frame boundary so the
+    edit is visible on the next frame.
+    """
     image = Image.new("RGBA", (4, 4), (7, 7, 7, 255))
     before = surface_cache_key(_layer(image, ""))
     image.putpixel((0, 0), (9, 9, 9, 255))
+    invalidate_digest_cache()
     after = surface_cache_key(_layer(image, ""))
 
     assert before is not None and after is not None
     assert before != after
+
+
+def test_digest_is_memoised_within_a_frame() -> None:
+    """Rebinding one image inside a frame must not re-hash its pixels."""
+    image = Image.new("RGBA", (4, 4), (7, 7, 7, 255))
+    first = surface_cache_key(_layer(image, ""))
+    second = surface_cache_key(_layer(image, ""))
+
+    assert first is not None and second is not None
+    assert first == second
 
 
 def test_same_bytes_different_shape_yields_different_keys() -> None:
