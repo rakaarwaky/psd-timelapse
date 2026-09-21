@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 
 import pytest
@@ -150,6 +150,11 @@ class _FakeSurfaceManager:
     def __init__(self) -> None:
         self.release_calls = 0
 
+    def rasterize_batch(
+        self, scene_frames: Sequence[SceneFrame]
+    ) -> list[FrameBufferBytesVO]:
+        return [self.rasterize(sf) for sf in scene_frames]
+
     def release(self) -> None:
         self.release_calls += 1
 
@@ -182,6 +187,11 @@ class _FakeRasterizer:
         self.release_calls += 1
         if self._release_error is not None:
             raise RuntimeError(self._release_error)
+
+    def rasterize_batch(
+        self, scene_frames: Sequence[SceneFrame]
+    ) -> list[FrameBufferBytesVO]:
+        return [self.rasterize(sf) for sf in scene_frames]
 
 
 class _SpyEncoder:

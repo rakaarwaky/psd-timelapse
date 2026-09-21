@@ -41,6 +41,7 @@ FASTSTART_CODECS: Final[frozenset[str]] = frozenset(
         "libx265",
         "h264_nvenc",
         "h264_vaapi",
+        "hevc_vaapi",
     }
 )
 CRF_CAPABLE_CODECS: Final[frozenset[str]] = frozenset({"libx264", "libx265", "mpeg4"})

@@ -5,7 +5,7 @@ from __future__ import annotations
 import functools
 import logging
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from PIL import Image
 
@@ -50,10 +50,14 @@ _gpu_release: Callable[[], None] | None
 _gpu_render_frame: (
     Callable[..., Image.Image] | None
 )  # render_frame(scene_frame: SceneFrame, surface_manager: SurfaceImageResolver | None)
+_gpu_render_batch: Callable[..., list[Image.Image]] | None
 
 try:
     from modules.renderer.src.utility_gpu_rasterizer import (
         release as _gpu_release,
+    )
+    from modules.renderer.src.utility_gpu_rasterizer import (
+        render_batch as _gpu_render_batch,
     )
     from modules.renderer.src.utility_gpu_rasterizer import (
         render_frame as _gpu_render_frame,
@@ -64,6 +68,7 @@ except (ImportError, AttributeError):
     # libEGL/libGL shared objects are missing — both mean "no GPU path".
     _gpu_release = None
     _gpu_render_frame = None
+    _gpu_render_batch = None
 
 
 def _select_raster_backend(
@@ -71,6 +76,7 @@ def _select_raster_backend(
     surface_manager: SurfaceManagerProtocol,
 ) -> tuple[
     Callable[[SceneFrame], Image.Image],
+    Callable[[Sequence[SceneFrame]], list[Image.Image]] | None,
     Callable[[], None] | None,
 ]:
     """Resolve the raster backend from the render context's single probe.
@@ -94,6 +100,7 @@ def _select_raster_backend(
         _LOGGER.info("raster backend forced to CPU via PSD_RASTER_BACKEND")
         return (
             functools.partial(render_scene_software, surface_manager=surface_manager),
+            None,
             (lambda: None),
         )
 
@@ -101,6 +108,7 @@ def _select_raster_backend(
         _LOGGER.warning("PyOpenGL not installed; using CPU software rasterizer")
         return (
             functools.partial(render_scene_software, surface_manager=surface_manager),
+            None,
             (lambda: None),
         )
 
@@ -115,14 +123,21 @@ def _select_raster_backend(
 
     if backend is RenderBackendKind.GPU:
         _LOGGER.info("raster backend: GPU (EGL/PyOpenGL)")
+        gpu_batch_fn = (
+            functools.partial(_gpu_render_batch, surface_manager=surface_manager)
+            if _gpu_render_batch is not None
+            else None
+        )
         return (
             functools.partial(_gpu_render_frame, surface_manager=surface_manager),
+            gpu_batch_fn,
             _gpu_release,
         )
 
     _LOGGER.warning("EGL pipeline probe failed; using CPU software rasterizer")
     return (
         functools.partial(render_scene_software, surface_manager=surface_manager),
+        None,
         (lambda: None),
     )
 
@@ -133,12 +148,13 @@ class RendererContainer:
     def __init__(self, ffmpeg_path: str = "ffmpeg") -> None:
         self._render_context = CapabilitiesRenderContext()
         self._surface_manager = CapabilitiesSurfaceManager()
-        render_fn, release_fn = _select_raster_backend(
+        render_fn, render_batch_fn, release_fn = _select_raster_backend(
             self._render_context, self._surface_manager
         )
         self._frame_rasterizer = CapabilitiesFrameRasterizer(
             render_fn=render_fn,
             release_fn=release_fn,
+            render_batch_fn=render_batch_fn,
         )
         self._video_encoder = CapabilitiesVideoEncoder(ffmpeg_path=ffmpeg_path)
         self._capabilities = {
