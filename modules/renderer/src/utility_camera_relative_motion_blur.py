@@ -210,14 +210,16 @@ def shutter_sample_pairs(
     if n_samples == 1:
         return [(current, current, 1.0)]
     if n_samples == 3:
-        assert previous is not None and following is not None
+        if previous is None or following is None:
+            raise ValueError("3-sample shutter requires previous and following frames")
         return [
             (previous, current, 0.85),
             (current, current, 1.0),
             (current, following, 0.15),
         ]
     if n_samples == 5:
-        assert previous is not None and following is not None
+        if previous is None or following is None:
+            raise ValueError("5-sample shutter requires previous and following frames")
         return [
             (previous, current, 0.80),
             (previous, current, 0.90),
