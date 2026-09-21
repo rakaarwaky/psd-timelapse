@@ -2,6 +2,7 @@
 
 from collections.abc import Callable, Sequence
 
+import numpy as np
 from PIL import Image
 
 from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
@@ -21,10 +22,14 @@ class CapabilitiesFrameRasterizer(FrameRasterizerProtocol):
         release_fn: Callable[[], None] | None = None,
         render_batch_fn: Callable[[Sequence[SceneFrame]], list[Image.Image]]
         | None = None,
+        render_batch_np_fn: (
+            Callable[[Sequence[SceneFrame]], list[np.ndarray]] | None
+        ) = None,
     ) -> None:
         self._render_fn = render_fn
         self._release_fn = release_fn or (lambda: None)
         self._render_batch_fn = render_batch_fn
+        self._render_batch_np_fn = render_batch_np_fn
         target = getattr(self._render_fn, "func", self._render_fn)
         self._render_name = getattr(target, "__name__", repr(target))
 
@@ -69,6 +74,24 @@ class CapabilitiesFrameRasterizer(FrameRasterizerProtocol):
                 frame_index=sf.frame_index,
             )
             for _img, sf in zip(images, scene_frames)
+        ]
+
+    def rasterize_batch_np(
+        self,
+        scene_frames: Sequence[SceneFrame],
+    ) -> list[np.ndarray]:
+        """Rasterize a shutter group and return numpy arrays, skipping PIL.
+
+        Uses ``render_batch_np_fn`` (the GPU numpy path) when set; otherwise
+        falls back to the PIL ``rasterize_batch`` path and converts each
+        image to a numpy array.
+        """
+        if self._render_batch_np_fn is not None:
+            return self._render_batch_np_fn(scene_frames)
+        bufs = self.rasterize_batch(scene_frames)
+        h, w = scene_frames[0].output_size
+        return [
+            np.frombuffer(buf.data, dtype=np.uint8).reshape(h, w, 4) for buf in bufs
         ]
 
     def release(self) -> None:

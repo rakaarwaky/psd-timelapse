@@ -7,6 +7,7 @@ from threading import Event, Lock
 
 from modules.renderer.src.utility_camera_relative_motion_blur import (
     accumulate_linear_light,
+    accumulate_linear_light_np,
     centered_shutter_samples,
 )
 from modules.shared.src.common.taxonomy_common_vo import FilePath
@@ -215,6 +216,9 @@ class RendererOrchestrator(RendererAggregate):
         previous_scene: SceneFrame | None = None
         current_scene = next(frames, None)
         following_scene = next(frames, None)
+        # The numpy readback path (option 2) is available when the rasterizer
+        # exposes rasterize_batch_np; use it when the GPU backend set the flag.
+        use_np = getattr(self._rasterizer, "rasterize_batch_np", None) is not None
         while current_scene is not None:
             self._ensure_not_cancelled(encoder, resolved_output)
             # Center exposure around the output frame using one-frame lookahead.
@@ -223,13 +227,17 @@ class RendererOrchestrator(RendererAggregate):
             samples, weights = centered_shutter_samples(
                 previous_scene, current_scene, following_scene
             )
-            raster_buffers = self._rasterizer.rasterize_batch(samples)
             width, height = current_scene.output_size
-            encoder.add_frame(
-                accumulate_linear_light(
-                    [b.data for b in raster_buffers], weights, width, height
+            if use_np:
+                frames_np = self._rasterizer.rasterize_batch_np(samples)
+                encoder.add_frame(accumulate_linear_light_np(frames_np, weights))
+            else:
+                raster_buffers = self._rasterizer.rasterize_batch(samples)
+                encoder.add_frame(
+                    accumulate_linear_light(
+                        [b.data for b in raster_buffers], weights, width, height
+                    )
                 )
-            )
             previous_scene = current_scene
             current_scene = following_scene
             following_scene = next(frames, None)

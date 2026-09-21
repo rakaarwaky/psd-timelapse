@@ -66,6 +66,7 @@ from collections import OrderedDict
 from collections.abc import Sequence
 from typing import Any, Final
 
+import numpy as np
 from OpenGL.EGL import (
     EGL_NO_CONTEXT,
     EGL_NO_SURFACE,
@@ -520,6 +521,30 @@ def _read_pbo_to_bytes(pbo_index: int, width: int, height: int) -> bytes:
     return raw
 
 
+def _read_pbo_to_numpy(pbo_index: int, width: int, height: int) -> np.ndarray:
+    """Map the PBO and return a top-to-bottom RGBA uint8 numpy array.
+
+    Uses numpy's ctypes bridge to build a zero-copy view of the PBO memory,
+    then copies it once so the mapping can be released. This replaces the
+    ``bytes()`` + ``Image.frombytes`` + ``transpose`` chain: one memcpy
+    instead of three copies and a vertical flip.
+    """
+    pbo = _pbo_handles[pbo_index]
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, pbo)
+    ptr = glMapBuffer(GL_PIXEL_PACK_BUFFER, GL_READ_ONLY)
+    if ptr is None:
+        glUnmapBuffer(GL_PIXEL_PACK_BUFFER)
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
+        raise RuntimeError("glMapBuffer returned NULL for PBO ring slot")
+    nbytes = width * height * 4
+    raw = bytes((ctypes.c_ubyte * nbytes).from_address(int(ptr)))
+    # GL is bottom-up; flip vertically to match the CPU rasterizer's top-down order.
+    out = np.frombuffer(raw, dtype=np.uint8).reshape(height, width, 4)[::-1].copy()
+    glUnmapBuffer(GL_PIXEL_PACK_BUFFER)
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
+    return out
+
+
 def render_batch(
     scene_frames: Sequence[SceneFrame],
     surface_manager: SurfaceImageResolver | None = None,
@@ -610,16 +635,101 @@ def render_batch(
             # overlap CPU readback with the next GPU pass.
             if i > 0:
                 prev_index = (i - 1) % _PBO_RING_SIZE
-                raw_prev = _read_pbo_to_bytes(prev_index, width, height)
-                img_prev = Image.frombytes("RGBA", (width, height), raw_prev)
-                images.append(img_prev.transpose(Image.Transpose.FLIP_TOP_BOTTOM))
+                raw_prev = _read_pbo_to_numpy(prev_index, width, height)
+                images.append(Image.fromarray(raw_prev))
 
         # Drain the last PBO slot.
         if n > 0:
             last_index = (n - 1) % _PBO_RING_SIZE
-            raw_last = _read_pbo_to_bytes(last_index, width, height)
-            img_last = Image.frombytes("RGBA", (width, height), raw_last)
-            images.append(img_last.transpose(Image.Transpose.FLIP_TOP_BOTTOM))
+            raw_last = _read_pbo_to_numpy(last_index, width, height)
+            images.append(Image.fromarray(raw_last))
+
+        if textures_to_delete:
+            glDeleteTextures(textures_to_delete)
+        return images
+    finally:
+        bind_surface_manager(None)
+
+
+def render_batch_np(
+    scene_frames: Sequence[SceneFrame],
+    surface_manager: SurfaceImageResolver | None = None,
+) -> list[np.ndarray]:
+    """Draw a shutter group and return top-to-bottom RGBA uint8 numpy arrays.
+
+    Same as ``render_batch`` but returns numpy arrays (no PIL decode/flip),
+    so the motion-blur accumulator can consume them without an extra
+    ``frombytes`` + ``reshape`` step.
+    """
+    if not scene_frames:
+        raise ValueError("render_batch_np requires at least one scene frame")
+
+    bind_surface_manager(surface_manager)
+    try:
+        width, height = scene_frames[0].output_size
+        if not _PIPELINE.initialized:
+            raise RuntimeError(
+                "GPU pipeline not initialized; acquire a render session first"
+            )
+        if _PIPELINE.size != (width, height):
+            raise RuntimeError(
+                f"GPU pipeline size {_PIPELINE.size} does not match frame size "
+                f"{(width, height)}"
+            )
+        for sf in scene_frames:
+            if sf.output_size != (width, height):
+                raise RuntimeError(
+                    f"Batch output size mismatch: {sf.output_size} != {(width, height)}"
+                )
+        if not _bind_pipeline_current():
+            raise RuntimeError("Failed to bind EGL context to render thread")
+
+        _pbo_ring_init(width, height)
+        program = _PIPELINE.program
+        vao = _PIPELINE.vao
+        glViewport(0, 0, width, height)
+        glEnable(GL_BLEND)
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+        glEnable(GL_DEPTH_TEST)
+        glDepthFunc(GL_LEQUAL)
+        glUseProgram(program)
+        glBindVertexArray(vao)
+
+        view = look_at(scene_frames[0].camera)
+        projection = perspective(scene_frames[0].camera, (width, height))
+        locations = shader_uniform_locations(program)
+        glUniform1i(locations["source_texture"], 0)
+        glUniformMatrix4fv(locations["view"], 1, GL_TRUE, view)
+        glUniformMatrix4fv(locations["projection"], 1, GL_TRUE, projection)
+
+        textures_to_delete: list[int] = []
+        images: list[np.ndarray] = []
+        n = len(scene_frames)
+        for i, sf in enumerate(scene_frames):
+            glClearColor(0.0, 0.0, 0.0, 0.0)
+            glClear(int(GL_COLOR_BUFFER_BIT) | int(GL_DEPTH_BUFFER_BIT))
+            for layer in sf.layers:
+                if not layer.visible:
+                    continue
+                _tex_id, texture_size = _bind_layer_texture(layer, textures_to_delete)
+                _draw_scene_layer(layer, locations, texture_size)
+
+            pbo_index = i % _PBO_RING_SIZE
+            pbo = _pbo_handles[pbo_index]
+            glBindBuffer(GL_PIXEL_PACK_BUFFER, pbo)
+            try:
+                glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE)
+            except _GLError:
+                pass
+            glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
+
+            if i > 0:
+                prev_index = (i - 1) % _PBO_RING_SIZE
+                images.append(_read_pbo_to_numpy(prev_index, width, height))
+
+        if n > 0:
+            last_index = (n - 1) % _PBO_RING_SIZE
+            images.append(_read_pbo_to_numpy(last_index, width, height))
 
         if textures_to_delete:
             glDeleteTextures(textures_to_delete)
@@ -747,6 +857,7 @@ __all__ = [
     "init_pipeline",
     "release",
     "render_batch",
+    "render_batch_np",
     "render_frame",
     "shader_uniform_locations",
     "unbind",

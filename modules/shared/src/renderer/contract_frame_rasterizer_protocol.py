@@ -3,6 +3,8 @@
 from abc import ABC, abstractmethod
 from collections.abc import Sequence
 
+import numpy as np
+
 from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
 from modules.shared.src.renderer.taxonomy_renderer_vo import FrameBufferBytesVO
 
@@ -23,6 +25,20 @@ class FrameRasterizerProtocol(ABC):
         readback (RENDER-13 option B/C); CPU backends use the default.
         """
         return [self.rasterize(sf) for sf in scene_frames]
+
+    def rasterize_batch_np(
+        self, scene_frames: Sequence[SceneFrame]
+    ) -> list[np.ndarray]:
+        """Rasterize a shutter group and return top-to-bottom RGBA numpy arrays.
+
+        Default converts the ``rasterize_batch`` output; the GPU path
+        (RENDER-13 option 2) overrides this to skip the PIL round-trip.
+        """
+        bufs = self.rasterize_batch(scene_frames)
+        h, w = scene_frames[0].output_size
+        return [
+            np.frombuffer(buf.data, dtype=np.uint8).reshape(h, w, 4) for buf in bufs
+        ]
 
     @abstractmethod
     def release(self) -> None:
