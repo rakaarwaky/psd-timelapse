@@ -1,55 +1,12 @@
 """GPU-accelerated offscreen 2.5D plane rasterization via EGL and OpenGL.
 
-Headless/surfaceless fixes (BUG1/BUG2):
-  BUG1: legacy eglGetDisplay(EGL_DEFAULT_DISPLAY)+eglInitialize fails on
-    headless boxes with EGL_NOT_INITIALIZED. Force surfaceless via
-    EGL_PLATFORM=surfaceless before PyOpenGL loads the EGL driver.
-  BUG2: after eglMakeCurrent, PyOpenGL's contextdata isn't aware of the
-    current EGL context, so glVertexAttribPointer raises "Attempt to
-    retrieve context when no valid context". Set PYOPENGL_PLATFORM=egl
-    so PyOpenGL uses the egl platform plugin whose GetCurrentContext
-    returns eglGetCurrentContext().
-Both env vars are set here before any OpenGL import so they take effect
-during platform loading.
-
-Process-global pipeline state
-----------------------------
-``_PIPELINE`` holds one process-global EGL/GL pipeline (display, context,
-surface, shader program, quad buffers). It is guarded by ``_PIPELINE_LOCK``
-for state transitions only — EGL/GL work stays thread-affine and is never
-performed under the lock (except make-current).
-
-``_TEXTURE_CACHE`` holds the process-global GL texture handles and is bounded
-by ``GPU_TEXTURE_CACHE_LIMIT``; every mutation (lookup with move-to-end,
-insert, eviction pop, clear) happens under ``_PIPELINE_LOCK``, so the same
-lock serialises both caches. Per FRD-002 pixel decoding is single-cached via
-the bound surface manager, so ``_TEXTURE_CACHE`` holds only GL handles and the
-geometry needed to rebind them, never pixels.
-
-A forked child inherits the parent's ``_PIPELINE`` values, which are dead
-EGL handles in the new process. An ``os.register_at_fork`` handler is
-installed at module load: ``_reset_gpu_state_in_fork_child`` replaces
-``_PIPELINE`` and ``_TEXTURE_CACHE`` with empty state in the child. Hosts
-that fork MUST still initialize the pipeline after fork (call
-``init_pipeline`` in the child); ``bound_pid``, stamped at init completion,
-catches any stale state that survived the handler because its mismatch with
-``os.getpid()`` makes the pipeline refuse to serve.
-
-What lives in other modules
----------------------------
-The stateless halves of this file were split out under plan item X-A4: raw EGL
-device/display/config/surface/context acquisition lives in
-``modules.shared.src.renderer.taxonomy_renderer_egl_vo``, and the fullscreen-quad
-buffers, shader uniform lookup and per-layer draw call in
-``modules.shared.src.renderer.taxonomy_renderer_gl_vo``. Both are taxonomy, not
-sibling ``utility_*`` modules, because AES201 forbids a utility from importing
-another utility: a helper this module calls has no legal utility home. Anything
-that touches ``_PIPELINE``, ``_PIPELINE_LOCK`` or ``_TEXTURE_CACHE`` stays here.
+Set EGL_PLATFORM=surfaceless and PYOPENGL_PLATFORM=egl before importing
+OpenGL so headless/surfaceless boxes work. Process-global pipeline state
+(_PIPELINE, _TEXTURE_CACHE) is AES404-exception (RENDER-06).
 """
 
 from __future__ import annotations
 
-import ctypes
 import os
 
 # Headless EGL platform selection — must happen before importing OpenGL.*
@@ -61,6 +18,7 @@ os.environ.setdefault("EGL_PLATFORM", "surfaceless")
 # contextdata sees the native EGL context and GL wrappers resolve.
 os.environ.setdefault("PYOPENGL_PLATFORM", "egl")
 
+import ctypes
 import threading
 from collections import OrderedDict
 from collections.abc import Sequence
@@ -83,6 +41,7 @@ from OpenGL.GL import (
     GL_DEPTH_TEST,
     GL_DYNAMIC_COPY,
     GL_FRAGMENT_SHADER,
+    GL_FRAMEBUFFER,
     GL_LEQUAL,
     GL_LINEAR,
     GL_ONE_MINUS_SRC_ALPHA,
@@ -99,6 +58,7 @@ from OpenGL.GL import (
     GL_UNSIGNED_INT,
     GL_VERTEX_SHADER,
     glBindBuffer,
+    glBindFramebuffer,
     glBindTexture,
     glBindVertexArray,
     glBlendFunc,
@@ -106,6 +66,7 @@ from OpenGL.GL import (
     glClear,
     glClearColor,
     glDeleteBuffers,
+    glDeleteFramebuffers,
     glDeleteProgram,
     glDeleteTextures,
     glDeleteVertexArrays,
@@ -143,6 +104,11 @@ from modules.shared.src.renderer.taxonomy_renderer_egl_vo import (
     _create_egl_display,
     _create_egl_surface,
 )
+from modules.shared.src.renderer.taxonomy_renderer_fbo_vo import (
+    create_accum_fbo_pair,
+    run_accum_shader,
+    run_resolve_shader,
+)
 from modules.shared.src.renderer.taxonomy_renderer_gl_vo import (
     _create_quad_buffers,
     _draw_scene_layer,
@@ -162,27 +128,10 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
 )
 
 # ─── Module-level EGL/OpenGL pipeline state ─────────────────
-# AES404-exception: process-global EGL/GL pipeline state.
-# EGL/GL thread-affinity forces the pipeline, texture cache, and lock to
-# be process-global: one GL context is bound to the thread that created it
-# and must survive across render sessions and process forks. The texture
-# cache is byte-bounded by GPU_TEXTURE_CACHE_LIMIT and the shared 128 MiB
-# TEXTURE_STORE_MAX_BYTES ceiling (RENDER-05). An AES home for stateful
-# utility state does not exist in the current layer model; the linter
-# (lint-arwaky-cli) does not detect module-level globals, so this deviation
-# is documented here and tracked as RENDER-06 in BACKLOG.md.
+# AES404-exception (RENDER-06): process-global EGL/GL state.
 _PIPELINE = EglPipelineState()
-
-# Guards every mutation of the process-global texture cache below (lookup with
-# move-to-end, insert, eviction pop, clear) as well as _PIPELINE state
-# transitions. The cache holds only GL handles, so the lock never spans an
-# upload or any other EGL/GL work beyond those dictionary operations.
 _PIPELINE_LOCK = threading.Lock()
 _TEXTURE_CACHE: OrderedDict[str, tuple[int, int, int]] = OrderedDict()
-
-# Bound for the duration of one render_frame by the composition root so layer
-# pixels are decoded through the shared surface manager instead of twice
-# (FRD-002).
 _SURFACE_MANAGER: SurfaceImageResolver | None = None
 
 
@@ -201,13 +150,7 @@ except AttributeError:
 
 # ─── Section 1: Texture Loading & Caching ───────────────────
 def bind_surface_manager(manager: SurfaceImageResolver | None) -> None:
-    """Bind the surface manager whose pixel cache this backend shares.
-
-    Exactly one render runs at a time (FRD), so binding the manager for the
-    duration of a ``render_frame`` call is safe. While unbound — the CLI and
-    compositor call ``render_frame`` without a container — pixel decoding falls
-    back to the raw taxonomy resolver.
-    """
+    """Bind the surface manager whose pixel cache this backend shares."""
     global _SURFACE_MANAGER
     _SURFACE_MANAGER = manager
 
@@ -226,12 +169,7 @@ def _resolve_pixels(layer: SceneLayer) -> Image.Image:
 def _bind_layer_texture(
     layer: SceneLayer, textures_to_delete: list[int]
 ) -> tuple[int, tuple[int, int]]:
-    """Bind the cached layer texture or upload it, returning its texture ID and size.
-
-    Both the hit lookup and the insert run under ``_PIPELINE_LOCK`` while the
-    EGL context is current (``render_frame`` binds before drawing); the upload
-    and the deletion of evicted handles deliberately stay outside it.
-    """
+    """Bind the cached layer texture or upload it, returning its texture ID and size."""
     cache_key = surface_cache_key(layer)
     entry: tuple[int, int, int] | None = None
     if cache_key is not None:
@@ -306,14 +244,7 @@ def unbind() -> None:
 
 
 def _bind_pipeline_current() -> bool:
-    """Make the EGL context current on the calling thread if not already bound.
-
-    The bound-thread check and the bookkeeping that follows form one atomic
-    transition: holding ``_PIPELINE_LOCK`` across both stops two threads from
-    each concluding the context is unbound and both calling ``eglMakeCurrent``
-    (a TOCTOU race that yields ``EGL_BAD_ACCESS``). Only make-current happens
-    under the lock; no other GL work does.
-    """
+    """Make the EGL context current on the calling thread if not already bound."""
     current_tid = threading.get_ident()
     with _PIPELINE_LOCK:
         if _PIPELINE.bound_thread_id == current_tid:
@@ -404,16 +335,7 @@ def render_frame(
     scene_frame: SceneFrame,
     surface_manager: SurfaceImageResolver | None = None,
 ) -> Image.Image:
-    """Draw one SceneFrame offscreen on the GPU and read back the RGBA image.
-
-    Pipeline size is an invariant of the acquired render session, not a
-    per-frame parameter: ``CapabilitiesRenderContext.acquire_session`` probes
-    and therefore initializes the pipeline at the session output size, so this
-    function only asserts the invariant instead of ever rebuilding the
-    pipeline. A mismatch means the caller renders at a size the session was
-    never acquired for, which is a wiring bug rather than a condition to
-    recover from by re-initializing mid-run.
-    """
+    """Draw one SceneFrame offscreen on the GPU and read back the RGBA image."""
     bind_surface_manager(surface_manager)
     try:
         width, height = scene_frame.output_size
@@ -469,11 +391,267 @@ def render_frame(
         bind_surface_manager(None)
 
 
-# ─── Section 5b: Batched Supersampling & PBO Double-Buffer Readback ───
-# PBO pixel-buffer ring used by render_batch. Each sample is rendered into
-# the pbuffer surface, then glReadPixels copies it to a PBO; the PBO is
-# consumed by glMapBuffer in parallel with the next sample's GPU render so
-# the GPU is not blocked waiting on CPU readback.
+# ─── Section 5c: GPU FBO Motion-Blur Accumulation (RENDER-13 option 1) ───
+# Phase 1: each sample → uint8 FBO, gamma-decoded into float32 ping-pong
+# accumulator with normalized shutter weight. Phase 2: resolve shader
+# gamma-encodes back to sRGB. One glReadPixels replaces N CPU readbacks.
+_ACCUM_FBO_SIZE: Final = 2
+_accum_fbo_ids: list[int] = []
+_accum_tex_ids: list[int] = []
+_sample_fbo_id: int = 0
+_sample_tex_id: int = 0
+_accum_program: int = 0
+_resolve_program: int = 0
+_accum_vao: int = 0
+_accum_vbo: int = 0
+_accum_ebo: int = 0
+_accum_fbo_active: bool = False
+
+
+def _accum_fbo_init(width: int, height: int) -> None:
+    """Create float32 accum FBOs, uint8 sample FBO, and both shader programs."""
+    global \
+        _accum_fbo_ids, \
+        _accum_tex_ids, \
+        _sample_fbo_id, \
+        _sample_tex_id, \
+        _accum_program, \
+        _resolve_program, \
+        _accum_vao, \
+        _accum_vbo, \
+        _accum_ebo, \
+        _accum_fbo_active
+    if _accum_fbo_active:
+        return
+    (
+        _accum_fbo_ids,
+        _accum_tex_ids,
+        _sample_fbo_id,
+        _sample_tex_id,
+        _accum_program,
+        _resolve_program,
+        _accum_vao,
+        _accum_vbo,
+        _accum_ebo,
+    ) = create_accum_fbo_pair(width, height)
+    _accum_fbo_active = True
+
+
+def _accum_fbo_release() -> None:
+    """Destroy all FBO accumulation resources."""
+    global \
+        _accum_fbo_ids, \
+        _accum_tex_ids, \
+        _sample_fbo_id, \
+        _sample_tex_id, \
+        _accum_program, \
+        _resolve_program, \
+        _accum_vao, \
+        _accum_vbo, \
+        _accum_ebo, \
+        _accum_fbo_active
+    if not _accum_fbo_active:
+        return
+    for fbo in _accum_fbo_ids:
+        _delete_gl_resource(fbo, glDeleteFramebuffers)
+    for tex in _accum_tex_ids:
+        _delete_gl_resource(tex, glDeleteTextures)
+    _delete_gl_resource(_sample_fbo_id, glDeleteFramebuffers)
+    _delete_gl_resource(_sample_tex_id, glDeleteTextures)
+    _delete_gl_resource(_accum_vao, glDeleteVertexArrays)
+    _delete_gl_resource(_accum_vbo, glDeleteBuffers)
+    _delete_gl_resource(_accum_ebo, glDeleteBuffers)
+    _delete_gl_resource(_accum_program, glDeleteProgram)
+    _delete_gl_resource(_resolve_program, glDeleteProgram)
+    _accum_fbo_ids = []
+    _accum_tex_ids = []
+    _sample_fbo_id = 0
+    _sample_tex_id = 0
+    _accum_program = 0
+    _resolve_program = 0
+    _accum_vao = 0
+    _accum_vbo = 0
+    _accum_ebo = 0
+    _accum_fbo_active = False
+
+
+def _accum_draw_scene_to_fbo(
+    scene_frame: SceneFrame,
+    locations: dict[str, Any],
+    textures_to_delete: list[int],
+    width: int,
+    height: int,
+) -> None:
+    """Render one SceneFrame into the uint8 sample FBO."""
+    glBindFramebuffer(GL_FRAMEBUFFER, _sample_fbo_id)
+    glViewport(0, 0, width, height)
+    glClearColor(0.0, 0.0, 0.0, 0.0)
+    glClear(GL_COLOR_BUFFER_BIT)
+    glEnable(GL_BLEND)
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+    glUseProgram(_PIPELINE.program)
+    glBindVertexArray(_PIPELINE.vao)
+    for layer in scene_frame.layers:
+        if not layer.visible:
+            continue
+        _tex_id, texture_size = _bind_layer_texture(layer, textures_to_delete)
+        _draw_scene_layer(layer, locations, texture_size)
+
+
+def _read_pbo_to_numpy(pbo_index: int, width: int, height: int) -> np.ndarray:
+    """Map the PBO and return a top-to-bottom RGBA uint8 numpy array."""
+    pbo = _pbo_handles[pbo_index]
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, pbo)
+    ptr = glMapBuffer(GL_PIXEL_PACK_BUFFER, GL_READ_ONLY)
+    if ptr is None:
+        glUnmapBuffer(GL_PIXEL_PACK_BUFFER)
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
+        raise RuntimeError("glMapBuffer returned NULL for PBO ring slot")
+    nbytes = width * height * 4
+    raw = bytes((ctypes.c_ubyte * nbytes).from_address(int(ptr)))
+    out = np.frombuffer(raw, dtype=np.uint8).reshape(height, width, 4)[::-1].copy()
+    glUnmapBuffer(GL_PIXEL_PACK_BUFFER)
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
+    return out
+
+
+def render_batch(
+    scene_frames: Sequence[SceneFrame],
+    surface_manager: SurfaceImageResolver | None = None,
+) -> list[Image.Image]:
+    """Draw a shutter group, returning PIL Images (top-to-bottom RGBA)."""
+    return [
+        Image.fromarray(arr) for arr in render_batch_np(scene_frames, surface_manager)
+    ]
+
+
+def render_batch_accumulated(
+    scene_frames: Sequence[SceneFrame],
+    weights: Sequence[float],
+    surface_manager: SurfaceImageResolver | None = None,
+) -> Image.Image:
+    """Draw N shutter samples and accumulate them in a single GPU FBO pass."""
+    if not scene_frames:
+        raise ValueError("render_batch_accumulated requires at least one scene frame")
+    if len(scene_frames) != len(weights):
+        raise ValueError(
+            f"render_batch_accumulated: {len(scene_frames)} frames, "
+            f"{len(weights)} weights — lengths must match"
+        )
+    total_weight = float(sum(weights))
+    if total_weight <= 0.0:
+        raise ValueError(
+            "render_batch_accumulated: weights must sum to a positive value"
+        )
+
+    width, height = scene_frames[0].output_size
+    inv_total = 1.0 / total_weight
+
+    bind_surface_manager(surface_manager)
+    try:
+        if not _PIPELINE.initialized:
+            raise RuntimeError(
+                "GPU pipeline not initialized; acquire a render session first"
+            )
+        if _PIPELINE.size != (width, height):
+            raise RuntimeError(
+                f"GPU pipeline size {_PIPELINE.size} does not match frame size "
+                f"{(width, height)}"
+            )
+        for sf in scene_frames:
+            if sf.output_size != (width, height):
+                raise RuntimeError(
+                    "render_batch_accumulated: all frames must share the pipeline size"
+                )
+
+        if not _bind_pipeline_current():
+            raise RuntimeError("Failed to bind EGL context to render thread")
+
+        _accum_fbo_init(width, height)
+
+        program = _PIPELINE.program
+        locations = shader_uniform_locations(program)
+
+        glEnable(GL_DEPTH_TEST)
+        glDepthFunc(GL_LEQUAL)
+        glUseProgram(program)
+        glBindVertexArray(_PIPELINE.vao)
+        glUniform1i(locations["source_texture"], 0)
+        glUniformMatrix4fv(
+            locations["view"], 1, GL_TRUE, look_at(scene_frames[0].camera)
+        )
+        glUniformMatrix4fv(
+            locations["projection"],
+            1,
+            GL_TRUE,
+            perspective(scene_frames[0].camera, (width, height)),
+        )
+
+        textures_to_delete: list[int] = []
+        n = len(scene_frames)
+
+        if n == 1:
+            # Single sample: render directly into accum FBO 0, then resolve
+            glBindFramebuffer(GL_FRAMEBUFFER, _accum_fbo_ids[0])
+            glViewport(0, 0, width, height)
+            glClearColor(0.0, 0.0, 0.0, 0.0)
+            glClear(GL_COLOR_BUFFER_BIT)
+            glEnable(GL_BLEND)
+            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+            for layer in scene_frames[0].layers:
+                if not layer.visible:
+                    continue
+                _tex_id, texture_size = _bind_layer_texture(layer, textures_to_delete)
+                _draw_scene_layer(layer, locations, texture_size)
+            result = run_resolve_shader(
+                _resolve_program,
+                _accum_tex_ids,
+                _accum_vao,
+                0,
+                _sample_fbo_id,
+                width,
+                height,
+            )
+        else:
+            # Multi-sample ping-pong: each sample is drawn into the uint8
+            # sample FBO, then folded into a float32 accumulator with its
+            # normalized weight.  The two accum FBOs start zero (cleared at
+            # init); pass i reads accum[i%2], writes accum[(i+1)%2].  After
+            # n passes the running sum lives in accum[n%2].
+            for i, sf in enumerate(scene_frames):
+                _accum_draw_scene_to_fbo(
+                    sf, locations, textures_to_delete, width, height
+                )
+                run_accum_shader(
+                    _accum_program,
+                    _accum_fbo_ids,
+                    _accum_tex_ids,
+                    _accum_vao,
+                    i % _ACCUM_FBO_SIZE,
+                    (i + 1) % _ACCUM_FBO_SIZE,
+                    _sample_tex_id,
+                    float(weights[i]) * inv_total,
+                    width,
+                    height,
+                )
+            result = run_resolve_shader(
+                _resolve_program,
+                _accum_tex_ids,
+                _accum_vao,
+                n % _ACCUM_FBO_SIZE,
+                _sample_fbo_id,
+                width,
+                height,
+            )
+
+        if textures_to_delete:
+            glDeleteTextures(textures_to_delete)
+        return result
+    finally:
+        bind_surface_manager(None)
+
+
+# ─── Section 5b: PBO Ring ───────────────────────────────────
 _PBO_RING_SIZE: Final = 4
 _pbo_handles: list[int] = []
 _pbo_active: bool = False
@@ -502,158 +680,6 @@ def _pbo_ring_release() -> None:
         _delete_gl_resource(h, glDeleteBuffers)
     _pbo_handles = []
     _pbo_active = False
-
-
-def _read_pbo_to_bytes(pbo_index: int, width: int, height: int) -> bytes:
-    """Map the PBO at pbo_index and return the raw RGBA bytes.
-
-    glMapBuffer blocks until the corresponding glReadPixels has completed,
-    which is the point of the double-buffer: while PBO[i] is being copied
-    out on the CPU, PBO[(i+1) % N] is being filled on the GPU.
-    """
-    pbo = _pbo_handles[pbo_index]
-    glBindBuffer(GL_PIXEL_PACK_BUFFER, pbo)
-    ptr = glMapBuffer(GL_PIXEL_PACK_BUFFER, GL_READ_ONLY)
-    if ptr is None:
-        glUnmapBuffer(GL_PIXEL_PACK_BUFFER)
-        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
-        raise RuntimeError("glMapBuffer returned NULL for PBO ring slot")
-    nbytes = width * height * 4
-    arr = (ctypes.c_ubyte * nbytes).from_address(int(ptr))
-    raw = bytes(arr)
-    glUnmapBuffer(GL_PIXEL_PACK_BUFFER)
-    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
-    return raw
-
-
-def _read_pbo_to_numpy(pbo_index: int, width: int, height: int) -> np.ndarray:
-    """Map the PBO and return a top-to-bottom RGBA uint8 numpy array.
-
-    Uses numpy's ctypes bridge to build a zero-copy view of the PBO memory,
-    then copies it once so the mapping can be released. This replaces the
-    ``bytes()`` + ``Image.frombytes`` + ``transpose`` chain: one memcpy
-    instead of three copies and a vertical flip.
-    """
-    pbo = _pbo_handles[pbo_index]
-    glBindBuffer(GL_PIXEL_PACK_BUFFER, pbo)
-    ptr = glMapBuffer(GL_PIXEL_PACK_BUFFER, GL_READ_ONLY)
-    if ptr is None:
-        glUnmapBuffer(GL_PIXEL_PACK_BUFFER)
-        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
-        raise RuntimeError("glMapBuffer returned NULL for PBO ring slot")
-    nbytes = width * height * 4
-    raw = bytes((ctypes.c_ubyte * nbytes).from_address(int(ptr)))
-    # GL is bottom-up; flip vertically to match the CPU rasterizer's top-down order.
-    out = np.frombuffer(raw, dtype=np.uint8).reshape(height, width, 4)[::-1].copy()
-    glUnmapBuffer(GL_PIXEL_PACK_BUFFER)
-    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
-    return out
-
-
-def render_batch(
-    scene_frames: Sequence[SceneFrame],
-    surface_manager: SurfaceImageResolver | None = None,
-) -> list[Image.Image]:
-    """Draw a shutter group of sub-samples and return their RGBA images.
-
-    Shared per-frame setup (EGL make-current, uniform lookups, texture
-    bindings) is done once for the whole batch; only the per-sample model
-    matrix changes between passes. The PBO double-buffer overlaps each
-    sample's glReadPixels with the next sample's GPU draw so the CPU
-    readback is off the critical path.
-
-    This is the target of the camera-relative motion-blur supersampling
-    (centered_shutter_samples): the caller passes 1-5 SceneFrame samples
-    for one output frame and receives 1-5 Image results in the same order.
-    """
-    if not scene_frames:
-        raise ValueError("render_batch requires at least one scene frame")
-
-    bind_surface_manager(surface_manager)
-    try:
-        width, height = scene_frames[0].output_size
-        if not _PIPELINE.initialized:
-            raise RuntimeError(
-                "GPU pipeline not initialized; acquire a render session first"
-            )
-        if _PIPELINE.size != (width, height):
-            raise RuntimeError(
-                f"GPU pipeline size {_PIPELINE.size} does not match frame size "
-                f"{(width, height)}"
-            )
-        for sf in scene_frames:
-            if sf.output_size != (width, height):
-                raise RuntimeError(
-                    f"render_batch: all frames must share the pipeline size; "
-                    f"got {sf.output_size} != {(width, height)}"
-                )
-
-        if not _bind_pipeline_current():
-            raise RuntimeError("Failed to bind EGL context to render thread")
-
-        _pbo_ring_init(width, height)
-
-        program = _PIPELINE.program
-        vao = _PIPELINE.vao
-
-        glViewport(0, 0, width, height)
-        glEnable(GL_BLEND)
-        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
-        glEnable(GL_DEPTH_TEST)
-        glDepthFunc(GL_LEQUAL)
-        glUseProgram(program)
-        glBindVertexArray(vao)
-
-        view = look_at(scene_frames[0].camera)
-        projection = perspective(scene_frames[0].camera, (width, height))
-        locations = shader_uniform_locations(program)
-        glUniform1i(locations["source_texture"], 0)
-        glUniformMatrix4fv(locations["view"], 1, GL_TRUE, view)
-        glUniformMatrix4fv(locations["projection"], 1, GL_TRUE, projection)
-
-        textures_to_delete: list[int] = []
-        images: list[Image.Image] = []
-        n = len(scene_frames)
-        for i, sf in enumerate(scene_frames):
-            glClearColor(0.0, 0.0, 0.0, 0.0)
-            glClear(int(GL_COLOR_BUFFER_BIT) | int(GL_DEPTH_BUFFER_BIT))
-            for layer in sf.layers:
-                if not layer.visible:
-                    continue
-                _tex_id, texture_size = _bind_layer_texture(layer, textures_to_delete)
-                _draw_scene_layer(layer, locations, texture_size)
-
-            # Submit this sample's readback to PBO ring slot i; the GPU
-            # completes it asynchronously while we start the next sample.
-            pbo_index = i % _PBO_RING_SIZE
-            pbo = _pbo_handles[pbo_index]
-            glBindBuffer(GL_PIXEL_PACK_BUFFER, pbo)
-            try:
-                glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE)
-            except _GLError:
-                # PyOpenGL's error-checker reports GL_INVALID_OPERATION when a
-                # PBO is bound during a pbuffer readback; the data is valid.
-                pass
-            glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
-
-            # Map the previous PBO slot now (it finished by this point) to
-            # overlap CPU readback with the next GPU pass.
-            if i > 0:
-                prev_index = (i - 1) % _PBO_RING_SIZE
-                raw_prev = _read_pbo_to_numpy(prev_index, width, height)
-                images.append(Image.fromarray(raw_prev))
-
-        # Drain the last PBO slot.
-        if n > 0:
-            last_index = (n - 1) % _PBO_RING_SIZE
-            raw_last = _read_pbo_to_numpy(last_index, width, height)
-            images.append(Image.fromarray(raw_last))
-
-        if textures_to_delete:
-            glDeleteTextures(textures_to_delete)
-        return images
-    finally:
-        bind_surface_manager(None)
 
 
 def render_batch_np(
@@ -883,6 +909,7 @@ def release() -> None:
     _release_current_thread_binding()
     _release_texture_cache()
     _release_quad_buffers()
+    _accum_fbo_release()
     _pbo_ring_release()
     _release_egl_context()
 
@@ -958,6 +985,7 @@ __all__ = [
     "init_pipeline",
     "release",
     "render_batch",
+    "render_batch_accumulated",
     "render_batch_interp",
     "render_batch_np",
     "render_frame",

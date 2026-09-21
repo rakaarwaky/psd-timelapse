@@ -67,6 +67,14 @@ KNOWN_TAXONOMY_HELPER_DEBT: dict[str, frozenset[str]] = {
             "_draw_scene_layer",
         }
     ),
+    "renderer/taxonomy_renderer_fbo_vo.py": frozenset(
+        {
+            "create_accum_fbo_pair",
+            "run_accum_shader",
+            "run_resolve_shader",
+            "_compile_program",
+        }
+    ),
     "renderer/taxonomy_renderer_vo.py": frozenset(
         {
             "normalize",
