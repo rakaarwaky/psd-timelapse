@@ -90,6 +90,9 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
 )
+from modules.shared.src.renderer.taxonomy_renderer_vo import (
+    invalidate_digest_cache,
+)
 from modules.shared.src.scripting.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
@@ -184,6 +187,10 @@ class CompositorOrchestrator(CompositorAggregate):
         try:
             for frame_index in range(scene.total_frames):
                 self._ensure_not_cancelled()
+                # Frame composition builds a fresh image set; the texture-key
+                # digest cache must not survive into it or an in-place edit
+                # would keep a stale surface (unit_renderer_dedup_raster_key).
+                invalidate_digest_cache()
                 yield self._build_scene_frame(scene, frame_index)
                 if (frame_index + 1) % _PROGRESS_REPORT_INTERVAL == 0:
                     self._emit_progress(
