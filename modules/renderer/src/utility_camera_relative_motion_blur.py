@@ -188,6 +188,46 @@ def centered_shutter_samples(
     ), (0.08, 0.22, 0.40, 0.22, 0.08)
 
 
+def shutter_sample_pairs(
+    previous: SceneFrame | None,
+    current: SceneFrame,
+    following: SceneFrame | None,
+    n_samples: int,
+) -> list[tuple[SceneFrame, SceneFrame, float]]:
+    """Return (start, end, progress) triples matching *n_samples* shutter samples.
+
+    The triples describe where each sub-sample sits between two real frames,
+    so a GPU rasterizer can lerp the model matrices directly without building
+    a new SceneFrame on the CPU.
+
+    - 1 sample:  (current, current, 1.0) — the frame itself
+    - 3 samples: (previous, current, 0.85), (current, current, 1.0),
+                 (current, following, 0.15)
+    - 5 samples: (previous, current, 0.80), (previous, current, 0.90),
+                 (current, current, 1.0), (current, following, 0.10),
+                 (current, following, 0.20)
+    """
+    if n_samples == 1:
+        return [(current, current, 1.0)]
+    if n_samples == 3:
+        assert previous is not None and following is not None
+        return [
+            (previous, current, 0.85),
+            (current, current, 1.0),
+            (current, following, 0.15),
+        ]
+    if n_samples == 5:
+        assert previous is not None and following is not None
+        return [
+            (previous, current, 0.80),
+            (previous, current, 0.90),
+            (current, current, 1.0),
+            (current, following, 0.10),
+            (current, following, 0.20),
+        ]
+    raise ValueError(f"shutter_sample_pairs: unsupported sample count {n_samples}")
+
+
 def accumulate_linear_light(
     samples: Sequence[bytes],
     weights: Sequence[float],
@@ -265,4 +305,5 @@ __all__ = [
     "accumulate_linear_light_np",
     "centered_shutter_samples",
     "interpolate_scene_frame",
+    "shutter_sample_pairs",
 ]
