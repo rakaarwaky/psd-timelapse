@@ -93,10 +93,15 @@ def resolve_ffmpeg_codec(ffmpeg_path: str, requested_codec: str) -> str:
     except (OSError, subprocess.SubprocessError):
         return requested_codec
 
-    candidates = [requested_codec]
+    # Preferred order: GPU VAAPI (offloads the heaviest encode step to the
+    # dGPU) first when a device is present, then the requested codec, then
+    # CPU fallbacks. Putting the requested codec first meant libx264 always
+    # won the probe and VAAPI was never selected.
+    candidates: list[str] = []
     if os.path.exists(VAAPI_DEVICE_PATH):
         candidates.append("hevc_vaapi")
         candidates.append("h264_vaapi")
+    candidates.append(requested_codec)
     candidates += ["libx264", "libopenh264", "h264_amf", "h264_nvenc", "mpeg4"]
     for c in candidates:
         if c in output and _probe_codec(ffmpeg_path, c):
