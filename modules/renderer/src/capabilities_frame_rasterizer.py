@@ -1,6 +1,6 @@
 """Frame rasterizer capability for SceneFrame to raw pixel conversion."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
 from PIL import Image
 
@@ -19,9 +19,12 @@ class CapabilitiesFrameRasterizer(FrameRasterizerProtocol):
         self,
         render_fn: Callable[[SceneFrame], Image.Image],
         release_fn: Callable[[], None] | None = None,
+        render_batch_fn: Callable[[Sequence[SceneFrame]], list[Image.Image]]
+        | None = None,
     ) -> None:
         self._render_fn = render_fn
         self._release_fn = release_fn or (lambda: None)
+        self._render_batch_fn = render_batch_fn
         target = getattr(self._render_fn, "func", self._render_fn)
         self._render_name = getattr(target, "__name__", repr(target))
 
@@ -37,6 +40,36 @@ class CapabilitiesFrameRasterizer(FrameRasterizerProtocol):
             height=image.height,
             frame_index=scene_frame.frame_index,
         )
+
+    def rasterize_batch(
+        self,
+        scene_frames: Sequence[SceneFrame],
+    ) -> list[FrameBufferBytesVO]:
+        """Rasterize a shutter group, using the batched GPU path when available.
+
+        When ``render_batch_fn`` was injected at construction (the GPU
+        ``render_batch`` helper), all sub-samples are drawn in one GL context
+        with PBO double-buffer readback, reducing per-frame overhead versus
+        N sequential ``rasterize`` calls. Without it, falls back to
+        sequential calls.
+        """
+        if self._render_batch_fn is not None:
+            images = self._render_batch_fn(scene_frames)
+        else:
+            images = [self._render_fn(sf) for sf in scene_frames]
+        return [
+            FrameBufferBytesVO(
+                data=(
+                    _img.convert("RGBA").tobytes()
+                    if _img.mode != "RGBA"
+                    else _img.tobytes()
+                ),
+                width=_img.width,
+                height=_img.height,
+                frame_index=sf.frame_index,
+            )
+            for _img, sf in zip(images, scene_frames)
+        ]
 
     def release(self) -> None:
         """Release per-session raster resources deterministically."""

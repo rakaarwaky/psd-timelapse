@@ -26,27 +26,53 @@ def normalize_video_dimensions(size: tuple[int, int]) -> tuple[int, int]:
 
 
 def _probe_codec(ffmpeg_path: str, codec: str) -> bool:
-    """Check if the codec can be initialized by ffmpeg."""
+    """Check if the codec can be initialized by ffmpeg.
+
+    VAAPI codecs require an nv12 input with a hwupload filter; the generic
+    64×64 nullsrc cannot feed them, so a dedicated probe is used.
+    """
+    is_vaapi = codec in {"h264_vaapi", "hevc_vaapi", "av1_vaapi"}
     try:
-        cmd = [
-            ffmpeg_path,
-            "-y",
-            "-threads",
-            "0",
-            "-loglevel",
-            "error",
-            "-f",
-            "lavfi",
-            "-i",
-            "nullsrc=s=64x64:d=0.04",
-            "-c:v",
-            codec,
-            "-f",
-            "null",
-            "-",
-        ]
-        # Invariant: cmd is a fixed argv list (no shell); codec is drawn from the
-        # candidate list in resolve_ffmpeg_codec, never from user input.
+        if is_vaapi:
+            cmd = [
+                ffmpeg_path,
+                "-y",
+                "-threads",
+                "0",
+                "-loglevel",
+                "error",
+                "-vaapi_device",
+                VAAPI_DEVICE_PATH,
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc=duration=0.04:size=320x240:rate=30",
+                "-vf",
+                "format=nv12,hwupload",
+                "-c:v",
+                codec,
+                "-f",
+                "null",
+                "-",
+            ]
+        else:
+            cmd = [
+                ffmpeg_path,
+                "-y",
+                "-threads",
+                "0",
+                "-loglevel",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "nullsrc=s=64x64:d=0.04",
+                "-c:v",
+                codec,
+                "-f",
+                "null",
+                "-",
+            ]
         res = subprocess.run(cmd, capture_output=True, check=False)  # nosec B603
         return res.returncode == 0
     except (OSError, subprocess.SubprocessError):
@@ -69,6 +95,7 @@ def resolve_ffmpeg_codec(ffmpeg_path: str, requested_codec: str) -> str:
 
     candidates = [requested_codec]
     if os.path.exists(VAAPI_DEVICE_PATH):
+        candidates.append("hevc_vaapi")
         candidates.append("h264_vaapi")
     candidates += ["libx264", "libopenh264", "h264_amf", "h264_nvenc", "mpeg4"]
     for c in candidates:
@@ -106,13 +133,13 @@ def _input_args(
     ]
 
 
-def _vaapi_output_args() -> list[str]:
+def _vaapi_output_args(codec: str) -> list[str]:
     """Build VAAPI-specific filter and encoder arguments."""
     return [
         "-vf",
         "format=nv12,hwupload",
         "-c:v",
-        "h264_vaapi",
+        codec,
         "-b:v",
         "8M",
         "-maxrate",
@@ -162,10 +189,10 @@ def build_ffmpeg_command_args(
     aspect_ratio: str | None = None,
 ) -> list[str]:
     """Build FFmpeg command line arguments for rawvideo stdin streaming."""
-    is_vaapi = codec == "h264_vaapi"
+    is_vaapi = codec in {"h264_vaapi", "hevc_vaapi", "av1_vaapi"}
     cmd = _input_args(ffmpeg_path, size, fps, vaapi_device=is_vaapi)
     if is_vaapi:
-        cmd += _vaapi_output_args()
+        cmd += _vaapi_output_args(codec)
     else:
         cmd += _codec_output_args(codec, config)
     if codec in FASTSTART_CODECS:

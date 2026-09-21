@@ -223,12 +223,12 @@ class RendererOrchestrator(RendererAggregate):
             samples, weights = centered_shutter_samples(
                 previous_scene, current_scene, following_scene
             )
-            raster_samples = [
-                self._rasterizer.rasterize(sample).data for sample in samples
-            ]
+            raster_buffers = self._rasterizer.rasterize_batch(samples)
             width, height = current_scene.output_size
             encoder.add_frame(
-                accumulate_linear_light(raster_samples, weights, width, height)
+                accumulate_linear_light(
+                    [b.data for b in raster_buffers], weights, width, height
+                )
             )
             previous_scene = current_scene
             current_scene = following_scene
