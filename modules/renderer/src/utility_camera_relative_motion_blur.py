@@ -226,8 +226,43 @@ def accumulate_linear_light(
     return output.tobytes()
 
 
+def accumulate_linear_light_np(
+    samples: Sequence[np.ndarray],
+    weights: Sequence[float],
+) -> bytes:
+    """Weighted linear-light accumulation of numpy arrays (top-to-bottom RGBA uint8).
+
+    Same algorithm as ``accumulate_linear_light`` but the input is already a
+    numpy view (from ``render_batch_np``), skipping the ``np.frombuffer`` +
+    ``reshape`` step. Returns the final RGBA bytes.
+    """
+    if not samples or len(samples) != len(weights):
+        raise ValueError("motion blur requires matching samples and weights")
+    if len(samples) == 1:
+        return samples[0].tobytes()
+    total_weight = float(sum(weights))
+    if total_weight <= 0.0:
+        raise ValueError("motion-blur weights must have a positive sum")
+    normalized = tuple(weight / total_weight for weight in weights)
+    height, width, _ = samples[0].shape
+    output = np.empty_like(samples[0])
+    for top in range(0, height, MOTION_BLUR_CHUNK_ROWS):
+        bottom = min(height, top + MOTION_BLUR_CHUNK_ROWS)
+        linear = np.zeros((bottom - top, width, 3), dtype=np.float32)
+        alpha = np.zeros((bottom - top, width), dtype=np.float32)
+        for view, weight in zip(samples, normalized):
+            linear += _LINEAR_LUT[view[top:bottom, :, :3]] * weight
+            alpha += view[top:bottom, :, 3].astype(np.float32) * weight
+        output[top:bottom, :, :3] = np.clip(
+            np.rint(linear ** (1.0 / MOTION_BLUR_GAMMA) * 255.0), 0.0, 255.0
+        ).astype(np.uint8)
+        output[top:bottom, :, 3] = np.clip(np.rint(alpha), 0.0, 255.0).astype(np.uint8)
+    return output.tobytes()
+
+
 __all__ = [
     "accumulate_linear_light",
+    "accumulate_linear_light_np",
     "centered_shutter_samples",
     "interpolate_scene_frame",
 ]
