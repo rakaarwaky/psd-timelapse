@@ -5,6 +5,9 @@ from collections.abc import Callable, Sequence
 import numpy as np
 from PIL import Image
 
+from modules.renderer.src.utility_camera_relative_motion_blur import (
+    interpolate_scene_frame,
+)
 from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
 from modules.shared.src.renderer.contract_frame_rasterizer_protocol import (
     FrameRasterizerProtocol,
@@ -25,11 +28,15 @@ class CapabilitiesFrameRasterizer(FrameRasterizerProtocol):
         render_batch_np_fn: (
             Callable[[Sequence[SceneFrame]], list[np.ndarray]] | None
         ) = None,
+        render_interp_fn: (
+            Callable[[SceneFrame, SceneFrame, float], Image.Image] | None
+        ) = None,
     ) -> None:
         self._render_fn = render_fn
         self._release_fn = release_fn or (lambda: None)
         self._render_batch_fn = render_batch_fn
         self._render_batch_np_fn = render_batch_np_fn
+        self._render_interp_fn = render_interp_fn
         target = getattr(self._render_fn, "func", self._render_fn)
         self._render_name = getattr(target, "__name__", repr(target))
 
@@ -93,6 +100,30 @@ class CapabilitiesFrameRasterizer(FrameRasterizerProtocol):
         return [
             np.frombuffer(buf.data, dtype=np.uint8).reshape(h, w, 4) for buf in bufs
         ]
+
+    def rasterize_interp(
+        self,
+        start_frame: SceneFrame,
+        end_frame: SceneFrame,
+        progress: float,
+    ) -> FrameBufferBytesVO:
+        """Rasterize one interpolated shutter sub-sample.
+
+        Uses ``render_interp_fn`` (the GPU direct-lerp path) when set;
+        otherwise falls back to CPU ``interpolate_scene_frame`` + ``rasterize``.
+        """
+        if self._render_interp_fn is not None:
+            image = self._render_interp_fn(start_frame, end_frame, progress)
+            if image.mode != "RGBA":
+                image = image.convert("RGBA")
+            return FrameBufferBytesVO(
+                data=image.tobytes(),
+                width=image.width,
+                height=image.height,
+                frame_index=end_frame.frame_index,
+            )
+        interp = interpolate_scene_frame(start_frame, end_frame, progress)
+        return self.rasterize(interp)
 
     def release(self) -> None:
         """Release per-session raster resources deterministically."""

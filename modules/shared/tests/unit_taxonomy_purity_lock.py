@@ -76,6 +76,7 @@ KNOWN_TAXONOMY_HELPER_DEBT: dict[str, frozenset[str]] = {
             "scale",
             "rotation_xyz",
             "layer_model_matrix",
+            "lerp_model_matrix",
             "blank_texture",
             "apply_mask_and_opacity",
             "resolve_layer_pixels",

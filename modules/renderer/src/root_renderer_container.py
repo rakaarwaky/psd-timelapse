@@ -55,6 +55,9 @@ _gpu_render_batch: Callable[..., list[Image.Image]] | None
 _gpu_render_batch_np: (
     Callable[..., list[np.ndarray]] | None
 )  # render_batch_np(scene_frames, surface_manager=...)
+_gpu_render_interp: (
+    Callable[..., Image.Image] | None
+)  # render_interp(start, end, progress, surface_manager=...)
 
 try:
     from modules.renderer.src.utility_gpu_rasterizer import (
@@ -62,6 +65,9 @@ try:
     )
     from modules.renderer.src.utility_gpu_rasterizer import (
         render_batch as _gpu_render_batch,
+    )
+    from modules.renderer.src.utility_gpu_rasterizer import (
+        render_batch_interp as _gpu_render_interp,
     )
     from modules.renderer.src.utility_gpu_rasterizer import (
         render_batch_np as _gpu_render_batch_np,
@@ -77,6 +83,7 @@ except (ImportError, AttributeError):
     _gpu_render_frame = None
     _gpu_render_batch = None
     _gpu_render_batch_np = None
+    _gpu_render_interp = None
 
 
 def _select_raster_backend(
@@ -87,6 +94,7 @@ def _select_raster_backend(
     Callable[[Sequence[SceneFrame]], list[Image.Image]] | None,
     Callable[[Sequence[SceneFrame]], list[np.ndarray]] | None,
     Callable[[], None] | None,
+    Callable[[SceneFrame, SceneFrame, float], Image.Image] | None,
 ]:
     """Resolve the raster backend from the render context's single probe.
 
@@ -112,6 +120,7 @@ def _select_raster_backend(
             None,
             None,
             (lambda: None),
+            None,
         )
 
     if _gpu_render_frame is None:
@@ -121,6 +130,7 @@ def _select_raster_backend(
             None,
             None,
             (lambda: None),
+            None,
         )
 
     try:
@@ -144,11 +154,17 @@ def _select_raster_backend(
             if _gpu_render_batch_np is not None
             else None
         )
+        gpu_interp_fn = (
+            functools.partial(_gpu_render_interp, surface_manager=surface_manager)
+            if _gpu_render_interp is not None
+            else None
+        )
         return (
             functools.partial(_gpu_render_frame, surface_manager=surface_manager),
             gpu_batch_fn,
             gpu_batch_np_fn,
             _gpu_release,
+            gpu_interp_fn,
         )
 
     _LOGGER.warning("EGL pipeline probe failed; using CPU software rasterizer")
@@ -157,6 +173,7 @@ def _select_raster_backend(
         None,
         None,
         (lambda: None),
+        None,
     )
 
 
@@ -166,14 +183,19 @@ class RendererContainer:
     def __init__(self, ffmpeg_path: str = "ffmpeg") -> None:
         self._render_context = CapabilitiesRenderContext()
         self._surface_manager = CapabilitiesSurfaceManager()
-        render_fn, render_batch_fn, render_batch_np_fn, release_fn = (
-            _select_raster_backend(self._render_context, self._surface_manager)
-        )
+        (
+            render_fn,
+            render_batch_fn,
+            render_batch_np_fn,
+            release_fn,
+            render_interp_fn,
+        ) = _select_raster_backend(self._render_context, self._surface_manager)
         self._frame_rasterizer = CapabilitiesFrameRasterizer(
             render_fn=render_fn,
             release_fn=release_fn,
             render_batch_fn=render_batch_fn,
             render_batch_np_fn=render_batch_np_fn,
+            render_interp_fn=render_interp_fn,
         )
         self._video_encoder = CapabilitiesVideoEncoder(ffmpeg_path=ffmpeg_path)
         self._capabilities = {

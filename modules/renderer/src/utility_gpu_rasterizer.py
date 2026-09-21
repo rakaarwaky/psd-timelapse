@@ -93,8 +93,10 @@ from OpenGL.GL import (
     GL_TEXTURE_2D,
     GL_TEXTURE_MAG_FILTER,
     GL_TEXTURE_MIN_FILTER,
+    GL_TRIANGLES,
     GL_TRUE,
     GL_UNSIGNED_BYTE,
+    GL_UNSIGNED_INT,
     GL_VERTEX_SHADER,
     glBindBuffer,
     glBindTexture,
@@ -108,6 +110,7 @@ from OpenGL.GL import (
     glDeleteTextures,
     glDeleteVertexArrays,
     glDepthFunc,
+    glDrawElements,
     glEnable,
     glFinish,
     glGenBuffers,
@@ -150,6 +153,8 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
     EglPipelineState,
     SurfaceImageResolver,
     blank_texture,
+    layer_model_matrix,
+    lerp_model_matrix,
     look_at,
     perspective,
     resolve_layer_pixels,
@@ -738,6 +743,102 @@ def render_batch_np(
         bind_surface_manager(None)
 
 
+def render_batch_interp(
+    start_frame: SceneFrame,
+    end_frame: SceneFrame,
+    progress: float,
+    surface_manager: SurfaceImageResolver | None = None,
+) -> Image.Image:
+    """Draw one interpolated shutter sub-sample without building a new SceneFrame.
+
+    Textures are bound from *start_frame*; each layer's model matrix is the
+    element-wise lerp of the two frames' matrices, so the CPU never calls
+    ``interpolate_scene_frame`` for a GPU sample.  The camera is interpolated
+    in the same way via the lerp of the two look_at/perspective products.
+    """
+    width, height = start_frame.output_size
+    if end_frame.output_size != (width, height):
+        raise RuntimeError(
+            f"render_batch_interp: size mismatch {end_frame.output_size} != "
+            f"{(width, height)}"
+        )
+    t = min(max(progress, 0.0), 1.0)
+
+    bind_surface_manager(surface_manager)
+    try:
+        if not _PIPELINE.initialized:
+            raise RuntimeError(
+                "GPU pipeline not initialized; acquire a render session first"
+            )
+        if _PIPELINE.size != (width, height):
+            raise RuntimeError(
+                f"GPU pipeline size {_PIPELINE.size} does not match frame size "
+                f"{(width, height)}"
+            )
+        if not _bind_pipeline_current():
+            raise RuntimeError("Failed to bind EGL context to render thread")
+
+        program = _PIPELINE.program
+        vao = _PIPELINE.vao
+        glViewport(0, 0, width, height)
+        glEnable(GL_BLEND)
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
+        glEnable(GL_DEPTH_TEST)
+        glDepthFunc(GL_LEQUAL)
+        glUseProgram(program)
+        glBindVertexArray(vao)
+
+        # Interpolated camera: lerp the view and projection matrices.
+        view_s = look_at(start_frame.camera)
+        view_e = look_at(end_frame.camera)
+        proj_s = perspective(start_frame.camera, (width, height))
+        proj_e = perspective(end_frame.camera, (width, height))
+        locations = shader_uniform_locations(program)
+        glUniform1i(locations["source_texture"], 0)
+        glUniformMatrix4fv(
+            locations["view"], 1, GL_TRUE, lerp_model_matrix(view_s, view_e, t)
+        )
+        glUniformMatrix4fv(
+            locations["projection"],
+            1,
+            GL_TRUE,
+            lerp_model_matrix(proj_s, proj_e, t),
+        )
+
+        glClearColor(0.0, 0.0, 0.0, 0.0)
+        glClear(int(GL_COLOR_BUFFER_BIT) | int(GL_DEPTH_BUFFER_BIT))
+
+        end_by_id = {layer.layer_id: layer for layer in end_frame.layers}
+        textures_to_delete: list[int] = []
+        for layer in start_frame.layers:
+            if not layer.visible:
+                continue
+            _tex_id, texture_size = _bind_layer_texture(layer, textures_to_delete)
+            end_layer = end_by_id.get(layer.layer_id)
+            if end_layer is None or not end_layer.visible:
+                # Only present in start (or hidden in end): hold start pose.
+                model = layer_model_matrix(layer, *texture_size)
+            else:
+                model = lerp_model_matrix(
+                    layer_model_matrix(layer, *texture_size),
+                    layer_model_matrix(end_layer, *texture_size),
+                    t,
+                )
+            glUniformMatrix4fv(locations["model"], 1, GL_TRUE, model)
+            glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, None)
+
+        pixels = glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE)
+        if not isinstance(pixels, bytes):
+            raise TypeError("glReadPixels did not return raw RGBA pixel data")
+        image = Image.frombytes("RGBA", (width, height), pixels)
+
+        if textures_to_delete:
+            glDeleteTextures(textures_to_delete)
+        return image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+    finally:
+        bind_surface_manager(None)
+
+
 # ─── Section 6: Pipeline Cleanup & Lifecycle ────────────────
 def init_pipeline(width: int, height: int) -> bool:
     """Initialize the offscreen EGL context and shader pipeline once.
@@ -857,6 +958,7 @@ __all__ = [
     "init_pipeline",
     "release",
     "render_batch",
+    "render_batch_interp",
     "render_batch_np",
     "render_frame",
     "shader_uniform_locations",

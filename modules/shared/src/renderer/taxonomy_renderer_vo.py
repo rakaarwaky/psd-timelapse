@@ -462,6 +462,17 @@ def surface_cache_key(layer: SceneLayer) -> str | None:
     return f"{layer.layer_id}|{source}|{float(layer.opacity)}|{mask}"
 
 
+def lerp_model_matrix(a: np.ndarray, b: np.ndarray, t: float) -> np.ndarray:
+    """Element-wise lerp of two 4×4 model matrices for one layer.
+
+    Valid because the model matrix is a product of translation, rotation,
+    and scale; for the small angular deltas between adjacent shutter
+    sub-samples the element-wise blend is a close approximation and is
+    what the GPU vertex shader would produce anyway.
+    """
+    return (a * (1.0 - t) + b * t).astype(np.float32)
+
+
 __all__ = [
     "BLANK_TEXTURE",
     "AspectRatio",
@@ -479,6 +490,7 @@ __all__ = [
     "apply_mask_and_opacity",
     "blank_texture",
     "layer_model_matrix",
+    "lerp_model_matrix",
     "resolve_layer_pixels",
     "surface_cache_key",
 ]

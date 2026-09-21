@@ -9,6 +9,7 @@ from modules.renderer.src.utility_camera_relative_motion_blur import (
     accumulate_linear_light,
     accumulate_linear_light_np,
     centered_shutter_samples,
+    shutter_sample_pairs,
 )
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_pipeline_state_error import (
@@ -219,6 +220,9 @@ class RendererOrchestrator(RendererAggregate):
         # The numpy readback path (option 2) is available when the rasterizer
         # exposes rasterize_batch_np; use it when the GPU backend set the flag.
         use_np = getattr(self._rasterizer, "rasterize_batch_np", None) is not None
+        use_gpu_interp = (
+            getattr(self._rasterizer, "_render_interp_fn", None) is not None
+        )
         while current_scene is not None:
             self._ensure_not_cancelled(encoder, resolved_output)
             # Center exposure around the output frame using one-frame lookahead.
@@ -227,6 +231,17 @@ class RendererOrchestrator(RendererAggregate):
             samples, weights = centered_shutter_samples(
                 previous_scene, current_scene, following_scene
             )
+            if use_gpu_interp and len(samples) > 1:
+                # GPU fast path: rasterize each sub-sample directly from the
+                # (start, end, progress) triples without building a new
+                # SceneFrame on the CPU.  The current-frame sample is
+                # interpolated at progress=1.0 (i.e. itself).
+                pairs = shutter_sample_pairs(
+                    previous_scene, current_scene, following_scene, len(samples)
+                )
+                raster_buffers = [
+                    self._rasterizer.rasterize_interp(a, b, p) for a, b, p in pairs
+                ]
             width, height = current_scene.output_size
             if use_np:
                 frames_np = self._rasterizer.rasterize_batch_np(samples)

@@ -40,6 +40,28 @@ class FrameRasterizerProtocol(ABC):
             np.frombuffer(buf.data, dtype=np.uint8).reshape(h, w, 4) for buf in bufs
         ]
 
+    def rasterize_interp(
+        self,
+        start_frame: SceneFrame,
+        end_frame: SceneFrame,
+        progress: float,
+    ) -> FrameBufferBytesVO:
+        """Rasterize one interpolated shutter sub-sample between two frames.
+
+        The GPU implementation (RENDER-13 option 4) computes the layer model
+        matrix lerp directly at draw time, skipping the CPU
+        ``interpolate_scene_frame`` call.  CPU backends should override this
+        to build the interpolated frame first, then rasterize it.
+        """
+        from modules.shared.src.renderer.taxonomy_renderer_error import (
+            RasterizationError,
+        )
+
+        raise RasterizationError(
+            "rasterize_interp requires an interpolated-frame backend; "
+            "override in the concrete capability"
+        )
+
     @abstractmethod
     def release(self) -> None:
         """Release per-session raster resources deterministically."""
