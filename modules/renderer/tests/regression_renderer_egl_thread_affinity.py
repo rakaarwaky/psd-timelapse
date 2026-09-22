@@ -20,6 +20,8 @@ The fix:
    any unexpected GL/EGL error into a clean FAILED record.
 """
 
+from __future__ import annotations
+
 import os
 import threading
 from unittest.mock import MagicMock, patch
@@ -154,12 +156,13 @@ def test_egl_make_current_returns_false_on_bare_eglerror() -> None:
     did not include generic ``Exception``, so an escaping ``EGLError`` would
     print a raw thread traceback instead of a clean FAILED record.
     """
+    from OpenGL.EGL import EGLError
+
+    # Simulate PyOpenGL raising EGLError on eglMakeCurrent. MagicMock
+    # handles the opaque EGL display/surface/context pointers safely.
     display = MagicMock()
     surface = MagicMock()
     ctx = MagicMock()
-
-    # Simulate PyOpenGL raising EGLError on eglMakeCurrent
-    from OpenGL.EGL import EGLError
 
     with patch(
         "modules.renderer.src.utility_gpu_rasterizer.eglMakeCurrent",

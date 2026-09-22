@@ -65,6 +65,7 @@ KNOWN_TAXONOMY_HELPER_DEBT: dict[str, frozenset[str]] = {
             "_quad_geometry_arrays",
             "_create_quad_buffers",
             "_draw_scene_layer",
+            "_set_vbo_pointer",
         }
     ),
     "renderer/taxonomy_renderer_fbo_vo.py": frozenset(

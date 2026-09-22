@@ -975,6 +975,7 @@ def _release_egl_context() -> None:
         pass
     _PIPELINE.surface = None
     _PIPELINE.context = None
+    _PIPELINE.display = None
 
 
 __all__ = [
