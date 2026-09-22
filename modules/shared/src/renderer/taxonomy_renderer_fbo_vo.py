@@ -13,6 +13,8 @@ stateless helper the rasterizer calls has no legal utility home.
 
 from __future__ import annotations
 
+import ctypes
+
 import numpy as np
 from OpenGL.GL import (
     GL_ARRAY_BUFFER,
@@ -71,7 +73,6 @@ from OpenGL.GL import (
     glUniform1f,
     glUniform1i,
     glUseProgram,
-    glVertexAttribPointer,
     glViewport,
     shaders,
 )
@@ -218,7 +219,13 @@ def create_accum_fbo_pair(
     uv_loc = int(glGetAttribLocation(accum_prog, "in_uv"))
     if uv_loc >= 0:
         glEnableVertexAttribArray(uv_loc)
-        glVertexAttribPointer(uv_loc, 2, GL_FLOAT, False, 16, 8)
+        # Use the raw binding to skip PyOpenGL's contextdata pointer store;
+        # see _set_vbo_pointer in taxonomy_renderer_gl_vo for the rationale.
+        from OpenGL.raw.GL.VERSION.GL_2_0 import (
+            glVertexAttribPointer as _raw_vptr,
+        )
+
+        _raw_vptr(uv_loc, 2, GL_FLOAT, False, 16, ctypes.c_void_p(8))
     glBindVertexArray(0)
 
     for fbo in accum_fbo_ids:
