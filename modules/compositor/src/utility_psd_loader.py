@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 from PIL import Image
 from psd_tools import PSDImage
 
+from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.compositor.taxonomy_compositor_vo import clean_layer_name
+
+_LOGGER = logging.getLogger(LOGGER_NAME)
 
 
 def _composite_group_fallback(group: object) -> Image.Image | None:
@@ -37,6 +41,13 @@ def _composite_group_fallback(group: object) -> Image.Image | None:
                     sub_img = sub.topil()
                 except (OSError, RuntimeError, TypeError, ValueError, ImportError):
                     sub_img = None
+        if sub_img is None:
+            sub_name = getattr(sub, "name", "<unknown>")
+            _LOGGER.warning(
+                "PSD sub-layer %r failed to composite; skipped in group fallback",
+                sub_name,
+            )
+            continue
         if sub_img is not None:
             sub_rgba = sub_img.convert("RGBA")
             sub_left = getattr(sub, "left", bbox[0])
@@ -68,6 +79,12 @@ def _try_get_layer_image(layer: object) -> Image.Image | None:
             image = None
     if image is None and getattr(layer, "is_group", lambda: False)():
         image = _composite_group_fallback(layer)
+    if image is None:
+        layer_name = getattr(layer, "name", "<unknown>")
+        _LOGGER.warning(
+            "PSD layer %r produced no image after composite and topil fallbacks",
+            layer_name,
+        )
     return image
 
 

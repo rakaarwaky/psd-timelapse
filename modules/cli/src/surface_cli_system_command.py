@@ -4,6 +4,7 @@ import json
 from collections.abc import Callable
 from uuid import UUID
 
+from modules.shared.src.cli.taxonomy_cli_error import CliExecutionError
 from modules.shared.src.common.taxonomy_common_vo import FilePath, Uuid
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.system.contract_system_aggregate import SystemAggregate
@@ -105,8 +106,10 @@ class SystemCommand:
         cancelled = self._orchestrator.cancel_render(
             None if run_id is None else _uuid(run_id)
         )
+        if not cancelled.value:
+            raise CliExecutionError("no active render to cancel")
         print(json.dumps({"cancelled": cancelled.value}))
-        return 0 if cancelled.value else 1
+        return 0
 
     def run_result(self, run_id: str | None = None) -> int:
         """Print terminal run evidence, if available."""
@@ -114,8 +117,7 @@ class SystemCommand:
             None if run_id is None else _uuid(run_id)
         )
         if result is None:
-            print(json.dumps({"result": None}))
-            return 1
+            raise CliExecutionError("no terminal run result available")
         self._print_result(result)
         return 0 if result.completed else 1
 

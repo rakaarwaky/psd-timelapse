@@ -35,6 +35,7 @@ SILK_EASE_RETURN_HIGH_CONTROL = 1.0
 SILK_EASE_BISECTION_ITERATIONS = 16
 
 # ── Drag Path Geometry ──
+# Diagonal source directions do not receive arc deflection; they follow the linear path.
 DRAG_ARC_DISTANCE_RATIO = 0.1
 DRAG_MIN_SANITIZED_DIMENSION = 1.0
 

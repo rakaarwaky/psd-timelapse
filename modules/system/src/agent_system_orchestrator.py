@@ -121,13 +121,14 @@ class SystemOrchestrator(SystemAggregate):
                     PipelineStage.VALIDATING,
                     exc,
                 ) from exc
+            self._validate_input(request)
+            # Input passed validation; this is the output/evidence side (FR-007).
             try:
-                self._workspace.validate_input(request)
                 paths = self._workspace.prepare(run_id, request, config)
                 self._evidence.initialize(paths)
             except (OSError, TypeError, ValueError) as exc:
                 raise self._controller_error(
-                    SystemErrorCode.INPUT_MISSING,
+                    SystemErrorCode.OUTPUT_UNAVAILABLE,
                     PipelineStage.VALIDATING,
                     exc,
                 ) from exc
@@ -265,7 +266,7 @@ class SystemOrchestrator(SystemAggregate):
                 raise KeyError(f"Unknown render run: {run_id}")
             # Re-validate before planning: the PSD may have been deleted or
             # replaced since the last run (BF-2, System FR-002).
-            self._workspace.validate_input(request)
+            self._validate_input(request)
         return self.start_render(request, progress_callback)
 
     def init_workspace(self, target_dir: FilePath | None = None) -> WorkspaceInitResult:
@@ -366,19 +367,6 @@ class SystemOrchestrator(SystemAggregate):
             if token is not None:
                 reset_request_id(token)
 
-    def _emit_stage(
-        self,
-        run_id: Uuid,
-        stage: PipelineStage,
-        message: str,
-        progress_callback: Callable[[ProgressSnapshotVO], None] | None,
-    ) -> None:
-        self._emit_progress(
-            run_id,
-            PipelineProgress(stage=stage, message=message),
-            progress_callback,
-        )
-
     def _publish_terminal(
         self,
         result: RunResultVO,
@@ -405,6 +393,10 @@ class SystemOrchestrator(SystemAggregate):
             self._active_run_id = None
             self._thread = None
         self._done_event.set()
+        # The orphan sweep's completed-run guard reads a `status: "completed"`
+        # record from `log/*.jsonl`; `_publish_terminal` is the only production
+        # writer of that record, so it must land before `flush` closes the handle.
+        self._evidence.record_progress(snapshot)
         self._evidence.flush(result.run_id)
         self._progress_service.reset(result.run_id)
         if callable(progress_callback):
@@ -579,12 +571,14 @@ class SystemOrchestrator(SystemAggregate):
             return
         try:
             self._workspace.cleanup(paths)
-        except OSError as exc:
-            self._logger.error(
-                "cleanup failed for run %s at %s: %s",
+        except Exception as exc:
+            # Any cleanup failure (OSError, a workspace double raising a
+            # non-OS error, …) must not prevent the terminal publication;
+            # BF-2: a wedged _active_run_id is a permanent ACTIVE_JOB_CONFLICT.
+            self._logger.exception(
+                "cleanup failed for run %s at %s",
                 run_id,
                 paths.output_path.value,
-                exc,
             )
             self._evidence.record_error(
                 run_id,
@@ -608,6 +602,34 @@ class SystemOrchestrator(SystemAggregate):
         exc: Exception,
     ) -> SystemControllerError:
         return SystemControllerError(code, MessageVO(value=str(exc)), stage)
+
+    def _validate_input(self, request: RenderRequestVO) -> None:
+        """Map input validation failures to structured error codes (OD-2).
+
+        ``FileNotFoundError`` and generic ``OSError``/``TypeError`` →
+        ``INPUT_MISSING``; ``ValueError`` (unsupported extension) →
+        ``INPUT_UNSUPPORTED``.
+        """
+        try:
+            self._workspace.validate_input(request)
+        except FileNotFoundError as exc:
+            raise self._controller_error(
+                SystemErrorCode.INPUT_MISSING,
+                PipelineStage.VALIDATING,
+                exc,
+            ) from exc
+        except ValueError as exc:
+            raise self._controller_error(
+                SystemErrorCode.INPUT_UNSUPPORTED,
+                PipelineStage.VALIDATING,
+                exc,
+            ) from exc
+        except (OSError, TypeError) as exc:
+            raise self._controller_error(
+                SystemErrorCode.INPUT_MISSING,
+                PipelineStage.VALIDATING,
+                exc,
+            ) from exc
 
 
 def _error_code(stage: PipelineStage) -> SystemErrorCode:

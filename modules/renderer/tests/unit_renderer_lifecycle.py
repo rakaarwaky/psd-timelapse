@@ -87,7 +87,14 @@ def test_rasterize_releases_backend_when_render_fails() -> None:
 
 def test_rasterize_release_invokes_injected_release_fn() -> None:
     released: list[bool] = []
-    capability = CapabilitiesFrameRasterizer(release_fn=lambda: released.append(True))
+
+    def _noop_render(_scene_frame: SceneFrame) -> Image.Image:
+        return Image.new("RGBA", (16, 16))
+
+    capability = CapabilitiesFrameRasterizer(
+        render_fn=_noop_render,
+        release_fn=lambda: released.append(True),
+    )
 
     capability.release()
 
@@ -179,6 +186,7 @@ class _SpyEncoder:
         self.frame_calls = 0
         self.save_calls = 0
         self.cancel_calls = 0
+        self._cancel_raises = False
 
     def start_recording(self, request: object) -> None:
         self.started.append(request)
@@ -191,6 +199,8 @@ class _SpyEncoder:
         raise AssertionError("save() is not expected in these scenarios")
 
     def cancel(self) -> None:
+        if self._cancel_raises:
+            raise RuntimeError("cancel blew up")
         self.cancel_calls += 1
 
     def get_progress(self) -> dict[str, object]:
@@ -258,6 +268,63 @@ def test_cancel_during_run_is_not_swallowed_by_reservation_reset(
     assert orchestrator.active is False
 
 
+def test_failing_progress_callback_does_not_mask_pipeline_error(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """A raising progress callback in _fail_render does not replace the original error."""
+    encoder = _SpyEncoder()
+    rasterizer = _FakeRasterizer(rasterize_error="rasterization blew up")
+    orchestrator = _orchestrator(encoder, rasterizer)
+    stages: list[PipelineStage] = []
+
+    def capture(progress: PipelineProgress) -> None:
+        stages.append(progress.stage)
+        raise RuntimeError("callback exploded")
+
+    with (
+        caplog.at_level(
+            logging.WARNING, logger="modules.renderer.src.agent_renderer_orchestrator"
+        ),
+        pytest.raises(RuntimeError, match="rasterization blew up"),
+    ):
+        orchestrator.render_video(
+            iter([_scene()]), 1, 30.0, tmp_path / "output.mp4", None, capture
+        )
+
+    assert orchestrator.active is False
+    assert any(
+        record.levelno == logging.WARNING
+        and "progress callback raised" in record.getMessage()
+        for record in caplog.records
+    )
+
+
+def test_encoder_cancel_exception_does_not_mask_original_error(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    """encoder.cancel() raising inside _run_encoding_loop does not mask the original error."""
+    encoder = _SpyEncoder()
+    encoder._cancel_raises = True  # patch cancel to raise
+    rasterizer = _FakeRasterizer(rasterize_error="stream exploded")
+    orchestrator = _orchestrator(encoder, rasterizer)
+
+    with (
+        caplog.at_level(
+            logging.WARNING, logger="modules.renderer.src.agent_renderer_orchestrator"
+        ),
+        pytest.raises(RuntimeError, match="stream exploded"),
+    ):
+        orchestrator.render_video(iter([_scene()]), 1, 30.0, tmp_path / "out.mp4")
+
+    assert any(
+        record.levelno == logging.WARNING
+        and "encoder.cancel() raised during cleanup" in record.getMessage()
+        for record in caplog.records
+    )
+
+
 def test_zero_total_frames_fails_before_encoder_spawn(tmp_path: Path) -> None:
     encoder = _SpyEncoder()
     orchestrator = _orchestrator(encoder)
@@ -267,6 +334,21 @@ def test_zero_total_frames_fails_before_encoder_spawn(tmp_path: Path) -> None:
 
     assert encoder.started == []
     assert encoder.frame_calls == 0
+    assert orchestrator.active is False
+
+
+def test_short_stream_raises_renderer_error(tmp_path: Path) -> None:
+    """A frame stream that yields fewer frames than total_frames fails loudly."""
+    encoder = _SpyEncoder()
+    orchestrator = _orchestrator(encoder)
+
+    def frames() -> Iterator[SceneFrame]:
+        yield _scene()  # yields 1 frame, but total_frames=3
+
+    with pytest.raises(RendererError, match="yielded 1 of 3"):
+        orchestrator.render_video(frames(), 3, 30.0, tmp_path / "output.mp4")
+
+    assert encoder.started != []  # recording did start
     assert orchestrator.active is False
 
 

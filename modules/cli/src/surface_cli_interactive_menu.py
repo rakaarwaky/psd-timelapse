@@ -1,7 +1,7 @@
 """Interactive terminal studio for PSD Timelapse (English UI).
 
 A guided menu so users never have to memorize CLI commands. This is an
-additional convenience layer — every action delegates to the same typed
+additional convenience layer; every action delegates to the same typed
 command surfaces that the classic ``psd-timelapse`` commands use. All
 collaborators are injected by the root entrypoint (no root-layer imports
 here, keeping the dependency direction one-way).
@@ -29,12 +29,21 @@ from modules.cli.src.surface_cli_animator_command import AnimatorCommand
 from modules.cli.src.surface_cli_diagnostics_command import DiagnosticsCommand
 from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
 from modules.cli.src.surface_cli_system_command import SystemCommand
+from modules.shared.src.animator.taxonomy_animator_error import AnimatorError
+from modules.shared.src.cli.taxonomy_cli_error import CliError, CliExecutionError
+from modules.shared.src.cli.taxonomy_cli_vo import CliErrorCode
+from modules.shared.src.common.taxonomy_common_error import CommonDomainError
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_path_vo import (
     ManifestPathVO,
     PsdFilePathVO,
 )
+from modules.shared.src.common.taxonomy_pipeline_state_error import PipelineStateError
+from modules.shared.src.compositor.taxonomy_compositor_error import CompositorError
+from modules.shared.src.renderer.taxonomy_renderer_error import RendererError
 from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
+from modules.shared.src.scripting.taxonomy_scripting_error import PsdValidationError
+from modules.shared.src.system.taxonomy_system_error import SystemErrorCode
 from modules.shared.src.system.taxonomy_system_vo import ProgressSnapshotVO
 
 #: Tab completion is provided by the optional ``readline`` module, absent on bare
@@ -47,21 +56,21 @@ _BANNER_NARROW_COLS = 40
 _BANNER_MAX_COLS = 60
 _CANCEL_WORDS = frozenset({"q", "quit", "cancel", "back"})
 
-# One remediation line per error class the studio can surface (6.3), keyed on
-# the taxonomy code the shared DiagnosticsCommand resolves. Unknown codes fall
-# back to the message alone, so nothing is silently dropped.
-_REMEDIATION_HINTS: dict[str, str] = {
-    "missing-file": "Check the path; it is shown exactly as the CLI received it.",
-    "usage-error": "Run the command with --help to see the accepted arguments.",
-    "execution-failed": "Re-run with -j for the machine-readable envelope, or inspect the log.",
-    "active-job-conflict": "A render is already running; cancel it first (option 8).",
+#: One remediation line per error class the studio can surface (6.3), keyed on
+#: the taxonomy enum values DiagnosticsCommand resolves. Unknown codes fall
+#: back to the message alone, so nothing is silently dropped.
+_REMEDIATION_HINTS: dict[CliErrorCode | SystemErrorCode, str] = {
+    CliErrorCode.MISSING_FILE: "Check the path; it is shown exactly as the CLI received it.",
+    CliErrorCode.USAGE_ERROR: "Run the command with --help to see the accepted arguments.",
+    CliErrorCode.EXECUTION_FAILED: "Re-run with -j for the machine-readable envelope, or inspect the log.",
+    SystemErrorCode.ACTIVE_JOB_CONFLICT: "A render is already running; cancel it first (option 8).",
 }
 
 
 def _render_banner(cols: int) -> str:
     """Build the studio banner sized to the terminal, collapsing when very narrow.
 
-    ``shutil.get_terminal_size()`` reports the live width so the rule never
+    The caller derives ``cols`` from the console width so the rule never
     overflows or leaves a ragged edge on a resized window (6.10); below
     :data:`_BANNER_NARROW_COLS` the box cannot hold its frame, so it becomes a
     single line rather than wrapping mid-title.
@@ -117,13 +126,12 @@ def _prompt(console: Console, message: str) -> str:
 class SessionState:
     """The mutable session the studio view reads and the dispatcher mutates (6.11).
 
-    Presentation code never owns state; the current PSD and the last output
-    directory live here so the studio stays a view-and-dispatch layer and the
-    prompt helpers take and return data instead of reaching into the menu.
+    Presentation code never owns state; the current PSD lives here so the
+    studio stays a view-and-dispatch layer and the prompt helpers take and
+    return data instead of reaching into the menu.
     """
 
     current_psd: PsdFilePathVO | None = None
-    last_output_dir: Path | None = None
 
 
 def _ask_psd_path(console: Console) -> PsdFilePathVO | None:
@@ -139,14 +147,14 @@ def _ask_psd_path(console: Console) -> PsdFilePathVO | None:
         if candidate.suffix.lower() != ".psd":
             console.print(
                 f"  [red]! Unsupported extension '{candidate.suffix}'[/red]"
-                " — only .psd is accepted"
+                ": only .psd is accepted"
             )
             continue
         return PsdFilePathVO(value=str(candidate.resolve()))
 
 
 def _ask_optional_output(
-    console: Console, state: SessionState, label: str = "Output path"
+    console: Console, label: str = "Output path"
 ) -> FilePath | None:
     raw = _prompt(console, f"{label} (press Enter for automatic per-PSD location): ")
     if not raw or raw.lower() in _CANCEL_WORDS:
@@ -154,10 +162,6 @@ def _ask_optional_output(
         return None
     resolved = Path(raw).expanduser().resolve()
     console.print(f"  [green]→ {label}:[/green] {resolved}")
-    if resolved.suffix:
-        state.last_output_dir = resolved.parent
-    else:
-        state.last_output_dir = resolved
     return FilePath(value=str(resolved))
 
 
@@ -176,7 +180,7 @@ class InteractiveStudio:
         self._animator_command = animator_command
         self._system_command = system_command
         self._scripting_orchestrator = scripting_orchestrator
-        self._console = console if console is not None else Console(width=100)
+        self._console = console if console is not None else Console()
         self._diagnostics = DiagnosticsCommand()
         self._session = SessionState()
 
@@ -194,7 +198,7 @@ class InteractiveStudio:
         psd = self._ensure_psd()
         if psd is None:
             return 1
-        output = _ask_optional_output(self._console, self._session, "MP4 output path")
+        output = _ask_optional_output(self._console, "MP4 output path")
 
         confirm = _prompt(
             self._console,
@@ -243,9 +247,7 @@ class InteractiveStudio:
         psd = self._ensure_psd()
         if psd is None:
             return 1
-        output = _ask_optional_output(
-            self._console, self._session, "Manifest output path"
-        )
+        output = _ask_optional_output(self._console, "Manifest output path")
         manifest_output = ManifestPathVO(value=output.value) if output else None
         return self._scripting_command.run_pipeline(
             psd,
@@ -274,11 +276,12 @@ class InteractiveStudio:
         return self._scripting_command.run_classify(psd)
 
     def action_cancel(self) -> int:
-        code = self._system_command.run_cancel()
-        if code == 0:
-            self._console.print("  [yellow]i Cancellation requested.[/yellow]")
-        else:
+        try:
+            code = self._system_command.run_cancel()
+        except CliExecutionError:
             self._console.print("  [red]! No active render to cancel.[/red]")
+            return 1
+        self._console.print("  [yellow]i Cancellation requested.[/yellow]")
         return code
 
     def action_help(self) -> int:
@@ -318,35 +321,35 @@ class InteractiveStudio:
             (
                 "1",
                 "r",
-                "Full render — PSD → MP4 (lands per-PSD XDG layout)",
+                "Full render: PSD → MP4 (lands per-PSD XDG layout)",
                 self.action_full_render,
             ),
             (
                 "2",
                 "s",
-                f"Scripting manifest — plan the reveal layers ({psd})",
+                f"Scripting manifest: plan the reveal layers ({psd})",
                 self.action_scripting_manifest,
             ),
             (
                 "3",
                 "a",
-                "Animator manifest — keyframe motion from the plan",
+                "Animator manifest: keyframe motion from the plan",
                 self.action_animator_manifest,
             ),
             (
                 "4",
                 "v",
-                "Validate a PSD — check it opens and has layers",
+                "Validate a PSD: check it opens and has layers",
                 self.action_validate,
             ),
             (
                 "5",
                 "c",
-                "Classify layers — show reveal style per layer",
+                "Classify layers: show reveal style per layer",
                 self.action_classify,
             ),
-            ("8", "x", "Cancel the active render", self.action_cancel),
-            ("6", "h", "Help & CLI equivalents", self.action_help),
+            ("6", "x", "Cancel the active render", self.action_cancel),
+            ("7", "h", "Help & CLI equivalents", self.action_help),
         ]
 
     def render_menu(self) -> str:
@@ -355,7 +358,7 @@ class InteractiveStudio:
             if self._session.current_psd
             else "(not set)"
         )
-        cols = shutil.get_terminal_size().columns
+        cols = self._console.width or shutil.get_terminal_size().columns
         self._console.print(_render_banner(cols))
         self._console.print(f" PSD file : {psd}")
         self._console.print(" Output   : per-PSD XDG layout (or asked when needed)\n")
@@ -386,6 +389,13 @@ class InteractiveStudio:
         try:
             return action()
         except (
+            CliError,
+            CommonDomainError,
+            PipelineStateError,
+            PsdValidationError,
+            AnimatorError,
+            CompositorError,
+            RendererError,
             FileNotFoundError,
             OSError,
             RuntimeError,
@@ -402,9 +412,12 @@ class InteractiveStudio:
         message from the same ``DiagnosticsCommand`` the ``-j`` path serializes,
         so the human path and the machine path agree on what failed.
         """
-        code, message = self._diagnostics.error_fields(exc)
-        self._console.print(f"  [red]! {code}: {message}[/red]")
-        hint = _REMEDIATION_HINTS.get(code)
+        raw, message = self._diagnostics.error_fields(exc)
+        code = next((c for c in SystemErrorCode if c.value == raw), None) or next(
+            (c for c in CliErrorCode if c.value == raw), None
+        )
+        self._console.print(f"  [red]! {raw}: {message}[/red]")
+        hint = _REMEDIATION_HINTS.get(code) if code is not None else None
         if hint:
             self._console.print(f"    [dim]→ {hint}[/dim]")
         return 1

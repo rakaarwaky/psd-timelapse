@@ -155,7 +155,7 @@ def test_repeated_warp_reuses_perspective_coefficients(
         utility_software_rasterizer, "find_perspective_coeffs", _counting_solver
     )
     scene = _scene(tmp_path)
-    rasterizer = CapabilitiesFrameRasterizer()
+    rasterizer = CapabilitiesFrameRasterizer(render_fn=render_scene_software)
 
     utility_software_rasterizer._cached_perspective_coeffs.cache_clear()
     try:

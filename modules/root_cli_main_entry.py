@@ -10,6 +10,7 @@ import sys
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from types import FrameType
+from typing import TYPE_CHECKING
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 try:
@@ -27,7 +28,6 @@ if not _ROOT_INSTALLED and str(_REPO_ROOT) not in sys.path:
 
 from modules.animator.src.root_animator_container import AnimatorContainer
 from modules.cli.src.surface_cli_animator_command import AnimatorCommand
-from modules.cli.src.surface_cli_debug_command import DebugCommand
 from modules.cli.src.surface_cli_diagnostics_command import DiagnosticsCommand
 from modules.cli.src.surface_cli_interactive_menu import InteractiveStudio
 from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
@@ -37,6 +37,7 @@ from modules.scripting.src.root_scripting_container import ScriptingContainer
 from modules.shared.src.animator.taxonomy_animator_error import AnimatorError
 from modules.shared.src.cli.taxonomy_cli_error import (
     CliError,
+    CliExecutionError,
     CliMissingFileError,
     CliUsageError,
     UnknownCommandError,
@@ -59,6 +60,9 @@ from modules.shared.src.renderer.taxonomy_renderer_error import RendererError
 from modules.shared.src.scripting.taxonomy_scripting_error import PsdValidationError
 from modules.system.src.capabilities_system_logging import app_logger
 from modules.system.src.root_system_container import SystemContainer
+
+if TYPE_CHECKING:
+    from modules.cli.src.surface_cli_debug_command import DebugCommand
 
 #: The app logger the root configures below in ``main()``; every layer reaches the
 #: same stdlib-manager object by name (ARCHITECTURE.md § 12).
@@ -225,6 +229,10 @@ def _cmd_render(args: list[str]) -> int:
         else:
             if input_path is None:
                 input_path = _require_file(arg)
+            else:
+                raise CliUsageError(
+                    f"Extra positional: {arg}. Usage: render <file.psd> [-o|--output path]"
+                )
             idx += 1
 
     if input_path is None:
@@ -269,6 +277,11 @@ def _cmd_inspect(args: list[str]) -> int:
         else:
             if file_path is None:
                 file_path = _require_file(arg)
+            else:
+                raise CliUsageError(
+                    f"Extra positional: {arg}. Usage: inspect <file.psd> "
+                    "[-l|--layers] [-c|--classify] [-g|--geometry] [-j|--json]"
+                )
             idx += 1
             continue
         idx += 1
@@ -358,6 +371,11 @@ def _cmd_manifest(args: list[str]) -> int:
         else:
             if file_path is None:
                 file_path = _require_file(arg)
+            else:
+                raise CliUsageError(
+                    f"Extra positional: {arg}. Usage: manifest <file.psd> "
+                    "[-s|--stage all|scripting|animator] [-o|--output path]"
+                )
             idx += 1
             continue
 
@@ -428,16 +446,11 @@ def _cmd_manifest(args: list[str]) -> int:
 
 
 def build_debug_command() -> DebugCommand:
-    """Compose the debug command from feature containers."""
+    """Compose the debug command from the compositor debug aggregate."""
+    from modules.cli.src.surface_cli_debug_command import DebugCommand
+
     compositor = CompositorContainer()
-    return DebugCommand(
-        scripting=ScriptingContainer().orchestrator,
-        animator=AnimatorContainer().orchestrator,
-        design_mockup=compositor.design_mockup,
-        photoshop_ui=compositor.photoshop_ui,
-        interaction_ui=compositor.interaction_ui,
-        debug_inspection=compositor.debug_inspection,
-    )
+    return DebugCommand(compositor.debug_aggregate)
 
 
 def _debug_inspect(debug_cmd: DebugCommand, subargs: list[str]) -> int:
@@ -467,7 +480,10 @@ def _debug_ui(debug_cmd: DebugCommand, subargs: list[str]) -> int:
             output_path = Path(subargs[i + 1])
             i += 2
         else:
-            i += 1
+            raise CliUsageError(
+                f"Unknown argument: {subargs[i]}. "
+                "Usage: debug ui <file.psd> [-f|--frame index] [-o|--output path]"
+            )
     return debug_cmd.run_ui(
         PsdFilePathVO(value=file_path), frame_index=frame_idx, output_path=output_path
     )
@@ -483,7 +499,7 @@ def _debug_mockup(debug_cmd: DebugCommand, subargs: list[str]) -> int:
     file_path = _require_file(subargs[0])
     frame_index: int | None = None
     out_dir: Path | None = None
-    contact_sheet = "--contact-sheet" in subargs
+    contact_sheet = False
     i = 1
     while i < len(subargs):
         if subargs[i] in {"-f", "--frame"} and i + 1 < len(subargs):
@@ -492,8 +508,15 @@ def _debug_mockup(debug_cmd: DebugCommand, subargs: list[str]) -> int:
         elif subargs[i] in {"-o", "--output-dir", "--output"} and i + 1 < len(subargs):
             out_dir = Path(subargs[i + 1])
             i += 2
-        else:
+        elif subargs[i] == "--contact-sheet":
+            contact_sheet = True
             i += 1
+        else:
+            raise CliUsageError(
+                f"Unknown argument: {subargs[i]}. "
+                "Usage: debug mockup <file.psd> [-f|--frame index] "
+                "[-o|--output-dir dir] [--contact-sheet]"
+            )
     return debug_cmd.run_mockup(
         PsdFilePathVO(value=file_path),
         frame_index=frame_index,
@@ -520,7 +543,10 @@ def _debug_cursor(debug_cmd: DebugCommand, subargs: list[str]) -> int:
             out_dir = Path(subargs[i + 1])
             i += 2
         else:
-            i += 1
+            raise CliUsageError(
+                f"Unknown argument: {subargs[i]}. "
+                "Usage: debug cursor <file.psd> [-f|--frame index] [-o|--output-dir dir]"
+            )
     return debug_cmd.run_cursor(
         PsdFilePathVO(value=file_path), frame_index=frame_index, output_dir=out_dir
     )
@@ -542,10 +568,10 @@ def _cmd_debug(args: list[str]) -> int:
         )
 
     subcommand = args[0]
-    debug_cmd = build_debug_command()
     runner = _DEBUG_SUBCOMMAND_RUNNERS.get(subcommand)
     if runner is None:
         raise UnknownCommandError(f"debug {subcommand}")
+    debug_cmd = build_debug_command()
     return runner(debug_cmd, args[1:])
 
 
@@ -616,9 +642,9 @@ def run_studio() -> int:
     while True:
         try:
             choice = studio.render_menu()
+            result = studio.run_once(choice)
         except StopIteration:
             break
-        result = studio.run_once(choice)
         if result is None:
             print("Goodbye!")
             break
@@ -663,8 +689,12 @@ def _cmd_scripting_compat(args: list[str]) -> int:
         raise CliUsageError(
             "Usage: scripting <parse|classify|validate|run-pipeline> <file.psd>"
         )
-    _warn_alias_ignores_json(args)
     sub = args[0]
+    if sub in {"parse", "validate", "classify", "run-pipeline"} and len(args) < 2:
+        raise CliUsageError(
+            "Usage: scripting <parse|classify|validate|run-pipeline> <file.psd>"
+        )
+    _warn_alias_ignores_json(args)
     if sub in {"parse", "validate", "classify"}:
         flag = {"parse": "-l", "classify": "-c", "validate": ""}[sub]
         cmd_args = [args[1]] + ([flag] if flag else [])
@@ -675,14 +705,14 @@ def _cmd_scripting_compat(args: list[str]) -> int:
 
 
 def _cmd_animator_compat(args: list[str]) -> int:
-    if not args:
+    if len(args) != 1:
         raise CliUsageError("Usage: animator <file.psd>")
     _warn_alias_ignores_json(args)
     return _cmd_manifest([args[0], "--stage", "animator"])
 
 
 def _cmd_compositor_compat(args: list[str]) -> int:
-    if not args or args[0] != "compose":
+    if len(args) != 1 or args[0] != "compose":
         raise CliUsageError("Usage: compositor compose <file.psd> [--output path]")
     return _cmd_render(args[1:])
 
@@ -759,9 +789,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         # The signal handler already asked the run to stop; the orchestrator
         # records CANCELLED and flushes evidence, so the CLI only reports the
         # interruption and leaves with the shell convention for SIGINT (R-01).
+        # JSON mode keeps the FR-004 contract: one envelope, exit 130.
         _LOGGER.warning("interrupted: active render cancelled")
-        print("Interrupted: active render cancelled.")
-        return 130
+        return _report_failure(
+            CliExecutionError("interrupted: active render cancelled"),
+            "Interrupted: active render cancelled.",
+            130,
+            diagnostics,
+            json_mode,
+        )
+    except UnknownCommandError as exc:
+        _LOGGER.warning("unknown-command: %s", exc)
+        return _report_failure(exc, f"Error: {exc}", 2, diagnostics, json_mode)
     except CliUsageError as exc:
         _LOGGER.warning("usage-error: %s", exc)
         return _report_failure(exc, f"Error: {exc}", 2, diagnostics, json_mode)

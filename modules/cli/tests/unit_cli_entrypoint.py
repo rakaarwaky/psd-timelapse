@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
+import json
 import os
 import subprocess  # nosec B404
 import sys
@@ -86,6 +89,25 @@ def test_job_dispatch_delegates_to_job_command(monkeypatch) -> None:
     monkeypatch.setattr(entrypoint, "_cmd_job", fake_job)
     assert entrypoint.main(["job", "status"]) == 0
     assert called == [["status"]]
+
+
+def test_studio_in_action_stop_iteration_exits_cleanly(monkeypatch) -> None:
+    """EOF at an in-action prompt ends the loop without a traceback."""
+
+    class _FlakyStudio:
+        def render_menu(self) -> str:
+            return "4"
+
+        def run_once(self, _choice: str) -> int | None:
+            raise StopIteration
+
+    monkeypatch.setattr(
+        "modules.root_cli_main_entry.build_studio", lambda: _FlakyStudio()
+    )
+    buffer_out = io.StringIO()
+    with contextlib.redirect_stdout(buffer_out):
+        assert entrypoint.run_studio() == 0
+    assert "Traceback" not in buffer_out.getvalue()
 
 
 def test_python_entrypoint_help_is_executable() -> None:
@@ -176,6 +198,114 @@ def test_missing_config_file_reports_missing_file(
         == 2
     )
     assert "missing-file" in capsys.readouterr().out
+
+
+def test_render_rejects_a_second_positional(tmp_path: Path, capsys) -> None:
+    """render a.psd b.psd is a usage error naming the render usage."""
+    first = tmp_path / "a.psd"
+    first.write_bytes(b"")
+    second = tmp_path / "b.psd"
+    second.write_bytes(b"")
+    assert entrypoint.main(["render", str(first), str(second)]) == 2
+    output = capsys.readouterr().out
+    assert "Extra positional" in output
+    assert str(second) in output
+    assert "Usage: render <file.psd>" in output
+
+
+def test_inspect_rejects_a_second_positional(tmp_path: Path, capsys) -> None:
+    """inspect with two files is a usage error naming the inspect usage."""
+    first = tmp_path / "a.psd"
+    first.write_bytes(b"")
+    second = tmp_path / "b.psd"
+    second.write_bytes(b"")
+    assert entrypoint.main(["inspect", str(first), str(second)]) == 2
+    output = capsys.readouterr().out
+    assert "Extra positional" in output
+    assert "Usage: inspect <file.psd>" in output
+
+
+def test_manifest_rejects_a_second_positional(tmp_path: Path, capsys) -> None:
+    """manifest with two inputs is a usage error naming the manifest usage."""
+    first = tmp_path / "a.json"
+    first.write_text("{}", encoding="utf-8")
+    second = tmp_path / "b.json"
+    second.write_text("{}", encoding="utf-8")
+    assert entrypoint.main(["manifest", str(first), str(second)]) == 2
+    output = capsys.readouterr().out
+    assert "Extra positional" in output
+    assert "Usage: manifest <file.psd>" in output
+
+
+def test_debug_ui_rejects_unknown_flags(tmp_path: Path, capsys) -> None:
+    """debug ui fixture.psd --bogus is a usage error naming the debug ui usage."""
+    fixture = tmp_path / "fixture.psd"
+    fixture.write_bytes(b"")
+    assert entrypoint.main(["debug", "ui", str(fixture), "--bogus"]) == 2
+    output = capsys.readouterr().out
+    assert "Unknown argument" in output
+    assert "--bogus" in output
+    assert "Usage: debug ui <file.psd>" in output
+
+
+def test_debug_subcommands_reject_unexpected_positionals(
+    tmp_path: Path, capsys
+) -> None:
+    """A stray positional after the flags is a usage error, not a silent skip."""
+    fixture = tmp_path / "fixture.psd"
+    fixture.write_bytes(b"")
+    for subcommand in ("ui", "mockup", "cursor"):
+        assert entrypoint.main(["debug", subcommand, str(fixture), "stray"]) == 2
+        output = capsys.readouterr().out
+        assert "Unknown argument" in output
+        assert "stray" in output
+
+
+def test_scripting_alias_missing_file_is_a_usage_error(capsys) -> None:
+    """scripting parse without a file argument is a usage error, not a traceback."""
+    assert entrypoint.main(["scripting", "parse"]) == 2
+    output = capsys.readouterr().out
+    assert (
+        "Usage: scripting <parse|classify|validate|run-pipeline> <file.psd>" in output
+    )
+
+
+def test_scripting_alias_missing_file_is_a_usage_error_json(capsys) -> None:
+    """scripting parse -j without a file argument still uses the envelope."""
+    assert entrypoint.main(["scripting", "parse", "-j"]) == 2
+    output = capsys.readouterr().out
+    assert "usage-error" in output
+    assert "Usage: inspect <file.psd>" in output
+
+
+def test_animator_alias_missing_file_is_a_usage_error(capsys) -> None:
+    """animator without a file argument is a usage error, not a traceback."""
+    assert entrypoint.main(["animator"]) == 2
+    output = capsys.readouterr().out
+    assert "Usage: animator <file.psd>" in output
+
+
+def test_animator_alias_rejects_extra_positionals(capsys) -> None:
+    """animator with two positionals is a usage error, not a silent drop."""
+    assert entrypoint.main(["animator", "a.psd", "b.psd"]) == 2
+    output = capsys.readouterr().out
+    assert "Usage: animator <file.psd>" in output
+
+
+def test_scripting_alias_missing_file_json_mode(capsys) -> None:
+    """scripting parse -j without a file still reaches the envelope."""
+    assert entrypoint.main(["scripting", "parse", "-j"]) == 2
+    output = capsys.readouterr().out
+    document = json.loads(output)
+    assert document["error"]["code"] == "usage-error"
+    assert "Usage: inspect <file.psd>" in document["error"]["message"]
+
+
+def test_compositor_alias_rejects_extra_positionals(capsys) -> None:
+    """compositor compose with two positionals is a usage error, not a silent drop."""
+    assert entrypoint.main(["compositor", "compose", "a.psd", "b.psd"]) == 2
+    output = capsys.readouterr().out
+    assert "Usage: compositor compose <file.psd>" in output
 
 
 def test_locked_field_in_config_is_a_usage_error(

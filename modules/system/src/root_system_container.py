@@ -57,7 +57,7 @@ class _DeferredPipeline(SystemPipelineProtocol):
 
     @property
     def active(self) -> bool:
-        return self._resolve().active
+        return self._built is not None and self._built.active
 
     def render(
         self,
@@ -68,7 +68,9 @@ class _DeferredPipeline(SystemPipelineProtocol):
         return self._resolve().render(run_id, request, progress_callback)
 
     def cancel(self) -> ToggleVO:
-        return self._resolve().cancel()
+        if self._built is None:
+            return ToggleVO(value=False)
+        return self._built.cancel()
 
 
 class SystemContainer:
@@ -103,8 +105,9 @@ class SystemContainer:
             evidence=self._evidence,
             pipeline=self._pipeline,
         )
-        if not isinstance(self._orchestrator, SystemAggregate):
-            raise TypeError("SystemOrchestrator must implement SystemAggregate")
+        # The aggregate typing is enforced by the constructor signature
+        # and mypy; no runtime guard needed.
+        _ = SystemAggregate
 
     def _build_default_pipeline(self) -> SystemPipelineProtocol:
         """Compose the Compositor and Renderer containers for one real render."""

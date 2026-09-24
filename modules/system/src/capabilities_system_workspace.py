@@ -53,8 +53,18 @@ class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
         honoured here, they were previously deleted with `del config`).
         """
         # Hygiene: remove orphaned run folders from past failed/cancelled runs
-        # before starting a fresh one.
-        self.prune_orphan_runs()
+        # before starting a fresh one. Sweep the XDG data dir plus every
+        # configured root so orphans in a custom output or workspace dir are
+        # reclaimed too (OD-1: three-root set, deduplicated, sorted).
+        roots = sorted(
+            {
+                XDGPaths.data_dir(),
+                Path(config.output_dir.value).expanduser().resolve(),
+                Path(config.workspace_dir.value).expanduser().resolve(),
+            }
+        )
+        for root in roots:
+            self.prune_orphan_runs(root)
         psd_stem = Path(request.input_path.value).stem
         timestamp = datetime.now(UTC).astimezone().strftime(RUN_FOLDER_TIMESTAMP_FORMAT)
         run_dir = self._run_dir(config.output_dir, psd_stem, timestamp)

@@ -1,8 +1,16 @@
+import { useEffect, useRef } from "react";
+
 import type { DashboardController } from "@shared/taxonomy_shared_api_vo";
 
 /** FR-001: API reachability, controller state, active-run summary, offline banner. */
 export function StatusBar({ ctrl }: { ctrl: DashboardController }) {
   const { health } = ctrl;
+  const bannerRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (health.checked && !health.reachable) {
+      bannerRef.current?.focus();
+    }
+  }, [health.checked, health.reachable]);
   const connection = !health.checked ? "CHECKING…" : health.reachable ? "CONNECTED" : "OFFLINE";
   return (
     <header className="statusbar">
@@ -26,7 +34,7 @@ export function StatusBar({ ctrl }: { ctrl: DashboardController }) {
         )}
       </div>
       {health.checked && !health.reachable && (
-        <div className="offline-banner" role="alert">
+        <div className="offline-banner" role="alert" tabIndex={-1} ref={bannerRef}>
           Local API unreachable at {ctrl.baseUrl}. The dashboard cannot confirm any pipeline
           state; render controls are disabled until the API responds again.
         </div>

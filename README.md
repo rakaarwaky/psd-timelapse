@@ -46,7 +46,7 @@ The pipeline is designed to run deterministically on a local machine, be operabl
 - **Photoshop UI shell** — adaptive header, sidebar, Layers panel
 - **Cursor & brush overlay** — shows the design process, not just the result
 - **H.264 MP4 output** — 1080×1920, 30 FPS, yuv420p by default
-- **Compute agnostic** — GPU (ModernGL/EGL) with automatic CPU software fallback
+- **Compute agnostic** — GPU (EGL/PyOpenGL) with automatic CPU software fallback
 - **Local-first** — no cloud, no accounts, no queue required for P0
 - **Automated & headless** — Web API, CLI automation, machine-readable contracts
 - **SaaS-ready** — hosted web UI, multi-tenant, queued rendering in P3
@@ -183,15 +183,16 @@ psd-timelapse studio
 ### Python API
 
 ```python
-from modules.system.src.root_system_container import RootSystemContainer
+from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
+from modules.shared.src.system.taxonomy_system_vo import RenderRequestVO
+from modules.system.src.root_system_container import SystemContainer
 
-container = RootSystemContainer()
-controller = container.system_controller()
-
-run_handle = controller.start_render(
-    psd_path="fixtures/sycan-front-shirt.psd",
-    output_path="output.mp4",
+container = SystemContainer()
+controller = container.orchestrator
+handle = controller.start_render(
+    RenderRequestVO(input_path=PsdFilePathVO(value="fixtures/sycan-front-shirt.psd"))
 )
+result = controller.wait_for_completion(handle.run_id)
 ```
 
 ---

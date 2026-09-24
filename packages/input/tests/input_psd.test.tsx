@@ -4,10 +4,10 @@
  * Start is gated on a valid inspection; editing the path re-gates it.
  */
 
-import { screen, within } from "@testing-library/react";
+import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { MockApi, envelope } from "../../tests/helpers/api";
+import { FIXTURES, MockApi, envelope } from "../../tests/helpers/api";
 import { setupDashboard, tick } from "../../tests/helpers/render";
 
 const PATH_INPUT = "Local PSD path";
@@ -19,6 +19,9 @@ const errorRegion = () => screen.getByRole("region", { name: "Errors" });
 describe("FR-002: inspect before render", () => {
   it("POSTs the path to /api/inspect, renders the layer summary, and only then unlocks start", async () => {
     const api = new MockApi();
+    let release: (v: unknown) => void = () => {};
+    const wait = new Promise((resolve) => { release = resolve; });
+    api.on("POST /api/inspect", () => ({ body: FIXTURES.inspectOk, wait }));
     const user = setupDashboard(api);
     await tick(0);
 
@@ -27,9 +30,21 @@ describe("FR-002: inspect before render", () => {
     // Typing alone must not enable start (input is uninspected).
     expect(startButton()).toBeDisabled();
 
-    await user.click(screen.getByRole("button", { name: "Inspect PSD" }));
-    await tick(0);
+    // Clicking Inspect sets pending=true; the button disables and the
+    // pending indicator appears while the request is in flight.
+    const inspectBtn = screen.getByRole("button", { name: "Inspect PSD" });
+    expect(inspectBtn).toBeEnabled();
+    await user.click(inspectBtn);
+    // Re-fetch the button to get the current DOM state (React may have
+    // re-rendered and disabled it in place).
+    const pendingBtn = screen.getByRole("button", { name: /Inspect PSD/i });
+    expect(pendingBtn).toBeDisabled();
+    expect(screen.getByText(/Inspecting…/i)).toBeInTheDocument();
 
+    // Resolve the in-flight inspect request, then advance timers
+    // for the health probe that adopts the run.
+    await act(async () => { release(undefined); });
+    await tick(1000);
     const call = api.callsFor("POST /api/inspect").at(-1);
     expect(call?.body).toEqual({ input_path: "/data/input/art.psd" });
     expect(screen.getByTestId("inspect-summary")).toHaveTextContent("3 layers");

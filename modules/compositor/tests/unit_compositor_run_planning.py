@@ -133,6 +133,33 @@ def test_read_generated_manifests_rejects_incompatible_layer_structures(
         _planning().read_generated_manifests(paths)
 
 
+@pytest.mark.parametrize(
+    "missing_key,payload",
+    [
+        (
+            "total_frames",
+            {"layers": {}, "fps": 30.0},
+        ),
+        (
+            "fps",
+            {"layers": {}, "total_frames": 240},
+        ),
+    ],
+)
+def test_read_generated_manifests_rejects_missing_animator_key(
+    tmp_path: Path,
+    missing_key: str,
+    payload: dict[str, Any],
+) -> None:
+    """A manifest without total_frames or fps raises a structured ValueError."""
+    paths = _planning().reserve_run_paths(Path("sycan.psd"), tmp_path)
+    _write_manifest(paths.scripting_manifest_path, {"layers": []})
+    _write_manifest(paths.animator_manifest_path, payload)
+
+    with pytest.raises(ValueError, match=f"missing required key.*{missing_key}"):
+        _planning().read_generated_manifests(paths)
+
+
 def test_archive_generated_manifests_copies_both_into_the_run_folder(
     tmp_path: Path,
 ) -> None:

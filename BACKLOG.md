@@ -46,7 +46,7 @@ Last Updated: 2026-09-16
 | In Review | PR open, awaiting review/CI. |
 | QA | Implemented; awaiting a verification pass against recorded evidence. |
 | Done | Evidenced complete — cite the command/commit/PR. |
-| Released | Done and shipped in a release. |
+| Released | Done and shipped in a release. A module (or subset of modules) may be released in isolation; a release cut does not require every module to be Done. |
 | Deferred | Intentionally out of current scope; reason in Actual Condition. |
 
 Feature Health, the header field on feature backlogs:
@@ -61,6 +61,7 @@ Feature Health, the header field on feature backlogs:
 ## Status policy
 
 - Status is **verified, not self-reported**. A row reaches Done only after someone re-ran the evidence command and read its output; `Ready` means "specified, not started", not "broken".
+- **Release gate:** a release cut (a tag on `main`) ships whatever the owner selects at that moment. Modules move to `Released` as soon as they are `Done` and the owner cuts a release that includes them; a cut does not require every module to be `Done`. Before the cut, the module's rows are `Done`; after it, they are `Released`. `main` holds the last released state and is not targeted by task or consolidation work — only by an owner-approved release cut. This is the rule behind `WS-19`.
 - A PR that merges a fix updates every backlog row that fix invalidates, in the same PR. A recorded verification must name a commit hash.
 - Legacy ids (`P0-CORE`, `P0-CTRL`, `P0-CURSOR`, `P0-48`, `P1-01`, `P1-02`, `P2-01`, `P2-02`, `P3-01`, `P3-02`, `P3-SAAS`) keep their meaning inside the feature that owns them. New items use a scope prefix: `WS-*` here, `SCRIPT-*`, `ANIM-*`, `COMP-*`, `RENDER-*`, `SYSTEM-*`, `SHARED-*`, `CLI-*`, `API-*`, `DASH-*`, `CLIENT-*`.
 - Requirement text belongs to `FRD.md`/`PRD.md` only. If a backlog row needs a requirement to make sense, the requirement is missing from the spec — say so in Actual Condition.
@@ -146,6 +147,8 @@ Definition of "deployment ready" (target v1.0):
   Widening the floor would mean re-verifying every gate against a second interpreter, which
   nothing asked for. Recorded so it is not re-litigated per release.
 
+| WS-19 | — | No release tag exists (git ls-remote --tags origin returns zero tags as of 2026-09-17). DEPLOYMENT.md §2/§7 tag-pinned install and rollback paths are documented but not exercisable. Cut the first tag through auto-release.yml → release.yml before v1.0 sign-off. | P3 | Deferred | Recorded 2026-09-17; workspace-level item, not animator-owned. | Unassigned | None | 2026-09-17 |
+
 ## Change Log
 
 | Date | Change | By |
@@ -165,6 +168,7 @@ Definition of "deployment ready" (target v1.0):
 | 2026-09-16 | `WS-08` closed: `scripts/github-rulesets.sh` landed at `104ed29` and applied ruleset 23533044 to `main` on the owner's approval, scoped to `main` only by their correction of merged-plan `X-G1`. Recorded the two probes that mislead: `/branches/main/protection` still answers 404 while a ruleset is active, and `PATCH` 404s on a repository ruleset, so updates go through `PUT` | @raka |
 | 2026-09-17 | `WS-17` closed (`X-T3` + `X-T6`): `X-T3` per-plane design-clip pixel assertion added to `modules/renderer/tests/unit_renderer_frame_rasterizer.py` (`e1828e8`) and recorded in renderer BACKLOG; `X-T6` performance-budget decision settled in `PRD.md` § 2.4 + § 13 — the enforced budget is the 32-test per-unit bench regression threshold against `.github/benchmarks/baseline.json` (nightly, `b357cc5`), not a wall-clock E2E gate; all 32 benches re-verified passing under `PSD_RASTER_BACKEND=cpu` | @raka |
 | 2026-09-17 | G-2 recorded as known risk (`WS-18`): `develop` has no branch protection by owner decision (`WS-08`, `104ed29`); only `main` carries the active ruleset, so a red gate can merge into `develop` and the ruleset bites only on `develop → main` release PRs; mitigation is manual full-gate verification of every scripting PR before merge to `develop` | @raka |
+| 2026-09-17 | WS-19 recorded: no release tag exists; DEPLOYMENT.md install/rollback paths not yet exercisable | @raka |
 
 ## Branches in flight
 

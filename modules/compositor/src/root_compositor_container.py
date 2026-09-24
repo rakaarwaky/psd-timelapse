@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from modules.animator.src.root_animator_container import AnimatorContainer
 from modules.compositor.src.agent_compositor_orchestrator import (
+    CompositorDebugAggregate,
     CompositorOrchestrator,
 )
 from modules.compositor.src.capabilities_camera_projection import (
@@ -25,6 +26,9 @@ from modules.compositor.src.capabilities_debug_inspection import (
 from modules.compositor.src.capabilities_design_mockup import CapabilitiesDesignMockup
 from modules.compositor.src.capabilities_interaction_ui import CapabilitiesInteractionUI
 from modules.compositor.src.capabilities_photoshop_ui import CapabilitiesPhotoshopUI
+from modules.renderer.src.capabilities_rasterizer_adapter import (
+    SoftwareRasterizerAdapter,
+)
 from modules.scripting.src.root_scripting_container import ScriptingContainer
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
@@ -122,7 +126,16 @@ class CompositorContainer:
             scene_assembly=scene_assembly,
             frame_composition=frame_composition,
         )
+        debug_aggregate = CompositorDebugAggregate(
+            scripting=scripting_aggregate,
+            animator=animator_aggregate,
+            design_mockup=design_mockup,
+            photoshop_ui=photoshop_ui,
+            interaction_ui=interaction_ui,
+            debug_inspection=debug_inspection,
+        )
         self._orchestrator = self._build_orchestrator(dependencies)
+        self._debug_aggregate = debug_aggregate
 
     @staticmethod
     def _create_capabilities() -> tuple[
@@ -142,7 +155,9 @@ class CompositorContainer:
         interaction_ui = CapabilitiesInteractionUI()
         photoshop_ui = CapabilitiesPhotoshopUI()
         design_mockup = CapabilitiesDesignMockup()
-        debug_inspection = CapabilitiesDebugInspection()
+        debug_inspection = CapabilitiesDebugInspection(
+            rasterizer=SoftwareRasterizerAdapter()
+        )
         run_planning = CapabilitiesCompositorRunPlanning()
         scene_assembly = CapabilitiesCompositorSceneAssembly(
             design_mockup=design_mockup,
@@ -238,6 +253,11 @@ class CompositorContainer:
     def debug_inspection(self) -> CompositorDebugProtocol:
         """Return the visual-debug composition capability."""
         return self._debug_inspection
+
+    @property
+    def debug_aggregate(self) -> CompositorDebugAggregate:
+        """Return the compositor debug aggregate wiring the four debug protocols."""
+        return self._debug_aggregate
 
     @property
     def run_planning(self) -> CompositorRunPlanningProtocol:
