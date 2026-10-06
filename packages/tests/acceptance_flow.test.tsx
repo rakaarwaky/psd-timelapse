@@ -8,8 +8,12 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { FIXTURES, MockApi } from "./helpers/api";
-import { setupDashboard, startRenderThroughUi, tick } from "./helpers/render";
+import { FIXTURES, MockApi } from "./fixture_test_api";
+import {
+  setupDashboard,
+  startRenderThroughUi,
+  tick,
+} from "./fixture_test_render";
 
 const RECONCILED_ROUTES = [
   /^GET \/api\/health$/,
@@ -32,8 +36,16 @@ describe("AC-001: full local render walkthrough", () => {
       return {
         body:
           polls === 1
-            ? FIXTURES.progress("r1", { stage: "planning", percent: 10, message: "reading layer tree" })
-            : FIXTURES.progress("r1", { stage: "encoding", percent: 90, message: "encoding frames" }),
+            ? FIXTURES.progress("r1", {
+                stage: "planning",
+                percent: 10,
+                message: "reading layer tree",
+              })
+            : FIXTURES.progress("r1", {
+                stage: "encoding",
+                percent: 90,
+                message: "encoding frames",
+              }),
       };
     });
     api.on("GET /api/renders/r1", { body: FIXTURES.resultCompleted("r1") });
@@ -42,32 +54,52 @@ describe("AC-001: full local render walkthrough", () => {
 
     await startRenderThroughUi(user, api);
     expect(screen.getByTestId("inspect-summary")).toBeInTheDocument();
-    expect(within(screen.getByRole("region", { name: "Progress" })).getByText("r1")).toBeInTheDocument();
-    expect(screen.getByRole("region", { name: "Progress" })).toHaveTextContent("reading layer tree");
+    expect(
+      within(screen.getByRole("region", { name: "Progress" })).getByText("r1"),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Progress" })).toHaveTextContent(
+      "reading layer tree",
+    );
 
     await tick(1000);
-    expect(screen.getByRole("region", { name: "Progress" })).toHaveTextContent("encoding frames");
+    expect(screen.getByRole("region", { name: "Progress" })).toHaveTextContent(
+      "encoding frames",
+    );
 
     // Controller completes outside this click path — dashboard mirrors it.
     api.controllerState = "completed";
     await tick(1000);
     await tick(0);
 
-    expect(screen.getByText(/Controller state:/)).toHaveTextContent("completed");
-    const link = within(screen.getByRole("region", { name: "Output" })).getByRole("link", {
+    expect(screen.getByText(/Controller state:/)).toHaveTextContent(
+      "completed",
+    );
+    const link = within(
+      screen.getByRole("region", { name: "Output" }),
+    ).getByRole("link", {
       name: /download mp4/i,
     });
-    expect(link).toHaveAttribute("href", "http://127.0.0.1:8000/api/renders/r1/output");
-    expect(screen.getByRole("region", { name: "Output" })).toHaveTextContent("5.0 MiB");
+    expect(link).toHaveAttribute(
+      "href",
+      "http://127.0.0.1:8000/api/renders/r1/output",
+    );
+    expect(screen.getByRole("region", { name: "Output" })).toHaveTextContent(
+      "5.0 MiB",
+    );
 
     // AC-009: request discipline — only reconciled /api/* routes were used.
     const keys = api.calls.map((c) => `${c.method} ${c.path}`);
     for (const key of keys) {
       expect(
-        key === "GET /api/renders/r1/output" || RECONCILED_ROUTES.some((re) => re.test(key)),
+        key === "GET /api/renders/r1/output" ||
+          RECONCILED_ROUTES.some((re) => re.test(key)),
         `unexpected route: ${key}`,
       ).toBeTruthy();
     }
-    expect(keys.some((k) => k.startsWith("GET /api/local") || k.includes("/api/local/"))).toBe(false);
+    expect(
+      keys.some(
+        (k) => k.startsWith("GET /api/local") || k.includes("/api/local/"),
+      ),
+    ).toBe(false);
   });
 });

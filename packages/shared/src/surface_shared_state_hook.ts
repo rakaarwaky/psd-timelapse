@@ -31,16 +31,32 @@ import { isIdleState, isTerminalState } from "./taxonomy_shared_api_vo";
 
 export const POLL_INTERVAL_MS = 1000;
 
-function bodyOf(signal: { code: string; message: string; stage: string }): ApiErrorBody {
+function bodyOf(signal: {
+  code: string;
+  message: string;
+  stage: string;
+}): ApiErrorBody {
   return { code: signal.code, message: signal.message, stage: signal.stage };
 }
 
-export function useDashboard({ api, baseUrl, toErrorSignal }: DashboardDeps): DashboardController {
-  const [health, setHealth] = useState<HealthView>({ reachable: false, checked: false, state: null });
+export function useDashboard({
+  api,
+  baseUrl,
+  toErrorSignal,
+}: DashboardDeps): DashboardController {
+  const [health, setHealth] = useState<HealthView>({
+    reachable: false,
+    checked: false,
+    state: null,
+  });
   const [config, setConfig] = useState<SystemConfig | null>(null);
   const [inputPath, setInputPathState] = useState("");
   const [outputPath, setOutputPath] = useState("");
-  const [inspect, setInspect] = useState<InspectView>({ result: null, error: null, pending: false });
+  const [inspect, setInspect] = useState<InspectView>({
+    result: null,
+    error: null,
+    pending: false,
+  });
   const [run, setRun] = useState<RunHandle | null>(null);
   const [progress, setProgress] = useState<ProgressSnapshot | null>(null);
   const [progressWarning, setProgressWarning] = useState<string | null>(null);
@@ -59,32 +75,46 @@ export function useDashboard({ api, baseUrl, toErrorSignal }: DashboardDeps): Da
 
   const runActive = run !== null && !isTerminalState(run.state);
   const controllerBusy =
-    health.checked && health.reachable && health.state !== null && !isTerminalState(health.state) && !isIdleState(health.state);
-  const inspectValid = inspect.result !== null && inspect.result.valid !== false;
+    health.checked &&
+    health.reachable &&
+    health.state !== null &&
+    !isTerminalState(health.state) &&
+    !isIdleState(health.state);
+  const inspectValid =
+    inspect.result !== null && inspect.result.valid !== false;
 
   /** Fetch terminal evidence once the API reports a terminal controller state. */
-  const adoptTerminalResult = useCallback(async (runId: string, stateHint: string): Promise<void> => {
-    try {
-      const terminal: RunResult = await api.result(runId);
-      setResult(terminal);
-      setRun((prev) => (prev && prev.run_id === runId ? { ...prev, state: terminal.state } : prev));
-      // FR-006: a terminal run's error is the last structured error.
-      if (terminal.error) setError(terminal.error);
-      if (terminal.state.toLowerCase() === "completed") {
-        try {
-          setOutputMeta(await api.outputMeta(runId));
-        } catch (err) {
-          setError(bodyOf(toErrorSignal(err, "output")));
+  const adoptTerminalResult = useCallback(
+    async (runId: string, stateHint: string): Promise<void> => {
+      try {
+        const terminal: RunResult = await api.result(runId);
+        setResult(terminal);
+        setRun((prev) =>
+          prev && prev.run_id === runId
+            ? { ...prev, state: terminal.state }
+            : prev,
+        );
+        // FR-006: a terminal run's error is the last structured error.
+        if (terminal.error) setError(terminal.error);
+        if (terminal.state.toLowerCase() === "completed") {
+          try {
+            setOutputMeta(await api.outputMeta(runId));
+          } catch (err) {
+            setError(bodyOf(toErrorSignal(err, "output")));
+          }
         }
+      } catch (err) {
+        // Result endpoint unavailable: still mirror the state reported by health.
+        setRun((prev) =>
+          prev && prev.run_id === runId ? { ...prev, state: stateHint } : prev,
+        );
+        const signal = toErrorSignal(err, "result");
+        if (signal.status === 404) return;
+        setError(bodyOf(signal));
       }
-    } catch (err) {
-      // Result endpoint unavailable: still mirror the state reported by health.
-      setRun((prev) => (prev && prev.run_id === runId ? { ...prev, state: stateHint } : prev));
-      const signal = toErrorSignal(err, "result");
-      if (signal.status === 404) return;
-      setError(bodyOf(signal));
-    }
-  }, [api, toErrorSignal]);
+    },
+    [api, toErrorSignal],
+  );
 
   // Health probe: immediate + every second. Drives offline state, the state
   // badge, and terminal-run detection (state refresh for the 409 path reuses it).
@@ -109,7 +139,11 @@ export function useDashboard({ api, baseUrl, toErrorSignal }: DashboardDeps): Da
       busy = false;
       if (!alive || !h) return;
       const current = runRef.current;
-      if (current && !isTerminalState(current.state) && isTerminalState(h.state)) {
+      if (
+        current &&
+        !isTerminalState(current.state) &&
+        isTerminalState(h.state)
+      ) {
         await adoptTerminalResult(current.run_id, h.state);
       }
     };
@@ -154,7 +188,8 @@ export function useDashboard({ api, baseUrl, toErrorSignal }: DashboardDeps): Da
         }
       } catch (err) {
         // FR-005: transient progress failures are a non-fatal warning; keep polling.
-        if (alive) setProgressWarning(bodyOf(toErrorSignal(err, "progress")).message);
+        if (alive)
+          setProgressWarning(bodyOf(toErrorSignal(err, "progress")).message);
       } finally {
         busy = false;
       }
@@ -190,8 +225,16 @@ export function useDashboard({ api, baseUrl, toErrorSignal }: DashboardDeps): Da
             message: res.error.message ?? "Input failed inspection.",
             stage: res.error.stage ?? "inspect",
           }
-        : { code: "INSPECTION_INVALID", message: "Input failed inspection.", stage: "inspect" };
-      setInspect({ result: res, error: res.valid ? null : invalidBody, pending: false });
+        : {
+            code: "INSPECTION_INVALID",
+            message: "Input failed inspection.",
+            stage: "inspect",
+          };
+      setInspect({
+        result: res,
+        error: res.valid ? null : invalidBody,
+        pending: false,
+      });
       if (!res.valid) setError(invalidBody);
     } catch (err) {
       if (inspectSeqRef.current !== seq) return;
@@ -205,11 +248,22 @@ export function useDashboard({ api, baseUrl, toErrorSignal }: DashboardDeps): Da
     // Single flight: no second POST while one is in flight or a run is active.
     if (startingRef.current) return;
     const path = inputPath.trim();
-    if (path === "" || !inspectValid || runActive || controllerBusy || busyAction !== null || !health.reachable) return;
+    if (
+      path === "" ||
+      !inspectValid ||
+      runActive ||
+      controllerBusy ||
+      busyAction !== null ||
+      !health.reachable
+    )
+      return;
     startingRef.current = true;
     setStarting(true);
     try {
-      const handle = await api.startRender(path, outputPath.trim() || undefined);
+      const handle = await api.startRender(
+        path,
+        outputPath.trim() || undefined,
+      );
       setError(null);
       setProgress(null);
       setProgressWarning(null);
@@ -228,7 +282,17 @@ export function useDashboard({ api, baseUrl, toErrorSignal }: DashboardDeps): Da
       startingRef.current = false;
       setStarting(false);
     }
-  }, [inputPath, outputPath, inspectValid, runActive, controllerBusy, health.reachable, probeHealth, api, toErrorSignal]);
+  }, [
+    inputPath,
+    outputPath,
+    inspectValid,
+    runActive,
+    controllerBusy,
+    health.reachable,
+    probeHealth,
+    api,
+    toErrorSignal,
+  ]);
 
   const cancel = useCallback(async (): Promise<void> => {
     const current = runRef.current;
@@ -307,7 +371,13 @@ export function useDashboard({ api, baseUrl, toErrorSignal }: DashboardDeps): Da
     error,
     runActive,
     inspectValid,
-    canStart: health.reachable && inspectValid && !starting && !runActive && !controllerBusy && busyAction === null,
+    canStart:
+      health.reachable &&
+      inspectValid &&
+      !starting &&
+      !runActive &&
+      !controllerBusy &&
+      busyAction === null,
     startBlockedReason,
     setInputPath,
     setOutputPath,

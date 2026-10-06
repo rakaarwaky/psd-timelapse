@@ -7,8 +7,8 @@
 import { act, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { FIXTURES, MockApi, envelope } from "../../tests/helpers/api";
-import { setupDashboard, tick } from "../../tests/helpers/render";
+import { FIXTURES, MockApi, envelope } from "../../tests/fixture_test_api";
+import { setupDashboard, tick } from "../../tests/fixture_test_render";
 
 const PATH_INPUT = "Local PSD path";
 const input = () => screen.getByLabelText(PATH_INPUT);

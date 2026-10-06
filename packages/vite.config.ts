@@ -25,7 +25,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     globals: true,
-    setupFiles: ["./tests/setup.ts"],
+    setupFiles: ["./tests/fixture_test_setup.ts"],
     css: false,
     include: ["*/tests/**/*.test.ts?(x)", "tests/**/*.test.ts?(x)"],
   },

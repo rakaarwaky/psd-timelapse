@@ -2,10 +2,14 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 
-import { API_BASE, api, toErrorSignal } from "@shared/surface_shared_api_controller";
-import { App } from "@shell/surface_shell_layout";
-import { useDashboard } from "@shared/surface_shared_state_hook";
-import { FIXTURES, MockApi } from "./api";
+import {
+  API_BASE,
+  api,
+  toErrorSignal,
+} from "../shared/src/surface_shared_api_controller";
+import { App } from "../shell/src/surface_shell_layout";
+import { useDashboard } from "../shared/src/surface_shared_state_hook";
+import { FIXTURES, MockApi } from "./fixture_test_api";
 
 /**
  * The dashboard polls on setInterval, so the suite fakes timers to make polling
@@ -91,7 +95,9 @@ export function installFetch(api: MockApi): void {
  */
 export function stubDefaults(api: MockApi): void {
   if (!api.has("GET /api/health")) {
-    api.on("GET /api/health", () => ({ body: FIXTURES.health(api.controllerState) }));
+    api.on("GET /api/health", () => ({
+      body: FIXTURES.health(api.controllerState),
+    }));
   }
   if (!api.has("GET /api/config")) {
     api.on("GET /api/config", { body: FIXTURES.config });
@@ -101,10 +107,15 @@ export function stubDefaults(api: MockApi): void {
   }
 }
 
-export function setupDashboard(apiMock: MockApi, opts: { defaults?: boolean } = {}): DashboardUser {
+export function setupDashboard(
+  apiMock: MockApi,
+  opts: { defaults?: boolean } = {},
+): DashboardUser {
   installFetch(apiMock);
   if (opts.defaults !== false) stubDefaults(apiMock);
-  vi.useFakeTimers({ toFake: ["setTimeout", "setInterval", "clearInterval", "clearTimeout"] });
+  vi.useFakeTimers({
+    toFake: ["setTimeout", "setInterval", "clearInterval", "clearTimeout"],
+  });
 
   const deps = { api, baseUrl: API_BASE, toErrorSignal };
 
@@ -122,11 +133,17 @@ export function setupDashboard(apiMock: MockApi, opts: { defaults?: boolean } = 
  * Registers the default success route for POST /api/renders only if the test
  * has not registered its own already.
  */
-export async function startRenderThroughUi(user: DashboardUser, api: MockApi): Promise<void> {
+export async function startRenderThroughUi(
+  user: DashboardUser,
+  api: MockApi,
+): Promise<void> {
   if (!api.has("POST /api/renders")) {
     api.on("POST /api/renders", { body: FIXTURES.handle("r1") });
   }
-  await user.type(screen.getByLabelText("Local PSD path"), "/data/input/art.psd");
+  await user.type(
+    screen.getByLabelText("Local PSD path"),
+    "/data/input/art.psd",
+  );
   await user.click(screen.getByRole("button", { name: "Inspect PSD" }));
   await tick(0);
   await user.click(screen.getByRole("button", { name: "Start render" }));

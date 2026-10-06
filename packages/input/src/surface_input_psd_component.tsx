@@ -1,4 +1,4 @@
-import type { DashboardController } from "@shared/taxonomy_shared_api_vo";
+import type { DashboardController } from "../../shared/src/taxonomy_shared_api_vo";
 
 /** FR-002: local PSD path -> POST /api/inspect -> layer summary or actionable error. */
 export function InputPanel({ ctrl }: { ctrl: DashboardController }) {
@@ -53,7 +53,11 @@ export function InputPanel({ ctrl }: { ctrl: DashboardController }) {
                 <li key={`${layer.name}-${i}`}>
                   {layer.name}
                   {layer.type ? ` · ${layer.type}` : ""}
-                  {layer.visible === undefined ? "" : layer.visible ? " · visible" : " · hidden"}
+                  {layer.visible === undefined
+                    ? ""
+                    : layer.visible
+                      ? " · visible"
+                      : " · hidden"}
                 </li>
               ))}
             </ul>
@@ -67,7 +71,9 @@ export function InputPanel({ ctrl }: { ctrl: DashboardController }) {
         </p>
       )}
       {!ctrl.inspectValid && !inspect.pending && (
-        <p className="hint">Start is enabled only after a successful inspection.</p>
+        <p className="hint">
+          Start is enabled only after a successful inspection.
+        </p>
       )}
     </section>
   );

@@ -9,8 +9,8 @@
 import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { FIXTURES, MockApi, down } from "../../tests/helpers/api";
-import { setupDashboard, drive, tick } from "../../tests/helpers/render";
+import { FIXTURES, MockApi, down } from "../../tests/fixture_test_api";
+import { setupDashboard, drive, tick } from "../../tests/fixture_test_render";
 
 describe("FR-001: local API status", () => {
   it("shows a clear disconnected state when the API cannot be reached, and recovers when it returns", async () => {

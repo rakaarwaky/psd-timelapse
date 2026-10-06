@@ -58,7 +58,8 @@ architecture:
           "surface",
           "root",
         ]
-      exceptions: []
+      exceptions:
+        - "vite.config.ts"  # reason: framework-locked filename required by Vite
 
     AES102:
       enabled: true

@@ -7,8 +7,8 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { FIXTURES, MockApi } from "../../tests/helpers/api";
-import { setupDashboard, startRenderThroughUi, tick, type DashboardUser } from "../../tests/helpers/render";
+import { FIXTURES, MockApi } from "../../tests/fixture_test_api";
+import { setupDashboard, startRenderThroughUi, tick, type DashboardUser } from "../../tests/fixture_test_render";
 
 async function completeRun(api: MockApi, user: DashboardUser) {
   await startRenderThroughUi(user, api);

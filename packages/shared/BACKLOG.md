@@ -21,12 +21,12 @@ Last Updated: 2026-09-17
 | DASH-FR-001 | FR-S2..S3 (shell + status, absorbed by the shell unit) | Dashboard shell and local API status | P2 | Done | `tests/status.test.tsx` green in the 49-test vitest run at `b8a624d` (2026-09-15). Paths as of that commit. | @raka | None | 2026-09-15 |
 | DASH-FR-002 | FR-S1 (input, absorbed by the input unit) | Input selection and inspection | P2 | Done | `tests/inspect.test.tsx` green in the 49-test run. Paths as of that commit. | @raka | None | 2026-09-15 |
 | DASH-FR-003 | FR-S1 (config, absorbed by the config unit) | Basic output configuration | P2 | Done | `tests/config.test.tsx` green in the 49-test run. Paths as of that commit. | @raka | None | 2026-09-15 |
-| DASH-FR-004 | FR-S1 (run, absorbed by the run unit) | Start one render | P2 | Done | `tests/start.test.tsx` green in the 49-test run. Paths as of that commit. | @raka | None | 2026-09-15 |
+| DASH-FR-004 | FR-S1 (run, absorbed by the run unit) | Start one render | P2 | Done | `run/tests/integration_start.test.tsx` green in the 49-test run. Paths as of that commit. | @raka | None | 2026-09-15 |
 | DASH-FR-005 | FR-S3 (progress, absorbed by the progress unit) | State and progress display | P2 | Done | `tests/progress.test.tsx` and `tests/status.test.tsx` green in the 49-test run. Paths as of that commit. | @raka | None | 2026-09-15 |
 | DASH-FR-006 | FR-S1 (errors, absorbed by the errors unit) | Error and log display | P2 | Done | `tests/errors.test.tsx` green in the 49-test run; API error codes are consumed per the § 4 error-envelope contract. Paths as of that commit. | @raka | None | 2026-09-15 |
-| DASH-FR-007 | FR-S1 (run, absorbed by the run unit) | Cancel active render | P2 | Done | `tests/cancel.test.tsx` green in the 49-test run. Paths as of that commit. | @raka | None | 2026-09-15 |
+| DASH-FR-007 | FR-S1 (run, absorbed by the run unit) | Cancel active render | P2 | Done | `run/tests/integration_cancel.test.tsx` green in the 49-test run. Paths as of that commit. | @raka | None | 2026-09-15 |
 | DASH-FR-008 | FR-S1 (output, absorbed by the output unit) | Output retrieval and download | P2 | Done | `tests/output.test.tsx` green in the 49-test run. Paths as of that commit. | @raka | None | 2026-09-15 |
-| DASH-FR-009 | FR-S1 (run, absorbed by the run unit) | Retry after terminal state | P2 | Done | `tests/retry.test.tsx` green in the 49-test run. Paths as of that commit. | @raka | None | 2026-09-15 |
+| DASH-FR-009 | FR-S1 (run, absorbed by the run unit) | Retry after terminal state | P2 | Done | `run/tests/integration_retry.test.tsx` green in the 49-test run. Paths as of that commit. | @raka | None | 2026-09-15 |
 | DASH-01 | § 6 | Run `npm install && npm test && npm run build` here and record the output | P2 | Done | 11 files / 49 tests passed, build OK (239.79 kB js chunk) at `b8a624d`; re-run on the `9f4385a` tree on Node 24: `npm install --no-audit --no-fund` (exit 0), `npx vitest run` → 11 files / 49 passed (exit 0), `npm run build` → 39 modules, `index-DOGpcB7M.js` 239.79 kB (gzip 74.83 kB), exit 0. Paths as of `9f4385a`; the suite now lives under `packages/`. | @raka | DASH-02 | 2026-09-15 |
 | DASH-02 | — | No CI job builds or tests this package | P2 | Done | Closed by the `dashboard` job in `.github/workflows/ci.yml` at `9f4385a` (Node 24; `npm ci` + `npm test -- --run` + `npm run build`). Paths as of that commit; the job now runs against `packages/`. | @raka | None | 2026-09-15 |
 | DASH-03 | — | Node version floor disagrees between the package and the install guide | P2 | Done | Resolved at `9f4385a` in favour of 24: `package.json` `engines.node` `>=20` → `>=24`, CI job pins `node-version: "24"`. Paths as of that commit. | @raka | None | 2026-09-15 |
@@ -40,21 +40,21 @@ Last Updated: 2026-09-17
 
 ## Test → AC Map
 
-Component tests render the real app against a mocked `fetch` router (`packages/tests/helpers/api.ts`); fake timers drive the 1 s poll intervals.
+Component tests render the real app against a mocked `fetch` router (`packages/tests/fixture_test_api.ts`); fake timers drive the 1 s poll intervals.
 
 | Test file | Proves |
 |---|---|
-| `packages/shared/tests/shared_client.test.ts` | LAC-006 (error-envelope parsing), LAC-008 (no auth), LAC-009 (route table), `VITE_API_BASE` |
-| `packages/shell/tests/shell_status.test.tsx` | FR-001 / LAC-008: offline → obvious disconnected state + recovery; no pipeline assumptions |
-| `packages/input/tests/input_psd.test.tsx` | FR-002: inspect gating (valid + `valid:false` + 4xx), keyboard operability |
-| `packages/config/tests/config_output.test.tsx` | FR-003: read-only defaults; config failure does not block render |
-| `packages/run/tests/start.test.tsx` | LAC-002 (disabled while active, incl. CLI-started), LAC-003 (single-flight; 409 conflict: message + state refresh, no run adopted) |
-| `packages/progress/tests/progress_bar.test.tsx` | LAC-004 (verbatim mirroring; polling stops at terminal), FR-005 transient warning |
-| `packages/run/tests/cancel.test.tsx` | LAC-005 / FR-007: cancel route called, resulting state mirrored, no fabricated output |
-| `packages/output/tests/output_download.test.tsx` | LAC-007 / FR-008: download absent until `output/meta` `available:true`; never for failed runs |
-| `packages/errors/tests/errors_panel.test.tsx` | LAC-006 / FR-006: code+message+stage, unknown codes raw, terminal run error surfaced, dismissible |
-| `packages/run/tests/retry.test.tsx` | LAC-010 / FR-009: retry adopts the new `run_id`, old run no longer polled |
-| `packages/tests/flow.test.tsx` | LAC-001 full walkthrough + LAC-009 request discipline (only `/api/*` reconciled routes) |
+| `packages/shared/tests/contract_shared_client.test.ts` | LAC-006 (error-envelope parsing), LAC-008 (no auth), LAC-009 (route table), `VITE_API_BASE` |
+| `packages/shell/tests/integration_shell_status.test.tsx` | FR-001 / LAC-008: offline → obvious disconnected state + recovery; no pipeline assumptions |
+| `packages/input/tests/integration_input_psd.test.tsx` | FR-002: inspect gating (valid + `valid:false` + 4xx), keyboard operability |
+| `packages/config/tests/integration_config_output.test.tsx` | FR-003: read-only defaults; config failure does not block render |
+| `packages/run/tests/integration_start.test.tsx` | LAC-002 (disabled while active, incl. CLI-started), LAC-003 (single-flight; 409 conflict: message + state refresh, no run adopted) |
+| `packages/progress/tests/integration_progress_bar.test.tsx` | LAC-004 (verbatim mirroring; polling stops at terminal), FR-005 transient warning |
+| `packages/run/tests/integration_cancel.test.tsx` | LAC-005 / FR-007: cancel route called, resulting state mirrored, no fabricated output |
+| `packages/output/tests/integration_output_download.test.tsx` | LAC-007 / FR-008: download absent until `output/meta` `available:true`; never for failed runs |
+| `packages/errors/tests/integration_errors_panel.test.tsx` | LAC-006 / FR-006: code+message+stage, unknown codes raw, terminal run error surfaced, dismissible |
+| `packages/run/tests/integration_retry.test.tsx` | LAC-010 / FR-009: retry adopts the new `run_id`, old run no longer polled |
+| `packages/tests/acceptance_flow.test.tsx` | LAC-001 full walkthrough + LAC-009 request discipline (only `/api/*` reconciled routes) |
 
 ## Blockers
 

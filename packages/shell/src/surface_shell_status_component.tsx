@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-import type { DashboardController } from "@shared/taxonomy_shared_api_vo";
+import type { DashboardController } from "../../shared/src/taxonomy_shared_api_vo";
 
 /** FR-001: API reachability, controller state, active-run summary, offline banner. */
 export function StatusBar({ ctrl }: { ctrl: DashboardController }) {
@@ -11,17 +11,22 @@ export function StatusBar({ ctrl }: { ctrl: DashboardController }) {
       bannerRef.current?.focus();
     }
   }, [health.checked, health.reachable]);
-  const connection = !health.checked ? "CHECKING…" : health.reachable ? "CONNECTED" : "OFFLINE";
+  const connection = !health.checked
+    ? "CHECKING…"
+    : health.reachable
+      ? "CONNECTED"
+      : "OFFLINE";
   return (
     <header className="statusbar">
       <div className="status-row">
-        <span className={`badge ${health.reachable ? "ok" : "bad"}`} role="status">
+        <span
+          className={`badge ${health.reachable ? "ok" : "bad"}`}
+          role="status"
+        >
           API: {connection}
         </span>
         <span className="badge">Controller state: {health.state ?? "—"}</span>
-        <span className="api-base">
-          {ctrl.baseUrl}
-        </span>
+        <span className="api-base">{ctrl.baseUrl}</span>
       </div>
       <div className="status-row">
         {ctrl.run ? (
@@ -30,13 +35,21 @@ export function StatusBar({ ctrl }: { ctrl: DashboardController }) {
             {ctrl.progress ? ` · ${ctrl.progress.percent}%` : ""}
           </span>
         ) : (
-          <span className="active-run muted">No run tracked by this dashboard session.</span>
+          <span className="active-run muted">
+            No run tracked by this dashboard session.
+          </span>
         )}
       </div>
       {health.checked && !health.reachable && (
-        <div className="offline-banner" role="alert" tabIndex={-1} ref={bannerRef}>
-          Local API unreachable at {ctrl.baseUrl}. The dashboard cannot confirm any pipeline
-          state; render controls are disabled until the API responds again.
+        <div
+          className="offline-banner"
+          role="alert"
+          tabIndex={-1}
+          ref={bannerRef}
+        >
+          Local API unreachable at {ctrl.baseUrl}. The dashboard cannot confirm
+          any pipeline state; render controls are disabled until the API
+          responds again.
         </div>
       )}
     </header>

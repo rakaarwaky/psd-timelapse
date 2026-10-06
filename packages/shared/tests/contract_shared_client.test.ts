@@ -7,7 +7,7 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { FIXTURES, MockApi, down, envelope, ok } from "../../tests/helpers/api";
+import { FIXTURES, MockApi, down, envelope, ok } from "../../tests/fixture_test_api";
 
 let api: MockApi;
 
@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 async function loadClient() {
-  return await import("@shared/surface_shared_api_controller");
+  return await import("../../shared/src/surface_shared_api_controller");
 }
 
 interface ApiErrorLike {
@@ -178,7 +178,7 @@ describe("base URL configuration", () => {
     vi.resetModules();
     vi.stubEnv("VITE_API_BASE", "http://127.0.0.1:9999/");
     try {
-      const mod = await import("@shared/surface_shared_api_controller");
+      const mod = await import("../../shared/src/surface_shared_api_controller");
       expect(mod.API_BASE).toBe("http://127.0.0.1:9999");
     } finally {
       vi.unstubAllEnvs();

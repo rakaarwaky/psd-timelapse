@@ -39,18 +39,27 @@ export class ApiError extends Error {
   }
 
   get signal(): ApiErrorSignal {
-    return { code: this.code, message: this.message, stage: this.stage, status: this.status };
+    return {
+      code: this.code,
+      message: this.message,
+      stage: this.stage,
+      status: this.status,
+    };
   }
 }
 
 /** Turn any thrown value (envelope, plain object, Error, non-error) into a signal. */
-export function toErrorSignal(err: unknown, fallbackStage = "api"): ApiErrorSignal {
+export function toErrorSignal(
+  err: unknown,
+  fallbackStage = "api",
+): ApiErrorSignal {
   if (err instanceof ApiError) return err.signal;
   if (isRecord(err) && isRecord(err.error)) {
     const { code, message, stage } = err.error;
     return {
       code: nonBlank(code) ?? "API_ERROR",
-      message: nonBlank(message) ?? "The API returned an error without a message.",
+      message:
+        nonBlank(message) ?? "The API returned an error without a message.",
       stage: nonBlank(stage) ?? fallbackStage,
       status: typeof err.status === "number" ? err.status : 0,
     };
@@ -72,7 +81,10 @@ function nonBlank(value: unknown): string | null {
   return typeof value === "string" && value.trim() !== "" ? value : null;
 }
 
-async function parseError(response: Response, fallbackStage: string): Promise<ApiError> {
+async function parseError(
+  response: Response,
+  fallbackStage: string,
+): Promise<ApiError> {
   let body: unknown = null;
   try {
     body = await response.clone().json();
@@ -88,16 +100,22 @@ async function parseError(response: Response, fallbackStage: string): Promise<Ap
   if (envelope) {
     return new ApiError({
       code: nonBlank(envelope.code) ?? `HTTP_${response.status}`,
-      message: nonBlank(envelope.message) ?? "The API returned an error without a message.",
+      message:
+        nonBlank(envelope.message) ??
+        "The API returned an error without a message.",
       stage: nonBlank(envelope.stage) ?? fallbackStage,
       status: response.status,
     });
   }
   // Non-envelope shapes (e.g. FastAPI {"detail": "..."}) still surface code + message.
-  const detail = record ? nonBlank(record.detail) ?? nonBlank(record.message) : null;
+  const detail = record
+    ? (nonBlank(record.detail) ?? nonBlank(record.message))
+    : null;
   return new ApiError({
     code: `HTTP_${response.status}`,
-    message: detail ?? `Request failed with status ${response.status} ${response.statusText}`.trim(),
+    message:
+      detail ??
+      `Request failed with status ${response.status} ${response.statusText}`.trim(),
     stage: fallbackStage,
     status: response.status,
   });
@@ -113,7 +131,8 @@ async function request<T>(
   try {
     response = await fetch(`${API_BASE}${path}`, {
       method,
-      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+      headers:
+        body === undefined ? undefined : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch (err) {
@@ -135,9 +154,11 @@ async function request<T>(
 }
 
 export const api = {
-  health: (): Promise<HealthResponse> => request<HealthResponse>("GET", "/api/health", undefined, "health"),
+  health: (): Promise<HealthResponse> =>
+    request<HealthResponse>("GET", "/api/health", undefined, "health"),
 
-  config: (): Promise<SystemConfig> => request<SystemConfig>("GET", "/api/config", undefined, "config"),
+  config: (): Promise<SystemConfig> =>
+    request<SystemConfig>("GET", "/api/config", undefined, "config"),
 
   inspect: async (inputPath: string): Promise<InspectResult> => {
     const raw = await request<Partial<InspectResult>>(
@@ -153,42 +174,76 @@ export const api = {
     request<RunHandle>(
       "POST",
       "/api/renders",
-      outputPath ? { input_path: inputPath, output_path: outputPath } : { input_path: inputPath },
+      outputPath
+        ? { input_path: inputPath, output_path: outputPath }
+        : { input_path: inputPath },
       "start",
     ),
 
   progress: (runId: string): Promise<ProgressSnapshot> =>
-    request<ProgressSnapshot>("GET", `/api/renders/${encodeURIComponent(runId)}/progress`, undefined, "progress"),
+    request<ProgressSnapshot>(
+      "GET",
+      `/api/renders/${encodeURIComponent(runId)}/progress`,
+      undefined,
+      "progress",
+    ),
 
   result: (runId: string): Promise<RunResult> =>
-    request<RunResult>("GET", `/api/renders/${encodeURIComponent(runId)}`, undefined, "result"),
+    request<RunResult>(
+      "GET",
+      `/api/renders/${encodeURIComponent(runId)}`,
+      undefined,
+      "result",
+    ),
 
   cancel: (runId: string): Promise<CancelResponse> =>
-    request<CancelResponse>("POST", `/api/renders/${encodeURIComponent(runId)}/cancel`, undefined, "cancel"),
+    request<CancelResponse>(
+      "POST",
+      `/api/renders/${encodeURIComponent(runId)}/cancel`,
+      undefined,
+      "cancel",
+    ),
 
   retry: (runId: string): Promise<RunHandle> =>
-    request<RunHandle>("POST", `/api/renders/${encodeURIComponent(runId)}/retry`, undefined, "retry"),
+    request<RunHandle>(
+      "POST",
+      `/api/renders/${encodeURIComponent(runId)}/retry`,
+      undefined,
+      "retry",
+    ),
 
   outputMeta: (runId: string): Promise<OutputMeta> =>
-    request<OutputMeta>("GET", `/api/renders/${encodeURIComponent(runId)}/output/meta`, undefined, "output"),
+    request<OutputMeta>(
+      "GET",
+      `/api/renders/${encodeURIComponent(runId)}/output/meta`,
+      undefined,
+      "output",
+    ),
 };
 
 /** Normalize a (possibly partial) /api/inspect payload into a renderable summary. */
-function normalizeInspect(raw: Partial<InspectResult>, requestedPath: string): InspectResult {
+function normalizeInspect(
+  raw: Partial<InspectResult>,
+  requestedPath: string,
+): InspectResult {
   const layersRaw: unknown[] = Array.isArray(raw.layers) ? raw.layers : [];
   const layers: InspectLayer[] = layersRaw.map((layer: unknown) => {
     if (typeof layer === "string") return { name: layer };
     const record = isRecord(layer) ? layer : null;
     return {
-      name: record ? nonBlank(record.name) ?? "unnamed" : String(layer),
-      type: record ? nonBlank(record.type) ?? undefined : undefined,
-      visible: record && typeof record.visible === "boolean" ? record.visible : undefined,
+      name: record ? (nonBlank(record.name) ?? "unnamed") : String(layer),
+      type: record ? (nonBlank(record.type) ?? undefined) : undefined,
+      visible:
+        record && typeof record.visible === "boolean"
+          ? record.visible
+          : undefined,
     };
   });
   return {
     valid: raw.valid !== false,
     input_path: nonBlank(raw.input_path) ?? requestedPath,
-    layer_count: typeof raw.layer_count === "number" ? raw.layer_count : layers.length,
+    layer_count:
+      typeof raw.layer_count === "number" ? raw.layer_count : layers.length,
     layers,
     error: raw.error ?? null,
   };

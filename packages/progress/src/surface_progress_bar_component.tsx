@@ -1,4 +1,4 @@
-import type { DashboardController } from "@shared/taxonomy_shared_api_vo";
+import type { DashboardController } from "../../shared/src/taxonomy_shared_api_vo";
 
 /**
  * FR-005: progress mirrors the API snapshot verbatim (stage, current/total,
@@ -11,7 +11,9 @@ export function ProgressPanel({ ctrl }: { ctrl: DashboardController }) {
     return (
       <section className="panel" aria-label="Progress">
         <h2>Progress</h2>
-        <p className="hint">No run started yet. Progress polling begins after a render starts.</p>
+        <p className="hint">
+          No run started yet. Progress polling begins after a render starts.
+        </p>
       </section>
     );
   }
@@ -19,7 +21,8 @@ export function ProgressPanel({ ctrl }: { ctrl: DashboardController }) {
     <section className="panel" aria-label="Progress">
       <h2>Progress</h2>
       <p>
-        Run <code>{ctrl.run.run_id}</code> — state <strong>{ctrl.run.state}</strong>
+        Run <code>{ctrl.run.run_id}</code> — state{" "}
+        <strong>{ctrl.run.state}</strong>
       </p>
       {progress === null ? (
         <p role="status" className="hint">
@@ -36,11 +39,19 @@ export function ProgressPanel({ ctrl }: { ctrl: DashboardController }) {
             aria-valuenow={progress.percent}
             aria-valuetext={`${progress.percent}%: ${progress.message}`}
           >
-            <div className="progress-fill" style={{ width: `${Math.min(Math.max(progress.percent, 0), 100)}%` }} />
+            <div
+              className="progress-fill"
+              style={{
+                width: `${Math.min(Math.max(progress.percent, 0), 100)}%`,
+              }}
+            />
           </div>
           <p className="progress-text" role="status">
             {progress.stage} · {progress.percent}%
-            {progress.total > 0 ? ` (${progress.current}/${progress.total})` : ""} · {progress.message}
+            {progress.total > 0
+              ? ` (${progress.current}/${progress.total})`
+              : ""}{" "}
+            · {progress.message}
           </p>
         </>
       )}

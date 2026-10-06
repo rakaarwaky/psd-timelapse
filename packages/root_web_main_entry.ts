@@ -10,18 +10,22 @@
 import { StrictMode, createElement } from "react";
 import { createRoot } from "react-dom/client";
 
-import { API_BASE, api, toErrorSignal } from "@shared/surface_shared_api_controller";
-import { App } from "@shell/surface_shell_layout";
-import { useDashboard } from "@shared/surface_shared_state_hook";
-import type { DashboardDeps } from "@shared/taxonomy_shared_api_vo";
+import {
+  API_BASE,
+  api,
+  toErrorSignal,
+} from "./shared/src/surface_shared_api_controller";
+import { App } from "./shell/src/surface_shell_layout";
+import { useDashboard } from "./shared/src/surface_shared_state_hook";
+import type { DashboardDeps } from "./shared/src/taxonomy_shared_api_vo";
 
-import { ConfigPanel as _ConfigPanel } from "@config/surface_config_output_component";
-import { ErrorPanel as _ErrorPanel } from "@errors/surface_error_panel_component";
-import { InputPanel as _InputPanel } from "@input/surface_input_psd_component";
-import { OutputPanel as _OutputPanel } from "@output/surface_output_download_component";
-import { ProgressPanel as _ProgressPanel } from "@progress/surface_progress_bar_component";
-import { RunControls as _RunControls } from "@run/surface_run_controls_component";
-import { StatusBar as _StatusBar } from "@shell/surface_shell_status_component";
+import { ConfigPanel as _ConfigPanel } from "./config/src/surface_config_output_component";
+import { ErrorPanel as _ErrorPanel } from "./errors/src/surface_error_panel_component";
+import { InputPanel as _InputPanel } from "./input/src/surface_input_psd_component";
+import { OutputPanel as _OutputPanel } from "./output/src/surface_output_download_component";
+import { ProgressPanel as _ProgressPanel } from "./progress/src/surface_progress_bar_component";
+import { RunControls as _RunControls } from "./run/src/surface_run_controls_component";
+import { StatusBar as _StatusBar } from "./shell/src/surface_shell_status_component";
 
 // Registry ensures every surface is reachable from this *_entry file (AES506).
 export const registry = {
