@@ -14,7 +14,7 @@ requires-python = ">=3.14"
 # `redis` and `sqlalchemy` belong to the hosted profile: see the `hosted` extra
 # in modules/api/pyproject.toml.
 dependencies = [
-    "psd-tools==1.17.1",
+    "psd-tools==1.17.4",
     "numpy==2.4.2",
     "Pillow==12.3.0",
     "ffmpeg-python==0.2.0",
