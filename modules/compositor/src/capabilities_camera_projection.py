@@ -27,9 +27,9 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     Vector3,
     validate_positive_size,
 )
-
-_DEFAULT_PLANE_CENTER = Vector3()
-
+from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    _DEFAULT_PLANE_CENTER,
+)
 
 # ─── Block 1: Class Definition & Constructor ──────────────
 @dataclass(frozen=True)
