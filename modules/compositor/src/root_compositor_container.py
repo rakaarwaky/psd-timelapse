@@ -43,7 +43,7 @@ from modules.shared.src.compositor.contract_compositor_aggregate import (
     CompositorDependencies,
 )
 from modules.shared.src.compositor.contract_compositor_debug_protocol import (
-    CompositorDebugProtocol,
+    ICompositorDebugProtocol,
 )
 from modules.shared.src.compositor.contract_compositor_frame_composition_protocol import (
     CompositorFrameCompositionProtocol,
@@ -250,7 +250,7 @@ class CompositorContainer:
         return self._camera_projection
 
     @property
-    def debug_inspection(self) -> CompositorDebugProtocol:
+    def debug_inspection(self) -> ICompositorDebugProtocol:
         """Return the visual-debug composition capability."""
         return self._debug_inspection
 

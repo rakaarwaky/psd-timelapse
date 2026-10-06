@@ -14,7 +14,7 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PsdToMp4Config,
 )
 from modules.shared.src.compositor.contract_camera_projection_protocol import (
-    CameraProjectionProtocol,
+    ICameraProjectionProtocol,
 )
 from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
     CanvasMappingProtocol,
@@ -56,7 +56,7 @@ class CompositorDependencies:
     interaction_ui: InteractionUIProtocol
     photoshop_ui: PhotoshopUIProtocol
     design_mockup: DesignMockupProtocol
-    camera_projection: CameraProjectionProtocol
+    camera_projection: ICameraProjectionProtocol
     config: PsdToMp4Config | None = None
     run_planning: CompositorRunPlanningProtocol | None = None
     scene_assembly: CompositorSceneAssemblyProtocol | None = None

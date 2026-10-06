@@ -14,7 +14,7 @@ from modules.compositor.src.utility_camera_framing import (
 )
 from modules.shared.src.animator.utility_animator_silk_easing import silk_ease
 from modules.shared.src.compositor.contract_camera_projection_protocol import (
-    CameraProjectionProtocol,
+    ICameraProjectionProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     DEFAULT_CAMERA_DISTANCE,
@@ -33,7 +33,7 @@ _DEFAULT_PLANE_CENTER = Vector3()
 
 # ─── Block 1: Class Definition & Constructor ──────────────
 @dataclass(frozen=True)
-class CapabilitiesCameraProjection(CameraProjectionProtocol):
+class CapabilitiesCameraProjection(ICameraProjectionProtocol):
     """Project every independent compositor plane through one perspective camera."""
 
     default_distance: float = DEFAULT_CAMERA_DISTANCE
