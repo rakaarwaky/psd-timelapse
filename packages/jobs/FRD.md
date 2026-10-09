@@ -18,8 +18,6 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 URL routing (`/login`, `/jobs`, `/jobs/{id}`) is a P3 task decided when this unit is built. Today's local app has no router: it is a single page using react + react-dom only.
 
-#### Scope
-
 Included (P3, spec-only):
 
 - Job creation and submission (FR-004): submit a render job from an uploaded asset and selected output options; show the `QUEUED` state when the backend accepted but not started the job; no local rendering; rely on the API for queue/execution policy; idempotency-key support for duplicate-submission safety.
@@ -89,9 +87,3 @@ Out of scope:
 
 - **Job**: a hosted render submission that may be queued before becoming active.
 - **QUEUED**: the state where the backend accepted the job but has not started it.
-
-#### Scope
-
-- [shared/FRD.md](../shared/FRD.md)
-- [upload/FRD.md](../upload/FRD.md)
-- [modules/api/FRD.md](../../modules/api/FRD.md)

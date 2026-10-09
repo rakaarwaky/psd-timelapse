@@ -15,8 +15,6 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 `progress/` (`<corresponding module file>x`) displays the current state and progress of the active or most recent render, exactly as the API reports it. The unit owns no progress model.
 
-#### Scope
-
 Included:
 
 - Stage, current/total, percentage, and progress message, rendered verbatim from the API snapshot.

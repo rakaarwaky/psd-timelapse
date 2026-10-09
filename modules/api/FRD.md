@@ -45,40 +45,9 @@ SaaS Web ──────────┘              |
                                     └─ hosted profile → auth/tenant/upload/queue/managed renderer
 ```
 
-#### Deployment Profiles
+The same API contract may be exposed through two deployment profiles. The **local profile** is used by P1 internal transport and P2 local web UI, with constraints: local-only or localhost-bound transport, single-process with a single active render job, no mandatory JWT, user accounts, multi-tenancy, cloud storage, public API versioning, or rate limiting; input is selected as a local PSD path; output metadata refers to local filesystem artifacts. The **hosted profile** is used by P3 hosted SaaS Web and hosted admin experiences, with constraints: hosted HTTP transport, authenticated users and tenant-scoped resources, uploaded PSD assets instead of direct local filesystem paths, job submission that may respect hosted queue or managed rendering policies, output artifacts retrieved through tenant-scoped download metadata, and optional public API versioning, auditability, and abuse protection. The hosted profile must not alter the deterministic core pipeline contract established in P0.
 
-The same API contract may be exposed through different deployment profiles.
-
-#### 2.1 Local profile
-
-Used by P1 internal transport and P2 local web UI.
-
-Constraints:
-
-- Local-only or localhost-bound transport.
-- Single-process, single active render job.
-- No mandatory JWT, user accounts, multi-tenancy, cloud storage, public API versioning, or rate limiting.
-- Input may be selected as a local PSD path.
-- Output metadata refers to local filesystem artifacts.
-
-#### 2.2 Hosted profile
-
-Used by P3 hosted SaaS Web and hosted admin experiences.
-
-Constraints:
-
-- Hosted HTTP transport.
-- Authenticated users and tenant-scoped resources.
-- Uploaded PSD assets instead of direct local filesystem paths.
-- Job submission may respect hosted queue or managed rendering policies.
-- Output artifacts are retrieved through tenant-scoped download metadata.
-- Public API versioning, auditability, and abuse protection may be introduced.
-
-The hosted profile must not alter the deterministic core pipeline contract established in P0.
-
-#### Scope
-
-The API module defines the shared transport contract for:
+**Scope.** The API module defines the shared transport contract for:
 
 - inspecting or validating input,
 - starting a render,
@@ -87,11 +56,9 @@ The API module defines the shared transport contract for:
 - retrieving output metadata,
 - listing runs or jobs where supported by the profile.
 
-The transport is fixed: HTTP/JSON for requests and responses, server-sent events for progress streaming (§ 3.1). The local profile mounts its routes under the `/api` prefix (§ 5.1). A bidirectional socket is not part of this contract; progress data travels server to client only, and starting, cancelling, and configuring a render are already `POST`/`GET` routes.
+The transport is fixed: HTTP/JSON for requests and responses, server-sent events for progress streaming (see the progress event stream subsection below). The local profile mounts its routes under the `/api` prefix. A bidirectional socket is not part of this contract; progress data travels server to client only, and starting, cancelling, and configuring a render are already `POST`/`GET` routes.
 
-#### 3.1 Progress event stream
-
-One run exposes one stream: `GET /api/renders/{run_id}/events`. It is a read-only push channel over the progress model defined in FR-004; it does not own state, accept commands, or calculate a second progress model.
+**Progress event stream.** One run exposes one stream: `GET /api/renders/{run_id}/events`. It is a read-only push channel over the progress model defined in FR-004; it does not own state, accept commands, or calculate a second progress model.
 
 | Event | Payload | Stream effect |
 |---|---|---|
@@ -110,9 +77,7 @@ Rules:
 - A stream against an unknown `run_id` returns the not-found result defined in FR-004 and never opens.
 - The stream reports the backend's terminal state verbatim: `FAILED` and `CANCELLED` arrive as `terminal`, never as success.
 
-#### 3.2 Out of scope
-
-Explicitly out of scope for P0/P1/P2:
+**Out of scope for P0/P1/P2.** Explicitly out of scope:
 
 - public SaaS API publishing,
 - mandatory JWT or OAuth,

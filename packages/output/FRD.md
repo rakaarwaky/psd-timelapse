@@ -15,8 +15,6 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 `output/` (`<corresponding module file>x`) exposes the generated MP4 after a run completes. The download link is gated on the API's `output/meta` response; the unit never invents a link.
 
-#### Scope
-
 Included:
 
 - A download link shown only when `GET /api/renders/{run_id}/output/meta` reports `available: true`.

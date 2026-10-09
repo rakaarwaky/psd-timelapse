@@ -10,9 +10,7 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 The CLI is a thin local surface over the existing Scripting, Animator, and System aggregates. It supports inspection, fixture diagnosis, manifest generation, and manual local pipeline runs. The CLI must not introduce alternate business logic or a second render controller.
 
-#### Supported Commands
-
-The executable entrypoint is `python <corresponding module file>` or the installed `psd-timelapse` console script.
+**Supported Commands.** The executable entrypoint is `python <corresponding module file>` or the installed `psd-timelapse` console script.
 
 Format: `psd-timelapse <command> [args] [--flags]`
 

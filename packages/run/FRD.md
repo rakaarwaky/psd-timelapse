@@ -16,8 +16,6 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 `run/` (`<corresponding module file>x`) exposes the three run lifecycle actions against the local API: start, cancel, and retry. Every action delegates to the Python API; the unit owns no run state of its own.
 
-#### Scope
-
 Included (P2, local, built):
 
 - Start one render (FR-004).
@@ -83,32 +81,3 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 
 - **Single-flight**: at most one active render per API process; concurrent start attempts get `409 ACTIVE_JOB_CONFLICT`.
 - **Terminal state**: `COMPLETED`, `FAILED`, or `CANCELLED`.
-
-## Glossary
-
-- **Single-flight**: at most one active render per API process; concurrent start attempts get `409 ACTIVE_JOB_CONFLICT`.
-- **Terminal state**: `COMPLETED`, `FAILED`, or `CANCELLED`.
-
-#### Scope
-
-Included (P2, local, built):
-
-- Start one render (FR-004).
-- Cancel the active render (FR-007).
-- Retry after a terminal state (FR-009).
-
-Out of scope / spec-only (hosted, P3, unbuilt):
-
-#### Acceptance Criteria
-
-- **LAC-002**: Start is disabled while a render is active.
-- **LAC-003**: A second start request cannot create a second render.
-- **LAC-005**: Cancel reaches the Python API and the resulting state is shown.
-- **LAC-010**: Retry after terminal state starts a clean new run through the API.
-- **HAC-006 / HAC (retry)**: hosted cancel + retry — spec-only, P3, unbuilt.
-
-#### Testing Strategy
-
-- Start: enabled-state matrix (idle/terminal + valid input), double-click posts once, 409 renders code + message with no run adopted.
-- Cancel: the cancel route is called, the resulting state is mirrored, no fabricated output.
-- Retry: the new `run_id` is adopted and the old run is no longer polled.

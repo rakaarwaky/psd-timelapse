@@ -16,8 +16,6 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 `tenant/` will display the authenticated user's tenant workspace: the job list, usage hints, and primary actions — all tenant-scoped data returned by the hosted API. No code exists yet; this is a spec-only unit.
 
-#### Scope
-
 Included (P3, spec-only):
 
 - The workspace home with job list, usage hints, and primary actions.

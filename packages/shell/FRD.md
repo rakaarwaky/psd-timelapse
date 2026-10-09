@@ -24,8 +24,6 @@ shell/App (surface_shell_layout)
             └─ feature panels (input, config, run, progress, errors, output)
 ```
 
-#### Scope
-
 Included:
 
 - App shell layout mounting the feature panels.

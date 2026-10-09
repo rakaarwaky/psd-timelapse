@@ -15,8 +15,6 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 `errors/` (`<corresponding module file>x`) surfaces the last structured error returned by any API call: code, message, and stage. It is a presentation surface; the unit decides nothing about the pipeline.
 
-#### Scope
-
 Included:
 
 - The last structured error from any API call, with the machine code primary and the message beside it.

@@ -16,8 +16,6 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 `input/` (`<corresponding module file>x`) lets an admin select one local PSD by filesystem path and inspect it before a render. Inspection is delegated to the Python API; the browser never parses a PSD.
 
-#### Scope
-
 Included:
 
 - A local PSD path field + **Inspect** action posting `POST /api/inspect`.

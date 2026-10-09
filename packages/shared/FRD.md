@@ -27,8 +27,6 @@ Python API local profile
 
 The unit must not parse PSD files, compute pipeline progress, or import feature-unit components. It keeps no pipeline model of its own: states are opaque strings, and the only classification is the terminal-state set in `<corresponding module file>`.
 
-#### Scope
-
 Included:
 
 - HTTP client targeting the reconciled route tables below.

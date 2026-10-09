@@ -16,8 +16,6 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 `config/` (`<corresponding module file>x`) shows the local output configuration the API serves as read-only defaults. The UI does not author or override these values in P2.
 
-#### Scope
-
 Included:
 
 - A read-only panel listing the defaults from `GET /api/config`: `1080×1920`, `30 FPS`, H.264, CRF `18`, `veryfast` preset, `yuv420p` pixel format.

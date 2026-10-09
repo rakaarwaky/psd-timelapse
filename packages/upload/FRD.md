@@ -16,8 +16,6 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 `upload/` will let hosted users upload one PSD per job submission flow via drag-drop or a file picker. The upload is delegated to the hosted API; the browser never parses the PSD. No code exists yet; this is a spec-only unit. The hosted upload flow lives here, not in the [input/](../input/FRD.md) unit (which is the local filesystem-path flow).
 
-#### Scope
-
 Included (P3, spec-only):
 
 - PSD upload via drag-drop or file picker.

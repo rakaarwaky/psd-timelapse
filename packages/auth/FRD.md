@@ -16,8 +16,6 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 `auth/` will hold authentication and session handling for the hosted profile: the user authenticates, a session/token is maintained for hosted API requests, and unauthorized/forbidden responses are handled gracefully. No code exists yet; this is a spec-only unit.
 
-#### Scope
-
 Included (P3, spec-only):
 
 - Authentication and session establishment for hosted API calls.
