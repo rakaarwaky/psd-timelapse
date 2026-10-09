@@ -19,12 +19,15 @@ from modules.shared.src.renderer.contract_rasterizer_protocol import (
 from modules.shared.src.renderer.taxonomy_renderer_vo import SurfaceImageResolver
 
 
+# ─── Block 1: Struct Definition ───────────────────────────
 class SoftwareRasterizerAdapter(RasterizerProtocol):
     """``RasterizerProtocol`` implementation backed by the CPU software rasterizer."""
 
+    # ─── Block 2: Protocol Trait Implementation ─────────────
     def __init__(self, surface_manager: SurfaceImageResolver | None = None) -> None:
         self._surface_manager = surface_manager
 
+    # ─── Block 3: Constructors, Std Traits, Helpers ─────────
     def rasterize(self, scene_frame: SceneFrame) -> Image.Image:
         return render_scene_software(scene_frame, self._surface_manager)
 

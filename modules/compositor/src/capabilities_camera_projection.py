@@ -22,13 +22,12 @@ from modules.shared.src.compositor.taxonomy_compositor_constant import (
     OUTPUT_SIZE_ERROR,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    DEFAULT_PLANE_CENTER,
     CameraMotion,
     CameraState,
     Vector3,
     validate_positive_size,
 )
-
-_DEFAULT_PLANE_CENTER = Vector3()
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
@@ -152,7 +151,7 @@ class CapabilitiesCameraProjection(CameraProjectionProtocol):
     @staticmethod
     def _resolve_plane_center(plane_center: Vector3 | None) -> Vector3:
         if plane_center is None:
-            return _DEFAULT_PLANE_CENTER
+            return DEFAULT_PLANE_CENTER
         return plane_center
 
     @staticmethod

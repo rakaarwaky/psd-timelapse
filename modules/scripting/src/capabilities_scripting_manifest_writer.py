@@ -30,6 +30,7 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
 )
 
 
+# ─── Block 1: Struct Definition ───────────────────────────
 class CapabilitiesScriptingManifestWriter(ManifestWriterProtocol):
     """Infrastructure writer implementation for manifests and scripts.
 
@@ -37,7 +38,7 @@ class CapabilitiesScriptingManifestWriter(ManifestWriterProtocol):
     Uses XDG Base Directory Specification for Linux compliance.
     """
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ─────
+    # ─── Block 2: Protocol Trait Implementation ─────────────
     def generate_manifest(
         self,
         timeline: TimelineEntity,
