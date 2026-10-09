@@ -9,8 +9,8 @@
 import { act, fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { FIXTURES, MockApi } from "../../tests/helpers/api";
-import { setupDashboard, startRenderThroughUi, tick } from "../../tests/helpers/render";
+import { FIXTURES, MockApi } from "../../tests/fixture_test_api";
+import { setupDashboard, startRenderThroughUi, tick } from "../../tests/fixture_test_render";
 
 // While the start POST is in flight the button's own label is the pending state,
 // so the locator has to accept both labels; the assertions below stay label-specific.

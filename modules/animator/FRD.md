@@ -2,6 +2,15 @@
 
 **Architecture:** this module follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
+## Reference
+
+- [Project PRD](../../PRD.md)
+- [Scripting FRD](../scripting/FRD.md)
+- [Compositor FRD](../compositor/FRD.md)
+- [Shared FRD](../shared/FRD.md)
+- [System FRD](../system/FRD.md)
+- [Backlog](BACKLOG.md)
+
 ## System Overview
 
 The Animator module converts the Scripting manifest into deterministic animation data for the Compositor. It generates motion keyframes, brush pressure/path data. It is the sole owner of motion and temporal logic. It does not read PSD pixels, decide layer order, composite images, or encode MP4.
@@ -12,7 +21,7 @@ Scripting manifest → Animator manifest → Compositor
 
 ## Functional Requirements
 
-### FR-001: Drag Path Animator
+### FR-ANIMATOR-001: Drag Path Animator
 
 - **Description**: The Animator generates reproducible keyframes for each animated layer describing continuous movement.
 - **Input**: Scripting manifest layer coordinates, source direction, and frame timing.
@@ -21,7 +30,7 @@ Scripting manifest → Animator manifest → Compositor
 - **Edge Cases**: Invalid bounds (NaN/non-finite coordinates, zero or negative dimensions) shall fall back to a sanitized linear path from the source edge.
 - **Error Handling**: Missing required keyframes must reconstruct from valid neighboring boundary states.
 
-### FR-002: Brush Path Animator
+### FR-ANIMATOR-002: Brush Path Animator
 
 - **Description**: The Animator generates reveal progress data for objects using the `BRUSH` action.
 - **Input**: Scripting manifest layer metadata (layer bounds) and reveal timing intervals; brush paths are always generated internally along the layer's longest axis.
@@ -30,7 +39,7 @@ Scripting manifest → Animator manifest → Compositor
 - **Edge Cases**: Missing or invalid brush path uses a valid directional fallback along the object's longest axis.
 - **Error Handling**: An unresolvable brush path reports a capability-owned validation error.
 
-### FR-003: Manifest Writer
+### FR-ANIMATOR-003: Manifest Writer
 
 - **Description**: The Animator carries forward required layer metadata from Scripting.
 - **Input**: Scripting manifest.
@@ -61,16 +70,29 @@ Capability operations:
 
 Each animator layer entry (`AnimatorLayerManifestVO`) contains: `layer_id`, `name`, `animation_type`, `source_direction`, `frame_range`, `bounds`, `motion_keyframes`, `brush_keyframes`, `drag_keyframes`.
 
+### Protocol API
+
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | {...} |
+
+### Aggregate API
+
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | {...} |
+
 ## Integration Points
 
-- **3rd Party**: None (The Animator is a pure logic module with no external side-effects).
-- **Internal**: **Scripting** provides the input manifest. **Compositor** consumes the generated Animator manifest. The manifest VO `AnimatorManifestVO` is defined in shared taxonomy (`modules/shared/src/animator/taxonomy_animator_vo.py`) — Animator depends on shared, not on downstream modules.
+| System | Direction | Purpose | Failure mode |
+|--------|-----------|---------|--------------|
+| {...} | {...} | {...} | {...} |
 
 ## Non-functional Requirements (Detailed)
 
-- Performance: Keyframe generation must be efficient and deterministic.
-- Security: None required (pure logic).
-- SLA: High availability for single video processing.
+| Metric | Target | Measurement method |
+|--------|--------|-------------------|
+| {...} | {...} | {...} |
 
 ## Test Scenarios
 
@@ -91,11 +113,3 @@ Verification state for these scenarios lives in [BACKLOG.md](BACKLOG.md).
 - **Motion Keyframes**: Per-frame positions (`MotionKeyframeVO`: `frame`, `x`, `y`, `opacity`).
 - **Brush Keyframes**: Brush reveal data per frame (`BrushKeyframeVO`: `frame`, `pressure`, `size`, `opacity`).
 - **Drag Keyframes**: Per-frame drag positions (`DragKeyframeVO`: `frame`, `x`, `y`).
-
-## Reference
-
-- [Project PRD](../../PRD.md)
-- [Scripting FRD](../scripting/FRD.md)
-- [Compositor FRD](../compositor/FRD.md)
-- [Shared FRD](../shared/FRD.md)
-- [System FRD](../system/FRD.md)

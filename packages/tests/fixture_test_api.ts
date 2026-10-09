@@ -23,13 +23,19 @@ export interface Descriptor {
   badJson?: boolean;
 }
 
-export type Responder = Descriptor | ((call: RecordedCall) => Descriptor | Promise<Descriptor>);
+export type Responder =
+  Descriptor | ((call: RecordedCall) => Descriptor | Promise<Descriptor>);
 
 export function ok(body: unknown): Descriptor {
   return { status: 200, body };
 }
 
-export function envelope(status: number, code: string, message: string, stage: string): Descriptor {
+export function envelope(
+  status: number,
+  code: string,
+  message: string,
+  stage: string,
+): Descriptor {
   return { status, body: { error: { code, message, stage } } };
 }
 
@@ -81,20 +87,32 @@ export class MockApi {
     return this.callsFor(key).length;
   }
 
-  readonly fetch = async (input: unknown, init?: RequestInit): Promise<Response> => {
+  readonly fetch = async (
+    input: unknown,
+    init?: RequestInit,
+  ): Promise<Response> => {
     const url = new URL(String(input));
     const method = (init?.method ?? "GET").toUpperCase();
     const key = `${method} ${url.pathname}`;
     const headers = (init?.headers ?? {}) as Record<string, string>;
     const body = typeof init?.body === "string" ? JSON.parse(init.body) : null;
-    const call: RecordedCall = { key, method, path: url.pathname, body, headers };
+    const call: RecordedCall = {
+      key,
+      method,
+      path: url.pathname,
+      body,
+      headers,
+    };
     this.calls.push(call);
     const queue = this.queues.get(key);
     if (queue === undefined || queue.length === 0) {
       throw new Error(`Unexpected API call: ${key}`);
     }
-    const responder = queue.length > 1 ? (queue.shift() as Responder) : queue[0];
-    const d = await (typeof responder === "function" ? responder(call) : responder);
+    const responder =
+      queue.length > 1 ? (queue.shift() as Responder) : queue[0];
+    const d = await (typeof responder === "function"
+      ? responder(call)
+      : responder);
     if (d.network) throw new TypeError("fetch failed");
     if (d.wait) await d.wait;
     return makeResponse(d.status ?? 200, d.body, d.badJson);
@@ -160,7 +178,11 @@ export const FIXTURES = {
     animator_manifest_path: null,
     total_frames: 0,
     fps: 30,
-    error: { code: "RENDER_FAILED", message: "Encoder crashed.", stage: "encoding" },
+    error: {
+      code: "RENDER_FAILED",
+      message: "Encoder crashed.",
+      stage: "encoding",
+    },
   }),
   resultCancelled: (runId: string) => ({
     run_id: runId,
@@ -173,7 +195,16 @@ export const FIXTURES = {
     fps: 30,
     error: null,
   }),
-  metaAvailable: { available: true, path: "/data/out/art.mp4", size_bytes: 5242880 },
+  metaAvailable: {
+    available: true,
+    path: "/data/out/art.mp4",
+    size_bytes: 5242880,
+  },
   metaMissing: { available: false },
-  conflict: envelope(409, "ACTIVE_JOB_CONFLICT", "A render is already active.", "start"),
+  conflict: envelope(
+    409,
+    "ACTIVE_JOB_CONFLICT",
+    "A render is already active.",
+    "start",
+  ),
 };

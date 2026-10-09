@@ -8,8 +8,8 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { MockApi, envelope } from "../../tests/helpers/api";
-import { setupDashboard, tick } from "../../tests/helpers/render";
+import { MockApi, envelope } from "../../tests/fixture_test_api";
+import { setupDashboard, tick } from "../../tests/fixture_test_render";
 
 const configRegion = () => screen.getByRole("region", { name: "Configuration" });
 

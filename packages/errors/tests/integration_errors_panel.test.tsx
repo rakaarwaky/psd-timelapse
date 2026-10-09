@@ -7,8 +7,8 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { FIXTURES, MockApi, envelope } from "../../tests/helpers/api";
-import { setupDashboard, startRenderThroughUi, tick } from "../../tests/helpers/render";
+import { FIXTURES, MockApi, envelope } from "../../tests/fixture_test_api";
+import { setupDashboard, startRenderThroughUi, tick } from "../../tests/fixture_test_render";
 
 const errorRegion = () => screen.getByRole("region", { name: "Errors" });
 

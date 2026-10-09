@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 
-import type { DashboardController } from "@shared/taxonomy_shared_api_vo";
+import type { DashboardController } from "../../shared/src/taxonomy_shared_api_vo";
 
 /**
  * FR-006 / AC-006: the last structured error from any API call. The machine
@@ -41,12 +41,17 @@ export function ErrorPanel({ ctrl }: { ctrl: DashboardController }) {
           <p>
             <code data-testid="error-code">{error.code}</code>
             {ERROR_LABELS[error.code] ? (
-              <span data-testid="error-label"> ({ERROR_LABELS[error.code]})</span>
+              <span data-testid="error-label">
+                {" "}
+                ({ERROR_LABELS[error.code]})
+              </span>
             ) : null}
             {error.stage !== "" ? ` (stage: ${error.stage})` : ""}
           </p>
           <p data-testid="error-message">
-            {error.message !== "" ? error.message : "The API returned an error without a message."}
+            {error.message !== ""
+              ? error.message
+              : "The API returned an error without a message."}
           </p>
           <button type="button" onClick={ctrl.dismissError}>
             Dismiss error

@@ -34,8 +34,7 @@ Last Updated: 2026-09-16
 - Blocked: None
 - Next Action: `WS-06` (the runner-time half of CI setup), and landing `nightly.yml` on `main` so GitHub registers it — that is what unlocks the `WS-09`/`WS-13` runner-side proof. `WS-05` closed at `ba80ef3` (dead `pyrightconfig.json` deleted; mypy remains the sole type-check gate). `WS-14` closed at `ea1bfb9`: whole-tree `ruff format` commit plus the `--check` gate step in the `lint` job. `WS-08` closed at `104ed29`: `main` now carries an active ruleset.
 
-## State definitions
-
+### State definitions
 | State | Meaning |
 |---|---|
 | Idea | Captured, not yet examined; no spec exists for it. |
@@ -58,8 +57,7 @@ Feature Health, the header field on feature backlogs:
 - Ready for Release — all evidence for the feature is recorded.
 - Released — shipped.
 
-## Status policy
-
+### Status policy
 - Status is **verified, not self-reported**. A row reaches Done only after someone re-ran the evidence command and read its output; `Ready` means "specified, not started", not "broken".
 - **Release gate:** a release cut (a tag on `main`) ships whatever the owner selects at that moment. Modules move to `Released` as soon as they are `Done` and the owner cuts a release that includes them; a cut does not require every module to be `Done`. Before the cut, the module's rows are `Done`; after it, they are `Released`. `main` holds the last released state and is not targeted by task or consolidation work — only by an owner-approved release cut. This is the rule behind `WS-19`.
 - A PR that merges a fix updates every backlog row that fix invalidates, in the same PR. A recorded verification must name a commit hash.
@@ -67,8 +65,7 @@ Feature Health, the header field on feature backlogs:
 - Requirement text belongs to `FRD.md`/`PRD.md` only. If a backlog row needs a requirement to make sense, the requirement is missing from the spec — say so in Actual Condition.
 - Feature backlogs carry file-specific content only: no policy prose, no definitions, no repeated paragraphs. State definitions live once, in this file.
 
-## Feature roll-up
-
+### Feature roll-up
 | Feature | Tier | State | Health | Next Action |
 |---|---|---|---|---|
 | `modules/scripting` | P0 | Done | Ready for QA | None open; SCRIPT-01 closed at `fa19c37` and the layer-name cap single-owner (`COMP-03`) landed at `54648bb` |
@@ -170,8 +167,7 @@ Definition of "deployment ready" (target v1.0):
 | 2026-09-17 | G-2 recorded as known risk (`WS-18`): `develop` has no branch protection by owner decision (`WS-08`, `104ed29`); only `main` carries the active ruleset, so a red gate can merge into `develop` and the ruleset bites only on `develop → main` release PRs; mitigation is manual full-gate verification of every scripting PR before merge to `develop` | @raka |
 | 2026-09-17 | WS-19 recorded: no release tag exists; DEPLOYMENT.md install/rollback paths not yet exercisable | @raka |
 
-## Branches in flight
-
+### Branches in flight
 No open PRs as of 2026-09-15: PRs #61–#66 are all merged into `develop` and `gh pr list --state open` returns empty. The local worktree directories below hold merged or exhausted branches and are pending removal — removal needs explicit approval (`AGENTS.md` security rule) and has not been done here.
 
 | Branch | Backlog IDs | State |
@@ -185,8 +181,7 @@ No open PRs as of 2026-09-15: PRs #61–#66 are all merged into `develop` and `g
 | `t_ef8b4cc1` | — | untracked scratch worktree, no branch of record; removal candidate |
 | `.qwen/tmp/review-pr-53` | — | review worktree for merged PR #53; removal candidate |
 
-## Risk register
-
+### Risk register
 - **Risk:** the web UI has a recorded vitest run (49 tests, `DASH-01` closed 2026-09-15), but none of LAC-001..LAC-010 has an observed walkthrough against a live local API, and v1.0 is gated on P2. **Mitigation:** run the walkthrough and record per-AC evidence (`P2-02`) before any P2 sign-off.
 - **Risk (closed 2026-09-15):** an agent following `AGENTS.md` ran `pytest modules/shared`, collected zero tests, and read that as a green module when the command in fact executed nothing. **Resolved by** `23539d5` (PR #65): `pytest modules/shared -q` → 28 passed; see `SHARED-01`.
 - **Risk (closed at `c418256`):** docs pushed agents toward `mypy modules/`, which fails on untyped modules, so agents reported false breakage or skipped the gate. **Resolved by** widening the `ci.yml` Lint job to a six-command matrix (every `modules/*/src` + both root entries) and printing that same matrix in `AGENTS.md`/`TEST.md` (`WS-03`).
@@ -194,3 +189,7 @@ No open PRs as of 2026-09-15: PRs #61–#66 are all merged into `develop` and `g
 - **Risk (known, `WS-18`/G-2, recorded 2026-09-17):** `develop` has no branch protection by owner decision (`WS-08` closed at `104ed29`, ruleset scoped to `main` only); only `main` carries the active ruleset "Protect main - quality gates". **Consequence:** a red gate can merge into `develop`; the ruleset bites only on `develop → main` release PRs. **Mitigation:** verify every scripting PR against the full gate manually before merge to `develop`.
 
 | 2026-09-17 | `WS-14` closed at `ea1bfb9` (whole-tree ruff format + `--check` gate step); `COMP-09` closed at `b3ba94a`/`a1ec2d7` (per-frame plane cluster out of the agent into `capabilities_compositor_frame_composition.py` behind `CompositorFrameCompositionProtocol`, agent now 283 lines). Full gate sweep at `ea1bfb9`: `PSD_RASTER_BACKEND=cpu pytest modules/` → 805 passed, 3 skipped; `ruff check modules/` clean; `ruff format --check modules/` 268 files clean; `lint-arwaky-cli scan .` → 0 violations; bandit clean; uv lock clean; all five mypy 1.19.1 configs pass; 32 bench tests collected; dashboard `npm ci` + 49 vitest + `npm run build` green | @raka |
+
+## Scenario Evidence
+
+Backlog claims are moved only with evidence someone re-ran. See each feature BACKLOG.md `Last verified` field.

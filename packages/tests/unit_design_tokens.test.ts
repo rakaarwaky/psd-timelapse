@@ -30,7 +30,10 @@ const TOKENS = [
 
 describe("DASH design tokens in styles.css", () => {
   it("declares every required token in :root", () => {
-    const rootBlock = css.slice(css.indexOf(":root"), css.indexOf("}", css.indexOf(":root")));
+    const rootBlock = css.slice(
+      css.indexOf(":root"),
+      css.indexOf("}", css.indexOf(":root")),
+    );
     for (const t of TOKENS) {
       expect(rootBlock, `token ${t} missing from :root`).toContain(t);
     }

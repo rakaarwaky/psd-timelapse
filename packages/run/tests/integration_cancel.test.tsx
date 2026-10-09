@@ -7,8 +7,8 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { FIXTURES, MockApi, envelope } from "../../tests/helpers/api";
-import { setupDashboard, startRenderThroughUi, tick } from "../../tests/helpers/render";
+import { FIXTURES, MockApi, envelope } from "../../tests/fixture_test_api";
+import { setupDashboard, startRenderThroughUi, tick } from "../../tests/fixture_test_render";
 
 describe("AC-005: cancel", () => {
   it("POSTs /api/renders/{id}/cancel and displays the terminal CANCELLED state the API returns", async () => {

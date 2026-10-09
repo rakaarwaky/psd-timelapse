@@ -40,3 +40,11 @@ The shared state hook ([../shared/FRD.md](../shared/FRD.md)); no own dependencie
 |---|---|---|
 | 2026-09-17 | Merged single web frontend: unit split out of `packages/dashboard`; `DASH-FR-001` row kept, test path updated to `shell/tests/shell_status.test.tsx`. | @raka |
 | 2026-09-15 | DASH-FR-001 executed: `tests/status.test.tsx` green in the 49-test run at `b8a624d`. | @raka |
+
+## Scenario Evidence
+
+{...}
+
+## Deferred
+
+{...}

@@ -1,30 +1,38 @@
 """Compositor debug aggregate.
 
-One typed interface (the ``DebugAggregate`` protocol) re-exposing the four
-visual-debug contracts, so the CLI debug surface consumes a single aggregate
-instead of importing four compositor protocols directly (AES201 row 9). The
+One typed interface re-exposing the four visual-debug contracts, so the CLI
+debug surface consumes a single aggregate instead of importing four compositor
+protocols directly (AES201 row 9).
+
+The interface methods are abstract (``...`` bodies, no implementation). The
 concrete implementation ``CompositorDebugAggregate`` lives in
 ``agent_compositor_orchestrator.py`` and owns manifest staging, asset
-preparation, and XDG debug-dir sweep, routing the certified debug output
-size and default frame count through the shared constants so the hardcoded
-``(1080, 1920)`` and the magic ``30`` fallback live in one place.
+preparation, and XDG debug-dir sweep. The class is a nominal annotation
+target: it is never instantiated directly, and its methods carry no
+executable logic.
 """
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from pathlib import Path
 
+from PIL import Image
+
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
+from modules.shared.src.compositor.taxonomy_compositor_vo import CompositedSceneVO
 
 
-class DebugAggregate:
+class ICompositorDebugProtocol(ABC):
     """One typed interface for the compositor's visual-debug capabilities.
 
-    A nominal class used for type annotations; the concrete
-    :class:`CompositorDebugAggregate` (in ``agent_compositor_orchestrator``)
-    implements every method.
+    The concrete :class:`CompositorDebugAggregate`
+    (in ``agent_compositor_orchestrator``) implements every method.
+    All methods are abstract; this class is a type-annotation target and
+    is never instantiated directly.
     """
 
+    @abstractmethod
     def run_ui(
         self,
         file_path: PsdFilePathVO,
@@ -32,9 +40,9 @@ class DebugAggregate:
         output_path: Path | None = None,
     ) -> int:
         """Render a single transparent Photoshop UI shell frame."""
-        msg = "DebugAggregate is an interface; use CompositorDebugAggregate"
-        raise TypeError(msg)
+        ...
 
+    @abstractmethod
     def run_mockup(
         self,
         file_path: PsdFilePathVO,
@@ -43,9 +51,19 @@ class DebugAggregate:
         contact_sheet: bool = False,
     ) -> int:
         """Render debug frame(s) with safe-area overlays and optional contact sheet."""
-        msg = "DebugAggregate is an interface; use CompositorDebugAggregate"
-        raise TypeError(msg)
+        ...
 
+    @abstractmethod
+    def run_mockup_from_scene(
+        self,
+        scene: CompositedSceneVO,
+        frame_index: int | None = None,
+        output_dir: Path | None = None,
+    ) -> list[tuple[int, Image.Image]]:
+        """Render mockup debug frames from a pre-built cached scene VO."""
+        ...
+
+    @abstractmethod
     def run_cursor(
         self,
         file_path: PsdFilePathVO,
@@ -53,19 +71,32 @@ class DebugAggregate:
         output_dir: Path | None = None,
     ) -> int:
         """Render isolated cursor trail and brush ring overlay debug frames."""
-        msg = "DebugAggregate is an interface; use CompositorDebugAggregate"
-        raise TypeError(msg)
+        ...
 
+    @abstractmethod
+    def run_cursor_from_scene(
+        self,
+        scene: CompositedSceneVO,
+        frame_index: int | None = None,
+        output_dir: Path | None = None,
+    ) -> None:
+        """Render cursor debug frames from a pre-built cached scene VO."""
+        ...
+
+    @abstractmethod
     def run_inspect(
         self,
         file_path: PsdFilePathVO,
         as_json: bool = False,
     ) -> int:
         """Print 2.5D scene geometry metrics and safe-zone camera coordinate mapping."""
-        msg = "DebugAggregate is an interface; use CompositorDebugAggregate"
-        raise TypeError(msg)
+        ...
 
+
+# Backward-compatible alias: DebugAggregate -> ICompositorDebugProtocol
+DebugAggregate = ICompositorDebugProtocol
 
 __all__ = [
     "DebugAggregate",
+    "ICompositorDebugProtocol",
 ]

@@ -2,6 +2,14 @@
 
 **Architecture:** this module follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
+## Reference
+
+- [Project PRD](../../PRD.md)
+- [Animator FRD](../animator/FRD.md)
+- [Shared FRD](../shared/FRD.md)
+- [System FRD](../system/FRD.md)
+- [Backlog](BACKLOG.md)
+
 ## System Overview
 
 The Scripting module is the planning stage of the sequential PSD-to-MP4 pipeline. It reads one PSD, validates the document, maps the top-level layer structure into domain objects, classifies each layer, computes timing, and writes the scripting manifest consumed by Animator.
@@ -17,7 +25,7 @@ PSD file → ScriptingOrchestrator.orchestrate()
 
 ## Functional Requirements
 
-### FR-001: Read and validate one PSD
+### FR-SCRIPTING-001: Read and validate one PSD
 
 - **Description**: The module shall accept one `.psd` input path, reject missing or unsupported files, and expose document dimensions, layer count, layer names, visibility, bounds, and top-level ordering derived from the PSD file's layer stack order.
 - **Input**: `.psd` file path.
@@ -26,7 +34,7 @@ PSD file → ScriptingOrchestrator.orchestrate()
 - **Edge Cases**: Missing input, unsupported extension, empty PSD, invalid layer bounds.
 - **Error Handling**: Raise a file-not-found error, reject with accepted extensions, stop with validation error, stop with layer-specific validation error.
 
-### FR-002: Extract and Classify layers
+### FR-SCRIPTING-002: Extract and Classify layers
 
 - **Description**: The module shall preserve the PSD bottom-to-top order and classify each layer to produce supported reveal styles (`NONE`, `BRUSH`, or `DRAG`).
 - **Input**: PSD top-level layers, geometry, and semantic layer names.
@@ -35,7 +43,7 @@ PSD file → ScriptingOrchestrator.orchestrate()
 - **Edge Cases**: Empty layers, layers without bounds, unrecognized names, a one-layer document (the lone layer is the background, so the document carries no reveal).
 - **Error Handling**: Stop with validation error or fallback to deterministic defaults.
 
-### FR-003: Calculate sequential timing
+### FR-SCRIPTING-003: Calculate sequential timing
 
 - **Description**: The module shall calculate each animated layer's start frame and duration.
 - **Input**: Animation type.
@@ -44,7 +52,7 @@ PSD file → ScriptingOrchestrator.orchestrate()
 - **Edge Cases**: Layers without animations; a document whose layers are all static, which starts at t=0 and holds for the intro duration.
 - **Error Handling**: Raise validation error if timing cannot be calculated.
 
-### FR-004: Write a manifest
+### FR-SCRIPTING-004: Write a manifest
 
 - **Description**: The manifest writer shall persist valid JSON containing the PSD information and calculated layer metadata.
 - **Input**: PSD path, canvas dimensions, frame rate, total frames, layer metadata, animation type, source direction, visible range, and timing.
@@ -62,7 +70,7 @@ PSD file → ScriptingOrchestrator.orchestrate()
 | `calculate_duration` | `RevealStyleVO` | `Duration` | Calculates layer sequential reveal duration |
 | `create_scripting_manifest` | `ScriptingManifest`, output file path, source PSD path (optional, for default naming) | Saved JSON file path; layer entries: `id`, `name`, `bounds`, `visible`, `animation_type`, `motion`, `source_direction`, `visible_range`, `duration`, `clip_duration`, `sequence_folder` | Persists valid JSON containing layer metadata and timing |
 
-The table above lists capability operations only. The orchestrator aggregate operations below are the production entrypoints on `ScriptingOrchestrator` (`agent_scripting_orchestrator.py`):
+The table above lists capability operations only. The orchestrator aggregate operations below are the production entrypoints on `ScriptingOrchestrator` (`<corresponding module file>`):
 
 | Operation | Input | Output | Description |
 |-----------|-------|--------|-------------|
@@ -73,16 +81,29 @@ The table above lists capability operations only. The orchestrator aggregate ope
 | `generate_manifest` | `TimelineEntity`, layer bounds mapping, `ManifestPathVO` / PSD path / layer names / layer visibility (optional) | `ManifestPathVO` | Serializes one timeline manifest and returns its saved path |
 | `orchestrate` | PSD file path (`PsdFilePathVO`), `TimelineConfigVO` and `ManifestPathVO` (optional) | `ManifestPathVO` | Runs parse, validation, classification, sequencing, and manifest write end to end |
 
+### Protocol API
+
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | {...} |
+
+### Aggregate API
+
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | {...} |
+
 ## Integration Points
 
-- **3rd Party**: `psd-tools` (for parsing PSD).
-- **Internal**: `ScriptingOrchestrator` is the entrypoint. Outputs manifest for Animator. The manifest VO `ScriptingManifest` is defined in shared taxonomy (`modules/shared/src/common/taxonomy_manifest_vo.py`) — Scripting depends on shared, not on downstream modules.
+| System | Direction | Purpose | Failure mode |
+|--------|-----------|---------|--------------|
+| {...} | {...} | {...} | {...} |
 
 ## Non-functional Requirements (Detailed)
 
-- Performance: Sequential timeline processing.
-- Security: Secure file reading, no arbitrary code execution from PSD.
-- SLA: Deterministic output for identical input and configuration.
+| Metric | Target | Measurement method |
+|--------|--------|-------------------|
+| {...} | {...} | {...} |
 
 ## Test Scenarios
 
@@ -107,10 +128,3 @@ Verification state for these scenarios lives in [BACKLOG.md](BACKLOG.md).
 - **NONE**: No animation.
 - **BRUSH**: Reveal progressively.
 - **DRAG**: Move into place.
-
-## Reference
-
-- [Project PRD](../../PRD.md)
-- [Animator FRD](../animator/FRD.md)
-- [Shared FRD](../shared/FRD.md)
-- [System FRD](../system/FRD.md)

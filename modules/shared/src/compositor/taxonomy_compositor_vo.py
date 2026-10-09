@@ -8,7 +8,7 @@ from collections.abc import Callable, Hashable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum, StrEnum
 from pathlib import Path
-from typing import Protocol
+from typing import Final, Protocol
 
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     ANIMATED_TEXTURE_TYPES,
@@ -173,6 +173,10 @@ class Vector3:
     def add(self, other: Vector3) -> Vector3:
         """Return vector sum of this vector and another."""
         return Vector3(self.x + other.x, self.y + other.y, self.z + other.z)
+
+
+# Default plane center for full-frame camera projection (origin in scene space).
+DEFAULT_PLANE_CENTER: Final[Vector3] = Vector3()
 
 
 @dataclass(frozen=True)
@@ -876,6 +880,7 @@ class CompositedSceneVO:
 
 
 __all__ = [
+    "DEFAULT_PLANE_CENTER",
     "BorderValue",
     "CameraKeyframe",
     "CameraMotion",

@@ -1,3 +1,5 @@
+# PSD Timelapse
+
 <p align="center">
   <img src="assets/ui_icons/header/Ps_logo.png" alt="PSD Timelapse Engine" width="120" />
 </p>
@@ -26,8 +28,7 @@
 
 ---
 
-## 🎬 Overview
-
+### 🎬 Overview
 **PSD Timelapse Engine** is a deterministic pipeline that converts a single `.psd` file into a cinematic 9:16 timelapse `.mp4`. It reads the layer structure, sequences animations based on layer order, generates cinematic motion, composes the scene, and rasterizes/encodes the final video — all without manual screen recording.
 
 ```text
@@ -38,8 +39,7 @@ The pipeline is designed to run deterministically on a local machine, be operabl
 
 ---
 
-## ✨ Features
-
+### ✨ Features
 - **Deterministic output** — identical input produces identical MP4 bytes
 - **Layer-driven sequencing** — PSD layer order defines animation sequence
 - **Cinematic motion** — drag, brush reveal, camera projection, clipping wipe
@@ -53,8 +53,7 @@ The pipeline is designed to run deterministically on a local machine, be operabl
 
 ---
 
-## 🗂 Project Structure
-
+### 🗂 Project Structure
 ```text
 psd-timelapse/
 ├── modules/
@@ -81,8 +80,7 @@ psd-timelapse/
 
 ---
 
-## 🚀 Roadmap
-
+### 🚀 Roadmap
 | Tier         | Audience                       | Surface             | Status                    |
 | ------------ | ------------------------------ | ------------------- | ------------------------- |
 | **P0** | Developer / power user         | Local CLI           | ✅ Core pipeline complete |
@@ -94,8 +92,7 @@ See [PRD.md](PRD.md) for full tier contracts and acceptance criteria.
 
 ---
 
-## 🛠 Installation (Strict XDG)
-
+### 🛠 Installation (Strict XDG)
 PSD Timelapse strictly adheres to the Linux **XDG Base Directory Specification**. No virtual environments, caches, or state files pollute the project directory.
 
 | Resource | Path / Variable | Default Location |
@@ -142,8 +139,7 @@ cd packages && npm test
 
 ---
 
-## 📖 Usage
-
+### 📖 Usage
 ### CLI
 
 The local CLI is available through the installed `psd-timelapse` entrypoint, the `psd` alias, or directly through `python modules/root_cli_main_entry.py`.
@@ -197,8 +193,7 @@ result = controller.wait_for_completion(handle.run_id)
 
 ---
 
-## 🧩 Modules
-
+### 🧩 Modules
 | Module         | Responsibility                                                  | Docs                             | Status                                       |
 | -------------- | --------------------------------------------------------------- | -------------------------------- | -------------------------------------------- |
 | `scripting`    | PSD parsing, classification, timeline, manifest                 | [FRD](modules/scripting/FRD.md)  | [BACKLOG](modules/scripting/BACKLOG.md)      |
@@ -213,8 +208,7 @@ result = controller.wait_for_completion(handle.run_id)
 
 ---
 
-## 🌐 Web API Surface (P1)
-
+### 🌐 Web API Surface (P1)
 PSD Timelapse Engine exposes a typed HTTP API with server-sent progress events for frontend and headless service integrations.
 
 ```bash
@@ -243,8 +237,7 @@ See [TEST.md](TEST.md) for full testing strategy and acceptance criteria.
 
 ---
 
-## 📐 Architecture
-
+## Architecture
 ```text
 ┌─────────────────────────────────────────────────────────────┐
 │                        Surface Layer                        │
@@ -274,8 +267,7 @@ Manifest   Keyframes   SceneFrame Stream ──────┘              │
 
 ---
 
-## 📜 Documentation
-
+### 📜 Documentation
 - [PRD](PRD.md) — Product requirements and tiered roadmap
 - [BACKLOG](BACKLOG.md) — Cross-cutting status plus links to one backlog per feature
 - [ARCHITECTURE](ARCHITECTURE.md) — System architecture and module boundaries
@@ -309,3 +301,19 @@ All changes must preserve:
 This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
 
 ---
+
+## Prerequisites
+
+{...}
+
+## Quick Start
+
+{...}
+
+## Available Scripts/Commands
+
+{...}
+
+## Configuration
+
+{...}

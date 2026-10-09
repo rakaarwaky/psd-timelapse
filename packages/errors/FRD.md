@@ -1,18 +1,19 @@
 # FRD — errors Feature Unit
 
-**Status:** P2 local; built. Last structured error panel. Hosted error states are spec-only (P3).
-
 **Audience:** Engineers and QA implementing error display in the web UI.
 
 Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 **Architecture:** this unit follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
-## 1. System Overview
+## References
 
-`errors/` (`surface_error_panel_component.tsx`) surfaces the last structured error returned by any API call: code, message, and stage. It is a presentation surface; the unit decides nothing about the pipeline.
+- [shared/FRD.md](../shared/FRD.md)
+- [modules/api/FRD.md](../../modules/api/FRD.md)
 
-## 2. Scope
+## System Overview
+
+`errors/` (`<corresponding module file>x`) surfaces the last structured error returned by any API call: code, message, and stage. It is a presentation surface; the unit decides nothing about the pipeline.
 
 Included:
 
@@ -25,7 +26,7 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 
 - Hosted quota/entitlement/tenant error states (client FR-010). Marked "hosted, P3, unbuilt".
 
-## 3. Functional Requirements
+## Functional Requirements
 
 - **FR-006**: The unit shall display errors and available run diagnostics from the Python API.
   - The last structured error from any API call is shown: the machine `code` is primary and the human `message` sits beside it (with `stage` when present).
@@ -35,34 +36,43 @@ Out of scope / spec-only (hosted, P3, unbuilt):
   - The unit shall not conceal controller or pipeline errors.
 - **Hosted half (spec-only, P3, unbuilt)**: quota, upload, and entitlement error states from the API (client FR-010). The hosted client shows actionable messages for common hosted failures without becoming the source of truth for billing/quota rules. See [shared/FRD.md](../shared/FRD.md) § 4.2 and HAC-009.
 
-## 4. API Contract References
+## API Contract References
 
-- Error envelope: `{error: {code, message, stage}}` on any route. Non-envelope bodies fall back to `HTTP_<status>` codes. See [shared/FRD.md](../shared/FRD.md) § 4.1.
+### Protocol API
 
-## 5. Non-functional Requirements
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | {...} |
 
-- Errors use `role=alert`.
-- The primary error stays visible even if log/diagnostic fetching fails.
+### Aggregate API
 
-## 6. Acceptance Criteria
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | {...} |
 
-- **LAC-006**: Errors display actionable messages with API error codes.
-- **HAC-009**: hosted quota/upload/permission errors with actionable messages — spec-only, P3, unbuilt.
+## Integration Points
 
-## 7. Testing Strategy
+| System | Direction | Purpose | Failure mode |
+|--------|-----------|---------|--------------|
+| {...} | {...} | {...} | {...} |
 
-- Component tests: code + message + stage rendering; unknown codes render raw; malformed envelopes stay non-blank; terminal run error surfaced; dismissible.
+## Non-functional Requirements
 
-## 8. Assumptions & Constraints
+| Metric | Target | Measurement method |
+|--------|--------|-------------------|
+| {...} | {...} | {...} |
+
+## Test Scenarios
+
+{
+
+- {...}
+
+## Assumptions & Constraints
 
 - The API returns structured error envelopes; the panel renders, not interprets.
 
-## 9. Glossary
+## Glossary
 
 - **Error envelope**: `{error: {code, message, stage}}`.
 - **Raw code**: an unknown error code rendered verbatim rather than mapped.
-
-## 10. References
-
-- [shared/FRD.md](../shared/FRD.md)
-- [modules/api/FRD.md](../../modules/api/FRD.md)
