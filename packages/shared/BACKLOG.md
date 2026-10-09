@@ -39,6 +39,7 @@ Last Updated: 2026-09-17
 | CLIENT-01 | § 4.2 | Hosted route table assumed `/api/v1/*` routes the API FRD does not define | P3 | Closed | Closed in this change: FRD § 4.2 is rewritten without the version segment, aligned with modules/api/FRD.md § 5.1 — the spec-alignment gap is gone. | @raka | — | 2026-09-17 |
 
 ### Test → AC Map
+
 Component tests render the real app against a mocked `fetch` router (`packages/tests/fixture_test_api.ts`); fake timers drive the 1 s poll intervals.
 
 | Test file | Proves |

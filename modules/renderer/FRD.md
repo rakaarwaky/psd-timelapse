@@ -11,6 +11,7 @@
 - [Animator FRD](../animator/FRD.md)
 - [System FRD](../system/FRD.md)
 - [Backlog](BACKLOG.md)
+
 ## System Overview
 
 The PSD Timelapse Renderer consumes the Compositor's immutable `Iterator[SceneFrame]` stream and produces one deterministic 9:16 H.264 MP4. The renderer is controlled by one Agent Renderer Orchestrator. One render run processes exactly one video sequentially; it rasterizes each projected scene frame into raw RGBA pixels and streams them into FFmpeg in monotonic frame order.
@@ -43,7 +44,8 @@ The four capabilities are the only feature owners in the renderer. The orchestra
 
 ## Functional Requirements
 
-#### FR-001: Render Context & Driver Capability
+### FR-RENDERER-001: Render Context & Driver Capability
+
 - **Description**: The Render Context capability initializes and manages the graphics compute context (headless surfaceless EGL/PyOpenGL on GPU, Pillow CPU software fallback) and owns shader compilation state.
 - **Input**: Render device configuration (preferred backend, output dimensions) probed at wiring time.
 - **Output**: An active `RenderSessionVO` describing the resolved backend kind and session state, plus driver lifecycle operations.

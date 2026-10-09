@@ -41,6 +41,7 @@ None. The transport question that held this module is decided and built: owner d
 The P2 web UI feature units under `packages/` consume this module's local profile and need nothing further from it (`P1-BASE`, `P1-01` Done); the spec-only P3 units `auth tenant upload jobs` depend on `API-04`.
 
 ### Acceptance-criteria → test mapping
+
 Each acceptance criterion in [FRD.md](FRD.md) § 9 is evidenced by the named tests in `modules/api/tests/`. The hosted-profile criteria are unbuilt and tracked as `API-04` (Deferred).
 
 | AC | Evidenced by |

@@ -11,6 +11,7 @@
 - [Animator FRD](../animator/FRD.md)
 - [System FRD](../system/FRD.md)
 - [Backlog](BACKLOG.md)
+
 ## System Overview
 
 The PSD Timelapse Compositor converts one extracted PSD project into an immutable `Iterator[SceneFrame]` scene stream through a layered 2.5D scene pipeline. The compositor is controlled by one Agent Compositor Orchestrator. One pipeline run processes exactly one video, while independent subprocesses inside that run may execute concurrently when their dependencies allow it.
@@ -46,7 +47,8 @@ The nine capabilities are the feature owners in the compositor: `CapabilitiesCan
 
 ## Functional Requirements
 
-#### FR-001: Interaction UI Capability
+### FR-COMPOSITOR-001: Interaction UI Capability
+
 - **Description**: The Interaction UI capability renders and maps cursor UI, drag pointer UI, and brush ring UI for the active animation action in the 9:16 video coordinate system.
 - **Input**: Canvas Mapping, animator motion and brush data, layer bounds, action type (`DRAG` or `BRUSH`), frame index, output size, and interaction assets.
 - **Output**: A transparent per-frame interaction plane containing the cursor or brush UI, mapped position, tool size, action state, and visibility state.

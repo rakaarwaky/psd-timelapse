@@ -44,7 +44,8 @@ terminal state + local MP4 + run evidence
 
 ## Functional Requirements
 
-#### FR-001: Load typed local configuration
+### FR-SYSTEM-001: Load typed local configuration
+
 - **Description**: The System module shall load and validate local configuration for a render run.
 - **Input**: Optional local config file, environment values, or caller-provided overrides.
 - **Output**: Typed `SystemConfig` containing output dimensions, frame rate, codec, quality, pixel format, local output paths, temporary workspace paths, log level, and cleanup policy.
@@ -60,7 +61,8 @@ terminal state + local MP4 + run evidence
   - Invalid output dimensions, non-positive frame rate, unsupported codec, or unwritable output path are rejected.
 - **Error Handling**: Invalid configuration produces a structured configuration error and prevents transition into an active render state.
 
-#### FR-002: Accept and reject render requests
+### FR-SYSTEM-002: Accept and reject render requests
+
 - **Description**: The controller shall accept render requests only when no other render is active.
 - **Input**: Render request containing at least a local PSD input path and optional output/configuration overrides.
 - **Output**: Accepted run handle or structured rejection.
@@ -76,7 +78,8 @@ terminal state + local MP4 + run evidence
   - Unsupported file extension may be rejected early, with Scripting remaining the authoritative PSD validator.
 - **Error Handling**: Rejections shall return a clear state and structured error identifier, such as `ACTIVE_JOB_CONFLICT` or `INPUT_MISSING`.
 
-#### FR-003: Represent process state
+### FR-SYSTEM-003: Represent process state
+
 - **Description**: The controller shall expose explicit product states for one render run.
 - **Input**: Stage lifecycle events from Scripting, Animator, Compositor, and controller-internal coordination.
 - **Output**: Observable controller state.
@@ -92,6 +95,7 @@ terminal state + local MP4 + run evidence
       → ENCODING
       → COMPLETED
     ```
+
   - Failure transitions to `FAILED`.
   - Caller cancellation transitions to `CANCELLED`.
   - `PLANNING` corresponds to Scripting manifest generation.
@@ -105,7 +109,8 @@ terminal state + local MP4 + run evidence
   - Invalid state transitions shall be ignored or logged, not silently accepted.
 - **Error Handling**: State corruption or invalid transition attempts produce structured controller errors and leave the controller in a safe terminal or idle state.
 
-#### FR-004: Aggregate progress
+### FR-SYSTEM-004: Aggregate progress
+
 - **Description**: The controller shall aggregate progress from pipeline stages into one run-level progress snapshot.
 - **Input**: Stage progress events from Scripting, Animator, Compositor, and rasterization/encoding activity reported by Renderer Video Encoder.
 - **Output**: Progress snapshot containing stage, current value, total value, percentage, and human-readable message.
@@ -121,7 +126,8 @@ terminal state + local MP4 + run evidence
   - A failed or cancelled run freezes at the last *reported* percentage, which may lag the stage that actually failed.
 - **Error Handling**: Progress aggregation failures produce non-fatal warnings unless they prevent controller observability, in which case the run fails with a structured controller error.
 
-#### FR-005: Provide structured logging and error context
+### FR-SYSTEM-005: Provide structured logging and error context
+
 - **Description**: The System module shall emit structured logs for run lifecycle, stage transitions, errors, cancellation, cleanup, and final result.
 - **Input**: Runtime events from controller and pipeline stages.
 - **Output**: Structured log records.
@@ -136,7 +142,8 @@ terminal state + local MP4 + run evidence
   - Sensitive local paths may be included because P0 is local-first, but secrets or credentials must never be logged.
 - **Error Handling**: A logging failure is secondary to the primary run result and shall be reported without replacing it.
 
-#### FR-006: Handle cancellation and cleanup
+### FR-SYSTEM-006: Handle cancellation and cleanup
+
 - **Description**: The controller shall support caller cancellation and deterministic cleanup for active runs.
 - **Input**: Cancel request from CLI, Web API, web UI, or internal failure policy.
 - **Output**: Terminal `CANCELLED` state and cleaned local artifacts.
@@ -151,7 +158,8 @@ terminal state + local MP4 + run evidence
   - If cancellation occurs during encoding, the Renderer encoder boundary is notified through the controller cancellation signal.
 - **Error Handling**: Cancellation failures produce a structured cancellation error, but the controller must still reach a terminal state.
 
-#### FR-007: Manage local output and run evidence
+### FR-SYSTEM-007: Manage local output and run evidence
+
 - **Description**: The System module shall manage local output paths and run result evidence for one render.
 - **Input**: System configuration, run identifier, final MP4 path, manifest paths, and terminal state.
 - **Output**: Run result metadata containing state, output path, error information if failed, and final evidence references.
@@ -165,7 +173,8 @@ terminal state + local MP4 + run evidence
   - A completed run may be followed by a new run that creates new output artifacts without depending on previous temporary state.
 - **Error Handling**: Local output failures produce structured path or IO errors and prevent false success reporting.
 
-#### FR-008: Support retry after terminal state
+### FR-SYSTEM-008: Support retry after terminal state
+
 - **Description**: After a terminal state, the controller shall allow a new render request.
 - **Input**: New or repeated PSD input path and optional configuration overrides.
 - **Output**: New run execution from `IDLE` or equivalent ready state.
@@ -180,11 +189,13 @@ terminal state + local MP4 + run evidence
 - **Error Handling**: If retry cannot start because the controller is still active or cleanup failed unsafely, the controller returns a structured rejection.
 
 ## API Contract
+
 ### Protocol API
 
 | Method | Input | Output | Error | Event | Description |
 |--------|-------|--------|-------|-------|-------------|
 | {...} | {...} | {...} | {...} | {...} | one method covering all capabilities |
+
 ### Aggregate API
 
 | Method | Input | Output | Error | Event | Description |
@@ -193,15 +204,21 @@ terminal state + local MP4 + run evidence
 
 ## Integration Points
 
-{...}
+| System | Direction | Purpose | Failure mode |
+|--------|-----------|---------|--------------|
+| ... | ... | ... | ... |
 
 ## Non-functional Requirements
 
-{...}
+| Metric | Target | Measurement method |
+|--------|--------|--------------------|
+| ... | ... | ... |
 
 ## Test Scenarios
 
-{...}
+- **Scenario**: system controller lifecycle transitions fire the documented progress events end to end.
+- **Scenario**: a cancelled render leaves no partial MP4 and reports `CANCELLED` in the result payload.
+- **Scenario**: an invalid config path is rejected before any pipeline work and the error envelope names the offending key.
 
 ## Assumptions & Constraints
 
@@ -209,4 +226,4 @@ terminal state + local MP4 + run evidence
 
 ## Glossary
 
-{...}
+- **Term**: {...}

@@ -16,25 +16,17 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 - Renderer FRD: `../renderer/FRD.md`
 - README: `../../README.md`
 
-## References
-
-- PRD: `../../PRD.md`
-- System FRD: `../system/FRD.md`
-- Scripting FRD: `../scripting/FRD.md`
-- Animator FRD: `../animator/FRD.md`
-- Compositor FRD: `../compositor/FRD.md`
-- Renderer FRD: `../renderer/FRD.md`
-- README: `../../README.md`
-
-## 1. System Overview
+## System Overview
 
 The Web API module is the transport boundary for web-based surfaces that operate the PSD Timelapse pipeline. It is intended to be shared by two frontend families:
 
 1. **Local web UI**
+
    - The P2 web UI shipped as feature units under `packages/`, local-first, no accounts.
    - The same UI in hosted mode (`VITE_DEPLOYMENT=hosted`) later serves the P3 admin experience.
 
 2. **SaaS Web**
+
    - Hosted end-user web app in P3.
    - Provides upload, job submission, progress, cancellation, and output retrieval for hosted users.
 
@@ -53,10 +45,12 @@ SaaS Web ──────────┘              |
                                     └─ hosted profile → auth/tenant/upload/queue/managed renderer
 ```
 
-#### 2. Deployment Profiles
+#### Deployment Profiles
+
 The same API contract may be exposed through different deployment profiles.
 
 #### 2.1 Local profile
+
 Used by P1 internal transport and P2 local web UI.
 
 Constraints:
@@ -68,6 +62,7 @@ Constraints:
 - Output metadata refers to local filesystem artifacts.
 
 #### 2.2 Hosted profile
+
 Used by P3 hosted SaaS Web and hosted admin experiences.
 
 Constraints:
@@ -81,7 +76,8 @@ Constraints:
 
 The hosted profile must not alter the deterministic core pipeline contract established in P0.
 
-#### 3. Scope
+#### Scope
+
 The API module defines the shared transport contract for:
 
 - inspecting or validating input,
@@ -94,6 +90,7 @@ The API module defines the shared transport contract for:
 The transport is fixed: HTTP/JSON for requests and responses, server-sent events for progress streaming (§ 3.1). The local profile mounts its routes under the `/api` prefix (§ 5.1). A bidirectional socket is not part of this contract; progress data travels server to client only, and starting, cancelling, and configuring a render are already `POST`/`GET` routes.
 
 #### 3.1 Progress event stream
+
 One run exposes one stream: `GET /api/renders/{run_id}/events`. It is a read-only push channel over the progress model defined in FR-004; it does not own state, accept commands, or calculate a second progress model.
 
 | Event | Payload | Stream effect |
@@ -114,6 +111,7 @@ Rules:
 - The stream reports the backend's terminal state verbatim: `FAILED` and `CANCELLED` arrive as `terminal`, never as success.
 
 #### 3.2 Out of scope
+
 Explicitly out of scope for P0/P1/P2:
 
 - public SaaS API publishing,
@@ -129,7 +127,7 @@ Explicitly out of scope for P0/P1/P2:
 
 These are P3 hosted-profile concerns and must not leak into the P0/P1/P2 local controller contract.
 
-## 4. Functional Requirements
+## Functional Requirements
 
 ### FR-API-001: Shared operation contract
 
@@ -263,7 +261,8 @@ These are P3 hosted-profile concerns and must not leak into the P0/P1/P2 local c
   - Cross-tenant run access attempt.
 - **Error Handling**: Security violations return structured unauthorized or forbidden errors and must not leak private run metadata.
 
-#### 5. Contract Table
+#### Contract Table
+
 | Operation | Input | Output | Local profile rule | Hosted profile rule | Availability |
 |---|---|---|---|---|---|
 | `inspect` | Local PSD path or uploaded asset | Validation metadata or error | No render starts | No job starts | Both profiles |
@@ -276,6 +275,7 @@ These are P3 hosted-profile concerns and must not leak into the P0/P1/P2 local c
 | `list_runs` | Optional filters | Run/job summaries | Optional per FR-007; the local profile defines no route for it, so a local client reads one known `run_id`. | Tenant-scoped listing | Hosted profile; optional in the local profile |
 
 #### 5.1 Local routes
+
 The local profile mounts every route under the single `/api` prefix. There is no version segment: the local surface is not a public, versioned API, and `/api/v1/*` names routes this contract does not define. A hosted profile introduces its own versioned public surface when P3 specs it.
 
 | Route | Method | Operation |
@@ -295,7 +295,8 @@ The local profile mounts every route under the single `/api` prefix. There is no
 
 `GET /openapi.json` publishes the request and response shapes of these routes. Run listing (`list_runs`) has no route, so no path is reserved for it.
 
-#### 6. Data Contract
+#### Data Contract
+
 Recommended shared fields:
 
 | Field | Required meaning |
@@ -324,7 +325,8 @@ Hosted profile may add:
 | `queue_position` | Position in hosted queue, if queued |
 | `uploaded_asset_id` | Uploaded PSD asset reference |
 
-#### 7. State Mapping
+#### State Mapping
+
 The API should expose the core controller states:
 
 ```text
@@ -354,7 +356,8 @@ Mapping rules:
 - Terminal states remain `COMPLETED`, `FAILED`, and `CANCELLED`.
 - The API shall not silently convert backend failure states into success states.
 
-#### 8. Error Handling
+#### Error Handling
+
 | Scenario | Required behavior |
 |---|---|
 | Invalid local path | Return validation error without starting render |
@@ -391,7 +394,6 @@ QUOTA_EXCEEDED
 UNSUPPORTED_OPERATION
 ```
 
-
 > public error envelope, while the terminal state it pairs with is `CANCELLED` (UK spelling).
 > Consumers must match both strings verbatim. Source of truth: `modules/system/FRD.md`.
 
@@ -407,7 +409,8 @@ Transport failures (connection refused, timeout, DNS, TLS) originate below this 
 API emits no error identifier for them. Detecting an unreachable API and presenting an offline
 state is frontend-owned; see `packages/progress/FRD.md` FR-007 (offline state display).
 
-#### 9. Acceptance Criteria
+#### Acceptance Criteria
+
 | ID | Acceptance criterion |
 |---|---|
 | AC-001 | API operations delegate to one authorized execution backend per profile |
@@ -423,6 +426,7 @@ state is frontend-owned; see `packages/progress/FRD.md` FR-007 (offline state di
 | AC-011 | One run exposes one stream carrying `state`, `progress`, and a closing `terminal` event, and a reconnect re-emits the latest state (§ 3.1) |
 
 ## API Contract
+
 ### Protocol API
 
 | Method | Input | Output | Error | Event | Description |
@@ -441,7 +445,7 @@ state is frontend-owned; see `packages/progress/FRD.md` FR-007 (offline state di
 |--------|-----------|---------|--------------|
 | {...} | {...} | {...} | {...} |
 
-## 10. Non-functional Requirements
+## Non-functional Requirements
 
 | Metric | Target | Measurement method |
 |--------|--------|-------------------|
@@ -450,9 +454,10 @@ state is frontend-owned; see `packages/progress/FRD.md` FR-007 (offline state di
 ## Test Scenarios
 
 {
+
 - {...}
 
-## 12. Assumptions & Constraints
+## Assumptions & Constraints
 
 - The web UI feature units and SaaS Web do not directly invoke Scripting, Animator, Compositor, or Renderer internals.
 - The API is the transport boundary for web frontends.
@@ -460,7 +465,7 @@ state is frontend-owned; see `packages/progress/FRD.md` FR-007 (offline state di
 - Hosted SaaS behavior is enabled only in P3.
 - The hosted profile may introduce queue and storage boundaries, but the core PSD-to-MP4 pipeline contract remains unchanged.
 
-## 13. Glossary
+## Glossary
 
 - **Local profile**: API deployment mode for internal local transport and the local web UI.
 - **Hosted profile**: API deployment mode for hosted SaaS Web and hosted admin experiences.

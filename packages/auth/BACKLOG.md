@@ -22,6 +22,7 @@ Last Updated: 2026-09-17
 | P3-SAAS | § 2 | Hosted SaaS multi-user: accounts, tenancy, upload, queue, public API, billing states | P3 | Deferred | Kept out of v1.0 by design; upstream `API-04` (modules/api) must build the hosted profile first. | Unassigned | API-04 | 2026-09-17 |
 
 ### P3 Posture
+
 Hosted builds are non-functional until the auth/tenant/upload/jobs units are implemented. Recommendation: fail fast with an explicit message when a hosted build hits an unbuilt hosted route. Recorded as an open item; not implemented yet.
 
 ## Blockers

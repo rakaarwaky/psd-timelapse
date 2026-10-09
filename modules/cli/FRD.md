@@ -6,27 +6,12 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 **Architecture:** this module follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
-## References
-
-[1]: ../../PRD.md "Product scope and local CLI surface"
-
-[2]: ../../<corresponding module file> "Actual CLI dispatcher and usage block"
-
-[3]: ../../README.md "Developer onboarding and command examples"
-
-## References
-
-[1]: ../../PRD.md "Product scope and local CLI surface"
-
-[2]: ../../<corresponding module file> "Actual CLI dispatcher and usage block"
-
-[3]: ../../README.md "Developer onboarding and command examples"
-
-## 1. System Overview
+## System Overview
 
 The CLI is a thin local surface over the existing Scripting, Animator, and System aggregates. It supports inspection, fixture diagnosis, manifest generation, and manual local pipeline runs. The CLI must not introduce alternate business logic or a second render controller.
 
-#### 2. Supported Commands
+#### Supported Commands
+
 The executable entrypoint is `python <corresponding module file>` or the installed `psd-timelapse` console script.
 
 Format: `psd-timelapse <command> [args] [--flags]`
@@ -54,7 +39,7 @@ Legacy module-prefixed commands (`system run`, `scripting parse`, `compositor co
 
 The output dimensions, fps, codec, CRF, and pixel format are the certified locked output spec (PRD § 2.4). No CLI flag moves them.
 
-## 3. Functional Requirements
+## Functional Requirements
 
 ### FR-CLI-001: Parse and validate arguments
 
@@ -75,8 +60,6 @@ The CLI shall show the actual usage block for help and missing command input, re
 - **Business Rules**: Full PSD-to-MP4 runs through the System controller; the `debug` verbs consume Compositor typed debug protocols, which keeps the CLI-to-Compositor direction auditable.
 - **Edge Cases**: A verb that has no matching aggregate is a usage error, not an unhandled exception.
 - **Error Handling**: Unknown-verb usage error, exit `2`, before any pipeline work.
-
-
 
 ### FR-CLI-003: Format diagnostic output
 
@@ -185,6 +168,7 @@ one-line stderr notice when `-j` is passed to an alias. `<corresponding module f
 set above and fails if a command adds, drops, or renames a top-level key.
 
 ## API Contract
+
 ### Protocol API
 
 | Method | Input | Output | Error | Event | Description |
@@ -203,7 +187,7 @@ set above and fails if a command adds, drops, or renames a top-level key.
 |--------|-----------|---------|--------------|
 | {...} | {...} | {...} | {...} |
 
-## 4. Non-functional Requirements
+## Non-functional Requirements
 
 | Metric | Target | Measurement method |
 |--------|--------|-------------------|
@@ -212,6 +196,7 @@ set above and fails if a command adds, drops, or renames a top-level key.
 ## Test Scenarios
 
 {
+
 - {...}
 
 ## Assumptions & Constraints
@@ -221,4 +206,5 @@ set above and fails if a command adds, drops, or renames a top-level key.
 ## Glossary
 
 {
+
 - **Term**: {...}

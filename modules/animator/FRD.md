@@ -10,6 +10,7 @@
 - [Shared FRD](../shared/FRD.md)
 - [System FRD](../system/FRD.md)
 - [Backlog](BACKLOG.md)
+
 ## System Overview
 
 The Animator module converts the Scripting manifest into deterministic animation data for the Compositor. It generates motion keyframes, brush pressure/path data. It is the sole owner of motion and temporal logic. It does not read PSD pixels, decide layer order, composite images, or encode MP4.
@@ -20,7 +21,8 @@ Scripting manifest → Animator manifest → Compositor
 
 ## Functional Requirements
 
-#### FR-001: Drag Path Animator
+### FR-ANIMATOR-001: Drag Path Animator
+
 - **Description**: The Animator generates reproducible keyframes for each animated layer describing continuous movement.
 - **Input**: Scripting manifest layer coordinates, source direction, and frame timing.
 - **Output**: `motion_keyframes` containing explicit per-frame positions in Base Canvas Coordinates (pixels).
@@ -28,7 +30,8 @@ Scripting manifest → Animator manifest → Compositor
 - **Edge Cases**: Invalid bounds (NaN/non-finite coordinates, zero or negative dimensions) shall fall back to a sanitized linear path from the source edge.
 - **Error Handling**: Missing required keyframes must reconstruct from valid neighboring boundary states.
 
-#### FR-002: Brush Path Animator
+### FR-ANIMATOR-002: Brush Path Animator
+
 - **Description**: The Animator generates reveal progress data for objects using the `BRUSH` action.
 - **Input**: Scripting manifest layer metadata (layer bounds) and reveal timing intervals; brush paths are always generated internally along the layer's longest axis.
 - **Output**: `brush_keyframes` containing brush path, size, pressure progression, and frame timing.
@@ -36,7 +39,8 @@ Scripting manifest → Animator manifest → Compositor
 - **Edge Cases**: Missing or invalid brush path uses a valid directional fallback along the object's longest axis.
 - **Error Handling**: An unresolvable brush path reports a capability-owned validation error.
 
-#### FR-003: Manifest Writer
+### FR-ANIMATOR-003: Manifest Writer
+
 - **Description**: The Animator carries forward required layer metadata from Scripting.
 - **Input**: Scripting manifest.
 - **Output**: Animator manifest.

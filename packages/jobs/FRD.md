@@ -1,26 +1,25 @@
 # FRD — jobs Feature Unit
 
-
-
 **Audience:** Engineers and QA planning hosted render jobs in the SaaS web client.
 
 Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 **Architecture:** this unit follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
-## 10. References
+## References
 
 - [shared/FRD.md](../shared/FRD.md)
 - [upload/FRD.md](../upload/FRD.md)
 - [modules/api/FRD.md](../../modules/api/FRD.md)
 
-## 1. System Overview
+## System Overview
 
 `jobs/` will manage hosted render jobs: create/submit one, list the tenant's jobs, and show one job's detail and progress. The unit is a transport and presentation layer; it never renders locally and never implements pipeline, rendering, encoding, or tenant authorization logic. No code exists yet; this is a spec-only unit.
 
 URL routing (`/login`, `/jobs`, `/jobs/{id}`) is a P3 task decided when this unit is built. Today's local app has no router: it is a single page using react + react-dom only.
 
-#### 2. Scope
+#### Scope
+
 Included (P3, spec-only):
 
 - Job creation and submission (FR-004): submit a render job from an uploaded asset and selected output options; show the `QUEUED` state when the backend accepted but not started the job; no local rendering; rely on the API for queue/execution policy; idempotency-key support for duplicate-submission safety.
@@ -31,7 +30,7 @@ Out of scope:
 
 - Local rendering, PSD parsing, compositing, encoding, tenant database ownership, billing.
 
-## 3. Functional Requirements
+## Functional Requirements
 
 - **FR-004 (client)**: The unit shall submit a render job using an uploaded PSD asset and selected output options.
   - No local rendering; queue and execution policy decisions come from the API.
@@ -49,12 +48,14 @@ Out of scope:
   - Edge cases: job queued, job completed between polls, job failed with actionable error, job cancelled.
   - Progress fetch failures show a stale-state warning or a retry control.
 
-## 4. API Contract References
+## API Contract References
+
 ### Protocol API
 
 | Method | Input | Output | Error | Event | Description |
 |--------|-------|--------|-------|-------|-------------|
 | {...} | {...} | {...} | {...} | {...} | {...} |
+
 ### Aggregate API
 
 | Method | Input | Output | Error | Event | Description |
@@ -67,7 +68,7 @@ Out of scope:
 |--------|-----------|---------|--------------|
 | {...} | {...} | {...} | {...} |
 
-## 5. Non-functional Requirements
+## Non-functional Requirements
 
 | Metric | Target | Measurement method |
 |--------|--------|-------------------|
@@ -76,19 +77,21 @@ Out of scope:
 ## Test Scenarios
 
 {
+
 - {...}
 
-## 8. Assumptions & Constraints
+## Assumptions & Constraints
 
 - The hosted profile provides the job routes (`API-04` in modules/api), which are unbuilt.
 - Polling is acceptable unless the API provides server-push.
 
-## 9. Glossary
+## Glossary
 
 - **Job**: a hosted render submission that may be queued before becoming active.
 - **QUEUED**: the state where the backend accepted the job but has not started it.
 
-### Scope
+#### Scope
+
 - [shared/FRD.md](../shared/FRD.md)
 - [upload/FRD.md](../upload/FRD.md)
 - [modules/api/FRD.md](../../modules/api/FRD.md)

@@ -9,6 +9,7 @@
 - [Shared FRD](../shared/FRD.md)
 - [System FRD](../system/FRD.md)
 - [Backlog](BACKLOG.md)
+
 ## System Overview
 
 The Scripting module is the planning stage of the sequential PSD-to-MP4 pipeline. It reads one PSD, validates the document, maps the top-level layer structure into domain objects, classifies each layer, computes timing, and writes the scripting manifest consumed by Animator.
@@ -24,7 +25,8 @@ PSD file → ScriptingOrchestrator.orchestrate()
 
 ## Functional Requirements
 
-#### FR-001: Read and validate one PSD
+### FR-SCRIPTING-001: Read and validate one PSD
+
 - **Description**: The module shall accept one `.psd` input path, reject missing or unsupported files, and expose document dimensions, layer count, layer names, visibility, bounds, and top-level ordering derived from the PSD file's layer stack order.
 - **Input**: `.psd` file path.
 - **Output**: Document dimensions, layer count, layer names, visibility, bounds, and top-level ordering.
@@ -32,7 +34,8 @@ PSD file → ScriptingOrchestrator.orchestrate()
 - **Edge Cases**: Missing input, unsupported extension, empty PSD, invalid layer bounds.
 - **Error Handling**: Raise a file-not-found error, reject with accepted extensions, stop with validation error, stop with layer-specific validation error.
 
-#### FR-002: Extract and Classify layers
+### FR-SCRIPTING-002: Extract and Classify layers
+
 - **Description**: The module shall preserve the PSD bottom-to-top order and classify each layer to produce supported reveal styles (`NONE`, `BRUSH`, or `DRAG`).
 - **Input**: PSD top-level layers, geometry, and semantic layer names.
 - **Output**: Ordered list of top-level PSD layers with their animation type and source direction.
@@ -40,7 +43,8 @@ PSD file → ScriptingOrchestrator.orchestrate()
 - **Edge Cases**: Empty layers, layers without bounds, unrecognized names, a one-layer document (the lone layer is the background, so the document carries no reveal).
 - **Error Handling**: Stop with validation error or fallback to deterministic defaults.
 
-#### FR-003: Calculate sequential timing
+### FR-SCRIPTING-003: Calculate sequential timing
+
 - **Description**: The module shall calculate each animated layer's start frame and duration.
 - **Input**: Animation type.
 - **Output**: Start frame, duration, and visible range.
@@ -48,7 +52,8 @@ PSD file → ScriptingOrchestrator.orchestrate()
 - **Edge Cases**: Layers without animations; a document whose layers are all static, which starts at t=0 and holds for the intro duration.
 - **Error Handling**: Raise validation error if timing cannot be calculated.
 
-#### FR-004: Write a manifest
+### FR-SCRIPTING-004: Write a manifest
+
 - **Description**: The manifest writer shall persist valid JSON containing the PSD information and calculated layer metadata.
 - **Input**: PSD path, canvas dimensions, frame rate, total frames, layer metadata, animation type, source direction, visible range, and timing.
 - **Output**: JSON manifest file.

@@ -1,26 +1,18 @@
 # FRD — shell Feature Unit
 
-
-
 **Audience:** Engineers and QA implementing the web UI shell and status display.
 
 Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 **Architecture:** this unit follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
-## 10. References
+## References
 
 - [shared/FRD.md](../shared/FRD.md)
 - [modules/api/FRD.md](../../modules/api/FRD.md)
 - [modules/system/FRD.md](../../modules/system/FRD.md)
 
-## 10. References
-
-- [shared/FRD.md](../shared/FRD.md)
-- [modules/api/FRD.md](../../modules/api/FRD.md)
-- [modules/system/FRD.md](../../modules/system/FRD.md)
-
-## 1. System Overview
+## System Overview
 
 `shell/` is the application shell: it mounts the page (the `App` in `<corresponding module file>x` wires the shared state hook to the feature panels) and renders the status surface (`<corresponding module file>x`). It holds no render state of its own; everything it displays comes from the shared state hook, which mirrors the Python API.
 
@@ -32,7 +24,8 @@ shell/App (surface_shell_layout)
             └─ feature panels (input, config, run, progress, errors, output)
 ```
 
-#### 2. Scope
+#### Scope
+
 Included:
 
 - App shell layout mounting the feature panels.
@@ -44,19 +37,21 @@ Out of scope:
 - Business state (owned by the shared state hook).
 - Feature panels (each lives in its own unit).
 
-## 3. Functional Requirements
+## Functional Requirements
 
 - **FR-S1 (shell + API status)**: The shell shall show the connection status of the local Python API and the current controller state, plus the active-run summary.
   - It shall poll or request state from the API; it shall not assume the pipeline is active if the API is unreachable.
   - It shall display a clear offline or disconnected state when the API cannot be reached.
   - **Display rules** (from the progress display contract): the status bar mirrors the controller state verbatim; it shows the active-run summary (run id, state, percentage) exactly as the API reports it; when the API is unreachable it shows an offline banner and disables the render controls until the API responds again.
 
-## 4. API Contract References
+## API Contract References
+
 ### Protocol API
 
 | Method | Input | Output | Error | Event | Description |
 |--------|-------|--------|-------|-------|-------------|
 | {...} | {...} | {...} | {...} | {...} | {...} |
+
 ### Aggregate API
 
 | Method | Input | Output | Error | Event | Description |
@@ -69,7 +64,7 @@ Out of scope:
 |--------|-----------|---------|--------------|
 | {...} | {...} | {...} | {...} |
 
-## 5. Non-functional Requirements
+## Non-functional Requirements
 
 | Metric | Target | Measurement method |
 |--------|--------|-------------------|
@@ -78,13 +73,14 @@ Out of scope:
 ## Test Scenarios
 
 {
+
 - {...}
 
-## 8. Assumptions & Constraints
+## Assumptions & Constraints
 
 - The API local profile answers `GET /api/health` with `{status, state}`.
 
-## 9. Glossary
+## Glossary
 
 - **Active-run summary**: run id, state, and percentage for the run the API reports active.
 - **Offline banner**: the status shown when no API response can be reached.

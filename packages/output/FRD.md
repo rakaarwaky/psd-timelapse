@@ -1,28 +1,22 @@
 # FRD — output Feature Unit
 
-
-
 **Audience:** Engineers and QA implementing MP4 output retrieval in the web UI.
 
 Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 **Architecture:** this unit follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
-## 10. References
+## References
 
 - [shared/FRD.md](../shared/FRD.md)
 - [modules/api/FRD.md](../../modules/api/FRD.md)
 
-## 10. References
-
-- [shared/FRD.md](../shared/FRD.md)
-- [modules/api/FRD.md](../../modules/api/FRD.md)
-
-## 1. System Overview
+## System Overview
 
 `output/` (`<corresponding module file>x`) exposes the generated MP4 after a run completes. The download link is gated on the API's `output/meta` response; the unit never invents a link.
 
-#### 2. Scope
+#### Scope
+
 Included:
 
 - A download link shown only when `GET /api/renders/{run_id}/output/meta` reports `available: true`.
@@ -32,7 +26,7 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 
 - Tenant-scoped output retrieval (client FR-009). Marked "hosted, P3, unbuilt".
 
-## 3. Functional Requirements
+## Functional Requirements
 
 - **FR-008**: After completion, the unit shall expose the generated MP4 output.
   - The download link appears only when `output/meta` reports `available: true`.
@@ -40,12 +34,14 @@ Out of scope / spec-only (hosted, P3, unbuilt):
   - The output remains local in P2: the panel shows the local path alongside the link.
 - **Hosted half (spec-only, P3, unbuilt)**: retrieve completed output through tenant-scoped endpoints; output is available only for completed jobs and never exposes another tenant's output. See HAC-007.
 
-## 4. API Contract References
+## API Contract References
+
 ### Protocol API
 
 | Method | Input | Output | Error | Event | Description |
 |--------|-------|--------|-------|-------|-------------|
 | {...} | {...} | {...} | {...} | {...} | {...} |
+
 ### Aggregate API
 
 | Method | Input | Output | Error | Event | Description |
@@ -58,7 +54,7 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 |--------|-----------|---------|--------------|
 | {...} | {...} | {...} | {...} |
 
-## 5. Non-functional Requirements
+## Non-functional Requirements
 
 | Metric | Target | Measurement method |
 |--------|--------|-------------------|
@@ -67,12 +63,13 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 ## Test Scenarios
 
 {
+
 - {...}
 
-## 8. Assumptions & Constraints
+## Assumptions & Constraints
 
 - The API is the only source of output availability; the UI does not stat the filesystem.
 
-## 9. Glossary
+## Glossary
 
 - **Output metadata**: `GET /output/meta` result — `available`, `video_path`, `size_bytes`, `state`.
