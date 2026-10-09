@@ -4,35 +4,35 @@ One typed interface re-exposing the four visual-debug contracts, so the CLI
 debug surface consumes a single aggregate instead of importing four compositor
 protocols directly (AES201 row 9).
 
-The interface methods are ``raise NotImplementedError`` stubs. The concrete
-implementation ``CompositorDebugAggregate`` lives in
+The interface methods are abstract (``...`` bodies, no implementation). The
+concrete implementation ``CompositorDebugAggregate`` lives in
 ``agent_compositor_orchestrator.py`` and owns manifest staging, asset
-preparation, and XDG debug-dir sweep.
-
-Note: this module is a legacy nominal-style interface, not an ``ABC``
-contract class. It intentionally uses ``NotImplementedError`` bodies
-because the aggregate is implemented by a single concrete class in the
-agent layer and is used only as a type annotation. Renaming the class
-to an ``I*Protocol(ABC)`` with ``...`` stubs is out of scope for this
-fix; the class is not referenced as an ABC anywhere in the codebase.
+preparation, and XDG debug-dir sweep. The class is a nominal annotation
+target: it is never instantiated directly, and its methods carry no
+executable logic.
 """
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from pathlib import Path
 
+from PIL import Image
+
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
+from modules.shared.src.compositor.taxonomy_compositor_vo import CompositedSceneVO
 
 
-class ICompositorDebugProtocol:
+class ICompositorDebugProtocol(ABC):
     """One typed interface for the compositor's visual-debug capabilities.
 
     The concrete :class:`CompositorDebugAggregate`
     (in ``agent_compositor_orchestrator``) implements every method.
-    All methods raise ``NotImplementedError`` — they are declared here
-    solely as a type-annotation target, never instantiated directly.
+    All methods are abstract; this class is a type-annotation target and
+    is never instantiated directly.
     """
 
+    @abstractmethod
     def run_ui(
         self,
         file_path: PsdFilePathVO,
@@ -40,8 +40,9 @@ class ICompositorDebugProtocol:
         output_path: Path | None = None,
     ) -> int:
         """Render a single transparent Photoshop UI shell frame."""
-        raise NotImplementedError("ICompositorDebugProtocol is an interface; use CompositorDebugAggregate")
+        ...
 
+    @abstractmethod
     def run_mockup(
         self,
         file_path: PsdFilePathVO,
@@ -50,17 +51,18 @@ class ICompositorDebugProtocol:
         contact_sheet: bool = False,
     ) -> int:
         """Render debug frame(s) with safe-area overlays and optional contact sheet."""
-        raise NotImplementedError("ICompositorDebugProtocol is an interface; use CompositorDebugAggregate")
+        ...
 
+    @abstractmethod
     def run_mockup_from_scene(
         self,
-        scene: object,
+        scene: CompositedSceneVO,
         frame_index: int | None = None,
         output_dir: Path | None = None,
-    ) -> object:
+    ) -> list[tuple[int, Image.Image]]:
         """Render mockup debug frames from a pre-built cached scene VO."""
-        raise NotImplementedError("ICompositorDebugProtocol is an interface; use CompositorDebugAggregate")
-
+        ...
+    @abstractmethod
     def run_cursor(
         self,
         file_path: PsdFilePathVO,
@@ -68,24 +70,26 @@ class ICompositorDebugProtocol:
         output_dir: Path | None = None,
     ) -> int:
         """Render isolated cursor trail and brush ring overlay debug frames."""
-        raise NotImplementedError("ICompositorDebugProtocol is an interface; use CompositorDebugAggregate")
+        ...
 
+    @abstractmethod
     def run_cursor_from_scene(
         self,
-        scene: object,
+        scene: CompositedSceneVO,
         frame_index: int | None = None,
         output_dir: Path | None = None,
     ) -> None:
         """Render cursor debug frames from a pre-built cached scene VO."""
-        raise NotImplementedError("ICompositorDebugProtocol is an interface; use CompositorDebugAggregate")
+        ...
 
+    @abstractmethod
     def run_inspect(
         self,
         file_path: PsdFilePathVO,
         as_json: bool = False,
     ) -> int:
         """Print 2.5D scene geometry metrics and safe-zone camera coordinate mapping."""
-        raise NotImplementedError("ICompositorDebugProtocol is an interface; use CompositorDebugAggregate")
+        ...
 
 
 # Backward-compatible alias: DebugAggregate -> ICompositorDebugProtocol
