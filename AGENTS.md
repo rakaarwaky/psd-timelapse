@@ -105,6 +105,8 @@ Merge strategy: `merge/*` squashes into `develop`. `feat/*`, `fix/*`, `docs/*`, 
 
 ## Commands
 
+Every command must match the exact CI gate.
+
 ```bash
 # Tests
 pytest modules/                                       # all Python modules
@@ -186,8 +188,6 @@ let's dive in
 - Status moves only with evidence someone re-ran, per the policy in `BACKLOG.md`.
 
 ## Related Documents
-
----
 
 - [PRD.md](PRD.md): product vision, feature matrix, output specs.
 - [BACKLOG.md](BACKLOG.md): cross-cutting status plus links to one backlog per feature folder.
