@@ -191,3 +191,22 @@ terminal state + local MP4 + run evidence
 |--------|-------|--------|-------|-------|-------------|
 | {...} | {...} | {...} | {...} | {...} | one row per public method |
 
+## Integration Points
+
+{...}
+
+## Non-functional Requirements
+
+{...}
+
+## Test Scenarios
+
+{...}
+
+## Assumptions & Constraints
+
+{...}
+
+## Glossary
+
+{...}

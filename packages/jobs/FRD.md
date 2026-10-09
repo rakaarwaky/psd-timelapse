@@ -88,8 +88,7 @@ Out of scope:
 - **Job**: a hosted render submission that may be queued before becoming active.
 - **QUEUED**: the state where the backend accepted the job but has not started it.
 
-## 2. Scope
-
+### Scope
 - [shared/FRD.md](../shared/FRD.md)
 - [upload/FRD.md](../upload/FRD.md)
 - [modules/api/FRD.md](../../modules/api/FRD.md)

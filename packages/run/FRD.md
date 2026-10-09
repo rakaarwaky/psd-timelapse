@@ -100,8 +100,7 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 - **Single-flight**: at most one active render per API process; concurrent start attempts get `409 ACTIVE_JOB_CONFLICT`.
 - **Terminal state**: `COMPLETED`, `FAILED`, or `CANCELLED`.
 
-## 2. Scope
-
+### Scope
 Included (P2, local, built):
 
 - Start one render (FR-004).
