@@ -103,3 +103,7 @@ None.
 | 2026-09-17 | CLI-02 PRD conflict resolved: P1.2 amended to remove `animator` from JSON-diagnostics list | @raka |
 | 2026-09-18 | P1.2 amended (T1+T2): JSON diagnostics named as `inspect -l -j`, `inspect -c -j`, `system progress`; `scripting parse`/`classify`/`animator` moved into the deviation sentence with the CLI-02 reference. CLI FRD render row drops the `--fps`/`--crf` phantom flags, adds `--config`, and pins the certified locked output spec | @raka |
 | 2026-09-18 | T12: recorded CLI-DF-01 through CLI-DF-38 in the Deferred table; re-pinned test count to 101 (up from 89) at `1708a3f` after T3/T6/T8/T9/T10 landed | @raka |
+
+## Scenario Evidence
+
+{...}

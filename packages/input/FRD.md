@@ -18,6 +18,18 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 `input/` (`surface_input_psd_component.tsx`) lets an admin select one local PSD by filesystem path and inspect it before a render. Inspection is delegated to the Python API; the browser never parses a PSD.
 
+### 2. Scope
+Included:
+
+- A local PSD path field + **Inspect** action posting `POST /api/inspect`.
+- The layer summary returned by the API, rendered verbatim.
+- Gating: a render may not start from an uninspected or invalid input.
+
+Out of scope:
+
+- Browser upload of a PSD — that is the hosted-only flow and lives in the [upload/ unit](../upload/FRD.md), not here.
+- PSD validation logic (owned by the API/pipeline).
+
 ## 3. Functional Requirements
 
 - **FR-002**: The unit shall allow the admin to select one local PSD and inspect it before rendering.
@@ -30,22 +42,20 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
   - Edge cases: unsupported extension, missing file, corrupt PSD.
 
 ## 4. API Contract References
-### Protocol API
 
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | {...} |
-### Aggregate API
-
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | {...} |
+- Inspect PSD: `POST /api/inspect` with `{input_path}` → layer summary or `{error:{code,message,stage}}`. See [shared/FRD.md](../shared/FRD.md) § 4.1.
 
 ## 5. Non-functional Requirements
 
-| Metric | Target | Measurement method |
-|--------|--------|-------------------|
-| {...} | {...} | {...} |
+- Keyboard-accessible input (tab + Enter/Space), clearly labelled.
+- No pipeline internals: the unit only posts the path and renders the API response.
+
+### 6. Acceptance Criteria
+- **LAC-002** contribution: Start stays disabled until a valid inspection is present.
+- **LAC-006**: inspection failures surface actionable error messages.
+
+### 7. Testing Strategy
+- Component tests: valid inspection renders the layer summary; `valid:false` and 4xx responses disable Start; keyboard operability.
 
 ## 8. Assumptions & Constraints
 
@@ -55,24 +65,16 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 - **Inspection result**: the API's verdict on one local PSD, including its layer summary.
 
-## 2. Scope
+## 10. References
 
-Included:
+- [shared/FRD.md](../shared/FRD.md)
+- [upload/FRD.md](../upload/FRD.md) — the hosted-side counterpart
+- [modules/api/FRD.md](../../modules/api/FRD.md)
 
-- A local PSD path field + **Inspect** action posting `POST /api/inspect`.
-- The layer summary returned by the API, rendered verbatim.
-- Gating: a render may not start from an uninspected or invalid input.
+## Integration Points
 
-Out of scope:
+{...}
 
-- Browser upload of a PSD — that is the hosted-only flow and lives in the [upload/ unit](../upload/FRD.md), not here.
-- PSD validation logic (owned by the API/pipeline).
+## Test Scenarios
 
-## 6. Acceptance Criteria
-
-- **LAC-002** contribution: Start stays disabled until a valid inspection is present.
-- **LAC-006**: inspection failures surface actionable error messages.
-
-## 7. Testing Strategy
-
-- Component tests: valid inspection renders the layer summary; `valid:false` and 4xx responses disable Start; keyboard operability.
+{...}

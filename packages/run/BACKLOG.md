@@ -42,3 +42,11 @@ The shared API client and state hook ([../shared/FRD.md](../shared/FRD.md)).
 |---|---|---|
 | 2026-09-17 | Merged single web frontend: unit split out of `packages/dashboard`; DASH-FR-004/007/009 rows kept, test paths updated to `run/tests/`. Hosted cancel/retry recorded as spec-only (P3, unbuilt). | @raka |
 | 2026-09-15 | DASH-FR-004/007/009 executed: start/cancel/retry tests green in the 49-test run at `b8a624d`. | @raka |
+
+## Scenario Evidence
+
+{...}
+
+## Deferred
+
+{...}

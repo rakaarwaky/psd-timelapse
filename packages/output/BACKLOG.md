@@ -41,3 +41,11 @@ The shared API client's `output/meta` and download URLs ([../shared/FRD.md](../s
 |---|---|---|
 | 2026-09-17 | Merged single web frontend: unit split out of `packages/dashboard`; `DASH-FR-008` row kept, test path updated to `output/tests/integration_output_download.test.tsx`. Hosted retrieval recorded as spec-only (P3, unbuilt). | @raka |
 | 2026-09-15 | DASH-FR-008 executed: `tests/output.test.tsx` green in the 49-test run at `b8a624d`. | @raka |
+
+## Scenario Evidence
+
+{...}
+
+## Deferred
+
+{...}

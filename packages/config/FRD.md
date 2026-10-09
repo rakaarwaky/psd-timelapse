@@ -18,42 +18,7 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 `config/` (`surface_config_output_component.tsx`) shows the local output configuration the API serves as read-only defaults. The UI does not author or override these values in P2.
 
-## 3. Functional Requirements
-
-- **FR-003**: The unit shall expose the basic output configuration supported by the local API as a read-only view.
-  - Use the API-provided defaults when available.
-  - The default output contract aligns with the PRD and Compositor/Renderer defaults: `1080×1920`, `30 FPS`, H.264, CRF `18`, `veryfast`, `yuv420p`.
-  - Values are locked in P2: the panel displays them, it does not offer overrides.
-  - A config-endpoint failure must not block an otherwise valid render: the panel degrades to an empty/unavailable state and Start remains usable.
-
-## 4. API Contract References
-### Protocol API
-
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | {...} |
-### Aggregate API
-
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | {...} |
-
-## 5. Non-functional Requirements
-
-| Metric | Target | Measurement method |
-|--------|--------|-------------------|
-| {...} | {...} | {...} |
-
-## 8. Assumptions & Constraints
-
-- The API serves `GET /api/config`; the UI treats the response as authoritative and read-only.
-
-## 9. Glossary
-
-- **Config defaults**: the output parameters (`1080×1920 / 30 FPS / h264 / CRF 18 / veryfast / yuv420p`) the API reports for local renders.
-
-## 2. Scope
-
+### 2. Scope
 Included:
 
 - A read-only panel listing the defaults from `GET /api/config`: `1080×1920`, `30 FPS`, H.264, CRF `18`, `veryfast` preset, `yuv420p` pixel format.
@@ -63,11 +28,48 @@ Out of scope:
 - Editing or overriding output options (values are locked in P2).
 - Hosted quota/entitlement configuration (P3, spec-only).
 
-## 6. Acceptance Criteria
+## 3. Functional Requirements
 
+- **FR-003**: The unit shall expose the basic output configuration supported by the local API as a read-only view.
+  - Use the API-provided defaults when available.
+  - The default output contract aligns with the PRD and Compositor/Renderer defaults: `1080×1920`, `30 FPS`, H.264, CRF `18`, `veryfast`, `yuv420p`.
+  - Values are locked in P2: the panel displays them, it does not offer overrides.
+  - A config-endpoint failure must not block an otherwise valid render: the panel degrades to an empty/unavailable state and Start remains usable.
+
+## 4. API Contract References
+
+- Config defaults: `GET /api/config`. See [shared/FRD.md](../shared/FRD.md) § 4.1.
+
+## 5. Non-functional Requirements
+
+- Read-only: no writable controls for the locked defaults.
+- Failure-tolerant display: missing or failed config is a non-blocking state, not a render blocker.
+
+### 6. Acceptance Criteria
 - **LAC-001** contribution: the render that completes shows the config it ran under.
 - No dedicated AC: behaviour is evidenced by the FR-003 display rule and the flow test.
 
-## 7. Testing Strategy
-
+### 7. Testing Strategy
 - Component test: the panel renders the API defaults verbatim; a config fetch failure leaves Start enabled.
+
+## 8. Assumptions & Constraints
+
+- The API serves `GET /api/config`; the UI treats the response as authoritative and read-only.
+
+## 9. Glossary
+
+- **Config defaults**: the output parameters (`1080×1920 / 30 FPS / h264 / CRF 18 / veryfast / yuv420p`) the API reports for local renders.
+
+## 10. References
+
+- [shared/FRD.md](../shared/FRD.md)
+- [modules/api/FRD.md](../../modules/api/FRD.md)
+- [modules/compositor/FRD.md](../../modules/compositor/FRD.md)
+
+## Integration Points
+
+{...}
+
+## Test Scenarios
+
+{...}

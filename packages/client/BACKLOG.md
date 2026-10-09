@@ -62,3 +62,7 @@ Everything here routes through modules/api `API-04` (hosted profile); nothing in
 | 2026-09-15 | Backlog decentralized out of root specs (PR #62, `342bb4c`) | @raka |
 | 2026-09-15 | Re-verified: directory still holds the PRD only — no `src/`, no tests | @raka |
 | 2026-09-15 | Migrated to backlog format v3; per-FR rows split from the lumped "build anything" row | @raka |
+
+## Scenario Evidence
+
+{...}

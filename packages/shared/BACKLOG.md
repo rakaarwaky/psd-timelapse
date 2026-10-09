@@ -38,8 +38,7 @@ Last Updated: 2026-09-17
 | P3-SAAS | § 4.2 | Hosted SaaS multi-user: accounts, tenancy, upload, queue, public API, billing states | P3 | Deferred | Out of P2 by design; upstream `API-04` (modules/api) must build the hosted profile first. | Unassigned | API-04 | 2026-09-17 |
 | CLIENT-01 | § 4.2 | Hosted route table assumed `/api/v1/*` routes the API FRD does not define | P3 | Closed | Closed in this change: FRD § 4.2 is rewritten without the version segment, aligned with modules/api/FRD.md § 5.1 — the spec-alignment gap is gone. | @raka | — | 2026-09-17 |
 
-## Test → AC Map
-
+### Test → AC Map
 Component tests render the real app against a mocked `fetch` router (`packages/tests/fixture_test_api.ts`); fake timers drive the 1 s poll intervals.
 
 | Test file | Proves |
@@ -82,3 +81,11 @@ The local suite needs only the API local profile (shipped, `P1-BASE`/`P1-01` in 
 | 2026-09-17 | `DASH-05` closed at `f983641` (the `SYSTEM-06` fix); `P2-02` In Progress → Done | @raka |
 | 2026-09-16 | `P2-02` re-walk at `78824b4`: all 8 steps reached live; step 8 passed on the second click (`DASH-05` opened against `modules/system`) | @raka |
 | 2026-09-15 | Backlog decentralized out of root specs (PR #62, `342bb4c`); migrated to format v3 | @raka |
+
+## Scenario Evidence
+
+{...}
+
+## Deferred
+
+{...}

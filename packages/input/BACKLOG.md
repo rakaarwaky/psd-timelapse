@@ -42,3 +42,11 @@ The shared API client and state hook ([../shared/FRD.md](../shared/FRD.md)).
 | 2026-09-17 | `INSPECT-LAT-001`: recorded U2 profiling decision on the `inspect` command — median wall-clock 0.68 s on `fixtures/sycan-front-shirt.psd`; decision: accept current latency. | @raka |
 | 2026-09-17 | Merged single web frontend: unit split out of `packages/dashboard`; `DASH-FR-002` row kept, test path updated to `input/tests/integration_input_psd.test.tsx`. Hosted upload stays in [../upload/FRD.md](../upload/FRD.md). | @raka |
 | 2026-09-15 | DASH-FR-002 executed: `tests/inspect.test.tsx` green in the 49-test run at `b8a624d`. | @raka |
+
+## Scenario Evidence
+
+{...}
+
+## Deferred
+
+{...}

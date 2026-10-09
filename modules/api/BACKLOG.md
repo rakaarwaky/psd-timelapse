@@ -40,8 +40,7 @@ None. The transport question that held this module is decided and built: owner d
 
 The P2 web UI feature units under `packages/` consume this module's local profile and need nothing further from it (`P1-BASE`, `P1-01` Done); the spec-only P3 units `auth tenant upload jobs` depend on `API-04`.
 
-## Acceptance-criteria → test mapping
-
+### Acceptance-criteria → test mapping
 Each acceptance criterion in [FRD.md](FRD.md) § 9 is evidenced by the named tests in `modules/api/tests/`. The hosted-profile criteria are unbuilt and tracked as `API-04` (Deferred).
 
 | AC | Evidenced by |
@@ -89,3 +88,7 @@ Each acceptance criterion in [FRD.md](FRD.md) § 9 is evidenced by the named tes
 | 2026-09-16 | X-P1 (`a060f58`): the contracted SSE `state` event was declared in FRD § 3.1 but never emitted — `_frames` yielded only `progress`/`terminal`. Now emits `state` at stream open, re-emits on `Last-Event-ID` reconnect, and emits terminal `state` for FAILED/CANCELLED; FRD § 3.1 pins the three-field `state` schema; `unit_api_events.py` rewritten to assert `state → progress* → terminal` order, unique monotonic ids, and the terminal cases; api suite 75 → 81 green | @raka |
 | 2026-09-16 | X-T4: added an AC→test mapping (AC-001..AC-011 → named tests) so "individually evidenced" is finally written down; closed the AC-010→AC-011 drift; marked Scenario evidence Done; refreshed the stale 72-test count to 81 at the branch tip | @raka |
 | 2026-09-16 | Merged-plan `X-A1` reached this module's surface: `surface_api_controller.py` resolves the app logger through the stdlib manager (`logging.getLogger(LOGGER_NAME)`) now that the `get_logger()` accessor has left the taxonomy layer (ARCHITECTURE.md § 12), so the `unhandled-api-error` record is written by the same `psd_timelapse` logger to the same rotating file with the same format. One deliberate content change on a line the move had to touch: `exc_info=True` became `exc_info=exc`, because ruff LOG014 forbids the boolean outside an exception handler's scope and the handler here is called from a FastAPI exception hook — the rendered record now carries the real traceback instead of `NoneType: None`. `unit_api_local_surface.py` retargeted to the module-level `_LOGGER`, same claim | @raka |
+
+## Scenario Evidence
+
+{...}

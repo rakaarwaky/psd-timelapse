@@ -18,8 +18,7 @@ Users or design studios often manually screen record to showcase the design proc
 
 PSD Timelapse Engine solves this problem by reading the PSD layer structure, defining the sequence of layer actions based on the layer order in the file, generating cinematic motion, and combining it into a single consistent MP4 without manual screen recording. The roadmap expands the product from a local CLI core into an AI-agent-friendly platform, then a single web UI shipped as feature units under `packages/`, and finally a hosted multi-user SaaS.
 
-## 2. Goals, non-goals, and quality constraints
-
+### 2. Goals, non-goals, and quality constraints
 ### 2.1 Primary goals
 
 Deliver a deterministic, repeatable PSD-to-MP4 pipeline that can be operated from a local CLI surface first, then through AI-agent tools, then through the web UI feature units, and finally through a hosted SaaS surface without changing the core rendering contract.
@@ -61,9 +60,7 @@ Deliver a deterministic, repeatable PSD-to-MP4 pipeline that can be operated fro
 - **Coordinate ownership:** Canvas Mapping is the shared coordinate contract for the Compositor. No capability may define a private coordinate formula that bypasses Canvas Mapping.
 - **Transparency:** the pipeline must preserve alpha transparency and must not introduce a black matte or black background where transparency is expected.
 
-## 3. Target Users
-
-
+### 3. Target Users
 | Persona                       | Primary needs                                                                      |
 | ------------------------------- | ------------------------------------------------------------------------------------ |
 | Developer / power user        | Run deterministic PSD-to-MP4 locally from CLI                                      |
@@ -73,8 +70,7 @@ Deliver a deterministic, repeatable PSD-to-MP4 pipeline that can be operated fro
 
 Studio managers with needs for batch processing, multi-tenant orchestration, and queue management are in scope only for P3.
 
-## 4. Layer sequence and user control
-
+### 4. Layer sequence and user control
 - The single source of truth for the layer sequence is the top-level layer order in the PSD file, not the layer names.
 - The bottom-most top-level layer in the PSD file becomes the base/mockup and is executed first.
 - Subsequent top-level layers are executed one by one according to the layer order in the PSD file.
@@ -83,8 +79,7 @@ Studio managers with needs for batch processing, multi-tenant orchestration, and
 - The Scripting manifest is the downstream source of truth for layer identity, z-order, bounds, visibility, animation type, source direction, visible frame range, and timing.
 - The Animator must preserve the Scripting manifest's layer metadata and ordering. It may add motion and brush keyframe data but must not replace or reorder the Scripting layer sequence.
 
-## 5. Core pipeline
-
+### 5. Core pipeline
 ```text
 PSD
   ↓
@@ -129,8 +124,7 @@ On error or cancellation, the controller transitions to `FAILED` or `CANCELLED`.
 
 **Implementation note — intra-run parallelism:** The Compositor may build Interaction UI, Photoshop UI, and Design Mockup concurrently after Canvas Mapping when dependencies allow. Frame projection, rendering, encoding, and external job completion order must remain sequential and deterministic.
 
-## 6. P0 Scope — CLI-only core
-
+### 6. P0 Scope — CLI-only core
 P0 is the local CLI-only core. The only required surface is the local CLI. No web UI, no remote API, and no SaaS behavior is required in P0.
 
 ### P0.1 Scripting and PSD analysis
@@ -274,8 +268,7 @@ Acceptance criteria:
 - No remote service is required.
 - CLI output exposes enough state information for a developer to understand whether the run is idle, active, completed, failed, or cancelled.
 
-## 7. P1 Scope — Local Web API & Automation
-
+### 7. P1 Scope — Local Web API & Automation
 P1 starts only after P0 passes end-to-end acceptance tests. P1 provides a typed local Web API (REST endpoints with server-sent progress streaming) for headless integrations, web UI backends, and external service control.
 
 ### P1.1 Web API module for local transport
@@ -299,8 +292,7 @@ Acceptance criteria:
 - CLI diagnostics commands (`inspect -l -j`, `inspect -c -j`, `system progress`) output deterministic JSON. The legacy `scripting parse`, `scripting classify`, `animator` aliases and `manifest` have no JSON success payload (CLI FR-007; deviation CLI-02, CLI BACKLOG); `-j` on either is an FR-004 usage failure with a stderr notice on the alias path.
 - Error codes and failure logs provide structured context for automated diagnosis and retry.
 
-## 8. P2 Scope — Web UI feature units
-
+### 8. P2 Scope — Web UI feature units
 P2 starts only after P1 acceptance is complete. P2 ships one local web UI built as feature units under `packages/` — `shared/ shell/ input/ config/ run/ progress/ errors/ output/` are built, `auth/ tenant/ upload/ jobs/` are spec-only ahead of P3.
 
 ### P2.1 Web UI controller
@@ -327,8 +319,7 @@ Acceptance criteria:
 - All admin actions preserve the single-job controller contract.
 - Cleanup actions do not delete active-run artifacts required for deterministic failure diagnosis.
 
-## 9. P3 Scope — Hosted SaaS expansion
-
+### 9. P3 Scope — Hosted SaaS expansion
 P3 starts only after P2 is stable. P3 expands the project into a hosted application where users can upload PSDs, queue renders, and receive downloadable outputs through a multi-tenant web app.
 
 ### 9.1 Hosting and multi-user model
@@ -353,9 +344,7 @@ Acceptance criteria:
 - Usage limits and billing hooks are separated from core pipeline logic.
 - Public APIs do not alter the deterministic output contract established in P0.
 
-## 10. Feature matrix
-
-
+### 10. Feature matrix
 | Feature                                                     | Priority | Target status          |
 | ------------------------------------------------------------- | :--------: | ------------------------ |
 | PSD top-level layer analysis                                |    P0    | Mandatory              |
@@ -393,9 +382,7 @@ Acceptance criteria:
 
 **Blend-mode note:** P0 requires correct z-order, visibility, alpha compositing, reveal, clipping, and transparency. Additional PSD blend-mode support is an extension and requires a future FRD before becoming mandatory.
 
-## 11. Implementation sequence
-
-
+### 11. Implementation sequence
 | Order | Work package                              | Mandatory output                                                                                          |
 | ------: | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 |     1 | Baseline branch and P0 pipeline contracts | Green quality gates; CLI-only P0 surface                                                                  |
@@ -407,8 +394,7 @@ Acceptance criteria:
 |     7 | P2 admin hardening                        | Admin fixtures, cleanup, local config review                                                              |
 |     8 | P3 SaaS expansion                         | Hosting, accounts, upload queue, managed rendering, public API                                            |
 
-## 12. Definition of Done
-
+### 12. Definition of Done
 - P0 is complete when one user can run one PSD through the local CLI, the pipeline processes all stages sequentially, Scripting produces a valid manifest, Animator preserves manifest order and produces deterministic keyframes, the Compositor's five capabilities produce a correct scene stream and the Renderer's four capabilities produce a correct MP4, output MP4 meets specifications, progress and cancellation work, errors are explainable through logs, a second process is rejected when the first is active, and all test/lint/type/security/build gates pass.
 - P1 is complete when a client or frontend can operate the same pipeline through the local Web API and CLI automation with deterministic outcomes, structured errors, and real-time progress events.
 - P2 is complete when the product owner can operate the local web UI for control, logs, progress, and output management without remote services.

@@ -18,43 +18,7 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 `tenant/` will display the authenticated user's tenant workspace: the job list, usage hints, and primary actions — all tenant-scoped data returned by the hosted API. No code exists yet; this is a spec-only unit.
 
-## 3. Functional Requirements
-
-- **FR-002 (client)**: The unit shall display the authenticated user's tenant workspace.
-  - Display only tenant-scoped data returned by the API.
-  - Do not request or display another tenant's jobs.
-  - May show user identity, tenant name, and job history.
-  - Tenant context failures force re-authentication or show a forbidden/tenant error.
-  - Edge cases: a user in multiple tenants (if the API supports it), a tenant with no previous jobs, and unavailable quota/entitlement data.
-
-## 4. API Contract References
-### Protocol API
-
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | {...} |
-### Aggregate API
-
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | {...} |
-
-## 5. Non-functional Requirements
-
-| Metric | Target | Measurement method |
-|--------|--------|-------------------|
-| {...} | {...} | {...} |
-
-## 8. Assumptions & Constraints
-
-- The hosted profile provides tenant context (`API-04` in modules/api), which is unbuilt.
-
-## 9. Glossary
-
-- **Tenant**: the isolated organizational or account scope in hosted mode.
-
-## 2. Scope
-
+### 2. Scope
 Included (P3, spec-only):
 
 - The workspace home with job list, usage hints, and primary actions.
@@ -65,10 +29,47 @@ Out of scope:
 - Requesting or displaying another tenant's jobs.
 - Tenant database ownership, billing calculation, object-storage administration.
 
-## 6. Acceptance Criteria
+## 3. Functional Requirements
 
+- **FR-002 (client)**: The unit shall display the authenticated user's tenant workspace.
+  - Display only tenant-scoped data returned by the API.
+  - Do not request or display another tenant's jobs.
+  - May show user identity, tenant name, and job history.
+  - Tenant context failures force re-authentication or show a forbidden/tenant error.
+  - Edge cases: a user in multiple tenants (if the API supports it), a tenant with no previous jobs, and unavailable quota/entitlement data.
+
+## 4. API Contract References
+
+- Tenant-scoped job list: `GET /api/jobs` — see [shared/FRD.md](../shared/FRD.md) § 4.2 (hosted table, no version segment).
+
+## 5. Non-functional Requirements
+
+- Tenant isolation: only data authorized for the current tenant/user is presented.
+
+### 6. Acceptance Criteria
 - **HAC-008**: The client does not expose another tenant's jobs or outputs.
 
-## 7. Testing Strategy
-
+### 7. Testing Strategy
 - Tenant isolation tests verify the UI cannot access unauthorized job identifiers through normal flows (to be written when the unit is built).
+
+## 8. Assumptions & Constraints
+
+- The hosted profile provides tenant context (`API-04` in modules/api), which is unbuilt.
+
+## 9. Glossary
+
+- **Tenant**: the isolated organizational or account scope in hosted mode.
+
+## 10. References
+
+- [shared/FRD.md](../shared/FRD.md)
+- [auth/FRD.md](../auth/FRD.md)
+- [modules/api/FRD.md](../../modules/api/FRD.md)
+
+## Integration Points
+
+{...}
+
+## Test Scenarios
+
+{...}

@@ -41,3 +41,11 @@ The shared error-envelope parsing ([../shared/FRD.md](../shared/FRD.md) § 4.1).
 |---|---|---|
 | 2026-09-17 | Merged single web frontend: unit split out of `packages/dashboard`; `DASH-FR-006` row kept, test path updated to `errors/tests/integration_errors_panel.test.tsx`. Hosted error states recorded as spec-only (P3, unbuilt). | @raka |
 | 2026-09-15 | DASH-FR-006 executed: `tests/errors.test.tsx` green in the 49-test run at `b8a624d`. | @raka |
+
+## Scenario Evidence
+
+{...}
+
+## Deferred
+
+{...}

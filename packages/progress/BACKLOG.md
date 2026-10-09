@@ -40,3 +40,11 @@ The shared state hook's 1 s progress polling ([../shared/FRD.md](../shared/FRD.m
 |---|---|---|
 | 2026-09-17 | Merged single web frontend: unit split out of `packages/dashboard`; `DASH-FR-005` row kept, test path updated to `progress/tests/integration_progress_bar.test.tsx`. | @raka |
 | 2026-09-15 | DASH-FR-005 executed: `tests/progress.test.tsx` green in the 49-test run at `b8a624d`. | @raka |
+
+## Scenario Evidence
+
+{...}
+
+## Deferred
+
+{...}

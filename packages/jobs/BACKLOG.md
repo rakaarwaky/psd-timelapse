@@ -45,3 +45,11 @@ Everything routes through modules/api `API-04` (and `API-02` for `list_runs`).
 |---|---|---|
 | 2026-09-17 | Merged single web frontend: spec-only unit created for the hosted job half; CLIENT-FR-004..006 rows carried over against the un-versioned hosted routes in shared FRD § 4.2 (CLIENT-01 alignment closed). URL routing noted as a P3 task. | @raka |
 | 2026-09-15 | Backlog decentralized out of root specs (PR #62, `342bb4c`). | @raka |
+
+## Scenario Evidence
+
+{...}
+
+## Deferred
+
+{...}

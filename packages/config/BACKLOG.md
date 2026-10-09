@@ -40,3 +40,11 @@ The shared API client and state hook ([../shared/FRD.md](../shared/FRD.md)).
 |---|---|---|
 | 2026-09-17 | Merged single web frontend: unit split out of `packages/dashboard`; `DASH-FR-003` row kept, test path updated to `config/tests/integration_config_output.test.tsx`. | @raka |
 | 2026-09-15 | DASH-FR-003 executed: `tests/config.test.tsx` green in the 49-test run at `b8a624d`. | @raka |
+
+## Scenario Evidence
+
+{...}
+
+## Deferred
+
+{...}

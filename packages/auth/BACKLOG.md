@@ -21,8 +21,7 @@ Last Updated: 2026-09-17
 | CLIENT-FR-001 | FR-001 | Authentication and session | P3 | Deferred | No code; auth presumes the hosted profile (`API-04` in modules/api), which is unbuilt. | Unassigned | API-04 | 2026-09-17 |
 | P3-SAAS | § 2 | Hosted SaaS multi-user: accounts, tenancy, upload, queue, public API, billing states | P3 | Deferred | Kept out of v1.0 by design; upstream `API-04` (modules/api) must build the hosted profile first. | Unassigned | API-04 | 2026-09-17 |
 
-## P3 Posture
-
+### P3 Posture
 Hosted builds are non-functional until the auth/tenant/upload/jobs units are implemented. Recommendation: fail fast with an explicit message when a hosted build hits an unbuilt hosted route. Recorded as an open item; not implemented yet.
 
 ## Blockers
@@ -48,3 +47,11 @@ Everything routes through modules/api `API-04` (hosted profile).
 |---|---|---|
 | 2026-09-17 | Merged single web frontend: spec-only unit created for the hosted auth half; `CLIENT-FR-001` and `P3-SAAS` rows carried over; P3 posture (fail-fast message) recorded as open item. | @raka |
 | 2026-09-15 | Backlog decentralized out of root specs (PR #62, `342bb4c`). | @raka |
+
+## Scenario Evidence
+
+{...}
+
+## Deferred
+
+{...}

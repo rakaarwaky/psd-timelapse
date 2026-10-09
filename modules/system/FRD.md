@@ -192,70 +192,7 @@ terminal state + local MP4 + run evidence
 
 The System module’s API is a coordination contract. It must not expose operations that bypass Scripting validation, Animator determinism, or Compositor capability ownership.
 
-### Protocol API
-
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | {...} |
-
-### Aggregate API
-
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | {...} |
-
-## Integration Points
-
-| System | Direction | Purpose | Failure mode |
-|--------|-----------|---------|--------------|
-| {...} | {...} | {...} | {...} |
-
-## Non-functional Requirements
-
-| Metric | Target | Measurement method |
-|--------|--------|-------------------|
-| {...} | {...} | {...} |
-
-## Test Scenarios
-
-Verification state for these scenarios lives in [BACKLOG.md](BACKLOG.md).
-
-- Default configuration loads with PRD-aligned output defaults.
-- Invalid configuration is rejected before render start.
-- A render request with missing input path is rejected before planning.
-- All documented states are observable in a P0 integration test.
-- A second render is rejected while the first render is active.
-- Active-run rejection does not mutate or cancel the active run.
-- Progress is monotonic and includes stage, current value, total value, percentage, and message.
-- Progress can be consumed by CLI and Web API / web UI surfaces.
-- Cancellation removes partial output and exposes `CANCELLED`.
-- Failure exposes an actionable message, error identifier, and log context.
-- Encoding failure is reported as failure and does not leave partial MP4 as completed output.
-- Retry after `COMPLETED`, `FAILED`, or `CANCELLED` starts a clean new run.
-- Temporary state from a previous run does not leak into the next run.
-- No queue, scheduler, distributed lock, or remote service is required for P0.
-- `ENCODING` state is observable while Renderer rasterization/encoding is active, without System owning FFmpeg encoding logic.
-
-## Assumptions & Constraints
-
-- The System module coordinates pipeline execution but does not replace module contracts.
-- Scripting, Animator, Compositor, and Renderer expose deterministic capability results and structured errors.
-- The Compositor and Renderer report scene-generation and rasterization/encoding progress sufficiently for controller aggregation.
-- One run is single-shot. The controller renders frame 0 to the last frame and keeps no frame-level checkpoint, so a failure in any stage, including FFmpeg dying mid-encode, ends the run, and `retry_render` starts a new run from frame 0 rather than continuing the interrupted one. Resumable rendering is out of scope for P0; it is filed as `WS-16` in the root `BACKLOG.md`.
-- P0 surfaces are local-only; remote multi-user behavior is deferred to P3.
-- Legacy queue, lock, scheduler, or distributed rendering code is not part of the P0 acceptance contract.
-
-## Glossary
-
-- **Controller**: The System-owned sequential process controller for one local render run.
-- **Run**: One logical PSD-to-MP4 execution with a unique run identity.
-- **Terminal state**: `COMPLETED`, `FAILED`, or `CANCELLED`.
-- **Active state**: Any state from `VALIDATING` through `ENCODING`.
-- **Progress snapshot**: A point-in-time structured progress report.
-- **Run evidence**: Logs, state history, error identifiers, and output metadata explaining the final result.
-
-## State Contract
-
+### State Contract
 | State           | Meaning                                                                 | New render allowed |
 | --------------- | ----------------------------------------------------------------------- | -----------------: |
 | `IDLE`        | No render has started. After a terminal state the controller reports that terminal state as the ready state; a new start transitions directly to `VALIDATING` |                Yes |
@@ -268,8 +205,7 @@ Verification state for these scenarios lives in [BACKLOG.md](BACKLOG.md).
 | `FAILED`      | Render stopped with an error                                            |                Yes |
 | `CANCELLED`   | Render stopped by caller                                                |                Yes |
 
-## Error Contract
-
+### Error Contract
 | Error scenario                       | Required behavior                                                                                   |
 | ------------------------------------ | --------------------------------------------------------------------------------------------------- |
 | Invalid configuration                | Reject before render start and expose configuration error                                           |

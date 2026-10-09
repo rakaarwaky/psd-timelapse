@@ -20,6 +20,17 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 URL routing (`/login`, `/jobs`, `/jobs/{id}`) is a P3 task decided when this unit is built. Today's local app has no router: it is a single page using react + react-dom only.
 
+### 2. Scope
+Included (P3, spec-only):
+
+- Job creation and submission (FR-004): submit a render job from an uploaded asset and selected output options; show the `QUEUED` state when the backend accepted but not started the job; no local rendering; rely on the API for queue/execution policy; idempotency-key support for duplicate-submission safety.
+- Job list (FR-005): the tenant-scoped job history and active jobs; refresh or poll for state changes; no mutation of job state from the list view; respect API pagination/filtering.
+- Job detail and progress (FR-006): state, stage, progress, queued position, error details, and output status for one job; mirror hosted API state; no local progress model; poll or use server push when provided.
+
+Out of scope:
+
+- Local rendering, PSD parsing, compositing, encoding, tenant database ownership, billing.
+
 ## 3. Functional Requirements
 
 - **FR-004 (client)**: The unit shall submit a render job using an uploaded PSD asset and selected output options.
@@ -52,9 +63,17 @@ URL routing (`/login`, `/jobs`, `/jobs/{id}`) is a P3 task decided when this uni
 
 ## 5. Non-functional Requirements
 
-| Metric | Target | Measurement method |
-|--------|--------|-------------------|
-| {...} | {...} | {...} |
+- No duplication of submissions on network retries or double-clicks.
+- Tenant isolation: only the current tenant's jobs are presented.
+
+### 6. Acceptance Criteria
+- **HAC-003**: The user can submit a render job through the hosted API.
+- **HAC-004**: Queued and active job states are visible.
+- **HAC-005**: Progress mirrors hosted API state.
+
+### 7. Testing Strategy
+- Unit/component tests for job list, job detail, and progress states (to be written when the unit is built).
+- Contract tests against a mocked hosted API verifying job payloads, tenant-scoped responses, and idempotency.
 
 ## 8. Assumptions & Constraints
 
@@ -68,23 +87,14 @@ URL routing (`/login`, `/jobs`, `/jobs/{id}`) is a P3 task decided when this uni
 
 ## 2. Scope
 
-Included (P3, spec-only):
+- [shared/FRD.md](../shared/FRD.md)
+- [upload/FRD.md](../upload/FRD.md)
+- [modules/api/FRD.md](../../modules/api/FRD.md)
 
-- Job creation and submission (FR-004): submit a render job from an uploaded asset and selected output options; show the `QUEUED` state when the backend accepted but not started the job; no local rendering; rely on the API for queue/execution policy; idempotency-key support for duplicate-submission safety.
-- Job list (FR-005): the tenant-scoped job history and active jobs; refresh or poll for state changes; no mutation of job state from the list view; respect API pagination/filtering.
-- Job detail and progress (FR-006): state, stage, progress, queued position, error details, and output status for one job; mirror hosted API state; no local progress model; poll or use server push when provided.
+## Integration Points
 
-Out of scope:
+{...}
 
-- Local rendering, PSD parsing, compositing, encoding, tenant database ownership, billing.
+## Test Scenarios
 
-## 6. Acceptance Criteria
-
-- **HAC-003**: The user can submit a render job through the hosted API.
-- **HAC-004**: Queued and active job states are visible.
-- **HAC-005**: Progress mirrors hosted API state.
-
-## 7. Testing Strategy
-
-- Unit/component tests for job list, job detail, and progress states (to be written when the unit is built).
-- Contract tests against a mocked hosted API verifying job payloads, tenant-scoped responses, and idempotency.
+{...}
