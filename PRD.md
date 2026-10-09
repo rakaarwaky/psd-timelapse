@@ -439,3 +439,23 @@ Acceptance criteria:
 - [CLI FRD](modules/cli/FRD.md)
 - [API FRD](modules/api/FRD.md)
 - [Web UI features](packages/README.md): [shared](packages/shared/FRD.md) · [shell](packages/shell/FRD.md) · [input](packages/input/FRD.md) · [config](packages/config/FRD.md) · [run](packages/run/FRD.md) · [progress](packages/progress/FRD.md) · [errors](packages/errors/FRD.md) · [output](packages/output/FRD.md) · [auth](packages/auth/FRD.md) · [tenant](packages/tenant/FRD.md) · [upload](packages/upload/FRD.md) · [jobs](packages/jobs/FRD.md)
+
+## Goals & Success Metrics
+
+{...}
+
+## User Personas
+
+{...}
+
+## Scope
+
+{...}
+
+## Feature Requirements
+
+{...}
+
+## Non-functional Requirements
+
+{...}

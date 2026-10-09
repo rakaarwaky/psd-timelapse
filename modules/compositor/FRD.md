@@ -55,7 +55,26 @@ The nine capabilities are the feature owners in the compositor: `CapabilitiesCan
 - **Edge Cases**: An action with no active frame produces an invisible transparent plane. Missing brush path data uses only the documented manifest directional fallback. A target with zero dimensions uses the configured minimum brush size (`BRUSH_MIN_RADIUS` = 8.0 px).
 - **Error Handling**: Invalid action ranges, malformed animator keyframes (non-numeric or non-finite keyframe positions), unsupported action types, or missing required assets produce a capability-owned validation error before frame rendering.
 
-#### FR-002: Photoshop UI Capability
+### FR-COMPOSITOR-002: Compositor Run Planning Capability
+
+- **Description**: The compositor reserves per-run texture and manifest directories, reads and validates both generated manifests, and archives them into the XDG run folder.
+- **Input**: The source PSD path and the active run workspace directory.
+- **Output**: Reserved per-run paths, validated scripting and animator manifest values, and the archive location.
+- **Business Rules**: Run planning is a pure filesystem capability; it never touches render artifacts or scene data.
+- **Edge Cases**: A missing manifest file or a manifest that fails validation.
+- **Error Handling**: Raise a domain error naming the missing or invalid manifest; the run is not advanced.
+
+### FR-COMPOSITOR-003: Compositor Scene Assembly Capability
+
+- **Description**: The compositor resolves shell geometry for an output size and assembles the static scene graph from extracted layers.
+- **Input**: The target output size and the resolved Photoshop shell layout.
+- **Output**: An immutable composited scene value object carrying the static layer graph.
+- **Business Rules**: Scene assembly is the boundary where static layout meets per-frame data; the graph is immutable once built.
+- **Edge Cases**: An output size that does not match the configured 9:16 ratio.
+- **Error Handling**: Raise a domain error naming the mismatched dimension; the scene is not assembled.
+
+### FR-COMPOSITOR-004: Photoshop UI Capability
+
 - **Description**: The Photoshop UI capability renders the adaptive Photoshop shell around the document scene, including header, footer, left sidebar, right sidebar, document viewport, and Layers panel.
 - **Input**: Canvas Mapping, Photoshop UI assets, output size, extracted layer metadata, manifest layer order, active layer identity, and frame index.
 - **Output**: A transparent Photoshop shell plane and document viewport geometry at the configured 9:16 resolution.
@@ -63,7 +82,8 @@ The nine capabilities are the feature owners in the compositor: `CapabilitiesCan
 - **Edge Cases**: Missing optional decorative assets use the documented neutral UI asset fallback without changing the viewport geometry. A layer without an active action remains listed but is not highlighted.
 - **Error Handling**: Missing required shell assets, invalid output dimensions, invalid panel geometry, or inconsistent layer metadata produce a capability-owned UI validation error.
 
-#### FR-003: Design Mockup Capability
+### FR-COMPOSITOR-005: Design Mockup Capability
+
 - **Description**: The Design Mockup capability maps the extracted base/mockup and design layers into independent 2.5D scene planes and evaluates their motion, visibility, reveal, and clipping for each frame.
 - **Input**: Extracted PSD layer pixels, native layer bounds, Canvas Mapping, scripting manifest, animator manifest, frame index, texture workspace, and the manifest-declared layer order.
 - **Output**: Ordered independent scene planes following the manifest order, including native placement, motion transform, visibility, alpha, brush reveal mask, and clipping mask state.
@@ -71,7 +91,8 @@ The nine capabilities are the feature owners in the compositor: `CapabilitiesCan
 - **Edge Cases**: An extracted layer with empty alpha remains a valid transparent plane but cannot become the base silhouette. A design that extends outside the fixture artwork is clipped only during the declared post-action clipping phase. A missing optional mask uses the base alpha when the manifest requests silhouette clipping.
 - **Error Handling**: Missing layer identity, invalid native bounds, malformed motion keyframes, invalid brush data, or an invalid clipping interval produces a capability-owned design-mockup error and prevents dependent projection for that frame.
 
-#### FR-004: Canvas Mapping Capability
+### FR-COMPOSITOR-006: Canvas Mapping Capability
+
 - **Description**: The Canvas Mapping capability creates the shared coordinate mapping consumed by Interaction UI, Photoshop UI, Design Mockup, and Camera Projection.
 - **Input**: Output dimensions, extracted scene bounds, extracted scene origin, UI asset geometry, and the configured 9:16 output ratio.
 - **Output**: An immutable Canvas Mapping contract containing output size, scene size, scene origin, adaptive document viewport, UI scale, scene fit scale, scene-to-output conversion, output-to-scene conversion, animator keyframe delta conversion (Base Canvas pixels to scene delta), scene-to-world conversion, and design clip bounds.
@@ -79,7 +100,26 @@ The nine capabilities are the feature owners in the compositor: `CapabilitiesCan
 - **Edge Cases**: Empty extracted bounds, zero output dimensions, negative scene dimensions, or an invalid viewport leave the mapping invalid and block dependent capabilities. Non-default output sizes are supported when they retain a valid positive aspect ratio.
 - **Error Handling**: Invalid dimensions, invalid scene origin, non-finite scale values, or failed coordinate round-trip validation produce a capability-owned mapping error before stage-2 execution.
 
-#### FR-005: Camera Projection Capability
+### FR-COMPOSITOR-007: Compositor Debug Protocol Capability
+
+- **Description**: The compositor exposes visual-debug composition operations for rendering a single transparent Photoshop UI shell frame and debug contact-sheet frames.
+- **Input**: The PSD input path, an optional frame index, and an optional output directory.
+- **Output**: A rendered debug frame path or a contact-sheet image.
+- **Business Rules**: Debug rendering is a visual aid only; it never mutates production render output.
+- **Edge Cases**: A frame index outside the manifest range.
+- **Error Handling**: Raise a domain error naming the out-of-range frame; no debug frame is written.
+
+### FR-COMPOSITOR-008: Compositor Frame Composition Capability
+
+- **Description**: The compositor assembles all mapped planes into one ordered scene-frame descriptor per frame.
+- **Input**: Canvas Mapping, Interaction UI, Photoshop UI, Design Mockup, and the active frame index.
+- **Output**: One immutable scene frame carrying every visible plane, its transform, depth, and the frame index.
+- **Business Rules**: Plane composition is deterministic; the same inputs always yield the same frame descriptor.
+- **Edge Cases**: A frame index that has no active plane.
+- **Error Handling**: Raise a domain error naming the missing plane; the frame is not composed.
+
+### FR-COMPOSITOR-009: Camera Projection Capability
+
 - **Description**: The Camera Projection capability assembles all mapped planes (Photoshop UI shell, Interaction UI overlays, Design Mockup artwork layers) and applies one deterministic perspective 3D camera to produce final frame descriptors for every frame.
 - **Input**: Canvas Mapping, Interaction UI output, Photoshop UI output, Design Mockup output, frame index, action focus state, camera transition parameters, and output size.
 - **Output**: An immutable `SceneFrame` (produced by `CapabilitiesCompositorFrameComposition.build_scene_frame`) containing every visible plane, one CameraState, transforms, z-depth, output dimensions, and frame index. `SceneFrame` no longer carries `clip_bounds` (removed in X-T3; no production consumer).

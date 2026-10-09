@@ -194,3 +194,7 @@ No open PRs as of 2026-09-15: PRs #61–#66 are all merged into `develop` and `g
 - **Risk (known, `WS-18`/G-2, recorded 2026-09-17):** `develop` has no branch protection by owner decision (`WS-08` closed at `104ed29`, ruleset scoped to `main` only); only `main` carries the active ruleset "Protect main - quality gates". **Consequence:** a red gate can merge into `develop`; the ruleset bites only on `develop → main` release PRs. **Mitigation:** verify every scripting PR against the full gate manually before merge to `develop`.
 
 | 2026-09-17 | `WS-14` closed at `ea1bfb9` (whole-tree ruff format + `--check` gate step); `COMP-09` closed at `b3ba94a`/`a1ec2d7` (per-frame plane cluster out of the agent into `capabilities_compositor_frame_composition.py` behind `CompositorFrameCompositionProtocol`, agent now 283 lines). Full gate sweep at `ea1bfb9`: `PSD_RASTER_BACKEND=cpu pytest modules/` → 805 passed, 3 skipped; `ruff check modules/` clean; `ruff format --check modules/` 268 files clean; `lint-arwaky-cli scan .` → 0 violations; bandit clean; uv lock clean; all five mypy 1.19.1 configs pass; 32 bench tests collected; dashboard `npm ci` + 49 vitest + `npm run build` green | @raka |
+
+## Scenario Evidence
+
+Backlog claims are moved only with evidence someone re-ran. See each feature BACKLOG.md `Last verified` field.

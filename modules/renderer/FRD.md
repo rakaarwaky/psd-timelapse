@@ -51,15 +51,8 @@ The four capabilities are the only feature owners in the renderer. The orchestra
 - **Edge Cases**: Environments without OpenGL drivers (headless CI) always resolve to the CPU backend. Repeated acquisition with identical configuration reuses the live session.
 - **Error Handling**: Shader compilation failure, invalid framebuffer, or unsupported context creation produces a capability-owned rendering error and triggers CPU fallback where possible.
 
-#### FR-002: Texture & Surface Manager Capability
-- **Description**: The Surface Manager capability resolves layer textures into uploadable RGBA images and manages their caching in GPU VRAM or CPU RAM with LRU eviction.
-- **Input**: `SceneLayer` value objects carrying inline image data, texture paths, optional masks, and opacity values.
-- **Output**: Bound surface handles (`SurfaceHandleVO`) and resolved RGBA images ready for upload or direct sampling.
-- **Business Rules**: Inline image data takes precedence over texture paths. Mask compositing scales the base alpha channel; opacity multiplies it. Cache entries are deduplicated per layer identity and evicted least-recently-used beyond the configured limit. Rasterization never resolves invisible planes; the rasterizer skips them before resolution so no surface is allocated for an invisible layer.
-- **Edge Cases**: A missing texture file resolves to a transparent 1×1 pixel placeholder rather than failing the whole frame. A transparent texture is valid and must remain transparent.
-- **Error Handling**: Undecodable image data, invalid cache limits, or non-finite opacity values produce a capability-owned surface error.
+### FR-RENDERER-002: Frame Rasterizer Capability
 
-#### FR-003: Frame Rasterizer Capability
 - **Description**: The Frame Rasterizer capability executes quad drawing for one complete `SceneFrame`, binds MVP matrices, applies alpha blending, and reads back raw pixel bytes.
 - **Input**: One immutable `SceneFrame`, the active render session, and bound surfaces from the Surface Manager.
 - **Output**: One `FrameBufferBytesVO` containing raw RGBA bytes at the exact configured output dimensions.
@@ -67,7 +60,26 @@ The four capabilities are the only feature owners in the renderer. The orchestra
 - **Edge Cases**: A plane marked invisible is skipped without changing other plane depth. Readback preserves the expected RGBA channel order and exact output size. Identical frames produce byte-identical rasters.
 - **Error Handling**: Invalid SceneFrame geometry, failed readback, or an inactive render session produces a capability-owned rasterization error.
 
-#### FR-004: Video Encoder Capability
+### FR-RENDERER-003: Texture & Surface Manager Capability
+
+- **Description**: The Surface Manager capability resolves layer textures into uploadable RGBA images and manages their caching in GPU VRAM or CPU RAM with LRU eviction.
+- **Input**: `SceneLayer` value objects carrying inline image data, texture paths, optional masks, and opacity values.
+- **Output**: Bound surface handles (`SurfaceHandleVO`) and resolved RGBA images ready for upload or direct sampling.
+- **Business Rules**: Inline image data takes precedence over texture paths. Mask compositing scales the base alpha channel; opacity multiplies it. Cache entries are deduplicated per layer identity and evicted least-recently-used beyond the configured limit. Rasterization never resolves invisible planes; the rasterizer skips them before resolution so no surface is allocated for an invisible layer.
+- **Edge Cases**: A missing texture file resolves to a transparent 1×1 pixel placeholder rather than failing the whole frame. A transparent texture is valid and must remain transparent.
+- **Error Handling**: Undecodable image data, invalid cache limits, or non-finite opacity values produce a capability-owned surface error.
+
+### FR-RENDERER-004: Rasterizer Capability
+
+- **Description**: The rasterizer coordinates the Surface Manager and Frame Rasterizer to produce one raw RGBA frame per input scene frame.
+- **Input**: One immutable scene frame and the active render session.
+- **Output**: One frame buffer of raw RGBA bytes at the configured output dimensions.
+- **Business Rules**: The rasterizer is the single entry point the renderer exposes; all surface resolution and quad drawing happen inside it.
+- **Edge Cases**: An inactive render session or a missing bound surface handle.
+- **Error Handling**: Raise a domain error naming the inactive session or missing surface; the frame is not produced.
+
+### FR-RENDERER-005: Video Encoder Capability
+
 - **Description**: The Video Encoder capability manages the FFmpeg subprocess stdin stream, monitors H.264 compression progress, and finalizes the MP4 container.
 - **Input**: One encoding request (output path, size, FPS, codec, CRF/preset, target frame count, aspect ratio), raw RGBA frames in sequential order, and a progress callback.
 - **Output**: One `RenderResultVO` reporting the finalized video path, encoded frame count, and fps.

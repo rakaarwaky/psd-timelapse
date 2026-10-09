@@ -55,12 +55,16 @@ export UV_PROJECT_ENVIRONMENT="$HOME/.local/share/psd-timelapse/venv"
 uv sync
 ```
 
-## Quick Facts
+## Project Quick Facts
 
 ```text
 INPUT  = .psd (Adobe Photoshop layer tree)
 OUTPUT = .mp4 (H.264, 1080x1920, 30fps, CRF 18)
 ```
+
+## Project Structure
+
+`modules/` holds Python feature and shared packages; `packages/` holds TypeScript feature units; `crates/` is reserved for Rust.
 
 ## Pipeline
 
@@ -70,7 +74,7 @@ PSD → Scripting → Animator → Compositor → Renderer → MP4
                  orchestrated by System Controller
 ```
 
-## Git Worktree Workflow
+## Git Workflow
 
 Every change must use a git worktree under `.worktrees/<branch-name>`. The branch and worktree directory use the same name.
 
@@ -114,7 +118,8 @@ cd modules/scripting && pytest                        # one module
 cd modules/scripting && pytest tests/unit_scripting_geometry.py   # one file
 cd packages && npm test                            # frontend, if it changed
 
-# Lint
+# Lint / types / architecture
+Every command must match the exact CI gate.
 ruff check modules/                                   # matches ci.yml Lint
 mypy --explicit-package-bases --ignore-missing-imports modules/scripting/src modules/shared/src modules/animator/src
 mypy --config-file mypy-system.ini modules/system/src modules/shared/src/system
@@ -190,6 +195,8 @@ let's dive in
 - `FRD.md` and `PRD.md`: specification only. No status, no "implemented", no checkbox state, no description of what the source currently does.
 - `BACKLOG.md`: real condition. One per feature folder next to its spec, plus a root `BACKLOG.md` for cross-cutting work, tiers, and risk.
 - Status moves only with evidence someone re-ran, per the policy in `BACKLOG.md`.
+
+---
 
 ## Related Documents
 

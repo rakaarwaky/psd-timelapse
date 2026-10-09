@@ -1,3 +1,5 @@
+# PSD Timelapse
+
 <p align="center">
   <img src="assets/ui_icons/header/Ps_logo.png" alt="PSD Timelapse Engine" width="120" />
 </p>
@@ -309,3 +311,19 @@ All changes must preserve:
 This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.
 
 ---
+
+## Prerequisites
+
+{...}
+
+## Quick Start
+
+{...}
+
+## Available Scripts/Commands
+
+{...}
+
+## Configuration
+
+{...}
