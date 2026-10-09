@@ -10,7 +10,7 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 [1]: ../../PRD.md "Product scope and local CLI surface"
 
-[2]: ../../modules/root_cli_main_entry.py "Actual CLI dispatcher and usage block"
+[2]: ../../<corresponding module file> "Actual CLI dispatcher and usage block"
 
 [3]: ../../README.md "Developer onboarding and command examples"
 
@@ -18,7 +18,7 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 [1]: ../../PRD.md "Product scope and local CLI surface"
 
-[2]: ../../modules/root_cli_main_entry.py "Actual CLI dispatcher and usage block"
+[2]: ../../<corresponding module file> "Actual CLI dispatcher and usage block"
 
 [3]: ../../README.md "Developer onboarding and command examples"
 
@@ -27,7 +27,7 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 The CLI is a thin local surface over the existing Scripting, Animator, and System aggregates. It supports inspection, fixture diagnosis, manifest generation, and manual local pipeline runs. The CLI must not introduce alternate business logic or a second render controller.
 
 #### 2. Supported Commands
-The executable entrypoint is `python modules/root_cli_main_entry.py` or the installed `psd-timelapse` console script.
+The executable entrypoint is `python <corresponding module file>` or the installed `psd-timelapse` console script.
 
 Format: `psd-timelapse <command> [args] [--flags]`
 
@@ -76,7 +76,7 @@ The CLI shall show the actual usage block for help and missing command input, re
 - **Edge Cases**: A verb that has no matching aggregate is a usage error, not an unhandled exception.
 - **Error Handling**: Unknown-verb usage error, exit `2`, before any pipeline work.
 
-The CLI shall call Scripting, Animator, or System aggregates. It shall not duplicate parsing, classification, duration, sequencing, compositing, state-machine, or encoding logic. Complete PSD-to-MP4 execution shall use the already-implemented System controller. The `debug` surface consumes Compositor capabilities through the typed debug protocols `DesignMockupProtocol`, `PhotoshopUIProtocol`, `InteractionUIProtocol`, and `CompositorDebugProtocol`; naming the protocols here keeps the CLI-to-Compositor dependency direction auditable.
+
 
 ### FR-CLI-003: Format diagnostic output
 
@@ -159,7 +159,7 @@ classification, timeline, compositing, or encoding behavior of its own.
 - **Description**: A JSON-emitting success command shall print a fixed top-level key set that a consumer can predict.
 - **Input**: The pinned key set for each command listed in the FR-CLI-007 table.
 - **Output**: A success payload that carries exactly the pinned keys, no more.
-- **Business Rules**: The pinned sets are listed in the table above; `tests/unit_cli_error_envelope.py` pins every set and fails on any added, dropped, or renamed top-level key.
+- **Business Rules**: The pinned sets are listed in the table above; `<corresponding module file>` pins every set and fails on any added, dropped, or renamed top-level key.
 - **Edge Cases**: A command that has no JSON success payload (e.g. `manifest`).
 - **Error Handling**: The command stays in prose mode; no JSON success payload is appended.
 
@@ -181,7 +181,7 @@ pinned sets are:
 `manifest` writes files and prints human-readable progress, so it has no JSON success payload; a
 rejected `-j` on it is an FR-004 usage failure. The legacy `scripting`/`animator` aliases keep prose
 on success (FR-003) and emit the FR-004 envelope on failure; the CLI-02 deviation is surfaced with a
-one-line stderr notice when `-j` is passed to an alias. `tests/unit_cli_error_envelope.py` pins every
+one-line stderr notice when `-j` is passed to an alias. `<corresponding module file>` pins every
 set above and fails if a command adds, drops, or renames a top-level key.
 
 ## API Contract

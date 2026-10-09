@@ -1,6 +1,6 @@
 # FRD — shared Feature Unit
 
-**Status:** Spec. Shared web-frontend layer: API client, state hook, wire value objects, styles. Local profile built; hosted route contract spec-only.
+
 
 **Audience:** Engineers and QA implementing the PSD Timelapse web UI and its integration with the Python API.
 
@@ -24,7 +24,7 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 ## 1. System Overview
 
-`shared/` is the layer every web feature unit builds on: the HTTP client (`surface_shared_api_controller.ts`), the single-source-of-truth state hook (`surface_shared_state_hook.ts`), the wire value objects (`taxonomy_shared_api_vo.ts`), and `styles.css`. It is the only place that knows the API's wire shapes.
+`shared/` is the layer every web feature unit builds on: the HTTP client (`<corresponding module file>`), the single-source-of-truth state hook (`<corresponding module file>`), the wire value objects (`<corresponding module file>`), and `styles.css`. It is the only place that knows the API's wire shapes.
 
 ```text
 Feature units (shell, input, config, run, progress, errors, output)
@@ -34,7 +34,7 @@ shared/ (API client + state hook + wire VOs + styles)
 Python API local profile
 ```
 
-The unit must not parse PSD files, compute pipeline progress, or import feature-unit components. It keeps no pipeline model of its own: states are opaque strings, and the only classification is the terminal-state set in `taxonomy_shared_api_vo.ts`.
+The unit must not parse PSD files, compute pipeline progress, or import feature-unit components. It keeps no pipeline model of its own: states are opaque strings, and the only classification is the terminal-state set in `<corresponding module file>`.
 
 #### 2. Scope
 Included:

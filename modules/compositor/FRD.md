@@ -10,7 +10,7 @@
 - [Scripting FRD](../scripting/FRD.md)
 - [Animator FRD](../animator/FRD.md)
 - [System FRD](../system/FRD.md)
-
+- [Backlog](BACKLOG.md)
 ## System Overview
 
 The PSD Timelapse Compositor converts one extracted PSD project into an immutable `Iterator[SceneFrame]` scene stream through a layered 2.5D scene pipeline. The compositor is controlled by one Agent Compositor Orchestrator. One pipeline run processes exactly one video, while independent subprocesses inside that run may execute concurrently when their dependencies allow it.

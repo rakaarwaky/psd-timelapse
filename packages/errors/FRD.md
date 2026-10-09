@@ -1,6 +1,6 @@
 # FRD — errors Feature Unit
 
-**Status:** P2 local; built. Last structured error panel. Hosted error states are spec-only (P3).
+
 
 **Audience:** Engineers and QA implementing error display in the web UI.
 
@@ -20,7 +20,7 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 ## 1. System Overview
 
-`errors/` (`surface_error_panel_component.tsx`) surfaces the last structured error returned by any API call: code, message, and stage. It is a presentation surface; the unit decides nothing about the pipeline.
+`errors/` (`<corresponding module file>x`) surfaces the last structured error returned by any API call: code, message, and stage. It is a presentation surface; the unit decides nothing about the pipeline.
 
 #### 2. Scope
 Included:

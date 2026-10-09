@@ -1,6 +1,6 @@
 # FRD — jobs Feature Unit
 
-**Status:** P3 hosted; spec-only, unbuilt (no `src/`). Hosted job creation, list, and detail/progress.
+
 
 **Audience:** Engineers and QA planning hosted render jobs in the SaaS web client.
 

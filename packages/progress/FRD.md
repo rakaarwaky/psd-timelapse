@@ -1,6 +1,6 @@
 # FRD — progress Feature Unit
 
-**Status:** P2 local; built. Progress mirrors the API snapshot verbatim.
+
 
 **Audience:** Engineers and QA implementing progress display in the web UI.
 
@@ -20,7 +20,7 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 ## 1. System Overview
 
-`progress/` (`surface_progress_bar_component.tsx`) displays the current state and progress of the active or most recent render, exactly as the API reports it. The unit owns no progress model.
+`progress/` (`<corresponding module file>x`) displays the current state and progress of the active or most recent render, exactly as the API reports it. The unit owns no progress model.
 
 #### 2. Scope
 Included:

@@ -1,6 +1,6 @@
 # FRD — output Feature Unit
 
-**Status:** P2 local; built. Download gate on `output/meta`. Hosted tenant-scoped output is spec-only (P3).
+
 
 **Audience:** Engineers and QA implementing MP4 output retrieval in the web UI.
 
@@ -20,7 +20,7 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 ## 1. System Overview
 
-`output/` (`surface_output_download_component.tsx`) exposes the generated MP4 after a run completes. The download link is gated on the API's `output/meta` response; the unit never invents a link.
+`output/` (`<corresponding module file>x`) exposes the generated MP4 after a run completes. The download link is gated on the API's `output/meta` response; the unit never invents a link.
 
 #### 2. Scope
 Included:

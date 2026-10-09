@@ -9,7 +9,7 @@
 - [Compositor FRD](../compositor/FRD.md)
 - [Shared FRD](../shared/FRD.md)
 - [System FRD](../system/FRD.md)
-
+- [Backlog](BACKLOG.md)
 ## System Overview
 
 The Animator module converts the Scripting manifest into deterministic animation data for the Compositor. It generates motion keyframes, brush pressure/path data. It is the sole owner of motion and temporal logic. It does not read PSD pixels, decide layer order, composite images, or encode MP4.

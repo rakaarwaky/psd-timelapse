@@ -1,6 +1,6 @@
 # FRD — shell Feature Unit
 
-**Status:** P2 local; built. App shell + local API status.
+
 
 **Audience:** Engineers and QA implementing the web UI shell and status display.
 
@@ -22,10 +22,10 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 ## 1. System Overview
 
-`shell/` is the application shell: it mounts the page (the `App` in `surface_shell_layout.tsx` wires the shared state hook to the feature panels) and renders the status surface (`surface_shell_status_component.tsx`). It holds no render state of its own; everything it displays comes from the shared state hook, which mirrors the Python API.
+`shell/` is the application shell: it mounts the page (the `App` in `<corresponding module file>x` wires the shared state hook to the feature panels) and renders the status surface (`<corresponding module file>x`). It holds no render state of its own; everything it displays comes from the shared state hook, which mirrors the Python API.
 
 ```text
-root_web_main_entry.ts (composition root)
+<corresponding module file> (composition root)
             ↓
 shell/App (surface_shell_layout)
             ├─ StatusBar (surface_shell_status_component)

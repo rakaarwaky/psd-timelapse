@@ -238,7 +238,7 @@ These are P3 hosted-profile concerns and must not leak into the P0/P1/P2 local c
 - **Input**: Profile-specific filter or pagination data.
 - **Output**: List of run/job summaries.
 - **Business Rules**:
-  - Local profile may expose current active run and local run history if implemented.
+
   - Hosted profile shall expose only tenant-scoped jobs unless the caller has authorized admin access.
   - Listing shall not mutate run state.
 - **Edge Cases**:
@@ -391,7 +391,7 @@ QUOTA_EXCEEDED
 UNSUPPORTED_OPERATION
 ```
 
-> `CANCELED_BY_CALLER` is the exact implemented error-code string (US spelling) and is part of the
+
 > public error envelope, while the terminal state it pairs with is `CANCELLED` (UK spelling).
 > Consumers must match both strings verbatim. Source of truth: `modules/system/FRD.md`.
 

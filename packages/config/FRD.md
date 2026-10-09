@@ -1,6 +1,6 @@
 # FRD — config Feature Unit
 
-**Status:** P2 local; built. Read-only view of local output config defaults.
+
 
 **Audience:** Engineers and QA implementing the output configuration display in the web UI.
 
@@ -22,7 +22,7 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 ## 1. System Overview
 
-`config/` (`surface_config_output_component.tsx`) shows the local output configuration the API serves as read-only defaults. The UI does not author or override these values in P2.
+`config/` (`<corresponding module file>x`) shows the local output configuration the API serves as read-only defaults. The UI does not author or override these values in P2.
 
 #### 2. Scope
 Included:

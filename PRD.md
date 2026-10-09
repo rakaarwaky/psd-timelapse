@@ -1,6 +1,6 @@
 # PSD Timelapse Engine — PRD v4.1
 
-**Status:** Tiered roadmap contract — P0 CLI-only core, P1 AI agent surface, P2 web UI feature units under `packages/`, P3 SaaS expansion; aligned with the Scripting, Animator, and Compositor FRDs
+
 
 **Product:** Local-first PSD-to-MP4 cinematic timelapse controller, extensible to hosted multi-user SaaS
 
@@ -376,7 +376,7 @@ Acceptance criteria:
 | JWT/rate limiting in P0/P1/P2                               | Removed | Not required before P3 |
 | Cloud deployment in P0/P1/P2                                | Removed | Not required before P3 |
 
-**Encoding note:** H.264 MP4 encoding is implemented within the Renderer module (`modules/renderer/`) as the Video Encoder capability. The Compositor owns scene composition only and emits an immutable `Iterator[SceneFrame]` stream; it does not rasterize pixels or encode video.
+
 
 **Motion note:** The Animator contract is defined by deterministic keyframe generation, fallback behavior, and manifest preservation. Specific interpolation techniques such as Bezier or easing curves are implementation details only when they satisfy the Animator FRD's determinism and fallback requirements.
 

@@ -1,6 +1,6 @@
 # FRD — run Feature Unit
 
-**Status:** P2 local; built. Start / cancel / retry of one local render. Hosted job cancel + retry are spec-only (P3).
+
 
 **Audience:** Engineers and QA implementing render start, cancel, and retry in the web UI.
 
@@ -22,7 +22,7 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 ## 1. System Overview
 
-`run/` (`surface_run_controls_component.tsx`) exposes the three run lifecycle actions against the local API: start, cancel, and retry. Every action delegates to the Python API; the unit owns no run state of its own.
+`run/` (`<corresponding module file>x`) exposes the three run lifecycle actions against the local API: start, cancel, and retry. Every action delegates to the Python API; the unit owns no run state of its own.
 
 #### 2. Scope
 Included (P2, local, built):
@@ -33,7 +33,7 @@ Included (P2, local, built):
 
 Out of scope / spec-only (hosted, P3, unbuilt):
 
-- Cancel a hosted job (client FR-007) and retry/resubmit a hosted job (client FR-008). These are the HAC-side notes for this unit; they live in the [jobs/](../jobs/FRD.md) and [auth/](../auth/FRD.md) units and are not implemented yet.
+
 
 ## 3. Functional Requirements
 
@@ -109,7 +109,7 @@ Included (P2, local, built):
 
 Out of scope / spec-only (hosted, P3, unbuilt):
 
-- Cancel a hosted job (client FR-007) and retry/resubmit a hosted job (client FR-008). These are the HAC-side notes for this unit; they live in the [jobs/](../jobs/FRD.md) and [auth/](../auth/FRD.md) units and are not implemented yet.
+
 
 #### 6. Acceptance Criteria
 - **LAC-002**: Start is disabled while a render is active.

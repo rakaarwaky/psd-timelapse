@@ -1,6 +1,6 @@
 # FRD — input Feature Unit
 
-**Status:** P2 local; built. Select/inspect one local PSD. Hosted upload is spec-only in the upload/ unit.
+
 
 **Audience:** Engineers and QA implementing PSD input selection and inspection in the web UI.
 
@@ -22,7 +22,7 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 ## 1. System Overview
 
-`input/` (`surface_input_psd_component.tsx`) lets an admin select one local PSD by filesystem path and inspect it before a render. Inspection is delegated to the Python API; the browser never parses a PSD.
+`input/` (`<corresponding module file>x`) lets an admin select one local PSD by filesystem path and inspect it before a render. Inspection is delegated to the Python API; the browser never parses a PSD.
 
 #### 2. Scope
 Included:

@@ -1,6 +1,6 @@
 # FRD — tenant Feature Unit
 
-**Status:** P3 hosted; spec-only, unbuilt (no `src/`). Tenant workspace for the hosted profile.
+
 
 **Audience:** Engineers and QA planning the hosted SaaS web client tenant workspace.
 

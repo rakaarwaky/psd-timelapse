@@ -8,7 +8,7 @@
 - [Animator FRD](../animator/FRD.md)
 - [Shared FRD](../shared/FRD.md)
 - [System FRD](../system/FRD.md)
-
+- [Backlog](BACKLOG.md)
 ## System Overview
 
 The Scripting module is the planning stage of the sequential PSD-to-MP4 pipeline. It reads one PSD, validates the document, maps the top-level layer structure into domain objects, classifies each layer, computes timing, and writes the scripting manifest consumed by Animator.
@@ -65,7 +65,7 @@ PSD file → ScriptingOrchestrator.orchestrate()
 | `calculate_duration` | `RevealStyleVO` | `Duration` | Calculates layer sequential reveal duration |
 | `create_scripting_manifest` | `ScriptingManifest`, output file path, source PSD path (optional, for default naming) | Saved JSON file path; layer entries: `id`, `name`, `bounds`, `visible`, `animation_type`, `motion`, `source_direction`, `visible_range`, `duration`, `clip_duration`, `sequence_folder` | Persists valid JSON containing layer metadata and timing |
 
-The table above lists capability operations only. The orchestrator aggregate operations below are the production entrypoints on `ScriptingOrchestrator` (`agent_scripting_orchestrator.py`):
+The table above lists capability operations only. The orchestrator aggregate operations below are the production entrypoints on `ScriptingOrchestrator` (`<corresponding module file>`):
 
 | Operation | Input | Output | Description |
 |-----------|-------|--------|-------------|

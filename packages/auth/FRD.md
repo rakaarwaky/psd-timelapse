@@ -1,6 +1,6 @@
 # FRD — auth Feature Unit
 
-**Status:** P3 hosted; spec-only, unbuilt (no `src/`). Authentication and session for the hosted profile.
+
 
 **Audience:** Engineers and QA planning the hosted SaaS web client authentication.
 

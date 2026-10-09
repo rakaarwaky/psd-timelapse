@@ -1,6 +1,6 @@
 # FRD — upload Feature Unit
 
-**Status:** P3 hosted; spec-only, unbuilt (no `src/`). PSD upload for the hosted profile.
+
 
 **Audience:** Engineers and QA planning PSD upload in the hosted SaaS web client.
 
