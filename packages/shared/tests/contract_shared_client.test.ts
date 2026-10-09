@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 async function loadClient() {
-  return await import("../../shared/src/surface_shared_api_controller");
+  return await import("../../shell/src/surface_shared_api_controller");
 }
 
 interface ApiErrorLike {
@@ -69,7 +69,7 @@ describe("route table", () => {
     const res = await client.inspect("/x.psd");
     expect(res.valid).toBe(true);
     expect(res.layer_count).toBe(2);
-    expect(res.layers.map((l) => l.name)).toEqual(["a", "b"]);
+    expect(res.layers.map((l: { name?: string }) => l.name)).toEqual(["a", "b"]);
   });
 
   it("POSTs /api/renders with optional output_path and returns the run_id (FR-004)", async () => {
@@ -178,7 +178,7 @@ describe("base URL configuration", () => {
     vi.resetModules();
     vi.stubEnv("VITE_API_BASE", "http://127.0.0.1:9999/");
     try {
-      const mod = await import("../../shared/src/surface_shared_api_controller");
+      const mod = await import("../../shell/src/surface_shared_api_controller");
       expect(mod.API_BASE).toBe("http://127.0.0.1:9999");
     } finally {
       vi.unstubAllEnvs();

@@ -6,9 +6,9 @@ import {
   API_BASE,
   api,
   toErrorSignal,
-} from "../shared/src/surface_shared_api_controller";
+} from "../shell/src/surface_shared_api_controller";
 import { App } from "../shell/src/surface_shell_layout";
-import { useDashboard } from "../shared/src/surface_shared_state_hook";
+import { useDashboard } from "../shell/src/surface_shared_state_hook";
 import { FIXTURES, MockApi } from "./fixture_test_api";
 
 /**

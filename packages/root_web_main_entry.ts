@@ -14,9 +14,9 @@ import {
   API_BASE,
   api,
   toErrorSignal,
-} from "./shared/src/surface_shared_api_controller";
+} from "./shell/src/surface_shared_api_controller";
 import { App } from "./shell/src/surface_shell_layout";
-import { useDashboard } from "./shared/src/surface_shared_state_hook";
+import { useDashboard } from "./shell/src/surface_shared_state_hook";
 import type { DashboardDeps } from "./shared/src/taxonomy_shared_api_vo";
 
 import { ConfigPanel as _ConfigPanel } from "./config/src/surface_config_output_component";

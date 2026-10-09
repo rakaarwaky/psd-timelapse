@@ -17,7 +17,7 @@ import type {
   RunHandle,
   RunResult,
   SystemConfig,
-} from "./taxonomy_shared_api_vo";
+} from "../../shared/src/taxonomy_shared_api_vo";
 
 /** API base from VITE_API_BASE, defaulting to the local API bind. */
 export const API_BASE: string = (

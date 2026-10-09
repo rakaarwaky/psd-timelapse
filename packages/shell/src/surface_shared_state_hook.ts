@@ -26,8 +26,11 @@ import type {
   RunHandle,
   RunResult,
   SystemConfig,
-} from "./taxonomy_shared_api_vo";
-import { isIdleState, isTerminalState } from "./taxonomy_shared_api_vo";
+} from "../../shared/src/taxonomy_shared_api_vo";
+import {
+  isIdleState,
+  isTerminalState,
+} from "../../shared/src/taxonomy_shared_api_vo";
 
 export const POLL_INTERVAL_MS = 1000;
 
@@ -89,7 +92,7 @@ export function useDashboard({
       try {
         const terminal: RunResult = await api.result(runId);
         setResult(terminal);
-        setRun((prev) =>
+        setRun((prev: RunHandle | null) =>
           prev && prev.run_id === runId
             ? { ...prev, state: terminal.state }
             : prev,
@@ -105,7 +108,7 @@ export function useDashboard({
         }
       } catch (err) {
         // Result endpoint unavailable: still mirror the state reported by health.
-        setRun((prev) =>
+        setRun((prev: RunHandle | null) =>
           prev && prev.run_id === runId ? { ...prev, state: stateHint } : prev,
         );
         const signal = toErrorSignal(err, "result");
@@ -160,7 +163,7 @@ export function useDashboard({
     let alive = true;
     api
       .config()
-      .then((c) => {
+      .then((c: SystemConfig) => {
         if (alive) setConfig(c);
       })
       .catch((err: unknown) => {
