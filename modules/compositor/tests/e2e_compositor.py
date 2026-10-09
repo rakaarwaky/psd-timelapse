@@ -4,6 +4,7 @@ End-to-end test for compositor module.
 Validates complete request-to-response lifecycle through the compositor pipeline.
 This is a placeholder; actual e2e tests would exercise the full stack.
 """
+
 import pytest
 
 

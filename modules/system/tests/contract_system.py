@@ -4,6 +4,7 @@ Contract test for system module.
 Validates protocol/trait/interface implementations exist and conform.
 This is a placeholder; actual contract tests would verify protocol conformance.
 """
+
 import pytest
 
 

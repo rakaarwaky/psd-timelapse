@@ -4,6 +4,7 @@ Acceptance test for system module.
 Validates the system meets business requirements (FR-001 through FR-008).
 This is a placeholder; actual acceptance tests would verify complete pipeline flows.
 """
+
 import pytest
 
 

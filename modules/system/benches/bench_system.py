@@ -3,6 +3,7 @@ Benchmark for system module.
 
 Performance regression tests for system capabilities.
 """
+
 import pytest
 
 

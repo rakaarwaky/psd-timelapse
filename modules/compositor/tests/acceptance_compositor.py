@@ -4,6 +4,7 @@ Acceptance test for compositor module.
 Validates the compositor meets business requirements (FR-001 through FR-009).
 This is a placeholder; actual acceptance tests would verify complete pipeline flows.
 """
+
 import pytest
 
 

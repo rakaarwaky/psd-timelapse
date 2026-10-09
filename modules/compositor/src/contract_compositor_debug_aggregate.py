@@ -62,6 +62,7 @@ class ICompositorDebugProtocol(ABC):
     ) -> list[tuple[int, Image.Image]]:
         """Render mockup debug frames from a pre-built cached scene VO."""
         ...
+
     @abstractmethod
     def run_cursor(
         self,

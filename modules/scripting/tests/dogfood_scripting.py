@@ -4,6 +4,7 @@ Dogfood test for scripting module.
 Validates the scripting capabilities work end-to-end against a live pipeline.
 This is a placeholder; actual dogfood tests would invoke the CLI or entry point.
 """
+
 import pytest
 
 

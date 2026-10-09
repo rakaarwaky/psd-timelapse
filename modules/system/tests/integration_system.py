@@ -4,6 +4,7 @@ Integration test for system module.
 Validates module / crate / package + DI wiring.
 This is a placeholder; actual integration tests would wire the full dependency graph.
 """
+
 import pytest
 
 

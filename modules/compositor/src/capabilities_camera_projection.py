@@ -30,6 +30,7 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 
 _DEFAULT_PLANE_CENTER = Vector3()
 
+
 # ─── Block 1: Class Definition & Constructor ──────────────
 @dataclass(frozen=True)
 class CapabilitiesCameraProjection(CameraProjectionProtocol):

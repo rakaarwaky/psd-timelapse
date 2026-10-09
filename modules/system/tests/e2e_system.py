@@ -4,6 +4,7 @@ End-to-end test for system module.
 Validates complete request-to-response lifecycle through the system controller.
 This is a placeholder; actual e2e tests would exercise the full stack.
 """
+
 import pytest
 
 

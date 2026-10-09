@@ -4,6 +4,7 @@ Dogfood test for system module.
 Validates the system capabilities work end-to-end against a live pipeline.
 This is a placeholder; actual dogfood tests would invoke the CLI or entry point.
 """
+
 import pytest
 
 

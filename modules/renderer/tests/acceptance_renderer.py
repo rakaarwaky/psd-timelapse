@@ -4,6 +4,7 @@ Acceptance test for renderer module.
 Validates the renderer meets business requirements (FR-001 through FR-005).
 This is a placeholder; actual acceptance tests would verify complete rendering flows.
 """
+
 import pytest
 
 

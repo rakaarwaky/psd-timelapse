@@ -4,6 +4,7 @@ Smoke test for compositor module.
 Validates the compositor aggregate boots and responds within 5 seconds.
 This is a placeholder; actual smoke tests would construct the aggregate and verify startup.
 """
+
 import pytest
 
 
