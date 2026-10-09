@@ -14,11 +14,17 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 - [input/FRD.md](../input/FRD.md) — the local counterpart
 - [modules/api/FRD.md](../../modules/api/FRD.md)
 
+## 10. References
+
+- [shared/FRD.md](../shared/FRD.md)
+- [input/FRD.md](../input/FRD.md) — the local counterpart
+- [modules/api/FRD.md](../../modules/api/FRD.md)
+
 ## 1. System Overview
 
 `upload/` will let hosted users upload one PSD per job submission flow via drag-drop or a file picker. The upload is delegated to the hosted API; the browser never parses the PSD. No code exists yet; this is a spec-only unit. The hosted upload flow lives here, not in the [input/](../input/FRD.md) unit (which is the local filesystem-path flow).
 
-### 2. Scope
+#### 2. Scope
 Included (P3, spec-only):
 
 - PSD upload via drag-drop or file picker.
@@ -40,20 +46,33 @@ Out of scope:
   - Upload errors are actionable.
 
 ## 4. API Contract References
+### Protocol API
 
-- Upload PSD: `POST /api/uploads` → uploaded asset identifier — see [shared/FRD.md](../shared/FRD.md) § 4.2 (hosted table, no version segment).
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | {...} |
+### Aggregate API
+
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | {...} |
+
+## Integration Points
+
+| System | Direction | Purpose | Failure mode |
+|--------|-----------|---------|--------------|
+| {...} | {...} | {...} | {...} |
 
 ## 5. Non-functional Requirements
 
-- Uploads, lists, and polling stay responsive for typical SaaS usage.
-- No job submission on an unconfirmed or failed upload.
+| Metric | Target | Measurement method |
+|--------|--------|-------------------|
+| {...} | {...} | {...} |
 
-### 6. Acceptance Criteria
-- **HAC-002**: The user can upload a PSD through the client.
+## Test Scenarios
 
-### 7. Testing Strategy
-- Unit/component tests for the upload flow, progress, and failure states (to be written when the unit is built).
-- Contract tests verify the upload request payload and the API's asset-validity confirmation.
+{
+- {...}
 
 ## 8. Assumptions & Constraints
 
@@ -62,17 +81,3 @@ Out of scope:
 ## 9. Glossary
 
 - **Uploaded asset**: a server-side reference to a user-uploaded PSD file.
-
-## 10. References
-
-- [shared/FRD.md](../shared/FRD.md)
-- [input/FRD.md](../input/FRD.md) — the local counterpart
-- [modules/api/FRD.md](../../modules/api/FRD.md)
-
-## Integration Points
-
-{...}
-
-## Test Scenarios
-
-{...}

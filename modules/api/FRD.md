@@ -16,6 +16,16 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 - Renderer FRD: `../renderer/FRD.md`
 - README: `../../README.md`
 
+## References
+
+- PRD: `../../PRD.md`
+- System FRD: `../system/FRD.md`
+- Scripting FRD: `../scripting/FRD.md`
+- Animator FRD: `../animator/FRD.md`
+- Compositor FRD: `../compositor/FRD.md`
+- Renderer FRD: `../renderer/FRD.md`
+- README: `../../README.md`
+
 ## 1. System Overview
 
 The Web API module is the transport boundary for web-based surfaces that operate the PSD Timelapse pipeline. It is intended to be shared by two frontend families:
@@ -43,7 +53,7 @@ SaaS Web ──────────┘              |
                                     └─ hosted profile → auth/tenant/upload/queue/managed renderer
 ```
 
-### 2. Deployment Profiles
+#### 2. Deployment Profiles
 The same API contract may be exposed through different deployment profiles.
 
 #### 2.1 Local profile
@@ -71,7 +81,7 @@ Constraints:
 
 The hosted profile must not alter the deterministic core pipeline contract established in P0.
 
-### 3. Scope
+#### 3. Scope
 The API module defines the shared transport contract for:
 
 - inspecting or validating input,
@@ -253,7 +263,7 @@ These are P3 hosted-profile concerns and must not leak into the P0/P1/P2 local c
   - Cross-tenant run access attempt.
 - **Error Handling**: Security violations return structured unauthorized or forbidden errors and must not leak private run metadata.
 
-### 5. Contract Table
+#### 5. Contract Table
 | Operation | Input | Output | Local profile rule | Hosted profile rule | Availability |
 |---|---|---|---|---|---|
 | `inspect` | Local PSD path or uploaded asset | Validation metadata or error | No render starts | No job starts | Both profiles |
@@ -285,7 +295,7 @@ The local profile mounts every route under the single `/api` prefix. There is no
 
 `GET /openapi.json` publishes the request and response shapes of these routes. Run listing (`list_runs`) has no route, so no path is reserved for it.
 
-### 6. Data Contract
+#### 6. Data Contract
 Recommended shared fields:
 
 | Field | Required meaning |
@@ -314,7 +324,7 @@ Hosted profile may add:
 | `queue_position` | Position in hosted queue, if queued |
 | `uploaded_asset_id` | Uploaded PSD asset reference |
 
-### 7. State Mapping
+#### 7. State Mapping
 The API should expose the core controller states:
 
 ```text
@@ -344,7 +354,7 @@ Mapping rules:
 - Terminal states remain `COMPLETED`, `FAILED`, and `CANCELLED`.
 - The API shall not silently convert backend failure states into success states.
 
-### 8. Error Handling
+#### 8. Error Handling
 | Scenario | Required behavior |
 |---|---|
 | Invalid local path | Return validation error without starting render |
@@ -397,7 +407,7 @@ Transport failures (connection refused, timeout, DNS, TLS) originate below this 
 API emits no error identifier for them. Detecting an unreachable API and presenting an offline
 state is frontend-owned; see `packages/progress/FRD.md` FR-007 (offline state display).
 
-### 9. Acceptance Criteria
+#### 9. Acceptance Criteria
 | ID | Acceptance criterion |
 |---|---|
 | AC-001 | API operations delegate to one authorized execution backend per profile |
@@ -412,38 +422,35 @@ state is frontend-owned; see `packages/progress/FRD.md` FR-007 (offline state di
 | AC-010 | The API does not duplicate Scripting, Animator, Compositor, or System controller business logic |
 | AC-011 | One run exposes one stream carrying `state`, `progress`, and a closing `terminal` event, and a reconnect re-emits the latest state (§ 3.1) |
 
+## API Contract
+### Protocol API
+
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | one method covering all capabilities |
+
+### Aggregate API
+
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | one row per public method |
+
+## Integration Points
+
+| System | Direction | Purpose | Failure mode |
+|--------|-----------|---------|--------------|
+| {...} | {...} | {...} | {...} |
+
 ## 10. Non-functional Requirements
 
-- **Delegation-first**: The API shall transport requests and results; it shall not own pipeline behavior.
-- **Determinism**: Identical pipeline input and backend state produce identical API-visible results.
-- **Local-first for P1/P2**: The local profile must operate without remote services.
-- **Observability**: API requests and delegated backend failures should produce structured logs and error identifiers.
-- **Security**: Hosted profile must enforce authentication, authorization, and tenant isolation. Local profile should remain local-only by default.
-- **Compatibility**: The same core operation contract should serve the local web UI and SaaS Web without forcing P1/P2 to implement P3 concerns.
-- **Extensibility**: P3 features such as webhooks, public versioning, billing hooks, and queue metadata may be added without changing the core pipeline contract.
+| Metric | Target | Measurement method |
+|--------|--------|-------------------|
+| {...} | {...} | {...} |
 
-### 11. Testing Strategy
-Contract tests shall verify:
+## Test Scenarios
 
-- delegation to a fake System controller in local profile,
-- active-run conflict handling,
-- progress propagation,
-- progress streaming: event names and order, one stream per run, the `terminal` event closing the stream, and the state re-emit after a reconnect,
-- cancellation delegation,
-- terminal error propagation,
-- output metadata behavior,
-- local run listing if implemented.
-
-Hosted profile tests shall verify:
-
-- authentication enforcement,
-- tenant-scoped access,
-- uploaded asset handling,
-- queued job submission,
-- hosted output metadata,
-- cross-tenant isolation.
-
-Browser integration tests belong to the web UI feature units and SaaS Web phases and must not bypass the API or controller contracts.
+{
+- {...}
 
 ## 12. Assumptions & Constraints
 
@@ -461,25 +468,3 @@ Browser integration tests belong to the web UI feature units and SaaS Web phases
 - **Job**: A hosted render submission that may be queued before becoming an active render.
 - **Transport boundary**: The API layer that carries requests and responses between frontends and the execution backend.
 - **Authorized execution backend**: The System controller in local profile or the hosted job service in hosted profile.
-
-## References
-
-- PRD: `../../PRD.md`
-- System FRD: `../system/FRD.md`
-- Scripting FRD: `../scripting/FRD.md`
-- Animator FRD: `../animator/FRD.md`
-- Compositor FRD: `../compositor/FRD.md`
-- Renderer FRD: `../renderer/FRD.md`
-- README: `../../README.md`
-
-## API Contract
-
-{...}
-
-## Integration Points
-
-{...}
-
-## Test Scenarios
-
-{...}

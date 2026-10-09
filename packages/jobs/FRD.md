@@ -20,7 +20,7 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 URL routing (`/login`, `/jobs`, `/jobs/{id}`) is a P3 task decided when this unit is built. Today's local app has no router: it is a single page using react + react-dom only.
 
-### 2. Scope
+#### 2. Scope
 Included (P3, spec-only):
 
 - Job creation and submission (FR-004): submit a render job from an uploaded asset and selected output options; show the `QUEUED` state when the backend accepted but not started the job; no local rendering; rely on the API for queue/execution policy; idempotency-key support for duplicate-submission safety.
@@ -61,19 +61,22 @@ Out of scope:
 |--------|-------|--------|-------|-------|-------------|
 | {...} | {...} | {...} | {...} | {...} | {...} |
 
+## Integration Points
+
+| System | Direction | Purpose | Failure mode |
+|--------|-----------|---------|--------------|
+| {...} | {...} | {...} | {...} |
+
 ## 5. Non-functional Requirements
 
-- No duplication of submissions on network retries or double-clicks.
-- Tenant isolation: only the current tenant's jobs are presented.
+| Metric | Target | Measurement method |
+|--------|--------|-------------------|
+| {...} | {...} | {...} |
 
-### 6. Acceptance Criteria
-- **HAC-003**: The user can submit a render job through the hosted API.
-- **HAC-004**: Queued and active job states are visible.
-- **HAC-005**: Progress mirrors hosted API state.
+## Test Scenarios
 
-### 7. Testing Strategy
-- Unit/component tests for job list, job detail, and progress states (to be written when the unit is built).
-- Contract tests against a mocked hosted API verifying job payloads, tenant-scoped responses, and idempotency.
+{
+- {...}
 
 ## 8. Assumptions & Constraints
 
@@ -90,11 +93,3 @@ Out of scope:
 - [shared/FRD.md](../shared/FRD.md)
 - [upload/FRD.md](../upload/FRD.md)
 - [modules/api/FRD.md](../../modules/api/FRD.md)
-
-## Integration Points
-
-{...}
-
-## Test Scenarios
-
-{...}

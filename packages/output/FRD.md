@@ -13,11 +13,16 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 - [shared/FRD.md](../shared/FRD.md)
 - [modules/api/FRD.md](../../modules/api/FRD.md)
 
+## 10. References
+
+- [shared/FRD.md](../shared/FRD.md)
+- [modules/api/FRD.md](../../modules/api/FRD.md)
+
 ## 1. System Overview
 
 `output/` (`surface_output_download_component.tsx`) exposes the generated MP4 after a run completes. The download link is gated on the API's `output/meta` response; the unit never invents a link.
 
-### 2. Scope
+#### 2. Scope
 Included:
 
 - A download link shown only when `GET /api/renders/{run_id}/output/meta` reports `available: true`.
@@ -36,24 +41,33 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 - **Hosted half (spec-only, P3, unbuilt)**: retrieve completed output through tenant-scoped endpoints; output is available only for completed jobs and never exposes another tenant's output. See HAC-007.
 
 ## 4. API Contract References
+### Protocol API
 
-- Output availability: `GET /api/renders/{run_id}/output/meta`
-- Download MP4: `GET /api/renders/{run_id}/output`
-- Hosted (spec-only): `GET /api/jobs/{id}/output`
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | {...} |
+### Aggregate API
 
-See [shared/FRD.md](../shared/FRD.md) § 4.
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | {...} |
+
+## Integration Points
+
+| System | Direction | Purpose | Failure mode |
+|--------|-----------|---------|--------------|
+| {...} | {...} | {...} | {...} |
 
 ## 5. Non-functional Requirements
 
-- The download element is a real anchor with `download`/`filename` attributes; keyboard-accessible and clearly labelled.
-- Missing output after completion (or external cleanup) shows a terminal output-unavailable message, not a broken link.
+| Metric | Target | Measurement method |
+|--------|--------|-------------------|
+| {...} | {...} | {...} |
 
-### 6. Acceptance Criteria
-- **LAC-007**: Completed output can be downloaded or accessed locally.
-- **HAC-007**: completed output downloadable through tenant-scoped access — spec-only, P3, unbuilt.
+## Test Scenarios
 
-### 7. Testing Strategy
-- Component tests: the link is absent until `output/meta` reports `available: true`; it never appears for failed or cancelled runs; the local path is displayed.
+{
+- {...}
 
 ## 8. Assumptions & Constraints
 
@@ -62,16 +76,3 @@ See [shared/FRD.md](../shared/FRD.md) § 4.
 ## 9. Glossary
 
 - **Output metadata**: `GET /output/meta` result — `available`, `video_path`, `size_bytes`, `state`.
-
-## 10. References
-
-- [shared/FRD.md](../shared/FRD.md)
-- [modules/api/FRD.md](../../modules/api/FRD.md)
-
-## Integration Points
-
-{...}
-
-## Test Scenarios
-
-{...}

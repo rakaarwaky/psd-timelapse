@@ -14,11 +14,17 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 - [modules/api/FRD.md](../../modules/api/FRD.md)
 - [modules/compositor/FRD.md](../../modules/compositor/FRD.md)
 
+## 10. References
+
+- [shared/FRD.md](../shared/FRD.md)
+- [modules/api/FRD.md](../../modules/api/FRD.md)
+- [modules/compositor/FRD.md](../../modules/compositor/FRD.md)
+
 ## 1. System Overview
 
 `config/` (`surface_config_output_component.tsx`) shows the local output configuration the API serves as read-only defaults. The UI does not author or override these values in P2.
 
-### 2. Scope
+#### 2. Scope
 Included:
 
 - A read-only panel listing the defaults from `GET /api/config`: `1080×1920`, `30 FPS`, H.264, CRF `18`, `veryfast` preset, `yuv420p` pixel format.
@@ -37,20 +43,33 @@ Out of scope:
   - A config-endpoint failure must not block an otherwise valid render: the panel degrades to an empty/unavailable state and Start remains usable.
 
 ## 4. API Contract References
+### Protocol API
 
-- Config defaults: `GET /api/config`. See [shared/FRD.md](../shared/FRD.md) § 4.1.
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | {...} |
+### Aggregate API
+
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | {...} |
+
+## Integration Points
+
+| System | Direction | Purpose | Failure mode |
+|--------|-----------|---------|--------------|
+| {...} | {...} | {...} | {...} |
 
 ## 5. Non-functional Requirements
 
-- Read-only: no writable controls for the locked defaults.
-- Failure-tolerant display: missing or failed config is a non-blocking state, not a render blocker.
+| Metric | Target | Measurement method |
+|--------|--------|-------------------|
+| {...} | {...} | {...} |
 
-### 6. Acceptance Criteria
-- **LAC-001** contribution: the render that completes shows the config it ran under.
-- No dedicated AC: behaviour is evidenced by the FR-003 display rule and the flow test.
+## Test Scenarios
 
-### 7. Testing Strategy
-- Component test: the panel renders the API defaults verbatim; a config fetch failure leaves Start enabled.
+{
+- {...}
 
 ## 8. Assumptions & Constraints
 
@@ -59,17 +78,3 @@ Out of scope:
 ## 9. Glossary
 
 - **Config defaults**: the output parameters (`1080×1920 / 30 FPS / h264 / CRF 18 / veryfast / yuv420p`) the API reports for local renders.
-
-## 10. References
-
-- [shared/FRD.md](../shared/FRD.md)
-- [modules/api/FRD.md](../../modules/api/FRD.md)
-- [modules/compositor/FRD.md](../../modules/compositor/FRD.md)
-
-## Integration Points
-
-{...}
-
-## Test Scenarios
-
-{...}

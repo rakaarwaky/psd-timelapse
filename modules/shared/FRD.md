@@ -24,6 +24,24 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 [8]: ../api/FRD.md "Web API transport contract"
 
+## References
+
+[1]: ../../PRD.md "Product requirements and state machine"
+
+[2]: ../scripting/FRD.md "Scripting manifest contract"
+
+[3]: ../animator/FRD.md "Animator manifest contract"
+
+[4]: ../compositor/FRD.md "Compositor frame contract"
+
+[5]: ../renderer/FRD.md "Renderer rasterization and video encoding contract"
+
+[6]: ../system/FRD.md "System controller and lifecycle contract"
+
+[7]: ../cli/FRD.md "CLI surface contract"
+
+[8]: ../api/FRD.md "Web API transport contract"
+
 ## 1. System Overview
 
 The Shared module contains contracts, protocols, value objects, entities, constants, and domain errors used by feature modules. It does not own PSD parsing, animation algorithms, composition, encoding, web transport, or orchestration logic.
@@ -48,7 +66,7 @@ Shared manifest types shall preserve layer identity, ordering, bounds, visibilit
 #### FR-004: Define controller state values
 The shared pipeline-state contract shall expose `IDLE`, `VALIDATING`, `PLANNING`, `ANIMATING`, `COMPOSITING`, `ENCODING`, `COMPLETED`, `FAILED`, and `CANCELLED`, together with progress snapshots and cancellation errors.
 
-### 3. Ownership Rules
+#### 3. Ownership Rules
 | Concern | Owner |
 |---|---|
 | PSD semantics & layer classification | Scripting |
@@ -61,7 +79,7 @@ The shared pipeline-state contract shall expose `IDLE`, `VALIDATING`, `PLANNING`
 
 Shared code shall not import feature implementation modules to perform work. Feature modules may consume Shared contracts according to the repository's dependency direction.
 
-### 4. Acceptance Criteria
+#### 4. Acceptance Criteria
 | ID | Acceptance criterion |
 |---|---|
 | AC-001 | Contracts are importable without optional runtime side effects |
@@ -70,42 +88,38 @@ Shared code shall not import feature implementation modules to perform work. Fea
 | AC-004 | Domain errors are specific enough for controller and surface reporting |
 | AC-005 | Shared code contains no feature orchestration or duplicate business logic |
 
-### 5. Testing Strategy
+#### 5. Testing Strategy
 Unit tests cover value-object validation, constants, manifest serialization, state transitions, and domain errors. Contract tests verify concrete capability implementations satisfy the expected protocol shape. Integration tests validate shared objects at module handoffs.
 
-## References
-
-[1]: ../../PRD.md "Product requirements and state machine"
-
-[2]: ../scripting/FRD.md "Scripting manifest contract"
-
-[3]: ../animator/FRD.md "Animator manifest contract"
-
-[4]: ../compositor/FRD.md "Compositor frame contract"
-
-[5]: ../renderer/FRD.md "Renderer rasterization and video encoding contract"
-
-[6]: ../system/FRD.md "System controller and lifecycle contract"
-
-[7]: ../cli/FRD.md "CLI surface contract"
-
-[8]: ../api/FRD.md "Web API transport contract"
-
 ## API Contract
+### Protocol API
 
-{...}
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | one method covering all capabilities |
+
+### Aggregate API
+
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | one row per public method |
 
 ## Integration Points
 
-{...}
+| System | Direction | Purpose | Failure mode |
+|--------|-----------|---------|--------------|
+| {...} | {...} | {...} | {...} |
 
 ## Non-functional Requirements
 
-{...}
+| Metric | Target | Measurement method |
+|--------|--------|-------------------|
+| {...} | {...} | {...} |
 
 ## Test Scenarios
 
-{...}
+{
+- {...}
 
 ## Assumptions & Constraints
 
@@ -113,4 +127,5 @@ Unit tests cover value-object validation, constants, manifest serialization, sta
 
 ## Glossary
 
-{...}
+{
+- **Term**: {...}

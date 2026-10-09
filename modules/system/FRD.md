@@ -180,81 +180,14 @@ terminal state + local MP4 + run evidence
 - **Error Handling**: If retry cannot start because the controller is still active or cleanup failed unsafely, the controller returns a structured rejection.
 
 ## API Contract
+### Protocol API
 
-| Operation       | Input                                   | Output                               | Description                                                                  |
-| --------------- | --------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------- |
-| `load_config`   | Optional local config source            | `SystemConfig`                       | Load and validate typed local configuration.                                 |
-| `start_render`  | PSD input path and optional overrides   | `RunHandle` or structured rejection | Start one sequential render if no active job exists.                         |
-| `get_state`     | Optional run identifier                 | Controller state                     | Return current controller state.                                             |
-| `get_progress`  | Optional run identifier                 | Progress snapshot                    | Return stage, current value, total value, percentage, and message.           |
-| `cancel_render` | Optional run identifier                 | Cancellation result                  | Request cancellation and cleanup of the active render.                       |
-| `get_run_result`| Optional run identifier                 | Run result metadata                  | Return terminal state, output path, error identifier, and evidence references. |
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | one method covering all capabilities |
+### Aggregate API
 
-The System module’s API is a coordination contract. It must not expose operations that bypass Scripting validation, Animator determinism, or Compositor capability ownership.
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | one row per public method |
 
-### State Contract
-| State           | Meaning                                                                 | New render allowed |
-| --------------- | ----------------------------------------------------------------------- | -----------------: |
-| `IDLE`        | No render has started. After a terminal state the controller reports that terminal state as the ready state; a new start transitions directly to `VALIDATING` |                Yes |
-| `VALIDATING`  | Input and pre-planning validation are active                            |                 No |
-| `PLANNING`    | Scripting manifest generation is active                                 |                 No |
-| `ANIMATING`   | Animator keyframe generation is active                                  |                 No |
-| `COMPOSITING` | Compositor scene assembly and frame stream generation are active        |                 No |
-| `ENCODING`    | Renderer rasterization/sequential encode/finalization is active         |                 No |
-| `COMPLETED`   | Output MP4 is available                                                 |                Yes |
-| `FAILED`      | Render stopped with an error                                            |                Yes |
-| `CANCELLED`   | Render stopped by caller                                                |                Yes |
-
-### Error Contract
-| Error scenario                       | Required behavior                                                                                   |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------- |
-| Invalid configuration                | Reject before render start and expose configuration error                                           |
-| Missing input                        | Reject before planning and expose input error                                                       |
-| Unsupported extension detected early | Reject with clear unsupported-extension message; Scripting remains authoritative for PSD validation |
-| Active render exists                 | Reject second request without mutating active state                                                 |
-| Scripting failure                    | Transition to`FAILED` with Scripting error context                                                |
-| Animator failure                     | Transition to`FAILED` with Animator error context                                                 |
-| Compositor failure                   | Transition to`FAILED` with Compositor capability error context                                    |
-| Renderer/rasterization failure       | Transition to`FAILED` with Renderer capability error context                                      |
-| Encoding failure                     | Request encoder cancellation, remove partial output, transition to`FAILED`                        |
-| User cancellation                    | Remove partial output and transition to`CANCELLED`                                                |
-| Cleanup failure                      | Preserve primary terminal result and log secondary cleanup error                                    |
-| Unwritable output/workspace dir or disk full at prepare | Reject before planning with `OUTPUT_UNAVAILABLE`; do not report a missing input |
-| Logging failure                      | Preserve primary operation result and continue with safe fallback logging                           |
-
-Recommended structured error identifiers include:
-
-```text
-CONFIG_INVALID
-INPUT_MISSING
-INPUT_UNSUPPORTED
-ACTIVE_JOB_CONFLICT
-VALIDATION_FAILED
-PLANNING_FAILED
-ANIMATION_FAILED
-COMPOSITING_FAILED
-ENCODING_FAILED
-CANCELED_BY_CALLER
-CLEANUP_FAILED
-OUTPUT_UNAVAILABLE
-```
-
-> Note: `CANCELED_BY_CALLER` is the exact implemented code string (US spelling) in the system error-code taxonomy and is part of the public API error envelope; terminal state spelling uses `CANCELLED`. Consumers must match these strings verbatim.
-
-#### Error Code → Surface → Recovery
-API payload is the standard `{error:{code,message,stage}}` envelope; `code` carries the value shown below.
-
-| Error code | CLI display | API payload | Suggested recovery |
-| --- | --- | --- | --- |
-| `CONFIG_INVALID` | Config error on stderr, non-zero exit | `CONFIG_INVALID` | Fix config file / `--config` |
-| `INPUT_MISSING` | Input error on stderr, non-zero exit | `INPUT_MISSING` | Check input path exists |
-| `INPUT_UNSUPPORTED` | Unsupported-extension message | `INPUT_UNSUPPORTED` | Use a supported `.psd` input |
-| `ACTIVE_JOB_CONFLICT` | Active-render conflict status | `ACTIVE_JOB_CONFLICT` | Wait for active job or cancel it |
-| `VALIDATION_FAILED` | Validation error with detail | `VALIDATION_FAILED` | Correct the input that failed validation |
-| `PLANNING_FAILED` | Stage `PLANNING` failure | `PLANNING_FAILED` | Read stderr / poll run error for stage detail |
-| `ANIMATION_FAILED` | Stage `ANIMATING` failure | `ANIMATION_FAILED` | Read stderr / poll run error for stage detail |
-| `COMPOSITING_FAILED` | Stage `COMPOSITING` failure | `COMPOSITING_FAILED` | Read stderr / poll run error for stage detail |
-| `ENCODING_FAILED` | Stage `ENCODING` failure | `ENCODING_FAILED` | Read stderr / poll run error for stage detail |
-| `CANCELED_BY_CALLER` | `CANCELLED` terminal status | `CANCELED_BY_CALLER` | Re-run after cancellation; no fix required |
-| `CLEANUP_FAILED` | Cleanup failure accompanying a terminal result | `CLEANUP_FAILED` | Non-fatal; logged alongside terminal result |
-| `OUTPUT_UNAVAILABLE` | Output-not-ready error | `OUTPUT_UNAVAILABLE` | Prepare failed (output dir unwritable or disk full): fix the output destination, then retry. A terminal run with `OUTPUT_UNAVAILABLE` after completion does not apply; completion always publishes `COMPLETED` to evidence before download. |

@@ -14,11 +14,17 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 - [upload/FRD.md](../upload/FRD.md) — the hosted-side counterpart
 - [modules/api/FRD.md](../../modules/api/FRD.md)
 
+## 10. References
+
+- [shared/FRD.md](../shared/FRD.md)
+- [upload/FRD.md](../upload/FRD.md) — the hosted-side counterpart
+- [modules/api/FRD.md](../../modules/api/FRD.md)
+
 ## 1. System Overview
 
 `input/` (`surface_input_psd_component.tsx`) lets an admin select one local PSD by filesystem path and inspect it before a render. Inspection is delegated to the Python API; the browser never parses a PSD.
 
-### 2. Scope
+#### 2. Scope
 Included:
 
 - A local PSD path field + **Inspect** action posting `POST /api/inspect`.
@@ -42,20 +48,33 @@ Out of scope:
   - Edge cases: unsupported extension, missing file, corrupt PSD.
 
 ## 4. API Contract References
+### Protocol API
 
-- Inspect PSD: `POST /api/inspect` with `{input_path}` → layer summary or `{error:{code,message,stage}}`. See [shared/FRD.md](../shared/FRD.md) § 4.1.
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | {...} |
+### Aggregate API
+
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | {...} |
+
+## Integration Points
+
+| System | Direction | Purpose | Failure mode |
+|--------|-----------|---------|--------------|
+| {...} | {...} | {...} | {...} |
 
 ## 5. Non-functional Requirements
 
-- Keyboard-accessible input (tab + Enter/Space), clearly labelled.
-- No pipeline internals: the unit only posts the path and renders the API response.
+| Metric | Target | Measurement method |
+|--------|--------|-------------------|
+| {...} | {...} | {...} |
 
-### 6. Acceptance Criteria
-- **LAC-002** contribution: Start stays disabled until a valid inspection is present.
-- **LAC-006**: inspection failures surface actionable error messages.
+## Test Scenarios
 
-### 7. Testing Strategy
-- Component tests: valid inspection renders the layer summary; `valid:false` and 4xx responses disable Start; keyboard operability.
+{
+- {...}
 
 ## 8. Assumptions & Constraints
 
@@ -64,17 +83,3 @@ Out of scope:
 ## 9. Glossary
 
 - **Inspection result**: the API's verdict on one local PSD, including its layer summary.
-
-## 10. References
-
-- [shared/FRD.md](../shared/FRD.md)
-- [upload/FRD.md](../upload/FRD.md) — the hosted-side counterpart
-- [modules/api/FRD.md](../../modules/api/FRD.md)
-
-## Integration Points
-
-{...}
-
-## Test Scenarios
-
-{...}

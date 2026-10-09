@@ -14,11 +14,17 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 - [auth/FRD.md](../auth/FRD.md)
 - [modules/api/FRD.md](../../modules/api/FRD.md)
 
+## 10. References
+
+- [shared/FRD.md](../shared/FRD.md)
+- [auth/FRD.md](../auth/FRD.md)
+- [modules/api/FRD.md](../../modules/api/FRD.md)
+
 ## 1. System Overview
 
 `tenant/` will display the authenticated user's tenant workspace: the job list, usage hints, and primary actions — all tenant-scoped data returned by the hosted API. No code exists yet; this is a spec-only unit.
 
-### 2. Scope
+#### 2. Scope
 Included (P3, spec-only):
 
 - The workspace home with job list, usage hints, and primary actions.
@@ -39,18 +45,33 @@ Out of scope:
   - Edge cases: a user in multiple tenants (if the API supports it), a tenant with no previous jobs, and unavailable quota/entitlement data.
 
 ## 4. API Contract References
+### Protocol API
 
-- Tenant-scoped job list: `GET /api/jobs` — see [shared/FRD.md](../shared/FRD.md) § 4.2 (hosted table, no version segment).
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | {...} |
+### Aggregate API
+
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | {...} |
+
+## Integration Points
+
+| System | Direction | Purpose | Failure mode |
+|--------|-----------|---------|--------------|
+| {...} | {...} | {...} | {...} |
 
 ## 5. Non-functional Requirements
 
-- Tenant isolation: only data authorized for the current tenant/user is presented.
+| Metric | Target | Measurement method |
+|--------|--------|-------------------|
+| {...} | {...} | {...} |
 
-### 6. Acceptance Criteria
-- **HAC-008**: The client does not expose another tenant's jobs or outputs.
+## Test Scenarios
 
-### 7. Testing Strategy
-- Tenant isolation tests verify the UI cannot access unauthorized job identifiers through normal flows (to be written when the unit is built).
+{
+- {...}
 
 ## 8. Assumptions & Constraints
 
@@ -59,17 +80,3 @@ Out of scope:
 ## 9. Glossary
 
 - **Tenant**: the isolated organizational or account scope in hosted mode.
-
-## 10. References
-
-- [shared/FRD.md](../shared/FRD.md)
-- [auth/FRD.md](../auth/FRD.md)
-- [modules/api/FRD.md](../../modules/api/FRD.md)
-
-## Integration Points
-
-{...}
-
-## Test Scenarios
-
-{...}

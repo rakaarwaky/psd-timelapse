@@ -14,11 +14,19 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 [3]: ../../README.md "Developer onboarding and command examples"
 
+## References
+
+[1]: ../../PRD.md "Product scope and local CLI surface"
+
+[2]: ../../modules/root_cli_main_entry.py "Actual CLI dispatcher and usage block"
+
+[3]: ../../README.md "Developer onboarding and command examples"
+
 ## 1. System Overview
 
 The CLI is a thin local surface over the existing Scripting, Animator, and System aggregates. It supports inspection, fixture diagnosis, manifest generation, and manual local pipeline runs. The CLI must not introduce alternate business logic or a second render controller.
 
-### 2. Supported Commands
+#### 2. Supported Commands
 The executable entrypoint is `python modules/root_cli_main_entry.py` or the installed `psd-timelapse` console script.
 
 Format: `psd-timelapse <command> [args] [--flags]`
@@ -176,60 +184,35 @@ on success (FR-003) and emit the FR-004 envelope on failure; the CLI-02 deviatio
 one-line stderr notice when `-j` is passed to an alias. `tests/unit_cli_error_envelope.py` pins every
 set above and fails if a command adds, drops, or renames a top-level key.
 
-## 4. Non-functional Requirements
-
-The CLI must work locally without a remote account, JWT, SaaS service, or cloud storage. It must remain compatible with the repository's AES surface/root separation and must not become a second product controller.
-
-### 5. Error Handling
-| Scenario | Required behavior |
-|---|---|
-| `--help` | Print the usage block and exit `0`. |
-| No arguments | Launch the interactive studio (FR-006); exit `0` on normal exit. |
-| Missing input | Print `missing-file` and exit `2` before constructing an expensive pipeline. |
-| Unknown command or subcommand | Print `unknown-command` and valid usage context; exit `2`. |
-| PSD validation failure (zero layers, bad structure) | Print `validation-failed` with the underlying actionable error; exit `2`. |
-| Malformed flag value | Print `execution-failed` with the underlying actionable error; exit `1`. |
-| `job cancel` with no active run | Print `{"cancelled": false}`; exit `1`. |
-| `--config` file missing | Print `missing-file` and exit `2`. |
-| Config sets a locked field | Print a `usage-error` naming the field and the certified output spec; exit `2`. |
-| SIGINT or SIGTERM during a render | Cancel the active run, record a `CANCELLED` result; exit `130`. A second signal force-exits. |
-| Orchestrator failure | Print `execution-failed` with the underlying actionable error; exit `1`. |
-
-The identifiers above (`missing-file`, `validation-failed`, `unknown-command`,
-`execution-failed`, plus the `usage-error` log token) are the values of `CliErrorCode`
-and are what FR-004 puts in `error.code`; `SystemControllerError` failures emit their
-`SystemErrorCode` value instead.
-
-### 6. Acceptance Criteria
-| ID | Acceptance criterion |
-|---|---|
-| AC-001 | `--help` prints the actual usage block and exits `0`; a bare entrypoint launches the interactive studio (FR-006). The installed `psd-timelapse` entrypoint resolves to the local root entry. |
-| AC-002 | Every supported command dispatches to the corresponding current aggregate contract; removed legacy commands fail explicitly. |
-| AC-003 | Invalid files fail before expensive pipeline work starts and return a deterministic non-zero code. |
-| AC-004 | CLI surfaces remain thin typed delegates with no duplicate product controller or remote-service initialization. |
-
-### 7. Testing Strategy
-Unit tests cover usage, command validation, error mapping, and typed surface formatting. Contract tests verify each surface accepts the current aggregate protocol. Integration tests boot the installed entrypoint and exercise diagnostic commands with the checked-in PSD fixture. The System real-fixture acceptance test remains the end-to-end render gate.
-
-## References
-
-[1]: ../../PRD.md "Product scope and local CLI surface"
-
-[2]: ../../modules/root_cli_main_entry.py "Actual CLI dispatcher and usage block"
-
-[3]: ../../README.md "Developer onboarding and command examples"
-
 ## API Contract
+### Protocol API
 
-{...}
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | one method covering all capabilities |
+
+### Aggregate API
+
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | one row per public method |
 
 ## Integration Points
 
-{...}
+| System | Direction | Purpose | Failure mode |
+|--------|-----------|---------|--------------|
+| {...} | {...} | {...} | {...} |
+
+## 4. Non-functional Requirements
+
+| Metric | Target | Measurement method |
+|--------|--------|-------------------|
+| {...} | {...} | {...} |
 
 ## Test Scenarios
 
-{...}
+{
+- {...}
 
 ## Assumptions & Constraints
 
@@ -237,4 +220,5 @@ Unit tests cover usage, command validation, error mapping, and typed surface for
 
 ## Glossary
 
-{...}
+{
+- **Term**: {...}

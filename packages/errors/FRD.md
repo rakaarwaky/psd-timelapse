@@ -13,11 +13,16 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 - [shared/FRD.md](../shared/FRD.md)
 - [modules/api/FRD.md](../../modules/api/FRD.md)
 
+## 10. References
+
+- [shared/FRD.md](../shared/FRD.md)
+- [modules/api/FRD.md](../../modules/api/FRD.md)
+
 ## 1. System Overview
 
 `errors/` (`surface_error_panel_component.tsx`) surfaces the last structured error returned by any API call: code, message, and stage. It is a presentation surface; the unit decides nothing about the pipeline.
 
-### 2. Scope
+#### 2. Scope
 Included:
 
 - The last structured error from any API call, with the machine code primary and the message beside it.
@@ -40,20 +45,33 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 - **Hosted half (spec-only, P3, unbuilt)**: quota, upload, and entitlement error states from the API (client FR-010). The hosted client shows actionable messages for common hosted failures without becoming the source of truth for billing/quota rules. See [shared/FRD.md](../shared/FRD.md) § 4.2 and HAC-009.
 
 ## 4. API Contract References
+### Protocol API
 
-- Error envelope: `{error: {code, message, stage}}` on any route. Non-envelope bodies fall back to `HTTP_<status>` codes. See [shared/FRD.md](../shared/FRD.md) § 4.1.
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | {...} |
+### Aggregate API
+
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | {...} |
+
+## Integration Points
+
+| System | Direction | Purpose | Failure mode |
+|--------|-----------|---------|--------------|
+| {...} | {...} | {...} | {...} |
 
 ## 5. Non-functional Requirements
 
-- Errors use `role=alert`.
-- The primary error stays visible even if log/diagnostic fetching fails.
+| Metric | Target | Measurement method |
+|--------|--------|-------------------|
+| {...} | {...} | {...} |
 
-### 6. Acceptance Criteria
-- **LAC-006**: Errors display actionable messages with API error codes.
-- **HAC-009**: hosted quota/upload/permission errors with actionable messages — spec-only, P3, unbuilt.
+## Test Scenarios
 
-### 7. Testing Strategy
-- Component tests: code + message + stage rendering; unknown codes render raw; malformed envelopes stay non-blank; terminal run error surfaced; dismissible.
+{
+- {...}
 
 ## 8. Assumptions & Constraints
 
@@ -63,16 +81,3 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 
 - **Error envelope**: `{error: {code, message, stage}}`.
 - **Raw code**: an unknown error code rendered verbatim rather than mapped.
-
-## 10. References
-
-- [shared/FRD.md](../shared/FRD.md)
-- [modules/api/FRD.md](../../modules/api/FRD.md)
-
-## Integration Points
-
-{...}
-
-## Test Scenarios
-
-{...}
