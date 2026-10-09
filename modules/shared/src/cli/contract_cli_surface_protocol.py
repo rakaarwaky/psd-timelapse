@@ -5,12 +5,10 @@ implementation lives in the CLI surface layer (modules/cli/src/surface_*_command
 and the protocol is the type-annotation target used by the CLI entrypoint.
 """
 
-from abc import ABC
-from collections.abc import Callable
+from abc import ABC, abstractmethod
 from pathlib import Path
 
 from modules.shared.src.cli.taxonomy_cli_error import CliError
-from modules.shared.src.cli.taxonomy_cli_vo import CliErrorCode
 
 
 class ICliSurfaceProtocol(ABC):
@@ -22,9 +20,9 @@ class ICliSurfaceProtocol(ABC):
     encoding behavior of its own.
     """
 
+    @abstractmethod
     def run(self, args: object) -> int:
         """Execute one command and return the process exit code."""
-        ...
 
 
 class ICliDiagnosticsProtocol(ABC):
@@ -34,13 +32,13 @@ class ICliDiagnosticsProtocol(ABC):
     and structured JSON for System state, progress, result, and configuration.
     """
 
+    @abstractmethod
     def format_diagnostics(self, operation: str, result: object) -> str:
         """Return a human-readable diagnostic string for one operation result."""
-        ...
 
+    @abstractmethod
     def format_error_envelope(self, error: CliError) -> str:
         """Return the machine-readable JSON error envelope for one CLI failure."""
-        ...
 
 
 class ICliWorkspaceProtocol(ABC):
@@ -50,9 +48,9 @@ class ICliWorkspaceProtocol(ABC):
     records the two link names in the target .gitignore.
     """
 
+    @abstractmethod
     def init_workspace(self, target_dir: Path | None = None) -> dict:
         """Initialize the local workspace and return the controller result object."""
-        ...
 
 
 class ICliStudioProtocol(ABC):
@@ -63,9 +61,9 @@ class ICliStudioProtocol(ABC):
     answer.
     """
 
+    @abstractmethod
     def run_studio(self) -> int:
         """Run the interactive studio menu loop and return the exit code."""
-        ...
 
 
 class ICliPayloadProtocol(ABC):
@@ -75,9 +73,9 @@ class ICliPayloadProtocol(ABC):
     consumer can predict, pinned per command by the FR-CLI-007 table.
     """
 
+    @abstractmethod
     def success_payload_keys(self, command: str) -> tuple[str, ...]:
         """Return the pinned top-level key set for one success command."""
-        ...
 
 
 class ICliArgumentProtocol(ABC):
@@ -88,9 +86,9 @@ class ICliArgumentProtocol(ABC):
     regular input files before invoking an aggregate.
     """
 
+    @abstractmethod
     def parse_and_validate(self, argv: list[str]) -> int:
         """Parse and validate one CLI invocation and return the exit code."""
-        ...
 
 
 class ICliDelegationProtocol(ABC):
@@ -101,9 +99,9 @@ class ICliDelegationProtocol(ABC):
     state-machine, or encoding logic.
     """
 
+    @abstractmethod
     def delegate(self, verb: str, args: object) -> int:
         """Delegate one CLI verb to the matching aggregate and return the exit code."""
-        ...
 
 
 __all__ = [

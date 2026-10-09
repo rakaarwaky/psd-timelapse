@@ -92,6 +92,6 @@ class ICompositorDebugProtocol:
 DebugAggregate = ICompositorDebugProtocol
 
 __all__ = [
-    "ICompositorDebugProtocol",
     "DebugAggregate",
+    "ICompositorDebugProtocol",
 ]
