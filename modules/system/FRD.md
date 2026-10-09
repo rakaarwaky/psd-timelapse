@@ -6,6 +6,15 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 **Architecture:** this module follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
+## References
+
+- PRD: `../../PRD.md`
+- Scripting FRD: `../scripting/FRD.md`
+- Animator FRD: `../animator/FRD.md`
+- Compositor FRD: `../compositor/FRD.md`
+- Renderer FRD: `../renderer/FRD.md`
+- Test strategy: `../../TEST.md`
+
 ## System Overview
 
 The System module owns the local sequential render controller and cross-cutting runtime services for one PSD-to-MP4 run. Its responsibilities are typed configuration, structured logging, local path management, run-state observability, progress aggregation, cancellation signaling, cleanup, and retry support after terminal states.
@@ -35,8 +44,7 @@ terminal state + local MP4 + run evidence
 
 ## Functional Requirements
 
-### FR-001: Load typed local configuration
-
+#### FR-001: Load typed local configuration
 - **Description**: The System module shall load and validate local configuration for a render run.
 - **Input**: Optional local config file, environment values, or caller-provided overrides.
 - **Output**: Typed `SystemConfig` containing output dimensions, frame rate, codec, quality, pixel format, local output paths, temporary workspace paths, log level, and cleanup policy.
@@ -52,8 +60,7 @@ terminal state + local MP4 + run evidence
   - Invalid output dimensions, non-positive frame rate, unsupported codec, or unwritable output path are rejected.
 - **Error Handling**: Invalid configuration produces a structured configuration error and prevents transition into an active render state.
 
-### FR-002: Accept and reject render requests
-
+#### FR-002: Accept and reject render requests
 - **Description**: The controller shall accept render requests only when no other render is active.
 - **Input**: Render request containing at least a local PSD input path and optional output/configuration overrides.
 - **Output**: Accepted run handle or structured rejection.
@@ -69,8 +76,7 @@ terminal state + local MP4 + run evidence
   - Unsupported file extension may be rejected early, with Scripting remaining the authoritative PSD validator.
 - **Error Handling**: Rejections shall return a clear state and structured error identifier, such as `ACTIVE_JOB_CONFLICT` or `INPUT_MISSING`.
 
-### FR-003: Represent process state
-
+#### FR-003: Represent process state
 - **Description**: The controller shall expose explicit product states for one render run.
 - **Input**: Stage lifecycle events from Scripting, Animator, Compositor, and controller-internal coordination.
 - **Output**: Observable controller state.
@@ -99,8 +105,7 @@ terminal state + local MP4 + run evidence
   - Invalid state transitions shall be ignored or logged, not silently accepted.
 - **Error Handling**: State corruption or invalid transition attempts produce structured controller errors and leave the controller in a safe terminal or idle state.
 
-### FR-004: Aggregate progress
-
+#### FR-004: Aggregate progress
 - **Description**: The controller shall aggregate progress from pipeline stages into one run-level progress snapshot.
 - **Input**: Stage progress events from Scripting, Animator, Compositor, and rasterization/encoding activity reported by Renderer Video Encoder.
 - **Output**: Progress snapshot containing stage, current value, total value, percentage, and human-readable message.
@@ -116,8 +121,7 @@ terminal state + local MP4 + run evidence
   - A failed or cancelled run freezes at the last *reported* percentage, which may lag the stage that actually failed.
 - **Error Handling**: Progress aggregation failures produce non-fatal warnings unless they prevent controller observability, in which case the run fails with a structured controller error.
 
-### FR-005: Provide structured logging and error context
-
+#### FR-005: Provide structured logging and error context
 - **Description**: The System module shall emit structured logs for run lifecycle, stage transitions, errors, cancellation, cleanup, and final result.
 - **Input**: Runtime events from controller and pipeline stages.
 - **Output**: Structured log records.
@@ -132,8 +136,7 @@ terminal state + local MP4 + run evidence
   - Sensitive local paths may be included because P0 is local-first, but secrets or credentials must never be logged.
 - **Error Handling**: A logging failure is secondary to the primary run result and shall be reported without replacing it.
 
-### FR-006: Handle cancellation and cleanup
-
+#### FR-006: Handle cancellation and cleanup
 - **Description**: The controller shall support caller cancellation and deterministic cleanup for active runs.
 - **Input**: Cancel request from CLI, Web API, web UI, or internal failure policy.
 - **Output**: Terminal `CANCELLED` state and cleaned local artifacts.
@@ -148,8 +151,7 @@ terminal state + local MP4 + run evidence
   - If cancellation occurs during encoding, the Renderer encoder boundary is notified through the controller cancellation signal.
 - **Error Handling**: Cancellation failures produce a structured cancellation error, but the controller must still reach a terminal state.
 
-### FR-007: Manage local output and run evidence
-
+#### FR-007: Manage local output and run evidence
 - **Description**: The System module shall manage local output paths and run result evidence for one render.
 - **Input**: System configuration, run identifier, final MP4 path, manifest paths, and terminal state.
 - **Output**: Run result metadata containing state, output path, error information if failed, and final evidence references.
@@ -163,8 +165,7 @@ terminal state + local MP4 + run evidence
   - A completed run may be followed by a new run that creates new output artifacts without depending on previous temporary state.
 - **Error Handling**: Local output failures produce structured path or IO errors and prevent false success reporting.
 
-### FR-008: Support retry after terminal state
-
+#### FR-008: Support retry after terminal state
 - **Description**: After a terminal state, the controller shall allow a new render request.
 - **Input**: New or repeated PSD input path and optional configuration overrides.
 - **Output**: New run execution from `IDLE` or equivalent ready state.
@@ -190,6 +191,68 @@ terminal state + local MP4 + run evidence
 | `get_run_result`| Optional run identifier                 | Run result metadata                  | Return terminal state, output path, error identifier, and evidence references. |
 
 The System module’s API is a coordination contract. It must not expose operations that bypass Scripting validation, Animator determinism, or Compositor capability ownership.
+
+### Protocol API
+
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | {...} |
+
+### Aggregate API
+
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | {...} |
+
+## Integration Points
+
+| System | Direction | Purpose | Failure mode |
+|--------|-----------|---------|--------------|
+| {...} | {...} | {...} | {...} |
+
+## Non-functional Requirements
+
+| Metric | Target | Measurement method |
+|--------|--------|-------------------|
+| {...} | {...} | {...} |
+
+## Test Scenarios
+
+Verification state for these scenarios lives in [BACKLOG.md](BACKLOG.md).
+
+- Default configuration loads with PRD-aligned output defaults.
+- Invalid configuration is rejected before render start.
+- A render request with missing input path is rejected before planning.
+- All documented states are observable in a P0 integration test.
+- A second render is rejected while the first render is active.
+- Active-run rejection does not mutate or cancel the active run.
+- Progress is monotonic and includes stage, current value, total value, percentage, and message.
+- Progress can be consumed by CLI and Web API / web UI surfaces.
+- Cancellation removes partial output and exposes `CANCELLED`.
+- Failure exposes an actionable message, error identifier, and log context.
+- Encoding failure is reported as failure and does not leave partial MP4 as completed output.
+- Retry after `COMPLETED`, `FAILED`, or `CANCELLED` starts a clean new run.
+- Temporary state from a previous run does not leak into the next run.
+- No queue, scheduler, distributed lock, or remote service is required for P0.
+- `ENCODING` state is observable while Renderer rasterization/encoding is active, without System owning FFmpeg encoding logic.
+
+## Assumptions & Constraints
+
+- The System module coordinates pipeline execution but does not replace module contracts.
+- Scripting, Animator, Compositor, and Renderer expose deterministic capability results and structured errors.
+- The Compositor and Renderer report scene-generation and rasterization/encoding progress sufficiently for controller aggregation.
+- One run is single-shot. The controller renders frame 0 to the last frame and keeps no frame-level checkpoint, so a failure in any stage, including FFmpeg dying mid-encode, ends the run, and `retry_render` starts a new run from frame 0 rather than continuing the interrupted one. Resumable rendering is out of scope for P0; it is filed as `WS-16` in the root `BACKLOG.md`.
+- P0 surfaces are local-only; remote multi-user behavior is deferred to P3.
+- Legacy queue, lock, scheduler, or distributed rendering code is not part of the P0 acceptance contract.
+
+## Glossary
+
+- **Controller**: The System-owned sequential process controller for one local render run.
+- **Run**: One logical PSD-to-MP4 execution with a unique run identity.
+- **Terminal state**: `COMPLETED`, `FAILED`, or `CANCELLED`.
+- **Active state**: Any state from `VALIDATING` through `ENCODING`.
+- **Progress snapshot**: A point-in-time structured progress report.
+- **Run evidence**: Logs, state history, error identifiers, and output metadata explaining the final result.
 
 ## State Contract
 
@@ -242,8 +305,7 @@ OUTPUT_UNAVAILABLE
 
 > Note: `CANCELED_BY_CALLER` is the exact implemented code string (US spelling) in the system error-code taxonomy and is part of the public API error envelope; terminal state spelling uses `CANCELLED`. Consumers must match these strings verbatim.
 
-### Error Code → Surface → Recovery
-
+#### Error Code → Surface → Recovery
 API payload is the standard `{error:{code,message,stage}}` envelope; `code` carries the value shown below.
 
 | Error code | CLI display | API payload | Suggested recovery |
@@ -260,72 +322,3 @@ API payload is the standard `{error:{code,message,stage}}` envelope; `code` carr
 | `CANCELED_BY_CALLER` | `CANCELLED` terminal status | `CANCELED_BY_CALLER` | Re-run after cancellation; no fix required |
 | `CLEANUP_FAILED` | Cleanup failure accompanying a terminal result | `CLEANUP_FAILED` | Non-fatal; logged alongside terminal result |
 | `OUTPUT_UNAVAILABLE` | Output-not-ready error | `OUTPUT_UNAVAILABLE` | Prepare failed (output dir unwritable or disk full): fix the output destination, then retry. A terminal run with `OUTPUT_UNAVAILABLE` after completion does not apply; completion always publishes `COMPLETED` to evidence before download. |
-
-## Integration Points
-
-- **3rd Party**: None required for P0 controller behavior. FFmpeg is used by the Renderer Video Encoder capability, not directly by the System module.
-- **Internal**:
-  - **Scripting** provides PSD validation, classification, timing, and scripting manifest output.
-  - **Animator** provides motion/brush keyframes and animator manifest metadata preservation.
-  - **Compositor** provides Canvas Mapping, Interaction UI, Photoshop UI, Design Mockup, Camera Projection, and the immutable `Iterator[SceneFrame]` scene stream.
-  - **Renderer** provides render context management, texture/surface caching, frame rasterization, and sequential FFmpeg encoding.
-  - **CLI**, **Web API**, and future **Dashboard** surfaces consume System controller state, progress, cancellation, and run result metadata.
-- **Shared taxonomy**: `ControllerState`, `ProgressSnapshot`, `RunResult`, `SystemConfig`, and structured error identifiers should be shared across surfaces to avoid duplicate state logic.
-
-## Non-functional Requirements
-
-- **Local-first**: P0 controller behavior must work without remote services, Redis, cloud storage, or external schedulers.
-- **Determinism**: Identical input PSD, manifests, configuration, and controller state produce identical external run behavior and terminal result.
-- **Observability**: Every run emits structured logs, controller state, progress percentage, and final success/failure evidence.
-- **Reliability**: One active render job is enforced; active-run conflicts are rejected clearly.
-- **Testability**: State transitions, cancellation, retry, progress aggregation, and cleanup are unit-testable without a real GPU or real FFmpeg binary when using test doubles.
-- **Error isolation**: A failed pipeline stage produces a structured error at the controller boundary and does not leave the controller permanently active.
-- **Security**: The module shall not execute arbitrary code from PSD files and shall not require elevated privileges for local rendering.
-- **Maintainability**: The System module must not duplicate Scripting, Animator, or Compositor business logic.
-
-## Test Scenarios
-
-Verification state for these scenarios lives in [BACKLOG.md](BACKLOG.md).
-
-- Default configuration loads with PRD-aligned output defaults.
-- Invalid configuration is rejected before render start.
-- A render request with missing input path is rejected before planning.
-- All documented states are observable in a P0 integration test.
-- A second render is rejected while the first render is active.
-- Active-run rejection does not mutate or cancel the active run.
-- Progress is monotonic and includes stage, current value, total value, percentage, and message.
-- Progress can be consumed by CLI and Web API / web UI surfaces.
-- Cancellation removes partial output and exposes `CANCELLED`.
-- Failure exposes an actionable message, error identifier, and log context.
-- Encoding failure is reported as failure and does not leave partial MP4 as completed output.
-- Retry after `COMPLETED`, `FAILED`, or `CANCELLED` starts a clean new run.
-- Temporary state from a previous run does not leak into the next run.
-- No queue, scheduler, distributed lock, or remote service is required for P0.
-- `ENCODING` state is observable while Renderer rasterization/encoding is active, without System owning FFmpeg encoding logic.
-
-## Assumptions & Constraints
-
-- The System module coordinates pipeline execution but does not replace module contracts.
-- Scripting, Animator, Compositor, and Renderer expose deterministic capability results and structured errors.
-- The Compositor and Renderer report scene-generation and rasterization/encoding progress sufficiently for controller aggregation.
-- One run is single-shot. The controller renders frame 0 to the last frame and keeps no frame-level checkpoint, so a failure in any stage, including FFmpeg dying mid-encode, ends the run, and `retry_render` starts a new run from frame 0 rather than continuing the interrupted one. Resumable rendering is out of scope for P0; it is filed as `WS-16` in the root `BACKLOG.md`.
-- P0 surfaces are local-only; remote multi-user behavior is deferred to P3.
-- Legacy queue, lock, scheduler, or distributed rendering code is not part of the P0 acceptance contract.
-
-## Glossary
-
-- **Controller**: The System-owned sequential process controller for one local render run.
-- **Run**: One logical PSD-to-MP4 execution with a unique run identity.
-- **Terminal state**: `COMPLETED`, `FAILED`, or `CANCELLED`.
-- **Active state**: Any state from `VALIDATING` through `ENCODING`.
-- **Progress snapshot**: A point-in-time structured progress report.
-- **Run evidence**: Logs, state history, error identifiers, and output metadata explaining the final result.
-
-## References
-
-- PRD: `../../PRD.md`
-- Scripting FRD: `../scripting/FRD.md`
-- Animator FRD: `../animator/FRD.md`
-- Compositor FRD: `../compositor/FRD.md`
-- Renderer FRD: `../renderer/FRD.md`
-- Test strategy: `../../TEST.md`

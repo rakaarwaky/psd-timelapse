@@ -2,6 +2,15 @@
 
 **Architecture:** this module follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
+## Reference
+
+- [Project PRD](../../PRD.md)
+- [Renderer FRD](../renderer/FRD.md)
+- [Shared FRD](../shared/FRD.md)
+- [Scripting FRD](../scripting/FRD.md)
+- [Animator FRD](../animator/FRD.md)
+- [System FRD](../system/FRD.md)
+
 ## System Overview
 
 The PSD Timelapse Compositor converts one extracted PSD project into an immutable `Iterator[SceneFrame]` scene stream through a layered 2.5D scene pipeline. The compositor is controlled by one Agent Compositor Orchestrator. One pipeline run processes exactly one video, while independent subprocesses inside that run may execute concurrently when their dependencies allow it.
@@ -37,8 +46,7 @@ The nine capabilities are the feature owners in the compositor: `CapabilitiesCan
 
 ## Functional Requirements
 
-### FR-001: Interaction UI Capability
-
+#### FR-001: Interaction UI Capability
 - **Description**: The Interaction UI capability renders and maps cursor UI, drag pointer UI, and brush ring UI for the active animation action in the 9:16 video coordinate system.
 - **Input**: Canvas Mapping, animator motion and brush data, layer bounds, action type (`DRAG` or `BRUSH`), frame index, output size, and interaction assets.
 - **Output**: A transparent per-frame interaction plane containing the cursor or brush UI, mapped position, tool size, action state, and visibility state.
@@ -47,8 +55,7 @@ The nine capabilities are the feature owners in the compositor: `CapabilitiesCan
 - **Edge Cases**: An action with no active frame produces an invisible transparent plane. Missing brush path data uses only the documented manifest directional fallback. A target with zero dimensions uses the configured minimum brush size (`BRUSH_MIN_RADIUS` = 8.0 px).
 - **Error Handling**: Invalid action ranges, malformed animator keyframes (non-numeric or non-finite keyframe positions), unsupported action types, or missing required assets produce a capability-owned validation error before frame rendering.
 
-### FR-002: Photoshop UI Capability
-
+#### FR-002: Photoshop UI Capability
 - **Description**: The Photoshop UI capability renders the adaptive Photoshop shell around the document scene, including header, footer, left sidebar, right sidebar, document viewport, and Layers panel.
 - **Input**: Canvas Mapping, Photoshop UI assets, output size, extracted layer metadata, manifest layer order, active layer identity, and frame index.
 - **Output**: A transparent Photoshop shell plane and document viewport geometry at the configured 9:16 resolution.
@@ -56,8 +63,7 @@ The nine capabilities are the feature owners in the compositor: `CapabilitiesCan
 - **Edge Cases**: Missing optional decorative assets use the documented neutral UI asset fallback without changing the viewport geometry. A layer without an active action remains listed but is not highlighted.
 - **Error Handling**: Missing required shell assets, invalid output dimensions, invalid panel geometry, or inconsistent layer metadata produce a capability-owned UI validation error.
 
-### FR-003: Design Mockup Capability
-
+#### FR-003: Design Mockup Capability
 - **Description**: The Design Mockup capability maps the extracted base/mockup and design layers into independent 2.5D scene planes and evaluates their motion, visibility, reveal, and clipping for each frame.
 - **Input**: Extracted PSD layer pixels, native layer bounds, Canvas Mapping, scripting manifest, animator manifest, frame index, texture workspace, and the manifest-declared layer order.
 - **Output**: Ordered independent scene planes following the manifest order, including native placement, motion transform, visibility, alpha, brush reveal mask, and clipping mask state.
@@ -65,8 +71,7 @@ The nine capabilities are the feature owners in the compositor: `CapabilitiesCan
 - **Edge Cases**: An extracted layer with empty alpha remains a valid transparent plane but cannot become the base silhouette. A design that extends outside the fixture artwork is clipped only during the declared post-action clipping phase. A missing optional mask uses the base alpha when the manifest requests silhouette clipping.
 - **Error Handling**: Missing layer identity, invalid native bounds, malformed motion keyframes, invalid brush data, or an invalid clipping interval produces a capability-owned design-mockup error and prevents dependent projection for that frame.
 
-### FR-004: Canvas Mapping Capability
-
+#### FR-004: Canvas Mapping Capability
 - **Description**: The Canvas Mapping capability creates the shared coordinate mapping consumed by Interaction UI, Photoshop UI, Design Mockup, and Camera Projection.
 - **Input**: Output dimensions, extracted scene bounds, extracted scene origin, UI asset geometry, and the configured 9:16 output ratio.
 - **Output**: An immutable Canvas Mapping contract containing output size, scene size, scene origin, adaptive document viewport, UI scale, scene fit scale, scene-to-output conversion, output-to-scene conversion, animator keyframe delta conversion (Base Canvas pixels to scene delta), scene-to-world conversion, and design clip bounds.
@@ -74,8 +79,7 @@ The nine capabilities are the feature owners in the compositor: `CapabilitiesCan
 - **Edge Cases**: Empty extracted bounds, zero output dimensions, negative scene dimensions, or an invalid viewport leave the mapping invalid and block dependent capabilities. Non-default output sizes are supported when they retain a valid positive aspect ratio.
 - **Error Handling**: Invalid dimensions, invalid scene origin, non-finite scale values, or failed coordinate round-trip validation produce a capability-owned mapping error before stage-2 execution.
 
-### FR-005: Camera Projection Capability
-
+#### FR-005: Camera Projection Capability
 - **Description**: The Camera Projection capability assembles all mapped planes (Photoshop UI shell, Interaction UI overlays, Design Mockup artwork layers) and applies one deterministic perspective 3D camera to produce final frame descriptors for every frame.
 - **Input**: Canvas Mapping, Interaction UI output, Photoshop UI output, Design Mockup output, frame index, action focus state, camera transition parameters, and output size.
 - **Output**: An immutable `SceneFrame` (produced by `CapabilitiesCompositorFrameComposition.build_scene_frame`) containing every visible plane, one CameraState, transforms, z-depth, output dimensions, and frame index. `SceneFrame` no longer carries `clip_bounds` (removed in X-T3; no production consumer).
@@ -110,20 +114,29 @@ Capability operations (real implementations):
 
 Out of scope: pixel rasterization, GPU context management, texture VRAM management, and FFmpeg encoding belong to the Renderer module (`modules/renderer/FRD.md`).
 
+### Protocol API
+
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | {...} |
+
+### Aggregate API
+
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | {...} |
+
 ## Integration Points
 
-- **3rd Party**: Pillow provides PSD layer image preparation, UI asset composition, alpha masks, and image serialization. The compositor has no ModernGL, EGL, or FFmpeg dependency.
-- **Internal**: The Agent Compositor Orchestrator controls dependency order and one-video execution. Scripting provides layer order and action metadata. Animator provides motion keyframes and brush data. Shared scene taxonomy provides SceneLayer, CameraState, SceneFrame, and CompositedSceneVO value objects. The Renderer consumes the compositor's `Iterator[SceneFrame]` stream through its own aggregate contract.
+| System | Direction | Purpose | Failure mode |
+|--------|-----------|---------|--------------|
+| {...} | {...} | {...} | {...} |
 
 ## Non-functional Requirements (Detailed)
 
-- **Performance**: The compositor processes one video sequentially, bounds temporary frame resources, and may parallelize only Interaction UI, Photoshop UI, and Design Mockup after Canvas Mapping within the same run.
-- **Determinism**: Identical PSD pixels, manifests, configuration, and frame index produce identical capability outputs, camera states, and `SceneFrame` sequences.
-- **Streaming**: Frames are generated lazily on demand so that memory stays O(1) with respect to total frame count.
-- **Maintainability**: Each of the nine capabilities has one owner, one implementation boundary, and one contract protocol. No capability may duplicate another capability's responsibility.
-- **Error isolation**: A failed dependency prevents only dependent stages from running and produces a structured error at the capability boundary.
-- **Sequential output**: Frame descriptors are produced in monotonically increasing frame order. Multiple videos are not processed concurrently.
-- **Cancellation latency**: The orchestrator tests the cancel flag only between frames, never inside a frame build, so a cancel request takes effect before the next `SceneFrame` is produced. Cancel latency is therefore bounded by the slowest single frame of the run; there is no in-frame abort.
+| Metric | Target | Measurement method |
+|--------|--------|-------------------|
+| {...} | {...} | {...} |
 
 ## Test Scenarios
 
@@ -160,12 +173,3 @@ Verification state for these scenarios lives in [BACKLOG.md](BACKLOG.md).
 - **BRUSH**: Progressive organic reveal driven by brush path, direction, pressure, and progress.
 - **NONE**: Static layer with no animation; remains visible throughout the timeline (base/mockup layer).
 - **Clipping wipe**: The post-action progressive transition that clips a design to the mockup silhouette.
-
-## Reference
-
-- [Project PRD](../../PRD.md)
-- [Renderer FRD](../renderer/FRD.md)
-- [Shared FRD](../shared/FRD.md)
-- [Scripting FRD](../scripting/FRD.md)
-- [Animator FRD](../animator/FRD.md)
-- [System FRD](../system/FRD.md)

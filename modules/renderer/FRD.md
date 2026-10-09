@@ -2,6 +2,15 @@
 
 **Architecture:** this module follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
+## Reference
+
+- [Project PRD](../../PRD.md)
+- [Compositor FRD](../compositor/FRD.md)
+- [Shared FRD](../shared/FRD.md)
+- [Scripting FRD](../scripting/FRD.md)
+- [Animator FRD](../animator/FRD.md)
+- [System FRD](../system/FRD.md)
+
 ## System Overview
 
 The PSD Timelapse Renderer consumes the Compositor's immutable `Iterator[SceneFrame]` stream and produces one deterministic 9:16 H.264 MP4. The renderer is controlled by one Agent Renderer Orchestrator. One render run processes exactly one video sequentially; it rasterizes each projected scene frame into raw RGBA pixels and streams them into FFmpeg in monotonic frame order.
@@ -34,8 +43,7 @@ The four capabilities are the only feature owners in the renderer. The orchestra
 
 ## Functional Requirements
 
-### FR-001: Render Context & Driver Capability
-
+#### FR-001: Render Context & Driver Capability
 - **Description**: The Render Context capability initializes and manages the graphics compute context (headless surfaceless EGL/PyOpenGL on GPU, Pillow CPU software fallback) and owns shader compilation state.
 - **Input**: Render device configuration (preferred backend, output dimensions) probed at wiring time.
 - **Output**: An active `RenderSessionVO` describing the resolved backend kind and session state, plus driver lifecycle operations.
@@ -43,8 +51,7 @@ The four capabilities are the only feature owners in the renderer. The orchestra
 - **Edge Cases**: Environments without OpenGL drivers (headless CI) always resolve to the CPU backend. Repeated acquisition with identical configuration reuses the live session.
 - **Error Handling**: Shader compilation failure, invalid framebuffer, or unsupported context creation produces a capability-owned rendering error and triggers CPU fallback where possible.
 
-### FR-002: Texture & Surface Manager Capability
-
+#### FR-002: Texture & Surface Manager Capability
 - **Description**: The Surface Manager capability resolves layer textures into uploadable RGBA images and manages their caching in GPU VRAM or CPU RAM with LRU eviction.
 - **Input**: `SceneLayer` value objects carrying inline image data, texture paths, optional masks, and opacity values.
 - **Output**: Bound surface handles (`SurfaceHandleVO`) and resolved RGBA images ready for upload or direct sampling.
@@ -52,8 +59,7 @@ The four capabilities are the only feature owners in the renderer. The orchestra
 - **Edge Cases**: A missing texture file resolves to a transparent 1×1 pixel placeholder rather than failing the whole frame. A transparent texture is valid and must remain transparent.
 - **Error Handling**: Undecodable image data, invalid cache limits, or non-finite opacity values produce a capability-owned surface error.
 
-### FR-003: Frame Rasterizer Capability
-
+#### FR-003: Frame Rasterizer Capability
 - **Description**: The Frame Rasterizer capability executes quad drawing for one complete `SceneFrame`, binds MVP matrices, applies alpha blending, and reads back raw pixel bytes.
 - **Input**: One immutable `SceneFrame`, the active render session, and bound surfaces from the Surface Manager.
 - **Output**: One `FrameBufferBytesVO` containing raw RGBA bytes at the exact configured output dimensions.
@@ -61,8 +67,7 @@ The four capabilities are the only feature owners in the renderer. The orchestra
 - **Edge Cases**: A plane marked invisible is skipped without changing other plane depth. Readback preserves the expected RGBA channel order and exact output size. Identical frames produce byte-identical rasters.
 - **Error Handling**: Invalid SceneFrame geometry, failed readback, or an inactive render session produces a capability-owned rasterization error.
 
-### FR-004: Video Encoder Capability
-
+#### FR-004: Video Encoder Capability
 - **Description**: The Video Encoder capability manages the FFmpeg subprocess stdin stream, monitors H.264 compression progress, and finalizes the MP4 container.
 - **Input**: One encoding request (output path, size, FPS, codec, CRF/preset, target frame count, aspect ratio), raw RGBA frames in sequential order, and a progress callback.
 - **Output**: One `RenderResultVO` reporting the finalized video path, encoded frame count, and fps.
@@ -90,19 +95,29 @@ Capability operations (real implementations):
 | `rasterize`        | `CapabilitiesFrameRasterizer`      | SceneFrame                              | `FrameBufferBytesVO`              | Draw all planes and read back raw RGBA bytes.         |
 | `start_recording` / `add_frame` / `save` | `CapabilitiesVideoEncoder` | Encoding request + raw frame bytes | `RenderResultVO`            | Stream frames into FFmpeg and finalize the MP4.       |
 
+### Protocol API
+
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | {...} |
+
+### Aggregate API
+
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | {...} |
+
 ## Integration Points
 
-- **3rd Party**: PyOpenGL drives the persistent headless (surfaceless) EGL GPU rendering context and pipeline; it ships as the renderer's optional `gpu` extra. Pillow supplies the CPU software rasterizer fallback and decodes textures. NumPy supplies matrix math. FFmpeg encodes the ordered raw frames into one MP4.
-- **Internal**: The Agent Renderer Orchestrator consumes the Compositor's `Iterator[SceneFrame]` stream through the shared `RendererAggregate` contract. Shared taxonomy provides SceneFrame, SceneLayer, CameraState VOs and renderer-specific value objects. The System controller orchestrates Compositor then Renderer; the Renderer depends on shared only, never on sibling modules.
+| System | Direction | Purpose | Failure mode |
+|--------|-----------|---------|--------------|
+| {...} | {...} | {...} | {...} |
 
 ## Non-functional Requirements (Detailed)
 
-- **Performance**: Streaming is O(1) in memory with respect to total frame count; RAM consumption stays flat during long renders because frames are processed one at a time.
-- **Determinism**: Identical scene streams and encoding configuration produce byte-identical output videos on the CPU software backend (the pinned PR-gate condition). On the GPU backend, byte equality depends on the driver and Mesa build and is not a reproducible CI claim.
-- **Cancellation latency**: Bounded by the slowest single frame — one rasterize plus one FFmpeg stdin write. Cancellation is observed at the next safe sequential frame boundary, not mid-frame. A multi-second GPU readback or a stalled FFmpeg stdin pipe can delay cancel response by one frame.
-- **Portability**: The renderer is headless-CI compatible and automatically selects the CPU software rasterizer when GPU drivers are unavailable.
-- **Maintainability**: Each of the four capabilities has one owner, one implementation boundary, and one contract protocol. No capability may duplicate another capability's responsibility.
-- **Resource safety**: FFmpeg subprocesses are cleanly terminated and temporary resources removed on completion, failure, or cancellation signals.
+| Metric | Target | Measurement method |
+|--------|--------|-------------------|
+| {...} | {...} | {...} |
 
 ## Test Scenarios
 
@@ -132,12 +147,3 @@ Verification state for these scenarios lives in [BACKLOG.md](BACKLOG.md).
 - **Rasterize**: Project and draw all scene planes of one `SceneFrame` into raw RGBA bytes.
 - **Encoding request**: The parameter bundle describing one sequential FFmpeg recording session.
 - **Backend kind**: The resolved compute device class (`GPU` or `CPU`) for one render session.
-
-## Reference
-
-- [Project PRD](../../PRD.md)
-- [Compositor FRD](../compositor/FRD.md)
-- [Shared FRD](../shared/FRD.md)
-- [Scripting FRD](../scripting/FRD.md)
-- [Animator FRD](../animator/FRD.md)
-- [System FRD](../system/FRD.md)

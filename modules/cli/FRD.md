@@ -6,9 +6,97 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 **Architecture:** this module follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
+## References
+
+[1]: ../../PRD.md "Product scope and local CLI surface"
+
+[2]: ../../modules/root_cli_main_entry.py "Actual CLI dispatcher and usage block"
+
+[3]: ../../README.md "Developer onboarding and command examples"
+
 ## 1. System Overview
 
 The CLI is a thin local surface over the existing Scripting, Animator, and System aggregates. It supports inspection, fixture diagnosis, manifest generation, and manual local pipeline runs. The CLI must not introduce alternate business logic or a second render controller.
+
+## 3. Functional Requirements
+
+#### FR-001: Parse and validate arguments
+The CLI shall show the actual usage block for help and missing command input, reject unknown commands and malformed subcommands with exit code `2`, verify regular input files before invoking an aggregate, and return a non-zero status for execution failures.
+
+#### FR-002: Delegate business operations
+The CLI shall call Scripting, Animator, or System aggregates. It shall not duplicate parsing, classification, duration, sequencing, compositing, state-machine, or encoding logic. Complete PSD-to-MP4 execution shall use the already-implemented System controller. The `debug` surface consumes Compositor capabilities through the typed debug protocols `DesignMockupProtocol`, `PhotoshopUIProtocol`, `InteractionUIProtocol`, and `CompositorDebugProtocol`; naming the protocols here keeps the CLI-to-Compositor dependency direction auditable.
+
+#### FR-003: Format diagnostic output
+The CLI shall print human-readable diagnostics for Scripting and Animator operations and structured JSON for System state, progress, result, and configuration. Errors shall identify the operation category and preserve the underlying actionable message.
+
+#### FR-004: Emit the machine-readable error envelope in JSON mode
+When an invocation requests machine-readable output (`-j`/`--json`, or any `job`
+subcommand), a failure shall print exactly one JSON envelope to stdout instead of the prose
+`Error: …` line, and shall exit non-zero:
+
+```json
+{"ok": false, "error": {"code": "missing-file", "message": "/path/in.psd", "stage": null}}
+```
+
+`code` is drawn from `CliErrorCode` or `SystemErrorCode` — never a bare string literal at a
+raise site — and `stage` is populated only when the failing error carries a
+`PipelineStage`. Prose mode is unchanged, and success payloads stay byte-identical (no
+`"ok": true` key is appended) so deterministic-output acceptance and existing consumers do
+not regress. Exceptions raised before or around a run (including a `job cancel` with no
+active run and a `job result` with no terminal evidence) produce the envelope; a run that
+reaches a terminal state reports through the FR-007 result shape instead.
+
+The envelope differs from the Web API failure body on purpose. The API returns
+`{"error": {"code", "message", "stage"}}` with no `ok` key, because its HTTP status code already
+carries the outcome; a CLI process has only an exit code plus stdout, so it states the outcome in
+the body. See `modules/api/FRD.md` § 8. Each surface keeps its own shape and neither adopts the
+other's.
+
+#### FR-005: Initialize the local workspace
+`init [target-dir]` shall point one local workspace at the XDG directories: it links
+`.psdtimelapse` to the XDG data directory and `.venv` to the XDG virtualenv when that virtualenv
+exists, then lists both link names in the target's `.gitignore`. The target defaults to the current
+working directory. The command delegates the layout to the System controller and prints the
+controller's JSON result. It shall not copy render data and shall not remove a real pre-existing
+directory: an existing directory is reused. More than one positional argument is a usage error
+naming `init [target-dir]`, exit `2`.
+
+#### FR-006: Launch the interactive studio
+`studio` shall open the menu loop. Each pass prints the current PSD, the output layout in force,
+and the choice list, then dispatches one numbered choice to the same typed command surfaces the
+classic verbs use: full render, Scripting manifest, Animator manifest, validate, classify, and
+help. `0`, `q`, or an empty answer ends the loop; an unknown choice reports and re-prompts without
+losing the current PSD. Running the entrypoint with no arguments launches the studio, so the guided
+path and the scripted path reach one System controller. The studio shall not implement parsing,
+classification, timeline, compositing, or encoding behavior of its own.
+
+#### FR-007: Publish the success payload shape
+A JSON-emitting success command shall print a fixed top-level key set that a consumer can predict,
+distinct from the FR-004 failure envelope (`ok`/`error`) and with no `"ok": true` key appended. The
+pinned sets are:
+
+| Command | Top-level keys |
+| --- | --- |
+| `inspect -j` | `file`, `canvas`, `layers_count`, and `layers`/`classifications` per the `-l`/`-c`/`-g`/default selection |
+| `debug inspect -j` | `file`, `scene_size`, `scene_origin`, `document_rect`, `output_size` |
+| `job status` / `system status` | `state`, `percent`, `stage`, `message` |
+| `job progress` / `system progress` | `run_id`, `stage`, `current`, `total`, `percent`, `message` |
+| `job cancel` / `system cancel` | `cancelled` |
+| `job config` | `width`, `height`, `fps`, `codec`, `crf`, `preset`, `pixel_format`, `output_dir`, `workspace_dir` |
+| `init` | The System controller's `init_workspace` result object (key set pinned by test) |
+| `render` / `job result` | `run_id`, `state`, `input_path`, `video_path`, `scripting_manifest_path`, `animator_manifest_path`, `total_frames`, `fps`, `error` |
+
+`manifest` writes files and prints human-readable progress, so it has no JSON success payload; a
+rejected `-j` on it is an FR-004 usage failure. The legacy `scripting`/`animator` aliases keep prose
+on success (FR-003) and emit the FR-004 envelope on failure; the CLI-02 deviation is surfaced with a
+one-line stderr notice when `-j` is passed to an alias. `tests/unit_cli_error_envelope.py` pins every
+set above and fails if a command adds, drops, or renames a top-level key.
+
+## 4. Non-functional Requirements
+
+| Metric | Target | Measurement method |
+|--------|--------|-------------------|
+| {...} | {...} | {...} |
 
 ## 2. Supported Commands
 
@@ -38,91 +126,6 @@ Format: `psd-timelapse <command> [args] [--flags]`
 Legacy module-prefixed commands (`system run`, `scripting parse`, `compositor compose`) are forwarded to the new verbs for backward compatibility.
 
 The output dimensions, fps, codec, CRF, and pixel format are the certified locked output spec (PRD § 2.4). No CLI flag moves them.
-
-## 3. Functional Requirements
-
-### FR-001: Parse and validate arguments
-
-The CLI shall show the actual usage block for help and missing command input, reject unknown commands and malformed subcommands with exit code `2`, verify regular input files before invoking an aggregate, and return a non-zero status for execution failures.
-
-### FR-002: Delegate business operations
-
-The CLI shall call Scripting, Animator, or System aggregates. It shall not duplicate parsing, classification, duration, sequencing, compositing, state-machine, or encoding logic. Complete PSD-to-MP4 execution shall use the already-implemented System controller. The `debug` surface consumes Compositor capabilities through the typed debug protocols `DesignMockupProtocol`, `PhotoshopUIProtocol`, `InteractionUIProtocol`, and `CompositorDebugProtocol`; naming the protocols here keeps the CLI-to-Compositor dependency direction auditable.
-
-### FR-003: Format diagnostic output
-
-The CLI shall print human-readable diagnostics for Scripting and Animator operations and structured JSON for System state, progress, result, and configuration. Errors shall identify the operation category and preserve the underlying actionable message.
-
-### FR-004: Emit the machine-readable error envelope in JSON mode
-
-When an invocation requests machine-readable output (`-j`/`--json`, or any `job`
-subcommand), a failure shall print exactly one JSON envelope to stdout instead of the prose
-`Error: …` line, and shall exit non-zero:
-
-```json
-{"ok": false, "error": {"code": "missing-file", "message": "/path/in.psd", "stage": null}}
-```
-
-`code` is drawn from `CliErrorCode` or `SystemErrorCode` — never a bare string literal at a
-raise site — and `stage` is populated only when the failing error carries a
-`PipelineStage`. Prose mode is unchanged, and success payloads stay byte-identical (no
-`"ok": true` key is appended) so deterministic-output acceptance and existing consumers do
-not regress. Exceptions raised before or around a run (including a `job cancel` with no
-active run and a `job result` with no terminal evidence) produce the envelope; a run that
-reaches a terminal state reports through the FR-007 result shape instead.
-
-The envelope differs from the Web API failure body on purpose. The API returns
-`{"error": {"code", "message", "stage"}}` with no `ok` key, because its HTTP status code already
-carries the outcome; a CLI process has only an exit code plus stdout, so it states the outcome in
-the body. See `modules/api/FRD.md` § 8. Each surface keeps its own shape and neither adopts the
-other's.
-
-### FR-005: Initialize the local workspace
-
-`init [target-dir]` shall point one local workspace at the XDG directories: it links
-`.psdtimelapse` to the XDG data directory and `.venv` to the XDG virtualenv when that virtualenv
-exists, then lists both link names in the target's `.gitignore`. The target defaults to the current
-working directory. The command delegates the layout to the System controller and prints the
-controller's JSON result. It shall not copy render data and shall not remove a real pre-existing
-directory: an existing directory is reused. More than one positional argument is a usage error
-naming `init [target-dir]`, exit `2`.
-
-### FR-006: Launch the interactive studio
-
-`studio` shall open the menu loop. Each pass prints the current PSD, the output layout in force,
-and the choice list, then dispatches one numbered choice to the same typed command surfaces the
-classic verbs use: full render, Scripting manifest, Animator manifest, validate, classify, and
-help. `0`, `q`, or an empty answer ends the loop; an unknown choice reports and re-prompts without
-losing the current PSD. Running the entrypoint with no arguments launches the studio, so the guided
-path and the scripted path reach one System controller. The studio shall not implement parsing,
-classification, timeline, compositing, or encoding behavior of its own.
-
-### FR-007: Publish the success payload shape
-
-A JSON-emitting success command shall print a fixed top-level key set that a consumer can predict,
-distinct from the FR-004 failure envelope (`ok`/`error`) and with no `"ok": true` key appended. The
-pinned sets are:
-
-| Command | Top-level keys |
-| --- | --- |
-| `inspect -j` | `file`, `canvas`, `layers_count`, and `layers`/`classifications` per the `-l`/`-c`/`-g`/default selection |
-| `debug inspect -j` | `file`, `scene_size`, `scene_origin`, `document_rect`, `output_size` |
-| `job status` / `system status` | `state`, `percent`, `stage`, `message` |
-| `job progress` / `system progress` | `run_id`, `stage`, `current`, `total`, `percent`, `message` |
-| `job cancel` / `system cancel` | `cancelled` |
-| `job config` | `width`, `height`, `fps`, `codec`, `crf`, `preset`, `pixel_format`, `output_dir`, `workspace_dir` |
-| `init` | The System controller's `init_workspace` result object (key set pinned by test) |
-| `render` / `job result` | `run_id`, `state`, `input_path`, `video_path`, `scripting_manifest_path`, `animator_manifest_path`, `total_frames`, `fps`, `error` |
-
-`manifest` writes files and prints human-readable progress, so it has no JSON success payload; a
-rejected `-j` on it is an FR-004 usage failure. The legacy `scripting`/`animator` aliases keep prose
-on success (FR-003) and emit the FR-004 envelope on failure; the CLI-02 deviation is surfaced with a
-one-line stderr notice when `-j` is passed to an alias. `tests/unit_cli_error_envelope.py` pins every
-set above and fails if a command adds, drops, or renames a top-level key.
-
-## 4. Non-functional Requirements
-
-The CLI must work locally without a remote account, JWT, SaaS service, or cloud storage. It must remain compatible with the repository's AES surface/root separation and must not become a second product controller.
 
 ## 5. Error Handling
 
@@ -157,11 +160,3 @@ and are what FR-004 puts in `error.code`; `SystemControllerError` failures emit 
 ## 7. Testing Strategy
 
 Unit tests cover usage, command validation, error mapping, and typed surface formatting. Contract tests verify each surface accepts the current aggregate protocol. Integration tests boot the installed entrypoint and exercise diagnostic commands with the checked-in PSD fixture. The System real-fixture acceptance test remains the end-to-end render gate.
-
-## References
-
-[1]: ../../PRD.md "Product scope and local CLI surface"
-
-[2]: ../../modules/root_cli_main_entry.py "Actual CLI dispatcher and usage block"
-
-[3]: ../../README.md "Developer onboarding and command examples"

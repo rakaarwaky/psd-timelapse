@@ -8,21 +8,15 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 **Architecture:** this unit follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
+## 10. References
+
+- [shared/FRD.md](../shared/FRD.md)
+- [jobs/FRD.md](../jobs/FRD.md)
+- [modules/api/FRD.md](../../modules/api/FRD.md)
+
 ## 1. System Overview
 
 `run/` (`surface_run_controls_component.tsx`) exposes the three run lifecycle actions against the local API: start, cancel, and retry. Every action delegates to the Python API; the unit owns no run state of its own.
-
-## 2. Scope
-
-Included (P2, local, built):
-
-- Start one render (FR-004).
-- Cancel the active render (FR-007).
-- Retry after a terminal state (FR-009).
-
-Out of scope / spec-only (hosted, P3, unbuilt):
-
-- Cancel a hosted job (client FR-007) and retry/resubmit a hosted job (client FR-008). These are the HAC-side notes for this unit; they live in the [jobs/](../jobs/FRD.md) and [auth/](../auth/FRD.md) units and are not implemented yet.
 
 ## 3. Functional Requirements
 
@@ -41,19 +35,44 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 - **Hosted half (spec-only, P3, unbuilt)**: cancel a queued/active job (`POST /api/jobs/{id}/cancel`) and retry/resubmit a terminal job (`POST /api/jobs/{id}/retry` or a new job). Marked "hosted, P3, unbuilt"; see [jobs/FRD.md](../jobs/FRD.md).
 
 ## 4. API Contract References
+### Protocol API
 
-- Start: `POST /api/renders`
-- Cancel: `POST /api/renders/{run_id}/cancel`
-- Retry: `POST /api/renders/{run_id}/retry`
-- Hosted (spec-only): `POST /api/jobs/{id}/cancel`, `POST /api/jobs/{id}/retry`
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | {...} |
+### Aggregate API
 
-See [shared/FRD.md](../shared/FRD.md) § 4.
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | {...} |
 
 ## 5. Non-functional Requirements
 
-- Every action is a native keyboard-accessible control with a clear label.
-- No second render is ever created on a conflict response.
-- An offline API preserves the last known state; nothing is invented.
+| Metric | Target | Measurement method |
+|--------|--------|-------------------|
+| {...} | {...} | {...} |
+
+## 8. Assumptions & Constraints
+
+- The API enforces single-flight; the UI reflects the 409 rather than fighting it.
+- Hosted job routes are not built (`API-04`); the hosted half is a spec note only.
+
+## 9. Glossary
+
+- **Single-flight**: at most one active render per API process; concurrent start attempts get `409 ACTIVE_JOB_CONFLICT`.
+- **Terminal state**: `COMPLETED`, `FAILED`, or `CANCELLED`.
+
+## 2. Scope
+
+Included (P2, local, built):
+
+- Start one render (FR-004).
+- Cancel the active render (FR-007).
+- Retry after a terminal state (FR-009).
+
+Out of scope / spec-only (hosted, P3, unbuilt):
+
+- Cancel a hosted job (client FR-007) and retry/resubmit a hosted job (client FR-008). These are the HAC-side notes for this unit; they live in the [jobs/](../jobs/FRD.md) and [auth/](../auth/FRD.md) units and are not implemented yet.
 
 ## 6. Acceptance Criteria
 
@@ -68,19 +87,3 @@ See [shared/FRD.md](../shared/FRD.md) § 4.
 - Start: enabled-state matrix (idle/terminal + valid input), double-click posts once, 409 renders code + message with no run adopted.
 - Cancel: the cancel route is called, the resulting state is mirrored, no fabricated output.
 - Retry: the new `run_id` is adopted and the old run is no longer polled.
-
-## 8. Assumptions & Constraints
-
-- The API enforces single-flight; the UI reflects the 409 rather than fighting it.
-- Hosted job routes are not built (`API-04`); the hosted half is a spec note only.
-
-## 9. Glossary
-
-- **Single-flight**: at most one active render per API process; concurrent start attempts get `409 ACTIVE_JOB_CONFLICT`.
-- **Terminal state**: `COMPLETED`, `FAILED`, or `CANCELLED`.
-
-## 10. References
-
-- [shared/FRD.md](../shared/FRD.md)
-- [jobs/FRD.md](../jobs/FRD.md)
-- [modules/api/FRD.md](../../modules/api/FRD.md)
