@@ -112,7 +112,7 @@ cd modules/scripting && pytest                        # one module
 cd modules/scripting && pytest tests/unit_scripting_geometry.py   # one file
 cd packages && npm test                            # frontend, if it changed
 
-# Lint
+# Lint / types / architecture
 ruff check modules/                                   # matches ci.yml Lint
 mypy --explicit-package-bases --ignore-missing-imports modules/scripting/src modules/shared/src modules/animator/src
 mypy --config-file mypy-system.ini modules/system/src modules/shared/src/system
@@ -123,7 +123,7 @@ mypy --config-file mypy-api.ini modules/api/src modules/root_api_main_entry.py
 lint-arwaky-cli scan modules/ && lint-arwaky-cli scan packages/
 lint-arwaky-cli fix modules/
 lint-arwaky-cli fix modules/ --dry-run                # preview only
-```
+
 
 ### Guided Skills
 Use [.agents/skills/](.agents/skills/README.md) when a task matches a guided workflow. Read the matching skill before generating structural code.
