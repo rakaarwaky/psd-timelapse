@@ -105,9 +105,7 @@ class CapabilitiesCompositorSceneAssembly(ICompositorSceneAssemblyProtocol):
         """Build the immutable composited-scene value object."""
         output_size = (config.width, config.height)
         mapping = layout.frame_mapping
-        canvas_scale = mapping.output_plane_world_scale(
-            plane_z=DOCUMENT_CANVAS_PLANE_Z
-        )
+        canvas_scale = mapping.output_plane_world_scale(plane_z=DOCUMENT_CANVAS_PLANE_Z)
         background_plane, canvas_plane = self._store_base_planes(
             paths.scene_tex_dir, output_size, canvas_scale
         )
