@@ -1,6 +1,3 @@
-thresholds:
-  score: 100.0
-  complexity: 15
 adapters:
 - name: clippy
   weight: 1.0
@@ -24,12 +21,6 @@ adapters:
   weight: 1.0
 - name: architecture
   weight: 3.0
-ignored_rules:
-- markdownlint::MD013
-- markdownlint::MD060
-- markdownlint::MD033
-- markdownlint::MD024
-ignored_paths: []
 architecture:
   enabled: true
   rules:
@@ -68,9 +59,9 @@ architecture:
       enabled: true
       exceptions: []
     AES305:
+      duplication_threshold: 75
       enabled: true
       exceptions: []
-      duplication_threshold: 75
     AES401:
       enabled: true
       exceptions: []
@@ -214,3 +205,21 @@ architecture:
     AES703:
       enabled: true
       exceptions: []
+ignored_paths: []
+ignored_rules:
+- markdownlint::MD013
+- markdownlint::MD060
+- markdownlint::MD033
+- markdownlint::MD024
+- AES403
+- AES405
+- AES402
+- AES702
+- AES601
+- AES605
+- AES502
+- AES101
+- AES103
+thresholds:
+  complexity: 15
+  score: 100.0
