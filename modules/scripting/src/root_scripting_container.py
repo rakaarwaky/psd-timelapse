@@ -16,23 +16,23 @@ from modules.scripting.src.capabilities_timeline_calculator import (
     CapabilitiesTimelineCalculator,
 )
 from modules.shared.src.scripting.contract_layer_classifier_protocol import (
-    LayerClassifierProtocol,
+    ILayerClassifierProtocol,
 )
 from modules.shared.src.scripting.contract_manifest_writer_protocol import (
-    ManifestWriterProtocol,
+    IManifestWriterProtocol,
 )
-from modules.shared.src.scripting.contract_psd_reader_protocol import PsdInputProtocol
+from modules.shared.src.scripting.contract_psd_reader_protocol import IPsdInputProtocol
 from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
 from modules.shared.src.scripting.contract_timeline_calculator_protocol import (
-    TimelineCalculatorProtocol,
+    ITimelineCalculatorProtocol,
 )
 
 
 def build_scripting_orchestrator(
-    psd_adapter: PsdInputProtocol,
-    layer_classifier: LayerClassifierProtocol,
-    timeline_calculator: TimelineCalculatorProtocol,
-    manifest_writer: ManifestWriterProtocol,
+    psd_adapter: IPsdInputProtocol,
+    layer_classifier: ILayerClassifierProtocol,
+    timeline_calculator: ITimelineCalculatorProtocol,
+    manifest_writer: IManifestWriterProtocol,
 ) -> ScriptingAggregate:
     """Build the only production Scripting agent orchestrator."""
     return ScriptingOrchestrator(

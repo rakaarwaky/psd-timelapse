@@ -15,16 +15,17 @@ from modules.compositor.src.utility_scene_planes import (
 from modules.compositor.src.utility_texture_registry import store_texture
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
 from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
-    CanvasMappingProtocol,
+    ICanvasMappingProtocol,
 )
 from modules.shared.src.compositor.contract_compositor_scene_assembly_protocol import (
-    CompositorSceneAssemblyProtocol,
+    ICompositorSceneAssemblyProtocol,
 )
 from modules.shared.src.compositor.contract_design_mockup_protocol import (
-    DesignMockupProtocol,
+    IDesignMockupProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     DEFAULT_CAMERA_DISTANCE,
+    DOCUMENT_CANVAS_PLANE_Z,
     DOCUMENT_SAFE_INSET_PX,
 )
 from modules.shared.src.compositor.taxonomy_compositor_preparation_vo import (
@@ -41,17 +42,16 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 )
 
 # The document canvas sits behind every animated plane at this depth.
-_DOCUMENT_CANVAS_PLANE_Z = -100.0
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class CapabilitiesCompositorSceneAssembly(CompositorSceneAssemblyProtocol):
+class CapabilitiesCompositorSceneAssembly(ICompositorSceneAssemblyProtocol):
     """Resolve one run's static scene geometry and assemble its scene graph."""
 
     def __init__(
         self,
-        design_mockup: DesignMockupProtocol,
-        canvas_mapping: CanvasMappingProtocol,
+        design_mockup: IDesignMockupProtocol,
+        canvas_mapping: ICanvasMappingProtocol,
     ) -> None:
         self._design_mockup = design_mockup
         self._canvas_mapping = canvas_mapping
@@ -106,7 +106,7 @@ class CapabilitiesCompositorSceneAssembly(CompositorSceneAssemblyProtocol):
         output_size = (config.width, config.height)
         mapping = layout.frame_mapping
         canvas_scale = mapping.output_plane_world_scale(
-            plane_z=_DOCUMENT_CANVAS_PLANE_Z
+            plane_z=DOCUMENT_CANVAS_PLANE_Z
         )
         background_plane, canvas_plane = self._store_base_planes(
             paths.scene_tex_dir, output_size, canvas_scale

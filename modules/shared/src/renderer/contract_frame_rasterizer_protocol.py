@@ -9,7 +9,7 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
 from modules.shared.src.renderer.taxonomy_renderer_vo import FrameBufferBytesVO
 
 
-class FrameRasterizerProtocol(ABC):
+class IFrameIRasterizerProtocol(ABC):
     """Contract for rasterizing one SceneFrame into raw RGBA bytes."""
 
     @abstractmethod
@@ -94,4 +94,4 @@ class FrameRasterizerProtocol(ABC):
         """Release per-session raster resources deterministically."""
 
 
-__all__ = ["FrameRasterizerProtocol"]
+__all__ = ["IFrameIRasterizerProtocol"]

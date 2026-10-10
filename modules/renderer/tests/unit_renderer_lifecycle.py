@@ -427,7 +427,7 @@ def test_gpu_probe_degrades_to_cpu_when_pipeline_raises_attribute_error(
 
     with caplog.at_level(
         logging.WARNING,
-        logger="modules.renderer.src.capabilities_render_context",
+        logger="modules.renderer",
     ):
         assert capability._probe_gpu_pipeline() is False
 

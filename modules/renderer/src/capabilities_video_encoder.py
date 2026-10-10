@@ -1,7 +1,6 @@
 """Video encoder capability for streaming raw frames into FFmpeg."""
 
 import asyncio
-import logging
 import os
 from collections.abc import Callable, Sequence
 from typing import Any, cast
@@ -16,9 +15,10 @@ from modules.renderer.src.utility_video_encoder import (
 )
 from modules.shared.src.common.taxonomy_common_vo import FilePath, FrameCount
 from modules.shared.src.renderer.contract_video_encoder_protocol import (
-    VideoEncoderProtocol,
+    IVideoEncoderProtocol,
 )
 from modules.shared.src.renderer.taxonomy_renderer_constant import (
+    _LOGGER,
     CANCEL_WAIT_TIMEOUT_SECONDS,
     ENCODING_TIMEOUT_SECONDS,
     FFMPEG_EVENT_LOOP_UNAVAILABLE,
@@ -28,13 +28,11 @@ from modules.shared.src.renderer.taxonomy_renderer_constant import (
 from modules.shared.src.renderer.taxonomy_renderer_error import VideoEncodingError
 from modules.shared.src.renderer.taxonomy_renderer_vo import RecordingParams
 
-_LOGGER = logging.getLogger(__name__)
-
 _STDERR_TAIL_LINES: int = 20
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class CapabilitiesVideoEncoder(VideoEncoderProtocol):
+class CapabilitiesVideoEncoder(IVideoEncoderProtocol):
     """Stream raw RGBA frames sequentially into an FFmpeg subprocess pipe."""
 
     _STDERR_KEEP_BYTES: int = 1_048_576

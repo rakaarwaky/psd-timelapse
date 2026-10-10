@@ -91,7 +91,7 @@ class SurfaceImageResolver(Protocol):
 
     The utility rasterizers accept any object that can resolve a layer to its
     RGBA pixels (the shared pixel cache). They must stay free of contract-layer
-    dependencies, so this taxonomy protocol — not ``SurfaceManagerProtocol`` —
+    dependencies, so this taxonomy protocol — not ``ISurfaceManagerProtocol`` —
     is the annotation; ``CapabilitiesSurfaceManager`` satisfies it structurally.
     The returned image is READ-ONLY for every caller: it may be the shared
     cache instance.

@@ -10,7 +10,7 @@ from modules.shared.src.scripting.taxonomy_scripting_entity import TimelineEntit
 from modules.shared.src.scripting.taxonomy_scripting_vo import LayerNameMapVO
 
 
-class ManifestWriterProtocol(ABC):
+class IManifestWriterProtocol(ABC):
     """Protocol for building and creating scripting manifest artifacts."""
 
     @abstractmethod
@@ -37,6 +37,6 @@ class ManifestWriterProtocol(ABC):
         ...
 
 
-ScriptingManifestWriterProtocol = ManifestWriterProtocol
+ScriptingIManifestWriterProtocol = IManifestWriterProtocol
 
-__all__ = ["ManifestWriterProtocol", "ScriptingManifestWriterProtocol"]
+__all__ = ["IManifestWriterProtocol", "ScriptingIManifestWriterProtocol"]

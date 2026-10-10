@@ -7,7 +7,7 @@ from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_manifest_vo import ScriptingManifest
 
 
-class ManifestWriterProtocol(ABC):
+class IManifestWriterProtocol(ABC):
     """Protocol for Animator manifest persistence."""
 
     @staticmethod
@@ -28,6 +28,6 @@ class ManifestWriterProtocol(ABC):
         ...
 
 
-AnimatorManifestWriterProtocol = ManifestWriterProtocol
+AnimatorIManifestWriterProtocol = IManifestWriterProtocol
 
-__all__ = ["AnimatorManifestWriterProtocol", "ManifestWriterProtocol"]
+__all__ = ["AnimatorIManifestWriterProtocol", "IManifestWriterProtocol"]

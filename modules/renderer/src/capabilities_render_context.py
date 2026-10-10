@@ -1,10 +1,12 @@
 """Render context capability for compute backend resolution and lifecycle."""
 
-import logging
 from typing import Any
 
 from modules.shared.src.renderer.contract_render_context_protocol import (
     IRenderContextProtocol,
+)
+from modules.shared.src.renderer.taxonomy_renderer_constant import (
+    _LOGGER,
 )
 from modules.shared.src.renderer.taxonomy_renderer_vo import (
     RenderBackendKind,
@@ -12,8 +14,6 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
     RenderDeviceConfigVO,
     RenderSessionVO,
 )
-
-_LOGGER = logging.getLogger(__name__)
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────

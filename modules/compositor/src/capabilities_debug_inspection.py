@@ -20,7 +20,7 @@ from modules.compositor.src.utility_photoshop_geometry import (
 from modules.compositor.src.utility_texture_registry import with_inline_pixels
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.compositor.contract_compositor_debug_protocol import (
-    CompositorDebugProtocol,
+    ICompositorDebugProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_debug_vo import (
     DebugCursorFrameRequestVO,
@@ -28,15 +28,15 @@ from modules.shared.src.compositor.taxonomy_compositor_debug_vo import (
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
 from modules.shared.src.renderer.contract_rasterizer_protocol import (
-    RasterizerProtocol,
+    IRasterizerProtocol,
 )
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class CapabilitiesDebugInspection(CompositorDebugProtocol):
+class CapabilitiesDebugInspection(ICompositorDebugProtocol):
     """Renders the diagnostic frames the debug surfaces request."""
 
-    def __init__(self, rasterizer: RasterizerProtocol) -> None:
+    def __init__(self, rasterizer: IRasterizerProtocol) -> None:
         self._rasterizer = rasterizer
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────

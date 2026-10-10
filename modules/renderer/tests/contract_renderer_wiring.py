@@ -11,19 +11,19 @@ from modules.renderer.src.root_renderer_container import (
     build_renderer_feature,
 )
 from modules.shared.src.renderer.contract_frame_rasterizer_protocol import (
-    FrameRasterizerProtocol,
+    IFrameIRasterizerProtocol,
 )
 from modules.shared.src.renderer.contract_render_context_protocol import (
-    RenderContextProtocol,
+    IRenderContextProtocol,
 )
 from modules.shared.src.renderer.contract_renderer_aggregate import (
     RendererAggregate,
 )
 from modules.shared.src.renderer.contract_surface_manager_protocol import (
-    SurfaceManagerProtocol,
+    ISurfaceManagerProtocol,
 )
 from modules.shared.src.renderer.contract_video_encoder_protocol import (
-    VideoEncoderProtocol,
+    IVideoEncoderProtocol,
 )
 from modules.shared.src.renderer.taxonomy_renderer_vo import (
     RenderDeviceConfigVO,
@@ -33,10 +33,10 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
 def test_root_dependencies_are_assignable_to_declared_contracts() -> None:
     """Ensure root-resolved implementations satisfy every injected contract."""
     container = RendererContainer()
-    render_context: RenderContextProtocol = container.render_context
-    surface_manager: SurfaceManagerProtocol = container.surface_manager
-    frame_rasterizer: FrameRasterizerProtocol = container.frame_rasterizer
-    video_encoder: VideoEncoderProtocol = container.video_encoder
+    render_context: IRenderContextProtocol = container.render_context
+    surface_manager: ISurfaceManagerProtocol = container.surface_manager
+    frame_rasterizer: IFrameIRasterizerProtocol = container.frame_rasterizer
+    video_encoder: IVideoEncoderProtocol = container.video_encoder
 
     assert all((render_context, surface_manager, frame_rasterizer, video_encoder))
 
@@ -46,10 +46,10 @@ def test_cli_composition_root_resolves_all_injected_dependencies() -> None:
     container = RendererContainer()
 
     assert isinstance(container.orchestrator, RendererAggregate)
-    assert isinstance(container.render_context, RenderContextProtocol)
-    assert isinstance(container.surface_manager, SurfaceManagerProtocol)
-    assert isinstance(container.frame_rasterizer, FrameRasterizerProtocol)
-    assert isinstance(container.video_encoder, VideoEncoderProtocol)
+    assert isinstance(container.render_context, IRenderContextProtocol)
+    assert isinstance(container.surface_manager, ISurfaceManagerProtocol)
+    assert isinstance(container.frame_rasterizer, IFrameIRasterizerProtocol)
+    assert isinstance(container.video_encoder, IVideoEncoderProtocol)
 
 
 @pytest.mark.parametrize("override", ["cpu", "CPU", "  Cpu  "])

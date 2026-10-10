@@ -1,7 +1,10 @@
 """Renderer domain constants."""
 
+import logging
 import os
 from typing import Final
+
+_LOGGER = logging.getLogger("modules.renderer")
 
 RENDER_TEXTURE_CACHE_LIMIT: Final = 512
 GPU_TEXTURE_CACHE_LIMIT: Final = 64
@@ -100,4 +103,5 @@ __all__ = [
     "RENDER_TEXTURE_CACHE_LIMIT",
     "VAAPI_DEVICE_PATH",
     "VERTEX_SHADER",
+    "_LOGGER",
 ]

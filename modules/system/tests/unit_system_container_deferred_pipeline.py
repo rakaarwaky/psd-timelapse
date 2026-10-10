@@ -20,7 +20,7 @@ from modules.shared.src.common.taxonomy_common_vo import (
 )
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineProgress
 from modules.shared.src.system.contract_system_pipeline_protocol import (
-    SystemPipelineProtocol,
+    ISystemPipelineProtocol,
 )
 from modules.shared.src.system.taxonomy_system_vo import (
     RenderRequestVO,
@@ -29,7 +29,7 @@ from modules.shared.src.system.taxonomy_system_vo import (
 )
 
 
-class _StubPipeline(SystemPipelineProtocol):
+class _StubPipeline(ISystemPipelineProtocol):
     """Duck-typed pipeline that records how often it is reached."""
 
     def __init__(self) -> None:
@@ -55,7 +55,7 @@ class _StubPipeline(SystemPipelineProtocol):
 def test_deferred_pipeline_builds_once_and_caches() -> None:
     calls: list[int] = []
 
-    class _StubPipeline(SystemPipelineProtocol):
+    class _StubPipeline(ISystemPipelineProtocol):
         """Duck-typed pipeline that records how often it is reached."""
 
         def __init__(self) -> None:

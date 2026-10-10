@@ -11,7 +11,7 @@ from modules.shared.src.animator.taxonomy_animator_vo import (
 from modules.shared.src.common.taxonomy_common_vo import Rect2D
 
 
-class DragPathGeneratorProtocol(ABC):
+class IDragPathGeneratorProtocol(ABC):
     """Generate motion and drag keyframes for one animated layer."""
 
     @staticmethod
