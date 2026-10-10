@@ -11,6 +11,7 @@ See [ARCHITECTURE.md](../../ARCHITECTURE.md) for the full 7-layer specification.
 | -------- | --------------------- | ---------- | -------- | -------------------------------------------------------------------------------------------- |
 | AES101 | Naming Convention   | HIGH     | Naming | Filename must follow`prefix_concept_suffix` pattern — lowercase, underscore, min 3 words. |
 | AES102 | Suffix Prefix Rules | HIGH     | Naming | Suffix must match layer definition — allowed, forbidden, mandatory strict.                |
+| AES103 | Test File Prefix    | HIGH     | Naming | Files in `tests/` and `benches/` must start with a legal type prefix (`tests/`: `contract_`, `unit_`, `integration_`, `dogfood_`, `smoke_`, `e2e_`, `acceptance_`, `regression_`, `behavioral_`, `mock_`, `fixture_`; `benches/`: `bench_`). |
 
 
 | Code   | Name             | Severity | Group  | Description                                                                                    |

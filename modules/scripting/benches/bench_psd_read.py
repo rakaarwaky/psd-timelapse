@@ -8,6 +8,10 @@ from modules.scripting.src.capabilities_psdtools_adapter import (
     CapabilitiesPsdToolsAdapter,
 )
 
+# Register the shared scripting bench fixtures (conftest.py is not a legal
+# benches/ filename under AES103, so pytest_plugins carries them instead).
+pytest_plugins = ["bench_scripting_fixtures"]
+
 # Worktree root holds fixtures/ alongside modules/.
 _FIXTURE_DIR = Path(__file__).resolve().parents[3] / "fixtures"
 
