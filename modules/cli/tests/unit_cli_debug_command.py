@@ -102,7 +102,7 @@ def test_debug_default_dir_lives_under_xdg_cache_and_is_swept(
     A prior run's frames are removed before the next writes; an explicit dir is
     used untouched so a caller never loses content it asked to keep.
     """
-    from modules.compositor.src.agent_compositor_orchestrator import (
+    from modules.compositor.src.capabilities_compositor_debug import (
         CompositorDebugAggregate,
     )
 

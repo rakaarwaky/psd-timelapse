@@ -2,16 +2,18 @@
 
 A clip mask at least as long as the reveal window used to collapse the
 window to its first frame, so the animated tail disappeared. The clip is
-clamped to ``total_span - 1`` frames instead; the log-once warning now
-lives in the orchestrator (agent layer may hold state; the utility must
-stay stateless).
+clamped to ``total_span - 1`` frames instead; the log-once warning lives
+in the ``utility_animator_clip_warning`` module (stateless utility, the
+latch is module-level there).
 """
 
 import logging
 
 import pytest
 
-from modules.animator.src import agent_animator_orchestrator
+from modules.animator.src.utility_animator_clip_warning import (
+    warn_clip_clamped,
+)
 from modules.animator.src.utility_animator_timeline import (
     compute_reveal_frame_range,
 )
@@ -19,10 +21,12 @@ from modules.animator.src.utility_animator_timeline import (
 
 @pytest.fixture(autouse=True)
 def _reset_log_once_latch() -> object:
-    """Give every test a fresh log-once latch in the orchestrator."""
-    agent_animator_orchestrator._CLIP_CLAMP_WARNED = False
+    """Give every test a fresh log-once latch in the clip-warning utility."""
+    import modules.animator.src.utility_animator_clip_warning as clip_mod
+
+    clip_mod._CLIP_CLAMP_WARNED = False
     yield
-    agent_animator_orchestrator._CLIP_CLAMP_WARNED = False
+    clip_mod._CLIP_CLAMP_WARNED = False
 
 
 def test_shorter_clip_mask_holds_only_its_own_tail() -> None:
@@ -55,9 +59,11 @@ def test_single_frame_window_collapses_without_a_negative_clip() -> None:
 def test_clamp_is_logged_once_per_process(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    with caplog.at_level(logging.WARNING, logger=agent_animator_orchestrator.__name__):
-        agent_animator_orchestrator._warn_clip_clamped(0, 30, 1.0, 30.0)
-        agent_animator_orchestrator._warn_clip_clamped(0, 30, 1.0, 30.0)
+    import modules.animator.src.utility_animator_clip_warning as clip_mod
+
+    with caplog.at_level(logging.WARNING, logger=clip_mod.__name__):
+        warn_clip_clamped(0, 30, 1.0, 30.0)
+        warn_clip_clamped(0, 30, 1.0, 30.0)
 
     warnings = [r for r in caplog.records if "clamping the hold" in r.getMessage()]
     assert len(warnings) == 1
@@ -66,7 +72,9 @@ def test_clamp_is_logged_once_per_process(
 def test_clamp_is_silent_when_no_clip_is_clamped(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    with caplog.at_level(logging.WARNING, logger=agent_animator_orchestrator.__name__):
+    import modules.animator.src.utility_animator_clip_warning as clip_mod
+
+    with caplog.at_level(logging.WARNING, logger=clip_mod.__name__):
         result = compute_reveal_frame_range(0, 100, 0.5, 30.0)
     assert result == (0, 85, False)
     assert caplog.records == []

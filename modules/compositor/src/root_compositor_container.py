@@ -4,13 +4,15 @@ from __future__ import annotations
 
 from modules.animator.src.root_animator_container import AnimatorContainer
 from modules.compositor.src.agent_compositor_orchestrator import (
-    CompositorDebugAggregate,
     CompositorOrchestrator,
 )
 from modules.compositor.src.capabilities_camera_projection import (
     CapabilitiesCameraProjection,
 )
 from modules.compositor.src.capabilities_canvas_mapping import CapabilitiesCanvasMapping
+from modules.compositor.src.capabilities_compositor_debug import (
+    CompositorDebugAggregate,
+)
 from modules.compositor.src.capabilities_compositor_frame_composition import (
     CapabilitiesCompositorFrameComposition,
 )

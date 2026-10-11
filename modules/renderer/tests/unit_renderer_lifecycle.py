@@ -246,10 +246,10 @@ def test_cancel_before_run_is_cleared_when_next_run_is_acquired() -> None:
 
     orchestrator.cancel()
 
-    assert orchestrator._cancel_event.is_set() is True
+    assert orchestrator._state.cancel_event.is_set() is True
     orchestrator._acquire_run()
     try:
-        assert orchestrator._cancel_event.is_set() is False
+        assert orchestrator._state.cancel_event.is_set() is False
         assert orchestrator.active is True
     finally:
         orchestrator._release_run()
