@@ -14,7 +14,7 @@ import pytest
 from modules.animator.src.utility_animator_clip_warning import (
     warn_clip_clamped,
 )
-from modules.animator.src.utility_animator_timeline import (
+from modules.shared.src.animator.utility_animator_timeline import (
     compute_reveal_frame_range,
 )
 

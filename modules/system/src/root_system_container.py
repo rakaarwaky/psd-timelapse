@@ -11,16 +11,16 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import (
 )
 from modules.shared.src.system.contract_system_aggregate import SystemAggregate
 from modules.shared.src.system.contract_system_pipeline_protocol import (
-    ISystemPipelineProtocol,
+    SystemPipelineProtocol,
 )
 from modules.shared.src.system.contract_system_protocol import (
     SystemCapabilitySeamProtocol,
 )
 from modules.shared.src.system.contract_system_services_protocol import (
-    ISystemConfigurationProtocol,
-    ISystemEvidenceProtocol,
-    ISystemProgressProtocol,
-    ISystemWorkspaceProtocol,
+    SystemConfigurationProtocol,
+    SystemEvidenceProtocol,
+    SystemProgressProtocol,
+    SystemWorkspaceProtocol,
 )
 from modules.shared.src.system.taxonomy_system_vo import (
     RenderRequestVO,
@@ -38,7 +38,7 @@ from modules.system.src.capabilities_system_progress import CapabilitiesSystemPr
 from modules.system.src.capabilities_system_workspace import CapabilitiesSystemWorkspace
 
 
-class _DeferredPipeline(ISystemPipelineProtocol):
+class _DeferredPipeline(SystemPipelineProtocol):
     """Build the real pipeline only when a run first reaches the Compositor.
 
     The controller stores this stand-in at composition time so constructing the
@@ -49,11 +49,11 @@ class _DeferredPipeline(ISystemPipelineProtocol):
     that does happen wires the pipeline exactly once (WP-06 6.9).
     """
 
-    def __init__(self, factory: Callable[[], ISystemPipelineProtocol]) -> None:
+    def __init__(self, factory: Callable[[], SystemPipelineProtocol]) -> None:
         self._factory = factory
-        self._built: ISystemPipelineProtocol | None = None
+        self._built: SystemPipelineProtocol | None = None
 
-    def _resolve(self) -> ISystemPipelineProtocol:
+    def _resolve(self) -> SystemPipelineProtocol:
         if self._built is None:
             self._built = self._factory()
         return self._built
@@ -82,11 +82,11 @@ class SystemContainer:
     def __init__(
         self,
         config_path: FilePath | None = None,
-        configuration: ISystemConfigurationProtocol | None = None,
-        workspace: ISystemWorkspaceProtocol | None = None,
-        progress: ISystemProgressProtocol | None = None,
-        evidence: ISystemEvidenceProtocol | None = None,
-        pipeline: ISystemPipelineProtocol | None = None,
+        configuration: SystemConfigurationProtocol | None = None,
+        workspace: SystemWorkspaceProtocol | None = None,
+        progress: SystemProgressProtocol | None = None,
+        evidence: SystemEvidenceProtocol | None = None,
+        pipeline: SystemPipelineProtocol | None = None,
     ) -> None:
         self._configuration = configuration or CapabilitiesSystemConfiguration(
             config_path
@@ -113,7 +113,7 @@ class SystemContainer:
         _ = SystemAggregate
         _ = SystemCapabilitySeamProtocol
 
-    def _build_default_pipeline(self) -> ISystemPipelineProtocol:
+    def _build_default_pipeline(self) -> SystemPipelineProtocol:
         """Compose the Compositor and Renderer containers for one real render."""
         config = self._configuration.load()
         render_config = PsdToMp4Config(
@@ -135,27 +135,27 @@ class SystemContainer:
         return self._orchestrator
 
     @property
-    def configuration(self) -> ISystemConfigurationProtocol:
+    def configuration(self) -> SystemConfigurationProtocol:
         """Return the typed configuration capability."""
         return self._configuration
 
     @property
-    def workspace(self) -> ISystemWorkspaceProtocol:
+    def workspace(self) -> SystemWorkspaceProtocol:
         """Return the local workspace capability."""
         return self._workspace
 
     @property
-    def progress(self) -> ISystemProgressProtocol:
+    def progress(self) -> SystemProgressProtocol:
         """Return the monotonic progress capability."""
         return self._progress
 
     @property
-    def evidence(self) -> ISystemEvidenceProtocol:
+    def evidence(self) -> SystemEvidenceProtocol:
         """Return the structured evidence capability."""
         return self._evidence
 
     @property
-    def pipeline(self) -> ISystemPipelineProtocol:
+    def pipeline(self) -> SystemPipelineProtocol:
         """Return the Compositor pipeline adapter."""
         return self._pipeline
 

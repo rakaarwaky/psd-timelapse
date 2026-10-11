@@ -2,9 +2,8 @@
 
 import math
 
-from modules.animator.src.utility_animator_easing import natural_arc
 from modules.shared.src.animator.contract_drag_path_protocol import (
-    IDragPathGeneratorProtocol,
+    DragPathGeneratorProtocol,
 )
 from modules.shared.src.animator.taxonomy_animator_constant import (
     DRAG_ARC_DISTANCE_RATIO,
@@ -23,11 +22,12 @@ from modules.shared.src.animator.taxonomy_animator_vo import (
     MotionKeyframeVO,
     SourceDirectionVO,
 )
+from modules.shared.src.animator.utility_animator_easing import natural_arc
 from modules.shared.src.common.taxonomy_common_vo import Rect2D
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class DragPathAnimator(IDragPathGeneratorProtocol):
+class DragPathAnimator(DragPathGeneratorProtocol):
     """Generate eased drag paths from a source edge to PSD-native bounds."""
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────

@@ -11,16 +11,16 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
 from modules.shared.src.renderer.contract_frame_rasterizer_protocol import (
-    IFrameRasterizerProtocol,
+    FrameRasterizerProtocol,
 )
 from modules.shared.src.renderer.contract_render_context_protocol import (
-    IRenderContextProtocol,
+    RenderContextProtocol,
 )
 from modules.shared.src.renderer.contract_surface_manager_protocol import (
-    ISurfaceManagerProtocol,
+    SurfaceManagerProtocol,
 )
 from modules.shared.src.renderer.contract_video_encoder_protocol import (
-    IVideoEncoderProtocol,
+    VideoEncoderProtocol,
 )
 from modules.shared.src.renderer.taxonomy_renderer_vo import (
     RendererRequestVO,
@@ -32,10 +32,10 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
 class RendererDependencies:
     """Wiring bundle of every collaborator one Renderer aggregate needs."""
 
-    render_context: IRenderContextProtocol
-    surface_manager: ISurfaceManagerProtocol
-    frame_rasterizer: IFrameRasterizerProtocol
-    video_encoder: IVideoEncoderProtocol
+    render_context: RenderContextProtocol
+    surface_manager: SurfaceManagerProtocol
+    frame_rasterizer: FrameRasterizerProtocol
+    video_encoder: VideoEncoderProtocol
 
 
 class RendererAggregate(ABC):

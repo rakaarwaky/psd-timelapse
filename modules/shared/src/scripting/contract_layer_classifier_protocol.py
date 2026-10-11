@@ -6,7 +6,7 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
 )
 
 
-class ILayerClassifierProtocol(ABC):
+class LayerClassifierProtocol(ABC):
     """Contract for extracting and classifying PSD layers (FR-002)."""
 
     @staticmethod

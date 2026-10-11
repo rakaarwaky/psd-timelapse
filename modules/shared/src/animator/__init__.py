@@ -1,11 +1,11 @@
 """Shared taxonomy and contracts for the Animator feature."""
 
-from .contract_animate_brush_protocol import IAnimateBrushProtocol
+from .contract_animate_brush_protocol import AnimateBrushProtocol
 from .contract_animator_aggregate import AnimatorAggregate
-from .contract_drag_path_protocol import IDragPathGeneratorProtocol
+from .contract_drag_path_protocol import DragPathGeneratorProtocol
 from .contract_manifest_writer_protocol import (
     AnimatorManifestWriterProtocol,
-    IManifestWriterProtocol,
+    ManifestWriterProtocol,
 )
 from .taxonomy_animator_constant import (
     ANIMATION_TYPE_BRUSH,
@@ -37,6 +37,7 @@ __all__ = [
     "ANIMATION_TYPE_DRAG",
     "ANIMATION_TYPE_NONE",
     "KNOWN_ANIMATION_TYPES",
+    "AnimateBrushProtocol",
     "AnimatorAggregate",
     "AnimatorError",
     "AnimatorLayerManifestVO",
@@ -47,12 +48,11 @@ __all__ = [
     "BrushPathError",
     "DragKeyframeVO",
     "DragPathError",
+    "DragPathGeneratorProtocol",
     "FrameNumber",
     "FrameRangeVO",
-    "IAnimateBrushProtocol",
-    "IDragPathGeneratorProtocol",
-    "IManifestWriterProtocol",
     "KeyframeInterpolationError",
+    "ManifestWriterProtocol",
     "MotionKeyframeVO",
     "SourceDirectionVO",
     "TrajectoryGenerationError",

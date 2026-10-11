@@ -18,19 +18,8 @@ from typing import cast
 
 from PIL import Image
 
-from modules.compositor.src.utility_camera_framing import (
-    compute_frame_camera_state,
-)
-from modules.compositor.src.utility_debug_visualizer import (
-    infer_scene_bounds,
-    render_debug_contact_sheet,
-)
-from modules.compositor.src.utility_photoshop_geometry import (
-    photoshop_document_rect,
-)
-from modules.compositor.src.utility_psd_loader import load_psd_root_layers
-from modules.shared.src.animator.contract_animator_aggregate import (
-    AnimatorAggregate,
+from modules.shared.src.animator.contract_animator_protocol import (
+    AnimatorCapabilitySeamProtocol,
 )
 from modules.shared.src.animator.utility_animator_silk_easing import silk_ease
 from modules.shared.src.common.taxonomy_common_constant import DEFAULT_FPS
@@ -40,17 +29,20 @@ from modules.shared.src.common.taxonomy_path_vo import (
     PsdFilePathVO,
 )
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+from modules.shared.src.compositor.contract_compositor_debug_aggregate import (
+    CompositorDebugAggregateProtocol,
+)
 from modules.shared.src.compositor.contract_compositor_debug_protocol import (
-    ICompositorDebugProtocol,
+    CompositorDebugProtocol,
 )
 from modules.shared.src.compositor.contract_design_mockup_protocol import (
-    IDesignMockupProtocol,
+    DesignMockupProtocol,
 )
 from modules.shared.src.compositor.contract_interaction_ui_protocol import (
-    IInteractionUIProtocol,
+    InteractionUIProtocol,
 )
 from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
-    IPhotoshopUIProtocol,
+    PhotoshopUIProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     DOCUMENT_SAFE_INSET_PX,
@@ -72,8 +64,19 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
 )
-from modules.shared.src.scripting.contract_scripting_aggregate import (
-    ScriptingAggregate,
+from modules.shared.src.compositor.utility_camera_framing import (
+    compute_frame_camera_state,
+)
+from modules.shared.src.compositor.utility_debug_visualizer import (
+    infer_scene_bounds,
+    render_debug_contact_sheet,
+)
+from modules.shared.src.compositor.utility_photoshop_geometry import (
+    photoshop_document_rect,
+)
+from modules.shared.src.compositor.utility_psd_loader import load_psd_root_layers
+from modules.shared.src.scripting.contract_scripting_protocol import (
+    ScriptingCapabilitySeamProtocol,
 )
 
 
@@ -104,7 +107,7 @@ class DebugAssetBundle:
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class CompositorDebugAggregate:
+class CompositorDebugAggregate(CompositorDebugAggregateProtocol):
     """Compositor-owned aggregate wiring the four debug protocols together.
 
     This is the only aggregate that re-exposes all four compositor debug
@@ -114,12 +117,12 @@ class CompositorDebugAggregate:
 
     def __init__(
         self,
-        scripting: ScriptingAggregate,
-        animator: AnimatorAggregate,
-        design_mockup: IDesignMockupProtocol,
-        photoshop_ui: IPhotoshopUIProtocol,
-        interaction_ui: IInteractionUIProtocol,
-        debug_inspection: ICompositorDebugProtocol,
+        scripting: ScriptingCapabilitySeamProtocol,
+        animator: AnimatorCapabilitySeamProtocol,
+        design_mockup: DesignMockupProtocol,
+        photoshop_ui: PhotoshopUIProtocol,
+        interaction_ui: InteractionUIProtocol,
+        debug_inspection: CompositorDebugProtocol,
     ) -> None:
         self._scripting = scripting
         self._animator = animator
@@ -280,6 +283,10 @@ class CompositorDebugAggregate:
                 f"  Output Size  : {DEBUG_OUTPUT_SIZE[0]} x {DEBUG_OUTPUT_SIZE[1]} px"
             )
         return 0
+
+    def debug_dir(self, subdir: str, explicit: Path | None = None) -> Path:
+        """Resolve a debug output directory owned by the compositor aggregate."""
+        return self._debug_dir(subdir, explicit)
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
     def __repr__(self) -> str:
@@ -595,5 +602,6 @@ class CompositorDebugAggregate:
 
 __all__ = [
     "CompositorDebugAggregate",
+    "CompositorDebugAggregateProtocol",
     "DebugAssetBundle",
 ]

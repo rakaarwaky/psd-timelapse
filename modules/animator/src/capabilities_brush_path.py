@@ -3,7 +3,7 @@
 import math
 
 from modules.shared.src.animator.contract_animate_brush_protocol import (
-    IAnimateBrushProtocol,
+    AnimateBrushProtocol,
 )
 from modules.shared.src.animator.taxonomy_animator_constant import (
     BRUSH_SIZE_BASE,
@@ -24,7 +24,7 @@ from modules.shared.src.common.taxonomy_common_vo import Rect2D
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class BrushPathAnimator(IAnimateBrushProtocol):
+class BrushPathAnimator(AnimateBrushProtocol):
     """Generate a longest-axis brush sweep within PSD-native layer bounds."""
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────

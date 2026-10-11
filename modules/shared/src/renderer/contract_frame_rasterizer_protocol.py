@@ -9,7 +9,7 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
 from modules.shared.src.renderer.taxonomy_renderer_vo import FrameBufferBytesVO
 
 
-class IFrameRasterizerProtocol(ABC):
+class FrameRasterizerProtocol(ABC):
     """Contract for rasterizing one SceneFrame into raw RGBA bytes."""
 
     @abstractmethod
@@ -47,8 +47,27 @@ class IFrameRasterizerProtocol(ABC):
         scene_frames: Sequence[SceneFrame],
         weights: Sequence[float],
     ) -> FrameBufferBytesVO:
-        """Rasterize a shutter group and return the single accumulated frame."""
-        ...
+        """Rasterize a shutter group and return the single accumulated frame.
+
+        The GPU implementation (RENDER-13 option 1) accumulates all sub-samples
+        in a float32 FBO with weighted linear-light blending, then resolves to
+        sRGB uint8 — one readback instead of N.  CPU backends fall back to
+        sequential rasterization + numpy accumulation.
+        """
+        from modules.shared.src.renderer.utility_camera_relative_motion_blur import (
+            accumulate_linear_light,
+        )
+
+        bufs = self.rasterize_batch(scene_frames)
+        width, height = scene_frames[0].output_size
+        return FrameBufferBytesVO(
+            data=accumulate_linear_light(
+                [b.data for b in bufs], weights, width, height
+            ),
+            width=width,
+            height=height,
+            frame_index=scene_frames[0].frame_index,
+        )
 
     @abstractmethod
     def release(self) -> None:
@@ -56,4 +75,4 @@ class IFrameRasterizerProtocol(ABC):
         ...
 
 
-__all__ = ["IFrameRasterizerProtocol"]
+__all__ = ["FrameRasterizerProtocol"]

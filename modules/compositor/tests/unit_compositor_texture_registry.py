@@ -18,13 +18,7 @@ from typing import Final
 import pytest
 from PIL import Image
 
-from modules.compositor.src import utility_texture_registry as registry
-from modules.compositor.src.utility_texture_registry import (
-    _entry_bytes,
-    peek_texture,
-    store_texture,
-    with_inline_pixels,
-)
+from modules.shared.src.compositor import utility_texture_registry as registry
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     TEXTURE_STORE_LIMIT,
     TEXTURE_STORE_MAX_BYTES,
@@ -34,6 +28,12 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneLayerKind,
     SceneTransform,
     raster_bytes,
+)
+from modules.shared.src.compositor.utility_texture_registry import (
+    _entry_bytes,
+    peek_texture,
+    store_texture,
+    with_inline_pixels,
 )
 
 Store: Final = OrderedDict[str, Image.Image]

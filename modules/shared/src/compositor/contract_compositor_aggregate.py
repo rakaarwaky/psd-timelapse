@@ -17,28 +17,28 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PsdToMp4Config,
 )
 from modules.shared.src.compositor.contract_camera_projection_protocol import (
-    ICameraProjectionProtocol,
+    CameraProjectionProtocol,
 )
 from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
-    ICanvasMappingProtocol,
+    CanvasMappingProtocol,
 )
 from modules.shared.src.compositor.contract_compositor_frame_composition_protocol import (
-    ICompositorFrameCompositionProtocol,
+    CompositorFrameCompositionProtocol,
 )
 from modules.shared.src.compositor.contract_compositor_run_planning_protocol import (
-    ICompositorRunPlanningProtocol,
+    CompositorRunPlanningProtocol,
 )
 from modules.shared.src.compositor.contract_compositor_scene_assembly_protocol import (
-    ICompositorSceneAssemblyProtocol,
+    CompositorSceneAssemblyProtocol,
 )
 from modules.shared.src.compositor.contract_design_mockup_protocol import (
-    IDesignMockupProtocol,
+    DesignMockupProtocol,
 )
 from modules.shared.src.compositor.contract_interaction_ui_protocol import (
-    IInteractionUIProtocol,
+    InteractionUIProtocol,
 )
 from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
-    IPhotoshopUIProtocol,
+    PhotoshopUIProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CompositorRequestVO,
@@ -55,15 +55,15 @@ class CompositorDependencies:
 
     scripting: ScriptingAggregate
     animator: AnimatorAggregate
-    canvas_mapping: ICanvasMappingProtocol
-    interaction_ui: IInteractionUIProtocol
-    photoshop_ui: IPhotoshopUIProtocol
-    design_mockup: IDesignMockupProtocol
-    camera_projection: ICameraProjectionProtocol
+    canvas_mapping: CanvasMappingProtocol
+    interaction_ui: InteractionUIProtocol
+    photoshop_ui: PhotoshopUIProtocol
+    design_mockup: DesignMockupProtocol
+    camera_projection: CameraProjectionProtocol
     config: PsdToMp4Config | None = None
-    run_planning: ICompositorRunPlanningProtocol | None = None
-    scene_assembly: ICompositorSceneAssemblyProtocol | None = None
-    frame_composition: ICompositorFrameCompositionProtocol | None = None
+    run_planning: CompositorRunPlanningProtocol | None = None
+    scene_assembly: CompositorSceneAssemblyProtocol | None = None
+    frame_composition: CompositorFrameCompositionProtocol | None = None
 
 
 class CompositorAggregate(ABC):

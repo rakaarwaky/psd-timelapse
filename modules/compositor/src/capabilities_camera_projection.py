@@ -6,15 +6,9 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from modules.compositor.src.utility_camera_framing import (
-    compute_frame_camera_state as _compute_cam,
-)
-from modules.compositor.src.utility_camera_framing import (
-    world_anchor_for_output_point as _world_anchor,
-)
 from modules.shared.src.animator.utility_animator_silk_easing import silk_ease
 from modules.shared.src.compositor.contract_camera_projection_protocol import (
-    ICameraProjectionProtocol,
+    CameraProjectionProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     DEFAULT_CAMERA_DISTANCE,
@@ -28,11 +22,17 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     Vector3,
     validate_positive_size,
 )
+from modules.shared.src.compositor.utility_camera_framing import (
+    compute_frame_camera_state as _compute_cam,
+)
+from modules.shared.src.compositor.utility_camera_framing import (
+    world_anchor_for_output_point as _world_anchor,
+)
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
 @dataclass(frozen=True)
-class CapabilitiesCameraProjection(ICameraProjectionProtocol):
+class CapabilitiesCameraProjection(CameraProjectionProtocol):
     """Project every independent compositor plane through one perspective camera."""
 
     default_distance: float = DEFAULT_CAMERA_DISTANCE

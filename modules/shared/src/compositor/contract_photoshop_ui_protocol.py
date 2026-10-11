@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from modules.shared.src.compositor.taxonomy_compositor_vo import CanvasRect
 
 
-class IPhotoshopUIProtocol(ABC):
+class PhotoshopUIProtocol(ABC):
     """Generate one transparent Photoshop shell frame."""
 
     @abstractmethod
@@ -23,4 +23,4 @@ class IPhotoshopUIProtocol(ABC):
         ...
 
 
-__all__ = ["IPhotoshopUIProtocol"]
+__all__ = ["PhotoshopUIProtocol"]

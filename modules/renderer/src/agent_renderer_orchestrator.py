@@ -20,12 +20,6 @@ from pathlib import Path
 from threading import Event, Lock
 from typing import cast
 
-from modules.renderer.src.utility_camera_relative_motion_blur import (
-    accumulate_linear_light,
-    accumulate_linear_light_np,
-    centered_shutter_samples,
-    shutter_sample_pairs,
-)
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_pipeline_state_error import (
     PipelineCancelledError,
@@ -44,7 +38,7 @@ from modules.shared.src.renderer.contract_renderer_protocol import (
     RendererCapabilitySeamProtocol,
 )
 from modules.shared.src.renderer.contract_video_encoder_protocol import (
-    IVideoEncoderProtocol,
+    VideoEncoderProtocol,
 )
 from modules.shared.src.renderer.taxonomy_renderer_constant import (
     PROGRESS_REPORT_INTERVAL,
@@ -65,6 +59,12 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
     RendererRequestVO,
     RendererResponseVO,
     RenderResultVO,
+)
+from modules.shared.src.renderer.utility_camera_relative_motion_blur import (
+    accumulate_linear_light,
+    accumulate_linear_light_np,
+    centered_shutter_samples,
+    shutter_sample_pairs,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -267,7 +267,7 @@ class RendererOrchestrator(RendererAggregate, RendererCapabilitySeamProtocol):
         render_config: PsdToMp4Config,
     ) -> RenderResultVO:
         """Stream every rasterized frame into the encoder and finalize."""
-        encoder: IVideoEncoderProtocol | None = None
+        encoder: VideoEncoderProtocol | None = None
         try:
             encoder = self._encoder
             encoder.start_recording(
@@ -305,7 +305,7 @@ class RendererOrchestrator(RendererAggregate, RendererCapabilitySeamProtocol):
     def _stream_frames(
         self,
         frames: Iterator[SceneFrame],
-        encoder: IVideoEncoderProtocol,
+        encoder: VideoEncoderProtocol,
         total_frames: int,
         resolved_output: Path,
     ) -> int:
@@ -404,7 +404,7 @@ class RendererOrchestrator(RendererAggregate, RendererCapabilitySeamProtocol):
         )
 
     def _finalize_encoding(
-        self, encoder: IVideoEncoderProtocol, resolved_output: Path
+        self, encoder: VideoEncoderProtocol, resolved_output: Path
     ) -> None:
         """Seal the encoding and verify FFmpeg produced a non-empty video."""
         self._ensure_not_cancelled(encoder, resolved_output)
@@ -415,7 +415,7 @@ class RendererOrchestrator(RendererAggregate, RendererCapabilitySeamProtocol):
             )
 
     def _ensure_not_cancelled(
-        self, encoder: IVideoEncoderProtocol, output_path: Path
+        self, encoder: VideoEncoderProtocol, output_path: Path
     ) -> None:
         """Raise and clean up when a cancellation was requested."""
         # Read, not an assignment; the scanner reports the `self._state.`
@@ -430,7 +430,7 @@ class RendererOrchestrator(RendererAggregate, RendererCapabilitySeamProtocol):
         )
         raise PipelineCancelledError("Sequential render cancelled")
 
-    def _safe_encoder_cancel(self, encoder: IVideoEncoderProtocol | None) -> None:
+    def _safe_encoder_cancel(self, encoder: VideoEncoderProtocol | None) -> None:
         """Cancel the encoder without letting cleanup mask the in-flight error."""
         if encoder is None:
             return

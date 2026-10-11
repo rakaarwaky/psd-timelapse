@@ -31,7 +31,7 @@ from modules.shared.src.renderer.contract_renderer_protocol import (
     RendererCapabilitySeamProtocol,
 )
 from modules.shared.src.system.contract_system_pipeline_protocol import (
-    ISystemPipelineProtocol,
+    SystemPipelineProtocol,
 )
 from modules.shared.src.system.taxonomy_system_error import (
     SystemControllerError,
@@ -46,7 +46,7 @@ from modules.shared.src.system.taxonomy_system_vo import (
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class CapabilitiesSystemPipeline(ISystemPipelineProtocol):
+class CapabilitiesSystemPipeline(SystemPipelineProtocol):
     """Delegate one System run to the Compositor and Renderer aggregates."""
 
     def __init__(

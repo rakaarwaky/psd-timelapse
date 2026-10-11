@@ -11,7 +11,7 @@ from modules.shared.src.common.taxonomy_xdg_paths_vo import (
     XDGPaths,
 )
 from modules.shared.src.system.contract_system_services_protocol import (
-    ISystemWorkspaceProtocol,
+    SystemWorkspaceProtocol,
 )
 from modules.shared.src.system.taxonomy_system_constant import WorkspaceInitResult
 from modules.shared.src.system.taxonomy_system_vo import (
@@ -20,11 +20,11 @@ from modules.shared.src.system.taxonomy_system_vo import (
     SystemConfigVO,
     ToggleVO,
 )
-from modules.system.src.utility_orphan_cleanup import prune_orphan_runs
+from modules.shared.src.system.utility_orphan_cleanup import prune_orphan_runs
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class CapabilitiesSystemWorkspace(ISystemWorkspaceProtocol):
+class CapabilitiesSystemWorkspace(SystemWorkspaceProtocol):
     """Validate local PSD input and manage one isolated run directory."""
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────

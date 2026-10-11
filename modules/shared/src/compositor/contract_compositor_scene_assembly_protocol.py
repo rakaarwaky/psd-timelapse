@@ -12,7 +12,7 @@ from modules.shared.src.compositor.taxonomy_compositor_preparation_vo import (
 from modules.shared.src.compositor.taxonomy_compositor_vo import CompositedSceneVO
 
 
-class ICompositorSceneAssemblyProtocol(ABC):
+class CompositorSceneAssemblyProtocol(ABC):
     """Resolve the run-static layout and assemble the scene it composites."""
 
     @abstractmethod
@@ -45,4 +45,4 @@ class ICompositorSceneAssemblyProtocol(ABC):
         """
 
 
-__all__ = ["ICompositorSceneAssemblyProtocol"]
+__all__ = ["CompositorSceneAssemblyProtocol"]

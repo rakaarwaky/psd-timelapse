@@ -14,7 +14,7 @@ from modules.shared.src.compositor.taxonomy_compositor_debug_vo import (
 )
 
 
-class ICompositorDebugProtocol(ABC):
+class CompositorDebugProtocol(ABC):
     """Public promise of the debug composition capability."""
 
     @abstractmethod
@@ -40,4 +40,4 @@ class ICompositorDebugProtocol(ABC):
         """
 
 
-__all__ = ["ICompositorDebugProtocol"]
+__all__ = ["CompositorDebugProtocol"]

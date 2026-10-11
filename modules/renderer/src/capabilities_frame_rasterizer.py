@@ -5,18 +5,18 @@ from collections.abc import Callable, Sequence
 import numpy as np
 from PIL import Image
 
-from modules.renderer.src.utility_camera_relative_motion_blur import (
-    interpolate_scene_frame,
-)
 from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
 from modules.shared.src.renderer.contract_frame_rasterizer_protocol import (
-    IFrameRasterizerProtocol,
+    FrameRasterizerProtocol,
 )
 from modules.shared.src.renderer.taxonomy_renderer_vo import FrameBufferBytesVO
+from modules.shared.src.renderer.utility_camera_relative_motion_blur import (
+    interpolate_scene_frame,
+)
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class CapabilitiesFrameRasterizer(IFrameRasterizerProtocol):
+class CapabilitiesFrameRasterizer(FrameRasterizerProtocol):
     """Rasterize composed scene frames through an injected backend function."""
 
     def __init__(

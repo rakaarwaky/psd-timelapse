@@ -5,26 +5,8 @@ from pathlib import Path
 
 from PIL import Image
 
-from modules.compositor.src.utility_brush_reveal import (
-    manifest_brush_progress,
-)
-from modules.compositor.src.utility_camera_framing import (
-    manifest_motion_keyframe,
-    world_to_output_point,
-)
-from modules.compositor.src.utility_manifest_ui import (
-    brush_cursor_position,
-    brush_cursor_radius,
-    draw_brush_cursor_ui,
-    draw_mouse_pointer_ui,
-    manifest_brush_size,
-)
-from modules.compositor.src.utility_texture_registry import (
-    peek_texture,
-    store_texture,
-)
 from modules.shared.src.compositor.contract_interaction_ui_protocol import (
-    IInteractionUIProtocol,
+    InteractionUIProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     CURSOR_FOLLOW_THROUGH_FRAMES,
@@ -39,10 +21,28 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     clean_layer_name,
     is_layer_active_at_frame,
 )
+from modules.shared.src.compositor.utility_brush_reveal import (
+    manifest_brush_progress,
+)
+from modules.shared.src.compositor.utility_camera_framing import (
+    manifest_motion_keyframe,
+    world_to_output_point,
+)
+from modules.shared.src.compositor.utility_manifest_ui import (
+    brush_cursor_position,
+    brush_cursor_radius,
+    draw_brush_cursor_ui,
+    draw_mouse_pointer_ui,
+    manifest_brush_size,
+)
+from modules.shared.src.compositor.utility_texture_registry import (
+    peek_texture,
+    store_texture,
+)
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class CapabilitiesInteractionUI(IInteractionUIProtocol):
+class CapabilitiesInteractionUI(InteractionUIProtocol):
     """Build cursor and brush UI as a transparent texture plane per frame."""
 
     def __init__(self) -> None:

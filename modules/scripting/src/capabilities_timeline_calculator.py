@@ -2,7 +2,7 @@
 
 from modules.shared.src.common.taxonomy_common_vo import Duration
 from modules.shared.src.scripting.contract_timeline_calculator_protocol import (
-    ITimelineCalculatorProtocol,
+    TimelineCalculatorProtocol,
 )
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     BRUSH_DURATION,
@@ -13,7 +13,7 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import RevealStyleVO
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class CapabilitiesTimelineCalculator(ITimelineCalculatorProtocol):
+class CapabilitiesTimelineCalculator(TimelineCalculatorProtocol):
     """Calculate the sequential duration for a layer based on its animation style (FR-003)."""
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────

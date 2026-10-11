@@ -17,11 +17,13 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from pathlib import Path
 
+from PIL import Image
+
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.compositor.taxonomy_compositor_vo import CompositedSceneVO
 
 
-class ICompositorDebugProtocol(ABC):
+class CompositorDebugAggregateProtocol(ABC):
     """One typed interface for the compositor's visual-debug capabilities.
 
     The concrete :class:`CompositorDebugAggregate`
@@ -62,7 +64,7 @@ class ICompositorDebugProtocol(ABC):
         scene: CompositedSceneVO,
         frame_index: int | None = None,
         output_dir: Path | None = None,
-    ) -> list[tuple[int, object]]:
+    ) -> list[tuple[int, Image.Image]]:
         """Render mockup debug frames from a pre-built cached scene VO.
 
         The second element is a PIL Image; typed ``object`` here so the
@@ -101,4 +103,4 @@ class ICompositorDebugProtocol(ABC):
         ...
 
 
-__all__ = ["ICompositorDebugProtocol"]
+__all__ = ["CompositorDebugAggregateProtocol"]

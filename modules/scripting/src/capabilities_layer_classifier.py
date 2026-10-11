@@ -1,7 +1,7 @@
 """Layer classification capability for the active Scripting pipeline."""
 
 from modules.shared.src.scripting.contract_layer_classifier_protocol import (
-    ILayerClassifierProtocol,
+    LayerClassifierProtocol,
 )
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     DIAGONAL_ANGLE_TOLERANCE,
@@ -17,7 +17,7 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class CapabilitiesLayerClassifier(ILayerClassifierProtocol):
+class CapabilitiesLayerClassifier(LayerClassifierProtocol):
     """Classify one PSD layer to determine its animation type and direction (FR-002)."""
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────

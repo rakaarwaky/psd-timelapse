@@ -31,7 +31,7 @@ os.environ.setdefault("PYOPENGL_PLATFORM", "egl")
 # Inbound references for the AES501 orphan scanner: GPU session acquisition
 # drives the ``taxonomy_renderer_egl_vo`` helper chain, and the draw pass
 # drives the ``taxonomy_renderer_gl_vo`` primitives documented on
-# :meth:`IRenderContextProtocol.acquire_session`.
+# :meth:`RenderContextProtocol.acquire_session`.
 _EGL_ACQUISITION = (
     _create_egl_display,
     _choose_egl_config,
@@ -41,7 +41,7 @@ _EGL_ACQUISITION = (
 _GL_PRIMITIVES = (shader_uniform_locations, _create_quad_buffers, _draw_scene_layer)
 
 
-class IRenderContextProtocol(ABC):
+class RenderContextProtocol(ABC):
     """Contract for initializing and releasing the graphics compute context."""
 
     @abstractmethod
@@ -62,4 +62,4 @@ class IRenderContextProtocol(ABC):
         """Release the active compute session and its GL resources."""
 
 
-__all__ = ["IRenderContextProtocol"]
+__all__ = ["RenderContextProtocol"]

@@ -34,16 +34,16 @@ from modules.shared.src.common.utility_common_request_context import (
 )
 from modules.shared.src.system.contract_system_aggregate import SystemAggregate
 from modules.shared.src.system.contract_system_pipeline_protocol import (
-    ISystemPipelineProtocol,
+    SystemPipelineProtocol,
 )
 from modules.shared.src.system.contract_system_protocol import (
     SystemCapabilitySeamProtocol,
 )
 from modules.shared.src.system.contract_system_services_protocol import (
-    ISystemConfigurationProtocol,
-    ISystemEvidenceProtocol,
-    ISystemProgressProtocol,
-    ISystemWorkspaceProtocol,
+    SystemConfigurationProtocol,
+    SystemEvidenceProtocol,
+    SystemProgressProtocol,
+    SystemWorkspaceProtocol,
 )
 from modules.shared.src.system.taxonomy_system_constant import WorkspaceInitResult
 from modules.shared.src.system.taxonomy_system_error import (
@@ -104,11 +104,11 @@ class SystemOrchestrator(SystemAggregate, SystemCapabilitySeamProtocol):
 
     def __init__(
         self,
-        configuration: ISystemConfigurationProtocol,
-        workspace: ISystemWorkspaceProtocol,
-        progress: ISystemProgressProtocol,
-        evidence: ISystemEvidenceProtocol,
-        pipeline: ISystemPipelineProtocol,
+        configuration: SystemConfigurationProtocol,
+        workspace: SystemWorkspaceProtocol,
+        progress: SystemProgressProtocol,
+        evidence: SystemEvidenceProtocol,
+        pipeline: SystemPipelineProtocol,
         stage_timeouts: SystemStageTimeouts | None = None,
     ) -> None:
         self._logger = logging.getLogger(LOGGER_NAME)
@@ -133,7 +133,7 @@ class SystemOrchestrator(SystemAggregate, SystemCapabilitySeamProtocol):
                 raise SystemControllerError(
                     SystemErrorCode.VALIDATION_FAILED,
                     MessageVO(value="START_RENDER requires a request"),
-                    self._state,
+                    self._run_state.state,
                 )
             handle = self.start_render(request.request, request.progress_callback)
             return SystemResponseVO(operation=op, handle=handle)
@@ -160,7 +160,7 @@ class SystemOrchestrator(SystemAggregate, SystemCapabilitySeamProtocol):
                 raise SystemControllerError(
                     SystemErrorCode.VALIDATION_FAILED,
                     MessageVO(value="WAIT_FOR_COMPLETION requires a run_id"),
-                    self._state,
+                    self._run_state.state,
                 )
             return SystemResponseVO(
                 operation=op,
@@ -173,7 +173,7 @@ class SystemOrchestrator(SystemAggregate, SystemCapabilitySeamProtocol):
         raise SystemControllerError(
             SystemErrorCode.VALIDATION_FAILED,
             MessageVO(value=f"Unknown System operation: {op}"),
-            self._state,
+            self._run_state.state,
         )
 
     def load_config(self) -> SystemConfigVO:

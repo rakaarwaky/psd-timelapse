@@ -21,10 +21,10 @@ from modules.shared.src.compositor.contract_compositor_aggregate import (
     CompositorAggregate,
 )
 from modules.shared.src.compositor.contract_compositor_run_planning_protocol import (
-    ICompositorRunPlanningProtocol,
+    CompositorRunPlanningProtocol,
 )
 from modules.shared.src.compositor.contract_compositor_scene_assembly_protocol import (
-    ICompositorSceneAssemblyProtocol,
+    CompositorSceneAssemblyProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_error import (
     CompositorError,
@@ -245,7 +245,7 @@ def test_guard_still_refuses_reentrant_preparation_during_a_run() -> None:
     orchestrator._guard_idle_stage()
 
 
-class _RecordingRunPlanning(ICompositorRunPlanningProtocol):
+class _RecordingRunPlanning(CompositorRunPlanningProtocol):
     """Run-planning double that logs each contract call the agent makes."""
 
     def __init__(self, order: list[str], paths: CompositorRunPathsVO) -> None:
@@ -286,7 +286,7 @@ class _RecordingRunPlanning(ICompositorRunPlanningProtocol):
         return self.timing
 
 
-class _RecordingSceneAssembly(ICompositorSceneAssemblyProtocol):
+class _RecordingSceneAssembly(CompositorSceneAssemblyProtocol):
     """Scene-assembly double that logs each contract call the agent makes."""
 
     def __init__(self, order: list[str], paths: CompositorRunPathsVO) -> None:

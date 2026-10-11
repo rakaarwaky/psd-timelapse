@@ -10,12 +10,8 @@ from collections.abc import Callable
 from typing import cast
 
 from modules.animator.src.utility_animator_clip_warning import warn_clip_clamped
-from modules.animator.src.utility_animator_timeline import (
-    compute_reveal_frame_range,
-)
-from modules.animator.src.utility_motion_quality import motion_quality_issues
 from modules.shared.src.animator.contract_animate_brush_protocol import (
-    IAnimateBrushProtocol,
+    AnimateBrushProtocol,
 )
 from modules.shared.src.animator.contract_animator_aggregate import (
     AnimatorAggregate,
@@ -24,10 +20,10 @@ from modules.shared.src.animator.contract_animator_protocol import (
     AnimatorCapabilitySeamProtocol,
 )
 from modules.shared.src.animator.contract_drag_path_protocol import (
-    IDragPathGeneratorProtocol,
+    DragPathGeneratorProtocol,
 )
 from modules.shared.src.animator.contract_manifest_writer_protocol import (
-    IManifestWriterProtocol,
+    ManifestWriterProtocol,
 )
 from modules.shared.src.animator.taxonomy_animator_constant import (
     ANIMATION_TYPE_BRUSH,
@@ -51,6 +47,10 @@ from modules.shared.src.animator.taxonomy_animator_vo import (
     MotionKeyframeVO,
     SourceDirectionVO,
 )
+from modules.shared.src.animator.utility_animator_timeline import (
+    compute_reveal_frame_range,
+)
+from modules.shared.src.animator.utility_motion_quality import motion_quality_issues
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_manifest_vo import ScriptingManifest
 
@@ -91,9 +91,9 @@ class AnimatorOrchestrator(AnimatorAggregate, AnimatorCapabilitySeamProtocol):
     # ─── Block 1: Class Definition & Constructor ──────────────
     def __init__(
         self,
-        manifest_writer: IManifestWriterProtocol | None = None,
-        drag_animator: IDragPathGeneratorProtocol | None = None,
-        brush_animator: IAnimateBrushProtocol | None = None,
+        manifest_writer: ManifestWriterProtocol | None = None,
+        drag_animator: DragPathGeneratorProtocol | None = None,
+        brush_animator: AnimateBrushProtocol | None = None,
     ) -> None:
         self._manifest_writer = manifest_writer
         self._drag_animator = drag_animator

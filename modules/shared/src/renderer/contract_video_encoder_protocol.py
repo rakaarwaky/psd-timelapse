@@ -6,7 +6,7 @@ from modules.shared.src.common.taxonomy_common_vo import FilePath, FrameCount
 from modules.shared.src.renderer.taxonomy_renderer_vo import RecordingParams
 
 
-class IVideoEncoderProtocol(ABC):
+class VideoEncoderProtocol(ABC):
     """Contract for one sequential FFmpeg recording session."""
 
     @abstractmethod
@@ -35,4 +35,4 @@ class IVideoEncoderProtocol(ABC):
         """Return the number of frames written so far."""
 
 
-__all__ = ["IVideoEncoderProtocol"]
+__all__ = ["VideoEncoderProtocol"]

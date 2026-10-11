@@ -16,7 +16,7 @@ from modules.shared.src.common.taxonomy_common_vo import (
 )
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 from modules.shared.src.system.contract_system_services_protocol import (
-    ISystemConfigurationProtocol,
+    SystemConfigurationProtocol,
 )
 from modules.shared.src.system.taxonomy_system_constant import (
     CONFIG_ENV_VAR,
@@ -43,7 +43,7 @@ from modules.shared.src.system.taxonomy_system_vo import (
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class CapabilitiesSystemConfiguration(ISystemConfigurationProtocol):
+class CapabilitiesSystemConfiguration(SystemConfigurationProtocol):
     """Load typed local configuration from certified defaults and JSON overrides."""
 
     def __init__(self, config_path: FilePath | None = None) -> None:

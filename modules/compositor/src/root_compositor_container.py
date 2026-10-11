@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from modules.animator.src.root_animator_container import AnimatorContainer
 from modules.compositor.src.agent_compositor_orchestrator import (
     CompositorOrchestrator,
@@ -28,48 +30,54 @@ from modules.compositor.src.capabilities_debug_inspection import (
 from modules.compositor.src.capabilities_design_mockup import CapabilitiesDesignMockup
 from modules.compositor.src.capabilities_interaction_ui import CapabilitiesInteractionUI
 from modules.compositor.src.capabilities_photoshop_ui import CapabilitiesPhotoshopUI
-from modules.compositor.src.contract_compositor_debug_aggregate import (
-    ICompositorDebugProtocol,
-)
 from modules.renderer.src.capabilities_rasterizer_adapter import (
     SoftwareRasterizerAdapter,
 )
 from modules.scripting.src.root_scripting_container import ScriptingContainer
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
+from modules.shared.src.animator.contract_animator_protocol import (
+    AnimatorCapabilitySeamProtocol,
+)
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
 from modules.shared.src.compositor.contract_camera_projection_protocol import (
-    ICameraProjectionProtocol,
+    CameraProjectionProtocol,
 )
 from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
-    ICanvasMappingProtocol,
+    CanvasMappingProtocol,
 )
 from modules.shared.src.compositor.contract_compositor_aggregate import (
     CompositorAggregate,
     CompositorDependencies,
 )
+from modules.shared.src.compositor.contract_compositor_debug_aggregate import (
+    CompositorDebugAggregateProtocol,
+)
 from modules.shared.src.compositor.contract_compositor_debug_protocol import (
-    ICompositorDebugProtocol,
+    CompositorDebugProtocol,
 )
 from modules.shared.src.compositor.contract_compositor_frame_composition_protocol import (
-    ICompositorFrameCompositionProtocol,
+    CompositorFrameCompositionProtocol,
 )
 from modules.shared.src.compositor.contract_compositor_run_planning_protocol import (
-    ICompositorRunPlanningProtocol,
+    CompositorRunPlanningProtocol,
 )
 from modules.shared.src.compositor.contract_compositor_scene_assembly_protocol import (
-    ICompositorSceneAssemblyProtocol,
+    CompositorSceneAssemblyProtocol,
 )
 from modules.shared.src.compositor.contract_design_mockup_protocol import (
-    IDesignMockupProtocol,
+    DesignMockupProtocol,
 )
 from modules.shared.src.compositor.contract_interaction_ui_protocol import (
-    IInteractionUIProtocol,
+    InteractionUIProtocol,
 )
 from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
-    IPhotoshopUIProtocol,
+    PhotoshopUIProtocol,
 )
 from modules.shared.src.scripting.contract_scripting_aggregate import (
     ScriptingAggregate,
+)
+from modules.shared.src.scripting.contract_scripting_protocol import (
+    ScriptingCapabilitySeamProtocol,
 )
 
 
@@ -131,9 +139,9 @@ class CompositorContainer:
             scene_assembly=scene_assembly,
             frame_composition=frame_composition,
         )
-        debug_aggregate: ICompositorDebugProtocol = CompositorDebugAggregate(
-            scripting=scripting_aggregate,
-            animator=animator_aggregate,
+        debug_aggregate: CompositorDebugAggregateProtocol = CompositorDebugAggregate(
+            scripting=cast(ScriptingCapabilitySeamProtocol, scripting_aggregate),
+            animator=cast(AnimatorCapabilitySeamProtocol, animator_aggregate),
             design_mockup=design_mockup,
             photoshop_ui=photoshop_ui,
             interaction_ui=interaction_ui,
@@ -230,52 +238,52 @@ class CompositorContainer:
         return self._animator
 
     @property
-    def canvas_mapping(self) -> ICanvasMappingProtocol:
+    def canvas_mapping(self) -> CanvasMappingProtocol:
         """Return the injected canvas-mapping capability."""
         return self._canvas_mapping
 
     @property
-    def interaction_ui(self) -> IInteractionUIProtocol:
+    def interaction_ui(self) -> InteractionUIProtocol:
         """Return the injected Interaction UI capability."""
         return self._interaction_ui
 
     @property
-    def photoshop_ui(self) -> IPhotoshopUIProtocol:
+    def photoshop_ui(self) -> PhotoshopUIProtocol:
         """Return the injected Photoshop UI capability."""
         return self._photoshop_ui
 
     @property
-    def design_mockup(self) -> IDesignMockupProtocol:
+    def design_mockup(self) -> DesignMockupProtocol:
         """Return the injected Design Mockup capability."""
         return self._design_mockup
 
     @property
-    def camera_projection(self) -> ICameraProjectionProtocol:
+    def camera_projection(self) -> CameraProjectionProtocol:
         """Return the injected Camera Projection capability."""
         return self._camera_projection
 
     @property
-    def debug_inspection(self) -> ICompositorDebugProtocol:
+    def debug_inspection(self) -> CompositorDebugProtocol:
         """Return the visual-debug composition capability."""
         return self._debug_inspection
 
     @property
-    def debug_aggregate(self) -> ICompositorDebugProtocol:
+    def debug_aggregate(self) -> CompositorDebugAggregateProtocol:
         """Return the compositor debug aggregate wiring the four debug protocols."""
         return self._debug_aggregate
 
     @property
-    def run_planning(self) -> ICompositorRunPlanningProtocol:
+    def run_planning(self) -> CompositorRunPlanningProtocol:
         """Return the manifest run-planning capability."""
         return self._run_planning
 
     @property
-    def scene_assembly(self) -> ICompositorSceneAssemblyProtocol:
+    def scene_assembly(self) -> CompositorSceneAssemblyProtocol:
         """Return the static scene-assembly capability."""
         return self._scene_assembly
 
     @property
-    def frame_composition(self) -> ICompositorFrameCompositionProtocol:
+    def frame_composition(self) -> CompositorFrameCompositionProtocol:
         """Return the per-frame scene-composition capability."""
         return self._frame_composition
 

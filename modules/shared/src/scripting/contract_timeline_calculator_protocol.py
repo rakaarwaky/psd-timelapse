@@ -4,7 +4,7 @@ from modules.shared.src.common.taxonomy_common_vo import Duration
 from modules.shared.src.scripting.taxonomy_scripting_vo import RevealStyleVO
 
 
-class ITimelineCalculatorProtocol(ABC):
+class TimelineCalculatorProtocol(ABC):
     """Contract for calculating sequential timing (FR-003)."""
 
     @staticmethod

@@ -12,7 +12,7 @@ from modules.shared.src.system.taxonomy_system_vo import (
 )
 
 
-class ISystemPipelineProtocol(ABC):
+class SystemPipelineProtocol(ABC):
     """Boundary between the System controller and a concrete pipeline executor."""
 
     @property
@@ -37,4 +37,4 @@ class ISystemPipelineProtocol(ABC):
         ...
 
 
-__all__ = ["ISystemPipelineProtocol"]
+__all__ = ["SystemPipelineProtocol"]

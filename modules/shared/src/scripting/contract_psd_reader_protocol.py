@@ -8,7 +8,7 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
 )
 
 
-class IPsdInputProtocol(ABC):
+class PsdInputProtocol(ABC):
     """Protocol for the PSD operations required by the active Scripting agent."""
 
     @abstractmethod

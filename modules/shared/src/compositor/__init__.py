@@ -2,28 +2,28 @@
 
 from modules.shared.src.common.taxonomy_common_vo import BlendMode
 from modules.shared.src.compositor.contract_camera_projection_protocol import (
-    ICameraProjectionProtocol,
+    CameraProjectionProtocol,
 )
 from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
-    ICanvasMappingProtocol,
+    CanvasMappingProtocol,
 )
 from modules.shared.src.compositor.contract_compositor_aggregate import (
     CompositorAggregate,
 )
 from modules.shared.src.compositor.contract_compositor_debug_protocol import (
-    ICompositorDebugProtocol,
+    CompositorDebugProtocol,
 )
 from modules.shared.src.compositor.contract_compositor_protocol import (
     CompositorCapabilitySeamProtocol,
 )
 from modules.shared.src.compositor.contract_design_mockup_protocol import (
-    IDesignMockupProtocol,
+    DesignMockupProtocol,
 )
 from modules.shared.src.compositor.contract_interaction_ui_protocol import (
-    IInteractionUIProtocol,
+    InteractionUIProtocol,
 )
 from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
-    IPhotoshopUIProtocol,
+    PhotoshopUIProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_error import (
     CameraProjectionError,
@@ -73,28 +73,26 @@ __all__ = [
     "CameraKeyframe",
     "CameraMotion",
     "CameraProjectionError",
+    "CameraProjectionProtocol",
     "CameraState",
     "CanvasMapping",
+    "CanvasMappingProtocol",
     "CanvasRect",
     "ColorTuple",
     "CompositedSceneVO",
     "CompositorAggregate",
     "CompositorCapabilitySeamProtocol",
-    "ICompositorDebugProtocol",
+    "CompositorDebugProtocol",
     "CompositorError",
     "CompositorOperationVO",
     "CompositorRequestVO",
     "CompositorResponseVO",
     "CursorStyle",
     "CursorTrailPoint",
+    "DesignMockupProtocol",
     "FrameBuffer",
     "FrameCompositionError",
-    "ICameraProjectionProtocol",
-    "ICanvasMappingProtocol",
-    "ICompositorDebugProtocol",
-    "IDesignMockupProtocol",
-    "IInteractionUIProtocol",
-    "IPhotoshopUIProtocol",
+    "InteractionUIProtocol",
     "LayerCount",
     "LayerName",
     "LayerOpacity",
@@ -103,6 +101,7 @@ __all__ = [
     "OverlayAnchor",
     "OverlayContent",
     "OverlayType",
+    "PhotoshopUIProtocol",
     "PhotoshopUiAssetError",
     "RenderPass",
     "Rotation3",

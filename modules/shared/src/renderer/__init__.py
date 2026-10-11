@@ -1,10 +1,10 @@
 """Shared renderer taxonomy and contract modules."""
 
 from modules.shared.src.renderer.contract_frame_rasterizer_protocol import (
-    IFrameRasterizerProtocol,
+    FrameRasterizerProtocol,
 )
 from modules.shared.src.renderer.contract_render_context_protocol import (
-    IRenderContextProtocol,
+    RenderContextProtocol,
 )
 from modules.shared.src.renderer.contract_renderer_aggregate import (
     RendererAggregate,
@@ -13,10 +13,10 @@ from modules.shared.src.renderer.contract_renderer_protocol import (
     RendererCapabilitySeamProtocol,
 )
 from modules.shared.src.renderer.contract_surface_manager_protocol import (
-    ISurfaceManagerProtocol,
+    SurfaceManagerProtocol,
 )
 from modules.shared.src.renderer.contract_video_encoder_protocol import (
-    IVideoEncoderProtocol,
+    VideoEncoderProtocol,
 )
 from modules.shared.src.renderer.taxonomy_renderer_constant import (
     ENCODING_TIMEOUT_SECONDS,
@@ -56,16 +56,14 @@ __all__ = [
     "CodecSelectionError",
     "EncodingConfig",
     "FrameBufferBytesVO",
+    "FrameRasterizerProtocol",
     "GpuContextBindError",
     "GpuInitializationError",
-    "IFrameRasterizerProtocol",
-    "IRenderContextProtocol",
-    "ISurfaceManagerProtocol",
-    "IVideoEncoderProtocol",
     "QualityPresetVO",
     "RasterizationError",
     "RecordingParams",
     "RenderBackendKind",
+    "RenderContextProtocol",
     "RenderContextVO",
     "RenderDeviceConfigVO",
     "RenderResultVO",
@@ -78,6 +76,8 @@ __all__ = [
     "RendererResponseVO",
     "SurfaceHandleVO",
     "SurfaceManagementError",
+    "SurfaceManagerProtocol",
+    "VideoEncoderProtocol",
     "VideoEncodingError",
     "resolve_layer_pixels",
 ]

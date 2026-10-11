@@ -6,24 +6,20 @@ from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 
-from modules.compositor.src.utility_texture_registry import (
-    peek_texture,
-    with_inline_pixels,
-)
 from modules.shared.src.compositor.contract_camera_projection_protocol import (
-    ICameraProjectionProtocol,
+    CameraProjectionProtocol,
 )
 from modules.shared.src.compositor.contract_compositor_frame_composition_protocol import (
-    ICompositorFrameCompositionProtocol,
+    CompositorFrameCompositionProtocol,
 )
 from modules.shared.src.compositor.contract_design_mockup_protocol import (
-    IDesignMockupProtocol,
+    DesignMockupProtocol,
 )
 from modules.shared.src.compositor.contract_interaction_ui_protocol import (
-    IInteractionUIProtocol,
+    InteractionUIProtocol,
 )
 from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
-    IPhotoshopUIProtocol,
+    PhotoshopUIProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     DEFAULT_FOCAL_LENGTH,
@@ -43,18 +39,22 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
 )
+from modules.shared.src.compositor.utility_texture_registry import (
+    peek_texture,
+    with_inline_pixels,
+)
 
 
-class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol):
+class CapabilitiesCompositorFrameComposition(CompositorFrameCompositionProtocol):
     """Resolve a frame's planes and assemble the immutable SceneFrame."""
 
     # ─── Block 1: Class Definition & Constructor ──────────────
     def __init__(
         self,
-        interaction_ui: IInteractionUIProtocol,
-        photoshop_ui: IPhotoshopUIProtocol,
-        design_mockup: IDesignMockupProtocol,
-        camera_projection: ICameraProjectionProtocol,
+        interaction_ui: InteractionUIProtocol,
+        photoshop_ui: PhotoshopUIProtocol,
+        design_mockup: DesignMockupProtocol,
+        camera_projection: CameraProjectionProtocol,
     ) -> None:
         self._interaction_ui = interaction_ui
         self._photoshop_ui = photoshop_ui

@@ -10,18 +10,18 @@ from modules.scripting.src.utility_scripting_classification import (
 from modules.shared.src.common.taxonomy_common_vo import FrameRate, Rect2D
 from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
 from modules.shared.src.scripting.contract_layer_classifier_protocol import (
-    ILayerClassifierProtocol,
+    LayerClassifierProtocol,
 )
 from modules.shared.src.scripting.contract_manifest_writer_protocol import (
-    IManifestWriterProtocol,
+    ManifestWriterProtocol,
 )
-from modules.shared.src.scripting.contract_psd_reader_protocol import IPsdInputProtocol
+from modules.shared.src.scripting.contract_psd_reader_protocol import PsdInputProtocol
 from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
 from modules.shared.src.scripting.contract_scripting_protocol import (
     ScriptingCapabilitySeamProtocol,
 )
 from modules.shared.src.scripting.contract_timeline_calculator_protocol import (
-    ITimelineCalculatorProtocol,
+    TimelineCalculatorProtocol,
 )
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     INTRO_DURATION,
@@ -50,10 +50,10 @@ class ScriptingOrchestrator(ScriptingAggregate, ScriptingCapabilitySeamProtocol)
 
     def __init__(
         self,
-        psd_adapter: IPsdInputProtocol,
-        layer_classifier: ILayerClassifierProtocol,
-        timeline_calculator: ITimelineCalculatorProtocol,
-        manifest_writer: IManifestWriterProtocol,
+        psd_adapter: PsdInputProtocol,
+        layer_classifier: LayerClassifierProtocol,
+        timeline_calculator: TimelineCalculatorProtocol,
+        manifest_writer: ManifestWriterProtocol,
     ) -> None:
         self._psd_adapter = psd_adapter
         self._layer_classifier = layer_classifier
