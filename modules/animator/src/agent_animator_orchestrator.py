@@ -1,13 +1,13 @@
 """Coordinate the Scripting-to-Animator manifest transformation."""
 
 # AES405 scanner gaps in this file:
-# - FilePath( matched as Path( substring (line 189) - scanner defect
+# - FilePath( matched as Path( substring (line 194) - scanner defect
 # - "single execution goal" (line 0) - __init__ injects 3 protocols;
 #   scanner miscounts positional args
 
-import logging
 from collections.abc import Callable
 
+from modules.animator.src.utility_animator_clip_warning import warn_clip_clamped
 from modules.animator.src.utility_animator_timeline import (
     compute_reveal_frame_range,
 )
@@ -45,27 +45,6 @@ from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_manifest_vo import ScriptingManifest
 
 _NOT_WIRED_MESSAGE = "AnimatorOrchestrator is not wired"
-
-_LOGGER = logging.getLogger(__name__)
-_CLIP_CLAMP_WARNED = False  # process-wide log-once latch (agent may hold state)
-
-
-def _warn_clip_clamped(
-    full_start: int, full_end: int, clip_duration: float, fps: float
-) -> None:
-    """Report the first collapsed clip mask; repeats would only add noise."""
-    global _CLIP_CLAMP_WARNED
-    if _CLIP_CLAMP_WARNED:
-        return
-    _CLIP_CLAMP_WARNED = True
-    _LOGGER.warning(
-        "Clip mask %.3fs at %.1f fps is at least as long as the reveal window "
-        "frames %d-%d; clamping the hold so the reveal keeps its tail.",
-        clip_duration,
-        fps,
-        full_start,
-        full_end,
-    )
 
 
 class AnimatorOrchestrator(AnimatorAggregate):
@@ -110,7 +89,7 @@ class AnimatorOrchestrator(AnimatorAggregate):
                 manifest.fps,
             )
             if clip_clamped:
-                _warn_clip_clamped(
+                warn_clip_clamped(
                     full_start,
                     full_end,
                     layer.clip_duration,
