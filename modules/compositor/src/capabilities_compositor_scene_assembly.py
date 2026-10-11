@@ -7,13 +7,13 @@ from pathlib import Path
 
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
 from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
-    CanvasMappingProtocol,
+    ICanvasMappingProtocol,
 )
 from modules.shared.src.compositor.contract_compositor_scene_assembly_protocol import (
-    CompositorSceneAssemblyProtocol,
+    ICompositorSceneAssemblyProtocol,
 )
 from modules.shared.src.compositor.contract_design_mockup_protocol import (
-    DesignMockupProtocol,
+    IDesignMockupProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     DEFAULT_CAMERA_DISTANCE,
@@ -43,13 +43,13 @@ from modules.shared.src.compositor.utility_texture_registry import store_texture
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class CapabilitiesCompositorSceneAssembly(CompositorSceneAssemblyProtocol):
+class CapabilitiesCompositorSceneAssembly(ICompositorSceneAssemblyProtocol):
     """Resolve one run's static scene geometry and assemble its scene graph."""
 
     def __init__(
         self,
-        design_mockup: DesignMockupProtocol,
-        canvas_mapping: CanvasMappingProtocol,
+        design_mockup: IDesignMockupProtocol,
+        canvas_mapping: ICanvasMappingProtocol,
     ) -> None:
         self._design_mockup = design_mockup
         self._canvas_mapping = canvas_mapping

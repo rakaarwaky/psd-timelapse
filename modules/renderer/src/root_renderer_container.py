@@ -23,20 +23,20 @@ from modules.renderer.src.capabilities_surface_manager import (
 from modules.renderer.src.capabilities_video_encoder import CapabilitiesVideoEncoder
 from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
 from modules.shared.src.renderer.contract_frame_rasterizer_protocol import (
-    FrameRasterizerProtocol,
+    IFrameRasterizerProtocol,
 )
 from modules.shared.src.renderer.contract_render_context_protocol import (
-    RenderContextProtocol,
+    IRenderContextProtocol,
 )
 from modules.shared.src.renderer.contract_renderer_aggregate import (
     RendererAggregate,
     RendererDependencies,
 )
 from modules.shared.src.renderer.contract_surface_manager_protocol import (
-    SurfaceManagerProtocol,
+    ISurfaceManagerProtocol,
 )
 from modules.shared.src.renderer.contract_video_encoder_protocol import (
-    VideoEncoderProtocol,
+    IVideoEncoderProtocol,
 )
 from modules.shared.src.renderer.taxonomy_renderer_vo import (
     RenderBackendKind,
@@ -94,14 +94,14 @@ except (ImportError, AttributeError):
 
 
 def _cpu_fn(
-    surface_manager: SurfaceManagerProtocol,
+    surface_manager: ISurfaceManagerProtocol,
 ) -> Callable[[SceneFrame], Image.Image]:
     return functools.partial(render_scene_software, surface_manager=surface_manager)
 
 
 def _select_raster_backend(
-    render_context: RenderContextProtocol,
-    surface_manager: SurfaceManagerProtocol,
+    render_context: IRenderContextProtocol,
+    surface_manager: ISurfaceManagerProtocol,
 ) -> tuple[
     Callable[[SceneFrame], Image.Image],
     Callable[[Sequence[SceneFrame]], list[Image.Image]] | None,
@@ -224,22 +224,22 @@ class RendererContainer:
         self._orchestrator = RendererOrchestrator(dependencies)
 
     @property
-    def render_context(self) -> RenderContextProtocol:
+    def render_context(self) -> IRenderContextProtocol:
         """Return the injected render-context capability."""
         return self._render_context
 
     @property
-    def surface_manager(self) -> SurfaceManagerProtocol:
+    def surface_manager(self) -> ISurfaceManagerProtocol:
         """Return the injected surface-manager capability."""
         return self._surface_manager
 
     @property
-    def frame_rasterizer(self) -> FrameRasterizerProtocol:
+    def frame_rasterizer(self) -> IFrameRasterizerProtocol:
         """Return the injected frame-rasterizer capability."""
         return self._frame_rasterizer
 
     @property
-    def video_encoder(self) -> VideoEncoderProtocol:
+    def video_encoder(self) -> IVideoEncoderProtocol:
         """Return the injected video-encoder capability."""
         return self._video_encoder
 

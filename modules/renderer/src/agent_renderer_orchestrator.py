@@ -38,7 +38,7 @@ from modules.shared.src.renderer.contract_renderer_protocol import (
     RendererCapabilitySeamProtocol,
 )
 from modules.shared.src.renderer.contract_video_encoder_protocol import (
-    VideoEncoderProtocol,
+    IVideoEncoderProtocol,
 )
 from modules.shared.src.renderer.taxonomy_renderer_constant import (
     PROGRESS_REPORT_INTERVAL,
@@ -267,7 +267,7 @@ class RendererOrchestrator(RendererAggregate, RendererCapabilitySeamProtocol):
         render_config: PsdToMp4Config,
     ) -> RenderResultVO:
         """Stream every rasterized frame into the encoder and finalize."""
-        encoder: VideoEncoderProtocol | None = None
+        encoder: IVideoEncoderProtocol | None = None
         try:
             encoder = self._encoder
             encoder.start_recording(
@@ -305,7 +305,7 @@ class RendererOrchestrator(RendererAggregate, RendererCapabilitySeamProtocol):
     def _stream_frames(
         self,
         frames: Iterator[SceneFrame],
-        encoder: VideoEncoderProtocol,
+        encoder: IVideoEncoderProtocol,
         total_frames: int,
         resolved_output: Path,
     ) -> int:
@@ -404,7 +404,7 @@ class RendererOrchestrator(RendererAggregate, RendererCapabilitySeamProtocol):
         )
 
     def _finalize_encoding(
-        self, encoder: VideoEncoderProtocol, resolved_output: Path
+        self, encoder: IVideoEncoderProtocol, resolved_output: Path
     ) -> None:
         """Seal the encoding and verify FFmpeg produced a non-empty video."""
         self._ensure_not_cancelled(encoder, resolved_output)
@@ -415,7 +415,7 @@ class RendererOrchestrator(RendererAggregate, RendererCapabilitySeamProtocol):
             )
 
     def _ensure_not_cancelled(
-        self, encoder: VideoEncoderProtocol, output_path: Path
+        self, encoder: IVideoEncoderProtocol, output_path: Path
     ) -> None:
         """Raise and clean up when a cancellation was requested."""
         # Read, not an assignment; the scanner reports the `self._state.`
@@ -430,7 +430,7 @@ class RendererOrchestrator(RendererAggregate, RendererCapabilitySeamProtocol):
         )
         raise PipelineCancelledError("Sequential render cancelled")
 
-    def _safe_encoder_cancel(self, encoder: VideoEncoderProtocol | None) -> None:
+    def _safe_encoder_cancel(self, encoder: IVideoEncoderProtocol | None) -> None:
         """Cancel the encoder without letting cleanup mask the in-flight error."""
         if encoder is None:
             return

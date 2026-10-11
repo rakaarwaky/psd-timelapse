@@ -5,14 +5,14 @@ from modules.shared.src.common.taxonomy_path_vo import (
     PsdFilePathVO,
 )
 
-from .contract_layer_classifier_protocol import LayerClassifierProtocol
+from .contract_layer_classifier_protocol import ILayerClassifierProtocol
 from .contract_manifest_writer_protocol import (
-    ManifestWriterProtocol,
+    IManifestWriterProtocol,
     ScriptingManifestWriterProtocol,
 )
-from .contract_psd_reader_protocol import PsdInputProtocol
+from .contract_psd_reader_protocol import IPsdInputProtocol
 from .contract_scripting_aggregate import ScriptingAggregate
-from .contract_timeline_calculator_protocol import TimelineCalculatorProtocol
+from .contract_timeline_calculator_protocol import ITimelineCalculatorProtocol
 from .taxonomy_scripting_constant import (
     DIAGONAL_ANGLE_TOLERANCE,
     HORIZONTAL_ASPECT_RATIO_THRESHOLD,
@@ -44,15 +44,16 @@ __all__ = [
     "VERTICAL_ASPECT_RATIO_THRESHOLD",
     "AspectRatioVO",
     "ClassificationResult",
+    "ILayerClassifierProtocol",
+    "IManifestWriterProtocol",
+    "IPsdInputProtocol",
+    "ITimelineCalculatorProtocol",
     "LayerClassificationError",
-    "LayerClassifierProtocol",
     "LayerNameVO",
     "LayerVO",
     "ManifestPathVO",
-    "ManifestWriterProtocol",
     "PsdFilePathVO",
     "PsdInfoVO",
-    "PsdInputProtocol",
     "PsdParseError",
     "PsdValidationError",
     "RevealStyleVO",
@@ -62,7 +63,6 @@ __all__ = [
     "ScriptingManifestWriterProtocol",
     "TimelineAction",
     "TimelineCalculationError",
-    "TimelineCalculatorProtocol",
     "TimelineConfigVO",
     "TimelineEntity",
 ]

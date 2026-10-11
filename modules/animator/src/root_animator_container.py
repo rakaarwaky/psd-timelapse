@@ -5,21 +5,21 @@ from modules.animator.src.capabilities_brush_path import BrushPathAnimator
 from modules.animator.src.capabilities_drag_path import DragPathAnimator
 from modules.animator.src.capabilities_manifest_writer import ManifestWriter
 from modules.shared.src.animator.contract_animate_brush_protocol import (
-    AnimateBrushProtocol,
+    IAnimateBrushProtocol,
 )
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
 from modules.shared.src.animator.contract_drag_path_protocol import (
-    DragPathGeneratorProtocol,
+    IDragPathGeneratorProtocol,
 )
 from modules.shared.src.animator.contract_manifest_writer_protocol import (
-    ManifestWriterProtocol,
+    IManifestWriterProtocol,
 )
 
 
 def build_animator_orchestrator(
-    manifest_writer: ManifestWriterProtocol | None = None,
-    drag_animator: DragPathGeneratorProtocol | None = None,
-    brush_animator: AnimateBrushProtocol | None = None,
+    manifest_writer: IManifestWriterProtocol | None = None,
+    drag_animator: IDragPathGeneratorProtocol | None = None,
+    brush_animator: IAnimateBrushProtocol | None = None,
 ) -> AnimatorOrchestrator:
     """Build and validate the Animator dependency graph."""
     orchestrator = AnimatorOrchestrator(
@@ -37,9 +37,9 @@ class AnimatorContainer:
 
     def __init__(
         self,
-        manifest_writer: ManifestWriterProtocol | None = None,
-        drag_animator: DragPathGeneratorProtocol | None = None,
-        brush_animator: AnimateBrushProtocol | None = None,
+        manifest_writer: IManifestWriterProtocol | None = None,
+        drag_animator: IDragPathGeneratorProtocol | None = None,
+        brush_animator: IAnimateBrushProtocol | None = None,
     ) -> None:
         self._manifest_writer = manifest_writer or ManifestWriter()
         self._drag_animator = drag_animator or DragPathAnimator()
@@ -56,17 +56,17 @@ class AnimatorContainer:
         return self._orchestrator
 
     @property
-    def manifest_writer(self) -> ManifestWriterProtocol:
+    def manifest_writer(self) -> IManifestWriterProtocol:
         """Return the manifest writer dependency."""
         return self._manifest_writer
 
     @property
-    def drag_animator(self) -> DragPathGeneratorProtocol:
+    def drag_animator(self) -> IDragPathGeneratorProtocol:
         """Return the drag-path dependency."""
         return self._drag_animator
 
     @property
-    def brush_animator(self) -> AnimateBrushProtocol:
+    def brush_animator(self) -> IAnimateBrushProtocol:
         """Return the brush-path dependency."""
         return self._brush_animator
 

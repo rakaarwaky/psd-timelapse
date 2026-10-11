@@ -1,9 +1,9 @@
-"""Concrete RasterizerProtocol adapter over the CPU software rasterizer.
+"""Concrete IRasterizerProtocol adapter over the CPU software rasterizer.
 
 Lives in the capabilities layer (not utility) because it is a class that
 implements a shared contract, which AES404 forbids in utility files.
 The Compositor container wires this adapter into CapabilitiesDebugInspection
-so the compositor depends on the shared RasterizerProtocol contract rather
+so the compositor depends on the shared IRasterizerProtocol contract rather
 than on the renderer implementation module directly.
 """
 
@@ -13,7 +13,7 @@ from PIL import Image
 
 from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
 from modules.shared.src.renderer.contract_rasterizer_protocol import (
-    RasterizerProtocol,
+    IRasterizerProtocol,
 )
 from modules.shared.src.renderer.taxonomy_renderer_vo import SurfaceImageResolver
 from modules.shared.src.renderer.utility_software_rasterizer import (
@@ -22,8 +22,8 @@ from modules.shared.src.renderer.utility_software_rasterizer import (
 
 
 # ─── Block 1: Struct Definition ───────────────────────────
-class SoftwareRasterizerAdapter(RasterizerProtocol):
-    """``RasterizerProtocol`` implementation backed by the CPU software rasterizer."""
+class SoftwareRasterizerAdapter(IRasterizerProtocol):
+    """``IRasterizerProtocol`` implementation backed by the CPU software rasterizer."""
 
     # ─── Block 2: Protocol Trait Implementation ─────────────
     def __init__(self, surface_manager: SurfaceImageResolver | None = None) -> None:

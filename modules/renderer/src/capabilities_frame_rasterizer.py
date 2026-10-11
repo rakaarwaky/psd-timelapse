@@ -7,7 +7,7 @@ from PIL import Image
 
 from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
 from modules.shared.src.renderer.contract_frame_rasterizer_protocol import (
-    FrameRasterizerProtocol,
+    IFrameRasterizerProtocol,
 )
 from modules.shared.src.renderer.taxonomy_renderer_vo import FrameBufferBytesVO
 from modules.shared.src.renderer.utility_camera_relative_motion_blur import (
@@ -16,7 +16,7 @@ from modules.shared.src.renderer.utility_camera_relative_motion_blur import (
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class CapabilitiesFrameRasterizer(FrameRasterizerProtocol):
+class CapabilitiesFrameRasterizer(IFrameRasterizerProtocol):
     """Rasterize composed scene frames through an injected backend function."""
 
     def __init__(

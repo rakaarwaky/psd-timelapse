@@ -5,13 +5,12 @@
 # - "single execution goal" (line 0) - __init__ injects 3 protocols;
 #   scanner miscounts positional args
 
-import logging
 from collections.abc import Callable
 from typing import cast
 
 from modules.animator.src.utility_animator_clip_warning import warn_clip_clamped
 from modules.shared.src.animator.contract_animate_brush_protocol import (
-    AnimateBrushProtocol,
+    IAnimateBrushProtocol,
 )
 from modules.shared.src.animator.contract_animator_aggregate import (
     AnimatorAggregate,
@@ -20,10 +19,10 @@ from modules.shared.src.animator.contract_animator_protocol import (
     AnimatorCapabilitySeamProtocol,
 )
 from modules.shared.src.animator.contract_drag_path_protocol import (
-    DragPathGeneratorProtocol,
+    IDragPathGeneratorProtocol,
 )
 from modules.shared.src.animator.contract_manifest_writer_protocol import (
-    ManifestWriterProtocol,
+    IManifestWriterProtocol,
 )
 from modules.shared.src.animator.taxonomy_animator_constant import (
     ANIMATION_TYPE_BRUSH,
@@ -56,28 +55,7 @@ from modules.shared.src.common.taxonomy_manifest_vo import ScriptingManifest
 
 _NOT_WIRED_MESSAGE = "AnimatorOrchestrator is not wired"
 
-_LOGGER = logging.getLogger(__name__)
-_CLIP_CLAMP_WARNED = False  # process-wide log-once latch (agent may hold state)
-
 _TimelineCallback = Callable[[int, int, str], None]
-
-
-def _warn_clip_clamped(
-    full_start: int, full_end: int, clip_duration: float, fps: float
-) -> None:
-    """Report the first collapsed clip mask; repeats would only add noise."""
-    global _CLIP_CLAMP_WARNED
-    if _CLIP_CLAMP_WARNED:
-        return
-    _CLIP_CLAMP_WARNED = True
-    _LOGGER.warning(
-        "Clip mask %.3fs at %.1f fps is at least as long as the reveal window "
-        "frames %d-%d; clamping the hold so the reveal keeps its tail.",
-        clip_duration,
-        fps,
-        full_start,
-        full_end,
-    )
 
 
 class AnimatorOrchestrator(AnimatorAggregate, AnimatorCapabilitySeamProtocol):
@@ -91,9 +69,9 @@ class AnimatorOrchestrator(AnimatorAggregate, AnimatorCapabilitySeamProtocol):
     # ─── Block 1: Class Definition & Constructor ──────────────
     def __init__(
         self,
-        manifest_writer: ManifestWriterProtocol | None = None,
-        drag_animator: DragPathGeneratorProtocol | None = None,
-        brush_animator: AnimateBrushProtocol | None = None,
+        manifest_writer: IManifestWriterProtocol | None = None,
+        drag_animator: IDragPathGeneratorProtocol | None = None,
+        brush_animator: IAnimateBrushProtocol | None = None,
     ) -> None:
         self._manifest_writer = manifest_writer
         self._drag_animator = drag_animator

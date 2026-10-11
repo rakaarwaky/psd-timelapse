@@ -53,12 +53,12 @@ from modules.shared.src.renderer.contract_renderer_protocol import (
 )
 from modules.shared.src.system.contract_system_aggregate import SystemAggregate
 from modules.shared.src.system.contract_system_pipeline_protocol import (
-    SystemPipelineProtocol,
+    ISystemPipelineProtocol,
 )
 from modules.shared.src.system.contract_system_services_protocol import (
-    SystemConfigurationProtocol,
-    SystemEvidenceProtocol,
-    SystemWorkspaceProtocol,
+    ISystemConfigurationProtocol,
+    ISystemEvidenceProtocol,
+    ISystemWorkspaceProtocol,
 )
 from modules.shared.src.system.taxonomy_system_constant import WorkspaceInitResult
 from modules.shared.src.system.taxonomy_system_error import (
@@ -138,7 +138,7 @@ class CollectedAppLog(IAppLoggerProtocol):
         self._record("ERROR", message, *args)
 
 
-class ServingConfig(SystemConfigurationProtocol):
+class ServingConfig(ISystemConfigurationProtocol):
     """Serve one configuration so a test can swap a single field."""
 
     def __init__(self, config: SystemConfigVO | None = None) -> None:
@@ -148,7 +148,7 @@ class ServingConfig(SystemConfigurationProtocol):
         return self.config
 
 
-class ScratchWorkspace(SystemWorkspaceProtocol):
+class ScratchWorkspace(ISystemWorkspaceProtocol):
     """Hand out real temp paths and count every request the controller made."""
 
     def __init__(self, scratch: Path) -> None:
@@ -192,7 +192,7 @@ class ScratchWorkspace(SystemWorkspaceProtocol):
         return {"workspace": str(self._scratch)}
 
 
-class CollectingEvidence(SystemEvidenceProtocol):
+class CollectingEvidence(ISystemEvidenceProtocol):
     """Keep every lifecycle record the controller emitted, in order."""
 
     def __init__(self) -> None:
@@ -233,7 +233,7 @@ class CollectingEvidence(SystemEvidenceProtocol):
         return FilePath(value=f"/evidence/{run_id}.jsonl")
 
 
-class StagedPipeline(SystemPipelineProtocol):
+class StagedPipeline(ISystemPipelineProtocol):
     """Walk a scripted list of stage names, honouring a cancellation request.
 
     ``hold`` waits inside the current stage without emitting, ``loop`` emits the
@@ -311,7 +311,7 @@ class StagedPipeline(SystemPipelineProtocol):
             sleep(0.005)
 
 
-class ConflictedPipeline(SystemPipelineProtocol):
+class ConflictedPipeline(ISystemPipelineProtocol):
     """Fail a run with a structured controller error mid-compositing."""
 
     def __init__(self, code: SystemErrorCode = SystemErrorCode.ACTIVE_JOB_CONFLICT):
@@ -358,7 +358,7 @@ def _prepared(request: RenderRequestVO, paths: RunPathsVO) -> RenderRequestVO:
 
 def _wired(
     scratch: Path,
-    pipeline: SystemPipelineProtocol,
+    pipeline: ISystemPipelineProtocol,
     *,
     stage_timeouts: SystemStageTimeouts | None = None,
     config: SystemConfigVO | None = None,
@@ -377,8 +377,8 @@ def _wired(
 
 def _onto_evidence(
     scratch: Path,
-    pipeline: SystemPipelineProtocol,
-    evidence: SystemEvidenceProtocol,
+    pipeline: ISystemPipelineProtocol,
+    evidence: ISystemEvidenceProtocol,
 ) -> SystemOrchestrator:
     """Build a controller onto a caller-supplied evidence sink."""
     return SystemOrchestrator(

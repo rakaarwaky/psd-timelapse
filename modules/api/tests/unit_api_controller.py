@@ -47,12 +47,12 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
     TimelineConfigVO,
 )
 from modules.shared.src.system.contract_system_pipeline_protocol import (
-    SystemPipelineProtocol,
+    ISystemPipelineProtocol,
 )
 from modules.shared.src.system.contract_system_services_protocol import (
-    SystemConfigurationProtocol,
-    SystemEvidenceProtocol,
-    SystemWorkspaceProtocol,
+    ISystemConfigurationProtocol,
+    ISystemEvidenceProtocol,
+    ISystemWorkspaceProtocol,
 )
 from modules.shared.src.system.taxonomy_system_constant import WorkspaceInitResult
 from modules.shared.src.system.taxonomy_system_vo import (
@@ -70,7 +70,7 @@ from modules.system.src.capabilities_system_progress import (
 )
 
 
-class FakeConfiguration(SystemConfigurationProtocol):
+class FakeConfiguration(ISystemConfigurationProtocol):
     """Serve one fixed configuration, defaulting to the certified P0 spec."""
 
     def __init__(self, config: SystemConfigVO | None = None) -> None:
@@ -80,7 +80,7 @@ class FakeConfiguration(SystemConfigurationProtocol):
         return self._config
 
 
-class FakeWorkspace(SystemWorkspaceProtocol):
+class FakeWorkspace(ISystemWorkspaceProtocol):
     def validate_input(self, request: RenderRequestVO) -> ToggleVO:
         del request
         return ToggleVO(value=True)
@@ -103,7 +103,7 @@ class FakeWorkspace(SystemWorkspaceProtocol):
         return {"workspace": "/tmp/.psdtimelapse"}
 
 
-class FakeEvidence(SystemEvidenceProtocol):
+class FakeEvidence(ISystemEvidenceProtocol):
     def initialize(self, paths: RunPathsVO) -> ToggleVO:
         del paths
         return ToggleVO(value=True)
@@ -132,7 +132,7 @@ class FakeEvidence(SystemEvidenceProtocol):
         return ToggleVO(value=True)
 
 
-class FakePipeline(SystemPipelineProtocol):
+class FakePipeline(ISystemPipelineProtocol):
     def __init__(self, slow: bool = False, fail_once: bool = False) -> None:
         self.slow = slow
         self.fail_once = fail_once

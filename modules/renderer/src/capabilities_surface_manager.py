@@ -16,7 +16,7 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     raster_bytes,
 )
 from modules.shared.src.renderer.contract_surface_manager_protocol import (
-    SurfaceManagerProtocol,
+    ISurfaceManagerProtocol,
 )
 from modules.shared.src.renderer.taxonomy_renderer_constant import (
     MAX_TEXTURE_PIXELS,
@@ -33,7 +33,7 @@ _LOGGER: Final = logging.getLogger(__name__)
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class CapabilitiesSurfaceManager(SurfaceManagerProtocol):
+class CapabilitiesSurfaceManager(ISurfaceManagerProtocol):
     """Resolve layer textures into pixels with an LRU surface cache.
 
     The cache is one owner of decoded RGBA planes, so it is bounded twice on

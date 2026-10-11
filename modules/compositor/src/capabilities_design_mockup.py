@@ -7,7 +7,7 @@ from pathlib import Path
 from PIL import Image
 
 from modules.shared.src.compositor.contract_design_mockup_protocol import (
-    DesignMockupProtocol,
+    IDesignMockupProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     ANIMATED_TEXTURE_TYPES,
@@ -71,7 +71,7 @@ RevealCache = OrderedDict[tuple[str, float, float, tuple[int, int]], Image.Image
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class CapabilitiesDesignMockup(DesignMockupProtocol):
+class CapabilitiesDesignMockup(IDesignMockupProtocol):
     """Create renderer-ready design mockup planes from the canonical scripting manifest."""
 
     def __init__(self) -> None:

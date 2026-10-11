@@ -11,7 +11,7 @@ from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
 )
 
 
-class DesignMockupProtocol(ABC):
+class IDesignMockupProtocol(ABC):
     @abstractmethod
     def infer_scene_space(
         self, layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]]
@@ -54,4 +54,4 @@ class DesignMockupProtocol(ABC):
         """Extract root layers and bounding boxes from a PSD document."""
 
 
-__all__ = ["DesignMockupProtocol"]
+__all__ = ["IDesignMockupProtocol"]

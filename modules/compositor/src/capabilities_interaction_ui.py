@@ -6,7 +6,7 @@ from pathlib import Path
 from PIL import Image
 
 from modules.shared.src.compositor.contract_interaction_ui_protocol import (
-    InteractionUIProtocol,
+    IInteractionUIProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     CURSOR_FOLLOW_THROUGH_FRAMES,
@@ -42,7 +42,7 @@ from modules.shared.src.compositor.utility_texture_registry import (
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class CapabilitiesInteractionUI(InteractionUIProtocol):
+class CapabilitiesInteractionUI(IInteractionUIProtocol):
     """Build cursor and brush UI as a transparent texture plane per frame."""
 
     def __init__(self) -> None:

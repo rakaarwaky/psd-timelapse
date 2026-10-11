@@ -33,16 +33,16 @@ from modules.shared.src.compositor.contract_compositor_debug_aggregate import (
     CompositorDebugAggregateProtocol,
 )
 from modules.shared.src.compositor.contract_compositor_debug_protocol import (
-    CompositorDebugProtocol,
+    ICompositorDebugProtocol,
 )
 from modules.shared.src.compositor.contract_design_mockup_protocol import (
-    DesignMockupProtocol,
+    IDesignMockupProtocol,
 )
 from modules.shared.src.compositor.contract_interaction_ui_protocol import (
-    InteractionUIProtocol,
+    IInteractionUIProtocol,
 )
 from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
-    PhotoshopUIProtocol,
+    IPhotoshopUIProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     DOCUMENT_SAFE_INSET_PX,
@@ -107,7 +107,9 @@ class DebugAssetBundle:
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class CompositorDebugAggregate(CompositorDebugAggregateProtocol):
+class CompositorDebugAggregate(
+    CompositorDebugAggregateProtocol, ICompositorDebugProtocol
+):
     """Compositor-owned aggregate wiring the four debug protocols together.
 
     This is the only aggregate that re-exposes all four compositor debug
@@ -119,10 +121,10 @@ class CompositorDebugAggregate(CompositorDebugAggregateProtocol):
         self,
         scripting: ScriptingCapabilitySeamProtocol,
         animator: AnimatorCapabilitySeamProtocol,
-        design_mockup: DesignMockupProtocol,
-        photoshop_ui: PhotoshopUIProtocol,
-        interaction_ui: InteractionUIProtocol,
-        debug_inspection: CompositorDebugProtocol,
+        design_mockup: IDesignMockupProtocol,
+        photoshop_ui: IPhotoshopUIProtocol,
+        interaction_ui: IInteractionUIProtocol,
+        debug_inspection: ICompositorDebugProtocol,
     ) -> None:
         self._scripting = scripting
         self._animator = animator
@@ -243,6 +245,14 @@ class CompositorDebugAggregate(CompositorDebugAggregateProtocol):
         assets = self._build_cursor_assets(self._assets_from_scene(scene))
         target_indices = self._target_frame_indices(frame_index, assets.total_frames)
         self._render_cursor_frames(assets, target_indices, out_dir)
+
+    def compose_debug_frame(self, request: DebugFrameRequestVO) -> FilePath:
+        """Delegate to the debug-inspection collaborator."""
+        return self._debug_inspection.compose_debug_frame(request)
+
+    def compose_cursor_frame(self, request: DebugCursorFrameRequestVO) -> FilePath:
+        """Delegate to the debug-inspection collaborator."""
+        return self._debug_inspection.compose_cursor_frame(request)
 
     def run_inspect(
         self,

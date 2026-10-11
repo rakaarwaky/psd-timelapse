@@ -1,12 +1,12 @@
 """Shared taxonomy and contracts for the local System controller."""
 
 from .contract_system_aggregate import SystemAggregate
-from .contract_system_pipeline_protocol import SystemPipelineProtocol
+from .contract_system_pipeline_protocol import ISystemPipelineProtocol
 from .contract_system_services_protocol import (
-    SystemConfigurationProtocol,
-    SystemEvidenceProtocol,
-    SystemProgressProtocol,
-    SystemWorkspaceProtocol,
+    ISystemConfigurationProtocol,
+    ISystemEvidenceProtocol,
+    ISystemProgressProtocol,
+    ISystemWorkspaceProtocol,
 )
 from .taxonomy_system_constant import (
     DEFAULT_CODEC,
@@ -60,6 +60,11 @@ __all__ = [
     "SUPPORTED_INPUT_SUFFIX",
     "CodecVO",
     "CrfVO",
+    "ISystemConfigurationProtocol",
+    "ISystemEvidenceProtocol",
+    "ISystemPipelineProtocol",
+    "ISystemProgressProtocol",
+    "ISystemWorkspaceProtocol",
     "JobConflictError",
     "JobNotFoundError",
     "PixelFormatVO",
@@ -75,18 +80,13 @@ __all__ = [
     "SystemCapabilitySeamProtocol",
     "SystemConfigError",
     "SystemConfigVO",
-    "SystemConfigurationProtocol",
     "SystemControllerError",
     "SystemError",
     "SystemErrorCode",
-    "SystemEvidenceProtocol",
     "SystemOperationVO",
-    "SystemPipelineProtocol",
     "SystemPipelineResultVO",
-    "SystemProgressProtocol",
     "SystemRequestVO",
     "SystemResponseVO",
     "SystemStageTimeouts",
-    "SystemWorkspaceProtocol",
     "WorkspacePreparationError",
 ]

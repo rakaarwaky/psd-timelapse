@@ -35,10 +35,10 @@ from modules.shared.src.compositor.contract_compositor_protocol import (
     CompositorCapabilitySeamProtocol,
 )
 from modules.shared.src.compositor.contract_compositor_run_planning_protocol import (
-    CompositorRunPlanningProtocol,
+    ICompositorRunPlanningProtocol,
 )
 from modules.shared.src.compositor.contract_compositor_scene_assembly_protocol import (
-    CompositorSceneAssemblyProtocol,
+    ICompositorSceneAssemblyProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_error import (
     CompositorError,
@@ -112,10 +112,10 @@ class CompositorOrchestrator(CompositorAggregate, CompositorCapabilitySeamProtoc
     def __init__(self, dependencies: CompositorDependencies) -> None:
         self._scripting: ScriptingAggregate = dependencies.scripting
         self._animator: AnimatorAggregate = dependencies.animator
-        self._run_planning: CompositorRunPlanningProtocol | None = (
+        self._run_planning: ICompositorRunPlanningProtocol | None = (
             dependencies.run_planning
         )
-        self._scene_assembly: CompositorSceneAssemblyProtocol | None = (
+        self._scene_assembly: ICompositorSceneAssemblyProtocol | None = (
             dependencies.scene_assembly
         )
         self._frame_composition = dependencies.frame_composition
@@ -361,7 +361,7 @@ class CompositorOrchestrator(CompositorAggregate, CompositorCapabilitySeamProtoc
             raise RuntimeError("Pipeline already running")
 
     def _generate_manifests(
-        self, planning: CompositorRunPlanningProtocol, paths: CompositorRunPathsVO
+        self, planning: ICompositorRunPlanningProtocol, paths: CompositorRunPathsVO
     ) -> CompositorManifestsVO:
         """Plan both run manifests in order, then read and archive what was written."""
         self._emit_progress(
