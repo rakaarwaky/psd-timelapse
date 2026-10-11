@@ -12,6 +12,9 @@ from typing import cast
 
 from PIL import Image
 
+from modules.compositor.src.contract_compositor_debug_aggregate import (
+    ICompositorDebugProtocol,
+)
 from modules.compositor.src.utility_camera_framing import (
     compute_frame_camera_state,
 )
@@ -23,7 +26,6 @@ from modules.compositor.src.utility_photoshop_geometry import (
     photoshop_document_rect,
 )
 from modules.compositor.src.utility_psd_loader import load_psd_root_layers
-from modules.compositor.src.contract_compositor_debug_aggregate import ICompositorDebugProtocol
 from modules.shared.src.animator.contract_animator_aggregate import (
     AnimatorAggregate,
 )
@@ -709,7 +711,7 @@ class CompositorDebugAggregate(ICompositorDebugProtocol):
         scene: CompositedSceneVO,
         frame_index: int | None = None,
         output_dir: Path | None = None,
-    ) -> list[tuple[int, Image.Image]]:
+    ) -> list[tuple[int, object]]:
         """Render mockup debug frames from a pre-built cached scene VO.
 
         Reuses the scene's staged manifests, layer cache, mapping, and camera
@@ -720,7 +722,10 @@ class CompositorDebugAggregate(ICompositorDebugProtocol):
         out_dir = self._debug_dir(f"mockup-scene-{scene.source_path.stem}", output_dir)
         assets = self._assets_from_scene(scene)
         target_indices = self._target_frame_indices(frame_index, assets.total_frames)
-        return self._render_mockup_frames(assets, target_indices, out_dir)
+        result: list[tuple[int, object]] = [
+            (i, img) for i, img in self._render_mockup_frames(assets, target_indices, out_dir)
+        ]
+        return result
 
     def _render_mockup_frames(
         self,

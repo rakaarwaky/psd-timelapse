@@ -11,7 +11,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from pathlib import Path
 
-from modules.compositor.src.contract_compositor_debug_aggregate import ICompositorDebugProtocol
+from modules.compositor.src.contract_compositor_debug_aggregate import (
+    ICompositorDebugProtocol,
+)
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.compositor.taxonomy_compositor_vo import CompositedSceneVO
 

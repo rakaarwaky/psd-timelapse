@@ -63,7 +63,12 @@ class ICompositorDebugProtocol(ABC):
         frame_index: int | None = None,
         output_dir: Path | None = None,
     ) -> list[tuple[int, object]]:
-        """Render mockup debug frames from a pre-built cached scene VO."""
+        """Render mockup debug frames from a pre-built cached scene VO.
+
+        The second element is a PIL Image; typed ``object`` here so the
+        contract layer does not import PIL. Implementors narrow to
+        ``list[tuple[int, Image.Image]]`` via ``_render_mockup_frames``.
+        """
         ...
 
     @abstractmethod

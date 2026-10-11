@@ -7,9 +7,6 @@ from modules.compositor.src.agent_compositor_orchestrator import (
     CompositorDebugAggregate,
     CompositorOrchestrator,
 )
-from modules.compositor.src.contract_compositor_debug_aggregate import (
-    ICompositorDebugProtocol,
-)
 from modules.compositor.src.capabilities_camera_projection import (
     CapabilitiesCameraProjection,
 )
@@ -29,6 +26,9 @@ from modules.compositor.src.capabilities_debug_inspection import (
 from modules.compositor.src.capabilities_design_mockup import CapabilitiesDesignMockup
 from modules.compositor.src.capabilities_interaction_ui import CapabilitiesInteractionUI
 from modules.compositor.src.capabilities_photoshop_ui import CapabilitiesPhotoshopUI
+from modules.compositor.src.contract_compositor_debug_aggregate import (
+    ICompositorDebugProtocol,
+)
 from modules.renderer.src.capabilities_rasterizer_adapter import (
     SoftwareRasterizerAdapter,
 )
