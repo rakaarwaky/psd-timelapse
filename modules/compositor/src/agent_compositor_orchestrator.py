@@ -723,7 +723,8 @@ class CompositorDebugAggregate(ICompositorDebugProtocol):
         assets = self._assets_from_scene(scene)
         target_indices = self._target_frame_indices(frame_index, assets.total_frames)
         result: list[tuple[int, object]] = [
-            (i, img) for i, img in self._render_mockup_frames(assets, target_indices, out_dir)
+            (i, img)
+            for i, img in self._render_mockup_frames(assets, target_indices, out_dir)
         ]
         return result
 
