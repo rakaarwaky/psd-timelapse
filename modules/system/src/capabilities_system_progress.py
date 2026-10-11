@@ -6,14 +6,14 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineStage,
 )
 from modules.shared.src.system.contract_system_services_protocol import (
-    SystemProgressProtocol,
+    ISystemProgressProtocol,
 )
 from modules.shared.src.system.taxonomy_system_constant import STAGE_COUNT, STAGE_INDEX
 from modules.shared.src.system.taxonomy_system_vo import MessageVO, ProgressSnapshotVO
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class CapabilitiesSystemProgress(SystemProgressProtocol):
+class CapabilitiesSystemProgress(ISystemProgressProtocol):
     """Aggregate progress monotonically for each run identity."""
 
     def __init__(self) -> None:

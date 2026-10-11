@@ -31,7 +31,7 @@ from modules.compositor.src.utility_photoshop_layers import (
     visibility_states,
 )
 from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
-    PhotoshopUIProtocol,
+    IPhotoshopUIProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     DYNAMIC_SHELL_CACHE_LIMIT,
@@ -59,7 +59,7 @@ LayerRowsCache = OrderedDict[LayerRowsKey, Image.Image]
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class CapabilitiesPhotoshopUI(PhotoshopUIProtocol):
+class CapabilitiesPhotoshopUI(IPhotoshopUIProtocol):
     """Implement the Photoshop UI protocol through stateless utilities."""
 
     def __init__(self) -> None:

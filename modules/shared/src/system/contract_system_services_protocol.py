@@ -21,7 +21,7 @@ from modules.shared.src.system.taxonomy_system_vo import (
 )
 
 
-class SystemConfigurationProtocol(ABC):
+class ISystemConfigurationProtocol(ABC):
     """Load validated local P0 controller configuration."""
 
     default_output_width = DEFAULT_OUTPUT_WIDTH
@@ -32,7 +32,7 @@ class SystemConfigurationProtocol(ABC):
         ...
 
 
-class SystemWorkspaceProtocol(ABC):
+class ISystemWorkspaceProtocol(ABC):
     """Validate inputs and manage one run's local workspace."""
 
     @abstractmethod
@@ -61,7 +61,7 @@ class SystemWorkspaceProtocol(ABC):
         ...
 
 
-class SystemProgressProtocol(ABC):
+class ISystemProgressProtocol(ABC):
     """Aggregate downstream progress into one monotonic run snapshot."""
 
     @abstractmethod
@@ -79,7 +79,7 @@ class SystemProgressProtocol(ABC):
         ...
 
 
-class SystemEvidenceProtocol(ABC):
+class ISystemEvidenceProtocol(ABC):
     """Persist structured local lifecycle evidence for one run."""
 
     @abstractmethod
@@ -115,8 +115,8 @@ class SystemEvidenceProtocol(ABC):
 
 
 __all__ = [
-    "SystemConfigurationProtocol",
-    "SystemEvidenceProtocol",
-    "SystemProgressProtocol",
-    "SystemWorkspaceProtocol",
+    "ISystemConfigurationProtocol",
+    "ISystemEvidenceProtocol",
+    "ISystemProgressProtocol",
+    "ISystemWorkspaceProtocol",
 ]

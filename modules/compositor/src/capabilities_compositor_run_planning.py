@@ -8,7 +8,7 @@ from typing import Any
 
 from modules.compositor.src.utility_manifest_archive import archive_run_manifests
 from modules.shared.src.compositor.contract_compositor_run_planning_protocol import (
-    CompositorRunPlanningProtocol,
+    ICompositorRunPlanningProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_preparation_vo import (
     SCENE_TEXTURE_DIR,
@@ -19,7 +19,7 @@ from modules.shared.src.compositor.taxonomy_compositor_preparation_vo import (
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class CapabilitiesCompositorRunPlanning(CompositorRunPlanningProtocol):
+class CapabilitiesCompositorRunPlanning(ICompositorRunPlanningProtocol):
     """Reserve one run's folders and validate the manifests its planners wrote."""
 
     def __init__(self) -> None:

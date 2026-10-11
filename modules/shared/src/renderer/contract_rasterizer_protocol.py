@@ -15,7 +15,7 @@ from PIL import Image
 from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
 
 
-class RasterizerProtocol(ABC):
+class IRasterizerProtocol(ABC):
     """Contract for rasterizing one ``SceneFrame`` into an RGBA image."""
 
     @abstractmethod
@@ -23,4 +23,4 @@ class RasterizerProtocol(ABC):
         """Draw every visible plane of ``scene_frame`` onto a transparent canvas."""
 
 
-__all__ = ["RasterizerProtocol"]
+__all__ = ["IRasterizerProtocol"]

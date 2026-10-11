@@ -3,7 +3,7 @@
 Only compile-time literals live here (AES401). The behaviour that reads them —
 handler construction, level resolution and the rotating file itself — is the
 app logging capability (``modules/system/src/capabilities_system_logging.py``)
-behind the ``AppLoggerProtocol`` port, because Taxonomy must carry no side
+behind the ``IAppLoggerProtocol`` port, because Taxonomy must carry no side
 effect (merged-plan X-A1).
 
 The two statements at the bottom of this file are the one exception, and they

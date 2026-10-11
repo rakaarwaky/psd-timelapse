@@ -24,7 +24,7 @@ from modules.shared.src.compositor.taxonomy_compositor_error import (
 from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
 from modules.shared.src.renderer.contract_renderer_aggregate import RendererAggregate
 from modules.shared.src.system.contract_system_pipeline_protocol import (
-    SystemPipelineProtocol,
+    ISystemPipelineProtocol,
 )
 from modules.shared.src.system.taxonomy_system_error import (
     SystemControllerError,
@@ -39,7 +39,7 @@ from modules.shared.src.system.taxonomy_system_vo import (
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class CapabilitiesSystemPipeline(SystemPipelineProtocol):
+class CapabilitiesSystemPipeline(ISystemPipelineProtocol):
     """Delegate one System run to the Compositor and Renderer aggregates."""
 
     def __init__(

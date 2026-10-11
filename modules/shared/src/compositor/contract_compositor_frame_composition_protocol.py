@@ -8,7 +8,7 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 )
 
 
-class CompositorFrameCompositionProtocol(ABC):
+class ICompositorFrameCompositionProtocol(ABC):
     """Build the plane stack that one frame of a composited scene carries."""
 
     @abstractmethod
@@ -24,4 +24,4 @@ class CompositorFrameCompositionProtocol(ABC):
         """
 
 
-__all__ = ["CompositorFrameCompositionProtocol"]
+__all__ = ["ICompositorFrameCompositionProtocol"]

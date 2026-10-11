@@ -47,22 +47,22 @@ from modules.shared.src.compositor.contract_compositor_aggregate import (
     CompositorDependencies,
 )
 from modules.shared.src.compositor.contract_compositor_debug_protocol import (
-    CompositorDebugProtocol,
+    ICompositorDebugProtocol,
 )
 from modules.shared.src.compositor.contract_compositor_run_planning_protocol import (
-    CompositorRunPlanningProtocol,
+    ICompositorRunPlanningProtocol,
 )
 from modules.shared.src.compositor.contract_compositor_scene_assembly_protocol import (
-    CompositorSceneAssemblyProtocol,
+    ICompositorSceneAssemblyProtocol,
 )
 from modules.shared.src.compositor.contract_design_mockup_protocol import (
-    DesignMockupProtocol,
+    IDesignMockupProtocol,
 )
 from modules.shared.src.compositor.contract_interaction_ui_protocol import (
-    InteractionUIProtocol,
+    IInteractionUIProtocol,
 )
 from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
-    PhotoshopUIProtocol,
+    IPhotoshopUIProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_debug_vo import (
     DEBUG_OUTPUT_SIZE,
@@ -118,10 +118,10 @@ class CompositorOrchestrator(CompositorAggregate):
     def __init__(self, dependencies: CompositorDependencies) -> None:
         self._scripting: ScriptingAggregate = dependencies.scripting
         self._animator: AnimatorAggregate = dependencies.animator
-        self._run_planning: CompositorRunPlanningProtocol | None = (
+        self._run_planning: ICompositorRunPlanningProtocol | None = (
             dependencies.run_planning
         )
-        self._scene_assembly: CompositorSceneAssemblyProtocol | None = (
+        self._scene_assembly: ICompositorSceneAssemblyProtocol | None = (
             dependencies.scene_assembly
         )
         self._frame_composition = dependencies.frame_composition
@@ -319,7 +319,7 @@ class CompositorOrchestrator(CompositorAggregate):
             raise RuntimeError("Pipeline already running")
 
     def _generate_manifests(
-        self, planning: CompositorRunPlanningProtocol, paths: CompositorRunPathsVO
+        self, planning: ICompositorRunPlanningProtocol, paths: CompositorRunPathsVO
     ) -> CompositorManifestsVO:
         """Plan both run manifests in order, then read and archive what was written."""
         self._emit_progress(
@@ -396,10 +396,10 @@ class CompositorDebugAggregate:
         self,
         scripting: ScriptingAggregate,
         animator: AnimatorAggregate,
-        design_mockup: DesignMockupProtocol,
-        photoshop_ui: PhotoshopUIProtocol,
-        interaction_ui: InteractionUIProtocol,
-        debug_inspection: CompositorDebugProtocol,
+        design_mockup: IDesignMockupProtocol,
+        photoshop_ui: IPhotoshopUIProtocol,
+        interaction_ui: IInteractionUIProtocol,
+        debug_inspection: ICompositorDebugProtocol,
     ) -> None:
         self._scripting = scripting
         self._animator = animator

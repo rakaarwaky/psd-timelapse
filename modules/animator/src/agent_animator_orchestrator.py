@@ -8,14 +8,14 @@ from modules.animator.src.utility_animator_timeline import (
 )
 from modules.animator.src.utility_motion_quality import motion_quality_issues
 from modules.shared.src.animator.contract_animate_brush_protocol import (
-    AnimateBrushProtocol,
+    IAnimateBrushProtocol,
 )
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
 from modules.shared.src.animator.contract_drag_path_protocol import (
-    DragPathGeneratorProtocol,
+    IDragPathGeneratorProtocol,
 )
 from modules.shared.src.animator.contract_manifest_writer_protocol import (
-    ManifestWriterProtocol,
+    IManifestWriterProtocol,
 )
 from modules.shared.src.animator.taxonomy_animator_constant import (
     ANIMATION_TYPE_BRUSH,
@@ -69,9 +69,9 @@ class AnimatorOrchestrator(AnimatorAggregate):
     # ─── Block 1: Class Definition & Constructor ──────────────
     def __init__(
         self,
-        manifest_writer: ManifestWriterProtocol | None = None,
-        drag_animator: DragPathGeneratorProtocol | None = None,
-        brush_animator: AnimateBrushProtocol | None = None,
+        manifest_writer: IManifestWriterProtocol | None = None,
+        drag_animator: IDragPathGeneratorProtocol | None = None,
+        brush_animator: IAnimateBrushProtocol | None = None,
     ) -> None:
         self._manifest_writer = manifest_writer
         self._drag_animator = drag_animator

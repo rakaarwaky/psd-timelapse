@@ -6,7 +6,7 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 )
 
 
-class CanvasMappingProtocol(ABC):
+class ICanvasMappingProtocol(ABC):
     @abstractmethod
     def build_canvas_mapping(
         self,
