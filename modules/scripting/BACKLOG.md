@@ -13,6 +13,7 @@ Last Updated: 2026-09-17
 - In Progress: None
 - Blocked: None
 - Next Action: Nothing open in this module. The 2026-09-17 consolidation plan (`.agents/plans/scripting/CONSOLIDATED_scripting_20260917-140510.md`) closed every remaining open item. FR-002 states the single-layer rule, and FR-003 now documents the 1.0 s intro hold and the t=0 start of an all-static document (plan item 4.9), which `test_fr003_background_only_timeline_holds_the_intro_duration` already asserted.
+- Known scanner defect (root `WS-20`): `lint-arwaky-cli scan .` reports AES601 `protocol_count_mismatch` at `modules/scripting/FRD.md:26` ("declares 4 requirements but 0 protocol classes"). The 5 scripting ABCs live in `modules/shared/src/scripting/contract_*.py`; the rule only counts classes inside `modules/<feature>/`, so the finding disappears when scanning `modules/` directly. Tracked upstream, no in-repo code fix.
 
 ## Backlog
 
@@ -76,6 +77,7 @@ None.
 
 | Date | Change | By |
 |---|---|---|
+| 2026-10-11 | AES601 `protocol_count_mismatch` scanner defect recorded against this FRD line 26 (root `WS-20`); contracts live in `modules/shared/src/scripting/` (CLI is surface-only, its aggregates sit in the other shared trees), verified with lint-arwaky 3.9.0 at `fae0447` | @raka |
 | 2026-09-15 | Backlog decentralized out of root FRDs (PR #62, `342bb4c`) | @raka |
 | 2026-09-15 | Benches taken out of the pass/fail gate (`7950553`) | @raka |
 | 2026-09-15 | 81 tests re-run green at `b8a624d` | @raka |

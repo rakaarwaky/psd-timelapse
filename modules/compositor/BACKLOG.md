@@ -16,6 +16,7 @@ Last Updated: 2026-10-11
 - Done: `COMP-06` (X-M1/X-M2 cache bounding) closed — all five raster owners are byte-bounded and per-class.
 - Blocked: None
 - Next Action: no open P0/P1 work in this module. Two visual-QA proxies remain unautomated (Photoshop-chrome proportions and bounded per-plane frame-to-frame delta, COMP-14); deferred items are COMP-02 (highlight easing) and COMP-13/15 (geometry cap consequence, cancellation-latency watchdog, post-v1.0).
+- Known scanner defect (root `WS-20`): `lint-arwaky-cli scan .` reports AES601 `protocol_count_mismatch` at `modules/compositor/FRD.md:48` ("declares 9 requirements but 0 protocol classes"). The 10 compositor ABCs live in `modules/shared/src/compositor/contract_*.py`; the rule only counts classes inside `modules/<feature>/`, so the finding disappears when scanning `modules/` directly. Tracked upstream, no in-repo code fix.
 
 ## Backlog
 
@@ -121,6 +122,7 @@ None.
 
 | Date | Change | By |
 |---|---|---|
+| 2026-10-11 | AES601 `protocol_count_mismatch` scanner defect recorded against this FRD line 48 (root `WS-20`); contracts live in `modules/shared/src/compositor/`, verified with lint-arwaky 3.9.0 at `fae0447` | @raka |
 | 2026-09-18 | QA sweep at `faa84ea`: 259 compositor tests green, 0 AES violations, mypy clean (compositor + renderer configs), ruff check + format clean | @raka |
 | 2026-09-18 | State header moved `In Progress` → `Done`; Current Condition and Release Readiness refreshed to `ffeda22` (266 tests, 17 files). COMP-09/07/06 all closed; remaining items are Deferred (COMP-02, COMP-13, COMP-14, COMP-15) or follow-up tasks pending owner sign-off. | @raka |
 | 2026-09-14 | P0-48 merged as `cd0e397` (PR #48) after 433/433 on the merge branch | @raka |

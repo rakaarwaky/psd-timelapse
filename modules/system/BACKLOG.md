@@ -19,6 +19,7 @@ Last Updated: 2026-09-18
 - Blocked: None
 - Next Action: None open in this module. Dashboard `P2-02` step 8 was re-walked live
   against `f983641` and now passes on the first Retry click, closing `DASH-05`.
+- Known scanner defect (root `WS-20`): `lint-arwaky-cli scan .` reports AES601 `protocol_count_mismatch` at `modules/system/FRD.md:45` ("declares 8 requirements but 0 protocol classes"). The 6 system ABCs live in `modules/shared/src/system/contract_*.py`; the rule only counts classes inside `modules/<feature>/`, so the finding disappears when scanning `modules/` directly. Tracked upstream, no in-repo code fix.
 
 ## Backlog
 
@@ -115,6 +116,7 @@ Known limitations and deferred follow-ups recorded by the consolidation plan (20
 
 | Date | Change | By |
 |---|---|---|
+| 2026-10-11 | AES601 `protocol_count_mismatch` scanner defect recorded against this FRD line 45 (root `WS-20`); contracts live in `modules/shared/src/system/` (CLI is surface-only, its aggregates sit in the other shared trees), verified with lint-arwaky 3.9.0 at `fae0447` | @raka |
 | 2026-09-15 | Backlog decentralized out of root FRDs (PR #62, `342bb4c`) | @raka |
 | 2026-09-15 | 42 tests re-run green at `b8a624d` | @raka |
 | 2026-09-15 | Migrated to backlog format v3; per-FR rows split from the lumped Done rows | @raka |
