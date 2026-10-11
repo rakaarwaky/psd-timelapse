@@ -25,7 +25,7 @@
 
 State: In Progress
 Health: At Risk
-Last Updated: 2026-09-16
+Last Updated: 2026-10-11
 
 ## Current Condition
 
@@ -145,6 +145,7 @@ Definition of "deployment ready" (target v1.0):
   nothing asked for. Recorded so it is not re-litigated per release.
 
 | WS-19 | — | No release tag exists (git ls-remote --tags origin returns zero tags as of 2026-09-17). DEPLOYMENT.md §2/§7 tag-pinned install and rollback paths are documented but not exercisable. Cut the first tag through auto-release.yml → release.yml before v1.0 sign-off. | P3 | Deferred | Recorded 2026-09-17; workspace-level item, not animator-owned. | Unassigned | None | 2026-09-17 |
+| WS-20 | — | AES601 `protocol_count_mismatch` scanner defect: 6 findings at the 6 P0 feature FRDs when scanning the repo root | P0 | Done (documented) | Scanner defect in `lint-arwaky` v3.9.0, not a repo defect: `lint-arwaky-cli scan .` reports `protocol_count_mismatch` at `modules/animator/FRD.md:22` (3 requirements / "0 protocol classes"), `modules/cli/FRD.md:49` (7/0), `modules/compositor/FRD.md:48` (9/0), `modules/renderer/FRD.md:45` (5/0), `modules/scripting/FRD.md:26` (4/0) and `modules/system/FRD.md:45` (8/0), but the same CLI reports **0 AES601 findings** when the target is `modules/`. Cause: the rule counts protocol classes only inside `modules/<feature>/` and misses the shared contract tree `modules/shared/src/<feature>/contract_*.py`, which carries every feature's protocols and aggregates (animator 4 ABCs, compositor 10, renderer 6, scripting 5, system 6; CLI is a surface-only feature whose contracts live in the aggregates it invokes). These 6 findings therefore block the `ci.yml` Self-Lint 0-findings gate (which scans `.`) without any code fix available to this repo. `lint_arwaky.config.yaml` is untouched per owner decision — the defect is tracked upstream; the 6 FRD rows carry this note. Re-verify: `uv run lint-arwaky-cli scan . --format json` (expect 6 AES601, no others) vs `uv run lint-arwaky-cli scan modules/ --filter AES601` (expect 0), both re-run at `fae0447` on 2026-10-11 with lint-arwaky 3.9.0. | @raka | None | 2026-10-11 |
 
 ## Change Log
 
@@ -166,6 +167,7 @@ Definition of "deployment ready" (target v1.0):
 | 2026-09-17 | `WS-17` closed (`X-T3` + `X-T6`): `X-T3` per-plane design-clip pixel assertion added to `modules/renderer/tests/unit_renderer_frame_rasterizer.py` (`e1828e8`) and recorded in renderer BACKLOG; `X-T6` performance-budget decision settled in `PRD.md` § 2.4 + § 13 — the enforced budget is the 32-test per-unit bench regression threshold against `.github/benchmarks/baseline.json` (nightly, `b357cc5`), not a wall-clock E2E gate; all 32 benches re-verified passing under `PSD_RASTER_BACKEND=cpu` | @raka |
 | 2026-09-17 | G-2 recorded as known risk (`WS-18`): `develop` has no branch protection by owner decision (`WS-08`, `104ed29`); only `main` carries the active ruleset, so a red gate can merge into `develop` and the ruleset bites only on `develop → main` release PRs; mitigation is manual full-gate verification of every scripting PR before merge to `develop` | @raka |
 | 2026-09-17 | WS-19 recorded: no release tag exists; DEPLOYMENT.md install/rollback paths not yet exercisable | @raka |
+| 2026-10-11 | `WS-20` recorded: the 6 AES601 `protocol_count_mismatch` findings at the P0 FRDs are a `lint-arwaky` scanner defect (the rule counts protocol classes only inside `modules/<feature>/` and misses `modules/shared/src/<feature>/contract_*.py`); documented in root and all six feature backlogs; re-verified with lint-arwaky 3.9.0 at `fae0447` | @raka |
 
 ### Branches in flight
 No open PRs as of 2026-09-15: PRs #61–#66 are all merged into `develop` and `gh pr list --state open` returns empty. The local worktree directories below hold merged or exhausted branches and are pending removal — removal needs explicit approval (`AGENTS.md` security rule) and has not been done here.

@@ -13,6 +13,7 @@ Last Updated: 2026-09-18
 - In Progress: None
 - Blocked: None
 - Next Action: What this module still cannot assert is GPU-side GL texture residency over a long render — both host-side plane caches are now byte-bounded (`f0e9241`, `9307e05`), and the second needs a real GPU runner to close (owner-side `X-G2`). Per-plane clipping is resolved as of 2026-09-16 — the FRD no longer credits the rasterizer with clipping and the two dead `clip_bounds` fields are gone, so the claim is now owned upstream.
+- Known scanner defect (root `WS-20`): `lint-arwaky-cli scan .` reports AES601 `protocol_count_mismatch` at `modules/renderer/FRD.md:45` ("declares 5 requirements but 0 protocol classes"). The 6 renderer ABCs live in `modules/shared/src/renderer/contract_*.py`; the rule only counts classes inside `modules/<feature>/`, so the finding disappears when scanning `modules/` directly. Tracked upstream, no in-repo code fix.
 
 ## Backlog
 
@@ -87,6 +88,7 @@ None — `RENDER-01`..`RENDER-03` closed together in the scenario-evidence pass;
 
 | Date | Change | By |
 |---|---|---|
+| 2026-10-11 | AES601 `protocol_count_mismatch` scanner defect recorded against this FRD line 45 (root `WS-20`); contracts live in `modules/shared/src/renderer/` (CLI is surface-only, its aggregates sit in the other shared trees), verified with lint-arwaky 3.9.0 at `fae0447` | @raka |
 | 2026-09-15 | Unified surface caches hardened after PR #61 review (`ba8a4f1`) | @raka |
 | 2026-09-15 | Benches taken out of the pass/fail gate (`7950553`) | @raka |
 | 2026-09-15 | 77 tests re-run green at `b8a624d`; cpu collect 74 passed + 3 skipped in 15.35s (`WS-09`); pipeline test timed 13.28s / 13.91s | @raka |
