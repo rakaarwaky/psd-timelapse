@@ -28,6 +28,9 @@ from modules.compositor.src.capabilities_debug_inspection import (
 from modules.compositor.src.capabilities_design_mockup import CapabilitiesDesignMockup
 from modules.compositor.src.capabilities_interaction_ui import CapabilitiesInteractionUI
 from modules.compositor.src.capabilities_photoshop_ui import CapabilitiesPhotoshopUI
+from modules.compositor.src.contract_compositor_debug_aggregate import (
+    ICompositorDebugProtocol,
+)
 from modules.renderer.src.capabilities_rasterizer_adapter import (
     SoftwareRasterizerAdapter,
 )
@@ -128,7 +131,7 @@ class CompositorContainer:
             scene_assembly=scene_assembly,
             frame_composition=frame_composition,
         )
-        debug_aggregate = CompositorDebugAggregate(
+        debug_aggregate: ICompositorDebugProtocol = CompositorDebugAggregate(
             scripting=scripting_aggregate,
             animator=animator_aggregate,
             design_mockup=design_mockup,
@@ -257,7 +260,7 @@ class CompositorContainer:
         return self._debug_inspection
 
     @property
-    def debug_aggregate(self) -> CompositorDebugAggregate:
+    def debug_aggregate(self) -> ICompositorDebugProtocol:
         """Return the compositor debug aggregate wiring the four debug protocols."""
         return self._debug_aggregate
 

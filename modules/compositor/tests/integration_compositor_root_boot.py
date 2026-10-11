@@ -1,3 +1,6 @@
+from modules.compositor.src.contract_compositor_debug_aggregate import (
+    ICompositorDebugProtocol,
+)
 from modules.compositor.src.root_compositor_container import CompositorContainer
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
 from modules.shared.src.compositor.contract_camera_projection_protocol import (
@@ -35,3 +38,4 @@ def test_cli_composition_root_resolves_all_injected_dependencies() -> None:
     assert isinstance(container.photoshop_ui, IPhotoshopUIProtocol)
     assert isinstance(container.design_mockup, IDesignMockupProtocol)
     assert isinstance(container.camera_projection, ICameraProjectionProtocol)
+    

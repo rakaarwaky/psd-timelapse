@@ -17,8 +17,6 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from pathlib import Path
 
-from PIL import Image
-
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.compositor.taxonomy_compositor_vo import CompositedSceneVO
 
@@ -31,6 +29,11 @@ class ICompositorDebugProtocol(ABC):
     All methods are abstract; this class is a type-annotation target and
     is never instantiated directly.
     """
+
+    @abstractmethod
+    def debug_dir(self, subdir: str, explicit: Path | None = None) -> Path:
+        """Resolve a debug output directory, sweeping stale frames when default."""
+        ...
 
     @abstractmethod
     def run_ui(
@@ -59,8 +62,13 @@ class ICompositorDebugProtocol(ABC):
         scene: CompositedSceneVO,
         frame_index: int | None = None,
         output_dir: Path | None = None,
-    ) -> list[tuple[int, Image.Image]]:
-        """Render mockup debug frames from a pre-built cached scene VO."""
+    ) -> list[tuple[int, object]]:
+        """Render mockup debug frames from a pre-built cached scene VO.
+
+        The second element is a PIL Image; typed ``object`` here so the
+        contract layer does not import PIL. Implementors narrow to
+        ``list[tuple[int, Image.Image]]`` via ``_render_mockup_frames``.
+        """
         ...
 
     @abstractmethod
@@ -93,10 +101,4 @@ class ICompositorDebugProtocol(ABC):
         ...
 
 
-# Backward-compatible alias: DebugAggregate -> ICompositorDebugProtocol
-DebugAggregate = ICompositorDebugProtocol
-
-__all__ = [
-    "DebugAggregate",
-    "ICompositorDebugProtocol",
-]
+__all__ = ["ICompositorDebugProtocol"]

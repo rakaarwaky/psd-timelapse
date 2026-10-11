@@ -41,16 +41,16 @@ from modules.shared.src.common.taxonomy_path_vo import (
 )
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 from modules.shared.src.compositor.contract_compositor_debug_protocol import (
-    CompositorDebugProtocol,
+    ICompositorDebugProtocol,
 )
 from modules.shared.src.compositor.contract_design_mockup_protocol import (
-    DesignMockupProtocol,
+    IDesignMockupProtocol,
 )
 from modules.shared.src.compositor.contract_interaction_ui_protocol import (
-    InteractionUIProtocol,
+    IInteractionUIProtocol,
 )
 from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
-    PhotoshopUIProtocol,
+    IPhotoshopUIProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     DOCUMENT_SAFE_INSET_PX,
@@ -116,10 +116,10 @@ class CompositorDebugAggregate:
         self,
         scripting: ScriptingAggregate,
         animator: AnimatorAggregate,
-        design_mockup: DesignMockupProtocol,
-        photoshop_ui: PhotoshopUIProtocol,
-        interaction_ui: InteractionUIProtocol,
-        debug_inspection: CompositorDebugProtocol,
+        design_mockup: IDesignMockupProtocol,
+        photoshop_ui: IPhotoshopUIProtocol,
+        interaction_ui: IInteractionUIProtocol,
+        debug_inspection: ICompositorDebugProtocol,
     ) -> None:
         self._scripting = scripting
         self._animator = animator

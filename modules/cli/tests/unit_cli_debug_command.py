@@ -102,22 +102,20 @@ def test_debug_default_dir_lives_under_xdg_cache_and_is_swept(
     A prior run's frames are removed before the next writes; an explicit dir is
     used untouched so a caller never loses content it asked to keep.
     """
-    from modules.compositor.src.capabilities_compositor_debug import (
-        CompositorDebugAggregate,
-    )
-
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
 
-    first = CompositorDebugAggregate._debug_dir("mockup-foo", None)
+    aggregate = entrypoint.build_debug_command()._aggregate
+
+    first = aggregate._debug_dir("mockup-foo", None)
     assert str(tmp_path) in str(first)
     (first / "stale.png").write_bytes(b"x")
-    second = CompositorDebugAggregate._debug_dir("mockup-foo", None)
+    second = aggregate._debug_dir("mockup-foo", None)
     assert second == first
     assert not (second / "stale.png").exists()
 
     explicit = tmp_path / "keep-me"
     explicit.mkdir()
     (explicit / "precious.txt").write_bytes(b"x")
-    resolved = CompositorDebugAggregate._debug_dir("mockup-foo", explicit)
+    resolved = aggregate._debug_dir("mockup-foo", explicit)
     assert resolved == explicit
     assert (explicit / "precious.txt").exists()
