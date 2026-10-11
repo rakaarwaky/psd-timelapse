@@ -6,6 +6,28 @@ from pathlib import Path
 
 from PIL import Image
 
+from modules.shared.src.compositor.contract_design_mockup_protocol import (
+    DesignMockupProtocol,
+)
+from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    ANIMATED_TEXTURE_TYPES,
+    REVEAL_CACHE_LIMIT,
+    REVEAL_CACHE_MAX_BYTES,
+    SAFE_ZONE_FIT_FACTOR,
+)
+from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    SceneLayer,
+    SceneTransform,
+    ScreenSpaceTransform,
+    animation_type_of,
+    clean_layer_name,
+    lru_lookup,
+    lru_store_bounded,
+    raster_bytes,
+)
+from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
+    DesignMockupFrameRequest,
+)
 from modules.shared.src.compositor.utility_brush_reveal import (
     SilhouetteAlphaCache,
     apply_brush_reveal,
@@ -42,28 +64,6 @@ from modules.shared.src.compositor.utility_psd_loader import (
 from modules.shared.src.compositor.utility_texture_registry import (
     peek_texture,
     store_texture,
-)
-from modules.shared.src.compositor.contract_design_mockup_protocol import (
-    DesignMockupProtocol,
-)
-from modules.shared.src.compositor.taxonomy_compositor_constant import (
-    ANIMATED_TEXTURE_TYPES,
-    REVEAL_CACHE_LIMIT,
-    REVEAL_CACHE_MAX_BYTES,
-    SAFE_ZONE_FIT_FACTOR,
-)
-from modules.shared.src.compositor.taxonomy_compositor_vo import (
-    SceneLayer,
-    SceneTransform,
-    ScreenSpaceTransform,
-    animation_type_of,
-    clean_layer_name,
-    lru_lookup,
-    lru_store_bounded,
-    raster_bytes,
-)
-from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
-    DesignMockupFrameRequest,
 )
 
 # One revealed tile per (layer, reveal progress, clip progress, destination).

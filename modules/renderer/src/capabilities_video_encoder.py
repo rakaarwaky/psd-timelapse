@@ -6,14 +6,6 @@ import os
 from collections.abc import Callable, Sequence
 from typing import Any, cast
 
-from modules.shared.src.renderer.utility_video_encoder import (
-    build_ffmpeg_command_args,
-    image_to_raw_bytes,
-    normalize_recording_size,
-    prepare_output_file,
-    resolve_encoding_config,
-    resolve_ffmpeg_codec,
-)
 from modules.shared.src.common.taxonomy_common_vo import FilePath, FrameCount
 from modules.shared.src.renderer.contract_video_encoder_protocol import (
     VideoEncoderProtocol,
@@ -27,6 +19,14 @@ from modules.shared.src.renderer.taxonomy_renderer_constant import (
 )
 from modules.shared.src.renderer.taxonomy_renderer_error import VideoEncodingError
 from modules.shared.src.renderer.taxonomy_renderer_vo import RecordingParams
+from modules.shared.src.renderer.utility_video_encoder import (
+    build_ffmpeg_command_args,
+    image_to_raw_bytes,
+    normalize_recording_size,
+    prepare_output_file,
+    resolve_encoding_config,
+    resolve_ffmpeg_codec,
+)
 
 _LOGGER = logging.getLogger(__name__)
 

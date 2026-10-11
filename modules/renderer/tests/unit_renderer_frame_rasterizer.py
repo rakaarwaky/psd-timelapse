@@ -7,9 +7,6 @@ from PIL import Image, ImageDraw
 from modules.renderer.src.capabilities_frame_rasterizer import (
     CapabilitiesFrameRasterizer,
 )
-from modules.shared.src.renderer.utility_software_rasterizer import (
-    render_scene_software,
-)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
     SceneFrame,
@@ -17,6 +14,9 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneLayerKind,
     SceneTransform,
     Vector3,
+)
+from modules.shared.src.renderer.utility_software_rasterizer import (
+    render_scene_software,
 )
 
 

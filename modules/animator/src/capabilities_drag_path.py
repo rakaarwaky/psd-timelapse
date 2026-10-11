@@ -2,7 +2,6 @@
 
 import math
 
-from modules.shared.src.animator.utility_animator_easing import natural_arc
 from modules.shared.src.animator.contract_drag_path_protocol import (
     DragPathGeneratorProtocol,
 )
@@ -23,6 +22,7 @@ from modules.shared.src.animator.taxonomy_animator_vo import (
     MotionKeyframeVO,
     SourceDirectionVO,
 )
+from modules.shared.src.animator.utility_animator_easing import natural_arc
 from modules.shared.src.common.taxonomy_common_vo import Rect2D
 
 

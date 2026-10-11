@@ -4,13 +4,13 @@ from psd_tools import PSDImage
 
 from modules.compositor.src.capabilities_design_mockup import CapabilitiesDesignMockup
 from modules.compositor.src.capabilities_interaction_ui import CapabilitiesInteractionUI
-from modules.shared.src.compositor.utility_photoshop_geometry import (
-    photoshop_document_rect,
-    photoshop_safe_area_geometry,
-)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     InteractionFrameContext,
     ScreenSpaceTransform,
+)
+from modules.shared.src.compositor.utility_photoshop_geometry import (
+    photoshop_document_rect,
+    photoshop_safe_area_geometry,
 )
 
 FIXTURE_PSD = Path("fixtures/sycan-front-shirt.psd")

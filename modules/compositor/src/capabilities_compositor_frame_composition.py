@@ -6,10 +6,6 @@ from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 
-from modules.shared.src.compositor.utility_texture_registry import (
-    peek_texture,
-    with_inline_pixels,
-)
 from modules.shared.src.compositor.contract_camera_projection_protocol import (
     CameraProjectionProtocol,
 )
@@ -42,6 +38,10 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 )
 from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
+)
+from modules.shared.src.compositor.utility_texture_registry import (
+    peek_texture,
+    with_inline_pixels,
 )
 
 

@@ -11,12 +11,14 @@ from __future__ import annotations
 
 from PIL import Image
 
-from modules.shared.src.renderer.utility_software_rasterizer import render_scene_software
 from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
 from modules.shared.src.renderer.contract_rasterizer_protocol import (
     RasterizerProtocol,
 )
 from modules.shared.src.renderer.taxonomy_renderer_vo import SurfaceImageResolver
+from modules.shared.src.renderer.utility_software_rasterizer import (
+    render_scene_software,
+)
 
 
 # ─── Block 1: Struct Definition ───────────────────────────

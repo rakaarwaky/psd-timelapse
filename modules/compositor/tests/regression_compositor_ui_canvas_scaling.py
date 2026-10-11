@@ -14,7 +14,6 @@ from modules.compositor.src.capabilities_compositor_frame_composition import (
     CapabilitiesCompositorFrameComposition,
 )
 from modules.compositor.src.root_compositor_container import CompositorContainer
-from modules.shared.src.renderer.utility_software_rasterizer import render_scene_software
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     DEFAULT_CAMERA_DISTANCE,
@@ -28,6 +27,9 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneLayerKind,
     ScreenSpaceTransform,
     Vector3,
+)
+from modules.shared.src.renderer.utility_software_rasterizer import (
+    render_scene_software,
 )
 
 

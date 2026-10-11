@@ -10,10 +10,10 @@ from modules.renderer.src.root_renderer_container import (
     RendererContainer,
     build_renderer_feature,
 )
+from modules.shared.src.renderer import utility_gpu_rasterizer
 from modules.shared.src.renderer.contract_frame_rasterizer_protocol import (
     FrameRasterizerProtocol,
 )
-from modules.shared.src.renderer import utility_gpu_rasterizer
 from modules.shared.src.renderer.contract_render_context_protocol import (
     RenderContextProtocol,
 )

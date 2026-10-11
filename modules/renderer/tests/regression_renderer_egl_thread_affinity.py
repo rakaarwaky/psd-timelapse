@@ -32,13 +32,6 @@ from modules.renderer.src.capabilities_render_context import (
     CapabilitiesRenderContext,
 )
 from modules.renderer.src.root_renderer_container import RendererContainer
-from modules.shared.src.renderer.utility_gpu_rasterizer import (
-    _PIPELINE,
-    _bind_pipeline_current,
-    _egl_make_current,
-    init_pipeline,
-    release,
-)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
     SceneFrame,
@@ -46,6 +39,13 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 )
 from modules.shared.src.renderer.taxonomy_renderer_vo import (
     RenderBackendKind,
+)
+from modules.shared.src.renderer.utility_gpu_rasterizer import (
+    _PIPELINE,
+    _bind_pipeline_current,
+    _egl_make_current,
+    init_pipeline,
+    release,
 )
 from modules.shared.src.system.contract_system_pipeline_protocol import (
     SystemPipelineProtocol,

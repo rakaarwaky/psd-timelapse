@@ -47,11 +47,6 @@ from modules.compositor.src.capabilities_interaction_ui import (
     CapabilitiesInteractionUI,
 )
 from modules.compositor.src.root_compositor_container import CompositorContainer
-from modules.shared.src.compositor.utility_brush_reveal import manifest_brush_progress
-from modules.shared.src.compositor.utility_camera_framing import manifest_motion_keyframe
-from modules.shared.src.compositor.utility_manifest_ui import brush_cursor_position
-from modules.shared.src.compositor.utility_texture_registry import peek_texture
-from modules.shared.src.renderer.utility_software_rasterizer import render_scene_software
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     CURSOR_FOLLOW_THROUGH_FRAMES,
     CURSOR_FOLLOW_THROUGH_STRENGTH,
@@ -64,11 +59,20 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     as_float,
     clean_layer_name,
 )
+from modules.shared.src.compositor.utility_brush_reveal import manifest_brush_progress
+from modules.shared.src.compositor.utility_camera_framing import (
+    manifest_motion_keyframe,
+)
+from modules.shared.src.compositor.utility_manifest_ui import brush_cursor_position
+from modules.shared.src.compositor.utility_texture_registry import peek_texture
 from modules.shared.src.renderer.taxonomy_renderer_vo import (
     layer_model_matrix,
     look_at,
     perspective,
     resolve_layer_pixels,
+)
+from modules.shared.src.renderer.utility_software_rasterizer import (
+    render_scene_software,
 )
 
 FIXTURE_PSD = Path("fixtures/sycan-front-shirt.psd")

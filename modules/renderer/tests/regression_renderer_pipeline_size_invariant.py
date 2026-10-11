@@ -19,15 +19,11 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from modules.shared.src.renderer import utility_software_rasterizer
 from modules.renderer.src.capabilities_frame_rasterizer import (
     CapabilitiesFrameRasterizer,
 )
 from modules.renderer.src.capabilities_surface_manager import (
     CapabilitiesSurfaceManager,
-)
-from modules.shared.src.renderer.utility_software_rasterizer import (
-    render_scene_software,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
@@ -36,6 +32,10 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneLayerKind,
     SceneTransform,
     Vector3,
+)
+from modules.shared.src.renderer import utility_software_rasterizer
+from modules.shared.src.renderer.utility_software_rasterizer import (
+    render_scene_software,
 )
 
 _RENDERER_SRC = Path(__file__).resolve().parents[1] / "src"

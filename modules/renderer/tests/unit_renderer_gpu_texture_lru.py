@@ -14,20 +14,20 @@ import threading
 import pytest
 from PIL import Image
 
-from modules.shared.src.renderer import utility_gpu_rasterizer
-from modules.shared.src.renderer.utility_gpu_rasterizer import (
-    _TEXTURE_CACHE,
-    _bind_layer_texture,
-    _release_texture_cache,
-)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneLayer,
     SceneLayerKind,
     SceneTransform,
 )
+from modules.shared.src.renderer import utility_gpu_rasterizer
 from modules.shared.src.renderer.taxonomy_renderer_vo import (
     BLANK_TEXTURE,
     surface_cache_key,
+)
+from modules.shared.src.renderer.utility_gpu_rasterizer import (
+    _TEXTURE_CACHE,
+    _bind_layer_texture,
+    _release_texture_cache,
 )
 
 _GL_NAMES = (

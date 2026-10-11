@@ -14,8 +14,8 @@ from typing import Any
 import pytest
 from PIL import Image
 
-from modules.shared.src.compositor import utility_psd_loader
 from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
+from modules.shared.src.compositor import utility_psd_loader
 
 # taxonomy_logging_constant attaches a NullHandler to the app logger and sets
 # propagate=False at import time, so caplog (which hooks the root handler)

@@ -12,17 +12,6 @@ from typing import cast
 
 from PIL import Image
 
-from modules.shared.src.compositor.utility_camera_framing import (
-    compute_frame_camera_state,
-)
-from modules.shared.src.compositor.utility_debug_visualizer import (
-    infer_scene_bounds,
-    render_debug_contact_sheet,
-)
-from modules.shared.src.compositor.utility_photoshop_geometry import (
-    photoshop_document_rect,
-)
-from modules.shared.src.compositor.utility_psd_loader import load_psd_root_layers
 from modules.shared.src.animator.contract_animator_aggregate import (
     AnimatorAggregate,
 )
@@ -90,6 +79,17 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
 )
+from modules.shared.src.compositor.utility_camera_framing import (
+    compute_frame_camera_state,
+)
+from modules.shared.src.compositor.utility_debug_visualizer import (
+    infer_scene_bounds,
+    render_debug_contact_sheet,
+)
+from modules.shared.src.compositor.utility_photoshop_geometry import (
+    photoshop_document_rect,
+)
+from modules.shared.src.compositor.utility_psd_loader import load_psd_root_layers
 from modules.shared.src.renderer.taxonomy_renderer_vo import (
     invalidate_digest_cache,
 )

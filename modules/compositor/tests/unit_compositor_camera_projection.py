@@ -5,16 +5,16 @@ import pytest
 from modules.compositor.src.capabilities_camera_projection import (
     CapabilitiesCameraProjection,
 )
-from modules.shared.src.compositor.utility_camera_framing import (
-    camera_target_for_layer,
-    compute_frame_camera_state,
-)
 from modules.shared.src.animator.utility_animator_silk_easing import silk_ease
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraKeyframe,
     CameraMotion,
     CameraState,
     Vector3,
+)
+from modules.shared.src.compositor.utility_camera_framing import (
+    camera_target_for_layer,
+    compute_frame_camera_state,
 )
 
 

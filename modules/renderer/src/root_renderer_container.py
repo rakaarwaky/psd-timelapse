@@ -21,9 +21,6 @@ from modules.renderer.src.capabilities_surface_manager import (
     CapabilitiesSurfaceManager,
 )
 from modules.renderer.src.capabilities_video_encoder import CapabilitiesVideoEncoder
-from modules.shared.src.renderer.utility_software_rasterizer import (
-    render_scene_software,
-)
 from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
 from modules.shared.src.renderer.contract_frame_rasterizer_protocol import (
     FrameRasterizerProtocol,
@@ -43,6 +40,9 @@ from modules.shared.src.renderer.contract_video_encoder_protocol import (
 )
 from modules.shared.src.renderer.taxonomy_renderer_vo import (
     RenderBackendKind,
+)
+from modules.shared.src.renderer.utility_software_rasterizer import (
+    render_scene_software,
 )
 
 _LOGGER = logging.getLogger(__name__)

@@ -3,10 +3,6 @@
 import logging
 from collections.abc import Callable
 
-from modules.shared.src.animator.utility_animator_timeline import (
-    compute_reveal_frame_range,
-)
-from modules.shared.src.animator.utility_motion_quality import motion_quality_issues
 from modules.shared.src.animator.contract_animate_brush_protocol import (
     AnimateBrushProtocol,
 )
@@ -36,6 +32,10 @@ from modules.shared.src.animator.taxonomy_animator_vo import (
     MotionKeyframeVO,
     SourceDirectionVO,
 )
+from modules.shared.src.animator.utility_animator_timeline import (
+    compute_reveal_frame_range,
+)
+from modules.shared.src.animator.utility_motion_quality import motion_quality_issues
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_manifest_vo import ScriptingManifest
 

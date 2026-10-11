@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from modules.shared.src.renderer import utility_gpu_rasterizer
 from modules.renderer.src.agent_renderer_orchestrator import RendererOrchestrator
 from modules.renderer.src.capabilities_frame_rasterizer import (
     CapabilitiesFrameRasterizer,
@@ -28,6 +27,7 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneFrame,
     Vector3,
 )
+from modules.shared.src.renderer import utility_gpu_rasterizer
 from modules.shared.src.renderer.contract_renderer_aggregate import (
     RendererDependencies,
 )

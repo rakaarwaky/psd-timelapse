@@ -10,14 +10,6 @@ from pathlib import Path
 
 from PIL import Image
 
-from modules.shared.src.compositor.utility_debug_visualizer import (
-    checkerboard,
-    draw_safe_area_grid,
-)
-from modules.shared.src.compositor.utility_photoshop_geometry import (
-    photoshop_safe_area_geometry,
-)
-from modules.shared.src.compositor.utility_texture_registry import with_inline_pixels
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.compositor.contract_compositor_debug_protocol import (
     CompositorDebugProtocol,
@@ -27,6 +19,14 @@ from modules.shared.src.compositor.taxonomy_compositor_debug_vo import (
     DebugFrameRequestVO,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
+from modules.shared.src.compositor.utility_debug_visualizer import (
+    checkerboard,
+    draw_safe_area_grid,
+)
+from modules.shared.src.compositor.utility_photoshop_geometry import (
+    photoshop_safe_area_geometry,
+)
+from modules.shared.src.compositor.utility_texture_registry import with_inline_pixels
 from modules.shared.src.renderer.contract_rasterizer_protocol import (
     RasterizerProtocol,
 )

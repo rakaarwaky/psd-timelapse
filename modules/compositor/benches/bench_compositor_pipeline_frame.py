@@ -14,12 +14,8 @@ from modules.compositor.src.capabilities_interaction_ui import (
 from modules.compositor.src.capabilities_photoshop_ui import (
     CapabilitiesPhotoshopUI,
 )
-from modules.shared.src.compositor.utility_texture_registry import with_inline_pixels
 from modules.renderer.src.capabilities_frame_rasterizer import (
     CapabilitiesFrameRasterizer,
-)
-from modules.shared.src.renderer.utility_software_rasterizer import (
-    render_scene_software,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
@@ -35,6 +31,10 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 )
 from modules.shared.src.compositor.taxonomy_design_mockup_vo import (
     DesignMockupFrameRequest,
+)
+from modules.shared.src.compositor.utility_texture_registry import with_inline_pixels
+from modules.shared.src.renderer.utility_software_rasterizer import (
+    render_scene_software,
 )
 
 _OUTPUT = (1080, 1920)
