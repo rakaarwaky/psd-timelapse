@@ -2,6 +2,10 @@
 
 from collections.abc import Callable, Mapping
 
+from modules.scripting.src.utility_scripting_classification import (
+    any_animated,
+    count_animated,
+)
 from modules.shared.src.common.taxonomy_common_vo import FrameRate, Rect2D
 from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
 from modules.shared.src.scripting.contract_layer_classifier_protocol import (
@@ -152,14 +156,12 @@ class ScriptingOrchestrator(ScriptingAggregate):
         ordered_layers = sorted(layers, key=lambda layer: layer.z_layer.value)
         classifications = self.classify_layers(ordered_layers)
         actions: list[TimelineAction] = []
-        has_animated = any(c.reveal_style.value != "none" for c in classifications)
+        has_animated = any_animated(classifications)
         # The intro before the first reveal: a still beat (INTRO_DURATION)
         # followed by the camera's zoom-in glide into the first shot
         # (INTRO_ZOOM_DURATION).
         current_time = INTRO_DURATION + INTRO_ZOOM_DURATION if has_animated else 0.0
-        animated_remaining = sum(
-            1 for c in classifications if c.reveal_style.value != "none"
-        )
+        animated_remaining = count_animated(classifications)
 
         for layer, classification in zip(ordered_layers, classifications):
             duration = 0.0

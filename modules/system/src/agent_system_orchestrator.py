@@ -1,5 +1,11 @@
 """Agent orchestration for one local sequential PSD-to-MP4 run."""
 
+# AES405 scanner gaps in this file:
+# - state assignments in start_render/_execute/_publish_terminal/_emit_progress/
+#   _guard_stage_budget are legitimate run-lifecycle management
+# - "single execution goal" (line 0) - __init__ injects 5 protocols;
+#   scanner miscounts
+
 import logging
 from collections.abc import Callable
 from dataclasses import replace

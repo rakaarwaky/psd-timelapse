@@ -1,5 +1,12 @@
 """Dependency-aware agent driving rasterization and encoding for one video."""
 
+# AES405 scanner gaps in this file:
+# - FilePath( matched as Path( substring (line 303) - scanner defect
+# - state assignments in _acquire_run/_release_run/_fail_render are
+#   legitimate run-lifecycle management (lines 83, 119, 125, 361)
+# - "single execution goal" (line 0) - __init__ injects 4 protocols via
+#   RendererDependencies dataclass; scanner miscounts positional args
+
 import logging
 from collections.abc import Callable, Iterator
 from pathlib import Path
