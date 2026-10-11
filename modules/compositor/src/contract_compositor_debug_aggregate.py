@@ -6,7 +6,7 @@ protocols directly (AES201 row 9).
 
 The interface methods are abstract (``...`` bodies, no implementation). The
 concrete implementation ``CompositorDebugAggregate`` lives in
-``agent_compositor_orchestrator.py`` and owns manifest staging, asset
+``capabilities_compositor_debug.py`` and owns manifest staging, asset
 preparation, and XDG debug-dir sweep. The class is a nominal annotation
 target: it is never instantiated directly, and its methods carry no
 executable logic.
@@ -27,7 +27,7 @@ class ICompositorDebugProtocol(ABC):
     """One typed interface for the compositor's visual-debug capabilities.
 
     The concrete :class:`CompositorDebugAggregate`
-    (in ``agent_compositor_orchestrator``) implements every method.
+    (in ``capabilities_compositor_debug``) implements every method.
     All methods are abstract; this class is a type-annotation target and
     is never instantiated directly.
     """

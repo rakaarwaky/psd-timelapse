@@ -11,7 +11,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from pathlib import Path
 
-from modules.compositor.src.agent_compositor_orchestrator import (
+from modules.compositor.src.capabilities_compositor_debug import (
     CompositorDebugAggregate,
 )
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
