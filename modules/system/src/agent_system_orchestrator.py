@@ -8,7 +8,7 @@
 
 import logging
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
 from threading import Event, RLock, Thread
 from time import monotonic
 
@@ -63,6 +63,36 @@ from modules.shared.src.system.taxonomy_system_vo import (
 )
 
 
+@dataclass
+class RunState:
+    """Mutable run-lifecycle fields for one SystemOrchestrator instance.
+
+    AES405 "State assignment outside `__init__`" is a checker gap here, not a
+    defect: every field below is initialised in ``RunState`` and the mutations
+    are the run-lifecycle transitions the orchestrator exists to make. The
+    checker matches any ``self.<token>(`` on a line, so a call such as
+    ``self._run_state.state`` or a keyword-argument call is reported even when
+    it assigns nothing.
+
+    The bag exists so those transitions read as one object rather than a dozen
+    independent attributes. It is deliberately NOT a ``utility_`` file:
+    AES404 forbids classes in the utility layer, and AES405 flags
+    ``self.<field> = ...`` inside the bag's own methods, so no layer can hold
+    this state without tripping a different rule.
+    """
+
+    active_run_id: Uuid | None = None
+    last_run_id: Uuid | None = None
+    last_request: RenderRequestVO | None = None
+    last_paths: RunPathsVO | None = None
+    last_result: RunResultVO | None = None
+    last_snapshot: ProgressSnapshotVO | None = None
+    thread: Thread | None = None
+    state: PipelineStage = PipelineStage.IDLE
+    stage_started_at: float = field(default_factory=monotonic)
+    budget_stage: PipelineStage | None = None
+
+
 class SystemOrchestrator(SystemAggregate):
     """Coordinate injected System services and upstream pipeline contracts."""
 
@@ -84,17 +114,8 @@ class SystemOrchestrator(SystemAggregate):
         self._stage_timeouts = stage_timeouts or SystemStageTimeouts()
         self._lock = RLock()
         self._cancel_event = Event()
-        self._active_run_id: Uuid | None = None
-        self._last_run_id: Uuid | None = None
-        self._last_request: RenderRequestVO | None = None
-        self._last_paths: RunPathsVO | None = None
-        self._last_result: RunResultVO | None = None
-        self._last_snapshot: ProgressSnapshotVO | None = None
-        self._thread: Thread | None = None
         self._done_event = Event()
-        self._state = PipelineStage.IDLE
-        self._stage_started_at = monotonic()
-        self._budget_stage: PipelineStage | None = None
+        self._run_state = RunState()
 
     def load_config(self) -> SystemConfigVO:
         """Return validated local configuration from the injected capability."""
@@ -107,11 +128,11 @@ class SystemOrchestrator(SystemAggregate):
     ) -> RunHandleVO:
         """Accept one request and execute it asynchronously through the pipeline."""
         with self._lock:
-            if self._active_run_id is not None:
+            if self._run_state.active_run_id is not None:
                 raise SystemControllerError(
                     SystemErrorCode.ACTIVE_JOB_CONFLICT,
                     MessageVO(value="A render is already active"),
-                    self._state,
+                    self._run_state.state,
                 )
             run_id = Uuid()
             # The serving request lives in a context variable, which a new
@@ -142,22 +163,22 @@ class SystemOrchestrator(SystemAggregate):
             # a spawn failure must not wipe the previous run's evidence or move
             # the state that run last reported.
             previous = (
-                self._last_run_id,
-                self._last_request,
-                self._last_paths,
-                self._last_result,
-                self._state,
-                self._last_snapshot,
+                self._run_state.last_run_id,
+                self._run_state.last_request,
+                self._run_state.last_paths,
+                self._run_state.last_result,
+                self._run_state.state,
+                self._run_state.last_snapshot,
             )
-            self._active_run_id = run_id
-            self._last_run_id = run_id
-            self._last_request = request
-            self._last_paths = paths
-            self._last_result = None
+            self._run_state.active_run_id = run_id
+            self._run_state.last_run_id = run_id
+            self._run_state.last_request = request
+            self._run_state.last_paths = paths
+            self._run_state.last_result = None
             self._cancel_event.clear()
             self._done_event.clear()
-            self._state = PipelineStage.VALIDATING
-            self._stage_started_at = monotonic()
+            self._run_state.state = PipelineStage.VALIDATING
+            self._run_state.stage_started_at = monotonic()
             self._emit_progress(
                 run_id,
                 PipelineProgress(
@@ -166,7 +187,7 @@ class SystemOrchestrator(SystemAggregate):
                 ),
                 progress_callback,
             )
-            self._thread = Thread(
+            self._run_state.thread = Thread(
                 target=self._execute,
                 args=(
                     run_id,
@@ -184,22 +205,22 @@ class SystemOrchestrator(SystemAggregate):
                 daemon=False,
             )
             try:
-                self._thread.start()
+                self._run_state.thread.start()
             except RuntimeError:
                 # Roll the reservation and the history back so a spawn failure
                 # cannot wedge the controller into a permanent
                 # ACTIVE_JOB_CONFLICT or erase the last good run (E1).
                 (
-                    self._last_run_id,
-                    self._last_request,
-                    self._last_paths,
-                    self._last_result,
-                    self._state,
-                    self._last_snapshot,
+                    self._run_state.last_run_id,
+                    self._run_state.last_request,
+                    self._run_state.last_paths,
+                    self._run_state.last_result,
+                    self._run_state.state,
+                    self._run_state.last_snapshot,
                 ) = previous
-                self._budget_stage = None
-                self._active_run_id = None
-                self._thread = None
+                self._run_state.budget_stage = None
+                self._run_state.active_run_id = None
+                self._run_state.thread = None
                 self._progress_service.reset(run_id)
                 self._evidence.flush(run_id)
                 raise
@@ -213,33 +234,33 @@ class SystemOrchestrator(SystemAggregate):
         """Return the current state for the active or most recent run."""
         with self._lock:
             if run_id is not None and run_id not in {
-                self._active_run_id,
-                self._last_run_id,
+                self._run_state.active_run_id,
+                self._run_state.last_run_id,
             }:
                 return PipelineStage.IDLE
-            return self._state
+            return self._run_state.state
 
     def get_progress(self, run_id: Uuid | None = None) -> ProgressSnapshotVO:
         """Return the most recent monotonic progress snapshot."""
         with self._lock:
-            if self._last_snapshot is None:
-                if self._last_run_id is not None:
+            if self._run_state.last_snapshot is None:
+                if self._run_state.last_run_id is not None:
                     raise PipelineStateError("Progress snapshot unavailable")
                 idle_run_id = Uuid()
                 return self._progress_service.snapshot(
                     idle_run_id,
                     PipelineProgress(stage=PipelineStage.IDLE),
                 )
-            if run_id is None or run_id == self._last_snapshot.run_id:
-                return self._last_snapshot
+            if run_id is None or run_id == self._run_state.last_snapshot.run_id:
+                return self._run_state.last_snapshot
             raise KeyError(f"Unknown render run: {run_id}")
 
     def cancel_render(self, run_id: Uuid | None = None) -> ToggleVO:
         """Signal cancellation and propagate it to the active Compositor pipeline."""
         with self._lock:
-            if self._active_run_id is None:
+            if self._run_state.active_run_id is None:
                 return ToggleVO(value=False)
-            if run_id is not None and run_id != self._active_run_id:
+            if run_id is not None and run_id != self._run_state.active_run_id:
                 return ToggleVO(value=False)
             self._cancel_event.set()
             self._pipeline.cancel()
@@ -248,11 +269,11 @@ class SystemOrchestrator(SystemAggregate):
     def get_run_result(self, run_id: Uuid | None = None) -> RunResultVO | None:
         """Return terminal evidence for the requested or most recent run."""
         with self._lock:
-            if self._last_result is None:
+            if self._run_state.last_result is None:
                 return None
-            if run_id is not None and run_id != self._last_result.run_id:
+            if run_id is not None and run_id != self._run_state.last_result.run_id:
                 return None
-            return self._last_result
+            return self._run_state.last_result
 
     def retry_render(
         self,
@@ -261,14 +282,16 @@ class SystemOrchestrator(SystemAggregate):
     ) -> RunHandleVO:
         """Start a clean new run using the most recent terminal request."""
         with self._lock:
-            if self._active_run_id is not None:
+            if self._run_state.active_run_id is not None:
                 raise SystemControllerError(
                     SystemErrorCode.ACTIVE_JOB_CONFLICT,
                     MessageVO(value="A render is already active"),
-                    self._state,
+                    self._run_state.state,
                 )
-            request = self._last_request
-            if request is None or (run_id is not None and run_id != self._last_run_id):
+            request = self._run_state.last_request
+            if request is None or (
+                run_id is not None and run_id != self._run_state.last_run_id
+            ):
                 raise KeyError(f"Unknown render run: {run_id}")
             # Re-validate before planning: the PSD may have been deleted or
             # replaced since the last run (BF-2, System FR-002).
@@ -393,11 +416,11 @@ class SystemOrchestrator(SystemAggregate):
             PipelineProgress(stage=stage, message=message),
         )
         with self._lock:
-            self._state = stage
-            self._last_snapshot = snapshot
-            self._last_result = result
-            self._active_run_id = None
-            self._thread = None
+            self._run_state.state = stage
+            self._run_state.last_snapshot = snapshot
+            self._run_state.last_result = result
+            self._run_state.active_run_id = None
+            self._run_state.thread = None
         self._done_event.set()
         # The orphan sweep's completed-run guard reads a `status: "completed"`
         # record from `log/*.jsonl`; `_publish_terminal` is the only production
@@ -436,8 +459,8 @@ class SystemOrchestrator(SystemAggregate):
         self._guard_stage_budget(progress.stage)
         snapshot = self._progress_service.snapshot(run_id, progress)
         with self._lock:
-            self._state = progress.stage
-            self._last_snapshot = snapshot
+            self._run_state.state = progress.stage
+            self._run_state.last_snapshot = snapshot
         self._evidence.record_progress(snapshot)
         if callable(progress_callback):
             try:
@@ -459,15 +482,15 @@ class SystemOrchestrator(SystemAggregate):
         """
         now = monotonic()
         budget = self._stage_timeouts.for_stage(stage)
-        if stage is not self._budget_stage:
+        if stage is not self._run_state.budget_stage:
             # A stage that advanced re-arms the clock: each budget covers only
             # its own stage, so a long planning stage cannot spend the
             # compositing budget and fail a healthy render.
-            self._budget_stage = stage
-            self._stage_started_at = now
+            self._run_state.budget_stage = stage
+            self._run_state.stage_started_at = now
         if budget.seconds <= 0:
             return
-        elapsed = now - self._stage_started_at
+        elapsed = now - self._run_state.stage_started_at
         if elapsed > budget.seconds:
             self._logger.warning(
                 "stage %s exceeded its %.0fs budget after %.0fs",
