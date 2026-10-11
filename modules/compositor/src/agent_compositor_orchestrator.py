@@ -23,6 +23,7 @@ from modules.compositor.src.utility_photoshop_geometry import (
     photoshop_document_rect,
 )
 from modules.compositor.src.utility_psd_loader import load_psd_root_layers
+from modules.compositor.src.contract_compositor_debug_aggregate import ICompositorDebugProtocol
 from modules.shared.src.animator.contract_animator_aggregate import (
     AnimatorAggregate,
 )
@@ -384,7 +385,7 @@ class DebugAssetBundle:
     base_layers: Sequence[SceneLayer] | None
 
 
-class CompositorDebugAggregate:
+class CompositorDebugAggregate(ICompositorDebugProtocol):
     """Compositor-owned aggregate wiring the four debug protocols together.
 
     This is the only aggregate that re-exposes all four compositor debug
@@ -421,6 +422,10 @@ class CompositorDebugAggregate:
             shutil.rmtree(out, ignore_errors=True)
         out.mkdir(parents=True, exist_ok=True)
         return out
+
+    def debug_dir(self, subdir: str, explicit: Path | None = None) -> Path:
+        """Resolve a debug output directory, sweeping stale frames when default."""
+        return self._debug_dir(subdir, explicit)
 
     @staticmethod
     def _target_frame_indices(frame_index: int | None, total_frames: int) -> list[int]:

@@ -7,6 +7,9 @@ from modules.compositor.src.agent_compositor_orchestrator import (
     CompositorDebugAggregate,
     CompositorOrchestrator,
 )
+from modules.compositor.src.contract_compositor_debug_aggregate import (
+    ICompositorDebugProtocol,
+)
 from modules.compositor.src.capabilities_camera_projection import (
     CapabilitiesCameraProjection,
 )
@@ -126,7 +129,7 @@ class CompositorContainer:
             scene_assembly=scene_assembly,
             frame_composition=frame_composition,
         )
-        debug_aggregate = CompositorDebugAggregate(
+        debug_aggregate: ICompositorDebugProtocol = CompositorDebugAggregate(
             scripting=scripting_aggregate,
             animator=animator_aggregate,
             design_mockup=design_mockup,
@@ -255,7 +258,7 @@ class CompositorContainer:
         return self._debug_inspection
 
     @property
-    def debug_aggregate(self) -> CompositorDebugAggregate:
+    def debug_aggregate(self) -> ICompositorDebugProtocol:
         """Return the compositor debug aggregate wiring the four debug protocols."""
         return self._debug_aggregate
 
