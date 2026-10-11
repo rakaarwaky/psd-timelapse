@@ -12,7 +12,7 @@ import logging
 import pytest
 
 from modules.animator.src import agent_animator_orchestrator
-from modules.animator.src.utility_animator_timeline import (
+from modules.shared.src.animator.utility_animator_timeline import (
     compute_reveal_frame_range,
 )
 

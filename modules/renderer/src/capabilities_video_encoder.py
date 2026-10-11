@@ -6,7 +6,7 @@ import os
 from collections.abc import Callable, Sequence
 from typing import Any, cast
 
-from modules.renderer.src.utility_video_encoder import (
+from modules.shared.src.renderer.utility_video_encoder import (
     build_ffmpeg_command_args,
     image_to_raw_bytes,
     normalize_recording_size,

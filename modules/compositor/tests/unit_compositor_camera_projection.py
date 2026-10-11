@@ -5,7 +5,7 @@ import pytest
 from modules.compositor.src.capabilities_camera_projection import (
     CapabilitiesCameraProjection,
 )
-from modules.compositor.src.utility_camera_framing import (
+from modules.shared.src.compositor.utility_camera_framing import (
     camera_target_for_layer,
     compute_frame_camera_state,
 )

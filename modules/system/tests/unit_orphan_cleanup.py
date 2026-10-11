@@ -23,7 +23,7 @@ from modules.shared.src.system.taxonomy_system_vo import (
 from modules.system.src.capabilities_system_workspace import (
     CapabilitiesSystemWorkspace,
 )
-from modules.system.src.utility_orphan_cleanup import (
+from modules.shared.src.system.utility_orphan_cleanup import (
     is_orphan_run_dir,
     prune_orphan_runs,
 )

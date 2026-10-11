@@ -74,7 +74,7 @@ class FrameRasterizerProtocol(ABC):
         sRGB uint8 — one readback instead of N.  CPU backends fall back to
         sequential rasterization + numpy accumulation.
         """
-        from modules.renderer.src.utility_camera_relative_motion_blur import (
+        from modules.shared.src.renderer.utility_camera_relative_motion_blur import (
             accumulate_linear_light,
         )
 

@@ -14,11 +14,11 @@ from modules.compositor.src.capabilities_interaction_ui import (
 from modules.compositor.src.capabilities_photoshop_ui import (
     CapabilitiesPhotoshopUI,
 )
-from modules.compositor.src.utility_texture_registry import with_inline_pixels
+from modules.shared.src.compositor.utility_texture_registry import with_inline_pixels
 from modules.renderer.src.capabilities_frame_rasterizer import (
     CapabilitiesFrameRasterizer,
 )
-from modules.renderer.src.utility_software_rasterizer import (
+from modules.shared.src.renderer.utility_software_rasterizer import (
     render_scene_software,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (

@@ -95,7 +95,7 @@ jobs:
           from modules.renderer.src.capabilities_render_context import (
               CapabilitiesRenderContext,
           )
-          from modules.renderer.src.utility_gpu_rasterizer import (
+          from modules.shared.src.renderer.utility_gpu_rasterizer import (
               _bind_pipeline_current,
               init_pipeline,
               release,

@@ -47,11 +47,11 @@ from modules.compositor.src.capabilities_interaction_ui import (
     CapabilitiesInteractionUI,
 )
 from modules.compositor.src.root_compositor_container import CompositorContainer
-from modules.compositor.src.utility_brush_reveal import manifest_brush_progress
-from modules.compositor.src.utility_camera_framing import manifest_motion_keyframe
-from modules.compositor.src.utility_manifest_ui import brush_cursor_position
-from modules.compositor.src.utility_texture_registry import peek_texture
-from modules.renderer.src.utility_software_rasterizer import render_scene_software
+from modules.shared.src.compositor.utility_brush_reveal import manifest_brush_progress
+from modules.shared.src.compositor.utility_camera_framing import manifest_motion_keyframe
+from modules.shared.src.compositor.utility_manifest_ui import brush_cursor_position
+from modules.shared.src.compositor.utility_texture_registry import peek_texture
+from modules.shared.src.renderer.utility_software_rasterizer import render_scene_software
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     CURSOR_FOLLOW_THROUGH_FRAMES,
     CURSOR_FOLLOW_THROUGH_STRENGTH,

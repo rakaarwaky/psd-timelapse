@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from dataclasses import replace
 from pathlib import Path
 
-from modules.compositor.src.utility_texture_registry import (
+from modules.shared.src.compositor.utility_texture_registry import (
     peek_texture,
     with_inline_pixels,
 )

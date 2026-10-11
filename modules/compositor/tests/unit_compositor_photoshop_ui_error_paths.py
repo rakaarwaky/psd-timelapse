@@ -18,9 +18,9 @@ from typing import Final
 import pytest
 from PIL import Image
 
-from modules.compositor.src import utility_photoshop_assets as assets
-from modules.compositor.src import utility_photoshop_geometry as geometry
-from modules.compositor.src import utility_photoshop_layers as layers
+from modules.shared.src.compositor import utility_photoshop_assets as assets
+from modules.shared.src.compositor import utility_photoshop_geometry as geometry
+from modules.shared.src.compositor import utility_photoshop_layers as layers
 from modules.compositor.src.capabilities_interaction_ui import CapabilitiesInteractionUI
 from modules.shared.src.compositor.taxonomy_compositor_vo import InteractionFrameContext
 

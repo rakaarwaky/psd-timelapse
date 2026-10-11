@@ -11,18 +11,18 @@ from collections.abc import Mapping, Sequence
 
 from PIL import Image
 
-from modules.compositor.src.utility_photoshop_assets import (
+from modules.shared.src.compositor.utility_photoshop_assets import (
     IconFallbackCache,
     header_logo,
     load_ui_icon,
     scaled_font,
 )
-from modules.compositor.src.utility_photoshop_chrome import paint_static_shell
-from modules.compositor.src.utility_photoshop_geometry import (
+from modules.shared.src.compositor.utility_photoshop_chrome import paint_static_shell
+from modules.shared.src.compositor.utility_photoshop_geometry import (
     PhotoshopShellLayout,
     shell_layout,
 )
-from modules.compositor.src.utility_photoshop_layers import (
+from modules.shared.src.compositor.utility_photoshop_layers import (
     LayerThumbnailCache,
     active_layer_id,
     held_ui_manifest,

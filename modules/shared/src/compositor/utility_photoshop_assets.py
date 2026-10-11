@@ -47,7 +47,9 @@ IconFallbackCache = OrderedDict[tuple[int, int], Image.Image]
 
 
 def _asset_path(*parts: str) -> Path:
-    return Path(__file__).resolve().parents[3] / "assets" / Path(*parts)
+    # The asset root is the workspace root, four levels up from this file:
+    # compositor/ -> src/ -> shared/ -> modules/.
+    return Path(__file__).resolve().parents[4] / "assets" / Path(*parts)
 
 
 @functools.lru_cache(maxsize=64)

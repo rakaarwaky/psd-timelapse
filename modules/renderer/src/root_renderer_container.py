@@ -21,7 +21,7 @@ from modules.renderer.src.capabilities_surface_manager import (
     CapabilitiesSurfaceManager,
 )
 from modules.renderer.src.capabilities_video_encoder import CapabilitiesVideoEncoder
-from modules.renderer.src.utility_software_rasterizer import (
+from modules.shared.src.renderer.utility_software_rasterizer import (
     render_scene_software,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
@@ -63,22 +63,22 @@ _gpu_render_batch_accumulated: (
 )  # render_batch_accumulated(frames, weights, surface_manager=...)
 
 try:
-    from modules.renderer.src.utility_gpu_rasterizer import (
+    from modules.shared.src.renderer.utility_gpu_rasterizer import (
         release as _gpu_release,
     )
-    from modules.renderer.src.utility_gpu_rasterizer import (
+    from modules.shared.src.renderer.utility_gpu_rasterizer import (
         render_batch as _gpu_render_batch,
     )
-    from modules.renderer.src.utility_gpu_rasterizer import (
+    from modules.shared.src.renderer.utility_gpu_rasterizer import (
         render_batch_accumulated as _gpu_render_batch_accumulated,
     )
-    from modules.renderer.src.utility_gpu_rasterizer import (
+    from modules.shared.src.renderer.utility_gpu_rasterizer import (
         render_batch_interp as _gpu_render_interp,
     )
-    from modules.renderer.src.utility_gpu_rasterizer import (
+    from modules.shared.src.renderer.utility_gpu_rasterizer import (
         render_batch_np as _gpu_render_batch_np,
     )
-    from modules.renderer.src.utility_gpu_rasterizer import (
+    from modules.shared.src.renderer.utility_gpu_rasterizer import (
         render_frame as _gpu_render_frame,
     )
 except (ImportError, AttributeError):

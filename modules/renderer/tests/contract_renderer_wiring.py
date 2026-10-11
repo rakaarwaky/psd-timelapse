@@ -2,7 +2,7 @@ import logging
 
 import pytest
 
-from modules.renderer.src import root_renderer_container, utility_gpu_rasterizer
+from modules.renderer.src import root_renderer_container
 from modules.renderer.src.capabilities_render_context import (
     CapabilitiesRenderContext,
 )
@@ -13,6 +13,7 @@ from modules.renderer.src.root_renderer_container import (
 from modules.shared.src.renderer.contract_frame_rasterizer_protocol import (
     FrameRasterizerProtocol,
 )
+from modules.shared.src.renderer import utility_gpu_rasterizer
 from modules.shared.src.renderer.contract_render_context_protocol import (
     RenderContextProtocol,
 )

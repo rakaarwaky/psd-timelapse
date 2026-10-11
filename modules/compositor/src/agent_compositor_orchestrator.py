@@ -12,17 +12,17 @@ from typing import cast
 
 from PIL import Image
 
-from modules.compositor.src.utility_camera_framing import (
+from modules.shared.src.compositor.utility_camera_framing import (
     compute_frame_camera_state,
 )
-from modules.compositor.src.utility_debug_visualizer import (
+from modules.shared.src.compositor.utility_debug_visualizer import (
     infer_scene_bounds,
     render_debug_contact_sheet,
 )
-from modules.compositor.src.utility_photoshop_geometry import (
+from modules.shared.src.compositor.utility_photoshop_geometry import (
     photoshop_document_rect,
 )
-from modules.compositor.src.utility_psd_loader import load_psd_root_layers
+from modules.shared.src.compositor.utility_psd_loader import load_psd_root_layers
 from modules.shared.src.animator.contract_animator_aggregate import (
     AnimatorAggregate,
 )

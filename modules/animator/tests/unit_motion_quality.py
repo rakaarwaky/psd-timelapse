@@ -1,6 +1,6 @@
 """Unit coverage for automatic motion-quality evaluation."""
 
-from modules.animator.src.utility_motion_quality import motion_quality_issues
+from modules.shared.src.animator.utility_motion_quality import motion_quality_issues
 from modules.shared.src.animator.taxonomy_animator_vo import MotionKeyframeVO
 
 

@@ -5,14 +5,14 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
-from modules.compositor.src.utility_photoshop_geometry import (
+from modules.shared.src.compositor.utility_photoshop_geometry import (
     photoshop_document_rect,
 )
-from modules.compositor.src.utility_scene_planes import (
+from modules.shared.src.compositor.utility_scene_planes import (
     build_document_canvas_plane,
     build_workspace_background_plane,
 )
-from modules.compositor.src.utility_texture_registry import store_texture
+from modules.shared.src.compositor.utility_texture_registry import store_texture
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
 from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
     CanvasMappingProtocol,

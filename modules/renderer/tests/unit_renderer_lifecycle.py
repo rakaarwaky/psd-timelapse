@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from modules.renderer.src import utility_gpu_rasterizer
+from modules.shared.src.renderer import utility_gpu_rasterizer
 from modules.renderer.src.agent_renderer_orchestrator import RendererOrchestrator
 from modules.renderer.src.capabilities_frame_rasterizer import (
     CapabilitiesFrameRasterizer,

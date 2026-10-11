@@ -5,7 +5,7 @@ from collections.abc import Callable, Sequence
 import numpy as np
 from PIL import Image
 
-from modules.renderer.src.utility_camera_relative_motion_blur import (
+from modules.shared.src.renderer.utility_camera_relative_motion_blur import (
     interpolate_scene_frame,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame

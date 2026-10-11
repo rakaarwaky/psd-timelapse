@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from modules.compositor.src.utility_manifest_archive import archive_run_manifests
+from modules.shared.src.compositor.utility_manifest_archive import archive_run_manifests
 from modules.shared.src.compositor.contract_compositor_run_planning_protocol import (
     CompositorRunPlanningProtocol,
 )

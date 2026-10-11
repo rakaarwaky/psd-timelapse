@@ -2,7 +2,7 @@
 
 import math
 
-from modules.animator.src.utility_animator_easing import natural_arc
+from modules.shared.src.animator.utility_animator_easing import natural_arc
 from modules.shared.src.animator.contract_drag_path_protocol import (
     DragPathGeneratorProtocol,
 )

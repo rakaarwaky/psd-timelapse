@@ -5,21 +5,21 @@ from pathlib import Path
 
 from PIL import Image
 
-from modules.compositor.src.utility_brush_reveal import (
+from modules.shared.src.compositor.utility_brush_reveal import (
     manifest_brush_progress,
 )
-from modules.compositor.src.utility_camera_framing import (
+from modules.shared.src.compositor.utility_camera_framing import (
     manifest_motion_keyframe,
     world_to_output_point,
 )
-from modules.compositor.src.utility_manifest_ui import (
+from modules.shared.src.compositor.utility_manifest_ui import (
     brush_cursor_position,
     brush_cursor_radius,
     draw_brush_cursor_ui,
     draw_mouse_pointer_ui,
     manifest_brush_size,
 )
-from modules.compositor.src.utility_texture_registry import (
+from modules.shared.src.compositor.utility_texture_registry import (
     peek_texture,
     store_texture,
 )

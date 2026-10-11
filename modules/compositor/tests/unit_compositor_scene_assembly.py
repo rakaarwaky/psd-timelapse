@@ -10,8 +10,8 @@ import pytest
 from modules.compositor.src.capabilities_compositor_scene_assembly import (
     CapabilitiesCompositorSceneAssembly,
 )
-from modules.compositor.src.utility_photoshop_geometry import photoshop_document_rect
-from modules.compositor.src.utility_texture_registry import peek_texture
+from modules.shared.src.compositor.utility_photoshop_geometry import photoshop_document_rect
+from modules.shared.src.compositor.utility_texture_registry import peek_texture
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     DEFAULT_CAMERA_DISTANCE,

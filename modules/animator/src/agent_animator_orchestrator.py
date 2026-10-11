@@ -3,10 +3,10 @@
 import logging
 from collections.abc import Callable
 
-from modules.animator.src.utility_animator_timeline import (
+from modules.shared.src.animator.utility_animator_timeline import (
     compute_reveal_frame_range,
 )
-from modules.animator.src.utility_motion_quality import motion_quality_issues
+from modules.shared.src.animator.utility_motion_quality import motion_quality_issues
 from modules.shared.src.animator.contract_animate_brush_protocol import (
     AnimateBrushProtocol,
 )

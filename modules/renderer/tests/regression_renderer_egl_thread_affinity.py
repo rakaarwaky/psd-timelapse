@@ -32,7 +32,7 @@ from modules.renderer.src.capabilities_render_context import (
     CapabilitiesRenderContext,
 )
 from modules.renderer.src.root_renderer_container import RendererContainer
-from modules.renderer.src.utility_gpu_rasterizer import (
+from modules.shared.src.renderer.utility_gpu_rasterizer import (
     _PIPELINE,
     _bind_pipeline_current,
     _egl_make_current,
@@ -165,7 +165,7 @@ def test_egl_make_current_returns_false_on_bare_eglerror() -> None:
     ctx = MagicMock()
 
     with patch(
-        "modules.renderer.src.utility_gpu_rasterizer.eglMakeCurrent",
+        "modules.shared.src.renderer.utility_gpu_rasterizer.eglMakeCurrent",
         side_effect=EGLError(
             err=0x305E,  # EGL_BAD_ACCESS
             baseOperation="eglMakeCurrent",

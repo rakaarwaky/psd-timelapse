@@ -89,7 +89,7 @@ class CapabilitiesRenderContext(RenderContextProtocol):
         """
         resolved = config or self._device_config
         try:
-            from modules.renderer.src.utility_gpu_rasterizer import (
+            from modules.shared.src.renderer.utility_gpu_rasterizer import (
                 init_pipeline,
                 release,
             )

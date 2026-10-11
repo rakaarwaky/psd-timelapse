@@ -5,7 +5,7 @@ from collections.abc import Callable, Iterator
 from pathlib import Path
 from threading import Event, Lock
 
-from modules.renderer.src.utility_camera_relative_motion_blur import (
+from modules.shared.src.renderer.utility_camera_relative_motion_blur import (
     accumulate_linear_light,
     accumulate_linear_light_np,
     centered_shutter_samples,

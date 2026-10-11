@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from modules.renderer.src.utility_camera_relative_motion_blur import (
+from modules.shared.src.renderer.utility_camera_relative_motion_blur import (
     shutter_sample_pairs,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
