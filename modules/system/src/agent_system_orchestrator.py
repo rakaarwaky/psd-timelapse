@@ -28,13 +28,13 @@ from modules.shared.src.common.utility_common_request_context import (
 )
 from modules.shared.src.system.contract_system_aggregate import SystemAggregate
 from modules.shared.src.system.contract_system_pipeline_protocol import (
-    SystemPipelineProtocol,
+    ISystemPipelineProtocol,
 )
 from modules.shared.src.system.contract_system_services_protocol import (
-    SystemConfigurationProtocol,
-    SystemEvidenceProtocol,
-    SystemProgressProtocol,
-    SystemWorkspaceProtocol,
+    ISystemConfigurationProtocol,
+    ISystemEvidenceProtocol,
+    ISystemProgressProtocol,
+    ISystemWorkspaceProtocol,
 )
 from modules.shared.src.system.taxonomy_system_constant import WorkspaceInitResult
 from modules.shared.src.system.taxonomy_system_error import (
@@ -62,11 +62,11 @@ class SystemOrchestrator(SystemAggregate):
 
     def __init__(
         self,
-        configuration: SystemConfigurationProtocol,
-        workspace: SystemWorkspaceProtocol,
-        progress: SystemProgressProtocol,
-        evidence: SystemEvidenceProtocol,
-        pipeline: SystemPipelineProtocol,
+        configuration: ISystemConfigurationProtocol,
+        workspace: ISystemWorkspaceProtocol,
+        progress: ISystemProgressProtocol,
+        evidence: ISystemEvidenceProtocol,
+        pipeline: ISystemPipelineProtocol,
         stage_timeouts: SystemStageTimeouts | None = None,
     ) -> None:
         self._logger = logging.getLogger(LOGGER_NAME)

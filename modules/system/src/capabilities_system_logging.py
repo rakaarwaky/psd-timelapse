@@ -1,4 +1,4 @@
-"""App logging capability: the rotating file log behind ``AppLoggerProtocol``.
+"""App logging capability: the rotating file log behind ``IAppLoggerProtocol``.
 
 Writes records to ``XDGPaths.state_dir()/psd-timelapse.log`` (5 MiB x 3 backups)
 and owns every side effect the app log needs: the ``PSD_TL_LOG_FILE`` /
@@ -26,7 +26,7 @@ import os
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from modules.shared.src.common.contract_logging_protocol import AppLoggerProtocol
+from modules.shared.src.common.contract_logging_protocol import IAppLoggerProtocol
 from modules.shared.src.common.taxonomy_logging_constant import (
     DEFAULT_LOG_LEVEL,
     LOG_FILE_BACKUP_COUNT,
@@ -172,7 +172,7 @@ def app_logger(
     return logger
 
 
-class CapabilitiesSystemLogging(AppLoggerProtocol):
+class CapabilitiesSystemLogging(IAppLoggerProtocol):
     """Adapt the stdlib rotating-file app logger to the injected logging port."""
 
     def __init__(

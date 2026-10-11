@@ -48,7 +48,7 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
     RenderBackendKind,
 )
 from modules.shared.src.system.contract_system_pipeline_protocol import (
-    SystemPipelineProtocol,
+    ISystemPipelineProtocol,
 )
 from modules.shared.src.system.taxonomy_system_vo import ToggleVO
 from modules.system.src.agent_system_orchestrator import SystemOrchestrator
@@ -264,7 +264,7 @@ def test_orchestrator_catches_broad_exception_via_clean_failed() -> None:
     class _EGLErrorLike(Exception):
         pass
 
-    class _GpuCrashPipeline(SystemPipelineProtocol):
+    class _GpuCrashPipeline(ISystemPipelineProtocol):
         @property
         def active(self) -> bool:
             return False

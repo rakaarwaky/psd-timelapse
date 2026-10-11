@@ -10,7 +10,7 @@ from modules.shared.src.animator.taxonomy_animator_vo import (
 from modules.shared.src.common.taxonomy_common_vo import Rect2D
 
 
-class AnimateBrushProtocol(ABC):
+class IAnimateBrushProtocol(ABC):
     """Generate brush reveal progress and motion data for one layer."""
 
     @staticmethod

@@ -23,7 +23,7 @@ from modules.scripting.src.utility_scripting_psdtools_helpers import psd_tools_a
 from modules.shared.src.common.taxonomy_common_vo import Bounds, Opacity
 from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
-from modules.shared.src.scripting.contract_psd_reader_protocol import PsdInputProtocol
+from modules.shared.src.scripting.contract_psd_reader_protocol import IPsdInputProtocol
 from modules.shared.src.scripting.taxonomy_scripting_error import (
     PsdParseError,
     PsdValidationError,
@@ -38,7 +38,7 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class CapabilitiesPsdToolsAdapter(PsdInputProtocol):
+class CapabilitiesPsdToolsAdapter(IPsdInputProtocol):
     """Read PSD metadata and ordered top-level visual layers."""
 
     #: Parsed documents live and die with the adapter that opened them (ARCH S2).

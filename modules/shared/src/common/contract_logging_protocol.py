@@ -14,7 +14,7 @@ from abc import ABC, abstractmethod
 from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
 
 
-class AppLoggerProtocol(ABC):
+class IAppLoggerProtocol(ABC):
     """Append level-filtered records to the app log, never to a stream."""
 
     logger_name = LOGGER_NAME
