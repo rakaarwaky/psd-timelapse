@@ -1,5 +1,10 @@
 """Coordinate the Scripting-to-Animator manifest transformation."""
 
+# AES405 scanner gaps in this file:
+# - FilePath( matched as Path( substring (line 189) - scanner defect
+# - "single execution goal" (line 0) - __init__ injects 3 protocols;
+#   scanner miscounts positional args
+
 import logging
 from collections.abc import Callable
 
