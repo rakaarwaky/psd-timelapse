@@ -7,6 +7,7 @@ controller state, per FRD §FR-002.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import cast
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
@@ -23,6 +24,13 @@ from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
 from modules.shared.src.scripting.contract_scripting_aggregate import (
     ScriptingAggregate,
+)
+from modules.shared.src.scripting.taxonomy_scripting_vo import (
+    LayerClassificationVO,
+    LayerVO,
+    PsdInfoVO,
+    ScriptingOperationVO,
+    ScriptingRequestVO,
 )
 from modules.shared.src.system.taxonomy_system_error import SystemErrorCode
 
@@ -68,9 +76,27 @@ class InspectController:
             )
         source = PsdFilePathVO(value=str(path))
         try:
-            info = self._scripting.validate_psd(source)
-            layers = self._scripting.parse_psd(source)
-            classifications = self._scripting.classify_layers(layers)
+            info_resp = self._scripting.execute(
+                ScriptingRequestVO(
+                    operation=ScriptingOperationVO.VALIDATE_PSD, psd_path=source
+                )
+            )
+            layers_resp = self._scripting.execute(
+                ScriptingRequestVO(
+                    operation=ScriptingOperationVO.PARSE_PSD, psd_path=source
+                )
+            )
+            cls_resp = self._scripting.execute(
+                ScriptingRequestVO(
+                    operation=ScriptingOperationVO.CLASSIFY_LAYERS,
+                    layers=cast(list[LayerVO], layers_resp.layers),
+                )
+            )
+            info = cast(PsdInfoVO, info_resp.psd_info)
+            layers = cast(list[LayerVO], layers_resp.layers)
+            classifications = cast(
+                list[LayerClassificationVO], cls_resp.classifications
+            )
         except OSError as exc:
             raise ApiTransportError(
                 status_code=400,

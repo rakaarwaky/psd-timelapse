@@ -1,15 +1,15 @@
-"""Public aggregate contract for the Renderer pipeline."""
+"""Public aggregate contract for the Renderer pipeline.
+
+AES402: exactly one public ``execute`` entry point over the feature. The
+per-stage verbs live on the capability-seam protocol
+(``contract_renderer_protocol.py``); the concrete orchestrator's
+``execute`` dispatches on the request operation enum and delegates to its
+own capability implementation.
+"""
 
 from abc import ABC, abstractmethod
-from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from pathlib import Path
 
-from modules.shared.src.common.taxonomy_pipeline_state_vo import (
-    PipelineProgress,
-    PsdToMp4Config,
-)
-from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
 from modules.shared.src.renderer.contract_frame_rasterizer_protocol import (
     IFrameRasterizerProtocol,
 )
@@ -22,7 +22,10 @@ from modules.shared.src.renderer.contract_surface_manager_protocol import (
 from modules.shared.src.renderer.contract_video_encoder_protocol import (
     IVideoEncoderProtocol,
 )
-from modules.shared.src.renderer.taxonomy_renderer_vo import RenderResultVO
+from modules.shared.src.renderer.taxonomy_renderer_vo import (
+    RendererRequestVO,
+    RendererResponseVO,
+)
 
 
 @dataclass(frozen=True)
@@ -36,37 +39,14 @@ class RendererDependencies:
 
 
 class RendererAggregate(ABC):
-    """Aggregate interface for one sequential rasterization and encoding run."""
-
-    @property
-    @abstractmethod
-    def active(self) -> bool:
-        """Return whether one video pipeline is currently executing."""
-        ...
+    """Single entry point over the Renderer feature."""
 
     @abstractmethod
-    def set_progress_callback(
-        self, callback: Callable[[PipelineProgress], None]
-    ) -> None:
-        """Register a progress callback for rasterization and encoding events."""
-        ...
-
-    @abstractmethod
-    def cancel(self) -> None:
-        """Request cancellation at the next safe sequential frame boundary."""
-        ...
-
-    @abstractmethod
-    def render_video(
+    def execute(
         self,
-        frames: Iterator[SceneFrame],
-        total_frames: int,
-        fps: float,
-        output_path: Path,
-        config: PsdToMp4Config | None = None,
-        progress_callback: Callable[[PipelineProgress], None] | None = None,
-    ) -> RenderResultVO:
-        """Rasterize the scene stream and encode one sequential MP4 output."""
+        request: RendererRequestVO,
+    ) -> RendererResponseVO:
+        """Run one requested Renderer verb and return its response envelope."""
         ...
 
 

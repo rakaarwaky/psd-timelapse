@@ -13,6 +13,9 @@ from modules.shared.src.compositor.contract_compositor_aggregate import (
 from modules.shared.src.compositor.contract_compositor_debug_protocol import (
     ICompositorDebugProtocol,
 )
+from modules.shared.src.compositor.contract_compositor_protocol import (
+    CompositorCapabilitySeamProtocol,
+)
 from modules.shared.src.compositor.contract_design_mockup_protocol import (
     IDesignMockupProtocol,
 )
@@ -40,6 +43,9 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CanvasRect,
     ColorTuple,
     CompositedSceneVO,
+    CompositorOperationVO,
+    CompositorRequestVO,
+    CompositorResponseVO,
     CursorStyle,
     CursorTrailPoint,
     FrameBuffer,
@@ -73,7 +79,12 @@ __all__ = [
     "ColorTuple",
     "CompositedSceneVO",
     "CompositorAggregate",
+    "CompositorCapabilitySeamProtocol",
+    "ICompositorDebugProtocol",
     "CompositorError",
+    "CompositorOperationVO",
+    "CompositorRequestVO",
+    "CompositorResponseVO",
     "CursorStyle",
     "CursorTrailPoint",
     "FrameBuffer",

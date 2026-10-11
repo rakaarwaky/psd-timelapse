@@ -36,6 +36,9 @@ from modules.shared.src.system.contract_system_aggregate import SystemAggregate
 from modules.shared.src.system.contract_system_pipeline_protocol import (
     ISystemPipelineProtocol,
 )
+from modules.shared.src.system.contract_system_protocol import (
+    SystemCapabilitySeamProtocol,
+)
 from modules.shared.src.system.contract_system_services_protocol import (
     ISystemConfigurationProtocol,
     ISystemEvidenceProtocol,
@@ -56,7 +59,10 @@ from modules.shared.src.system.taxonomy_system_vo import (
     RunPathsVO,
     RunResultVO,
     SystemConfigVO,
+    SystemOperationVO,
     SystemPipelineResultVO,
+    SystemRequestVO,
+    SystemResponseVO,
     SystemStageTimeouts,
     Timestamp,
     ToggleVO,
@@ -93,7 +99,7 @@ class RunState:
     budget_stage: PipelineStage | None = None
 
 
-class SystemOrchestrator(SystemAggregate):
+class SystemOrchestrator(SystemAggregate, SystemCapabilitySeamProtocol):
     """Coordinate injected System services and upstream pipeline contracts."""
 
     def __init__(
@@ -116,6 +122,59 @@ class SystemOrchestrator(SystemAggregate):
         self._cancel_event = Event()
         self._done_event = Event()
         self._run_state = RunState()
+
+    def execute(self, request: SystemRequestVO) -> SystemResponseVO:
+        """Dispatch one requested System verb and return its response envelope."""
+        op = request.operation
+        if op is SystemOperationVO.LOAD_CONFIG:
+            return SystemResponseVO(operation=op, config=self.load_config())
+        if op is SystemOperationVO.START_RENDER:
+            if request.request is None:
+                raise SystemControllerError(
+                    SystemErrorCode.VALIDATION_FAILED,
+                    MessageVO(value="START_RENDER requires a request"),
+                    self._state,
+                )
+            handle = self.start_render(request.request, request.progress_callback)
+            return SystemResponseVO(operation=op, handle=handle)
+        if op is SystemOperationVO.RETRY_RENDER:
+            handle = self.retry_render(request.run_id, request.progress_callback)
+            return SystemResponseVO(operation=op, handle=handle)
+        if op is SystemOperationVO.GET_STATE:
+            return SystemResponseVO(operation=op, state=self.get_state(request.run_id))
+        if op is SystemOperationVO.GET_PROGRESS:
+            return SystemResponseVO(
+                operation=op, progress=self.get_progress(request.run_id)
+            )
+        if op is SystemOperationVO.CANCEL_RENDER:
+            cancelled = self.cancel_render(request.run_id)
+            return SystemResponseVO(
+                operation=op, cancelled=cancelled.value, state=self.get_state()
+            )
+        if op is SystemOperationVO.GET_RUN_RESULT:
+            return SystemResponseVO(
+                operation=op, result=self.get_run_result(request.run_id)
+            )
+        if op is SystemOperationVO.WAIT_FOR_COMPLETION:
+            if request.run_id is None:
+                raise SystemControllerError(
+                    SystemErrorCode.VALIDATION_FAILED,
+                    MessageVO(value="WAIT_FOR_COMPLETION requires a run_id"),
+                    self._state,
+                )
+            return SystemResponseVO(
+                operation=op,
+                result=self.wait_for_completion(request.run_id),
+            )
+        if op is SystemOperationVO.INIT_WORKSPACE:
+            return SystemResponseVO(
+                operation=op, workspace_init=self.init_workspace(request.target_dir)
+            )
+        raise SystemControllerError(
+            SystemErrorCode.VALIDATION_FAILED,
+            MessageVO(value=f"Unknown System operation: {op}"),
+            self._state,
+        )
 
     def load_config(self) -> SystemConfigVO:
         """Return validated local configuration from the injected capability."""

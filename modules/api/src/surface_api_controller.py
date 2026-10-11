@@ -68,7 +68,9 @@ from modules.shared.src.common.utility_common_request_context import (
 from modules.shared.src.scripting.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
-from modules.shared.src.system.contract_system_aggregate import SystemAggregate
+from modules.shared.src.system.contract_system_protocol import (
+    SystemCapabilitySeamProtocol,
+)
 from modules.shared.src.system.taxonomy_system_error import SystemControllerError
 from modules.shared.src.system.taxonomy_system_utility_vo import (
     LOOPBACK_ORIGIN_REGEX,
@@ -92,7 +94,9 @@ class ApiController:
     """Expose the System aggregate as a local HTTP transport boundary."""
 
     def __init__(
-        self, orchestrator: SystemAggregate, scripting: ScriptingAggregate
+        self,
+        orchestrator: SystemCapabilitySeamProtocol,
+        scripting: ScriptingAggregate,
     ) -> None:
         self._orchestrator = orchestrator
         self.router = APIRouter(prefix="/api")

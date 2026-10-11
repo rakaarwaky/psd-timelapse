@@ -3,6 +3,7 @@
 from collections.abc import Callable, Generator, Iterator
 from dataclasses import replace
 from pathlib import Path
+from typing import cast
 
 from modules.shared.src.common.taxonomy_common_vo import (
     FilePath,
@@ -18,11 +19,17 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import (
 from modules.shared.src.compositor.contract_compositor_aggregate import (
     CompositorAggregate,
 )
+from modules.shared.src.compositor.contract_compositor_protocol import (
+    CompositorCapabilitySeamProtocol,
+)
 from modules.shared.src.compositor.taxonomy_compositor_error import (
     RunReservationError,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
 from modules.shared.src.renderer.contract_renderer_aggregate import RendererAggregate
+from modules.shared.src.renderer.contract_renderer_protocol import (
+    RendererCapabilitySeamProtocol,
+)
 from modules.shared.src.system.contract_system_pipeline_protocol import (
     ISystemPipelineProtocol,
 )
@@ -50,13 +57,19 @@ class CapabilitiesSystemPipeline(ISystemPipelineProtocol):
     ) -> None:
         self._compositor = compositor
         self._renderer = renderer
+        self._compositor_seam: CompositorCapabilitySeamProtocol = cast(
+            CompositorCapabilitySeamProtocol, compositor
+        )
+        self._renderer_seam: RendererCapabilitySeamProtocol = cast(
+            RendererCapabilitySeamProtocol, renderer
+        )
         self._render_config = render_config or PsdToMp4Config()
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     @property
     def active(self) -> bool:
         """Return whether Compositor or Renderer is processing one video."""
-        return self._compositor.active or self._renderer.active
+        return self._compositor_seam.active or self._renderer_seam.active
 
     def render(
         self,
@@ -70,9 +83,9 @@ class CapabilitiesSystemPipeline(ISystemPipelineProtocol):
             raise ValueError(
                 "System pipeline requires prepared output and workspace paths"
             )
-        self._compositor.set_progress_callback(progress_callback)
+        self._compositor_seam.set_progress_callback(progress_callback)
         try:
-            scene = self._compositor.prepare_scene(
+            scene = self._compositor_seam.prepare_scene(
                 Path(request.input_path.value),
                 Path(request.workspace_path.value),
             )
@@ -80,14 +93,14 @@ class CapabilitiesSystemPipeline(ISystemPipelineProtocol):
             raise self._conflict(exc) from exc
         # ``iter_frames`` is a generator, so its reservation is taken when the
         # renderer pulls the first frame — guard the stream, not the call.
-        frame_stream = self._guard_reservation(self._compositor.iter_frames(scene))
+        frame_stream = self._guard_reservation(self._compositor_seam.iter_frames(scene))
         # The compositor builds every frame at the scene's output size; the
         # renderer must acquire its session (and record its encoder) at that
         # same size — the GPU pipeline treats it as a per-run invariant, so
         # silently defaulting to 1080x1920 here breaks non-default renders.
         frame_width, frame_height = scene.output_size
         try:
-            result = self._renderer.render_video(
+            result = self._renderer_seam.render_video(
                 frames=frame_stream,
                 total_frames=scene.total_frames,
                 fps=scene.fps,
@@ -118,8 +131,8 @@ class CapabilitiesSystemPipeline(ISystemPipelineProtocol):
 
     def cancel(self) -> ToggleVO:
         """Request cancellation from both pipeline aggregates."""
-        self._compositor.cancel()
-        self._renderer.cancel()
+        self._compositor_seam.cancel()
+        self._renderer_seam.cancel()
         return ToggleVO(value=True)
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────────

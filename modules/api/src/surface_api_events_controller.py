@@ -32,7 +32,9 @@ from modules.api.src.surface_api_response_view import (
 from modules.api.src.surface_api_schema_view import error_responses
 from modules.shared.src.common.taxonomy_common_vo import Uuid
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
-from modules.shared.src.system.contract_system_aggregate import SystemAggregate
+from modules.shared.src.system.contract_system_protocol import (
+    SystemCapabilitySeamProtocol,
+)
 
 _TERMINAL_STAGES = frozenset(
     {PipelineStage.COMPLETED, PipelineStage.FAILED, PipelineStage.CANCELLED}
@@ -44,7 +46,7 @@ _RETRY_MS = int(_POLL_SECONDS * 1000)
 class EventsController:
     """Stream one run's progress to the dashboard over server-sent events."""
 
-    def __init__(self, orchestrator: SystemAggregate) -> None:
+    def __init__(self, orchestrator: SystemCapabilitySeamProtocol) -> None:
         self._orchestrator = orchestrator
 
     def register(self, router: APIRouter) -> None:

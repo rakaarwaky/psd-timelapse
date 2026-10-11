@@ -59,7 +59,7 @@ class ScriptingContainer:
         )
 
     @property
-    def orchestrator(self) -> ScriptingAggregate:
+    def orchestrator(self) -> ScriptingOrchestrator:
         """Return the only Scripting agent."""
         return self._orchestrator
 
