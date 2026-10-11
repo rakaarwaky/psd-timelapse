@@ -12,6 +12,9 @@ from modules.shared.src.scripting.contract_manifest_writer_protocol import (
 )
 from modules.shared.src.scripting.contract_psd_reader_protocol import PsdInputProtocol
 from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
+from modules.shared.src.scripting.contract_scripting_protocol import (
+    ScriptingCapabilitySeamProtocol,
+)
 from modules.shared.src.scripting.contract_timeline_calculator_protocol import (
     TimelineCalculatorProtocol,
 )
@@ -27,12 +30,15 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
     LayerClassificationVO,
     LayerVO,
     PsdInfoVO,
+    ScriptingOperationVO,
+    ScriptingRequestVO,
+    ScriptingResponseVO,
     TimelineAction,
     TimelineConfigVO,
 )
 
 
-class ScriptingOrchestrator(ScriptingAggregate):
+class ScriptingOrchestrator(ScriptingAggregate, ScriptingCapabilitySeamProtocol):
     """Coordinate the only supported PSD-to-manifest Scripting pipeline."""
 
     def __init__(
@@ -46,6 +52,38 @@ class ScriptingOrchestrator(ScriptingAggregate):
         self._layer_classifier = layer_classifier
         self._timeline_calculator = timeline_calculator
         self._manifest_writer = manifest_writer
+
+    def execute(self, request: ScriptingRequestVO) -> ScriptingResponseVO:
+        """Dispatch one requested Scripting verb and return its envelope."""
+        op = request.operation
+        if op is ScriptingOperationVO.PARSE_PSD:
+            layers = self.parse_psd(request.psd_path, request.config)
+            return ScriptingResponseVO(operation=op, layers=layers)
+        if op is ScriptingOperationVO.VALIDATE_PSD:
+            info = self.validate_psd(request.psd_path)
+            return ScriptingResponseVO(operation=op, psd_info=info)
+        if op is ScriptingOperationVO.CLASSIFY_LAYERS:
+            classifications = self.classify_layers(request.layers)
+            return ScriptingResponseVO(operation=op, classifications=classifications)
+        if op is ScriptingOperationVO.GENERATE_TIMELINE:
+            timeline = self.generate_timeline(request.layers, request.config)
+            return ScriptingResponseVO(operation=op, timeline=timeline)
+        if op is ScriptingOperationVO.GENERATE_MANIFEST:
+            manifest_path = self.generate_manifest(
+                request.timeline,
+                request.layer_bounds,
+                request.output_path,
+                request.psd_path,
+            )
+            return ScriptingResponseVO(operation=op, manifest_path=manifest_path)
+        # ORCHESTRATE (default)
+        manifest_path = self.orchestrate(
+            request.psd_path,
+            request.config,
+            request.output_path,
+            request.stage_progress,
+        )
+        return ScriptingResponseVO(operation=op, manifest_path=manifest_path)
 
     def parse_psd(
         self, file_path: PsdFilePathVO, options: TimelineConfigVO | None = None

@@ -24,6 +24,10 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
 from modules.shared.src.scripting.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
+from modules.shared.src.scripting.taxonomy_scripting_vo import (
+    ScriptingOperationVO,
+    ScriptingRequestVO,
+)
 from modules.shared.src.system.taxonomy_system_error import SystemErrorCode
 
 
@@ -68,9 +72,25 @@ class InspectController:
             )
         source = PsdFilePathVO(value=str(path))
         try:
-            info = self._scripting.validate_psd(source)
-            layers = self._scripting.parse_psd(source)
-            classifications = self._scripting.classify_layers(layers)
+            info_resp = self._scripting.execute(
+                ScriptingRequestVO(
+                    operation=ScriptingOperationVO.VALIDATE_PSD, psd_path=source
+                )
+            )
+            layers_resp = self._scripting.execute(
+                ScriptingRequestVO(
+                    operation=ScriptingOperationVO.PARSE_PSD, psd_path=source
+                )
+            )
+            cls_resp = self._scripting.execute(
+                ScriptingRequestVO(
+                    operation=ScriptingOperationVO.CLASSIFY_LAYERS,
+                    layers=layers_resp.layers,
+                )
+            )
+            info = info_resp.psd_info
+            layers = layers_resp.layers
+            classifications = cls_resp.classifications
         except OSError as exc:
             raise ApiTransportError(
                 status_code=400,

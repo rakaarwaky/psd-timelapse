@@ -41,6 +41,9 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
     LayerVO,
     PsdInfoVO,
     RevealStyleVO,
+    ScriptingOperationVO,
+    ScriptingRequestVO,
+    ScriptingResponseVO,
     TimelineConfigVO,
 )
 from modules.shared.src.system.contract_system_pipeline_protocol import (
@@ -217,6 +220,23 @@ class FakeScripting(ScriptingAggregate):
         )
         self.failure = failure
         self.validated: list[str] = []
+
+    def execute(self, request: ScriptingRequestVO) -> ScriptingResponseVO:
+        """Dispatch the requested Scripting verb for API surface tests."""
+
+        if self.failure is not None:
+            raise self.failure
+        op = request.operation
+        if op is ScriptingOperationVO.VALIDATE_PSD:
+            self.validated.append(request.psd_path.value)
+            return ScriptingResponseVO(operation=op, psd_info=self.info)
+        if op is ScriptingOperationVO.PARSE_PSD:
+            return ScriptingResponseVO(operation=op, layers=list(self.layers))
+        if op is ScriptingOperationVO.CLASSIFY_LAYERS:
+            return ScriptingResponseVO(
+                operation=op, classifications=list(self.classifications)
+            )
+        raise AssertionError(f"unexpected operation for API surface: {op}")
 
     def validate_psd(self, file_path: PsdFilePathVO) -> PsdInfoVO:
         self.validated.append(file_path.value)

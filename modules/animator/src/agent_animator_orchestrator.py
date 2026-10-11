@@ -8,14 +8,14 @@ from modules.animator.src.utility_animator_timeline import (
     compute_reveal_frame_range,
 )
 from modules.animator.src.utility_motion_quality import motion_quality_issues
+from modules.shared.src.animator.contract_animate_brush_protocol import (
+    AnimateBrushProtocol,
+)
 from modules.shared.src.animator.contract_animator_aggregate import (
     AnimatorAggregate,
 )
 from modules.shared.src.animator.contract_animator_protocol import (
     AnimatorCapabilitySeamProtocol,
-)
-from modules.shared.src.animator.contract_animate_brush_protocol import (
-    AnimateBrushProtocol,
 )
 from modules.shared.src.animator.contract_drag_path_protocol import (
     DragPathGeneratorProtocol,
@@ -102,9 +102,7 @@ class AnimatorOrchestrator(AnimatorAggregate, AnimatorCapabilitySeamProtocol):
             if request.manifest_path is None:
                 raise AnimatorError("read_manifest requires manifest_path")
             value = self.read_manifest(request.manifest_path)
-            return AnimatorResponseVO(
-                operation=request.operation, manifest_value=value
-            )
+            return AnimatorResponseVO(operation=request.operation, manifest_value=value)
         if request.operation is AnimatorOperationVO.CALCULATE_TIMELINE:
             if manifest is None:
                 raise AnimatorError("calculate_timeline requires scripting_manifest")
@@ -112,9 +110,7 @@ class AnimatorOrchestrator(AnimatorAggregate, AnimatorCapabilitySeamProtocol):
                 cast(ScriptingManifest, manifest),
                 progress_callback=request.progress_callback,
             )
-            return AnimatorResponseVO(
-                operation=request.operation, manifest_value=value
-            )
+            return AnimatorResponseVO(operation=request.operation, manifest_value=value)
         if request.operation is AnimatorOperationVO.WRITE_MANIFEST:
             if request.animator_manifest is None:
                 raise AnimatorError("write_manifest requires animator_manifest")
@@ -123,9 +119,7 @@ class AnimatorOrchestrator(AnimatorAggregate, AnimatorCapabilitySeamProtocol):
                 output_path=request.output_path,
                 psd_path=request.psd_path,
             )
-            return AnimatorResponseVO(
-                operation=request.operation, manifest_path=value
-            )
+            return AnimatorResponseVO(operation=request.operation, manifest_path=value)
         if request.operation is AnimatorOperationVO.ORCHESTRATE:
             if request.manifest_path is None:
                 raise AnimatorError("orchestrate requires manifest_path")
@@ -135,9 +129,7 @@ class AnimatorOrchestrator(AnimatorAggregate, AnimatorCapabilitySeamProtocol):
                 psd_path=request.psd_path,
                 progress_callback=request.progress_callback,
             )
-            return AnimatorResponseVO(
-                operation=request.operation, manifest_path=value
-            )
+            return AnimatorResponseVO(operation=request.operation, manifest_path=value)
         raise AnimatorError(f"Unknown Animator operation: {request.operation!r}")
 
     # ─── Capability seam verbs (delegated by execute) ────────

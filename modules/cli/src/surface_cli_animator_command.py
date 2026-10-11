@@ -19,13 +19,13 @@ from modules.shared.src.common.taxonomy_path_vo import (
 from modules.shared.src.scripting.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
+from modules.shared.src.scripting.taxonomy_scripting_error import (
+    ScriptingError,
+)
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
     ScriptingOperationVO,
     ScriptingRequestVO,
     ScriptingResponseVO,
-)
-from modules.shared.src.scripting.taxonomy_scripting_error import (
-    ScriptingError,
 )
 
 
