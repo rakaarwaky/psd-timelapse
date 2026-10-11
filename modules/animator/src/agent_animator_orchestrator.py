@@ -2,15 +2,21 @@
 
 import logging
 from collections.abc import Callable
+from typing import cast
 
 from modules.animator.src.utility_animator_timeline import (
     compute_reveal_frame_range,
 )
 from modules.animator.src.utility_motion_quality import motion_quality_issues
+from modules.shared.src.animator.contract_animator_aggregate import (
+    AnimatorAggregate,
+)
+from modules.shared.src.animator.contract_animator_protocol import (
+    AnimatorCapabilitySeamProtocol,
+)
 from modules.shared.src.animator.contract_animate_brush_protocol import (
     AnimateBrushProtocol,
 )
-from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
 from modules.shared.src.animator.contract_drag_path_protocol import (
     DragPathGeneratorProtocol,
 )
@@ -29,6 +35,9 @@ from modules.shared.src.animator.taxonomy_animator_error import (
 from modules.shared.src.animator.taxonomy_animator_vo import (
     AnimatorLayerManifestVO,
     AnimatorManifestVO,
+    AnimatorOperationVO,
+    AnimatorRequestVO,
+    AnimatorResponseVO,
     BrushKeyframeVO,
     DragKeyframeVO,
     FrameNumber,
@@ -63,8 +72,13 @@ def _warn_clip_clamped(
     )
 
 
-class AnimatorOrchestrator(AnimatorAggregate):
-    """Coordinate manifest reading, geometry-aware keyframe generation, and writing."""
+class AnimatorOrchestrator(AnimatorAggregate, AnimatorCapabilitySeamProtocol):
+    """Single entry point over the Animator feature.
+
+    AES402 shape: the aggregate surface is exactly one ``execute`` method,
+    dispatching on the request operation and delegating to this same object's
+    capability-seam verbs.
+    """
 
     # ─── Block 1: Class Definition & Constructor ──────────────
     def __init__(
@@ -78,6 +92,55 @@ class AnimatorOrchestrator(AnimatorAggregate):
         self._brush_animator = brush_animator
 
     # ─── Block 2: Aggregate Method Implementation ─────────────
+    def execute(
+        self,
+        request: AnimatorRequestVO,
+    ) -> AnimatorResponseVO:
+        """Dispatch one requested Animator verb to its seam implementation."""
+        manifest = request.scripting_manifest
+        if request.operation is AnimatorOperationVO.READ_MANIFEST:
+            if request.manifest_path is None:
+                raise AnimatorError("read_manifest requires manifest_path")
+            value = self.read_manifest(request.manifest_path)
+            return AnimatorResponseVO(
+                operation=request.operation, manifest_value=value
+            )
+        if request.operation is AnimatorOperationVO.CALCULATE_TIMELINE:
+            if manifest is None:
+                raise AnimatorError("calculate_timeline requires scripting_manifest")
+            value = self.calculate_timeline(
+                cast(ScriptingManifest, manifest),
+                progress_callback=request.progress_callback,
+            )
+            return AnimatorResponseVO(
+                operation=request.operation, manifest_value=value
+            )
+        if request.operation is AnimatorOperationVO.WRITE_MANIFEST:
+            if request.animator_manifest is None:
+                raise AnimatorError("write_manifest requires animator_manifest")
+            value = self.write_manifest(
+                request.animator_manifest,
+                output_path=request.output_path,
+                psd_path=request.psd_path,
+            )
+            return AnimatorResponseVO(
+                operation=request.operation, manifest_path=value
+            )
+        if request.operation is AnimatorOperationVO.ORCHESTRATE:
+            if request.manifest_path is None:
+                raise AnimatorError("orchestrate requires manifest_path")
+            value = self.orchestrate(
+                manifest_path=request.manifest_path,
+                output_path=request.output_path,
+                psd_path=request.psd_path,
+                progress_callback=request.progress_callback,
+            )
+            return AnimatorResponseVO(
+                operation=request.operation, manifest_path=value
+            )
+        raise AnimatorError(f"Unknown Animator operation: {request.operation!r}")
+
+    # ─── Capability seam verbs (delegated by execute) ────────
     def read_manifest(self, file_path: FilePath) -> ScriptingManifest:
         """Read one typed, bounds-bearing Scripting manifest."""
         if self._manifest_writer is None:

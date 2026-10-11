@@ -1,67 +1,29 @@
-"""Aggregate contract for the production Scripting pipeline."""
+"""Public aggregate contract for the production Scripting pipeline.
+
+AES402: exactly one public ``execute`` entry point over the feature. The
+per-stage verbs live on the capability-seam protocol
+(``contract_scripting_protocol.py``); the concrete orchestrator's
+``execute`` dispatches on the request operation enum and delegates to its
+own capability implementation.
+"""
 
 from abc import ABC, abstractmethod
-from collections.abc import Mapping
 
-from modules.shared.src.common.taxonomy_common_vo import Rect2D
-from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
-from modules.shared.src.scripting.taxonomy_scripting_entity import TimelineEntity
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
-    LayerClassificationVO,
-    LayerVO,
-    PsdInfoVO,
-    TimelineConfigVO,
+    ScriptingRequestVO,
+    ScriptingResponseVO,
 )
 
 
 class ScriptingAggregate(ABC):
-    """Public aggregate boundary implemented by the Scripting agent."""
+    """Single entry point over the Scripting feature."""
 
     @abstractmethod
-    def parse_psd(
-        self, file_path: PsdFilePathVO, options: TimelineConfigVO | None = None
-    ) -> list[LayerVO]:
-        """Read ordered top-level layers from one PSD."""
-        ...
-
-    @abstractmethod
-    def validate_psd(self, file_path: PsdFilePathVO) -> PsdInfoVO:
-        """Validate one PSD and return its metadata."""
-        ...
-
-    @abstractmethod
-    def classify_layers(self, layers: list[LayerVO]) -> list[LayerClassificationVO]:
-        """Classify ordered layers deterministically."""
-        ...
-
-    @abstractmethod
-    def generate_timeline(
-        self, layers: list[LayerVO], config: TimelineConfigVO | None = None
-    ) -> TimelineEntity:
-        """Build one sequential timeline."""
-        ...
-
-    @abstractmethod
-    def generate_manifest(
+    def execute(
         self,
-        timeline: TimelineEntity,
-        layer_bounds: Mapping[str, Rect2D],
-        output_path: ManifestPathVO | None = None,
-        psd_path: PsdFilePathVO | None = None,
-        layer_names: Mapping[str, str] | None = None,
-        layer_visibility: Mapping[str, bool] | None = None,
-    ) -> ManifestPathVO:
-        """Serialize one timeline manifest."""
-        ...
-
-    @abstractmethod
-    def orchestrate(
-        self,
-        file_path: PsdFilePathVO,
-        options: TimelineConfigVO | None = None,
-        output_path: ManifestPathVO | None = None,
-    ) -> ManifestPathVO:
-        """Run parse, validation, classification, timing, and manifest writing."""
+        request: ScriptingRequestVO,
+    ) -> ScriptingResponseVO:
+        """Run one requested Scripting verb and return its response envelope."""
         ...
 
 

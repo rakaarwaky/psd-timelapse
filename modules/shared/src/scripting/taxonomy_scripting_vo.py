@@ -12,6 +12,10 @@ from modules.shared.src.common.taxonomy_common_vo import (
     Opacity,
     Rect2D,
 )
+from modules.shared.src.common.taxonomy_path_vo import (
+    ManifestPathVO,
+    PsdFilePathVO,
+)
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     DEFAULT_FPS,
     HOLD_AFTER_REVEAL_SECONDS,
@@ -231,16 +235,56 @@ class TimelineActionsVO:
         return cls(values=tuple(actions))
 
     def __bool__(self) -> bool:
-        """Return True if collection contains actions."""
+        """Return True if collection has actions."""
         return bool(self.values)
 
     def __iter__(self) -> Iterator[TimelineAction]:
-        """Iterate over timeline actions."""
+        """Iterate over the collection."""
         return iter(self.values)
 
     def __len__(self) -> int:
-        """Return number of timeline actions."""
+        """Return number of actions."""
         return len(self.values)
+
+
+# ── AES402 single-entry-point envelopes ──────────────────────────────────────
+
+
+class ScriptingOperationVO(str, Enum):
+    """Request verbs the Scripting aggregate dispatches on."""
+
+    PARSE_PSD = "parse_psd"
+    VALIDATE_PSD = "validate_psd"
+    CLASSIFY_LAYERS = "classify_layers"
+    GENERATE_TIMELINE = "generate_timeline"
+    GENERATE_MANIFEST = "generate_manifest"
+    ORCHESTRATE = "orchestrate"
+
+
+@dataclass(frozen=True)
+class ScriptingRequestVO:
+    """One requested Scripting verb and its operands."""
+
+    operation: ScriptingOperationVO = ScriptingOperationVO.ORCHESTRATE
+    psd_path: PsdFilePathVO | None = None
+    layers: object | None = None
+    config: TimelineConfigVO | None = None
+    timeline: object | None = None
+    layer_bounds: object | None = None
+    output_path: ManifestPathVO | None = None
+    stage_progress: object | None = None
+
+
+@dataclass(frozen=True)
+class ScriptingResponseVO:
+    """Envelope wrapping the concrete value each Scripting verb returns."""
+
+    operation: ScriptingOperationVO
+    layers: list[object] | None = None
+    psd_info: object | None = None
+    classifications: list[object] | None = None
+    timeline: object | None = None
+    manifest_path: ManifestPathVO | None = None
 
 
 __all__ = [
@@ -255,6 +299,9 @@ __all__ = [
     "PsdInfoVO",
     "PsdLayerDataVO",
     "RevealStyleVO",
+    "ScriptingOperationVO",
+    "ScriptingRequestVO",
+    "ScriptingResponseVO",
     "TimelineAction",
     "TimelineActionsVO",
     "TimelineConfigVO",
