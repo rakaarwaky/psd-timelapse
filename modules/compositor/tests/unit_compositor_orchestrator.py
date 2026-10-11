@@ -394,9 +394,7 @@ def test_preparation_hands_the_reserved_paths_to_both_manifest_planners(
     assert animator_call.args[0].manifest_path.value == str(
         paths.scripting_manifest_path
     )
-    assert animator_call.args[0].output_path.value == str(
-        paths.animator_manifest_path
-    )
+    assert animator_call.args[0].output_path.value == str(paths.animator_manifest_path)
     assert animator_call.args[0].psd_path.value == str(paths.source_path)
 
 

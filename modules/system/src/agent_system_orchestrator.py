@@ -108,9 +108,7 @@ class SystemOrchestrator(SystemAggregate, SystemCapabilitySeamProtocol):
                     MessageVO(value="START_RENDER requires a request"),
                     self._state,
                 )
-            handle = self.start_render(
-                request.request, request.progress_callback
-            )
+            handle = self.start_render(request.request, request.progress_callback)
             return SystemResponseVO(operation=op, handle=handle)
         if op is SystemOperationVO.RETRY_RENDER:
             handle = self.retry_render(request.run_id, request.progress_callback)

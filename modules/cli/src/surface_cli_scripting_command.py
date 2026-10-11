@@ -72,7 +72,9 @@ class ScriptingCommand:
                 layers=layers,
             )
         )
-        classifications = cast(list[LayerClassificationVO], classify_response.classifications)
+        classifications = cast(
+            list[LayerClassificationVO], classify_response.classifications
+        )
         print(f"Classified {len(classifications)} layers:")
         for index, classification in enumerate(classifications, start=1):
             print(

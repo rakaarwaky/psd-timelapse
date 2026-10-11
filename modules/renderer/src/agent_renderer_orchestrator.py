@@ -107,7 +107,9 @@ class RendererOrchestrator(RendererAggregate, RendererCapabilitySeamProtocol):
         if op is RendererOperationVO.SET_PROGRESS_CALLBACK:
             if request.progress_callback is not None:
                 self.set_progress_callback(
-                    cast("Callable[[PipelineProgress], None]", request.progress_callback)
+                    cast(
+                        "Callable[[PipelineProgress], None]", request.progress_callback
+                    )
                 )
             return RendererResponseVO(operation=op, active=self.active)
         if op is RendererOperationVO.CANCEL:

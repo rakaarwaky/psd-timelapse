@@ -93,9 +93,7 @@ class CapabilitiesSystemPipeline(SystemPipelineProtocol):
             raise self._conflict(exc) from exc
         # ``iter_frames`` is a generator, so its reservation is taken when the
         # renderer pulls the first frame — guard the stream, not the call.
-        frame_stream = self._guard_reservation(
-            self._compositor_seam.iter_frames(scene)
-        )
+        frame_stream = self._guard_reservation(self._compositor_seam.iter_frames(scene))
         # The compositor builds every frame at the scene's output size; the
         # renderer must acquire its session (and record its encoder) at that
         # same size — the GPU pipeline treats it as a per-run invariant, so

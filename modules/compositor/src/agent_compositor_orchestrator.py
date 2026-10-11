@@ -163,9 +163,7 @@ class CompositorOrchestrator(CompositorAggregate, CompositorCapabilitySeamProtoc
                     "PREPARE_SCENE requires psd_path and work_dir on the request"
                 )
             scene = self.prepare_scene(request.psd_path, request.work_dir)
-            return CompositorResponseVO(
-                operation=op, scene=scene, stage=self.stage
-            )
+            return CompositorResponseVO(operation=op, scene=scene, stage=self.stage)
         if op is CompositorOperationVO.ITER_FRAMES:
             if request.scene is None:
                 raise CompositorError("ITER_FRAMES requires a prepared scene")

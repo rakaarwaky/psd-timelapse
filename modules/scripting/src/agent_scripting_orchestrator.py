@@ -60,15 +60,15 @@ class ScriptingOrchestrator(ScriptingAggregate, ScriptingCapabilitySeamProtocol)
         """Dispatch one requested Scripting verb and return its envelope."""
         op = request.operation
         if op is ScriptingOperationVO.PARSE_PSD:
-            layers = self.parse_psd(cast(PsdFilePathVO, request.psd_path), request.config)
+            layers = self.parse_psd(
+                cast(PsdFilePathVO, request.psd_path), request.config
+            )
             return ScriptingResponseVO(operation=op, layers=layers)
         if op is ScriptingOperationVO.VALIDATE_PSD:
             info = self.validate_psd(cast(PsdFilePathVO, request.psd_path))
             return ScriptingResponseVO(operation=op, psd_info=info)
         if op is ScriptingOperationVO.CLASSIFY_LAYERS:
-            classifications = self.classify_layers(
-                cast(list[LayerVO], request.layers)
-            )
+            classifications = self.classify_layers(cast(list[LayerVO], request.layers))
             return ScriptingResponseVO(operation=op, classifications=classifications)
         if op is ScriptingOperationVO.GENERATE_TIMELINE:
             timeline = self.generate_timeline(
