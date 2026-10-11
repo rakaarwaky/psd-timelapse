@@ -31,7 +31,9 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
     ScriptingRequestVO,
     ScriptingResponseVO,
 )
-from modules.shared.src.system.contract_system_aggregate import SystemAggregate
+from modules.shared.src.system.contract_system_protocol import (
+    SystemCapabilitySeamProtocol,
+)
 
 FIXTURE = Path(__file__).resolve().parents[3] / "fixtures" / "sycan-pants.psd"
 
@@ -46,7 +48,7 @@ def _client(
     scripting: ScriptingAggregate | Mock, orchestrator: Mock | None = None
 ) -> TestClient:
     controller = ApiController(
-        orchestrator=orchestrator or Mock(spec=SystemAggregate),
+        orchestrator=orchestrator or Mock(spec=SystemCapabilitySeamProtocol),
         scripting=scripting,
     )
     return TestClient(controller.app)
@@ -96,7 +98,7 @@ def test_inspect_layer_entries_carry_name_classification_and_bounds(
 def test_inspect_does_not_start_a_render(
     production_scripting: ScriptingAggregate,
 ) -> None:
-    orchestrator = Mock(spec=SystemAggregate)
+    orchestrator = Mock(spec=SystemCapabilitySeamProtocol)
     orchestrator.get_state.return_value = PipelineStage.IDLE
     client = _client(production_scripting, orchestrator)
     before = orchestrator.get_state()

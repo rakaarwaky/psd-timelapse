@@ -26,6 +26,10 @@ from modules.compositor.src.utility_psd_loader import load_psd_root_layers
 from modules.shared.src.animator.contract_animator_aggregate import (
     AnimatorAggregate,
 )
+from modules.shared.src.animator.taxonomy_animator_vo import (
+    AnimatorOperationVO,
+    AnimatorRequestVO,
+)
 from modules.shared.src.animator.utility_animator_silk_easing import silk_ease
 from modules.shared.src.common.taxonomy_common_constant import DEFAULT_FPS
 from modules.shared.src.common.taxonomy_common_vo import FilePath
@@ -48,6 +52,9 @@ from modules.shared.src.compositor.contract_compositor_aggregate import (
 )
 from modules.shared.src.compositor.contract_compositor_debug_protocol import (
     CompositorDebugProtocol,
+)
+from modules.shared.src.compositor.contract_compositor_protocol import (
+    CompositorCapabilitySeamProtocol,
 )
 from modules.shared.src.compositor.contract_compositor_run_planning_protocol import (
     CompositorRunPlanningProtocol,
@@ -82,6 +89,9 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CanvasMapping,
     CanvasRect,
     CompositedSceneVO,
+    CompositorOperationVO,
+    CompositorRequestVO,
+    CompositorResponseVO,
     InteractionFrameContext,
     SceneFrame,
     SceneLayer,
@@ -96,6 +106,10 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
 from modules.shared.src.scripting.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
+from modules.shared.src.scripting.taxonomy_scripting_vo import (
+    ScriptingOperationVO,
+    ScriptingRequestVO,
+)
 
 _PROGRESS_REPORT_INTERVAL = 10
 
@@ -106,12 +120,14 @@ _DEFAULT_TOTAL_FRAMES = DEFAULT_FPS
 _SAFE_ZONE_INSET = 12.0
 
 
-class CompositorOrchestrator(CompositorAggregate):
+class CompositorOrchestrator(CompositorAggregate, CompositorCapabilitySeamProtocol):
     """Plan one PSD into a scene description and stream its frame descriptors.
 
     The agent owns the sequence and the one-video reservation; planning the
     manifests, assembling the scene, and composing each frame sit behind
-    ``CompositorDependencies``.
+    ``CompositorDependencies``. AES402: the aggregate exposes one ``execute``
+    entry point; the per-stage verbs live on the capability-seam protocol
+    implemented alongside it.
     """
 
     # ─── Block 1: Class Definition & Constructor ──────────────
@@ -135,6 +151,43 @@ class CompositorOrchestrator(CompositorAggregate):
         self._run_lock = Lock()
 
     # ─── Block 2: Aggregate Method Implementation ─────────────
+    def execute(
+        self,
+        request: CompositorRequestVO,
+    ) -> CompositorResponseVO:
+        """Run one requested Compositor verb and return its response envelope."""
+        op = request.operation
+        if op is CompositorOperationVO.PREPARE_SCENE:
+            if request.psd_path is None or request.work_dir is None:
+                raise CompositorError(
+                    "PREPARE_SCENE requires psd_path and work_dir on the request"
+                )
+            scene = self.prepare_scene(request.psd_path, request.work_dir)
+            return CompositorResponseVO(
+                operation=op, scene=scene, stage=self.stage
+            )
+        if op is CompositorOperationVO.ITER_FRAMES:
+            if request.scene is None:
+                raise CompositorError("ITER_FRAMES requires a prepared scene")
+            stream = self.iter_frames(request.scene)
+            return CompositorResponseVO(
+                operation=op, frame_stream=stream, stage=self.stage
+            )
+        if op is CompositorOperationVO.SET_PROGRESS_CALLBACK:
+            if request.progress_callback is not None:
+                self.set_progress_callback(request.progress_callback)
+            return CompositorResponseVO(operation=op, stage=self.stage)
+        if op is CompositorOperationVO.CANCEL:
+            self.cancel()
+            return CompositorResponseVO(operation=op, stage=self.stage)
+        if op is CompositorOperationVO.GET_ACTIVE:
+            return CompositorResponseVO(
+                operation=op, active=self.active, stage=self.stage
+            )
+        if op is CompositorOperationVO.GET_STAGE:
+            return CompositorResponseVO(operation=op, stage=self.stage)
+        raise CompositorError(f"Unknown Compositor operation: {op}")
+
     @property
     def active(self) -> bool:
         """Return whether the pipeline currently processes a video."""
@@ -325,19 +378,25 @@ class CompositorOrchestrator(CompositorAggregate):
         self._emit_progress(
             PipelineStage.PLANNING, message="Building scripting manifest"
         )
-        self._scripting.orchestrate(
-            PsdFilePathVO(value=str(paths.source_path)),
-            output_path=ManifestPathVO(value=str(paths.scripting_manifest_path)),
+        self._scripting.execute(
+            ScriptingRequestVO(
+                operation=ScriptingOperationVO.ORCHESTRATE,
+                psd_path=PsdFilePathVO(value=str(paths.source_path)),
+                output_path=ManifestPathVO(value=str(paths.scripting_manifest_path)),
+            )
         )
         self._ensure_not_cancelled()
 
         self._emit_progress(
             PipelineStage.ANIMATING, message="Building animator manifest"
         )
-        self._animator.orchestrate(
-            manifest_path=FilePath(value=str(paths.scripting_manifest_path)),
-            output_path=FilePath(value=str(paths.animator_manifest_path)),
-            psd_path=FilePath(value=str(paths.source_path)),
+        self._animator.execute(
+            AnimatorRequestVO(
+                operation=AnimatorOperationVO.ORCHESTRATE,
+                manifest_path=FilePath(value=str(paths.scripting_manifest_path)),
+                output_path=FilePath(value=str(paths.animator_manifest_path)),
+                psd_path=FilePath(value=str(paths.source_path)),
+            )
         )
         self._ensure_not_cancelled()
 
@@ -444,13 +503,20 @@ class CompositorDebugAggregate:
         """Run the Scripting and Animator stages inside out_dir and parse both manifests."""
         scripting_path = out_dir / "scripting.json"
         animator_path = out_dir / "animator.json"
-        self._scripting.orchestrate(
-            file_path, output_path=ManifestPathVO(value=str(scripting_path))
+        self._scripting.execute(
+            ScriptingRequestVO(
+                operation=ScriptingOperationVO.ORCHESTRATE,
+                psd_path=file_path,
+                output_path=ManifestPathVO(value=str(scripting_path)),
+            )
         )
-        self._animator.orchestrate(
-            manifest_path=FilePath(value=str(scripting_path)),
-            output_path=FilePath(value=str(animator_path)),
-            psd_path=FilePath(value=str(psd_path)),
+        self._animator.execute(
+            AnimatorRequestVO(
+                operation=AnimatorOperationVO.ORCHESTRATE,
+                manifest_path=FilePath(value=str(scripting_path)),
+                output_path=FilePath(value=str(animator_path)),
+                psd_path=FilePath(value=str(psd_path)),
+            )
         )
         scripting_data = json.loads(scripting_path.read_text(encoding="utf-8"))
         animator_data = json.loads(animator_path.read_text(encoding="utf-8"))
@@ -650,8 +716,12 @@ class CompositorDebugAggregate:
         out.parent.mkdir(parents=True, exist_ok=True)
 
         scripting_manifest_path = debug_root / f"scripting-{psd_path.stem}.json"
-        self._scripting.orchestrate(
-            file_path, output_path=ManifestPathVO(value=str(scripting_manifest_path))
+        self._scripting.execute(
+            ScriptingRequestVO(
+                operation=ScriptingOperationVO.ORCHESTRATE,
+                psd_path=file_path,
+                output_path=ManifestPathVO(value=str(scripting_manifest_path)),
+            )
         )
         scripting_data = json.loads(scripting_manifest_path.read_text(encoding="utf-8"))
         manifest_layers = self._manifest_layers_from_data(scripting_data)

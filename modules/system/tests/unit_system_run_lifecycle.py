@@ -41,10 +41,16 @@ from modules.shared.src.common.utility_common_request_context import (
 from modules.shared.src.compositor.contract_compositor_aggregate import (
     CompositorAggregate,
 )
+from modules.shared.src.compositor.contract_compositor_protocol import (
+    CompositorCapabilitySeamProtocol,
+)
 from modules.shared.src.compositor.taxonomy_compositor_error import (
     RunReservationError,
 )
 from modules.shared.src.renderer.contract_renderer_aggregate import RendererAggregate
+from modules.shared.src.renderer.contract_renderer_protocol import (
+    RendererCapabilitySeamProtocol,
+)
 from modules.shared.src.system.contract_system_aggregate import SystemAggregate
 from modules.shared.src.system.contract_system_pipeline_protocol import (
     SystemPipelineProtocol,
@@ -743,8 +749,12 @@ def test_failure_keeps_a_structured_controller_code(tmp_path: Path) -> None:
 def test_reservation_loss_surfaces_as_a_controller_conflict() -> None:
     """The compositor's one-video rule maps onto ACTIVE_JOB_CONFLICT (2.6)."""
 
-    class ReservedCompositor(CompositorAggregate):
+    class ReservedCompositor(CompositorAggregate, CompositorCapabilitySeamProtocol):
         """Refuse the scene because another video already holds the run."""
+
+        def execute(self, request):
+            del request
+            raise NotImplementedError
 
         def set_progress_callback(self, callback) -> None:
             del callback
@@ -770,8 +780,12 @@ def test_reservation_loss_surfaces_as_a_controller_conflict() -> None:
         def cancel(self) -> None:
             return None
 
-    class UnreachedRenderer(RendererAggregate):
+    class UnreachedRenderer(RendererAggregate, RendererCapabilitySeamProtocol):
         """Prove the mapping happens before the renderer is touched."""
+
+        def execute(self, request):
+            del request
+            raise NotImplementedError
 
         def set_progress_callback(self, callback) -> None:
             del callback

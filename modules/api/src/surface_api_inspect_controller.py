@@ -7,6 +7,7 @@ controller state, per FRD §FR-002.
 from __future__ import annotations
 
 from pathlib import Path
+from typing import cast
 
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
@@ -25,6 +26,9 @@ from modules.shared.src.scripting.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
+    LayerClassificationVO,
+    LayerVO,
+    PsdInfoVO,
     ScriptingOperationVO,
     ScriptingRequestVO,
 )
@@ -85,12 +89,14 @@ class InspectController:
             cls_resp = self._scripting.execute(
                 ScriptingRequestVO(
                     operation=ScriptingOperationVO.CLASSIFY_LAYERS,
-                    layers=layers_resp.layers,
+                    layers=cast(list[LayerVO], layers_resp.layers),
                 )
             )
-            info = info_resp.psd_info
-            layers = layers_resp.layers
-            classifications = cls_resp.classifications
+            info = cast(PsdInfoVO, info_resp.psd_info)
+            layers = cast(list[LayerVO], layers_resp.layers)
+            classifications = cast(
+                list[LayerClassificationVO], cls_resp.classifications
+            )
         except OSError as exc:
             raise ApiTransportError(
                 status_code=400,

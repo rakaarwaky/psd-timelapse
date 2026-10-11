@@ -9,6 +9,9 @@ from modules.shared.src.renderer.contract_render_context_protocol import (
 from modules.shared.src.renderer.contract_renderer_aggregate import (
     RendererAggregate,
 )
+from modules.shared.src.renderer.contract_renderer_protocol import (
+    RendererCapabilitySeamProtocol,
+)
 from modules.shared.src.renderer.contract_surface_manager_protocol import (
     SurfaceManagerProtocol,
 )
@@ -37,6 +40,9 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
     RenderBackendKind,
     RenderContextVO,
     RenderDeviceConfigVO,
+    RendererOperationVO,
+    RendererRequestVO,
+    RendererResponseVO,
     RenderResultVO,
     RenderSessionVO,
     SurfaceHandleVO,
@@ -63,7 +69,11 @@ __all__ = [
     "RenderResultVO",
     "RenderSessionVO",
     "RendererAggregate",
+    "RendererCapabilitySeamProtocol",
     "RendererError",
+    "RendererOperationVO",
+    "RendererRequestVO",
+    "RendererResponseVO",
     "SurfaceHandleVO",
     "SurfaceManagementError",
     "SurfaceManagerProtocol",

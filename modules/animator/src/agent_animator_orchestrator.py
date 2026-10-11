@@ -53,6 +53,8 @@ _NOT_WIRED_MESSAGE = "AnimatorOrchestrator is not wired"
 _LOGGER = logging.getLogger(__name__)
 _CLIP_CLAMP_WARNED = False  # process-wide log-once latch (agent may hold state)
 
+_TimelineCallback = Callable[[int, int, str], None]
+
 
 def _warn_clip_clamped(
     full_start: int, full_end: int, clip_duration: float, fps: float
@@ -101,35 +103,43 @@ class AnimatorOrchestrator(AnimatorAggregate, AnimatorCapabilitySeamProtocol):
         if request.operation is AnimatorOperationVO.READ_MANIFEST:
             if request.manifest_path is None:
                 raise AnimatorError("read_manifest requires manifest_path")
-            value = self.read_manifest(request.manifest_path)
-            return AnimatorResponseVO(operation=request.operation, manifest_value=value)
+            read_value = self.read_manifest(request.manifest_path)
+            return AnimatorResponseVO(
+                operation=request.operation, manifest_value=read_value
+            )
         if request.operation is AnimatorOperationVO.CALCULATE_TIMELINE:
             if manifest is None:
                 raise AnimatorError("calculate_timeline requires scripting_manifest")
-            value = self.calculate_timeline(
+            timeline_value = self.calculate_timeline(
                 cast(ScriptingManifest, manifest),
-                progress_callback=request.progress_callback,
+                progress_callback=cast(_TimelineCallback, request.progress_callback),
             )
-            return AnimatorResponseVO(operation=request.operation, manifest_value=value)
+            return AnimatorResponseVO(
+                operation=request.operation, manifest_value=timeline_value
+            )
         if request.operation is AnimatorOperationVO.WRITE_MANIFEST:
             if request.animator_manifest is None:
                 raise AnimatorError("write_manifest requires animator_manifest")
-            value = self.write_manifest(
+            write_path = self.write_manifest(
                 request.animator_manifest,
                 output_path=request.output_path,
                 psd_path=request.psd_path,
             )
-            return AnimatorResponseVO(operation=request.operation, manifest_path=value)
+            return AnimatorResponseVO(
+                operation=request.operation, manifest_path=write_path
+            )
         if request.operation is AnimatorOperationVO.ORCHESTRATE:
             if request.manifest_path is None:
                 raise AnimatorError("orchestrate requires manifest_path")
-            value = self.orchestrate(
+            orch_path = self.orchestrate(
                 manifest_path=request.manifest_path,
                 output_path=request.output_path,
                 psd_path=request.psd_path,
-                progress_callback=request.progress_callback,
+                progress_callback=cast(_TimelineCallback, request.progress_callback),
             )
-            return AnimatorResponseVO(operation=request.operation, manifest_path=value)
+            return AnimatorResponseVO(
+                operation=request.operation, manifest_path=orch_path
+            )
         raise AnimatorError(f"Unknown Animator operation: {request.operation!r}")
 
     # ─── Capability seam verbs (delegated by execute) ────────

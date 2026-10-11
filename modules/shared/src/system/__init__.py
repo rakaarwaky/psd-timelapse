@@ -2,6 +2,7 @@
 
 from .contract_system_aggregate import SystemAggregate
 from .contract_system_pipeline_protocol import SystemPipelineProtocol
+from .contract_system_protocol import SystemCapabilitySeamProtocol
 from .contract_system_services_protocol import (
     SystemConfigurationProtocol,
     SystemEvidenceProtocol,
@@ -41,7 +42,10 @@ from .taxonomy_system_vo import (
     RunPathsVO,
     RunResultVO,
     SystemConfigVO,
+    SystemOperationVO,
     SystemPipelineResultVO,
+    SystemRequestVO,
+    SystemResponseVO,
     SystemStageTimeouts,
 )
 
@@ -69,6 +73,7 @@ __all__ = [
     "RunPathsVO",
     "RunResultVO",
     "SystemAggregate",
+    "SystemCapabilitySeamProtocol",
     "SystemConfigError",
     "SystemConfigVO",
     "SystemConfigurationProtocol",
@@ -76,9 +81,12 @@ __all__ = [
     "SystemError",
     "SystemErrorCode",
     "SystemEvidenceProtocol",
+    "SystemOperationVO",
     "SystemPipelineProtocol",
     "SystemPipelineResultVO",
     "SystemProgressProtocol",
+    "SystemRequestVO",
+    "SystemResponseVO",
     "SystemStageTimeouts",
     "SystemWorkspaceProtocol",
     "WorkspacePreparationError",

@@ -22,7 +22,6 @@ from modules.shared.src.scripting.contract_manifest_writer_protocol import (
     ManifestWriterProtocol,
 )
 from modules.shared.src.scripting.contract_psd_reader_protocol import PsdInputProtocol
-from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
 from modules.shared.src.scripting.contract_timeline_calculator_protocol import (
     TimelineCalculatorProtocol,
 )
@@ -33,7 +32,7 @@ def build_scripting_orchestrator(
     layer_classifier: LayerClassifierProtocol,
     timeline_calculator: TimelineCalculatorProtocol,
     manifest_writer: ManifestWriterProtocol,
-) -> ScriptingAggregate:
+) -> ScriptingOrchestrator:
     """Build the only production Scripting agent orchestrator."""
     return ScriptingOrchestrator(
         psd_adapter=psd_adapter,
@@ -59,7 +58,7 @@ class ScriptingContainer:
         )
 
     @property
-    def orchestrator(self) -> ScriptingAggregate:
+    def orchestrator(self) -> ScriptingOrchestrator:
         """Return the only Scripting agent."""
         return self._orchestrator
 

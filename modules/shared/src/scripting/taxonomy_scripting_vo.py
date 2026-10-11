@@ -280,9 +280,9 @@ class ScriptingResponseVO:
     """Envelope wrapping the concrete value each Scripting verb returns."""
 
     operation: ScriptingOperationVO
-    layers: list[object] | None = None
+    layers: object | None = None
     psd_info: object | None = None
-    classifications: list[object] | None = None
+    classifications: object | None = None
     timeline: object | None = None
     manifest_path: ManifestPathVO | None = None
 

@@ -4,6 +4,7 @@ import logging
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from threading import Event, Lock
+from typing import cast
 
 from modules.renderer.src.utility_camera_relative_motion_blur import (
     accumulate_linear_light,
@@ -25,6 +26,9 @@ from modules.shared.src.renderer.contract_renderer_aggregate import (
     RendererAggregate,
     RendererDependencies,
 )
+from modules.shared.src.renderer.contract_renderer_protocol import (
+    RendererCapabilitySeamProtocol,
+)
 from modules.shared.src.renderer.contract_video_encoder_protocol import (
     VideoEncoderProtocol,
 )
@@ -43,6 +47,9 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
     RecordingParams,
     RenderBackendKind,
     RenderDeviceConfigVO,
+    RendererOperationVO,
+    RendererRequestVO,
+    RendererResponseVO,
     RenderResultVO,
 )
 
@@ -55,7 +62,7 @@ _LOGGER = logging.getLogger(__name__)
 _FBO_FAST_PATH_SHADER = ACCUM_VERTEX_SHADER
 
 
-class RendererOrchestrator(RendererAggregate):
+class RendererOrchestrator(RendererAggregate, RendererCapabilitySeamProtocol):
     """Rasterize a scene stream and encode one sequential MP4 output."""
 
     # ─── Block 1: Class Definition & Constructor ──────────────
@@ -70,6 +77,46 @@ class RendererOrchestrator(RendererAggregate):
         self._run_lock = Lock()
 
     # ─── Block 2: Aggregate Method Implementation ─────────────
+    def execute(
+        self,
+        request: RendererRequestVO,
+    ) -> RendererResponseVO:
+        """Run one requested Renderer verb and return its response envelope."""
+        op = request.operation
+        if op is RendererOperationVO.RENDER_VIDEO:
+            if request.frames is None or request.output_path is None:
+                raise RendererError(
+                    "RENDER_VIDEO requires frames and output_path on the request"
+                )
+            result = self.render_video(
+                frames=cast(Iterator[SceneFrame], request.frames),
+                total_frames=request.total_frames,
+                fps=request.fps,
+                output_path=request.output_path,
+                config=cast("PsdToMp4Config | None", request.config),
+                progress_callback=cast(
+                    "Callable[[PipelineProgress], None] | None",
+                    request.progress_callback,
+                ),
+            )
+            return RendererResponseVO(
+                operation=op,
+                result=result,
+                active=self.active,
+            )
+        if op is RendererOperationVO.SET_PROGRESS_CALLBACK:
+            if request.progress_callback is not None:
+                self.set_progress_callback(
+                    cast("Callable[[PipelineProgress], None]", request.progress_callback)
+                )
+            return RendererResponseVO(operation=op, active=self.active)
+        if op is RendererOperationVO.CANCEL:
+            self.cancel()
+            return RendererResponseVO(operation=op, active=self.active)
+        if op is RendererOperationVO.GET_ACTIVE:
+            return RendererResponseVO(operation=op, active=self.active)
+        raise RendererError(f"Unknown Renderer operation: {op}")
+
     @property
     def active(self) -> bool:
         """Return whether one video pipeline is currently executing."""

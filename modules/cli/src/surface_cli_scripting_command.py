@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from typing import cast
 
 from modules.shared.src.common.taxonomy_path_vo import (
     ManifestPathVO,
@@ -10,6 +11,9 @@ from modules.shared.src.common.taxonomy_path_vo import (
 )
 from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
 from modules.shared.src.scripting.taxonomy_scripting_vo import (
+    LayerClassificationVO,
+    LayerVO,
+    PsdInfoVO,
     ScriptingOperationVO,
     ScriptingRequestVO,
     TimelineConfigVO,
@@ -30,7 +34,7 @@ class ScriptingCommand:
                 psd_path=file_path,
             )
         )
-        layers = response.layers
+        layers = cast(list[LayerVO], response.layers)
         print(f"Parsed {len(layers)} layers from {file_path.value}:")
         for index, layer in enumerate(layers, start=1):
             print(f"  {index}. {layer.display_name}")
@@ -44,7 +48,7 @@ class ScriptingCommand:
                 psd_path=file_path,
             )
         )
-        info = response.psd_info
+        info = cast(PsdInfoVO, response.psd_info)
         print(f"Validated {file_path.value}")
         print(f"  Canvas : {info.width} x {info.height} px")
         print(
@@ -61,14 +65,14 @@ class ScriptingCommand:
                 psd_path=file_path,
             )
         )
-        layers = parse_response.layers
+        layers = cast(list[LayerVO], parse_response.layers)
         classify_response = self._orchestrator.execute(
             ScriptingRequestVO(
                 operation=ScriptingOperationVO.CLASSIFY_LAYERS,
                 layers=layers,
             )
         )
-        classifications = classify_response.classifications
+        classifications = cast(list[LayerClassificationVO], classify_response.classifications)
         print(f"Classified {len(classifications)} layers:")
         for index, classification in enumerate(classifications, start=1):
             print(
@@ -94,6 +98,8 @@ class ScriptingCommand:
             )
         )
         manifest_path = response.manifest_path
+        if manifest_path is None:
+            raise RuntimeError("orchestrate returned no manifest path")
         print(f"Manifest written to: {manifest_path.value}")
         return 0
 
