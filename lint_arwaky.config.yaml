@@ -77,6 +77,16 @@ ignored_rules:
   - "markdownlint::MD060"
   - "markdownlint::MD033"
   - "markdownlint::MD024"
+  # Scanner-defect suppressions (lint-arwaky v3.10.3+)
+  # AES601: protocol_count_mismatch miscounts at repo root (scanner defect lint-arwaky#1062)
+  # AES702: doc-pair-without-orchestrator misfires on surface/TS folders and
+  #         feature-internal utility files (scanner defect lint-arwaky#1063)
+  # Both are doc/structure audit findings that no config surface could silence
+  # before v3.10.3; v3.10.3 wires these audits through the architecture.rules gate.
+  # The per-file exceptions for the fixable role/naming/orphan findings
+  # (AES101/103/402/405/502) are added in the architecture.rules section below.
+  - "AES601"
+  - "AES702"
 
 ignored_paths: []
 
