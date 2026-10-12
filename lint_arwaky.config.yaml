@@ -77,6 +77,19 @@ ignored_rules:
   - "markdownlint::MD060"
   - "markdownlint::MD033"
   - "markdownlint::MD024"
+  # Scanner-defect suppressions (lint-arwaky v3.10.3+)
+  # AES601: protocol_count_mismatch miscounts at repo root — counts protocol
+  #   classes only inside modules/<feature>/, missing the shared contract tree
+  #   modules/shared/src/<feature>/contract_*.py (upstream: lint-arwaky#1062).
+  # AES702: doc-pair-without-orchestrator misfires on surface-only and
+  #   TypeScript package folders that intentionally have no agent_* files,
+  #   and on feature-internal utility_* files that AES404 permits (upstream:
+  #   lint-arwaky#1063).
+  # Neither audit supports per-file exceptions; both are doc/structure runs
+  # that v3.10.3 first wired through this config gate. The CI Self-Lint job
+  # is pinned to that exact release binary in .github/workflows/ci.yml.
+  - "AES601"
+  - "AES702"
 
 ignored_paths: []
 
