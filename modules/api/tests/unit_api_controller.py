@@ -41,15 +41,18 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
     LayerVO,
     PsdInfoVO,
     RevealStyleVO,
+    ScriptingOperationVO,
+    ScriptingRequestVO,
+    ScriptingResponseVO,
     TimelineConfigVO,
 )
 from modules.shared.src.system.contract_system_pipeline_protocol import (
-    SystemPipelineProtocol,
+    ISystemPipelineProtocol,
 )
 from modules.shared.src.system.contract_system_services_protocol import (
-    SystemConfigurationProtocol,
-    SystemEvidenceProtocol,
-    SystemWorkspaceProtocol,
+    ISystemConfigurationProtocol,
+    ISystemEvidenceProtocol,
+    ISystemWorkspaceProtocol,
 )
 from modules.shared.src.system.taxonomy_system_constant import WorkspaceInitResult
 from modules.shared.src.system.taxonomy_system_vo import (
@@ -67,7 +70,7 @@ from modules.system.src.capabilities_system_progress import (
 )
 
 
-class FakeConfiguration(SystemConfigurationProtocol):
+class FakeConfiguration(ISystemConfigurationProtocol):
     """Serve one fixed configuration, defaulting to the certified P0 spec."""
 
     def __init__(self, config: SystemConfigVO | None = None) -> None:
@@ -77,7 +80,7 @@ class FakeConfiguration(SystemConfigurationProtocol):
         return self._config
 
 
-class FakeWorkspace(SystemWorkspaceProtocol):
+class FakeWorkspace(ISystemWorkspaceProtocol):
     def validate_input(self, request: RenderRequestVO) -> ToggleVO:
         del request
         return ToggleVO(value=True)
@@ -100,7 +103,7 @@ class FakeWorkspace(SystemWorkspaceProtocol):
         return {"workspace": "/tmp/.psdtimelapse"}
 
 
-class FakeEvidence(SystemEvidenceProtocol):
+class FakeEvidence(ISystemEvidenceProtocol):
     def initialize(self, paths: RunPathsVO) -> ToggleVO:
         del paths
         return ToggleVO(value=True)
@@ -129,7 +132,7 @@ class FakeEvidence(SystemEvidenceProtocol):
         return ToggleVO(value=True)
 
 
-class FakePipeline(SystemPipelineProtocol):
+class FakePipeline(ISystemPipelineProtocol):
     def __init__(self, slow: bool = False, fail_once: bool = False) -> None:
         self.slow = slow
         self.fail_once = fail_once
@@ -217,6 +220,23 @@ class FakeScripting(ScriptingAggregate):
         )
         self.failure = failure
         self.validated: list[str] = []
+
+    def execute(self, request: ScriptingRequestVO) -> ScriptingResponseVO:
+        """Dispatch the requested Scripting verb for API surface tests."""
+
+        if self.failure is not None:
+            raise self.failure
+        op = request.operation
+        if op is ScriptingOperationVO.VALIDATE_PSD:
+            self.validated.append(request.psd_path.value)
+            return ScriptingResponseVO(operation=op, psd_info=self.info)
+        if op is ScriptingOperationVO.PARSE_PSD:
+            return ScriptingResponseVO(operation=op, layers=list(self.layers))
+        if op is ScriptingOperationVO.CLASSIFY_LAYERS:
+            return ScriptingResponseVO(
+                operation=op, classifications=list(self.classifications)
+            )
+        raise AssertionError(f"unexpected operation for API surface: {op}")
 
     def validate_psd(self, file_path: PsdFilePathVO) -> PsdInfoVO:
         self.validated.append(file_path.value)

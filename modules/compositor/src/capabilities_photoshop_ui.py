@@ -11,27 +11,8 @@ from collections.abc import Mapping, Sequence
 
 from PIL import Image
 
-from modules.compositor.src.utility_photoshop_assets import (
-    IconFallbackCache,
-    header_logo,
-    load_ui_icon,
-    scaled_font,
-)
-from modules.compositor.src.utility_photoshop_chrome import paint_static_shell
-from modules.compositor.src.utility_photoshop_geometry import (
-    PhotoshopShellLayout,
-    shell_layout,
-)
-from modules.compositor.src.utility_photoshop_layers import (
-    LayerThumbnailCache,
-    active_layer_id,
-    held_ui_manifest,
-    panel_content_stamp,
-    render_layers_rows,
-    visibility_states,
-)
 from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
-    PhotoshopUIProtocol,
+    IPhotoshopUIProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     DYNAMIC_SHELL_CACHE_LIMIT,
@@ -44,6 +25,25 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     lru_lookup,
     lru_store_bounded,
     raster_bytes,
+)
+from modules.shared.src.compositor.utility_photoshop_assets import (
+    IconFallbackCache,
+    header_logo,
+    load_ui_icon,
+    scaled_font,
+)
+from modules.shared.src.compositor.utility_photoshop_chrome import paint_static_shell
+from modules.shared.src.compositor.utility_photoshop_geometry import (
+    PhotoshopShellLayout,
+    shell_layout,
+)
+from modules.shared.src.compositor.utility_photoshop_layers import (
+    LayerThumbnailCache,
+    active_layer_id,
+    held_ui_manifest,
+    panel_content_stamp,
+    render_layers_rows,
+    visibility_states,
 )
 
 # One fully painted shell per output size; the value is a whole RGBA frame.
@@ -59,7 +59,7 @@ LayerRowsCache = OrderedDict[LayerRowsKey, Image.Image]
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class CapabilitiesPhotoshopUI(PhotoshopUIProtocol):
+class CapabilitiesPhotoshopUI(IPhotoshopUIProtocol):
     """Implement the Photoshop UI protocol through stateless utilities."""
 
     def __init__(self) -> None:

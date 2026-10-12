@@ -64,6 +64,8 @@ DEFAULT_CAMERA_TRANSITION_FRAMES: Final = 24
 
 # ── Scene Depth ──
 SCENE_DEPTH_STEP: Final = 1.0
+# The document canvas sits behind every animated plane at this depth.
+DOCUMENT_CANVAS_PLANE_Z: Final = -100.0
 
 # ── Animation Types ──
 ANIMATED_TEXTURE_TYPES: Final = frozenset({"brush", "drag"})

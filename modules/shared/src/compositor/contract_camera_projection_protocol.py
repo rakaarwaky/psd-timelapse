@@ -10,7 +10,7 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 )
 
 
-class CameraProjectionProtocol(ABC):
+class ICameraProjectionProtocol(ABC):
     """Camera projection protocol for compositor."""
 
     @abstractmethod
@@ -58,4 +58,4 @@ class CameraProjectionProtocol(ABC):
         """Compute the dynamic tracking camera state for a frame."""
 
 
-__all__ = ["CameraProjectionProtocol"]
+__all__ = ["ICameraProjectionProtocol"]

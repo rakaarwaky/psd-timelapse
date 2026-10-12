@@ -147,7 +147,7 @@ psd-timelapse debug ui fixtures/sycan-front-shirt.psd --frame 50 --output "${XDG
 
 The layer model behind these files: [ARCHITECTURE.md](ARCHITECTURE.md). The naming, import, and orphan checks CI enforces: [.agents/rules/RULES_AES.md](.agents/rules/RULES_AES.md).
 
-All debugging utilities adhere to the **Agentic Engineering System (AES)** standard:
+All debugging utilities adhere to the **Agentic Engineering System (AES)** standard. AES702 keeps feature `src/` folders to `capabilities_*` and `agent_*` files, so the stateless debug utilities live under `modules/shared/src/compositor/`:
 
 ```
 modules/
@@ -156,13 +156,14 @@ modules/
 │   │   └── surface_cli_debug_command.py     # Smart Surface: DebugCommand (mockup, ui, cursor, inspect)
 │   └── tests/
 │       └── test_cli_debug_command.py         # Automated acceptance & unit tests
-├── compositor/
+├── shared/
 │   └── src/
-│       ├── utility_brush_reveal.py            # Stateless Utility: Soft-edge brush reveal, silhouette clip
-│       ├── utility_camera_framing.py          # Stateless Utility: Camera targeting, zoom, layer weights
-│       ├── utility_debug_visualizer.py        # Stateless Utility: Grid, checkerboard, contact sheet
-│       ├── utility_manifest_archive.py        # Stateless Utility: Manifest backup to XDG storage
-│       └── utility_psd_loader.py              # Stateless Utility: Root layer loader, silhouette discovery
+│       └── compositor/
+│           ├── utility_brush_reveal.py            # Stateless Utility: Soft-edge brush reveal, silhouette clip
+│           ├── utility_camera_framing.py          # Stateless Utility: Camera targeting, zoom, layer weights
+│           ├── utility_debug_visualizer.py        # Stateless Utility: Grid, checkerboard, contact sheet
+│           ├── utility_manifest_archive.py        # Stateless Utility: Manifest backup to XDG storage
+│           └── utility_psd_loader.py              # Stateless Utility: Root layer loader, silhouette discovery
 └── root_cli_main_entry.py                   # Canonical CLI entrypoint (psd & psd-timelapse)
 ```
 

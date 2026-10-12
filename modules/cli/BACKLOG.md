@@ -13,6 +13,7 @@ Last Updated: 2026-09-18
 - In Progress: None
 - Blocked: None
 - Next Action: Verification sweep against the recorded evidence (FRD § 6 AC-001..AC-004 and the 89-test suite). No open scope.
+- Known scanner defect (root `WS-20`): `lint-arwaky-cli scan .` reports AES601 `protocol_count_mismatch` at `modules/cli/FRD.md:49` ("declares 7 requirements but 0 protocol classes"). The CLI is a surface-only feature — its command surface calls the scripting/system/compositor aggregates whose ABCs live in `modules/shared/src/`; the rule only counts classes inside `modules/<feature>/`, so the finding disappears when scanning `modules/` directly. Tracked upstream, no in-repo code fix.
 
 ## Backlog
 
@@ -92,6 +93,7 @@ None.
 
 | Date | Change | By |
 |---|---|---|
+| 2026-10-11 | AES601 `protocol_count_mismatch` scanner defect recorded against this FRD line 49 (root `WS-20`); contracts live in `modules/shared/src/cli/` (CLI is surface-only, its aggregates sit in the other shared trees), verified with lint-arwaky 3.9.0 at `fae0447` | @raka |
 | 2026-09-15 | Backlog decentralized out of root FRDs (PR #62, `342bb4c`) | @raka |
 | 2026-09-15 | 79 tests re-run green at `b8a624d` | @raka |
 | 2026-09-15 | CLI-02 reclassified Deferred → Refinement: documented deviation awaiting a spec decision, not deferred scope | @raka |

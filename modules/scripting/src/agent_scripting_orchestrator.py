@@ -1,19 +1,27 @@
 """Single agent orchestrator for the active Scripting main stream."""
 
 from collections.abc import Callable, Mapping
+from typing import cast
 
+from modules.scripting.src.utility_scripting_classification import (
+    any_animated,
+    count_animated,
+)
 from modules.shared.src.common.taxonomy_common_vo import FrameRate, Rect2D
 from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
 from modules.shared.src.scripting.contract_layer_classifier_protocol import (
-    LayerClassifierProtocol,
+    ILayerClassifierProtocol,
 )
 from modules.shared.src.scripting.contract_manifest_writer_protocol import (
-    ManifestWriterProtocol,
+    IManifestWriterProtocol,
 )
-from modules.shared.src.scripting.contract_psd_reader_protocol import PsdInputProtocol
+from modules.shared.src.scripting.contract_psd_reader_protocol import IPsdInputProtocol
 from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
+from modules.shared.src.scripting.contract_scripting_protocol import (
+    ScriptingCapabilitySeamProtocol,
+)
 from modules.shared.src.scripting.contract_timeline_calculator_protocol import (
-    TimelineCalculatorProtocol,
+    ITimelineCalculatorProtocol,
 )
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     INTRO_DURATION,
@@ -27,25 +35,66 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
     LayerClassificationVO,
     LayerVO,
     PsdInfoVO,
+    ScriptingOperationVO,
+    ScriptingRequestVO,
+    ScriptingResponseVO,
     TimelineAction,
     TimelineConfigVO,
 )
 
+_StageProgressCallback = Callable[[str], None]
 
-class ScriptingOrchestrator(ScriptingAggregate):
+
+class ScriptingOrchestrator(ScriptingAggregate, ScriptingCapabilitySeamProtocol):
     """Coordinate the only supported PSD-to-manifest Scripting pipeline."""
 
     def __init__(
         self,
-        psd_adapter: PsdInputProtocol,
-        layer_classifier: LayerClassifierProtocol,
-        timeline_calculator: TimelineCalculatorProtocol,
-        manifest_writer: ManifestWriterProtocol,
+        psd_adapter: IPsdInputProtocol,
+        layer_classifier: ILayerClassifierProtocol,
+        timeline_calculator: ITimelineCalculatorProtocol,
+        manifest_writer: IManifestWriterProtocol,
     ) -> None:
         self._psd_adapter = psd_adapter
         self._layer_classifier = layer_classifier
         self._timeline_calculator = timeline_calculator
         self._manifest_writer = manifest_writer
+
+    def execute(self, request: ScriptingRequestVO) -> ScriptingResponseVO:
+        """Dispatch one requested Scripting verb and return its envelope."""
+        op = request.operation
+        if op is ScriptingOperationVO.PARSE_PSD:
+            layers = self.parse_psd(
+                cast(PsdFilePathVO, request.psd_path), request.config
+            )
+            return ScriptingResponseVO(operation=op, layers=layers)
+        if op is ScriptingOperationVO.VALIDATE_PSD:
+            info = self.validate_psd(cast(PsdFilePathVO, request.psd_path))
+            return ScriptingResponseVO(operation=op, psd_info=info)
+        if op is ScriptingOperationVO.CLASSIFY_LAYERS:
+            classifications = self.classify_layers(cast(list[LayerVO], request.layers))
+            return ScriptingResponseVO(operation=op, classifications=classifications)
+        if op is ScriptingOperationVO.GENERATE_TIMELINE:
+            timeline = self.generate_timeline(
+                cast(list[LayerVO], request.layers), request.config
+            )
+            return ScriptingResponseVO(operation=op, timeline=timeline)
+        if op is ScriptingOperationVO.GENERATE_MANIFEST:
+            manifest_path = self.generate_manifest(
+                cast(TimelineEntity, request.timeline),
+                cast(Mapping[str, Rect2D], request.layer_bounds),
+                request.output_path,
+                cast(PsdFilePathVO, request.psd_path),
+            )
+            return ScriptingResponseVO(operation=op, manifest_path=manifest_path)
+        # ORCHESTRATE (default)
+        orch_path = self.orchestrate(
+            cast(PsdFilePathVO, request.psd_path),
+            request.config,
+            request.output_path,
+            cast(_StageProgressCallback, request.stage_progress),
+        )
+        return ScriptingResponseVO(operation=op, manifest_path=orch_path)
 
     def parse_psd(
         self, file_path: PsdFilePathVO, options: TimelineConfigVO | None = None
@@ -152,14 +201,12 @@ class ScriptingOrchestrator(ScriptingAggregate):
         ordered_layers = sorted(layers, key=lambda layer: layer.z_layer.value)
         classifications = self.classify_layers(ordered_layers)
         actions: list[TimelineAction] = []
-        has_animated = any(c.reveal_style.value != "none" for c in classifications)
+        has_animated = any_animated(classifications)
         # The intro before the first reveal: a still beat (INTRO_DURATION)
         # followed by the camera's zoom-in glide into the first shot
         # (INTRO_ZOOM_DURATION).
         current_time = INTRO_DURATION + INTRO_ZOOM_DURATION if has_animated else 0.0
-        animated_remaining = sum(
-            1 for c in classifications if c.reveal_style.value != "none"
-        )
+        animated_remaining = count_animated(classifications)
 
         for layer, classification in zip(ordered_layers, classifications):
             duration = 0.0

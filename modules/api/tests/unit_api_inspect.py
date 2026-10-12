@@ -17,7 +17,6 @@ from support_api_envelope import envelope as _envelope
 
 from modules.api.src.surface_api_controller import ApiController
 from modules.scripting.src.root_scripting_container import ScriptingContainer
-from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
 from modules.shared.src.scripting.contract_scripting_aggregate import (
     ScriptingAggregate,
@@ -28,8 +27,13 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
     LayerVO,
     PsdInfoVO,
     RevealStyleVO,
+    ScriptingOperationVO,
+    ScriptingRequestVO,
+    ScriptingResponseVO,
 )
-from modules.shared.src.system.contract_system_aggregate import SystemAggregate
+from modules.shared.src.system.contract_system_protocol import (
+    SystemCapabilitySeamProtocol,
+)
 
 FIXTURE = Path(__file__).resolve().parents[3] / "fixtures" / "sycan-pants.psd"
 
@@ -44,7 +48,7 @@ def _client(
     scripting: ScriptingAggregate | Mock, orchestrator: Mock | None = None
 ) -> TestClient:
     controller = ApiController(
-        orchestrator=orchestrator or Mock(spec=SystemAggregate),
+        orchestrator=orchestrator or Mock(spec=SystemCapabilitySeamProtocol),
         scripting=scripting,
     )
     return TestClient(controller.app)
@@ -94,7 +98,7 @@ def test_inspect_layer_entries_carry_name_classification_and_bounds(
 def test_inspect_does_not_start_a_render(
     production_scripting: ScriptingAggregate,
 ) -> None:
-    orchestrator = Mock(spec=SystemAggregate)
+    orchestrator = Mock(spec=SystemCapabilitySeamProtocol)
     orchestrator.get_state.return_value = PipelineStage.IDLE
     client = _client(production_scripting, orchestrator)
     before = orchestrator.get_state()
@@ -116,7 +120,7 @@ def test_inspect_missing_file_returns_structured_error() -> None:
     assert error["code"] == "INPUT_MISSING"
     assert error["stage"] == PipelineStage.VALIDATING.value
     assert str(missing) in error["message"]
-    scripting.validate_psd.assert_not_called()
+    scripting.execute.assert_not_called()
 
 
 def test_inspect_non_psd_extension_returns_structured_error(tmp_path: Path) -> None:
@@ -129,19 +133,30 @@ def test_inspect_non_psd_extension_returns_structured_error(tmp_path: Path) -> N
     error = _envelope(response.json())
     assert error["code"] == "INPUT_UNSUPPORTED"
     assert error["stage"] == PipelineStage.VALIDATING.value
-    scripting.validate_psd.assert_not_called()
+    scripting.execute.assert_not_called()
 
 
 def test_inspect_accepts_uppercase_psd_extension(tmp_path: Path) -> None:
     scripting = Mock(spec=ScriptingAggregate)
-    scripting.validate_psd.return_value = PsdInfoVO(
-        has_layers=True, width=4, height=4, layer_count=1, top_level_count=1
-    )
-    scripting.parse_psd.return_value = [
-        LayerVO(layer_id=LayerId(value="1"), name="Sheet 1")
-    ]
-    scripting.classify_layers.return_value = [
-        LayerClassificationVO(category="background", reveal_style=RevealStyleVO.NONE)
+    scripting.execute.side_effect = [
+        ScriptingResponseVO(
+            operation=ScriptingOperationVO.VALIDATE_PSD,
+            psd_info=PsdInfoVO(
+                has_layers=True, width=4, height=4, layer_count=1, top_level_count=1
+            ),
+        ),
+        ScriptingResponseVO(
+            operation=ScriptingOperationVO.PARSE_PSD,
+            layers=[LayerVO(layer_id=LayerId(value="1"), name="Sheet 1")],
+        ),
+        ScriptingResponseVO(
+            operation=ScriptingOperationVO.CLASSIFY_LAYERS,
+            classifications=[
+                LayerClassificationVO(
+                    category="background", reveal_style=RevealStyleVO.NONE
+                )
+            ],
+        ),
     ]
     upper = tmp_path / "ARTWORK.PSD"
     upper.write_bytes(b"%PDSP")
@@ -153,7 +168,7 @@ def test_inspect_accepts_uppercase_psd_extension(tmp_path: Path) -> None:
 
 def test_inspect_corrupt_document_maps_validation_failure(tmp_path: Path) -> None:
     scripting = Mock(spec=ScriptingAggregate)
-    scripting.validate_psd.side_effect = ValueError("corrupt layer records")
+    scripting.execute.side_effect = ValueError("corrupt layer records")
     corrupt = tmp_path / "broken.psd"
     corrupt.write_bytes(b"garbage")
     client = _client(scripting)
@@ -167,7 +182,7 @@ def test_inspect_corrupt_document_maps_validation_failure(tmp_path: Path) -> Non
 
 def test_inspect_unreadable_document_maps_input_missing(tmp_path: Path) -> None:
     scripting = Mock(spec=ScriptingAggregate)
-    scripting.validate_psd.side_effect = OSError("permission denied")
+    scripting.execute.side_effect = OSError("permission denied")
     locked = tmp_path / "locked.psd"
     locked.write_bytes(b"%PDSP")
     client = _client(scripting)
@@ -187,9 +202,16 @@ def test_inspect_malformed_body_returns_validation_envelope() -> None:
 
 def test_inspect_reports_declared_paths_only_after_validation(tmp_path: Path) -> None:
     scripting = Mock(spec=ScriptingAggregate)
-    scripting.validate_psd.return_value = PsdInfoVO(has_layers=False)
-    scripting.parse_psd.return_value = []
-    scripting.classify_layers.return_value = []
+    scripting.execute.side_effect = [
+        ScriptingResponseVO(
+            operation=ScriptingOperationVO.VALIDATE_PSD,
+            psd_info=PsdInfoVO(has_layers=False),
+        ),
+        ScriptingResponseVO(operation=ScriptingOperationVO.PARSE_PSD, layers=[]),
+        ScriptingResponseVO(
+            operation=ScriptingOperationVO.CLASSIFY_LAYERS, classifications=[]
+        ),
+    ]
     empty = tmp_path / "empty.psd"
     empty.write_bytes(b"%PDSP")
     client = _client(scripting)
@@ -197,5 +219,5 @@ def test_inspect_reports_declared_paths_only_after_validation(tmp_path: Path) ->
     assert body["valid"] is True
     assert body["layer_count"] == 0
     assert body["layers"] == []
-    assert scripting.validate_psd.call_args.args[0], "path must reach Scripting"
-    assert isinstance(scripting.validate_psd.call_args.args[0], PsdFilePathVO)
+    first_call = scripting.execute.call_args_list[0].args[0]
+    assert isinstance(first_call, ScriptingRequestVO)

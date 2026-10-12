@@ -4,13 +4,29 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
+from modules.shared.src.animator.contract_animator_aggregate import (
+    AnimatorAggregate,
+)
+from modules.shared.src.animator.taxonomy_animator_vo import (
+    AnimatorOperationVO,
+    AnimatorRequestVO,
+)
 from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_path_vo import (
     ManifestPathVO,
     PsdFilePathVO,
 )
-from modules.shared.src.scripting.contract_scripting_aggregate import ScriptingAggregate
+from modules.shared.src.scripting.contract_scripting_aggregate import (
+    ScriptingAggregate,
+)
+from modules.shared.src.scripting.taxonomy_scripting_error import (
+    ScriptingError,
+)
+from modules.shared.src.scripting.taxonomy_scripting_vo import (
+    ScriptingOperationVO,
+    ScriptingRequestVO,
+    ScriptingResponseVO,
+)
 
 
 class AnimatorCommand:
@@ -26,12 +42,17 @@ class AnimatorCommand:
         psd_path: FilePath | None = None,
     ) -> int:
         """Run the Animator aggregate pipeline and print its output path."""
-        saved_path = self._orchestrator.orchestrate(
-            manifest_path,
-            output_path=output_path,
-            psd_path=psd_path,
+        response = self._orchestrator.execute(
+            AnimatorRequestVO(
+                operation=AnimatorOperationVO.ORCHESTRATE,
+                manifest_path=manifest_path,
+                output_path=output_path,
+                psd_path=psd_path,
+            )
         )
-        print(f"Animator manifest written to: {saved_path.value}")
+        if response.manifest_path is None:
+            raise RuntimeError("Animator orchestrate response has no manifest_path")
+        print(f"Animator manifest written to: {response.manifest_path.value}")
         return 0
 
     def run_psd_pipeline(
@@ -42,12 +63,17 @@ class AnimatorCommand:
         animator_output: FilePath | None = None,
     ) -> int:
         """Generate a Scripting manifest, then delegate to Animator."""
-        manifest_path = scripting.orchestrate(
-            file_path,
-            output_path=manifest_output,
+        response: ScriptingResponseVO = scripting.execute(
+            ScriptingRequestVO(
+                operation=ScriptingOperationVO.ORCHESTRATE,
+                psd_path=file_path,
+                output_path=manifest_output,
+            )
         )
+        if response.manifest_path is None:
+            raise ScriptingError("Scripting orchestrate response has no manifest_path")
         return self.run_pipeline(
-            FilePath(value=manifest_path.value),
+            FilePath(value=response.manifest_path.value),
             output_path=animator_output,
             psd_path=FilePath(value=file_path.value),
         )

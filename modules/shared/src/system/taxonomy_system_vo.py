@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from enum import Enum
 from typing import Any, ClassVar
 
 from modules.shared.src.common.taxonomy_common_vo import (
@@ -390,6 +391,45 @@ class RunEvidenceRecordVO:
         return record
 
 
+class SystemOperationVO(str, Enum):
+    """Request verbs the System aggregate dispatches on."""
+
+    LOAD_CONFIG = "load_config"
+    START_RENDER = "start_render"
+    RETRY_RENDER = "retry_render"
+    GET_STATE = "get_state"
+    GET_PROGRESS = "get_progress"
+    CANCEL_RENDER = "cancel_render"
+    GET_RUN_RESULT = "get_run_result"
+    WAIT_FOR_COMPLETION = "wait_for_completion"
+    INIT_WORKSPACE = "init_workspace"
+
+
+@dataclass(frozen=True)
+class SystemRequestVO:
+    """One requested System verb and its operands."""
+
+    operation: SystemOperationVO = SystemOperationVO.LOAD_CONFIG
+    request: RenderRequestVO | None = None
+    run_id: Uuid | None = None
+    target_dir: FilePath | None = None
+    progress_callback: Callable[[ProgressSnapshotVO], None] | None = None
+
+
+@dataclass(frozen=True)
+class SystemResponseVO:
+    """Envelope wrapping the concrete value each System verb returns."""
+
+    operation: SystemOperationVO
+    handle: RunHandleVO | None = None
+    state: PipelineStage | None = None
+    progress: ProgressSnapshotVO | None = None
+    cancelled: bool = False
+    result: RunResultVO | None = None
+    config: SystemConfigVO | None = None
+    workspace_init: Mapping[str, str] | None = None
+
+
 __all__ = [
     "CodecVO",
     "CrfVO",
@@ -406,7 +446,10 @@ __all__ = [
     "RunPathsVO",
     "RunResultVO",
     "SystemConfigVO",
+    "SystemOperationVO",
     "SystemPipelineResultVO",
+    "SystemRequestVO",
+    "SystemResponseVO",
     "SystemStageTimeouts",
     "Timestamp",
     "ToggleVO",

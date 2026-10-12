@@ -1,41 +1,30 @@
-"""Aggregate contract for the Animator pipeline."""
+"""Public aggregate contract for the Animator pipeline.
+
+AES402: exactly one public ``execute`` entry point over the feature. The
+per-stage verbs live on the ``AnimatorCapabilitySeamProtocol`` seam
+(``contract_animator_protocol.py``); the concrete orchestrator's
+``execute`` dispatches on the request operation enum and delegates to
+its own capability implementation.
+"""
 
 from abc import ABC, abstractmethod
 
-from modules.shared.src.animator.taxonomy_animator_vo import AnimatorManifestVO
-from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_manifest_vo import ScriptingManifest
+from modules.shared.src.animator.taxonomy_animator_vo import (
+    AnimatorRequestVO,
+    AnimatorResponseVO,
+)
 
 
 class AnimatorAggregate(ABC):
-    """Public aggregate boundary for Scripting-to-Animator transformation."""
+    """Single entry point over the Animator feature."""
 
     @abstractmethod
-    def read_manifest(self, file_path: FilePath) -> ScriptingManifest:
-        """Read the upstream Scripting manifest."""
-        ...
-
-    @abstractmethod
-    def calculate_timeline(self, manifest: ScriptingManifest) -> AnimatorManifestVO:
-        """Generate deterministic Animator keyframes from one manifest."""
-        ...
-
-    @abstractmethod
-    def write_manifest(
+    def execute(
         self,
-        animator_manifest: AnimatorManifestVO,
-        output_path: FilePath | None = None,
-        psd_path: FilePath | None = None,
-    ) -> FilePath:
-        """Persist the Animator manifest for Compositor consumption."""
+        request: AnimatorRequestVO,
+    ) -> AnimatorResponseVO:
+        """Run one requested Animator verb and return its response envelope."""
         ...
 
-    @abstractmethod
-    def orchestrate(
-        self,
-        manifest_path: FilePath,
-        output_path: FilePath | None = None,
-        psd_path: FilePath | None = None,
-    ) -> FilePath:
-        """Run read, calculate, and write in order."""
-        ...
+
+__all__ = ["AnimatorAggregate"]

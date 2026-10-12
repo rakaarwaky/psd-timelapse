@@ -322,7 +322,7 @@ def test_prepare_output_file_refuses_symlink(tmp_path: Path) -> None:
     link = tmp_path / "link.mp4"
     link.symlink_to(target)
 
-    from modules.renderer.src.utility_video_encoder import prepare_output_file
+    from modules.shared.src.renderer.utility_video_encoder import prepare_output_file
 
     with pytest.raises(FileNotFoundError, match="symlink"):
         prepare_output_file(str(link))

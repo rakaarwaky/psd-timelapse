@@ -4,19 +4,11 @@ import asyncio
 import logging
 import os
 from collections.abc import Callable, Sequence
-from typing import Any, cast
+from typing import Any, Final, cast
 
-from modules.renderer.src.utility_video_encoder import (
-    build_ffmpeg_command_args,
-    image_to_raw_bytes,
-    normalize_recording_size,
-    prepare_output_file,
-    resolve_encoding_config,
-    resolve_ffmpeg_codec,
-)
 from modules.shared.src.common.taxonomy_common_vo import FilePath, FrameCount
 from modules.shared.src.renderer.contract_video_encoder_protocol import (
-    VideoEncoderProtocol,
+    IVideoEncoderProtocol,
 )
 from modules.shared.src.renderer.taxonomy_renderer_constant import (
     CANCEL_WAIT_TIMEOUT_SECONDS,
@@ -27,14 +19,22 @@ from modules.shared.src.renderer.taxonomy_renderer_constant import (
 )
 from modules.shared.src.renderer.taxonomy_renderer_error import VideoEncodingError
 from modules.shared.src.renderer.taxonomy_renderer_vo import RecordingParams
+from modules.shared.src.renderer.utility_video_encoder import (
+    build_ffmpeg_command_args,
+    image_to_raw_bytes,
+    normalize_recording_size,
+    prepare_output_file,
+    resolve_encoding_config,
+    resolve_ffmpeg_codec,
+)
 
-_LOGGER = logging.getLogger(__name__)
+_LOGGER: Final = logging.getLogger(__name__)
 
 _STDERR_TAIL_LINES: int = 20
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class CapabilitiesVideoEncoder(VideoEncoderProtocol):
+class CapabilitiesVideoEncoder(IVideoEncoderProtocol):
     """Stream raw RGBA frames sequentially into an FFmpeg subprocess pipe."""
 
     _STDERR_KEEP_BYTES: int = 1_048_576

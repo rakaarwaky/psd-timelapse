@@ -8,7 +8,6 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from modules.renderer.src import utility_gpu_rasterizer
 from modules.renderer.src.agent_renderer_orchestrator import RendererOrchestrator
 from modules.renderer.src.capabilities_frame_rasterizer import (
     CapabilitiesFrameRasterizer,
@@ -28,6 +27,7 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneFrame,
     Vector3,
 )
+from modules.shared.src.renderer import utility_gpu_rasterizer
 from modules.shared.src.renderer.contract_renderer_aggregate import (
     RendererDependencies,
 )
@@ -246,10 +246,10 @@ def test_cancel_before_run_is_cleared_when_next_run_is_acquired() -> None:
 
     orchestrator.cancel()
 
-    assert orchestrator._cancel_event.is_set() is True
+    assert orchestrator._state.cancel_event.is_set() is True
     orchestrator._acquire_run()
     try:
-        assert orchestrator._cancel_event.is_set() is False
+        assert orchestrator._state.cancel_event.is_set() is False
         assert orchestrator.active is True
     finally:
         orchestrator._release_run()

@@ -17,7 +17,7 @@ from modules.shared.src.common.utility_common_filesystem import (
     manifest_timestamp,
 )
 from modules.shared.src.scripting.contract_manifest_writer_protocol import (
-    ManifestWriterProtocol,
+    IManifestWriterProtocol,
 )
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     DEFAULT_FPS,
@@ -31,7 +31,7 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
 
 
 # ─── Block 1: Struct Definition ───────────────────────────
-class CapabilitiesScriptingManifestWriter(ManifestWriterProtocol):
+class CapabilitiesScriptingManifestWriter(IManifestWriterProtocol):
     """Infrastructure writer implementation for manifests and scripts.
 
     Handles low-level file write operations and directory creation.

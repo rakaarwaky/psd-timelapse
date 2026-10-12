@@ -7,9 +7,6 @@ from PIL import Image, ImageDraw
 from modules.renderer.src.capabilities_frame_rasterizer import (
     CapabilitiesFrameRasterizer,
 )
-from modules.renderer.src.utility_software_rasterizer import (
-    render_scene_software,
-)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
     SceneFrame,
@@ -17,6 +14,9 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneLayerKind,
     SceneTransform,
     Vector3,
+)
+from modules.shared.src.renderer.utility_software_rasterizer import (
+    render_scene_software,
 )
 
 
@@ -144,7 +144,7 @@ def test_design_only_clipping_never_clips_non_design_planes(tmp_path: Path) -> N
     mapping = CanvasMapping.from_scene_bounds(output_size, scene_size, scene_origin)
 
     # Runtime document viewport, mirroring capabilities_compositor_scene_assembly.
-    from modules.compositor.src.utility_photoshop_geometry import (
+    from modules.shared.src.compositor.utility_photoshop_geometry import (
         photoshop_document_rect,
     )
 
@@ -175,7 +175,7 @@ def test_design_only_clipping_never_clips_non_design_planes(tmp_path: Path) -> N
         ),
     )
 
-    from modules.compositor.src.utility_design_mockup_geometry import (
+    from modules.shared.src.compositor.utility_design_mockup_geometry import (
         reference_camera,
     )
 
@@ -244,7 +244,7 @@ def _resolve_plane_pixels(plane: SceneLayer) -> Image.Image:
     resolved through ``peek_texture`` (with a file fallback) because the
     registry is shared with the rest of the compositor.
     """
-    from modules.compositor.src.utility_texture_registry import peek_texture
+    from modules.shared.src.compositor.utility_texture_registry import peek_texture
 
     inline = getattr(plane, "image_data", None)
     if isinstance(inline, Image.Image):

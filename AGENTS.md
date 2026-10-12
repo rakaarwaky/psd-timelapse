@@ -125,7 +125,7 @@ mypy --config-file mypy-api.ini modules/api/src modules/root_api_main_entry.py
 lint-arwaky-cli scan modules/ && lint-arwaky-cli scan packages/
 lint-arwaky-cli fix modules/
 lint-arwaky-cli fix modules/ --dry-run                # preview only
-
+```
 
 ### Guided Skills
 Use [.agents/skills/](.agents/skills/README.md) when a task matches a guided workflow. Read the matching skill before generating structural code.
@@ -198,3 +198,5 @@ let's dive in
 - [DEPLOYMENT.md](DEPLOYMENT.md): install, smoke test, API service, release flow.
 - [SKILL.md](SKILL.md): lint-arwaky CLI reference.
 - [README.md](README.md): workspace structure and dev setup.
+
+---

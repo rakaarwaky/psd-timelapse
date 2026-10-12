@@ -99,7 +99,9 @@ def draw_brush_cursor_ui(canvas: object, x: float, y: float, radius: float) -> o
 @functools.lru_cache(maxsize=4)
 def _load_mouse_cursor() -> Image.Image | None:
     """Load and resize the macOS cursor asset once."""
-    cursor_path = Path(__file__).resolve().parents[3] / "assets" / "macos_cursor.png"
+    # The asset root is the workspace root, four levels up from this file:
+    # compositor/ -> src/ -> shared/ -> modules/.
+    cursor_path = Path(__file__).resolve().parents[4] / "assets" / "macos_cursor.png"
     if not cursor_path.is_file():
         return None
     cursor = Image.open(cursor_path).convert("RGBA")

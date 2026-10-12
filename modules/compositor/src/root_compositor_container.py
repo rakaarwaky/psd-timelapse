@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+from typing import cast
+
 from modules.animator.src.root_animator_container import AnimatorContainer
 from modules.compositor.src.agent_compositor_orchestrator import (
-    CompositorDebugAggregate,
     CompositorOrchestrator,
 )
 from modules.compositor.src.capabilities_camera_projection import (
     CapabilitiesCameraProjection,
 )
 from modules.compositor.src.capabilities_canvas_mapping import CapabilitiesCanvasMapping
+from modules.compositor.src.capabilities_compositor_debug import (
+    CompositorDebugAggregate,
+)
 from modules.compositor.src.capabilities_compositor_frame_composition import (
     CapabilitiesCompositorFrameComposition,
 )
@@ -31,40 +35,49 @@ from modules.renderer.src.capabilities_rasterizer_adapter import (
 )
 from modules.scripting.src.root_scripting_container import ScriptingContainer
 from modules.shared.src.animator.contract_animator_aggregate import AnimatorAggregate
+from modules.shared.src.animator.contract_animator_protocol import (
+    AnimatorCapabilitySeamProtocol,
+)
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PsdToMp4Config
 from modules.shared.src.compositor.contract_camera_projection_protocol import (
-    CameraProjectionProtocol,
+    ICameraProjectionProtocol,
 )
 from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
-    CanvasMappingProtocol,
+    ICanvasMappingProtocol,
 )
 from modules.shared.src.compositor.contract_compositor_aggregate import (
     CompositorAggregate,
     CompositorDependencies,
 )
+from modules.shared.src.compositor.contract_compositor_debug_aggregate import (
+    CompositorDebugAggregateProtocol,
+)
 from modules.shared.src.compositor.contract_compositor_debug_protocol import (
-    CompositorDebugProtocol,
+    ICompositorDebugProtocol,
 )
 from modules.shared.src.compositor.contract_compositor_frame_composition_protocol import (
-    CompositorFrameCompositionProtocol,
+    ICompositorFrameCompositionProtocol,
 )
 from modules.shared.src.compositor.contract_compositor_run_planning_protocol import (
-    CompositorRunPlanningProtocol,
+    ICompositorRunPlanningProtocol,
 )
 from modules.shared.src.compositor.contract_compositor_scene_assembly_protocol import (
-    CompositorSceneAssemblyProtocol,
+    ICompositorSceneAssemblyProtocol,
 )
 from modules.shared.src.compositor.contract_design_mockup_protocol import (
-    DesignMockupProtocol,
+    IDesignMockupProtocol,
 )
 from modules.shared.src.compositor.contract_interaction_ui_protocol import (
-    InteractionUIProtocol,
+    IInteractionUIProtocol,
 )
 from modules.shared.src.compositor.contract_photoshop_ui_protocol import (
-    PhotoshopUIProtocol,
+    IPhotoshopUIProtocol,
 )
 from modules.shared.src.scripting.contract_scripting_aggregate import (
     ScriptingAggregate,
+)
+from modules.shared.src.scripting.contract_scripting_protocol import (
+    ScriptingCapabilitySeamProtocol,
 )
 
 
@@ -126,9 +139,9 @@ class CompositorContainer:
             scene_assembly=scene_assembly,
             frame_composition=frame_composition,
         )
-        debug_aggregate = CompositorDebugAggregate(
-            scripting=scripting_aggregate,
-            animator=animator_aggregate,
+        debug_aggregate: CompositorDebugAggregateProtocol = CompositorDebugAggregate(
+            scripting=cast(ScriptingCapabilitySeamProtocol, scripting_aggregate),
+            animator=cast(AnimatorCapabilitySeamProtocol, animator_aggregate),
             design_mockup=design_mockup,
             photoshop_ui=photoshop_ui,
             interaction_ui=interaction_ui,
@@ -225,52 +238,52 @@ class CompositorContainer:
         return self._animator
 
     @property
-    def canvas_mapping(self) -> CanvasMappingProtocol:
+    def canvas_mapping(self) -> ICanvasMappingProtocol:
         """Return the injected canvas-mapping capability."""
         return self._canvas_mapping
 
     @property
-    def interaction_ui(self) -> InteractionUIProtocol:
+    def interaction_ui(self) -> IInteractionUIProtocol:
         """Return the injected Interaction UI capability."""
         return self._interaction_ui
 
     @property
-    def photoshop_ui(self) -> PhotoshopUIProtocol:
+    def photoshop_ui(self) -> IPhotoshopUIProtocol:
         """Return the injected Photoshop UI capability."""
         return self._photoshop_ui
 
     @property
-    def design_mockup(self) -> DesignMockupProtocol:
+    def design_mockup(self) -> IDesignMockupProtocol:
         """Return the injected Design Mockup capability."""
         return self._design_mockup
 
     @property
-    def camera_projection(self) -> CameraProjectionProtocol:
+    def camera_projection(self) -> ICameraProjectionProtocol:
         """Return the injected Camera Projection capability."""
         return self._camera_projection
 
     @property
-    def debug_inspection(self) -> CompositorDebugProtocol:
+    def debug_inspection(self) -> ICompositorDebugProtocol:
         """Return the visual-debug composition capability."""
         return self._debug_inspection
 
     @property
-    def debug_aggregate(self) -> CompositorDebugAggregate:
+    def debug_aggregate(self) -> CompositorDebugAggregateProtocol:
         """Return the compositor debug aggregate wiring the four debug protocols."""
         return self._debug_aggregate
 
     @property
-    def run_planning(self) -> CompositorRunPlanningProtocol:
+    def run_planning(self) -> ICompositorRunPlanningProtocol:
         """Return the manifest run-planning capability."""
         return self._run_planning
 
     @property
-    def scene_assembly(self) -> CompositorSceneAssemblyProtocol:
+    def scene_assembly(self) -> ICompositorSceneAssemblyProtocol:
         """Return the static scene-assembly capability."""
         return self._scene_assembly
 
     @property
-    def frame_composition(self) -> CompositorFrameCompositionProtocol:
+    def frame_composition(self) -> ICompositorFrameCompositionProtocol:
         """Return the per-frame scene-composition capability."""
         return self._frame_composition
 
