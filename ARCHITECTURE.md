@@ -34,7 +34,7 @@ The parts are joined by underscores, followed by the normal file extension for t
 
 ---
 
-## 4. Vertical Slicing Folder Structure
+## 4. Vertical Slicing Layout
 
 AI agents frequently make this mistake. Do NOT create `surface/`, `taxonomy/`,
 `contract/`, `capabilities/`, `utility/`, `agent/` folders. The correct structure
@@ -68,7 +68,7 @@ taxonomy_<concern>_constant.rs/py/ts             ← taxonomy layer
 
 `shared` folder groups by domain. Use `shared/common/` for generic files.
 
-### General Workspace Layout
+#### General Workspace Layout
 
 ```
 project-root/                             <- Project workspace root
@@ -345,8 +345,7 @@ Root may depend on all layers.
 
 ---
 
-## 12. Shared Helpers a Utility Needs
-
+### 12. Shared Helpers a Utility Needs
 Two rules interact: Utility may depend only on Taxonomy (§7, AES201), and Taxonomy
 must not carry behavior (§5, AES401). A stateless helper that at least one utility
 imports therefore has exactly one legal home below it — Taxonomy — even though it
@@ -396,8 +395,7 @@ Rules for new code:
 
 ---
 
-## 13. Related Documents
-
+### 13. Related Documents
 - [.agents/rules/RULES_AES.md](.agents/rules/RULES_AES.md): the AES101–AES506 checks behind these layer rules, enforced in CI by `lint-arwaky-cli scan .`.
 - [README.md](README.md): workspace layout plus the feature table that links every folder's spec and backlog.
 - [PRD.md](PRD.md): the product requirements this layer split serves.

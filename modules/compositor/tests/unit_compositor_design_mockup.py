@@ -8,11 +8,11 @@ import pytest
 from PIL import Image
 
 from modules.compositor.src.capabilities_design_mockup import CapabilitiesDesignMockup
-from modules.compositor.src.utility_brush_reveal import (
+from modules.shared.src.compositor.taxonomy_compositor_vo import SceneLayerKind
+from modules.shared.src.compositor.utility_brush_reveal import (
     SilhouetteAlphaCache,
     clip_brush_to_silhouette,
 )
-from modules.shared.src.compositor.taxonomy_compositor_vo import SceneLayerKind
 
 
 def _builder() -> CapabilitiesDesignMockup:

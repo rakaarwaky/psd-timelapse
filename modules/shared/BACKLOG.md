@@ -58,3 +58,7 @@ None.
 | 2026-09-17 | SHARED-ANIM-01 recorded: camera_keyframes field tracker | @raka |
 | 2026-09-18 | SHARED-COMP-01 recorded: RasterizerProtocol added to shared renderer contracts (compositor no longer imports renderer implementation directly) | @raka |
 | 2026-09-16 | Merged-plan `X-A1` closed for the logging path: `common/taxonomy_logging_vo.py` is deleted — the `DegradingRotatingFileHandler` class, the env reads, the state-dir creation, the level resolution and the `get_logger()` accessor now live in `modules/system/src/capabilities_system_logging.py` behind `contract_logging_protocol.AppLoggerProtocol`, wired by `root_system_container.py` and opened by both `_entry` files. Shared keeps only the vocabulary in `common/taxonomy_logging_constant.py` plus the two statements that park a `NullHandler` on `psd_timelapse` and clear its `propagate` — the AES201-forced minimum documented in ARCHITECTURE.md § 12. `unit_taxonomy_logging.py` retargeted to the constants and the quarantine (no assertion dropped), `unit_taxonomy_purity_lock.py` added as the no-behaviour-in-taxonomy lock; `pytest modules/shared -q` 35 → 41 green | @raka |
+
+## Scenario Evidence
+
+{...}

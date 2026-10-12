@@ -1,4 +1,4 @@
-import type { DashboardController } from "@shared/taxonomy_shared_api_vo";
+import type { DashboardController } from "../../shared/src/taxonomy_shared_api_vo";
 
 function formatSize(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return String(bytes);
@@ -32,7 +32,8 @@ export function OutputPanel({ ctrl }: { ctrl: DashboardController }) {
         <p className="hint">Output becomes available when the run completes.</p>
       ) : !completed ? (
         <p className="hint">
-          No output for a {run.state} run — the dashboard does not fabricate download links.
+          No output for a {run.state} run — the dashboard does not fabricate
+          download links.
         </p>
       ) : (
         <>
@@ -60,7 +61,10 @@ export function OutputPanel({ ctrl }: { ctrl: DashboardController }) {
               </a>
             </>
           ) : (
-            <p role="status">Output not available yet on disk (output/meta reported available: false).</p>
+            <p role="status">
+              Output not available yet on disk (output/meta reported available:
+              false).
+            </p>
           )}
           <div className="controls">
             <button type="button" onClick={() => void ctrl.refreshOutput()}>

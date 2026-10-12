@@ -2,15 +2,16 @@
 
 import math
 
-from modules.animator.src.utility_animator_easing import natural_arc
 from modules.shared.src.animator.contract_drag_path_protocol import (
-    DragPathGeneratorProtocol,
+    IDragPathGeneratorProtocol,
 )
 from modules.shared.src.animator.taxonomy_animator_constant import (
     DRAG_ARC_DISTANCE_RATIO,
     DRAG_MIN_SANITIZED_DIMENSION,
     DRAG_OFFSCREEN_MIN_DISTANCE,
     DRAG_OFFSCREEN_SCALE_FACTOR,
+    DRAG_OVERSHOOT_RATIO,
+    DRAG_SETTLE_PORTION,
     MIN_REVEAL_FRAME_SPAN,
     OPACITY_FULL,
     PATH_MARGIN,
@@ -21,12 +22,12 @@ from modules.shared.src.animator.taxonomy_animator_vo import (
     MotionKeyframeVO,
     SourceDirectionVO,
 )
-from modules.shared.src.animator.utility_animator_silk_easing import silk_ease
+from modules.shared.src.animator.utility_animator_easing import natural_arc
 from modules.shared.src.common.taxonomy_common_vo import Rect2D
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class DragPathAnimator(DragPathGeneratorProtocol):
+class DragPathAnimator(IDragPathGeneratorProtocol):
     """Generate eased drag paths from a source edge to PSD-native bounds."""
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────
@@ -62,7 +63,7 @@ class DragPathAnimator(DragPathGeneratorProtocol):
                 progress = 1.0
             else:
                 progress = (frame - frame_range.start.value) / duration
-            eased = silk_ease(progress)
+            eased = DragPathAnimator._settled_progress(progress)
 
             if linear_fallback or source_direction.value in {"top", "bottom", "center"}:
                 x = start_x + (target_x - start_x) * eased
@@ -142,6 +143,21 @@ class DragPathAnimator(DragPathGeneratorProtocol):
             return target_x + margin, target_y + margin
         # "center": no entrance offset — the layer settles in place.
         return target_x, target_y
+
+    @staticmethod
+    def _settled_progress(progress: float) -> float:
+        """Ease toward the target, overshoot subtly, then settle exactly at 1.0."""
+        clamped = min(max(progress, 0.0), 1.0)
+        settle_start = 1.0 - DRAG_SETTLE_PORTION
+        if clamped < settle_start:
+            # AN-13: minimum-jerk travel gives continuous velocity and
+            # acceleration at lift-off and braking, the standard trajectory
+            # used for natural point-to-point motion.
+            travel = clamped / settle_start
+            return travel**3 * (travel * (travel * 6.0 - 15.0) + 10.0)
+        settle = (clamped - settle_start) / DRAG_SETTLE_PORTION
+        # One positive sine lobe starts and ends at the exact destination.
+        return 1.0 + math.sin(math.pi * settle) * DRAG_OVERSHOOT_RATIO
 
     @staticmethod
     def _apply_arc(

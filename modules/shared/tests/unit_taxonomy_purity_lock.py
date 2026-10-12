@@ -65,6 +65,15 @@ KNOWN_TAXONOMY_HELPER_DEBT: dict[str, frozenset[str]] = {
             "_quad_geometry_arrays",
             "_create_quad_buffers",
             "_draw_scene_layer",
+            "_set_vbo_pointer",
+        }
+    ),
+    "renderer/taxonomy_renderer_fbo_vo.py": frozenset(
+        {
+            "create_accum_fbo_pair",
+            "run_accum_shader",
+            "run_resolve_shader",
+            "_compile_program",
         }
     ),
     "renderer/taxonomy_renderer_vo.py": frozenset(
@@ -76,10 +85,12 @@ KNOWN_TAXONOMY_HELPER_DEBT: dict[str, frozenset[str]] = {
             "scale",
             "rotation_xyz",
             "layer_model_matrix",
+            "lerp_model_matrix",
             "blank_texture",
             "apply_mask_and_opacity",
             "resolve_layer_pixels",
-            "_inline_source_digest",
+            "_memoised_digest",
+            "invalidate_digest_cache",
             "surface_cache_key",
         }
     ),

@@ -19,15 +19,11 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from modules.renderer.src import utility_software_rasterizer
 from modules.renderer.src.capabilities_frame_rasterizer import (
     CapabilitiesFrameRasterizer,
 )
 from modules.renderer.src.capabilities_surface_manager import (
     CapabilitiesSurfaceManager,
-)
-from modules.renderer.src.utility_software_rasterizer import (
-    render_scene_software,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
@@ -36,6 +32,10 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneLayerKind,
     SceneTransform,
     Vector3,
+)
+from modules.shared.src.renderer import utility_software_rasterizer
+from modules.shared.src.renderer.utility_software_rasterizer import (
+    render_scene_software,
 )
 
 _RENDERER_SRC = Path(__file__).resolve().parents[1] / "src"
@@ -174,7 +174,7 @@ def test_repeated_warp_reuses_perspective_coefficients(
 @_gpu_only
 def test_render_frame_enforces_the_acquired_pipeline_size() -> None:
     """render_frame refuses instead of re-initializing the pipeline (P0-7)."""
-    from modules.renderer.src.utility_gpu_rasterizer import (
+    from modules.shared.src.renderer.utility_gpu_rasterizer import (
         init_pipeline,
         release,
         render_frame,

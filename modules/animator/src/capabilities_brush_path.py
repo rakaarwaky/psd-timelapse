@@ -3,11 +3,13 @@
 import math
 
 from modules.shared.src.animator.contract_animate_brush_protocol import (
-    AnimateBrushProtocol,
+    IAnimateBrushProtocol,
 )
 from modules.shared.src.animator.taxonomy_animator_constant import (
     BRUSH_SIZE_BASE,
     BRUSH_SIZE_PROGRESS_SCALE,
+    BRUSH_SIZE_PULSE_RATIO,
+    BRUSH_WOBBLE_RATIO,
     MIN_REVEAL_FRAME_SPAN,
     OPACITY_FULL,
 )
@@ -22,7 +24,7 @@ from modules.shared.src.common.taxonomy_common_vo import Rect2D
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class BrushPathAnimator(AnimateBrushProtocol):
+class BrushPathAnimator(IAnimateBrushProtocol):
     """Generate a longest-axis brush sweep within PSD-native layer bounds."""
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────
@@ -50,11 +52,29 @@ class BrushPathAnimator(AnimateBrushProtocol):
             eased = silk_ease(progress)
             x = start_x + (end_x - start_x) * eased
             y = start_y + (end_y - start_y) * eased
+            # AN-17: a deterministic perpendicular stroke wobble is strongest
+            # mid-stroke and exactly zero at both endpoints. Brush size breathes
+            # once with the gesture while reveal pressure remains monotonic.
+            envelope = math.sin(math.pi * progress)
+            wobble = (
+                math.sin(2.0 * math.pi * progress)
+                * envelope
+                * max(layer_bounds.width, layer_bounds.height)
+                * BRUSH_WOBBLE_RATIO
+            )
+            if layer_bounds.width >= layer_bounds.height:
+                y += wobble
+            else:
+                x += wobble
+            size_pulse = 1.0 + BRUSH_SIZE_PULSE_RATIO * envelope
             brush_keyframes.append(
                 BrushKeyframeVO(
                     frame=frame,
                     pressure=float(eased),
-                    size=float(BRUSH_SIZE_BASE + eased * BRUSH_SIZE_PROGRESS_SCALE),
+                    size=float(
+                        (BRUSH_SIZE_BASE + eased * BRUSH_SIZE_PROGRESS_SCALE)
+                        * size_pulse
+                    ),
                     opacity=OPACITY_FULL,
                 )
             )

@@ -1,18 +1,20 @@
 # FRD — tenant Feature Unit
 
-**Status:** P3 hosted; spec-only, unbuilt (no `src/`). Tenant workspace for the hosted profile.
-
 **Audience:** Engineers and QA planning the hosted SaaS web client tenant workspace.
 
 Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 **Architecture:** this unit follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
-## 1. System Overview
+## References
+
+- [shared/FRD.md](../shared/FRD.md)
+- [auth/FRD.md](../auth/FRD.md)
+- [modules/api/FRD.md](../../modules/api/FRD.md)
+
+## System Overview
 
 `tenant/` will display the authenticated user's tenant workspace: the job list, usage hints, and primary actions — all tenant-scoped data returned by the hosted API. No code exists yet; this is a spec-only unit.
-
-## 2. Scope
 
 Included (P3, spec-only):
 
@@ -24,7 +26,7 @@ Out of scope:
 - Requesting or displaying another tenant's jobs.
 - Tenant database ownership, billing calculation, object-storage administration.
 
-## 3. Functional Requirements
+## Functional Requirements
 
 - **FR-002 (client)**: The unit shall display the authenticated user's tenant workspace.
   - Display only tenant-scoped data returned by the API.
@@ -33,32 +35,42 @@ Out of scope:
   - Tenant context failures force re-authentication or show a forbidden/tenant error.
   - Edge cases: a user in multiple tenants (if the API supports it), a tenant with no previous jobs, and unavailable quota/entitlement data.
 
-## 4. API Contract References
+## API Contract References
 
-- Tenant-scoped job list: `GET /api/jobs` — see [shared/FRD.md](../shared/FRD.md) § 4.2 (hosted table, no version segment).
+### Protocol API
 
-## 5. Non-functional Requirements
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | {...} |
 
-- Tenant isolation: only data authorized for the current tenant/user is presented.
+### Aggregate API
 
-## 6. Acceptance Criteria
+| Method | Input | Output | Error | Event | Description |
+|--------|-------|--------|-------|-------|-------------|
+| {...} | {...} | {...} | {...} | {...} | {...} |
 
-- **HAC-008**: The client does not expose another tenant's jobs or outputs.
+## Integration Points
 
-## 7. Testing Strategy
+| System | Direction | Purpose | Failure mode |
+|--------|-----------|---------|--------------|
+| {...} | {...} | {...} | {...} |
 
-- Tenant isolation tests verify the UI cannot access unauthorized job identifiers through normal flows (to be written when the unit is built).
+## Non-functional Requirements
 
-## 8. Assumptions & Constraints
+| Metric | Target | Measurement method |
+|--------|--------|-------------------|
+| {...} | {...} | {...} |
+
+## Test Scenarios
+
+{
+
+- {...}
+
+## Assumptions & Constraints
 
 - The hosted profile provides tenant context (`API-04` in modules/api), which is unbuilt.
 
-## 9. Glossary
+## Glossary
 
 - **Tenant**: the isolated organizational or account scope in hosted mode.
-
-## 10. References
-
-- [shared/FRD.md](../shared/FRD.md)
-- [auth/FRD.md](../auth/FRD.md)
-- [modules/api/FRD.md](../../modules/api/FRD.md)

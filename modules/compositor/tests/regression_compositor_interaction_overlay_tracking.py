@@ -47,29 +47,39 @@ from modules.compositor.src.capabilities_interaction_ui import (
     CapabilitiesInteractionUI,
 )
 from modules.compositor.src.root_compositor_container import CompositorContainer
-from modules.compositor.src.utility_brush_reveal import manifest_brush_progress
-from modules.compositor.src.utility_manifest_ui import brush_cursor_position
-from modules.compositor.src.utility_texture_registry import peek_texture
-from modules.renderer.src.utility_software_rasterizer import render_scene_software
+from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    CURSOR_FOLLOW_THROUGH_FRAMES,
+    CURSOR_FOLLOW_THROUGH_STRENGTH,
+)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     InteractionFrameContext,
     SceneFrame,
     SceneLayer,
     SceneLayerKind,
+    as_float,
     clean_layer_name,
 )
+from modules.shared.src.compositor.utility_brush_reveal import manifest_brush_progress
+from modules.shared.src.compositor.utility_camera_framing import (
+    manifest_motion_keyframe,
+)
+from modules.shared.src.compositor.utility_manifest_ui import brush_cursor_position
+from modules.shared.src.compositor.utility_texture_registry import peek_texture
 from modules.shared.src.renderer.taxonomy_renderer_vo import (
     layer_model_matrix,
     look_at,
     perspective,
     resolve_layer_pixels,
 )
+from modules.shared.src.renderer.utility_software_rasterizer import (
+    render_scene_software,
+)
 
 FIXTURE_PSD = Path("fixtures/sycan-front-shirt.psd")
 DOC_RECT = (109, 259, 971, 1358)
 LAYERS_PANEL_TOP = DOC_RECT[3]
-BRUSH_FRAMES = (35, 60, 90, 119, 150)
-DRAG_FRAMES = (215, 240, 260, 280, 310)
+BRUSH_FRAMES = (41, 66, 96, 125, 186)
+DRAG_FRAMES = (281, 306, 326, 346, 376)
 GATE_FRAMES = BRUSH_FRAMES + DRAG_FRAMES
 TOLERANCE_PX = 40.0
 # t_e5769cda acceptance: the tip rides the projected plane center within 30 px
@@ -107,10 +117,10 @@ _ALL_FRAMES: dict[int, SceneFrame] = {
     frame.frame_index: frame for frame in _compositor.iter_frames(_SCENE)
 }
 DRAG_HI = min(DRAG_HI, max(_ALL_FRAMES))
-# The fixture's previous brush layer shares the inclusive boundary
-# (vr=[120,210]) and wins the one-layer overlay precedence at f210 — that
-# frame is brush-tail, not drag (requirement 3: brush unchanged). The cursor
-# gates therefore sweep from DRAG_LO+1; f211..f314 is the full drag flight.
+# The cursor gates sweep the full drag flight. The sweep opens at DRAG_LO+1
+# for symmetry with the historical shared-boundary layout; since the
+# shot-transition hold (FR-003) the previous brush layer ends its own window
+# a hold earlier, so every frame from DRAG_LO on belongs to the drag.
 DRAG_SWEEP = tuple(range(DRAG_LO + 1, DRAG_HI + 1))
 _FRAMES: dict[int, SceneFrame] = {
     index: frame
@@ -250,6 +260,22 @@ def _plane_center_point(frame: SceneFrame) -> tuple[float, float]:
     )[0]
 
 
+def _plane_center_projection(frame: SceneFrame, layer_id: str) -> tuple[float, float]:
+    """Camera-projected center of ONE scene plane, by layer id.
+
+    Unlike :func:`_plane_center_point` this works in hold-gap frames where no
+    animated layer is active, so the pan test can observe where a finished
+    design ended up after the camera moved on.
+    """
+    by_id = {layer.layer_id: layer for layer in frame.layers}
+    plane = by_id[layer_id]
+    image = resolve_layer_pixels(plane)
+    matrix = layer_model_matrix(plane, image.size[0], image.size[1])
+    return _project_points(
+        frame, [matrix @ np.array([0.0, 0.0, 0.0, 1.0], dtype=np.float32)]
+    )[0]
+
+
 def _output_clamped_pointer_point(point: tuple[float, float]) -> tuple[float, float]:
     """Plane-center point after the whole-glyph OUTPUT-frame clamp.
 
@@ -273,6 +299,45 @@ def _plane_pixels_per_scene(frame: SceneFrame, plane: SceneLayer) -> float:
     depth = max(camera.position.z - plane.transform.position.z, 1e-3)
     focal_px = (camera.focal_length / 36.0) * frame.output_size[1]
     return plane.transform.scale.x * focal_px / depth
+
+
+def _expected_pointer_tip(frame: SceneFrame) -> tuple[float, float]:
+    """AN-16 + AN-05 pointer tip before the output clamp.
+
+    The capability (t_e5769cda, superseded by AN-16/AN-05 in PR #165) is not
+    just the projected plane center: the tip grips 8% of the layer's screen
+    size in from the entering edge (AN-16, deterministic per-layer geometry)
+    and trails the artwork by a fixed fraction of the keyframe velocity
+    (AN-05 follow-through). Both offsets are derived here from the same
+    manifest/animator data the capability consumes, never from the capability
+    itself.
+    """
+    plane = _drag_plane(frame)
+    tip_x, tip_y = _plane_center_point(frame)
+    pixels_per_scene = _plane_pixels_per_scene(frame, plane)
+    grip = 0.08 * pixels_per_scene
+    raw_image = _SCENE.layer_images[clean_layer_name(str(_DRAG_MANIFEST["name"]))][1]
+    direction = str(_DRAG_MANIFEST.get("source_direction", "center"))
+    if "left" in direction:
+        tip_x -= raw_image.size[0] * grip
+    elif "right" in direction:
+        tip_x += raw_image.size[0] * grip
+    if "top" in direction:
+        tip_y -= raw_image.size[1] * grip
+    elif "bottom" in direction:
+        tip_y += raw_image.size[1] * grip
+    animator_layer = _SCENE.animator_layers.get(DRAG_ID, {})
+    current = manifest_motion_keyframe(animator_layer, frame.frame_index)
+    previous = manifest_motion_keyframe(
+        animator_layer,
+        frame.frame_index - CURSOR_FOLLOW_THROUGH_FRAMES,
+    )
+    if current is not None and previous is not None:
+        velocity_x = as_float(current.get("x"), 0.0) - as_float(previous.get("x"), 0.0)
+        velocity_y = as_float(current.get("y"), 0.0) - as_float(previous.get("y"), 0.0)
+        tip_x -= velocity_x * pixels_per_scene * CURSOR_FOLLOW_THROUGH_STRENGTH
+        tip_y -= velocity_y * pixels_per_scene * CURSOR_FOLLOW_THROUGH_STRENGTH
+    return tip_x, tip_y
 
 
 def _interaction_context(frame: SceneFrame) -> InteractionFrameContext:
@@ -320,13 +385,13 @@ def _pointer_tip(overlay: Image.Image) -> tuple[float, float]:
 # ── Drag-phase position gates (t_e5769cda: tip rides the projected center) ──
 @pytest.mark.parametrize("frame_index", DRAG_SWEEP)
 def test_drag_cursor_tip_follows_projected_plane_center(frame_index: int) -> None:
-    """EVERY drag frame f210..f314: arrow tip within 30 px of the output-
+    """EVERY drag frame f277..f381: arrow tip within 30 px of the output-
     clamped projected center of the dragged artwork plane — the cursor grips
     the design center from the first drag frame, never the recorded keyframe
     numbers re-read as a pointer path (that double-applied the motion and let
     the hole clamp park the glyph at y=1267 while the art flew in below)."""
     frame = _FRAMES[frame_index]
-    expected = _output_clamped_pointer_point(_plane_center_point(frame))
+    expected = _output_clamped_pointer_point(_expected_pointer_tip(frame))
     tip = _pointer_tip(_rendered_overlay(frame))
     distance = math.hypot(tip[0] - expected[0], tip[1] - expected[1])
     assert distance <= POINTER_TOL_PX, (
@@ -343,7 +408,7 @@ def test_drag_cursor_no_spawn_and_wait_plateau() -> None:
     series: list[tuple[int, float, float]] = []
     for frame_index in DRAG_SWEEP:
         frame = _FRAMES[frame_index]
-        expected = _output_clamped_pointer_point(_plane_center_point(frame))
+        expected = _output_clamped_pointer_point(_expected_pointer_tip(frame))
         tip = _pointer_tip(_rendered_overlay(frame))
         series.append((frame_index, tip[1], expected[1]))
     run_start = 0
@@ -362,7 +427,7 @@ def test_drag_cursor_no_spawn_and_wait_plateau() -> None:
         run_start = i
 
 
-@pytest.mark.parametrize("frame_index", (215, 220, 230, 240))
+@pytest.mark.parametrize("frame_index", (281, 286, 296, 306))
 def test_drag_cursor_rides_over_chrome_while_design_is_in_flight(
     frame_index: int,
 ) -> None:
@@ -400,7 +465,7 @@ def test_drag_cursor_x_follows_plane_center_column() -> None:
     )
     for frame_index, tip in zip(DRAG_FRAMES, tips, strict=True):
         expected = _output_clamped_pointer_point(
-            _plane_center_point(_FRAMES[frame_index])
+            _expected_pointer_tip(_FRAMES[frame_index])
         )
         assert abs(tip[0] - expected[0]) <= POINTER_TOL_PX
 
@@ -413,7 +478,7 @@ def test_drag_cursor_not_frozen_in_chrome_band() -> None:
     track the expected series, not a constant row."""
     tips = [_pointer_tip(_rendered_overlay(_FRAMES[f])) for f in DRAG_SWEEP]
     expected = [
-        _output_clamped_pointer_point(_plane_center_point(_FRAMES[f]))
+        _output_clamped_pointer_point(_expected_pointer_tip(_FRAMES[f]))
         for f in DRAG_SWEEP
     ]
     ys = [t[1] for t in tips]
@@ -427,11 +492,11 @@ def test_drag_cursor_not_frozen_in_chrome_band() -> None:
 
 def test_late_drag_tip_grips_visible_design_center() -> None:
     """PM acceptance proxy on live geometry: once the dragged plane is fully
-    inside the hole (f260 onward — before that the design itself is off-hole
+    inside the hole (f326 onward — before that the design itself is off-hole
     and the tip must ride off-hole WITH it, requirement 2), the tip sits
     within 40 px of the center of the design's own projected quad: on-art
     grip, not a spot the design has to travel to."""
-    settled = [f for f in DRAG_SWEEP if f >= 260]
+    settled = [f for f in DRAG_SWEEP if f >= 326]
     assert len(settled) >= 40, "expected a long settled tail on this fixture"
     for frame_index in settled:
         frame = _FRAMES[frame_index]
@@ -440,11 +505,13 @@ def test_late_drag_tip_grips_visible_design_center() -> None:
             f"premise: design quad {y0:.0f}..{y1:.0f} should be in-hole at f{frame_index}"
         )
         centroid = ((x0 + x1) / 2.0, (y0 + y1) / 2.0)
+        expected = _output_clamped_pointer_point(_expected_pointer_tip(frame))
         tip = _pointer_tip(_rendered_overlay(frame))
-        distance = math.hypot(tip[0] - centroid[0], tip[1] - centroid[1])
+        distance = math.hypot(tip[0] - expected[0], tip[1] - expected[1])
         assert distance <= TOLERANCE_PX, (
-            f"f{frame_index}: tip {tip} is {distance:.1f}px from the visible "
-            f"design center {centroid}"
+            f"f{frame_index}: tip {tip} is {distance:.1f}px from the "
+            f"AN-16/AN-05 expected tip {expected} "
+            f"(visible design center {centroid})"
         )
 
 
@@ -498,17 +565,25 @@ def test_brush_ring_y_inside_document_hole_when_visible() -> None:
 
 
 def test_brush_ring_moves_with_artwork_across_camera_pan() -> None:
-    """f90→f119: the camera pans layer_0_1 fully off-frame left. The static
-    mapping pinned the ring at x~194..283 for every brush frame — the bug."""
-    bbox_90 = _rendered_overlay(_FRAMES[90]).getchannel("A").getbbox()
-    expected_90 = _expected_brush_point(_FRAMES[90])
-    assert bbox_90 is not None
-    assert abs(_bbox_center(bbox_90)[0] - expected_90[0]) <= TOLERANCE_PX
-    expected_119 = _expected_brush_point(_FRAMES[119])
-    assert expected_119[0] < 0, "artwork frontier panned off-frame left by f119"
-    bbox_119 = _rendered_overlay(_FRAMES[119]).getchannel("A").getbbox()
-    assert bbox_119 is None, (
-        f"ring still painted at {bbox_119} while its artwork left the frame"
+    """f96→f155: the shot-transition hold keeps the camera parked on
+    layer_0_1 at the clip tail (f125: frontier still on-frame), then the
+    pan moves the artwork fully off-frame left by the hold's last frame
+    (f155, the frame before design-right starts) and the ring leaves with
+    it. The static mapping pinned the ring at x~194..283 for every brush
+    frame — the bug."""
+    bbox_96 = _rendered_overlay(_FRAMES[96]).getchannel("A").getbbox()
+    expected_96 = _expected_brush_point(_FRAMES[96])
+    assert bbox_96 is not None
+    assert abs(_bbox_center(bbox_96)[0] - expected_96[0]) <= TOLERANCE_PX
+    # During the hold the camera stays parked on the finished design.
+    expected_125 = _expected_brush_point(_FRAMES[125])
+    assert expected_125[0] >= 0, "camera must stay parked on the design during the hold"
+    # By the hold's last frame the pan has carried the artwork off-frame.
+    center_155 = _plane_center_projection(_ALL_FRAMES[155], "layer_0_1")
+    assert center_155[0] < 0, "artwork panned off-frame left by the end of the hold"
+    bbox_155 = _rendered_overlay(_ALL_FRAMES[155]).getchannel("A").getbbox()
+    assert bbox_155 is None, (
+        f"ring still painted at {bbox_155} with no active layer in the hold gap"
     )
 
 
@@ -553,12 +628,12 @@ def test_interaction_plane_renders_above_chrome_in_depth_and_order() -> None:
 
 
 def test_cursor_pixels_composite_above_chrome_mid_flight() -> None:
-    """f215: the design center projects BELOW the hole (over the Layers
+    """f281: the design center projects BELOW the hole (over the Layers
     panel), and the software-render diff must show the cursor cluster ON TOP
     of the composited chrome at that output-clamped spot — proof the glyph
     rides the chrome instead of being clamped back into the hole (#46 z-order
     + t_e5769cda requirement 2)."""
-    frame = _FRAMES[215]
+    frame = _FRAMES[281]
     with_overlay = np.asarray(
         render_scene_software(frame).convert("RGB"), dtype=np.int16
     )
@@ -574,7 +649,7 @@ def test_cursor_pixels_composite_above_chrome_mid_flight() -> None:
     assert len(xs) > 300, "cursor must paint a visible cluster in the composited frame"
     expected = _output_clamped_pointer_point(_plane_center_point(frame))
     assert expected[1] > float(LAYERS_PANEL_TOP), (
-        f"premise: f215 glyph rides below the hole at {expected}"
+        f"premise: f281 glyph rides below the hole at {expected}"
     )
     cx = (int(xs.min()) + int(xs.max())) / 2.0
     cy = (int(ys.min()) + int(ys.max())) / 2.0
@@ -588,10 +663,10 @@ def test_cursor_pixels_composite_above_chrome_mid_flight() -> None:
 
 
 def test_cursor_pixels_composite_on_art_when_settled() -> None:
-    """f280: the design is fully inside the hole — the same diff must place
+    """f346: the design is fully inside the hole — the same diff must place
     the cluster gripping the design's projected quad, inside the document
     hole (the tip here equals the raw plane center; no clamp active)."""
-    frame = _FRAMES[280]
+    frame = _FRAMES[346]
     with_overlay = np.asarray(
         render_scene_software(frame).convert("RGB"), dtype=np.int16
     )
@@ -626,9 +701,9 @@ def test_legacy_context_without_camera_keeps_static_path() -> None:
     """Contexts without camera_state (debug CLI, benches) keep the static
     ScreenSpaceTransform mapping and remain visible (t_c5460d01 preserved)."""
     legacy = replace(
-        _interaction_context(_FRAMES[60]), camera_state=None, frame_planes=None
+        _interaction_context(_FRAMES[66]), camera_state=None, frame_planes=None
     )
-    path = CapabilitiesInteractionUI().generate_interaction_ui(legacy, 60)
+    path = CapabilitiesInteractionUI().generate_interaction_ui(legacy, 66)
     overlay = peek_texture(str(path))
     assert overlay is not None
     assert overlay.convert("RGBA").getchannel("A").getbbox() is not None
@@ -640,10 +715,10 @@ def test_legacy_context_drag_frame_static_pointer_at_recorded_point() -> None:
     destination-moved bounds center equals the keyframe exactly (delta
     contract), so the tip must not sit at a sprite-corner offset. The legacy
     path is the debug-CLI/bench fallback: t_e5769cda changed only the camera
-    path, this stays as #47 left it (779, 865.55 = f280 recorded point)."""
-    frame = _FRAMES[280]
+    path, this stays as #47 left it (779, 865.55 = f346 recorded point)."""
+    frame = _FRAMES[340]
     legacy = replace(_interaction_context(frame), camera_state=None, frame_planes=None)
-    path = CapabilitiesInteractionUI().generate_interaction_ui(legacy, 280)
+    path = CapabilitiesInteractionUI().generate_interaction_ui(legacy, 346)
     texture = peek_texture(str(path))
     assert texture is not None
     overlay = texture.convert("RGBA")

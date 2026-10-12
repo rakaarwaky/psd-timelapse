@@ -63,13 +63,13 @@ runs:
       # Single source of truth for these pins. The `security` job audits whatever
       # this step resolved (`uv pip freeze`), so the same list living in several
       # workflow files is how the audit gate and the installed environment drift
-      # apart: root BACKLOG `WS-11` raised psd-tools to 1.17.1 and pytest to
-      # 9.0.3 to clear three PYSEC advisories, in every copy at once.
+      # apart: root BACKLOG `WS-11` raised psd-tools to 1.17.4 and pytest to
+      # 9.0.3 to clear the PYSEC advisories, in every copy at once.
       if: ${{ inputs.test-dependencies == 'true' }}
       shell: bash
       run: |
         uv pip install --python .venv/bin/python \
-          psd-tools==1.17.1 \
+          psd-tools==1.17.4 \
           numpy==2.4.2 \
           Pillow==12.3.0 \
           ffmpeg-python==0.2.0 \

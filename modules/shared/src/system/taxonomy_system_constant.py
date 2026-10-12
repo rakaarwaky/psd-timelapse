@@ -11,6 +11,7 @@ from modules.shared.src.common.taxonomy_common_constant import (
 from modules.shared.src.common.taxonomy_common_constant import (
     DEFAULT_OUTPUT_WIDTH as _DEFAULT_OUTPUT_WIDTH,
 )
+from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
 
 DEFAULT_OUTPUT_WIDTH = _DEFAULT_OUTPUT_WIDTH
 DEFAULT_OUTPUT_HEIGHT = _DEFAULT_OUTPUT_HEIGHT
@@ -22,6 +23,25 @@ DEFAULT_PIXEL_FORMAT = "yuv420p"
 DEFAULT_OUTPUT_SUFFIX = ".mp4"
 SUPPORTED_INPUT_SUFFIX = ".psd"
 WorkspaceInitResult = dict[str, str]
+
+# ── Pipeline Progress ──
+STAGE_INDEX: Final = {
+    PipelineStage.IDLE: 0,
+    PipelineStage.VALIDATING: 1,
+    PipelineStage.PLANNING: 2,
+    PipelineStage.ANIMATING: 3,
+    PipelineStage.COMPOSITING: 4,
+    PipelineStage.ENCODING: 5,
+    PipelineStage.COMPLETED: 6,
+}
+STAGE_COUNT: Final = 6
+TERMINAL_STAGE_VALUES: Final = frozenset(
+    {
+        PipelineStage.COMPLETED.value,
+        PipelineStage.FAILED.value,
+        PipelineStage.CANCELLED.value,
+    }
+)
 
 # ── Configuration File Discovery ──
 CONFIG_FILE_NAME: Final = "config.json"
@@ -62,7 +82,10 @@ __all__ = [
     "LOCKED_CONFIG_FIELDS",
     "LOCKED_CONFIG_REASON",
     "OVERRIDABLE_CONFIG_FIELDS",
+    "STAGE_COUNT",
+    "STAGE_INDEX",
     "SUPPORTED_INPUT_SUFFIX",
+    "TERMINAL_STAGE_VALUES",
     "WORKSPACE_DIR_NAME",
     "WorkspaceInitResult",
 ]

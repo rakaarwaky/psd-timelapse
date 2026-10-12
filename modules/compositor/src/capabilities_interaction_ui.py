@@ -5,28 +5,12 @@ from pathlib import Path
 
 from PIL import Image
 
-from modules.compositor.src.utility_brush_reveal import (
-    manifest_brush_progress,
-)
-from modules.compositor.src.utility_camera_framing import (
-    manifest_motion_keyframe,
-    world_to_output_point,
-)
-from modules.compositor.src.utility_manifest_ui import (
-    brush_cursor_position,
-    brush_cursor_radius,
-    draw_brush_cursor_ui,
-    draw_mouse_pointer_ui,
-    manifest_brush_size,
-)
-from modules.compositor.src.utility_texture_registry import (
-    peek_texture,
-    store_texture,
-)
 from modules.shared.src.compositor.contract_interaction_ui_protocol import (
-    InteractionUIProtocol,
+    IInteractionUIProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
+    CURSOR_FOLLOW_THROUGH_FRAMES,
+    CURSOR_FOLLOW_THROUGH_STRENGTH,
     MOUSE_POINTER_HOTSPOT,
     MOUSE_POINTER_SIZE,
 )
@@ -37,10 +21,28 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     clean_layer_name,
     is_layer_active_at_frame,
 )
+from modules.shared.src.compositor.utility_brush_reveal import (
+    manifest_brush_progress,
+)
+from modules.shared.src.compositor.utility_camera_framing import (
+    manifest_motion_keyframe,
+    world_to_output_point,
+)
+from modules.shared.src.compositor.utility_manifest_ui import (
+    brush_cursor_position,
+    brush_cursor_radius,
+    draw_brush_cursor_ui,
+    draw_mouse_pointer_ui,
+    manifest_brush_size,
+)
+from modules.shared.src.compositor.utility_texture_registry import (
+    peek_texture,
+    store_texture,
+)
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class CapabilitiesInteractionUI(InteractionUIProtocol):
+class CapabilitiesInteractionUI(IInteractionUIProtocol):
     """Build cursor and brush UI as a transparent texture plane per frame."""
 
     def __init__(self) -> None:
@@ -192,6 +194,8 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
         context: InteractionFrameContext,
         overlay: Image.Image,
         manifest: Mapping[str, object],
+        animator_layer: Mapping[str, object],
+        frame_index: int,
         raw_image: Image.Image,
         destination: tuple[int, int],
     ) -> None:
@@ -216,6 +220,40 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
             if plane is None or not plane.visible:
                 return
             tip_x, tip_y = self._plane_center_to_output(context, plane)
+            # AN-16: grip near the entering edge instead of the mathematically
+            # perfect center. The offset is derived from layer geometry, so the
+            # gesture looks intentional while remaining fully deterministic.
+            grip = 0.08 * self._plane_pixels_per_scene(context, plane)
+            direction = str(manifest.get("source_direction", "center"))
+            horizontal = raw_image.size[0] * grip
+            vertical = raw_image.size[1] * grip
+            if "left" in direction:
+                tip_x -= horizontal
+            elif "right" in direction:
+                tip_x += horizontal
+            if "top" in direction:
+                tip_y -= vertical
+            elif "bottom" in direction:
+                tip_y += vertical
+            # AN-05: the pointer has less mass than the camera but still trails
+            # the artwork very slightly, then catches up over the first frames
+            # after the artwork settles. Derive velocity from manifest poses so
+            # random-access and sequential renders remain byte-identical.
+            current = manifest_motion_keyframe(animator_layer, frame_index)
+            previous = manifest_motion_keyframe(
+                animator_layer,
+                frame_index - CURSOR_FOLLOW_THROUGH_FRAMES,
+            )
+            if current is not None and previous is not None:
+                velocity_x = as_float(current.get("x"), 0.0) - as_float(
+                    previous.get("x"), 0.0
+                )
+                velocity_y = as_float(current.get("y"), 0.0) - as_float(
+                    previous.get("y"), 0.0
+                )
+                pixels_per_scene = self._plane_pixels_per_scene(context, plane)
+                tip_x -= velocity_x * pixels_per_scene * CURSOR_FOLLOW_THROUGH_STRENGTH
+                tip_y -= velocity_y * pixels_per_scene * CURSOR_FOLLOW_THROUGH_STRENGTH
         else:
             center = (
                 destination[0] + raw_image.size[0] / 2.0,
@@ -313,6 +351,8 @@ class CapabilitiesInteractionUI(InteractionUIProtocol):
                 context,
                 overlay,
                 manifest,
+                animator_layer,
+                frame_index,
                 candidate_image,
                 destination,
             )

@@ -5,8 +5,9 @@ from __future__ import annotations
 import functools
 import logging
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 
+import numpy as np
 from PIL import Image
 
 from modules.renderer.src.agent_renderer_orchestrator import RendererOrchestrator
@@ -20,28 +21,28 @@ from modules.renderer.src.capabilities_surface_manager import (
     CapabilitiesSurfaceManager,
 )
 from modules.renderer.src.capabilities_video_encoder import CapabilitiesVideoEncoder
-from modules.renderer.src.utility_software_rasterizer import (
-    render_scene_software,
-)
 from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
 from modules.shared.src.renderer.contract_frame_rasterizer_protocol import (
-    FrameRasterizerProtocol,
+    IFrameRasterizerProtocol,
 )
 from modules.shared.src.renderer.contract_render_context_protocol import (
-    RenderContextProtocol,
+    IRenderContextProtocol,
 )
 from modules.shared.src.renderer.contract_renderer_aggregate import (
     RendererAggregate,
     RendererDependencies,
 )
 from modules.shared.src.renderer.contract_surface_manager_protocol import (
-    SurfaceManagerProtocol,
+    ISurfaceManagerProtocol,
 )
 from modules.shared.src.renderer.contract_video_encoder_protocol import (
-    VideoEncoderProtocol,
+    IVideoEncoderProtocol,
 )
 from modules.shared.src.renderer.taxonomy_renderer_vo import (
     RenderBackendKind,
+)
+from modules.shared.src.renderer.utility_software_rasterizer import (
+    render_scene_software,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -50,12 +51,34 @@ _gpu_release: Callable[[], None] | None
 _gpu_render_frame: (
     Callable[..., Image.Image] | None
 )  # render_frame(scene_frame: SceneFrame, surface_manager: SurfaceImageResolver | None)
+_gpu_render_batch: Callable[..., list[Image.Image]] | None
+_gpu_render_batch_np: (
+    Callable[..., list[np.ndarray]] | None
+)  # render_batch_np(scene_frames, surface_manager=...)
+_gpu_render_interp: (
+    Callable[..., Image.Image] | None
+)  # render_interp(start, end, progress, surface_manager=...)
+_gpu_render_batch_accumulated: (
+    Callable[..., Image.Image] | None
+)  # render_batch_accumulated(frames, weights, surface_manager=...)
 
 try:
-    from modules.renderer.src.utility_gpu_rasterizer import (
+    from modules.shared.src.renderer.utility_gpu_rasterizer import (
         release as _gpu_release,
     )
-    from modules.renderer.src.utility_gpu_rasterizer import (
+    from modules.shared.src.renderer.utility_gpu_rasterizer import (
+        render_batch as _gpu_render_batch,
+    )
+    from modules.shared.src.renderer.utility_gpu_rasterizer import (
+        render_batch_accumulated as _gpu_render_batch_accumulated,
+    )
+    from modules.shared.src.renderer.utility_gpu_rasterizer import (
+        render_batch_interp as _gpu_render_interp,
+    )
+    from modules.shared.src.renderer.utility_gpu_rasterizer import (
+        render_batch_np as _gpu_render_batch_np,
+    )
+    from modules.shared.src.renderer.utility_gpu_rasterizer import (
         render_frame as _gpu_render_frame,
     )
 except (ImportError, AttributeError):
@@ -64,14 +87,28 @@ except (ImportError, AttributeError):
     # libEGL/libGL shared objects are missing — both mean "no GPU path".
     _gpu_release = None
     _gpu_render_frame = None
+    _gpu_render_batch = None
+    _gpu_render_batch_np = None
+    _gpu_render_interp = None
+    _gpu_render_batch_accumulated = None
+
+
+def _cpu_fn(
+    surface_manager: ISurfaceManagerProtocol,
+) -> Callable[[SceneFrame], Image.Image]:
+    return functools.partial(render_scene_software, surface_manager=surface_manager)
 
 
 def _select_raster_backend(
-    render_context: RenderContextProtocol,
-    surface_manager: SurfaceManagerProtocol,
+    render_context: IRenderContextProtocol,
+    surface_manager: ISurfaceManagerProtocol,
 ) -> tuple[
     Callable[[SceneFrame], Image.Image],
+    Callable[[Sequence[SceneFrame]], list[Image.Image]] | None,
+    Callable[[Sequence[SceneFrame]], list[np.ndarray]] | None,
+    Callable[[Sequence[SceneFrame], Sequence[float]], Image.Image] | None,
     Callable[[], None] | None,
+    Callable[[SceneFrame, SceneFrame, float], Image.Image] | None,
 ]:
     """Resolve the raster backend from the render context's single probe.
 
@@ -92,17 +129,11 @@ def _select_raster_backend(
     """
     if os.environ.get("PSD_RASTER_BACKEND", "").strip().lower() == "cpu":
         _LOGGER.info("raster backend forced to CPU via PSD_RASTER_BACKEND")
-        return (
-            functools.partial(render_scene_software, surface_manager=surface_manager),
-            (lambda: None),
-        )
+        return (_cpu_fn(surface_manager), None, None, None, None, None)
 
     if _gpu_render_frame is None:
         _LOGGER.warning("PyOpenGL not installed; using CPU software rasterizer")
-        return (
-            functools.partial(render_scene_software, surface_manager=surface_manager),
-            (lambda: None),
-        )
+        return (_cpu_fn(surface_manager), None, None, None, None, None)
 
     try:
         backend = render_context.probe_backend()
@@ -115,16 +146,44 @@ def _select_raster_backend(
 
     if backend is RenderBackendKind.GPU:
         _LOGGER.info("raster backend: GPU (EGL/PyOpenGL)")
+        gpu_accum_fn: (
+            Callable[[Sequence[SceneFrame], Sequence[float]], Image.Image] | None
+        ) = (
+            functools.partial(
+                _gpu_render_batch_accumulated, surface_manager=surface_manager
+            )
+            if _gpu_render_batch_accumulated is not None
+            else None
+        )
+        gpu_batch_fn: Callable[[Sequence[SceneFrame]], list[Image.Image]] | None = (
+            functools.partial(_gpu_render_batch, surface_manager=surface_manager)
+            if _gpu_render_batch is not None
+            else None
+        )
+        gpu_batch_np_fn: Callable[[Sequence[SceneFrame]], list[np.ndarray]] | None = (
+            functools.partial(_gpu_render_batch_np, surface_manager=surface_manager)
+            if _gpu_render_batch_np is not None
+            else None
+        )
+        gpu_interp_fn: Callable[[SceneFrame, SceneFrame, float], Image.Image] | None = (
+            functools.partial(_gpu_render_interp, surface_manager=surface_manager)
+            if _gpu_render_interp is not None
+            else None
+        )
+        gpu_frame_fn: Callable[[SceneFrame], Image.Image] = functools.partial(
+            _gpu_render_frame, surface_manager=surface_manager
+        )
         return (
-            functools.partial(_gpu_render_frame, surface_manager=surface_manager),
+            gpu_frame_fn,
+            gpu_batch_fn,
+            gpu_batch_np_fn,
+            gpu_accum_fn,
             _gpu_release,
+            gpu_interp_fn,
         )
 
     _LOGGER.warning("EGL pipeline probe failed; using CPU software rasterizer")
-    return (
-        functools.partial(render_scene_software, surface_manager=surface_manager),
-        (lambda: None),
-    )
+    return (_cpu_fn(surface_manager), None, None, None, None, None)
 
 
 class RendererContainer:
@@ -133,12 +192,21 @@ class RendererContainer:
     def __init__(self, ffmpeg_path: str = "ffmpeg") -> None:
         self._render_context = CapabilitiesRenderContext()
         self._surface_manager = CapabilitiesSurfaceManager()
-        render_fn, release_fn = _select_raster_backend(
-            self._render_context, self._surface_manager
-        )
+        (
+            render_fn,
+            render_batch_fn,
+            render_batch_np_fn,
+            render_batch_accumulated_fn,
+            release_fn,
+            render_interp_fn,
+        ) = _select_raster_backend(self._render_context, self._surface_manager)
         self._frame_rasterizer = CapabilitiesFrameRasterizer(
             render_fn=render_fn,
             release_fn=release_fn,
+            render_batch_fn=render_batch_fn,
+            render_batch_np_fn=render_batch_np_fn,
+            render_interp_fn=render_interp_fn,
+            render_batch_accumulated_fn=render_batch_accumulated_fn,
         )
         self._video_encoder = CapabilitiesVideoEncoder(ffmpeg_path=ffmpeg_path)
         self._capabilities = {
@@ -156,22 +224,22 @@ class RendererContainer:
         self._orchestrator = RendererOrchestrator(dependencies)
 
     @property
-    def render_context(self) -> RenderContextProtocol:
+    def render_context(self) -> IRenderContextProtocol:
         """Return the injected render-context capability."""
         return self._render_context
 
     @property
-    def surface_manager(self) -> SurfaceManagerProtocol:
+    def surface_manager(self) -> ISurfaceManagerProtocol:
         """Return the injected surface-manager capability."""
         return self._surface_manager
 
     @property
-    def frame_rasterizer(self) -> FrameRasterizerProtocol:
+    def frame_rasterizer(self) -> IFrameRasterizerProtocol:
         """Return the injected frame-rasterizer capability."""
         return self._frame_rasterizer
 
     @property
-    def video_encoder(self) -> VideoEncoderProtocol:
+    def video_encoder(self) -> IVideoEncoderProtocol:
         """Return the injected video-encoder capability."""
         return self._video_encoder
 

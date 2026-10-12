@@ -10,7 +10,7 @@ from modules.shared.src.compositor.taxonomy_compositor_preparation_vo import (
 )
 
 
-class CompositorRunPlanningProtocol(ABC):
+class ICompositorRunPlanningProtocol(ABC):
     """Reserve the run work layout and validate the manifests it generates."""
 
     @abstractmethod
@@ -52,4 +52,4 @@ class CompositorRunPlanningProtocol(ABC):
         """
 
 
-__all__ = ["CompositorRunPlanningProtocol"]
+__all__ = ["ICompositorRunPlanningProtocol"]

@@ -21,7 +21,9 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
 from modules.shared.src.scripting.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
-from modules.shared.src.system.contract_system_aggregate import SystemAggregate
+from modules.shared.src.system.contract_system_protocol import (
+    SystemCapabilitySeamProtocol,
+)
 from modules.shared.src.system.taxonomy_system_vo import RunResultVO
 
 RUN_ID = "6f1f2b34-9c1a-4f2e-8a71-0d3b6a2f5c11"
@@ -41,7 +43,7 @@ def _result(state: PipelineStage, video: Path | None = None) -> RunResultVO:
 
 def _client(result: RunResultVO | None) -> tuple[TestClient, Mock]:
     """Wire the surface onto a stubbed System aggregate."""
-    orchestrator = Mock(spec=SystemAggregate)
+    orchestrator = Mock(spec=SystemCapabilitySeamProtocol)
     orchestrator.get_run_result.return_value = result
     controller = ApiController(
         orchestrator=orchestrator, scripting=Mock(spec=ScriptingAggregate)

@@ -1,9 +1,12 @@
 # PURPOSE: Animator manifest value objects representing outputs.
+# Also defines the single-entry-point request/response envelopes for the
+# Animator aggregate's ``execute`` method (AES402).
 
 import json
 from dataclasses import asdict, dataclass, field
+from enum import Enum
 
-from modules.shared.src.common.taxonomy_common_vo import Rect2D
+from modules.shared.src.common.taxonomy_common_vo import FilePath, Rect2D
 
 
 @dataclass(frozen=True)
@@ -106,9 +109,46 @@ class AnimatorManifestVO:
         return json.dumps(asdict(self), indent=2)
 
 
+# ── AES402 single-entry-point envelopes ──────────────────────────────────────
+
+
+class AnimatorOperationVO(str, Enum):
+    """Request verbs the Animator aggregate dispatches on."""
+
+    READ_MANIFEST = "read_manifest"
+    CALCULATE_TIMELINE = "calculate_timeline"
+    WRITE_MANIFEST = "write_manifest"
+    ORCHESTRATE = "orchestrate"
+
+
+@dataclass(frozen=True)
+class AnimatorRequestVO:
+    """One requested Animator verb and its operands."""
+
+    operation: AnimatorOperationVO = AnimatorOperationVO.ORCHESTRATE
+    manifest_path: FilePath | None = None
+    animator_manifest: AnimatorManifestVO | None = None
+    output_path: FilePath | None = None
+    psd_path: FilePath | None = None
+    progress_callback: object | None = None
+    scripting_manifest: object | None = None
+
+
+@dataclass(frozen=True)
+class AnimatorResponseVO:
+    """Envelope wrapping the concrete value each Animator verb returns."""
+
+    operation: AnimatorOperationVO
+    manifest_value: object | None = None
+    manifest_path: FilePath | None = None
+
+
 __all__ = [
     "AnimatorLayerManifestVO",
     "AnimatorManifestVO",
+    "AnimatorOperationVO",
+    "AnimatorRequestVO",
+    "AnimatorResponseVO",
     "BrushKeyframeVO",
     "DragKeyframeVO",
     "FrameNumber",

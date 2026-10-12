@@ -6,24 +6,14 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineStage,
 )
 from modules.shared.src.system.contract_system_services_protocol import (
-    SystemProgressProtocol,
+    ISystemProgressProtocol,
 )
+from modules.shared.src.system.taxonomy_system_constant import STAGE_COUNT, STAGE_INDEX
 from modules.shared.src.system.taxonomy_system_vo import MessageVO, ProgressSnapshotVO
-
-_STAGE_INDEX = {
-    PipelineStage.IDLE: 0,
-    PipelineStage.VALIDATING: 1,
-    PipelineStage.PLANNING: 2,
-    PipelineStage.ANIMATING: 3,
-    PipelineStage.COMPOSITING: 4,
-    PipelineStage.ENCODING: 5,
-    PipelineStage.COMPLETED: 6,
-}
-_STAGE_COUNT = 6
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class CapabilitiesSystemProgress(SystemProgressProtocol):
+class CapabilitiesSystemProgress(ISystemProgressProtocol):
     """Aggregate progress monotonically for each run identity."""
 
     def __init__(self) -> None:
@@ -50,8 +40,8 @@ class CapabilitiesSystemProgress(SystemProgressProtocol):
                 overall_percent=frozen,
             )
         stage_percent = progress.percent
-        stage_index = _STAGE_INDEX[progress.stage]
-        overall_percent = ((stage_index + stage_percent / 100.0) / _STAGE_COUNT) * 100.0
+        stage_index = STAGE_INDEX[progress.stage]
+        overall_percent = ((stage_index + stage_percent / 100.0) / STAGE_COUNT) * 100.0
         if progress.stage is PipelineStage.COMPLETED:
             overall_percent = 100.0
         previous = self._last_percent.get(run_id, 0.0)

@@ -15,6 +15,7 @@ Last Updated: 2026-09-18
 - In Progress: None
 - Blocked: None
 - Next Action: None open. `modules/animator/src` is now in the CI mypy scope (root `WS-03` closed at `c418256`), checked inline next to scripting and shared.
+- Known scanner defect (root `WS-20`): `lint-arwaky-cli scan .` reports AES601 `protocol_count_mismatch` at `modules/animator/FRD.md:22` ("declares 3 requirements but 0 protocol classes"). The 4 protocol/aggregate ABCs live in `modules/shared/src/animator/contract_*.py`; the rule only counts classes inside `modules/<feature>/`, so the finding disappears when scanning `modules/` directly. Tracked upstream, no in-repo code fix.
 
 ## Backlog
 
@@ -68,14 +69,15 @@ None.
 
 | ID | FRD Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
 |---|---|---|---:|---|---|---|---|---|
-| ANIM-DEF-01 | FR-001 | Diagonal source directions compute arc_strength and natural_arc but neither branch in _apply_arc matches, so the arc is silently discarded. Observable behavior is linear. Documented at DRAG_ARC_DISTANCE_RATIO and _apply_arc. | P3 | Deferred | Recorded 2026-09-17; no code change. If a 4th animation type is added, revisit arc deflection. | @raka | None | 2026-09-17 |
+| ANIM-DEF-01 | FR-001 | Diagonal source directions compute `arc_strength` and `natural_arc` but neither branch in `_apply_arc` matches, so the arc is silently discarded. Observable behavior is linear. Documented at `DRAG_ARC_DISTANCE_RATIO` and `_apply_arc`. | P3 | Deferred | Recorded 2026-09-17; no code change. If a 4th animation type is added, revisit arc deflection. | @raka | None | 2026-09-17 |
 | ANIM-DEF-02 | FR-002 | compute_reveal_frame_range does not validate full_start <= full_end or clip_duration >= 0. An inverted range or negative clip from a corrupt manifest produces a reveal window extending beyond full_end. Scripting validates ranges upstream; the Animator trusts its input contract. Add guards if corrupt-manifest scenarios surface in practice. | P3 | Deferred | Recorded 2026-09-17; owner ruled skip this cycle. | @raka | None | 2026-09-17 |
-| ANIM-DEF-03 | FR-001/FR-002 | Keyframe generation is O(n) per layer with no MAX_KEYFRAME_COUNT ceiling. A malformed manifest with an enormous visible_range (e.g. 0-10 000 000) would allocate millions of keyframes before OOM. Scripting validates frame spans; the Animator trusts its input contract. Add a defensive ceiling (e.g. MAX_KEYFRAME_COUNT = 100_000) if the OOM scenario is confirmed. | P3 | Deferred | Recorded 2026-09-17; owner ruled skip this cycle. | @raka | None | 2026-09-17 |
+| ANIM-DEF-03 | FR-001/FR-002 | Keyframe generation is O(n) per layer with no MAX_KEYFRAME_COUNT ceiling. A malformed manifest with an enormous visible_range (for example 0 to 10 000 000) would allocate millions of keyframes before OOM. Scripting validates frame spans; the Animator trusts its input contract. Add a defensive ceiling (for example MAX_KEYFRAME_COUNT = 100_000) if the OOM scenario is confirmed. | P3 | Deferred | Recorded 2026-09-17; owner ruled skip this cycle. | @raka | None | 2026-09-17 |
 
 ## Change Log
 
 | Date | Change | By |
 |---|---|---|
+| 2026-10-11 | AES601 `protocol_count_mismatch` scanner defect recorded against this FRD line 22 (root `WS-20`); contracts live in `modules/shared/src/animator/`, verified with lint-arwaky 3.9.0 at `fae0447` | @raka |
 | 2026-09-18 | Backlog re-synced at `ddeba77`: test count 36→38 (U-2 progress tests), `Last verified` re-pinned to `ddeba77`, U-2 progress callback row added to scenario evidence | @raka |
 | 2026-09-17 | QA sweep at `9f60abc` post-T5: 38 tests green, 0 AES violations | @raka |
 | 2026-09-17 | U-2: per-layer progress_callback added to calculate_timeline/orchestrate (optional, backward-compatible) | @raka |

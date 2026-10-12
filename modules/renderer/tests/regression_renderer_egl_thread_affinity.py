@@ -20,6 +20,8 @@ The fix:
    any unexpected GL/EGL error into a clean FAILED record.
 """
 
+from __future__ import annotations
+
 import os
 import threading
 from unittest.mock import MagicMock, patch
@@ -30,13 +32,6 @@ from modules.renderer.src.capabilities_render_context import (
     CapabilitiesRenderContext,
 )
 from modules.renderer.src.root_renderer_container import RendererContainer
-from modules.renderer.src.utility_gpu_rasterizer import (
-    _PIPELINE,
-    _bind_pipeline_current,
-    _egl_make_current,
-    init_pipeline,
-    release,
-)
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
     SceneFrame,
@@ -45,8 +40,15 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 from modules.shared.src.renderer.taxonomy_renderer_vo import (
     RenderBackendKind,
 )
+from modules.shared.src.renderer.utility_gpu_rasterizer import (
+    _PIPELINE,
+    _bind_pipeline_current,
+    _egl_make_current,
+    init_pipeline,
+    release,
+)
 from modules.shared.src.system.contract_system_pipeline_protocol import (
-    SystemPipelineProtocol,
+    ISystemPipelineProtocol,
 )
 from modules.shared.src.system.taxonomy_system_vo import ToggleVO
 from modules.system.src.agent_system_orchestrator import SystemOrchestrator
@@ -154,15 +156,16 @@ def test_egl_make_current_returns_false_on_bare_eglerror() -> None:
     did not include generic ``Exception``, so an escaping ``EGLError`` would
     print a raw thread traceback instead of a clean FAILED record.
     """
+    from OpenGL.EGL import EGLError
+
+    # Simulate PyOpenGL raising EGLError on eglMakeCurrent. MagicMock
+    # handles the opaque EGL display/surface/context pointers safely.
     display = MagicMock()
     surface = MagicMock()
     ctx = MagicMock()
 
-    # Simulate PyOpenGL raising EGLError on eglMakeCurrent
-    from OpenGL.EGL import EGLError
-
     with patch(
-        "modules.renderer.src.utility_gpu_rasterizer.eglMakeCurrent",
+        "modules.shared.src.renderer.utility_gpu_rasterizer.eglMakeCurrent",
         side_effect=EGLError(
             err=0x305E,  # EGL_BAD_ACCESS
             baseOperation="eglMakeCurrent",
@@ -261,7 +264,7 @@ def test_orchestrator_catches_broad_exception_via_clean_failed() -> None:
     class _EGLErrorLike(Exception):
         pass
 
-    class _GpuCrashPipeline(SystemPipelineProtocol):
+    class _GpuCrashPipeline(ISystemPipelineProtocol):
         @property
         def active(self) -> bool:
             return False

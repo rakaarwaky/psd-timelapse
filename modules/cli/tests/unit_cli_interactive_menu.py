@@ -231,10 +231,12 @@ def test_explicit_output_path_is_echoed_resolved(monkeypatch, tmp_path: Path) ->
 
     target = tmp_path / "movie.mp4"
     _feed(monkeypatch, [str(target)])
+    # width=300 leaves room for pytest's long tmp_path so the echoed path is
+    # not soft-wrapped, keeping the single-line assertion stable across CIs.
     buffer = io.StringIO()
     with contextlib.redirect_stdout(buffer):
         result = _ask_optional_output(
-            Console(width=100, file=buffer), "MP4 output path"
+            Console(width=300, file=buffer), "MP4 output path"
         )
     assert result is not None and result.value == str(target.resolve())
     assert str(target.resolve()) in buffer.getvalue()

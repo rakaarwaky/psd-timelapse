@@ -21,7 +21,11 @@
 export type ApiState = string;
 
 /** Terminal states per PRD glossary: COMPLETED / FAILED / CANCELLED. */
-export const TERMINAL_STATES: readonly string[] = ["completed", "failed", "cancelled"];
+export const TERMINAL_STATES: readonly string[] = [
+  "completed",
+  "failed",
+  "cancelled",
+];
 
 export function isTerminalState(state: string | null | undefined): boolean {
   return state != null && TERMINAL_STATES.includes(state.toLowerCase());
@@ -139,7 +143,10 @@ export interface InspectView {
   pending: boolean;
 }
 
-export type ToErrorSignalFn = (err: unknown, fallbackStage?: string) => ApiErrorSignal;
+export type ToErrorSignalFn = (
+  err: unknown,
+  fallbackStage?: string,
+) => ApiErrorSignal;
 
 export interface DashboardApi {
   health(): Promise<HealthResponse>;

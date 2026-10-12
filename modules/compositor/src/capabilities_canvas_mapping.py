@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 
 from modules.shared.src.compositor.contract_canvas_mapping_protocol import (
-    CanvasMappingProtocol,
+    ICanvasMappingProtocol,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CanvasMapping,
@@ -15,7 +15,7 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class CapabilitiesCanvasMapping(CanvasMappingProtocol):
+class CapabilitiesCanvasMapping(ICanvasMappingProtocol):
     """Create the shared 9:16 canvas mapping for one compositor run."""
 
     def __init__(self) -> None:

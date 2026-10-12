@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import cast
 
 from modules.shared.src.animator.contract_manifest_writer_protocol import (
-    ManifestWriterProtocol,
+    IManifestWriterProtocol,
 )
 from modules.shared.src.animator.taxonomy_animator_error import AnimatorManifestError
 from modules.shared.src.animator.taxonomy_animator_vo import AnimatorManifestVO
@@ -25,7 +25,7 @@ from modules.shared.src.common.utility_common_filesystem import (
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class ManifestWriter(ManifestWriterProtocol):
+class ManifestWriter(IManifestWriterProtocol):
     """Capability for preserving manifest metadata and serializing animator data."""
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────

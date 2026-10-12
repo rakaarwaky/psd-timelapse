@@ -12,8 +12,13 @@ from modules.shared.src.common.taxonomy_common_vo import (
     Opacity,
     Rect2D,
 )
+from modules.shared.src.common.taxonomy_path_vo import (
+    ManifestPathVO,
+    PsdFilePathVO,
+)
 from modules.shared.src.scripting.taxonomy_scripting_constant import (
     DEFAULT_FPS,
+    HOLD_AFTER_REVEAL_SECONDS,
     VIDEO_HEIGHT,
     VIDEO_WIDTH,
 )
@@ -129,6 +134,10 @@ class TimelineConfigVO:
     max_duration_seconds: float = 60.0
     canvas_width: int = VIDEO_WIDTH
     canvas_height: int = VIDEO_HEIGHT
+    # Shot-transition hold inserted after an animated layer's reveal + clip
+    # when another animated layer follows (FR-003); 0.0 restores the
+    # contiguous pre-hold sequencing.
+    hold_after_reveal: float = HOLD_AFTER_REVEAL_SECONDS
 
 
 @dataclass(frozen=True)
@@ -226,16 +235,56 @@ class TimelineActionsVO:
         return cls(values=tuple(actions))
 
     def __bool__(self) -> bool:
-        """Return True if collection contains actions."""
+        """Return True if collection has actions."""
         return bool(self.values)
 
     def __iter__(self) -> Iterator[TimelineAction]:
-        """Iterate over timeline actions."""
+        """Iterate over the collection."""
         return iter(self.values)
 
     def __len__(self) -> int:
-        """Return number of timeline actions."""
+        """Return number of actions."""
         return len(self.values)
+
+
+# ── AES402 single-entry-point envelopes ──────────────────────────────────────
+
+
+class ScriptingOperationVO(str, Enum):
+    """Request verbs the Scripting aggregate dispatches on."""
+
+    PARSE_PSD = "parse_psd"
+    VALIDATE_PSD = "validate_psd"
+    CLASSIFY_LAYERS = "classify_layers"
+    GENERATE_TIMELINE = "generate_timeline"
+    GENERATE_MANIFEST = "generate_manifest"
+    ORCHESTRATE = "orchestrate"
+
+
+@dataclass(frozen=True)
+class ScriptingRequestVO:
+    """One requested Scripting verb and its operands."""
+
+    operation: ScriptingOperationVO = ScriptingOperationVO.ORCHESTRATE
+    psd_path: PsdFilePathVO | None = None
+    layers: object | None = None
+    config: TimelineConfigVO | None = None
+    timeline: object | None = None
+    layer_bounds: object | None = None
+    output_path: ManifestPathVO | None = None
+    stage_progress: object | None = None
+
+
+@dataclass(frozen=True)
+class ScriptingResponseVO:
+    """Envelope wrapping the concrete value each Scripting verb returns."""
+
+    operation: ScriptingOperationVO
+    layers: object | None = None
+    psd_info: object | None = None
+    classifications: object | None = None
+    timeline: object | None = None
+    manifest_path: ManifestPathVO | None = None
 
 
 __all__ = [
@@ -250,6 +299,9 @@ __all__ = [
     "PsdInfoVO",
     "PsdLayerDataVO",
     "RevealStyleVO",
+    "ScriptingOperationVO",
+    "ScriptingRequestVO",
+    "ScriptingResponseVO",
     "TimelineAction",
     "TimelineActionsVO",
     "TimelineConfigVO",

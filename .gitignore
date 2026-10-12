@@ -57,6 +57,7 @@ Thumbs.db
 !fixtures/*.psd
 *.mp4
 !fixtures/*.mp4
+!result/*.mp4
 
 # Output lives under $XDG_DATA_HOME/psd-timelapse/ (per-PSD run dirs);
 # manifest/ entries below are for local dev leftovers only

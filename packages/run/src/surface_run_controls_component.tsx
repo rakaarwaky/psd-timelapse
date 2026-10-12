@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import type { DashboardController } from "@shared/taxonomy_shared_api_vo";
+import type { DashboardController } from "../../shared/src/taxonomy_shared_api_vo";
 
 /**
  * FR-004 / FR-007 / FR-009: start, cancel, retry.
@@ -76,7 +76,9 @@ export function RunControls({ ctrl }: { ctrl: DashboardController }) {
           aria-modal="true"
           ref={dialogRefRef}
         >
-          <p>Cancel the active render? This stops the run; it cannot be resumed.</p>
+          <p>
+            Cancel the active render? This stops the run; it cannot be resumed.
+          </p>
           <div className="controls">
             <button type="button" onClick={confirmCancel}>
               Yes, cancel

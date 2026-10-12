@@ -1,10 +1,10 @@
 """Render context capability for compute backend resolution and lifecycle."""
 
 import logging
-from typing import Any
+from typing import Any, Final
 
 from modules.shared.src.renderer.contract_render_context_protocol import (
-    RenderContextProtocol,
+    IRenderContextProtocol,
 )
 from modules.shared.src.renderer.taxonomy_renderer_vo import (
     RenderBackendKind,
@@ -13,11 +13,11 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
     RenderSessionVO,
 )
 
-_LOGGER = logging.getLogger(__name__)
+_LOGGER: Final = logging.getLogger(__name__)
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class CapabilitiesRenderContext(RenderContextProtocol):
+class CapabilitiesRenderContext(IRenderContextProtocol):
     """Resolve and manage the graphics compute context (GPU or CPU fallback)."""
 
     def __init__(self, device_config: RenderDeviceConfigVO | None = None) -> None:
@@ -89,7 +89,7 @@ class CapabilitiesRenderContext(RenderContextProtocol):
         """
         resolved = config or self._device_config
         try:
-            from modules.renderer.src.utility_gpu_rasterizer import (
+            from modules.shared.src.renderer.utility_gpu_rasterizer import (
                 init_pipeline,
                 release,
             )

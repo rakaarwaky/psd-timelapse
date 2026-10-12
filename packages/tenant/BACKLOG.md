@@ -43,3 +43,11 @@ Everything routes through modules/api `API-04` (hosted profile).
 |---|---|---|
 | 2026-09-17 | Merged single web frontend: spec-only unit created for the hosted tenant half; `CLIENT-FR-002` row carried over. | @raka |
 | 2026-09-15 | Backlog decentralized out of root specs (PR #62, `342bb4c`). | @raka |
+
+## Scenario Evidence
+
+{...}
+
+## Deferred
+
+{...}

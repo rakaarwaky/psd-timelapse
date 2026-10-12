@@ -8,7 +8,7 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 )
 
 
-class InteractionUIProtocol(ABC):
+class IInteractionUIProtocol(ABC):
     @abstractmethod
     def generate_interaction_ui(
         self,
@@ -18,4 +18,4 @@ class InteractionUIProtocol(ABC):
         """Render one transparent cursor/brush overlay into ``context.texture_dir``."""
 
 
-__all__ = ["InteractionUIProtocol"]
+__all__ = ["IInteractionUIProtocol"]

@@ -26,12 +26,12 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import (
 )
 from modules.shared.src.system.contract_system_aggregate import SystemAggregate
 from modules.shared.src.system.contract_system_pipeline_protocol import (
-    SystemPipelineProtocol,
+    ISystemPipelineProtocol,
 )
 from modules.shared.src.system.contract_system_services_protocol import (
-    SystemConfigurationProtocol,
-    SystemEvidenceProtocol,
-    SystemWorkspaceProtocol,
+    ISystemConfigurationProtocol,
+    ISystemEvidenceProtocol,
+    ISystemWorkspaceProtocol,
 )
 from modules.shared.src.system.taxonomy_system_constant import WorkspaceInitResult
 from modules.shared.src.system.taxonomy_system_error import (
@@ -63,7 +63,7 @@ def _placeholder_path(name: str) -> FilePath:
     return FilePath(value=str(Path(tempfile.gettempdir()) / name))
 
 
-class FakeConfiguration(SystemConfigurationProtocol):
+class FakeConfiguration(ISystemConfigurationProtocol):
     """In-memory configuration service returning a fixed default config."""
 
     def __init__(self) -> None:
@@ -74,7 +74,7 @@ class FakeConfiguration(SystemConfigurationProtocol):
         return self.config
 
 
-class FakeWorkspace(SystemWorkspaceProtocol):
+class FakeWorkspace(ISystemWorkspaceProtocol):
     """In-memory workspace service that only records cleanup state."""
 
     def __init__(self) -> None:
@@ -112,7 +112,7 @@ class FakeWorkspace(SystemWorkspaceProtocol):
         return {"workspace": str(Path(tempfile.gettempdir()) / ".psdtimelapse")}
 
 
-class FakeEvidence(SystemEvidenceProtocol):
+class FakeEvidence(ISystemEvidenceProtocol):
     """In-memory evidence sink collecting snapshots and errors."""
 
     def __init__(self) -> None:
@@ -159,7 +159,7 @@ class FakeEvidence(SystemEvidenceProtocol):
         return ToggleVO(value=True)
 
 
-class FakePipeline(SystemPipelineProtocol):
+class FakePipeline(ISystemPipelineProtocol):
     """Scripted pipeline simulating success, failure, and slow cancel runs."""
 
     def __init__(self, slow: bool = False, fail_once: bool = False) -> None:
@@ -239,7 +239,7 @@ def _controller(
 def test_system_protocols_and_default_configuration() -> None:
     """Default config satisfies the protocol and matches P0 output specs."""
     configuration = CapabilitiesSystemConfiguration()
-    assert isinstance(configuration, SystemConfigurationProtocol)
+    assert isinstance(configuration, ISystemConfigurationProtocol)
     config = configuration.load()
     assert config.output_size.width == 1080
     assert config.output_size.height == 1920
@@ -340,7 +340,7 @@ def test_controller_implements_system_aggregate() -> None:
     """Controller and pipeline satisfy their aggregate/protocol contracts."""
     controller, _, _ = _controller(FakePipeline())
     assert isinstance(controller, SystemAggregate)
-    assert isinstance(FakePipeline(), SystemPipelineProtocol)
+    assert isinstance(FakePipeline(), ISystemPipelineProtocol)
 
 
 def test_controller_reports_idle_before_first_run() -> None:
@@ -354,10 +354,10 @@ def test_system_root_does_not_require_redis() -> None:
     """Composition root wires the controller without Redis dependencies."""
     container = SystemContainer(pipeline=FakePipeline())
     assert isinstance(container.orchestrator, SystemAggregate)
-    assert isinstance(container.pipeline, SystemPipelineProtocol)
+    assert isinstance(container.pipeline, ISystemPipelineProtocol)
 
 
-class FailingWorkspace(SystemWorkspaceProtocol):
+class FailingWorkspace(ISystemWorkspaceProtocol):
     """Workspace double that can be scripted to raise specific exceptions."""
 
     def __init__(
@@ -405,7 +405,7 @@ class FailingWorkspace(SystemWorkspaceProtocol):
 
 def _controller_with_workspace(
     pipeline: FakePipeline,
-    workspace: SystemWorkspaceProtocol,
+    workspace: ISystemWorkspaceProtocol,
 ) -> tuple[SystemOrchestrator, FakeEvidence]:
     """Wire a controller with a custom workspace double."""
     evidence = FakeEvidence()

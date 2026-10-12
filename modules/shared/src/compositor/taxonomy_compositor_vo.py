@@ -8,8 +8,12 @@ from collections.abc import Callable, Hashable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import Enum, StrEnum
 from pathlib import Path
-from typing import Protocol
+from typing import Final, Protocol
 
+from modules.shared.src.common.taxonomy_pipeline_state_vo import (
+    PipelineProgress,
+    PipelineStage,
+)
 from modules.shared.src.compositor.taxonomy_compositor_constant import (
     ANIMATED_TEXTURE_TYPES,
     CANONICAL_ANIMATOR_HEIGHT,
@@ -173,6 +177,10 @@ class Vector3:
     def add(self, other: Vector3) -> Vector3:
         """Return vector sum of this vector and another."""
         return Vector3(self.x + other.x, self.y + other.y, self.z + other.z)
+
+
+# Default plane center for full-frame camera projection (origin in scene space).
+DEFAULT_PLANE_CENTER: Final[Vector3] = Vector3()
 
 
 @dataclass(frozen=True)
@@ -875,7 +883,44 @@ class CompositedSceneVO:
             raise ValueError("Composited scene requires a positive frame rate")
 
 
+# ── AES402 single-entry-point envelopes ──────────────────────────────────────
+
+
+class CompositorOperationVO(str, Enum):
+    """Request verbs the Compositor aggregate dispatches on."""
+
+    PREPARE_SCENE = "prepare_scene"
+    ITER_FRAMES = "iter_frames"
+    SET_PROGRESS_CALLBACK = "set_progress_callback"
+    CANCEL = "cancel"
+    GET_ACTIVE = "get_active"
+    GET_STAGE = "get_stage"
+
+
+@dataclass(frozen=True)
+class CompositorRequestVO:
+    """One requested Compositor verb and its operands."""
+
+    operation: CompositorOperationVO = CompositorOperationVO.PREPARE_SCENE
+    psd_path: Path | None = None
+    work_dir: Path | None = None
+    scene: CompositedSceneVO | None = None
+    progress_callback: Callable[[PipelineProgress], None] | None = None
+
+
+@dataclass(frozen=True)
+class CompositorResponseVO:
+    """Envelope wrapping the concrete value each Compositor verb returns."""
+
+    operation: CompositorOperationVO
+    scene: CompositedSceneVO | None = None
+    frame_stream: object | None = None
+    active: bool = False
+    stage: PipelineStage | None = None
+
+
 __all__ = [
+    "DEFAULT_PLANE_CENTER",
     "BorderValue",
     "CameraKeyframe",
     "CameraMotion",
@@ -884,6 +929,9 @@ __all__ = [
     "CanvasRect",
     "ColorTuple",
     "CompositedSceneVO",
+    "CompositorOperationVO",
+    "CompositorRequestVO",
+    "CompositorResponseVO",
     "CursorStyle",
     "CursorTrailPoint",
     "FrameBuffer",

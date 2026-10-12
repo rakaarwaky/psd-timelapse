@@ -2,13 +2,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from pathlib import Path
 
 import pytest
 from PIL import Image
 
-from modules.renderer.src import utility_gpu_rasterizer
 from modules.renderer.src.agent_renderer_orchestrator import RendererOrchestrator
 from modules.renderer.src.capabilities_frame_rasterizer import (
     CapabilitiesFrameRasterizer,
@@ -28,6 +27,7 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
     SceneFrame,
     Vector3,
 )
+from modules.shared.src.renderer import utility_gpu_rasterizer
 from modules.shared.src.renderer.contract_renderer_aggregate import (
     RendererDependencies,
 )
@@ -150,6 +150,11 @@ class _FakeSurfaceManager:
     def __init__(self) -> None:
         self.release_calls = 0
 
+    def rasterize_batch(
+        self, scene_frames: Sequence[SceneFrame]
+    ) -> list[FrameBufferBytesVO]:
+        return [self.rasterize(sf) for sf in scene_frames]
+
     def release(self) -> None:
         self.release_calls += 1
 
@@ -170,14 +175,23 @@ class _FakeRasterizer:
         self.rasterize_calls += 1
         if self._rasterize_error is not None:
             raise RuntimeError(self._rasterize_error)
+        width, height = scene_frame.output_size
         return FrameBufferBytesVO(
-            data=b"\x00" * 16, width=2, height=2, frame_index=scene_frame.frame_index
+            data=b"\x00" * (width * height * 4),
+            width=width,
+            height=height,
+            frame_index=scene_frame.frame_index,
         )
 
     def release(self) -> None:
         self.release_calls += 1
         if self._release_error is not None:
             raise RuntimeError(self._release_error)
+
+    def rasterize_batch(
+        self, scene_frames: Sequence[SceneFrame]
+    ) -> list[FrameBufferBytesVO]:
+        return [self.rasterize(sf) for sf in scene_frames]
 
 
 class _SpyEncoder:
@@ -232,10 +246,10 @@ def test_cancel_before_run_is_cleared_when_next_run_is_acquired() -> None:
 
     orchestrator.cancel()
 
-    assert orchestrator._cancel_event.is_set() is True
+    assert orchestrator._state.cancel_event.is_set() is True
     orchestrator._acquire_run()
     try:
-        assert orchestrator._cancel_event.is_set() is False
+        assert orchestrator._state.cancel_event.is_set() is False
         assert orchestrator.active is True
     finally:
         orchestrator._release_run()

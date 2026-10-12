@@ -159,7 +159,7 @@ def _context(texture_dir: Path) -> InteractionFrameContext:
 
 def _render_overlay(texture_dir: Path, frame_index: int) -> Image.Image:
     """Render one overlay frame and read the texture back from the registry."""
-    from modules.compositor.src.utility_texture_registry import peek_texture
+    from modules.shared.src.compositor.utility_texture_registry import peek_texture
 
     path = CapabilitiesInteractionUI().generate_interaction_ui(
         _context(texture_dir), frame_index

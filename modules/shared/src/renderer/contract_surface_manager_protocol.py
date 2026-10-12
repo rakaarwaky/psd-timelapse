@@ -8,7 +8,7 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import SceneLayer
 from modules.shared.src.renderer.taxonomy_renderer_vo import SurfaceHandleVO
 
 
-class SurfaceManagerProtocol(ABC):
+class ISurfaceManagerProtocol(ABC):
     """Contract for texture/surface allocation, lookup, and LRU caching."""
 
     @abstractmethod
@@ -28,4 +28,4 @@ class SurfaceManagerProtocol(ABC):
         """Evict every cached surface and release backend resources."""
 
 
-__all__ = ["SurfaceManagerProtocol"]
+__all__ = ["ISurfaceManagerProtocol"]

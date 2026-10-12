@@ -11,8 +11,12 @@ from modules.shared.src.common.taxonomy_path_vo import (
     ManifestPathVO,
     PsdFilePathVO,
 )
+from modules.shared.src.scripting.taxonomy_scripting_constant import (
+    HOLD_AFTER_REVEAL_SECONDS,
+)
 
 FIXTURE = Path(__file__).resolve().parents[3] / "fixtures" / "sycan-front-shirt.psd"
+HOLD_FRAMES = int(HOLD_AFTER_REVEAL_SECONDS * 30)
 
 
 class TestScriptingMainStream(unittest.TestCase):
@@ -47,7 +51,9 @@ class TestScriptingMainStream(unittest.TestCase):
         self.assertEqual(ranges[0][0], 0)
 
         for previous, current in itertools.pairwise(ranges[1:]):
-            self.assertEqual(previous[1], current[0])
+            # Adjacent animated shots are separated by the shot-transition
+            # hold (FR-003), not by zero distance.
+            self.assertEqual(current[0], previous[1] + HOLD_FRAMES)
 
         animated = payload["layers"][1:]
         self.assertTrue(

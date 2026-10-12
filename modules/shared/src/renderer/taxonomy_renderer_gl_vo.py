@@ -10,7 +10,7 @@ The home is taxonomy for the same AES201 reason as the EGL acquisition
 helpers: a utility may not import a sibling utility, so a stateless helper the
 rasterizer calls has no legal utility home. The process-global ``_PIPELINE``,
 its lock and its texture cache stay in
-``modules.renderer.src.utility_gpu_rasterizer``, which imports this module.
+``modules.shared.src.renderer.utility_gpu_rasterizer``, which imports this module.
 """
 
 from __future__ import annotations
@@ -38,7 +38,6 @@ from OpenGL.GL import (
     glGetAttribLocation,
     glGetUniformLocation,
     glUniformMatrix4fv,
-    glVertexAttribPointer,
 )
 
 from modules.shared.src.compositor.taxonomy_compositor_vo import SceneLayer
@@ -82,6 +81,24 @@ def _quad_geometry_arrays() -> tuple[np.ndarray, np.ndarray]:
     return vertices, indices
 
 
+def _set_vbo_pointer(index: int, size: int, stride: int, offset: int) -> None:
+    """Bind a VBO-relative vertex attribute pointer via the raw C binding.
+
+    PyOpenGL's high-level ``glVertexAttribPointer`` wrapper caches the
+    pointer array in a per-context contextdata store, and resolving the
+    current context requires PyOpenGL's platform layer to see a live
+    context binding on the calling thread. The EGL pipeline is probed on
+    the main thread and released before the render worker thread binds it,
+    so a re-init that runs before the worker rebinds fails to refresh the
+    store, and the wrapper raises
+    "Attempt to retrieve context when no valid context".
+    The raw C binding skips the store; the GL call itself is unchanged.
+    """
+    from OpenGL.raw.GL.VERSION.GL_2_0 import glVertexAttribPointer as _raw_vptr
+
+    _raw_vptr(index, size, GL_FLOAT, GL_FALSE, stride, ctypes.c_void_p(offset))
+
+
 def _create_quad_buffers(program: object) -> tuple[object, object, object]:
     """Compile the fullscreen quad VAO/VBO/EBO bound to one shader program."""
     vertices, indices = _quad_geometry_arrays()
@@ -98,9 +115,9 @@ def _create_quad_buffers(program: object) -> tuple[object, object, object]:
     pos_loc = glGetAttribLocation(program, "in_position")
     uv_loc = glGetAttribLocation(program, "in_uv")
     glEnableVertexAttribArray(pos_loc)
-    glVertexAttribPointer(pos_loc, 3, GL_FLOAT, GL_FALSE, 5 * 4, ctypes.c_void_p(0))
+    _set_vbo_pointer(pos_loc, 3, 5 * 4, 0)
     glEnableVertexAttribArray(uv_loc)
-    glVertexAttribPointer(uv_loc, 2, GL_FLOAT, GL_FALSE, 5 * 4, ctypes.c_void_p(3 * 4))
+    _set_vbo_pointer(uv_loc, 2, 5 * 4, 3 * 4)
     return vao, vbo, ebo
 
 

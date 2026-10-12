@@ -2,10 +2,11 @@
 
 import hashlib
 import os
+import weakref
 from collections import OrderedDict
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
-from enum import StrEnum
+from enum import Enum, StrEnum
 from pathlib import Path
 from typing import Any, Final, Protocol, runtime_checkable
 
@@ -90,7 +91,7 @@ class SurfaceImageResolver(Protocol):
 
     The utility rasterizers accept any object that can resolve a layer to its
     RGBA pixels (the shared pixel cache). They must stay free of contract-layer
-    dependencies, so this taxonomy protocol — not ``SurfaceManagerProtocol`` —
+    dependencies, so this taxonomy protocol — not ``ISurfaceManagerProtocol`` —
     is the annotation; ``CapabilitiesSurfaceManager`` satisfies it structurally.
     The returned image is READ-ONLY for every caller: it may be the shared
     cache instance.
@@ -126,6 +127,40 @@ class RenderResultVO:
     video_path: Path
     total_frames: int
     fps: float
+
+
+# ── AES402 single-entry-point envelopes ──────────────────────────────────────
+
+
+class RendererOperationVO(str, Enum):
+    """Request verbs the Renderer aggregate dispatches on."""
+
+    RENDER_VIDEO = "render_video"
+    SET_PROGRESS_CALLBACK = "set_progress_callback"
+    CANCEL = "cancel"
+    GET_ACTIVE = "get_active"
+
+
+@dataclass(frozen=True)
+class RendererRequestVO:
+    """One requested Renderer verb and its operands."""
+
+    operation: RendererOperationVO = RendererOperationVO.RENDER_VIDEO
+    frames: Iterator[object] | None = None
+    total_frames: int = 0
+    fps: float = 30.0
+    output_path: Path | None = None
+    config: object | None = None
+    progress_callback: object | None = None
+
+
+@dataclass(frozen=True)
+class RendererResponseVO:
+    """Envelope wrapping the concrete value each Renderer verb returns."""
+
+    operation: RendererOperationVO
+    result: RenderResultVO | None = None
+    active: bool = False
 
 
 @dataclass(frozen=True)
@@ -380,19 +415,59 @@ def resolve_layer_pixels(layer: SceneLayer) -> Image.Image:
     return apply_mask_and_opacity(base, layer)
 
 
-def _inline_source_digest(image: Image.Image) -> str:
-    """Digest one inline image's pixels with mode and size bound in.
+_DIGEST_ATTR = "_psd_tl_pixel_digest"
+# Bounded in-frame digest memo. An image is rebound ~46 times per frame and
+# hashing its pixels each time was 57% of render wall-clock, so the digest is
+# computed once and reused; entries are dropped at every frame boundary via
+# invalidate_digest_cache so a later in-place edit is never read stale.
+# WeakValue: tracking itself must not keep a per-frame image alive — an image
+# that is already gone simply has no live entry to clear.
+_TRACKED_DIGEST_IMAGES: weakref.WeakValueDictionary = weakref.WeakValueDictionary()
 
-    Identity (``id()``) is not a cache key: CPython hands a freed object's
-    address to the next allocation, and a mutable PIL image keeps its id
-    across edits. Both caches the key feeds are process-global and live past
-    one frame, so only the content itself may certify a reuse.
+
+def _memoised_digest(image: Image.Image) -> str:
+    """Return the content digest of *image*, computing it at most once.
+
+    ``image.tobytes()`` plus a blake2b over it costs ~7.5 ms per 8MP image, and
+    one image is rebound ~46 times across the frames sharing its layer state —
+    hashing on every bind made that 57% of render wall-clock. The digest is
+    stashed on the image object and in a weak dict of the live objects, so a
+    freed image contributes no lingering entry. ``invalidate_digest_cache``
+    drops the memo at the frame boundary; an in-place edit between frames is
+    therefore never served a stale-content key.
     """
-    return hashlib.blake2b(
+    cached = getattr(image, _DIGEST_ATTR, None)
+    if cached is not None:
+        return cached
+    digest = hashlib.blake2b(
         image.tobytes(),
         digest_size=16,
         key=f"{image.mode}|{image.width}x{image.height}".encode(),
     ).hexdigest()
+    try:
+        setattr(image, _DIGEST_ATTR, digest)
+    except (AttributeError, TypeError):
+        pass
+    _TRACKED_DIGEST_IMAGES[id(image)] = image
+    return digest
+
+
+def invalidate_digest_cache() -> None:
+    """Drop every memoised pixel digest at a frame boundary.
+
+    The compositor builds a fresh ``SceneLayer`` image set per frame; clearing
+    the per-image digests there keeps the memo bounded to one frame and makes
+    an in-place pixel edit visible on the next bind instead of pinning a
+    stale-content surface. Only live images remain in the weak dict, so an
+    image that already went out of scope at the previous boundary has nothing
+    left to clear.
+    """
+    for image in list(_TRACKED_DIGEST_IMAGES.values()):
+        try:
+            delattr(image, _DIGEST_ATTR)
+        except (AttributeError, TypeError):
+            pass
+    _TRACKED_DIGEST_IMAGES.clear()
 
 
 def surface_cache_key(layer: SceneLayer) -> str | None:
@@ -404,16 +479,32 @@ def surface_cache_key(layer: SceneLayer) -> str | None:
     because both are baked into the resolved pixels: two layers sharing a
     texture but differing in either must never read each other's cached
     surface.
+
+    The digest itself is memoised per image object (``_memoised_digest``):
+    hashing up to 8MB of pixels per bind made this call ~57% of render
+    wall-clock on the 441-frame fixture, and one image is rebound ~46 times
+    across the frames that share its layer state.
     """
     inline = getattr(layer, "image_data", None)
     if isinstance(inline, Image.Image):
-        source = f"sha:{_inline_source_digest(inline)}"
+        source = f"sha:{_memoised_digest(inline)}"
     elif layer.texture_path:
         source = f"path:{layer.texture_path}"
     else:
         return None
     mask = layer.mask_texture_path or "-"
     return f"{layer.layer_id}|{source}|{float(layer.opacity)}|{mask}"
+
+
+def lerp_model_matrix(a: np.ndarray, b: np.ndarray, t: float) -> np.ndarray:
+    """Element-wise lerp of two 4×4 model matrices for one layer.
+
+    Valid because the model matrix is a product of translation, rotation,
+    and scale; for the small angular deltas between adjacent shutter
+    sub-samples the element-wise blend is a close approximation and is
+    what the GPU vertex shader would produce anyway.
+    """
+    return (a * (1.0 - t) + b * t).astype(np.float32)
 
 
 __all__ = [
@@ -428,11 +519,15 @@ __all__ = [
     "RenderDeviceConfigVO",
     "RenderResultVO",
     "RenderSessionVO",
+    "RendererOperationVO",
+    "RendererRequestVO",
+    "RendererResponseVO",
     "SurfaceHandleVO",
     "SurfaceImageResolver",
     "apply_mask_and_opacity",
     "blank_texture",
     "layer_model_matrix",
+    "lerp_model_matrix",
     "resolve_layer_pixels",
     "surface_cache_key",
 ]

@@ -14,18 +14,18 @@ from pathlib import Path
 from time import monotonic
 from typing import TextIO
 
-from modules.shared.src.common.contract_logging_protocol import AppLoggerProtocol
+from modules.shared.src.common.contract_logging_protocol import IAppLoggerProtocol
 from modules.shared.src.common.taxonomy_common_vo import (
     FilePath,
     Uuid,
 )
-from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
 from modules.shared.src.common.utility_common_request_context import (
     current_request_id,
 )
 from modules.shared.src.system.contract_system_services_protocol import (
-    SystemEvidenceProtocol,
+    ISystemEvidenceProtocol,
 )
+from modules.shared.src.system.taxonomy_system_constant import TERMINAL_STAGE_VALUES
 from modules.shared.src.system.taxonomy_system_vo import (
     MessageVO,
     ProgressSnapshotVO,
@@ -34,20 +34,12 @@ from modules.shared.src.system.taxonomy_system_vo import (
     ToggleVO,
 )
 
-_TERMINAL_STATUSES = frozenset(
-    {
-        PipelineStage.COMPLETED.value,
-        PipelineStage.FAILED.value,
-        PipelineStage.CANCELLED.value,
-    }
-)
-
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class CapabilitiesSystemEvidence(SystemEvidenceProtocol):
+class CapabilitiesSystemEvidence(ISystemEvidenceProtocol):
     """Write lifecycle evidence as newline-delimited JSON records."""
 
-    def __init__(self, logger: AppLoggerProtocol) -> None:
+    def __init__(self, logger: IAppLoggerProtocol) -> None:
         """Take the app logging port the root layer wired in."""
         self._logger = logger
         self._paths: dict[Uuid, FilePath] = {}
@@ -70,7 +62,7 @@ class CapabilitiesSystemEvidence(SystemEvidenceProtocol):
         stage = snapshot.progress.stage.value
         record = RunEvidenceRecordVO(
             run_id=snapshot.run_id,
-            status=stage if stage in _TERMINAL_STATUSES else "progress",
+            status=stage if stage in TERMINAL_STAGE_VALUES else "progress",
             stage=stage,
             duration=self._elapsed(snapshot.run_id),
             request_id=current_request_id(),

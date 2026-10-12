@@ -1,19 +1,22 @@
 """Shared renderer taxonomy and contract modules."""
 
 from modules.shared.src.renderer.contract_frame_rasterizer_protocol import (
-    FrameRasterizerProtocol,
+    IFrameRasterizerProtocol,
 )
 from modules.shared.src.renderer.contract_render_context_protocol import (
-    RenderContextProtocol,
+    IRenderContextProtocol,
 )
 from modules.shared.src.renderer.contract_renderer_aggregate import (
     RendererAggregate,
 )
+from modules.shared.src.renderer.contract_renderer_protocol import (
+    RendererCapabilitySeamProtocol,
+)
 from modules.shared.src.renderer.contract_surface_manager_protocol import (
-    SurfaceManagerProtocol,
+    ISurfaceManagerProtocol,
 )
 from modules.shared.src.renderer.contract_video_encoder_protocol import (
-    VideoEncoderProtocol,
+    IVideoEncoderProtocol,
 )
 from modules.shared.src.renderer.taxonomy_renderer_constant import (
     ENCODING_TIMEOUT_SECONDS,
@@ -37,6 +40,9 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
     RenderBackendKind,
     RenderContextVO,
     RenderDeviceConfigVO,
+    RendererOperationVO,
+    RendererRequestVO,
+    RendererResponseVO,
     RenderResultVO,
     RenderSessionVO,
     SurfaceHandleVO,
@@ -50,24 +56,28 @@ __all__ = [
     "CodecSelectionError",
     "EncodingConfig",
     "FrameBufferBytesVO",
-    "FrameRasterizerProtocol",
     "GpuContextBindError",
     "GpuInitializationError",
+    "IFrameRasterizerProtocol",
+    "IRenderContextProtocol",
+    "ISurfaceManagerProtocol",
+    "IVideoEncoderProtocol",
     "QualityPresetVO",
     "RasterizationError",
     "RecordingParams",
     "RenderBackendKind",
-    "RenderContextProtocol",
     "RenderContextVO",
     "RenderDeviceConfigVO",
     "RenderResultVO",
     "RenderSessionVO",
     "RendererAggregate",
+    "RendererCapabilitySeamProtocol",
     "RendererError",
+    "RendererOperationVO",
+    "RendererRequestVO",
+    "RendererResponseVO",
     "SurfaceHandleVO",
     "SurfaceManagementError",
-    "SurfaceManagerProtocol",
-    "VideoEncoderProtocol",
     "VideoEncodingError",
     "resolve_layer_pixels",
 ]
