@@ -176,7 +176,7 @@ architecture:
       exceptions: []
     # ─── AES600 ───
     AES601:
-      enabled: true
+      enabled: false
       exceptions: []
     AES602:
       enabled: true
@@ -195,7 +195,7 @@ architecture:
       enabled: true
       exceptions: []
     AES702:
-      enabled: true
+      enabled: false
       exceptions: []
     AES703:
       enabled: true
