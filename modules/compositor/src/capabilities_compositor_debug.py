@@ -30,7 +30,7 @@ from modules.shared.src.common.taxonomy_path_vo import (
 )
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 from modules.shared.src.compositor.contract_compositor_debug_aggregate import (
-    CompositorDebugAggregateProtocol,
+    CompositorDebugAggregate,
 )
 from modules.shared.src.compositor.contract_compositor_debug_protocol import (
     ICompositorDebugProtocol,
@@ -107,9 +107,7 @@ class DebugAssetBundle:
 
 
 # ─── Block 1: Class Definition & Constructor ──────────────
-class CompositorDebugAggregate(
-    CompositorDebugAggregateProtocol, ICompositorDebugProtocol
-):
+class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugProtocol):
     """Compositor-owned aggregate wiring the four debug protocols together.
 
     This is the only aggregate that re-exposes all four compositor debug
@@ -155,7 +153,7 @@ class CompositorDebugAggregate(
         )
         scripting_data = json.loads(scripting_manifest_path.read_text(encoding="utf-8"))
         manifest_layers = self._manifest_layers_from_data(scripting_data)
-        total_frames = CompositorDebugAggregate._manifest_int(
+        total_frames = CompositorDebugAggregateImpl._manifest_int(
             scripting_data, "total_frames"
         )
 
@@ -300,7 +298,7 @@ class CompositorDebugAggregate(
 
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
     def __repr__(self) -> str:
-        return "CompositorDebugAggregate()"
+        return "CompositorDebugAggregateImpl()"
 
     @staticmethod
     def _debug_dir(subdir: str, explicit: Path | None) -> Path:
@@ -611,7 +609,6 @@ class CompositorDebugAggregate(
 
 
 __all__ = [
-    "CompositorDebugAggregate",
-    "CompositorDebugAggregateProtocol",
+    "CompositorDebugAggregateImpl",
     "DebugAssetBundle",
 ]

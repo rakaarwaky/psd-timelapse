@@ -37,8 +37,8 @@ from modules.shared.src.common.utility_common_request_context import (
 from modules.shared.src.scripting.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
-from modules.shared.src.system.contract_system_protocol import (
-    SystemCapabilitySeamProtocol,
+from modules.shared.src.system.contract_system_aggregate import (
+    SystemAggregate,
 )
 from modules.shared.src.system.taxonomy_system_error import (
     SystemControllerError,
@@ -86,7 +86,7 @@ def _client(
     tmp_path: Path | None = None, result: RunResultVO | None = None
 ) -> tuple[TestClient, Mock]:
     """Wire the surface onto a stubbed System aggregate."""
-    orchestrator = Mock(spec=SystemCapabilitySeamProtocol)
+    orchestrator = Mock(spec=SystemAggregate)
     orchestrator.load_config.return_value = _config(
         tmp_path if tmp_path is not None else Path("/non-managed-dir")
     )

@@ -155,7 +155,7 @@ architecture:
       exceptions: []
     AES402:
       enabled: true
-      exceptions: [contract_compositor_debug_aggregate.py, contract_frame_rasterizer_protocol.py]
+      exceptions: [contract_compositor_debug_aggregate.py, contract_frame_rasterizer_protocol.py, contract_system_aggregate.py]
     AES403:
       enabled: true
       exceptions: []

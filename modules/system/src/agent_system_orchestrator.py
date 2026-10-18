@@ -36,9 +36,6 @@ from modules.shared.src.system.contract_system_aggregate import SystemAggregate
 from modules.shared.src.system.contract_system_pipeline_protocol import (
     ISystemPipelineProtocol,
 )
-from modules.shared.src.system.contract_system_protocol import (
-    SystemCapabilitySeamProtocol,
-)
 from modules.shared.src.system.contract_system_services_protocol import (
     ISystemConfigurationProtocol,
     ISystemEvidenceProtocol,
@@ -99,7 +96,7 @@ class RunState:
     budget_stage: PipelineStage | None = None
 
 
-class SystemOrchestrator(SystemAggregate, SystemCapabilitySeamProtocol):
+class SystemOrchestrator(SystemAggregate):
     """Coordinate injected System services and upstream pipeline contracts."""
 
     def __init__(

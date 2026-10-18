@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from modules.cli.src.surface_cli_interactive_menu import (
+from modules.cli.src.surface_cli_interactive_command import (
     InteractiveStudio,
     _path_matches,
     _render_banner,
@@ -227,7 +227,7 @@ def test_cli_domain_error_is_caught_like_a_builtin(monkeypatch) -> None:
 def test_explicit_output_path_is_echoed_resolved(monkeypatch, tmp_path: Path) -> None:
     from rich.console import Console
 
-    from modules.cli.src.surface_cli_interactive_menu import _ask_optional_output
+    from modules.cli.src.surface_cli_interactive_command import _ask_optional_output
 
     target = tmp_path / "movie.mp4"
     _feed(monkeypatch, [str(target)])
