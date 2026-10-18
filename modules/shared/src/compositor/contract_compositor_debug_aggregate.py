@@ -23,7 +23,7 @@ from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.compositor.taxonomy_compositor_vo import CompositedSceneVO
 
 
-class CompositorDebugAggregateProtocol(ABC):
+class CompositorDebugAggregate(ABC):
     """One typed interface for the compositor's visual-debug capabilities.
 
     The concrete :class:`CompositorDebugAggregate`
@@ -103,4 +103,4 @@ class CompositorDebugAggregateProtocol(ABC):
         ...
 
 
-__all__ = ["CompositorDebugAggregateProtocol"]
+__all__ = ["CompositorDebugAggregate"]

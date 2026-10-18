@@ -77,7 +77,6 @@ __all__ = [
     "RunPathsVO",
     "RunResultVO",
     "SystemAggregate",
-    "SystemCapabilitySeamProtocol",
     "SystemConfigError",
     "SystemConfigVO",
     "SystemControllerError",

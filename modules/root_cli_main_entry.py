@@ -29,7 +29,7 @@ if not _ROOT_INSTALLED and str(_REPO_ROOT) not in sys.path:
 from modules.animator.src.root_animator_container import AnimatorContainer
 from modules.cli.src.surface_cli_animator_command import AnimatorCommand
 from modules.cli.src.surface_cli_diagnostics_command import DiagnosticsCommand
-from modules.cli.src.surface_cli_interactive_menu import InteractiveStudio
+from modules.cli.src.surface_cli_interactive_command import InteractiveStudio
 from modules.cli.src.surface_cli_scripting_command import ScriptingCommand
 from modules.cli.src.surface_cli_system_command import SystemCommand
 from modules.compositor.src.root_compositor_container import CompositorContainer

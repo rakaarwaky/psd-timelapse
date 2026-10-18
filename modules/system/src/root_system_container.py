@@ -13,9 +13,6 @@ from modules.shared.src.system.contract_system_aggregate import SystemAggregate
 from modules.shared.src.system.contract_system_pipeline_protocol import (
     ISystemPipelineProtocol,
 )
-from modules.shared.src.system.contract_system_protocol import (
-    SystemCapabilitySeamProtocol,
-)
 from modules.shared.src.system.contract_system_services_protocol import (
     ISystemConfigurationProtocol,
     ISystemEvidenceProtocol,
@@ -111,7 +108,6 @@ class SystemContainer:
         # The aggregate typing is enforced by the constructor signature
         # and mypy; no runtime guard needed.
         _ = SystemAggregate
-        _ = SystemCapabilitySeamProtocol
 
     def _build_default_pipeline(self) -> ISystemPipelineProtocol:
         """Compose the Compositor and Renderer containers for one real render."""

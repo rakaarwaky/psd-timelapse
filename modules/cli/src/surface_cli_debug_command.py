@@ -13,7 +13,7 @@ from pathlib import Path
 
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.compositor.contract_compositor_debug_aggregate import (
-    CompositorDebugAggregateProtocol,
+    CompositorDebugAggregate,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import CompositedSceneVO
 
@@ -21,7 +21,7 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import CompositedScene
 class DebugCommand:
     """Smart CLI surface over the compositor debug aggregate."""
 
-    def __init__(self, aggregate: CompositorDebugAggregateProtocol) -> None:
+    def __init__(self, aggregate: CompositorDebugAggregate) -> None:
         self._aggregate = aggregate
 
     def debug_dir(self, subdir: str, explicit: Path | None = None) -> Path:

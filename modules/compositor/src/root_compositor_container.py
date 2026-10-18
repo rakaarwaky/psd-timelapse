@@ -13,7 +13,7 @@ from modules.compositor.src.capabilities_camera_projection import (
 )
 from modules.compositor.src.capabilities_canvas_mapping import CapabilitiesCanvasMapping
 from modules.compositor.src.capabilities_compositor_debug import (
-    CompositorDebugAggregate,
+    CompositorDebugAggregateImpl,
 )
 from modules.compositor.src.capabilities_compositor_frame_composition import (
     CapabilitiesCompositorFrameComposition,
@@ -50,7 +50,7 @@ from modules.shared.src.compositor.contract_compositor_aggregate import (
     CompositorDependencies,
 )
 from modules.shared.src.compositor.contract_compositor_debug_aggregate import (
-    CompositorDebugAggregateProtocol,
+    CompositorDebugAggregate,
 )
 from modules.shared.src.compositor.contract_compositor_debug_protocol import (
     ICompositorDebugProtocol,
@@ -139,7 +139,7 @@ class CompositorContainer:
             scene_assembly=scene_assembly,
             frame_composition=frame_composition,
         )
-        debug_aggregate: CompositorDebugAggregateProtocol = CompositorDebugAggregate(
+        debug_aggregate: CompositorDebugAggregate = CompositorDebugAggregateImpl(
             scripting=cast(ScriptingCapabilitySeamProtocol, scripting_aggregate),
             animator=cast(AnimatorCapabilitySeamProtocol, animator_aggregate),
             design_mockup=design_mockup,
@@ -268,7 +268,7 @@ class CompositorContainer:
         return self._debug_inspection
 
     @property
-    def debug_aggregate(self) -> CompositorDebugAggregateProtocol:
+    def debug_aggregate(self) -> CompositorDebugAggregate:
         """Return the compositor debug aggregate wiring the four debug protocols."""
         return self._debug_aggregate
 
