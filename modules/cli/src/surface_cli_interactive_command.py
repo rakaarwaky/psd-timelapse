@@ -156,13 +156,22 @@ def _ask_psd_path(console: Console) -> PsdFilePathVO | None:
 def _ask_optional_output(
     console: Console, label: str = "Output path"
 ) -> FilePath | None:
-    raw = _prompt(console, f"{label} (press Enter for automatic per-PSD location): ")
-    if not raw or raw.lower() in _CANCEL_WORDS:
-        console.print("  [dim]i Output: automatic per-PSD XDG layout[/dim]")
-        return None
-    resolved = Path(raw).expanduser().resolve()
-    console.print(f"  [green]→ {label}:[/green] {resolved}")
-    return FilePath(value=str(resolved))
+    while True:
+        raw = _prompt(
+            console, f"{label} (press Enter for automatic per-PSD location): "
+        )
+        if not raw or raw.lower() in _CANCEL_WORDS:
+            console.print("  [dim]i Output: automatic per-PSD XDG layout[/dim]")
+            return None
+        resolved = Path(raw).expanduser().resolve()
+        if resolved.is_dir():
+            console.print(
+                f"  [red]! '{label}' is a directory, not a file.[/red] "
+                f"Enter a file path, or 'q' to fall back to the automatic XDG layout."
+            )
+            continue
+        console.print(f"  [green]→ {label}:[/green] {resolved}")
+        return FilePath(value=str(resolved))
 
 
 class InteractiveStudio:

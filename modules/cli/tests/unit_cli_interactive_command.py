@@ -240,3 +240,22 @@ def test_explicit_output_path_is_echoed_resolved(monkeypatch, tmp_path: Path) ->
         )
     assert result is not None and result.value == str(target.resolve())
     assert str(target.resolve()) in buffer.getvalue()
+
+
+def test_directory_output_is_rejected_and_reprompted(
+    monkeypatch, tmp_path: Path
+) -> None:
+    from rich.console import Console
+
+    from modules.cli.src.surface_cli_interactive_command import _ask_optional_output
+
+    _feed(monkeypatch, [str(tmp_path), str(tmp_path / "manifest.json")])
+    buffer = io.StringIO()
+    with contextlib.redirect_stdout(buffer):
+        result = _ask_optional_output(
+            Console(width=300, file=buffer), "Manifest output path"
+        )
+    assert result is not None
+    assert result.value == str((tmp_path / "manifest.json").resolve())
+    out = buffer.getvalue()
+    assert "is a directory" in out
