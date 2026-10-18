@@ -242,7 +242,9 @@ def test_explicit_output_path_is_echoed_resolved(monkeypatch, tmp_path: Path) ->
     assert str(target.resolve()) in buffer.getvalue()
 
 
-def test_directory_output_is_rejected_and_reprompted(monkeypatch, tmp_path: Path) -> None:
+def test_directory_output_is_rejected_and_reprompted(
+    monkeypatch, tmp_path: Path
+) -> None:
     from rich.console import Console
 
     from modules.cli.src.surface_cli_interactive_command import _ask_optional_output

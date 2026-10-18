@@ -157,7 +157,9 @@ def _ask_optional_output(
     console: Console, label: str = "Output path"
 ) -> FilePath | None:
     while True:
-        raw = _prompt(console, f"{label} (press Enter for automatic per-PSD location): ")
+        raw = _prompt(
+            console, f"{label} (press Enter for automatic per-PSD location): "
+        )
         if not raw or raw.lower() in _CANCEL_WORDS:
             console.print("  [dim]i Output: automatic per-PSD XDG layout[/dim]")
             return None
