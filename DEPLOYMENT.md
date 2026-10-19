@@ -125,6 +125,14 @@ protecting it would add an up-to-date-branch gate to each of them.
 2. `auto-release.yml` opens a versioned release PR `develop → main` after green CI.
 3. Tag on merge (`release.yml`); `main` is the stable deployment ref.
 
+PRs targeting `main` can also be merged by Mergify's merge queue on request.
+The queue is opt-in per PR: add the `auto-merge` label, or comment
+`@mergifyio queue` on the PR. Mergify then updates the PR against `main`,
+re-runs CI, and merges it with a merge commit once the ruleset's required
+checks pass. The label is removed when the PR is merged or closed. Mergify
+reads `.mergify.yml` from `main`, and the `Mergify config` CI job validates
+that file on every PR, so a broken config never reaches the default branch.
+
 ## 7. Rollback
 
 Pin the previous release tag and re-run `./scripts/install.sh` (idempotent,
