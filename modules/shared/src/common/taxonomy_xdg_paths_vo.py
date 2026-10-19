@@ -76,8 +76,7 @@ class XDGPaths:
     def config_dirs() -> tuple[Path, ...]:
         """Preference-ordered system config search dirs ($XDG_CONFIG_DIRS / APP_NAME)."""
         return tuple(
-            base / APP_NAME
-            for base in _get_xdg_dirs("XDG_CONFIG_DIRS", ("/etc/xdg",))
+            base / APP_NAME for base in _get_xdg_dirs("XDG_CONFIG_DIRS", ("/etc/xdg",))
         )
 
     @staticmethod
