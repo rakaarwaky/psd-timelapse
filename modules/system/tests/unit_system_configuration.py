@@ -33,6 +33,7 @@ def _isolate(monkeypatch, tmp_path: Path) -> Path:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "xdg-config"))
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "xdg-data"))
+    monkeypatch.delenv("XDG_CONFIG_DIRS", raising=False)
     monkeypatch.delenv("PSD_TIMELAPSE_CONFIG", raising=False)
     return tmp_path
 
@@ -135,6 +136,36 @@ def test_xdg_config_is_discovered(monkeypatch, tmp_path):
     )
     config = CapabilitiesSystemConfiguration().load()
     assert config.preset.value == "veryslow"
+
+
+def test_xdg_config_dirs_system_fallback_is_discovered(monkeypatch, tmp_path):
+    """XDG_CONFIG_DIRS serves as system-level configuration fallback."""
+    _isolate(monkeypatch, tmp_path)
+    sys_cfg = tmp_path / "sys-xdg"
+    monkeypatch.setenv("XDG_CONFIG_DIRS", str(sys_cfg))
+    _write_config(
+        sys_cfg / "psd-timelapse" / "config.json",
+        '{"preset": "slow"}',
+    )
+    config = CapabilitiesSystemConfiguration().load()
+    assert config.preset.value == "slow"
+
+
+def test_xdg_config_home_wins_over_xdg_config_dirs(monkeypatch, tmp_path):
+    """User-level XDG_CONFIG_HOME outranks system-level XDG_CONFIG_DIRS."""
+    _isolate(monkeypatch, tmp_path)
+    sys_cfg = tmp_path / "sys-xdg"
+    monkeypatch.setenv("XDG_CONFIG_DIRS", str(sys_cfg))
+    _write_config(
+        sys_cfg / "psd-timelapse" / "config.json",
+        '{"preset": "slow"}',
+    )
+    _write_config(
+        tmp_path / "xdg-config" / "psd-timelapse" / "config.json",
+        '{"preset": "faster"}',
+    )
+    config = CapabilitiesSystemConfiguration().load()
+    assert config.preset.value == "faster"
 
 
 def test_workspace_config_wins_over_xdg_config(monkeypatch, tmp_path):

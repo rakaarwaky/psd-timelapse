@@ -24,6 +24,8 @@ BASE_DIR_ENV = (
     "XDG_CACHE_HOME",
     "XDG_STATE_HOME",
     "XDG_RUNTIME_DIR",
+    "XDG_CONFIG_DIRS",
+    "XDG_DATA_DIRS",
 )
 
 
@@ -148,6 +150,24 @@ class TestEnsureDirsScope(unittest.TestCase):
             self.assertFalse((home / ".local/run").exists())
             self.assertFalse((home / "Videos").exists())
 
+    def test_creates_base_dirs_private_0700(self):
+        """The four base dirs are created with mode 0700 for privacy."""
+        old_umask = os.umask(0o022)
+        try:
+            with TemporaryDirectory() as tmp:
+                home = Path(tmp)
+                with patch.dict(os.environ, _clean_xdg_env(home), clear=True):
+                    ensure_base_dirs()
+                    for path in (
+                        XDGPaths.config_dir(),
+                        XDGPaths.data_dir(),
+                        XDGPaths.cache_dir(),
+                        XDGPaths.state_dir(),
+                    ):
+                        self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o700)
+        finally:
+            os.umask(old_umask)
+
     def test_taxonomy_path_module_writes_nothing(self) -> None:
         """XDG resolution stays side-effect free: provisioning left taxonomy."""
         import modules.shared.src.common.taxonomy_xdg_paths_vo as xdg_module
@@ -209,6 +229,55 @@ class TestXdgEnvIsolation(unittest.TestCase):
                 os.environ, {"XDG_RUNTIME_DIR": "relative-run"}, clear=True
             ):
                 self.assertIsNone(XDGPaths.runtime_dir())
+
+    def test_whitespace_env_values_fall_back_to_home(self):
+        """Whitespace-only XDG values are treated as empty and fall back."""
+        with TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            env = _clean_xdg_env(home)
+            env["XDG_DATA_HOME"] = "   "
+            with patch.dict(os.environ, env, clear=True):
+                self.assertEqual(
+                    XDGPaths.data_dir(), home / ".local/share/psd-timelapse"
+                )
+
+    def test_system_dirs_defaults_and_overrides(self):
+        """System search directories follow defaults or colon-separated env values."""
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(
+                XDGPaths.config_dirs(),
+                (Path("/etc/xdg/psd-timelapse"),),
+            )
+            self.assertEqual(
+                XDGPaths.data_dirs(),
+                (
+                    Path("/usr/local/share/psd-timelapse"),
+                    Path("/usr/share/psd-timelapse"),
+                ),
+            )
+            with patch.dict(
+                os.environ,
+                {
+                    "XDG_CONFIG_DIRS": "/custom/etc/xdg:/opt/xdg",
+                    "XDG_DATA_DIRS": "/opt/share:relative/share:/custom/share",
+                },
+                clear=True,
+            ):
+                self.assertEqual(
+                    XDGPaths.config_dirs(),
+                    (
+                        Path("/custom/etc/xdg/psd-timelapse"),
+                        Path("/opt/xdg/psd-timelapse"),
+                    ),
+                )
+                # relative entry "relative/share" is ignored per spec
+                self.assertEqual(
+                    XDGPaths.data_dirs(),
+                    (
+                        Path("/opt/share/psd-timelapse"),
+                        Path("/custom/share/psd-timelapse"),
+                    ),
+                )
 
 
 class TestTaxonomyXdgPaths(unittest.TestCase):

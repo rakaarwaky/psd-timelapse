@@ -19,7 +19,8 @@ from modules.shared.src.common.taxonomy_xdg_paths_vo import (
     XDGPaths,
 )
 
-# The Base Directory spec requires the runtime dir to be private.
+# The Base Directory spec requires private directories for user data and runtime files.
+BASE_DIR_MODE = 0o700
 RUNTIME_DIR_MODE = 0o700
 
 
@@ -34,7 +35,7 @@ def manifest_timestamp() -> str:
 
 
 def ensure_base_dirs() -> None:
-    """Create the four XDG base directories (config, data, cache, state).
+    """Create the four XDG base directories (config, data, cache, state) with mode 0700.
 
     The runtime directory is intentionally excluded: it has no fallback and
     must only be created through :func:`ensure_runtime_dir`, and only when the
@@ -47,7 +48,12 @@ def ensure_base_dirs() -> None:
         XDGPaths.state_dir,
     )
     for dir_fn in dir_fns:
-        dir_fn().mkdir(parents=True, exist_ok=True)
+        path = dir_fn()
+        path.mkdir(mode=BASE_DIR_MODE, parents=True, exist_ok=True)
+        try:
+            os.chmod(path, BASE_DIR_MODE)
+        except OSError:
+            pass
 
 
 def ensure_runtime_dir() -> Path | None:
@@ -67,6 +73,7 @@ def ensure_runtime_dir() -> Path | None:
 
 
 __all__ = [
+    "BASE_DIR_MODE",
     "RUNTIME_DIR_MODE",
     "ensure_base_dirs",
     "ensure_runtime_dir",

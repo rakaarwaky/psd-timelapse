@@ -81,10 +81,12 @@ class CapabilitiesSystemConfiguration(ISystemConfigurationProtocol):
                     f"(from {CONFIG_ENV_VAR})"
                 )
             return from_environment
-        candidates = (
+        candidates = [
             Path.cwd() / WORKSPACE_DIR_NAME / CONFIG_FILE_NAME,
             XDGPaths.config_dir() / CONFIG_FILE_NAME,
-        )
+        ]
+        for sys_config_dir in XDGPaths.config_dirs():
+            candidates.append(sys_config_dir / CONFIG_FILE_NAME)
         return next(
             (candidate for candidate in candidates if candidate.is_file()), None
         )
