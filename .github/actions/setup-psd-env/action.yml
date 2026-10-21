@@ -71,7 +71,7 @@ runs:
         uv pip install --python .venv/bin/python \
           psd-tools==1.17.4 \
           numpy==2.4.2 \
-          Pillow==12.3.0 \
+          Pillow==13.0.0 \
           ffmpeg-python==0.2.0 \
           psutil==7.2.2 \
           pydantic==2.13.4 \

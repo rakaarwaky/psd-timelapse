@@ -11,7 +11,7 @@ dependencies = [
     "psd-timelapse-shared",
     "psd-timelapse-scripting",
     "psd-timelapse-animator",
-    "Pillow==12.3.0",
+    "Pillow==13.0.0",
     "numpy>=2.0,<3",
     "psd-tools==1.17.1",
 ]
