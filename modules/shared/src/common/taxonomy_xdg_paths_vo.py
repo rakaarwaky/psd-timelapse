@@ -31,15 +31,36 @@ MANIFEST_TIMESTAMP_FORMAT = "%Y%m%d_%H%M%S"
 def _get_xdg_dir(env_var: str, default_subdir: str) -> Path:
     """Get XDG directory from env var or default.
 
-    Per the spec, values must be absolute; a relative value is invalid
+    Per the spec, values must be absolute; a relative or empty value is invalid
     and ignored, falling back to the documented $HOME-relative default.
     """
-    env_value = os.environ.get(env_var)
+    env_value = os.environ.get(env_var, "").strip()
     if env_value:
         path = Path(env_value)
         if path.is_absolute():
             return path
     return Path.home() / default_subdir
+
+
+def _get_xdg_dirs(env_var: str, default_dirs: tuple[str, ...]) -> tuple[Path, ...]:
+    """Get search directories from colon-delimited XDG env var or defaults.
+
+    Per the spec, each item must be absolute; relative or empty components
+    are ignored.
+    """
+    env_value = os.environ.get(env_var, "").strip()
+    if env_value:
+        raw_entries = env_value.split(":")
+        valid: list[Path] = []
+        for entry in raw_entries:
+            cleaned = entry.strip()
+            if cleaned:
+                path = Path(cleaned)
+                if path.is_absolute():
+                    valid.append(path)
+        if valid:
+            return tuple(valid)
+    return tuple(Path(d) for d in default_dirs)
 
 
 # XDG Paths
@@ -52,9 +73,26 @@ class XDGPaths:
         return _get_xdg_dir("XDG_CONFIG_HOME", ".config") / APP_NAME
 
     @staticmethod
+    def config_dirs() -> tuple[Path, ...]:
+        """Preference-ordered system config search dirs ($XDG_CONFIG_DIRS / APP_NAME)."""
+        return tuple(
+            base / APP_NAME for base in _get_xdg_dirs("XDG_CONFIG_DIRS", ("/etc/xdg",))
+        )
+
+    @staticmethod
     def data_dir() -> Path:
         """~/.local/share/psd-timelapse/ - User data (manifests, outputs)."""
         return _get_xdg_dir("XDG_DATA_HOME", ".local/share") / APP_NAME
+
+    @staticmethod
+    def data_dirs() -> tuple[Path, ...]:
+        """Preference-ordered system data search dirs ($XDG_DATA_DIRS / APP_NAME)."""
+        return tuple(
+            base / APP_NAME
+            for base in _get_xdg_dirs(
+                "XDG_DATA_DIRS", ("/usr/local/share", "/usr/share")
+            )
+        )
 
     @staticmethod
     def venv_dir() -> Path:
