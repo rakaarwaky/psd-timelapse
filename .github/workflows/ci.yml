@@ -317,3 +317,23 @@ jobs:
 
       - name: Build source distribution and wheel
         run: uv build
+
+  mergify-config:
+    name: Mergify config
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # `mergify config validate` fetches the public JSON schema and checks the
+    # file locally, so this job needs no Mergify credential and exposes no
+    # token. It fails before a broken .mergify.yml reaches the default branch,
+    # where Mergify reads it.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install mergify-cli
+        # Pinned to v1.3.0, matching the SHA-pinned actions used elsewhere in
+        # this workflow. setup-cli verifies the binary against the release
+        # SHA256SUMS before putting it on PATH.
+        uses: Mergifyio/setup-cli@dc99f07e699b94b39e5495c24596372813eadcbc # v1.3.0
+
+      - name: Validate .mergify.yml
+        run: mergify config validate
