@@ -4,7 +4,6 @@ FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
 State: Done (local); hosted rows spec-only
-Health: On Track
 Last Updated: 2026-09-17
 
 ## Current Condition

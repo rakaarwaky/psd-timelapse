@@ -4,7 +4,6 @@ FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
 State: Idea (spec-only, no `src/`)
-Health: On Track
 Last Updated: 2026-09-17
 
 ## Current Condition
@@ -40,7 +39,7 @@ Everything routes through modules/api `API-04` (hosted profile).
 | Tests | Deferred | No tests exist for this unit; the directory holds the FRD only. |
 | Scenario evidence | Deferred | HAC-001 defines the acceptance criterion for an unbuilt unit. |
 | Docs | Done | [FRD.md](FRD.md) is specification-only; the deferred state is documented here. |
-| P3 posture | Idea | Health is On Track: deferral is the designed state, and the gate is the local UI. |
+| P3 posture | Idea | Deferral is the designed state, and the gate is the local UI. |
 
 ## Change Log
 
