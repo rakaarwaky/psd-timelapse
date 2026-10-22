@@ -4,7 +4,6 @@ FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
 State: Done
-Health: QA verified at 0af2cd2
 Last Updated: 2026-09-18
 
 ## Current Condition
@@ -92,8 +91,8 @@ None — `RENDER-01`..`RENDER-03` closed together in the scenario-evidence pass;
 | 2026-09-15 | Unified surface caches hardened after PR #61 review (`ba8a4f1`) | @raka |
 | 2026-09-15 | Benches taken out of the pass/fail gate (`7950553`) | @raka |
 | 2026-09-15 | 77 tests re-run green at `b8a624d`; cpu collect 74 passed + 3 skipped in 15.35s (`WS-09`); pipeline test timed 13.28s / 13.91s | @raka |
-| 2026-09-15 | Health recorded as At Risk: three open scenario-evidence gaps incl. determinism | @raka |
-| 2026-09-15 | Determinism and stream-memory tests added and 8 scenarios mapped (`fa19c37`); RENDER-01..RENDER-03 closed, Health back to On Track | @raka |
+| 2026-09-15 | State recorded as At Risk: three open scenario-evidence gaps incl. determinism | @raka |
+| 2026-09-15 | Determinism and stream-memory tests added and 8 scenarios mapped (`fa19c37`); RENDER-01..RENDER-03 closed, state back to On Track | @raka |
 | 2026-09-15 | `test_system_pipeline_renders_fixture_psd_to_mp4` pins the 1.0 s background-only intro hold and the absence of reveal keyframes (`9f4385a`) | @raka |
 | 2026-09-15 | Migrated to backlog format v3; per-FR rows split from the lumped Done rows | @raka |
 | 2026-09-16 | Merged-plan `X-T3` investigated, not closed: measured that the renderer has no clip stage and that `SceneFrame.clip_bounds`/`SceneLayer.clip_bounds` are written but read by no production code (byte-identical CPU frames with the clip unset, tight and wide). Design-only clipping is compositor-side silhouette masking. The scenario stays a Gap pending a spec decision on whether FR-004 is corrected or the rasterizer gains a clip stage | @raka |

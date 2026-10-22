@@ -4,7 +4,6 @@ FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
 State: In Progress
-Health: On Track
 Last Updated: 2026-09-18
 
 ## Current Condition

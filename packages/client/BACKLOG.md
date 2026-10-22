@@ -4,7 +4,6 @@ FRD: [PRD.md](PRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
 State: Idea
-Health: On Track
 Last Updated: 2026-09-15
 
 ## Current Condition
@@ -46,7 +45,7 @@ Everything here routes through modules/api `API-04` (hosted profile); nothing in
 | Tests | Deferred | No tests exist for this package; the directory holds the PRD only. |
 | Scenario evidence | Deferred | PRD § 6 defines AC-001..AC-010 for a client that is not built. |
 | Docs | Done | [PRD.md](PRD.md) is specification-only; the deferred state is documented here and in the root backlog. |
-| P3 posture | Idea | Health is On Track rather than Blocked: deferral is the designed v1.0 state, and the v1.0 gate is the local dashboard. |
+| P3 posture | Idea | Deferral is the designed v1.0 state rather than a blocker, and the v1.0 gate is the local dashboard. |
 
 ## Deferred
 

@@ -24,7 +24,6 @@
 | `packages/jobs`           | P3   | [FRD](packages/jobs/FRD.md)                                         | [BACKLOG](packages/jobs/BACKLOG.md)                                            |
 
 State: In Progress
-Health: At Risk
 Last Updated: 2026-10-11
 
 ## Current Condition
@@ -48,15 +47,6 @@ Last Updated: 2026-10-11
 | Released | Done and shipped in a release. A module (or subset of modules) may be released in isolation; a release cut does not require every module to be Done. |
 | Deferred | Intentionally out of current scope; reason in Actual Condition. |
 
-Feature Health, the header field on feature backlogs:
-
-- On Track — nothing threatens the tier's scope.
-- At Risk — open gaps could compromise the tier's gate.
-- Blocked — work cannot proceed; name the blocker.
-- Ready for QA — no open backlog items; a verification sweep is outstanding.
-- Ready for Release — all evidence for the feature is recorded.
-- Released — shipped.
-
 ### Status policy
 - Status is **verified, not self-reported**. A row reaches Done only after someone re-ran the evidence command and read its output; `Ready` means "specified, not started", not "broken".
 - **Release gate:** a release cut (a tag on `main`) ships whatever the owner selects at that moment. Modules move to `Released` as soon as they are `Done` and the owner cuts a release that includes them; a cut does not require every module to be `Done`. Before the cut, the module's rows are `Done`; after it, they are `Released`. `main` holds the last released state and is not targeted by task or consolidation work — only by an owner-approved release cut. This is the rule behind `WS-19`.
@@ -66,18 +56,18 @@ Feature Health, the header field on feature backlogs:
 - Feature backlogs carry file-specific content only: no policy prose, no definitions, no repeated paragraphs. State definitions live once, in this file.
 
 ### Feature roll-up
-| Feature | Tier | State | Health | Next Action |
-|---|---|---|---|---|
-| `modules/scripting` | P0 | Done | Ready for QA | None open; SCRIPT-01 closed at `fa19c37` and the layer-name cap single-owner (`COMP-03`) landed at `54648bb` |
-| `modules/animator` | P0 | Done | Ready for QA | None open; the tree is under the CI type gate as of WS-03 |
-| `modules/compositor` | P0 | In Progress | On Track | `COMP-02` highlight easing waits on a re-certification decision (Deferred); `X-A3` closed at `165a50f` (debug scene assembly moved behind `CompositorDebugProtocol`) |
-| `modules/renderer` | P0 | Done | Ready for QA | `X-T3` closed at `e1828e8` (per-plane design-clip pixel assertion); `RENDER-01` is now 6 Automated / 2 Proxy / 0 Gap. `X-T6` closed at `e1828e8` (budget decision recorded in PRD §2.4/§13: the enforced budget is the 32-test per-unit bench regression threshold, not a wall-clock E2E gate). |
-| `modules/system` | P0 | Done | Ready for QA | None open; `SYSTEM-03` closed at `695acf2`, `SYSTEM-04` at `83e781e`, orphan evidence retention at `008bae7` |
-| `modules/shared` | P0 | Done | Ready for QA | None open; evidence accrues in consumer audits |
-| `modules/cli` | P0 | Done | Ready for QA | FR-001..FR-007 green (89 tests re-run at `898bb94`); CLI-01/CLI-02 closed by FR-007 and the alias `-j` notice |
-| `modules/api` | P1 | Done | Ready for QA | None open; API-01 SSE `state` event closed at `a060f58` and the AC-001..AC-011 mapping at `48bed30`. `X-T5` (live-API web UI walkthrough) is the P2 gate, not an API row |
-| `packages/*` (shared, shell, input, config, run, progress, errors, output) | P2 | Done | Ready for QA | `P2-02` LAC-001..LAC-010 live-API walkthrough closed at `f983641` (`X-T5`): all 8 steps green, step 8 (retry-after-cancel) passes on the first click after the `SYSTEM-06`/`DASH-05` fix; per-unit evidence in each feature's `BACKLOG.md` and `.qwen/tmp/xt5-walk-evidence.json` |
-| `packages/*` (auth, tenant, upload, jobs) | P3 | Idea | On Track | CLIENT-01 when P3 opens; hosted routes drop the `/api/v1` version segment (closes `CLIENT-01` spec drift), gated on `API-04` |
+| Feature | Tier | State | Next Action |
+|---|---|---|---|
+| `modules/scripting` | P0 | Done | None open; SCRIPT-01 closed at `fa19c37` and the layer-name cap single-owner (`COMP-03`) landed at `54648bb` |
+| `modules/animator` | P0 | Done | None open; the tree is under the CI type gate as of WS-03 |
+| `modules/compositor` | P0 | In Progress | `COMP-02` highlight easing waits on a re-certification decision (Deferred); `X-A3` closed at `165a50f` (debug scene assembly moved behind `CompositorDebugProtocol`) |
+| `modules/renderer` | P0 | Done | `X-T3` closed at `e1828e8` (per-plane design-clip pixel assertion); `RENDER-01` is now 6 Automated / 2 Proxy / 0 Gap. `X-T6` closed at `e1828e8` (budget decision recorded in PRD §2.4/§13: the enforced budget is the 32-test per-unit bench regression threshold, not a wall-clock E2E gate). |
+| `modules/system` | P0 | Done | None open; `SYSTEM-03` closed at `695acf2`, `SYSTEM-04` at `83e781e`, orphan evidence retention at `008bae7` |
+| `modules/shared` | P0 | Done | None open; evidence accrues in consumer audits |
+| `modules/cli` | P0 | Done | FR-001..FR-007 green (89 tests re-run at `898bb94`); CLI-01/CLI-02 closed by FR-007 and the alias `-j` notice |
+| `modules/api` | P1 | Done | None open; API-01 SSE `state` event closed at `a060f58` and the AC-001..AC-011 mapping at `48bed30`. `X-T5` (live-API web UI walkthrough) is the P2 gate, not an API row |
+| `packages/*` (shared, shell, input, config, run, progress, errors, output) | P2 | Done | `P2-02` LAC-001..LAC-010 live-API walkthrough closed at `f983641` (`X-T5`): all 8 steps green, step 8 (retry-after-cancel) passes on the first click after the `SYSTEM-06`/`DASH-05` fix; per-unit evidence in each feature's `BACKLOG.md` and `.qwen/tmp/xt5-walk-evidence.json` |
+| `packages/*` (auth, tenant, upload, jobs) | P3 | Idea | CLIENT-01 when P3 opens; hosted routes drop the `/api/v1` version segment (closes `CLIENT-01` spec drift), gated on `API-04` |
 
 ## Backlog
 
