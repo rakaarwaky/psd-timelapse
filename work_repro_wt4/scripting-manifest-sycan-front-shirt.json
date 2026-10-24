@@ -1,0 +1,92 @@
+{
+  "psd_path": "/home/raka/orca/workspaces/psd-timelapse/fix-gpu-rasterizer-black-white/fixtures/sycan-front-shirt.psd",
+  "total_frames": 441,
+  "fps": 30.0,
+  "duration_seconds": 14.7,
+  "layers": [
+    {
+      "id": "layer_0_0",
+      "name": "mockup only hoodie",
+      "bounds": {
+        "x": 145.0,
+        "y": 80.0,
+        "width": 1254.0,
+        "height": 1298.0
+      },
+      "visible": true,
+      "sequence_folder": "layer_0_0/",
+      "animation_type": "none",
+      "motion": "",
+      "source_direction": "center",
+      "visible_range": [
+        0,
+        441
+      ],
+      "duration": 14.7,
+      "clip_duration": 0.0
+    },
+    {
+      "id": "layer_0_1",
+      "name": "design left",
+      "bounds": {
+        "x": 160.0,
+        "y": 756.0,
+        "width": 130.0,
+        "height": 284.0
+      },
+      "visible": true,
+      "sequence_folder": "layer_0_1/",
+      "animation_type": "brush",
+      "motion": "vertical",
+      "source_direction": "top",
+      "visible_range": [
+        36,
+        126
+      ],
+      "duration": 2.5,
+      "clip_duration": 0.5
+    },
+    {
+      "id": "layer_0_2",
+      "name": "design right",
+      "bounds": {
+        "x": 1244.0,
+        "y": 764.0,
+        "width": 145.0,
+        "height": 275.0
+      },
+      "visible": true,
+      "sequence_folder": "layer_0_2/",
+      "animation_type": "brush",
+      "motion": "vertical",
+      "source_direction": "top",
+      "visible_range": [
+        156,
+        246
+      ],
+      "duration": 2.5,
+      "clip_duration": 0.5
+    },
+    {
+      "id": "layer_0_3",
+      "name": "design center",
+      "bounds": {
+        "x": 406.0,
+        "y": 482.0,
+        "width": 746.0,
+        "height": 674.0
+      },
+      "visible": true,
+      "sequence_folder": "layer_0_3/",
+      "animation_type": "drag",
+      "motion": "vertical",
+      "source_direction": "bottom",
+      "visible_range": [
+        276,
+        381
+      ],
+      "duration": 3.0,
+      "clip_duration": 0.5
+    }
+  ]
+}
