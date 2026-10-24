@@ -18,7 +18,6 @@ os.environ.setdefault("EGL_PLATFORM", "surfaceless")
 # contextdata sees the native EGL context and GL wrappers resolve.
 os.environ.setdefault("PYOPENGL_PLATFORM", "egl")
 
-import ctypes
 import threading
 from collections import OrderedDict
 from collections.abc import Sequence
@@ -39,14 +38,11 @@ from OpenGL.GL import (
     GL_COLOR_BUFFER_BIT,
     GL_DEPTH_BUFFER_BIT,
     GL_DEPTH_TEST,
-    GL_DYNAMIC_COPY,
     GL_FRAGMENT_SHADER,
     GL_FRAMEBUFFER,
     GL_LEQUAL,
     GL_LINEAR,
     GL_ONE_MINUS_SRC_ALPHA,
-    GL_PIXEL_PACK_BUFFER,
-    GL_READ_ONLY,
     GL_RGBA,
     GL_SRC_ALPHA,
     GL_TEXTURE_2D,
@@ -57,12 +53,10 @@ from OpenGL.GL import (
     GL_UNSIGNED_BYTE,
     GL_UNSIGNED_INT,
     GL_VERTEX_SHADER,
-    glBindBuffer,
     glBindFramebuffer,
     glBindTexture,
     glBindVertexArray,
     glBlendFunc,
-    glBufferData,
     glClear,
     glClearColor,
     glDeleteBuffers,
@@ -74,15 +68,12 @@ from OpenGL.GL import (
     glDrawElements,
     glEnable,
     glFinish,
-    glGenBuffers,
     glGenTextures,
-    glMapBuffer,
     glReadPixels,
     glTexImage2D,
     glTexParameteri,
     glUniform1i,
     glUniformMatrix4fv,
-    glUnmapBuffer,
     glUseProgram,
     glViewport,
     shaders,
@@ -498,21 +489,28 @@ def _accum_draw_scene_to_fbo(
         _draw_scene_layer(layer, locations, texture_size)
 
 
-def _read_pbo_to_numpy(pbo_index: int, width: int, height: int) -> np.ndarray:
-    """Map the PBO and return a top-to-bottom RGBA uint8 numpy array."""
-    pbo = _pbo_handles[pbo_index]
-    glBindBuffer(GL_PIXEL_PACK_BUFFER, pbo)
-    ptr = glMapBuffer(GL_PIXEL_PACK_BUFFER, GL_READ_ONLY)
-    if ptr is None:
-        glUnmapBuffer(GL_PIXEL_PACK_BUFFER)
-        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
-        raise RuntimeError("glMapBuffer returned NULL for PBO ring slot")
-    nbytes = width * height * 4
-    raw = bytes((ctypes.c_ubyte * nbytes).from_address(int(ptr)))
-    out = np.frombuffer(raw, dtype=np.uint8).reshape(height, width, 4)[::-1].copy()
-    glUnmapBuffer(GL_PIXEL_PACK_BUFFER)
-    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
-    return out
+def _read_frame_to_numpy(width: int, height: int) -> np.ndarray:
+    """Read the current default framebuffer into a top-to-bottom numpy array.
+
+    Uses direct ``glReadPixels`` (no PBO) because PBO readback returns
+    all-zero data on this EGL driver.  ``render_frame`` already uses this
+    approach successfully.
+    """
+    pixels = glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE)
+    if not isinstance(pixels, bytes):
+        raise TypeError("glReadPixels did not return raw RGBA pixel data")
+    return np.frombuffer(pixels, dtype=np.uint8).reshape(height, width, 4)[::-1].copy()
+
+
+def _read_sample_fbo_to_image(width: int, height: int) -> Image.Image:
+    """Read back a uint8 sample FBO as a top-to-bottom RGBA image."""
+    glFinish()
+    glBindFramebuffer(GL_FRAMEBUFFER, _sample_fbo_id)
+    pixels = glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE)
+    if not isinstance(pixels, bytes):
+        raise TypeError("glReadPixels did not return raw RGBA pixel data")
+    image = Image.frombytes("RGBA", (width, height), pixels)
+    return image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
 
 
 def render_batch(
@@ -591,33 +589,24 @@ def render_batch_accumulated(
         n = len(scene_frames)
 
         if n == 1:
-            # Single sample: render directly into accum FBO 0, then resolve
-            glBindFramebuffer(GL_FRAMEBUFFER, _accum_fbo_ids[0])
-            glViewport(0, 0, width, height)
-            glClearColor(0.0, 0.0, 0.0, 0.0)
-            glClear(GL_COLOR_BUFFER_BIT)
-            glEnable(GL_BLEND)
-            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA)
-            for layer in scene_frames[0].layers:
-                if not layer.visible:
-                    continue
-                _tex_id, texture_size = _bind_layer_texture(layer, textures_to_delete)
-                _draw_scene_layer(layer, locations, texture_size)
-            result = run_resolve_shader(
-                _resolve_program,
-                _accum_tex_ids,
-                _accum_vao,
-                0,
-                _sample_fbo_id,
-                width,
-                height,
+            # Single sample: draw into the uint8 sample FBO, then copy its
+            # pixels into the resolve destination for a uniform readback.
+            _accum_draw_scene_to_fbo(
+                scene_frames[0], locations, textures_to_delete, width, height
             )
+            glBindFramebuffer(GL_FRAMEBUFFER, _sample_fbo_id)
+            result = _read_sample_fbo_to_image(width, height)
         else:
             # Multi-sample ping-pong: each sample is drawn into the uint8
             # sample FBO, then folded into a float32 accumulator with its
-            # normalized weight.  The two accum FBOs start zero (cleared at
-            # init); pass i reads accum[i%2], writes accum[(i+1)%2].  After
-            # n passes the running sum lives in accum[n%2].
+            # normalized weight.  The two accum FBOs must be zeroed before
+            # every call because they are process-global and retain residual
+            # values from the previous batch, causing progressive over-bright
+            # accumulation when the sample count changes between frames.
+            for fbo in _accum_fbo_ids:
+                glBindFramebuffer(GL_FRAMEBUFFER, fbo)
+                glClearColor(0.0, 0.0, 0.0, 0.0)
+                glClear(GL_COLOR_BUFFER_BIT)
             for i, sf in enumerate(scene_frames):
                 _accum_draw_scene_to_fbo(
                     sf, locations, textures_to_delete, width, height
@@ -651,35 +640,11 @@ def render_batch_accumulated(
         bind_surface_manager(None)
 
 
-# ─── Section 5b: PBO Ring ───────────────────────────────────
-_PBO_RING_SIZE: Final = 4
-_pbo_handles: list[int] = []
-_pbo_active: bool = False
-
-
-def _pbo_ring_init(width: int, height: int) -> None:
-    """Create the PBO ring once, sized to one frame's readback."""
-    global _pbo_active, _pbo_handles
-    if _pbo_active:
-        return
-    nbytes = width * height * 4
-    _pbo_handles = [int(glGenBuffers(1)) for _ in range(_PBO_RING_SIZE)]
-    for h in _pbo_handles:
-        glBindBuffer(GL_PIXEL_PACK_BUFFER, h)
-        glBufferData(GL_PIXEL_PACK_BUFFER, nbytes, None, GL_DYNAMIC_COPY)
-    glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
-    _pbo_active = True
-
-
-def _pbo_ring_release() -> None:
-    """Delete the PBO ring when the pipeline is torn down."""
-    global _pbo_active, _pbo_handles
-    if not _pbo_active:
-        return
-    for h in _pbo_handles:
-        _delete_gl_resource(h, glDeleteBuffers)
-    _pbo_handles = []
-    _pbo_active = False
+# ─── Section 5b: Readback ───────────────────────────────────
+# PBO readback is removed: on this EGL driver glReadPixels into a
+# GL_PIXEL_PACK_BUFFER returns all-zero data when mapped.  The direct
+# glReadPixels path used by render_frame is correct and fast enough
+# for batches of ≤5 frames.
 
 
 def render_batch_np(
@@ -715,7 +680,6 @@ def render_batch_np(
         if not _bind_pipeline_current():
             raise RuntimeError("Failed to bind EGL context to render thread")
 
-        _pbo_ring_init(width, height)
         program = _PIPELINE.program
         vao = _PIPELINE.vao
         glViewport(0, 0, width, height)
@@ -735,7 +699,6 @@ def render_batch_np(
 
         textures_to_delete: list[int] = []
         images: list[np.ndarray] = []
-        n = len(scene_frames)
         for i, sf in enumerate(scene_frames):
             glClearColor(0.0, 0.0, 0.0, 0.0)
             glClear(int(GL_COLOR_BUFFER_BIT) | int(GL_DEPTH_BUFFER_BIT))
@@ -744,23 +707,8 @@ def render_batch_np(
                     continue
                 _tex_id, texture_size = _bind_layer_texture(layer, textures_to_delete)
                 _draw_scene_layer(layer, locations, texture_size)
-
-            pbo_index = i % _PBO_RING_SIZE
-            pbo = _pbo_handles[pbo_index]
-            glBindBuffer(GL_PIXEL_PACK_BUFFER, pbo)
-            try:
-                glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE)
-            except _GLError:
-                pass
-            glBindBuffer(GL_PIXEL_PACK_BUFFER, 0)
-
-            if i > 0:
-                prev_index = (i - 1) % _PBO_RING_SIZE
-                images.append(_read_pbo_to_numpy(prev_index, width, height))
-
-        if n > 0:
-            last_index = (n - 1) % _PBO_RING_SIZE
-            images.append(_read_pbo_to_numpy(last_index, width, height))
+            glFinish()
+            images.append(_read_frame_to_numpy(width, height))
 
         if textures_to_delete:
             glDeleteTextures(textures_to_delete)
@@ -910,7 +858,6 @@ def release() -> None:
     _release_texture_cache()
     _release_quad_buffers()
     _accum_fbo_release()
-    _pbo_ring_release()
     _release_egl_context()
 
     with _PIPELINE_LOCK:

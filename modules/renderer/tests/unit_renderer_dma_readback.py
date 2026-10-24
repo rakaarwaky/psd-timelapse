@@ -1,4 +1,4 @@
-"""Tests for the numpy PBO readback path and byte-identity vs the bytes path."""
+"""Tests for the numpy direct-readback path and byte-identity vs the bytes path."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from modules.shared.src.renderer.utility_camera_relative_motion_blur import (
     accumulate_linear_light_np,
 )
 from modules.shared.src.renderer.utility_gpu_rasterizer import (
-    _read_pbo_to_numpy,  # noqa: F401  (import check)
+    _read_frame_to_numpy,  # noqa: F401  (import check)
 )
 
 
