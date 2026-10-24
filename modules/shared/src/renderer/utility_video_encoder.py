@@ -99,8 +99,8 @@ def resolve_ffmpeg_codec(ffmpeg_path: str, requested_codec: str) -> str:
     # won the probe and VAAPI was never selected.
     candidates: list[str] = []
     if os.path.exists(VAAPI_DEVICE_PATH):
-        candidates.append("hevc_vaapi")
         candidates.append("h264_vaapi")
+        candidates.append("hevc_vaapi")
     candidates.append(requested_codec)
     candidates += ["libx264", "libopenh264", "h264_amf", "h264_nvenc", "mpeg4"]
     for c in candidates:
