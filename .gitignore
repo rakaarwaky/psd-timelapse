@@ -64,9 +64,9 @@ Thumbs.db
 manifest/
 
 .qwen-web/
-.agents/finding
-.agents/plan
-.agents/prompts
+# Agent workspaces, scratch, and generated tool state
+.agents/
+
 graphify-out/
 # Local caches & Workspaces
 .repowise/
@@ -86,6 +86,3 @@ worktrees/
 .fuse_hidden*
 # pytest-cov artifact
 .coverage
-.agents/plans
-.agents/state
-.agents/tmp
