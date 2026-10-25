@@ -163,6 +163,12 @@ Definition of "deployment ready" (target v1.0):
 
 | 2026-10-22 | `WS-21` opened: 8 blocking pip-audit advisories on Pillow 12.3.0 + certifi 2026.7.22; pins raised to Pillow 13.0.0 / certifi 2026.10.19 across root + compositor pyprojects and the `setup-psd-env` composite action, lock re-resolved; `pytest modules/` → 906 passed, 39 skipped and `ruff check modules/` clean on this branch | @raka |
 
+## Open Questions
+
+| # | Question / Risk | Owner | Deadline | Status |
+|---|-----------------|-------|----------|--------|
+| Q1 | Golden-frame visual-regression strategy (pixel-diff tolerance, fixture set, owning CI job) | @raka | PR 3a | decided — pixel-diff + CPU-only CI job, 2% per-frame tolerance budget, `sycan-front-shirt.psd` + `single-layer.psd` fixtures, `visual-regression` job in `ci.yml` plus nightly GPU variant in `nightly.yml`; recorded in `PRD.md` §13 |
+
 ### Branches in flight
 No open PRs as of 2026-09-15: PRs #61–#66 are all merged into `develop` and `gh pr list --state open` returns empty. The local worktree directories below hold merged or exhausted branches and are pending removal — removal needs explicit approval (`AGENTS.md` security rule) and has not been done here.
 
