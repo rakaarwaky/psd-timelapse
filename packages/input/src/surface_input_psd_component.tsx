@@ -8,13 +8,20 @@ export interface InputPanelProps {
   onSetOutput: (p: string) => void;
 }
 
+/** Derived from the stored inspect view; mirrors the orchestrator's getter. */
+function inspectValid(snapshot: DashboardSnapshot): boolean {
+  const r = snapshot.inspect.result;
+  return r !== null && r.valid !== false;
+}
+
 export function InputPanel({
   snapshot,
   onInspect,
   onSetInput,
   onSetOutput,
 }: InputPanelProps) {
-  const { inspect, inputPath, outputPath, inspectValid } = snapshot;
+  const { inspect, inputPath, outputPath } = snapshot;
+  const valid = inspectValid(snapshot);
   const result = inspect.result;
   const count = result?.layer_count ?? 0;
   return (
@@ -82,7 +89,7 @@ export function InputPanel({
           {inspect.error.stage ? ` (stage: ${inspect.error.stage})` : ""}
         </p>
       )}
-      {!inspectValid && !inspect.pending && (
+      {!valid && !inspect.pending && (
         <p className="hint">
           Start is enabled only after a successful inspection.
         </p>

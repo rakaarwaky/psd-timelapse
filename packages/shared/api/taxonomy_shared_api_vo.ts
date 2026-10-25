@@ -155,7 +155,9 @@ export interface InspectView {
  * DashboardSnapshot view-model VO.
  * A UI view-model data concept defined in Taxonomy to allow passive
  * surfaces to type their props against pure data without importing Contract.
- * Contains only data fields; zero functions or action methods.
+ * Contains only data fields; derived values (runActive, inspectValid,
+ * canStart, startBlockedReason) are computed getters on the Agent
+ * orchestrator, not stored data — so they do not belong here.
  */
 export interface DashboardSnapshot {
   readonly baseUrl: string;
@@ -172,10 +174,6 @@ export interface DashboardSnapshot {
   readonly starting: boolean;
   readonly busyAction: "cancel" | "retry" | null;
   readonly error: ApiErrorBody | null;
-  readonly runActive: boolean;
-  readonly inspectValid: boolean;
-  readonly canStart: boolean;
-  readonly startBlockedReason: string | null;
 }
 
 /**

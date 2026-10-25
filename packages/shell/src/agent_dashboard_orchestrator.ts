@@ -60,10 +60,6 @@ export class DashboardOrchestrator
       starting: false,
       busyAction: null,
       error: null,
-      runActive: false,
-      inspectValid: false,
-      canStart: false,
-      startBlockedReason: null,
     };
   }
 

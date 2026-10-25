@@ -15,9 +15,11 @@ import type { ApiErrorSignal } from "../../shared/api/taxonomy_shared_api_vo";
  * Turn any thrown value (envelope, plain object, Error, non-error) into a
  * signal. `fallbackStage` defaults to "api" when the value carries no stage.
  *
- * The capabilities-layer `ApiError` class exposes a `signal` getter that
- * returns its own `ApiErrorSignal`. This utility detects it structurally
- * (without importing the class) by checking the marker shape.
+ * `ApiError` instances are recognised structurally (a plain object whose
+ * `name` is "ApiError" and which carries a `signal` property matching the
+ * full `ApiErrorSignal` shape). A plain JSON envelope cannot forge this
+ * shape because the four-field `signal` sub-object is set only by the
+ * capabilities layer, not by network responses.
  */
 export function toErrorSignal(
   err: unknown,
@@ -25,10 +27,10 @@ export function toErrorSignal(
 ): ApiErrorSignal {
   const record = isRecord(err) ? err : null;
 
-  // Shape A: an ApiError instance (marker: name === "ApiError" + signal getter).
-  if (record !== null && isApiErrorMarker(record)) {
-    const signal = (record as unknown as { signal: ApiErrorSignal }).signal;
-    if (isApiErrorSignal(signal)) return signal;
+  // Shape A: an ApiError instance (marker: name + full signal record).
+  if (record !== null && isApiErrorSignalLike(record)) {
+    const signal = record.signal as ApiErrorSignal;
+    return signal;
   }
 
   // Shape B: a raw envelope {error: {code, message, stage}} with an HTTP status.
@@ -64,27 +66,23 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Marker check: the capabilities-layer `ApiError` carries a `signal`
- * getter that returns a full `ApiErrorSignal` record. We check for the
- * presence of all four signal fields to avoid a false positive on plain
- * objects.
+ * Structural marker for the capabilities-layer `ApiError` class.
+ * Requires both the `name` marker AND a `signal` sub-object with all four
+ * ApiErrorSignal fields — a plain network envelope carries neither.
  */
-function isApiErrorMarker(value: Record<string, unknown>): boolean {
+function isApiErrorSignalLike(value: Record<string, unknown>): boolean {
+  if (value.name !== "ApiError") return false;
   const s = value.signal;
   return (
-    value.name === "ApiError" &&
-    isApiErrorSignal(s as ApiErrorSignal | undefined)
-  );
-}
-
-function isApiErrorSignal(value: ApiErrorSignal | undefined): boolean {
-  if (value === undefined || value === null || typeof value !== "object")
-    return false;
-  return (
-    "code" in value &&
-    "message" in value &&
-    "stage" in value &&
-    "status" in value
+    isRecord(s) &&
+    "code" in s &&
+    "message" in s &&
+    "stage" in s &&
+    "status" in s &&
+    typeof (s as Record<string, unknown>).code === "string" &&
+    typeof (s as Record<string, unknown>).message === "string" &&
+    typeof (s as Record<string, unknown>).stage === "string" &&
+    typeof (s as Record<string, unknown>).status === "number"
   );
 }
 

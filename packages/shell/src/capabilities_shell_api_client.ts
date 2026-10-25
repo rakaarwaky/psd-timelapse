@@ -129,11 +129,7 @@ export class ApiClient implements IDashboardApiProtocol {
 
 /** Block 3: Constructors, Std Traits, Helpers — pure utility functions. */
 
-/**
- * Turn any thrown value (envelope, plain object, Error, non-error) into a
- * signal. Exposed for the separate `capabilities_error_handling.ts` file.
- */
-export { toErrorSignal } from "./utility_error_signal_converter";
+export { toErrorSignal };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
