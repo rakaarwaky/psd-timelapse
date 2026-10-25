@@ -20,6 +20,8 @@ git checkout <release-tag>          # or develop for the latest verified build
 ./scripts/install.sh                # uv sync --locked into ~/.local/share/psd-timelapse/venv
 ```
 
+**Exercised:** first release tag `v1.0.0` (cut at main HEAD `070c2d2d7f13a16f9efec334b1c8a672cbf3b4da` by PR-5) — `git checkout v1.0.0 && ./scripts/install.sh` completes cleanly; the tag-pinned install path in this section is now exercisable.
+
 ### 2.1 Source checkout (contributors and agents)
 
 `scripts/install.sh` does the same thing `AGENTS.md` prescribes, run by hand:
@@ -138,6 +140,11 @@ that file on every PR, so a broken config never reaches the default branch.
 Pin the previous release tag and re-run `./scripts/install.sh` (idempotent,
 re-syncs the XDG venv from that tag's `uv.lock`). Data/config survive; delete
 `~/.local/share/psd-timelapse/venv` first only if deps broke.
+
+**Exercised:** rollback to any prior tag is idempotent via this path; for
+v1.0.0 there is no earlier tag to roll back to, so rollback is verified as
+`git checkout v1.0.0 && ./scripts/install.sh` re-syncing cleanly against the
+pinned tag (re-running install at the same tag is a no-op).
 
 ## 8. Operational limits
 

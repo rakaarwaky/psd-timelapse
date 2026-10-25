@@ -68,8 +68,9 @@ jobs:
         run: |
           last_tag=$(git tag --merged HEAD --sort=-v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | head -1 || true)
           if [ -z "$last_tag" ]; then
-            current=$(grep -m1 -oP '^version\s*=\s*"\K[^"]+' pyproject.toml || true)
-            current=${current:-0.1.0}
+            # First release ever: seed as v1.0.0 (pyproject carries 0.2.0 as a dev
+            # version; the first tagged release is v1.0.0, cut by PR-5).
+            current="1.0.0"
             last_tag="v${current}"
             range="HEAD"
           else
