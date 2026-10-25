@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import type { DashboardController } from "../../shared/src/taxonomy_shared_api_vo";
+import type { DashboardController } from "../../shared/api/contract_dashboard_aggregate";
 
 /**
  * FR-004 / FR-007 / FR-009: start, cancel, retry.
@@ -11,7 +11,11 @@ import type { DashboardController } from "../../shared/src/taxonomy_shared_api_v
  * default focus is the "Keep rendering" button (the safe choice). "Yes, cancel"
  * issues the actual cancel; "Keep rendering" dismisses the dialog with no call.
  */
-export function RunControls({ ctrl }: { ctrl: DashboardController }) {
+export interface RunControlsProps {
+  ctrl: DashboardController;
+}
+
+export function RunControls({ ctrl }: RunControlsProps) {
   const runTerminal = ctrl.run !== null && !ctrl.runActive;
   const [confirmingCancel, setConfirmingCancel] = useState(false);
   const keepBtnRef = useRef<HTMLButtonElement | null>(null);

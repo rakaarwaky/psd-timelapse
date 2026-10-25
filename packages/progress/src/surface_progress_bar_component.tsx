@@ -1,13 +1,18 @@
-import type { DashboardController } from "../../shared/src/taxonomy_shared_api_vo";
+import type { ProgressSnapshot, RunHandle } from "../../shared/api/taxonomy_shared_api_vo";
 
 /**
  * FR-005: progress mirrors the API snapshot verbatim (stage, current/total,
  * percent, message). The dashboard computes no progress model of its own;
  * the bar width is just the API's percent.
  */
-export function ProgressPanel({ ctrl }: { ctrl: DashboardController }) {
-  const { progress } = ctrl;
-  if (ctrl.run === null) {
+export interface ProgressPanelProps {
+  run: RunHandle | null;
+  progress: ProgressSnapshot | null;
+  warning: string | null;
+}
+
+export function ProgressPanel({ run, progress, warning }: ProgressPanelProps) {
+  if (run === null) {
     return (
       <section className="panel" aria-label="Progress">
         <h2>Progress</h2>
@@ -21,8 +26,8 @@ export function ProgressPanel({ ctrl }: { ctrl: DashboardController }) {
     <section className="panel" aria-label="Progress">
       <h2>Progress</h2>
       <p>
-        Run <code>{ctrl.run.run_id}</code> — state{" "}
-        <strong>{ctrl.run.state}</strong>
+        Run <code>{run.run_id}</code> — state{" "}
+        <strong>{run.state}</strong>
       </p>
       {progress === null ? (
         <p role="status" className="hint">
@@ -55,9 +60,9 @@ export function ProgressPanel({ ctrl }: { ctrl: DashboardController }) {
           </p>
         </>
       )}
-      {ctrl.progressWarning !== null && (
+      {warning !== null && (
         <p className="warn" role="status">
-          {ctrl.progressWarning}
+          {warning}
         </p>
       )}
     </section>

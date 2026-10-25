@@ -1,8 +1,11 @@
-import type { DashboardController } from "../../shared/src/taxonomy_shared_api_vo";
+import type { SystemConfig } from "../../shared/api/taxonomy_shared_api_vo";
 
 /** FR-003: read-only view of GET /api/config defaults. Editing is out of scope for P2. */
-export function ConfigPanel({ ctrl }: { ctrl: DashboardController }) {
-  const { config } = ctrl;
+export interface ConfigPanelProps {
+  config: SystemConfig | null;
+}
+
+export function ConfigPanel({ config }: ConfigPanelProps) {
   return (
     <section className="panel" aria-label="Configuration">
       <h2>Configuration (read-only)</h2>

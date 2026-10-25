@@ -4,12 +4,24 @@ import { vi } from "vitest";
 
 import {
   API_BASE,
-  api,
+  ApiClient,
+  POLL_INTERVAL_MS,
   toErrorSignal,
-} from "../shell/src/surface_shared_api_controller";
+} from "../shell/src/capabilities_shell_api_client";
+import { DashboardOrchestrator } from "../shell/src/agent_dashboard_orchestrator";
 import { App } from "../shell/src/surface_shell_layout";
-import { useDashboard } from "../shell/src/surface_shared_state_hook";
+import { useDashboard } from "../shell/src/surface_dashboard_state_hook";
 import { FIXTURES, MockApi } from "./fixture_test_api";
+
+import { ConfigPanel } from "../config/src/surface_config_output_component";
+import { ErrorPanel } from "../errors/src/surface_error_panel_component";
+import { InputPanel } from "../input/src/surface_input_psd_component";
+import { OutputPanel } from "../output/src/surface_output_download_component";
+import { ProgressPanel } from "../progress/src/surface_progress_bar_component";
+import { RunControls } from "../run/src/surface_run_controls_component";
+import { StatusBar } from "../shell/src/surface_shell_status_component";
+import { createElement } from "react";
+import type { DashboardController } from "../shared/api/contract_dashboard_aggregate";
 
 /**
  * The dashboard polls on setInterval, so the suite fakes timers to make polling
@@ -117,14 +129,53 @@ export function setupDashboard(
     toFake: ["setTimeout", "setInterval", "clearInterval", "clearTimeout"],
   });
 
-  const deps = { api, baseUrl: API_BASE, toErrorSignal };
+  const apiClient = new ApiClient(API_BASE);
+  const orchestrator = new DashboardOrchestrator(
+    apiClient,
+    API_BASE,
+    toErrorSignal,
+    POLL_INTERVAL_MS,
+  );
 
   function TestRoot() {
-    const ctrl = useDashboard(deps);
-    return <App ctrl={ctrl} />;
+    const ctrl = useDashboard(orchestrator);
+    const fullCtrl = orchestrator as unknown as DashboardController;
+    return createElement(App, {
+      health: ctrl.health,
+      statusSlot: createElement(StatusBar, {
+        health: ctrl.health,
+        run: ctrl.run,
+        progress: ctrl.progress,
+        baseUrl: ctrl.baseUrl,
+      }),
+      inputSlot: createElement(InputPanel, {
+        snapshot: ctrl,
+        onInspect: () => void fullCtrl.inspectPsd(),
+        onSetInput: (p: string) => fullCtrl.setInputPath(p),
+        onSetOutput: (p: string) => fullCtrl.setOutputPath(p),
+      }),
+      configSlot: createElement(ConfigPanel, { config: ctrl.config }),
+      runSlot: createElement(RunControls, { ctrl: fullCtrl }),
+      progressSlot: createElement(ProgressPanel, {
+        run: ctrl.run,
+        progress: ctrl.progress,
+        warning: ctrl.progressWarning,
+      }),
+      outputSlot: createElement(OutputPanel, {
+        run: ctrl.run,
+        result: ctrl.result,
+        meta: ctrl.outputMeta,
+        baseUrl: ctrl.baseUrl,
+        onRefresh: () => void fullCtrl.refreshOutput(),
+      }),
+      errorSlot: createElement(ErrorPanel, {
+        error: ctrl.error,
+        onDismiss: () => fullCtrl.dismissError(),
+      }),
+    });
   }
 
-  render(<TestRoot />);
+  render(createElement(TestRoot));
   return drivenUser(userEvent.setup({ delay: null }));
 }
 

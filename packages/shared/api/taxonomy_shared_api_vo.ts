@@ -14,26 +14,11 @@
  *   GET  /api/renders/{id}/output            video/mp4 FileResponse
  *
  * Error payloads are {error: {code, message, stage}}. The dashboard mirrors
- * API state only: states are opaque strings; the terminal set below is the
- * only classification it performs.
+ * API state only: states are opaque strings; the terminal set is the only
+ * classification it performs.
  */
 
 export type ApiState = string;
-
-/** Terminal states per PRD glossary: COMPLETED / FAILED / CANCELLED. */
-export const TERMINAL_STATES: readonly string[] = [
-  "completed",
-  "failed",
-  "cancelled",
-];
-
-export function isTerminalState(state: string | null | undefined): boolean {
-  return state != null && TERMINAL_STATES.includes(state.toLowerCase());
-}
-
-export function isIdleState(state: string | null | undefined): boolean {
-  return state != null && state.toLowerCase() === "idle";
-}
 
 /** Structured error body as sent by the API (or synthesized on transport failure). */
 export interface ApiErrorBody {
@@ -143,62 +128,43 @@ export interface InspectView {
   pending: boolean;
 }
 
-export type ToErrorSignalFn = (
-  err: unknown,
-  fallbackStage?: string,
-) => ApiErrorSignal;
-
-export interface DashboardApi {
-  health(): Promise<HealthResponse>;
-  config(): Promise<SystemConfig>;
-  inspect(inputPath: string): Promise<InspectResult>;
-  startRender(inputPath: string, outputPath?: string): Promise<RunHandle>;
-  progress(runId: string): Promise<ProgressSnapshot>;
-  result(runId: string): Promise<RunResult>;
-  cancel(runId: string): Promise<CancelResponse>;
-  retry(runId: string): Promise<RunHandle>;
-  outputMeta(runId: string): Promise<OutputMeta>;
-}
-
-export interface DashboardDeps {
-  api: DashboardApi;
-  baseUrl: string;
-  toErrorSignal: ToErrorSignalFn;
+/**
+ * DashboardSnapshot view-model VO.
+ * A UI view-model data concept defined in Taxonomy to allow passive
+ * surfaces to type their props against pure data without importing Contract.
+ * Contains only data fields; zero functions or action methods.
+ */
+export interface DashboardSnapshot {
+  readonly baseUrl: string;
+  readonly health: HealthView;
+  readonly config: SystemConfig | null;
+  readonly inputPath: string;
+  readonly outputPath: string;
+  readonly inspect: InspectView;
+  readonly run: RunHandle | null;
+  readonly progress: ProgressSnapshot | null;
+  readonly progressWarning: string | null;
+  readonly result: RunResult | null;
+  readonly outputMeta: OutputMeta | null;
+  readonly starting: boolean;
+  readonly busyAction: "cancel" | "retry" | null;
+  readonly error: ApiErrorBody | null;
+  readonly runActive: boolean;
+  readonly inspectValid: boolean;
+  readonly canStart: boolean;
+  readonly startBlockedReason: string | null;
 }
 
 /**
- * The dashboard controller contract: a single snapshot of API-mirrored state
- * plus the actions that drive it. Components receive it as props; the state
- * hook produces it. Defined in the taxonomy layer so passive surfaces may
- * depend on it without importing the hook.
+ * Structural lifecycle interface for the dashboard orchestrator.
+ * Defined in Taxonomy so the Utility-surface React hook (role: hook) can
+ * import it without crossing into the Contract layer (§10).
+ * The Agent orchestrator implements both DashboardController (Contract
+ * aggregate) and this structural interface; the composition root passes the
+ * concrete instance to the hook.
  */
-export interface DashboardController {
-  baseUrl: string;
-  health: HealthView;
-  config: SystemConfig | null;
-  inputPath: string;
-  outputPath: string;
-  inspect: InspectView;
-  run: RunHandle | null;
-  progress: ProgressSnapshot | null;
-  progressWarning: string | null;
-  result: RunResult | null;
-  outputMeta: OutputMeta | null;
-  starting: boolean;
-  busyAction: "cancel" | "retry" | null;
-  error: ApiErrorBody | null;
-  // Derived gates.
-  runActive: boolean;
-  inspectValid: boolean;
-  canStart: boolean;
-  startBlockedReason: string | null;
-  // Actions.
-  setInputPath: (path: string) => void;
-  setOutputPath: (path: string) => void;
-  inspectPsd: () => Promise<void>;
-  start: () => Promise<void>;
-  cancel: () => Promise<void>;
-  retry: () => Promise<void>;
-  refreshOutput: () => Promise<void>;
-  dismissError: () => void;
+export interface DashboardOrchestratorLifecycle {
+  startPolling(): void;
+  stopPolling(): void;
+  subscribe(fn: () => void): () => void;
 }

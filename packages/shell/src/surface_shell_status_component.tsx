@@ -1,10 +1,24 @@
 import { useEffect, useRef } from "react";
-
-import type { DashboardController } from "../../shared/src/taxonomy_shared_api_vo";
+import type {
+  HealthView,
+  ProgressSnapshot,
+  RunHandle,
+} from "../../shared/api/taxonomy_shared_api_vo";
 
 /** FR-001: API reachability, controller state, active-run summary, offline banner. */
-export function StatusBar({ ctrl }: { ctrl: DashboardController }) {
-  const { health } = ctrl;
+export interface StatusBarProps {
+  health: HealthView;
+  run: RunHandle | null;
+  progress: ProgressSnapshot | null;
+  baseUrl: string;
+}
+
+export function StatusBar({
+  health,
+  run,
+  progress,
+  baseUrl,
+}: StatusBarProps) {
   const bannerRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (health.checked && !health.reachable) {
@@ -26,13 +40,13 @@ export function StatusBar({ ctrl }: { ctrl: DashboardController }) {
           API: {connection}
         </span>
         <span className="badge">Controller state: {health.state ?? "—"}</span>
-        <span className="api-base">{ctrl.baseUrl}</span>
+        <span className="api-base">{baseUrl}</span>
       </div>
       <div className="status-row">
-        {ctrl.run ? (
+        {run ? (
           <span className="active-run" role="status">
-            Run {ctrl.run.run_id.slice(0, 8)} — {ctrl.run.state}
-            {ctrl.progress ? ` · ${ctrl.progress.percent}%` : ""}
+            Run {run.run_id.slice(0, 8)} — {run.state}
+            {progress ? ` · ${progress.percent}%` : ""}
           </span>
         ) : (
           <span className="active-run muted">
@@ -47,7 +61,7 @@ export function StatusBar({ ctrl }: { ctrl: DashboardController }) {
           tabIndex={-1}
           ref={bannerRef}
         >
-          Local API unreachable at {ctrl.baseUrl}. The dashboard cannot confirm
+          Local API unreachable at {baseUrl}. The dashboard cannot confirm
           any pipeline state; render controls are disabled until the API
           responds again.
         </div>

@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
-
-import type { DashboardController } from "../../shared/src/taxonomy_shared_api_vo";
+import type { ApiErrorBody } from "../../shared/api/taxonomy_shared_api_vo";
 
 /**
  * FR-006 / AC-006: the last structured error from any API call. The machine
@@ -19,11 +18,15 @@ const ERROR_LABELS: Record<string, string> = {
   OUTPUT_UNAVAILABLE: "Output not available",
 };
 
-export function ErrorPanel({ ctrl }: { ctrl: DashboardController }) {
-  const { error } = ctrl;
+export interface ErrorPanelProps {
+  error: ApiErrorBody | null;
+  onDismiss: () => void;
+}
+
+export function ErrorPanel({ error, onDismiss }: ErrorPanelProps) {
   const panelRef = useRef<HTMLDivElement | null>(null);
   // Move focus to the panel when a new error appears.
-  const lastErrorRef = useRef<NonNullable<typeof error> | null>(null);
+  const lastErrorRef = useRef<ApiErrorBody | null>(null);
   useEffect(() => {
     if (error !== null && lastErrorRef.current !== error) {
       panelRef.current?.focus();
@@ -53,7 +56,7 @@ export function ErrorPanel({ ctrl }: { ctrl: DashboardController }) {
               ? error.message
               : "The API returned an error without a message."}
           </p>
-          <button type="button" onClick={ctrl.dismissError}>
+          <button type="button" onClick={onDismiss}>
             Dismiss error
           </button>
         </div>

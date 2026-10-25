@@ -6,6 +6,8 @@ import { defineConfig } from "vite";
 const here = fileURLToPath(new URL(".", import.meta.url));
 
 const aliases: Record<string, string> = {
+  "@shared/api": here + "shared/api",
+  "@shared/common": here + "shared/common",
   "@shared": here + "shared/src",
   "@shell": here + "shell/src",
   "@input": here + "input/src",

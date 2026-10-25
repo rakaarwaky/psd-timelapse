@@ -1,8 +1,20 @@
-import type { DashboardController } from "../../shared/src/taxonomy_shared_api_vo";
+import type { DashboardSnapshot } from "../../shared/api/taxonomy_shared_api_vo";
 
 /** FR-002: local PSD path -> POST /api/inspect -> layer summary or actionable error. */
-export function InputPanel({ ctrl }: { ctrl: DashboardController }) {
-  const { inspect } = ctrl;
+export interface InputPanelProps {
+  snapshot: DashboardSnapshot;
+  onInspect: () => void;
+  onSetInput: (p: string) => void;
+  onSetOutput: (p: string) => void;
+}
+
+export function InputPanel({
+  snapshot,
+  onInspect,
+  onSetInput,
+  onSetOutput,
+}: InputPanelProps) {
+  const { inspect, inputPath, outputPath, inspectValid } = snapshot;
   const result = inspect.result;
   const count = result?.layer_count ?? 0;
   return (
@@ -14,8 +26,8 @@ export function InputPanel({ ctrl }: { ctrl: DashboardController }) {
           id="psd-path"
           type="text"
           placeholder="/data/input/artwork.psd"
-          value={ctrl.inputPath}
-          onChange={(e) => ctrl.setInputPath(e.target.value)}
+          value={inputPath}
+          onChange={(e) => onSetInput(e.target.value)}
           autoComplete="off"
         />
       </div>
@@ -25,15 +37,15 @@ export function InputPanel({ ctrl }: { ctrl: DashboardController }) {
           id="output-path"
           type="text"
           placeholder="defaults to the API-configured output directory"
-          value={ctrl.outputPath}
-          onChange={(e) => ctrl.setOutputPath(e.target.value)}
+          value={outputPath}
+          onChange={(e) => onSetOutput(e.target.value)}
           autoComplete="off"
         />
       </div>
       <button
         type="button"
-        onClick={() => void ctrl.inspectPsd()}
-        disabled={ctrl.inputPath.trim() === "" || inspect.pending}
+        onClick={onInspect}
+        disabled={inputPath.trim() === "" || inspect.pending}
       >
         Inspect PSD
       </button>
@@ -70,7 +82,7 @@ export function InputPanel({ ctrl }: { ctrl: DashboardController }) {
           {inspect.error.stage ? ` (stage: ${inspect.error.stage})` : ""}
         </p>
       )}
-      {!ctrl.inspectValid && !inspect.pending && (
+      {!inspectValid && !inspect.pending && (
         <p className="hint">
           Start is enabled only after a successful inspection.
         </p>
