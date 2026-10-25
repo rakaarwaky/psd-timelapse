@@ -29,7 +29,7 @@ Feature units under `packages/` share a wire-client layer
 (`shared/`); each unit owns its own `FRD.md`, `BACKLOG.md`, and test folder,
 and the browser only mirrors the API surface.
 
-## Project Structure
+### Project Structure
 
 `shared/` holds the API client, state hook, wire VOs, and styles;
 `shell/`, `input/`, `config/`, `run/`, `progress/`, `errors/`, `output/` are
@@ -61,18 +61,18 @@ route-table and error-envelope changes in sync with
 The shared client (`shared/src/surface_shared_api_controller.ts`) targets
 exactly the reconciled local route table:
 
-| Operation           | Method + Route                          |
-| ------------------- | --------------------------------------- |
-| Health/state        | `GET  /api/health`                      |
-| Config defaults     | `GET  /api/config`                      |
-| Inspect PSD         | `POST /api/inspect`                     |
-| Start render        | `POST /api/renders`                     |
-| Progress            | `GET  /api/renders/{run_id}/progress`   |
-| Result              | `GET  /api/renders/{run_id}`           |
-| Cancel              | `POST /api/renders/{run_id}/cancel`    |
-| Retry               | `POST /api/renders/{run_id}/retry`     |
-| Output availability | `GET  /api/renders/{run_id}/output/meta`|
-| Download MP4        | `GET  /api/renders/{run_id}/output`     |
+| Operation           | Method + Route                           |
+| ------------------- | ---------------------------------------- |
+| Health/state        | `GET  /api/health`                       |
+| Config defaults     | `GET  /api/config`                       |
+| Inspect PSD         | `POST /api/inspect`                      |
+| Start render        | `POST /api/renders`                      |
+| Progress            | `GET  /api/renders/{run_id}/progress`    |
+| Result              | `GET  /api/renders/{run_id}`             |
+| Cancel              | `POST /api/renders/{run_id}/cancel`      |
+| Retry               | `POST /api/renders/{run_id}/retry`       |
+| Output availability | `GET  /api/renders/{run_id}/output/meta` |
+| Download MP4        | `GET  /api/renders/{run_id}/output`      |
 
 This mirrors [modules/api/FRD.md](../modules/api/FRD.md) § 5.1 exactly (single
 `/api` prefix, no version segment); keep both in sync when routes change.
@@ -118,15 +118,15 @@ extras.
 
 ### Scripts
 
-| Script | What it does |
-|---|---|
-| `npm run dev` | Vite dev server |
-| `npm run build` | `tsc --noEmit` + Vite production build |
-| `npm run preview` | Vite preview of the production build |
-| `npm test` | vitest (watch) |
-| `npm test -- --run` | headless single run (jsdom, fetch fully mocked) |
+| Script               | What it does                                                  |
+| -------------------- | ------------------------------------------------------------- |
+| `npm run dev`        | Vite dev server                                               |
+| `npm run build`      | `tsc --noEmit` + Vite production build                        |
+| `npm run preview`    | Vite preview of the production build                          |
+| `npm test`           | vitest (watch)                                                |
+| `npm test -- --run`  | headless single run (jsdom, fetch fully mocked)               |
 | `npm run test:count` | vitest run + `tests/count-guard.mjs` asserting the test count |
-| `npm run typecheck` | `tsc --noEmit` |
+| `npm run typecheck`  | `tsc --noEmit`                                                |
 
 ### Test suite → acceptance criteria map
 
@@ -134,19 +134,19 @@ Component tests render the real app against a mocked `fetch` router
 (`tests/fixture_test_api.ts`); fake timers drive the 1 s poll intervals. AC ids:
 local = LAC, hosted = HAC (see [shared/FRD.md](shared/FRD.md) § 6).
 
-| Test file | Proves |
-|---|---|
-| `shared/tests/contract_shared_client.test.ts` | LAC-006 (error-envelope parsing), LAC-008 (no auth), LAC-009 (route table), `VITE_API_BASE` |
-| `shell/tests/integration_shell_status.test.tsx` | FR-001 / LAC-008: offline → obvious disconnected state + recovery; no pipeline assumptions |
-| `input/tests/integration_input_psd.test.tsx` | FR-002: inspect gating (valid + `valid:false` + 4xx), keyboard operability |
-| `config/tests/integration_config_output.test.tsx` | FR-003: read-only defaults; config failure does not block render |
-| `run/tests/integration_start.test.tsx` | LAC-002 (disabled while active, incl. CLI-started), LAC-003 (single-flight; 409 conflict: message + state refresh, no run adopted) |
-| `progress/tests/integration_progress_bar.test.tsx` | LAC-004 (verbatim mirroring; polling stops at terminal), FR-005 transient warning |
-| `run/tests/integration_cancel.test.tsx` | LAC-005 / FR-007: cancel route called, resulting state mirrored, no fabricated output |
-| `output/tests/integration_output_download.test.tsx` | LAC-007 / FR-008: download absent until `output/meta` `available:true`; never for failed runs |
-| `errors/tests/integration_errors_panel.test.tsx` | LAC-006 / FR-006: code+message+stage, unknown codes raw, terminal run error surfaced, dismissible |
-| `run/tests/integration_retry.test.tsx` | LAC-010 / FR-009: retry adopts the new `run_id`, old run no longer polled |
-| `tests/acceptance_flow.test.tsx` | LAC-001 full walkthrough + LAC-009 request discipline (only `/api/*` reconciled routes) |
+| Test file                                           | Proves                                                                                                                             |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `shared/tests/contract_shared_client.test.ts`       | LAC-006 (error-envelope parsing), LAC-008 (no auth), LAC-009 (route table), `VITE_API_BASE`                                        |
+| `shell/tests/integration_shell_status.test.tsx`     | FR-001 / LAC-008: offline → obvious disconnected state + recovery; no pipeline assumptions                                         |
+| `input/tests/integration_input_psd.test.tsx`        | FR-002: inspect gating (valid + `valid:false` + 4xx), keyboard operability                                                         |
+| `config/tests/integration_config_output.test.tsx`   | FR-003: read-only defaults; config failure does not block render                                                                   |
+| `run/tests/integration_start.test.tsx`              | LAC-002 (disabled while active, incl. CLI-started), LAC-003 (single-flight; 409 conflict: message + state refresh, no run adopted) |
+| `progress/tests/integration_progress_bar.test.tsx`  | LAC-004 (verbatim mirroring; polling stops at terminal), FR-005 transient warning                                                  |
+| `run/tests/integration_cancel.test.tsx`             | LAC-005 / FR-007: cancel route called, resulting state mirrored, no fabricated output                                              |
+| `output/tests/integration_output_download.test.tsx` | LAC-007 / FR-008: download absent until `output/meta` `available:true`; never for failed runs                                      |
+| `errors/tests/integration_errors_panel.test.tsx`    | LAC-006 / FR-006: code+message+stage, unknown codes raw, terminal run error surfaced, dismissible                                  |
+| `run/tests/integration_retry.test.tsx`              | LAC-010 / FR-009: retry adopts the new `run_id`, old run no longer polled                                                          |
+| `tests/acceptance_flow.test.tsx`                    | LAC-001 full walkthrough + LAC-009 request discipline (only `/api/*` reconciled routes)                                            |
 
 ### CI
 

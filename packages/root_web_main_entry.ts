@@ -7,17 +7,11 @@
  * renders them from its own tree, so there is no behavior change.
  */
 
-import { StrictMode, createElement } from "react";
+import { StrictMode, createElement, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 
-import {
-  API_BASE,
-  api,
-  toErrorSignal,
-} from "./shell/src/surface_shared_api_controller";
+import { useDashboard } from "./shell/src/surface_dashboard_state_hook";
 import { App } from "./shell/src/surface_shell_layout";
-import { useDashboard } from "./shell/src/surface_shared_state_hook";
-import type { DashboardDeps } from "./shared/src/taxonomy_shared_api_vo";
 
 import { ConfigPanel as _ConfigPanel } from "./config/src/surface_config_output_component";
 import { ErrorPanel as _ErrorPanel } from "./errors/src/surface_error_panel_component";
@@ -26,6 +20,12 @@ import { OutputPanel as _OutputPanel } from "./output/src/surface_output_downloa
 import { ProgressPanel as _ProgressPanel } from "./progress/src/surface_progress_bar_component";
 import { RunControls as _RunControls } from "./run/src/surface_run_controls_component";
 import { StatusBar as _StatusBar } from "./shell/src/surface_shell_status_component";
+import type { IDashboardAggregate } from "./shared/api/contract_dashboard_aggregate";
+import type {
+  InputPath,
+  OutputPath,
+} from "./shared/api/taxonomy_shared_api_vo";
+import { createWebDependencies } from "./root_web_container";
 
 // Registry ensures every surface is reachable from this *_entry file (AES506).
 export const registry = {
@@ -36,18 +36,51 @@ export const registry = {
   ProgressPanel: _ProgressPanel,
   OutputPanel: _OutputPanel,
   ErrorPanel: _ErrorPanel,
-  toErrorSignal: toErrorSignal,
 };
 
-function createDashboardDeps(): DashboardDeps {
-  return { api: api, baseUrl: API_BASE, toErrorSignal: toErrorSignal };
-}
+function DashboardRoot() {
+  const { orchestrator } = useMemo(() => createWebDependencies(), []);
 
-function Dashboard() {
-  const ctrl = useDashboard(createDashboardDeps());
-  return createElement(App, { ctrl });
+  const ctrl = useDashboard(orchestrator);
+  const fullCtrl = orchestrator as unknown as IDashboardAggregate;
+
+  return createElement(App, {
+    health: ctrl.health,
+    statusSlot: createElement(_StatusBar, {
+      health: ctrl.health,
+      run: ctrl.run,
+      progress: ctrl.progress,
+      baseUrl: ctrl.baseUrl,
+    }),
+    inputSlot: createElement(_InputPanel, {
+      snapshot: ctrl,
+      onInspect: () => void fullCtrl.inspectPsd(),
+      onSetInput: (p: string) =>
+        fullCtrl.setInputPath(p as unknown as InputPath),
+      onSetOutput: (p: string) =>
+        fullCtrl.setOutputPath(p as unknown as OutputPath),
+    }),
+    configSlot: createElement(_ConfigPanel, { config: ctrl.config }),
+    runSlot: createElement(_RunControls, { ctrl: fullCtrl }),
+    progressSlot: createElement(_ProgressPanel, {
+      run: ctrl.run,
+      progress: ctrl.progress,
+      warning: ctrl.progressWarning,
+    }),
+    outputSlot: createElement(_OutputPanel, {
+      run: ctrl.run,
+      result: ctrl.result,
+      meta: ctrl.outputMeta,
+      baseUrl: ctrl.baseUrl,
+      onRefresh: () => void fullCtrl.refreshOutput(),
+    }),
+    errorSlot: createElement(_ErrorPanel, {
+      error: ctrl.error,
+      onDismiss: () => fullCtrl.dismissError(),
+    }),
+  });
 }
 
 createRoot(document.getElementById("root") as HTMLElement).render(
-  createElement(StrictMode, null, createElement(Dashboard)),
+  createElement(StrictMode, null, createElement(DashboardRoot)),
 );

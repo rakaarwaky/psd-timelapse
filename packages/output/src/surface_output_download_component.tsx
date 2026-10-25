@@ -1,4 +1,9 @@
-import type { DashboardController } from "../../shared/src/taxonomy_shared_api_vo";
+import type {
+  OutputMeta,
+  RunHandle,
+  RunResult,
+} from "../../shared/api/taxonomy_shared_api_vo";
+import { TERMINAL_STATES } from "../../shared/api/taxonomy_shared_state_constant";
 
 function formatSize(bytes: number): string {
   if (!Number.isFinite(bytes) || bytes < 0) return String(bytes);
@@ -17,18 +22,31 @@ function formatSize(bytes: number): string {
  * rendered only when GET /api/renders/{id}/output/meta reports available:true —
  * never fabricated for failed or cancelled runs.
  */
-export function OutputPanel({ ctrl }: { ctrl: DashboardController }) {
-  const run = ctrl.run;
+export interface OutputPanelProps {
+  run: RunHandle | null;
+  result: RunResult | null;
+  meta: OutputMeta | null;
+  baseUrl: string;
+  onRefresh: () => void;
+}
+
+export function OutputPanel({
+  run,
+  result,
+  meta,
+  baseUrl,
+  onRefresh,
+}: OutputPanelProps) {
+  const runTerminal =
+    run !== null && TERMINAL_STATES.includes(run.state.toLowerCase());
   const completed = run !== null && run.state.toLowerCase() === "completed";
-  const terminal = run !== null && !ctrl.runActive;
-  const meta = ctrl.outputMeta;
   const sizeBytes = meta?.size_bytes ?? meta?.size ?? null;
   return (
     <section className="panel" aria-label="Output">
       <h2>Output</h2>
       {run === null ? (
         <p className="hint">No run yet.</p>
-      ) : !terminal ? (
+      ) : !runTerminal ? (
         <p className="hint">Output becomes available when the run completes.</p>
       ) : !completed ? (
         <p className="hint">
@@ -37,9 +55,9 @@ export function OutputPanel({ ctrl }: { ctrl: DashboardController }) {
         </p>
       ) : (
         <>
-          {ctrl.result?.video_path && (
+          {result?.video_path && (
             <p>
-              Saved to <code>{ctrl.result.video_path}</code>
+              Saved to <code>{result.video_path}</code>
             </p>
           )}
           {meta === null ? (
@@ -49,12 +67,12 @@ export function OutputPanel({ ctrl }: { ctrl: DashboardController }) {
           ) : meta.available ? (
             <>
               <p>
-                {meta.path ?? ctrl.result?.video_path ?? run.input_path}
+                {meta.path ?? result?.video_path ?? run.input_path}
                 {sizeBytes !== null ? ` · ${formatSize(sizeBytes)}` : ""}
               </p>
               <a
                 className="download-link"
-                href={`${ctrl.baseUrl}/api/renders/${encodeURIComponent(run.run_id)}/output`}
+                href={`${baseUrl}/api/renders/${encodeURIComponent(run.run_id)}/output`}
                 download
               >
                 Download MP4
@@ -67,7 +85,7 @@ export function OutputPanel({ ctrl }: { ctrl: DashboardController }) {
             </p>
           )}
           <div className="controls">
-            <button type="button" onClick={() => void ctrl.refreshOutput()}>
+            <button type="button" onClick={onRefresh}>
               Refresh output info
             </button>
           </div>

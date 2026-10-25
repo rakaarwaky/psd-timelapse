@@ -6,6 +6,8 @@
  * the UI originates from an API response.
  */
 
+import type { IDashboardApiProtocol } from "../../shared/api/contract_api_client_protocol";
+import { toErrorSignal } from "./utility_error_signal_converter";
 import type {
   ApiErrorSignal,
   CancelResponse,
@@ -17,12 +19,16 @@ import type {
   RunHandle,
   RunResult,
   SystemConfig,
-} from "../../shared/src/taxonomy_shared_api_vo";
+} from "../../shared/api/taxonomy_shared_api_vo";
+
+/** Block 1: Struct/class definitions — data types and error carriers. */
 
 /** API base from VITE_API_BASE, defaulting to the local API bind. */
 export const API_BASE: string = (
   import.meta.env.VITE_API_BASE ?? "http://127.0.0.1:8000"
 ).replace(/\/+$/, "");
+
+export const POLL_INTERVAL_MS = 1000;
 
 /** Error carrying the API's structured {code, message, stage} plus HTTP status. */
 export class ApiError extends Error {
@@ -48,30 +54,82 @@ export class ApiError extends Error {
   }
 }
 
-/** Turn any thrown value (envelope, plain object, Error, non-error) into a signal. */
-export function toErrorSignal(
-  err: unknown,
-  fallbackStage = "api",
-): ApiErrorSignal {
-  if (err instanceof ApiError) return err.signal;
-  if (isRecord(err) && isRecord(err.error)) {
-    const { code, message, stage } = err.error;
-    return {
-      code: nonBlank(code) ?? "API_ERROR",
-      message:
-        nonBlank(message) ?? "The API returned an error without a message.",
-      stage: nonBlank(stage) ?? fallbackStage,
-      status: typeof err.status === "number" ? err.status : 0,
-    };
-  }
-  const message = err instanceof Error ? err.message : String(err);
-  return {
-    code: "API_UNREACHABLE",
-    message: nonBlank(message) ?? "The local API could not be reached.",
-    stage: fallbackStage,
-    status: 0,
+/** Block 2: Protocol trait implementation — implements DashboardApi protocol. */
+
+export class ApiClient implements IDashboardApiProtocol {
+  // baseUrl is accepted for DI / testability; request() uses the module-level API_BASE.
+  constructor(readonly baseUrl: string = API_BASE) {}
+
+  health = (): Promise<HealthResponse> =>
+    request<HealthResponse>("GET", "/api/health", undefined, "health");
+
+  config = (): Promise<SystemConfig> =>
+    request<SystemConfig>("GET", "/api/config", undefined, "config");
+
+  inspect = async (inputPath: string): Promise<InspectResult> => {
+    const raw = await request<Partial<InspectResult>>(
+      "POST",
+      "/api/inspect",
+      { input_path: inputPath },
+      "inspect",
+    );
+    return normalizeInspect(raw, inputPath);
   };
+
+  startRender = (inputPath: string, outputPath?: string): Promise<RunHandle> =>
+    request<RunHandle>(
+      "POST",
+      "/api/renders",
+      outputPath
+        ? { input_path: inputPath, output_path: outputPath }
+        : { input_path: inputPath },
+      "start",
+    );
+
+  progress = (runId: string): Promise<ProgressSnapshot> =>
+    request<ProgressSnapshot>(
+      "GET",
+      `/api/renders/${encodeURIComponent(runId)}/progress`,
+      undefined,
+      "progress",
+    );
+
+  result = (runId: string): Promise<RunResult> =>
+    request<RunResult>(
+      "GET",
+      `/api/renders/${encodeURIComponent(runId)}`,
+      undefined,
+      "result",
+    );
+
+  cancel = (runId: string): Promise<CancelResponse> =>
+    request<CancelResponse>(
+      "POST",
+      `/api/renders/${encodeURIComponent(runId)}/cancel`,
+      undefined,
+      "cancel",
+    );
+
+  retry = (runId: string): Promise<RunHandle> =>
+    request<RunHandle>(
+      "POST",
+      `/api/renders/${encodeURIComponent(runId)}/retry`,
+      undefined,
+      "retry",
+    );
+
+  outputMeta = (runId: string): Promise<OutputMeta> =>
+    request<OutputMeta>(
+      "GET",
+      `/api/renders/${encodeURIComponent(runId)}/output/meta`,
+      undefined,
+      "output",
+    );
 }
+
+/** Block 3: Constructors, Std Traits, Helpers — pure utility functions. */
+
+export { toErrorSignal };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -153,75 +211,6 @@ async function request<T>(
   }
 }
 
-export const api = {
-  health: (): Promise<HealthResponse> =>
-    request<HealthResponse>("GET", "/api/health", undefined, "health"),
-
-  config: (): Promise<SystemConfig> =>
-    request<SystemConfig>("GET", "/api/config", undefined, "config"),
-
-  inspect: async (inputPath: string): Promise<InspectResult> => {
-    const raw = await request<Partial<InspectResult>>(
-      "POST",
-      "/api/inspect",
-      { input_path: inputPath },
-      "inspect",
-    );
-    return normalizeInspect(raw, inputPath);
-  },
-
-  startRender: (inputPath: string, outputPath?: string): Promise<RunHandle> =>
-    request<RunHandle>(
-      "POST",
-      "/api/renders",
-      outputPath
-        ? { input_path: inputPath, output_path: outputPath }
-        : { input_path: inputPath },
-      "start",
-    ),
-
-  progress: (runId: string): Promise<ProgressSnapshot> =>
-    request<ProgressSnapshot>(
-      "GET",
-      `/api/renders/${encodeURIComponent(runId)}/progress`,
-      undefined,
-      "progress",
-    ),
-
-  result: (runId: string): Promise<RunResult> =>
-    request<RunResult>(
-      "GET",
-      `/api/renders/${encodeURIComponent(runId)}`,
-      undefined,
-      "result",
-    ),
-
-  cancel: (runId: string): Promise<CancelResponse> =>
-    request<CancelResponse>(
-      "POST",
-      `/api/renders/${encodeURIComponent(runId)}/cancel`,
-      undefined,
-      "cancel",
-    ),
-
-  retry: (runId: string): Promise<RunHandle> =>
-    request<RunHandle>(
-      "POST",
-      `/api/renders/${encodeURIComponent(runId)}/retry`,
-      undefined,
-      "retry",
-    ),
-
-  outputMeta: (runId: string): Promise<OutputMeta> =>
-    request<OutputMeta>(
-      "GET",
-      `/api/renders/${encodeURIComponent(runId)}/output/meta`,
-      undefined,
-      "output",
-    ),
-};
-
-/** Normalize a (possibly partial) /api/inspect payload into a renderable summary. */
 function normalizeInspect(
   raw: Partial<InspectResult>,
   requestedPath: string,
@@ -248,6 +237,8 @@ function normalizeInspect(
     error: raw.error ?? null,
   };
 }
+
+export const api = new ApiClient();
 
 /** Direct download URL for the MP4 (browser navigation, not fetch). */
 export function outputUrl(runId: string): string {
