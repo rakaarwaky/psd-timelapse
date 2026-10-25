@@ -165,9 +165,9 @@ Definition of "deployment ready" (target v1.0):
 
 ## Open Questions
 
-| # | Question / Risk | Owner | Deadline | Status |
-|---|-----------------|-------|----------|--------|
-| Q1 | Golden-frame visual-regression strategy (pixel-diff tolerance, fixture set, owning CI job) | @raka | PR 3a | decided — pixel-diff + CPU-only CI job, 2% per-frame tolerance budget, `sycan-front-shirt.psd` + `single-layer.psd` fixtures, `visual-regression` job in `ci.yml` plus nightly GPU variant in `nightly.yml`; recorded in `PRD.md` §13 |
+| ID | FRD Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
+|---|---|---|:---|---|---|---|---|---|
+| Q1 | PRD §13 | Golden-frame visual-regression strategy (pixel-diff tolerance, fixture set, owning CI job) | — | decided — pixel-diff + CPU-only CI job, 2% per-frame tolerance budget, `fixtures/sycan-front-shirt.psd` fixture, `visual-regression` job in `ci.yml` (CPU pin, `PSD_RASTER_BACKEND=cpu`) plus nightly GPU variant in `nightly.yml`; recorded in `PRD.md` §13; implementation lands in PR 3b | @raka | PR 3b | 2026-10-26 |
 
 ### Branches in flight
 No open PRs as of 2026-09-15: PRs #61–#66 are all merged into `develop` and `gh pr list --state open` returns empty. The local worktree directories below hold merged or exhausted branches and are pending removal — removal needs explicit approval (`AGENTS.md` security rule) and has not been done here.
