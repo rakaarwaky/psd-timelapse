@@ -21,19 +21,31 @@ describe("FR-001: local API status", () => {
     await tick(0);
 
     // Obvious offline state (banner + badge), no controller state claimed.
-    expect(await drive(screen.findByText(/Local API unreachable at http:\/\/127\.0\.0\.1:8000/i))).toBeInTheDocument();
+    expect(
+      await drive(
+        screen.findByText(
+          /Local API unreachable at http:\/\/127\.0\.0\.1:8000/i,
+        ),
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByText("API: OFFLINE")).toBeInTheDocument();
     expect(screen.getByText(/Controller state: —/)).toBeInTheDocument();
     // Does not assume the pipeline is active while unreachable.
-    expect(screen.getByText(/No run tracked by this dashboard session/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/No run tracked by this dashboard session/),
+    ).toBeInTheDocument();
     // Start is disabled while offline.
-    expect(screen.getByRole("button", { name: /Start render/i })).toBeDisabled();
+    expect(
+      screen.getByRole("button", { name: /Start render/i }),
+    ).toBeDisabled();
 
     // API comes back -> state recovers on the next poll without a reload.
     api.on("GET /api/health", () => ({ body: FIXTURES.health("idle") }));
     await tick(1000);
     expect(screen.getByText("API: CONNECTED")).toBeInTheDocument();
-    expect(screen.queryByText(/Local API unreachable/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(/Local API unreachable/i),
+    ).not.toBeInTheDocument();
     expect(screen.getByText(/Controller state: idle/)).toBeInTheDocument();
   });
 
