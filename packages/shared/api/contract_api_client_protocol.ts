@@ -1,23 +1,29 @@
 import type {
   CancelResponse,
   HealthResponse,
-  InspectResult,
+  InputPath,
   OutputMeta,
+  OutputPath,
   ProgressSnapshot,
   RunHandle,
+  RunId,
   RunResult,
   SystemConfig,
+  InspectResult,
 } from "./taxonomy_shared_api_vo";
 
 /** Inbound port interface: implemented by Capabilities, consumed by Agent. */
-export interface DashboardApi {
+export interface IDashboardApiProtocol {
   health(): Promise<HealthResponse>;
   config(): Promise<SystemConfig>;
-  inspect(inputPath: string): Promise<InspectResult>;
-  startRender(inputPath: string, outputPath?: string): Promise<RunHandle>;
-  progress(runId: string): Promise<ProgressSnapshot>;
-  result(runId: string): Promise<RunResult>;
-  cancel(runId: string): Promise<CancelResponse>;
-  retry(runId: string): Promise<RunHandle>;
-  outputMeta(runId: string): Promise<OutputMeta>;
+  inspect(inputPath: InputPath): Promise<InspectResult>;
+  startRender(
+    inputPath: InputPath,
+    outputPath?: OutputPath,
+  ): Promise<RunHandle>;
+  progress(runId: RunId): Promise<ProgressSnapshot>;
+  result(runId: RunId): Promise<RunResult>;
+  cancel(runId: RunId): Promise<CancelResponse>;
+  retry(runId: RunId): Promise<RunHandle>;
+  outputMeta(runId: RunId): Promise<OutputMeta>;
 }

@@ -1,4 +1,7 @@
-import type { ProgressSnapshot, RunHandle } from "../../shared/api/taxonomy_shared_api_vo";
+import type {
+  ProgressSnapshot,
+  RunHandle,
+} from "../../shared/api/taxonomy_shared_api_vo";
 
 /**
  * FR-005: progress mirrors the API snapshot verbatim (stage, current/total,
@@ -26,8 +29,7 @@ export function ProgressPanel({ run, progress, warning }: ProgressPanelProps) {
     <section className="panel" aria-label="Progress">
       <h2>Progress</h2>
       <p>
-        Run <code>{run.run_id}</code> — state{" "}
-        <strong>{run.state}</strong>
+        Run <code>{run.run_id}</code> — state <strong>{run.state}</strong>
       </p>
       {progress === null ? (
         <p role="status" className="hint">

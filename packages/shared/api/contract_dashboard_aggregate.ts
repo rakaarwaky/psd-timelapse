@@ -1,16 +1,35 @@
-import type { DashboardSnapshot } from "./taxonomy_shared_api_vo";
+import {
+  terminalStates,
+  idleState,
+  type DashboardSnapshot,
+  type InputPath,
+  type OutputPath,
+} from "./taxonomy_shared_api_vo";
 
 /**
- * Outbound facade interface: implemented by the Agent orchestrator,
- * consumed by smart surfaces and the React state hook.
+ * Outbound facade aggregate: implemented by the Agent orchestrator,
+ * consumed by smart surfaces and the React state hook. State classification
+ * uses the taxonomy terminal/idle sets so the contract owns the boundary.
  */
-export interface DashboardController extends DashboardSnapshot {
-  setInputPath(path: string): void;
-  setOutputPath(path: string): void;
+export interface IDashboardAggregate extends DashboardSnapshot {
+  setInputPath(path: InputPath): void;
+  setOutputPath(path: OutputPath): void;
   inspectPsd(): Promise<void>;
   start(): Promise<void>;
   cancel(): Promise<void>;
   retry(): Promise<void>;
   refreshOutput(): Promise<void>;
   dismissError(): void;
+}
+
+/** True when an API `state` string is one of the terminal states. */
+export function isTerminalState(state: string): boolean {
+  return terminalStates.includes(
+    state.toLowerCase() as (typeof terminalStates)[number],
+  );
+}
+
+/** True when an API `state` string is the idle state. */
+export function isIdleState(state: string): boolean {
+  return state.toLowerCase() === idleState;
 }

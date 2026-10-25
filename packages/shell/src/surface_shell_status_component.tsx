@@ -13,12 +13,7 @@ export interface StatusBarProps {
   baseUrl: string;
 }
 
-export function StatusBar({
-  health,
-  run,
-  progress,
-  baseUrl,
-}: StatusBarProps) {
+export function StatusBar({ health, run, progress, baseUrl }: StatusBarProps) {
   const bannerRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     if (health.checked && !health.reachable) {
@@ -61,9 +56,9 @@ export function StatusBar({
           tabIndex={-1}
           ref={bannerRef}
         >
-          Local API unreachable at {baseUrl}. The dashboard cannot confirm
-          any pipeline state; render controls are disabled until the API
-          responds again.
+          Local API unreachable at {baseUrl}. The dashboard cannot confirm any
+          pipeline state; render controls are disabled until the API responds
+          again.
         </div>
       )}
     </header>

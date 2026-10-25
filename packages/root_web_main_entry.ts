@@ -10,13 +10,6 @@
 import { StrictMode, createElement, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 
-import {
-  API_BASE,
-  POLL_INTERVAL_MS,
-  ApiClient,
-  toErrorSignal,
-} from "./shell/src/capabilities_shell_api_client";
-import { DashboardOrchestrator } from "./shell/src/agent_dashboard_orchestrator";
 import { useDashboard } from "./shell/src/surface_dashboard_state_hook";
 import { App } from "./shell/src/surface_shell_layout";
 
@@ -27,7 +20,12 @@ import { OutputPanel as _OutputPanel } from "./output/src/surface_output_downloa
 import { ProgressPanel as _ProgressPanel } from "./progress/src/surface_progress_bar_component";
 import { RunControls as _RunControls } from "./run/src/surface_run_controls_component";
 import { StatusBar as _StatusBar } from "./shell/src/surface_shell_status_component";
-import type { DashboardController } from "./shared/api/contract_dashboard_aggregate";
+import type { IDashboardAggregate } from "./shared/api/contract_dashboard_aggregate";
+import type {
+  InputPath,
+  OutputPath,
+} from "./shared/api/taxonomy_shared_api_vo";
+import { createWebDependencies } from "./root_web_container";
 
 // Registry ensures every surface is reachable from this *_entry file (AES506).
 export const registry = {
@@ -38,22 +36,13 @@ export const registry = {
   ProgressPanel: _ProgressPanel,
   OutputPanel: _OutputPanel,
   ErrorPanel: _ErrorPanel,
-  toErrorSignal: toErrorSignal,
 };
 
 function DashboardRoot() {
-  const orchestrator = useMemo(() => {
-    const apiClient = new ApiClient(API_BASE);
-    return new DashboardOrchestrator(
-      apiClient,
-      API_BASE,
-      toErrorSignal,
-      POLL_INTERVAL_MS,
-    );
-  }, []);
+  const { orchestrator } = useMemo(() => createWebDependencies(), []);
 
   const ctrl = useDashboard(orchestrator);
-  const fullCtrl = orchestrator as unknown as DashboardController;
+  const fullCtrl = orchestrator as unknown as IDashboardAggregate;
 
   return createElement(App, {
     health: ctrl.health,
@@ -66,8 +55,10 @@ function DashboardRoot() {
     inputSlot: createElement(_InputPanel, {
       snapshot: ctrl,
       onInspect: () => void fullCtrl.inspectPsd(),
-      onSetInput: (p: string) => fullCtrl.setInputPath(p),
-      onSetOutput: (p: string) => fullCtrl.setOutputPath(p),
+      onSetInput: (p: string) =>
+        fullCtrl.setInputPath(p as unknown as InputPath),
+      onSetOutput: (p: string) =>
+        fullCtrl.setOutputPath(p as unknown as OutputPath),
     }),
     configSlot: createElement(_ConfigPanel, { config: ctrl.config }),
     runSlot: createElement(_RunControls, { ctrl: fullCtrl }),

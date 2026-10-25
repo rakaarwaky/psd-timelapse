@@ -5,15 +5,5 @@ export const TERMINAL_STATES: readonly string[] = [
   "cancelled",
 ] as const;
 
-/**
- * Pure predicate helpers extracted from the old taxonomy file so that the
- * Agent orchestrator can classify API state strings without importing any
- * executable code from the Taxonomy layer (§5).
- */
-export function isTerminalState(state: string | null | undefined): boolean {
-  return state != null && TERMINAL_STATES.includes(state.toLowerCase());
-}
-
-export function isIdleState(state: string | null | undefined): boolean {
-  return state != null && state.toLowerCase() === "idle";
-}
+/** Idle state per PRD glossary: the API is idle before a render starts. */
+export const IDLE_STATE: string = "idle";

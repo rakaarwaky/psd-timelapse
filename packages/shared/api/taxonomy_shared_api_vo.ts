@@ -18,7 +18,30 @@
  * classification it performs.
  */
 
+/**
+ * Terminal / idle state sets per PRD glossary. Defined in Taxonomy so both
+ * contracts and capabilities may classify `ApiState` strings without crossing
+ * into each other.
+ */
+import { TERMINAL_STATES, IDLE_STATE } from "./taxonomy_shared_state_constant";
+
 export type ApiState = string;
+
+/** One of the terminal API states: completed, failed, cancelled. */
+export type TerminalState = (typeof TERMINAL_STATES)[number];
+
+/** Terminal states per PRD glossary. */
+export const terminalStates: readonly TerminalState[] = TERMINAL_STATES;
+
+/** Idle state per PRD glossary. */
+export const idleState: TerminalState = IDLE_STATE;
+
+/** Branded Value Objects for contract method signatures — primitives are
+ *  forbidden at layer boundaries per AES402. */
+export type InputPath = string & { readonly __brand: "InputPath" };
+export type RunId = string & { readonly __brand: "RunId" };
+export type OutputPath = string & { readonly __brand: "OutputPath" };
+export type FilePath = string & { readonly __brand: "FilePath" };
 
 /** Structured error body as sent by the API (or synthesized on transport failure). */
 export interface ApiErrorBody {

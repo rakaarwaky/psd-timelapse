@@ -38,8 +38,7 @@ export function OutputPanel({
   onRefresh,
 }: OutputPanelProps) {
   const runTerminal =
-    run !== null &&
-    TERMINAL_STATES.includes(run.state.toLowerCase());
+    run !== null && TERMINAL_STATES.includes(run.state.toLowerCase());
   const completed = run !== null && run.state.toLowerCase() === "completed";
   const sizeBytes = meta?.size_bytes ?? meta?.size ?? null;
   return (
@@ -48,9 +47,7 @@ export function OutputPanel({
       {run === null ? (
         <p className="hint">No run yet.</p>
       ) : !runTerminal ? (
-        <p className="hint">
-          Output becomes available when the run completes.
-        </p>
+        <p className="hint">Output becomes available when the run completes.</p>
       ) : !completed ? (
         <p className="hint">
           No output for a {run.state} run — the dashboard does not fabricate
