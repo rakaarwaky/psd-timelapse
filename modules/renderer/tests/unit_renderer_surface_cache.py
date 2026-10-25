@@ -157,8 +157,8 @@ def test_shared_texture_different_opacity_yields_different_pixels(
     opaque = manager.resolve_layer_image(_layer(str(texture), opacity=1.0))
     faded = manager.resolve_layer_image(_layer(str(texture), opacity=0.5))
 
-    assert next(iter(opaque.getchannel("A").getdata())) == 200
-    assert next(iter(faded.getchannel("A").getdata())) == 100
+    assert next(iter(opaque.getchannel("A").get_flattened_data())) == 200
+    assert next(iter(faded.getchannel("A").get_flattened_data())) == 100
     assert opaque.tobytes() != faded.tobytes()
 
 

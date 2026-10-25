@@ -505,6 +505,6 @@ def test_debug_visualizer_paints_with_those_tokens() -> None:
         frame_index=3,
         fps=30.0,
     )
-    ink = sum(1 for pixel in image.getdata() if pixel[:3] == DEBUG_INK[:3])
+    ink = sum(1 for pixel in image.get_flattened_data() if pixel[:3] == DEBUG_INK[:3])
     assert ink > 5_000, ink
     assert image.getbbox() is not None
