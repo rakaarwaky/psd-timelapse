@@ -6,8 +6,14 @@ import json
 from pathlib import Path
 from typing import Any
 
+from modules.shared.src.common.taxonomy_common_vo import FilePath
+from modules.shared.src.common.taxonomy_path_vo import (
+    ManifestPathVO,
+    PsdFilePathVO,
+)
 from modules.shared.src.compositor.contract_compositor_run_planning_protocol import (
     ICompositorRunPlanningProtocol,
+    ManifestPlannerVO,
 )
 from modules.shared.src.compositor.taxonomy_compositor_preparation_vo import (
     SCENE_TEXTURE_DIR,
@@ -45,6 +51,24 @@ class CapabilitiesCompositorRunPlanning(ICompositorRunPlanningProtocol):
             scripting_manifest_path=resolved_work_dir
             / f"scripting-manifest-{stem}.json",
             animator_manifest_path=resolved_work_dir / f"animator-manifest-{stem}.json",
+        )
+
+    def manifest_planner_vo(
+        self, paths: CompositorRunPathsVO
+    ) -> ManifestPlannerVO:
+        """Return pre-constructed VO objects for the subsystem manifest calls.
+
+        Constructs the taxonomy path VOs inside this capability so the
+        orchestrator never calls ``str()`` on a ``Path`` itself (AES405).
+        """
+        return ManifestPlannerVO(
+            psd_path=PsdFilePathVO(value=str(paths.source_path)),
+            scripting_manifest_path=ManifestPathVO(
+                value=str(paths.scripting_manifest_path)
+            ),
+            animator_manifest_path=FilePath(
+                value=str(paths.animator_manifest_path)
+            ),
         )
 
     def read_generated_manifests(

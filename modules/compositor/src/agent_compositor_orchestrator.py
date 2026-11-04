@@ -14,11 +14,6 @@ from modules.shared.src.animator.taxonomy_animator_vo import (
     AnimatorOperationVO,
     AnimatorRequestVO,
 )
-from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_path_vo import (
-    ManifestPathVO,
-    PsdFilePathVO,
-)
 from modules.shared.src.common.taxonomy_pipeline_state_error import (
     PipelineCancelledError,
 )
@@ -364,14 +359,15 @@ class CompositorOrchestrator(CompositorAggregate, CompositorCapabilitySeamProtoc
         self, planning: ICompositorRunPlanningProtocol, paths: CompositorRunPathsVO
     ) -> CompositorManifestsVO:
         """Plan both run manifests in order, then read and archive what was written."""
+        planner_vo = planning.manifest_planner_vo(paths)
         self._emit_progress(
             PipelineStage.PLANNING, message="Building scripting manifest"
         )
         self._scripting.execute(
             ScriptingRequestVO(
                 operation=ScriptingOperationVO.ORCHESTRATE,
-                psd_path=PsdFilePathVO(value=str(paths.source_path)),
-                output_path=ManifestPathVO(value=str(paths.scripting_manifest_path)),
+                psd_path=planner_vo.psd_path,
+                output_path=planner_vo.scripting_manifest_path,
             )
         )
         self._ensure_not_cancelled()
@@ -382,9 +378,9 @@ class CompositorOrchestrator(CompositorAggregate, CompositorCapabilitySeamProtoc
         self._animator.execute(
             AnimatorRequestVO(
                 operation=AnimatorOperationVO.ORCHESTRATE,
-                manifest_path=FilePath(value=str(paths.scripting_manifest_path)),
-                output_path=FilePath(value=str(paths.animator_manifest_path)),
-                psd_path=FilePath(value=str(paths.source_path)),
+                manifest_path=planner_vo.scripting_manifest_path,
+                output_path=planner_vo.animator_manifest_path,
+                psd_path=planner_vo.psd_path,
             )
         )
         self._ensure_not_cancelled()

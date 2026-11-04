@@ -54,20 +54,7 @@ class IFrameRasterizerProtocol(ABC):
         sRGB uint8 — one readback instead of N.  CPU backends fall back to
         sequential rasterization + numpy accumulation.
         """
-        from modules.shared.src.renderer.utility_camera_relative_motion_blur import (
-            accumulate_linear_light,
-        )
-
-        bufs = self.rasterize_batch(scene_frames)
-        width, height = scene_frames[0].output_size
-        return FrameBufferBytesVO(
-            data=accumulate_linear_light(
-                [b.data for b in bufs], weights, width, height
-            ),
-            width=width,
-            height=height,
-            frame_index=scene_frames[0].frame_index,
-        )
+        ...
 
     @abstractmethod
     def release(self) -> None:

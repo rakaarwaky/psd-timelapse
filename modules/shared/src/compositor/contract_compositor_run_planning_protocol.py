@@ -1,13 +1,33 @@
 """Protocol for planning the manifests one compositor run is built from."""
 
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from pathlib import Path
 
+from modules.shared.src.common.taxonomy_common_vo import FilePath
+from modules.shared.src.common.taxonomy_path_vo import (
+    ManifestPathVO,
+    PsdFilePathVO,
+)
 from modules.shared.src.compositor.taxonomy_compositor_preparation_vo import (
     CompositorManifestsVO,
     CompositorRunPathsVO,
     CompositorTimingVO,
 )
+
+
+@dataclass(frozen=True)
+class ManifestPlannerVO:
+    """Pre-constructed VO objects the planning capability hands to subsystem calls.
+
+    The orchestrator consumes these pre-converted VOs so it never calls
+    ``str()`` on a ``Path`` or constructs ``FilePath``/``PsdFilePathVO``/
+    ``ManifestPathVO`` itself (AES405).
+    """
+
+    psd_path: PsdFilePathVO
+    scripting_manifest_path: ManifestPathVO
+    animator_manifest_path: FilePath
 
 
 class ICompositorRunPlanningProtocol(ABC):
@@ -21,6 +41,17 @@ class ICompositorRunPlanningProtocol(ABC):
 
         Raises:
             OSError: the work directory cannot be created.
+        """
+
+    @abstractmethod
+    def manifest_planner_vo(
+        self, paths: CompositorRunPathsVO
+    ) -> ManifestPlannerVO:
+        """Return pre-constructed VO objects for the subsystem manifest calls.
+
+        Converts ``Path`` values into taxonomy VOs inside this capability so
+        the orchestrator never calls ``str()`` on a ``Path`` or constructs
+        VO objects itself (AES405).
         """
 
     @abstractmethod
@@ -52,4 +83,7 @@ class ICompositorRunPlanningProtocol(ABC):
         """
 
 
-__all__ = ["ICompositorRunPlanningProtocol"]
+__all__ = [
+    "ICompositorRunPlanningProtocol",
+    "ManifestPlannerVO",
+]
