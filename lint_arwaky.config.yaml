@@ -165,8 +165,6 @@ architecture:
     AES702:
       enabled: true
       exceptions:
-        - "modules/animator/src/utility_animator_clip_warning.py"
-        - "modules/scripting/src/utility_scripting_classification.py"
         - "packages/shell/src/surface_dashboard_state_hook.ts"
         - "packages/shell/src/surface_shell_layout.tsx"
         - "packages/shell/src/surface_shell_status_component.tsx"

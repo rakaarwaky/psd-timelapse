@@ -62,6 +62,94 @@ P0 local CLI render pipeline and P1 Web UI feature units are complete; P2 hosted
 | State        | Done                                    |
 | Backlog      | [BACKLOG.md](modules/api/BACKLOG.md)    |
 
+### PR-PSD-008 : jobs
+
+| Aspect       | Detail                                   |
+|--------------|------------------------------------------|
+| Priority     | P1                                       |
+| State        | Done                                     |
+| Backlog      | [BACKLOG.md](packages/jobs/BACKLOG.md)   |
+
+### PR-PSD-009 : run
+
+| Aspect       | Detail                                   |
+|--------------|------------------------------------------|
+| Priority     | P1                                       |
+| State        | Done                                     |
+| Backlog      | [BACKLOG.md](packages/run/BACKLOG.md)    |
+
+### PR-PSD-010 : input
+
+| Aspect       | Detail                                   |
+|--------------|------------------------------------------|
+| Priority     | P1                                       |
+| State        | Done                                     |
+| Backlog      | [BACKLOG.md](packages/input/BACKLOG.md)  |
+
+### PR-PSD-011 : output
+
+| Aspect       | Detail                                   |
+|--------------|------------------------------------------|
+| Priority     | P1                                       |
+| State        | Done                                     |
+| Backlog      | [BACKLOG.md](packages/output/BACKLOG.md) |
+
+### PR-PSD-012 : config
+
+| Aspect       | Detail                                   |
+|--------------|------------------------------------------|
+| Priority     | P1                                       |
+| State        | Done                                     |
+| Backlog      | [BACKLOG.md](packages/config/BACKLOG.md) |
+
+### PR-PSD-013 : errors
+
+| Aspect       | Detail                                   |
+|--------------|------------------------------------------|
+| Priority     | P1                                       |
+| State        | Done                                     |
+| Backlog      | [BACKLOG.md](packages/errors/BACKLOG.md) |
+
+### PR-PSD-014 : progress
+
+| Aspect       | Detail                                   |
+|--------------|------------------------------------------|
+| Priority     | P1                                       |
+| State        | Done                                     |
+| Backlog      | [BACKLOG.md](packages/progress/BACKLOG.md) |
+
+### PR-PSD-015 : client
+
+| Aspect       | Detail                                   |
+|--------------|------------------------------------------|
+| Priority     | P1                                       |
+| State        | Done                                     |
+| Backlog      | [BACKLOG.md](packages/client/BACKLOG.md) |
+
+### PR-PSD-016 : shell
+
+| Aspect       | Detail                                   |
+|--------------|------------------------------------------|
+| Priority     | P1                                       |
+| State        | Done                                     |
+| Backlog      | [BACKLOG.md](packages/shell/BACKLOG.md)  |
+
+### PR-PSD-017 : auth
+
+| Aspect       | Detail                                   |
+|--------------|------------------------------------------|
+| Priority     | P3                                       |
+| State        | Done                                     |
+| Backlog      | [BACKLOG.md](packages/auth/BACKLOG.md)   |
+
+### PR-PSD-018 : tenant
+
+| Aspect       | Detail                                   |
+|--------------|------------------------------------------|
+| Priority     | P3                                       |
+| State        | Done                                     |
+| Backlog      | [BACKLOG.md](packages/tenant/BACKLOG.md) |
+
 ## Reference
 
 | Artifact     | Purpose                                          | Link                            |

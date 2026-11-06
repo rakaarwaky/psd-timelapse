@@ -8,7 +8,7 @@ from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePa
 from modules.shared.src.scripting.contract_layer_classifier_protocol import (
     ILayerClassifierProtocol,
 )
-from modules.shared.src.scripting.caps_scripting_classification import (
+from modules.shared.src.scripting.utility_scripting_classification import (
     any_animated,
     count_animated,
 )

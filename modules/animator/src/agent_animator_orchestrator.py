@@ -8,7 +8,7 @@
 from collections.abc import Callable
 from typing import cast
 
-from modules.animator.src.utility_animator_clip_warning import warn_clip_clamped
+from modules.shared.src.animator.utility_animator_clip_warning import warn_clip_clamped
 from modules.shared.src.animator.contract_animate_brush_protocol import (
     IAnimateBrushProtocol,
 )
