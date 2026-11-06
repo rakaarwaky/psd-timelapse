@@ -40,36 +40,46 @@ Out of scope:
 - Tenant with no previous jobs.
 - Quota/entitlement data unavailable.
 
+#### Technical Specification
+
 | Aspect | Detail |
 |--------|--------|
-| **Input** | `TenantRequestVO` — tenant scope |
-| **Output** | `TenantResponseVO` — job list, usage hints, primary actions |
-| **Protocol** | `IDashboardApiProtocol` |
-| **Method** | `execute` |
-| **Event** | tenant workspace loaded |
-| **Error** | `403` forbidden or tenant context failure |
+| Input | `TenantRequestVO` — tenant scope |
+| Output | `TenantResponseVO` — job list, usage hints, primary actions |
+| Protocol | `IDashboardApiProtocol` |
+| Method | `execute` |
+| Event | tenant workspace loaded |
+| Error | `403` forbidden or tenant context failure |
+
+#### Test
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
 | authenticated tenant | panel loads | tenant-scoped job list shown |
 | tenant context fails | panel loads | re-authentication or forbidden error |
 
+#### Metric
+
 | Target Metric | Value |
 |---------------|-------|
 | Tenant workspace load latency | < 300ms |
 
-| Aspect     | Detail            |
-|------------|-------------------|
-| Agent      | `TenantOrchestrator` |
-| Aggregate  | `ITenantAggregate`   |
-| Method     | `execute`          |
-| Request    | `TenantRequestVO`   |
-| Response   | `TenantResponseVO`  |
+## Public Interface
 
-| Artifact     | Purpose                                         | Link |
-|--------------|-------------------------------------------------|------|
-| PRD          | Business goals, user stories, and scope         | [PRD.md](../../PRD.md) |
-| Backlog      | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
-| Roadmap      | Timeline, phasing, and dependencies             | [ROADMAP.md](../../ROADMAP.md) |
-| Architecture | Layer model and design rules                    | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
-| FRD          | Feature specification and contract              | [FRD.md](FRD.md) |
+| Aspect | Detail |
+|--------|--------|
+| Agent | `TenantOrchestrator` |
+| Aggregate | `ITenantAggregate` |
+| Method | `execute` |
+| Request | `TenantRequestVO` |
+| Response | `TenantResponseVO` |
+
+## Reference
+
+| Artifact | Purpose | Link |
+|----------|---------|------|
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| FRD | Feature specification and contract | [FRD.md](FRD.md) |

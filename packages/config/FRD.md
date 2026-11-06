@@ -38,36 +38,46 @@ Out of scope:
 - API unreachable during config fetch.
 - Partial config with missing fields.
 
+#### Technical Specification
+
 | Aspect | Detail |
 |--------|--------|
-| **Input** | `ConfigRequestVO` — no fields, fetch-only |
-| **Output** | `ConfigResponseVO` — resolution, fps, codec, crf, preset, pixel format |
-| **Protocol** | `IDashboardApiProtocol` |
-| **Method** | `execute` |
-| **Event** | config retrieved |
-| **Error** | `500` config endpoint failure |
+| Input | `ConfigRequestVO` — no fields, fetch-only |
+| Output | `ConfigResponseVO` — resolution, fps, codec, crf, preset, pixel format |
+| Protocol | `IDashboardApiProtocol` |
+| Method | `execute` |
+| Event | config retrieved |
+| Error | `500` config endpoint failure |
+
+#### Test
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
 | config endpoint healthy | panel loads | defaults rendered read-only |
 | config endpoint fails | panel loads | degrades to empty/unavailable, Start usable |
 
+#### Metric
+
 | Target Metric | Value |
 |---------------|-------|
 | Config fetch latency | < 200ms |
 
-| Aspect     | Detail            |
-|------------|-------------------|
-| Agent      | `ConfigOrchestrator` |
-| Aggregate  | `IConfigAggregate`   |
-| Method     | `execute`          |
-| Request    | `ConfigRequestVO`   |
-| Response   | `ConfigResponseVO`  |
+## Public Interface
 
-| Artifact     | Purpose                                         | Link |
-|--------------|-------------------------------------------------|------|
-| PRD          | Business goals, user stories, and scope         | [PRD.md](../../PRD.md) |
-| Backlog      | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
-| Roadmap      | Timeline, phasing, and dependencies             | [ROADMAP.md](../../ROADMAP.md) |
-| Architecture | Layer model and design rules                    | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
-| FRD          | Feature specification and contract              | [FRD.md](FRD.md) |
+| Aspect | Detail |
+|--------|--------|
+| Agent | `ConfigOrchestrator` |
+| Aggregate | `IConfigAggregate` |
+| Method | `execute` |
+| Request | `ConfigRequestVO` |
+| Response | `ConfigResponseVO` |
+
+## Reference
+
+| Artifact | Purpose | Link |
+|----------|---------|------|
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| FRD | Feature specification and contract | [FRD.md](FRD.md) |

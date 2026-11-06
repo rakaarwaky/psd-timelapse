@@ -37,36 +37,46 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 - Terminal run is non-completed (failed/cancelled).
 - Download link clicked before output available.
 
+#### Technical Specification
+
 | Aspect | Detail |
 |--------|--------|
-| **Input** | `OutputRequestVO` — run id |
-| **Output** | `OutputResponseVO` — download link, path, size |
-| **Protocol** | `IDashboardApiProtocol` |
-| **Method** | `execute` |
-| **Event** | output retrieved |
-| **Error** | output unavailable for non-completed run |
+| Input | `OutputRequestVO` — run id |
+| Output | `OutputResponseVO` — download link, path, size |
+| Protocol | `IDashboardApiProtocol` |
+| Method | `execute` |
+| Event | output retrieved |
+| Error | output unavailable for non-completed run |
+
+#### Test
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
 | `output/meta` available: true | panel renders | download link shown |
 | `output/meta` available: false | panel renders | output-unavailable message |
 
+#### Metric
+
 | Target Metric | Value |
 |---------------|-------|
 | Output meta fetch latency | < 300ms |
 
-| Aspect     | Detail            |
-|------------|-------------------|
-| Agent      | `OutputOrchestrator` |
-| Aggregate  | `IOutputAggregate`   |
-| Method     | `execute`          |
-| Request    | `OutputRequestVO`   |
-| Response   | `OutputResponseVO`  |
+## Public Interface
 
-| Artifact     | Purpose                                         | Link |
-|--------------|-------------------------------------------------|------|
-| PRD          | Business goals, user stories, and scope         | [PRD.md](../../PRD.md) |
-| Backlog      | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
-| Roadmap      | Timeline, phasing, and dependencies             | [ROADMAP.md](../../ROADMAP.md) |
-| Architecture | Layer model and design rules                    | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
-| FRD          | Feature specification and contract              | [FRD.md](FRD.md) |
+| Aspect | Detail |
+|--------|--------|
+| Agent | `OutputOrchestrator` |
+| Aggregate | `IOutputAggregate` |
+| Method | `execute` |
+| Request | `OutputRequestVO` |
+| Response | `OutputResponseVO` |
+
+## Reference
+
+| Artifact | Purpose | Link |
+|----------|---------|------|
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| FRD | Feature specification and contract | [FRD.md](FRD.md) |

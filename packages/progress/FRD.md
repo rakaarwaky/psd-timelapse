@@ -39,36 +39,46 @@ Out of scope:
 - Run reaches terminal state mid-poll.
 - Percentage exceeds 100 due to API anomaly.
 
+#### Technical Specification
+
 | Aspect | Detail |
 |--------|--------|
-| **Input** | `ProgressRequestVO` — run id |
-| **Output** | `ProgressResponseVO` — stage, current/total, percentage, message |
-| **Protocol** | `IDashboardApiProtocol` |
-| **Method** | `execute` |
-| **Event** | progress updated |
-| **Error** | transient fetch failure (non-fatal warning) |
+| Input | `ProgressRequestVO` — run id |
+| Output | `ProgressResponseVO` — stage, current/total, percentage, message |
+| Protocol | `IDashboardApiProtocol` |
+| Method | `execute` |
+| Event | progress updated |
+| Error | transient fetch failure (non-fatal warning) |
+
+#### Test
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
 | non-terminal run | panel polls at 1s | stage/current/total/percentage shown verbatim |
 | terminal state reached | polling stops | terminal state shown, no further polls |
 
+#### Metric
+
 | Target Metric | Value |
 |---------------|-------|
 | Progress poll interval | 1s |
 
-| Aspect     | Detail            |
-|------------|-------------------|
-| Agent      | `ProgressOrchestrator` |
-| Aggregate  | `IProgressAggregate`   |
-| Method     | `execute`          |
-| Request    | `ProgressRequestVO`   |
-| Response   | `ProgressResponseVO`  |
+## Public Interface
 
-| Artifact     | Purpose                                         | Link |
-|--------------|-------------------------------------------------|------|
-| PRD          | Business goals, user stories, and scope         | [PRD.md](../../PRD.md) |
-| Backlog      | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
-| Roadmap      | Timeline, phasing, and dependencies             | [ROADMAP.md](../../ROADMAP.md) |
-| Architecture | Layer model and design rules                    | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
-| FRD          | Feature specification and contract              | [FRD.md](FRD.md) |
+| Aspect | Detail |
+|--------|--------|
+| Agent | `ProgressOrchestrator` |
+| Aggregate | `IProgressAggregate` |
+| Method | `execute` |
+| Request | `ProgressRequestVO` |
+| Response | `ProgressResponseVO` |
+
+## Reference
+
+| Artifact | Purpose | Link |
+|----------|---------|------|
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| FRD | Feature specification and contract | [FRD.md](FRD.md) |

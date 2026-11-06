@@ -41,14 +41,18 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 - Multiple errors in quick succession.
 - Dismiss control clicked while error is active.
 
+#### Technical Specification
+
 | Aspect | Detail |
 |--------|--------|
-| **Input** | `ApiErrorBody` — structured error envelope |
-| **Output** | rendered error panel (code, message, stage) |
-| **Protocol** | `IDashboardApiProtocol` |
-| **Method** | `execute` |
-| **Event** | error displayed |
-| **Error** | unknown error code rendered raw |
+| Input | `ApiErrorBody` — structured error envelope |
+| Output | rendered error panel (code, message, stage) |
+| Protocol | `IDashboardApiProtocol` |
+| Method | `execute` |
+| Event | error displayed |
+| Error | unknown error code rendered raw |
+
+#### Test
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
@@ -56,22 +60,28 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 | API returns unknown code | panel renders | code shown raw, never blank |
 | Dismiss control clicked | user clicks dismiss | error panel cleared |
 
+#### Metric
+
 | Target Metric | Value |
 |---------------|-------|
 | Error display latency | < 100ms |
 
-| Aspect     | Detail            |
-|------------|-------------------|
-| Agent      | `ErrorsOrchestrator` |
-| Aggregate  | `IErrorsAggregate`   |
-| Method     | `execute`          |
-| Request    | `ErrorsRequestVO`   |
-| Response   | `ErrorsResponseVO`  |
+## Public Interface
 
-| Artifact     | Purpose                                         | Link |
-|--------------|-------------------------------------------------|------|
-| PRD          | Business goals, user stories, and scope         | [PRD.md](../../PRD.md) |
-| Backlog      | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
-| Roadmap      | Timeline, phasing, and dependencies             | [ROADMAP.md](../../ROADMAP.md) |
-| Architecture | Layer model and design rules                    | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
-| FRD          | Feature specification and contract              | [FRD.md](FRD.md) |
+| Aspect | Detail |
+|--------|--------|
+| Agent | `ErrorsOrchestrator` |
+| Aggregate | `IErrorsAggregate` |
+| Method | `execute` |
+| Request | `ErrorsRequestVO` |
+| Response | `ErrorsResponseVO` |
+
+## Reference
+
+| Artifact | Purpose | Link |
+|----------|---------|------|
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| FRD | Feature specification and contract | [FRD.md](FRD.md) |

@@ -28,14 +28,18 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 - Controller state transitions mid-view.
 - Offline banner shown while render controls disabled.
 
+#### Technical Specification
+
 | Aspect | Detail |
 |--------|--------|
-| **Input** | `DashboardRequest` — shell state request |
-| **Output** | `DashboardResponse` — shell state plus active-run summary |
-| **Protocol** | `IDashboardApiProtocol` |
-| **Method** | `execute` |
-| **Event** | shell status updated |
-| **Error** | API unreachable, offline banner shown |
+| Input | `DashboardRequest` — shell state request |
+| Output | `DashboardResponse` — shell state plus active-run summary |
+| Protocol | `IDashboardApiProtocol` |
+| Method | `execute` |
+| Event | shell status updated |
+| Error | API unreachable, offline banner shown |
+
+#### Test
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
@@ -43,14 +47,20 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 | API unreachable | shell mounts | offline banner shown, controls disabled |
 | controller state changes | polling updates | state bar reflects new state verbatim |
 
+#### Metric
+
 | Target Metric | Value |
 |---------------|-------|
 | Status poll interval | 1s |
+
+## Public Interface
 
 | Interface | Role |
 |-----------|------|
 | `IDashboardApiProtocol` | HTTP client contract for health, config, inspect, start, cancel, retry, output, refresh |
 | `DashboardSnapshot` | Read-only state snapshot type |
+
+## Reference
 
 | Artifact | Purpose | Link |
 |----------|---------|------|

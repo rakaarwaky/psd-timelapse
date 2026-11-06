@@ -40,19 +40,25 @@ Out of scope:
 - API returns queue full or over capacity.
 - Uploaded asset invalid or missing.
 
+#### Technical Specification
+
 | Aspect | Detail |
 |--------|--------|
-| **Input** | `JobsRequestVO` — PSD asset reference + output options |
-| **Output** | `JobsResponseVO` — job id and QUEUED state |
-| **Protocol** | `IDashboardApiProtocol` |
-| **Method** | `execute` |
-| **Event** | job submitted |
-| **Error** | `409` active job conflict or validation failure |
+| Input | `JobsRequestVO` — PSD asset reference + output options |
+| Output | `JobsResponseVO` — job id and QUEUED state |
+| Protocol | `IDashboardApiProtocol` |
+| Method | `execute` |
+| Event | job submitted |
+| Error | `409` active job conflict or validation failure |
+
+#### Test
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
 | valid submission | user submits job | QUEUED state shown |
 | duplicate idempotency key | user resubmits | dedup handled, no double job |
+
+#### Metric
 
 | Target Metric | Value |
 |---------------|-------|
@@ -74,19 +80,25 @@ Out of scope:
 - Pagination across many jobs.
 - Filtering by job state.
 
+#### Technical Specification
+
 | Aspect | Detail |
 |--------|--------|
-| **Input** | `JobsRequestVO` — pagination and filter params |
-| **Output** | `JobsResponseVO` — paginated job list |
-| **Protocol** | `IDashboardApiProtocol` |
-| **Method** | `execute` |
-| **Event** | job list refreshed |
-| **Error** | `404` tenant not found |
+| Input | `JobsRequestVO` — pagination and filter params |
+| Output | `JobsResponseVO` — paginated job list |
+| Protocol | `IDashboardApiProtocol` |
+| Method | `execute` |
+| Event | job list refreshed |
+| Error | `404` tenant not found |
+
+#### Test
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
 | tenant has jobs | panel loads | job history listed |
 | tenant has no jobs | panel loads | empty state shown |
+
+#### Metric
 
 | Target Metric | Value |
 |---------------|-------|
@@ -107,36 +119,46 @@ Out of scope:
 - Polling interrupted or fails.
 - Output unavailable for failed job.
 
+#### Technical Specification
+
 | Aspect | Detail |
 |--------|--------|
-| **Input** | `JobsRequestVO` — job id |
-| **Output** | `JobsResponseVO` — job state, stage, progress, output status |
-| **Protocol** | `IDashboardApiProtocol` |
-| **Method** | `execute` |
-| **Event** | job detail updated |
-| **Error** | `404` job not found |
+| Input | `JobsRequestVO` — job id |
+| Output | `JobsResponseVO` — job state, stage, progress, output status |
+| Protocol | `IDashboardApiProtocol` |
+| Method | `execute` |
+| Event | job detail updated |
+| Error | `404` job not found |
+
+#### Test
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
 | active job | panel polls | state/stage/progress updated verbatim |
 | terminal job reached | polling stops | terminal state shown |
 
+#### Metric
+
 | Target Metric | Value |
 |---------------|-------|
 | Progress poll interval | 1s |
 
-| Aspect     | Detail            |
-|------------|-------------------|
-| Agent      | `JobsOrchestrator` |
-| Aggregate  | `IJobsAggregate`   |
-| Method     | `execute`          |
-| Request    | `JobsRequestVO`    |
-| Response   | `JobsResponseVO`   |
+## Public Interface
 
-| Artifact     | Purpose                                         | Link |
-|--------------|-------------------------------------------------|------|
-| PRD          | Business goals, user stories, and scope         | [PRD.md](../../PRD.md) |
-| Backlog      | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
-| Roadmap      | Timeline, phasing, and dependencies             | [ROADMAP.md](../../ROADMAP.md) |
-| Architecture | Layer model and design rules                    | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
-| FRD          | Feature specification and contract              | [FRD.md](FRD.md) |
+| Aspect | Detail |
+|--------|--------|
+| Agent | `JobsOrchestrator` |
+| Aggregate | `IJobsAggregate` |
+| Method | `execute` |
+| Request | `JobsRequestVO` |
+| Response | `JobsResponseVO` |
+
+## Reference
+
+| Artifact | Purpose | Link |
+|----------|---------|------|
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| FRD | Feature specification and contract | [FRD.md](FRD.md) |

@@ -36,19 +36,25 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 - `409 ACTIVE_JOB_CONFLICT` returned by API.
 - Input invalid at start time.
 
+#### Technical Specification
+
 | Aspect | Detail |
 |--------|--------|
-| **Input** | `RunRequestVO` — start operation |
-| **Output** | `RunResponseVO` — new run handle |
-| **Protocol** | `IDashboardApiProtocol` |
-| **Method** | `execute` |
-| **Event** | render started |
-| **Error** | `409` active job conflict |
+| Input | `RunRequestVO` — start operation |
+| Output | `RunResponseVO` — new run handle |
+| Protocol | `IDashboardApiProtocol` |
+| Method | `execute` |
+| Event | render started |
+| Error | `409` active job conflict |
+
+#### Test
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
 | controller idle, input valid | user clicks Start | render starts, run handle shown |
 | render already active | user clicks Start | disabled, no double submit |
+
+#### Metric
 
 | Target Metric | Value |
 |---------------|-------|
@@ -70,19 +76,25 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 - Run already terminal when cancel clicked.
 - Cancel clicked rapidly multiple times.
 
+#### Technical Specification
+
 | Aspect | Detail |
 |--------|--------|
-| **Input** | `RunRequestVO` — cancel operation |
-| **Output** | `RunResponseVO` — cancellation result |
-| **Protocol** | `IDashboardApiProtocol` |
-| **Method** | `execute` |
-| **Event** | render cancelled |
-| **Error** | API unreachable, offline error shown |
+| Input | `RunRequestVO` — cancel operation |
+| Output | `RunResponseVO` — cancellation result |
+| Protocol | `IDashboardApiProtocol` |
+| Method | `execute` |
+| Event | render cancelled |
+| Error | API unreachable, offline error shown |
+
+#### Test
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
 | render active | user clicks Cancel | cancel delegated to API |
 | API unreachable | cancel requested | offline error shown, no retry loop |
+
+#### Metric
 
 | Target Metric | Value |
 |---------------|-------|
@@ -103,36 +115,46 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 - Retry after FAILED state.
 - Retry after CANCELLED state.
 
+#### Technical Specification
+
 | Aspect | Detail |
 |--------|--------|
-| **Input** | `RunRequestVO` — retry operation |
-| **Output** | `RunResponseVO` — new run handle |
-| **Protocol** | `IDashboardApiProtocol` |
-| **Method** | `execute` |
-| **Event** | retry initiated |
-| **Error** | terminal state not retryable |
+| Input | `RunRequestVO` — retry operation |
+| Output | `RunResponseVO` — new run handle |
+| Protocol | `IDashboardApiProtocol` |
+| Method | `execute` |
+| Event | retry initiated |
+| Error | terminal state not retryable |
+
+#### Test
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
 | terminal state reached | user clicks Retry | new run created, polling moves to it |
 | non-terminal state | user clicks Retry | disabled, no action |
 
+#### Metric
+
 | Target Metric | Value |
 |---------------|-------|
 | Retry latency | < 500ms |
 
-| Aspect     | Detail            |
-|------------|-------------------|
-| Agent      | `RunOrchestrator` |
-| Aggregate  | `IRunAggregate`   |
-| Method     | `execute`         |
-| Request    | `RunRequestVO`    |
-| Response   | `RunResponseVO`   |
+## Public Interface
 
-| Artifact     | Purpose                                         | Link |
-|--------------|-------------------------------------------------|------|
-| PRD          | Business goals, user stories, and scope         | [PRD.md](../../PRD.md) |
-| Backlog      | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
-| Roadmap      | Timeline, phasing, and dependencies             | [ROADMAP.md](../../ROADMAP.md) |
-| Architecture | Layer model and design rules                    | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
-| FRD          | Feature specification and contract              | [FRD.md](FRD.md) |
+| Aspect | Detail |
+|--------|--------|
+| Agent | `RunOrchestrator` |
+| Aggregate | `IRunAggregate` |
+| Method | `execute` |
+| Request | `RunRequestVO` |
+| Response | `RunResponseVO` |
+
+## Reference
+
+| Artifact | Purpose | Link |
+|----------|---------|------|
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| FRD | Feature specification and contract | [FRD.md](FRD.md) |

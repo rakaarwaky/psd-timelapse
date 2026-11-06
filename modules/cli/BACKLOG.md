@@ -90,3 +90,4 @@ Done: FR-CLI-001..FR-CLI-007 shipped and green — `pytest modules/cli -q` → 8
 | ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | FRD | Functional requirements specification | [FRD.md](FRD.md) |
 | BACKLOG | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| DESIGN | Visual and interaction contract | [DESIGN.md](DESIGN.md) |

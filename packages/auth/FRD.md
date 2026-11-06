@@ -39,14 +39,18 @@ Out of scope:
 - Concurrent login attempts from multiple tabs.
 - Network failure during authentication flow.
 
+#### Technical Specification
+
 | Aspect | Detail |
 |--------|--------|
-| **Input** | `AuthRequestVO` — credentials and tenant scope |
-| **Output** | `AuthResponseVO` — session token and expiry |
-| **Protocol** | `IDashboardApiProtocol` |
-| **Method** | `execute` |
-| **Event** | session established |
-| **Error** | `401` unauthorized or `403` forbidden |
+| Input | `AuthRequestVO` — credentials and tenant scope |
+| Output | `AuthResponseVO` — session token and expiry |
+| Protocol | `IDashboardApiProtocol` |
+| Method | `execute` |
+| Event | session established |
+| Error | `401` unauthorized or `403` forbidden |
+
+#### Test
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
@@ -54,22 +58,28 @@ Out of scope:
 | invalid credentials | user submits login | `401` error shown, no token stored |
 | session expiry | API call after expiry | re-authentication prompted |
 
+#### Metric
+
 | Target Metric | Value |
 |---------------|-------|
 | Auth latency | < 500ms |
 
-| Aspect     | Detail            |
-|------------|-------------------|
-| Agent      | `AuthOrchestrator` |
-| Aggregate  | `IAuthAggregate`   |
-| Method     | `execute`          |
-| Request    | `AuthRequestVO`    |
-| Response   | `AuthResponseVO`   |
+## Public Interface
 
-| Artifact     | Purpose                                         | Link |
-|--------------|-------------------------------------------------|------|
-| PRD          | Business goals, user stories, and scope         | [PRD.md](../../PRD.md) |
-| Backlog      | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
-| Roadmap      | Timeline, phasing, and dependencies             | [ROADMAP.md](../../ROADMAP.md) |
-| Architecture | Layer model and design rules                    | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
-| FRD          | Feature specification and contract              | [FRD.md](FRD.md) |
+| Aspect | Detail |
+|--------|--------|
+| Agent | `AuthOrchestrator` |
+| Aggregate | `IAuthAggregate` |
+| Method | `execute` |
+| Request | `AuthRequestVO` |
+| Response | `AuthResponseVO` |
+
+## Reference
+
+| Artifact | Purpose | Link |
+|----------|---------|------|
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| FRD | Feature specification and contract | [FRD.md](FRD.md) |

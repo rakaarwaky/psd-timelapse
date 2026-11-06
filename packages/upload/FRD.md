@@ -41,14 +41,18 @@ Out of scope:
 - Network interruption during upload.
 - Duplicate upload attempts detected.
 
+#### Technical Specification
+
 | Aspect | Detail |
 |--------|--------|
-| **Input** | `UploadRequestVO` — PSD file and target path |
-| **Output** | `UploadResponseVO` — uploaded asset reference |
-| **Protocol** | `IDashboardApiProtocol` |
-| **Method** | `execute` |
-| **Event** | upload completed |
-| **Error** | validation error or network failure |
+| Input | `UploadRequestVO` — PSD file and target path |
+| Output | `UploadResponseVO` — uploaded asset reference |
+| Protocol | `IDashboardApiProtocol` |
+| Method | `execute` |
+| Event | upload completed |
+| Error | validation error or network failure |
+
+#### Test
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
@@ -56,9 +60,13 @@ Out of scope:
 | unsupported extension | user selects file | validation error shown |
 | file too large | user selects file | validation error shown |
 
+#### Metric
+
 | Target Metric | Value |
 |---------------|-------|
 | Upload latency | depends on file size |
+
+## Public Interface
 
 | Interface | Role |
 |-----------|------|
@@ -68,6 +76,8 @@ Out of scope:
 |--------------|------|
 | `UploadRequestVO` | Upload request (file, target path) |
 | `UploadResponseVO` | Upload result (uploaded asset reference) |
+
+## Reference
 
 | Artifact | Purpose | Link |
 |----------|---------|------|

@@ -28,23 +28,31 @@ The shared layer owns the wire value objects for every API route, the HTTP clien
 - State hook accessed before first API response.
 - Concurrent feature units reading shared snapshot.
 
+#### Technical Specification
+
 | Aspect | Detail |
 |--------|--------|
-| **Input** | `DashboardRequest` — dashboard operation |
-| **Output** | `DashboardResponse` — ok state plus `DashboardSnapshot` |
-| **Protocol** | `IDashboardApiProtocol` |
-| **Method** | `execute` |
-| **Event** | state snapshot updated |
-| **Error** | `ApiErrorBody` — structured error with code, message, stage |
+| Input | `DashboardRequest` — dashboard operation |
+| Output | `DashboardResponse` — ok state plus `DashboardSnapshot` |
+| Protocol | `IDashboardApiProtocol` |
+| Method | `execute` |
+| Event | state snapshot updated |
+| Error | `ApiErrorBody` — structured error with code, message, stage |
+
+#### Test
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
 | API returns typed response | state hook consumes | typed VO exposed read-only |
 | malformed API response | state hook processes | `ApiErrorBody` returned |
 
+#### Metric
+
 | Target Metric | Value |
 |---------------|-------|
 | State hook read latency | < 100ms |
+
+## Public Interface
 
 | Aspect | Detail |
 |--------|--------|
@@ -57,6 +65,8 @@ The shared layer owns the wire value objects for every API route, the HTTP clien
 |----------|------|
 | `TERMINAL_STATES` | Terminal pipeline state set |
 | `IDLE_STATE` | Idle pipeline state name |
+
+## Reference
 
 | Artifact | Purpose | Link |
 |----------|---------|------|

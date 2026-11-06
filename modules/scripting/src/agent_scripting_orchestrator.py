@@ -8,10 +8,6 @@ from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePa
 from modules.shared.src.scripting.contract_layer_classifier_protocol import (
     ILayerClassifierProtocol,
 )
-from modules.shared.src.scripting.utility_scripting_classification import (
-    any_animated,
-    count_animated,
-)
 from modules.shared.src.scripting.contract_manifest_writer_protocol import (
     IManifestWriterProtocol,
 )
@@ -40,6 +36,10 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
     ScriptingResponseVO,
     TimelineAction,
     TimelineConfigVO,
+)
+from modules.shared.src.scripting.utility_scripting_classification import (
+    any_animated,
+    count_animated,
 )
 
 _StageProgressCallback = Callable[[str], None]

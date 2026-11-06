@@ -42,14 +42,18 @@ Out of scope:
 - Missing or inaccessible file path.
 - Corrupt PSD file passed to inspect.
 
+#### Technical Specification
+
 | Aspect | Detail |
 |--------|--------|
-| **Input** | `InputRequestVO` — local PSD filesystem path |
-| **Output** | `InputResponseVO` — layer summary or validation error |
-| **Protocol** | `IDashboardApiProtocol` |
-| **Method** | `execute` |
-| **Event** | inspection completed |
-| **Error** | validation error with code + message + stage |
+| Input | `InputRequestVO` — local PSD filesystem path |
+| Output | `InputResponseVO` — layer summary or validation error |
+| Protocol | `IDashboardApiProtocol` |
+| Method | `execute` |
+| Event | inspection completed |
+| Error | validation error with code + message + stage |
+
+#### Test
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
@@ -57,22 +61,28 @@ Out of scope:
 | invalid/missing path | user clicks Inspect | validation error shown |
 | unsupported extension | user clicks Inspect | actionable validation message |
 
+#### Metric
+
 | Target Metric | Value |
 |---------------|-------|
 | Inspect latency | < 1000ms |
 
-| Aspect     | Detail            |
-|------------|-------------------|
-| Agent      | `InputOrchestrator` |
-| Aggregate  | `IInputAggregate`   |
-| Method     | `execute`          |
-| Request    | `InputRequestVO`   |
-| Response   | `InputResponseVO`  |
+## Public Interface
 
-| Artifact     | Purpose                                         | Link |
-|--------------|-------------------------------------------------|------|
-| PRD          | Business goals, user stories, and scope         | [PRD.md](../../PRD.md) |
-| Backlog      | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
-| Roadmap      | Timeline, phasing, and dependencies             | [ROADMAP.md](../../ROADMAP.md) |
-| Architecture | Layer model and design rules                    | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
-| FRD          | Feature specification and contract              | [FRD.md](FRD.md) |
+| Aspect | Detail |
+|--------|--------|
+| Agent | `InputOrchestrator` |
+| Aggregate | `IInputAggregate` |
+| Method | `execute` |
+| Request | `InputRequestVO` |
+| Response | `InputResponseVO` |
+
+## Reference
+
+| Artifact | Purpose | Link |
+|----------|---------|------|
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| FRD | Feature specification and contract | [FRD.md](FRD.md) |
