@@ -11,7 +11,7 @@ import type {
   ApiErrorSignal,
   ApiState,
 } from "../../shared/api/taxonomy_shared_api_vo";
-import { toErrorSignal } from "./utility_error_signal_converter";
+import { toErrorSignal } from "../../shared/src/shell/utility_error_signal_converter";
 
 /** Block 1: Struct/class definitions — data types and error carriers. */
 

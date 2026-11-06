@@ -10,8 +10,8 @@
 import { StrictMode, createElement, useMemo } from "react";
 import { createRoot } from "react-dom/client";
 
-import { useDashboard } from "./shell/src/surface_dashboard_state_hook";
-import { App } from "./shell/src/surface_shell_layout";
+import { useDashboard } from "./shared/src/shell/surface_dashboard_state_hook";
+import { App } from "./shell/src/surfaces/surface_shell_layout";
 
 import { ConfigPanel as _ConfigPanel } from "./config/src/surface_config_output_component";
 import { ErrorPanel as _ErrorPanel } from "./errors/src/surface_error_panel_component";
@@ -19,7 +19,7 @@ import { InputPanel as _InputPanel } from "./input/src/surface_input_psd_compone
 import { OutputPanel as _OutputPanel } from "./output/src/surface_output_download_component";
 import { ProgressPanel as _ProgressPanel } from "./progress/src/surface_progress_bar_component";
 import { RunControls as _RunControls } from "./run/src/surface_run_controls_component";
-import { StatusBar as _StatusBar } from "./shell/src/surface_shell_status_component";
+import { StatusBar as _StatusBar } from "./shell/src/surfaces/surface_shell_status_component";
 import type { IDashboardAggregate } from "./shared/api/contract_dashboard_aggregate";
 import type {
   InputPath,

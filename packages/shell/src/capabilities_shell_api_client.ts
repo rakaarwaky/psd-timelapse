@@ -7,7 +7,7 @@
  */
 
 import type { IDashboardApiProtocol } from "../../shared/api/contract_api_client_protocol";
-import { toErrorSignal } from "./utility_error_signal_converter";
+import { toErrorSignal } from "../../shared/src/shell/utility_error_signal_converter";
 import type {
   ApiErrorSignal,
   CancelResponse,

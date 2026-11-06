@@ -6,7 +6,7 @@
 
 import { bench, describe } from "vitest";
 
-import { toErrorSignal } from "../src/utility_error_signal_converter";
+import { toErrorSignal } from "../../shared/src/shell/utility_error_signal_converter";
 
 const apiErrorLike = {
   name: "ApiError",
