@@ -26,6 +26,9 @@ from modules.shared.src.compositor.contract_compositor_aggregate import (
     CompositorAggregate,
     CompositorDependencies,
 )
+from modules.shared.src.compositor.contract_compositor_frame_composition_protocol import (
+    ICompositorFrameCompositionProtocol,
+)
 from modules.shared.src.compositor.contract_compositor_protocol import (
     CompositorCapabilitySeamProtocol,
 )
@@ -104,16 +107,24 @@ class CompositorOrchestrator(CompositorAggregate, CompositorCapabilitySeamProtoc
     """
 
     # ─── Block 1: Class Definition & Constructor ──────────────
-    def __init__(self, dependencies: CompositorDependencies) -> None:
+    def __init__(
+        self,
+        dependencies: CompositorDependencies,
+        run_planning: ICompositorRunPlanningProtocol | None = None,
+        scene_assembly: ICompositorSceneAssemblyProtocol | None = None,
+        frame_composition: ICompositorFrameCompositionProtocol | None = None,
+    ) -> None:
         self._scripting: ScriptingAggregate = dependencies.scripting
         self._animator: AnimatorAggregate = dependencies.animator
         self._run_planning: ICompositorRunPlanningProtocol | None = (
-            dependencies.run_planning
+            run_planning or dependencies.run_planning
         )
         self._scene_assembly: ICompositorSceneAssemblyProtocol | None = (
-            dependencies.scene_assembly
+            scene_assembly or dependencies.scene_assembly
         )
-        self._frame_composition = dependencies.frame_composition
+        self._frame_composition: ICompositorFrameCompositionProtocol | None = (
+            frame_composition or dependencies.frame_composition
+        )
         self._config = dependencies.config or PsdToMp4Config()
 
         self._state = CompositorRunState()

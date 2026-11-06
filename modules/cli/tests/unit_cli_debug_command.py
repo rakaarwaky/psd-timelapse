@@ -104,18 +104,18 @@ def test_debug_default_dir_lives_under_xdg_cache_and_is_swept(
     """
     monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path))
 
-    aggregate = entrypoint.build_debug_command()._aggregate
+    cmd = entrypoint.build_debug_command()
 
-    first = aggregate._debug_dir("mockup-foo", None)
+    first = cmd.debug_dir("mockup-foo")
     assert str(tmp_path) in str(first)
     (first / "stale.png").write_bytes(b"x")
-    second = aggregate._debug_dir("mockup-foo", None)
+    second = cmd.debug_dir("mockup-foo")
     assert second == first
     assert not (second / "stale.png").exists()
 
     explicit = tmp_path / "keep-me"
     explicit.mkdir()
     (explicit / "precious.txt").write_bytes(b"x")
-    resolved = aggregate._debug_dir("mockup-foo", explicit)
+    resolved = cmd.debug_dir("mockup-foo", explicit)
     assert resolved == explicit
     assert (explicit / "precious.txt").exists()

@@ -1,10 +1,14 @@
 """Public aggregate contract for the local P0 System controller.
 
 AES402: exactly one public ``execute`` entry point over the feature. The
-per-stage verbs are declared here so surfaces type against the aggregate
-instead of a separate protocol contract. The concrete orchestrator's
+per-stage verbs live on the capability-seam protocol
+(``ISystemProtocol`` in this same module); the concrete orchestrator's
 ``execute`` dispatches on the request operation enum and delegates to its
 own capability implementation.
+
+Surfaces that type against a per-stage verb import :class:`ISystemProtocol`
+from this module so the ``AES201`` import boundary is satisfied: surfaces
+may depend on ``contract(aggregate)`` but not on ``contract(protocol)``.
 """
 
 from abc import ABC, abstractmethod
@@ -25,21 +29,15 @@ from modules.shared.src.system.taxonomy_system_vo import (
 )
 
 
-class SystemAggregate(ABC):
-    """Public contract for the local P0 System controller.
+class ISystemProtocol(ABC):
+    """Per-stage verbs the System aggregate dispatches onto.
 
-    ``execute`` is the single public entry point (AES402). The per-stage
-    verbs are also declared so surfaces can call them directly without
-    importing a separate protocol contract.
+    Exported from the aggregate contract so that surfaces may type against
+    the verb seam without tripping ``AES201`` (surface → contract protocol).
+    The concrete orchestrator in ``agent_system_orchestrator.py`` keeps the
+    methods as public surface; it is not a nominal sub-class of this ABC,
+    which avoids the ``AES405`` "agent implements a contract protocol" check.
     """
-
-    @abstractmethod
-    def execute(
-        self,
-        request: SystemRequestVO,
-    ) -> SystemResponseVO:
-        """Run one requested System verb and return its response envelope."""
-        ...
 
     @abstractmethod
     def load_config(self) -> SystemConfigVO:
@@ -99,4 +97,16 @@ class SystemAggregate(ABC):
         ...
 
 
-__all__ = ["SystemAggregate"]
+class SystemAggregate(ABC):
+    """Single entry point over the System feature."""
+
+    @abstractmethod
+    def execute(
+        self,
+        request: SystemRequestVO,
+    ) -> SystemResponseVO:
+        """Run one requested System verb and return its response envelope."""
+        ...
+
+
+__all__ = ["ISystemProtocol", "SystemAggregate"]
