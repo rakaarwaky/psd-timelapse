@@ -11,7 +11,11 @@
  */
 
 import type { IDashboardApiProtocol } from "../../shared/api/contract_api_client_protocol";
-import type { IDashboardAggregate } from "../../shared/api/contract_dashboard_aggregate";
+import type {
+  IDashboardAggregate,
+  DashboardRequest,
+  DashboardResponse,
+} from "../../shared/api/contract_dashboard_aggregate";
 import type { IErrorHandlingProtocol } from "../../shared/api/contract_error_handler_protocol";
 import {
   TERMINAL_STATES,
@@ -34,9 +38,7 @@ import type {
   OutputPath,
 } from "../../shared/api/taxonomy_shared_api_vo";
 
-export class DashboardOrchestrator
-  implements IDashboardAggregate, DashboardOrchestratorLifecycle
-{
+export class DashboardOrchestrator implements IDashboardAggregate, DashboardOrchestratorLifecycle {
   private listeners = new Set<() => void>();
   private readonly timers = new Map<string, number>();
   private readonly _state: DashboardSnapshot;

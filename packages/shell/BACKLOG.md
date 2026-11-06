@@ -8,30 +8,16 @@ Last Updated: 2026-09-17
 
 ## Progress Overview
 
-Done: FR-S1 (shell + API status) shipped and green — the unit's test file is green in the 49-test run.
+Done: FR-SHELL-001 (shell + API status) shipped and green — the unit's test file is green in the 49-test run. `{FR-SHELL-001}` spec recorded.
 Blocked: None.
 
 ## Backlog Status
 
-### FR-S1: Shell + API status
+### FR-SHELL-001
 
-| Aspect | Detail |
-|--------|--------|
-| State | Done |
-| Done | FR-001 shipped and green — `tests/shell_status.test.tsx` green in the 49-test vitest run (the file was `tests/status.test.tsx` in the pre-move paths, green at `b8a624d`, 2026-09-15). |
-| In Progress | None |
-| Risk | None |
-| Updated | 2026-09-17 |
-
-### DASH-FR-001: Dashboard shell and local API status
-
-| Aspect | Detail |
-|--------|--------|
-| State | Done |
-| Done | `tests/shell_status.test.tsx` green in the 49-test vitest run (the file was `tests/status.test.tsx` in the pre-move paths, green at `b8a624d`, 2026-09-15). |
-| In Progress | None |
-| Risk | None |
-| Updated | 2026-09-17 |
+| ID | FRD Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
+|---|---|---|---|---|---|---|---|---|
+| FR-SHELL-001 | FR-SHELL-001 | Shell + API status | P2 | Done | `shell/tests/integration_shell_status.test.tsx` green in the 49-test run. | @raka | None | 2026-09-17 |
 
 ## Reference
 
@@ -39,5 +25,7 @@ Blocked: None.
 |----------|---------|------|
 | PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
 | ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| ARCHITECTURE | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
 | FRD | Feature specification and contract | [FRD.md](FRD.md) |
+| BACKLOG | Progress and remaining work | [BACKLOG.md](BACKLOG.md) |
 | DESIGN | Visual and interaction contract | [DESIGN.md](DESIGN.md) |

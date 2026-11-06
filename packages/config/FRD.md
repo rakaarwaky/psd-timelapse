@@ -6,13 +6,7 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 **Architecture:** this unit follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
-## References
-
-- [shared/FRD.md](../shared/FRD.md)
-- [modules/api/FRD.md](../../modules/api/FRD.md)
-- [modules/compositor/FRD.md](../../modules/compositor/FRD.md)
-
-## System Overview
+## Feature Overview
 
 `config/` (`<corresponding module file>x`) shows the local output configuration the API serves as read-only defaults. The UI does not author or override these values in P2.
 
@@ -27,48 +21,61 @@ Out of scope:
 
 ## Functional Requirements
 
-- **FR-003**: The unit shall expose the basic output configuration supported by the local API as a read-only view.
-  - Use the API-provided defaults when available.
-  - The default output contract aligns with the PRD and Compositor/Renderer defaults: `1080×1920`, `30 FPS`, H.264, CRF `18`, `veryfast`, `yuv420p`.
-  - Values are locked in P2: the panel displays them, it does not offer overrides.
-  - A config-endpoint failure must not block an otherwise valid render: the panel degrades to an empty/unavailable state and Start remains usable.
+### FR-CONFIG-003: Output configuration
 
-## API Contract References
+**Description:** The unit shall expose the basic output configuration supported by the local API as a read-only view.
 
-### Protocol API
+#### Business Logic
+- Use the API-provided defaults when available.
+- The default output contract aligns with the PRD and Compositor/Renderer defaults: `1080×1920`, `30 FPS`, H.264, CRF `18`, `veryfast`, `yuv420p`.
+- Values are locked in P2: the panel displays them, it does not offer overrides.
+- A config-endpoint failure must not block an otherwise valid render: the panel degrades to an empty/unavailable state and Start remains usable.
 
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | {...} |
+#### Edge Cases
+- Config endpoint returns empty body.
+- API unreachable during config fetch.
+- Partial config with missing fields.
 
-### Aggregate API
+#### Technical Specification
 
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | {...} |
+| Aspect | Detail |
+|--------|--------|
+| **Input** | `ConfigRequestVO` — no fields, fetch-only |
+| **Output** | `ConfigResponseVO` — resolution, fps, codec, crf, preset, pixel format |
+| **Protocol** | `IDashboardApiProtocol` |
+| **Method** | `execute` |
+| **Event** | config retrieved |
+| **Error** | `500` config endpoint failure |
 
-## Integration Points
+#### Test
 
-| System | Direction | Purpose | Failure mode |
-|--------|-----------|---------|--------------|
-| {...} | {...} | {...} | {...} |
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| config endpoint healthy | panel loads | defaults rendered read-only |
+| config endpoint fails | panel loads | degrades to empty/unavailable, Start usable |
 
-## Non-functional Requirements
+#### Metric
 
-| Metric | Target | Measurement method |
-|--------|--------|-------------------|
-| {...} | {...} | {...} |
+| Target Metric | Value |
+|---------------|-------|
+| Config fetch latency | < 200ms |
 
-## Test Scenarios
+## Public Interface
 
-{
+| Aspect     | Detail            |
+|------------|-------------------|
+| Agent      | `ConfigOrchestrator` |
+| Aggregate  | `IConfigAggregate`   |
+| Method     | `execute`          |
+| Request    | `ConfigRequestVO`   |
+| Response   | `ConfigResponseVO`  |
 
-- {...}
+## Reference
 
-## Assumptions & Constraints
-
-- The API serves `GET /api/config`; the UI treats the response as authoritative and read-only.
-
-## Glossary
-
-- **Config defaults**: the output parameters (`1080×1920 / 30 FPS / h264 / CRF 18 / veryfast / yuv420p`) the API reports for local renders.
+| Artifact     | Purpose                                         | Link |
+|--------------|-------------------------------------------------|------|
+| PRD          | Business goals, user stories, and scope         | [PRD.md](../../PRD.md) |
+| Backlog      | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| Roadmap      | Timeline, phasing, and dependencies             | [ROADMAP.md](../../ROADMAP.md) |
+| Architecture | Layer model and design rules                    | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| FRD          | Feature specification and contract              | [FRD.md](FRD.md) |

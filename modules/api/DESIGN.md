@@ -5,40 +5,31 @@
 > Condition: [ROADMAP.md](../../ROADMAP.md) (workspace) + each feature
 > [BACKLOG.md](BACKLOG.md).
 
-## Brand & Style
+## Design Overview
 
-### Colors
+The Web API Transport surface renders dashboard snapshots, stream state, and run
+progress for the psd-timelapse web client. It exposes a single dashboard view
+backed by the `IDashboardAggregate` contract, with tokenized visual styles for
+surfaces, accents, hairlines, and elevation tiers. Component anatomy covers
+buttons, status chips, parallel stream cards, input fields, and navigation so
+every widget reuses the same token scale instead of ad-hoc colors.
 
-#### Base Surfaces
+## Design Requirements
+
+Token-based visual style: all colors, hairlines, contours, elevation values, typography, spacing, and shapes resolve from the design token tables below. No component may hardcode a hex color or pixel value that is not declared as a token.
+
+Component anatomy: buttons, status indicators, parallel stream cards, input fields, and the navigation tab bar follow the token scales below. Each component reuses shared tokens for radius, elevation, and spacing instead of ad-hoc values.
+
+#### Colors
 
 | Token | Value | Usage |
 |-------|-------|-------|
 | `--surface-base` | #ffffff | default background |
 | `--surface-muted` | #f5f5f5 | card backgrounds, alternate rows |
 | `--surface-elevated` | #ffffff | overlays, popups |
-
-#### Primary Accent
-
-| Token | Value | Usage |
-|-------|-------|-------|
 | `--color-primary` | #0066cc | primary actions, links, active states |
-
-#### Secondary Accent
-
-| Token | Value | Usage |
-|-------|-------|-------|
 | `--color-secondary` | #666666 | secondary actions, secondary emphasis |
-
-#### Tertiary Accent
-
-| Token | Value | Usage |
-|-------|-------|-------|
 | `--color-tertiary` | #999999 | tertiary accents, low-emphasis highlights |
-
-#### System Diagnostics
-
-| Token | Value | Usage |
-|-------|-------|-------|
 | `--color-error` | #cc0000 | error states, validation failures |
 | `--color-warning` | #cc8800 | warning states, caution notices |
 | `--color-info` | #0066cc | informational banners |
@@ -54,7 +45,7 @@
 | `--contour-radius-md` | 8px | card / dialog radius |
 | `--contour-radius-lg` | 16px | overlay / modal radius |
 
-### Typography
+#### Typography
 
 | Token | Value | Usage |
 |-------|-------|-------|
@@ -67,7 +58,7 @@
 | `--type-scale-xl` | 1.5rem/1.3 | heading level 2 |
 | `--type-scale-xxl` | 2rem/1.2 | heading level 1 |
 
-### Layout & Spacing
+#### Layout & Spacing
 
 | Token | Value | Usage |
 |-------|-------|-------|
@@ -80,7 +71,7 @@
 | `--space-xxl` | 64px | 8 × `--space-unit` |
 | `--grid-gap` | 16px | default gap between grid items |
 
-### Elevation & Depth
+#### Elevation & Depth
 
 | Token | Value | Usage |
 |-------|-------|-------|
@@ -90,7 +81,7 @@
 | `--elevation-3` | 0 8px 24px rgba(0,0,0,0.2) | dialogs, menus |
 | `--elevation-overlay` | 0 16px 48px rgba(0,0,0,0.25) | full-screen overlays |
 
-### Shapes
+#### Shapes
 
 | Token | Value | Usage |
 |-------|-------|-------|
@@ -99,9 +90,7 @@
 | `--shape-round-md` | 8px | buttons, cards |
 | `--shape-round-lg` | 16px | modals, panels |
 
-## Components
-
-### Buttons & Triggers
+#### Buttons & Triggers
 
 | Variant | Use case | States | Token map |
 |---------|----------|--------|-----------|
@@ -109,7 +98,7 @@
 | secondary | secondary action | default / hover / pressed / disabled / focus | `--color-secondary`, `--elevation-0` |
 | ghost | low-emphasis action | default / hover / pressed / disabled / focus | `--color-tertiary`, `--elevation-0` |
 
-### Status Indicators & Chips
+#### Status Indicators & Chips
 
 | Variant | Use case | Semantic | Color token | States |
 |---------|----------|----------|-------------|--------|
@@ -119,7 +108,7 @@
 | status-failed | failed state | error | `--color-error` | default / active / muted |
 | status-cancelled | cancelled state | warning | `--color-warning` | default / active / muted |
 
-### Parallel Stream Cards
+#### Parallel Stream Cards
 
 | Field | Role |
 |-------|------|
@@ -129,7 +118,7 @@
 | action trigger | primary call-to-action |
 | state layer | progress / status indicator |
 
-### Input Fields & Command Bar
+#### Input Fields & Command Bar
 
 | Field | Role | States |
 |-------|------|--------|
@@ -138,7 +127,7 @@
 | input area | typed value | default / hover / focus / disabled |
 | suffix | action button | default / loading / error |
 
-### Navigation & Tab Bar
+#### Navigation & Tab Bar
 
 | Level | Role | States |
 |-------|------|--------|
@@ -148,6 +137,9 @@
 
 ## Reference
 
-- PRD: [../../PRD.md](../../PRD.md)
-- Backlog: [BACKLOG.md](BACKLOG.md)
-- Architecture: [../../ARCHITECTURE.md](../../ARCHITECTURE.md)
+| Artifact     | Purpose                                         | Link|
+|--------------|-------------------------------------------------|------|
+| PRD          | Business goals, user stories, and scope         | [PRD.md](../../PRD.md) |
+| Backlog      | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| Roadmap      | Timeline, phasing, and dependencies             | [ROADMAP.md](../../ROADMAP.md) |
+| Architecture | System boundaries, tech stack, and infra        | [ARCHITECTURE.md](../../ARCHITECTURE.md) |

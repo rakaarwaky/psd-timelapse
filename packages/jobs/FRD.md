@@ -6,13 +6,7 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 **Architecture:** this unit follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
-## References
-
-- [shared/FRD.md](../shared/FRD.md)
-- [upload/FRD.md](../upload/FRD.md)
-- [modules/api/FRD.md](../../modules/api/FRD.md)
-
-## System Overview
+## Feature Overview
 
 `jobs/` will manage hosted render jobs: create/submit one, list the tenant's jobs, and show one job's detail and progress. The unit is a transport and presentation layer; it never renders locally and never implements pipeline, rendering, encoding, or tenant authorization logic. No code exists yet; this is a spec-only unit.
 
@@ -20,9 +14,9 @@ URL routing (`/login`, `/jobs`, `/jobs/{id}`) is a P3 task decided when this uni
 
 Included (P3, spec-only):
 
-- Job creation and submission (FR-004): submit a render job from an uploaded asset and selected output options; show the `QUEUED` state when the backend accepted but not started the job; no local rendering; rely on the API for queue/execution policy; idempotency-key support for duplicate-submission safety.
-- Job list (FR-005): the tenant-scoped job history and active jobs; refresh or poll for state changes; no mutation of job state from the list view; respect API pagination/filtering.
-- Job detail and progress (FR-006): state, stage, progress, queued position, error details, and output status for one job; mirror hosted API state; no local progress model; poll or use server push when provided.
+- Job creation and submission (FR-JOBS-004): submit a render job from an uploaded asset and selected output options; show the `QUEUED` state when the backend accepted but not started the job; no local rendering; rely on the API for queue/execution policy; idempotency-key support for duplicate-submission safety.
+- Job list (FR-JOBS-005): the tenant-scoped job history and active jobs; refresh or poll for state changes; no mutation of job state from the list view; respect API pagination/filtering.
+- Job detail and progress (FR-JOBS-006): state, stage, progress, queued position, error details, and output status for one job; mirror hosted API state; no local progress model; poll or use server push when provided.
 
 Out of scope:
 
@@ -30,60 +24,135 @@ Out of scope:
 
 ## Functional Requirements
 
-- **FR-004 (client)**: The unit shall submit a render job using an uploaded PSD asset and selected output options.
-  - No local rendering; queue and execution policy decisions come from the API.
-  - Show `QUEUED` when the hosted backend accepted but has not started the job.
-  - Support an idempotency key so a double-click does not create two jobs.
-  - Edge cases: expired uploaded asset, invalid output configuration, quota exceeded, duplicate double-click submission.
-- **FR-005 (client)**: The unit shall display tenant-scoped job history and active jobs.
-  - Refresh or poll for state changes; do not mutate job state from the list view except through explicit API actions.
-  - Respect pagination or filtering provided by the API.
-  - Edge cases: no jobs, many jobs requiring pagination, state changing while the list is visible.
-  - List fetch failures show a retryable error state.
-- **FR-006 (client)**: The unit shall show detailed status for one selected job.
-  - Progress mirrors hosted API state; the client does not calculate pipeline progress locally.
-  - May poll or use server-push if provided by the API.
-  - Edge cases: job queued, job completed between polls, job failed with actionable error, job cancelled.
-  - Progress fetch failures show a stale-state warning or a retry control.
+### FR-JOBS-004: Job creation and submission
 
-## API Contract References
+**Description:** The unit shall submit a render job using an uploaded PSD asset and selected output options.
 
-### Protocol API
+#### Business Logic
+- Show the `QUEUED` state when the backend accepted but not started the job.
+- Rely on the API for queue/execution policy; no local rendering.
+- Idempotency-key support for duplicate-submission safety.
 
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | {...} |
+#### Edge Cases
+- Duplicate submission with same idempotency key.
+- API returns queue full or over capacity.
+- Uploaded asset invalid or missing.
 
-### Aggregate API
+#### Technical Specification
 
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | {...} |
+| Aspect | Detail |
+|--------|--------|
+| **Input** | `JobsRequestVO` — PSD asset reference + output options |
+| **Output** | `JobsResponseVO` — job id and QUEUED state |
+| **Protocol** | `IDashboardApiProtocol` |
+| **Method** | `execute` |
+| **Event** | job submitted |
+| **Error** | `409` active job conflict or validation failure |
 
-## Integration Points
+#### Test
 
-| System | Direction | Purpose | Failure mode |
-|--------|-----------|---------|--------------|
-| {...} | {...} | {...} | {...} |
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| valid submission | user submits job | QUEUED state shown |
+| duplicate idempotency key | user resubmits | dedup handled, no double job |
 
-## Non-functional Requirements
+#### Metric
 
-| Metric | Target | Measurement method |
-|--------|--------|-------------------|
-| {...} | {...} | {...} |
+| Target Metric | Value |
+|---------------|-------|
+| Job submission latency | < 500ms |
 
-## Test Scenarios
+### FR-JOBS-005: Job list
 
-{
+**Description:** The unit shall show the tenant-scoped job history and active jobs.
 
-- {...}
+#### Business Logic
+- Refresh or poll for state changes.
+- No mutation of job state from the list view.
+- Respect API pagination/filtering.
 
-## Assumptions & Constraints
+#### Edge Cases
+- Empty job history for new tenant.
+- Pagination across many jobs.
+- Filtering by job state.
 
-- The hosted profile provides the job routes (`API-04` in modules/api), which are unbuilt.
-- Polling is acceptable unless the API provides server-push.
+#### Technical Specification
 
-## Glossary
+| Aspect | Detail |
+|--------|--------|
+| **Input** | `JobsRequestVO` — pagination and filter params |
+| **Output** | `JobsResponseVO` — paginated job list |
+| **Protocol** | `IDashboardApiProtocol` |
+| **Method** | `execute` |
+| **Event** | job list refreshed |
+| **Error** | `404` tenant not found |
 
-- **Job**: a hosted render submission that may be queued before becoming active.
-- **QUEUED**: the state where the backend accepted the job but has not started it.
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| tenant has jobs | panel loads | job history listed |
+| tenant has no jobs | panel loads | empty state shown |
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
+| Job list load latency | < 300ms |
+
+### FR-JOBS-006: Job detail and progress
+
+**Description:** The unit shall show state, stage, progress, queued position, error details, and output status for one job.
+
+#### Business Logic
+- Mirror hosted API state; no local progress model.
+- Poll or use server push when provided.
+
+#### Edge Cases
+- Job transitions to terminal state mid-view.
+- Polling interrupted or fails.
+- Output unavailable for failed job.
+
+#### Technical Specification
+
+| Aspect | Detail |
+|--------|--------|
+| **Input** | `JobsRequestVO` — job id |
+| **Output** | `JobsResponseVO` — job state, stage, progress, output status |
+| **Protocol** | `IDashboardApiProtocol` |
+| **Method** | `execute` |
+| **Event** | job detail updated |
+| **Error** | `404` job not found |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| active job | panel polls | state/stage/progress updated verbatim |
+| terminal job reached | polling stops | terminal state shown |
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
+| Progress poll interval | 1s |
+
+## Public Interface
+
+| Aspect     | Detail            |
+|------------|-------------------|
+| Agent      | `JobsOrchestrator` |
+| Aggregate  | `IJobsAggregate`   |
+| Method     | `execute`          |
+| Request    | `JobsRequestVO`    |
+| Response   | `JobsResponseVO`   |
+
+## Reference
+
+| Artifact     | Purpose                                         | Link |
+|--------------|-------------------------------------------------|------|
+| PRD          | Business goals, user stories, and scope         | [PRD.md](../../PRD.md) |
+| Backlog      | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| Roadmap      | Timeline, phasing, and dependencies             | [ROADMAP.md](../../ROADMAP.md) |
+| Architecture | Layer model and design rules                    | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| FRD          | Feature specification and contract              | [FRD.md](FRD.md) |

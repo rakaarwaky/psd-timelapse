@@ -6,78 +6,149 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 **Architecture:** this unit follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
-## References
-
-- [shared/FRD.md](../shared/FRD.md)
-- [jobs/FRD.md](../jobs/FRD.md)
-- [modules/api/FRD.md](../../modules/api/FRD.md)
-
-## System Overview
+## Feature Overview
 
 `run/` (`<corresponding module file>x`) exposes the three run lifecycle actions against the local API: start, cancel, and retry. Every action delegates to the Python API; the unit owns no run state of its own.
 
 Included (P2, local, built):
 
-- Start one render (FR-004).
-- Cancel the active render (FR-007).
-- Retry after a terminal state (FR-009).
+- Start one render (FR-RUN-004).
+- Cancel the active render (FR-RUN-007).
+- Retry after a terminal state (FR-RUN-009).
 
 Out of scope / spec-only (hosted, P3, unbuilt):
 
 ## Functional Requirements
 
-- **FR-004 — Start one render.**
-  - Enabled only when the controller is idle or in a terminal state and input is valid.
-  - Disabled while a render is active (including a render started outside this UI, e.g. via CLI).
-  - Single-flight: no double submit. A `409 ACTIVE_JOB_CONFLICT` is surfaced as code + message (with the API state refreshed) and no second run is adopted.
-- **FR-007 — Cancel active render.**
-  - The cancel control is visible only while a run is active.
-  - Cancellation is delegated to `POST /api/renders/{run_id}/cancel`; the unit never kills browser-side timers as a substitute.
-  - If the API is unreachable when cancel is requested, the last known state is preserved and an actionable offline error is shown (no silent retry loop).
-- **FR-009 — Retry after terminal state.**
-  - After `COMPLETED`, `FAILED`, or `CANCELLED`, retry creates a new logical run via `POST /api/renders/{run_id}/retry`.
-  - The new `run_id` is adopted and previous terminal evidence is dropped; polling moves to the new run.
-  - The previous error state does not block a new run unless the API still reports an active state.
-- **Hosted half (spec-only, P3, unbuilt)**: cancel a queued/active job (`POST /api/jobs/{id}/cancel`) and retry/resubmit a terminal job (`POST /api/jobs/{id}/retry` or a new job). Marked "hosted, P3, unbuilt"; see [jobs/FRD.md](../jobs/FRD.md).
+### FR-RUN-004: Start one render
 
-## API Contract References
+**Description:** Start one render when the controller is idle or in a terminal state and input is valid.
 
-### Protocol API
+#### Business Logic
+- Enabled only when the controller is idle or in a terminal state and input is valid.
+- Disabled while a render is active (including a render started outside this UI, e.g. via CLI).
+- Single-flight: no double submit. A `409 ACTIVE_JOB_CONFLICT` is surfaced as code + message (with the API state refreshed) and no second run is adopted.
 
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | {...} |
+#### Edge Cases
+- Controller busy when start requested.
+- `409 ACTIVE_JOB_CONFLICT` returned by API.
+- Input invalid at start time.
 
-### Aggregate API
+#### Technical Specification
 
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | {...} |
+| Aspect | Detail |
+|--------|--------|
+| **Input** | `RunRequestVO` — start operation |
+| **Output** | `RunResponseVO` — new run handle |
+| **Protocol** | `IDashboardApiProtocol` |
+| **Method** | `execute` |
+| **Event** | render started |
+| **Error** | `409` active job conflict |
 
-## Integration Points
+#### Test
 
-| System | Direction | Purpose | Failure mode |
-|--------|-----------|---------|--------------|
-| {...} | {...} | {...} | {...} |
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| controller idle, input valid | user clicks Start | render starts, run handle shown |
+| render already active | user clicks Start | disabled, no double submit |
 
-## Non-functional Requirements
+#### Metric
 
-| Metric | Target | Measurement method |
-|--------|--------|-------------------|
-| {...} | {...} | {...} |
+| Target Metric | Value |
+|---------------|-------|
+| Start latency | < 500ms |
 
-## Test Scenarios
+### FR-RUN-007: Cancel active render
 
-{
+**Description:** Cancel the active render when one is running.
 
-- {...}
+#### Business Logic
+- The cancel control is visible only while a run is active.
+- Cancellation is delegated to `POST /api/renders/{run_id}/cancel`; the unit never kills browser-side timers as a substitute.
+- If the API is unreachable when cancel is requested, the last known state is preserved and an actionable offline error is shown (no silent retry loop).
 
-## Assumptions & Constraints
+#### Edge Cases
+- API unreachable when cancel requested.
+- Run already terminal when cancel clicked.
+- Cancel clicked rapidly multiple times.
 
-- The API enforces single-flight; the UI reflects the 409 rather than fighting it.
-- Hosted job routes are not built (`API-04`); the hosted half is a spec note only.
+#### Technical Specification
 
-## Glossary
+| Aspect | Detail |
+|--------|--------|
+| **Input** | `RunRequestVO` — cancel operation |
+| **Output** | `RunResponseVO` — cancellation result |
+| **Protocol** | `IDashboardApiProtocol` |
+| **Method** | `execute` |
+| **Event** | render cancelled |
+| **Error** | API unreachable, offline error shown |
 
-- **Single-flight**: at most one active render per API process; concurrent start attempts get `409 ACTIVE_JOB_CONFLICT`.
-- **Terminal state**: `COMPLETED`, `FAILED`, or `CANCELLED`.
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| render active | user clicks Cancel | cancel delegated to API |
+| API unreachable | cancel requested | offline error shown, no retry loop |
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
+| Cancel latency | < 500ms |
+
+### FR-RUN-009: Retry after terminal state
+
+**Description:** Retry after `COMPLETED`, `FAILED`, or `CANCELLED` by creating a new logical run.
+
+#### Business Logic
+- Retry creates a new logical run via `POST /api/renders/{run_id}/retry`.
+- The new `run_id` is adopted and previous terminal evidence is dropped; polling moves to the new run.
+
+#### Edge Cases
+- Retry after COMPLETED state.
+- Retry after FAILED state.
+- Retry after CANCELLED state.
+
+#### Technical Specification
+
+| Aspect | Detail |
+|--------|--------|
+| **Input** | `RunRequestVO` — retry operation |
+| **Output** | `RunResponseVO` — new run handle |
+| **Protocol** | `IDashboardApiProtocol` |
+| **Method** | `execute` |
+| **Event** | retry initiated |
+| **Error** | terminal state not retryable |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| terminal state reached | user clicks Retry | new run created, polling moves to it |
+| non-terminal state | user clicks Retry | disabled, no action |
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
+| Retry latency | < 500ms |
+
+## Public Interface
+
+| Aspect     | Detail            |
+|------------|-------------------|
+| Agent      | `RunOrchestrator` |
+| Aggregate  | `IRunAggregate`   |
+| Method     | `execute`         |
+| Request    | `RunRequestVO`    |
+| Response   | `RunResponseVO`   |
+
+## Reference
+
+| Artifact     | Purpose                                         | Link |
+|--------------|-------------------------------------------------|------|
+| PRD          | Business goals, user stories, and scope         | [PRD.md](../../PRD.md) |
+| Backlog      | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| Roadmap      | Timeline, phasing, and dependencies             | [ROADMAP.md](../../ROADMAP.md) |
+| Architecture | Layer model and design rules                    | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| FRD          | Feature specification and contract              | [FRD.md](FRD.md) |

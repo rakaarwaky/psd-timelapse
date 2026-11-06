@@ -6,13 +6,7 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 **Architecture:** this unit follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
-## References
-
-- [shared/FRD.md](../shared/FRD.md)
-- [tenant/FRD.md](../tenant/FRD.md)
-- [modules/api/FRD.md](../../modules/api/FRD.md)
-
-## System Overview
+## Feature Overview
 
 `auth/` will hold authentication and session handling for the hosted profile: the user authenticates, a session/token is maintained for hosted API requests, and unauthorized/forbidden responses are handled gracefully. No code exists yet; this is a spec-only unit.
 
@@ -28,49 +22,62 @@ Out of scope:
 
 ## Functional Requirements
 
-- **FR-001 (client)**: The unit shall allow users to authenticate and maintain a session for API calls.
-  - Attach authentication information to hosted API requests.
-  - Handle unauthorized and forbidden responses gracefully: unauthorized prompts re-authentication; forbidden shows a tenant/permission error.
-  - No secrets in browser storage.
-  - No runtime detection: the deployment mode is build-time via `VITE_DEPLOYMENT`.
+### FR-AUTH-001: Authentication and session
 
-## API Contract References
+**Description:** The unit shall allow users to authenticate and maintain a session for hosted API calls.
 
-### Protocol API
+#### Business Logic
+- Attach authentication information to hosted API requests.
+- Handle unauthorized and forbidden responses gracefully: unauthorized prompts re-authentication; forbidden shows a tenant/permission error.
+- No secrets in browser storage.
+- No runtime detection: the deployment mode is build-time via `VITE_DEPLOYMENT`.
 
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | {...} |
+#### Edge Cases
+- Expired session token mid-request.
+- Concurrent login attempts from multiple tabs.
+- Network failure during authentication flow.
 
-### Aggregate API
+#### Technical Specification
 
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | {...} |
+| Aspect | Detail |
+|--------|--------|
+| **Input** | `AuthRequestVO` — credentials and tenant scope |
+| **Output** | `AuthResponseVO` — session token and expiry |
+| **Protocol** | `IDashboardApiProtocol` |
+| **Method** | `execute` |
+| **Event** | session established |
+| **Error** | `401` unauthorized or `403` forbidden |
 
-## Integration Points
+#### Test
 
-| System | Direction | Purpose | Failure mode |
-|--------|-----------|---------|--------------|
-| {...} | {...} | {...} | {...} |
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| valid credentials | user submits login | session token issued and stored |
+| invalid credentials | user submits login | `401` error shown, no token stored |
+| session expiry | API call after expiry | re-authentication prompted |
 
-## Non-functional Requirements
+#### Metric
 
-| Metric | Target | Measurement method |
-|--------|--------|-------------------|
-| {...} | {...} | {...} |
+| Target Metric | Value |
+|---------------|-------|
+| Auth latency | < 500ms |
 
-## Test Scenarios
+## Public Interface
 
-{
+| Aspect     | Detail            |
+|------------|-------------------|
+| Agent      | `AuthOrchestrator` |
+| Aggregate  | `IAuthAggregate`   |
+| Method     | `execute`          |
+| Request    | `AuthRequestVO`    |
+| Response   | `AuthResponseVO`   |
 
-- {...}
+## Reference
 
-## Assumptions & Constraints
-
-- The Python API hosted profile exists and implements authentication (`API-04` in modules/api), which is unbuilt.
-
-## Glossary
-
-- **Session**: the authenticated context used for hosted API requests.
-- **Hosted profile**: Python API deployment mode for SaaS usage.
+| Artifact     | Purpose                                         | Link |
+|--------------|-------------------------------------------------|------|
+| PRD          | Business goals, user stories, and scope         | [PRD.md](../../PRD.md) |
+| Backlog      | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| Roadmap      | Timeline, phasing, and dependencies             | [ROADMAP.md](../../ROADMAP.md) |
+| Architecture | Layer model and design rules                    | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| FRD          | Feature specification and contract              | [FRD.md](FRD.md) |

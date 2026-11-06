@@ -216,4 +216,5 @@ The renderer is compute-agnostic: it runs on a headless surfaceless EGL/PyOpenGL
 |----------|---------|------|
 | PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
 | ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| BACKLOG | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
 | DESIGN | UI and component layout | [DESIGN.md](DESIGN.md) |
