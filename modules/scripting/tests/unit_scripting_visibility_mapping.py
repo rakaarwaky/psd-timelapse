@@ -1,6 +1,6 @@
 """Regression tests for PSD visibility -> LayerVO -> manifest mapping.
 
-Root cause (t_d0ec965f / FR-001, FR-004):
+Root cause (t_d0ec965f / FR-SCRIPTING-001, FR-SCRIPTING-004):
 - CapabilitiesPsdToolsAdapter._process_layers captured is_visible + opacity from psd-tools
   into PsdLayerDataVO, but load_psd_for_input() built LayerVO without them.
 - LayerVO.is_visible was a derived property `opacity.value > 0` with a default

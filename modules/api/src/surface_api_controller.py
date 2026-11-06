@@ -69,7 +69,7 @@ from modules.shared.src.scripting.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
 from modules.shared.src.system.contract_system_aggregate import (
-    ISystemProtocol,
+    SystemAggregate,
 )
 from modules.shared.src.system.taxonomy_system_error import SystemControllerError
 from modules.shared.src.system.taxonomy_system_utility_vo import (
@@ -95,7 +95,7 @@ class ApiController:
 
     def __init__(
         self,
-        orchestrator: ISystemProtocol,
+        orchestrator: SystemAggregate,
         scripting: ScriptingAggregate,
     ) -> None:
         self._orchestrator = orchestrator

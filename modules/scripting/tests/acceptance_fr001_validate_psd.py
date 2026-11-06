@@ -1,6 +1,6 @@
-"""Acceptance test for FR-001: Read and validate one PSD.
+"""Acceptance test for FR-SCRIPTING-001: Read and validate one PSD.
 
-FRD reference: modules/scripting/FRD.md — FR-001.
+FRD reference: modules/scripting/FRD.md — FR-SCRIPTING-001.
 Business requirement: accept one .psd input, reject missing or unsupported
 files, expose document dimensions, layer count, layer names, visibility,
 bounds, and top-level ordering.
@@ -17,7 +17,7 @@ FIXTURE = Path(__file__).resolve().parents[3] / "fixtures" / "sycan-front-shirt.
 
 
 class TestAcceptanceFR001ReadAndValidatePsd(unittest.TestCase):
-    """FR-001 acceptance: the PSD gate behaves as the business requires."""
+    """FR-SCRIPTING-001 acceptance: the PSD gate behaves as the business requires."""
 
     def setUp(self):
         self.orchestrator = ScriptingContainer().orchestrator

@@ -1,217 +1,288 @@
-# FRD — CLI Developer Utility
+# FRD — CLI Transport Module
 
-**Audience:** Developers and maintainers diagnosing the local pipeline.
+**Audience:** Engineers building the command-line surface over the scripting, system, animator, compositor, and renderer aggregates.
 
 Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 **Architecture:** this module follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
-## Reference
+## Feature Overview
 
-- [Project PRD](../../PRD.md)
-- [System FRD](../system/FRD.md)
-- [Animator FRD](../animator/FRD.md)
-- [Compositor FRD](../compositor/FRD.md)
-- [Shared FRD](../shared/FRD.md)
-- [Backlog](BACKLOG.md)
-
-## System Overview
-
-The CLI is a thin local surface over the existing Scripting, Animator, and System aggregates. It supports inspection, fixture diagnosis, manifest generation, and manual local pipeline runs. The CLI must not introduce alternate business logic or a second render controller.
-
-**Supported Commands.** The executable entrypoint is `python <corresponding module file>` or the installed `psd-timelapse` console script.
-
-Format: `psd-timelapse <command> [args] [--flags]`
-
-| Command | Purpose | Flags / Options |
-|---|---|---|
-| `--help`, `-h` | Print the complete usage block. | — |
-| `render <file.psd>` | Full pipeline render (PSD -> MP4) through System controller. | `-o, --output <path>`, `--config <path>` (JSON render config; default is auto-discover) |
-| `inspect <file.psd>` | Inspect PSD structure, layer list, classification, and geometry. | `-l, --layers`, `-c, --classify`, `-g, --geometry`, `-j, --json` |
-| `manifest <file.psd>` | Generate Scripting and Animator manifests. | `-s, --stage <all\|scripting\|animator>`, `-o, --output <path>` |
-| `debug mockup <file.psd>` | Render safe-area mockup audit frames. | `-f, --frame <int>`, `-o, --output-dir <dir>`, `--contact-sheet` |
-| `debug ui <file.psd>` | Render transparent Photoshop UI shell frame. | `-f, --frame <int>`, `-o, --output <path>` |
-| `debug cursor <file.psd>` | Render cursor trail and brush ring frame. | `-f, --frame <int>`, `-o, --output-dir <dir>` |
-| `debug inspect <file.psd>` | Print 2.5D scene geometry metrics. | `-j, --json` |
-| `job status` | Print local controller state and current progress. | — |
-| `job progress [run-id]` | Print one run's progress snapshot. | — |
-| `job cancel [run-id]` | Cancel the active run. | — |
-| `job result [run-id]` | Print terminal run evidence. | — |
-| `job retry [run-id]` | Retry the latest terminal run. | — |
-| `job config` | Print validated local configuration. | — |
-| `init [target-dir]` | Point `.psdtimelapse` and `.venv` in the target at the XDG directories (FR-005). | — |
-| `studio` | Launch interactive terminal studio (TUI) (FR-006). | — |
-
-Legacy module-prefixed commands (`system run`, `scripting parse`, `compositor compose`) are forwarded to the new verbs for backward compatibility.
-
-The output dimensions, fps, codec, CRF, and pixel format are the certified locked output spec (PRD § 2.4). No CLI flag moves them.
+The CLI is a thin local surface over the existing Scripting, Animator, System, Compositor, and Renderer aggregates. It supports inspection, fixture diagnosis, manifest generation, and manual local pipeline runs. The CLI must not introduce alternate business logic or a second render controller.
 
 ## Functional Requirements
 
 ### FR-CLI-001: Parse and validate arguments
 
-- **Description**: The CLI shall show the actual usage block for help and missing command input, reject unknown commands and malformed subcommands with exit code `2`, verify regular input files before invoking an aggregate, and return a non-zero status for execution failures.
-- **Input**: Command line arguments, optional flags.
-- **Output**: Exit code, stdout diagnostics.
-- **Business Rules**: The usage block shown is the real one from the dispatcher; unknown commands are rejected before any aggregate is constructed.
-- **Edge Cases**: Empty argument list, unknown verb, missing required positional, malformed flag value.
-- **Error Handling**: Exit code `2` for usage and input errors, `1` for execution failures; a message names the failing verb or flag.
+**Description:** The CLI entrypoint parses command-line arguments, validates them, and either dispatches a supported subcommand or exits with a structured error.
 
-The CLI shall show the actual usage block for help and missing command input, reject unknown commands and malformed subcommands with exit code `2`, verify regular input files before invoking an aggregate, and return a non-zero status for execution failures.
+#### Business Logic
 
-### FR-CLI-002: Delegate business operations
+- Unknown subcommand → exit non-zero with an error message.
+- Missing required argument → exit non-zero with the offending flag named.
+- Valid argument set → dispatch to the matching agent method.
 
-- **Description**: The CLI shall call Scripting, Animator, or System aggregates. It shall not duplicate parsing, classification, duration, sequencing, compositing, state-machine, or encoding logic.
-- **Input**: User command verb plus arguments.
-- **Output**: Delegate to the matching aggregate; no domain logic in the CLI.
-- **Business Rules**: Full PSD-to-MP4 runs through the System controller; the `debug` verbs consume Compositor typed debug protocols, which keeps the CLI-to-Compositor direction auditable.
-- **Edge Cases**: A verb that has no matching aggregate is a usage error, not an unhandled exception.
-- **Error Handling**: Unknown-verb usage error, exit `2`, before any pipeline work.
+#### Edge Cases
 
-### FR-CLI-003: Format diagnostic output
+- No arguments → print usage and exit non-zero.
+- `-j` alias → write JSON to stderr as a notice.
 
-- **Description**: The CLI shall print human-readable diagnostics for Scripting and Animator operations and structured JSON for System state, progress, result, and configuration.
-- **Input**: Operation category (Scripting, Animator, System, or Compositor debug).
-- **Output**: Prose diagnostic line, or a JSON object for System and Compositor debug verbs.
-- **Business Rules**: Error messages identify the operation category and preserve the underlying actionable text.
-- **Edge Cases**: A zero-layer PSD, an unsupported extension, a missing config file.
-- **Error Handling**: A non-zero exit code with an actionable error message; no silent success.
+#### Technical Specification
 
-The CLI shall print human-readable diagnostics for Scripting and Animator operations and structured JSON for System state, progress, result, and configuration. Errors shall identify the operation category and preserve the underlying actionable message.
+| Aspect | Detail |
+|--------|--------|
+| Input | Command-line arguments (string array) |
+| Output | Dispatched subcommand result |
+| Protocol | `ICLIProtocol` |
+| Method | `execute` |
+| Event | None |
+| Error | Exit non-zero with offending flag named |
 
-### FR-CLI-004: Emit the machine-readable error envelope in JSON mode
+#### Test
 
-- **Description**: A JSON-emitting failure shall print exactly one envelope object to stdout and exit non-zero.
-- **Input**: The JSON object `{ok, error: {code, message, stage}}` and the matching non-zero exit code.
-- **Output**: The envelope is the single output on failure; the prose mode is unchanged on success.
-- **Business Rules**: `code` comes from the domain error type, never a bare literal; `stage` is set only when the error carries one.
-- **Edge Cases**: A failure before a run starts, a failure with no run, a failure that carries a `PipelineStage`.
-- **Error Handling**: Exit non-zero, one envelope on stdout, no second JSON object, no added `ok: true` key on the success path.
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Unknown subcommand | `cli --bogus` | Exit non-zero |
+| Missing required argument | `cli render` without `--input` | Exit non-zero, flag named |
 
-When an invocation requests machine-readable output (`-j`/`--json`, or any `job`
-subcommand), a failure shall print exactly one JSON envelope to stdout instead of the prose
-`Error: …` line, and shall exit non-zero:
+#### Metric
 
-```json
-{"ok": false, "error": {"code": "missing-file", "message": "/path/in.psd", "stage": null}}
-```
+| Target Metric | Value |
+|---------------|-------|
 
-`code` is drawn from `CliErrorCode` or `SystemErrorCode` — never a bare string literal at a
-raise site — and `stage` is populated only when the failing error carries a
-`PipelineStage`. Prose mode is unchanged, and success payloads stay byte-identical (no
-`"ok": true` key is appended) so deterministic-output acceptance and existing consumers do
-not regress. Exceptions raised before or around a run (including a `job cancel` with no
-active run and a `job result` with no terminal evidence) produce the envelope; a run that
-reaches a terminal state reports through the FR-007 result shape instead.
+### FR-CLI-002: Render entrypoint
 
-The envelope differs from the Web API failure body on purpose. The API returns
-`{"error": {"code", "message", "stage"}}` with no `ok` key, because its HTTP status code already
-carries the outcome; a CLI process has only an exit code plus stdout, so it states the outcome in
-the body. See `modules/api/FRD.md` § 8. Each surface keeps its own shape and neither adopts the
-other's.
+**Description:** The render subcommand dispatches one render run through the System controller and streams progress to stdout.
 
-### FR-CLI-005: Initialize the local workspace
+#### Business Logic
 
-- **Description**: `init [target-dir]` shall point the target workspace at the XDG data and virtualenv directories and record the two link names in the target .gitignore.
-- **Input**: The target directory (defaults to the current working directory) and the XDG data/virtualenv locations.
-- **Output**: Two symbolic link names written to the target .gitignore plus a JSON result object.
-- **Business Rules**: The command delegates layout to the System controller; it never copies render data and never removes a real pre-existing directory.
-- **Edge Cases**: An existing directory is reused; more than one positional argument is a usage error.
-- **Error Handling**: Usage error naming `init [target-dir]` with exit `2`; the controller JSON result is printed verbatim.
+- SIGINT/SIGTERM cancels an active render.
+- The non-daemon worker is joined before exit.
+- The request id is released after cancellation.
 
-`init [target-dir]` shall point one local workspace at the XDG directories: it links
-`.psdtimelapse` to the XDG data directory and `.venv` to the XDG virtualenv when that virtualenv
-exists, then lists both link names in the target's `.gitignore`. The target defaults to the current
-working directory. The command delegates the layout to the System controller and prints the
-controller's JSON result. It shall not copy render data and shall not remove a real pre-existing
-directory: an existing directory is reused. More than one positional argument is a usage error
-naming `init [target-dir]`, exit `2`.
+#### Edge Cases
 
-### FR-CLI-006: Launch the interactive studio
+- Render already active → exit non-zero (refused).
+- Cancel fired at t0 after terminal observed → accepted.
 
-- **Description**: `studio` shall open the menu loop that dispatches to the same typed command surfaces the classic verbs use.
-- **Input**: Each menu pass and the current PSD path.
-- **Output**: One numbered choice per pass, and the loop ends on `0`, `q`, or an empty answer.
-- **Business Rules**: The studio reaches the System controller through the same command surfaces the classic verbs use; it adds no parsing, classification, timeline, compositing, or encoding behavior of its own.
-- **Edge Cases**: An unknown choice re-prompts without losing the current PSD.
-- **Error Handling**: An unknown choice is reported and the loop continues; the entrypoint with no arguments launches the studio.
+#### Technical Specification
 
-`studio` shall open the menu loop. Each pass prints the current PSD, the output layout in force,
-and the choice list, then dispatches one numbered choice to the same typed command surfaces the
-classic verbs use: full render, Scripting manifest, Animator manifest, validate, classify, and
-help. `0`, `q`, or an empty answer ends the loop; an unknown choice reports and re-prompts without
-losing the current PSD. Running the entrypoint with no arguments launches the studio, so the guided
-path and the scripted path reach one System controller. The studio shall not implement parsing,
-classification, timeline, compositing, or encoding behavior of its own.
+| Aspect | Detail |
+|--------|--------|
+| Input | Render arguments (input path, output path, fps, preset) |
+| Output | Render progress streamed to stdout |
+| Protocol | `ICLIProtocol` |
+| Method | `execute` |
+| Event | None |
+| Error | Exit non-zero when render already active |
 
-### FR-CLI-007: Publish the success payload shape
+#### Test
 
-- **Description**: A JSON-emitting success command shall print a fixed top-level key set that a consumer can predict.
-- **Input**: The pinned key set for each command listed in the FR-CLI-007 table.
-- **Output**: A success payload that carries exactly the pinned keys, no more.
-- **Business Rules**: The pinned sets are listed in the table above; `<corresponding module file>` pins every set and fails on any added, dropped, or renamed top-level key.
-- **Edge Cases**: A command that has no JSON success payload (e.g. `manifest`).
-- **Error Handling**: The command stays in prose mode; no JSON success payload is appended.
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| SIGINT during render | `cli render ...` + Ctrl+C | Worker joined, request id released |
+| Cancel after terminal | `cli render ...` + cancel | Accepted, not refused |
 
-A JSON-emitting success command shall print a fixed top-level key set that a consumer can predict,
-distinct from the FR-004 failure envelope (`ok`/`error`) and with no `"ok": true` key appended. The
-pinned sets are:
+#### Metric
 
-| Command | Top-level keys |
-| --- | --- |
-| `inspect -j` | `file`, `canvas`, `layers_count`, and `layers`/`classifications` per the `-l`/`-c`/`-g`/default selection |
-| `debug inspect -j` | `file`, `scene_size`, `scene_origin`, `document_rect`, `output_size` |
-| `job status` / `system status` | `state`, `percent`, `stage`, `message` |
-| `job progress` / `system progress` | `run_id`, `stage`, `current`, `total`, `percent`, `message` |
-| `job cancel` / `system cancel` | `cancelled` |
-| `job config` | `width`, `height`, `fps`, `codec`, `crf`, `preset`, `pixel_format`, `output_dir`, `workspace_dir` |
-| `init` | The System controller's `init_workspace` result object (key set pinned by test) |
-| `render` / `job result` | `run_id`, `state`, `input_path`, `video_path`, `scripting_manifest_path`, `animator_manifest_path`, `total_frames`, `fps`, `error` |
+| Target Metric | Value |
+|---------------|-------|
 
-`manifest` writes files and prints human-readable progress, so it has no JSON success payload; a
-rejected `-j` on it is an FR-004 usage failure. The legacy `scripting`/`animator` aliases keep prose
-on success (FR-003) and emit the FR-004 envelope on failure; the CLI-02 deviation is surfaced with a
-one-line stderr notice when `-j` is passed to an alias. `<corresponding module file>` pins every
-set above and fails if a command adds, drops, or renames a top-level key.
+### FR-CLI-003: Inspect PSD
 
-## API Contract
+**Description:** The debug subcommand inspects a PSD file and reports document metadata without starting a render.
 
-### Protocol API
+#### Business Logic
 
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | one method covering all capabilities |
+- Missing input path → rejected before any work.
+- Unsupported extension → rejected.
+- Document metadata → printed on success.
 
-### Aggregate API
+#### Edge Cases
 
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | one row per public method |
+- Corrupt document → stop with validation error.
+- Empty PSD (zero layers) → stop with validation error.
 
-## Integration Points
+#### Technical Specification
 
-| System | Direction | Purpose | Failure mode |
-|--------|-----------|---------|--------------|
-| {...} | {...} | {...} | {...} |
+| Aspect | Detail |
+|--------|--------|
+| Input | PSD input path |
+| Output | Document metadata |
+| Protocol | `ICLIProtocol` |
+| Method | `execute` |
+| Event | None |
+| Error | Validation error for corrupt or empty documents |
 
-## Non-functional Requirements
+#### Test
 
-| Metric | Target | Measurement method |
-|--------|--------|-------------------|
-| {...} | {...} | {...} |
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Missing input path | `cli debug --input /missing.psd` | Rejected before any render planning |
+| `.psb` file | `cli debug --input x.psb` | Unsupported extension rejected |
 
-## Test Scenarios
+#### Metric
 
-{
+| Target Metric | Value |
+|---------------|-------|
 
-- {...}
+### FR-CLI-004: Manifest generation
 
-## Assumptions & Constraints
+**Description:** The manifest subcommand writes the scripting manifest for a given PSD input.
 
-{...}
+#### Business Logic
 
-## Glossary
+- Output path must resolve inside configured directories.
+- Manifest is written atomically (no partial file on failure).
 
-{
+#### Edge Cases
 
-- **Term**: {...}
+- Unwritable output dir → OSError, no partial file.
+- Invalid input → rejected before manifest write.
+
+#### Technical Specification
+
+| Aspect | Detail |
+|--------|--------|
+| Input | PSD input path, output path |
+| Output | Scripting manifest file |
+| Protocol | `ICLIProtocol` |
+| Method | `execute` |
+| Event | None |
+| Error | OSError for unwritable output dir, no partial file |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Valid PSD input | `cli manifest --input x.psd` | Manifest written atomically |
+| Unwritable output dir | `cli manifest --output /no/where` | OSError, no partial file |
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
+
+### FR-CLI-005: Debug mockup frame
+
+**Description:** The debug subcommand renders a mockup frame for inspection.
+
+#### Business Logic
+
+- Frame is composited from design planes.
+- Output is a single image file.
+
+#### Edge Cases
+
+- Missing design plane → degraded blank frame.
+
+#### Technical Specification
+
+| Aspect | Detail |
+|--------|--------|
+| Input | Mockup frame request |
+| Output | Mockup frame image file |
+| Protocol | `ICLIProtocol` |
+| Method | `execute` |
+| Event | None |
+| Error | Degraded blank frame for missing design plane |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Valid mockup request | `cli debug --mockup` | Mockup frame image written |
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
+
+### FR-CLI-006: Debug UI shell frame
+
+**Description:** The debug subcommand renders a UI shell frame for inspection.
+
+#### Business Logic
+
+- Frame is composited from shell planes.
+- Output is a single image file.
+
+#### Edge Cases
+
+- Missing shell plane → degraded blank frame.
+
+#### Technical Specification
+
+| Aspect | Detail |
+|--------|--------|
+| Input | UI shell frame request |
+| Output | UI shell frame image file |
+| Protocol | `ICLIProtocol` |
+| Method | `execute` |
+| Event | None |
+| Error | Degraded blank frame for missing shell plane |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Valid UI shell request | `cli debug --shell` | UI shell frame image written |
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
+
+### FR-CLI-007: Success-payload key sets + alias `-j` stderr notice
+
+**Description:** The CLI reports success-payload key sets per subcommand and writes the `-j` alias notice to stderr.
+
+#### Business Logic
+
+- Success-payload key sets are pinned per subcommand.
+- `-j` writes JSON to stderr as a notice (not to stdout).
+
+#### Edge Cases
+
+- No success payload → empty key set reported.
+
+#### Technical Specification
+
+| Aspect | Detail |
+|--------|--------|
+| Input | Subcommand name |
+| Output | Success-payload key sets |
+| Protocol | `ICLIProtocol` |
+| Method | `execute` |
+| Event | None |
+| Error | Empty key set when no payload |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| `-j` alias used | `cli render -j ...` | JSON notice on stderr |
+| Success payload available | `cli render ...` | Key sets reported |
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
+
+## Public Interface
+
+| Aspect | Detail |
+|--------|--------|
+| Agent | `CLIOperator` |
+| Aggregate | `CLIAggregate` |
+| Method | `execute` |
+| Request | `CLIRequestVO` |
+| Response | `CLIResponseVO` |
+
+## Reference
+
+| Artifact | Purpose | Link |
+|----------|---------|------|
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| DESIGN | UI and component layout | [DESIGN.md](DESIGN.md) |

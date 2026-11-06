@@ -6,44 +6,38 @@ AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
 State: Done
 Last Updated: 2026-09-17
 
-## Current Condition
+## Progress Overview
 
-- Done: FR-001 (shell + API status) shipped and green — the unit's test file is green in the 49-test run.
-- Blocked: None.
+Done: FR-S1 (shell + API status) shipped and green — the unit's test file is green in the 49-test run.
+Blocked: None.
 
-## Backlog
+## Backlog Status
 
-| ID | FRD Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
-|---|---|---|---:|---|---|---|---|---|
-| DASH-FR-001 | FR-S1 | Dashboard shell and local API status | P2 | Done | `tests/shell_status.test.tsx` green in the 49-test vitest run (the file was `tests/status.test.tsx` in the pre-move paths, green at `b8a624d`, 2026-09-15). | @raka | None | 2026-09-17 |
+### FR-S1: Shell + API status
 
-## Blockers
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | FR-001 shipped and green — `tests/shell_status.test.tsx` green in the 49-test vitest run (the file was `tests/status.test.tsx` in the pre-move paths, green at `b8a624d`, 2026-09-15). |
+| In Progress | None |
+| Risk | None |
+| Updated | 2026-09-17 |
 
-None.
+### DASH-FR-001: Dashboard shell and local API status
 
-## Dependencies
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | `tests/shell_status.test.tsx` green in the 49-test vitest run (the file was `tests/status.test.tsx` in the pre-move paths, green at `b8a624d`, 2026-09-15). |
+| In Progress | None |
+| Risk | None |
+| Updated | 2026-09-17 |
 
-The shared state hook ([../shared/FRD.md](../shared/FRD.md)); no own dependencies.
+## Reference
 
-## Release Readiness
-
-| Area | Status | Notes |
-|---|---|---|
-| Tests | Done | `shell/tests/shell_status.test.tsx` green in the 49-test run. |
-| CI coverage | Done | Runs in the web job (`npm test -- --run`). |
-| Docs | Done | [FRD.md](FRD.md) is specification-only; status lives in this file. |
-
-## Change Log
-
-| Date | Change | By |
-|---|---|---|
-| 2026-09-17 | Merged single web frontend: unit split out of `packages/dashboard`; `DASH-FR-001` row kept, test path updated to `shell/tests/shell_status.test.tsx`. | @raka |
-| 2026-09-15 | DASH-FR-001 executed: `tests/status.test.tsx` green in the 49-test run at `b8a624d`. | @raka |
-
-## Scenario Evidence
-
-{...}
-
-## Deferred
-
-{...}
+| Artifact | Purpose | Link |
+|----------|---------|------|
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| FRD | Feature specification and contract | [FRD.md](FRD.md) |
+| DESIGN | Visual and interaction contract | [DESIGN.md](DESIGN.md) |

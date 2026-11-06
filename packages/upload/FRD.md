@@ -8,9 +8,12 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 ## References
 
-- [shared/FRD.md](../shared/FRD.md)
-- [input/FRD.md](../input/FRD.md) — the local counterpart
+- [ARCHITECTURE.md](../../ARCHITECTURE.md)
+- [RULES_AES.md](../../.agents/rules/RULES_AES.md)
 - [modules/api/FRD.md](../../modules/api/FRD.md)
+- [PRD.md](../../PRD.md)
+- [ROADMAP.md](../../ROADMAP.md)
+- [shared/FRD.md](../shared/FRD.md)
 
 ## System Overview
 
@@ -29,49 +32,37 @@ Out of scope:
 
 ## Functional Requirements
 
-- **FR-003 (client)**: The unit shall allow users to upload one PSD file per job submission flow.
-  - Validate basic file type and size before upload when possible.
-  - Delegate the upload to `POST /api/uploads`; show upload progress and failure states.
-  - No job is created unless the API confirms the uploaded asset is valid.
-  - Edge cases: unsupported extension, file too large, network interruption, duplicate upload attempts.
-  - Upload errors are actionable.
+### FR-003: PSD upload
 
-## API Contract References
+**Description:** The unit shall allow users to upload one PSD file per job submission flow.
 
-### Protocol API
+Validate basic file type and size before upload when possible. Delegate the upload to `POST /api/uploads`; show upload progress and failure states. No job is created unless the API confirms the uploaded asset is valid. Edge cases: unsupported extension, file too large, network interruption, duplicate upload attempts. Upload errors are actionable.
 
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | {...} |
+## API Contract
 
-### Aggregate API
-
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | {...} |
+| Agent | Aggregate | Method | Request | Response |
+|-------|-----------|--------|---------|----------|
+| `UploadOrchestrator` | `IUploadAggregate` | `upload` | `UploadRequestVO` | `UploadResponseVO` |
 
 ## Integration Points
 
 | System | Direction | Purpose | Failure mode |
 |--------|-----------|---------|--------------|
-| {...} | {...} | {...} | {...} |
+| modules/api `POST /api/uploads` | outbound | PSD upload delegation | network failure, invalid extension, file too large |
 
 ## Non-functional Requirements
 
 | Metric | Target | Measurement method |
 |--------|--------|-------------------|
-| {...} | {...} | {...} |
-
-## Test Scenarios
-
-{
-
-- {...}
+| Pre-validation | type + size before upload | client-side check |
+| Upload progress | reported to UI | progress events |
 
 ## Assumptions & Constraints
 
-- The hosted profile provides an upload route (`API-03`/`API-04` in modules/api), which is unbuilt.
+- Upload delegates to hosted API; no browser-side PSD parsing.
+- Job creation only after API confirms uploaded asset validity.
 
 ## Glossary
 
-- **Uploaded asset**: a server-side reference to a user-uploaded PSD file.
+- **UploadRequestVO**: Request value object for PSD upload.
+- **UploadResponseVO**: Response value object for upload result.

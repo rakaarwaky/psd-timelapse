@@ -8,14 +8,14 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 ## References
 
-- Root PRD: `../../PRD.md`
-- API FRD: `../../modules/api/FRD.md`
-- System FRD: `../../modules/system/FRD.md`
-- Sibling units: [shell](../shell/FRD.md), [input](../input/FRD.md), [config](../config/FRD.md), [run](../run/FRD.md), [progress](../progress/FRD.md), [errors](../errors/FRD.md), [output](../output/FRD.md), [auth](../auth/FRD.md), [tenant](../tenant/FRD.md), [upload](../upload/FRD.md), [jobs](../jobs/FRD.md)
+- [ARCHITECTURE.md](../../ARCHITECTURE.md)
+- [RULES_AES.md](../../.agents/rules/RULES_AES.md)
+- [modules/api/FRD.md](../../modules/api/FRD.md)
+- [modules/api/PRD.md](../../modules/api/PRD.md)
 
 ## System Overview
 
-`shared/` is the layer every web feature unit builds on: the HTTP client (`<corresponding module file>`), the single-source-of-truth state hook (`<corresponding module file>`), the wire value objects (`<corresponding module file>`), and `styles.css`. It is the only place that knows the API's wire shapes.
+`shared/` is the layer every web feature unit builds on: the HTTP client, the single-source-of-truth state hook, the wire value objects, and `styles.css`. It is the only place that knows the API's wire shapes.
 
 ```text
 Feature units (shell, input, config, run, progress, errors, output)
@@ -25,7 +25,7 @@ shared/ (API client + state hook + wire VOs + styles)
 Python API local profile
 ```
 
-The unit must not parse PSD files, compute pipeline progress, or import feature-unit components. It keeps no pipeline model of its own: states are opaque strings, and the only classification is the terminal-state set in `<corresponding module file>`.
+The unit must not parse PSD files, compute pipeline progress, or import feature-unit components. It keeps no pipeline model of its own: states are opaque strings, and the only classification is the terminal-state set.
 
 Included:
 
@@ -37,58 +37,51 @@ Included:
 Out of scope:
 
 - Rendering any pixel of UI (that belongs to the shell and the surface units).
-- Hosted-profile code in a local build (see § 4.2 and § 5).
+- Hosted-profile code in a local build.
 - PSD parsing, pipeline logic, auth token storage.
 
 ## Functional Requirements
 
-- **FR-S1**: The client targets exactly the reconciled route tables in § 4 and nothing else.
-- **FR-S2**: The state hook is the single source of truth for the UI; every displayed value originates from an API response.
-- **FR-S3**: A transient fetch failure is non-fatal: it is surfaced as a warning, and polling resumes (see the progress unit for the exact display rule).
-- **FR-S4**: The hook accepts its external dependencies (API client, timers) via dependency injection so the layer boundary only crosses taxonomy types.
+### FR-S1: Route-table conformity
 
-## API Contract
+**Description:** The client targets exactly the reconciled route tables in § 4 and nothing else.
 
-### Protocol API
+### FR-S2: State hook as single source of truth
 
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | one method covering all capabilities |
+**Description:** The hook mirrors API state for health, progress, and terminal evidence; surfaces consume only via the hook.
 
-### Aggregate API
+## API Contract References
 
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | one row per public method |
+| Method | Input | Output | Error | Description |
+|--------|-------|--------|-------|-------------|
+| `GET /health` | none | health response | error | API reachability and controller state |
+| `GET /config` | none | config response | error | Render configuration |
+| `POST /inspect` | inspect request | inspect response | error | PSD layer list with classification |
+| `POST /start` | start request | run handle | error | Start a render run |
+| `GET /progress/{runId}` | none | progress snapshot | error | Current run progress |
+| `POST /cancel` | cancel request | cancel response | error | Cancel active run |
+| `POST /retry` | none | retry response | error | Retry failed run |
+| `GET /output/{runId}` | none | output metadata | error | MP4 file metadata |
 
 ## Integration Points
 
 | System | Direction | Purpose | Failure mode |
 |--------|-----------|---------|--------------|
-| {...} | {...} | {...} | {...} |
+| Python API | bidirectional | HTTP/JSON wire protocol | connection refused, route not found |
 
 ## Non-functional Requirements
 
 | Metric | Target | Measurement method |
 |--------|--------|-------------------|
-| {...} | {...} | {...} |
-
-## Test Scenarios
-
-{
-
-- {...}
+| Health poll interval | continuous | `useEffect` polling |
+| Progress poll interval | 1 s while run non-terminal | `useEffect` polling |
 
 ## Assumptions & Constraints
 
-- The Python API local profile implements the route table in § 4.1.
-- The hosted profile is unbuilt (modules/api `API-04`); § 4.2 is a contract target, not a running service.
-- Browser file access is limited: local input is a filesystem path; browser upload exists only in the hosted profile.
+- States are opaque strings; classification uses only the terminal-state set.
 
 ## Glossary
 
-- **Local profile**: Python API deployment mode for local UI and local controller operation.
-- **Hosted profile**: Python API deployment mode for SaaS usage, auth, tenancy, queue.
-- **Run**: One local render execution managed by the System controller.
-- **Job**: A hosted render submission that may be queued before becoming active.
-- **Terminal state**: `COMPLETED`, `FAILED`, or `CANCELLED`.
+- **Wire value object**: TypeScript interface describing an API request/response body.
+- **Terminal state**: `completed`, `failed`, or `cancelled`.
+- **Idle state**: API idle before a render starts (`idle`).

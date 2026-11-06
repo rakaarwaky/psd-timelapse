@@ -96,7 +96,7 @@ class TestNegativePathCorruptInput(unittest.TestCase):
         self.assertEqual(self.adapter.load_psd_for_input(self._no_layers), [])
 
     def test_zero_layer_fixture_is_rejected_by_the_orchestrator(self):
-        """A valid zero-layer PSD fails FR-001, not the corrupt-input path."""
+        """A valid zero-layer PSD fails FR-SCRIPTING-001, not the corrupt-input path."""
         orchestrator = ScriptingContainer().orchestrator
         with self.assertRaises(ValueError) as ctx:
             orchestrator.validate_psd(PsdFilePathVO(value=self._no_layers))

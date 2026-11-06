@@ -23,7 +23,7 @@ from modules.api.src.surface_api_schema_view import (
     error_responses,
 )
 from modules.shared.src.system.contract_system_aggregate import (
-    ISystemProtocol,
+    SystemAggregate,
 )
 from modules.shared.src.system.taxonomy_system_error import SystemErrorCode
 from modules.shared.src.system.taxonomy_system_vo import RunResultVO
@@ -32,7 +32,7 @@ from modules.shared.src.system.taxonomy_system_vo import RunResultVO
 class OutputController:
     """Expose one run's rendered MP4 through the local transport."""
 
-    def __init__(self, orchestrator: ISystemProtocol) -> None:
+    def __init__(self, orchestrator: SystemAggregate) -> None:
         self._orchestrator = orchestrator
 
     def register(self, router: APIRouter) -> None:

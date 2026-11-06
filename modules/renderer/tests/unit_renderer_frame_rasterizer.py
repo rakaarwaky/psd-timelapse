@@ -90,7 +90,7 @@ def test_camera_translation_projects_the_complete_scene(tmp_path: Path) -> None:
 def test_design_only_clipping_never_clips_non_design_planes(tmp_path: Path) -> None:
     """X-T3 (RENDER-01): the compositor masks design planes to the silhouette.
 
-    FRD FR-003: the rasterizer performs no clipping, and the base, Photoshop
+    FRD FR-RENDERER-003: the rasterizer performs no clipping, and the base, Photoshop
     UI, canvas, cursor, and brush planes carry no clip input. This pins the
     upstream half: design planes arrive pre-masked while the other kinds keep
     their full pixel content untouched.

@@ -1,6 +1,6 @@
-"""Acceptance test for FR-002: Extract and Classify layers.
+"""Acceptance test for FR-SCRIPTING-002: Extract and Classify layers.
 
-FRD reference: modules/scripting/FRD.md — FR-002.
+FRD reference: modules/scripting/FRD.md — FR-SCRIPTING-002.
 Business requirement: preserve PSD bottom-to-top order, classify each layer
 to NONE/BRUSH/DRAG deterministically, keep the background visible for the
 whole render.

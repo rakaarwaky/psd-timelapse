@@ -6,23 +6,13 @@ PSD Timelapse converts Adobe Photoshop `.psd` layer trees into `.mp4` video rend
 
 ## Reference
 
-PRD.md wins on ambiguity. Development commands match ci.yml exactly:
+PRD.md wins on ambiguity.
 
-```bash
-# Tests
-npm test -- --run
+## Quick Start
 
-# Lint / types / architecture
-ruff check modules/
-ruff format --check modules/
-mypy --explicit-package-bases --ignore-missing-imports \
-  modules/scripting/src modules/shared/src modules/animator/src
-mypy --config-file mypy-system.ini modules/system/src modules/shared/src/system
-mypy --config-file mypy-compositor.ini modules/compositor/src
-mypy --config-file mypy-renderer.ini modules/renderer/src
-mypy --config-file mypy-cli.ini modules/cli/src modules/root_cli_main_entry.py
-mypy --config-file mypy-api.ini modules/api/src modules/root_api_main_entry.py
-lint-arwaky-cli scan modules/ && lint-arwaky-cli scan packages/
-lint-arwaky-cli fix modules/
-lint-arwaky-cli fix modules/ --dry-run
-```
+| Step | Action | Command |
+|------|--------|---------|
+| 1 | Install dependencies | `npm ci` |
+| 2 | Start dev server | `npm run dev` |
+| 3 | Run tests | `npm test -- --run` |
+| 4 | Lint packages | `lint-arwaky-cli scan packages/` |

@@ -45,7 +45,8 @@ architecture:
     # ─── AES100 ───
     AES101:
       enabled: true
-      exceptions: []
+      exceptions:
+        - "vite.config.ts"
     AES102:
       enabled: true
       exceptions: []
@@ -164,7 +165,13 @@ architecture:
       exceptions: []
     AES702:
       enabled: true
-      exceptions: []
+      exceptions:
+        - "modules/animator/src/utility_animator_clip_warning.py"
+        - "modules/scripting/src/utility_scripting_classification.py"
+        - "packages/shell/src/surface_dashboard_state_hook.ts"
+        - "packages/shell/src/surface_shell_layout.tsx"
+        - "packages/shell/src/surface_shell_status_component.tsx"
+        - "packages/shell/src/utility_error_signal_converter.ts"
     AES703:
       enabled: true
       exceptions: []

@@ -22,7 +22,7 @@ from modules.api.src.surface_api_schema_view import (
 )
 from modules.shared.src.common.taxonomy_common_vo import Uuid
 from modules.shared.src.system.contract_system_aggregate import (
-    ISystemProtocol,
+    SystemAggregate,
 )
 from modules.shared.src.system.taxonomy_system_vo import (
     ProgressSnapshotVO,
@@ -33,7 +33,7 @@ from modules.shared.src.system.taxonomy_system_vo import (
 class RunViewController:
     """Expose one combined view of a run's state, progress, and evidence."""
 
-    def __init__(self, orchestrator: ISystemProtocol) -> None:
+    def __init__(self, orchestrator: SystemAggregate) -> None:
         self._orchestrator = orchestrator
 
     def register(self, router: APIRouter) -> None:

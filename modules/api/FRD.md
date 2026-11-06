@@ -6,27 +6,15 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 **Architecture:** this module follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
-## References
-
-- PRD: `../../PRD.md`
-- System FRD: `../system/FRD.md`
-- Scripting FRD: `../scripting/FRD.md`
-- Animator FRD: `../animator/FRD.md`
-- Compositor FRD: `../compositor/FRD.md`
-- Renderer FRD: `../renderer/FRD.md`
-- README: `../../README.md`
-
-## System Overview
+## Feature Overview
 
 The Web API module is the transport boundary for web-based surfaces that operate the PSD Timelapse pipeline. It is intended to be shared by two frontend families:
 
 1. **Local web UI**
-
    - The P2 web UI shipped as feature units under `packages/`, local-first, no accounts.
    - The same UI in hosted mode (`VITE_DEPLOYMENT=hosted`) later serves the P3 admin experience.
 
 2. **SaaS Web**
-
    - Hosted end-user web app in P3.
    - Provides upload, job submission, progress, cancellation, and output retrieval for hosted users.
 
@@ -40,401 +28,331 @@ The API must not create a second pipeline implementation, duplicate controller s
 ```text
 Local web UI ──────┐
                   ├──── Web API transport ──── authorized execution backend
-SaaS Web ──────────┘              |
-                                    ├─ local profile → sequential System controller
-                                    └─ hosted profile → auth/tenant/upload/queue/managed renderer
+SaaS Web ──────────┘
 ```
-
-The same API contract may be exposed through two deployment profiles. The **local profile** is used by P1 internal transport and P2 local web UI, with constraints: local-only or localhost-bound transport, single-process with a single active render job, no mandatory JWT, user accounts, multi-tenancy, cloud storage, public API versioning, or rate limiting; input is selected as a local PSD path; output metadata refers to local filesystem artifacts. The **hosted profile** is used by P3 hosted SaaS Web and hosted admin experiences, with constraints: hosted HTTP transport, authenticated users and tenant-scoped resources, uploaded PSD assets instead of direct local filesystem paths, job submission that may respect hosted queue or managed rendering policies, output artifacts retrieved through tenant-scoped download metadata, and optional public API versioning, auditability, and abuse protection. The hosted profile must not alter the deterministic core pipeline contract established in P0.
-
-**Scope.** The API module defines the shared transport contract for:
-
-- inspecting or validating input,
-- starting a render,
-- reading state and progress,
-- cancelling a render,
-- retrieving output metadata,
-- listing runs or jobs where supported by the profile.
-
-The transport is fixed: HTTP/JSON for requests and responses, server-sent events for progress streaming (see the progress event stream subsection below). The local profile mounts its routes under the `/api` prefix. A bidirectional socket is not part of this contract; progress data travels server to client only, and starting, cancelling, and configuring a render are already `POST`/`GET` routes.
-
-**Progress event stream.** One run exposes one stream: `GET /api/renders/{run_id}/events`. It is a read-only push channel over the progress model defined in FR-004; it does not own state, accept commands, or calculate a second progress model.
-
-| Event | Payload | Stream effect |
-|---|---|---|
-| `state` | current controller state and stage | opens the stream; re-emitted first on reconnect |
-| `progress` | stage, current value, total value, percentage, message | continues the run |
-| `terminal` | terminal state, plus error identifiers or the output reference when the backend reports one | closes the stream |
-
-Rules:
-
-- The stream opens with the run's current `state` event, then emits one `progress` event per backend progress report, in order.
-- The `state` event payload fixes exactly three fields: `run_id`, `state` (a § 7 state identifier, serialized with the same wire value the § 5 view route exposes), and `stage` (the in-flight pipeline stage, null once the state is terminal).
-- Each `progress` event carries a monotonically increasing sequence number as its event id. A reconnecting client sends that id in the `Last-Event-ID` request header to report the last progress value it applied.
-- A reconnect re-emits the run's latest `state` event and then continues with live progress. The stream does not replay the events the client missed.
-- The `terminal` event is the last event on the stream and the server closes the connection after emitting it. A client that wants another run opens a new stream.
-- A stream opened against a run that is already terminal delivers `terminal` and closes.
-- A stream against an unknown `run_id` returns the not-found result defined in FR-004 and never opens.
-- The stream reports the backend's terminal state verbatim: `FAILED` and `CANCELLED` arrive as `terminal`, never as success.
-
-**Out of scope for P0/P1/P2.** Explicitly out of scope:
-
-- public SaaS API publishing,
-- mandatory JWT or OAuth,
-- user accounts,
-- tenant isolation,
-- cloud object storage,
-- remote job queues,
-- billing enforcement,
-- multi-worker orchestration,
-- public API versioning,
-- external webhooks.
-
-These are P3 hosted-profile concerns and must not leak into the P0/P1/P2 local controller contract.
 
 ## Functional Requirements
 
 ### FR-API-001: Shared operation contract
 
-- **Description**: The API shall expose one consistent operation contract consumed by the local web UI and SaaS Web frontends.
-- **Input**: API requests containing operation type, run/job identifier where applicable, input source, and profile-specific context.
-- **Output**: Structured result containing state, metadata, progress, output reference, or structured error.
-- **Business Rules**:
-  - All operations shall delegate to the authorized execution backend for the active profile.
-  - The API shall not calculate pipeline results, re-implement progress logic, or duplicate state-machine ownership.
-  - The API shall return machine-readable error identifiers and human-readable messages.
-  - The same core run states should be exposed across profiles unless a hosted-only state such as `QUEUED` is required by P3.
-- **Edge Cases**:
-  - An operation not supported by the active profile returns a structured unsupported-operation error.
-  - Malformed request payloads return validation errors without touching pipeline state.
-- **Error Handling**: Request validation errors are returned before delegation; backend errors are forwarded without losing their primary error identity.
+**Description:** One delegate-only controller serves every operation. Every route declares a `response_model` and its error statuses; `GET /openapi.json` is the machine-readable promise.
+
+#### Business Logic
+
+- Every JSON success response carries a typed body documented in OpenAPI.
+- Every JSON failure carries a structured error envelope naming the offending key.
+- Every route name is unique across both profiles.
+
+#### Edge Cases
+
+- Unknown route → 404 with an error envelope.
+- Invalid JSON body → 422 with a validation error envelope.
+
+#### Technical Specification
+
+| Aspect | Detail |
+|--------|--------|
+| Input | N/A |
+| Output | Typed JSON body per route |
+| Protocol | `IApiOperatorProtocol` |
+| Method | `execute` |
+| Event | None |
+| Error | Structured error envelope naming the offending key |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| A request targets any documented route | `GET /openapi.json` | Every route declares a `response_model` and its error statuses |
+| A request body fails validation | POST with malformed JSON | 422 with a validation error envelope |
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
 
 ### FR-API-002: Inspect or validate input
 
-- **Description**: The API shall allow a frontend to inspect or validate PSD input before starting a render.
-- **Input**:
-  - Local profile: one local PSD path.
-  - Hosted profile: uploaded PSD asset identifier.
-- **Output**: Input validation metadata, document summary, layer summary, or actionable validation error.
-- **Business Rules**:
-  - Inspection shall not start a render.
-  - Inspection shall not mutate active run state.
-  - Detailed PSD validation remains owned by Scripting; the API only transports the result.
-- **Edge Cases**:
-  - Missing local path.
-  - Unsupported extension.
-  - Uploaded asset not ready or not found.
-  - Corrupt PSD detected during validation.
-- **Error Handling**: Validation errors are returned as structured results and do not transition the controller into an active render state.
+**Description:** The inspect/validate route accepts an input path, confirms the file exists with a supported extension, and reports document metadata without starting a render.
+
+#### Business Logic
+
+- A missing input path is rejected before any pipeline work.
+- An unsupported extension is rejected.
+- Document metadata (dimensions, layer count, visibility) is returned on success.
+
+#### Edge Cases
+
+- Missing input file → 400 with the offending key named.
+- `.psb` or `.pdd` extension → 400 rejected extension.
+
+#### Technical Specification
+
+| Aspect | Detail |
+|--------|--------|
+| Input | Input path (string) |
+| Output | Document dimensions, layer count, layer names, visibility |
+| Protocol | `IApiOperatorProtocol` |
+| Method | `execute` |
+| Event | None |
+| Error | Rejected with accepted extensions for unsupported files |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| A missing input path is provided | POST /inspect | Rejected before any render planning |
+| A `.psb` file is provided | POST /inspect | Unsupported extension rejected |
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
 
 ### FR-API-003: Start one render
 
-- **Description**: The API shall start one render or submit one render job depending on the active profile.
-- **Input**:
-  - Local profile: PSD path and basic output configuration.
-  - Hosted profile: uploaded PSD asset identifier, output configuration, tenant/user context, and optional idempotency key.
-- **Output**: Accepted run/job state, active-run conflict, or hosted queue acknowledgement.
-- **Business Rules**:
-  - Local profile shall start a render only when the System controller is idle or in a terminal state.
-  - A second local start request while a render is active shall return a conflict-style result without mutating the active run.
-  - Hosted profile may return `QUEUED` or accepted-submission status when hosted queue policies apply.
-  - The API shall not create a second local pipeline or bypass the single active job rule in the local profile.
-- **Edge Cases**:
-  - Active local render conflict.
-  - Missing input source.
-  - Invalid output configuration.
-  - Duplicate hosted submission with the same idempotency key.
-- **Error Handling**: Start failures return structured errors such as `INPUT_MISSING`, `CONFIG_INVALID`, `ACTIVE_JOB_CONFLICT`, or `UPLOAD_NOT_READY`.
+**Description:** The start route accepts a render request, validates `output_path`, and dispatches one render run through the authorized backend.
+
+#### Business Logic
+
+- `output_path` must resolve inside the configured output/workspace directories (unless `PSD_TL_ALLOW_ANY_OUTPUT=1`).
+- `output_path` must end in `.mp4`.
+- One render job may be active at a time; a second request while active is refused 409.
+
+#### Edge Cases
+
+- `output_path` is a directory → 400.
+- `output_path` escapes the output/workspace dir → 400.
+- A run is already active → 409 `ACTIVE_JOB_CONFLICT`.
+
+#### Technical Specification
+
+| Aspect | Detail |
+|--------|--------|
+| Input | Render request (run_id, input_path, output_path, fps, preset) |
+| Output | Run identity and accepted stage |
+| Protocol | `IApiOperatorProtocol` |
+| Method | `execute` |
+| Event | None |
+| Error | 400 for invalid output_path, 409 for active job conflict |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| `output_path` is a directory | POST /renders | 400 |
+| A run is already active | POST /renders | 409 `ACTIVE_JOB_CONFLICT` |
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
 
 ### FR-API-004: Read state and progress
 
-- **Description**: The API shall expose current run/job state and progress for frontend display.
-- **Input**: Run/job identifier or current-run selector for local profile.
-- **Output**: State, stage, current value, total value, percentage, message, terminal error if present, and profile-specific run metadata.
-- **Business Rules**:
-  - Progress shall mirror the execution backend state.
-  - The API shall not calculate a second progress model.
-  - Local progress shall align with System controller progress aggregation.
-  - The same snapshot shall be reachable by polling and by the push stream in § 3.1; the stream adds no fields the polled route does not return.
-  - Hosted progress may include hosted job states such as `QUEUED` before active rendering begins.
-- **Edge Cases**:
-  - Unknown run identifier.
-  - Run finished before progress polling.
-  - Hosted job queued but not yet active.
-- **Error Handling**: Unknown runs return not-found-style results; backend progress failures return sanitized actionable errors.
+**Description:** The state/progress routes return `run_id`, `stage`, `progress`, `output_path` (null until a completed artifact exists) and `error` (null until the run stopped with one).
+
+#### Business Logic
+
+- `GET /api/renders/{run_id}/progress` returns the current stage and progress percentage.
+- `GET /api/renders/{run_id}/view` returns one polled view over the same contract.
+- A completed run reports `output_path`; a failed/cancelled run reports `error`.
+
+#### Edge Cases
+
+- Unknown run id → 404.
+- Run not yet started → IDLE stage with progress 0.
+
+#### Technical Specification
+
+| Aspect | Detail |
+|--------|--------|
+| Input | Run id (string) |
+| Output | `run_id`, `stage`, `progress`, `output_path`, `error` |
+| Protocol | `IApiOperatorProtocol` |
+| Method | `execute` |
+| Event | None |
+| Error | 404 for unknown run id |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| A completed run exists | GET /api/renders/{run_id}/view | `output_path` present |
+| An unknown run id | GET /api/renders/{run_id}/progress | 404 |
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
 
 ### FR-API-005: Cancel one render
 
-- **Description**: The API shall forward cancellation requests to the execution backend.
-- **Input**: Run/job identifier or current-run selector.
-- **Output**: Resulting state after cancellation request.
-- **Business Rules**:
-  - The API shall not kill unrelated processes.
-  - The API shall not delete files outside the managed working/output paths owned by the execution backend.
-  - Local cancellation delegates to the System controller.
-  - Hosted cancellation delegates to the hosted job service and must respect tenant ownership.
-- **Edge Cases**:
-  - Cancel after completion returns terminal state.
-  - Cancel during cleanup returns cancellation-in-progress or terminal cancelled state.
-  - Hosted job is still queued and can be cancelled before execution.
-- **Error Handling**: Cancellation failures return structured errors while preserving the backend’s terminal state.
+**Description:** The cancel route arms cancellation on an active run; the terminal `CANCELED_BY_CALLER` is emitted at the frame boundary where the run actually stops.
+
+#### Business Logic
+
+- `POST /api/renders/{run_id}/cancel` returns 202 when the run is active and cancelable.
+- The terminal `CANCELLED` is published one step before the reservation is released.
+- A retry fired at t0 (after terminal observed) is accepted.
+
+#### Edge Cases
+
+- Run already terminal → 409.
+- No active run → 404.
+
+#### Technical Specification
+
+| Aspect | Detail |
+|--------|--------|
+| Input | Run id (string) |
+| Output | 202 accepted, then `CANCELLED` terminal |
+| Protocol | `IApiOperatorProtocol` |
+| Method | `execute` |
+| Event | None |
+| Error | 409 for terminal run, 404 for no active run |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| An active run exists | POST /api/renders/{run_id}/cancel | 202, then `CANCELLED` at frame boundary |
+| A terminal run | POST /api/renders/{run_id}/cancel | 409 |
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
 
 ### FR-API-006: Retrieve output metadata
 
-- **Description**: After completion, the API shall expose output metadata for the generated MP4.
-- **Input**: Completed run/job identifier.
-- **Output**: Output metadata containing local path, download metadata, file size if available, completion state, and profile-specific access information.
-- **Business Rules**:
-  - Output metadata shall be exposed only for completed runs/jobs.
-  - Local profile shall expose local output path or local download metadata.
-  - Hosted profile shall expose tenant-scoped download metadata.
-  - The API shall not fabricate a download link when output is unavailable.
-- **Edge Cases**:
-  - Run failed or cancelled.
-  - Output file missing after completion.
-  - Hosted output not yet published to download storage.
-- **Error Handling**: Output unavailability returns a terminal-state error or structured output-pending result, never a fake success.
+**Description:** The output metadata route reports availability and the download route streams the MP4.
 
-### FR-API-007: List runs or jobs
+#### Business Logic
 
-- **Description**: The API may expose run/job listing for web UI inspection.
-- **Input**: Profile-specific filter or pagination data.
-- **Output**: List of run/job summaries.
-- **Business Rules**:
+- `GET /output/meta` always reports availability (200).
+- `GET /output` returns 409 when the run ended without an artifact (FAILED/CANCELLED).
+- `GET /output` returns 404 for unknown run or completed file since deleted.
+- Download answers `FileResponse` with `video/mp4`.
 
-  - Hosted profile shall expose only tenant-scoped jobs unless the caller has authorized admin access.
-  - Listing shall not mutate run state.
-- **Edge Cases**:
-  - No previous runs.
-  - Local history disabled or unavailable.
-  - Hosted tenant has no jobs.
-- **Error Handling**: Unauthorized listing attempts return structured authorization errors.
+#### Edge Cases
+
+- Completed file deleted since run → 404.
+- Run failed → 409 on download.
+
+#### Technical Specification
+
+| Aspect | Detail |
+|--------|--------|
+| Input | Run id (string) |
+| Output | Metadata or streamed MP4 bytes |
+| Protocol | `IApiOperatorProtocol` |
+| Method | `execute` |
+| Event | None |
+| Error | 404 for unknown/deleted, 409 for FAILED/CANCELLED |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| A run ended FAILED | GET /output | 409 |
+| A completed file was deleted | GET /output | 404 |
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
+
+### FR-API-007: `list_runs` has no route
+
+**Description:** FR-007 says "may"; the controller keeps no run history and it is not required for deploy.
+
+#### Business Logic
+
+- No `list_runs` route exists.
+- Revisit if the web UI needs history.
+
+#### Edge Cases
+
+- None (no route).
+
+#### Technical Specification
+
+| Aspect | Detail |
+|--------|--------|
+| Input | N/A |
+| Output | N/A |
+| Protocol | `IApiOperatorProtocol` |
+| Method | `execute` |
+| Event | None |
+| Error | N/A |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| No run history is kept | GET /api/renders | No route registered |
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
 
 ### FR-API-008: Profile and security enforcement
 
-- **Description**: The API shall enforce the security rules of the active deployment profile.
-- **Input**: Request context, transport origin, profile configuration, and optional authentication data.
-- **Output**: Accepted request or structured security rejection.
-- **Business Rules**:
-  - Local profile shall remain local-only unless explicitly reconfigured by a later hosted deployment.
-  - Local profile shall not require JWT, accounts, or cloud credentials in P1/P2.
-  - Hosted profile shall authenticate callers and enforce tenant-scoped access.
-  - Hosted profile shall not expose another tenant’s runs, inputs, or outputs.
-- **Edge Cases**:
-  - Local request received by hosted profile without authentication.
-  - Hosted request missing tenant context.
-  - Cross-tenant run access attempt.
-- **Error Handling**: Security violations return structured unauthorized or forbidden errors and must not leak private run metadata.
+**Description:** The local-profile rules are enforced; the hosted profile (auth, tenancy, queue) is unbuilt and deferred.
 
-#### Contract Table
+#### Business Logic
 
-| Operation | Input | Output | Local profile rule | Hosted profile rule | Availability |
-|---|---|---|---|---|---|
-| `inspect` | Local PSD path or uploaded asset | Validation metadata or error | No render starts | No job starts | Both profiles |
-| `upload` | PSD binary payload | Uploaded asset identifier | Not required — local input is a filesystem path. | Required before start | Hosted profile only |
-| `start` | Input source and output config | Accepted, conflict, or queued | One active local render | Tenant-scoped job submission | Both profiles |
-| `state` | Run/job identifier | State snapshot | Mirrors System controller | Mirrors hosted job service | Both profiles |
-| `progress` | Run/job identifier | Progress snapshot | No duplicate progress model | May include hosted queue state | Both profiles |
-| `cancel` | Run/job identifier | Resulting state | Delegates to controller | Delegates to hosted job service | Both profiles |
-| `output` | Completed run/job identifier | Output metadata | Local path/download metadata | Tenant-scoped download metadata | Both profiles |
-| `list_runs` | Optional filters | Run/job summaries | Optional per FR-007; the local profile defines no route for it, so a local client reads one known `run_id`. | Tenant-scoped listing | Hosted profile; optional in the local profile |
+- `allow_origins` must not carry `"*"`; loopback matches `LOOPBACK_ORIGIN_REGEX` for `localhost`, `127/8` and `[::1]` on any port; `PSD_API_CORS_ORIGINS` appends only explicit origins and drops `*`.
+- `output_path` outside configured dirs is rejected unless `PSD_TL_ALLOW_ANY_OUTPUT=1`.
+- `PSD_API_HOST` non-loopback is refused unless `PSD_TIMELAPSE_HOSTED=1`.
+- `PSD_API_PORT` invalid → exit 2.
+- Raw exception messages are only echoed while loopback-bound.
 
-#### 5.1 Local routes
+#### Edge Cases
 
-The local profile mounts every route under the single `/api` prefix. There is no version segment: the local surface is not a public, versioned API, and `/api/v1/*` names routes this contract does not define. A hosted profile introduces its own versioned public surface when P3 specs it.
+- CORS origin `*` → dropped.
+- Hosted profile requested on loopback → allowed but unbuilt.
 
-| Route | Method | Operation |
-|---|---|---|
-| `/api/health` | `GET` | Liveness and controller state |
-| `/api/config` | `GET` | Validated local configuration |
-| `/api/inspect` | `POST` | `inspect` (FR-002) |
-| `/api/renders` | `POST` | `start` (FR-003) |
-| `/api/renders/{run_id}` | `GET` | `state` — terminal run result (FR-004) |
-| `/api/renders/{run_id}/progress` | `GET` | `progress` by polling (FR-004) |
-| `/api/renders/{run_id}/view` | `GET` | One polled run view: state, stage, progress, output, error |
-| `/api/renders/{run_id}/events` | `GET` | `state`, `progress`, and `terminal` as one server-sent stream (§ 3.1) |
-| `/api/renders/{run_id}/cancel` | `POST` | `cancel` (FR-005) |
-| `/api/renders/{run_id}/retry` | `POST` | `start` for a terminal run (FR-003) |
-| `/api/renders/{run_id}/output/meta` | `GET` | `output` availability (FR-006) |
-| `/api/renders/{run_id}/output` | `GET` | MP4 download (FR-006) |
+#### Technical Specification
 
-`GET /openapi.json` publishes the request and response shapes of these routes. Run listing (`list_runs`) has no route, so no path is reserved for it.
+| Aspect | Detail |
+|--------|--------|
+| Input | Host, port, CORS origins, output path |
+| Output | Enforcement decision (accept/reject/exit 2) |
+| Protocol | `IApiOperatorProtocol` |
+| Method | `execute` |
+| Event | None |
+| Error | Exit 2 for invalid port or non-loopback host |
 
-#### Data Contract
+#### Test
 
-Recommended shared fields:
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| `allow_origins` carries `"*"` | App startup | `*` entry dropped |
+| `output_path` escapes output dir | POST /renders | 400 |
+| Non-loopback `PSD_API_HOST` without `PSD_TIMELAPSE_HOSTED=1` | App startup | Refused, exit 2 |
 
-| Field | Required meaning |
-|---|---|
-| `run_id` | Unique identifier for one render run or hosted job |
-| `profile` | Active transport profile: `local` or `hosted` |
-| `state` | Controller/job state exposed to the frontend |
-| `stage` | Active pipeline stage, when applicable |
-| `progress.current` | Current progress value |
-| `progress.total` | Total progress value |
-| `progress.percentage` | Monotonic percentage within the run |
-| `progress.message` | Human-readable progress message |
-| `error.code` | Structured error identifier |
-| `error.message` | Actionable error message |
-| `output.path` | Local output path for local profile |
-| `output.download` | Download metadata for hosted profile |
-| `created_at` | Run/job creation timestamp |
-| `updated_at` | Last state update timestamp |
+#### Metric
 
-Hosted profile may add:
+| Target Metric | Value |
+|---------------|-------|
 
-| Field | Required meaning |
-|---|---|
-| `tenant_id` | Tenant owning the job |
-| `user_id` | User who submitted the job |
-| `queue_position` | Position in hosted queue, if queued |
-| `uploaded_asset_id` | Uploaded PSD asset reference |
+## Public Interface
 
-#### State Mapping
+| Aspect | Detail |
+|--------|--------|
+| Agent | `ApiOperator` |
+| Aggregate | `ApiAggregate` |
+| Method | `execute` |
+| Request | `ApiRequestVO` |
+| Response | `ApiResponseVO` |
 
-The API should expose the core controller states:
+## Reference
 
-```text
-IDLE
-VALIDATING
-PLANNING
-ANIMATING
-COMPOSITING
-ENCODING
-COMPLETED
-FAILED
-CANCELLED
-```
-
-Hosted profile may additionally expose:
-
-```text
-QUEUED
-UPLOADING
-PENDING_OUTPUT
-```
-
-Mapping rules:
-
-- `QUEUED` is hosted-only and represents a job waiting for a managed renderer.
-- Local profile shall not require `QUEUED`.
-- Terminal states remain `COMPLETED`, `FAILED`, and `CANCELLED`.
-- The API shall not silently convert backend failure states into success states.
-
-#### Error Handling
-
-| Scenario | Required behavior |
-|---|---|
-| Invalid local path | Return validation error without starting render |
-| Invalid uploaded asset | Return validation error without starting hosted job |
-| Active local render | Return conflict-style result and preserve active state |
-| Unknown run/job | Return not-found-style local or tenant-scoped result |
-| Controller failure | Return sanitized actionable error and preserve backend error context |
-| Hosted job failure | Return tenant-scoped error metadata |
-| Output unavailable | Return terminal-state error; do not fabricate download link |
-| Unauthorized hosted request | Return structured unauthorized error |
-| Cross-tenant access attempt | Return structured forbidden error without leaking private metadata |
-| Unsupported profile operation | Return structured unsupported-operation error |
-
-Recommended structured error identifiers:
-
-```text
-REQUEST_INVALID
-INPUT_MISSING
-INPUT_UNSUPPORTED
-UPLOAD_NOT_READY
-CONFIG_INVALID
-ACTIVE_JOB_CONFLICT
-RUN_NOT_FOUND
-JOB_NOT_FOUND
-STATE_CONFLICT
-CANCEL_FAILED
-CANCELED_BY_CALLER
-OUTPUT_UNAVAILABLE
-CONTROLLER_ERROR
-UNAUTHORIZED
-FORBIDDEN
-TENANT_MISMATCH
-QUOTA_EXCEEDED
-UNSUPPORTED_OPERATION
-```
-
-> public error envelope, while the terminal state it pairs with is `CANCELLED` (UK spelling).
-> Consumers must match both strings verbatim. Source of truth: `modules/system/FRD.md`.
-
-Every failure body carries the error object only:
-
-```json
-{"error": {"code": "ACTIVE_JOB_CONFLICT", "message": "…", "stage": "VALIDATING"}}
-```
-
-The CLI machine envelope is `{"ok": false, "error": {…}}` (`modules/cli/FRD.md` FR-004). The two envelopes are separate by design, not drift: an HTTP response already signals success or failure through its status code, so a status field in the body would be redundant, while a process exit code plus stdout carries no such marker and needs the explicit `ok`. Each surface keeps its own shape; neither adopts the other's.
-
-Transport failures (connection refused, timeout, DNS, TLS) originate below this contract, so the
-API emits no error identifier for them. Detecting an unreachable API and presenting an offline
-state is frontend-owned; see `packages/progress/FRD.md` FR-007 (offline state display).
-
-#### Acceptance Criteria
-
-| ID | Acceptance criterion |
-|---|---|
-| AC-001 | API operations delegate to one authorized execution backend per profile |
-| AC-002 | A second local start cannot create a second render |
-| AC-003 | Local progress mirrors System controller state without a duplicate state machine |
-| AC-004 | Cancel reaches the execution backend and exposes the resulting state |
-| AC-005 | Completed local output is available from the local machine |
-| AC-006 | No JWT, rate limiting, cloud storage, or public API contract is required for P1/P2 local profile |
-| AC-007 | Hosted profile requires authentication and tenant-scoped access |
-| AC-008 | Hosted profile does not expose one tenant’s jobs or outputs to another tenant |
-| AC-009 | Hosted job submission may return queued status without violating core pipeline determinism |
-| AC-010 | The API does not duplicate Scripting, Animator, Compositor, or System controller business logic |
-| AC-011 | One run exposes one stream carrying `state`, `progress`, and a closing `terminal` event, and a reconnect re-emits the latest state (§ 3.1) |
-
-## API Contract
-
-### Protocol API
-
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | one method covering all capabilities |
-
-### Aggregate API
-
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | one row per public method |
-
-## Integration Points
-
-| System | Direction | Purpose | Failure mode |
-|--------|-----------|---------|--------------|
-| {...} | {...} | {...} | {...} |
-
-## Non-functional Requirements
-
-| Metric | Target | Measurement method |
-|--------|--------|-------------------|
-| {...} | {...} | {...} |
-
-## Test Scenarios
-
-{
-
-- {...}
-
-## Assumptions & Constraints
-
-- The web UI feature units and SaaS Web do not directly invoke Scripting, Animator, Compositor, or Renderer internals.
-- The API is the transport boundary for web frontends.
-- Local P2 web UI behavior remains local-first.
-- Hosted SaaS behavior is enabled only in P3.
-- The hosted profile may introduce queue and storage boundaries, but the core PSD-to-MP4 pipeline contract remains unchanged.
-
-## Glossary
-
-- **Local profile**: API deployment mode for internal local transport and the local web UI.
-- **Hosted profile**: API deployment mode for hosted SaaS Web and hosted admin experiences.
-- **Run**: One logical render execution in the local controller.
-- **Job**: A hosted render submission that may be queued before becoming an active render.
-- **Transport boundary**: The API layer that carries requests and responses between frontends and the execution backend.
-- **Authorized execution backend**: The System controller in local profile or the hosted job service in hosted profile.
+| Artifact | Purpose | Link |
+|----------|---------|------|
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| DESIGN | UI and component layout | [DESIGN.md](DESIGN.md) |

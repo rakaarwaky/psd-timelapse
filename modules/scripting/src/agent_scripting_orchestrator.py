@@ -231,7 +231,7 @@ class ScriptingOrchestrator(ScriptingAggregate, ScriptingCapabilitySeamProtocol)
                 )
             )
             current_time += duration + clip_duration
-            # Shot-transition hold (FR-003): keep the finished design on screen
+            # Shot-transition hold (FR-SCRIPTING-003): keep the finished design on screen
             # before the camera moves to the next shot. Only between two
             # animated layers — the final reveal runs into the end-of-video
             # zoom-out, and a 0.0 config restores contiguous sequencing.

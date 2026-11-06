@@ -39,13 +39,15 @@ export class DashboardOrchestrator
 {
   private listeners = new Set<() => void>();
   private readonly timers = new Map<string, number>();
+  private readonly _state: DashboardSnapshot;
+
   constructor(
     private readonly api: IDashboardApiProtocol,
     private readonly errorHandler: IErrorHandlingProtocol,
     baseUrl: string,
     private readonly pollIntervalMs: number,
   ) {
-    this.state = {
+    this._state = {
       baseUrl,
       health: { reachable: false, checked: false, state: null },
       config: null,
@@ -63,69 +65,67 @@ export class DashboardOrchestrator
     };
   }
 
-  private state: DashboardSnapshot;
-
   private setState(partial: Partial<DashboardSnapshot>): void {
-    Object.assign(this.state, partial);
+    Object.assign(this._state, partial);
     this.notify();
   }
 
   // ── DashboardSnapshot property getters ────────────────────────────────────
 
   get baseUrl(): string {
-    return this.state.baseUrl;
+    return this._state.baseUrl;
   }
   get health(): HealthView {
-    return this.state.health;
+    return this._state.health;
   }
   get config(): SystemConfig | null {
-    return this.state.config;
+    return this._state.config;
   }
   get inputPath(): string {
-    return this.state.inputPath;
+    return this._state.inputPath;
   }
   get outputPath(): string {
-    return this.state.outputPath;
+    return this._state.outputPath;
   }
   get inspect(): InspectView {
-    return this.state.inspect;
+    return this._state.inspect;
   }
   get run(): RunHandle | null {
-    return this.state.run;
+    return this._state.run;
   }
   get progress(): ProgressSnapshot | null {
-    return this.state.progress;
+    return this._state.progress;
   }
   get progressWarning(): string | null {
-    return this.state.progressWarning;
+    return this._state.progressWarning;
   }
   get result(): RunResult | null {
-    return this.state.result;
+    return this._state.result;
   }
   get outputMeta(): OutputMeta | null {
-    return this.state.outputMeta;
+    return this._state.outputMeta;
   }
   get starting(): boolean {
-    return this.state.starting;
+    return this._state.starting;
   }
   get busyAction(): "cancel" | "retry" | null {
-    return this.state.busyAction;
+    return this._state.busyAction;
   }
   get error(): ApiErrorBody | null {
-    return this.state.error;
+    return this._state.error;
   }
   get runActive(): boolean {
-    const run = this.state.run;
+    const run = this._state.run;
     return run !== null && !TERMINAL_STATES.includes(run.state.toLowerCase());
   }
   get inspectValid(): boolean {
     return (
-      this.state.inspect.result !== null &&
-      this.state.inspect.result.valid !== false
+      this._state.inspect.result !== null &&
+      this._state.inspect.result.valid !== false
     );
   }
   get canStart(): boolean {
-    const s = this.state;
+    const s = this._state;
     return (
       s.health.reachable &&
       this.inspectValid &&
@@ -136,7 +136,7 @@ export class DashboardOrchestrator
     );
   }
   get startBlockedReason(): string | null {
-    const s = this.state;
+    const s = this._state;
     if (!s.health.checked) return "Waiting for the local API…";
     if (!s.health.reachable) return "The local API is unreachable.";
     if (!this.inspectValid) return "Inspect a valid PSD before starting.";
@@ -151,7 +151,7 @@ export class DashboardOrchestrator
   }
 
   private get _controllerBusy(): boolean {
-    const s = this.state;
+    const s = this._state;
     return (
       s.health.checked &&
       s.health.reachable &&
@@ -222,7 +222,7 @@ export class DashboardOrchestrator
   }
 
   async inspectPsd(): Promise<void> {
-    const path = this.state.inputPath.trim() as InputPath;
+    const path = this._state.inputPath.trim() as InputPath;
     if (path === "") return;
     this.setState({ inspect: { result: null, error: null, pending: true } });
     try {
@@ -260,22 +260,20 @@ export class DashboardOrchestrator
   }
 
   async start(): Promise<void> {
-    if (this.state.starting) return;
-    const path = this.state.inputPath.trim() as InputPath;
+    if (this._state.starting) return;
+    const path = this._state.inputPath.trim() as InputPath;
     if (
       path === "" ||
       !this.inspectValid ||
       this.runActive ||
       this._controllerBusy ||
-      this.state.busyAction !== null ||
-      !this.state.health.reachable
-    )
+      this._state.busyAction !== null || !this._state.health.reachable
       return;
     this.setState({ starting: true });
     try {
       const handle = await this.api.startRender(
         path,
-        (this.state.outputPath.trim() || undefined) as OutputPath | undefined,
+        (this._state.outputPath.trim() || undefined) as OutputPath | undefined,
       );
       this.setState({
         error: null,
@@ -298,7 +296,7 @@ export class DashboardOrchestrator
   }
 
   async cancel(): Promise<void> {
-    const current = this.state.run;
+    const current = this._state.run;
     if (
       current === null ||
       TERMINAL_STATES.includes(current.state.toLowerCase())
@@ -319,7 +317,7 @@ export class DashboardOrchestrator
   }
 
   async retry(): Promise<void> {
-    const current = this.state.run;
+    const current = this._state.run;
     if (
       current === null ||
       !TERMINAL_STATES.includes(current.state.toLowerCase())
@@ -345,7 +343,7 @@ export class DashboardOrchestrator
   }
 
   async refreshOutput(): Promise<void> {
-    const current = this.state.run;
+    const current = this._state.run;
     if (current === null) return;
     try {
       this.setState({
@@ -368,7 +366,7 @@ export class DashboardOrchestrator
       this.setState({
         health: { reachable: true, checked: true, state: h.state },
       });
-      const current = this.state.run;
+      const current = this._state.run;
       if (
         current !== null &&
         !TERMINAL_STATES.includes(current.state.toLowerCase()) &&
@@ -386,7 +384,7 @@ export class DashboardOrchestrator
   }
 
   private async pollProgress(): Promise<void> {
-    const runId = this.state.run?.run_id;
+    const runId = this._state.run?.run_id;
     if (runId === undefined) return;
     try {
       const snapshot = await this.api.progress(runId as RunId);
@@ -407,9 +405,9 @@ export class DashboardOrchestrator
       this.setState({ result: terminal });
       this.setState({
         run:
-          this.state.run !== null && this.state.run.run_id === (runId as string)
-            ? { ...this.state.run, state: terminal.state }
-            : this.state.run,
+          this._state.run !== null && this._state.run.run_id === (runId as string)
+            ? { ...this._state.run, state: terminal.state }
+            : this._state.run,
       });
       if (terminal.error) this.setState({ error: terminal.error });
       if (terminal.state.toLowerCase() === "completed") {
@@ -426,13 +424,58 @@ export class DashboardOrchestrator
     } catch (err) {
       this.setState({
         run:
-          this.state.run !== null && this.state.run.run_id === (runId as string)
-            ? { ...this.state.run, state: stateHint }
-            : this.state.run,
+          this._state.run !== null && this._state.run.run_id === (runId as string)
+            ? { ...this._state.run, state: stateHint }
+            : this._state.run,
       });
       const signal = this.errorHandler.handle(err, "result");
       if (signal.status === 404) return;
       this.setState({ error: signal });
+    }
+  }
+
+  // ── IDashboardAggregate.execute() ───────────────────────────────────────
+
+  execute(request: DashboardRequest): DashboardResponse {
+    try {
+      switch (request.operation) {
+        case "setInputPath":
+          if (request.inputPath === undefined) {
+            return { ok: false, state: null, error: { code: "BAD_REQUEST", message: "missing inputPath", stage: "setInputPath" } };
+          }
+          this.setState({ inputPath: request.inputPath });
+          return { ok: true, state: this._state, error: null };
+        case "setOutputPath":
+          if (request.outputPath === undefined) {
+            return { ok: false, state: null, error: { code: "BAD_REQUEST", message: "missing outputPath", stage: "setOutputPath" } };
+          }
+          this.setState({ outputPath: request.outputPath });
+          return { ok: true, state: this._state, error: null };
+        case "start":
+          void this.start();
+          return { ok: true, state: this._state, error: null };
+        case "cancel":
+          void this.cancel();
+          return { ok: true, state: this._state, error: null };
+        case "retry":
+          void this.retry();
+          return { ok: true, state: this._state, error: null };
+        case "inspectPsd":
+          void this.inspectPsd();
+          return { ok: true, state: this._state, error: null };
+        case "refreshOutput":
+          void this.refreshOutput();
+          return { ok: true, state: this._state, error: null };
+        case "dismissError":
+          this.setState({ error: null });
+          return { ok: true, state: this._state, error: null };
+        default:
+          return { ok: false, state: null, error: { code: "BAD_REQUEST", message: `unknown operation ${request.operation}`, stage: "execute" } };
+      }
+    } catch (err) {
+      const signal = this.errorHandler.handle(err as Error, "execute");
+      this.setState({ error: signal });
+      return { ok: false, state: null, error: signal };
     }
   }
 }

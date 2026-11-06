@@ -6,13 +6,7 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 **Architecture:** this unit follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
-## References
-
-- [shared/FRD.md](../shared/FRD.md)
-- [modules/api/FRD.md](../../modules/api/FRD.md)
-- [modules/system/FRD.md](../../modules/system/FRD.md)
-
-## System Overview
+## Feature Overview
 
 `shell/` is the application shell: it mounts the page (the `App` in `<corresponding module file>x` wires the shared state hook to the feature panels) and renders the status surface (`<corresponding module file>x`). It holds no render state of its own; everything it displays comes from the shared state hook, which mirrors the Python API.
 
@@ -37,48 +31,27 @@ Out of scope:
 
 ## Functional Requirements
 
-- **FR-S1 (shell + API status)**: The shell shall show the connection status of the local Python API and the current controller state, plus the active-run summary.
-  - It shall poll or request state from the API; it shall not assume the pipeline is active if the API is unreachable.
-  - It shall display a clear offline or disconnected state when the API cannot be reached.
-  - **Display rules** (from the progress display contract): the status bar mirrors the controller state verbatim; it shows the active-run summary (run id, state, percentage) exactly as the API reports it; when the API is unreachable it shows an offline banner and disables the render controls until the API responds again.
+### FR-SHELL-001: Shell + API status
 
-## API Contract References
+**Description:** The shell shall show the connection status of the local Python API and the current controller state, plus the active-run summary.
 
-### Protocol API
+It shall poll or request state from the API; it shall not assume the pipeline is active if the API is unreachable. It shall display a clear offline or disconnected state when the API cannot be reached. The status bar mirrors the controller state verbatim; it shows the active-run summary (run id, state, percentage) exactly as the API reports it; when the API is unreachable it shows an offline banner and disables the render controls until the API responds again.
 
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | {...} |
+## Public Interface
 
-### Aggregate API
+| Aspect | Detail |
+|--------|--------|
+| Agent | `DashboardOrchestrator` |
+| Aggregate | `IDashboardAggregate` |
+| Method | `execute` |
+| Request | `DashboardRequestVO` |
+| Response | `DashboardResponseVO` |
 
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | {...} |
+## Reference
 
-## Integration Points
-
-| System | Direction | Purpose | Failure mode |
-|--------|-----------|---------|--------------|
-| {...} | {...} | {...} | {...} |
-
-## Non-functional Requirements
-
-| Metric | Target | Measurement method |
-|--------|--------|-------------------|
-| {...} | {...} | {...} |
-
-## Test Scenarios
-
-{
-
-- {...}
-
-## Assumptions & Constraints
-
-- The API local profile answers `GET /api/health` with `{status, state}`.
-
-## Glossary
-
-- **Active-run summary**: run id, state, and percentage for the run the API reports active.
-- **Offline banner**: the status shown when no API response can be reached.
+| Artifact | Purpose | Link |
+|----------|---------|------|
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| BACKLOG | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| ARCHITECTURE | System boundaries, tech stack, and infrastructure | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
