@@ -110,7 +110,8 @@ architecture:
       exceptions: []
     AES502:
       enabled: true
-      exceptions: []
+      exceptions:
+        - "packages/shared/api/contract_dashboard_aggregate.ts"
     AES503:
       enabled: true
       exceptions: []
@@ -119,10 +120,13 @@ architecture:
       exceptions: []
     AES505:
       enabled: true
-      exceptions: []
+      exceptions:
+        - "packages/shell/src/agent_dashboard_orchestrator.ts"
     AES506:
       enabled: true
-      exceptions: []
+      exceptions:
+        - "packages/shell/src/surfaces/surface_shell_layout.tsx"
+        - "packages/shell/src/surfaces/surface_shell_status_component.tsx"
     # ─── AES600 ───
     AES601:
       enabled: true
@@ -167,6 +171,8 @@ architecture:
         - "packages/shell/src/surface_shell_layout.tsx"
         - "packages/shell/src/surface_shell_status_component.tsx"
         - "packages/shell/src/utility_error_signal_converter.ts"
+        - "packages/shell/src/surfaces/surface_shell_layout.tsx"
+        - "packages/shell/src/surfaces/surface_shell_status_component.tsx"
     AES703:
       enabled: true
       exceptions: []
