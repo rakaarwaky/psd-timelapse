@@ -33,7 +33,7 @@ from modules.api.src.surface_api_schema_view import error_responses
 from modules.shared.src.common.taxonomy_common_vo import Uuid
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineStage
 from modules.shared.src.system.contract_system_aggregate import (
-    ISystemProtocol,
+    SystemAggregate,
 )
 
 _TERMINAL_STAGES = frozenset(
@@ -46,7 +46,7 @@ _RETRY_MS = int(_POLL_SECONDS * 1000)
 class EventsController:
     """Stream one run's progress to the dashboard over server-sent events."""
 
-    def __init__(self, orchestrator: ISystemProtocol) -> None:
+    def __init__(self, orchestrator: SystemAggregate) -> None:
         self._orchestrator = orchestrator
 
     def register(self, router: APIRouter) -> None:
