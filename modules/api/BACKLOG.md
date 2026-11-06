@@ -98,3 +98,6 @@ Done: FR-API-001..FR-API-008 (local profile) shipped and green — `pytest modul
 |----------|---------|------|
 | PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
 | ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| FRD | Functional requirements specification | [FRD.md](FRD.md) |
+| BACKLOG | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| DESIGN | Visual and interaction design contract | [DESIGN.md](DESIGN.md) |

@@ -20,7 +20,7 @@ Token-based visual style: all colors, hairlines, contours, elevation values, typ
 
 Component anatomy: buttons, status indicators, parallel stream cards, input fields, and the navigation tab bar follow the token scales below. Each component reuses shared tokens for radius, elevation, and spacing instead of ad-hoc values.
 
-#### Colors
+### Colors
 
 | Token | Value | Usage |
 |-------|-------|-------|

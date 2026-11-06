@@ -8,7 +8,10 @@ Last Updated: 2026-09-18
 
 ## Progress Overview
 
-Done: FR-RENDERER-001..FR-RENDERER-004 shipped and green — `PSD_RASTER_BACKEND=cpu pytest modules/renderer -q` → 95 passed + 3 skipped at `0af2cd2` (2026-09-18). All FRD Test Scenarios carry named tests in [Scenario evidence](#scenario-evidence) and re-run green.
+Done: FR-RENDERER-001..FR-RENDERER-004 shipped and green — `PSD_RASTER_BACKEND=cpu
+pytest modules/renderer -q` → 95 passed + 3 skipped at `0af2cd2` (2026-09-18). All FRD
+Test Scenarios carry named tests in Scenario evidence and
+re-run green.
 
 ## Backlog Status
 
@@ -68,3 +71,5 @@ Done: FR-RENDERER-001..FR-RENDERER-004 shipped and green — `PSD_RASTER_BACKEND
 |----------|---------|------|
 | PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
 | ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| FRD | Functional requirements specification | [FRD.md](FRD.md) |
+| BACKLOG | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
