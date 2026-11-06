@@ -1,9 +1,7 @@
-import {
-  terminalStates,
-  idleState,
-  type DashboardSnapshot,
-  type InputPath,
-  type OutputPath,
+import type {
+  DashboardSnapshot,
+  InputPath,
+  OutputPath,
 } from "./taxonomy_shared_api_vo";
 
 /**
@@ -29,16 +27,4 @@ export interface IDashboardAggregate extends DashboardSnapshot {
   retry(): Promise<void>;
   refreshOutput(): Promise<void>;
   dismissError(): void;
-}
-
-/** True when an API `state` string is one of the terminal states. */
-export function isTerminalState(state: string): boolean {
-  return terminalStates.includes(
-    state.toLowerCase() as (typeof terminalStates)[number],
-  );
-}
-
-/** True when an API `state` string is the idle state. */
-export function isIdleState(state: string): boolean {
-  return state.toLowerCase() === idleState;
 }

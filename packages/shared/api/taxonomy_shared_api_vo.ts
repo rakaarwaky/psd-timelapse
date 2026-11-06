@@ -23,18 +23,12 @@
  * contracts and capabilities may classify `ApiState` strings without crossing
  * into each other.
  */
-import { TERMINAL_STATES, IDLE_STATE } from "./taxonomy_shared_state_constant";
+import { TERMINAL_STATES } from "./taxonomy_shared_state_constant";
 
 export type ApiState = string;
 
 /** One of the terminal API states: completed, failed, cancelled. */
 export type TerminalState = (typeof TERMINAL_STATES)[number];
-
-/** Terminal states per PRD glossary. */
-export const terminalStates: readonly TerminalState[] = TERMINAL_STATES;
-
-/** Idle state per PRD glossary. */
-export const idleState: TerminalState = IDLE_STATE;
 
 /** Branded Value Objects for contract method signatures — primitives are
  *  forbidden at layer boundaries per AES402. */
