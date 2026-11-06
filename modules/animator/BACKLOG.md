@@ -8,7 +8,7 @@ Last Updated: 2026-09-18
 
 ## Progress Overview
 
-Done: FR-ANIMATOR-001..FR-ANIMATOR-003 shipped and green — `pytest modules/animator -q` → 38 passed at `ddeba77` (2026-09-18). All 3 FRD Test Scenarios carry named tests in [Scenario evidence](#scenario-evidence) and re-run green at `ddeba77`.
+Done: FR-ANIMATOR-001..FR-ANIMATOR-003 shipped and green — `pytest modules/animator -q` → 38 passed at `ddeba77` (2026-09-18). All 3 FRD Test Scenarios carry named tests and re-run green at `ddeba77`.
 
 ## Backlog Status
 

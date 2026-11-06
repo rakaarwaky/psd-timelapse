@@ -20,7 +20,7 @@ Token-based visual style: all colors, hairlines, contours, elevation values, typ
 
 Component anatomy: buttons, status indicators, parallel stream cards, input fields, and the navigation tab bar follow the token scales below. Each component reuses shared tokens for radius, elevation, and spacing instead of ad-hoc values.
 
-### Colors
+**Colors**
 
 | Token | Value | Usage |
 |-------|-------|-------|
@@ -35,7 +35,7 @@ Component anatomy: buttons, status indicators, parallel stream cards, input fiel
 | `--color-info` | #0066cc | informational banners |
 | `--color-success` | #008800 | success confirmations |
 
-#### Hairlines and Contours
+**Hairlines and Contours**
 
 | Token | Value | Usage |
 |-------|-------|-------|
@@ -45,7 +45,7 @@ Component anatomy: buttons, status indicators, parallel stream cards, input fiel
 | `--contour-radius-md` | 8px | card / dialog radius |
 | `--contour-radius-lg` | 16px | overlay / modal radius |
 
-#### Typography
+**Typography**
 
 | Token | Value | Usage |
 |-------|-------|-------|
@@ -58,7 +58,7 @@ Component anatomy: buttons, status indicators, parallel stream cards, input fiel
 | `--type-scale-xl` | 1.5rem/1.3 | heading level 2 |
 | `--type-scale-xxl` | 2rem/1.2 | heading level 1 |
 
-#### Layout & Spacing
+**Layout & Spacing**
 
 | Token | Value | Usage |
 |-------|-------|-------|
@@ -71,7 +71,7 @@ Component anatomy: buttons, status indicators, parallel stream cards, input fiel
 | `--space-xxl` | 64px | 8 × `--space-unit` |
 | `--grid-gap` | 16px | default gap between grid items |
 
-#### Elevation & Depth
+**Elevation & Depth**
 
 | Token | Value | Usage |
 |-------|-------|-------|
@@ -81,7 +81,7 @@ Component anatomy: buttons, status indicators, parallel stream cards, input fiel
 | `--elevation-3` | 0 8px 24px rgba(0,0,0,0.2) | dialogs, menus |
 | `--elevation-overlay` | 0 16px 48px rgba(0,0,0,0.25) | full-screen overlays |
 
-#### Shapes
+**Shapes**
 
 | Token | Value | Usage |
 |-------|-------|-------|
@@ -90,7 +90,7 @@ Component anatomy: buttons, status indicators, parallel stream cards, input fiel
 | `--shape-round-md` | 8px | buttons, cards |
 | `--shape-round-lg` | 16px | modals, panels |
 
-#### Buttons & Triggers
+**Buttons & Triggers**
 
 | Variant | Use case | States | Token map |
 |---------|----------|--------|-----------|
@@ -98,7 +98,7 @@ Component anatomy: buttons, status indicators, parallel stream cards, input fiel
 | secondary | secondary action | default / hover / pressed / disabled / focus | `--color-secondary`, `--elevation-0` |
 | ghost | low-emphasis action | default / hover / pressed / disabled / focus | `--color-tertiary`, `--elevation-0` |
 
-#### Status Indicators & Chips
+**Status Indicators & Chips**
 
 | Variant | Use case | Semantic | Color token | States |
 |---------|----------|----------|-------------|--------|
@@ -108,7 +108,7 @@ Component anatomy: buttons, status indicators, parallel stream cards, input fiel
 | status-failed | failed state | error | `--color-error` | default / active / muted |
 | status-cancelled | cancelled state | warning | `--color-warning` | default / active / muted |
 
-#### Parallel Stream Cards
+**Parallel Stream Cards**
 
 | Field | Role |
 |-------|------|
@@ -118,7 +118,7 @@ Component anatomy: buttons, status indicators, parallel stream cards, input fiel
 | action trigger | primary call-to-action |
 | state layer | progress / status indicator |
 
-#### Input Fields & Command Bar
+**Input Fields & Command Bar**
 
 | Field | Role | States |
 |-------|------|--------|
@@ -127,7 +127,7 @@ Component anatomy: buttons, status indicators, parallel stream cards, input fiel
 | input area | typed value | default / hover / focus / disabled |
 | suffix | action button | default / loading / error |
 
-#### Navigation & Tab Bar
+**Navigation & Tab Bar**
 
 | Level | Role | States |
 |-------|------|--------|

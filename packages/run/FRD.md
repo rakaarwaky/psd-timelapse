@@ -25,16 +25,16 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 **Description:** Start one render when the controller is idle or in a terminal state and input is valid.
 
 #### Business Logic
+
 - Enabled only when the controller is idle or in a terminal state and input is valid.
 - Disabled while a render is active (including a render started outside this UI, e.g. via CLI).
 - Single-flight: no double submit. A `409 ACTIVE_JOB_CONFLICT` is surfaced as code + message (with the API state refreshed) and no second run is adopted.
 
 #### Edge Cases
+
 - Controller busy when start requested.
 - `409 ACTIVE_JOB_CONFLICT` returned by API.
 - Input invalid at start time.
-
-#### Technical Specification
 
 | Aspect | Detail |
 |--------|--------|
@@ -45,14 +45,10 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 | **Event** | render started |
 | **Error** | `409` active job conflict |
 
-#### Test
-
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
 | controller idle, input valid | user clicks Start | render starts, run handle shown |
 | render already active | user clicks Start | disabled, no double submit |
-
-#### Metric
 
 | Target Metric | Value |
 |---------------|-------|
@@ -63,16 +59,16 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 **Description:** Cancel the active render when one is running.
 
 #### Business Logic
+
 - The cancel control is visible only while a run is active.
 - Cancellation is delegated to `POST /api/renders/{run_id}/cancel`; the unit never kills browser-side timers as a substitute.
 - If the API is unreachable when cancel is requested, the last known state is preserved and an actionable offline error is shown (no silent retry loop).
 
 #### Edge Cases
+
 - API unreachable when cancel requested.
 - Run already terminal when cancel clicked.
 - Cancel clicked rapidly multiple times.
-
-#### Technical Specification
 
 | Aspect | Detail |
 |--------|--------|
@@ -83,14 +79,10 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 | **Event** | render cancelled |
 | **Error** | API unreachable, offline error shown |
 
-#### Test
-
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
 | render active | user clicks Cancel | cancel delegated to API |
 | API unreachable | cancel requested | offline error shown, no retry loop |
-
-#### Metric
 
 | Target Metric | Value |
 |---------------|-------|
@@ -101,15 +93,15 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 **Description:** Retry after `COMPLETED`, `FAILED`, or `CANCELLED` by creating a new logical run.
 
 #### Business Logic
+
 - Retry creates a new logical run via `POST /api/renders/{run_id}/retry`.
 - The new `run_id` is adopted and previous terminal evidence is dropped; polling moves to the new run.
 
 #### Edge Cases
+
 - Retry after COMPLETED state.
 - Retry after FAILED state.
 - Retry after CANCELLED state.
-
-#### Technical Specification
 
 | Aspect | Detail |
 |--------|--------|
@@ -120,20 +112,14 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 | **Event** | retry initiated |
 | **Error** | terminal state not retryable |
 
-#### Test
-
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
 | terminal state reached | user clicks Retry | new run created, polling moves to it |
 | non-terminal state | user clicks Retry | disabled, no action |
 
-#### Metric
-
 | Target Metric | Value |
 |---------------|-------|
 | Retry latency | < 500ms |
-
-## Public Interface
 
 | Aspect     | Detail            |
 |------------|-------------------|
@@ -142,8 +128,6 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 | Method     | `execute`         |
 | Request    | `RunRequestVO`    |
 | Response   | `RunResponseVO`   |
-
-## Reference
 
 | Artifact     | Purpose                                         | Link |
 |--------------|-------------------------------------------------|------|

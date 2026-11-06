@@ -28,6 +28,7 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 **Description:** The unit shall display errors and available run diagnostics from the Python API.
 
 #### Business Logic
+
 - The last structured error from any API call is shown: the machine `code` is primary and the human `message` sits beside it (with `stage` when present).
 - Unknown codes are rendered raw; nothing renders blank.
 - A terminal run error is surfaced in the panel.
@@ -35,11 +36,10 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 - The unit shall not conceal controller or pipeline errors.
 
 #### Edge Cases
+
 - Error with no message field.
 - Multiple errors in quick succession.
 - Dismiss control clicked while error is active.
-
-#### Technical Specification
 
 | Aspect | Detail |
 |--------|--------|
@@ -50,21 +50,15 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 | **Event** | error displayed |
 | **Error** | unknown error code rendered raw |
 
-#### Test
-
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
 | API returns structured error | panel renders | code primary, message beside it |
 | API returns unknown code | panel renders | code shown raw, never blank |
 | Dismiss control clicked | user clicks dismiss | error panel cleared |
 
-#### Metric
-
 | Target Metric | Value |
 |---------------|-------|
 | Error display latency | < 100ms |
-
-## Public Interface
 
 | Aspect     | Detail            |
 |------------|-------------------|
@@ -73,8 +67,6 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 | Method     | `execute`          |
 | Request    | `ErrorsRequestVO`   |
 | Response   | `ErrorsResponseVO`  |
-
-## Reference
 
 | Artifact     | Purpose                                         | Link |
 |--------------|-------------------------------------------------|------|

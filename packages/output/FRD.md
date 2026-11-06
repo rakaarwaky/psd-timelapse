@@ -26,16 +26,16 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 **Description:** After completion, the unit shall expose the generated MP4 output.
 
 #### Business Logic
+
 - The download link appears only when `output/meta` reports `available: true`.
 - No download link is fabricated for a failed or cancelled run; a terminal non-completed run shows an output-unavailable message.
 - The output remains local in P2: the panel shows the local path alongside the link.
 
 #### Edge Cases
+
 - `output/meta` reports `available: false`.
 - Terminal run is non-completed (failed/cancelled).
 - Download link clicked before output available.
-
-#### Technical Specification
 
 | Aspect | Detail |
 |--------|--------|
@@ -46,20 +46,14 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 | **Event** | output retrieved |
 | **Error** | output unavailable for non-completed run |
 
-#### Test
-
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
 | `output/meta` available: true | panel renders | download link shown |
 | `output/meta` available: false | panel renders | output-unavailable message |
 
-#### Metric
-
 | Target Metric | Value |
 |---------------|-------|
 | Output meta fetch latency | < 300ms |
-
-## Public Interface
 
 | Aspect     | Detail            |
 |------------|-------------------|
@@ -68,8 +62,6 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 | Method     | `execute`          |
 | Request    | `OutputRequestVO`   |
 | Response   | `OutputResponseVO`  |
-
-## Reference
 
 | Artifact     | Purpose                                         | Link |
 |--------------|-------------------------------------------------|------|

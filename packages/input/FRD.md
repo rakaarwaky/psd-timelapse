@@ -28,6 +28,7 @@ Out of scope:
 **Description:** The unit shall allow the admin to select one local PSD and inspect it before rendering.
 
 #### Business Logic
+
 - Input: a local PSD filesystem path (the primary P2 local flow; browser upload is hosted-only, P3).
 - Output: the API's inspection result — layer summary, or a validation error.
 - Delegate inspection to `POST /api/inspect`; do not parse PSD files in the browser.
@@ -36,11 +37,10 @@ Out of scope:
 - Edge cases: unsupported extension, missing file, corrupt PSD.
 
 #### Edge Cases
+
 - Unsupported file extension selected.
 - Missing or inaccessible file path.
 - Corrupt PSD file passed to inspect.
-
-#### Technical Specification
 
 | Aspect | Detail |
 |--------|--------|
@@ -51,21 +51,15 @@ Out of scope:
 | **Event** | inspection completed |
 | **Error** | validation error with code + message + stage |
 
-#### Test
-
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
 | valid local PSD path | user clicks Inspect | layer summary rendered verbatim |
 | invalid/missing path | user clicks Inspect | validation error shown |
 | unsupported extension | user clicks Inspect | actionable validation message |
 
-#### Metric
-
 | Target Metric | Value |
 |---------------|-------|
 | Inspect latency | < 1000ms |
-
-## Public Interface
 
 | Aspect     | Detail            |
 |------------|-------------------|
@@ -74,8 +68,6 @@ Out of scope:
 | Method     | `execute`          |
 | Request    | `InputRequestVO`   |
 | Response   | `InputResponseVO`  |
-
-## Reference
 
 | Artifact     | Purpose                                         | Link |
 |--------------|-------------------------------------------------|------|

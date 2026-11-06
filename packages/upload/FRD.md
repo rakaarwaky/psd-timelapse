@@ -28,18 +28,18 @@ Out of scope:
 **Description:** The unit shall allow users to upload one PSD file per job submission flow.
 
 #### Business Logic
+
 - Validate basic file type and size before upload when possible.
 - Delegate the upload to `POST /api/uploads`; show upload progress and failure states.
 - No job is created unless the API confirms the uploaded asset is valid.
 - Edge cases: unsupported extension, file too large, network interruption, duplicate upload attempts.
 
 #### Edge Cases
+
 - Unsupported file extension selected.
 - File too large for the configured limit.
 - Network interruption during upload.
 - Duplicate upload attempts detected.
-
-#### Technical Specification
 
 | Aspect | Detail |
 |--------|--------|
@@ -50,21 +50,15 @@ Out of scope:
 | **Event** | upload completed |
 | **Error** | validation error or network failure |
 
-#### Test
-
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
 | valid PSD file | user drags and drops | upload progresses and completes |
 | unsupported extension | user selects file | validation error shown |
 | file too large | user selects file | validation error shown |
 
-#### Metric
-
 | Target Metric | Value |
 |---------------|-------|
 | Upload latency | depends on file size |
-
-## Public Interface
 
 | Interface | Role |
 |-----------|------|
@@ -74,8 +68,6 @@ Out of scope:
 |--------------|------|
 | `UploadRequestVO` | Upload request (file, target path) |
 | `UploadResponseVO` | Upload result (uploaded asset reference) |
-
-## Reference
 
 | Artifact | Purpose | Link |
 |----------|---------|------|

@@ -8,7 +8,6 @@
 from collections.abc import Callable
 from typing import cast
 
-from modules.shared.src.animator.utility_animator_clip_warning import warn_clip_clamped
 from modules.shared.src.animator.contract_animate_brush_protocol import (
     IAnimateBrushProtocol,
 )
@@ -46,11 +45,12 @@ from modules.shared.src.animator.taxonomy_animator_vo import (
     MotionKeyframeVO,
     SourceDirectionVO,
 )
+from modules.shared.src.animator.utility_animator_clip_warning import warn_clip_clamped
 from modules.shared.src.animator.utility_animator_timeline import (
     compute_reveal_frame_range,
 )
 from modules.shared.src.animator.utility_motion_quality import motion_quality_issues
-from modules.shared.src.common.taxonomy_common_vo import FilePath as _FilePathVO
+from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_manifest_vo import ScriptingManifest
 
 _NOT_WIRED_MESSAGE = "AnimatorOrchestrator is not wired"
@@ -255,8 +255,8 @@ class AnimatorOrchestrator(AnimatorAggregate, AnimatorCapabilitySeamProtocol):
             progress_callback=progress_callback,
         )
         resolved_psd_path = psd_path
-        if resolved_psd_path is None and scripting_manifest.psd_path is not None:
-            resolved_psd_path = _FilePathVO(value=str(scripting_manifest.psd_path))
+        if resolved_psd_path is None:
+            resolved_psd_path = scripting_manifest.psd_path
         return self.write_manifest(
             animator_manifest,
             output_path=output_path,

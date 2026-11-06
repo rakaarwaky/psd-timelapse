@@ -26,17 +26,17 @@ Out of scope:
 **Description:** The unit shall expose the basic output configuration supported by the local API as a read-only view.
 
 #### Business Logic
+
 - Use the API-provided defaults when available.
 - The default output contract aligns with the PRD and Compositor/Renderer defaults: `1080×1920`, `30 FPS`, H.264, CRF `18`, `veryfast`, `yuv420p`.
 - Values are locked in P2: the panel displays them, it does not offer overrides.
 - A config-endpoint failure must not block an otherwise valid render: the panel degrades to an empty/unavailable state and Start remains usable.
 
 #### Edge Cases
+
 - Config endpoint returns empty body.
 - API unreachable during config fetch.
 - Partial config with missing fields.
-
-#### Technical Specification
 
 | Aspect | Detail |
 |--------|--------|
@@ -47,20 +47,14 @@ Out of scope:
 | **Event** | config retrieved |
 | **Error** | `500` config endpoint failure |
 
-#### Test
-
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
 | config endpoint healthy | panel loads | defaults rendered read-only |
 | config endpoint fails | panel loads | degrades to empty/unavailable, Start usable |
 
-#### Metric
-
 | Target Metric | Value |
 |---------------|-------|
 | Config fetch latency | < 200ms |
-
-## Public Interface
 
 | Aspect     | Detail            |
 |------------|-------------------|
@@ -69,8 +63,6 @@ Out of scope:
 | Method     | `execute`          |
 | Request    | `ConfigRequestVO`   |
 | Response   | `ConfigResponseVO`  |
-
-## Reference
 
 | Artifact     | Purpose                                         | Link |
 |--------------|-------------------------------------------------|------|

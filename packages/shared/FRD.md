@@ -17,16 +17,16 @@ The shared layer owns the wire value objects for every API route, the HTTP clien
 **Description:** Every API response is a typed wire VO; the state hook exposes them read-only via the shared `DashboardSnapshot`.
 
 #### Business Logic
+
 - All API responses are typed wire VOs consumed by every feature unit.
 - The state hook exposes data shapes read-only; only the shared layer writes their definitions.
 - State classification uses the taxonomy terminal/idle sets so the contract owns the boundary.
 
 #### Edge Cases
+
 - API returns malformed response body.
 - State hook accessed before first API response.
 - Concurrent feature units reading shared snapshot.
-
-#### Technical Specification
 
 | Aspect | Detail |
 |--------|--------|
@@ -37,20 +37,14 @@ The shared layer owns the wire value objects for every API route, the HTTP clien
 | **Event** | state snapshot updated |
 | **Error** | `ApiErrorBody` — structured error with code, message, stage |
 
-#### Test
-
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
 | API returns typed response | state hook consumes | typed VO exposed read-only |
 | malformed API response | state hook processes | `ApiErrorBody` returned |
 
-#### Metric
-
 | Target Metric | Value |
 |---------------|-------|
 | State hook read latency | < 100ms |
-
-## Public Interface
 
 | Aspect | Detail |
 |--------|--------|
@@ -63,8 +57,6 @@ The shared layer owns the wire value objects for every API route, the HTTP clien
 |----------|------|
 | `TERMINAL_STATES` | Terminal pipeline state set |
 | `IDLE_STATE` | Idle pipeline state name |
-
-## Reference
 
 | Artifact | Purpose | Link |
 |----------|---------|------|

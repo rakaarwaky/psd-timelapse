@@ -29,16 +29,16 @@ Out of scope:
 **Description:** The unit shall submit a render job using an uploaded PSD asset and selected output options.
 
 #### Business Logic
+
 - Show the `QUEUED` state when the backend accepted but not started the job.
 - Rely on the API for queue/execution policy; no local rendering.
 - Idempotency-key support for duplicate-submission safety.
 
 #### Edge Cases
+
 - Duplicate submission with same idempotency key.
 - API returns queue full or over capacity.
 - Uploaded asset invalid or missing.
-
-#### Technical Specification
 
 | Aspect | Detail |
 |--------|--------|
@@ -49,14 +49,10 @@ Out of scope:
 | **Event** | job submitted |
 | **Error** | `409` active job conflict or validation failure |
 
-#### Test
-
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
 | valid submission | user submits job | QUEUED state shown |
 | duplicate idempotency key | user resubmits | dedup handled, no double job |
-
-#### Metric
 
 | Target Metric | Value |
 |---------------|-------|
@@ -67,16 +63,16 @@ Out of scope:
 **Description:** The unit shall show the tenant-scoped job history and active jobs.
 
 #### Business Logic
+
 - Refresh or poll for state changes.
 - No mutation of job state from the list view.
 - Respect API pagination/filtering.
 
 #### Edge Cases
+
 - Empty job history for new tenant.
 - Pagination across many jobs.
 - Filtering by job state.
-
-#### Technical Specification
 
 | Aspect | Detail |
 |--------|--------|
@@ -87,14 +83,10 @@ Out of scope:
 | **Event** | job list refreshed |
 | **Error** | `404` tenant not found |
 
-#### Test
-
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
 | tenant has jobs | panel loads | job history listed |
 | tenant has no jobs | panel loads | empty state shown |
-
-#### Metric
 
 | Target Metric | Value |
 |---------------|-------|
@@ -105,15 +97,15 @@ Out of scope:
 **Description:** The unit shall show state, stage, progress, queued position, error details, and output status for one job.
 
 #### Business Logic
+
 - Mirror hosted API state; no local progress model.
 - Poll or use server push when provided.
 
 #### Edge Cases
+
 - Job transitions to terminal state mid-view.
 - Polling interrupted or fails.
 - Output unavailable for failed job.
-
-#### Technical Specification
 
 | Aspect | Detail |
 |--------|--------|
@@ -124,20 +116,14 @@ Out of scope:
 | **Event** | job detail updated |
 | **Error** | `404` job not found |
 
-#### Test
-
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
 | active job | panel polls | state/stage/progress updated verbatim |
 | terminal job reached | polling stops | terminal state shown |
 
-#### Metric
-
 | Target Metric | Value |
 |---------------|-------|
 | Progress poll interval | 1s |
-
-## Public Interface
 
 | Aspect     | Detail            |
 |------------|-------------------|
@@ -146,8 +132,6 @@ Out of scope:
 | Method     | `execute`          |
 | Request    | `JobsRequestVO`    |
 | Response   | `JobsResponseVO`   |
-
-## Reference
 
 | Artifact     | Purpose                                         | Link |
 |--------------|-------------------------------------------------|------|

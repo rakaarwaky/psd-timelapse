@@ -27,6 +27,7 @@ Out of scope:
 **Description:** The unit shall display the authenticated user's tenant workspace.
 
 #### Business Logic
+
 - Display only tenant-scoped data returned by the API.
 - Do not request or display another tenant's jobs.
 - May show user identity, tenant name, and job history.
@@ -34,11 +35,10 @@ Out of scope:
 - Edge cases: a user in multiple tenants (if the API supports it), a tenant with no previous jobs, and unavailable quota/entitlement data.
 
 #### Edge Cases
+
 - User in multiple tenants.
 - Tenant with no previous jobs.
 - Quota/entitlement data unavailable.
-
-#### Technical Specification
 
 | Aspect | Detail |
 |--------|--------|
@@ -49,20 +49,14 @@ Out of scope:
 | **Event** | tenant workspace loaded |
 | **Error** | `403` forbidden or tenant context failure |
 
-#### Test
-
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
 | authenticated tenant | panel loads | tenant-scoped job list shown |
 | tenant context fails | panel loads | re-authentication or forbidden error |
 
-#### Metric
-
 | Target Metric | Value |
 |---------------|-------|
 | Tenant workspace load latency | < 300ms |
-
-## Public Interface
 
 | Aspect     | Detail            |
 |------------|-------------------|
@@ -71,8 +65,6 @@ Out of scope:
 | Method     | `execute`          |
 | Request    | `TenantRequestVO`   |
 | Response   | `TenantResponseVO`  |
-
-## Reference
 
 | Artifact     | Purpose                                         | Link |
 |--------------|-------------------------------------------------|------|
