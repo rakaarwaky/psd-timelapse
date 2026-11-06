@@ -6,7 +6,7 @@ P0 local CLI render pipeline and P1 Web UI feature units are complete; P2 hosted
 
 ## Roadmap Status
 
-### PR-PSD-001: Read and validate the PSD document
+### PR-PSD-001 : scripting
 
 | Aspect       | Detail                                  |
 |--------------|-----------------------------------------|
@@ -14,7 +14,7 @@ P0 local CLI render pipeline and P1 Web UI feature units are complete; P2 hosted
 | State        | Done                                    |
 | Backlog      | [BACKLOG.md](modules/scripting/BACKLOG.md) |
 
-### PR-PSD-002: Classify layers and compute sequential timing
+### PR-PSD-002 : animator
 
 | Aspect       | Detail                                  |
 |--------------|-----------------------------------------|
@@ -22,7 +22,7 @@ P0 local CLI render pipeline and P1 Web UI feature units are complete; P2 hosted
 | State        | Done                                    |
 | Backlog      | [BACKLOG.md](modules/animator/BACKLOG.md) |
 
-### PR-PSD-003: Generate cinematic motion and scene graph frames
+### PR-PSD-003 : compositor
 
 | Aspect       | Detail                                  |
 |--------------|-----------------------------------------|
@@ -30,7 +30,7 @@ P0 local CLI render pipeline and P1 Web UI feature units are complete; P2 hosted
 | State        | Done                                    |
 | Backlog      | [BACKLOG.md](modules/compositor/BACKLOG.md) |
 
-### PR-PSD-004: Encode H.264 MP4 output
+### PR-PSD-004 : renderer
 
 | Aspect       | Detail                                  |
 |--------------|-----------------------------------------|
@@ -38,13 +38,29 @@ P0 local CLI render pipeline and P1 Web UI feature units are complete; P2 hosted
 | State        | Done                                    |
 | Backlog      | [BACKLOG.md](modules/renderer/BACKLOG.md) |
 
-### PR-PSD-005: Enforce sequential job execution
+### PR-PSD-005 : system
 
 | Aspect       | Detail                                  |
 |--------------|-----------------------------------------|
 | Priority     | P0                                      |
 | State        | Done                                    |
 | Backlog      | [BACKLOG.md](modules/system/BACKLOG.md) |
+
+### PR-PSD-006 : cli
+
+| Aspect       | Detail                                  |
+|--------------|-----------------------------------------|
+| Priority     | P0                                      |
+| State        | Done                                    |
+| Backlog      | [BACKLOG.md](modules/cli/BACKLOG.md)    |
+
+### PR-PSD-007 : api
+
+| Aspect       | Detail                                  |
+|--------------|-----------------------------------------|
+| Priority     | P0                                      |
+| State        | Done                                    |
+| Backlog      | [BACKLOG.md](modules/api/BACKLOG.md)    |
 
 ## Reference
 

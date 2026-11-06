@@ -3,14 +3,14 @@
 from collections.abc import Callable, Mapping
 from typing import cast
 
-from modules.scripting.src.utility_scripting_classification import (
-    any_animated,
-    count_animated,
-)
 from modules.shared.src.common.taxonomy_common_vo import FrameRate, Rect2D
 from modules.shared.src.common.taxonomy_path_vo import ManifestPathVO, PsdFilePathVO
 from modules.shared.src.scripting.contract_layer_classifier_protocol import (
     ILayerClassifierProtocol,
+)
+from modules.shared.src.scripting.caps_scripting_classification import (
+    any_animated,
+    count_animated,
 )
 from modules.shared.src.scripting.contract_manifest_writer_protocol import (
     IManifestWriterProtocol,

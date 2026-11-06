@@ -10,8 +10,6 @@ PSD → Scripting → Animator → Compositor → Renderer → MP4
 
 One `.psd` file in, one `.mp4` file out, per process. Sequential jobs: only one PSD render job is active at a time.
 
-**Documentation authority:** PRD = product scope and source of truth. FRD = module behavior contract. README = developer operation. Where any two docs disagree, PRD wins unless the PRD is updated first.
-
 ## Goals
 
 - Deterministic, repeatable PSD-to-MP4 rendering operated from a local CLI surface first, then AI-agent tools, then web UI, then hosted SaaS without changing the core rendering contract.
@@ -26,11 +24,13 @@ One `.psd` file in, one `.mp4` file out, per process. Sequential jobs: only one 
 
 ## Target Users
 
-| Persona                     | Need                                        | Current Pain                          | Desired Outcome                       |
-|-----------------------------|---------------------------------------------|---------------------------------------|----------------------------------------|
-| Design studio / user        | Showcase PSD design processes               | Manual screen recording is fragile    | Reproducible PSD → MP4 showcase video  |
-| Local CLI operator          | Deterministic PSD-to-MP4 rendering          | No local pipeline exists              | One-command local render, stable output |
-| AI-agent tool consumer      | Agent-friendly rendering platform           | No structured surface for agents      | CLI and agent tools with fixed contract |
+
+| Persona                | Need                               | Current Pain                       | Desired Outcome                         |
+| ---------------------- | ---------------------------------- | ---------------------------------- | --------------------------------------- |
+| Design studio / user   | Showcase PSD design processes      | Manual screen recording is fragile | Reproducible PSD → MP4 showcase video   |
+| Local CLI operator     | Deterministic PSD-to-MP4 rendering | No local pipeline exists           | One-command local render, stable output |
+| AI-agent tool consumer | Agent-friendly rendering platform  | No structured surface for agents   | CLI and agent tools with fixed contract |
+
 
 ## Scope
 
@@ -56,14 +56,17 @@ One `.psd` file in, one `.mp4` file out, per process. Sequential jobs: only one 
 
 ## Project Requirements
 
-### PR-PSD-001: Read and validate the PSD document
+### PR-PSD-001 : Scripting Module
+
 <!-- Tier P0: entry -001 is always P0. -->
 
 #### User Stories
 
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Local CLI operator | to load one `.psd` per process and validate its document | I can map the top-level layer structure into domain objects while preserving bottom-to-top order | P0 |
+
+| As a               | I want                                                   | So that                                                                                          | Priority |
+| ------------------ | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | -------- |
+| Local CLI operator | to load one `.psd` per process and validate its document | I can map the top-level layer structure into domain objects while preserving bottom-to-top order | P0       |
+
 
 #### Proposed Solution
 
@@ -75,14 +78,17 @@ Read one `.psd` file per process, validate the document, and map the top-level l
 2. Validate the document.
 3. Map the top-level layer structure into domain objects.
 
-### PR-PSD-002: Classify layers and compute sequential timing
+### PR-PSD-002 : Animator Module
+
 <!-- Tier P0. -->
 
 #### User Stories
 
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Local CLI operator | to classify layers `NONE` / `BRUSH` / `DRAG` and compute sequential timing | I get the scripting manifest consumed by Animator | P0 |
+
+| As a               | I want                                                                     | So that                                           | Priority |
+| ------------------ | -------------------------------------------------------------------------- | ------------------------------------------------- | -------- |
+| Local CLI operator | to classify layers `NONE` / `BRUSH` / `DRAG` and compute sequential timing | I get the scripting manifest consumed by Animator | P0       |
+
 
 #### Proposed Solution
 
@@ -94,14 +100,17 @@ Classify layers and compute sequential timing for animated layers; write the scr
 2. Compute sequential timing for animated layers.
 3. Write the scripting manifest.
 
-### PR-PSD-003: Generate cinematic motion and scene graph frames
+### PR-PSD-003 : Compositor Module
+
 <!-- Tier P0. -->
 
 #### User Stories
 
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Design studio / user | cinematic motion in Animator and scene graph frames in Compositor | I get a reproducible PSD → MP4 showcase video | P0 |
+
+| As a                 | I want                                                            | So that                                       | Priority |
+| -------------------- | ----------------------------------------------------------------- | --------------------------------------------- | -------- |
+| Design studio / user | cinematic motion in Animator and scene graph frames in Compositor | I get a reproducible PSD → MP4 showcase video | P0       |
+
 
 #### Proposed Solution
 
@@ -112,14 +121,17 @@ Generate cinematic motion in Animator; produce scene graph frames in Compositor.
 1. Generate cinematic motion in Animator.
 2. Produce scene graph frames in Compositor.
 
-### PR-PSD-004: Encode H.264 MP4 output
+### PR-PSD-004 : Renderer Module
+
 <!-- Tier P0. -->
 
 #### User Stories
 
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Design studio / user | H.264 MP4 at 1080x1920, 30fps, CRF 18 | I get the final render artifact | P0 |
+
+| As a                 | I want                                | So that                         | Priority |
+| -------------------- | ------------------------------------- | ------------------------------- | -------- |
+| Design studio / user | H.264 MP4 at 1080x1920, 30fps, CRF 18 | I get the final render artifact | P0       |
+
 
 #### Proposed Solution
 
@@ -129,14 +141,17 @@ Encode H.264 MP4 at 1080x1920, 30fps, CRF 18 in Renderer.
 
 1. Encode H.264 MP4 at 1080x1920, 30fps, CRF 18 in Renderer.
 
-### PR-PSD-005: Enforce sequential job execution
+### PR-PSD-005 : System Module
+
 <!-- Tier P0. -->
 
 #### User Stories
 
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Local CLI operator | one active render at a time | new inputs are rejected when the controller is not in `IDLE`, `COMPLETED`, `FAILED`, or `CANCELLED` | P0 |
+
+| As a               | I want                      | So that                                                                                             | Priority |
+| ------------------ | --------------------------- | --------------------------------------------------------------------------------------------------- | -------- |
+| Local CLI operator | one active render at a time | new inputs are rejected when the controller is not in `IDLE`, `COMPLETED`, `FAILED`, or `CANCELLED` | P0       |
+
 
 #### Proposed Solution
 
@@ -147,9 +162,54 @@ Enforce sequential job execution: only one render active at a time; reject new i
 1. Enforce sequential job execution: one active render.
 2. Reject new inputs when the controller is not in `IDLE`, `COMPLETED`, `FAILED`, or `CANCELLED`.
 
+### PR-PSD-006 : Cli Module
+
+<!-- Tier P0: CLI is the P0 entry surface per PRD Goals. -->
+
+#### User Stories
+
+
+| As a               | I want                                                    | So that                                                           | Priority |
+| ------------------ | --------------------------------------------------------- | ----------------------------------------------------------------- | -------- |
+| Local CLI operator | one-command local PSD-to-MP4 rendering with stable output | I can run and inspect a render from the terminal without a web UI | P0       |
+
+
+#### Proposed Solution
+
+A thin local CLI surface over the Scripting, System, Animator, Compositor, and Renderer aggregates. It supports inspection, fixture diagnosis, manifest generation, and manual local pipeline runs. The CLI must not introduce alternate business logic or a second render controller.
+
+#### Main User Flow
+
+1. Parse and validate command-line arguments; unknown subcommand or missing required argument exits non-zero.
+2. Dispatch to the matching agent method: inspect PSD, generate manifest, or start a render.
+3. Sequential jobs enforced by the System controller: only one render active at a time.
+
+### PR-PSD-007 : Api Module
+
+<!-- Tier P0: agent-facing structured surface per PRD Goals. -->
+
+#### User Stories
+
+
+| As a                   | I want                                                     | So that                                                | Priority |
+| ---------------------- | ---------------------------------------------------------- | ------------------------------------------------------ | -------- |
+| AI-agent tool consumer | an agent-friendly rendering platform with a fixed contract | I can submit renders and read state/progress over HTTP | P0       |
+
+
+#### Proposed Solution
+
+A delegate-only Web API transport layer. It owns no PSD parsing, manifest planning, animation, compositing, rendering, or encoding business logic. In the local profile it delegates to the sequential System controller; in the hosted profile it delegates to the hosted job intake/queue/managed rendering service, preserving the same core pipeline contract.
+
+#### Main User Flow
+
+1. POST a render request with an input `.psd` and an output `.mp4` path; the API validates the path and delegates start to the System controller.
+2. GET state and progress routes return the current job status.
+3. The API never duplicates controller state or bypasses validation rules.
+
 ## Reference
 
-| Artifact        | Purpose                                        | Link                            |
-|-----------------|------------------------------------------------|---------------------------------|
-| ROADMAP.md      | How the priority progresses                    | [ROADMAP.md](ROADMAP.md)        |
-| ARCHITECTURE.md | Layer boundaries and allowed dependencies      | [ARCHITECTURE.md](ARCHITECTURE.md) |
+
+| Artifact        | Purpose                                   | Link                               |
+| --------------- | ----------------------------------------- | ---------------------------------- |
+| ROADMAP.md      | How the priority progresses               | [ROADMAP.md](ROADMAP.md)           |
+| ARCHITECTURE.md | Layer boundaries and allowed dependencies | [ARCHITECTURE.md](ARCHITECTURE.md) |
