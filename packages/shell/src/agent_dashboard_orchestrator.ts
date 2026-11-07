@@ -38,7 +38,9 @@ import type {
   OutputPath,
 } from "../../shared/api/taxonomy_shared_api_vo";
 
-export class DashboardOrchestrator implements IDashboardAggregate, DashboardOrchestratorLifecycle {
+export class DashboardOrchestrator
+  implements IDashboardAggregate, DashboardOrchestratorLifecycle
+{
   private listeners = new Set<() => void>();
   private readonly timers = new Map<string, number>();
   private readonly _state: DashboardSnapshot;
@@ -269,8 +271,11 @@ export class DashboardOrchestrator implements IDashboardAggregate, DashboardOrch
       !this.inspectValid ||
       this.runActive ||
       this._controllerBusy ||
-      this._state.busyAction !== null || !this._state.health.reachable
+      this._state.busyAction !== null ||
+      !this._state.health.reachable
+    ) {
       return;
+    }
     this.setState({ starting: true });
     try {
       const handle = await this.api.startRender(
@@ -407,7 +412,8 @@ export class DashboardOrchestrator implements IDashboardAggregate, DashboardOrch
       this.setState({ result: terminal });
       this.setState({
         run:
-          this._state.run !== null && this._state.run.run_id === (runId as string)
+          this._state.run !== null &&
+          this._state.run.run_id === (runId as string)
             ? { ...this._state.run, state: terminal.state }
             : this._state.run,
       });
@@ -426,7 +432,8 @@ export class DashboardOrchestrator implements IDashboardAggregate, DashboardOrch
     } catch (err) {
       this.setState({
         run:
-          this._state.run !== null && this._state.run.run_id === (runId as string)
+          this._state.run !== null &&
+          this._state.run.run_id === (runId as string)
             ? { ...this._state.run, state: stateHint }
             : this._state.run,
       });
@@ -443,13 +450,29 @@ export class DashboardOrchestrator implements IDashboardAggregate, DashboardOrch
       switch (request.operation) {
         case "setInputPath":
           if (request.inputPath === undefined) {
-            return { ok: false, state: null, error: { code: "BAD_REQUEST", message: "missing inputPath", stage: "setInputPath" } };
+            return {
+              ok: false,
+              state: null,
+              error: {
+                code: "BAD_REQUEST",
+                message: "missing inputPath",
+                stage: "setInputPath",
+              },
+            };
           }
           this.setState({ inputPath: request.inputPath });
           return { ok: true, state: this._state, error: null };
         case "setOutputPath":
           if (request.outputPath === undefined) {
-            return { ok: false, state: null, error: { code: "BAD_REQUEST", message: "missing outputPath", stage: "setOutputPath" } };
+            return {
+              ok: false,
+              state: null,
+              error: {
+                code: "BAD_REQUEST",
+                message: "missing outputPath",
+                stage: "setOutputPath",
+              },
+            };
           }
           this.setState({ outputPath: request.outputPath });
           return { ok: true, state: this._state, error: null };
@@ -472,7 +495,15 @@ export class DashboardOrchestrator implements IDashboardAggregate, DashboardOrch
           this.setState({ error: null });
           return { ok: true, state: this._state, error: null };
         default:
-          return { ok: false, state: null, error: { code: "BAD_REQUEST", message: `unknown operation ${request.operation}`, stage: "execute" } };
+          return {
+            ok: false,
+            state: null,
+            error: {
+              code: "BAD_REQUEST",
+              message: `unknown operation ${request.operation}`,
+              stage: "execute",
+            },
+          };
       }
     } catch (err) {
       const signal = this.errorHandler.handle(err as Error, "execute");
