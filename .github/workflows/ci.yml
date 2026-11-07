@@ -298,12 +298,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install lint-arwaky-cli
-        # Pinned to v3.10.3: the first release that wires the doc/structure
-        # audit runs (AES601, AES702) through the architecture.rules config
-        # gate, so ignored_rules actually silences those codes. Tracking
-        # releases/latest kept this gate red on older binaries.
+        # Pinned to v3.15.0: recognizes PR 208's rewritten doc templates
+        # (AES605/AES607/AES609 doc conformance) so CI matches local dev.
         run: |
-          curl -fsSL https://github.com/rakaarwaky/lint-arwaky/releases/download/v3.10.3/lint-arwaky-cli \
+          curl -fsSL https://github.com/rakaarwaky/lint-arwaky/releases/download/v3.15.0/lint-arwaky-cli \
             -o "$RUNNER_TEMP/lint-arwaky-cli"
           chmod +x "$RUNNER_TEMP/lint-arwaky-cli"
           sudo mv "$RUNNER_TEMP/lint-arwaky-cli" /usr/local/bin/lint-arwaky-cli

@@ -18,7 +18,9 @@ from modules.shared.src.compositor.taxonomy_compositor_debug_vo import (
     DebugCursorFrameRequestVO,
     DebugFrameRequestVO,
 )
-from modules.shared.src.compositor.taxonomy_compositor_vo import SceneFrame
+from modules.shared.src.compositor.taxonomy_compositor_vo import (
+    SceneFrame,
+)
 from modules.shared.src.compositor.utility_debug_visualizer import (
     checkerboard,
     draw_safe_area_grid,

@@ -15,10 +15,6 @@ from modules.shared.src.animator.taxonomy_animator_vo import (
     AnimatorRequestVO,
 )
 from modules.shared.src.common.taxonomy_common_vo import FilePath
-from modules.shared.src.common.taxonomy_path_vo import (
-    ManifestPathVO,
-    PsdFilePathVO,
-)
 from modules.shared.src.common.taxonomy_pipeline_state_error import (
     PipelineCancelledError,
 )
@@ -30,6 +26,9 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import (
 from modules.shared.src.compositor.contract_compositor_aggregate import (
     CompositorAggregate,
     CompositorDependencies,
+)
+from modules.shared.src.compositor.contract_compositor_frame_composition_protocol import (
+    ICompositorFrameCompositionProtocol,
 )
 from modules.shared.src.compositor.contract_compositor_protocol import (
     CompositorCapabilitySeamProtocol,
@@ -109,16 +108,24 @@ class CompositorOrchestrator(CompositorAggregate, CompositorCapabilitySeamProtoc
     """
 
     # ─── Block 1: Class Definition & Constructor ──────────────
-    def __init__(self, dependencies: CompositorDependencies) -> None:
+    def __init__(
+        self,
+        dependencies: CompositorDependencies,
+        run_planning: ICompositorRunPlanningProtocol | None = None,
+        scene_assembly: ICompositorSceneAssemblyProtocol | None = None,
+        frame_composition: ICompositorFrameCompositionProtocol | None = None,
+    ) -> None:
         self._scripting: ScriptingAggregate = dependencies.scripting
         self._animator: AnimatorAggregate = dependencies.animator
         self._run_planning: ICompositorRunPlanningProtocol | None = (
-            dependencies.run_planning
+            run_planning or dependencies.run_planning
         )
         self._scene_assembly: ICompositorSceneAssemblyProtocol | None = (
-            dependencies.scene_assembly
+            scene_assembly or dependencies.scene_assembly
         )
-        self._frame_composition = dependencies.frame_composition
+        self._frame_composition: ICompositorFrameCompositionProtocol | None = (
+            frame_composition or dependencies.frame_composition
+        )
         self._config = dependencies.config or PsdToMp4Config()
 
         self._state = CompositorRunState()
@@ -364,14 +371,15 @@ class CompositorOrchestrator(CompositorAggregate, CompositorCapabilitySeamProtoc
         self, planning: ICompositorRunPlanningProtocol, paths: CompositorRunPathsVO
     ) -> CompositorManifestsVO:
         """Plan both run manifests in order, then read and archive what was written."""
+        planner_vo = planning.manifest_planner_vo(paths)
         self._emit_progress(
             PipelineStage.PLANNING, message="Building scripting manifest"
         )
         self._scripting.execute(
             ScriptingRequestVO(
                 operation=ScriptingOperationVO.ORCHESTRATE,
-                psd_path=PsdFilePathVO(value=str(paths.source_path)),
-                output_path=ManifestPathVO(value=str(paths.scripting_manifest_path)),
+                psd_path=planner_vo.psd_path,
+                output_path=planner_vo.scripting_manifest_path,
             )
         )
         self._ensure_not_cancelled()
@@ -382,9 +390,9 @@ class CompositorOrchestrator(CompositorAggregate, CompositorCapabilitySeamProtoc
         self._animator.execute(
             AnimatorRequestVO(
                 operation=AnimatorOperationVO.ORCHESTRATE,
-                manifest_path=FilePath(value=str(paths.scripting_manifest_path)),
-                output_path=FilePath(value=str(paths.animator_manifest_path)),
-                psd_path=FilePath(value=str(paths.source_path)),
+                manifest_path=FilePath(value=planner_vo.scripting_manifest_path.value),
+                output_path=planner_vo.animator_manifest_path,
+                psd_path=FilePath(value=planner_vo.psd_path.value),
             )
         )
         self._ensure_not_cancelled()

@@ -14,7 +14,7 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import RevealStyleVO
 
 # ─── Block 1: Class Definition & Constructor ──────────────
 class CapabilitiesTimelineCalculator(ITimelineCalculatorProtocol):
-    """Calculate the sequential duration for a layer based on its animation style (FR-003)."""
+    """Calculate the sequential duration for a layer based on its animation style (FR-SCRIPTING-003)."""
 
     # ─── Block 2: Public Contract (domain protocol ONLY) ─────
     @staticmethod

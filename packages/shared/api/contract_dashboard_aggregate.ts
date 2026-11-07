@@ -1,44 +1,42 @@
-import {
-  terminalStates,
-  idleState,
-  type DashboardSnapshot,
-  type InputPath,
-  type OutputPath,
+import type {
+  ApiErrorBody,
+  DashboardSnapshot,
+  InputPath,
+  OutputPath,
 } from "./taxonomy_shared_api_vo";
 
 /**
- * Outbound facade aggregate: implemented by the Agent orchestrator,
- * consumed by smart surfaces and the React state hook. State classification
- * uses the taxonomy terminal/idle sets so the contract owns the boundary.
+ * Outbound facade aggregate: implemented by `DashboardOrchestrator` in
+ * `packages/client/src/agent_dashboard_orchestrator.ts`, consumed by smart
+ * surfaces and the React state hook. State classification uses the taxonomy
+ * terminal/idle sets so the contract owns the boundary.
+ *
+ * AES402: exactly one public `execute()` entry point. Per-stage verbs live on
+ * `contract_dashboard_protocol`.
+ *
+ * Implementing agent: `DashboardOrchestrator` (client feature unit).
  */
 export interface IDashboardAggregate extends DashboardSnapshot {
-  /** Computed: true when a non-terminal run is active. */
-  readonly runActive: boolean;
-  /** Computed: true when a valid inspection result is present. */
-  readonly inspectValid: boolean;
-  /** Computed: true when the user may start a render. */
-  readonly canStart: boolean;
-  /** Computed: human-readable reason `canStart` is false, or null. */
-  readonly startBlockedReason: string | null;
-
-  setInputPath(path: InputPath): void;
-  setOutputPath(path: OutputPath): void;
-  inspectPsd(): Promise<void>;
-  start(): Promise<void>;
-  cancel(): Promise<void>;
-  retry(): Promise<void>;
-  refreshOutput(): Promise<void>;
-  dismissError(): void;
+  /** Single execution entry point over the dashboard feature. */
+  execute(request: DashboardRequest): DashboardResponse;
 }
 
-/** True when an API `state` string is one of the terminal states. */
-export function isTerminalState(state: string): boolean {
-  return terminalStates.includes(
-    state.toLowerCase() as (typeof terminalStates)[number],
-  );
+export interface DashboardRequest {
+  operation:
+    | "setInputPath"
+    | "setOutputPath"
+    | "inspectPsd"
+    | "start"
+    | "cancel"
+    | "retry"
+    | "refreshOutput"
+    | "dismissError";
+  inputPath?: InputPath;
+  outputPath?: OutputPath;
 }
 
-/** True when an API `state` string is the idle state. */
-export function isIdleState(state: string): boolean {
-  return state.toLowerCase() === idleState;
+export interface DashboardResponse {
+  ok: boolean;
+  state: DashboardSnapshot | null;
+  error: ApiErrorBody | null;
 }

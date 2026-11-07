@@ -216,7 +216,7 @@ class TestOrientedExtent(unittest.TestCase):
 
 
 class TestPsdValidation(unittest.TestCase):
-    """FR-001 validation errors must be explicit and actionable."""
+    """FR-SCRIPTING-001 validation errors must be explicit and actionable."""
 
     def test_rejects_psb_extension(self):
         from unittest.mock import patch

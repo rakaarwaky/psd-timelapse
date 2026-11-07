@@ -1,52 +1,55 @@
 # Feature Backlog: Web UI upload
 
 FRD: [FRD.md](FRD.md)
+
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
+
 AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
+
 State: Idea (spec-only, no `src/`)
+
 Last Updated: 2026-09-17
 
-## Current Condition
+## Progress Overview
 
-- Done: None — this unit holds [FRD.md](FRD.md) only; no `src/`, no tests. That is the intended spec-only state, not a gap.
-- In Progress: None.
-- Blocked: `API-03` (upload route) and `API-04` (hosted profile) in modules/api are unbuilt.
-- Next Action: Nothing before P3 opens.
+Done: none — this unit holds [DESIGN.md](DESIGN.md) only; no `src/`, no tests. That is the intended spec-only state, not a gap.
 
-## Backlog
+Blocked: `API-04` (hosted profile) in modules/api is unbuilt.
 
-| ID | FRD Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
-|---|---|---|---:|---|---|---|---|---|
-| CLIENT-FR-003 | FR-003 | PSD upload | P3 | Deferred | No code; upload is deferred as `API-03` in modules/api, and presumes the hosted profile `API-04`. | Unassigned | API-03, API-04 | 2026-09-17 |
+Next Action: Nothing before P3 opens.
 
-## Blockers
+## Backlog Status
 
-`CLIENT-FR-003` — the upload route (`API-03`) and the hosted profile (`API-04`) in modules/api must be built first.
+### DS-UPLOAD-001
 
-## Dependencies
+| ID | DESIGN Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
+|---|---|---|---|---|---|---|---|---|
+| DS-UPLOAD-001 | DESIGN.md | Drag-drop zone and file picker | P3 | Spec | Drag-drop and file picker surface; no `src/` yet | Unassigned | API-04 | 2026-09-17 |
 
-Everything routes through modules/api `API-03` + `API-04`.
+### DS-UPLOAD-002
 
-## Release Readiness
+| ID | DESIGN Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
+|---|---|---|---|---|---|---|---|---|
+| DS-UPLOAD-002 | DESIGN.md | Type and size pre-validation | P3 | Spec | Type/size checks before upload; no `src/` yet | Unassigned | API-04 | 2026-09-17 |
 
-| Area | Status | Notes |
+### DS-UPLOAD-003
+
+| ID | DESIGN Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
+|---|---|---|---|---|---|---|---|---|
+| DS-UPLOAD-003 | DESIGN.md | Upload progress and failure states | P3 | Spec | Progress and failure states shown; no `src/` yet | Unassigned | API-04 | 2026-09-17 |
+
+### DS-UPLOAD-004
+
+| ID | DESIGN Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
+|---|---|---|---|---|---|---|---|---|
+| DS-UPLOAD-004 | DESIGN.md | API-confirmed job creation | P3 | Spec | No job created unless API confirms valid asset; no `src/` yet | Unassigned | API-04 | 2026-09-17 |
+
+## Reference
+
+| Artifact | Purpose | Link |
 |---|---|---|
-| Tests | Deferred | No tests exist for this unit; the directory holds the FRD only. |
-| Scenario evidence | Deferred | HAC-002 defines the acceptance criterion for an unbuilt unit. |
-| Docs | Done | [FRD.md](FRD.md) is specification-only; the deferred state is documented here. |
-| P3 posture | Idea | Deferral is the designed state, and the gate is the local UI. |
-
-## Change Log
-
-| Date | Change | By |
-|---|---|---|
-| 2026-09-17 | Merged single web frontend: spec-only unit created for the hosted upload half; `CLIENT-FR-003` row carried over with `API-03` + `API-04` dependencies. | @raka |
-| 2026-09-15 | Backlog decentralized out of root specs (PR #62, `342bb4c`). | @raka |
-
-## Scenario Evidence
-
-{...}
-
-## Deferred
-
-{...}
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| ARCHITECTURE | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| FRD | Feature specification and contract | [FRD.md](FRD.md) |
+| BACKLOG | Progress and remaining work | [BACKLOG.md](BACKLOG.md) |

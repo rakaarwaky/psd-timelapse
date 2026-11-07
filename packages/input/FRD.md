@@ -6,13 +6,7 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 **Architecture:** this unit follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
-## References
-
-- [shared/FRD.md](../shared/FRD.md)
-- [upload/FRD.md](../upload/FRD.md) — the hosted-side counterpart
-- [modules/api/FRD.md](../../modules/api/FRD.md)
-
-## System Overview
+## Feature Overview
 
 `input/` (`<corresponding module file>x`) lets an admin select one local PSD by filesystem path and inspect it before a render. Inspection is delegated to the Python API; the browser never parses a PSD.
 
@@ -29,51 +23,66 @@ Out of scope:
 
 ## Functional Requirements
 
-- **FR-002**: The unit shall allow the admin to select one local PSD and inspect it before rendering.
-  - Input: a local PSD filesystem path (the primary P2 local flow; browser upload is hosted-only, P3).
-  - Output: the API's inspection result — layer summary, or a validation error.
-  - Business rules:
-    - Delegate inspection to `POST /api/inspect`; do not parse PSD files in the browser.
-    - Do not start a render from an invalid or uninspected input.
-    - Inspection errors are shown as actionable validation messages (code + message + stage).
-  - Edge cases: unsupported extension, missing file, corrupt PSD.
+### FR-INPUT-002: Input selection and inspection
 
-## API Contract References
+**Description:** The unit shall allow the admin to select one local PSD and inspect it before rendering.
 
-### Protocol API
+#### Business Logic
 
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | {...} |
+- Input: a local PSD filesystem path (the primary P2 local flow; browser upload is hosted-only, P3).
+- Output: the API's inspection result — layer summary, or a validation error.
+- Delegate inspection to `POST /api/inspect`; do not parse PSD files in the browser.
+- Do not start a render from an invalid or uninspected input.
+- Inspection errors are shown as actionable validation messages (code + message + stage).
+- Edge cases: unsupported extension, missing file, corrupt PSD.
 
-### Aggregate API
+#### Edge Cases
 
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | {...} |
+- Unsupported file extension selected.
+- Missing or inaccessible file path.
+- Corrupt PSD file passed to inspect.
 
-## Integration Points
+#### Technical Specification
 
-| System | Direction | Purpose | Failure mode |
-|--------|-----------|---------|--------------|
-| {...} | {...} | {...} | {...} |
+| Aspect | Detail |
+|--------|--------|
+| Input | `InputRequestVO` — local PSD filesystem path |
+| Output | `InputResponseVO` — layer summary or validation error |
+| Protocol | `IDashboardApiProtocol` |
+| Method | `execute` |
+| Event | inspection completed |
+| Error | validation error with code + message + stage |
 
-## Non-functional Requirements
+#### Test
 
-| Metric | Target | Measurement method |
-|--------|--------|-------------------|
-| {...} | {...} | {...} |
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| valid local PSD path | user clicks Inspect | layer summary rendered verbatim |
+| invalid/missing path | user clicks Inspect | validation error shown |
+| unsupported extension | user clicks Inspect | actionable validation message |
 
-## Test Scenarios
+#### Metric
 
-{
+| Target Metric | Value |
+|---------------|-------|
+| Inspect latency | < 1000ms |
 
-- {...}
+## Public Interface
 
-## Assumptions & Constraints
+| Aspect | Detail |
+|--------|--------|
+| Agent | `InputOrchestrator` |
+| Aggregate | `IInputAggregate` |
+| Method | `execute` |
+| Request | `InputRequestVO` |
+| Response | `InputResponseVO` |
 
-- The API validates the PSD; the unit renders the verdict and nothing else.
+## Reference
 
-## Glossary
-
-- **Inspection result**: the API's verdict on one local PSD, including its layer summary.
+| Artifact | Purpose | Link |
+|----------|---------|------|
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| FRD | Feature specification and contract | [FRD.md](FRD.md) |

@@ -7,7 +7,7 @@
  * files do not import from each other (AES403).
  */
 
-import type { ApiErrorSignal } from "../../shared/api/taxonomy_shared_api_vo";
+import type { ApiErrorSignal } from "../../api/taxonomy_shared_api_vo";
 
 /** Block 1: Struct/class definitions — data types and error carriers. */
 

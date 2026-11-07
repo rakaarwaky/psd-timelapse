@@ -117,42 +117,71 @@ void main() {
 """
 
 
-def _compile_program(vertex_source: str, fragment_source: str) -> int:
-    """Compile and link a shader pair, skipping PyOpenGL's validate step.
+class RendererFboHelper:
+    """Namespace class holding the stateless FBO accumulation GL helpers."""
 
-    ``shaders.compileProgram`` calls ``glValidateProgram`` and raises on a
-    non-zero validate status.  AMD drivers report validate failure (status 0)
-    even for correctly linked programs, so we link manually without the
-    validate gate.
-    """
-    vs = int(shaders.compileShader(vertex_source, GL_VERTEX_SHADER))
-    fs = int(shaders.compileShader(fragment_source, GL_FRAGMENT_SHADER))
-    prog = int(glCreateProgram())
-    glAttachShader(prog, vs)
-    glAttachShader(prog, fs)
-    glLinkProgram(prog)
-    glDetachShader(prog, vs)
-    glDetachShader(prog, fs)
-    glDeleteShader(vs)
-    glDeleteShader(fs)
-    return prog
+    @staticmethod
+    def _compile_program(vertex_source: str, fragment_source: str) -> int:
+        """Compile and link a shader pair, skipping PyOpenGL's validate step.
 
+        ``shaders.compileProgram`` calls ``glValidateProgram`` and raises on a
+        non-zero validate status.  AMD drivers report validate failure (status 0)
+        even for correctly linked programs, so we link manually without the
+        validate gate.
+        """
+        vs = int(shaders.compileShader(vertex_source, GL_VERTEX_SHADER))
+        fs = int(shaders.compileShader(fragment_source, GL_FRAGMENT_SHADER))
+        prog = int(glCreateProgram())
+        glAttachShader(prog, vs)
+        glAttachShader(prog, fs)
+        glLinkProgram(prog)
+        glDetachShader(prog, vs)
+        glDetachShader(prog, fs)
+        glDeleteShader(vs)
+        glDeleteShader(fs)
+        return prog
 
-def create_accum_fbo_pair(
-    width: int, height: int
-) -> tuple[list[int], list[int], int, int, int, int, int, int, int]:
-    """Create float32 accum FBOs, a uint8 sample FBO, and both shader programs.
+    @staticmethod
+    def create_accum_fbo_pair(
+        width: int, height: int
+    ) -> tuple[list[int], list[int], int, int, int, int, int, int, int]:
+        """Create float32 accum FBOs, a uint8 sample FBO, and both shader programs.
 
-    Returns ``(fbo_ids, tex_ids, sample_fbo, sample_tex, accum_prog,
-    resolve_prog, vao, vbo, ebo)``.
-    """
-    accum_fbo_ids = [0, 0]
-    accum_tex_ids = [0, 0]
-    for i in range(2):
-        accum_tex_ids[i] = int(glGenTextures(1))
-        glBindTexture(GL_TEXTURE_2D, accum_tex_ids[i])
+        Returns ``(fbo_ids, tex_ids, sample_fbo, sample_tex, accum_prog,
+        resolve_prog, vao, vbo, ebo)``.
+        """
+        accum_fbo_ids = [0, 0]
+        accum_tex_ids = [0, 0]
+        for i in range(2):
+            accum_tex_ids[i] = int(glGenTextures(1))
+            glBindTexture(GL_TEXTURE_2D, accum_tex_ids[i])
+            glTexImage2D(
+                GL_TEXTURE_2D, 0, GL_RGBA32F, width, height, 0, GL_RGBA, GL_FLOAT, None
+            )
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
+            glBindTexture(GL_TEXTURE_2D, 0)
+
+            accum_fbo_ids[i] = int(glGenFramebuffers(1))
+            glBindFramebuffer(GL_FRAMEBUFFER, accum_fbo_ids[i])
+            glFramebufferTexture2D(
+                GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, accum_tex_ids[i], 0
+            )
+
+        sample_tex = int(glGenTextures(1))
+        glBindTexture(GL_TEXTURE_2D, sample_tex)
         glTexImage2D(
-            GL_TEXTURE_2D, 0, GL_RGBA32F, width, height, 0, GL_RGBA, GL_FLOAT, None
+            GL_TEXTURE_2D,
+            0,
+            GL_RGBA8,
+            width,
+            height,
+            0,
+            GL_RGBA,
+            GL_UNSIGNED_BYTE,
+            None,
         )
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
@@ -160,156 +189,150 @@ def create_accum_fbo_pair(
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
         glBindTexture(GL_TEXTURE_2D, 0)
 
-        accum_fbo_ids[i] = int(glGenFramebuffers(1))
-        glBindFramebuffer(GL_FRAMEBUFFER, accum_fbo_ids[i])
+        sample_fbo = int(glGenFramebuffers(1))
+        glBindFramebuffer(GL_FRAMEBUFFER, sample_fbo)
         glFramebufferTexture2D(
-            GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, accum_tex_ids[i], 0
+            GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sample_tex, 0
         )
 
-    sample_tex = int(glGenTextures(1))
-    glBindTexture(GL_TEXTURE_2D, sample_tex)
-    glTexImage2D(
-        GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, None
-    )
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE)
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE)
-    glBindTexture(GL_TEXTURE_2D, 0)
-
-    sample_fbo = int(glGenFramebuffers(1))
-    glBindFramebuffer(GL_FRAMEBUFFER, sample_fbo)
-    glFramebufferTexture2D(
-        GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sample_tex, 0
-    )
-
-    accum_prog = _compile_program(ACCUM_VERTEX_SHADER, ACCUM_FRAGMENT_SHADER)
-    resolve_prog = _compile_program(ACCUM_VERTEX_SHADER, RESOLVE_FRAGMENT_SHADER)
-
-    vertices = np.array(
-        [
-            -1.0,
-            -1.0,
-            0.0,
-            0.0,
-            1.0,
-            -1.0,
-            1.0,
-            0.0,
-            1.0,
-            1.0,
-            1.0,
-            1.0,
-            -1.0,
-            1.0,
-            0.0,
-            1.0,
-        ],
-        dtype=np.float32,
-    )
-    indices = np.array([0, 1, 2, 0, 2, 3], dtype=np.uint32)
-    vao = int(glGenVertexArrays(1))
-    glBindVertexArray(vao)
-    vbo = int(glGenBuffers(1))
-    glBindBuffer(GL_ARRAY_BUFFER, vbo)
-    glBufferData(GL_ARRAY_BUFFER, vertices.nbytes, vertices, GL_STATIC_DRAW)
-    ebo = int(glGenBuffers(1))
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo)
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.nbytes, indices, GL_STATIC_DRAW)
-    uv_loc = int(glGetAttribLocation(accum_prog, "in_uv"))
-    if uv_loc >= 0:
-        glEnableVertexAttribArray(uv_loc)
-        # Use the raw binding to skip PyOpenGL's contextdata pointer store;
-        # see _set_vbo_pointer in taxonomy_renderer_gl_vo for the rationale.
-        from OpenGL.raw.GL.VERSION.GL_2_0 import (
-            glVertexAttribPointer as _raw_vptr,
+        accum_prog = RendererFboHelper._compile_program(
+            ACCUM_VERTEX_SHADER, ACCUM_FRAGMENT_SHADER
+        )
+        resolve_prog = RendererFboHelper._compile_program(
+            ACCUM_VERTEX_SHADER, RESOLVE_FRAGMENT_SHADER
         )
 
-        _raw_vptr(uv_loc, 2, GL_FLOAT, False, 16, ctypes.c_void_p(8))
-    glBindVertexArray(0)
+        vertices = np.array(
+            [
+                -1.0,
+                -1.0,
+                0.0,
+                0.0,
+                1.0,
+                -1.0,
+                1.0,
+                0.0,
+                1.0,
+                1.0,
+                1.0,
+                1.0,
+                -1.0,
+                1.0,
+                0.0,
+                1.0,
+            ],
+            dtype=np.float32,
+        )
+        indices = np.array([0, 1, 2, 0, 2, 3], dtype=np.uint32)
+        vao = int(glGenVertexArrays(1))
+        glBindVertexArray(vao)
+        vbo = int(glGenBuffers(1))
+        glBindBuffer(GL_ARRAY_BUFFER, vbo)
+        glBufferData(GL_ARRAY_BUFFER, vertices.nbytes, vertices, GL_STATIC_DRAW)
+        ebo = int(glGenBuffers(1))
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ebo)
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, indices.nbytes, indices, GL_STATIC_DRAW)
+        uv_loc = int(glGetAttribLocation(accum_prog, "in_uv"))
+        if uv_loc >= 0:
+            glEnableVertexAttribArray(uv_loc)
+            # Use the raw binding to skip PyOpenGL's contextdata pointer store;
+            # see _set_vbo_pointer in taxonomy_renderer_gl_vo for the rationale.
+            from OpenGL.raw.GL.VERSION.GL_2_0 import (
+                glVertexAttribPointer as _raw_vptr,
+            )
 
-    for fbo in accum_fbo_ids:
-        glBindFramebuffer(GL_FRAMEBUFFER, fbo)
-        glClearColor(0.0, 0.0, 0.0, 0.0)
+            _raw_vptr(uv_loc, 2, GL_FLOAT, False, 16, ctypes.c_void_p(8))
+        glBindVertexArray(0)
+
+        for fbo in accum_fbo_ids:
+            glBindFramebuffer(GL_FRAMEBUFFER, fbo)
+            glClearColor(0.0, 0.0, 0.0, 0.0)
+            glClear(GL_COLOR_BUFFER_BIT)
+        glBindFramebuffer(GL_FRAMEBUFFER, 0)
+
+        return (
+            accum_fbo_ids,
+            accum_tex_ids,
+            sample_fbo,
+            sample_tex,
+            accum_prog,
+            resolve_prog,
+            vao,
+            vbo,
+            ebo,
+        )
+
+    @staticmethod
+    def run_accum_shader(
+        accum_prog: int,
+        accum_fbo_ids: list[int],
+        accum_tex_ids: list[int],
+        vao: int,
+        src_index: int,
+        dst_index: int,
+        sample_tex: int,
+        weight: float,
+        width: int,
+        height: int,
+    ) -> None:
+        """Run the accumulation shader: accum[src] + sample -> accum[dst]."""
+        glDisable(GL_BLEND)
+        glDisable(GL_DEPTH_TEST)
+        glUseProgram(accum_prog)
+        glBindVertexArray(vao)
+        glActiveTexture(GL_TEXTURE0)
+        glBindTexture(GL_TEXTURE_2D, accum_tex_ids[src_index])
+        glUniform1i(glGetUniformLocation(accum_prog, "accum_src"), 0)
+        glActiveTexture(GL_TEXTURE1)
+        glBindTexture(GL_TEXTURE_2D, sample_tex)
+        glUniform1i(glGetUniformLocation(accum_prog, "sample"), 1)
+        glActiveTexture(GL_TEXTURE0)
+        glUniform1f(glGetUniformLocation(accum_prog, "weight"), weight)
+        glBindFramebuffer(GL_FRAMEBUFFER, accum_fbo_ids[dst_index])
+        glViewport(0, 0, width, height)
         glClear(GL_COLOR_BUFFER_BIT)
-    glBindFramebuffer(GL_FRAMEBUFFER, 0)
+        glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, None)
 
-    return (
-        accum_fbo_ids,
-        accum_tex_ids,
-        sample_fbo,
-        sample_tex,
-        accum_prog,
-        resolve_prog,
-        vao,
-        vbo,
-        ebo,
-    )
-
-
-def run_accum_shader(
-    accum_prog: int,
-    accum_fbo_ids: list[int],
-    accum_tex_ids: list[int],
-    vao: int,
-    src_index: int,
-    dst_index: int,
-    sample_tex: int,
-    weight: float,
-    width: int,
-    height: int,
-) -> None:
-    """Run the accumulation shader: accum[src] + sample -> accum[dst]."""
-    glDisable(GL_BLEND)
-    glDisable(GL_DEPTH_TEST)
-    glUseProgram(accum_prog)
-    glBindVertexArray(vao)
-    glActiveTexture(GL_TEXTURE0)
-    glBindTexture(GL_TEXTURE_2D, accum_tex_ids[src_index])
-    glUniform1i(glGetUniformLocation(accum_prog, "accum_src"), 0)
-    glActiveTexture(GL_TEXTURE1)
-    glBindTexture(GL_TEXTURE_2D, sample_tex)
-    glUniform1i(glGetUniformLocation(accum_prog, "sample"), 1)
-    glActiveTexture(GL_TEXTURE0)
-    glUniform1f(glGetUniformLocation(accum_prog, "weight"), weight)
-    glBindFramebuffer(GL_FRAMEBUFFER, accum_fbo_ids[dst_index])
-    glViewport(0, 0, width, height)
-    glClear(GL_COLOR_BUFFER_BIT)
-    glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, None)
+    @staticmethod
+    def run_resolve_shader(
+        resolve_prog: int,
+        accum_tex_ids: list[int],
+        vao: int,
+        accum_index: int,
+        sample_fbo: int,
+        width: int,
+        height: int,
+    ) -> Image.Image:
+        """Run the resolve shader and read back the final sRGB uint8 image."""
+        glDisable(GL_BLEND)
+        glDisable(GL_DEPTH_TEST)
+        glUseProgram(resolve_prog)
+        glBindVertexArray(vao)
+        glActiveTexture(GL_TEXTURE0)
+        glBindTexture(GL_TEXTURE_2D, accum_tex_ids[accum_index])
+        glUniform1i(glGetUniformLocation(resolve_prog, "accum_src"), 0)
+        glBindFramebuffer(GL_FRAMEBUFFER, sample_fbo)
+        glViewport(0, 0, width, height)
+        glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, None)
+        glFinish()
+        pixels = glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE)
+        if not isinstance(pixels, bytes):
+            raise TypeError("glReadPixels did not return raw RGBA pixel data")
+        image = Image.frombytes("RGBA", (width, height), pixels)
+        return image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
 
 
-def run_resolve_shader(
-    resolve_prog: int,
-    accum_tex_ids: list[int],
-    vao: int,
-    accum_index: int,
-    sample_fbo: int,
-    width: int,
-    height: int,
-) -> Image.Image:
-    """Run the resolve shader and read back the final sRGB uint8 image."""
-    glDisable(GL_BLEND)
-    glDisable(GL_DEPTH_TEST)
-    glUseProgram(resolve_prog)
-    glBindVertexArray(vao)
-    glActiveTexture(GL_TEXTURE0)
-    glBindTexture(GL_TEXTURE_2D, accum_tex_ids[accum_index])
-    glUniform1i(glGetUniformLocation(resolve_prog, "accum_src"), 0)
-    glBindFramebuffer(GL_FRAMEBUFFER, sample_fbo)
-    glViewport(0, 0, width, height)
-    glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, None)
-    glFinish()
-    pixels = glReadPixels(0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE)
-    if not isinstance(pixels, bytes):
-        raise TypeError("glReadPixels did not return raw RGBA pixel data")
-    image = Image.frombytes("RGBA", (width, height), pixels)
-    return image.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+# Module-level aliases so existing call sites keep working unchanged.
+create_accum_fbo_pair = RendererFboHelper.create_accum_fbo_pair
+run_accum_shader = RendererFboHelper.run_accum_shader
+run_resolve_shader = RendererFboHelper.run_resolve_shader
 
 
 __all__ = [
     "ACCUM_FRAGMENT_SHADER",
     "ACCUM_VERTEX_SHADER",
     "RESOLVE_FRAGMENT_SHADER",
+    "RendererFboHelper",
     "create_accum_fbo_pair",
     "run_accum_shader",
     "run_resolve_shader",

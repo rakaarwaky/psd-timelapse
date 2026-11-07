@@ -6,12 +6,7 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 **Architecture:** this unit follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
-## References
-
-- [shared/FRD.md](../shared/FRD.md)
-- [modules/api/FRD.md](../../modules/api/FRD.md)
-
-## System Overview
+## Feature Overview
 
 `errors/` (`<corresponding module file>x`) surfaces the last structured error returned by any API call: code, message, and stage. It is a presentation surface; the unit decides nothing about the pipeline.
 
@@ -28,51 +23,65 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 
 ## Functional Requirements
 
-- **FR-006**: The unit shall display errors and available run diagnostics from the Python API.
-  - The last structured error from any API call is shown: the machine `code` is primary and the human `message` sits beside it (with `stage` when present).
-  - Unknown codes are rendered raw; nothing renders blank.
-  - A terminal run error is surfaced in the panel.
-  - The panel is dismissible.
-  - The unit shall not conceal controller or pipeline errors.
-- **Hosted half (spec-only, P3, unbuilt)**: quota, upload, and entitlement error states from the API (client FR-010). The hosted client shows actionable messages for common hosted failures without becoming the source of truth for billing/quota rules. See [shared/FRD.md](../shared/FRD.md) § 4.2 and HAC-009.
+### FR-ERRORS-006: Error and log display
 
-## API Contract References
+**Description:** The unit shall display errors and available run diagnostics from the Python API.
 
-### Protocol API
+#### Business Logic
 
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | {...} |
+- The last structured error from any API call is shown: the machine `code` is primary and the human `message` sits beside it (with `stage` when present).
+- Unknown codes are rendered raw; nothing renders blank.
+- A terminal run error is surfaced in the panel.
+- The panel is dismissible.
+- The unit shall not conceal controller or pipeline errors.
 
-### Aggregate API
+#### Edge Cases
 
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | {...} |
+- Error with no message field.
+- Multiple errors in quick succession.
+- Dismiss control clicked while error is active.
 
-## Integration Points
+#### Technical Specification
 
-| System | Direction | Purpose | Failure mode |
-|--------|-----------|---------|--------------|
-| {...} | {...} | {...} | {...} |
+| Aspect | Detail |
+|--------|--------|
+| Input | `ApiErrorBody` — structured error envelope |
+| Output | rendered error panel (code, message, stage) |
+| Protocol | `IDashboardApiProtocol` |
+| Method | `execute` |
+| Event | error displayed |
+| Error | unknown error code rendered raw |
 
-## Non-functional Requirements
+#### Test
 
-| Metric | Target | Measurement method |
-|--------|--------|-------------------|
-| {...} | {...} | {...} |
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| API returns structured error | panel renders | code primary, message beside it |
+| API returns unknown code | panel renders | code shown raw, never blank |
+| Dismiss control clicked | user clicks dismiss | error panel cleared |
 
-## Test Scenarios
+#### Metric
 
-{
+| Target Metric | Value |
+|---------------|-------|
+| Error display latency | < 100ms |
 
-- {...}
+## Public Interface
 
-## Assumptions & Constraints
+| Aspect | Detail |
+|--------|--------|
+| Agent | `ErrorsOrchestrator` |
+| Aggregate | `IErrorsAggregate` |
+| Method | `execute` |
+| Request | `ErrorsRequestVO` |
+| Response | `ErrorsResponseVO` |
 
-- The API returns structured error envelopes; the panel renders, not interprets.
+## Reference
 
-## Glossary
-
-- **Error envelope**: `{error: {code, message, stage}}`.
-- **Raw code**: an unknown error code rendered verbatim rather than mapped.
+| Artifact | Purpose | Link |
+|----------|---------|------|
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| FRD | Feature specification and contract | [FRD.md](FRD.md) |

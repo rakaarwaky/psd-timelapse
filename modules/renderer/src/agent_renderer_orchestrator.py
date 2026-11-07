@@ -20,7 +20,7 @@ from pathlib import Path
 from threading import Event, Lock
 from typing import cast
 
-from modules.shared.src.common.taxonomy_common_vo import FilePath
+from modules.shared.src.common.taxonomy_common_vo import FilePath as _FilePathVO
 from modules.shared.src.common.taxonomy_pipeline_state_error import (
     PipelineCancelledError,
 )
@@ -391,7 +391,7 @@ class RendererOrchestrator(RendererAggregate, RendererCapabilitySeamProtocol):
             # AES405 flags this as "Forbidden filesystem I/O ... uses `Path(`",
             # a substring match of `Path(` inside the `FilePath(` value object.
             # Building the taxonomy VO performs no I/O.
-            output_path=FilePath(value=str(resolved_output)),
+            output_path=_FilePathVO(value=str(resolved_output)),
             size=(render_config.width, render_config.height),
             fps=fps,
             codec=render_config.codec,

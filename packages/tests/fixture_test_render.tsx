@@ -3,8 +3,8 @@ import userEvent from "@testing-library/user-event";
 import { vi } from "vitest";
 
 import { createWebDependencies } from "../root_web_container";
-import { App } from "../shell/src/surface_shell_layout";
-import { useDashboard } from "../shell/src/surface_dashboard_state_hook";
+import { App } from "../shell/surfaces/surface_shell_layout";
+import { useDashboard } from "../shell/surfaces/surface_dashboard_state_hook";
 import { FIXTURES, MockApi } from "./fixture_test_api";
 
 import { ConfigPanel } from "../config/src/surface_config_output_component";
@@ -13,7 +13,7 @@ import { InputPanel } from "../input/src/surface_input_psd_component";
 import { OutputPanel } from "../output/src/surface_output_download_component";
 import { ProgressPanel } from "../progress/src/surface_progress_bar_component";
 import { RunControls } from "../run/src/surface_run_controls_component";
-import { StatusBar } from "../shell/src/surface_shell_status_component";
+import { StatusBar } from "../shell/surfaces/surface_shell_status_component";
 import { createElement } from "react";
 import type { IDashboardAggregate } from "../shared/api/contract_dashboard_aggregate";
 import type {

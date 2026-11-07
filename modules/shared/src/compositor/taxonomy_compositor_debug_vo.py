@@ -3,15 +3,23 @@
 The debug frame requests carry everything the Compositor needs to rasterize one
 diagnostic frame; the CLI surface only states which frame it wants and where it
 should land, so scene-graph assembly stays inside the Compositor module.
+
+The aggregate-level dispatch types (``DebugOperationVO``,
+``CompositorDebugRequestVO``, ``CompositorDebugResponseVO``) speak the layer
+boundary in taxonomy VOs only: the operation enum is the verb, the request VO
+carries the operands, and the response envelope wraps the concrete result.
 """
 
 from dataclasses import dataclass, field
+from enum import Enum
 from typing import Final
 
 from modules.shared.src.common.taxonomy_common_constant import DEFAULT_OUTPUT_SIZE
 from modules.shared.src.common.taxonomy_common_vo import FilePath
+from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     CameraState,
+    CompositedSceneVO,
     SceneLayer,
 )
 
@@ -32,6 +40,25 @@ class DebugFrameRequestVO:
 
 
 @dataclass(frozen=True)
+class DebugSubdirVO:
+    """One XDG debug subdirectory name (``ui-<stem>``, ``mockup-<stem>``, …).
+
+    A bounded namespace token the compositor debug aggregate resolves to an
+    on-disk directory; wrapped so the layer boundary speaks taxonomy VOs
+    instead of a bare ``str`` (AES402).
+    """
+
+    value: str
+
+    def __post_init__(self) -> None:
+        """Reject empty or path-bearing subdir tokens."""
+        if not self.value.strip():
+            raise ValueError("debug subdir name is required")
+        if "/" in self.value or "\\" in self.value:
+            raise ValueError("debug subdir name must be a single path segment")
+
+
+@dataclass(frozen=True)
 class DebugCursorFrameRequestVO:
     """Composite one cursor overlay onto the debug checkerboard backdrop."""
 
@@ -41,8 +68,53 @@ class DebugCursorFrameRequestVO:
     output_size: tuple[int, int] = field(default=DEBUG_OUTPUT_SIZE)
 
 
+# ─── Aggregate dispatch VOs (AES402 single-entry-point envelopes) ────────────
+
+
+class DebugOperationVO(Enum):
+    """Request verbs the compositor debug aggregate dispatches on."""
+
+    RESOLVE_DEBUG_DIR = "resolve_debug_dir"
+    RUN_UI = "run_ui"
+    RUN_MOCKUP = "run_mockup"
+    RUN_MOCKUP_FROM_SCENE = "run_mockup_from_scene"
+    RUN_CURSOR = "run_cursor"
+    RUN_CURSOR_FROM_SCENE = "run_cursor_from_scene"
+    RUN_INSPECT = "run_inspect"
+
+
+@dataclass(frozen=True)
+class CompositorDebugRequestVO:
+    """One requested compositor debug verb and its operands."""
+
+    operation: DebugOperationVO = DebugOperationVO.RESOLVE_DEBUG_DIR
+    subdir: DebugSubdirVO | None = None
+    explicit_dir: FilePath | None = None
+    file_path: PsdFilePathVO | None = None
+    frame_index: int | None = 0
+    output_path: FilePath | None = None
+    output_dir: FilePath | None = None
+    contact_sheet: bool = False
+    scene: CompositedSceneVO | None = None
+    as_json: bool = False
+
+
+@dataclass(frozen=True)
+class CompositorDebugResponseVO:
+    """Envelope wrapping the concrete value each compositor debug verb returns."""
+
+    operation: DebugOperationVO
+    debug_dir: FilePath | None = None
+    exit_code: int = 0
+    rendered_frames: object | None = None
+
+
 __all__ = [
     "DEBUG_OUTPUT_SIZE",
+    "CompositorDebugRequestVO",
+    "CompositorDebugResponseVO",
     "DebugCursorFrameRequestVO",
     "DebugFrameRequestVO",
+    "DebugOperationVO",
+    "DebugSubdirVO",
 ]
