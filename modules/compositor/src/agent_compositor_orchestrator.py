@@ -390,9 +390,9 @@ class CompositorOrchestrator(CompositorAggregate, CompositorCapabilitySeamProtoc
         self._animator.execute(
             AnimatorRequestVO(
                 operation=AnimatorOperationVO.ORCHESTRATE,
-                manifest_path=FilePath(str(planner_vo.scripting_manifest_path)),
-                output_path=FilePath(str(planner_vo.animator_manifest_path)),
-                psd_path=FilePath(str(planner_vo.psd_path)),
+                manifest_path=FilePath(value=planner_vo.scripting_manifest_path.value),
+                output_path=planner_vo.animator_manifest_path,
+                psd_path=FilePath(value=planner_vo.psd_path.value),
             )
         )
         self._ensure_not_cancelled()
