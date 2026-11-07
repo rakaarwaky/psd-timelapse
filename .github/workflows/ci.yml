@@ -88,6 +88,42 @@ jobs:
           uv run --python ${{ env.PYTHON_VERSION }} mypy --config-file mypy-cli.ini modules/cli/src modules/root_cli_main_entry.py
           uv run --python ${{ env.PYTHON_VERSION }} mypy --config-file mypy-api.ini modules/api/src modules/root_api_main_entry.py
 
+  visual-regression:
+    name: Visual Regression (golden-frame pixel-diff gate)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Golden-frame visual regression is pinned to the CPU raster backend so the
+    # PR gate measures the same software path the committed golden baseline was
+    # captured on; a GPU on the runner must not silently change the pixels under
+    # test. See .github/benchmarks/golden-frame-tolerance.json for the budget.
+    env:
+      PSD_RASTER_BACKEND: cpu
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up environment
+        # The golden-frame test loads the PSD through psd-tools and rasterizes
+        # every sampled frame through the CPU software rasterizer; ffmpeg is not
+        # exercised here (no MP4 is encoded), but the setup action keeps apt
+        # provisioning consistent with the rest of the gate.
+        uses: ./.github/actions/setup-psd-env
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          uv-version: ${{ env.UV_VERSION }}
+          apt-packages: libegl1 libgl1 ffmpeg
+          test-dependencies: 'true'
+
+      - name: Run the golden-frame pixel-diff gate
+        # Diffs a bounded sample of frames rendered from fixtures/sycan-front-shirt.psd
+        # against the committed golden baseline in .github/benchmarks/. Any frame
+        # whose share of changed pixels exceeds per_frame_pixel_diff_budget_percent
+        # (2.0% default) fails the job; run with --baseline-recapture to refresh
+        # the baseline after a deliberate, reviewed change.
+        run: >
+          uv run --python ${{ env.PYTHON_VERSION }} python -m pytest
+          modules/renderer/tests/regression_renderer_golden_frame_pixel_diff.py
+          -q --disable-warnings
+
   security:
     name: Security (bandit + pip-audit)
     runs-on: ubuntu-latest

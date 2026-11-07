@@ -1,0 +1,14 @@
+{
+  "fixture": "fixtures/sycan-front-shirt.psd",
+  "generated": {
+    "output_size": [540, 960]
+  },
+  "thresholds": {
+    "per_frame_pixel_diff_budget_percent": 2.0,
+    "max_frames_allowed_over_budget": 0
+  },
+  "golden": {
+    "sample_frame_indices": [0, 22, 44, 88, 132, 176, 220, 264, 308, 352, 396, 440],
+    "sha256_of_concatenated_sample_rgba": "f33b1e1b316ef406d95d4555d8e3a831f32077feaeb54b349eaa87a137bdd6eb"
+  }
+}
