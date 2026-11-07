@@ -97,7 +97,7 @@ class ISystemProtocol(ABC):
         ...
 
 
-class SystemAggregate(ABC):
+class SystemAggregate(ISystemProtocol, ABC):
     """Single entry point over the System feature."""
 
     @abstractmethod

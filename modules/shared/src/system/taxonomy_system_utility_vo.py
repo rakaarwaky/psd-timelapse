@@ -52,7 +52,9 @@ class SystemUtilityHelper:
     ) -> bool:
         """Return True when the operator approved serving beyond loopback."""
         source = os.environ if environ is None else environ
-        return source.get(HOSTED_PROFILE_ENV_VAR, "").strip().lower() in (_TRUTHY_VALUES)
+        return source.get(HOSTED_PROFILE_ENV_VAR, "").strip().lower() in (
+            _TRUTHY_VALUES
+        )
 
 
 # Module-level alias so existing call sites keep working unchanged.

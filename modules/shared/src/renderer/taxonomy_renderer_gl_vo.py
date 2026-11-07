@@ -47,12 +47,13 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import layer_model_matrix
 class RendererGlHelper:
     """Namespace class holding the stateless OpenGL primitives."""
 
+    @staticmethod
     def shader_uniform_locations(program: object) -> dict[str, Any]:
         """Resolve shader uniform locations."""
         names = ("view", "projection", "model", "source_texture")
         return {name: glGetUniformLocation(program, name) for name in names}
 
-
+    @staticmethod
     def _quad_geometry_arrays() -> tuple[np.ndarray, np.ndarray]:
         """Return the shared fullscreen-quad vertex and index arrays."""
         vertices = np.array(
@@ -83,7 +84,7 @@ class RendererGlHelper:
         indices = np.array([0, 1, 2, 0, 2, 3], dtype=np.uint32)
         return vertices, indices
 
-
+    @staticmethod
     def _set_vbo_pointer(index: int, size: int, stride: int, offset: int) -> None:
         """Bind a VBO-relative vertex attribute pointer via the raw C binding.
 
@@ -101,7 +102,7 @@ class RendererGlHelper:
 
         _raw_vptr(index, size, GL_FLOAT, GL_FALSE, stride, ctypes.c_void_p(offset))
 
-
+    @staticmethod
     def _create_quad_buffers(program: object) -> tuple[object, object, object]:
         """Compile the fullscreen quad VAO/VBO/EBO bound to one shader program."""
         vertices, indices = _quad_geometry_arrays()
@@ -123,7 +124,7 @@ class RendererGlHelper:
         _set_vbo_pointer(uv_loc, 2, 5 * 4, 3 * 4)
         return vao, vbo, ebo
 
-
+    @staticmethod
     def _draw_scene_layer(
         layer: SceneLayer,
         locations: dict[str, Any],
@@ -133,10 +134,6 @@ class RendererGlHelper:
         model = layer_model_matrix(layer, texture_size[0], texture_size[1])
         glUniformMatrix4fv(locations["model"], 1, GL_TRUE, model)
         glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, None)
-
-
-
-
 
 
 # Module-level aliases so existing call sites keep working unchanged.

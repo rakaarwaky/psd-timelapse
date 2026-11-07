@@ -68,11 +68,12 @@ EGL_DRM_RENDER_NODE_FILE_EXT = 0x3377
 class RendererEglHelper:
     """Namespace class holding the stateless EGL acquisition helpers."""
 
+    @staticmethod
     def _target_render_node() -> str:
         """Return the DRM render node path to match, from env or default."""
         return os.environ.get("PSD_TL_EGL_RENDER_NODE", "/dev/dri/renderD128")
 
-
+    @staticmethod
     def _device_render_node(device: object) -> str | None:
         """Query a device's EGL_DRM_RENDER_NODE_FILE_EXT attribute as a string."""
         try:
@@ -93,7 +94,7 @@ class RendererEglHelper:
             return None
         return raw.decode() if isinstance(raw, bytes) else str(raw)
 
-
+    @staticmethod
     def _enumerate_egl_devices() -> list:
         """Return a list of EGLDeviceEXT handles via EXT_device_enumeration, or []."""
         try:
@@ -125,7 +126,7 @@ class RendererEglHelper:
             eglGetError()
             return []
 
-
+    @staticmethod
     def _get_preferred_device() -> object | None:
         """Return the EGL device whose DRM render node matches, or None.
 
@@ -141,7 +142,7 @@ class RendererEglHelper:
                 return device
         return None
 
-
+    @staticmethod
     def _open_device_display() -> object | None:
         """Open an EGL display via the device platform extension, or None.
 
@@ -197,7 +198,7 @@ class RendererEglHelper:
             return None
         return display
 
-
+    @staticmethod
     def _create_egl_display() -> object | None:
         """Create and initialize an EGL display, preferring the discrete GPU.
 
@@ -224,7 +225,7 @@ class RendererEglHelper:
             return None
         return display
 
-
+    @staticmethod
     def _choose_egl_config(display: object) -> object | None:
         """Bind the OpenGL API and choose one RGBA8888/depth-24 EGL config."""
         attrib_list = (EGLint * 15)(
@@ -254,7 +255,6 @@ class RendererEglHelper:
             return None
         return configs[0]
 
-
     def _create_egl_surface(
         display: object, config: object, width: int, height: int
     ) -> object | None:
@@ -264,7 +264,6 @@ class RendererEglHelper:
         if surface == EGL_NO_SURFACE:
             return None
         return surface
-
 
     def _bind_egl_context(
         display: object, config: object, surface: object
@@ -284,7 +283,6 @@ class RendererEglHelper:
         _register_pyopengl_context(ctx)
         return ctx
 
-
     def _register_pyopengl_context(ctx: object) -> None:
         """Register the current EGL context in PyOpenGL's contextdata store."""
         try:
@@ -302,10 +300,6 @@ class RendererEglHelper:
             _GLError,
         ):
             pass
-
-
-
-
 
 
 # Module-level aliases so existing call sites keep working unchanged.

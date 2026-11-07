@@ -44,9 +44,7 @@ class ICompositorRunPlanningProtocol(ABC):
         """
 
     @abstractmethod
-    def manifest_planner_vo(
-        self, paths: CompositorRunPathsVO
-    ) -> ManifestPlannerVO:
+    def manifest_planner_vo(self, paths: CompositorRunPathsVO) -> ManifestPlannerVO:
         """Return pre-constructed VO objects for the subsystem manifest calls.
 
         Converts ``Path`` values into taxonomy VOs inside this capability so

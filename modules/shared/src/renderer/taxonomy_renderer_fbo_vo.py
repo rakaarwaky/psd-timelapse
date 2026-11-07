@@ -120,6 +120,7 @@ void main() {
 class RendererFboHelper:
     """Namespace class holding the stateless FBO accumulation GL helpers."""
 
+    @staticmethod
     def _compile_program(vertex_source: str, fragment_source: str) -> int:
         """Compile and link a shader pair, skipping PyOpenGL's validate step.
 
@@ -140,6 +141,7 @@ class RendererFboHelper:
         glDeleteShader(fs)
         return prog
 
+    @staticmethod
     def create_accum_fbo_pair(
         width: int, height: int
     ) -> tuple[list[int], list[int], int, int, int, int, int, int, int]:
@@ -171,7 +173,15 @@ class RendererFboHelper:
         sample_tex = int(glGenTextures(1))
         glBindTexture(GL_TEXTURE_2D, sample_tex)
         glTexImage2D(
-            GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, None
+            GL_TEXTURE_2D,
+            0,
+            GL_RGBA8,
+            width,
+            height,
+            0,
+            GL_RGBA,
+            GL_UNSIGNED_BYTE,
+            None,
         )
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR)
@@ -185,8 +195,12 @@ class RendererFboHelper:
             GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sample_tex, 0
         )
 
-        accum_prog = RendererFboHelper._compile_program(ACCUM_VERTEX_SHADER, ACCUM_FRAGMENT_SHADER)
-        resolve_prog = RendererFboHelper._compile_program(ACCUM_VERTEX_SHADER, RESOLVE_FRAGMENT_SHADER)
+        accum_prog = RendererFboHelper._compile_program(
+            ACCUM_VERTEX_SHADER, ACCUM_FRAGMENT_SHADER
+        )
+        resolve_prog = RendererFboHelper._compile_program(
+            ACCUM_VERTEX_SHADER, RESOLVE_FRAGMENT_SHADER
+        )
 
         vertices = np.array(
             [
@@ -248,6 +262,7 @@ class RendererFboHelper:
             ebo,
         )
 
+    @staticmethod
     def run_accum_shader(
         accum_prog: int,
         accum_fbo_ids: list[int],
@@ -278,6 +293,7 @@ class RendererFboHelper:
         glClear(GL_COLOR_BUFFER_BIT)
         glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, None)
 
+    @staticmethod
     def run_resolve_shader(
         resolve_prog: int,
         accum_tex_ids: list[int],

@@ -14,6 +14,7 @@ from modules.shared.src.animator.taxonomy_animator_vo import (
     AnimatorOperationVO,
     AnimatorRequestVO,
 )
+from modules.shared.src.common.taxonomy_common_vo import FilePath
 from modules.shared.src.common.taxonomy_pipeline_state_error import (
     PipelineCancelledError,
 )
@@ -389,9 +390,9 @@ class CompositorOrchestrator(CompositorAggregate, CompositorCapabilitySeamProtoc
         self._animator.execute(
             AnimatorRequestVO(
                 operation=AnimatorOperationVO.ORCHESTRATE,
-                manifest_path=planner_vo.scripting_manifest_path,
-                output_path=planner_vo.animator_manifest_path,
-                psd_path=planner_vo.psd_path,
+                manifest_path=FilePath(str(planner_vo.scripting_manifest_path)),
+                output_path=FilePath(str(planner_vo.animator_manifest_path)),
+                psd_path=FilePath(str(planner_vo.psd_path)),
             )
         )
         self._ensure_not_cancelled()

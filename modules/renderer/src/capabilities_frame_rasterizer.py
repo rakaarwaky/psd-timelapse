@@ -156,7 +156,9 @@ class CapabilitiesFrameRasterizer(IFrameRasterizerProtocol):
         bufs = self.rasterize_batch(scene_frames)
         width, height = scene_frames[0].output_size
         return FrameBufferBytesVO(
-            data=accumulate_linear_light([b.data for b in bufs], weights, width, height),
+            data=accumulate_linear_light(
+                [b.data for b in bufs], weights, width, height
+            ),
             width=width,
             height=height,
             frame_index=scene_frames[0].frame_index,

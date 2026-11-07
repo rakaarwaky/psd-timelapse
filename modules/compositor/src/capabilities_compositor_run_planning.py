@@ -53,9 +53,7 @@ class CapabilitiesCompositorRunPlanning(ICompositorRunPlanningProtocol):
             animator_manifest_path=resolved_work_dir / f"animator-manifest-{stem}.json",
         )
 
-    def manifest_planner_vo(
-        self, paths: CompositorRunPathsVO
-    ) -> ManifestPlannerVO:
+    def manifest_planner_vo(self, paths: CompositorRunPathsVO) -> ManifestPlannerVO:
         """Return pre-constructed VO objects for the subsystem manifest calls.
 
         Constructs the taxonomy path VOs inside this capability so the
@@ -66,9 +64,7 @@ class CapabilitiesCompositorRunPlanning(ICompositorRunPlanningProtocol):
             scripting_manifest_path=ManifestPathVO(
                 value=str(paths.scripting_manifest_path)
             ),
-            animator_manifest_path=FilePath(
-                value=str(paths.animator_manifest_path)
-            ),
+            animator_manifest_path=FilePath(value=str(paths.animator_manifest_path)),
         )
 
     def read_generated_manifests(

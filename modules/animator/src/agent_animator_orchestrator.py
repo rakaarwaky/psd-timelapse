@@ -256,7 +256,11 @@ class AnimatorOrchestrator(AnimatorAggregate, AnimatorCapabilitySeamProtocol):
         )
         resolved_psd_path = psd_path
         if resolved_psd_path is None:
-            resolved_psd_path = scripting_manifest.psd_path
+            resolved_psd_path = (
+                FilePath(scripting_manifest.psd_path)
+                if scripting_manifest.psd_path is not None
+                else None
+            )
         return self.write_manifest(
             animator_manifest,
             output_path=output_path,

@@ -21,6 +21,10 @@ export class ErrorHandling implements IErrorHandlingProtocol {
   handle(err: unknown, stage?: ApiState): ApiErrorSignal {
     return toErrorSignal(err, stage ?? "api");
   }
+
+  toErrorSignal(err: unknown, stage?: ApiState): ApiErrorSignal {
+    return this.handle(err, stage);
+  }
 }
 
 /** Block 2: Protocol trait implementation — implements IErrorHandlingProtocol. */

@@ -273,18 +273,14 @@ class _RecordingRunPlanning(ICompositorRunPlanningProtocol):
         assert work_dir == self._paths.work_dir
         return self._paths
 
-    def manifest_planner_vo(
-        self, paths: CompositorRunPathsVO
-    ) -> ManifestPlannerVO:
+    def manifest_planner_vo(self, paths: CompositorRunPathsVO) -> ManifestPlannerVO:
         self._order.append("planner-vo")
         return ManifestPlannerVO(
             psd_path=PsdFilePathVO(value=str(paths.source_path)),
             scripting_manifest_path=ManifestPathVO(
                 value=str(paths.scripting_manifest_path)
             ),
-            animator_manifest_path=FilePath(
-                value=str(paths.animator_manifest_path)
-            ),
+            animator_manifest_path=FilePath(value=str(paths.animator_manifest_path)),
         )
 
     def read_generated_manifests(
