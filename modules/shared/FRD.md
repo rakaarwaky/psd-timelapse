@@ -41,7 +41,7 @@ Shared code shall not import feature implementation modules to perform work. Fea
 |--------|--------|
 | **Input** | Cross-module behavior contracts (protocol and aggregate interfaces). |
 | **Output** | Stable contract modules imported by every feature module. |
-| **Protocol** | Protocol interfaces in the shared contract layer under each domain folder. |
+| Protocol | Protocol interfaces in the shared contract layer under each domain folder. |
 | **Method** | Contract classes declare method signatures only; bodies are `...`. |
 | **Event** | None |
 | **Error** | A contract that imports a capability implementation stops the build at the import-matrix gate. |
@@ -78,7 +78,7 @@ Shared code shall not import feature implementation modules to perform work. Fea
 |--------|--------|
 | **Input** | Raw domain data from module outputs and operator configuration. |
 | **Output** | Typed shared value objects and entities used across module boundaries. |
-| **Protocol** | Value objects in the shared taxonomy layer under each domain folder. |
+| Protocol | Value objects in the shared taxonomy layer under each domain folder. |
 | **Method** | Value objects validate local invariants at construction; features do not re-validate. |
 | **Event** | None |
 | **Error** | An invalid value reports the domain error type that names the failing invariant. |
@@ -115,7 +115,7 @@ Shared code shall not import feature implementation modules to perform work. Fea
 |--------|--------|
 | **Input** | Scripting and Animator manifests plus camera and run state. |
 | **Output** | Shared manifest value objects consumed by Compositor and Renderer. |
-| **Protocol** | Manifest value objects in the shared taxonomy layer. |
+| Protocol | Manifest value objects in the shared taxonomy layer. |
 | **Method** | Manifest VOs are read-only; consumers project their own views. |
 | **Event** | None |
 | **Error** | A schema mismatch stops execution with a validation error naming the missing field. |
@@ -152,7 +152,7 @@ Shared code shall not import feature implementation modules to perform work. Fea
 |--------|--------|
 | **Input** | Lifecycle transitions emitted by the System controller. |
 | **Output** | Shared pipeline-state, progress-snapshot, and cancellation-error value objects. |
-| **Protocol** | Pipeline-state, progress-snapshot, and cancellation-error value objects in the shared system taxonomy layer. |
+| Protocol | Pipeline-state, progress-snapshot, and cancellation-error value objects in the shared system taxonomy layer. |
 | **Method** | State values are immutable; transitions are reported by the controller. |
 | **Event** | Cancellation errors carry the partial-run position. |
 | **Error** | An unknown or out-of-order transition reports a domain error, not a silent state change. |

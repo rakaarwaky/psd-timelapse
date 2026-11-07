@@ -66,7 +66,7 @@ The nine capabilities are the feature owners in the compositor: `CapabilitiesCan
 
 | **Output** | A transparent per-frame interaction plane containing the cursor or brush UI, mapped position, tool size, action state, and visibility state. |
 
-| **Protocol** | `IInteractionUICapability` |
+| Protocol | `IInteractionUICapability` |
 
 | **Method** | `generate_interaction_ui` |
 
@@ -124,7 +124,7 @@ The nine capabilities are the feature owners in the compositor: `CapabilitiesCan
 
 | **Output** | Reserved per-run paths, validated scripting and animator manifest values, and the archive location. |
 
-| **Protocol** | `ICompositorRunPlanningProtocol` |
+| Protocol | `ICompositorRunPlanningProtocol` |
 
 | **Method** | `reserve_run_paths`, `read_generated_manifests`, `archive_generated_manifests`, `validate_frame_timing` |
 
@@ -176,7 +176,7 @@ The nine capabilities are the feature owners in the compositor: `CapabilitiesCan
 
 | **Output** | An immutable composited scene value object carrying the static layer graph. |
 
-| **Protocol** | `ICompositorSceneAssemblyProtocol` |
+| Protocol | `ICompositorSceneAssemblyProtocol` |
 
 | **Method** | `resolve_layout`, `assemble_scene` |
 
@@ -229,7 +229,7 @@ The nine capabilities are the feature owners in the compositor: `CapabilitiesCan
 
 | **Output** | A transparent Photoshop shell plane and document viewport geometry at the configured 9:16 resolution. |
 
-| **Protocol** | `IPhotoshopUICapability` |
+| Protocol | `IPhotoshopUICapability` |
 
 | **Method** | `generate_photoshop_ui` |
 
@@ -291,7 +291,7 @@ The nine capabilities are the feature owners in the compositor: `CapabilitiesCan
 
 | **Output** | Ordered independent scene planes following the manifest order, including native placement, motion transform, visibility, alpha, brush reveal mask, and clipping mask state. |
 
-| **Protocol** | `IDesignMockupCapability` |
+| Protocol | `IDesignMockupCapability` |
 
 | **Method** | `generate_design_mockup` |
 
@@ -346,7 +346,7 @@ The nine capabilities are the feature owners in the compositor: `CapabilitiesCan
 
 | **Output** | An immutable Canvas Mapping contract containing output size, scene size, scene origin, adaptive document viewport, UI scale, scene fit scale, scene-to-output conversion, output-to-scene conversion, animator keyframe delta conversion (Base Canvas pixels to scene delta), scene-to-world conversion, and design clip bounds. |
 
-| **Protocol** | `ICanvasMappingCapability` |
+| Protocol | `ICanvasMappingCapability` |
 
 | **Method** | `build_canvas_mapping` |
 
@@ -398,7 +398,7 @@ The nine capabilities are the feature owners in the compositor: `CapabilitiesCan
 
 | **Output** | A rendered debug frame path or a contact-sheet image. |
 
-| **Protocol** | `ICompositorDebugProtocol` |
+| Protocol | `ICompositorDebugProtocol` |
 
 | **Method** | `run_debug` |
 
@@ -448,7 +448,7 @@ The nine capabilities are the feature owners in the compositor: `CapabilitiesCan
 
 | **Output** | One immutable scene frame carrying every visible plane, its transform, depth, and the frame index. |
 
-| **Protocol** | `ICompositorFrameCompositionProtocol` |
+| Protocol | `ICompositorFrameCompositionProtocol` |
 
 | **Method** | `build_scene_frame` |
 
@@ -504,7 +504,7 @@ The nine capabilities are the feature owners in the compositor: `CapabilitiesCan
 
 | **Output** | An immutable `SceneFrame` (produced by `CapabilitiesCompositorFrameComposition.build_scene_frame`) containing every visible plane, one CameraState, transforms, z-depth, output dimensions, and frame index. `SceneFrame` no longer carries `clip_bounds` (removed in X-T3; no production consumer). |
 
-| **Protocol** | `ICameraProjectionCapability` |
+| Protocol | `ICameraProjectionCapability` |
 
 | **Method** | `project_camera` |
 

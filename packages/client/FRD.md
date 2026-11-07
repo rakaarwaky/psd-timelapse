@@ -44,7 +44,7 @@ Out of scope:
 |------------|--------------------------|
 | Input      | endpoint and query params|
 | Output     | parsed API response      |
-| Protocol   | `IDashboardApiProtocol`  |
+| Protocol | `IDashboardApiProtocol`  |
 | Method     | `execute`                |
 | Event      | api response received    |
 | Error      | `500` API endpoint failure|
@@ -82,7 +82,7 @@ Out of scope:
 |------------|--------------------------|
 | Input      | any thrown or rejected value|
 | Output     | normalized error body    |
-| Protocol   | `IErrorHandlingProtocol` |
+| Protocol | `IErrorHandlingProtocol` |
 | Method     | `toErrorSignal`          |
 | Event      | error normalized         |
 | Error      | none                     |
@@ -122,7 +122,7 @@ Out of scope:
 |------------|--------------------------|
 | Input      | client snapshot          |
 | Output     | client snapshot          |
-| Protocol   | client lifecycle         |
+| Protocol | client lifecycle         |
 | Method     | start, stop, subscribe   |
 | Event      | state changed            |
 | Error      | polling failures surfaced|

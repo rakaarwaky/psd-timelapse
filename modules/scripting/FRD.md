@@ -40,7 +40,7 @@ PSD file → ScriptingOrchestrator.orchestrate()
 |--------|--------|
 | **Input** | `.psd` file path. |
 | **Output** | Document dimensions, layer count, layer names, visibility, bounds, and top-level ordering. |
-| **Protocol** | `IPsdToolsAdapterProtocol` |
+| Protocol | `IPsdToolsAdapterProtocol` |
 | **Method** | `load_psd_for_input` |
 | **Event** | None |
 | **Error** | Raise a file-not-found error for missing input, reject with accepted extensions for unsupported files, stop with a validation error for empty documents, stop with a layer-specific validation error for invalid bounds. |
@@ -85,7 +85,7 @@ PSD file → ScriptingOrchestrator.orchestrate()
 |--------|--------|
 | **Input** | PSD top-level layers, geometry, and semantic layer names. |
 | **Output** | Ordered list of top-level PSD layers with their animation type and source direction. |
-| **Protocol** | `ILayerClassifierProtocol` |
+| Protocol | `ILayerClassifierProtocol` |
 | **Method** | `classify_layer` |
 | **Event** | None |
 | **Error** | Stop with a validation error or fallback to deterministic defaults. |
@@ -127,7 +127,7 @@ PSD file → ScriptingOrchestrator.orchestrate()
 |--------|--------|
 | **Input** | Animation type. |
 | **Output** | Start frame, duration, and visible range. |
-| **Protocol** | `ITimelineCalculatorProtocol` |
+| Protocol | `ITimelineCalculatorProtocol` |
 | **Method** | `calculate_duration` |
 | **Event** | None |
 | **Error** | Raise a validation error if timing cannot be calculated. |
@@ -168,7 +168,7 @@ PSD file → ScriptingOrchestrator.orchestrate()
 |--------|--------|
 | **Input** | PSD path, canvas dimensions, frame rate, total frames, layer metadata, animation type, source direction, visible range, and timing. |
 | **Output** | JSON manifest file. |
-| **Protocol** | `IScriptingManifestWriterProtocol` |
+| Protocol | `IScriptingManifestWriterProtocol` |
 | **Method** | `create_scripting_manifest` |
 | **Event** | None |
 | **Error** | Manifest write failure shall propagate to the controller. |
