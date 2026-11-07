@@ -52,7 +52,7 @@ class TestScriptingMainStream(unittest.TestCase):
 
         for previous, current in itertools.pairwise(ranges[1:]):
             # Adjacent animated shots are separated by the shot-transition
-            # hold (FR-003), not by zero distance.
+            # hold (FR-SCRIPTING-003), not by zero distance.
             self.assertEqual(current[0], previous[1] + HOLD_FRAMES)
 
         animated = payload["layers"][1:]

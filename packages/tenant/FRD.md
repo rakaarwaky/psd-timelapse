@@ -6,13 +6,7 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 **Architecture:** this unit follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
-## References
-
-- [shared/FRD.md](../shared/FRD.md)
-- [auth/FRD.md](../auth/FRD.md)
-- [modules/api/FRD.md](../../modules/api/FRD.md)
-
-## System Overview
+## Feature Overview
 
 `tenant/` will display the authenticated user's tenant workspace: the job list, usage hints, and primary actions — all tenant-scoped data returned by the hosted API. No code exists yet; this is a spec-only unit.
 
@@ -28,49 +22,64 @@ Out of scope:
 
 ## Functional Requirements
 
-- **FR-002 (client)**: The unit shall display the authenticated user's tenant workspace.
-  - Display only tenant-scoped data returned by the API.
-  - Do not request or display another tenant's jobs.
-  - May show user identity, tenant name, and job history.
-  - Tenant context failures force re-authentication or show a forbidden/tenant error.
-  - Edge cases: a user in multiple tenants (if the API supports it), a tenant with no previous jobs, and unavailable quota/entitlement data.
+### FR-TENANT-002: Tenant workspace
 
-## API Contract References
+**Description:** The unit shall display the authenticated user's tenant workspace.
 
-### Protocol API
+#### Business Logic
 
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | {...} |
+- Display only tenant-scoped data returned by the API.
+- Do not request or display another tenant's jobs.
+- May show user identity, tenant name, and job history.
+- Tenant context failures force re-authentication or show a forbidden/tenant error.
+- Edge cases: a user in multiple tenants (if the API supports it), a tenant with no previous jobs, and unavailable quota/entitlement data.
 
-### Aggregate API
+#### Edge Cases
 
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | {...} |
+- User in multiple tenants.
+- Tenant with no previous jobs.
+- Quota/entitlement data unavailable.
 
-## Integration Points
+#### Technical Specification
 
-| System | Direction | Purpose | Failure mode |
-|--------|-----------|---------|--------------|
-| {...} | {...} | {...} | {...} |
+| Aspect | Detail |
+|--------|--------|
+| Input | `TenantRequestVO` — tenant scope |
+| Output | `TenantResponseVO` — job list, usage hints, primary actions |
+| Protocol | `IDashboardApiProtocol` |
+| Method | `execute` |
+| Event | tenant workspace loaded |
+| Error | `403` forbidden or tenant context failure |
 
-## Non-functional Requirements
+#### Test
 
-| Metric | Target | Measurement method |
-|--------|--------|-------------------|
-| {...} | {...} | {...} |
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| authenticated tenant | panel loads | tenant-scoped job list shown |
+| tenant context fails | panel loads | re-authentication or forbidden error |
 
-## Test Scenarios
+#### Metric
 
-{
+| Target Metric | Value |
+|---------------|-------|
+| Tenant workspace load latency | < 300ms |
 
-- {...}
+## Public Interface
 
-## Assumptions & Constraints
+| Aspect | Detail |
+|--------|--------|
+| Agent | `TenantOrchestrator` |
+| Aggregate | `ITenantAggregate` |
+| Method | `execute` |
+| Request | `TenantRequestVO` |
+| Response | `TenantResponseVO` |
 
-- The hosted profile provides tenant context (`API-04` in modules/api), which is unbuilt.
+## Reference
 
-## Glossary
-
-- **Tenant**: the isolated organizational or account scope in hosted mode.
+| Artifact | Purpose | Link |
+|----------|---------|------|
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| FRD | Feature specification and contract | [FRD.md](FRD.md) |

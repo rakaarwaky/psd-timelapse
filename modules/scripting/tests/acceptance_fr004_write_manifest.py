@@ -1,6 +1,6 @@
-"""Acceptance test for FR-004: Write a manifest.
+"""Acceptance test for FR-SCRIPTING-004: Write a manifest.
 
-FRD reference: modules/scripting/FRD.md — FR-004.
+FRD reference: modules/scripting/FRD.md — FR-SCRIPTING-004.
 Business requirement: persist valid JSON containing PSD information and
 layer metadata, sufficient for downstream stages to answer which layers
 are visible at any frame without re-reading PSD semantics.

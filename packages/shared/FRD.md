@@ -1,94 +1,78 @@
 # FRD — shared Feature Unit
 
-**Audience:** Engineers and QA implementing the PSD Timelapse web UI and its integration with the Python API.
+**Audience:** Engineers and QA implementing the web UI shared layer: wire VOs, API client protocol, state hook, and utilities used by every feature unit.
 
 Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 **Architecture:** this unit follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
-## References
+## Feature Overview
 
-- Root PRD: `../../PRD.md`
-- API FRD: `../../modules/api/FRD.md`
-- System FRD: `../../modules/system/FRD.md`
-- Sibling units: [shell](../shell/FRD.md), [input](../input/FRD.md), [config](../config/FRD.md), [run](../run/FRD.md), [progress](../progress/FRD.md), [errors](../errors/FRD.md), [output](../output/FRD.md), [auth](../auth/FRD.md), [tenant](../tenant/FRD.md), [upload](../upload/FRD.md), [jobs](../jobs/FRD.md)
-
-## System Overview
-
-`shared/` is the layer every web feature unit builds on: the HTTP client (`<corresponding module file>`), the single-source-of-truth state hook (`<corresponding module file>`), the wire value objects (`<corresponding module file>`), and `styles.css`. It is the only place that knows the API's wire shapes.
-
-```text
-Feature units (shell, input, config, run, progress, errors, output)
-            ↓ depend on
-shared/ (API client + state hook + wire VOs + styles)
-            ↓ HTTP/JSON
-Python API local profile
-```
-
-The unit must not parse PSD files, compute pipeline progress, or import feature-unit components. It keeps no pipeline model of its own: states are opaque strings, and the only classification is the terminal-state set in `<corresponding module file>`.
-
-Included:
-
-- HTTP client targeting the reconciled route tables below.
-- State hook: health polled continuously; progress polled at 1 s only while a run is non-terminal; terminal evidence and output availability fetched once the API reports a terminal state.
-- Wire value objects for every request and response body in the route tables.
-- Styles shared across all feature units.
-
-Out of scope:
-
-- Rendering any pixel of UI (that belongs to the shell and the surface units).
-- Hosted-profile code in a local build (see § 4.2 and § 5).
-- PSD parsing, pipeline logic, auth token storage.
+The shared layer owns the wire value objects for every API route, the HTTP client contract, and the single-source-of-truth state hook that every feature unit consumes. All feature units read these data shapes; only this layer writes their definitions.
 
 ## Functional Requirements
 
-- **FR-S1**: The client targets exactly the reconciled route tables in § 4 and nothing else.
-- **FR-S2**: The state hook is the single source of truth for the UI; every displayed value originates from an API response.
-- **FR-S3**: A transient fetch failure is non-fatal: it is surfaced as a warning, and polling resumes (see the progress unit for the exact display rule).
-- **FR-S4**: The hook accepts its external dependencies (API client, timers) via dependency injection so the layer boundary only crosses taxonomy types.
+### FR-SHARED-001: Typed wire VOs and read-only state hook
 
-## API Contract
+**Description:** Every API response is a typed wire VO; the state hook exposes them read-only via the shared `DashboardSnapshot`.
 
-### Protocol API
+#### Business Logic
 
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | one method covering all capabilities |
+- All API responses are typed wire VOs consumed by every feature unit.
+- The state hook exposes data shapes read-only; only the shared layer writes their definitions.
+- State classification uses the taxonomy terminal/idle sets so the contract owns the boundary.
 
-### Aggregate API
+#### Edge Cases
 
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | one row per public method |
+- API returns malformed response body.
+- State hook accessed before first API response.
+- Concurrent feature units reading shared snapshot.
 
-## Integration Points
+#### Technical Specification
 
-| System | Direction | Purpose | Failure mode |
-|--------|-----------|---------|--------------|
-| {...} | {...} | {...} | {...} |
+| Aspect | Detail |
+|--------|--------|
+| Input | `DashboardRequest` — dashboard operation |
+| Output | `DashboardResponse` — ok state plus `DashboardSnapshot` |
+| Protocol | `IDashboardApiProtocol` |
+| Method | `execute` |
+| Event | state snapshot updated |
+| Error | `ApiErrorBody` — structured error with code, message, stage |
 
-## Non-functional Requirements
+#### Test
 
-| Metric | Target | Measurement method |
-|--------|--------|-------------------|
-| {...} | {...} | {...} |
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| API returns typed response | state hook consumes | typed VO exposed read-only |
+| malformed API response | state hook processes | `ApiErrorBody` returned |
 
-## Test Scenarios
+#### Metric
 
-{
+| Target Metric | Value |
+|---------------|-------|
+| State hook read latency | < 100ms |
 
-- {...}
+## Public Interface
 
-## Assumptions & Constraints
+| Aspect | Detail |
+|--------|--------|
+| Interface | `IDashboardApiProtocol` — HTTP client contract for health, config, inspect, start, cancel, retry, output, refresh |
+| Interface | `IDashboardAggregate` — Aggregate facade with a single `execute()` entry point |
+| Interface | `DashboardOrchestratorLifecycle` — Structural lifecycle interface (start/stop polling, subscribe) |
+| Type | `DashboardSnapshot` — Read-only state snapshot type |
 
-- The Python API local profile implements the route table in § 4.1.
-- The hosted profile is unbuilt (modules/api `API-04`); § 4.2 is a contract target, not a running service.
-- Browser file access is limited: local input is a filesystem path; browser upload exists only in the hosted profile.
+| Constant | Role |
+|----------|------|
+| `TERMINAL_STATES` | Terminal pipeline state set |
+| `IDLE_STATE` | Idle pipeline state name |
 
-## Glossary
+## Reference
 
-- **Local profile**: Python API deployment mode for local UI and local controller operation.
-- **Hosted profile**: Python API deployment mode for SaaS usage, auth, tenancy, queue.
-- **Run**: One local render execution managed by the System controller.
-- **Job**: A hosted render submission that may be queued before becoming active.
-- **Terminal state**: `COMPLETED`, `FAILED`, or `CANCELLED`.
+| Artifact | Purpose | Link |
+|----------|---------|------|
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| FRD | Feature specification and contract | [FRD.md](FRD.md) |
+| Data | Wire VOs and domain data model | [DATA.md](DATA.md) |

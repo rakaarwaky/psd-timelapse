@@ -45,37 +45,9 @@ KNOWN_TAXONOMY_HELPER_DEBT: dict[str, frozenset[str]] = {
             "lru_store_bounded",
         }
     ),
-    "renderer/taxonomy_renderer_egl_vo.py": frozenset(
-        {
-            "_target_render_node",
-            "_device_render_node",
-            "_enumerate_egl_devices",
-            "_get_preferred_device",
-            "_open_device_display",
-            "_create_egl_display",
-            "_choose_egl_config",
-            "_create_egl_surface",
-            "_bind_egl_context",
-            "_register_pyopengl_context",
-        }
-    ),
-    "renderer/taxonomy_renderer_gl_vo.py": frozenset(
-        {
-            "shader_uniform_locations",
-            "_quad_geometry_arrays",
-            "_create_quad_buffers",
-            "_draw_scene_layer",
-            "_set_vbo_pointer",
-        }
-    ),
-    "renderer/taxonomy_renderer_fbo_vo.py": frozenset(
-        {
-            "create_accum_fbo_pair",
-            "run_accum_shader",
-            "run_resolve_shader",
-            "_compile_program",
-        }
-    ),
+    "renderer/taxonomy_renderer_egl_vo.py": frozenset(),
+    "renderer/taxonomy_renderer_gl_vo.py": frozenset(),
+    "renderer/taxonomy_renderer_fbo_vo.py": frozenset(),
     "renderer/taxonomy_renderer_vo.py": frozenset(
         {
             "normalize",
@@ -94,7 +66,7 @@ KNOWN_TAXONOMY_HELPER_DEBT: dict[str, frozenset[str]] = {
             "surface_cache_key",
         }
     ),
-    "system/taxonomy_system_utility_vo.py": frozenset({"hosted_profile_enabled"}),
+    "system/taxonomy_system_utility_vo.py": frozenset(),
 }
 
 

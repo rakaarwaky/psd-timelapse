@@ -11,6 +11,7 @@ from modules.shared.src.renderer.contract_frame_rasterizer_protocol import (
 )
 from modules.shared.src.renderer.taxonomy_renderer_vo import FrameBufferBytesVO
 from modules.shared.src.renderer.utility_camera_relative_motion_blur import (
+    accumulate_linear_light,
     interpolate_scene_frame,
 )
 
@@ -151,7 +152,17 @@ class CapabilitiesFrameRasterizer(IFrameRasterizerProtocol):
                 height=height,
                 frame_index=scene_frames[0].frame_index,
             )
-        return super().rasterize_batch_accumulated(scene_frames, weights)
+        # CPU fallback: sequential rasterize + weighted linear-light accumulation
+        bufs = self.rasterize_batch(scene_frames)
+        width, height = scene_frames[0].output_size
+        return FrameBufferBytesVO(
+            data=accumulate_linear_light(
+                [b.data for b in bufs], weights, width, height
+            ),
+            width=width,
+            height=height,
+            frame_index=scene_frames[0].frame_index,
+        )
 
     def release(self) -> None:
         """Release per-session raster resources deterministically."""

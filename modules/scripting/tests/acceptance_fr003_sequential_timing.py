@@ -1,6 +1,6 @@
-"""Acceptance test for FR-003: Calculate sequential timing.
+"""Acceptance test for FR-SCRIPTING-003: Calculate sequential timing.
 
-FRD reference: modules/scripting/FRD.md — FR-003.
+FRD reference: modules/scripting/FRD.md — FR-SCRIPTING-003.
 Business requirement: approved P0 durations (DRAG 3.0s, BRUSH 2.5s,
 NONE 0.0s), each animated reveal followed by a clip-mask hold and — when
 another animated layer follows — a shot-transition hold of

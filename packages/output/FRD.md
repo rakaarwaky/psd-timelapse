@@ -6,12 +6,7 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 **Architecture:** this unit follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
-## References
-
-- [shared/FRD.md](../shared/FRD.md)
-- [modules/api/FRD.md](../../modules/api/FRD.md)
-
-## System Overview
+## Feature Overview
 
 `output/` (`<corresponding module file>x`) exposes the generated MP4 after a run completes. The download link is gated on the API's `output/meta` response; the unit never invents a link.
 
@@ -26,48 +21,62 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 
 ## Functional Requirements
 
-- **FR-008**: After completion, the unit shall expose the generated MP4 output.
-  - The download link appears only when `output/meta` reports `available: true`.
-  - No download link is fabricated for a failed or cancelled run; a terminal non-completed run shows an output-unavailable message.
-  - The output remains local in P2: the panel shows the local path alongside the link.
-- **Hosted half (spec-only, P3, unbuilt)**: retrieve completed output through tenant-scoped endpoints; output is available only for completed jobs and never exposes another tenant's output. See HAC-007.
+### FR-OUTPUT-008: Output retrieval
 
-## API Contract References
+**Description:** After completion, the unit shall expose the generated MP4 output.
 
-### Protocol API
+#### Business Logic
 
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | {...} |
+- The download link appears only when `output/meta` reports `available: true`.
+- No download link is fabricated for a failed or cancelled run; a terminal non-completed run shows an output-unavailable message.
+- The output remains local in P2: the panel shows the local path alongside the link.
 
-### Aggregate API
+#### Edge Cases
 
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | {...} |
+- `output/meta` reports `available: false`.
+- Terminal run is non-completed (failed/cancelled).
+- Download link clicked before output available.
 
-## Integration Points
+#### Technical Specification
 
-| System | Direction | Purpose | Failure mode |
-|--------|-----------|---------|--------------|
-| {...} | {...} | {...} | {...} |
+| Aspect | Detail |
+|--------|--------|
+| Input | `OutputRequestVO` — run id |
+| Output | `OutputResponseVO` — download link, path, size |
+| Protocol | `IDashboardApiProtocol` |
+| Method | `execute` |
+| Event | output retrieved |
+| Error | output unavailable for non-completed run |
 
-## Non-functional Requirements
+#### Test
 
-| Metric | Target | Measurement method |
-|--------|--------|-------------------|
-| {...} | {...} | {...} |
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| `output/meta` available: true | panel renders | download link shown |
+| `output/meta` available: false | panel renders | output-unavailable message |
 
-## Test Scenarios
+#### Metric
 
-{
+| Target Metric | Value |
+|---------------|-------|
+| Output meta fetch latency | < 300ms |
 
-- {...}
+## Public Interface
 
-## Assumptions & Constraints
+| Aspect | Detail |
+|--------|--------|
+| Agent | `OutputOrchestrator` |
+| Aggregate | `IOutputAggregate` |
+| Method | `execute` |
+| Request | `OutputRequestVO` |
+| Response | `OutputResponseVO` |
 
-- The API is the only source of output availability; the UI does not stat the filesystem.
+## Reference
 
-## Glossary
-
-- **Output metadata**: `GET /output/meta` result — `available`, `video_path`, `size_bytes`, `state`.
+| Artifact | Purpose | Link |
+|----------|---------|------|
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| FRD | Feature specification and contract | [FRD.md](FRD.md) |

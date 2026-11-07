@@ -6,12 +6,7 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 **Architecture:** this unit follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
-## References
-
-- [shared/FRD.md](../shared/FRD.md)
-- [modules/api/FRD.md](../../modules/api/FRD.md)
-
-## System Overview
+## Feature Overview
 
 `progress/` (`<corresponding module file>x`) displays the current state and progress of the active or most recent render, exactly as the API reports it. The unit owns no progress model.
 
@@ -27,49 +22,63 @@ Out of scope:
 
 ## Functional Requirements
 
-- **FR-005**: The unit shall display the current state and progress of the active or most recent render.
-  - Progress mirrors the API/System controller state: stage, current/total, percentage, and message are shown verbatim, as reported.
-  - Polling is at 1 s while the run is non-terminal; it stops when a terminal state (`COMPLETED`, `FAILED`, or `CANCELLED`) is reached.
-  - A transient progress-fetch failure is a non-fatal warning and polling continues, unless the run has already terminated.
-  - The unit never calculates a separate progress model.
+### FR-PROGRESS-005: State and progress display
 
-## API Contract References
+**Description:** The unit shall display the current state and progress of the active or most recent render.
 
-### Protocol API
+#### Business Logic
 
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | {...} |
+- Progress mirrors the API/System controller state: stage, current/total, percentage, and message are shown verbatim, as reported.
+- Polling is at 1 s while the run is non-terminal; it stops when a terminal state (`COMPLETED`, `FAILED`, or `CANCELLED`) is reached.
+- A transient progress-fetch failure is a non-fatal warning and polling continues, unless the run has already terminated.
+- The unit never calculates a separate progress model.
 
-### Aggregate API
+#### Edge Cases
 
-| Method | Input | Output | Error | Event | Description |
-|--------|-------|--------|-------|-------|-------------|
-| {...} | {...} | {...} | {...} | {...} | {...} |
+- Progress fetch fails transiently.
+- Run reaches terminal state mid-poll.
+- Percentage exceeds 100 due to API anomaly.
 
-## Integration Points
+#### Technical Specification
 
-| System | Direction | Purpose | Failure mode |
-|--------|-----------|---------|--------------|
-| {...} | {...} | {...} | {...} |
+| Aspect | Detail |
+|--------|--------|
+| Input | `ProgressRequestVO` — run id |
+| Output | `ProgressResponseVO` — stage, current/total, percentage, message |
+| Protocol | `IDashboardApiProtocol` |
+| Method | `execute` |
+| Event | progress updated |
+| Error | transient fetch failure (non-fatal warning) |
 
-## Non-functional Requirements
+#### Test
 
-| Metric | Target | Measurement method |
-|--------|--------|-------------------|
-| {...} | {...} | {...} |
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| non-terminal run | panel polls at 1s | stage/current/total/percentage shown verbatim |
+| terminal state reached | polling stops | terminal state shown, no further polls |
 
-## Test Scenarios
+#### Metric
 
-{
+| Target Metric | Value |
+|---------------|-------|
+| Progress poll interval | 1s |
 
-- {...}
+## Public Interface
 
-## Assumptions & Constraints
+| Aspect | Detail |
+|--------|--------|
+| Agent | `ProgressOrchestrator` |
+| Aggregate | `IProgressAggregate` |
+| Method | `execute` |
+| Request | `ProgressRequestVO` |
+| Response | `ProgressResponseVO` |
 
-- The API `progress` payload is authoritative and monotonic within a run.
+## Reference
 
-## Glossary
-
-- **Progress snapshot**: the `{stage, current, total, percent, message}` object the API reports for a run.
-- **Terminal state**: `COMPLETED`, `FAILED`, or `CANCELLED`.
+| Artifact | Purpose | Link |
+|----------|---------|------|
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| FRD | Feature specification and contract | [FRD.md](FRD.md) |

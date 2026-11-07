@@ -11,7 +11,7 @@ import type {
   ApiErrorSignal,
   ApiState,
 } from "../../shared/api/taxonomy_shared_api_vo";
-import { toErrorSignal } from "./utility_error_signal_converter";
+import { toErrorSignal } from "../../shared/src/shell/utility_error_signal_converter";
 
 /** Block 1: Struct/class definitions — data types and error carriers. */
 
@@ -20,6 +20,10 @@ import { toErrorSignal } from "./utility_error_signal_converter";
 export class ErrorHandling implements IErrorHandlingProtocol {
   handle(err: unknown, stage?: ApiState): ApiErrorSignal {
     return toErrorSignal(err, stage ?? "api");
+  }
+
+  toErrorSignal(err: unknown, stage?: ApiState): ApiErrorSignal {
+    return this.handle(err, stage);
   }
 }
 

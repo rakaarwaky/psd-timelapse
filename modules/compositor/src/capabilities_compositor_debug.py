@@ -49,8 +49,12 @@ from modules.shared.src.compositor.taxonomy_compositor_constant import (
 )
 from modules.shared.src.compositor.taxonomy_compositor_debug_vo import (
     DEBUG_OUTPUT_SIZE,
+    CompositorDebugRequestVO,
+    CompositorDebugResponseVO,
     DebugCursorFrameRequestVO,
     DebugFrameRequestVO,
+    DebugOperationVO,
+    DebugSubdirVO,
 )
 from modules.shared.src.compositor.taxonomy_compositor_vo import (
     DEFAULT_CAMERA_DISTANCE,
@@ -132,18 +136,86 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
         self._debug_inspection = debug_inspection
 
     # ─── Block 2: Public Surface ───────────────────────────
+    def execute(
+        self,
+        request: CompositorDebugRequestVO,
+    ) -> CompositorDebugResponseVO:
+        """Dispatch one requested compositor debug verb and return its response."""
+        op = request.operation
+        if op is DebugOperationVO.RESOLVE_DEBUG_DIR:
+            if request.subdir is None:
+                raise ValueError("RESOLVE_DEBUG_DIR requires a subdir on the request")
+            path = self.debug_dir(request.subdir, request.explicit_dir)
+            return CompositorDebugResponseVO(
+                operation=op, debug_dir=FilePath(value=str(path))
+            )
+        if op is DebugOperationVO.RUN_UI:
+            if request.file_path is None:
+                raise ValueError("RUN_UI requires a file_path on the request")
+            code = self.run_ui(
+                request.file_path, request.frame_index or 0, request.output_path
+            )
+            return CompositorDebugResponseVO(operation=op, exit_code=code)
+        if op is DebugOperationVO.RUN_MOCKUP:
+            if request.file_path is None:
+                raise ValueError("RUN_MOCKUP requires a file_path on the request")
+            code = self.run_mockup(
+                request.file_path,
+                request.frame_index,
+                request.output_dir,
+                request.contact_sheet,
+            )
+            return CompositorDebugResponseVO(operation=op, exit_code=code)
+        if op is DebugOperationVO.RUN_MOCKUP_FROM_SCENE:
+            if request.scene is None:
+                raise ValueError(
+                    "RUN_MOCKUP_FROM_SCENE requires a scene on the request"
+                )
+            frames = self.run_mockup_from_scene(
+                request.scene, request.frame_index, request.output_dir
+            )
+            return CompositorDebugResponseVO(operation=op, rendered_frames=frames)
+        if op is DebugOperationVO.RUN_CURSOR:
+            if request.file_path is None:
+                raise ValueError("RUN_CURSOR requires a file_path on the request")
+            code = self.run_cursor(
+                request.file_path, request.frame_index, request.output_dir
+            )
+            return CompositorDebugResponseVO(operation=op, exit_code=code)
+        if op is DebugOperationVO.RUN_CURSOR_FROM_SCENE:
+            if request.scene is None:
+                raise ValueError(
+                    "RUN_CURSOR_FROM_SCENE requires a scene on the request"
+                )
+            self.run_cursor_from_scene(
+                request.scene, request.frame_index, request.output_dir
+            )
+            return CompositorDebugResponseVO(operation=op)
+        if op is DebugOperationVO.RUN_INSPECT:
+            if request.file_path is None:
+                raise ValueError("RUN_INSPECT requires a file_path on the request")
+            code = self.run_inspect(request.file_path, request.as_json)
+            return CompositorDebugResponseVO(operation=op, exit_code=code)
+        raise ValueError(f"Unknown Compositor debug operation: {op}")
+
+    def debug_dir(self, subdir: DebugSubdirVO, explicit: FilePath | None) -> FilePath:
+        """Resolve a debug output directory owned by the compositor aggregate."""
+        path = self._debug_dir(subdir.value, explicit.value if explicit else None)
+        return FilePath(value=str(path))
+
     def run_ui(
         self,
         file_path: PsdFilePathVO,
         frame_index: int = 0,
-        output_path: Path | None = None,
+        output_path: FilePath | None = None,
     ) -> int:
         """Render a single transparent Photoshop UI shell frame."""
         psd_path = Path(file_path.value)
         debug_root = self._debug_dir(f"ui-{psd_path.stem}", None)
         out = (
-            output_path
-            or debug_root / f"photoshop-ui-{psd_path.stem}-f{frame_index}.png"
+            Path(output_path.value)
+            if output_path
+            else (debug_root / f"photoshop-ui-{psd_path.stem}-f{frame_index}.png")
         )
         out.parent.mkdir(parents=True, exist_ok=True)
 
@@ -178,12 +250,15 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
         self,
         file_path: PsdFilePathVO,
         frame_index: int | None = None,
-        output_dir: Path | None = None,
+        output_dir: FilePath | None = None,
         contact_sheet: bool = False,
     ) -> int:
         """Render debug frame(s) with safe-area overlays and optional contact sheet."""
         psd_path = Path(file_path.value)
-        out_dir = self._debug_dir(f"mockup-{psd_path.stem}", output_dir)
+        out_dir = self._debug_dir(
+            f"mockup-{psd_path.stem}",
+            output_dir.value if output_dir else None,
+        )
         assets = self._build_assets(psd_path, out_dir, file_path)
 
         target_indices = self._target_frame_indices(frame_index, assets.total_frames)
@@ -201,7 +276,7 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
         self,
         scene: CompositedSceneVO,
         frame_index: int | None = None,
-        output_dir: Path | None = None,
+        output_dir: FilePath | None = None,
     ) -> list[tuple[int, Image.Image]]:
         """Render mockup debug frames from a pre-built cached scene VO.
 
@@ -210,7 +285,10 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
         already pays the pipeline cost for a render does not pay it again for
         each debug subcommand.
         """
-        out_dir = self._debug_dir(f"mockup-scene-{scene.source_path.stem}", output_dir)
+        out_dir = self._debug_dir(
+            f"mockup-scene-{scene.source_path.stem}",
+            output_dir.value if output_dir else None,
+        )
         assets = self._assets_from_scene(scene)
         target_indices = self._target_frame_indices(frame_index, assets.total_frames)
         return self._render_mockup_frames(assets, target_indices, out_dir)
@@ -219,11 +297,14 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
         self,
         file_path: PsdFilePathVO,
         frame_index: int | None = None,
-        output_dir: Path | None = None,
+        output_dir: FilePath | None = None,
     ) -> int:
         """Render isolated cursor trail and brush ring overlay debug frames."""
         psd_path = Path(file_path.value)
-        out_dir = self._debug_dir(f"cursor-{psd_path.stem}", output_dir)
+        out_dir = self._debug_dir(
+            f"cursor-{psd_path.stem}",
+            output_dir.value if output_dir else None,
+        )
         assets = self._build_cursor_assets(
             self._build_assets(psd_path, out_dir, file_path)
         )
@@ -236,10 +317,13 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
         self,
         scene: CompositedSceneVO,
         frame_index: int | None = None,
-        output_dir: Path | None = None,
+        output_dir: FilePath | None = None,
     ) -> None:
         """Render cursor debug frames from a pre-built cached scene VO."""
-        out_dir = self._debug_dir(f"cursor-scene-{scene.source_path.stem}", output_dir)
+        out_dir = self._debug_dir(
+            f"cursor-scene-{scene.source_path.stem}",
+            output_dir.value if output_dir else None,
+        )
         assets = self._build_cursor_assets(self._assets_from_scene(scene))
         target_indices = self._target_frame_indices(frame_index, assets.total_frames)
         self._render_cursor_frames(assets, target_indices, out_dir)
@@ -292,20 +376,17 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
             )
         return 0
 
-    def debug_dir(self, subdir: str, explicit: Path | None = None) -> Path:
-        """Resolve a debug output directory owned by the compositor aggregate."""
-        return self._debug_dir(subdir, explicit)
-
     # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
     def __repr__(self) -> str:
         return "CompositorDebugAggregateImpl()"
 
     @staticmethod
-    def _debug_dir(subdir: str, explicit: Path | None) -> Path:
+    def _debug_dir(subdir: str, explicit: str | None) -> Path:
         """Resolve one debug output directory owned by the compositor aggregate."""
         if explicit is not None:
-            explicit.mkdir(parents=True, exist_ok=True)
-            return explicit
+            p = Path(explicit)
+            p.mkdir(parents=True, exist_ok=True)
+            return p
         out = XDGPaths.cache_dir() / "debug" / subdir
         if out.exists():
             shutil.rmtree(out, ignore_errors=True)

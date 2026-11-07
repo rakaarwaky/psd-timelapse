@@ -43,12 +43,22 @@ LOOPBACK_ORIGIN_REGEX: Final = r"https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)
 
 
 # ─── Block 2: Predicates ──────────────────────────────────
-def hosted_profile_enabled(
-    environ: Mapping[str, str] | None = None,
-) -> bool:
-    """Return True when the operator approved serving beyond loopback."""
-    source = os.environ if environ is None else environ
-    return source.get(HOSTED_PROFILE_ENV_VAR, "").strip().lower() in (_TRUTHY_VALUES)
+class SystemUtilityHelper:
+    """Namespace class holding the stateless transport-predicate helpers."""
+
+    @staticmethod
+    def hosted_profile_enabled(
+        environ: Mapping[str, str] | None = None,
+    ) -> bool:
+        """Return True when the operator approved serving beyond loopback."""
+        source = os.environ if environ is None else environ
+        return source.get(HOSTED_PROFILE_ENV_VAR, "").strip().lower() in (
+            _TRUTHY_VALUES
+        )
+
+
+# Module-level alias so existing call sites keep working unchanged.
+hosted_profile_enabled = SystemUtilityHelper.hosted_profile_enabled
 
 
 __all__ = [
@@ -63,5 +73,6 @@ __all__ = [
     "MAX_API_PORT",
     "MIN_API_PORT",
     "WILDCARD_HOSTS",
+    "SystemUtilityHelper",
     "hosted_profile_enabled",
 ]

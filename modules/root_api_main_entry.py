@@ -37,7 +37,7 @@ from modules.shared.src.common.utility_common_request_context import (
     reset_request_id,
 )
 from modules.shared.src.system.contract_system_aggregate import (
-    SystemAggregate,
+    ISystemProtocol,
 )
 from modules.shared.src.system.taxonomy_system_utility_vo import (
     API_HOST_ENV_VAR,
@@ -64,7 +64,7 @@ _SHUTDOWN_FAILURES: tuple[type[Exception], ...] = (
     RuntimeError,
 )
 
-_ACTIVE_ORCHESTRATOR: SystemAggregate | None = None
+_ACTIVE_ORCHESTRATOR: ISystemProtocol | None = None
 _SHUTDOWN_REQUESTED = False
 
 

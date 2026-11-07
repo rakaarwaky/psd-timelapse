@@ -396,7 +396,7 @@ class SystemOrchestrator(SystemAggregate):
             # outside `__init__`" because it matches any `self.<token>(` with a
             # keyword argument. This is a read-and-block on the event, not an
             # assignment; nothing is written here.
-            self._done_event.wait(timeout=min(0.05, remaining))
+            self._done_event.wait(min(0.05, remaining))
 
     def _execute(
         self,

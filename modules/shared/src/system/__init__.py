@@ -1,6 +1,6 @@
 """Shared taxonomy and contracts for the local System controller."""
 
-from .contract_system_aggregate import SystemAggregate
+from .contract_system_aggregate import ISystemProtocol, SystemAggregate
 from .contract_system_pipeline_protocol import ISystemPipelineProtocol
 from .contract_system_services_protocol import (
     ISystemConfigurationProtocol,
@@ -64,6 +64,7 @@ __all__ = [
     "ISystemEvidenceProtocol",
     "ISystemPipelineProtocol",
     "ISystemProgressProtocol",
+    "ISystemProtocol",
     "ISystemWorkspaceProtocol",
     "JobConflictError",
     "JobNotFoundError",

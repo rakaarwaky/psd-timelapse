@@ -11,9 +11,9 @@ import {
   ApiClient,
   API_BASE,
   POLL_INTERVAL_MS,
-} from "./shell/src/capabilities_shell_api_client";
-import { ErrorHandling } from "./shell/src/capabilities_error_handling";
-import { DashboardOrchestrator } from "./shell/src/agent_dashboard_orchestrator";
+} from "./client/src/capabilities_shell_api_client";
+import { ErrorHandling } from "./client/src/capabilities_error_handling";
+import { DashboardOrchestrator } from "./client/src/agent_dashboard_orchestrator";
 import type { IDashboardApiProtocol } from "./shared/api/contract_api_client_protocol";
 import type { IErrorHandlingProtocol } from "./shared/api/contract_error_handler_protocol";
 
