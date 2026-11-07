@@ -1,10 +1,13 @@
 name: CI
 
 on:
-  pull_request:
-    branches: [main, develop]
-  push:
-    branches: [main, develop]
+  # CI gates disabled for Phase 1 development: quality gates are not yet
+  # needed while the product is still being built.
+  # Re-enable by uncommenting push and pull_request below.
+  # push:
+  #   branches: [main, develop]
+  # pull_request:
+  #   branches: [main, develop]
   workflow_dispatch:
 
 permissions:

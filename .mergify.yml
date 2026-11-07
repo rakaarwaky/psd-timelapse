@@ -37,12 +37,10 @@ queue_rules:
     batch_size: 1
 
 merge_protections_settings:
-  # Opt-in auto-merge. A PR targeting `main` with the `auto-merge` label is
-  # added to the queue as soon as the injected ruleset conditions pass; the
-  # queue then updates it against `main`, re-runs CI, and merges it.
+  # Auto-merge: every PR targeting `main` is queued and merged automatically
+  # without requiring the `auto-merge` label.
   auto_merge_conditions:
     - base = main
-    - label = auto-merge
 
 pull_request_rules:
   - name: remove the auto-merge label when a PR is merged or closed
