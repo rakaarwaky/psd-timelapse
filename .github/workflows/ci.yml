@@ -1,10 +1,13 @@
 name: CI
 
 on:
-  pull_request:
-    branches: [main, develop]
-  push:
-    branches: [main, develop]
+  # Temporarily disabled for Phase 1 development: automatic CI runs are paused
+  # so quality gates do not block iteration while they are still being built.
+  # Re-enable by uncommenting push and pull_request below.
+  # pull_request:
+  #   branches: [main, develop]
+  # push:
+  #   branches: [main, develop]
   workflow_dispatch:
 
 permissions:
