@@ -3,7 +3,7 @@ import type {
   HealthView,
   ProgressSnapshot,
   RunHandle,
-} from "../../shared/api/taxonomy_shared_api_vo";
+} from "../shared/api/taxonomy_shared_api_vo";
 
 /** FR-001: API reachability, controller state, active-run summary, offline banner. */
 export interface StatusBarProps {

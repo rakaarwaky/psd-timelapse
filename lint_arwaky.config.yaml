@@ -57,7 +57,7 @@ architecture:
     # ─── AES100 ───
     AES101:
       enabled: true
-      exceptions: [vite.config.ts]
+      exceptions: []
     AES102:
       enabled: true
       exceptions: []
@@ -96,7 +96,6 @@ architecture:
     AES305:
       enabled: true
       exceptions: []
-      duplication_threshold: 75
     # ─── AES400 ───
     AES401:
       enabled: true

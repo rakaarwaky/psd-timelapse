@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { HealthView } from "../../shared/api/taxonomy_shared_api_vo";
+import type { HealthView } from "../shared/api/taxonomy_shared_api_vo";
 
 export interface AppProps {
   health: HealthView;

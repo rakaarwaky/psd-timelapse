@@ -6,7 +6,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { StatusBar } from "../surfaces/surface_shell_status_component";
+import { StatusBar } from "../src/surface_shell_status_component";
 import type {
   HealthView,
   RunHandle,

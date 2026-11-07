@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import type {
   DashboardOrchestratorLifecycle,
   DashboardSnapshot,
-} from "../../shared/api/taxonomy_shared_api_vo";
+} from "../shared/api/taxonomy_shared_api_vo";
 
 export function useDashboard(
   orchestrator: DashboardSnapshot & DashboardOrchestratorLifecycle,
