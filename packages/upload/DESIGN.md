@@ -11,10 +11,36 @@
 
 ## Design Requirements
 
-- PSD upload via drag-drop or file picker.
-- Basic type/size pre-validation before upload when possible.
-- Upload progress and upload failure states shown to the user.
-- No job is created unless the API confirms the uploaded asset is valid.
+### DS-UPLOAD-001: Drag-Drop Zone and File Picker
+
+| Variant | Use case | Token | Value |
+|---------|----------|-------|-------|
+| Drag zone | User drops a `.psd` file onto the page | `upload.dropZone.border` | `2px dashed color.primary` |
+| Drag zone active | File is being dragged over the zone | `upload.dropZone.active` | `background: color.primary.10` |
+| File picker | User clicks to open the OS file dialog | `upload.filePicker.accept` | `.psd` |
+
+### DS-UPLOAD-002: Type and Size Pre-Validation
+
+| Variant | Use case | Token | Value |
+|---------|----------|-------|-------|
+| Type check | Reject non-PSD files before upload | `upload.validation.type` | `.psd` only |
+| Size check | Reject oversized files before upload | `upload.validation.maxSize` | `500MB` |
+| Invalid file message | Shown when pre-validation fails | `upload.validation.error` | `color.error` |
+
+### DS-UPLOAD-003: Upload Progress and Failure States
+
+| Variant | Use case | Token | Value |
+|---------|----------|-------|-------|
+| Progress bar | Shows upload completion percentage | `upload.progress` | `0%–100%` |
+| Failure banner | Shown when the upload fails | `upload.failure` | `color.error` text |
+| Retry action | User retries after a failure | `upload.retry` | `color.primary` button |
+
+### DS-UPLOAD-004: API-Confirmed Job Creation
+
+| Variant | Use case | Token | Value |
+|---------|----------|-------|-------|
+| Job created | Only after API confirms valid asset | `upload.jobCreated` | `API-04` confirmed |
+| No job | Uploaded asset rejected by API | `upload.jobBlocked` | `color.error` |
 
 ## Reference
 

@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 async function loadClient() {
-  return await import("../../shell/src/capabilities_shell_api_client");
+  return await import("../../client/src/capabilities_shell_api_client");
 }
 
 interface ApiErrorLike {
@@ -178,7 +178,7 @@ describe("base URL configuration", () => {
     vi.resetModules();
     vi.stubEnv("VITE_API_BASE", "http://127.0.0.1:9999/");
     try {
-      const mod = await import("../../shell/src/capabilities_shell_api_client");
+      const mod = await import("../../client/src/capabilities_shell_api_client");
       expect(mod.API_BASE).toBe("http://127.0.0.1:9999");
     } finally {
       vi.unstubAllEnvs();
