@@ -1,5 +1,11 @@
 name: Release
 
+# First release (v1.0.0) was cut directly at main HEAD 070c2d2d7f13a16f9efec334b1c8a672cbf3b4da
+# (PR-5) because no tag existed and there was no prior release PR to merge.
+# Thereafter the normal path is: auto-release.yml opens a release PR
+# develop -> main; on merge, tag-release-prs.yml creates the vX.Y.Z tag and
+# dispatches this release.yml workflow with --ref "v${RELEASE_VERSION}".
+
 on:
   push:
     tags:
