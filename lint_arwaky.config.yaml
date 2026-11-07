@@ -47,18 +47,10 @@ ignored_rules:
   - "markdownlint::MD060"
   - "markdownlint::MD033"
   - "markdownlint::MD024"
+  
 ignored_paths: []
 
 # ─── Architecture rules ─────────────────────────────────────────────────
-#
-# The AES business rules — layer scopes, the import dependency matrix, suffix
-# policies, code-quality limits — are fixed in the tool, not configurable. They
-# live in `crates/shared/src/config_system/utility_architecture_constants.rs` and
-# are compiled into the binary, so every project enforces the same architecture.
-#
-# This section carries only what a project may change: whether a rule runs and
-# which files it skips. (The embedded default in
-# `crates/shared/config/lint_arwaky.config.yaml` has the same shape.)
 architecture:
   enabled: true
   rules:
