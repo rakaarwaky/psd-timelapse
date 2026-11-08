@@ -49,10 +49,7 @@ export function WorkflowSteps({ className }: WorkflowStepsProps): JSX.Element {
         {steps.map((step, index) => (
           <li key={step.id} className="pt-workflow-card pt-glass-card">
             {index < steps.length - 1 && (
-              <span
-                className="pt-workflow-connector"
-                aria-hidden="true"
-              />
+              <span className="pt-workflow-connector" aria-hidden="true" />
             )}
             <span className="pt-workflow-number" aria-hidden="true">
               {step.number}

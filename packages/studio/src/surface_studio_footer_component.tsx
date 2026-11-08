@@ -22,10 +22,7 @@ export function StudioFooter({ className }: StudioFooterProps): JSX.Element {
           © 2026 Timelapse Studio · All rights reserved
         </p>
 
-        <nav
-          className="pt-footer-links"
-          aria-label="Footer quick links"
-        >
+        <nav className="pt-footer-links" aria-label="Footer quick links">
           <a className="pt-footer-link" href="#docs">
             docs
           </a>

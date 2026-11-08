@@ -1,11 +1,7 @@
 import type { JSX } from "react";
 
-import {
-  LayerDecompositionInspector,
-} from "./surface_studio_layer_inspector_component";
-import {
-  TimelineScrubControl,
-} from "./surface_studio_timeline_component";
+import { LayerDecompositionInspector } from "./surface_studio_layer_inspector_component";
+import { TimelineScrubControl } from "./surface_studio_timeline_component";
 
 /**
  * Passive surface sub-component (role: component). Renders the glass studio

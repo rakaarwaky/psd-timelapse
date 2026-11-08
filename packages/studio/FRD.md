@@ -7,11 +7,12 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 **Architecture:** this unit follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
 ## Feature Overview
+
 `studio/` is the studio landing surface — a passive, marketing-grade entry surface selling Timelapse Studio. It consumes the shared `--pt-*` dark glassmorphism design system in `packages/shared/common/styles.css` and renders no business logic.
 
 Included:
 
-- A landing surface (`surface_studio_landing_component.tsx`) with hero, studio canvas mockup, feature grid, showcase reel, workflow steps, CTA, and footer.
+- A landing surface with hero, studio canvas mockup, feature grid, showcase reel, workflow steps, CTA, and footer.
 - Dark glassmorphism tokens (`--pt-*`) and `.pt-glass`/`.pt-glass-card`/`.pt-glass-elevated` classes in the shared stylesheet.
 
 Out of scope:
@@ -52,6 +53,7 @@ Out of scope:
 | Output | Static JSX, no side effects, no API calls |
 | Protocol | None (passive surface, AES406) |
 | Method | None |
+| Event | None (no async behavior) |
 | Error | None (no async behavior) |
 
 #### Test
@@ -83,9 +85,8 @@ Out of scope:
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| PRD | Business goals, user stories, and scope | [root_psd_timelapse_entry.md](../../root_psd_timelapse_entry.md) |
-| Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
-| Roadmap | Timeline, phasing, and dependencies | [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) |
+| PRD | Business goals, user stories, and scope | [PRD.md](../../root_psd_timelapse_entry.md) |
+| ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../root_psd_timelapse_container.md) |
 | Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
 | Design | Visual and interaction contract | [DESIGN.md](DESIGN.md) |
 | Shared styles | `--pt-*` design tokens + `.pt-*` classes | [packages/shared/common/styles.css](../../shared/common/styles.css) |
