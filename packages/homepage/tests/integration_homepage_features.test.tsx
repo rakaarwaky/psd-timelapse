@@ -77,4 +77,20 @@ describe("HomepageFeatures integration", () => {
     expect(section).not.toBeNull();
     expect(section).toHaveClass("pt-grid");
   });
+
+  it("renders no article cards when cards array is empty", () => {
+    render(
+      <HomepageFeatures
+        eyebrow="Core Architecture"
+        heading="Engineered for Apparel Designers"
+        description="Three core capabilities power the PSD to MP4 pipeline."
+        cards={[]}
+      />
+    );
+    expect(screen.queryAllByRole("article")).toHaveLength(0);
+    expect(screen.getByText("Engineered for Apparel Designers")).toBeInTheDocument();
+    expect(
+      screen.getByText("Three core capabilities power the PSD to MP4 pipeline.")
+    ).toBeInTheDocument();
+  });
 });

@@ -7,22 +7,17 @@ export interface HomepageFeatureCard {
   footValue: string;
 }
 
-export interface HomepageFeatureCardProps {
-  card: HomepageFeatureCard;
-}
-
 /**
  * Passive component surface (role: component): single feature card with icon,
  * title, body, and foot label/value pair. Holds no business logic; all data
- * flows through props. Imports only --pt-* tokens via @shared/common alias
- * and .pt-glass-card class (AES201 row 13 compliant).
+ * flows through props. Consumes --pt-* tokens defined in packages/shared/common/styles.css
+ * as inline CSS var() values, and .pt-glass-card class (AES201 row 13 compliant).
  */
-export function HomepageFeatureCard({
-  card,
-}: HomepageFeatureCardProps) {
+export function HomepageFeatureCard({ card }: { card: HomepageFeatureCard }) {
   return (
     <article
       className="pt-glass-card"
+      id={card.id}
       aria-label={card.title}
       style={{
         display: "flex",

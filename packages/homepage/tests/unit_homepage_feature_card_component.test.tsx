@@ -43,6 +43,12 @@ describe("HomepageFeatureCard unit", () => {
     expect(screen.getByRole("article")).toHaveClass("pt-glass-card");
   });
 
+  it("exposes card id on the article element", () => {
+    renderCard();
+    const article = screen.getByRole("article");
+    expect(article).toHaveAttribute("id", "psd-native");
+  });
+
   it("uses custom card data from props", () => {
     renderCard({
       card: {

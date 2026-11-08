@@ -1,7 +1,4 @@
-import { HomepageFeatureCard } from "./surface_homepage_feature_card_component";
-import type {
-  HomepageFeatureCard as HomepageFeatureCardData,
-} from "./surface_homepage_feature_card_component";
+import { HomepageFeatureCard, type HomepageFeatureCard as HomepageFeatureCardData } from "./surface_homepage_feature_card_component";
 
 export interface HomepageFeaturesProps {
   eyebrow: string;
@@ -14,8 +11,9 @@ export interface HomepageFeaturesProps {
  * Passive layout surface (role: layout): features grid container composing
  * feature cards. Uses .pt-grid breakpoint-driven column counts
  * (1 col / 2 col @1024px / 3 col @1440px) from packages/shared/common/styles.css
- * and --pt-space-md gap. Imports only --pt-* tokens via @shared/common alias
- * and the feature card component surface (AES201 row 13 compliant).
+ * and --pt-space-md gap. Consumes --pt-* tokens defined in packages/shared/common/styles.css
+ * as inline CSS var() values, and imports the feature card component surface
+ * via relative path per AES201 row 13.
  */
 export function HomepageFeatures({
   eyebrow,
@@ -28,11 +26,10 @@ export function HomepageFeatures({
       className="pt-grid"
       aria-labelledby="features-heading"
       style={{
-        gap: "var(--pt-space-md)",
         marginBottom: "var(--pt-space-lg)",
       }}
     >
-      <div className="features-eyebrow" aria-hidden="true">
+      <div className="features-eyebrow">
         <span
           className="eyebrow-text"
           style={{
