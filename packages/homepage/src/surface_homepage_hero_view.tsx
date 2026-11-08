@@ -107,9 +107,9 @@ export function HomepageHero({
           data-testid="hero-metrics"
           style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}
         >
-          {metrics.map((m, i) => (
+          {metrics.map((m) => (
             <div
-              key={String(i)}
+              key={m.value}
               data-testid="hero-metric"
               style={{
                 display: "flex",

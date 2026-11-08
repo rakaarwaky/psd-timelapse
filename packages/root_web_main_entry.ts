@@ -11,7 +11,14 @@
  * registered in surface_homepage_router. Dashboard route is unchanged.
  */
 
-import { StrictMode, createElement, useMemo, useState, useEffect } from "react";
+import {
+  StrictMode,
+  createElement,
+  useMemo,
+  useState,
+  useEffect,
+  useSyncExternalStore,
+} from "react";
 import { createRoot } from "react-dom/client";
 import type { ComponentType } from "react";
 
@@ -103,11 +110,16 @@ function DashboardRoot() {
 
 /**
  * Homepage route branch: renders HomepagePageLayout with all section surfaces
- * composed as ReactNode slots. Store holds transient UI state (queueCount,
- * isMobileMenuOpen); root reads store and passes props down.
+ * composed as ReactNode slots. Subscribes to homepageStore via
+ * useSyncExternalStore so transient UI state (queueCount, isMobileMenuOpen)
+ * re-renders the header on mutation.
  */
 function HomepageRoot() {
-  const state = homepageStore.getState();
+  const state = useSyncExternalStore(
+    homepageStore.subscribe,
+    homepageStore.getState,
+    homepageStore.getState,
+  );
 
   return createElement(HomepagePageLayout, {
     header: createElement(HomepageHeader, {
@@ -120,6 +132,7 @@ function HomepageRoot() {
         { id: "gallery", label: "Gallery", href: "#gallery" },
       ],
       user: undefined,
+      isMobileMenuOpen: state.isMobileMenuOpen,
       onOpenStudio: () => homepageStore.toggleMobileMenu(),
       onSettings: () => homepageStore.toggleMobileMenu(),
     }),

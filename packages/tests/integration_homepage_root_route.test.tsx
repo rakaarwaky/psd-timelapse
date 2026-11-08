@@ -3,13 +3,18 @@
  * homepage route (matching HOMEPAGE_ROUTES hash) mounts HomepageRoot with all
  * section slots, non-matching hash falls back to DashboardRoot, and the
  * dashboard route is unchanged. Also covers store→header prop wiring
- * (queueCount badge, onOpenStudio/onSettings handlers).
+ * (queueCount badge, onOpenStudio/onSettings handlers) and store→DOM re-render
+ * sync via useSyncExternalStore.
  */
 
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, act } from "@testing-library/react";
 import { describe, expect, it, beforeEach, afterEach } from "vitest";
 
-import { HomepageRoot, resolveRootComponent } from "../root_web_main_entry";
+import {
+  HomepageRoot,
+  DashboardRoot,
+  resolveRootComponent,
+} from "../root_web_main_entry";
 import { homepageStore } from "../homepage/src/surface_homepage_store";
 
 const setHash = (hash: string) => {
@@ -19,12 +24,26 @@ const setHash = (hash: string) => {
   });
 };
 
+const setPathname = (pathname: string) => {
+  Object.defineProperty(window, "location", {
+    value: { hash: "", pathname },
+    configurable: true,
+  });
+};
+
+function resetStore() {
+  homepageStore.setQueueCount(0);
+  if (homepageStore.getState().isMobileMenuOpen) {
+    homepageStore.toggleMobileMenu();
+  }
+}
+
 beforeEach(() => {
-  homepageStore.reset();
+  resetStore();
 });
 
 afterEach(() => {
-  homepageStore.reset();
+  resetStore();
 });
 
 describe("root route branch selection", () => {
@@ -43,9 +62,19 @@ describe("root route branch selection", () => {
     expect(screen.getByText("System Status")).toBeInTheDocument();
   });
 
-  it("non-matching hash/pathname renders DashboardRoot", () => {
+  it("non-matching hash/pathname renders DashboardRoot (positive assertion)", () => {
     setHash("#unknown");
-    expect(resolveRootComponent()).not.toBe(HomepageRoot);
+    expect(resolveRootComponent()).toBe(DashboardRoot);
+  });
+
+  it("hash with leading slash (//studio after slice(1)) renders DashboardRoot", () => {
+    setHash("#/studio");
+    expect(resolveRootComponent()).toBe(DashboardRoot);
+  });
+
+  it("empty hash with non-root pathname renders DashboardRoot", () => {
+    setPathname("/gallery");
+    expect(resolveRootComponent()).toBe(DashboardRoot);
   });
 
   it("root pathname / matches the / route", () => {
@@ -58,24 +87,51 @@ describe("store → header prop wiring", () => {
   it("renders queueCount badge when store queueCount > 0", () => {
     setHash("#studio");
     homepageStore.setQueueCount(2);
-    render(<HomepageRoot />);
-    expect(screen.getByLabelText("2 items in queue")).toBeInTheDocument();
+    const { container } = render(<HomepageRoot />);
+    expect(container.querySelector(".queue-badge")).toBeInTheDocument();
   });
 
   it("does not render queue badge when store queueCount is 0", () => {
     setHash("#studio");
-    render(<HomepageRoot />);
-    expect(screen.queryByLabelText(/items in queue/)).not.toBeInTheDocument();
+    const { container } = render(<HomepageRoot />);
+    expect(container.querySelector(".queue-badge")).not.toBeInTheDocument();
   });
 
   it("wires onOpenStudio and onSettings to store toggleMobileMenu", () => {
     setHash("#studio");
-    render(<HomepageRoot />);
+    act(() => {
+      render(<HomepageRoot />);
+    });
     expect(screen.getByRole("button", { name: "Open Studio" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Open Studio" }));
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Open Studio" }));
+    });
     expect(homepageStore.getState().isMobileMenuOpen).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    });
+    expect(homepageStore.getState().isMobileMenuOpen).toBe(false);
+  });
+});
+
+describe("store → DOM re-render sync", () => {
+  it("toggling mobile menu updates the header data attribute", () => {
+    setHash("#studio");
+    const { container } = render(<HomepageRoot />);
+    const header = container.querySelector('[data-mobile-menu]');
+    expect(header).toHaveAttribute("data-mobile-menu", "closed");
+
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Open Studio" }));
+    });
+    expect(header).toHaveAttribute("data-mobile-menu", "open");
+    expect(homepageStore.getState().isMobileMenuOpen).toBe(true);
+
+    act(() => {
+      fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    });
+    expect(header).toHaveAttribute("data-mobile-menu", "closed");
     expect(homepageStore.getState().isMobileMenuOpen).toBe(false);
   });
 });

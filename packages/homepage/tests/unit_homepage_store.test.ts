@@ -1,6 +1,6 @@
 /**
  * Unit category (AES704): homepageStore — transient UI presentation state
- * (queueCount, isMobileMenuOpen) with subscribe/set/toggle/reset lifecycle.
+ * (queueCount, isMobileMenuOpen) with subscribe/set/toggle lifecycle.
  * Passive surface, no orchestrator, no business logic.
  */
 
@@ -9,7 +9,6 @@ import { act } from "@testing-library/react";
 
 import {
   homepageStore,
-  createHomepageStoreActions,
   type HomepageStoreState,
 } from "../src/surface_homepage_store";
 
@@ -18,9 +17,16 @@ const initialState: HomepageStoreState = {
   isMobileMenuOpen: false,
 };
 
+function resetStore() {
+  homepageStore.setQueueCount(0);
+  if (homepageStore.getState().isMobileMenuOpen) {
+    homepageStore.toggleMobileMenu();
+  }
+}
+
 describe("homepageStore unit", () => {
   afterEach(() => {
-    homepageStore.reset();
+    resetStore();
   });
 
   it("has initial state queueCount 0 and isMobileMenuOpen false", () => {
@@ -57,19 +63,6 @@ describe("homepageStore unit", () => {
     expect(listener).toHaveBeenCalledTimes(2);
   });
 
-  it("reset() returns state to initial values", () => {
-    act(() => {
-      homepageStore.setQueueCount(7);
-      homepageStore.toggleMobileMenu();
-    });
-    expect(homepageStore.getState()).not.toEqual(initialState);
-
-    act(() => {
-      homepageStore.reset();
-    });
-    expect(homepageStore.getState()).toEqual(initialState);
-  });
-
   it("subscribe/unsubscribe lifecycle stops notifications", () => {
     const listener = vi.fn();
     const unsubscribe = homepageStore.subscribe(listener);
@@ -87,7 +80,7 @@ describe("homepageStore unit", () => {
     expect(listener).toHaveBeenCalledTimes(1);
   });
 
-  it("useHomepageStore-equivalent snapshot equals getState()", () => {
+  it("snapshot equals getState()", () => {
     act(() => {
       homepageStore.setQueueCount(5);
     });
@@ -95,19 +88,5 @@ describe("homepageStore unit", () => {
       queueCount: 5,
       isMobileMenuOpen: false,
     });
-  });
-
-  it("createHomepageStoreActions returns bound actions that mutate store state", () => {
-    const actions = createHomepageStoreActions();
-
-    act(() => {
-      actions.setQueueCount(9);
-    });
-    expect(homepageStore.getState().queueCount).toBe(9);
-
-    act(() => {
-      actions.toggleMobileMenu();
-    });
-    expect(homepageStore.getState().isMobileMenuOpen).toBe(true);
   });
 });

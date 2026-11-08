@@ -3,7 +3,9 @@
  *
  * Holds transient UI presentation state only: queue count and mobile menu
  * open/closed. No domain logic, no API calls (AES406 smart discipline).
- * Imports only taxonomy/utility; the root entry reads and writes this state.
+ * Imports only taxonomy/utility; the root entry reads state via
+ * useSyncExternalStore(homepageStore.subscribe, homepageStore.getState),
+ * which keeps the rendered DOM in sync on mutation.
  */
 
 export interface HomepageStoreState {
@@ -11,12 +13,14 @@ export interface HomepageStoreState {
   isMobileMenuOpen: boolean;
 }
 
-export interface HomepageStoreActions {
+export interface HomepageStore {
+  getState: () => HomepageStoreState;
+  subscribe: (listener: () => void) => () => void;
   setQueueCount: (n: number) => void;
   toggleMobileMenu: () => void;
 }
 
-function createStore() {
+function createStore(): HomepageStore {
   let state: HomepageStoreState = {
     queueCount: 0,
     isMobileMenuOpen: false,
@@ -39,18 +43,7 @@ function createStore() {
       state = { ...state, isMobileMenuOpen: !state.isMobileMenuOpen };
       listeners.forEach((l) => l());
     },
-    reset: () => {
-      state = { queueCount: 0, isMobileMenuOpen: false };
-      listeners.forEach((l) => l());
-    },
   };
 }
 
-export const homepageStore = createStore();
-
-export function createHomepageStoreActions(): HomepageStoreActions {
-  return {
-    setQueueCount: homepageStore.setQueueCount,
-    toggleMobileMenu: homepageStore.toggleMobileMenu,
-  };
-}
+export const homepageStore: HomepageStore = createStore();

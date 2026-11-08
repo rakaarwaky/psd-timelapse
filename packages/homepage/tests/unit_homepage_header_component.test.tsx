@@ -34,6 +34,7 @@ function renderHeader(props: Partial<HomepageHeaderProps> = {}) {
     queueCount: 2,
     navLinks: defaultLinks,
     user: defaultUser,
+    isMobileMenuOpen: false,
     onOpenStudio,
     onSettings,
     ...props,
@@ -90,6 +91,14 @@ describe("HomepageHeader unit", () => {
     const { onSettings } = renderHeader();
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
     expect(onSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it("reflects mobile menu state on the header data attribute", () => {
+    renderHeader();
+    expect(screen.getByRole("banner")).toHaveAttribute(
+      "data-mobile-menu",
+      "closed",
+    );
   });
 
   it("marks active nav link with aria-current", () => {

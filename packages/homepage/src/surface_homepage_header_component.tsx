@@ -17,6 +17,7 @@ export interface HomepageHeaderProps {
   queueCount: number;
   navLinks: HomepageNavLink[];
   user?: HomepageUserProfile;
+  isMobileMenuOpen: boolean;
   onOpenStudio: () => void;
   onSettings: () => void;
 }
@@ -33,11 +34,16 @@ export function HomepageHeader({
   queueCount,
   navLinks,
   user,
+  isMobileMenuOpen,
   onOpenStudio,
   onSettings,
 }: HomepageHeaderProps) {
   return (
-    <header className="pt-glass pt-header" aria-label="Site header">
+    <header
+      className="pt-glass pt-header"
+      aria-label="Site header"
+      data-mobile-menu={isMobileMenuOpen ? "open" : "closed"}
+    >
       <div
         className="header-inner"
         style={{
