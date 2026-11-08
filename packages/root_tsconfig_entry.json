@@ -26,12 +26,13 @@
       "@progress/*": ["progress/src/*"],
       "@errors/*": ["errors/src/*"],
       "@output/*": ["output/src/*"],
-      "@homepage/*": ["homepage/src/*"]
+      "@homepage/*": ["homepage/src/*"],
+      "@studio/*": ["studio/src/*"]
     }
   },
   "include": [
     "shared/api", "shared/src", "shell/src", "input/src", "config/src", "run/src",
-    "progress/src", "errors/src", "output/src",
+    "progress/src", "errors/src", "output/src", "studio/src",
     "shared/tests", "shell/tests", "input/tests", "config/tests", "run/tests",
     "progress/tests", "errors/tests", "output/tests", "homepage/src", "homepage/tests", "tests", "root_config_vite_entry.ts"
   ]
