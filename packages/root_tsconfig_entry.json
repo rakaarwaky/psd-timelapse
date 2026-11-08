@@ -30,8 +30,8 @@
   },
   "include": [
     "shared/api", "shared/src", "shell/src", "input/src", "config/src", "run/src",
-    "progress/src", "errors/src", "output/src",
+    "progress/src", "errors/src", "output/src", "queue/src",
     "shared/tests", "shell/tests", "input/tests", "config/tests", "run/tests",
-    "progress/tests", "errors/tests", "output/tests", "tests", "root_config_vite_entry.ts"
+    "progress/tests", "errors/tests", "output/tests", "queue/tests", "tests", "root_config_vite_entry.ts"
   ]
 }
