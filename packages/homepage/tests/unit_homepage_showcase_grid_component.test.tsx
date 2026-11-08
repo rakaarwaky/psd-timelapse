@@ -48,8 +48,24 @@ describe("ShowcaseGrid unit", () => {
     renderGrid();
     expect(screen.getByText("Showcase")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Featured Timelapses" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: `Preview ${CARD_A.title}` })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: `Preview ${CARD_B.title}` })).toBeInTheDocument();
+
+    const cardA = screen.getByRole("link", { name: `Preview ${CARD_A.title}` });
+    expect(cardA).toHaveAttribute("href", CARD_A.previewHref);
+    expect(cardA).toHaveAttribute("aria-label", `Preview ${CARD_A.title}`);
+    expect(cardA).toHaveTextContent(CARD_A.duration);
+    expect(cardA).toHaveTextContent(CARD_A.layerBadge);
+    expect(cardA).toHaveTextContent(CARD_A.title);
+    expect(cardA).toHaveTextContent(CARD_A.description);
+    expect(cardA).toHaveTextContent(CARD_A.author);
+
+    const cardB = screen.getByRole("link", { name: `Preview ${CARD_B.title}` });
+    expect(cardB).toHaveAttribute("href", CARD_B.previewHref);
+    expect(cardB).toHaveAttribute("aria-label", `Preview ${CARD_B.title}`);
+    expect(cardB).toHaveTextContent(CARD_B.duration);
+    expect(cardB).toHaveTextContent(CARD_B.layerBadge);
+    expect(cardB).toHaveTextContent(CARD_B.title);
+    expect(cardB).toHaveTextContent(CARD_B.description);
+    expect(cardB).toHaveTextContent(CARD_B.author);
   });
 
   it("renders each card with key={card.id}", () => {

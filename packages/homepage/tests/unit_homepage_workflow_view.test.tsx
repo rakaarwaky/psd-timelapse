@@ -55,6 +55,11 @@ describe("HomepageWorkflow unit", () => {
     expect(screen.getByText("Upload PSD")).toBeInTheDocument();
     expect(screen.getByText("Order Layers")).toBeInTheDocument();
     expect(screen.getByText("Render & Export")).toBeInTheDocument();
+
+    // Step bodies rendered
+    expect(screen.getByText("Open layered Photoshop documents directly.")).toBeInTheDocument();
+    expect(screen.getByText("Reorder layers non-destructively before export.")).toBeInTheDocument();
+    expect(screen.getByText("Encode H.264 timelapse to MP4.")).toBeInTheDocument();
   });
 
   it("renders heading but zero step items when steps is empty", () => {

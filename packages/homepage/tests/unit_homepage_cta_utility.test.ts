@@ -21,4 +21,12 @@ describe("ctaStyle utility unit", () => {
     expect(style.color).toBe("var(--pt-on-surface)");
     expect(style.border).toBe("1px solid var(--pt-outline-variant)");
   });
+
+  it("falls back to the subtle style for any non-white variant (else branch)", () => {
+    const style = ctaStyle("invalid" as any);
+    expect(style.background).toBe("transparent");
+    expect(style.color).toBe("var(--pt-on-surface)");
+    expect(style.border).toBe("1px solid var(--pt-outline-variant)");
+    expect(style.background).not.toBe("var(--pt-on-background)");
+  });
 });
