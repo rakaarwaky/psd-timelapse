@@ -24,11 +24,11 @@ from modules.shared.src.common.utility_common_filesystem import (
 )
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ───
 class ManifestWriter(IManifestWriterProtocol):
     """Capability for preserving manifest metadata and serializing animator data."""
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ─────
+    # ─── Block 2: Module Contract ───
     @staticmethod
     def read_scripting_manifest(file_path: FilePath) -> ScriptingManifest:
         """Read a scripting manifest from disk, validating its schema."""
@@ -61,7 +61,7 @@ class ManifestWriter(IManifestWriterProtocol):
                 f"missing or malformed field {error}"
             ) from error
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    # ─── Block 3: Module Helpers ───
     @staticmethod
     def _require_typed(
         payload: dict[str, object], key: str, expected: type | tuple[type, ...]
