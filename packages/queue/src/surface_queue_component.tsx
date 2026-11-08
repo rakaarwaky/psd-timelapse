@@ -302,7 +302,7 @@ export function QueueSurface({
     <div className="pt-shell" style={{ minHeight: "100vh" }}>
       <QueueHeader activeCount={activeCount} />
 
-      <main className="pt-main" style={{ maxWidth: 1240, margin: "0 auto", padding: "5rem 1rem 2rem" }}>
+      <section className="pt-main" style={{ maxWidth: 1240, margin: "0 auto", padding: "5rem 1rem 2rem" }}>
         <section aria-label={ariaLabelActive ?? "Active processing"}>
           <h2 style={{ fontSize: "0.95rem", textTransform: "uppercase", letterSpacing: "0.04em", color: "var(--pt-on-surface-variant)", marginBottom: "0.75rem" }}>
             Active Processing
@@ -354,7 +354,7 @@ export function QueueSurface({
             </p>
           )}
         </section>
-      </main>
+      </section>
     </div>
   );
 }

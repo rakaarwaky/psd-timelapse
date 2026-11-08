@@ -21,7 +21,8 @@ describe("AC-005: cancel", () => {
     await tick(1000);
 
     // Two-step confirm: first click opens the dialog, "Yes, cancel" issues the call.
-    const cancelBtn = screen.getByRole("button", { name: /Cancel render/i });
+    const runControls = screen.getByRole("region", { name: "Run controls" });
+    const cancelBtn = within(runControls).getByRole("button", { name: /Cancel render/i });
     await user.click(cancelBtn);
     await tick(0);
     expect(api.count("POST /api/renders/r1/cancel")).toBe(0);
@@ -43,7 +44,7 @@ describe("AC-005: cancel", () => {
     await tick(1000);
     expect(within(screen.getByRole("region", { name: "Progress" })).getByText(/cancelled/i)).toBeInTheDocument();
     expect(screen.getByText(/Controller state:/)).toHaveTextContent("cancelled");
-    expect(screen.queryByRole("button", { name: /Cancel render/i })).not.toBeInTheDocument();
+    expect(within(runControls).queryByRole("button", { name: /Cancel render/i })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Retry render/i })).toBeEnabled();
     // FR-008: no fabricated output for a cancelled run.
     expect(screen.queryByRole("link", { name: /download/i })).not.toBeInTheDocument();
@@ -58,11 +59,12 @@ describe("AC-005: cancel", () => {
       envelope(409, "NOT_CANCELLABLE", "Run already finished.", "cancel"),
     );
     const user = setupDashboard(api);
-    expect(screen.queryByRole("button", { name: /Cancel render/i })).not.toBeInTheDocument();
+    expect(within(screen.getByRole("region", { name: "Run controls" })).queryByRole("button", { name: /Cancel render/i })).not.toBeInTheDocument();
 
     await startRenderThroughUi(user, api);
     // Two-step confirm: open the dialog, then confirm the cancel.
-    await user.click(screen.getByRole("button", { name: /Cancel render/i }));
+    const runControls = screen.getByRole("region", { name: "Run controls" });
+    await user.click(within(runControls).getByRole("button", { name: /Cancel render/i }));
     await tick(0);
     await user.click(screen.getByRole("button", { name: /yes, cancel/i }));
     await tick(0);
@@ -82,7 +84,8 @@ describe("AC-005: cancel", () => {
     await startRenderThroughUi(user, api);
     await tick(1000);
 
-    await user.click(screen.getByRole("button", { name: /Cancel render/i }));
+    const runControls = screen.getByRole("region", { name: "Run controls" });
+    await user.click(within(runControls).getByRole("button", { name: /Cancel render/i }));
     await tick(0);
     expect(screen.getByRole("alertdialog", { name: /confirm cancel render/i })).toBeInTheDocument();
     expect(api.count("POST /api/renders/r1/cancel")).toBe(0);
@@ -93,6 +96,6 @@ describe("AC-005: cancel", () => {
     // Dialog closed, no cancel call, the run is still active (cancel still shown).
     expect(screen.queryByRole("alertdialog", { name: /confirm cancel render/i })).not.toBeInTheDocument();
     expect(api.count("POST /api/renders/r1/cancel")).toBe(0);
-    expect(screen.getByRole("button", { name: /Cancel render/i })).toBeInTheDocument();
+    expect(within(runControls).getByRole("button", { name: /Cancel render/i })).toBeInTheDocument();
   });
 });

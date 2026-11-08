@@ -14,6 +14,7 @@ import { OutputPanel } from "../output/src/surface_output_download_component";
 import { ProgressPanel } from "../progress/src/surface_progress_bar_component";
 import { RunControls } from "../run/src/surface_run_controls_component";
 import { StatusBar } from "../shell/surfaces/surface_shell_status_component";
+import { QueueSurface } from "@queue/surface_queue_component";
 import { createElement } from "react";
 import type { IDashboardAggregate } from "../shared/api/contract_dashboard_aggregate";
 import type {
@@ -165,6 +166,13 @@ export function setupDashboard(
       errorSlot: createElement(ErrorPanel, {
         error: ctrl.error,
         onDismiss: () => fullCtrl.dismissError(),
+      }),
+      queueSlot: createElement(QueueSurface, {
+        active: { run: ctrl.run, progress: ctrl.progress },
+        queued: [],
+        completed: [],
+        onPause: () => {},
+        onCancel: () => {},
       }),
     });
   }
