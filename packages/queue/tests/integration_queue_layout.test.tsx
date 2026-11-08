@@ -12,14 +12,7 @@ import { createElement } from "react";
 import type { ProgressSnapshot, RunHandle } from "../../shared/api/taxonomy_shared_api_vo";
 import { App } from "../../shell/surfaces/surface_shell_layout";
 import { QueueSurface } from "../src/surface_queue_component";
-
-function makeRun(overrides: Partial<RunHandle> = {}): RunHandle {
-  return { run_id: "r1", state: "compositing", input_path: "/data/input/art.psd", ...overrides };
-}
-
-function makeProgress(overrides: Partial<ProgressSnapshot> = {}): ProgressSnapshot {
-  return { run_id: "r1", stage: "compositing", current: 42, total: 100, percent: 42, message: "compositing layer 42", ...overrides };
-}
+import { makeOnCancel, makeProgress, makeRun } from "./queue_test_helpers";
 
 function renderQueue(props: {
   active: { run: RunHandle | null; progress: ProgressSnapshot | null };
@@ -135,18 +128,14 @@ describe("QueueSurface integration — layout composition", () => {
 describe("QueueSurface integration — callback wiring", () => {
   it("invokes execute({ operation: 'cancel' }) when Pause or Cancel is clicked", async () => {
     const execute = vi.fn((_req: { operation: string }) => ({ ok: true, state: null, error: null }));
-    const ctrl = { run: { run_id: "r42" }, execute };
+    const activeRun = makeRun({ run_id: "r42" });
 
     render(createElement(QueueSurface, {
-      active: { run: makeRun({ run_id: "r42" }), progress: makeProgress() },
+      active: { run: activeRun, progress: makeProgress() },
       queued: [],
       completed: [],
-      onPause: () => void ctrl.execute({ operation: "cancel" }),
-      onCancel: (runId: string) => {
-        if (ctrl.run && runId === ctrl.run.run_id) {
-          void ctrl.execute({ operation: "cancel" });
-        }
-      },
+      onPause: () => void execute({ operation: "cancel" }),
+      onCancel: makeOnCancel(execute, activeRun),
     }));
 
     await userEvent.click(screen.getByRole("button", { name: "Pause render" }));
@@ -160,18 +149,13 @@ describe("QueueSurface integration — callback wiring", () => {
   it("does not cancel when cancel runId does not match active run", async () => {
     const execute = vi.fn((_req: { operation: string }) => ({ ok: true, state: null, error: null }));
     // Guard keyed to runId "r99" while the active run is "r42" — a mismatch.
-    const ctrl = { run: { run_id: "r99" }, execute };
 
     render(createElement(QueueSurface, {
       active: { run: makeRun({ run_id: "r42" }), progress: makeProgress() },
       queued: [],
       completed: [],
-      onPause: () => void ctrl.execute({ operation: "cancel" }),
-      onCancel: (runId: string) => {
-        if (ctrl.run && runId === ctrl.run.run_id) {
-          void ctrl.execute({ operation: "cancel" });
-        }
-      },
+      onPause: () => void execute({ operation: "cancel" }),
+      onCancel: makeOnCancel(execute, makeRun({ run_id: "r99" })),
     }));
 
     await userEvent.click(screen.getByRole("button", { name: "Cancel render" }));

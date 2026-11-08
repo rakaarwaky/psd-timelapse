@@ -52,6 +52,12 @@ describe("QueueSurface — active section", () => {
     expect(bar).toHaveAttribute("aria-valuenow", "0");
   });
 
+  it("clamps negative progress percent to 0", () => {
+    renderQueue({ active: { run: makeRun(), progress: makeProgress({ percent: -5 }) } });
+    const bar = screen.getByRole("progressbar", { name: "Render progress" });
+    expect(bar).toHaveAttribute("aria-valuenow", "0");
+  });
+
   it("renders progress percent 100 at the upper boundary", () => {
     renderQueue({ active: { run: makeRun(), progress: makeProgress({ percent: 100 }) } });
     const bar = screen.getByRole("progressbar", { name: "Render progress" });
@@ -135,6 +141,23 @@ describe("QueueSurface — action callbacks", () => {
     const btn = screen.getByRole("button", { name: "Cancel render" });
     await userEvent.click(btn);
     expect(onCancel).toHaveBeenCalledWith("r42");
+  });
+
+  it("renders without crashing when execute reports failure", async () => {
+    const execute = vi.fn((_req: { operation: string }) => ({ ok: false, state: null, error: "boom" }));
+    const activeRun = makeRun({ run_id: "r42" });
+    renderQueue({
+      active: { run: activeRun, progress: makeProgress() },
+      onCancel: (runId: string) => {
+        if (runId === activeRun.run_id) {
+          void execute({ operation: "cancel" });
+        }
+      },
+    });
+    const btn = screen.getByRole("button", { name: "Cancel render" });
+    await userEvent.click(btn);
+    expect(execute).toHaveBeenCalledWith({ operation: "cancel" });
+    expect(screen.getByRole("region", { name: "Active processing" })).toBeInTheDocument();
   });
 });
 

@@ -4,7 +4,7 @@ import { vi } from "vitest";
 
 import type { ProgressSnapshot, RunHandle } from "../../shared/api/taxonomy_shared_api_vo";
 import { QueueSurface } from "../src/surface_queue_component";
-import type { CompletedItem, QueuedItem, QueueSurfaceProps } from "../src/surface_queue_component";
+import type { QueueSurfaceProps } from "../src/surface_queue_component";
 
 export function makeRun(overrides: Partial<RunHandle> = {}): RunHandle {
   return { run_id: "r1", state: "compositing", input_path: "/data/input/art.psd", ...overrides };
@@ -40,5 +40,4 @@ export function renderQueue(overrides: Partial<QueueSurfaceProps> = {}) {
   return render(createElement(QueueSurface, props));
 }
 
-// Re-exported for convenience so test files import a single module.
-export type { CompletedItem, QueuedItem, QueueSurfaceProps };
+
