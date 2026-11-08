@@ -153,7 +153,7 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| PRD | Business goals, user stories, and scope | [root_psd_timelapse_entry.md](../../root_psd_timelapse_entry.md) |
 | Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
 | Roadmap | Timeline, phasing, and dependencies | [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) |
 | Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |

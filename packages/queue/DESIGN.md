@@ -2,7 +2,7 @@
 
 > Visual and interaction contract for `packages/queue/src/surface_queue_component.tsx`.
 > Audience: designers, surface engineers, TUI developers.
-> Condition: [PRD.md](../../PRD.md) + [ARCHITECTURE.md](../../ARCHITECTURE.md) + [AGENTS.md](../../AGENTS.md)
+> Condition: [root_psd_timelapse_entry.md](../../root_psd_timelapse_entry.md) + [ARCHITECTURE.md](../../ARCHITECTURE.md) + [AGENTS.md](../../AGENTS.md)
 > Scope: `packages/queue/` — passive `surface:component` render queue (active / queued / completed).
 
 ---
@@ -454,7 +454,7 @@ None to taxonomy/contract. `QueueSurfaceProps` uses existing taxonomy types (`Ru
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| PRD | Product scope, source of truth | [PRD.md](../../PRD.md) |
+| PRD | Product scope, source of truth | [root_psd_timelapse_entry.md](../../root_psd_timelapse_entry.md) |
 | ROADMAP | Priority progression | [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) |
 | ARCHITECTURE | AES 7-layer architecture, import matrix | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
 | AGENTS.md | Operational guide, CI gate matches ci.yml | [AGENTS.md](../../AGENTS.md) |

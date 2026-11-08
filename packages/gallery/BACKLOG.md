@@ -70,7 +70,7 @@ Blocked: route wiring (PR-2) and tests (PR-3) not started.
 
 | Artifact | Purpose | Link |
 |---|---|---|
-| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| PRD | Business goals, user stories, and scope | [root_psd_timelapse_entry.md](../../root_psd_timelapse_entry.md) |
 | ROADMAP | Timeline, phasing, and dependencies | [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) |
 | ARCHITECTURE | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
 | DESIGN | Visual and interaction contract | [DESIGN.md](DESIGN.md) |
