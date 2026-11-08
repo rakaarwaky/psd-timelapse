@@ -203,13 +203,13 @@ Media aspect ratio locked to 16/10.
 | State | Trigger | Render |
 | ----- | ----- | ----- |
 | empty | `snapshot.result === null` && no recent runs | `GalleryEmpty`: illustration + "No completed renders yet" hint |
-| loading | `snapshot.starting === true` || `snapshot.progress !== null && !terminal` | `GalleryLoading`: skeleton cards + spinner |
+| loading | `snapshot.starting === true` or `snapshot.progress !== null && !terminal` | `GalleryLoading`: skeleton cards + spinner |
 | error | `snapshot.error !== null` | `GalleryError`: error code/message + retry button (`onRefresh`) |
 | loaded | `snapshot.result !== null` && terminal | `GalleryShell` with featured + recent grid |
 
 ## 11. Data Flow
 
-```
+```text
 API (GET /api/renders/{id}, /api/renders/{id}/output/meta)
       ↓ (RunResult, OutputMeta)
 DashboardSnapshot (Taxonomy VO)  ──►  surface_gallery_component.tsx  ──►  DOM
@@ -303,7 +303,7 @@ Render all renders in one uniform grid, no featured spotlight.
 | Decision | Rationale |
 | -------- | --------- |
 | Surface file at `packages/gallery/src/surface_gallery_component.tsx`, role `component` (passive) | Matches AES102 suffix policy and the user-specified path. |
-| Imports limited to Taxonomy + state constants + shared styles | AES201 row 13 for `surface(component|view|layout)`; avoids forbidden `contract`/`agent`/`capabilities` imports. |
+| Imports limited to Taxonomy + state constants + shared styles | AES201 row 13 for `surface(component/view/layout)`; avoids forbidden `contract`/`agent`/`capabilities` imports. |
 | Surface consumes `DashboardSnapshot` from Taxonomy, not `IDashboardAggregate` from Contract | Prevents AES201 row 13 and AES406 sub-check 3 violations (no direct contract/domain calls). |
 | Consumer computes featured/recent derivation; surface receives plain props | Enforces AES406 sub-check 2 (no active domain logic in passive surface). |
 | Featured render + recent renders grid, matching reference HTML | Matches the Obsidian Glass GLASSMORPISM studio edition visual treatment. |
