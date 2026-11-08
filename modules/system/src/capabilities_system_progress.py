@@ -12,14 +12,14 @@ from modules.shared.src.system.taxonomy_system_constant import STAGE_COUNT, STAG
 from modules.shared.src.system.taxonomy_system_vo import MessageVO, ProgressSnapshotVO
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ────────────────────────────────────────────────────
 class CapabilitiesSystemProgress(ISystemProgressProtocol):
     """Aggregate progress monotonically for each run identity."""
 
     def __init__(self) -> None:
         self._last_percent: dict[Uuid, float] = {}
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ─────
+    # ─── Block 2: Module Contract ───────────────────────────────────────────────────────────────
     def snapshot(
         self,
         run_id: Uuid,
@@ -58,7 +58,7 @@ class CapabilitiesSystemProgress(ISystemProgressProtocol):
         """Forget monotonic tracking for one finished run identity."""
         self._last_percent.pop(run_id, None)
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    # ─── Block 3: Module Helpers ───────────────────────────────────────────────────
     def __repr__(self) -> str:
         return f"CapabilitiesSystemProgress(tracks={len(self._last_percent)})"
 
