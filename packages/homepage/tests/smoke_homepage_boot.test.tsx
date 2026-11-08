@@ -15,7 +15,7 @@ describe("homepage boot smoke", () => {
 
     expect(screen.getByRole("banner", { name: "Site header" })).toBeInTheDocument();
     expect(screen.getByRole("contentinfo", { name: "Site footer" })).toBeInTheDocument();
-    expect(screen.getByText("PSD Timelapse")).toBeInTheDocument();
+    expect(screen.getByText("Timelapse Studio")).toBeInTheDocument();
     expect(screen.getByText("© 2026 PSD Timelapse")).toBeInTheDocument();
   });
 });

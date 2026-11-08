@@ -5,6 +5,12 @@ export interface HomepageNavLink {
   active?: boolean;
 }
 
+export interface HomepageUserProfile {
+  name: string;
+  plan: string;
+  initials: string;
+}
+
 export interface HomepageHeaderProps {
   brandName: string;
   brandIcon: string;
@@ -13,13 +19,15 @@ export interface HomepageHeaderProps {
   isMobileMenuOpen: boolean;
   onOpenStudio: () => void;
   onSettings: () => void;
+  user?: HomepageUserProfile;
 }
 
 /**
- * Passive component surface (role: component): fixed glass header with brand,
- * capsule nav, queue badge, and CTAs. Holds no business logic;
- * all data flows through props. Imports only --pt-* tokens via @shared/common
- * alias and .pt-glass/.pt-glass-card classes (AES201 row 13 compliant).
+ * Passive component surface (role: component): fixed glass header with brand
+ * glass badge, capsule nav (active pill + queue badge), settings icon, white
+ * studio CTA, and user profile. Holds no business logic; all data flows
+ * through props. Consumes --pt-* tokens via inline var(--pt-*) and the
+ * shared .pt-glass/.pt-header classes (AES201 row 13 compliant).
  */
 export function HomepageHeader({
   brandName,
@@ -29,164 +37,114 @@ export function HomepageHeader({
   isMobileMenuOpen,
   onOpenStudio,
   onSettings,
+  user,
 }: HomepageHeaderProps) {
+  const queueLabel =
+    queueCount === 1 ? "1 item in queue" : `${queueCount} items in queue`;
+
+  const queueBadge =
+    queueCount > 0 ? (
+      <span className="queue-badge" aria-label={queueLabel}>
+        {queueCount}
+      </span>
+    ) : null;
+
   return (
     <header
       className="pt-glass pt-header"
       aria-label="Site header"
       data-mobile-menu={isMobileMenuOpen ? "open" : "closed"}
     >
-      <div
-        className="header-inner"
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: "var(--pt-space-md)",
-          padding: `0 var(--pt-space-md)`,
-          height: "100%",
-        }}
-      >
-        <div
-          className="brand"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "var(--pt-space-sm)",
-          }}
-        >
-          <span
-            className="brand-icon"
-            aria-hidden="true"
-            style={{
-              fontSize: "var(--pt-text-headline-md)",
-              lineHeight: 1,
-            }}
-          >
-            {brandIcon}
+      <div className="pt-header-inner">
+        <a className="pt-brand" href="#">
+          <span className="pt-brand-badge" aria-hidden="true">
+            <span className="material-symbols-outlined">{brandIcon}</span>
           </span>
-          <span
-            className="brand-name"
-            style={{
-              fontFamily: "var(--pt-font-sans)",
-              fontSize: "var(--pt-text-headline-sm)",
-              fontWeight: 600,
-              color: "var(--pt-on-surface)",
-              letterSpacing: "-0.02em",
-            }}
-          >
-            {brandName}
-          </span>
-        </div>
+          <span className="pt-brand-name">{brandName}</span>
+        </a>
 
-        <nav
-          className="nav-capsule"
-          aria-label="Main navigation"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "var(--pt-space-xs)",
-            padding: `var(--pt-space-xs) var(--pt-space-md)`,
-            borderRadius: "var(--pt-radius-full)",
-            border: `1px solid var(--pt-outline-variant)`,
-            background: "var(--pt-surface-dim)",
-          }}
-        >
+        <nav className="pt-nav" aria-label="Main navigation">
           {navLinks.map((link) => (
-            <a
-              key={link.id}
-              href={link.href}
-              className="nav-link"
-              aria-current={link.active ? "page" : undefined}
-              style={{
-                padding: `var(--pt-space-xs) var(--pt-space-sm)`,
-                borderRadius: "var(--pt-radius)",
-                fontSize: "var(--pt-text-body-sm)",
-                color: link.active
-                  ? "var(--pt-primary)"
-                  : "var(--pt-on-surface-variant)",
-                textDecoration: "none",
-              }}
-            >
-              {link.label}
-            </a>
+            <span key={link.id} className="pt-nav-item">
+              <a
+                href={link.href}
+                aria-current={link.active ? "page" : undefined}
+              >
+                {link.label}
+              </a>
+              {link.id === "queue" ? queueBadge : null}
+            </span>
           ))}
         </nav>
 
-        <div
-          className="header-actions"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "var(--pt-space-sm)",
-          }}
-        >
-          {queueCount > 0 && (
-            <span
-              className="queue-badge"
-              aria-label={
-                queueCount === 1
-                  ? "1 item in queue"
-                  : `${queueCount} items in queue`
-              }
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                minWidth: "var(--pt-touch-target)",
-                minHeight: "var(--pt-touch-target)",
-                padding: `0 var(--pt-space-sm)`,
-                borderRadius: "var(--pt-radius-full)",
-                background: "var(--pt-primary-container)",
-                color: "var(--pt-on-primary)",
-                fontSize: "var(--pt-text-label-sm)",
-                fontWeight: 600,
-                fontFamily: "var(--pt-font-mono)",
-              }}
-            >
-              {queueCount}
-            </span>
-          )}
+        <div className="pt-header-actions">
           <button
             type="button"
-            className="cta-open-studio"
+            className="pt-icon-btn"
+            aria-label="Settings"
+            onClick={onSettings}
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">
+              settings
+            </span>
+          </button>
+          <button
+            type="button"
+            className="pt-btn pt-btn-white"
+            aria-label="Buka Studio"
             onClick={onOpenStudio}
             style={{
-              padding: `var(--pt-space-xs) var(--pt-space-md)`,
-              borderRadius: "var(--pt-radius-full)",
-              border: `1px solid var(--pt-primary)`,
-              background: "transparent",
-              color: "var(--pt-primary)",
-              fontSize: "var(--pt-text-body-sm)",
-              fontWeight: 600,
-              cursor: "pointer",
-              minWidth: "var(--pt-touch-target)",
-              minHeight: "var(--pt-touch-target)",
+              minHeight: "2.25rem",
+              padding: "0.5rem 1rem",
+              fontSize: "0.75rem",
+              letterSpacing: "normal",
+              textTransform: "none",
+              borderRadius: "0.5rem",
             }}
           >
-            Open Studio
+            Buka Studio
+            <span
+              className="material-symbols-outlined"
+              aria-hidden="true"
+              style={{ fontSize: "1rem" }}
+            >
+              arrow_forward
+            </span>
           </button>
-          <button
-            type="button"
-            className="cta-settings"
-            onClick={onSettings}
-            style={{
-              padding: `var(--pt-space-xs) var(--pt-space-md)`,
-              borderRadius: "var(--pt-radius-full)",
-              border: `1px solid var(--pt-outline-variant)`,
-              background: "transparent",
-              color: "var(--pt-on-surface-variant)",
-              fontSize: "var(--pt-text-body-sm)",
-              fontWeight: 600,
-              cursor: "pointer",
-              minWidth: "var(--pt-touch-target)",
-              minHeight: "var(--pt-touch-target)",
-            }}
-          >
-            Settings
-          </button>
+
+          {user ? (
+            <div className="pt-header-user-group">
+              <span className="pt-header-divider" />
+              <div className="pt-header-user">
+                <div className="pt-header-user-text">
+                  <span className="pt-header-user-name">{user.name}</span>
+                  <span className="pt-header-user-plan">{user.plan}</span>
+                </div>
+                <span className="pt-avatar" aria-hidden="true">
+                  {user.initials}
+                </span>
+              </div>
+            </div>
+          ) : null}
         </div>
       </div>
+
+      {isMobileMenuOpen ? (
+        <div className="pt-mobile-menu">
+          <nav className="pt-mobile-menu-inner" aria-label="Mobile navigation">
+            {navLinks.map((link) => (
+              <a
+                key={link.id}
+                href={link.href}
+                aria-current={link.active ? "page" : undefined}
+              >
+                {link.label}
+                {link.id === "queue" ? queueBadge : null}
+              </a>
+            ))}
+          </nav>
+        </div>
+      ) : null}
     </header>
   );
 }

@@ -1,4 +1,7 @@
-import { HomepageFeatureCard, type HomepageFeatureCard as HomepageFeatureCardData } from "./surface_homepage_feature_card_component";
+import {
+  HomepageFeatureCard,
+  type HomepageFeatureCard as HomepageFeatureCardData,
+} from "./surface_homepage_feature_card_component";
 
 export interface HomepageFeaturesProps {
   eyebrow: string;
@@ -9,11 +12,12 @@ export interface HomepageFeaturesProps {
 
 /**
  * Passive layout surface (role: layout): features grid container composing
- * feature cards. Uses .pt-grid breakpoint-driven column counts
- * (1 col / 2 col @1024px / 3 col @1440px) from packages/shared/common/styles.css
- * and --pt-space-md gap. Consumes --pt-* tokens defined in packages/shared/common/styles.css
- * as inline CSS var() values, and imports the feature card component surface
- * via relative path per AES201 row 13.
+ * feature cards. The section itself carries `.pt-grid` (breakpoint-driven
+ * column counts from packages/shared/common/styles.css) plus `.pt-container`
+ * for the 7xl measure; the header row spans every column via
+ * `.pt-section-head { grid-column: 1 / -1 }`. Tokens come exclusively from
+ * `--pt-*`; imports the feature card component surface via relative path per
+ * AES201 row 13.
  */
 export function HomepageFeatures({
   eyebrow,
@@ -23,53 +27,16 @@ export function HomepageFeatures({
 }: HomepageFeaturesProps) {
   return (
     <section
-      className="pt-grid"
+      className="pt-container pt-grid pt-section"
       aria-labelledby="features-heading"
-      style={{
-        marginBottom: "var(--pt-space-lg)",
-      }}
     >
-      <div className="features-eyebrow">
-        <span
-          className="eyebrow-text"
-          style={{
-            fontFamily: "var(--pt-font-mono)",
-            fontSize: "var(--pt-text-label-md)",
-            color: "var(--pt-primary)",
-            fontWeight: 600,
-            letterSpacing: "0.05em",
-            textTransform: "uppercase",
-          }}
-        >
-          {eyebrow}
-        </span>
+      <div className="pt-section-head">
+        <div className="pt-section-head-title">
+          <span className="pt-eyebrow">{eyebrow}</span>
+          <h2 id="features-heading">{heading}</h2>
+        </div>
+        <p className="pt-section-head-aside">{description}</p>
       </div>
-      <h2
-        id="features-heading"
-        className="features-heading"
-        style={{
-          fontFamily: "var(--pt-font-sans)",
-          fontSize: "var(--pt-text-headline-xl)",
-          fontWeight: 600,
-          color: "var(--pt-on-surface)",
-          margin: "0 0 var(--pt-space-sm) 0",
-          letterSpacing: "-0.03em",
-        }}
-      >
-        {heading}
-      </h2>
-      <p
-        className="features-description"
-        style={{
-          fontFamily: "var(--pt-font-sans)",
-          fontSize: "var(--pt-text-body-md)",
-          color: "var(--pt-on-surface-variant)",
-          lineHeight: 1.6,
-          margin: "0 0 var(--pt-space-lg) 0",
-        }}
-      >
-        {description}
-      </p>
       {cards.map((card) => (
         <HomepageFeatureCard key={card.id} card={card} />
       ))}

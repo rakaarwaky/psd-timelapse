@@ -62,7 +62,7 @@ describe("HomepageHeader unit", () => {
 
   it("calls onOpenStudio when Open Studio button is clicked", () => {
     const { onOpenStudio } = renderHeader();
-    fireEvent.click(screen.getByRole("button", { name: "Open Studio" }));
+    fireEvent.click(screen.getByRole("button", { name: "Buka Studio" }));
     expect(onOpenStudio).toHaveBeenCalledTimes(1);
   });
 

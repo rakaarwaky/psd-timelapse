@@ -10,10 +10,10 @@ export interface HomepageFooterProps {
 }
 
 /**
- * Passive component surface (role: component): footer with status, quick links,
- * and copyright. Holds no business logic; all data flows through props.
- * Imports only --pt-* tokens via @shared/common alias and .pt-glass/.pt-glass-card
- * classes (AES201 row 13 compliant).
+ * Passive component surface (role: component): footer with copyright block,
+ * quick links, and system status. Holds no business logic; all data flows
+ * through props. Imports only --pt-* tokens via @shared/common alias and
+ * .pt-footer/.pt-footer-* classes (AES201 row 13 compliant).
  */
 export function HomepageFooter({
   statusLabel,
@@ -21,67 +21,20 @@ export function HomepageFooter({
   copyright,
 }: HomepageFooterProps) {
   return (
-    <footer className="pt-glass-card" aria-label="Site footer">
-      <div
-        className="footer-inner"
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1fr auto 1fr",
-          gap: "var(--pt-gutter)",
-          padding: `var(--pt-space-lg) var(--pt-space-xl)`,
-          alignItems: "center",
-          borderTop: `1px solid var(--pt-outline-variant)`,
-        }}
-      >
-        <div className="footer-status" aria-label="System status">
-          <span
-            className="status-dot"
-            aria-hidden="true"
-            style={{
-              display: "inline-block",
-              width: "8px",
-              height: "8px",
-              borderRadius: "var(--pt-radius-full)",
-              background: "var(--pt-primary-container)",
-              marginRight: "var(--pt-space-xs)",
-            }}
-          />
-          <span
-            className="status-label"
-            style={{
-              fontSize: "var(--pt-text-body-sm)",
-              color: "var(--pt-on-surface-variant)",
-              fontFamily: "var(--pt-font-sans)",
-            }}
-          >
-            {statusLabel}
+    <footer className="pt-footer" aria-label="Site footer">
+      <div className="pt-footer-inner">
+        <div className="pt-footer-copy">
+          <span>{copyright}</span>
+          <span className="pt-footer-tagline">
+            Apparel Layered PSD → Cinematic Video Generator
           </span>
         </div>
 
         <nav className="quick-links" aria-label="Quick links">
-          <ul
-            className="quick-links-list"
-            style={{
-              display: "flex",
-              gap: "var(--pt-space-md)",
-              listStyle: "none",
-              margin: 0,
-              padding: 0,
-              justifyContent: "center",
-            }}
-          >
+          <ul className="pt-footer-links quick-links-list">
             {quickLinks.map((link) => (
               <li key={link.href} className="quick-link-item">
-                <a
-                  href={link.href}
-                  className="quick-link"
-                  style={{
-                    fontSize: "var(--pt-text-body-sm)",
-                    color: "var(--pt-on-surface-variant)",
-                    textDecoration: "none",
-                    fontFamily: "var(--pt-font-sans)",
-                  }}
-                >
+                <a href={link.href} className="quick-link">
                   {link.label}
                 </a>
               </li>
@@ -89,18 +42,12 @@ export function HomepageFooter({
           </ul>
         </nav>
 
-        <div className="footer-copyright" aria-label="Copyright">
-          <span
-            className="copyright-text"
-            style={{
-              fontSize: "var(--pt-text-code-path)",
-              color: "var(--pt-muted)",
-              fontFamily: "var(--pt-font-mono)",
-              textAlign: "right",
-            }}
-          >
-            {copyright}
-          </span>
+        <div
+          className="footer-status pt-footer-status"
+          aria-label="System status"
+        >
+          <span className="pt-status-dot status-dot" aria-hidden="true" />
+          <span className="status-label">{statusLabel}</span>
         </div>
       </div>
     </footer>

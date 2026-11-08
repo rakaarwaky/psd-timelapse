@@ -24,46 +24,19 @@ export function HomepageWorkflow({
   steps,
 }: HomepageWorkflowProps) {
   return (
-    <section
-      aria-label="Workflow"
-      style={{
-        display: "grid",
-        gap: "var(--pt-space-xl)",
-        padding: "var(--pt-space-xl)",
-        color: "var(--pt-on-surface)",
-      }}
-    >
-      <header>
-        <p
-          style={{
-            color: "var(--pt-primary)",
-            fontSize: "var(--pt-text-label-sm)",
-          }}
-        >
-          {eyebrow}
-        </p>
-        <h2 style={{ fontSize: "var(--pt-text-headline-md)" }}>{heading}</h2>
-        <p
-          style={{
-            color: "var(--pt-on-surface-dim)",
-            fontSize: "var(--pt-text-body-md)",
-          }}
-        >
-          {description}
-        </p>
-      </header>
-      <ol
-        className="pt-grid"
-        style={{
-          listStyle: "none",
-          margin: 0,
-          padding: 0,
-        }}
-      >
-        {steps.map((step) => (
-          <HomepageWorkflowStep key={step.number} {...step} />
-        ))}
-      </ol>
+    <section className="pt-container" aria-label="Workflow">
+      <div className="pt-workflow-panel">
+        <div className="pt-workflow-head">
+          <span className="pt-eyebrow">{eyebrow}</span>
+          <h2>{heading}</h2>
+          <p className="pt-workflow-desc">{description}</p>
+        </div>
+        <ol className="pt-workflow-steps">
+          {steps.map((step) => (
+            <HomepageWorkflowStep key={step.number} {...step} />
+          ))}
+        </ol>
+      </div>
     </section>
   );
 }

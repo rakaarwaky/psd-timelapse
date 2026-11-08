@@ -1,8 +1,3 @@
-/**
- * PR-5: individual showcase video card. Passive component surface; all data
- * flows via props (AES201 row 13, AES406 passive). The preview link targets
- * the studio showcase route; images are lazy/async per the design doc §7.8.
- */
 export interface HomepageShowcaseCard {
   id: string;
   imageSrc: string;
@@ -15,10 +10,18 @@ export interface HomepageShowcaseCard {
   previewHref: string;
 }
 
+/**
+ * PR-5: showcase video card. Passive component surface — renders a single
+ * showcase video poster with duration and layer badges, title, description,
+ * author, and a nested preview link. The card itself is the `<a>` (query
+ * contract: `div[class="pt-grid"] > a`), so "Lihat Preview" stays a span to
+ * avoid a nested link. Layout comes from @shared/common helpers; design
+ * tokens come exclusively from --pt-* CSS custom properties (AES406 passive).
+ */
 export function ShowcaseCard({ card }: { card: HomepageShowcaseCard }) {
   return (
     <a
-      className="pt-glass-card"
+      className="pt-glass-card pt-showcase-card"
       href={card.previewHref}
       aria-label={`Preview ${card.title}`}
     >
@@ -31,11 +34,17 @@ export function ShowcaseCard({ card }: { card: HomepageShowcaseCard }) {
         />
         <span className="pt-duration-badge">{card.duration}</span>
         <span className="pt-layer-badge">{card.layerBadge}</span>
+        <span className="pt-play-badge" aria-hidden="true">
+          <span className="material-symbols-outlined">play_arrow</span>
+        </span>
       </div>
-      <div className="pt-card-body">
-        <h3>{card.title}</h3>
-        <p>{card.description}</p>
-        <span className="pt-card-author">{card.author}</span>
+      <div className="pt-showcase-body">
+        <h3 className="pt-showcase-title">{card.title}</h3>
+        <p className="pt-showcase-desc">{card.description}</p>
+        <div className="pt-card-author">
+          <span className="pt-card-author-name">{card.author}</span>
+          <span className="pt-card-preview">Lihat Preview ↗</span>
+        </div>
       </div>
     </a>
   );

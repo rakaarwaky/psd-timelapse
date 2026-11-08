@@ -1,10 +1,10 @@
 /**
  * Passive component surface (role: component) — final CTA section.
  *
- * Renders eyebrow, heading, body, primary CTA, and secondary CTA. Consumes
- * --pt-* tokens only via inline style strings resolved from the @shared/common
- * stylesheet; holds no business logic (AES406). AES201 row 13 compliant.
- * AES304: no bypass comments.
+ * Renders eyebrow, heading, body, primary CTA, and secondary CTA inside an
+ * elevated glass panel with a radial glow. Consumes --pt-* tokens only via
+ * classes defined in @shared/common; holds no business logic (AES406).
+ * AES201 row 13 compliant. AES304: no bypass comments.
  */
 
 import { ctaStyle, type HomepageCta } from "./utility_homepage_cta";
@@ -26,67 +26,51 @@ export function HomepageCtaSection({
 }: HomepageCtaSectionProps) {
   return (
     <section
-      className="pt-glass"
+      className="pt-container"
       aria-label="CTA section"
       data-testid="cta-section"
     >
-      <div className="pt-glass-card" data-testid="cta-section-card">
-        <span
-          data-testid="cta-eyebrow"
-          style={{
-            fontFamily: "var(--pt-font-mono)",
-            fontSize: "0.75rem",
-            color: "var(--pt-primary)",
-            textTransform: "uppercase",
-            letterSpacing: "0.08em",
-          }}
-        >
+      <div className="pt-cta-panel" data-testid="cta-section-card">
+        <span className="pt-eyebrow" data-testid="cta-eyebrow">
           {eyebrow}
         </span>
-        <h2
-          data-testid="cta-heading"
-          style={{
-            fontFamily: "var(--pt-font-sans)",
-            fontSize: "1.875rem",
-            lineHeight: 1.2,
-            color: "var(--pt-on-surface)",
-          }}
-        >
+        <h2 className="pt-cta-heading" data-testid="cta-heading">
           {heading}
         </h2>
-        <p
-          data-testid="cta-body"
-          style={{
-            color: "var(--pt-on-surface-variant)",
-            fontFamily: "var(--pt-font-sans)",
-            fontSize: "1rem",
-            lineHeight: 1.6,
-          }}
-        >
+        <p className="pt-cta-body" data-testid="cta-body">
           {body}
         </p>
-        <div
-          data-testid="cta-buttons"
-          style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}
-        >
+        <div className="pt-cta-buttons" data-testid="cta-buttons">
           <a
             href={primaryCta.href}
             role="button"
             data-testid="cta-primary"
+            className="pt-btn pt-btn-white"
             style={ctaStyle(primaryCta.variant)}
           >
-            <span className="material-symbols-outlined">{primaryCta.icon}</span>{" "}
+            <span
+              className="material-symbols-outlined"
+              aria-hidden="true"
+              style={{ fontSize: "1.125rem" }}
+            >
+              {primaryCta.icon}
+            </span>
             {primaryCta.label}
           </a>
           <a
             href={secondaryCta.href}
             role="button"
             data-testid="cta-secondary"
+            className="pt-btn pt-btn-subtle"
             style={ctaStyle(secondaryCta.variant)}
           >
-            <span className="material-symbols-outlined">
+            <span
+              className="material-symbols-outlined"
+              aria-hidden="true"
+              style={{ fontSize: "1.125rem" }}
+            >
               {secondaryCta.icon}
-            </span>{" "}
+            </span>
             {secondaryCta.label}
           </a>
         </div>

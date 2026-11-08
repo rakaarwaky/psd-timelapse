@@ -27,7 +27,7 @@ export function HomepagePageLayout({
   footer,
 }: HomepagePageLayoutProps) {
   return (
-    <main className="pt-shell pt-main">
+    <main className="pt-shell pt-main pt-homepage">
       {header}
       {hero}
       {features}

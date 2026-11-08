@@ -53,8 +53,8 @@ describe("root route branch selection", () => {
 
     const { container } = render(<HomepageRoot />);
     expect(container.querySelector("main")).toBeInTheDocument();
-    expect(screen.getByText("PSD Timelapse")).toBeInTheDocument();
-    expect(screen.getByText("PSD to MP4 in")).toBeInTheDocument();
+    expect(screen.getByText("Timelapse Studio")).toBeInTheDocument();
+    expect(screen.getByText("Turn Layered PSD")).toBeInTheDocument();
     expect(screen.getByText("Core Architecture")).toBeInTheDocument();
     expect(screen.getByText("Curated Renders")).toBeInTheDocument();
     expect(screen.getByText("Workflow")).toBeInTheDocument();
@@ -114,13 +114,13 @@ describe("store → header prop wiring", () => {
       render(<HomepageRoot />);
     });
     expect(
-      screen.getByRole("button", { name: "Open Studio" }),
+      screen.getByRole("button", { name: "Buka Studio" }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Settings" }),
     ).toBeInTheDocument();
     act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "Open Studio" }));
+      fireEvent.click(screen.getByRole("button", { name: "Buka Studio" }));
     });
     expect(homepageStore.getState().isMobileMenuOpen).toBe(true);
     act(() => {
@@ -138,7 +138,7 @@ describe("store → DOM re-render sync", () => {
     expect(header).toHaveAttribute("data-mobile-menu", "closed");
 
     act(() => {
-      fireEvent.click(screen.getByRole("button", { name: "Open Studio" }));
+      fireEvent.click(screen.getByRole("button", { name: "Buka Studio" }));
     });
     expect(header).toHaveAttribute("data-mobile-menu", "open");
     expect(homepageStore.getState().isMobileMenuOpen).toBe(true);
