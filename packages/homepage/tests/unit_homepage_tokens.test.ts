@@ -88,9 +88,13 @@ const TOKENS = [
 
 describe("PT design tokens in styles.css", () => {
   it("declares every --pt-* token in :root", () => {
+    // The PT design system lives in the stylesheet's second :root block
+    // (the dashboard block precedes it); target it via its comment marker.
+    const marker = css.indexOf("/* Design tokens: pt");
+    const start = css.indexOf(":root", marker);
     const rootBlock = css.slice(
-      css.indexOf(":root"),
-      css.indexOf("}", css.indexOf(":root")),
+      start,
+      css.indexOf("}", start),
     );
     for (const t of TOKENS) {
       expect(rootBlock, `token ${t} missing from :root`).toContain(t);

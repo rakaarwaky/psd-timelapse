@@ -17,6 +17,7 @@ const aliases: Record<string, string> = {
   "@errors": here + "errors/src",
   "@output": here + "output/src",
   "@queue": here + "queue/src",
+  "@homepage": here + "homepage/src",
 };
 
 export default defineConfig({

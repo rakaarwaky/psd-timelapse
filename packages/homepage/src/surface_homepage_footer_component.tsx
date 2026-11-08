@@ -81,9 +81,6 @@ export function HomepageFooter({
                     textDecoration: "none",
                     fontFamily: "var(--pt-font-sans)",
                   }}
-                  onClick={() => {
-                    // Anchor navigation; no business logic in passive surface.
-                  }}
                 >
                   {link.label}
                 </a>
