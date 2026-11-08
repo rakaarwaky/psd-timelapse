@@ -24,6 +24,7 @@ It is **design for code only**: no implementation, no production source, no comm
 **Current state.** The packages workspace holds feature members (`input`, `output`, `run`, `progress`, `config`, `errors`, `shell`, `client`, `auth`, `tenant`, `jobs`, `upload`, `dashboard`) plus `packages/shared/`. Each feature member carries `src/surface_*_component.tsx` passive surfaces, `FRD.md`, `BACKLOG.md`, and tests. `packages/shell/surfaces/` holds `surface_shell_layout.tsx`, `surface_shell_status_component.tsx`, `surface_dashboard_state_hook.ts`. The composition root is `packages/root_web_main_entry.ts` (mounts `DashboardRoot` → `App`); `packages/root_web_container.ts` is the DI container only. There is no `studio` member and no landing page.
 
 **Pain points.**
+
 1. No visual identity surface exists for the studio product; the shell is a developer dashboard, not a designer-facing landing page.
 2. The reference `code.html` establishes a glassmorphism design language (surfaces #05080c…#2e3b50, primary #a2c9ff/#2f81f7/#58a6ff, Inter + JetBrains Mono, backdrop blur, specular glows, 44px touch targets) that is not captured in `packages/shared/common/styles.css` (which holds a light theme).
 3. AES rules (AES703, AES705, AES201 #13, AES406) must be followed for any new surface, but no design spec exists to govern where a studio surface lives or what it may import.
@@ -66,6 +67,7 @@ It is **design for code only**: no implementation, no production source, no comm
 #### Design-system research (context7 / React best practices)
 
 Resolved `/reactjs/react.dev` and queried design-system best practices (per task constraint). Applied React 19.1.0 patterns:
+
 - Function components with props interfaces; no class components.
 - Composition over configuration: landing page composed of presentational sub-components receiving `className`/`children` overrides.
 - Accessibility via ARIA roles, `aria-label`, `aria-current`, `aria-valuenow`, `aria-valuetext`, `aria-hidden`, focus management, and `prefers-reduced-motion`.
@@ -125,11 +127,13 @@ Token map consumed by studio surfaces (all defined in `packages/shared/common/st
 | Motion | `--pt-duration-fast` / `--pt-duration-base` / `--pt-ease` | 0.2s / 0.3s / cubic-bezier(0.16, 1, 0.3, 1) |
 
 Glassmorphism classes (used identically across all four pages):
+
 - `.pt-glass` — backdrop-blur glass (blur 20px, border rgba(255,255,255,0.08))
 - `.pt-glass-card` — glass card (linear-gradient surface, blur 16px)
 - `.pt-glass-elevated` — elevated glass (stronger shadow)
 
 Layout helpers (used by the studio shell):
+
 - `.pt-shell` — dark shell (`--pt-surface-lowest`, `--pt-on-surface`, `--pt-font-sans`)
 - `.pt-header` — fixed 4rem header (z-50, backdrop-blur)
 - `.pt-main` — main content with `padding-top: 4rem` header offset
@@ -172,6 +176,7 @@ export function StudioLanding({ className, dataQa }: StudioLandingProps): JSX.El
 ```
 
 Structure:
+
 - `<header>` fixed top: brand (`Timelapse Studio` wordmark + inline SVG `motion_photos_on` icon), capsule nav (Home/Studio/Queue/Gallery), settings button, primary CTA (`Buka Studio`), user chip (`Devin Atelier`, `Pro License`).
 - `<main>`: Hero → Studio Canvas Mockup → Feature Grid → Showcase Reel → Workflow Steps → CTA Banner.
 - `<footer>`: copyright, quick links, status indicator.
@@ -233,7 +238,7 @@ No loading/error/empty states: the surface is static marketing content; any asyn
 
 #### File layout (spec)
 
-```
+```text
 packages/studio/
 ├── FRD.md            (created with PR-1 scaffolding; see PR Plan)
 ├── BACKLOG.md        (required pair; specified here)
@@ -281,6 +286,7 @@ export function StudioLanding(props: StudioLandingProps): JSX.Element;
 ```
 
 Before/after:
+
 - Before: no `packages/studio/` member; no landing surface exists.
 - After: `packages/studio/src/surface_studio_landing_component.tsx` (plus sibling sub-component files) exists as passive surfaces; `packages/studio/DESIGN.md` and `packages/studio/BACKLOG.md` added (AES703).
 

@@ -42,8 +42,8 @@ export function FeatureGrid({ className }: FeatureGridProps): JSX.Element {
         </svg>
         <h3 className="pt-feature-title">Instant PSD Parsing</h3>
         <p className="pt-feature-body">
-          Drop in a layered PSD and get a full layer tree — names, masks,
-          blend modes, effects — back in under two seconds.
+          Drop in a layered PSD and get a full layer tree — names, masks, blend
+          modes, effects — back in under two seconds.
         </p>
       </div>
 
@@ -100,10 +100,7 @@ export function FeatureGrid({ className }: FeatureGridProps): JSX.Element {
             stroke="currentColor"
             strokeWidth="1.5"
           />
-          <path
-            d="m10 9 5 3-5 3V9Z"
-            fill="currentColor"
-          />
+          <path d="m10 9 5 3-5 3V9Z" fill="currentColor" />
           <path
             d="M7 20h4"
             stroke="currentColor"

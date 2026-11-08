@@ -63,7 +63,11 @@ export function ShowcaseReel({ className }: ShowcaseReelProps): JSX.Element {
             className="pt-showcase-card pt-glass-card"
             aria-label={`Showcase: ${card.title}`}
           >
-            <div className="pt-showcase-poster" role="img" aria-label="Poster placeholder">
+            <div
+              className="pt-showcase-poster"
+              role="img"
+              aria-label="Poster placeholder"
+            >
               <span className="pt-showcase-play-overlay" aria-hidden="true">
                 <svg
                   width="22"
