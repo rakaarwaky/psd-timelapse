@@ -81,6 +81,17 @@ describe("root route branch selection", () => {
     setHash("");
     expect(resolveRootComponent()).toBe(HomepageRoot);
   });
+
+  it("case-sensitive hash #STUDIO renders DashboardRoot (not HomepageRoot)", () => {
+    setHash("#STUDIO");
+    expect(resolveRootComponent()).toBe(DashboardRoot);
+  });
+
+  it("unusual hash resolves without throwing", () => {
+    setHash("#!@#$%");
+    expect(() => resolveRootComponent()).not.toThrow();
+    expect(resolveRootComponent()).toBe(DashboardRoot);
+  });
 });
 
 describe("store → header prop wiring", () => {
@@ -102,8 +113,12 @@ describe("store → header prop wiring", () => {
     act(() => {
       render(<HomepageRoot />);
     });
-    expect(screen.getByRole("button", { name: "Open Studio" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Settings" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Open Studio" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Settings" }),
+    ).toBeInTheDocument();
     act(() => {
       fireEvent.click(screen.getByRole("button", { name: "Open Studio" }));
     });
@@ -119,7 +134,7 @@ describe("store → DOM re-render sync", () => {
   it("toggling mobile menu updates the header data attribute", () => {
     setHash("#studio");
     const { container } = render(<HomepageRoot />);
-    const header = container.querySelector('[data-mobile-menu]');
+    const header = container.querySelector("[data-mobile-menu]");
     expect(header).toHaveAttribute("data-mobile-menu", "closed");
 
     act(() => {

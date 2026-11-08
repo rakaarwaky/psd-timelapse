@@ -89,4 +89,23 @@ describe("homepageStore unit", () => {
       isMobileMenuOpen: false,
     });
   });
+
+  it("setQueueCount accepts a negative number", () => {
+    act(() => {
+      homepageStore.setQueueCount(-1);
+    });
+    expect(homepageStore.getState().queueCount).toBe(-1);
+  });
+
+  it("setQueueCount returns to 0 after a positive value", () => {
+    act(() => {
+      homepageStore.setQueueCount(2);
+    });
+    expect(homepageStore.getState().queueCount).toBe(2);
+
+    act(() => {
+      homepageStore.setQueueCount(0);
+    });
+    expect(homepageStore.getState().queueCount).toBe(0);
+  });
 });

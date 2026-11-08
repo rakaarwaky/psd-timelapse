@@ -109,7 +109,7 @@ export function HomepageHero({
         >
           {metrics.map((m) => (
             <div
-              key={m.value}
+              key={m.label}
               data-testid="hero-metric"
               style={{
                 display: "flex",

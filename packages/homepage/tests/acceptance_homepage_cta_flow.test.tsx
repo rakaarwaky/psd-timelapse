@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 
 import { HomepageCtaSection } from "../src/surface_homepage_cta_section_component";
 import type { HomepageCtaSectionProps } from "../src/surface_homepage_cta_section_component";
+import { homepageStore } from "../src/surface_homepage_store";
 
 describe("AC-001: open studio from the CTA section", () => {
   const props: HomepageCtaSectionProps = {
@@ -47,6 +48,11 @@ describe("AC-001: open studio from the CTA section", () => {
   });
 
   it("primary CTA links to #studio", () => {
+    homepageStore.setQueueCount(0);
+    homepageStore.toggleMobileMenu();
+    expect(homepageStore.getState().isMobileMenuOpen).toBe(true);
+    homepageStore.toggleMobileMenu();
+
     render(<HomepageCtaSection {...props} />);
 
     const primary = screen.getByTestId("cta-primary");
@@ -54,7 +60,11 @@ describe("AC-001: open studio from the CTA section", () => {
     expect(primary).toHaveAttribute("role", "button");
 
     // Clicking must not throw (no router in jsdom; href is the contract).
+    // The CTA section is a passive surface: clicking the anchor does not
+    // toggle homepageStore.isMobileMenuOpen (that handler is wired in
+    // HomepageRoot's header, not here).
     expect(() => fireEvent.click(primary)).not.toThrow();
+    expect(homepageStore.getState().isMobileMenuOpen).toBe(false);
   });
 
   it("secondary CTA links to #showcase", () => {

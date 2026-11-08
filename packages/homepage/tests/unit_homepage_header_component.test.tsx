@@ -10,7 +10,6 @@ import { HomepageHeader } from "../src/surface_homepage_header_component";
 import type {
   HomepageHeaderProps,
   HomepageNavLink,
-  HomepageUserProfile,
 } from "../src/surface_homepage_header_component";
 
 const defaultLinks: HomepageNavLink[] = [
@@ -18,12 +17,6 @@ const defaultLinks: HomepageNavLink[] = [
   { id: "queue", label: "Queue", href: "#queue" },
   { id: "gallery", label: "Gallery", href: "#gallery" },
 ];
-
-const defaultUser: HomepageUserProfile = {
-  name: "Devin Atelier",
-  plan: "Pro License",
-  initials: "DA",
-};
 
 function renderHeader(props: Partial<HomepageHeaderProps> = {}) {
   const onOpenStudio = vi.fn();
@@ -33,7 +26,6 @@ function renderHeader(props: Partial<HomepageHeaderProps> = {}) {
     brandIcon: "motion_photos_on",
     queueCount: 2,
     navLinks: defaultLinks,
-    user: defaultUser,
     isMobileMenuOpen: false,
     onOpenStudio,
     onSettings,
@@ -68,19 +60,6 @@ describe("HomepageHeader unit", () => {
     expect(screen.queryByLabelText("items in queue")).not.toBeInTheDocument();
   });
 
-  it("renders user profile when user is provided", () => {
-    renderHeader();
-    expect(screen.getByText("Devin Atelier")).toBeInTheDocument();
-    expect(screen.getByText("Pro License")).toBeInTheDocument();
-    expect(screen.getByText("DA")).toBeInTheDocument();
-  });
-
-  it("does not render user profile when user is undefined", () => {
-    renderHeader({ user: undefined });
-    expect(screen.queryByText("Devin Atelier")).not.toBeInTheDocument();
-    expect(screen.queryByText("Pro License")).not.toBeInTheDocument();
-  });
-
   it("calls onOpenStudio when Open Studio button is clicked", () => {
     const { onOpenStudio } = renderHeader();
     fireEvent.click(screen.getByRole("button", { name: "Open Studio" }));
@@ -93,11 +72,19 @@ describe("HomepageHeader unit", () => {
     expect(onSettings).toHaveBeenCalledTimes(1);
   });
 
-  it("reflects mobile menu state on the header data attribute", () => {
+  it("reflects mobile menu state closed on the header data attribute", () => {
     renderHeader();
     expect(screen.getByRole("banner")).toHaveAttribute(
       "data-mobile-menu",
       "closed",
+    );
+  });
+
+  it("reflects mobile menu state open on the header data attribute", () => {
+    renderHeader({ isMobileMenuOpen: true });
+    expect(screen.getByRole("banner")).toHaveAttribute(
+      "data-mobile-menu",
+      "open",
     );
   });
 

@@ -118,7 +118,7 @@ function HomepageRoot() {
   const state = useSyncExternalStore(
     homepageStore.subscribe,
     homepageStore.getState,
-    homepageStore.getState,
+    () => ({ queueCount: 0, isMobileMenuOpen: false }),
   );
 
   return createElement(HomepagePageLayout, {
@@ -131,7 +131,6 @@ function HomepageRoot() {
         { id: "queue", label: "Queue", href: "#queue" },
         { id: "gallery", label: "Gallery", href: "#gallery" },
       ],
-      user: undefined,
       isMobileMenuOpen: state.isMobileMenuOpen,
       onOpenStudio: () => homepageStore.toggleMobileMenu(),
       onSettings: () => homepageStore.toggleMobileMenu(),
@@ -140,9 +139,20 @@ function HomepageRoot() {
       tag: "v1.0",
       headline: "PSD to MP4 in",
       headlineAccent: "real time",
-      subhead: "Upload layered Photoshop documents, reorder layers, and render to video.",
-      primaryCta: { label: "Open Studio", icon: "play_arrow", href: "#studio", variant: "white" },
-      secondaryCta: { label: "View Showcase", icon: "visibility", href: "#showcase", variant: "subtle" },
+      subhead:
+        "Upload layered Photoshop documents, reorder layers, and render to video.",
+      primaryCta: {
+        label: "Open Studio",
+        icon: "play_arrow",
+        href: "#studio",
+        variant: "white",
+      },
+      secondaryCta: {
+        label: "View Showcase",
+        icon: "visibility",
+        href: "#showcase",
+        variant: "subtle",
+      },
       metrics: [
         { value: "60 FPS", label: "Smooth Motion" },
         { value: "4K", label: "Max Resolution" },
@@ -157,36 +167,110 @@ function HomepageRoot() {
       heading: "Engineered for Apparel Designers",
       description: "Three core capabilities power the PSD to MP4 pipeline.",
       cards: [
-        { id: "psd-native", icon: "motion_photos_on", title: "Native .PSD Upload", body: "Open layered Photoshop documents directly.", footLabel: "Direct .PSD Upload", footValue: "Photoshop Native" },
-        { id: "layer-ordering", icon: "layers", title: "Smart Layer Ordering", body: "Reorder layers non-destructively before export.", footLabel: "Layer Control", footValue: "Non-destructive" },
-        { id: "render-export", icon: "play_arrow", title: "Render & Export", body: "Encode to MP4 with H.264 and custom presets.", footLabel: "Render Target", footValue: "MP4 H.264" },
+        {
+          id: "psd-native",
+          icon: "motion_photos_on",
+          title: "Native .PSD Upload",
+          body: "Open layered Photoshop documents directly.",
+          footLabel: "Direct .PSD Upload",
+          footValue: "Photoshop Native",
+        },
+        {
+          id: "layer-ordering",
+          icon: "layers",
+          title: "Smart Layer Ordering",
+          body: "Reorder layers non-destructively before export.",
+          footLabel: "Layer Control",
+          footValue: "Non-destructive",
+        },
+        {
+          id: "render-export",
+          icon: "play_arrow",
+          title: "Render & Export",
+          body: "Encode to MP4 with H.264 and custom presets.",
+          footLabel: "Render Target",
+          footValue: "MP4 H.264",
+        },
       ],
     }),
     showcase: createElement(ShowcaseGrid, {
       eyebrow: "Curated Renders",
       heading: "Showcase Karya Desainer",
       cards: [
-        { id: "hoodie", imageSrc: "https://example.com/hoodie.jpg", imageAlt: "Hoodie timelapse render", duration: "00:12", layerBadge: "HOODIE // 12 LAYERS", title: "Hoodie Timelapse", description: "Layered hoodie with 12 layers.", author: "devin.atelier", previewHref: "#showcase" },
-        { id: "pants", imageSrc: "https://example.com/pants.jpg", imageAlt: "Pants timelapse render", duration: "00:22", layerBadge: "PANTS // 8 LAYERS", title: "Pants Timelapse", description: "Pants with 8 layers.", author: "devin.atelier", previewHref: "#showcase" },
-        { id: "shirt", imageSrc: "https://example.com/shirt.jpg", imageAlt: "Shirt timelapse render", duration: "00:18", layerBadge: "SHIRT // 10 LAYERS", title: "Shirt Timelapse", description: "Shirt with 10 layers.", author: "devin.atelier", previewHref: "#showcase" },
+        {
+          id: "hoodie",
+          imageSrc: "https://example.com/hoodie.jpg",
+          imageAlt: "Hoodie timelapse render",
+          duration: "00:12",
+          layerBadge: "HOODIE // 12 LAYERS",
+          title: "Hoodie Timelapse",
+          description: "Layered hoodie with 12 layers.",
+          author: "devin.atelier",
+          previewHref: "#showcase",
+        },
+        {
+          id: "pants",
+          imageSrc: "https://example.com/pants.jpg",
+          imageAlt: "Pants timelapse render",
+          duration: "00:22",
+          layerBadge: "PANTS // 8 LAYERS",
+          title: "Pants Timelapse",
+          description: "Pants with 8 layers.",
+          author: "devin.atelier",
+          previewHref: "#showcase",
+        },
+        {
+          id: "shirt",
+          imageSrc: "https://example.com/shirt.jpg",
+          imageAlt: "Shirt timelapse render",
+          duration: "00:18",
+          layerBadge: "SHIRT // 10 LAYERS",
+          title: "Shirt Timelapse",
+          description: "Shirt with 10 layers.",
+          author: "devin.atelier",
+          previewHref: "#showcase",
+        },
       ],
     }),
     workflow: createElement(HomepageWorkflow, {
       eyebrow: "Workflow",
       heading: "Three Steps From PSD to Video",
-      description: "Upload a layered PSD, order your layers, and render to video.",
+      description:
+        "Upload a layered PSD, order your layers, and render to video.",
       steps: [
-        { number: "01", title: "Upload PSD", body: "Open your layered Photoshop document directly." },
-        { number: "02", title: "Order Layers", body: "Reorder layers non-destructively before export." },
-        { number: "03", title: "Render & Export", body: "Encode to MP4 with H.264 and custom presets." },
+        {
+          number: "01",
+          title: "Upload PSD",
+          body: "Open your layered Photoshop document directly.",
+        },
+        {
+          number: "02",
+          title: "Order Layers",
+          body: "Reorder layers non-destructively before export.",
+        },
+        {
+          number: "03",
+          title: "Render & Export",
+          body: "Encode to MP4 with H.264 and custom presets.",
+        },
       ],
     }),
     cta: createElement(HomepageCtaSection, {
       eyebrow: "Get Started",
       heading: "Create Your Timelapse",
       body: "Upload a PSD, order your layers, and render to MP4.",
-      primaryCta: { label: "Open Studio", icon: "play_arrow", href: "#studio", variant: "white" },
-      secondaryCta: { label: "View Showcase", icon: "visibility", href: "#showcase", variant: "subtle" },
+      primaryCta: {
+        label: "Open Studio",
+        icon: "play_arrow",
+        href: "#studio",
+        variant: "white",
+      },
+      secondaryCta: {
+        label: "View Showcase",
+        icon: "visibility",
+        href: "#showcase",
+        variant: "subtle",
+      },
     }),
     footer: createElement(HomepageFooter, {
       statusLabel: "System Status",
@@ -213,7 +297,8 @@ export function resolveRootComponent(): ComponentType<{}> {
 export { HomepageRoot, DashboardRoot };
 
 function RootRouter() {
-  const [Component, setComponent] = useState<ComponentType<{}>>(resolveRootComponent);
+  const [Component, setComponent] =
+    useState<ComponentType<{}>>(resolveRootComponent);
 
   useEffect(() => {
     const onNavigate = () => setComponent(resolveRootComponent);

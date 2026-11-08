@@ -5,18 +5,11 @@ export interface HomepageNavLink {
   active?: boolean;
 }
 
-export interface HomepageUserProfile {
-  name: string;
-  plan: string;
-  initials: string;
-}
-
 export interface HomepageHeaderProps {
   brandName: string;
   brandIcon: string;
   queueCount: number;
   navLinks: HomepageNavLink[];
-  user?: HomepageUserProfile;
   isMobileMenuOpen: boolean;
   onOpenStudio: () => void;
   onSettings: () => void;
@@ -33,7 +26,6 @@ export function HomepageHeader({
   brandIcon,
   queueCount,
   navLinks,
-  user,
   isMobileMenuOpen,
   onOpenStudio,
   onSettings,
@@ -115,9 +107,6 @@ export function HomepageHeader({
                   : "var(--pt-on-surface-variant)",
                 textDecoration: "none",
               }}
-              onClick={() => {
-                // Anchor navigation; no business logic in passive surface.
-              }}
             >
               {link.label}
             </a>
@@ -157,62 +146,6 @@ export function HomepageHeader({
             >
               {queueCount}
             </span>
-          )}
-          {user && (
-            <div
-              className="user-profile"
-              aria-label={user.name}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "var(--pt-space-sm)",
-              }}
-            >
-              <span
-                className="user-initials"
-                aria-hidden="true"
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  minWidth: "var(--pt-touch-target)",
-                  minHeight: "var(--pt-touch-target)",
-                  borderRadius: "var(--pt-radius-full)",
-                  background: "var(--pt-surface-container)",
-                  border: `1px solid var(--pt-outline-variant)`,
-                  fontSize: "var(--pt-text-body-sm)",
-                  fontWeight: 600,
-                  color: "var(--pt-on-surface)",
-                  fontFamily: "var(--pt-font-sans)",
-                }}
-              >
-                {user.initials}
-              </span>
-              <div className="user-info">
-                <span
-                  className="user-name"
-                  style={{
-                    display: "block",
-                    fontSize: "var(--pt-text-body-sm)",
-                    fontWeight: 600,
-                    color: "var(--pt-on-surface)",
-                  }}
-                >
-                  {user.name}
-                </span>
-                <span
-                  className="user-plan"
-                  style={{
-                    display: "block",
-                    fontSize: "var(--pt-text-code-path)",
-                    color: "var(--pt-on-surface-dim)",
-                    fontFamily: "var(--pt-font-mono)",
-                  }}
-                >
-                  {user.plan}
-                </span>
-              </div>
-            </div>
           )}
           <button
             type="button"

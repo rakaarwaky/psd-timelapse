@@ -69,4 +69,16 @@ describe("HomepageHero unit", () => {
     );
     expect(screen.getByTestId("hero-canvas-status")).toHaveTextContent("live");
   });
+
+  it("renders canvas status idle", () => {
+    render(<HomepageHero {...props} canvasStatus="idle" />);
+
+    expect(screen.getByTestId("hero-canvas-status")).toHaveTextContent("idle");
+  });
+
+  it("renders with empty metrics", () => {
+    render(<HomepageHero {...props} metrics={[]} />);
+
+    expect(screen.queryAllByTestId("hero-metric")).toHaveLength(0);
+  });
 });
