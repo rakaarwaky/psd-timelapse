@@ -24,7 +24,11 @@ import type { ComponentType } from "react";
 
 import { useDashboard } from "./shell/surfaces/surface_dashboard_state_hook";
 import { App } from "./shell/surfaces/surface_shell_layout";
-import { QueueSurface, type QueuedItem, type CompletedItem } from "@queue/surface_queue_component";
+import {
+  QueueSurface,
+  type QueuedItem,
+  type CompletedItem,
+} from "@queue/surface_queue_component";
 
 import { ConfigPanel } from "./config/src/surface_config_output_component";
 import { ErrorPanel } from "./errors/src/surface_error_panel_component";
