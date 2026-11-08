@@ -102,8 +102,18 @@ function ActiveProcessing({
   const clampedPercent = Math.min(Math.max(percent, 0), 100);
 
   return (
-    <div className="pt-glass-card" style={{ borderRadius: "1rem", padding: "1.25rem" }}>
-      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.75rem" }}>
+    <div
+      className="pt-glass-card"
+      style={{ borderRadius: "1rem", padding: "1.25rem" }}
+    >
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "0.5rem",
+          marginBottom: "0.75rem",
+        }}
+      >
         <span
           style={{
             display: "inline-block",
@@ -113,15 +123,34 @@ function ActiveProcessing({
             background: "var(--pt-primary-container)",
           }}
         />
-        <span style={{ fontSize: "0.75rem", fontWeight: 600, letterSpacing: "0.05em" }}>
+        <span
+          style={{
+            fontSize: "0.75rem",
+            fontWeight: 600,
+            letterSpacing: "0.05em",
+          }}
+        >
           PROCESSING
         </span>
-        <span style={{ marginLeft: "auto", fontFamily: "var(--pt-font-mono)", fontSize: "0.75rem" }}>
+        <span
+          style={{
+            marginLeft: "auto",
+            fontFamily: "var(--pt-font-mono)",
+            fontSize: "0.75rem",
+          }}
+        >
           {clampedPercent}%
         </span>
       </div>
 
-      <div style={{ display: "flex", alignItems: "center", gap: "0.75rem", marginBottom: "0.75rem" }}>
+      <div
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "0.75rem",
+          marginBottom: "0.75rem",
+        }}
+      >
         <span
           style={{
             fontFamily: "var(--pt-font-mono)",
@@ -138,7 +167,14 @@ function ActiveProcessing({
           <button
             type="button"
             className="pt-glass"
-            style={{ minWidth: "var(--pt-touch-target)", minHeight: "var(--pt-touch-target)", borderRadius: "var(--pt-radius-lg)", cursor: "pointer", background: "transparent", color: "var(--pt-on-surface)" }}
+            style={{
+              minWidth: "var(--pt-touch-target)",
+              minHeight: "var(--pt-touch-target)",
+              borderRadius: "var(--pt-radius-lg)",
+              cursor: "pointer",
+              background: "transparent",
+              color: "var(--pt-on-surface)",
+            }}
             aria-label="Pause render"
             onClick={() => onPause(run.run_id)}
           >
@@ -147,7 +183,14 @@ function ActiveProcessing({
           <button
             type="button"
             className="pt-glass"
-            style={{ minWidth: "var(--pt-touch-target)", minHeight: "var(--pt-touch-target)", borderRadius: "var(--pt-radius-lg)", cursor: "pointer", background: "transparent", color: "var(--pt-on-surface)" }}
+            style={{
+              minWidth: "var(--pt-touch-target)",
+              minHeight: "var(--pt-touch-target)",
+              borderRadius: "var(--pt-radius-lg)",
+              cursor: "pointer",
+              background: "transparent",
+              color: "var(--pt-on-surface)",
+            }}
             aria-label="Cancel render"
             onClick={() => onCancel(run.run_id)}
           >
@@ -162,7 +205,11 @@ function ActiveProcessing({
         aria-valuemin={0}
         aria-valuemax={100}
         aria-valuenow={clampedPercent}
-        aria-valuetext={progress ? `${clampedPercent}%: ${progress.message}` : `${clampedPercent}%`}
+        aria-valuetext={
+          progress
+            ? `${clampedPercent}%: ${progress.message}`
+            : `${clampedPercent}%`
+        }
         style={{
           height: 8,
           background: "rgba(0,0,0,0.5)",
@@ -211,7 +258,14 @@ function QueuedItemRow({ item }: { item: QueuedItem }) {
         gap: "0.75rem",
       }}
     >
-      <span style={{ fontFamily: "var(--pt-font-mono)", fontSize: "0.75rem", fontWeight: 600, minWidth: "1.5rem" }}>
+      <span
+        style={{
+          fontFamily: "var(--pt-font-mono)",
+          fontSize: "0.75rem",
+          fontWeight: 600,
+          minWidth: "1.5rem",
+        }}
+      >
         {String(item.position).padStart(2, "0")}
       </span>
       <span
@@ -227,7 +281,13 @@ function QueuedItemRow({ item }: { item: QueuedItem }) {
         {basename(item.inputPath)}
       </span>
       {item.sizeBytes !== undefined && (
-        <span style={{ fontFamily: "var(--pt-font-mono)", fontSize: "0.75rem", color: "var(--pt-on-surface-dim)" }}>
+        <span
+          style={{
+            fontFamily: "var(--pt-font-mono)",
+            fontSize: "0.75rem",
+            color: "var(--pt-on-surface-dim)",
+          }}
+        >
           {formatBytes(item.sizeBytes)}
         </span>
       )}
@@ -260,9 +320,17 @@ function CompletedItemCard({ item }: { item: CompletedItem }) {
         >
           {basename(item.inputPath)}
         </p>
-        <p style={{ margin: 0, fontSize: "0.75rem", color: "var(--pt-on-surface-dim)" }}>
+        <p
+          style={{
+            margin: 0,
+            fontSize: "0.75rem",
+            color: "var(--pt-on-surface-dim)",
+          }}
+        >
           {formatDuration(item.durationSeconds)}
-          {item.sizeBytes !== undefined ? ` · ${formatBytes(item.sizeBytes)}` : ""}
+          {item.sizeBytes !== undefined
+            ? ` · ${formatBytes(item.sizeBytes)}`
+            : ""}
         </p>
       </div>
       <button
@@ -275,7 +343,10 @@ function CompletedItemCard({ item }: { item: CompletedItem }) {
           borderRadius: "var(--pt-radius-lg)",
           cursor: item.outputPath !== undefined ? "pointer" : "not-allowed",
           background: "transparent",
-          color: item.outputPath !== undefined ? "var(--pt-primary)" : "var(--pt-muted)",
+          color:
+            item.outputPath !== undefined
+              ? "var(--pt-primary)"
+              : "var(--pt-muted)",
           opacity: item.outputPath !== undefined ? 1 : 0.45,
         }}
         aria-label={`Download ${basename(item.inputPath)}`}
@@ -302,9 +373,20 @@ export function QueueSurface({
     <div className="pt-shell" style={{ minHeight: "100vh" }}>
       <QueueHeader activeCount={activeCount} />
 
-      <section className="pt-main" style={{ maxWidth: 1240, margin: "0 auto", padding: "5rem 1rem 2rem" }}>
+      <section
+        className="pt-main"
+        style={{ maxWidth: 1240, margin: "0 auto", padding: "5rem 1rem 2rem" }}
+      >
         <section aria-label={ariaLabelActive ?? "Active processing"}>
-          <h2 style={{ fontSize: "0.95rem", textTransform: "uppercase", letterSpacing: "0.04em", color: "var(--pt-on-surface-variant)", marginBottom: "0.75rem" }}>
+          <h2
+            style={{
+              fontSize: "0.95rem",
+              textTransform: "uppercase",
+              letterSpacing: "0.04em",
+              color: "var(--pt-on-surface-variant)",
+              marginBottom: "0.75rem",
+            }}
+          >
             Active Processing
           </h2>
           {active.run !== null ? (
@@ -321,12 +403,29 @@ export function QueueSurface({
           )}
         </section>
 
-        <section aria-label={ariaLabelQueued ?? "Queued renders"} style={{ marginTop: "1.5rem" }}>
-          <h2 style={{ fontSize: "0.95rem", textTransform: "uppercase", letterSpacing: "0.04em", color: "var(--pt-on-surface-variant)", marginBottom: "0.75rem" }}>
+        <section
+          aria-label={ariaLabelQueued ?? "Queued renders"}
+          style={{ marginTop: "1.5rem" }}
+        >
+          <h2
+            style={{
+              fontSize: "0.95rem",
+              textTransform: "uppercase",
+              letterSpacing: "0.04em",
+              color: "var(--pt-on-surface-variant)",
+              marginBottom: "0.75rem",
+            }}
+          >
             Queued
           </h2>
           {queued.length > 0 ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: "0.5rem" }}>
+            <div
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: "0.5rem",
+              }}
+            >
               {queued.map((item) => (
                 <QueuedItemRow key={item.id} item={item} />
               ))}
@@ -338,8 +437,19 @@ export function QueueSurface({
           )}
         </section>
 
-        <section aria-label={ariaLabelCompleted ?? "Completed renders"} style={{ marginTop: "1.5rem" }}>
-          <h2 style={{ fontSize: "0.95rem", textTransform: "uppercase", letterSpacing: "0.04em", color: "var(--pt-on-surface-variant)", marginBottom: "0.75rem" }}>
+        <section
+          aria-label={ariaLabelCompleted ?? "Completed renders"}
+          style={{ marginTop: "1.5rem" }}
+        >
+          <h2
+            style={{
+              fontSize: "0.95rem",
+              textTransform: "uppercase",
+              letterSpacing: "0.04em",
+              color: "var(--pt-on-surface-variant)",
+              marginBottom: "0.75rem",
+            }}
+          >
             Completed
           </h2>
           {completed.length > 0 ? (
