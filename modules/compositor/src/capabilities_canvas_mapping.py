@@ -14,14 +14,14 @@ from modules.shared.src.compositor.taxonomy_compositor_vo import (
 )
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ───
 class CapabilitiesCanvasMapping(ICanvasMappingProtocol):
     """Create the shared 9:16 canvas mapping for one compositor run."""
 
     def __init__(self) -> None:
         pass
 
-    # ─── Block 2: Public Contract  ──
+    # ─── Block 2: Module Contract ───
     def build_canvas_mapping(
         self,
         output_size: tuple[int, int],
@@ -44,7 +44,7 @@ class CapabilitiesCanvasMapping(ICanvasMappingProtocol):
             document_rect=document_rect,
         )
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    # ─── Block 3: Module Helpers ───
     def __repr__(self) -> str:
         return "CapabilitiesCanvasMapping()"
 

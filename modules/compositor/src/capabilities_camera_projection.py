@@ -30,7 +30,7 @@ from modules.shared.src.compositor.utility_camera_framing import (
 )
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ───
 @dataclass(frozen=True)
 class CapabilitiesCameraProjection(ICameraProjectionProtocol):
     """Project every independent compositor plane through one perspective camera."""
@@ -38,7 +38,7 @@ class CapabilitiesCameraProjection(ICameraProjectionProtocol):
     default_distance: float = DEFAULT_CAMERA_DISTANCE
     default_focal_length: float = DEFAULT_FOCAL_LENGTH
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ─────
+    # ─── Block 2: Module Contract ───
     def compute_frame_camera_state(
         self,
         manifest_layers: Sequence[Mapping[str, object]],
@@ -123,7 +123,7 @@ class CapabilitiesCameraProjection(ICameraProjectionProtocol):
         required_width = visible_width + 2.0 * offset_x
         return max(required_height / height, required_width / width) * margin
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    # ─── Block 3: Module Helpers ───
     def __repr__(self) -> str:
         return (
             f"CapabilitiesCameraProjection(default_distance={self.default_distance}, "

@@ -34,14 +34,14 @@ from modules.shared.src.renderer.contract_rasterizer_protocol import (
 )
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ───
 class CapabilitiesDebugInspection(ICompositorDebugProtocol):
     """Renders the diagnostic frames the debug surfaces request."""
 
     def __init__(self, rasterizer: IRasterizerProtocol) -> None:
         self._rasterizer = rasterizer
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ─────
+    # ─── Block 2: Module Contract ───
     def compose_debug_frame(self, request: DebugFrameRequestVO) -> FilePath:
         """Rasterize one mockup frame over the audit checkerboard and save it."""
         scene_frame = SceneFrame(
@@ -70,7 +70,7 @@ class CapabilitiesDebugInspection(ICompositorDebugProtocol):
         output.save(request.output_path.value)
         return request.output_path
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    # ─── Block 3: Module Helpers ───
     def __repr__(self) -> str:
         return "CapabilitiesDebugInspection()"
 

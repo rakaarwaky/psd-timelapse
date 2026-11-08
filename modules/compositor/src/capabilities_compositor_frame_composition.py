@@ -48,7 +48,7 @@ from modules.shared.src.compositor.utility_texture_registry import (
 class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol):
     """Resolve a frame's planes and assemble the immutable SceneFrame."""
 
-    # ─── Block 1: Class Definition & Constructor ──────────────
+    # ─── Block 1: Module Declaration ───
     def __init__(
         self,
         interaction_ui: IInteractionUIProtocol,
@@ -61,7 +61,7 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
         self._design_mockup = design_mockup
         self._camera_projection = camera_projection
 
-    # ─── Block 2: Public Contract  ──
+    # ─── Block 2: Module Contract ───
     def build_scene_frame(
         self,
         scene: CompositedSceneVO,
@@ -96,7 +96,7 @@ class CapabilitiesCompositorFrameComposition(ICompositorFrameCompositionProtocol
             frame_index=frame_index,
         )
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    # ─── Block 3: Module Helpers ───
     def _resolve_camera_and_design_planes(
         self, scene: CompositedSceneVO, frame_index: int
     ) -> tuple[CameraState, Sequence[SceneLayer]]:

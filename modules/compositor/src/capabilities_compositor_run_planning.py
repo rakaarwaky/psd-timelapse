@@ -24,14 +24,14 @@ from modules.shared.src.compositor.taxonomy_compositor_preparation_vo import (
 from modules.shared.src.compositor.utility_manifest_archive import archive_run_manifests
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ───
 class CapabilitiesCompositorRunPlanning(ICompositorRunPlanningProtocol):
     """Reserve one run's folders and validate the manifests its planners wrote."""
 
     def __init__(self) -> None:
         pass
 
-    # ─── Block 2: Public Contract  ──
+    # ─── Block 2: Module Contract ───
     def reserve_run_paths(
         self, source_path: Path, work_dir: Path
     ) -> CompositorRunPathsVO:
@@ -109,7 +109,7 @@ class CapabilitiesCompositorRunPlanning(ICompositorRunPlanningProtocol):
             fps=manifests.declared_fps,
         )
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    # ─── Block 3: Module Helpers ───
     def __repr__(self) -> str:
         return "CapabilitiesCompositorRunPlanning()"
 

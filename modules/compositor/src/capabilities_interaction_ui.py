@@ -41,14 +41,14 @@ from modules.shared.src.compositor.utility_texture_registry import (
 )
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ───
 class CapabilitiesInteractionUI(IInteractionUIProtocol):
     """Build cursor and brush UI as a transparent texture plane per frame."""
 
     def __init__(self) -> None:
         pass
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ─────
+    # ─── Block 2: Module Contract ───
     def generate_interaction_ui(
         self,
         context: InteractionFrameContext,
@@ -67,7 +67,7 @@ class CapabilitiesInteractionUI(IInteractionUIProtocol):
         store_texture(str(path), overlay)
         return path
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    # ─── Block 3: Module Helpers ───
     def __repr__(self) -> str:
         return "CapabilitiesInteractionUI()"
 
