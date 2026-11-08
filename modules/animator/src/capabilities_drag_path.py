@@ -26,11 +26,11 @@ from modules.shared.src.animator.utility_animator_easing import natural_arc
 from modules.shared.src.common.taxonomy_common_vo import Rect2D
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ───
 class DragPathAnimator(IDragPathGeneratorProtocol):
     """Generate eased drag paths from a source edge to PSD-native bounds."""
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ─────
+    # ─── Block 2: Module Contract ───
     @staticmethod
     def generate_drag_path(
         source_direction: SourceDirectionVO,
@@ -83,7 +83,7 @@ class DragPathAnimator(IDragPathGeneratorProtocol):
             )
         return motion_keyframes, drag_keyframes
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    # ─── Block 3: Module Helpers ───
     @staticmethod
     def _is_valid_bounds(bounds: Rect2D) -> bool:
         """Check that all bound values are finite and dimensions are positive."""

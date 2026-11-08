@@ -23,11 +23,11 @@ from modules.shared.src.animator.utility_animator_silk_easing import silk_ease
 from modules.shared.src.common.taxonomy_common_vo import Rect2D
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ───
 class BrushPathAnimator(IAnimateBrushProtocol):
     """Generate a longest-axis brush sweep within PSD-native layer bounds."""
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ─────
+    # ─── Block 2: Module Contract ───
     @staticmethod
     def generate_brush_path(
         layer_bounds: Rect2D,
@@ -83,7 +83,7 @@ class BrushPathAnimator(IAnimateBrushProtocol):
             )
         return motion_keyframes, brush_keyframes
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    # ─── Block 3: Module Helpers ───
     @staticmethod
     def _validate_bounds(bounds: Rect2D) -> None:
         """Raise when the sweep path cannot be resolved (FR-002 error case)."""
