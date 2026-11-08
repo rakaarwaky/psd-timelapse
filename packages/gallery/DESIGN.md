@@ -8,7 +8,6 @@ The gallery surface is a passive web component that renders a grid of completed 
 
 ### DS-GALLERY-001: Surface shell and layout
 
-
 | Variant      | Use case                                         | Token                        | Value                                      |
 | ------------ | ------------------------------------------------ | ---------------------------- | ------------------------------------------ |
 | Root section | Gallery page outer frame, `aria-label="Gallery"` | `.gallery pt-shell`          | `--pt-background`, `--pt-on-surface`       |
@@ -17,9 +16,7 @@ The gallery surface is a passive web component that renders a grid of completed 
 | Count badge  | "N completed" count, mono font                   | `.gallery__count`            | `--pt-font-mono`, `--pt-surface-lowest`    |
 | Main body    | Contains cards and state panels                  | `.pt-main`                   | `--pt-background`                          |
 
-
 ### DS-GALLERY-002: Featured render card
-
 
 | Variant           | Use case                                 | Token                              | Value                                 |
 | ----------------- | ---------------------------------------- | ---------------------------------- | ------------------------------------- |
@@ -31,9 +28,7 @@ The gallery surface is a passive web component that renders a grid of completed 
 | Play button       | Plays the featured render                | `.pt-glass`                        | `onPlay(runId)` callback              |
 | Download button   | Downloads the featured render            | `.pt-glass`                        | `onDownload(runId)` callback          |
 
-
 ### DS-GALLERY-003: Individual render card
-
 
 | Variant         | Use case                          | Token                          | Value                             |
 | --------------- | --------------------------------- | ------------------------------ | --------------------------------- |
@@ -43,9 +38,7 @@ The gallery surface is a passive web component that renders a grid of completed 
 | Metadata        | Input path, size, state           | `.gallery__meta`               | `--pt-font-mono`                  |
 | Play / Download | Action buttons                    | `.pt-glass`                    | `onPlay` / `onDownload` callbacks |
 
-
 ### DS-GALLERY-004: Recent renders grid
-
 
 | Variant         | Use case               | Token                                           | Value                  |
 | --------------- | ---------------------- | ----------------------------------------------- | ---------------------- |
@@ -53,9 +46,7 @@ The gallery surface is a passive web component that renders a grid of completed 
 | Grid            | Responsive card grid   | `.gallery__grid`                                | `grid-cols` responsive |
 | Empty grid      | No recent runs         | renders nothing / empty state                   | —                      |
 
-
 ### DS-GALLERY-005: States — empty / loading / error / loaded
-
 
 | Variant | Use case                    | Token                                              | Value                           |
 | ------- | --------------------------- | -------------------------------------------------- | ------------------------------- |
@@ -64,23 +55,19 @@ The gallery surface is a passive web component that renders a grid of completed 
 | Error   | Error code/message + retry  | `.gallery__error pt-glass-card`, `role="alert"`    | `--pt-error`, `<code>` for code |
 | Loaded  | Featured card + recent grid | `.gallery` shell + cards                           | all tokens above                |
 
-
 ### DS-GALLERY-006: Props interface
-
 
 | Variant         | Use case                         | Token                                 | Value                               |
 | --------------- | -------------------------------- | ------------------------------------- | ----------------------------------- |
 | snapshot        | Canonical `DashboardSnapshot` VO | `GallerySurfaceProps.snapshot`        | Taxonomy VO, required               |
 | featuredRun     | Optional featured `RunResult`    | `GallerySurfaceProps.featuredRun`     | `RunResult | null`                  |
 | recentRuns      | Recent renders list              | `GallerySurfaceProps.recentRuns`      | `RunResult[] | null`                |
-| outputMetaByRun | Output meta keyed by run\_id     | `GallerySurfaceProps.outputMetaByRun` | `Record<string, OutputMeta | null>` |
+| outputMetaByRun | Output meta keyed by run_id      | `GallerySurfaceProps.outputMetaByRun` | `Record<string, OutputMeta | null>` |
 | onPlay          | Play callback                    | `GallerySurfaceProps.onPlay`          | `(runId: string) => void`           |
 | onDownload      | Download callback                | `GallerySurfaceProps.onDownload`      | `(runId: string) => void`           |
 | onRefresh       | Refresh callback                 | `GallerySurfaceProps.onRefresh`       | `() => void`                        |
 
-
 ### DS-GALLERY-007: Responsive breakpoints
-
 
 | Variant          | Use case                              | Token                            | Value           |
 | ---------------- | ------------------------------------- | -------------------------------- | --------------- |
@@ -88,9 +75,7 @@ The gallery surface is a passive web component that renders a grid of completed 
 | Field Laptop     | `1024–1439px`, grid 2 cols            | `--pt-breakpoint-field-laptop`   | `1024px–1439px` |
 | Studio Desktop   | `>= 1440px`, grid 3 cols              | `--pt-breakpoint-studio-desktop` | `>= 1440px`     |
 
-
 ### DS-GALLERY-008: Token map
-
 
 | Variant      | Use case                          | Token                                                     | Value                  |
 | ------------ | --------------------------------- | --------------------------------------------------------- | ---------------------- |
@@ -106,10 +91,9 @@ The gallery surface is a passive web component that renders a grid of completed 
 | Spacing      | Gutters and space scale           | `--pt-gutter` … `--pt-space-xl`                           | shared `--pt-*`        |
 | Touch target | Minimum tap target                | `--pt-touch-target`                                       | shared `--pt-*`        |
 | Motion       | Durations and easing              | `--pt-duration-fast` / `--pt-duration-base` / `--pt-ease` | shared `--pt-*`        |
-
+| Import boundary | AES201 row 13 / AES406       | Taxonomy VOs + state constants + shared styles only     | contract/agent/capabilities never imported |
 
 ## Reference
-
 
 | Artifact     | Purpose                                         | Link                                     |
 | ------------ | ----------------------------------------------- | ---------------------------------------- |

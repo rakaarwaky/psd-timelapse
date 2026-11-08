@@ -1,25 +1,70 @@
 # Feature Backlog: Gallery Surface
 
 FRD: [FRD.md](FRD.md)
+
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
+
 AES rules: [ARCHITECTURE.md](../../ARCHITECTURE.md)
-State: Done (design-only PR-1); implementation pending PR-2/PR-3
-Last Updated: 2026-11-08
+
+State: Spec (design-only PR-1); implementation pending PR-2/PR-3
+
+Last Updated: 2026-11-09
 
 ## Progress Overview
 
-Done: Gallery surface file + design doc created (design-only). `{FR-GALLERY-001}` spec recorded.
-Blocked: PR-2 route wiring and PR-3 tests not started.
+Done: Gallery surface file + design doc created (design-only). `{DS-GALLERY-001}` through `{DS-GALLERY-008}` spec recorded in DESIGN.md.
+
+Blocked: route wiring (PR-2) and tests (PR-3) not started.
 
 ## Backlog Status
 
-| ID | FRD Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
+### DS-GALLERY-001
+
+| ID | DESIGN Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
 |---|---|---|---|---|---|---|---|---|
-| FR-GALLERY-001 | FR-GALLERY-001 | Passive gallery surface component (`surface_gallery_component.tsx`) + `GallerySurfaceProps` + component anatomy (GalleryShell, FeaturedRenderCard, RenderCard, RecentRendersGrid, GalleryEmpty, GalleryLoading, GalleryError) | P1 | Done | `packages/gallery/src/surface_gallery_component.tsx` created; imports Taxonomy VOs + shared styles only; states empty/loading/error/loaded prop-driven; no bypass comments | @raka | `packages/shared/api/taxonomy_shared_api_vo.ts`, `packages/shared/api/taxonomy_shared_state_constant.ts`, `packages/shared/common/styles.css` | 2026-11-08 |
-| FR-GALLERY-002 | FR-GALLERY-002 | Gallery design document (`DESIGN.md`) copied from merged 4-surface design doc section 5 | P1 | Done | `packages/gallery/DESIGN.md` created | @raka | FR-GALLERY-001 | 2026-11-08 |
-| FR-GALLERY-003 | FR-GALLERY-003 | Gallery backlog task tracking table (`BACKLOG.md`, nine-column schema) | P1 | Done | `packages/gallery/BACKLOG.md` created | @raka | FR-GALLERY-001 | 2026-11-08 |
-| FR-GALLERY-004 | FR-GALLERY-004 | Wire gallery surface into shell route `/gallery`; composition root derives featured/recent runs from `DashboardSnapshot`; implements `onPlay`/`onDownload`/`onRefresh` callbacks | P2 | Blocked | Not started; surface file present; needs root wiring and `packages/shell/surfaces/surface_shell_layout.tsx` gallery slot | @raka | FR-GALLERY-001 | 2026-11-08 |
-| FR-GALLERY-005 | FR-GALLERY-005 | Add integration tests for gallery surface states (empty/loading/error/loaded), responsive grid class mapping, prop rendering | P2 | Blocked | Not started; mirrors `packages/output/tests/integration_output_download.test.tsx` pattern | @raka | FR-GALLERY-001, FR-GALLERY-004 | 2026-11-08 |
+| DS-GALLERY-001 | DESIGN.md | Surface shell and layout (root section, header, title, count badge, main body) | P1 | Spec | `packages/gallery/src/surface_gallery_component.tsx` created; shell `GalleryShell`, header, title, count rendered | @raka | `packages/shared/common/styles.css` tokens | 2026-11-09 |
+
+### DS-GALLERY-002
+
+| ID | DESIGN Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
+|---|---|---|---|---|---|---|---|---|
+| DS-GALLERY-002 | DESIGN.md | Featured render card (16/10 media, duration badge, metadata chip row, play/download buttons) | P1 | Spec | `FeaturedRenderCard` present; imports Taxonomy VOs + shared styles only; no bypass comments | @raka | `packages/shared/api/taxonomy_shared_api_vo.ts`, `packages/shared/api/taxonomy_shared_state_constant.ts` | 2026-11-09 |
+
+### DS-GALLERY-003
+
+| ID | DESIGN Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
+|---|---|---|---|---|---|---|---|---|
+| DS-GALLERY-003 | DESIGN.md | Individual render card (media, duration, metadata, play/download) | P1 | Spec | `RenderCard` present; prop-driven, no business logic | @raka | DS-GALLERY-002 | 2026-11-09 |
+
+### DS-GALLERY-004
+
+| ID | DESIGN Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
+|---|---|---|---|---|---|---|---|---|
+| DS-GALLERY-004 | DESIGN.md | Recent renders grid (section heading, responsive grid, empty grid) | P1 | Spec | `RecentRendersGrid` present; renders what it receives, no capping inside surface | @raka | DS-GALLERY-003 | 2026-11-09 |
+
+### DS-GALLERY-005
+
+| ID | DESIGN Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
+|---|---|---|---|---|---|---|---|---|
+| DS-GALLERY-005 | DESIGN.md | States — empty / loading / error / loaded | P1 | Spec | `GalleryEmpty`, `GalleryLoading`, `GalleryError`, loaded path all prop-driven | @raka | DS-GALLERY-001 | 2026-11-09 |
+
+### DS-GALLERY-006
+
+| ID | DESIGN Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
+|---|---|---|---|---|---|---|---|---|
+| DS-GALLERY-006 | DESIGN.md | Props interface (`GallerySurfaceProps`: snapshot, featuredRun, recentRuns, outputMetaByRun, onPlay, onDownload, onRefresh) | P1 | Spec | `GallerySurfaceProps` defined; Taxonomy VOs only | @raka | `packages/shared/api/taxonomy_shared_api_vo.ts` | 2026-11-09 |
+
+### DS-GALLERY-007
+
+| ID | DESIGN Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
+|---|---|---|---|---|---|---|---|---|
+| DS-GALLERY-007 | DESIGN.md | Responsive breakpoints (Compact/Mobile <1024px, Field Laptop 1024–1439px, Studio Desktop >=1440px) | P1 | Spec | Breakpoints declared in DESIGN.md; grid 1/2/3 cols | @raka | `--pt-breakpoint-*` tokens in `packages/shared/common/styles.css` | 2026-11-09 |
+
+### DS-GALLERY-008
+
+| ID | DESIGN Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
+|---|---|---|---|---|---|---|---|---|
+| DS-GALLERY-008 | DESIGN.md | Token map (+ import boundary: AES201 row 13 / AES406) | P1 | Spec | `--pt-*` tokens from shared styles; contract/agent/capabilities never imported | @raka | `packages/shared/common/styles.css` | 2026-11-09 |
 
 ## Reference
 
