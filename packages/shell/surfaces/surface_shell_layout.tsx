@@ -10,6 +10,7 @@ export interface AppProps {
   progressSlot: ReactNode;
   outputSlot: ReactNode;
   errorSlot: ReactNode;
+  queueSlot?: ReactNode;
 }
 
 /**
@@ -28,6 +29,7 @@ export function App({
   progressSlot,
   outputSlot,
   errorSlot,
+  queueSlot,
 }: AppProps) {
   return (
     <main className="app">
@@ -40,6 +42,7 @@ export function App({
         {progressSlot}
         {outputSlot}
       </div>
+      {queueSlot}
       {errorSlot}
     </main>
   );

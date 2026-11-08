@@ -25,7 +25,8 @@
       "@run/*": ["run/src/*"],
       "@progress/*": ["progress/src/*"],
       "@errors/*": ["errors/src/*"],
-      "@output/*": ["output/src/*"]
+      "@output/*": ["output/src/*"],
+      "@queue/*": ["queue/src/*"]
     }
   },
   "include": [

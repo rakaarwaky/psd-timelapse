@@ -12,6 +12,7 @@ import { createRoot } from "react-dom/client";
 
 import { useDashboard } from "./shell/surfaces/surface_dashboard_state_hook";
 import { App } from "./shell/surfaces/surface_shell_layout";
+import { QueueSurface } from "@queue/surface_queue_component";
 
 import { ConfigPanel as _ConfigPanel } from "./config/src/surface_config_output_component";
 import { ErrorPanel as _ErrorPanel } from "./errors/src/surface_error_panel_component";
@@ -39,6 +40,7 @@ export const registry = {
   ProgressPanel: _ProgressPanel,
   OutputPanel: _OutputPanel,
   ErrorPanel: _ErrorPanel,
+  QueueSurface: QueueSurface,
 };
 
 function DashboardRoot() {
@@ -80,6 +82,18 @@ function DashboardRoot() {
     errorSlot: createElement(_ErrorPanel, {
       error: ctrl.error,
       onDismiss: () => fullCtrl.dismissError(),
+    }),
+    queueSlot: createElement(QueueSurface, {
+      active: { run: ctrl.run, progress: ctrl.progress },
+      queued: [],
+      completed: [],
+      // IDashboardAggregate exposes `cancel` (halts the active run) but no
+      // dedicated pause verb, so pause defers to cancel until a pause op exists.
+      onPause: () => void fullCtrl.cancel(),
+      onCancel: (runId: string) => {
+        void runId;
+        void fullCtrl.cancel();
+      },
     }),
   });
 }
