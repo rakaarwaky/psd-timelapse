@@ -21,15 +21,15 @@ from modules.shared.src.renderer.utility_software_rasterizer import (
 )
 
 
-# ─── Block 1: Struct Definition ───────────────────────────
+# ─── Block 1: Module Declaration ─
 class SoftwareRasterizerAdapter(IRasterizerProtocol):
     """``IRasterizerProtocol`` implementation backed by the CPU software rasterizer."""
 
-    # ─── Block 2: Protocol Trait Implementation ─────────────
+    # ─── Block 2: Module Contract ─
     def __init__(self, surface_manager: SurfaceImageResolver | None = None) -> None:
         self._surface_manager = surface_manager
 
-    # ─── Block 3: Constructors, Std Traits, Helpers ─────────
+    # ─── Block 3: Module Helpers ─
     def rasterize(self, scene_frame: SceneFrame) -> Image.Image:
         return render_scene_software(scene_frame, self._surface_manager)
 
