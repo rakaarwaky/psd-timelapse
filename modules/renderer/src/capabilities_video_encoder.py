@@ -33,7 +33,7 @@ _LOGGER: Final = logging.getLogger(__name__)
 _STDERR_TAIL_LINES: int = 20
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ─
 class CapabilitiesVideoEncoder(IVideoEncoderProtocol):
     """Stream raw RGBA frames sequentially into an FFmpeg subprocess pipe."""
 
@@ -55,7 +55,7 @@ class CapabilitiesVideoEncoder(IVideoEncoderProtocol):
         self._stderr_task: asyncio.Task[None] | None = None
         self._stderr_chunks: list[bytes] = []
 
-    # ─── Block 2: Protocol ABC Method Implementation ──────────
+    # ─── Block 2: Module Contract ─
     def start_recording(self, request: RecordingParams) -> None:
         """Spawn the encoder subprocess for one output video."""
         if self._process is not None:
@@ -131,7 +131,7 @@ class CapabilitiesVideoEncoder(IVideoEncoderProtocol):
         """Return the number of frames written so far."""
         return FrameCount(value=self._frame_count)
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    # ─── Block 3: Module Helpers ─
     def _resolve_recording_config(
         self, request: RecordingParams
     ) -> tuple[str, tuple[int, int], str, Any]:

@@ -16,7 +16,7 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
 _LOGGER: Final = logging.getLogger(__name__)
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ─
 class CapabilitiesRenderContext(IRenderContextProtocol):
     """Resolve and manage the graphics compute context (GPU or CPU fallback)."""
 
@@ -25,7 +25,7 @@ class CapabilitiesRenderContext(IRenderContextProtocol):
         self._session: RenderSessionVO | None = None
         self._gpu_release: Any = None
 
-    # ─── Block 2: Protocol ABC Method Implementation ──────────
+    # ─── Block 2: Module Contract ─
     def probe_backend(self) -> RenderBackendKind:
         """Report the compute backend this environment resolves to."""
         if self._probe_gpu_pipeline():
@@ -74,7 +74,7 @@ class CapabilitiesRenderContext(IRenderContextProtocol):
         if self._session is not None:
             self._session = RenderSessionVO(context=self._session.context, active=False)
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    # ─── Block 3: Module Helpers ─
     def _probe_gpu_pipeline(self, config: RenderDeviceConfigVO | None = None) -> bool:
         """Return whether the EGL/PyOpenGL GPU pipeline imports and initializes.
 

@@ -16,7 +16,7 @@ from modules.shared.src.renderer.utility_camera_relative_motion_blur import (
 )
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ─
 class CapabilitiesFrameRasterizer(IFrameRasterizerProtocol):
     """Rasterize composed scene frames through an injected backend function."""
 
@@ -45,7 +45,7 @@ class CapabilitiesFrameRasterizer(IFrameRasterizerProtocol):
         target = getattr(self._render_fn, "func", self._render_fn)
         self._render_name = getattr(target, "__name__", repr(target))
 
-    # ─── Block 2: Protocol ABC Method Implementation ──────────
+    # ─── Block 2: Module Contract ─
     def rasterize(self, scene_frame: SceneFrame) -> FrameBufferBytesVO:
         """Draw every visible plane and read back raw RGBA pixels."""
         image = self._render_fn(scene_frame)
@@ -168,7 +168,7 @@ class CapabilitiesFrameRasterizer(IFrameRasterizerProtocol):
         """Release per-session raster resources deterministically."""
         self._release_fn()
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    # ─── Block 3: Module Helpers ─
     def __repr__(self) -> str:
         return f"CapabilitiesFrameRasterizer(render_fn={self._render_name})"
 

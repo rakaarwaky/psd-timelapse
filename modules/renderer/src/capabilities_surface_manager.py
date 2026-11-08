@@ -32,7 +32,7 @@ from modules.shared.src.renderer.taxonomy_renderer_vo import (
 _LOGGER: Final = logging.getLogger(__name__)
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ─
 class CapabilitiesSurfaceManager(ISurfaceManagerProtocol):
     """Resolve layer textures into pixels with an LRU surface cache.
 
@@ -46,7 +46,7 @@ class CapabilitiesSurfaceManager(ISurfaceManagerProtocol):
         self._cache_limit = cache_limit
         self._pixel_cache: OrderedDict[str, Image.Image] = OrderedDict()
 
-    # ─── Block 2: Protocol ABC Method Implementation ──────────
+    # ─── Block 2: Module Contract ─
     def resolve_layer_image(self, layer: SceneLayer) -> Image.Image:
         """Resolve one layer into RGBA pixels from inline data, cache, or path.
 
@@ -102,7 +102,7 @@ class CapabilitiesSurfaceManager(ISurfaceManagerProtocol):
         """Evict every cached surface."""
         self._pixel_cache.clear()
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    # ─── Block 3: Module Helpers ─
     @staticmethod
     def _cache_key(layer: SceneLayer) -> str | None:
         """Build the dedupe key from embedded image data or the texture path."""
