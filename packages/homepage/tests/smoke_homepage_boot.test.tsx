@@ -13,8 +13,12 @@ describe("homepage boot smoke", () => {
   it("renders header and footer", () => {
     render(<HomepageRoot />);
 
-    expect(screen.getByRole("banner", { name: "Site header" })).toBeInTheDocument();
-    expect(screen.getByRole("contentinfo", { name: "Site footer" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("banner", { name: "Site header" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("contentinfo", { name: "Site footer" }),
+    ).toBeInTheDocument();
     expect(screen.getByText("Timelapse Studio")).toBeInTheDocument();
     expect(screen.getByText("© 2026 PSD Timelapse")).toBeInTheDocument();
   });

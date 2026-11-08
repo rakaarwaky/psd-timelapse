@@ -32,7 +32,12 @@ export function ShowcaseCard({ card }: { card: HomepageShowcaseCard }) {
           loading="lazy"
           decoding="async"
         />
-        <span className="pt-duration-badge">{card.duration}</span>
+        <span className="pt-duration-badge">
+          <span className="material-symbols-outlined" aria-hidden="true">
+            play_arrow
+          </span>
+          {card.duration}
+        </span>
         <span className="pt-layer-badge">{card.layerBadge}</span>
         <span className="pt-play-badge" aria-hidden="true">
           <span className="material-symbols-outlined">play_arrow</span>
@@ -43,7 +48,12 @@ export function ShowcaseCard({ card }: { card: HomepageShowcaseCard }) {
         <p className="pt-showcase-desc">{card.description}</p>
         <div className="pt-card-author">
           <span className="pt-card-author-name">{card.author}</span>
-          <span className="pt-card-preview">Lihat Preview ↗</span>
+          <span className="pt-card-preview">
+            Lihat Preview
+            <span className="material-symbols-outlined" aria-hidden="true">
+              north_east
+            </span>
+          </span>
         </div>
       </div>
     </a>

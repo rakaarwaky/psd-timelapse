@@ -41,12 +41,12 @@ export function ctaStyle(variant: "white" | "subtle") {
         color: "var(--pt-background)",
         border: "1px solid var(--pt-outline)",
         borderColor: "transparent",
-        boxShadow: "0 8px 24px rgba(0, 0, 0, 0.3)",
       }
     : {
         ...base,
         background: "transparent",
         color: "var(--pt-on-surface)",
         border: "1px solid var(--pt-outline-variant)",
+        borderColor: "rgba(255, 255, 255, 0.15)",
       };
 }
