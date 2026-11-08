@@ -31,7 +31,12 @@ function isTerminalState(state: string): boolean {
 
 /** Presentational: format byte size for display. */
 function formatSize(bytes: number | null | undefined): string {
-  if (bytes === null || bytes === undefined || !Number.isFinite(bytes) || bytes < 0) {
+  if (
+    bytes === null ||
+    bytes === undefined ||
+    !Number.isFinite(bytes) ||
+    bytes < 0
+  ) {
     return "—";
   }
   const units = ["B", "KiB", "MiB", "GiB", "TiB"];
@@ -41,7 +46,9 @@ function formatSize(bytes: number | null | undefined): string {
     value /= 1024;
     unit += 1;
   }
-  return unit === 0 ? `${value} ${units[unit]}` : `${value.toFixed(1)} ${units[unit]}`;
+  return unit === 0
+    ? `${value} ${units[unit]}`
+    : `${value.toFixed(1)} ${units[unit]}`;
 }
 
 /** Presentational: format duration from total_frames / fps. */
@@ -56,7 +63,13 @@ function formatDuration(totalFrames: number, fps: number): string {
 }
 
 /** GalleryShell — dock-and-workspace outer frame (header + body). */
-function GalleryShell({ children, header }: { children: ReactNode; header: ReactNode }) {
+function GalleryShell({
+  children,
+  header,
+}: {
+  children: ReactNode;
+  header: ReactNode;
+}) {
   return (
     <section className="gallery pt-shell" aria-label="Gallery">
       {header}
@@ -78,10 +91,15 @@ function FeaturedRenderCard({
   onDownload: (runId: string) => void;
 }) {
   const hasVideo = run !== null && run.video_path !== null;
-  const duration = run !== null ? formatDuration(run.total_frames, run.fps) : "—:—";
-  const size = meta !== null ? formatSize(meta.size_bytes ?? meta.size ?? null) : "—";
+  const duration =
+    run !== null ? formatDuration(run.total_frames, run.fps) : "—:—";
+  const size =
+    meta !== null ? formatSize(meta.size_bytes ?? meta.size ?? null) : "—";
   return (
-    <article className="gallery__featured pt-glass-card" aria-label="Featured render">
+    <article
+      className="gallery__featured pt-glass-card"
+      aria-label="Featured render"
+    >
       <div
         className="gallery__media"
         style={{
@@ -90,7 +108,12 @@ function FeaturedRenderCard({
         }}
       >
         {hasVideo && run !== null && run.video_path !== null ? (
-          <video className="gallery__media-video" controls preload="none" src={run.video_path} />
+          <video
+            className="gallery__media-video"
+            controls
+            preload="none"
+            src={run.video_path}
+          />
         ) : (
           <div className="gallery__media-placeholder" />
         )}
@@ -143,9 +166,13 @@ function RenderCard({
 }) {
   const hasVideo = run.video_path !== null;
   const duration = formatDuration(run.total_frames, run.fps);
-  const size = meta !== null ? formatSize(meta.size_bytes ?? meta.size ?? null) : "—";
+  const size =
+    meta !== null ? formatSize(meta.size_bytes ?? meta.size ?? null) : "—";
   return (
-    <article className="gallery__card pt-glass-card" aria-label={`Render ${run.run_id}`}>
+    <article
+      className="gallery__card pt-glass-card"
+      aria-label={`Render ${run.run_id}`}
+    >
       <div
         className="gallery__media"
         style={{
@@ -154,7 +181,12 @@ function RenderCard({
         }}
       >
         {hasVideo ? (
-          <video className="gallery__media-video" controls preload="none" src={run.video_path} />
+          <video
+            className="gallery__media-video"
+            controls
+            preload="none"
+            src={run.video_path}
+          />
         ) : (
           <div className="gallery__media-placeholder" />
         )}
@@ -229,7 +261,11 @@ function RecentRendersGrid({
 /** GalleryEmpty — empty state panel. */
 function GalleryEmpty({ onRefresh }: { onRefresh: () => void }) {
   return (
-    <section className="gallery__empty pt-glass-card" role="status" aria-label="No completed renders">
+    <section
+      className="gallery__empty pt-glass-card"
+      role="status"
+      aria-label="No completed renders"
+    >
       <p className="gallery__empty-title">No completed renders yet</p>
       <p className="gallery__empty-hint">Render a PSD to see it appear here.</p>
       <button type="button" className="pt-glass" onClick={onRefresh}>
@@ -242,7 +278,11 @@ function GalleryEmpty({ onRefresh }: { onRefresh: () => void }) {
 /** GalleryLoading — skeleton/loading state panel. */
 function GalleryLoading() {
   return (
-    <section className="gallery__loading pt-glass-card" role="status" aria-label="Loading gallery">
+    <section
+      className="gallery__loading pt-glass-card"
+      role="status"
+      aria-label="Loading gallery"
+    >
       <p className="gallery__loading-title">Loading renders…</p>
     </section>
   );
@@ -257,7 +297,11 @@ function GalleryError({
   onRefresh: () => void;
 }) {
   return (
-    <section className="gallery__error pt-glass-card" role="alert" aria-label="Gallery error">
+    <section
+      className="gallery__error pt-glass-card"
+      role="alert"
+      aria-label="Gallery error"
+    >
       <p className="gallery__error-title">Failed to load gallery</p>
       {error !== null && (
         <>
