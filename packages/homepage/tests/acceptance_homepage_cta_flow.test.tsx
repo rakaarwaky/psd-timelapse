@@ -9,9 +9,10 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { HomepageCtaSection } from "../src/surface_homepage_cta_section_component";
+import type { HomepageCtaSectionProps } from "../src/surface_homepage_cta_section_component";
 
 describe("AC-001: open studio from the CTA section", () => {
-  const props = {
+  const props: HomepageCtaSectionProps = {
     eyebrow: "Get Started",
     heading: "Create Your Timelapse",
     body: "Upload a PSD, order your layers, and render to MP4.",

@@ -7,9 +7,10 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { HomepageHero } from "../src/surface_homepage_hero_view";
+import type { HomepageHeroProps } from "../src/surface_homepage_hero_view";
 
 describe("HomepageHero unit", () => {
-  const props = {
+  const props: HomepageHeroProps = {
     tag: "PSD to Video Engine",
     headline: "Render your layers",
     headlineAccent: "into timelapse",
