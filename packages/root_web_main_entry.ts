@@ -5,10 +5,15 @@
  * hook consumes) and mounts the shell layout. The passive surfaces are
  * re-exported here so each stays reachable from this *_entry file; the layout
  * renders them from its own tree, so there is no behavior change.
+ *
+ * Homepage route branch: mounts surface_homepage_page_layout with all section
+ * surfaces imported and rendered as ReactNode slots, behind the homepage route
+ * registered in surface_homepage_router. Dashboard route is unchanged.
  */
 
 import { StrictMode, createElement, useMemo } from "react";
 import { createRoot } from "react-dom/client";
+import type { ComponentType } from "react";
 
 import { useDashboard } from "./shell/surfaces/surface_dashboard_state_hook";
 import { App } from "./shell/surfaces/surface_shell_layout";
@@ -27,7 +32,20 @@ import type {
 } from "./shared/api/taxonomy_shared_api_vo";
 import { createWebDependencies } from "./root_web_container";
 
-// Registry ensures every surface is reachable from this *_entry file (AES506).
+// Homepage surfaces — root imports all section surfaces + page layout + router + store.
+import { HomepageHeader } from "./homepage/src/surface_homepage_header_component";
+import { HomepageHero } from "./homepage/src/surface_homepage_hero_view";
+import { HomepageFeatures } from "./homepage/src/surface_homepage_features_layout";
+import { ShowcaseGrid } from "./homepage/src/surface_homepage_showcase_grid_component";
+import { HomepageWorkflow } from "./homepage/src/surface_homepage_workflow_view";
+import { HomepageCtaSection } from "./homepage/src/surface_homepage_cta_section_component";
+import { HomepageFooter } from "./homepage/src/surface_homepage_footer_component";
+import { HomepagePageLayout } from "./homepage/src/surface_homepage_page_layout";
+import { HOMEPAGE_ROUTES } from "./homepage/src/surface_homepage_router";
+import {
+  homepageStore,
+  createHomepageStoreActions,
+} from "./homepage/src/surface_homepage_store";
 import { toErrorSignal } from "./shared/src/shell/utility_error_signal_converter";
 export { toErrorSignal };
 
@@ -39,6 +57,8 @@ export const registry = {
   ProgressPanel: _ProgressPanel,
   OutputPanel: _OutputPanel,
   ErrorPanel: _ErrorPanel,
+  // Homepage routes registered; root resolves lazy imports at mount.
+  HOMEPAGE_ROUTES,
 };
 
 function DashboardRoot() {
@@ -84,6 +104,103 @@ function DashboardRoot() {
   });
 }
 
+/**
+ * Homepage route branch: renders HomepagePageLayout with all section surfaces
+ * composed as ReactNode slots. Store holds transient UI state (queueCount,
+ * isMobileMenuOpen); root reads store and passes props down.
+ */
+function HomepageRoot() {
+  const { toggleMobileMenu } = createHomepageStoreActions();
+  const state = homepageStore.getState();
+
+  return createElement(HomepagePageLayout, {
+    header: createElement(HomepageHeader, {
+      brandName: "PSD Timelapse",
+      brandIcon: "motion_photos_on",
+      queueCount: state.queueCount,
+      navLinks: [
+        { id: "studio", label: "Studio", href: "#studio" },
+        { id: "queue", label: "Queue", href: "#queue" },
+        { id: "gallery", label: "Gallery", href: "#gallery" },
+      ],
+      user: undefined,
+      onOpenStudio: toggleMobileMenu,
+      onSettings: toggleMobileMenu,
+    }),
+    hero: createElement(HomepageHero, {
+      tag: "v1.0",
+      headline: "PSD to MP4 in",
+      headlineAccent: "real time",
+      subhead: "Upload layered Photoshop documents, reorder layers, and render to video.",
+      primaryCta: { label: "Open Studio", icon: "play_arrow", href: "#studio", variant: "white" },
+      secondaryCta: { label: "View Showcase", icon: "visibility", href: "#showcase", variant: "subtle" },
+      metrics: [
+        { value: "60 FPS", label: "Smooth Motion" },
+        { value: "4K", label: "Max Resolution" },
+        { value: "H.264", label: "Encode" },
+      ],
+      canvasLabel: "LIVE CANVAS",
+      canvasFps: "60",
+      canvasStatus: "live",
+    }),
+    features: createElement(HomepageFeatures, {
+      eyebrow: "Core Architecture",
+      heading: "Engineered for Apparel Designers",
+      description: "Three core capabilities power the PSD to MP4 pipeline.",
+      cards: [
+        { id: "psd-native", icon: "motion_photos_on", title: "Native .PSD Upload", body: "Open layered Photoshop documents directly.", footLabel: "Direct .PSD Upload", footValue: "Photoshop Native" },
+        { id: "layer-ordering", icon: "layers", title: "Smart Layer Ordering", body: "Reorder layers non-destructively before export.", footLabel: "Layer Control", footValue: "Non-destructive" },
+        { id: "render-export", icon: "play_arrow", title: "Render & Export", body: "Encode to MP4 with H.264 and custom presets.", footLabel: "Render Target", footValue: "MP4 H.264" },
+      ],
+    }),
+    showcase: createElement(ShowcaseGrid, {
+      eyebrow: "Curated Renders",
+      heading: "Showcase Karya Desainer",
+      cards: [
+        { id: "hoodie", imageSrc: "https://example.com/hoodie.jpg", imageAlt: "Hoodie timelapse render", duration: "00:12", layerBadge: "HOODIE // 12 LAYERS", title: "Hoodie Timelapse", description: "Layered hoodie with 12 layers.", author: "devin.atelier", previewHref: "#showcase" },
+        { id: "pants", imageSrc: "https://example.com/pants.jpg", imageAlt: "Pants timelapse render", duration: "00:22", layerBadge: "PANTS // 8 LAYERS", title: "Pants Timelapse", description: "Pants with 8 layers.", author: "devin.atelier", previewHref: "#showcase" },
+        { id: "shirt", imageSrc: "https://example.com/shirt.jpg", imageAlt: "Shirt timelapse render", duration: "00:18", layerBadge: "SHIRT // 10 LAYERS", title: "Shirt Timelapse", description: "Shirt with 10 layers.", author: "devin.atelier", previewHref: "#showcase" },
+      ],
+    }),
+    workflow: createElement(HomepageWorkflow, {
+      eyebrow: "Workflow",
+      heading: "Three Steps From PSD to Video",
+      description: "Upload a layered PSD, order your layers, and render to video.",
+      steps: [
+        { number: "01", title: "Upload PSD", body: "Open your layered Photoshop document directly." },
+        { number: "02", title: "Order Layers", body: "Reorder layers non-destructively before export." },
+        { number: "03", title: "Render & Export", body: "Encode to MP4 with H.264 and custom presets." },
+      ],
+    }),
+    cta: createElement(HomepageCtaSection, {
+      eyebrow: "Get Started",
+      heading: "Create Your Timelapse",
+      body: "Upload a PSD, order your layers, and render to MP4.",
+      primaryCta: { label: "Open Studio", icon: "play_arrow", href: "#studio", variant: "white" },
+      secondaryCta: { label: "View Showcase", icon: "visibility", href: "#showcase", variant: "subtle" },
+    }),
+    footer: createElement(HomepageFooter, {
+      statusLabel: "System Status",
+      quickLinks: [
+        { label: "Studio", href: "#studio" },
+        { label: "Showcase", href: "#showcase" },
+        { label: "Docs", href: "#docs" },
+      ],
+      copyright: "© 2026 PSD Timelapse",
+    }),
+  });
+}
+
+// Route resolution: if the current hash/path matches a HOMEPAGE_ROUTES entry,
+// render HomepageRoot; otherwise fall back to DashboardRoot.
+function resolveRootComponent(): ComponentType<{}> {
+  const hash = window.location.hash.slice(1) || window.location.pathname;
+  const match = HOMEPAGE_ROUTES.find((r) => r.path === hash);
+  return match ? HomepageRoot : DashboardRoot;
+}
+
+const RootComponent = resolveRootComponent();
+
 createRoot(document.getElementById("root") as HTMLElement).render(
-  createElement(StrictMode, null, createElement(DashboardRoot)),
+  createElement(StrictMode, null, createElement(RootComponent)),
 );
