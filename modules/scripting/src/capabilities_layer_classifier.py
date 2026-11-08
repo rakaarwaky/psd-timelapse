@@ -16,11 +16,11 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
 )
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ───
 class CapabilitiesLayerClassifier(ILayerClassifierProtocol):
     """Classify one PSD layer to determine its animation type and direction (FR-SCRIPTING-002)."""
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ─────
+    # ─── Block 2: Module Contract ───
     @staticmethod
     def classify_layer(layer: LayerVO) -> ClassificationResult:
         """Return the deterministic animation contract for one layer."""
@@ -67,7 +67,7 @@ class CapabilitiesLayerClassifier(ILayerClassifierProtocol):
             )
         return "bottom-right" if previous == "bottom-left" else "bottom-left"
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    # ─── Block 3: Module Helpers ───
     @staticmethod
     def _background_result() -> ClassificationResult:
         return ClassificationResult(

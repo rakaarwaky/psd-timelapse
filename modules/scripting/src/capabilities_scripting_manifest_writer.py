@@ -30,7 +30,7 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
 )
 
 
-# ─── Block 1: Struct Definition ───────────────────────────
+# ─── Block 1: Module Declaration ───
 class CapabilitiesScriptingManifestWriter(IManifestWriterProtocol):
     """Infrastructure writer implementation for manifests and scripts.
 
@@ -38,7 +38,7 @@ class CapabilitiesScriptingManifestWriter(IManifestWriterProtocol):
     Uses XDG Base Directory Specification for Linux compliance.
     """
 
-    # ─── Block 2: Protocol Trait Implementation ─────────────
+    # ─── Block 2: Module Contract ───
     def generate_manifest(
         self,
         timeline: TimelineEntity,
@@ -101,7 +101,7 @@ class CapabilitiesScriptingManifestWriter(IManifestWriterProtocol):
 
         return FilePath(value=file_path)
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    # ─── Block 3: Module Helpers ───
     @staticmethod
     def _name_mapping(
         value: Mapping[str, str] | LayerNameMapVO | None,

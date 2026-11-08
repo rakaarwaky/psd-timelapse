@@ -39,7 +39,7 @@ from modules.shared.src.scripting.utility_scripting_psdtools_helpers import (
 )
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ───
 class CapabilitiesPsdToolsAdapter(IPsdInputProtocol):
     """Read PSD metadata and ordered top-level visual layers."""
 
@@ -50,7 +50,7 @@ class CapabilitiesPsdToolsAdapter(IPsdInputProtocol):
         self._psd_objects: OrderedDict[tuple[str, float], Any] = OrderedDict()
         self._psd_object_cache_max_size = self._PSD_OBJECT_CACHE_MAX_SIZE
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ─────
+    # ─── Block 2: Module Contract ───
     def validate_psd(self, file_path: PsdFilePathVO | str) -> None:
         """Validate one PSD input and raise an actionable error on failure."""
         path = self._resolve_path_str(file_path)
@@ -108,7 +108,7 @@ class CapabilitiesPsdToolsAdapter(IPsdInputProtocol):
             for index, dto in enumerate(top_level)
         ]
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    # ─── Block 3: Module Helpers ───
     def _cached_open_psd(self, file_path: str) -> Any:
         """Open one PSD at most once per (path, mtime) for this adapter.
 
