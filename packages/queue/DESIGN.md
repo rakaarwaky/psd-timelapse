@@ -455,7 +455,7 @@ None to taxonomy/contract. `QueueSurfaceProps` uses existing taxonomy types (`Ru
 | Artifact | Purpose | Link |
 |----------|---------|------|
 | PRD | Product scope, source of truth | [PRD.md](../../PRD.md) |
-| ROADMAP | Priority progression | [ROADMAP.md](../../ROADMAP.md) |
+| ROADMAP | Priority progression | [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) |
 | ARCHITECTURE | AES 7-layer architecture, import matrix | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
 | AGENTS.md | Operational guide, CI gate matches ci.yml | [AGENTS.md](../../AGENTS.md) |
 | Reference UI | Glassmorphism render-queue HTML | /home/raka/Pictures/stitch_psd_timelapse_ui_overhaul/queue_minimal_clean_glassmorphism/code.html |

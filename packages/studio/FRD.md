@@ -85,7 +85,7 @@ Out of scope:
 |----------|---------|------|
 | PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
 | Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
-| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| Roadmap | Timeline, phasing, and dependencies | [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) |
 | Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
 | Design | Visual and interaction contract | [DESIGN.md](DESIGN.md) |
 | Shared styles | `--pt-*` design tokens + `.pt-*` classes | [packages/shared/common/styles.css](../../shared/common/styles.css) |

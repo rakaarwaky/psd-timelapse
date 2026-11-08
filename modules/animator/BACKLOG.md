@@ -47,6 +47,6 @@ Done: FR-ANIMATOR-001..FR-ANIMATOR-003 shipped and green — `pytest modules/ani
 | Artifact | Purpose | Link |
 |----------|---------|------|
 | PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
-| ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| ROADMAP | Timeline, phasing, and dependencies | [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) |
 | FRD | Functional requirements specification | [FRD.md](FRD.md) |
 | BACKLOG | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |

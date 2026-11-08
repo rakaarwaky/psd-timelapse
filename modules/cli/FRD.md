@@ -284,5 +284,5 @@ The CLI is a thin local surface over the existing Scripting, Animator, System, C
 | Artifact | Purpose | Link |
 |----------|---------|------|
 | PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
-| ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| ROADMAP | Timeline, phasing, and dependencies | [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) |
 | DESIGN | UI and component layout | [DESIGN.md](DESIGN.md) |

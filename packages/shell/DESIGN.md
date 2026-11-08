@@ -2,7 +2,7 @@
 
 > Visual and interaction contract. Tokens, scales, and component anatomy.
 > Audience: designers, surface engineers, TUI developers.
-> Condition: [ROADMAP.md](../../ROADMAP.md) (workspace) + each feature
+> Condition: [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) (workspace) + each feature
 > [BACKLOG.md](BACKLOG.md).
 
 ## Design Overview
@@ -21,6 +21,6 @@
 | Artifact | Purpose | Link |
 |----------|---------|------|
 | PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
-| ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| ROADMAP | Timeline, phasing, and dependencies | [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) |
 | BACKLOG | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
 | ARCHITECTURE | System boundaries, tech stack, and infrastructure | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
