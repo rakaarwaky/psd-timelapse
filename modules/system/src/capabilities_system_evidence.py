@@ -35,7 +35,7 @@ from modules.shared.src.system.taxonomy_system_vo import (
 )
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ────────────────────────────────────────────────────
 class CapabilitiesSystemEvidence(ISystemEvidenceProtocol):
     """Write lifecycle evidence as newline-delimited JSON records."""
 
@@ -46,7 +46,7 @@ class CapabilitiesSystemEvidence(ISystemEvidenceProtocol):
         self._handles: dict[Uuid, TextIO] = {}
         self._opened_at: dict[Uuid, float] = {}
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ─────
+    # ─── Block 2: Module Contract ───────────────────────────────────────────────────────────────
     def initialize(self, paths: RunPathsVO) -> ToggleVO:
         """Create or truncate the run evidence file."""
         evidence_path = Path(paths.log_path.value)
@@ -120,7 +120,7 @@ class CapabilitiesSystemEvidence(ISystemEvidenceProtocol):
         """Return the evidence path for a known run."""
         return self._paths.get(run_id)
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    # ─── Block 3: Module Helpers ───────────────────────────────────────────────────
     def _elapsed(self, run_id: Uuid) -> float | None:
         """Return seconds since this run's evidence file opened, if tracked."""
         opened_at = self._opened_at.get(run_id)

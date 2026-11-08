@@ -45,7 +45,7 @@ from modules.shared.src.system.taxonomy_system_vo import (
 )
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ────────────────────────────────────────────────────
 class CapabilitiesSystemPipeline(ISystemPipelineProtocol):
     """Delegate one System run to the Compositor and Renderer aggregates."""
 
@@ -65,7 +65,7 @@ class CapabilitiesSystemPipeline(ISystemPipelineProtocol):
         )
         self._render_config = render_config or PsdToMp4Config()
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ─────
+    # ─── Block 2: Module Contract ───────────────────────────────────────────────────────────────
     @property
     def active(self) -> bool:
         """Return whether Compositor or Renderer is processing one video."""
@@ -135,7 +135,7 @@ class CapabilitiesSystemPipeline(ISystemPipelineProtocol):
         self._renderer_seam.cancel()
         return ToggleVO(value=True)
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    # ─── Block 3: Module Helpers ───────────────────────────────────────────────────
     @staticmethod
     def _guard_reservation(
         frames: Iterator[SceneFrame],

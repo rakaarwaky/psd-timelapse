@@ -23,11 +23,11 @@ from modules.shared.src.system.taxonomy_system_vo import (
 from modules.shared.src.system.utility_orphan_cleanup import prune_orphan_runs
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ────────────────────────────────────────────────────
 class CapabilitiesSystemWorkspace(ISystemWorkspaceProtocol):
     """Validate local PSD input and manage one isolated run directory."""
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ─────
+    # ─── Block 2: Module Contract ───────────────────────────────────────────────────────────────
     def validate_input(self, request: RenderRequestVO) -> ToggleVO:
         """Reject missing, non-file, and unsupported PSD inputs."""
         input_path = Path(request.input_path.value).expanduser()
@@ -115,7 +115,7 @@ class CapabilitiesSystemWorkspace(ISystemWorkspaceProtocol):
         created_links = self._ensure_gitignore(target_path)
         return created_links
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    # ─── Block 3: Module Helpers ───────────────────────────────────────────────────
     def __repr__(self) -> str:
         return "CapabilitiesSystemWorkspace()"
 

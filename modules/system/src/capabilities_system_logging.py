@@ -42,7 +42,7 @@ from modules.shared.src.common.taxonomy_logging_constant import (
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
 
 
-# ─── Block 1: Struct Definition ───────────────────────────
+# ─── Block 1: Module Declaration ────────────────────────────────────────────────────
 class DegradingRotatingFileHandler(RotatingFileHandler):
     """Rotating file handler that degrades to a no-op when a write fails.
 
@@ -56,7 +56,7 @@ class DegradingRotatingFileHandler(RotatingFileHandler):
 
     raiseExceptions = False
 
-    # ─── Block 2: Protocol Trait Implementation ─────────────
+    # ─── Block 2: Module Contract ───────────────────────────────────────────────────────────────
     def __init__(
         self,
         filename: str | os.PathLike[str],
@@ -73,7 +73,7 @@ class DegradingRotatingFileHandler(RotatingFileHandler):
         """Count the dropped record without writing to stderr or raising."""
         self.emit_failures += 1
 
-    # ─── Block 3: Constructors, Std Traits, Helpers ─────────
+    # ─── Block 3: Module Helpers ───────────────────────────────────────────────────
 
 
 def log_file_path() -> Path:

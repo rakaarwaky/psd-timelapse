@@ -42,14 +42,14 @@ from modules.shared.src.system.taxonomy_system_vo import (
 )
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ────────────────────────────────────────────────────
 class CapabilitiesSystemConfiguration(ISystemConfigurationProtocol):
     """Load typed local configuration from certified defaults and JSON overrides."""
 
     def __init__(self, config_path: FilePath | None = None) -> None:
         self._config_path = config_path
 
-    # ─── Block 2: Public Contract (domain protocol ONLY) ─────
+    # ─── Block 2: Module Contract ───────────────────────────────────────────────────────────────
     def load(self) -> SystemConfigVO:
         """Return validated defaults merged with supported local overrides."""
         path = self._resolve_path()
@@ -58,7 +58,7 @@ class CapabilitiesSystemConfiguration(ISystemConfigurationProtocol):
         self._validate_overrides(values, path)
         return self._build_config(values)
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    # ─── Block 3: Module Helpers ───────────────────────────────────────────────────
     def _resolve_path(self) -> Path | None:
         """Return the explicit config file, the environment file, or a discovered candidate.
 
