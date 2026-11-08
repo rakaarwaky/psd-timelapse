@@ -369,6 +369,9 @@ input:focus-visible {
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   border: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .pt-glass-card {
@@ -420,6 +423,7 @@ input:focus-visible {
 
 .pt-grid {
   display: grid;
+
   gap: var(--pt-gutter);
 }
 
