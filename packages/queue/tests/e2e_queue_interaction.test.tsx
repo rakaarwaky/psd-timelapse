@@ -13,11 +13,7 @@ import { createElement } from "react";
 import { App } from "../../shell/surfaces/surface_shell_layout";
 import { QueueSurface } from "../src/surface_queue_component";
 import type { CompletedItem, QueuedItem } from "../src/surface_queue_component";
-import { makeRun, makeProgress, noop, renderQueue } from "./queue_test_helpers";
-
-function executeMock() {
-  return vi.fn((_req: { operation: string }) => ({ ok: true, state: null, error: null }));
-}
+import { executeMock, makeOnCancel, makeRun, makeProgress, noop, renderQueue } from "./queue_test_helpers";
 
 describe("QueueSurface e2e — active to completed transition", () => {
   it("transitions from active run to completed list with download enabled", () => {
@@ -207,11 +203,7 @@ describe("QueueSurface e2e — App composition root slot wiring", () => {
           queued: [],
           completed: [],
           onPause: (_runId: string) => void execute({ operation: "pause" }),
-          onCancel: (runId: string) => {
-            if (runId === activeRun.run_id) {
-              void execute({ operation: "cancel" });
-            }
-          },
+          onCancel: makeOnCancel(execute, activeRun),
         }),
       }),
     );
@@ -240,11 +232,7 @@ describe("QueueSurface e2e — App composition root slot wiring", () => {
           queued: [],
           completed: [],
           onPause: (_runId: string) => void execute({ operation: "pause" }),
-          onCancel: (runId: string) => {
-            if (runId === newRun.run_id) {
-              void execute({ operation: "cancel" });
-            }
-          },
+          onCancel: makeOnCancel(execute, newRun),
         }),
       }),
     );
@@ -272,11 +260,7 @@ describe("QueueSurface e2e — App composition root slot wiring", () => {
           queued: [],
           completed: [],
           onPause: (_runId: string) => void execute({ operation: "pause" }),
-          onCancel: (runId: string) => {
-            if (runId === activeRun.run_id) {
-              void execute({ operation: "cancel" });
-            }
-          },
+          onCancel: makeOnCancel(execute, activeRun),
         }),
       }),
     );

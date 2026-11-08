@@ -9,7 +9,6 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 
-import type { IDashboardAggregate } from "../../shared/api/contract_dashboard_aggregate";
 import type { ProgressSnapshot, RunHandle } from "../../shared/api/taxonomy_shared_api_vo";
 import { App } from "../../shell/surfaces/surface_shell_layout";
 import { QueueSurface } from "../src/surface_queue_component";
@@ -136,7 +135,7 @@ describe("QueueSurface integration — layout composition", () => {
 describe("QueueSurface integration — callback wiring", () => {
   it("invokes execute({ operation: 'cancel' }) when Pause or Cancel is clicked", async () => {
     const execute = vi.fn((_req: { operation: string }) => ({ ok: true, state: null, error: null }));
-    const ctrl = { run: { run_id: "r42" }, execute } as unknown as IDashboardAggregate;
+    const ctrl = { run: { run_id: "r42" }, execute };
 
     render(createElement(QueueSurface, {
       active: { run: makeRun({ run_id: "r42" }), progress: makeProgress() },
@@ -160,7 +159,8 @@ describe("QueueSurface integration — callback wiring", () => {
 
   it("does not cancel when cancel runId does not match active run", async () => {
     const execute = vi.fn((_req: { operation: string }) => ({ ok: true, state: null, error: null }));
-    const ctrl = { run: { run_id: "r42" }, execute } as unknown as IDashboardAggregate;
+    // Guard keyed to runId "r99" while the active run is "r42" — a mismatch.
+    const ctrl = { run: { run_id: "r99" }, execute };
 
     render(createElement(QueueSurface, {
       active: { run: makeRun({ run_id: "r42" }), progress: makeProgress() },
@@ -175,16 +175,6 @@ describe("QueueSurface integration — callback wiring", () => {
     }));
 
     await userEvent.click(screen.getByRole("button", { name: "Cancel render" }));
-    expect(execute).toHaveBeenCalledWith({ operation: "cancel" });
-
-    execute.mockClear();
-    // Mismatched runId must not cancel
-    const onCancelMismatch = (runId: string) => {
-      if (ctrl.run && runId === ctrl.run.run_id) {
-        void ctrl.execute({ operation: "cancel" });
-      }
-    };
-    onCancelMismatch("r99");
     expect(execute).not.toHaveBeenCalled();
   });
 });

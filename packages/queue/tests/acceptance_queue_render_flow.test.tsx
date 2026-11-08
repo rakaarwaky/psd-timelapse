@@ -10,14 +10,9 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 
-import type { RunHandle } from "../../shared/api/taxonomy_shared_api_vo";
 import { QueueSurface } from "../src/surface_queue_component";
 import type { CompletedItem, QueuedItem } from "../src/surface_queue_component";
-import { makeRun, makeProgress, noop, renderQueue } from "./queue_test_helpers";
-
-function executeMock() {
-  return vi.fn((_req: { operation: string }) => ({ ok: true, state: null, error: null }));
-}
+import { executeMock, makeOnCancel, makeRun, makeProgress, noop, renderQueue } from "./queue_test_helpers";
 
 describe("Queue acceptance — idle to active to completed progression", () => {
   it("progresses idle → active → completed through the full render lifecycle", () => {
@@ -119,11 +114,7 @@ describe("Queue acceptance — cancel gate requires matching runId", () => {
 
     renderQueue({
       active: { run: activeRun, progress: makeProgress({ run_id: "r1" }) },
-      onCancel: (runId: string) => {
-        if (runId === activeRun.run_id) {
-          void execute({ operation: "cancel" });
-        }
-      },
+      onCancel: makeOnCancel(execute, activeRun),
     });
 
     await userEvent.click(screen.getByRole("button", { name: "Cancel render" }));
@@ -138,11 +129,7 @@ describe("Queue acceptance — cancel gate requires matching runId", () => {
     // Guard keyed to a stale runId ("r1") while the active run is "r2".
     renderQueue({
       active: { run: activeRun, progress: makeProgress({ run_id: "r2" }) },
-      onCancel: (runId: string) => {
-        if (runId === "r1") {
-          void execute({ operation: "cancel" });
-        }
-      },
+      onCancel: makeOnCancel(execute, makeRun({ run_id: "r1" })),
     });
 
     await userEvent.click(screen.getByRole("button", { name: "Cancel render" }));
@@ -151,16 +138,11 @@ describe("Queue acceptance — cancel gate requires matching runId", () => {
 
   it("re-gates cancel across active-run changes through the slot", async () => {
     const execute = executeMock();
-    const makeOnCancel = (activeRun: RunHandle) => (runId: string) => {
-      if (runId === activeRun.run_id) {
-        void execute({ operation: "cancel" });
-      }
-    };
 
     // Active run r1: cancel click passes the gate.
     const { rerender } = renderQueue({
       active: { run: makeRun({ run_id: "r1" }), progress: makeProgress({ run_id: "r1" }) },
-      onCancel: makeOnCancel(makeRun({ run_id: "r1" })),
+      onCancel: makeOnCancel(execute, makeRun({ run_id: "r1" })),
     });
     await userEvent.click(screen.getByRole("button", { name: "Cancel render" }));
     expect(execute).toHaveBeenCalledTimes(1);
@@ -173,12 +155,28 @@ describe("Queue acceptance — cancel gate requires matching runId", () => {
         queued: [],
         completed: [],
         onPause: noop,
-        onCancel: makeOnCancel(makeRun({ run_id: "r2" })),
+        onCancel: makeOnCancel(execute, makeRun({ run_id: "r2" })),
       }),
     );
     await userEvent.click(screen.getByRole("button", { name: "Cancel render" }));
     expect(execute).toHaveBeenCalledTimes(1);
     expect(execute).toHaveBeenCalledWith({ operation: "cancel" });
+  });
+});
+
+describe("Queue acceptance — pause UI", () => {
+  it("invokes onPause with the active runId on Pause click", async () => {
+    const onPause = vi.fn();
+    const activeRun = makeRun({ run_id: "r1" });
+
+    renderQueue({
+      active: { run: activeRun, progress: makeProgress({ run_id: "r1" }) },
+      onPause,
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "Pause render" }));
+    expect(onPause).toHaveBeenCalledTimes(1);
+    expect(onPause).toHaveBeenCalledWith("r1");
   });
 });
 

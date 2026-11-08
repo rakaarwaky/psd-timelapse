@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { render } from "@testing-library/react";
+import { vi } from "vitest";
 
 import type { ProgressSnapshot, RunHandle } from "../../shared/api/taxonomy_shared_api_vo";
 import { QueueSurface } from "../src/surface_queue_component";
@@ -14,6 +15,18 @@ export function makeProgress(overrides: Partial<ProgressSnapshot> = {}): Progres
 }
 
 export function noop() {}
+
+export function executeMock() {
+  return vi.fn((_req: { operation: string }) => ({ ok: true, state: null, error: null }));
+}
+
+export function makeOnCancel(execute: ReturnType<typeof executeMock>, activeRun: { run_id: string }) {
+  return (runId: string) => {
+    if (runId === activeRun.run_id) {
+      void execute({ operation: "cancel" });
+    }
+  };
+}
 
 export function renderQueue(overrides: Partial<QueueSurfaceProps> = {}) {
   const props: QueueSurfaceProps = {

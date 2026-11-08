@@ -3,36 +3,12 @@
  * AES103 prefix: unit_
  */
 
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { createElement } from "react";
 
-import type { ProgressSnapshot, RunHandle } from "../../shared/api/taxonomy_shared_api_vo";
-import { QueueSurface } from "../src/surface_queue_component";
-import type { CompletedItem, QueuedItem, QueueSurfaceProps } from "../src/surface_queue_component";
-
-function makeRun(overrides: Partial<RunHandle> = {}): RunHandle {
-  return { run_id: "r1", state: "compositing", input_path: "/data/input/art.psd", ...overrides };
-}
-
-function makeProgress(overrides: Partial<ProgressSnapshot> = {}): ProgressSnapshot {
-  return { run_id: "r1", stage: "compositing", current: 42, total: 100, percent: 42, message: "compositing layer 42", ...overrides };
-}
-
-function noop() {}
-
-function renderQueue(overrides: Partial<QueueSurfaceProps> = {}) {
-  const props: QueueSurfaceProps = {
-    active: { run: null, progress: null },
-    queued: [],
-    completed: [],
-    onPause: noop,
-    onCancel: noop,
-    ...overrides,
-  };
-  return render(createElement(QueueSurface, props));
-}
+import type { CompletedItem, QueuedItem } from "../src/surface_queue_component";
+import { makeRun, makeProgress, renderQueue } from "./queue_test_helpers";
 
 describe("QueueSurface — active section", () => {
   it("renders idle placeholder when no active run", () => {
@@ -66,6 +42,18 @@ describe("QueueSurface — active section", () => {
 
   it("clamps progress percent to 0–100", () => {
     renderQueue({ active: { run: makeRun(), progress: makeProgress({ percent: 150 }) } });
+    const bar = screen.getByRole("progressbar", { name: "Render progress" });
+    expect(bar).toHaveAttribute("aria-valuenow", "100");
+  });
+
+  it("renders progress percent 0 at the lower boundary", () => {
+    renderQueue({ active: { run: makeRun(), progress: makeProgress({ percent: 0 }) } });
+    const bar = screen.getByRole("progressbar", { name: "Render progress" });
+    expect(bar).toHaveAttribute("aria-valuenow", "0");
+  });
+
+  it("renders progress percent 100 at the upper boundary", () => {
+    renderQueue({ active: { run: makeRun(), progress: makeProgress({ percent: 100 }) } });
     const bar = screen.getByRole("progressbar", { name: "Render progress" });
     expect(bar).toHaveAttribute("aria-valuenow", "100");
   });
