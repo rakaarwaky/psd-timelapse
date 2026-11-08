@@ -51,7 +51,7 @@ Create `packages/homepage/` as a surface-dominated feature unit with a `src/` tr
 
 #### Package structure
 
-```
+```text
 packages/homepage/
 ├── FRD.md                      # feature spec (functional requirements FR-HOMEPAGE-*)
 ├── BACKLOG.md                  # task tracking (FR-HOMEPAGE-* items)
@@ -193,11 +193,13 @@ Token map consumed by homepage surfaces (all defined in `packages/shared/common/
 | Motion | `--pt-duration-fast` / `--pt-duration-base` / `--pt-ease` | 0.2s / 0.3s / cubic-bezier(0.16, 1, 0.3, 1) |
 
 Glassmorphism classes (used by all homepage cards and surfaces):
+
 - `.pt-glass` — backdrop-blur glass (blur 20px, border rgba(255,255,255,0.08))
 - `.pt-glass-card` — glass card (linear-gradient surface, blur 16px)
 - `.pt-glass-elevated` — elevated glass (stronger shadow)
 
 Layout helpers in `styles.css`:
+
 - `.pt-shell` — dark shell (`--pt-surface-lowest`, `--pt-on-surface`, `--pt-font-sans`)
 - `.pt-header` — fixed 4rem header (z-50, backdrop-blur)
 - `.pt-main` — main content with `padding-top: 4rem` header offset
@@ -446,6 +448,7 @@ None. Homepage is static marketing content. The only data shapes are the TypeScr
 **Description:** Reuse the existing shell surface folder (`shell/surfaces/`) for homepage components instead of a new package.
 
 **Trade-offs:**
+
 - (+) No new package scaffolding; one less Vite alias/tsconfig entry.
 - (−) Violates vertical slicing (AES702/AES705): shell is the studio dashboard, not marketing; mixing concerns pollutes `shell/surfaces/` and breaks the feature-unit model used by `input/`, `config/`, etc.
 - (−) AES703 surface-folder purity: `shell/surfaces/` would hold homepage files unrelated to shell concern.
@@ -457,6 +460,7 @@ None. Homepage is static marketing content. The only data shapes are the TypeScr
 **Description:** One surface file containing the entire landing page (all sections inline), avoiding the component/view/layout split.
 
 **Trade-offs:**
+
 - (+) Fewer files; simpler import graph.
 - (−) AES406 sub-check 1 function-count ceiling and AES301 1000-line max risk; the reference page is large (header + hero + 3 grids + workflow + CTA + footer).
 - (−) AES506 orphan granularity lost; a change to one section forces re-test of the whole page; no reuse of cards/steps.
@@ -469,6 +473,7 @@ None. Homepage is static marketing content. The only data shapes are the TypeScr
 **Description:** A surface hook fetches/holds homepage content (metrics, cards, steps) and supplies it to views.
 
 **Trade-offs:**
+
 - (+) Centralizes data; views stay dumb.
 - (−) Homepage content is static (from the reference), not API-driven; a hook adds orchestration surface with no data source.
 - (−) AES201 row 13 forbids component/view/layout from importing hook; views would need data passed as props from the layout anyway, so the hook adds indirection without benefit.
@@ -494,9 +499,12 @@ None. Homepage is static marketing content. The only data shapes are the TypeScr
 
 - **Feature flag:** None required for P2 — homepage is additive static content behind a new route; it does not alter existing dashboard behavior. A future `HOMEPAGE_ENABLED` flag could be added at the root entry if gating is needed.
 - **Staged rollout:**
+
 1. PR-1..7 (see PR Plan) merge homepage package + surfaces + root wiring, behind the homepage route.
 2. Dashboard route (`#studio`) unchanged; existing tests unaffected.
+
 - **Rollback:** Revert the homepage PRs; remove `@homepage` alias and tsconfig entries; root entry falls back to dashboard-only mount. No data migration (no state persisted).
+
 - **Merge method:** standard PR merge via GitHub (per `CONTRIBUTING.md` workflow); CI gate = `ci.yml: lint` + `ci.yml: python-tests` (web UI tests run under `npm test -- --run` per AGENTS.md Commands table).
 
 ### 7.11 References
