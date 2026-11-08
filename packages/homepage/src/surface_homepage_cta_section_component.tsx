@@ -48,6 +48,7 @@ export function HomepageCtaSection({
             className="pt-btn pt-btn-white"
             style={ctaStyle(primaryCta.variant)}
           >
+            {primaryCta.label}
             <span
               className="material-symbols-outlined"
               aria-hidden="true"
@@ -55,7 +56,6 @@ export function HomepageCtaSection({
             >
               {primaryCta.icon}
             </span>
-            {primaryCta.label}
           </a>
           <a
             href={secondaryCta.href}
