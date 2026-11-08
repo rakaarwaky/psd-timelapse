@@ -12,6 +12,7 @@ import { createRoot } from "react-dom/client";
 
 import { useDashboard } from "./shell/surfaces/surface_dashboard_state_hook";
 import { App } from "./shell/surfaces/surface_shell_layout";
+import { QueueSurface, type QueuedItem, type CompletedItem } from "@queue/surface_queue_component";
 
 import { ConfigPanel as _ConfigPanel } from "./config/src/surface_config_output_component";
 import { ErrorPanel as _ErrorPanel } from "./errors/src/surface_error_panel_component";
@@ -40,6 +41,11 @@ export const registry = {
   OutputPanel: _OutputPanel,
   ErrorPanel: _ErrorPanel,
 };
+
+// Static module-level empty arrays so QueueSurface receives stable references
+// across renders (preserves shallow-memoization reference equality).
+const EMPTY_QUEUED: readonly QueuedItem[] = [];
+const EMPTY_COMPLETED: readonly CompletedItem[] = [];
 
 function DashboardRoot() {
   const { orchestrator } = useMemo(() => createWebDependencies(), []);
@@ -80,6 +86,17 @@ function DashboardRoot() {
     errorSlot: createElement(_ErrorPanel, {
       error: ctrl.error,
       onDismiss: () => fullCtrl.dismissError(),
+    }),
+    queueSlot: createElement(QueueSurface, {
+      active: { run: ctrl.run, progress: ctrl.progress },
+      queued: EMPTY_QUEUED,
+      completed: EMPTY_COMPLETED,
+      onPause: () => void fullCtrl.execute({ operation: "cancel" }),
+      onCancel: (runId: string) => {
+        if (ctrl.run && runId === ctrl.run.run_id) {
+          void fullCtrl.execute({ operation: "cancel" });
+        }
+      },
     }),
   });
 }
