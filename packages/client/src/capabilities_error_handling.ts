@@ -13,7 +13,7 @@ import type {
 } from "../../shared/api/taxonomy_shared_api_vo";
 import { toErrorSignal } from "../../shared/src/shell/utility_error_signal_converter";
 
-/** Block 1: Struct/class definitions — data types and error carriers. */
+// ─── Block 1: Module Declaration ───
 
 /** Outbound port implementation: consumes the error-handling seam so the
  *  error protocol stays resolvable from the container (AES502). */
@@ -27,6 +27,6 @@ export class ErrorHandling implements IErrorHandlingProtocol {
   }
 }
 
-/** Block 2: Protocol trait implementation — implements IErrorHandlingProtocol. */
+// ─── Block 2: Module Contract ───
 
-/** Block 3: Constructors, Std Traits, Helpers — pure utility functions. */
+// ─── Block 3: Module Helpers ───
