@@ -42,7 +42,7 @@ from modules.shared.src.compositor.utility_scene_planes import (
 from modules.shared.src.compositor.utility_texture_registry import store_texture
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ───
 class CapabilitiesCompositorSceneAssembly(ICompositorSceneAssemblyProtocol):
     """Resolve one run's static scene geometry and assemble its scene graph."""
 
@@ -54,7 +54,7 @@ class CapabilitiesCompositorSceneAssembly(ICompositorSceneAssemblyProtocol):
         self._design_mockup = design_mockup
         self._canvas_mapping = canvas_mapping
 
-    # ─── Block 2: Public Contract  ──
+    # ─── Block 2: Module Contract ───
     def resolve_layout(
         self,
         paths: CompositorRunPathsVO,
@@ -134,7 +134,7 @@ class CapabilitiesCompositorSceneAssembly(ICompositorSceneAssemblyProtocol):
             interaction_scale=mapping.ui_scale,
         )
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────
+    # ─── Block 3: Module Helpers ───
     def __repr__(self) -> str:
         return (
             "CapabilitiesCompositorSceneAssembly("

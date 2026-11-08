@@ -110,7 +110,7 @@ class DebugAssetBundle:
     base_layers: Sequence[SceneLayer] | None
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ───
 class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugProtocol):
     """Compositor-owned aggregate wiring the four debug protocols together.
 
@@ -135,7 +135,7 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
         self._interaction_ui = interaction_ui
         self._debug_inspection = debug_inspection
 
-    # ─── Block 2: Public Surface ───────────────────────────
+    # ─── Block 2: Module Contract ───
     def execute(
         self,
         request: CompositorDebugRequestVO,
@@ -376,7 +376,7 @@ class CompositorDebugAggregateImpl(CompositorDebugAggregate, ICompositorDebugPro
             )
         return 0
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    # ─── Block 3: Module Helpers ───
     def __repr__(self) -> str:
         return "CompositorDebugAggregateImpl()"
 

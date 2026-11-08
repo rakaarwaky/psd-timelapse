@@ -58,7 +58,7 @@ LayerRowsKey = tuple[
 LayerRowsCache = OrderedDict[LayerRowsKey, Image.Image]
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ───
 class CapabilitiesPhotoshopUI(IPhotoshopUIProtocol):
     """Implement the Photoshop UI protocol through stateless utilities."""
 
@@ -71,7 +71,7 @@ class CapabilitiesPhotoshopUI(IPhotoshopUIProtocol):
         self._thumbnail_cache: LayerThumbnailCache = OrderedDict()
         self._icon_fallback_cache: IconFallbackCache = OrderedDict()
 
-    # ─── Block 2: Public Contract ─────
+    # ─── Block 2: Module Contract ───
     def generate_photoshop_ui(
         self,
         layers: Sequence[Mapping[str, object]],
@@ -100,7 +100,7 @@ class CapabilitiesPhotoshopUI(IPhotoshopUIProtocol):
         shell.alpha_composite(rows, dest=(0, layout.rows_region[1]))
         return shell
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    # ─── Block 3: Module Helpers ───
     def _static_shell_base(
         self, output_size: tuple[int, int], layout: PhotoshopShellLayout
     ) -> Image.Image:

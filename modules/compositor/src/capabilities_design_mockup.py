@@ -70,7 +70,7 @@ from modules.shared.src.compositor.utility_texture_registry import (
 RevealCache = OrderedDict[tuple[str, float, float, tuple[int, int]], Image.Image]
 
 
-# ─── Block 1: Class Definition & Constructor ──────────────
+# ─── Block 1: Module Declaration ───
 class CapabilitiesDesignMockup(IDesignMockupProtocol):
     """Create renderer-ready design mockup planes from the canonical scripting manifest."""
 
@@ -84,7 +84,7 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
         self._reveal_cache: RevealCache = OrderedDict()
         self._silhouette_cache: SilhouetteAlphaCache = OrderedDict()
 
-    # ─── Block 2: Public Contract ─────
+    # ─── Block 2: Module Contract ───
     def infer_scene_space(
         self, layer_images: Mapping[str, tuple[tuple[int, int, int, int], object]]
     ) -> tuple[tuple[int, int], tuple[int, int]]:
@@ -180,7 +180,7 @@ class CapabilitiesDesignMockup(IDesignMockupProtocol):
         """Extract root layers and bounding boxes from a PSD document."""
         return load_psd_root_layers(psd_path)
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    # ─── Block 3: Module Helpers ───
     def __repr__(self) -> str:
         return "CapabilitiesDesignMockup()"
 
