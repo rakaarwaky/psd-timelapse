@@ -7,6 +7,7 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 **Architecture:** this unit follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
 ## Feature Overview
+
 `homepage/` (`<corresponding module file>x`) is a new vertical-slice feature unit under `packages/` that owns the public-facing marketing landing surface derived from the reference glassmorphism HTML. It is design-only in PR-1: component contracts, token map, layout blueprints, import-boundary compliance, and test mapping. No component source code beyond TypeScript interface/type sketches is produced in PR-1.
 
 Included:
@@ -38,23 +39,36 @@ Out of scope:
 - `packages/shared/common/styles.css` appends `--pt-*` dark design tokens (breakpoints, surfaces, brand, semantic, strokes, text, background, typography, radius, spacing, touch target, motion) following the existing `:root` convention.
 - `packages/shared/common/styles.css` appends `.pt-glass`, `.pt-glass-card`, `.pt-glass-elevated` glassmorphism recipes and `.pt-shell`, `.pt-header`, `.pt-main`, `.pt-grid` layout helpers.
 - No `package.json` — matches existing feature-unit convention where units are folders under the single `psd-web` package.
-- Token exports are asserted via `packages/homepage/tests/unit_homepage_tokens.test.ts`.
+- Token exports are asserted via a unit test in `packages/homepage/tests/`.
 
 #### Edge Cases
 
 - Token test reads the shared stylesheet by path (string check on CSS, not visual regression).
 - Stylesheet append must not alter existing `--color-*` / `--space-*` / `--radius` tokens consumed by the dashboard.
 
-## Technical Specification
+#### Technical Specification
 
 | Aspect | Detail |
 |--------|--------|
-| Package | `packages/homepage/` (feature unit under single `psd-web` package) |
-| Surface root | `packages/homepage/src/` |
-| Token layer | `packages/shared/common/styles.css` (`--pt-*` via `@shared/common`) |
-| Test file | `packages/homepage/tests/unit_homepage_tokens.test.ts` |
-| Roles | component, view, layout, router, store (AES201 row 12/13) |
-| AES rules | AES101/102 naming, AES201 import matrix, AES205 no cycles, AES406 passive/smart, AES506 orphan, AES703 folder purity, AES705 member-root placement |
+| Input | `packages/homepage/` package skeleton |
+| Output | docs trio + `src/` surface inventory + `tests/` directory |
+| Protocol | AES layer model + import-boundary matrix |
+| Method | scaffold files per AGENTS.md package convention |
+| Event | docs trio created, token map appended to shared styles |
+| Error | missing `--pt-*` token or misaligned role suffix |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| README package skeleton present | unit test runs | `packages/homepage/` contains docs trio + `src/` + `tests/` |
+| Shared stylesheet has `--pt-*` tokens | CSS read | `--pt-touch-target` = `44px` declared |
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
+| Token test pass rate | 100% |
 
 ## Public Interface
 
@@ -64,9 +78,9 @@ No runtime public interface in PR-1 (design only). Token map is consumed by all 
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| PRD | Business goals, user stories, and scope | [root_psd_timelapse_entry.md](../../root_psd_timelapse_entry.md) |
+| PRD | Business goals, user stories, and scope | [PRD.md](../../root_psd_timelapse_entry.md) |
+| ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../root_psd_timelapse_container.md) |
 | Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
-| Roadmap | Timeline, phasing, and dependencies | [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) |
 | Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
 | Design | Visual and interaction contract | [DESIGN.md](DESIGN.md) |
 | FRD | Feature specification and contract | [FRD.md](FRD.md) |

@@ -1,6 +1,12 @@
 # Homepage Feature Unit — Web UI
 
-PSD Timelapse marketing landing surface. Static, unauthenticated, local-profile only (P2).
+## Project Overview
+
+PSD Timelapse marketing landing surface. Static, unauthenticated, local-profile only (P2). A single web UI feature unit for operating the PSD → MP4 pipeline's public-facing landing surface, organised under `packages/homepage/`. It is design-only in PR-1: component contracts, token map, layout blueprints, import-boundary compliance, and test mapping. No component source code beyond TypeScript interface/type sketches is produced in PR-1. Stack: Vite + TypeScript + React 19.
+
+## Prerequisites
+
+- Node 24+ and `npm ci` from the repo root.
 
 ## Quick Start
 
@@ -12,34 +18,15 @@ No `package.json` — this unit is a folder under the single `psd-web` package (
 | 2 | Run tests | `npm test -- --run` |
 | 3 | Lint packages | `lint-arwaky-cli scan packages/` |
 
-## Structure
-
-```
-packages/homepage/
-├── FRD.md
-├── BACKLOG.md
-├── README.md
-├── DESIGN.md
-├── src/          # surface files (component/view/layout/router/store)
-└── tests/        # test files (unit_/integration_/smoke_/acceptance_)
-```
-
-## AES Rules
-
-- AES101/102: file stems `surface_homepage_<concern>_<role>.ext`, all-lowercase, ≥3 underscore-separated words.
-- AES201 row 12/13: import-boundary matrix — router/store import taxonomy/utility/contract(aggregate) only; component/view/layout import taxonomy/utility + other component/view/layout surfaces only.
-- AES205: no import cycles.
-- AES406: passive/smart discipline — component/view/layout hold no business logic.
-- AES506: no orphan surfaces — every surface file has an inbound import from its consumer.
-- AES703: surface-folder purity — `homepage/` holds only homepage concern files.
-- AES705: member-root placement — no `surface_*` at member root.
-
 ## Reference
+
+PRD.md wins on ambiguity. Architecture: this unit follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| PRD | Business goals, user stories, and scope | [root_psd_timelapse_entry.md](../../root_psd_timelapse_entry.md) |
-| BACKLOG | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| PRD | Business goals, user stories, and scope | [PRD.md](../../root_psd_timelapse_entry.md) |
+| ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../root_psd_timelapse_container.md) |
+| Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
 | Design | Visual and interaction contract | [DESIGN.md](DESIGN.md) |
 | FRD | Feature specification and contract | [FRD.md](FRD.md) |
-| Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
