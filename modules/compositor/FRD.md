@@ -556,9 +556,9 @@ The nine capabilities are the feature owners in the compositor: `CapabilitiesCan
 
 |----------|---------|------|
 
-| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| PRD | Business goals, user stories, and scope | [root_psd_timelapse_entry.md](../../root_psd_timelapse_entry.md) |
 
-| ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| ROADMAP | Timeline, phasing, and dependencies | [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) |
 
 | BACKLOG | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
 

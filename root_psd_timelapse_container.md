@@ -154,5 +154,5 @@ P0 local CLI render pipeline and P1 Web UI feature units are complete; P2 hosted
 
 | Artifact     | Purpose                                          | Link                            |
 |--------------|--------------------------------------------------|---------------------------------|
-| PRD          | Business goals, user stories, and scope          | [PRD.md](PRD.md)               |
+| PRD          | Business goals, user stories, and scope          | [root_psd_timelapse_entry.md](root_psd_timelapse_entry.md)               |
 | Architecture | System boundaries, tech stack, and infra         | [ARCHITECTURE.md](ARCHITECTURE.md) |

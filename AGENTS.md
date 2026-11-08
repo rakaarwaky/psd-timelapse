@@ -58,8 +58,8 @@ PSD Timelapse converts PSD layer trees into MP4 renders: a human author's Photos
 
 | Artifact        | Purpose                                   | Link                               |
 | --------------- | ----------------------------------------- | ---------------------------------- |
-| PRD.md          | Product scope and source of truth         | [PRD.md](PRD.md)                   |
-| ROADMAP.md      | How the priority progresses               | [ROADMAP.md](ROADMAP.md)           |
+| PRD.md          | Product scope and source of truth         | [root_psd_timelapse_entry.md](root_psd_timelapse_entry.md)                   |
+| ROADMAP.md      | How the priority progresses               | [root_psd_timelapse_container.md](root_psd_timelapse_container.md)           |
 | README.md       | Developer operation                       | [README.md](README.md)             |
 | ARCHITECTURE.md | Layer boundaries and allowed dependencies | [ARCHITECTURE.md](ARCHITECTURE.md) |
 | CONTRIBUTING.md | How to set up and ship a change           | [CONTRIBUTING.md](CONTRIBUTING.md) |

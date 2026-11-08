@@ -142,10 +142,10 @@ Out of scope:
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| PRD | Business goals, user stories, and scope | [root_psd_timelapse_entry.md](../../root_psd_timelapse_entry.md) |
 | Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
 | Design | Visual and interaction contract (queue surface section) | [DESIGN.md](DESIGN.md) |
-| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| Roadmap | Timeline, phasing, and dependencies | [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) |
 | Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
 | Styles | `--pt-*` tokens + `.pt-glass`/`.pt-glass-card`/`.pt-glass-elevated` classes | [packages/shared/common/styles.css](../../shared/common/styles.css) |
 | Taxonomy types | `RunHandle`, `ProgressSnapshot`, `TERMINAL_STATES`, `IDLE_STATE` | [packages/shared/api/taxonomy_shared_api_vo.ts](../../shared/api/taxonomy_shared_api_vo.ts) |

@@ -4,7 +4,7 @@
 > **Author:** @raka (placeholder)
 > **Date:** 2026-11-08
 > **Status:** Draft
-> **Condition:** [PRD.md](../../PRD.md) + [ARCHITECTURE.md](../../ARCHITECTURE.md) + [AGENTS.md](../../../AGENTS.md)
+> **Condition:** [root_psd_timelapse_entry.md](../../root_psd_timelapse_entry.md) + [ARCHITECTURE.md](../../ARCHITECTURE.md) + [AGENTS.md](../../../AGENTS.md)
 > **Scope:** Studio landing surface member — passive `surface(component)` landing component consuming the shared `--pt-*` dark glassmorphism design system in `packages/shared/common/styles.css`.
 
 ---

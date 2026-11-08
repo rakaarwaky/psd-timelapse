@@ -38,7 +38,7 @@ packages/homepage/
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| PRD | Business goals, user stories, and scope | [root_psd_timelapse_entry.md](../../root_psd_timelapse_entry.md) |
 | BACKLOG | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
 | Design | Visual and interaction contract | [DESIGN.md](DESIGN.md) |
 | FRD | Feature specification and contract | [FRD.md](FRD.md) |
