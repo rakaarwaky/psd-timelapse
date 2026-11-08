@@ -17,7 +17,7 @@ export interface HomepageHeaderProps {
 
 /**
  * Passive component surface (role: component): fixed glass header with brand,
- * capsule nav, queue badge, user profile, and CTAs. Holds no business logic;
+ * capsule nav, queue badge, and CTAs. Holds no business logic;
  * all data flows through props. Imports only --pt-* tokens via @shared/common
  * alias and .pt-glass/.pt-glass-card classes (AES201 row 13 compliant).
  */
