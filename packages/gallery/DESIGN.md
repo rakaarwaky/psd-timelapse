@@ -60,9 +60,9 @@ The gallery surface is a passive web component that renders a grid of completed 
 | Variant         | Use case                         | Token                                 | Value                               |
 | --------------- | -------------------------------- | ------------------------------------- | ----------------------------------- |
 | snapshot        | Canonical `DashboardSnapshot` VO | `GallerySurfaceProps.snapshot`        | Taxonomy VO, required               |
-| featuredRun     | Optional featured `RunResult`    | `GallerySurfaceProps.featuredRun`     | `RunResult | null`                  |
-| recentRuns      | Recent renders list              | `GallerySurfaceProps.recentRuns`      | `RunResult[] | null`                |
-| outputMetaByRun | Output meta keyed by run_id      | `GallerySurfaceProps.outputMetaByRun` | `Record<string, OutputMeta | null>` |
+| featuredRun     | Optional featured `RunResult`    | `GallerySurfaceProps.featuredRun`     | `RunResult or null`                 |
+| recentRuns      | Recent renders list              | `GallerySurfaceProps.recentRuns`      | `RunResult[] or null`               |
+| outputMetaByRun | Output meta keyed by run_id      | `GallerySurfaceProps.outputMetaByRun` | `Record<string, OutputMeta or null>`|
 | onPlay          | Play callback                    | `GallerySurfaceProps.onPlay`          | `(runId: string) => void`           |
 | onDownload      | Download callback                | `GallerySurfaceProps.onDownload`      | `(runId: string) => void`           |
 | onRefresh       | Refresh callback                 | `GallerySurfaceProps.onRefresh`       | `() => void`                        |
