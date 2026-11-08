@@ -5,35 +5,18 @@
  * AES103 prefix: acceptance_
  */
 
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 
-import type { ProgressSnapshot, RunHandle } from "../../shared/api/taxonomy_shared_api_vo";
+import type { RunHandle } from "../../shared/api/taxonomy_shared_api_vo";
 import { QueueSurface } from "../src/surface_queue_component";
-import type { CompletedItem, QueuedItem, QueueSurfaceProps } from "../src/surface_queue_component";
+import type { CompletedItem, QueuedItem } from "../src/surface_queue_component";
+import { makeRun, makeProgress, noop, renderQueue } from "./queue_test_helpers";
 
-function makeRun(overrides: Partial<RunHandle> = {}): RunHandle {
-  return { run_id: "r1", state: "compositing", input_path: "/data/input/art.psd", ...overrides };
-}
-
-function makeProgress(overrides: Partial<ProgressSnapshot> = {}): ProgressSnapshot {
-  return { run_id: "r1", stage: "compositing", current: 42, total: 100, percent: 42, message: "compositing layer 42", ...overrides };
-}
-
-function noop() {}
-
-function renderQueue(overrides: Partial<QueueSurfaceProps> = {}) {
-  const props: QueueSurfaceProps = {
-    active: { run: null, progress: null },
-    queued: [],
-    completed: [],
-    onPause: noop,
-    onCancel: noop,
-    ...overrides,
-  };
-  return render(createElement(QueueSurface, props));
+function executeMock() {
+  return vi.fn((_req: { operation: string }) => ({ ok: true, state: null, error: null }));
 }
 
 describe("Queue acceptance — idle to active to completed progression", () => {
@@ -116,8 +99,22 @@ describe("Queue acceptance — idle to active to completed progression", () => {
 });
 
 describe("Queue acceptance — cancel gate requires matching runId", () => {
-  it("executes cancel only when the callback runId matches the active run", async () => {
-    const execute = vi.fn(() => ({ ok: true, state: null, error: null }));
+  it("invokes onCancel with the active runId on Cancel click", async () => {
+    const onCancel = vi.fn();
+    const activeRun = makeRun({ run_id: "r1" });
+
+    renderQueue({
+      active: { run: activeRun, progress: makeProgress({ run_id: "r1" }) },
+      onCancel,
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel render" }));
+    expect(onCancel).toHaveBeenCalledTimes(1);
+    expect(onCancel).toHaveBeenCalledWith("r1");
+  });
+
+  it("executes cancel through the UI when the guarded runId matches the active run", async () => {
+    const execute = executeMock();
     const activeRun = makeRun({ run_id: "r1" });
 
     renderQueue({
@@ -134,27 +131,26 @@ describe("Queue acceptance — cancel gate requires matching runId", () => {
     expect(execute).toHaveBeenCalledWith({ operation: "cancel" });
   });
 
-  it("does not execute cancel when the guarded runId differs from the active run", () => {
-    const execute = vi.fn(() => ({ ok: true, state: null, error: null }));
-    const activeRun = makeRun({ run_id: "r1" });
+  it("does not execute cancel through the UI when the guarded runId is stale", async () => {
+    const execute = executeMock();
+    const activeRun = makeRun({ run_id: "r2" });
 
-    // Simulate the consumer's guard with a stale runId — cancel must not fire.
-    const onCancel = (runId: string) => {
-      if (runId === activeRun.run_id) {
-        void execute({ operation: "cancel" });
-      }
-    };
-    onCancel("r99");
+    // Guard keyed to a stale runId ("r1") while the active run is "r2".
+    renderQueue({
+      active: { run: activeRun, progress: makeProgress({ run_id: "r2" }) },
+      onCancel: (runId: string) => {
+        if (runId === "r1") {
+          void execute({ operation: "cancel" });
+        }
+      },
+    });
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel render" }));
     expect(execute).not.toHaveBeenCalled();
-
-    // The matching runId passes the gate.
-    onCancel("r1");
-    expect(execute).toHaveBeenCalledTimes(1);
   });
 
-  it("re-gates after the active run changes to a new runId", async () => {
-    const execute = vi.fn(() => ({ ok: true, state: null, error: null }));
-
+  it("re-gates cancel across active-run changes through the slot", async () => {
+    const execute = executeMock();
     const makeOnCancel = (activeRun: RunHandle) => (runId: string) => {
       if (runId === activeRun.run_id) {
         void execute({ operation: "cancel" });
@@ -183,11 +179,6 @@ describe("Queue acceptance — cancel gate requires matching runId", () => {
     await userEvent.click(screen.getByRole("button", { name: "Cancel render" }));
     expect(execute).toHaveBeenCalledTimes(1);
     expect(execute).toHaveBeenCalledWith({ operation: "cancel" });
-
-    // A stale runId against the r2 gate is rejected.
-    execute.mockClear();
-    makeOnCancel(makeRun({ run_id: "r2" }))("r1");
-    expect(execute).not.toHaveBeenCalled();
   });
 });
 

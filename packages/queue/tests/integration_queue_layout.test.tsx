@@ -135,7 +135,7 @@ describe("QueueSurface integration — layout composition", () => {
 // B3: callback wiring onPause/onCancel -> cancel / execute({operation:"cancel"})
 describe("QueueSurface integration — callback wiring", () => {
   it("invokes execute({ operation: 'cancel' }) when Pause or Cancel is clicked", async () => {
-    const execute = vi.fn(() => ({ ok: true, state: null, error: null }));
+    const execute = vi.fn((_req: { operation: string }) => ({ ok: true, state: null, error: null }));
     const ctrl = { run: { run_id: "r42" }, execute } as unknown as IDashboardAggregate;
 
     render(createElement(QueueSurface, {
@@ -159,7 +159,7 @@ describe("QueueSurface integration — callback wiring", () => {
   });
 
   it("does not cancel when cancel runId does not match active run", async () => {
-    const execute = vi.fn(() => ({ ok: true, state: null, error: null }));
+    const execute = vi.fn((_req: { operation: string }) => ({ ok: true, state: null, error: null }));
     const ctrl = { run: { run_id: "r42" }, execute } as unknown as IDashboardAggregate;
 
     render(createElement(QueueSurface, {

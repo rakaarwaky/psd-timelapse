@@ -10,31 +10,13 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 
-import type { ProgressSnapshot, RunHandle } from "../../shared/api/taxonomy_shared_api_vo";
 import { App } from "../../shell/surfaces/surface_shell_layout";
 import { QueueSurface } from "../src/surface_queue_component";
-import type { CompletedItem, QueuedItem, QueueSurfaceProps } from "../src/surface_queue_component";
+import type { CompletedItem, QueuedItem } from "../src/surface_queue_component";
+import { makeRun, makeProgress, noop, renderQueue } from "./queue_test_helpers";
 
-function makeRun(overrides: Partial<RunHandle> = {}): RunHandle {
-  return { run_id: "r1", state: "compositing", input_path: "/data/input/art.psd", ...overrides };
-}
-
-function makeProgress(overrides: Partial<ProgressSnapshot> = {}): ProgressSnapshot {
-  return { run_id: "r1", stage: "compositing", current: 42, total: 100, percent: 42, message: "compositing layer 42", ...overrides };
-}
-
-function noop() {}
-
-function renderQueue(overrides: Partial<QueueSurfaceProps> = {}) {
-  const props: QueueSurfaceProps = {
-    active: { run: null, progress: null },
-    queued: [],
-    completed: [],
-    onPause: noop,
-    onCancel: noop,
-    ...overrides,
-  };
-  return render(createElement(QueueSurface, props));
+function executeMock() {
+  return vi.fn((_req: { operation: string }) => ({ ok: true, state: null, error: null }));
 }
 
 describe("QueueSurface e2e — active to completed transition", () => {
@@ -206,8 +188,8 @@ describe("QueueSurface e2e — App composition root slot wiring", () => {
     expect(document.getElementById("error")).toBeInTheDocument();
   });
 
-  it("propagates cancel callback wired to a mismatch-guarded execute call through the slot", async () => {
-    const execute = vi.fn(() => ({ ok: true, state: null, error: null }));
+  it("cancel is gated by runId match across active-run changes through the slot", async () => {
+    const execute = executeMock();
     const activeRun = makeRun({ run_id: "r42" });
 
     const { rerender } = render(
@@ -224,7 +206,7 @@ describe("QueueSurface e2e — App composition root slot wiring", () => {
           active: { run: activeRun, progress: makeProgress({ run_id: "r42" }) },
           queued: [],
           completed: [],
-          onPause: () => void execute({ operation: "cancel" }),
+          onPause: (_runId: string) => void execute({ operation: "pause" }),
           onCancel: (runId: string) => {
             if (runId === activeRun.run_id) {
               void execute({ operation: "cancel" });
@@ -239,7 +221,7 @@ describe("QueueSurface e2e — App composition root slot wiring", () => {
 
     execute.mockClear();
     await userEvent.click(screen.getByRole("button", { name: "Pause render" }));
-    expect(execute).toHaveBeenCalledWith({ operation: "cancel" });
+    expect(execute).toHaveBeenCalledWith({ operation: "pause" });
 
     // Rerender with a different active run; cancel must be guarded by runId match.
     const newRun = makeRun({ run_id: "r43" });
@@ -257,7 +239,7 @@ describe("QueueSurface e2e — App composition root slot wiring", () => {
           active: { run: newRun, progress: makeProgress({ run_id: "r43" }) },
           queued: [],
           completed: [],
-          onPause: () => void execute({ operation: "cancel" }),
+          onPause: (_runId: string) => void execute({ operation: "pause" }),
           onCancel: (runId: string) => {
             if (runId === newRun.run_id) {
               void execute({ operation: "cancel" });
@@ -271,5 +253,35 @@ describe("QueueSurface e2e — App composition root slot wiring", () => {
     await userEvent.click(screen.getByRole("button", { name: "Cancel render" }));
     expect(execute).toHaveBeenCalledTimes(1);
     expect(execute).toHaveBeenCalledWith({ operation: "cancel" });
+
+    // Re-render with a stale-guarded callback keyed to the old runId; clicking
+    // Cancel (which passes the current runId "r43") must not fire execute.
+    execute.mockClear();
+    rerender(
+      createElement(App, {
+        health: { reachable: true, checked: true, state: "busy" },
+        statusSlot: createElement("div", { id: "status" }),
+        inputSlot: createElement("div", { id: "input" }),
+        configSlot: createElement("div", { id: "config" }),
+        runSlot: createElement("div", { id: "run" }),
+        progressSlot: createElement("div", { id: "progress" }),
+        outputSlot: createElement("div", { id: "output" }),
+        errorSlot: createElement("div", { id: "error" }),
+        queueSlot: createElement(QueueSurface, {
+          active: { run: newRun, progress: makeProgress({ run_id: "r43" }) },
+          queued: [],
+          completed: [],
+          onPause: (_runId: string) => void execute({ operation: "pause" }),
+          onCancel: (runId: string) => {
+            if (runId === activeRun.run_id) {
+              void execute({ operation: "cancel" });
+            }
+          },
+        }),
+      }),
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Cancel render" }));
+    expect(execute).not.toHaveBeenCalled();
   });
 });
