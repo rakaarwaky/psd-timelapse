@@ -21,7 +21,7 @@ import type {
   SystemConfig,
 } from "../../shared/api/taxonomy_shared_api_vo";
 
-/** Block 1: Struct/class definitions — data types and error carriers. */
+// ─── Block 1: Module Declaration ───
 
 /** API base from VITE_API_BASE, defaulting to the local API bind. */
 export const API_BASE: string = (
@@ -54,7 +54,7 @@ export class ApiError extends Error {
   }
 }
 
-/** Block 2: Protocol trait implementation — implements DashboardApi protocol. */
+// ─── Block 2: Module Contract ───
 
 export class ApiClient implements IDashboardApiProtocol {
   // baseUrl is accepted for DI / testability; request() uses the module-level API_BASE.
@@ -127,7 +127,7 @@ export class ApiClient implements IDashboardApiProtocol {
     );
 }
 
-/** Block 3: Constructors, Std Traits, Helpers — pure utility functions. */
+// ─── Block 3: Module Helpers ───
 
 export { toErrorSignal };
 
