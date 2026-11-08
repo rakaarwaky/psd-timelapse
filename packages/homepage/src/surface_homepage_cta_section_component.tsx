@@ -7,12 +7,7 @@
  * AES304: no bypass comments.
  */
 
-export interface HomepageCta {
-  label: string;
-  icon: string;
-  href: string;
-  variant: "white" | "subtle";
-}
+import { ctaStyle, type HomepageCta } from "./utility_homepage_cta";
 
 export interface HomepageCtaSectionProps {
   eyebrow: string;
@@ -98,29 +93,4 @@ export function HomepageCtaSection({
       </div>
     </section>
   );
-}
-
-function ctaStyle(variant: "white" | "subtle") {
-  const base = {
-    minWidth: "var(--pt-touch-target)",
-    minHeight: "var(--pt-touch-target)",
-    display: "inline-flex",
-    alignItems: "center",
-    gap: "0.25rem",
-    textDecoration: "none",
-    borderRadius: "var(--pt-radius)",
-  };
-  return variant === "white"
-    ? {
-        ...base,
-        background: "var(--pt-on-background)",
-        color: "var(--pt-background)",
-        border: "1px solid var(--pt-outline)",
-      }
-    : {
-        ...base,
-        background: "transparent",
-        color: "var(--pt-on-surface)",
-        border: "1px solid var(--pt-outline-variant)",
-      };
 }

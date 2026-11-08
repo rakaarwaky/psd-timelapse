@@ -1,7 +1,8 @@
 /**
- * PR-5: navigation integration. The showcase grid composes 3 video cards and
- * each card's preview link lands on the studio showcase anchor (#showcase);
- * the studio route itself is handled by the root entry, not this surface.
+ * Integration category (AES704): ShowcaseGrid composes 3 video cards and
+ * each card's preview link targets the showcase anchor (#showcase). Covers
+ * showcase card composition (image, duration badge, layer badge, author,
+ * preview link) — not router route resolution (see unit_homepage_router.test.ts).
  */
 
 import { render, screen, within } from "@testing-library/react";
@@ -34,7 +35,7 @@ const CARDS: HomepageShowcaseCard[] = [
   card({ id: "shirt" }),
 ];
 
-describe("homepage navigation: showcase grid to studio route", () => {
+describe("homepage ShowcaseGrid card composition", () => {
   it("composes three video cards under the showcase section", () => {
     render(
       <ShowcaseGrid

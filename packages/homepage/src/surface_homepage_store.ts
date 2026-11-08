@@ -5,7 +5,6 @@
  * open/closed. No domain logic, no API calls (AES406 smart discipline).
  * Imports only taxonomy/utility; the root entry reads and writes this state.
  */
-import { useSyncExternalStore } from "react";
 
 export interface HomepageStoreState {
   queueCount: number;
@@ -40,19 +39,14 @@ function createStore() {
       state = { ...state, isMobileMenuOpen: !state.isMobileMenuOpen };
       listeners.forEach((l) => l());
     },
+    reset: () => {
+      state = { queueCount: 0, isMobileMenuOpen: false };
+      listeners.forEach((l) => l());
+    },
   };
 }
 
 export const homepageStore = createStore();
-
-/** React hook wrapping the external store; returns current state snapshot. */
-export function useHomepageStore(): HomepageStoreState {
-  return useSyncExternalStore(
-    homepageStore.subscribe,
-    homepageStore.getState,
-    homepageStore.getState,
-  );
-}
 
 export function createHomepageStoreActions(): HomepageStoreActions {
   return {

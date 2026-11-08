@@ -11,20 +11,20 @@
  * registered in surface_homepage_router. Dashboard route is unchanged.
  */
 
-import { StrictMode, createElement, useMemo } from "react";
+import { StrictMode, createElement, useMemo, useState, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import type { ComponentType } from "react";
 
 import { useDashboard } from "./shell/surfaces/surface_dashboard_state_hook";
 import { App } from "./shell/surfaces/surface_shell_layout";
 
-import { ConfigPanel as _ConfigPanel } from "./config/src/surface_config_output_component";
-import { ErrorPanel as _ErrorPanel } from "./errors/src/surface_error_panel_component";
-import { InputPanel as _InputPanel } from "./input/src/surface_input_psd_component";
-import { OutputPanel as _OutputPanel } from "./output/src/surface_output_download_component";
-import { ProgressPanel as _ProgressPanel } from "./progress/src/surface_progress_bar_component";
-import { RunControls as _RunControls } from "./run/src/surface_run_controls_component";
-import { StatusBar as _StatusBar } from "./shell/surfaces/surface_shell_status_component";
+import { ConfigPanel } from "./config/src/surface_config_output_component";
+import { ErrorPanel } from "./errors/src/surface_error_panel_component";
+import { InputPanel } from "./input/src/surface_input_psd_component";
+import { OutputPanel } from "./output/src/surface_output_download_component";
+import { ProgressPanel } from "./progress/src/surface_progress_bar_component";
+import { RunControls } from "./run/src/surface_run_controls_component";
+import { StatusBar } from "./shell/surfaces/surface_shell_status_component";
 import type { IDashboardAggregate } from "./shared/api/contract_dashboard_aggregate";
 import type {
   InputPath,
@@ -42,21 +42,18 @@ import { HomepageCtaSection } from "./homepage/src/surface_homepage_cta_section_
 import { HomepageFooter } from "./homepage/src/surface_homepage_footer_component";
 import { HomepagePageLayout } from "./homepage/src/surface_homepage_page_layout";
 import { HOMEPAGE_ROUTES } from "./homepage/src/surface_homepage_router";
-import {
-  homepageStore,
-  createHomepageStoreActions,
-} from "./homepage/src/surface_homepage_store";
+import { homepageStore } from "./homepage/src/surface_homepage_store";
 import { toErrorSignal } from "./shared/src/shell/utility_error_signal_converter";
 export { toErrorSignal };
 
 export const registry = {
-  StatusBar: _StatusBar,
-  InputPanel: _InputPanel,
-  ConfigPanel: _ConfigPanel,
-  RunControls: _RunControls,
-  ProgressPanel: _ProgressPanel,
-  OutputPanel: _OutputPanel,
-  ErrorPanel: _ErrorPanel,
+  StatusBar: StatusBar,
+  InputPanel: InputPanel,
+  ConfigPanel: ConfigPanel,
+  RunControls: RunControls,
+  ProgressPanel: ProgressPanel,
+  OutputPanel: OutputPanel,
+  ErrorPanel: ErrorPanel,
   // Homepage routes registered; root resolves lazy imports at mount.
   HOMEPAGE_ROUTES,
 };
@@ -69,13 +66,13 @@ function DashboardRoot() {
 
   return createElement(App, {
     health: ctrl.health,
-    statusSlot: createElement(_StatusBar, {
+    statusSlot: createElement(StatusBar, {
       health: ctrl.health,
       run: ctrl.run,
       progress: ctrl.progress,
       baseUrl: ctrl.baseUrl,
     }),
-    inputSlot: createElement(_InputPanel, {
+    inputSlot: createElement(InputPanel, {
       snapshot: ctrl,
       onInspect: () => void fullCtrl.inspectPsd(),
       onSetInput: (p: string) =>
@@ -83,21 +80,21 @@ function DashboardRoot() {
       onSetOutput: (p: string) =>
         fullCtrl.setOutputPath(p as unknown as OutputPath),
     }),
-    configSlot: createElement(_ConfigPanel, { config: ctrl.config }),
-    runSlot: createElement(_RunControls, { ctrl: fullCtrl }),
-    progressSlot: createElement(_ProgressPanel, {
+    configSlot: createElement(ConfigPanel, { config: ctrl.config }),
+    runSlot: createElement(RunControls, { ctrl: fullCtrl }),
+    progressSlot: createElement(ProgressPanel, {
       run: ctrl.run,
       progress: ctrl.progress,
       warning: ctrl.progressWarning,
     }),
-    outputSlot: createElement(_OutputPanel, {
+    outputSlot: createElement(OutputPanel, {
       run: ctrl.run,
       result: ctrl.result,
       meta: ctrl.outputMeta,
       baseUrl: ctrl.baseUrl,
       onRefresh: () => void fullCtrl.refreshOutput(),
     }),
-    errorSlot: createElement(_ErrorPanel, {
+    errorSlot: createElement(ErrorPanel, {
       error: ctrl.error,
       onDismiss: () => fullCtrl.dismissError(),
     }),
@@ -110,7 +107,6 @@ function DashboardRoot() {
  * isMobileMenuOpen); root reads store and passes props down.
  */
 function HomepageRoot() {
-  const { toggleMobileMenu } = createHomepageStoreActions();
   const state = homepageStore.getState();
 
   return createElement(HomepagePageLayout, {
@@ -124,8 +120,8 @@ function HomepageRoot() {
         { id: "gallery", label: "Gallery", href: "#gallery" },
       ],
       user: undefined,
-      onOpenStudio: toggleMobileMenu,
-      onSettings: toggleMobileMenu,
+      onOpenStudio: () => homepageStore.toggleMobileMenu(),
+      onSettings: () => homepageStore.toggleMobileMenu(),
     }),
     hero: createElement(HomepageHero, {
       tag: "v1.0",
@@ -192,15 +188,36 @@ function HomepageRoot() {
 }
 
 // Route resolution: if the current hash/path matches a HOMEPAGE_ROUTES entry,
-// render HomepageRoot; otherwise fall back to DashboardRoot.
-function resolveRootComponent(): ComponentType<{}> {
-  const hash = window.location.hash.slice(1) || window.location.pathname;
-  const match = HOMEPAGE_ROUTES.find((r) => r.path === hash);
+// render HomepageRoot; otherwise fall back to DashboardRoot. Re-renders on
+// hashchange/popstate so navigation after mount switches the mounted branch.
+export function resolveRootComponent(): ComponentType<{}> {
+  const rawHash = window.location.hash.slice(1);
+  const hash = rawHash ? `/${rawHash}` : window.location.pathname;
+  const match = HOMEPAGE_ROUTES.includes(hash);
   return match ? HomepageRoot : DashboardRoot;
 }
 
-const RootComponent = resolveRootComponent();
+export { HomepageRoot, DashboardRoot };
 
-createRoot(document.getElementById("root") as HTMLElement).render(
-  createElement(StrictMode, null, createElement(RootComponent)),
-);
+function RootRouter() {
+  const [Component, setComponent] = useState<ComponentType<{}>>(resolveRootComponent);
+
+  useEffect(() => {
+    const onNavigate = () => setComponent(resolveRootComponent);
+    window.addEventListener("hashchange", onNavigate);
+    window.addEventListener("popstate", onNavigate);
+    return () => {
+      window.removeEventListener("hashchange", onNavigate);
+      window.removeEventListener("popstate", onNavigate);
+    };
+  }, []);
+
+  return createElement(Component);
+}
+
+const rootEl = document.getElementById("root");
+if (rootEl) {
+  createRoot(rootEl).render(
+    createElement(StrictMode, null, createElement(RootRouter)),
+  );
+}

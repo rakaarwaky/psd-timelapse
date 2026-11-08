@@ -60,8 +60,8 @@ export function HomepageWorkflow({
           padding: 0,
         }}
       >
-        {steps.map((step, i) => (
-          <HomepageWorkflowStep key={i} {...step} />
+        {steps.map((step) => (
+          <HomepageWorkflowStep key={step.number} {...step} />
         ))}
       </ol>
     </section>

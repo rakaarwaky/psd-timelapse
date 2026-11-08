@@ -30,7 +30,7 @@ function renderLayout() {
 describe("HomepagePageLayout integration", () => {
   it("renders all sections in document order inside <main>", () => {
     renderLayout();
-    const main = document.querySelector("main");
+    const main = document.querySelector("main")!;
     expect(main).toBeInTheDocument();
 
     const sections = main.querySelectorAll("section[data-testid]");
@@ -65,32 +65,5 @@ describe("HomepagePageLayout integration", () => {
     expect(main).not.toBeNull();
     expect(main).toHaveClass("pt-shell");
     expect(main).toHaveClass("pt-main");
-  });
-
-  it("uses Hero → Features → Showcase → Workflow → CTA → Footer order", () => {
-    renderLayout();
-    const main = document.querySelector("main");
-    const sections = Array.from(main.querySelectorAll("section[data-testid]"));
-    const ids = sections.map((el) => el.getAttribute("data-testid"));
-    expect(ids).toEqual([
-      "header",
-      "hero",
-      "features",
-      "showcase",
-      "workflow",
-      "cta",
-      "footer",
-    ]);
-    const heroIdx = ids.indexOf("hero");
-    const featuresIdx = ids.indexOf("features");
-    const showcaseIdx = ids.indexOf("showcase");
-    const workflowIdx = ids.indexOf("workflow");
-    const ctaIdx = ids.indexOf("cta");
-    const footerIdx = ids.indexOf("footer");
-    expect(heroIdx).toBeLessThan(featuresIdx);
-    expect(featuresIdx).toBeLessThan(showcaseIdx);
-    expect(showcaseIdx).toBeLessThan(workflowIdx);
-    expect(workflowIdx).toBeLessThan(ctaIdx);
-    expect(ctaIdx).toBeLessThan(footerIdx);
   });
 });
