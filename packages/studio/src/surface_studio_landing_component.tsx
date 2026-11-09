@@ -1,18 +1,13 @@
 import type { JSX } from "react";
 
-import { CTABanner } from "./surface_studio_cta_component";
 import { StudioCanvasMockup } from "./surface_studio_canvas_component";
-import { FeatureGrid } from "./surface_studio_features_component";
 import { StudioFooter } from "./surface_studio_footer_component";
 import { StudioHeader } from "./surface_studio_header_component";
-import { StudioHero } from "./surface_studio_hero_component";
-import { ShowcaseReel } from "./surface_studio_showcase_component";
-import { WorkflowSteps } from "./surface_studio_workflow_component";
 
 /**
  * Root passive surface component (role: surface(component)). Composes the
- * studio landing page: fixed header, hero, studio canvas mockup, feature
- * grid, showcase reel, workflow steps, CTA banner, and footer.
+ * studio editor screen: fixed header, canvas stage with live render and
+ * layer inspector, timeline scrub control, and footer.
  *
  * AES406: passive surface — no business logic, no API calls, no state
  * management, no Contract/Agent/Capabilities/Utility imports.
@@ -33,19 +28,14 @@ export function StudioLanding({
 }: StudioLandingProps): JSX.Element {
   return (
     <div
-      className={`pt-shell${className ? ` ${className}` : ""}`}
+      className={`pt-shell pt-studio${className ? ` ${className}` : ""}`}
       data-qa={dataQa}
       data-testid="studio-landing"
     >
       <StudioHeader />
 
       <main className="pt-main">
-        <StudioHero />
         <StudioCanvasMockup />
-        <FeatureGrid />
-        <ShowcaseReel />
-        <WorkflowSteps />
-        <CTABanner />
       </main>
 
       <StudioFooter />
