@@ -40,7 +40,9 @@ import { StatusBar } from "./shell/surfaces/surface_shell_status_component";
 import type { IDashboardAggregate } from "./shared/api/contract_dashboard_aggregate";
 import type {
   InputPath,
+  OutputMeta,
   OutputPath,
+  RunResult,
 } from "./shared/api/taxonomy_shared_api_vo";
 import { createWebDependencies } from "./root_web_container";
 
@@ -55,7 +57,11 @@ import { HomepageFooter } from "./homepage/src/surface_homepage_footer_component
 import { HomepagePageLayout } from "./homepage/src/surface_homepage_page_layout";
 import { HOMEPAGE_ROUTES } from "./homepage/src/surface_homepage_router";
 import { homepageStore } from "./homepage/src/surface_homepage_store";
-import { GallerySurface } from "./gallery/src/surface_gallery_component";
+import {
+  GallerySurface,
+  type GalleryFeatured,
+  type GalleryItem,
+} from "./gallery/src/surface_gallery_component";
 import { StudioLanding } from "./studio/src/surface_studio_landing_component";
 import { toErrorSignal } from "./shared/src/shell/utility_error_signal_converter";
 export { toErrorSignal };
@@ -417,6 +423,123 @@ const DEMO_ACTIVE = {
     message: "~8s left",
   },
 };
+/**
+ * Reference gallery content (aida-public URLs, verified HTTP 200). The
+ * featured card and the recent grid are showcase stand-ins under the same
+ * rule as the queue's completed rows; a live completed render is prepended.
+ */
+const DEMO_GALLERY_FEATURED_ART =
+  "https://lh3.googleusercontent.com/aida-public/AB6AXuDzH_Qujrtr7qLpmxSPPizqLlwLfrxH4ukPZHsFezHecCbbhZsCWa07aPiJXAI9KdThGO4cUwNnSt2h_Z67luqgrC1uQvHdphwxqOiflatYR_jNF2sRm2tK6L4OEOJ1lPVD7iBEvafUYMdidty0ZAh5c7XOHy1AVISSVvV3d3af8rXjPCW68l7igRt7xYJTlvH8UOPMZyYBawJZlBDPhodZY6HtfnUhSGNlrqoqB_EH";
+const DEMO_GALLERY_ART_CYBERPUNK =
+  "https://lh3.googleusercontent.com/aida-public/AB6AXuBv9wSJg4gGHSGlNhLBGGNOKplIxYrihdmL0KfEw6_p7ZQzUBElF5MdGdeZo28uB9UUXyxm_gDo_K5GtHSs8Exv5yt6lWUdkYZaZBd-MLEHBANZ-1SReS_aOgDzMZFbbMG2f4B_qNogZjesSEQmgL46p1RkRT69T-yfKQXXOxhnq4BHCybCMvZ4IOEkR9spGtpiTEv_7yxx5BYz7AEd0CKglJ7b0eM2aOplpKXvqNHs";
+const DEMO_GALLERY_ART_DENIM =
+  "https://lh3.googleusercontent.com/aida-public/AB6AXuD0Iw5K7hlrf5FYfiCJ9v7oAI315NoFsKZltEaX-HUyOTqJcbONlWI5Lwxans6dsI8QB83c2HaaucVqj3trCiLdMhpFFLUdCyq8rx8AekdD7JtzzLWC19BQKX608PlP-2jTWXwzp5WBMpbMN2ej3Z9oPIgJT9XCu--r1BmhPP9tAKBOyK-1bJw1n-8V1dZ5-IWezizwVfkY96O1IQRPZfSab7NIWVJNvZgtYRjxbw60";
+const DEMO_GALLERY_ART_TEE =
+  "https://lh3.googleusercontent.com/aida-public/AB6AXuBl5yESMAoQCbgirmi5P6XIjeZhTNzi4E0-1fC4kCzzsa0R8lDxpJshi-Rs9i3LGRXLbmx9bNQUAvEBfch2aY59AO_d0ITOd-UoksAYBACBd6YBIaRkpbtE4Kxu4QV1Ni4gbrlYdAPzrxUkvZ6VJum5qOMuHrDFJ9br6ru2ybBsKV3hOwENGFzvtbzyH6pEURv-3oOnhjYoC9akhQdT_Yr7I8L6fNuZdXY4Md5aqKLw";
+const DEMO_GALLERY_ART_CARGO =
+  "https://lh3.googleusercontent.com/aida-public/AB6AXuASwytNtux7MIrTXIdoBU1P6-tyMe5b7wEjuFthebfymkQ2YPHT3iuWcSqkrOoVb8vfRR-nQLvfY7dixOTgQ4_rF8rXsArzTUcJ8b7NJeNfjo5Jv6Y8XN9NGBKgocmWYT1PdDaB06P-CCU9GvbNvhNY93IePW05-jGPz_sDZTmVYlaWcXhanNY18SogwXtiQP2ShLlGPleyFezvLGXIXmDxHXdEqe67dLqzma-PIva3";
+const DEMO_GALLERY_ART_VEST =
+  "https://lh3.googleusercontent.com/aida-public/AB6AXuDPTEQsArMGXos49prjCRMxzKLoBHp7WNNwt3lTOjivWXNVdB569PEaeCGlVU9M46aDea_KNewW6F5xw9bHAvetJdKSQw9fz3Hc10ntTn0BfOtEF8aMWo6KA64zVTDY-xcbZ8mKwvFozTXBmfcAcvMSpLz7VkANSUn_qRuKV91C01izDygqDhSGe1-5gZ4v3ECgqO3REmwxMZu0S6gscS_cdSxu84Fvm74h7AejbY8G";
+
+const DEMO_GALLERY_FEATURED: GalleryFeatured = {
+  id: "demo-gallery-featured",
+  title: "Streetwear Oversize Hoodie",
+  imageSrc: DEMO_GALLERY_FEATURED_ART,
+  duration: "00:22",
+  meta: "1080p 60fps • 28.4 MB",
+  path: "hoodie_oversize_apparel.psd • Export preset: Obsidian Glass",
+  badges: ["Featured Render", "ProRes 422"],
+  mediaTag: "1080p 60fps",
+  stamped: "Rendered 14m ago",
+  chips: ["1920×1080", "60 fps", "28.4 MB", "10 Layers"],
+  status: "Ready for production",
+};
+
+/** Recent renders grid — same stand-in rule as DEMO_COMPLETED. */
+const DEMO_GALLERY_RECENT: readonly GalleryItem[] = [
+  {
+    id: "demo-gallery-1",
+    title: "Cyberpunk Techwear Bomber",
+    imageSrc: DEMO_GALLERY_ART_CYBERPUNK,
+    duration: "00:18",
+    meta: "1080p 60fps • 24.5 MB",
+  },
+  {
+    id: "demo-gallery-2",
+    title: "Acid-Wash Denim Jacket",
+    imageSrc: DEMO_GALLERY_ART_DENIM,
+    duration: "00:24",
+    meta: "1080p 60fps • 31.2 MB",
+  },
+  {
+    id: "demo-gallery-3",
+    title: "Minimalist Boxy Tee",
+    imageSrc: DEMO_GALLERY_ART_TEE,
+    duration: "00:15",
+    meta: "1080p 60fps • 19.1 MB",
+  },
+  {
+    id: "demo-gallery-4",
+    title: "Technical Cargo Pant",
+    imageSrc: DEMO_GALLERY_ART_CARGO,
+    duration: "00:30",
+    meta: "1080p 60fps • 38.7 MB",
+  },
+  {
+    id: "demo-gallery-5",
+    title: "Nylon Windbreaker Vest",
+    imageSrc: DEMO_GALLERY_ART_VEST,
+    duration: "00:20",
+    meta: "1080p 60fps • 27.0 MB",
+  },
+  {
+    id: "demo-gallery-6",
+    title: "Japanese Graphic Longsleeve",
+    imageSrc: DEMO_GALLERY_FEATURED_ART,
+    duration: "00:26",
+    meta: "1080p 60fps • 32.8 MB",
+  },
+];
+
+/** Completed total behind the page-head pill (the reference shows 12). */
+const DEMO_GALLERY_TOTAL = 12;
+
+/**
+ * Live completed render → gallery card (title, mm:ss, meta with output
+ * size). Any other run state returns null so the showcase dataset stands.
+ */
+function galleryLiveItem(
+  result: RunResult | null,
+  meta: OutputMeta | null,
+): GalleryItem | null {
+  if (result === null || result.state.toLowerCase() !== "completed") {
+    return null;
+  }
+  const base = result.input_path.split(/[\\/]/).pop() ?? result.input_path;
+  const dot = base.lastIndexOf(".");
+  const title = dot > 0 ? base.slice(0, dot) : base;
+  const seconds =
+    result.fps > 0 ? Math.round(result.total_frames / result.fps) : 0;
+  const duration = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+  const bytes = meta?.size_bytes ?? meta?.size ?? null;
+  let size = "";
+  if (bytes !== null && Number.isFinite(bytes) && bytes >= 0) {
+    const units = ["B", "KiB", "MiB", "GiB", "TiB"];
+    let value = bytes;
+    let unit = 0;
+    while (value >= 1024 && unit < units.length - 1) {
+      value /= 1024;
+      unit += 1;
+    }
+    size = ` · ${unit === 0 ? value : value.toFixed(1)} ${units[unit]}`;
+  }
+  return {
+    id: result.run_id,
+    title,
+    duration,
+    meta: `1080p ${result.fps}fps${size}`,
+  };
+}
 
 /** Queue page: the queue surface mounted standalone on the live orchestrator. */
 function QueueRoot() {
@@ -453,18 +576,36 @@ function GalleryRoot() {
   const { orchestrator } = useMemo(() => createWebDependencies(), []);
   const ctrl = useDashboard(orchestrator);
   const fullCtrl = orchestrator as unknown as IDashboardAggregate;
-  const result = ctrl.result;
+  const live = galleryLiveItem(ctrl.result, ctrl.outputMeta);
 
-  return createElement(GallerySurface, {
-    snapshot: ctrl,
-    featuredRun: result,
-    recentRuns: result !== null ? [result] : [],
-    outputMetaByRun:
-      result !== null ? { [result.run_id]: ctrl.outputMeta } : {},
-    onPlay: () => undefined,
-    onDownload: () => undefined,
-    onRefresh: () => void fullCtrl.execute({ operation: "refreshOutput" }),
-  });
+  const recent: readonly GalleryItem[] =
+    live !== null ? [live, ...DEMO_GALLERY_RECENT] : DEMO_GALLERY_RECENT;
+
+  const outputUrl = (runId: string): string =>
+    `${ctrl.baseUrl}/api/renders/${encodeURIComponent(runId)}/output`;
+
+  return createElement(
+    "div",
+    { className: "pt-app-page" },
+    createElement(GallerySurface, {
+      featured: DEMO_GALLERY_FEATURED,
+      recent,
+      completedCount: DEMO_GALLERY_TOTAL + (live !== null ? 1 : 0),
+      onPlay: (id: string) => {
+        if (live !== null && id === live.id) {
+          window.open(outputUrl(id), "_blank", "noopener");
+        }
+      },
+      onDownload: (id: string) => {
+        if (live === null || id !== live.id) return;
+        const anchor = document.createElement("a");
+        anchor.href = outputUrl(id);
+        anchor.download = "";
+        anchor.click();
+      },
+      onRefresh: () => void fullCtrl.execute({ operation: "refreshOutput" }),
+    }),
+  );
 }
 
 /** Studio page: the studio editor mounted standalone. */

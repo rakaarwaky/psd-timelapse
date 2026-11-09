@@ -94,7 +94,9 @@ function QueueHeader() {
             aria-current={link.current === true ? "page" : undefined}
           >
             <span>{link.label}</span>
-            {link.current === true && <span className="pt-queue-nav-badge">2</span>}
+            {link.current === true && (
+              <span className="pt-queue-nav-badge">2</span>
+            )}
           </a>
         ))}
       </nav>
