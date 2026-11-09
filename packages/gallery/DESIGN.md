@@ -97,7 +97,7 @@ The gallery surface is a passive web component that renders a grid of completed 
 
 | Artifact     | Purpose                                         | Link                                     |
 | ------------ | ----------------------------------------------- | ---------------------------------------- |
-| PRD          | Business goals, user stories, and scope         | [root_psd_timelapse_entry.md](../../root_psd_timelapse_entry.md)                   |
-| ROADMAP      | Timeline, phasing, and dependencies             | [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md)           |
+| PRD          | Business goals, user stories, and scope         | [PRD.md](../../PRD.md)                   |
+| ROADMAP      | Timeline, phasing, and dependencies             | [ROADMAP.md](../../ROADMAP.md)           |
 | BACKLOG      | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md)                 |
 | ARCHITECTURE | Layer model and design rules                    | [ARCHITECTURE.md](../../ARCHITECTURE.md) |

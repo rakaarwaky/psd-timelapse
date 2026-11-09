@@ -28,8 +28,8 @@ Studio landing surface scaffolding complete (FRD.md, DESIGN.md, BACKLOG.md). Sha
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| PRD | Business goals, user stories, and scope | [PRD.md](../../root_psd_timelapse_entry.md) |
-| ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../root_psd_timelapse_container.md) |
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
 | FRD | Feature specification and contract | [FRD.md](FRD.md) |
 | DESIGN | Visual and interaction contract | [DESIGN.md](DESIGN.md) |

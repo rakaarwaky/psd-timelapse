@@ -2,7 +2,7 @@
 
 > Visual and interaction contract. Tokens, scales, and component anatomy.
 > Audience: designers, surface engineers, TUI developers.
-> Condition: [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) (workspace) + each feature
+> Condition: [ROADMAP.md](../../ROADMAP.md) (workspace) + each feature
 > [BACKLOG.md](BACKLOG.md).
 
 ## Design Overview
@@ -20,7 +20,7 @@ The CLI Developer Utility module provides the command-line entry point for PSD T
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| PRD.md | Business goals, user stories, and scope | [root_psd_timelapse_entry.md](../../root_psd_timelapse_entry.md) |
-| ROADMAP.md | Timeline, phasing, and dependencies | [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) |
+| PRD.md | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| ROADMAP.md | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | ARCHITECTURE.md | System boundaries, tech stack, and infrastructure | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
 | BACKLOG.md | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
