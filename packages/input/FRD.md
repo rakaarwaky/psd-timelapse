@@ -46,30 +46,28 @@ Out of scope:
 
 | Aspect | Detail |
 |--------|--------|
-| Description | The unit shall allow the admin to select one local PSD and inspect it before rendering. |
-| Business Rules | Input: a local PSD filesystem path. Output: the API's inspection result — layer summary, or a validation error. Delegate inspection to `POST /api/inspect`; do not parse PSD files in the browser. Do not start a render from an invalid or uninspected input. Inspection errors are shown as actionable validation messages (code + message + stage). Edge cases: unsupported extension, missing file, corrupt PSD. |
-| Edge Cases | Unsupported file extension selected. Missing or inaccessible file path. Corrupt PSD file passed to inspect. |
-| Capability | PSD input selection and inspection via the local API. |
-| Protocol | `IDashboardApiProtocol` |
-| Method | `execute` |
 | Input | `InputRequestVO` — local PSD filesystem path |
 | Output | `InputResponseVO` — layer summary or validation error |
-| Error | validation error with code + message + stage |
+| Protocol | `IDashboardApiProtocol` |
+| Method | `execute` |
 | Event | inspection completed |
-| Test | Inspection validates local PSD path input, renders layer summary verbatim, shows actionable validation messages for invalid/missing/corrupt inputs. |
-| Metric | Inspect latency < 1000ms |
+| Error | validation error with code + message + stage |
 
 #### Test
 
-| Aspect | Detail |
-|--------|--------|
-| Test | Inspection validates local PSD path input, renders layer summary verbatim, shows actionable validation messages for invalid/missing/corrupt inputs. |
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Valid local PSD path | Inspect action posted | layer summary rendered verbatim |
+| Unsupported extension selected | Inspect action posted | actionable validation message shown |
+| Missing or inaccessible path | Inspect action posted | actionable validation message shown |
+| Corrupt PSD | Inspect action posted | validation error shown, render gated |
+| Uninspected input | render start attempted | render not started |
 
 #### Metric
 
-| Aspect | Detail |
-|--------|--------|
-| Metric | Inspect latency < 1000ms |
+| Target Metric | Value |
+|---------------|-------|
+| Inspect latency | < 1000ms |
 
 ## Public Interface
 
@@ -85,8 +83,8 @@ Out of scope:
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| PRD | Business goals, user stories, and scope | [PRD.md] |
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
 | Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
-| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md] |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
 | FRD | Feature specification and contract | [FRD.md](FRD.md) |

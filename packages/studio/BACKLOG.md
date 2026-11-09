@@ -12,17 +12,11 @@ Studio landing surface scaffolding complete (FRD.md, DESIGN.md, BACKLOG.md). Sha
 
 ## Backlog Status
 
-### DS-STUDIO-001
+### FR-STUDIO-001
 
 | ID | DESIGN Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
 |----|------------|-----------|----------|-------|------------------|-------|--------------|---------|
-| DS-STUDIO-001 | DESIGN.md | Passive landing surface | P1 | In Progress | `packages/studio/` member scaffolding created (FRD.md, DESIGN.md, BACKLOG.md); shared `--pt-*` dark glassmorphism tokens appended to `packages/shared/common/styles.css`; no surface source yet (PR-2). | @raka | None | 2026-11-09 |
-
-### DS-STUDIO-002
-
-| ID | DESIGN Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
-|----|------------|-----------|----------|-------|------------------|-------|--------------|---------|
-| DS-STUDIO-002 | DESIGN.md | Surface folder purity | P1 | In Progress | `packages/studio/src/` holds only `surface_*` files per AES703; no contract/capability/agent imports. | @raka | None | 2026-11-09 |
+| FR-STUDIO-001 | DESIGN.md | Passive landing surface | P1 | In Progress | `packages/studio/` member scaffolding created (FRD.md, DESIGN.md, BACKLOG.md); shared `--pt-*` dark glassmorphism tokens appended to `packages/shared/common/styles.css`; no surface source yet (PR-2). | @raka | None | 2026-11-09 |
 
 ## Reference
 

@@ -43,18 +43,29 @@ Out of scope:
 
 | Aspect | Detail |
 |--------|--------|
-| Description | The unit shall allow users to authenticate and maintain a session for hosted API calls. |
-| Business Rules | Attach authentication information to hosted API requests. Handle unauthorized and forbidden responses gracefully: unauthorized prompts re-authentication; forbidden shows a tenant/permission error. No secrets in browser storage. No runtime detection: the deployment mode is build-time via `VITE_DEPLOYMENT`. |
-| Edge Cases | Expired session token mid-request. Concurrent login attempts from multiple tabs. Network failure during authentication flow. |
-| Capability | Authentication and session management for hosted API calls. |
-| Protocol | `IDashboardApiProtocol` |
-| Method | `execute` |
 | Input | `AuthRequestVO` — credentials and tenant scope |
 | Output | `AuthResponseVO` — session token and expiry |
-| Error | `401` unauthorized or `403` forbidden |
+| Protocol | `IDashboardApiProtocol` |
+| Method | `execute` |
 | Event | session established |
-| Test | Authentication flow validates credentials, issues session token on valid credentials, shows `401` on invalid credentials, and prompts re-authentication on session expiry. |
-| Metric | Auth latency < 500ms |
+| Error | `401` unauthorized or `403` forbidden |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Valid credentials | user authenticates | session token issued, attached to hosted API requests |
+| Invalid credentials | user authenticates | `401` shown |
+| Session expires mid-request | next API call | re-authentication prompted |
+| `403` forbidden response | hosted API call | tenant/permission error shown |
+| Network failure | authentication flow | graceful error shown, no crash |
+| Multiple tabs | concurrent login attempts | no duplicate session corruption |
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
+| Auth latency | < 500ms |
 
 ## Public Interface
 
@@ -70,8 +81,8 @@ Out of scope:
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| PRD | Business goals, user stories, and scope | [PRD.md] |
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
 | Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
-| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md] |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
 | FRD | Feature specification and contract | [FRD.md](FRD.md) |

@@ -49,30 +49,28 @@ Out of scope:
 
 | Aspect | Detail |
 |--------|--------|
-| Description | The unit shall expose a passive studio landing surface that sells Timelapse Studio to motion designers and creative technologists. |
-| Business Rules | Render hero headline, subhead, dual CTA, and metrics pill bar. Render studio canvas mockup with layer-decomposition inspector and timeline scrub control. Render feature grid (Instant PSD Parsing, Layer Sequencing, Cinematic Export). Render showcase reel grid of video cards. Render workflow steps (Upload PSD → Order Layers → Render & Export). Render CTA banner and footer with copyright and quick links. All styling bound to shared `--pt-*` tokens and `.pt-*` classes in `packages/shared/common/styles.css`. 44px minimum touch target (`--pt-touch-target`) on all interactive controls. `prefers-reduced-motion` disables all animations/transitions. |
-| Edge Cases | No data source: surface is static marketing content; no loading/empty/error states. No route wiring: surface is not mounted until PR-4. |
-| Capability | Passive studio landing surface selling Timelapse Studio. |
-| Protocol | None (passive surface, AES406) |
-| Method | None |
 | Input | `StudioLandingProps` — `className?: string`, `dataQa?: string` |
 | Output | Static JSX, no side effects, no API calls |
-| Error | None (no async behavior) |
+| Protocol | None (passive surface, AES406) |
+| Method | None |
 | Event | None (no async behavior) |
-| Test | Studio landing surface renders all required landmarks, enforces 44px touch targets, and disables animations under `prefers-reduced-motion`. |
-| Metric | Surface source lines < 1000 (AES301) |
+| Error | None (no async behavior) |
 
 #### Test
 
-| Aspect | Detail |
-|--------|--------|
-| Test | Studio landing surface renders all required landmarks, enforces 44px touch targets, and disables animations under `prefers-reduced-motion`. |
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Studio landing surface | renders | all required landmarks present: hero, canvas mockup, feature grid, showcase reel, workflow steps, CTA, footer |
+| Interactive controls | rendered | 44px minimum touch target enforced |
+| `prefers-reduced-motion` | enabled | animations and transitions disabled |
+| No data source | surface is static | no loading/empty/error states |
+| No route wiring | surface not mounted | no render until PR-4 |
 
 #### Metric
 
-| Aspect | Detail |
-|--------|--------|
-| Metric | Surface source lines < 1000 (AES301) |
+| Target Metric | Value |
+|---------------|-------|
+| Surface source lines | < 1000 (AES301) |
 
 ## Public Interface
 

@@ -41,30 +41,27 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 
 | Aspect | Detail |
 |--------|--------|
-| Description | After completion, the unit shall expose the generated MP4 output. |
-| Business Rules | The download link appears only when `output/meta` reports `available: true`. No download link is fabricated for a failed or cancelled run; a terminal non-completed run shows an output-unavailable message. The output remains local in P2: the panel shows the local path alongside the link. |
-| Edge Cases | `output/meta` reports `available: false`. Terminal run is non-completed (failed/cancelled). Download link clicked before output available. |
-| Capability | MP4 output retrieval and download link display. |
-| Protocol | `IDashboardApiProtocol` |
-| Method | `execute` |
 | Input | `OutputRequestVO` — run id |
 | Output | `OutputResponseVO` — download link, path, size |
-| Error | output unavailable for non-completed run |
+| Protocol | `IDashboardApiProtocol` |
+| Method | `execute` |
 | Event | output retrieved |
-| Test | Output panel shows download link only when `output/meta` is available and shows output-unavailable message for non-completed or unavailable runs. |
-| Metric | Output meta fetch latency < 300ms |
+| Error | output unavailable for non-completed run |
 
 #### Test
 
-| Aspect | Detail |
-|--------|--------|
-| Test | Output panel shows download link only when `output/meta` is available and shows output-unavailable message for non-completed or unavailable runs. |
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| `output/meta` available: true | output panel loads | download link shown with local path and size |
+| `output/meta` available: false | output panel loads | output-unavailable message |
+| Terminal non-completed run | output panel loads | no download link, unavailable message |
+| Download link clicked early | before output available | unavailable state shown |
 
 #### Metric
 
-| Aspect | Detail |
-|--------|--------|
-| Metric | Output meta fetch latency < 300ms |
+| Target Metric | Value |
+|---------------|-------|
+| Output meta fetch latency | < 300ms |
 
 ## Public Interface
 
@@ -80,8 +77,8 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| PRD | Business goals, user stories, and scope | [PRD.md] |
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
 | Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
-| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md] |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
 | FRD | Feature specification and contract | [FRD.md](FRD.md) |
