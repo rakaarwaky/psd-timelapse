@@ -45,18 +45,27 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 
 | Aspect | Detail |
 |--------|--------|
-| Description | The unit shall display errors and available run diagnostics from the Python API. |
-| Business Rules | The last structured error from any API call is shown: the machine `code` is primary and the human `message` sits beside it (with `stage` when present). Unknown codes are rendered raw; nothing renders blank. A terminal run error is surfaced in the panel. The panel is dismissible. The unit shall not conceal controller or pipeline errors. |
-| Edge Cases | Error with no message field. Multiple errors in quick succession. Dismiss control clicked while error is active. |
-| Capability | Error and log display from the Python API. |
-| Protocol | `IDashboardApiProtocol` |
-| Method | `execute` |
 | Input | `ApiErrorBody` — structured error envelope |
 | Output | rendered error panel (code, message, stage) |
-| Error | unknown error code rendered raw |
+| Protocol | `IDashboardApiProtocol` |
+| Method | `execute` |
 | Event | error displayed |
-| Test | Error panel displays structured errors with code primary and message beside it, renders unknown codes raw without blanking, dismisses on user action. |
-| Metric | Error display latency < 100ms |
+| Error | unknown error code rendered raw |
+
+#### Test
+
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| structured API error | error panel renders | code primary, message beside it, stage when present |
+| unknown error code | error panel renders | code rendered raw, nothing renders blank |
+| terminal run error | run result arrives | error surfaced in the panel |
+| dismiss control clicked | while error is active | panel is dismissed |
+
+#### Metric
+
+| Target Metric | Value |
+|---------------|-------|
+| Error display latency | < 100ms |
 
 ## Public Interface
 
@@ -72,8 +81,8 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| PRD | Business goals, user stories, and scope | [PRD.md] |
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
 | Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
-| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md] |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
 | FRD | Feature specification and contract | [FRD.md](FRD.md) |

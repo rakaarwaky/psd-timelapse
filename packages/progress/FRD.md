@@ -43,30 +43,27 @@ Out of scope:
 
 | Aspect | Detail |
 |--------|--------|
-| Description | The unit shall display the current state and progress of the active or most recent render. |
-| Business Rules | Progress mirrors the API/System controller state: stage, current/total, percentage, and message are shown verbatim, as reported. Polling is at 1 s while the run is non-terminal; it stops when a terminal state (`COMPLETED`, `FAILED`, or `CANCELLED`) is reached. A transient progress-fetch failure is a non-fatal warning and polling continues, unless the run has already terminated. The unit never calculates a separate progress model. |
-| Edge Cases | Progress fetch fails transiently. Run reaches terminal state mid-poll. Percentage exceeds 100 due to API anomaly. |
-| Capability | State and progress display for active renders from the API snapshot. |
-| Protocol | `IDashboardApiProtocol` |
-| Method | `execute` |
 | Input | `ProgressRequestVO` — run id |
 | Output | `ProgressResponseVO` — stage, current/total, percentage, message |
-| Error | transient fetch failure (non-fatal warning) |
+| Protocol | `IDashboardApiProtocol` |
+| Method | `execute` |
 | Event | progress updated |
-| Test | Progress panel mirrors API state verbatim at 1s polling while non-terminal, stops polling at terminal states, and never calculates a separate progress model. |
-| Metric | Progress poll interval 1s |
+| Error | transient fetch failure (non-fatal warning) |
 
 #### Test
 
-| Aspect | Detail |
-|--------|--------|
-| Test | Progress panel mirrors API state verbatim at 1s polling while non-terminal, stops polling at terminal states, and never calculates a separate progress model. |
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Non-terminal run | progress panel polls at 1s | API state shown verbatim |
+| Terminal state reached | mid-poll | polling stops |
+| Transient fetch failure | progress panel polling | non-fatal warning, polling continues |
+| API anomaly percentage > 100 | snapshot rendered | value shown verbatim, no local recalculation |
 
 #### Metric
 
-| Aspect | Detail |
-|--------|--------|
-| Metric | Progress poll interval 1s |
+| Target Metric | Value |
+|---------------|-------|
+| Progress poll interval | 1s |
 
 ## Public Interface
 
@@ -82,8 +79,8 @@ Out of scope:
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| PRD | Business goals, user stories, and scope | [PRD.md] |
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
 | Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
-| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md] |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
 | FRD | Feature specification and contract | [FRD.md](FRD.md) |

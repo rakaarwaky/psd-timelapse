@@ -40,32 +40,29 @@ Out of scope:
 
 #### Technical Specification
 
-| Aspect     | Detail                   |
-|------------|--------------------------|
-| Description | The unit shall expose an HTTP client for the local Python API endpoints. |
-| Business Rules | Fetch health and configuration endpoints from the local API. Convert network failures to normalized error signals. |
-| Edge Cases | API unreachable during health fetch. Config endpoint returns empty body. Partial config with missing fields. |
-| Capability | HTTP client access to local Python API endpoints. |
+| Aspect | Detail |
+|--------|--------|
+| Input | endpoint and query params |
+| Output | parsed API response |
 | Protocol | `IDashboardApiProtocol` |
-| Method     | `execute`                |
-| Input      | endpoint and query params|
-| Output     | parsed API response      |
-| Error      | `500` API endpoint failure|
-| Event      | api response received    |
-| Test | HTTP client validates endpoint connectivity, normalizes network failures into error signals, and degrades gracefully when the API endpoint fails. |
-| Metric | API fetch latency < 200ms |
+| Method | `execute` |
+| Event | api response received |
+| Error | `500` API endpoint failure |
 
 #### Test
 
-| Aspect     | Detail                   |
-|------------|--------------------------|
-| Test | HTTP client validates endpoint connectivity, normalizes network failures into error signals, and degrades gracefully when the API endpoint fails. |
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Local API healthy | fetch health and config | parsed API response returned |
+| API unreachable | health fetch attempted | normalized error signal emitted |
+| Config endpoint empty body | config fetch attempted | normalized error signal, no crash |
+| Partial config | missing fields present | normalization fills or flags missing fields |
 
 #### Metric
 
-| Aspect     | Detail                   |
-|------------|--------------------------|
-| Metric | API fetch latency < 200ms |
+| Target Metric | Value |
+|---------------|-------|
+| API fetch latency | < 200ms |
 
 ### FR-CLIENT-002: Client error handling
 
@@ -83,32 +80,28 @@ Out of scope:
 
 #### Technical Specification
 
-| Aspect     | Detail                   |
-|------------|--------------------------|
-| Description | The unit shall convert thrown errors into consistent error signals. |
-| Business Rules | Errors from the API client are normalized to a consistent error shape. Error signals are consumed by surfaces for offline banners and error states. |
-| Edge Cases | Non-Error values thrown. Error with missing code or message. |
-| Capability | Error normalization and signal generation. |
+| Aspect | Detail |
+|--------|--------|
+| Input | any thrown or rejected value |
+| Output | normalized error body |
 | Protocol | `IErrorHandlingProtocol` |
-| Method     | `toErrorSignal`          |
-| Input      | any thrown or rejected value|
-| Output     | normalized error body    |
-| Error      | none                     |
-| Event      | error normalized         |
-| Test | Error handling converts thrown errors into normalized error signals consumed by surfaces for offline banners and error states. |
-| Metric | Error conversion 100% |
+| Method | `toErrorSignal` |
+| Event | error normalized |
+| Error | none |
 
 #### Test
 
-| Aspect     | Detail                   |
-|------------|--------------------------|
-| Test | Error handling converts thrown errors into normalized error signals consumed by surfaces for offline banners and error states. |
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| API client throws | value converted | normalized error signal with consistent shape |
+| Non-Error value thrown | value converted | error signal generated without crash |
+| Error missing code or message | value converted | consistent error shape produced |
 
 #### Metric
 
-| Aspect     | Detail                   |
-|------------|--------------------------|
-| Metric | Error conversion 100% |
+| Target Metric | Value |
+|---------------|-------|
+| Error conversion coverage | 100% |
 
 ### FR-CLIENT-003: Client orchestrator
 
@@ -128,48 +121,45 @@ Out of scope:
 
 #### Technical Specification
 
-| Aspect     | Detail                   |
-|------------|--------------------------|
-| Description | The unit shall run the client agent that polls API state and notifies subscribers. |
-| Business Rules | Start and stop periodic polling of API health and config. Notify subscribers on state change. Implement the client lifecycle interface from taxonomy. |
-| Edge Cases | Polling while API is unreachable. Subscribe before first poll. Stop on already-stopped orchestrator. |
-| Capability | Client agent lifecycle orchestration and polling. |
-| Protocol | client lifecycle         |
-| Method     | start, stop, subscribe   |
-| Input      | client snapshot          |
-| Output     | client snapshot          |
-| Error      | polling failures surfaced|
-| Event      | state changed            |
-| Test | Client agent polls API state on a periodic interval, notifies subscribers on state change, and handles polling failures as surfaced errors. |
-| Metric | Poll interval < 5s |
+| Aspect | Detail |
+|--------|--------|
+| Input | client snapshot |
+| Output | client snapshot |
+| Protocol | client lifecycle |
+| Method | start, stop, subscribe |
+| Event | state changed |
+| Error | polling failures surfaced |
 
 #### Test
 
-| Aspect     | Detail                   |
-|------------|--------------------------|
-| Test | Client agent polls API state on a periodic interval, notifies subscribers on state change, and handles polling failures as surfaced errors. |
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Client agent running | periodic poll fires | API state polled on interval |
+| API state changes | subscribers present | subscribers notified |
+| API unreachable | poll attempted | polling failure surfaced as error |
+| Orchestrator stopped | stop called again | no error, idempotent stop |
 
 #### Metric
 
-| Aspect     | Detail                   |
-|------------|--------------------------|
-| Metric | Poll interval < 5s |
+| Target Metric | Value |
+|---------------|-------|
+| Poll interval | < 5s |
 
 ## Public Interface
 
-| Aspect     | Detail                   |
-|------------|--------------------------|
-| Agent      | `DashboardOrchestrator`  |
-| Aggregate  | `IDashboardAggregate`    |
-| Method     | `execute`                |
-| Request    | `DashboardRequest`       |
-| Response   | `DashboardResponse`      |
+| Aspect | Detail |
+|--------|--------|
+| Agent | `DashboardOrchestrator` |
+| Aggregate | `IDashboardAggregate` |
+| Method | `execute` |
+| Request | `DashboardRequest` |
+| Response | `DashboardResponse` |
 
 ## Reference
 
-| Artifact     | Purpose                                         | Link |
-|--------------|-------------------------------------------------|------|
-| PRD          | Business goals, user stories, and scope         | [PRD.md] |
-| Backlog      | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
-| Roadmap      | Timeline, phasing, and dependencies             | [ROADMAP.md] |
-| Architecture | System boundaries, tech stack, and infra        | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| Artifact | Purpose | Link |
+|----------|---------|------|
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| Architecture | System boundaries, tech stack, and infra | [ARCHITECTURE.md](../../ARCHITECTURE.md) |

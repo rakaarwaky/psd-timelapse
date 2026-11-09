@@ -42,30 +42,27 @@ Out of scope:
 
 | Aspect | Detail |
 |--------|--------|
-| Description | The unit shall expose the basic output configuration supported by the local API as a read-only view. |
-| Business Rules | Use the API-provided defaults when available. The default output contract aligns with the PRD and Compositor/Renderer defaults: `1080×1920`, `30 FPS`, H.264, CRF `18`, `veryfast`, `yuv420p`. Values are locked in P2: the panel displays them, it does not offer overrides. A config-endpoint failure must not block an otherwise valid render: the panel degrades to an empty/unavailable state and Start remains usable. |
-| Edge Cases | Config endpoint returns empty body. API unreachable during config fetch. Partial config with missing fields. |
-| Capability | Read-only output configuration display from the local API. |
-| Protocol | `IDashboardApiProtocol` |
-| Method | `execute` |
 | Input | `ConfigRequestVO` — no fields, fetch-only |
 | Output | `ConfigResponseVO` — resolution, fps, codec, crf, preset, pixel format |
-| Error | `500` config endpoint failure |
+| Protocol | `IDashboardApiProtocol` |
+| Method | `execute` |
 | Event | config retrieved |
-| Test | Config panel renders defaults read-only when the endpoint is healthy and degrades to empty/unavailable while keeping Start usable when the endpoint fails. |
-| Metric | Config fetch latency < 200ms |
+| Error | `500` config endpoint failure |
 
 #### Test
 
-| Aspect | Detail |
-|--------|--------|
-| Test | Config panel renders defaults read-only when the endpoint is healthy and degrades to empty/unavailable while keeping Start usable when the endpoint fails. |
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| Config endpoint healthy | panel loads | defaults rendered read-only |
+| Config endpoint fails | panel loads | empty/unavailable state, Start remains usable |
+| Empty body returned | panel loads | degrades to unavailable state |
+| Partial config | missing fields | panel degrades, Start remains usable |
 
 #### Metric
 
-| Aspect | Detail |
-|--------|--------|
-| Metric | Config fetch latency < 200ms |
+| Target Metric | Value |
+|---------------|-------|
+| Config fetch latency | < 200ms |
 
 ## Public Interface
 
@@ -81,8 +78,8 @@ Out of scope:
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| PRD | Business goals, user stories, and scope | [PRD.md] |
+| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
 | Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
-| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md] |
+| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
 | FRD | Feature specification and contract | [FRD.md](FRD.md) |
