@@ -1,55 +1,63 @@
-# Feature Backlog: Web UI upload
+# BACKLOG — Web UI upload
 
 FRD: [FRD.md](FRD.md)
 
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 
-AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
-
 State: Idea (spec-only, no `src/`)
-
 Last Updated: 2026-09-17
 
 ## Progress Overview
 
-Done: none — this unit holds [DESIGN.md](DESIGN.md) only; no `src/`, no tests. That is the intended spec-only state, not a gap.
-
-Blocked: `API-04` (hosted profile) in modules/api is unbuilt.
-
-Next Action: Nothing before P3 opens.
+Upload unit is spec-only: [DESIGN.md](DESIGN.md) defines drag-drop zone and file picker; no `src/`, no tests. That is the intended spec-only state, not a gap.
 
 ## Backlog Status
 
-### DS-UPLOAD-001
+### DS-UPLOAD-001: Drag-drop zone and file picker
 
-| ID | DESIGN Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
-|---|---|---|---|---|---|---|---|---|
-| DS-UPLOAD-001 | DESIGN.md | Drag-drop zone and file picker | P3 | Spec | Drag-drop and file picker surface; no `src/` yet | Unassigned | API-04 | 2026-09-17 |
+| Aspect       | Detail                                      |
+|--------------|---------------------------------------------|
+| State        | Ready                                       |
+| Done         | DESIGN.md specifies drag-drop surface       |
+| In Progress  | None                                        |
+| Risk         | API-04 (hosted profile) unbuilt             |
+| Updated      | 2026-09-17                                  |
 
-### DS-UPLOAD-002
+### DS-UPLOAD-002: Type and size pre-validation
 
-| ID | DESIGN Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
-|---|---|---|---|---|---|---|---|---|
-| DS-UPLOAD-002 | DESIGN.md | Type and size pre-validation | P3 | Spec | Type/size checks before upload; no `src/` yet | Unassigned | API-04 | 2026-09-17 |
+| Aspect       | Detail                                      |
+|--------------|---------------------------------------------|
+| State        | Ready                                       |
+| Done         | DESIGN.md specifies type/size checks        |
+| In Progress  | None                                        |
+| Risk         | API-04 unbuilt                              |
+| Updated      | 2026-09-17                                  |
 
-### DS-UPLOAD-003
+### DS-UPLOAD-003: Upload progress and failure states
 
-| ID | DESIGN Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
-|---|---|---|---|---|---|---|---|---|
-| DS-UPLOAD-003 | DESIGN.md | Upload progress and failure states | P3 | Spec | Progress and failure states shown; no `src/` yet | Unassigned | API-04 | 2026-09-17 |
+| Aspect       | Detail                                      |
+|--------------|---------------------------------------------|
+| State        | Ready                                       |
+| Done         | DESIGN.md specifies progress/failure states |
+| In Progress  | None                                        |
+| Risk         | API-04 unbuilt                              |
+| Updated      | 2026-09-17                                  |
 
-### DS-UPLOAD-004
+### DS-UPLOAD-004: API-confirmed job creation
 
-| ID | DESIGN Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
-|---|---|---|---|---|---|---|---|---|
-| DS-UPLOAD-004 | DESIGN.md | API-confirmed job creation | P3 | Spec | No job created unless API confirms valid asset; no `src/` yet | Unassigned | API-04 | 2026-09-17 |
+| Aspect       | Detail                                      |
+|--------------|---------------------------------------------|
+| State        | Ready                                       |
+| Done         | DESIGN.md specifies job creation flow       |
+| In Progress  | None                                        |
+| Risk         | API-04 unbuilt                              |
+| Updated      | 2026-09-17                                  |
 
 ## Reference
 
-| Artifact | Purpose | Link |
-|---|---|---|
-| PRD | Business goals, user stories, and scope | [root_psd_timelapse_entry.md](../../root_psd_timelapse_entry.md) |
-| ROADMAP | Timeline, phasing, and dependencies | [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) |
-| ARCHITECTURE | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
-| FRD | Feature specification and contract | [FRD.md](FRD.md) |
-| BACKLOG | Progress and remaining work | [BACKLOG.md](BACKLOG.md) |
+| Artifact     | Purpose                                    | Link |
+|--------------|--------------------------------------------|------|
+| PRD | Business goals and scope                   | [PRD.md] |
+| FRD | Functional requirement specification       | [FRD.md] |
+| Roadmap | Timeline, phasing, and dependencies        | [ROADMAP.md] |
+| Architecture | System boundaries, tech stack, and infra   | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
