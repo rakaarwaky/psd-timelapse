@@ -85,8 +85,8 @@ Out of scope:
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| PRD | Business goals, user stories, and scope | [PRD.md](../../root_psd_timelapse_entry.md) |
-| ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../root_psd_timelapse_container.md) |
+| PRD | Business goals, user stories, and scope | [PRD.md] |
+| ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md] |
 | Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
 | Design | Visual and interaction contract | [DESIGN.md](DESIGN.md) |
 | Shared styles | `--pt-*` design tokens + `.pt-*` classes | [packages/shared/common/styles.css](../../shared/common/styles.css) |
