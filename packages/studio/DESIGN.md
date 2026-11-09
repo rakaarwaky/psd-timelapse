@@ -6,17 +6,11 @@ The studio landing surface is a passive React surface (`surface_studio_landing_c
 
 ## Design Requirements
 
-### DS-STUDIO-001: Passive landing surface
+### FR-STUDIO-001: Passive landing surface
 
 | Variant | Use case | Token | Value |
 |---------|----------|-------|-------|
 | StudioLanding | Marketing landing page | `--pt-shell` | dark shell background |
-
-### DS-STUDIO-002: Surface folder purity
-
-| Variant | Use case | Token | Value |
-|---------|----------|-------|-------|
-| surface files only | `packages/studio/src/` holds only `surface_*` files | AES703 | satisfied |
 
 ## Reference
 
