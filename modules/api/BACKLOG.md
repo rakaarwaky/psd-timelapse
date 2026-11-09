@@ -96,8 +96,8 @@ Done: FR-API-001..FR-API-008 (local profile) shipped and green — `pytest modul
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| PRD.md | Business goals, user stories, and scope | [root_psd_timelapse_entry.md](../../root_psd_timelapse_entry.md) |
-| ROADMAP.md | Timeline, phasing, and dependencies | [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) |
+| PRD.md | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| ROADMAP.md | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
 | ARCHITECTURE.md | System boundaries, tech stack, and infrastructure | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
 | FRD.md | Functional requirements specification | [FRD.md](FRD.md) |
 | BACKLOG.md | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |

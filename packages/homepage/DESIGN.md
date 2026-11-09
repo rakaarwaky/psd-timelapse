@@ -511,8 +511,8 @@ None. Homepage is static marketing content. The only data shapes are the TypeScr
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| PRD | Product scope, source of truth | [root_psd_timelapse_entry.md](../../root_psd_timelapse_entry.md) |
-| ROADMAP | Priority progression | [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) |
+| PRD | Product scope, source of truth | [PRD.md](../../PRD.md) |
+| ROADMAP | Priority progression | [ROADMAP.md](../../ROADMAP.md) |
 | ARCHITECTURE | AES 7-layer architecture, import matrix | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
 | AGENTS.md | Operational guide, CI gate matches ci.yml | [AGENTS.md](../../AGENTS.md) |
 | CONTRIBUTING.md | Commit convention, PR workflow | [CONTRIBUTING.md](../../CONTRIBUTING.md) |

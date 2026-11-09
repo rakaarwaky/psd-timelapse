@@ -40,30 +40,25 @@ Out of scope:
 
 | Aspect | Detail |
 |--------|--------|
-| Description | The unit shall display the authenticated user's tenant workspace. |
-| Business Rules | Display only tenant-scoped data returned by the API. |
-| Edge Cases | User in multiple tenants; tenant with no previous jobs. |
-| Capability | TenantWorkspaceCapability loads tenant-scoped workspace data. |
-| Protocol | ITenantWorkspaceProtocol defines loadTenantWorkspace. |
-| Method | loadTenantWorkspace |
 | Input | TenantRequestVO — tenant scope |
 | Output | TenantWorkspaceResponse — job list, usage hints, primary actions |
-| Error | `403` forbidden or tenant context failure |
+| Protocol | ITenantWorkspaceProtocol defines loadTenantWorkspace. |
+| Method | loadTenantWorkspace |
 | Event | tenant workspace loaded |
-| Test | Authenticated tenant panel loads shows tenant-scoped job list; tenant context fails shows re-authentication or forbidden error. |
-| Metric | Tenant workspace load latency < 300ms |
+| Error | `403` forbidden or tenant context failure |
 
 #### Test
 
-| Aspect | Detail |
-|--------|--------|
-| Test | Authenticated tenant panel loads shows tenant-scoped job list; tenant context fails shows re-authentication or forbidden error. |
+| Context | When Action | Then Observable Result |
+|---------|-------------|------------------------|
+| authenticated tenant | panel loads | tenant-scoped job list shown |
+| tenant context fails | panel loads | re-authentication or forbidden error |
 
 #### Metric
 
-| Aspect | Detail |
-|--------|--------|
-| Metric | Tenant workspace load latency < 300ms |
+| Target Metric | Value |
+|---------------|-------|
+| Tenant workspace load latency | < 300ms |
 
 ## Public Interface
 
@@ -79,7 +74,7 @@ Out of scope:
 
 | Artifact     | Purpose                                         | Link                       |
 |--------------|-------------------------------------------------|----------------------------|
-| PRD          | Business goals, user stories, and scope         | [PRD.md](../../root_psd_timelapse_entry.md) |
+| PRD          | Business goals, user stories, and scope         | [PRD.md](../../PRD.md) |
 | Backlog      | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
-| Roadmap      | Timeline, phasing, and dependencies             | [ROADMAP.md](../../root_psd_timelapse_container.md) |
+| Roadmap      | Timeline, phasing, and dependencies             | [ROADMAP.md](../../ROADMAP.md) |
 | Architecture | System boundaries, tech stack, and infra        | [ARCHITECTURE.md](../../ARCHITECTURE.md) |

@@ -2,7 +2,7 @@
 
 > Visual and interaction contract for `packages/queue/src/surface_queue_component.tsx`.
 > Audience: designers, surface engineers, TUI developers.
-> Condition: [root_psd_timelapse_entry.md](../../root_psd_timelapse_entry.md) + [ARCHITECTURE.md](../../ARCHITECTURE.md) + [AGENTS.md](../../AGENTS.md)
+> Condition: [PRD.md](../../PRD.md) + [ARCHITECTURE.md](../../ARCHITECTURE.md) + [AGENTS.md](../../AGENTS.md)
 > Scope: `packages/queue/` — passive `surface:component` render queue (active / queued / completed).
 
 ---
@@ -469,8 +469,8 @@ None to taxonomy/contract. `QueueSurfaceProps` uses existing taxonomy types (`Ru
 
 | Artifact | Purpose | Link |
 | ---------- | --------- | ------ |
-| PRD | Product scope, source of truth | [root_psd_timelapse_entry.md](../../root_psd_timelapse_entry.md) |
-| ROADMAP | Priority progression | [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) |
+| PRD | Product scope, source of truth | [PRD.md](../../PRD.md) |
+| ROADMAP | Priority progression | [ROADMAP.md](../../ROADMAP.md) |
 | ARCHITECTURE | AES 7-layer architecture, import matrix | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
 | AGENTS.md | Operational guide, CI gate matches ci.yml | [AGENTS.md](../../AGENTS.md) |
 | Reference UI | Glassmorphism render-queue HTML | /home/raka/Pictures/stitch_psd_timelapse_ui_overhaul/queue_minimal_clean_glassmorphism/code.html |
