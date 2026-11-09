@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import { HOMEPAGE_ROUTES } from "../src/surface_homepage_router";
 
-const EXPECTED_PATHS = ["/", "/studio", "/showcase"];
+const EXPECTED_PATHS = ["/", "/showcase"];
 
 describe("HOMEPAGE_ROUTES unit", () => {
   it("has exactly the expected paths", () => {

@@ -13,6 +13,9 @@ import { describe, expect, it, beforeEach, afterEach } from "vitest";
 import {
   HomepageRoot,
   DashboardRoot,
+  QueueRoot,
+  GalleryRoot,
+  StudioRoot,
   resolveRootComponent,
 } from "../root_web_main_entry";
 import { homepageStore } from "../homepage/src/surface_homepage_store";
@@ -48,7 +51,7 @@ afterEach(() => {
 
 describe("root route branch selection", () => {
   it("matching hash renders HomepageRoot (page layout mounts all section slots)", () => {
-    setHash("#studio");
+    setHash("#showcase");
     expect(resolveRootComponent()).toBe(HomepageRoot);
 
     const { container } = render(<HomepageRoot />);
@@ -73,7 +76,7 @@ describe("root route branch selection", () => {
   });
 
   it("empty hash with non-root pathname renders DashboardRoot", () => {
-    setPathname("/gallery");
+    setPathname("/not-a-route");
     expect(resolveRootComponent()).toBe(DashboardRoot);
   });
 
@@ -94,22 +97,45 @@ describe("root route branch selection", () => {
   });
 });
 
+describe("app route branch selection", () => {
+  it("app hashes resolve to their application pages", () => {
+    setHash("#queue");
+    expect(resolveRootComponent()).toBe(QueueRoot);
+    setHash("#gallery");
+    expect(resolveRootComponent()).toBe(GalleryRoot);
+    setHash("#studio");
+    expect(resolveRootComponent()).toBe(StudioRoot);
+  });
+
+  it("an app pathname resolves to its application page", () => {
+    setPathname("/gallery");
+    expect(resolveRootComponent()).toBe(GalleryRoot);
+  });
+
+  it("the homepage still owns its own routes", () => {
+    setHash("#showcase");
+    expect(resolveRootComponent()).toBe(HomepageRoot);
+    setHash("");
+    expect(resolveRootComponent()).toBe(HomepageRoot);
+  });
+});
+
 describe("store → header prop wiring", () => {
   it("renders queueCount badge when store queueCount > 0", () => {
-    setHash("#studio");
+    setHash("#showcase");
     homepageStore.setQueueCount(2);
     const { container } = render(<HomepageRoot />);
     expect(container.querySelector(".queue-badge")).toBeInTheDocument();
   });
 
   it("does not render queue badge when store queueCount is 0", () => {
-    setHash("#studio");
+    setHash("#showcase");
     const { container } = render(<HomepageRoot />);
     expect(container.querySelector(".queue-badge")).not.toBeInTheDocument();
   });
 
   it("wires onOpenStudio and onSettings to store toggleMobileMenu", () => {
-    setHash("#studio");
+    setHash("#showcase");
     act(() => {
       render(<HomepageRoot />);
     });
@@ -132,7 +158,7 @@ describe("store → header prop wiring", () => {
 
 describe("store → DOM re-render sync", () => {
   it("toggling mobile menu updates the header data attribute", () => {
-    setHash("#studio");
+    setHash("#showcase");
     const { container } = render(<HomepageRoot />);
     const header = container.querySelector("[data-mobile-menu]");
     expect(header).toHaveAttribute("data-mobile-menu", "closed");

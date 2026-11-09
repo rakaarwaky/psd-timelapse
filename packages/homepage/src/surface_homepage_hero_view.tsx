@@ -8,7 +8,14 @@
  * logic (AES406). AES201 row 13 compliant. AES304: no bypass comments.
  */
 
-import { ctaStyle, type HomepageCta } from "./utility_homepage_cta";
+import { ctaStyle } from "./utility_homepage_cta";
+
+export interface HomepageCta {
+  label: string;
+  icon: string;
+  href: string;
+  variant: "white" | "subtle";
+}
 
 export interface HomepageMetric {
   value: string;

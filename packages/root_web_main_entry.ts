@@ -55,6 +55,8 @@ import { HomepageFooter } from "./homepage/src/surface_homepage_footer_component
 import { HomepagePageLayout } from "./homepage/src/surface_homepage_page_layout";
 import { HOMEPAGE_ROUTES } from "./homepage/src/surface_homepage_router";
 import { homepageStore } from "./homepage/src/surface_homepage_store";
+import { GallerySurface } from "./gallery/src/surface_gallery_component";
+import { StudioLanding } from "./studio/src/surface_studio_landing_component";
 import { toErrorSignal } from "./shared/src/shell/utility_error_signal_converter";
 export { toErrorSignal };
 
@@ -318,17 +320,150 @@ function HomepageRoot() {
   });
 }
 
-// Route resolution: if the current hash/path matches a HOMEPAGE_ROUTES entry,
-// render HomepageRoot; otherwise fall back to DashboardRoot. Re-renders on
-// hashchange/popstate so navigation after mount switches the mounted branch.
+/**
+ * Standalone application pages. Consulted before HOMEPAGE_ROUTES so that
+ * `#studio` opens the studio editor while `/` and `#showcase` keep resolving
+ * to the homepage. Anything unmatched still falls back to DashboardRoot.
+ */
+export const APP_ROUTES: string[] = ["/queue", "/gallery", "/studio"];
+
+/**
+ * Representative queue rows. The API persists no queue yet, so an idle queue
+ * page would otherwise render two empty sections; a live list always wins.
+ */
+/**
+ * Reference artwork for the demo rows (aida-public URLs, verified HTTP 200).
+ * Live items never receive these — they stand in only for the showcase dataset.
+ */
+const DEMO_ART_HOODIE =
+  "https://lh3.googleusercontent.com/aida-public/AB6AXuC9EBMpSgAaY1x2hgi1hBKfFY4gPYycA8R9BZMgGc-pYRG9549TNW8tpbKmQr-OCkRBd8BwC1aknlevFHUoc-72Y7XmiwY9CkQxDX2VSBP5B7utI5Tfa-KiRe2md-byQDv08mwu4SstghFcEI8LAZ-uPAgU1QoplCkMDfEIOrsgh5BbNHd_SzQ4pkzvvNYAUlb_BuY0wy5DkbhnxyCT9c_dhD_lv8WeIa_GF6ANwfXY";
+const DEMO_ART_OVERSIZE =
+  "https://lh3.googleusercontent.com/aida-public/AB6AXuCUmFydem_xQjZXKzZTZ_dQ3O5ocSLCx_Awnml6tR6nU7PThvucsUPFgj3Px5RIAEKJglIIjvaumitUIGtWKnzPQsUmMkkhDwLAoSKXXHf0tcuVW-l7jaPpKckieeNgLBlUaWuLoByGnzfVp7JBL09znhBa4ek5o3JbIsXkG1Tz4bLwFpYwD_IUWGxu78nXLz8sLY6nL3XsarwtQLQ7SEcDPEYoQYjmHajBg6OPkCZ5";
+const DEMO_ART_CREWNECK =
+  "https://lh3.googleusercontent.com/aida-public/AB6AXuAMcvtdO1lTSdWBX9zUaAddcKaKEeYsP08irRPf9k88FOQX539U_pT1RII-chcOYuUk2y4BqWwWAiNlAqVQjyDPPqpfWAiQgZdVB6NEIf8EbVzHYLwL38xlFP54AYpojXUOVP-YNAVo3dJ5XoclE4LP8hSHPdElroYhyT_uzcH8nu65G-Uq_c-UDWd5kdivdH_zT2GcGMNeQzzA-cMguNgZiTvHoVOMpj5nKc_u53CK";
+
+const DEMO_QUEUED: readonly QueuedItem[] = [
+  {
+    id: "demo-queued-1",
+    inputPath: "/renders/acid_wash_denim_jacket.psd",
+    sizeBytes: 32715571,
+    position: 1,
+  },
+  {
+    id: "demo-queued-2",
+    inputPath: "/renders/minimalist_heavyweight_boxy_tee.psd",
+    sizeBytes: 20027801,
+    position: 2,
+  },
+];
+
+/** Representative completed renders — same stand-in rule as DEMO_QUEUED. */
+const DEMO_COMPLETED: readonly CompletedItem[] = [
+  {
+    id: "demo-done-1",
+    inputPath: "/renders/streetwear_oversize_hoodie.psd",
+    outputPath: "/renders/streetwear_oversize_hoodie.mp4",
+    imageSrc: DEMO_ART_OVERSIZE,
+    sizeBytes: 29779558,
+    durationSeconds: 22,
+  },
+  {
+    id: "demo-done-2",
+    inputPath: "/renders/arcane_graphic_crewneck.psd",
+    outputPath: "/renders/arcane_graphic_crewneck.mp4",
+    imageSrc: DEMO_ART_CREWNECK,
+    sizeBytes: 25262899,
+    durationSeconds: 24,
+  },
+];
+
+/**
+ * Representative active render. Mounted only while the orchestrator reports no
+ * real run, so the active card never claims progress the API is not making.
+ */
+const DEMO_ACTIVE = {
+  run: {
+    run_id: "demo-active",
+    state: "compositing",
+    input_path: "/renders/vintage_oversize_streetwear_hoodie.psd",
+  },
+  progress: {
+    run_id: "demo-active",
+    stage: "compositing",
+    current: 428,
+    total: 668,
+    percent: 64,
+    message: "~8s left",
+  },
+};
+
+/** Queue page: the queue surface mounted standalone on the live orchestrator. */
+function QueueRoot() {
+  const { orchestrator } = useMemo(() => createWebDependencies(), []);
+  const ctrl = useDashboard(orchestrator);
+  const fullCtrl = orchestrator as unknown as IDashboardAggregate;
+
+  const hasLiveRun = ctrl.run !== null;
+
+  return createElement(
+    "div",
+    { className: "pt-app-page" },
+    createElement(QueueSurface, {
+      active: hasLiveRun
+        ? { run: ctrl.run, progress: ctrl.progress }
+        : DEMO_ACTIVE,
+      queued: DEMO_QUEUED,
+      activeImageSrc: DEMO_ART_HOODIE,
+      completed: DEMO_COMPLETED,
+      onPause: () => {
+        if (hasLiveRun) void fullCtrl.execute({ operation: "cancel" });
+      },
+      onCancel: (runId: string) => {
+        if (hasLiveRun && ctrl.run !== null && runId === ctrl.run.run_id) {
+          void fullCtrl.execute({ operation: "cancel" });
+        }
+      },
+    }),
+  );
+}
+
+/** Gallery page: gallery surface mounted standalone on the live orchestrator. */
+function GalleryRoot() {
+  const { orchestrator } = useMemo(() => createWebDependencies(), []);
+  const ctrl = useDashboard(orchestrator);
+  const fullCtrl = orchestrator as unknown as IDashboardAggregate;
+  const result = ctrl.result;
+
+  return createElement(GallerySurface, {
+    snapshot: ctrl,
+    featuredRun: result,
+    recentRuns: result !== null ? [result] : [],
+    outputMetaByRun:
+      result !== null ? { [result.run_id]: ctrl.outputMeta } : {},
+    onPlay: () => undefined,
+    onDownload: () => undefined,
+    onRefresh: () => void fullCtrl.execute({ operation: "refreshOutput" }),
+  });
+}
+
+/** Studio page: the studio editor mounted standalone. */
+function StudioRoot() {
+  return createElement(StudioLanding, {});
+}
+
+// Route resolution: app routes win, then the homepage table, then the
+// dashboard fallback. Re-renders on hashchange/popstate so navigation after
+// mount switches the mounted branch.
 export function resolveRootComponent(): ComponentType<{}> {
   const rawHash = window.location.hash.slice(1);
   const hash = rawHash ? `/${rawHash}` : window.location.pathname;
-  const match = HOMEPAGE_ROUTES.includes(hash);
-  return match ? HomepageRoot : DashboardRoot;
+  if (hash === "/queue") return QueueRoot;
+  if (hash === "/gallery") return GalleryRoot;
+  if (hash === "/studio") return StudioRoot;
+  return HOMEPAGE_ROUTES.includes(hash) ? HomepageRoot : DashboardRoot;
 }
 
-export { HomepageRoot, DashboardRoot };
+export { HomepageRoot, DashboardRoot, QueueRoot, GalleryRoot, StudioRoot };
 
 function RootRouter() {
   const [Component, setComponent] =

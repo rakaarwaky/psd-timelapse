@@ -12,7 +12,7 @@ import { createElement } from "react";
 import type { ProgressSnapshot, RunHandle } from "../../shared/api/taxonomy_shared_api_vo";
 import { App } from "../../shell/surfaces/surface_shell_layout";
 import { QueueSurface } from "../src/surface_queue_component";
-import { makeOnCancel, makeProgress, makeRun } from "./queue_test_helpers";
+import { makeOnCancel, makeProgress, makeRun } from "./unit_queue_test_helpers";
 
 function renderQueue(props: {
   active: { run: RunHandle | null; progress: ProgressSnapshot | null };

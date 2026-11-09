@@ -2,6 +2,7 @@ import type {
   ProgressSnapshot,
   RunHandle,
 } from "../../shared/api/taxonomy_shared_api_vo";
+import type { ReactNode } from "react";
 import "../../shared/common/styles.css";
 
 /** Surface-local view-model types (not persisted taxonomy VOs). */
@@ -10,6 +11,8 @@ export interface QueuedItem {
   readonly inputPath: string;
   readonly sizeBytes?: number;
   readonly position: number;
+  /** Optional artwork for the row thumbnail; absent → monogram tile. */
+  readonly imageSrc?: string;
 }
 
 export interface CompletedItem {
@@ -18,6 +21,8 @@ export interface CompletedItem {
   readonly outputPath?: string;
   readonly sizeBytes?: number;
   readonly durationSeconds: number;
+  /** Optional artwork for the card thumbnail; absent → monogram tile. */
+  readonly imageSrc?: string;
 }
 
 export interface QueueSurfaceProps {
@@ -26,6 +31,10 @@ export interface QueueSurfaceProps {
   readonly completed: readonly CompletedItem[];
   readonly onPause: (runId: string) => void;
   readonly onCancel: (runId: string) => void;
+  /** Optional download handler for completed renders; absent → inert action. */
+  readonly onDownload?: (itemId: string) => void;
+  /** Artwork for the active card thumbnail; absent → monogram tile. */
+  readonly activeImageSrc?: string;
   readonly ariaLabelActive?: string;
   readonly ariaLabelQueued?: string;
   readonly ariaLabelCompleted?: string;
@@ -54,305 +63,282 @@ function formatDuration(seconds: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-function QueueHeader({ activeCount }: { activeCount: number }) {
+const NAV_LINKS: readonly {
+  readonly label: string;
+  readonly href: string;
+  readonly current?: boolean;
+}[] = [
+  { label: "Home", href: "#" },
+  { label: "Studio", href: "#studio" },
+  { label: "Queue", href: "#queue", current: true },
+  { label: "Gallery", href: "#gallery" },
+];
+
+/** Fixed glass header: brand mark, capsule nav with the queue badge, user chip. */
+function QueueHeader() {
   return (
-    <header
-      className="pt-header pt-glass"
-      style={{
-        display: "flex",
-        alignItems: "center",
-        padding: "0 1.5rem",
-        zIndex: 30,
-      }}
-    >
-      <span
-        style={{
-          fontWeight: 700,
-          letterSpacing: "0.05em",
-          fontSize: "0.875rem",
-        }}
-      >
-        TIMELAPSE STUDIO
-      </span>
-      <span
-        style={{
-          marginLeft: "auto",
-          fontSize: "0.75rem",
-          fontFamily: "var(--pt-font-mono)",
-        }}
-      >
-        {activeCount > 0 ? `${activeCount} Active` : "Idle"}
-      </span>
+    <header className="pt-queue-header">
+      <a className="pt-queue-brand" href="#" aria-label="Timelapse Studio home">
+        <span className="pt-queue-brand-mark" aria-hidden="true">
+          <span className="material-symbols-outlined">motion_photos_on</span>
+        </span>
+        <span className="pt-queue-brand-name">TIMELAPSE STUDIO</span>
+      </a>
+
+      <nav className="pt-queue-nav" aria-label="Primary">
+        {NAV_LINKS.map((link) => (
+          <a
+            key={link.label}
+            className="pt-queue-nav-link"
+            href={link.href}
+            aria-current={link.current === true ? "page" : undefined}
+          >
+            <span>{link.label}</span>
+            {link.current === true && <span className="pt-queue-nav-badge">2</span>}
+          </a>
+        ))}
+      </nav>
+
+      <div className="pt-queue-user" aria-label="Signed in as Devin Atelier">
+        <span className="pt-queue-user-avatar" aria-hidden="true">
+          DA
+        </span>
+        <span className="pt-queue-user-name">Devin Atelier</span>
+      </div>
     </header>
+  );
+}
+
+/** Page head: title, live status pill, and the primary Add PSD action. */
+function QueuePageHead({ activeCount }: { activeCount: number }) {
+  return (
+    <div className="pt-queue-head">
+      <div className="pt-queue-head-left">
+        <span
+          className="material-symbols-outlined pt-queue-head-icon"
+          aria-hidden="true"
+        >
+          layers
+        </span>
+        <h1 className="pt-queue-title">RENDER QUEUE</h1>
+        <span className="pt-queue-head-sep" aria-hidden="true">
+          •
+        </span>
+        <span className="pt-queue-status">
+          <span className="pt-queue-status-dot" aria-hidden="true" />
+          {activeCount > 0 ? `${activeCount} Active` : "Idle"}
+        </span>
+      </div>
+      <a className="pt-queue-add" href="#studio">
+        <span className="material-symbols-outlined" aria-hidden="true">
+          add
+        </span>
+        <span>Add PSD</span>
+      </a>
+    </div>
+  );
+}
+
+/** Thumbnail slot: artwork when the caller supplies one, monogram otherwise. */
+function QueueThumb({ imageSrc, alt }: { imageSrc?: string; alt: string }) {
+  return (
+    <div className="pt-queue-thumb">
+      {imageSrc !== undefined ? (
+        <img className="pt-queue-thumb-img" src={imageSrc} alt={alt} />
+      ) : (
+        <span className="pt-queue-thumb-mono" aria-hidden="true">
+          Ps
+        </span>
+      )}
+    </div>
   );
 }
 
 function ActiveProcessing({
   run,
   progress,
+  imageSrc,
   onPause,
   onCancel,
 }: {
   run: RunHandle;
   progress: ProgressSnapshot | null;
+  imageSrc?: string;
   onPause: (runId: string) => void;
   onCancel: (runId: string) => void;
 }) {
   const percent = progress?.percent ?? 0;
   const clampedPercent = Math.min(Math.max(percent, 0), 100);
+  const stage = progress !== null ? progress.stage : run.state;
 
   return (
-    <div
-      className="pt-glass-card"
-      style={{ borderRadius: "1rem", padding: "1.25rem" }}
-    >
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "0.5rem",
-          marginBottom: "0.75rem",
-        }}
-      >
-        <span
-          style={{
-            display: "inline-block",
-            width: 8,
-            height: 8,
-            borderRadius: "50%",
-            background: "var(--pt-primary-container)",
-          }}
-        />
-        <span
-          style={{
-            fontSize: "0.75rem",
-            fontWeight: 600,
-            letterSpacing: "0.05em",
-          }}
-        >
+    <div className="pt-queue-card">
+      <span className="pt-queue-card-glow" aria-hidden="true" />
+
+      <div className="pt-queue-card-head">
+        <span className="pt-queue-live">
+          <span className="pt-queue-live-dot" aria-hidden="true" />
           PROCESSING
         </span>
-        <span
-          style={{
-            marginLeft: "auto",
-            fontFamily: "var(--pt-font-mono)",
-            fontSize: "0.75rem",
-          }}
-        >
-          {clampedPercent}%
+        <span className="pt-queue-card-stats">
+          <strong>{clampedPercent}%</strong>
+          <span className="pt-queue-card-stats-sep" aria-hidden="true">
+            •
+          </span>
+          <span className="pt-queue-card-stage">{stage}</span>
         </span>
       </div>
 
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          gap: "0.75rem",
-          marginBottom: "0.75rem",
-        }}
-      >
-        <span
-          style={{
-            fontFamily: "var(--pt-font-mono)",
-            fontSize: "0.875rem",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-            flex: 1,
-          }}
-        >
-          {basename(run.input_path)}
-        </span>
-        <div style={{ display: "flex", gap: "0.5rem" }}>
-          <button
-            type="button"
-            className="pt-glass"
-            style={{
-              minWidth: "var(--pt-touch-target)",
-              minHeight: "var(--pt-touch-target)",
-              borderRadius: "var(--pt-radius-lg)",
-              cursor: "pointer",
-              background: "transparent",
-              color: "var(--pt-on-surface)",
-            }}
-            aria-label="Pause render"
-            onClick={() => onPause(run.run_id)}
+      <div className="pt-queue-card-body">
+        <QueueThumb imageSrc={imageSrc} alt={basename(run.input_path)} />
+
+        <div className="pt-queue-card-detail">
+          <div className="pt-queue-card-top">
+            <div className="pt-queue-card-ident">
+              <h2 className="pt-queue-filename">{basename(run.input_path)}</h2>
+              <span className="pt-queue-res">1080p</span>
+            </div>
+            <div className="pt-queue-card-actions">
+              <button
+                type="button"
+                className="pt-queue-icon-btn"
+                aria-label="Pause render"
+                title="Pause"
+                onClick={() => onPause(run.run_id)}
+              >
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  pause
+                </span>
+              </button>
+              <button
+                type="button"
+                className="pt-queue-icon-btn"
+                aria-label="Cancel render"
+                title="Cancel"
+                onClick={() => onCancel(run.run_id)}
+              >
+                <span className="material-symbols-outlined" aria-hidden="true">
+                  close
+                </span>
+              </button>
+            </div>
+          </div>
+
+          <div
+            className="pt-queue-progress"
+            role="progressbar"
+            aria-label="Render progress"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={clampedPercent}
+            aria-valuetext={
+              progress !== null
+                ? `${clampedPercent}%: ${progress.message}`
+                : `${clampedPercent}%`
+            }
           >
-            Pause
-          </button>
-          <button
-            type="button"
-            className="pt-glass"
-            style={{
-              minWidth: "var(--pt-touch-target)",
-              minHeight: "var(--pt-touch-target)",
-              borderRadius: "var(--pt-radius-lg)",
-              cursor: "pointer",
-              background: "transparent",
-              color: "var(--pt-on-surface)",
-            }}
-            aria-label="Cancel render"
-            onClick={() => onCancel(run.run_id)}
-          >
-            Cancel
-          </button>
+            <span
+              className="pt-queue-progress-fill"
+              style={{ width: `${clampedPercent}%` }}
+            />
+          </div>
+
+          <div className="pt-queue-telemetry">
+            <span>
+              Frame {progress !== null ? progress.current : 0} /{" "}
+              {progress !== null ? progress.total : 0}
+            </span>
+            <span>{progress !== null ? progress.message : stage}</span>
+          </div>
         </div>
       </div>
-
-      <div
-        role="progressbar"
-        aria-label="Render progress"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={clampedPercent}
-        aria-valuetext={
-          progress
-            ? `${clampedPercent}%: ${progress.message}`
-            : `${clampedPercent}%`
-        }
-        style={{
-          height: 8,
-          background: "rgba(0,0,0,0.5)",
-          borderRadius: "var(--pt-radius-full)",
-          overflow: "hidden",
-          marginBottom: "0.5rem",
-        }}
-      >
-        <div
-          style={{
-            height: "100%",
-            width: `${clampedPercent}%`,
-            background: "var(--pt-primary-container)",
-            borderRadius: "var(--pt-radius-full)",
-            transition: `width var(--pt-duration-base) var(--pt-ease)`,
-          }}
-        />
-      </div>
-
-      {progress !== null && (
-        <p
-          role="status"
-          style={{
-            margin: 0,
-            fontFamily: "var(--pt-font-mono)",
-            fontSize: "0.75rem",
-            color: "var(--pt-on-surface-dim)",
-          }}
-        >
-          Frame {progress.current} / {progress.total} · {progress.message}
-        </p>
-      )}
     </div>
   );
 }
 
-function QueuedItemRow({ item }: { item: QueuedItem }) {
+function QueuedRow({ item }: { item: QueuedItem }) {
   return (
-    <div
-      className="pt-glass"
-      style={{
-        borderRadius: "var(--pt-radius-xl)",
-        padding: "0.75rem 0.875rem",
-        display: "flex",
-        alignItems: "center",
-        gap: "0.75rem",
-      }}
-    >
-      <span
-        style={{
-          fontFamily: "var(--pt-font-mono)",
-          fontSize: "0.75rem",
-          fontWeight: 600,
-          minWidth: "1.5rem",
-        }}
-      >
+    <div className="pt-queue-row">
+      <span className="pt-queue-row-index">
         {String(item.position).padStart(2, "0")}
       </span>
-      <span
-        style={{
-          fontFamily: "var(--pt-font-mono)",
-          fontSize: "0.75rem",
-          overflow: "hidden",
-          textOverflow: "ellipsis",
-          whiteSpace: "nowrap",
-          flex: 1,
-        }}
-      >
-        {basename(item.inputPath)}
-      </span>
-      {item.sizeBytes !== undefined && (
-        <span
-          style={{
-            fontFamily: "var(--pt-font-mono)",
-            fontSize: "0.75rem",
-            color: "var(--pt-on-surface-dim)",
-          }}
-        >
-          {formatBytes(item.sizeBytes)}
+      {item.imageSrc !== undefined ? (
+        <img
+          className="pt-queue-row-art"
+          src={item.imageSrc}
+          alt={basename(item.inputPath)}
+        />
+      ) : (
+        <span className="pt-queue-row-mono" aria-hidden="true">
+          Ps
         </span>
+      )}
+      <span className="pt-queue-row-name">{basename(item.inputPath)}</span>
+      {item.sizeBytes !== undefined && (
+        <span className="pt-queue-chip">{formatBytes(item.sizeBytes)}</span>
       )}
     </div>
   );
 }
 
-function CompletedItemCard({ item }: { item: CompletedItem }) {
+function CompletedCard({
+  item,
+  onDownload,
+}: {
+  item: CompletedItem;
+  onDownload: (itemId: string) => void;
+}) {
+  const name = basename(item.inputPath);
   return (
-    <div
-      className="pt-glass-card"
-      style={{
-        borderRadius: "var(--pt-radius-xl)",
-        padding: "0.875rem",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "space-between",
-      }}
-    >
-      <div style={{ overflow: "hidden", flex: 1, marginRight: "0.5rem" }}>
-        <p
-          style={{
-            margin: 0,
-            fontFamily: "var(--pt-font-mono)",
-            fontSize: "0.75rem",
-            overflow: "hidden",
-            textOverflow: "ellipsis",
-            whiteSpace: "nowrap",
-          }}
-        >
-          {basename(item.inputPath)}
-        </p>
-        <p
-          style={{
-            margin: 0,
-            fontSize: "0.75rem",
-            color: "var(--pt-on-surface-dim)",
-          }}
-        >
+    <div className="pt-queue-done">
+      {item.imageSrc !== undefined ? (
+        <img className="pt-queue-done-art" src={item.imageSrc} alt={name} />
+      ) : (
+        <span className="pt-queue-done-mono" aria-hidden="true">
+          Ps
+        </span>
+      )}
+      <div className="pt-queue-done-body">
+        <span className="pt-queue-done-name">{name}</span>
+        <span className="pt-queue-done-meta">
           {formatDuration(item.durationSeconds)}
           {item.sizeBytes !== undefined
             ? ` · ${formatBytes(item.sizeBytes)}`
             : ""}
-        </p>
+        </span>
       </div>
       <button
         type="button"
-        className="pt-glass"
+        className="pt-queue-icon-btn"
         disabled={item.outputPath === undefined}
-        style={{
-          minWidth: "var(--pt-touch-target)",
-          minHeight: "var(--pt-touch-target)",
-          borderRadius: "var(--pt-radius-lg)",
-          cursor: item.outputPath !== undefined ? "pointer" : "not-allowed",
-          background: "transparent",
-          color:
-            item.outputPath !== undefined
-              ? "var(--pt-primary)"
-              : "var(--pt-muted)",
-          opacity: item.outputPath !== undefined ? 1 : 0.45,
-        }}
-        aria-label={`Download ${basename(item.inputPath)}`}
+        title="Download Video"
+        aria-label={`Download ${name}`}
+        onClick={() => onDownload(item.id)}
       >
-        Download
+        <span className="material-symbols-outlined" aria-hidden="true">
+          download
+        </span>
       </button>
+    </div>
+  );
+}
+
+function QueueSectionHead({
+  icon,
+  title,
+  aside,
+}: {
+  icon: string;
+  title: string;
+  aside?: ReactNode;
+}) {
+  return (
+    <div className="pt-queue-section-head">
+      <span className="material-symbols-outlined" aria-hidden="true">
+        {icon}
+      </span>
+      <h2 className="pt-queue-section-title">{title}</h2>
+      {aside}
     </div>
   );
 }
@@ -363,6 +349,8 @@ export function QueueSurface({
   completed,
   onPause,
   onCancel,
+  onDownload,
+  activeImageSrc,
   ariaLabelActive,
   ariaLabelQueued,
   ariaLabelCompleted,
@@ -370,101 +358,85 @@ export function QueueSurface({
   const activeCount = active.run !== null ? 1 : 0;
 
   return (
-    <div className="pt-shell" style={{ minHeight: "100vh" }}>
-      <QueueHeader activeCount={activeCount} />
+    <div className="pt-shell pt-queue">
+      <span className="pt-queue-orb pt-queue-orb-a" aria-hidden="true" />
+      <span className="pt-queue-orb pt-queue-orb-b" aria-hidden="true" />
+      <span className="pt-queue-orb pt-queue-orb-c" aria-hidden="true" />
 
-      <section
-        className="pt-main"
-        style={{ maxWidth: 1240, margin: "0 auto", padding: "5rem 1rem 2rem" }}
-      >
-        <section aria-label={ariaLabelActive ?? "Active processing"}>
-          <h2
-            style={{
-              fontSize: "0.95rem",
-              textTransform: "uppercase",
-              letterSpacing: "0.04em",
-              color: "var(--pt-on-surface-variant)",
-              marginBottom: "0.75rem",
-            }}
+      <QueueHeader />
+
+      <main className="pt-main pt-queue-main">
+        <div className="pt-queue-body">
+          <QueuePageHead activeCount={activeCount} />
+
+          <section
+            className="pt-queue-section"
+            aria-label={ariaLabelActive ?? "Active processing"}
           >
-            Active Processing
-          </h2>
-          {active.run !== null ? (
-            <ActiveProcessing
-              run={active.run}
-              progress={active.progress}
-              onPause={onPause}
-              onCancel={onCancel}
+            {active.run !== null ? (
+              <ActiveProcessing
+                run={active.run}
+                progress={active.progress}
+                imageSrc={activeImageSrc}
+                onPause={onPause}
+                onCancel={onCancel}
+              />
+            ) : (
+              <div className="pt-queue-card pt-queue-card-idle">
+                <p className="pt-queue-empty">No active render.</p>
+              </div>
+            )}
+          </section>
+
+          <section
+            className="pt-queue-section"
+            aria-label={ariaLabelQueued ?? "Queued renders"}
+          >
+            <QueueSectionHead icon="hourglass_top" title="Queued" />
+            {queued.length > 0 ? (
+              <div className="pt-queue-panel">
+                {queued.map((item) => (
+                  <QueuedRow key={item.id} item={item} />
+                ))}
+              </div>
+            ) : (
+              <div className="pt-queue-card pt-queue-card-idle">
+                <p className="pt-queue-empty">No queued renders.</p>
+              </div>
+            )}
+          </section>
+
+          <section
+            className="pt-queue-section"
+            aria-label={ariaLabelCompleted ?? "Completed renders"}
+          >
+            <QueueSectionHead
+              icon="check_circle"
+              title="Completed"
+              aside={
+                <a className="pt-queue-viewall" href="#gallery">
+                  View All →
+                </a>
+              }
             />
-          ) : (
-            <p style={{ color: "var(--pt-muted)", fontSize: "0.875rem" }}>
-              No active render.
-            </p>
-          )}
-        </section>
-
-        <section
-          aria-label={ariaLabelQueued ?? "Queued renders"}
-          style={{ marginTop: "1.5rem" }}
-        >
-          <h2
-            style={{
-              fontSize: "0.95rem",
-              textTransform: "uppercase",
-              letterSpacing: "0.04em",
-              color: "var(--pt-on-surface-variant)",
-              marginBottom: "0.75rem",
-            }}
-          >
-            Queued
-          </h2>
-          {queued.length > 0 ? (
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                gap: "0.5rem",
-              }}
-            >
-              {queued.map((item) => (
-                <QueuedItemRow key={item.id} item={item} />
-              ))}
-            </div>
-          ) : (
-            <p style={{ color: "var(--pt-muted)", fontSize: "0.875rem" }}>
-              No queued renders.
-            </p>
-          )}
-        </section>
-
-        <section
-          aria-label={ariaLabelCompleted ?? "Completed renders"}
-          style={{ marginTop: "1.5rem" }}
-        >
-          <h2
-            style={{
-              fontSize: "0.95rem",
-              textTransform: "uppercase",
-              letterSpacing: "0.04em",
-              color: "var(--pt-on-surface-variant)",
-              marginBottom: "0.75rem",
-            }}
-          >
-            Completed
-          </h2>
-          {completed.length > 0 ? (
-            <div className="pt-grid">
-              {completed.map((item) => (
-                <CompletedItemCard key={item.id} item={item} />
-              ))}
-            </div>
-          ) : (
-            <p style={{ color: "var(--pt-muted)", fontSize: "0.875rem" }}>
-              No completed renders.
-            </p>
-          )}
-        </section>
-      </section>
+            {completed.length > 0 ? (
+              <div className="pt-queue-done-grid">
+                {completed.map((item) => (
+                  <CompletedCard
+                    key={item.id}
+                    item={item}
+                    onDownload={onDownload ?? (() => undefined)}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="pt-queue-card pt-queue-card-idle">
+                <p className="pt-queue-empty">No completed renders.</p>
+              </div>
+            )}
+          </section>
+        </div>
+      </main>
     </div>
   );
 }

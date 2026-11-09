@@ -112,7 +112,7 @@ function FeaturedRenderCard({
             className="gallery__media-video"
             controls
             preload="none"
-            src={run.video_path}
+            src={run.video_path ?? undefined}
           />
         ) : (
           <div className="gallery__media-placeholder" />
@@ -185,7 +185,7 @@ function RenderCard({
             className="gallery__media-video"
             controls
             preload="none"
-            src={run.video_path}
+            src={run.video_path ?? undefined}
           />
         ) : (
           <div className="gallery__media-placeholder" />
@@ -338,7 +338,6 @@ export function GallerySurface(props: GallerySurfaceProps) {
     (snapshot.progress !== null && !isTerminalState(snapshot.progress.stage));
   const runs = recentRuns ?? [];
   const isEmpty = snapshot.result === null && runs.length === 0;
-  const isLoaded = !isError && !isLoading && !isEmpty;
   const featured = featuredRun ?? null;
   const metaByRun = outputMetaByRun ?? {};
 

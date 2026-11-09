@@ -7,4 +7,4 @@
  * DashboardRoot. Imports nothing from surfaces (AES201 row 12 compliant).
  */
 
-export const HOMEPAGE_ROUTES: string[] = ["/", "/studio", "/showcase"];
+export const HOMEPAGE_ROUTES: string[] = ["/", "/showcase"];

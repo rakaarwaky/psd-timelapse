@@ -8,7 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import type { CompletedItem, QueuedItem } from "../src/surface_queue_component";
-import { makeRun, makeProgress, renderQueue } from "./queue_test_helpers";
+import { makeRun, makeProgress, renderQueue } from "./unit_queue_test_helpers";
 
 describe("QueueSurface — active section", () => {
   it("renders idle placeholder when no active run", () => {

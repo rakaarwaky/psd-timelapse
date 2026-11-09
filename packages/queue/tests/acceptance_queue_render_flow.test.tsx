@@ -12,7 +12,7 @@ import { createElement } from "react";
 
 import { QueueSurface } from "../src/surface_queue_component";
 import type { CompletedItem, QueuedItem } from "../src/surface_queue_component";
-import { executeMock, makeOnCancel, makeRun, makeProgress, noop, renderQueue } from "./queue_test_helpers";
+import { executeMock, makeOnCancel, makeRun, makeProgress, noop, renderQueue } from "./unit_queue_test_helpers";
 
 describe("Queue acceptance — idle to active to completed progression", () => {
   it("progresses idle → active → completed through the full render lifecycle", () => {
