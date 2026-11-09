@@ -21,8 +21,8 @@ The studio landing surface is a passive React surface (`surface_studio_landing_c
 ## Reference
 
 | Artifact     | Purpose                                         | Link |
-|--------------|---------------------------------------------|------|
-| PRD | Business goals and scope                   | [PRD.md] |
-| Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
-| Roadmap | Timeline, phasing, and dependencies        | [ROADMAP.md] |
-| Architecture | System boundaries, tech stack, and infra   | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+|--------------|-------------------------------------------------|------|
+| PRD          | Business goals, user stories, and scope         | [PRD.md] |
+| Backlog      | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| Roadmap      | Timeline, phasing, and dependencies             | [ROADMAP.md] |
+| Architecture | System boundaries, tech stack, and infra        | [ARCHITECTURE.md](ARCHITECTURE.md) |
