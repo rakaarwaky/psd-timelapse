@@ -63,6 +63,11 @@ import {
   type GalleryItem,
 } from "./gallery/src/surface_gallery_component";
 import { StudioLanding } from "./studio/src/surface_studio_landing_component";
+import { StudioHero } from "./studio/src/surface_studio_hero_component";
+import { FeatureGrid } from "./studio/src/surface_studio_features_component";
+import { ShowcaseReel } from "./studio/src/surface_studio_showcase_component";
+import { WorkflowSteps } from "./studio/src/surface_studio_workflow_component";
+import { CTABanner } from "./studio/src/surface_studio_cta_component";
 import { toErrorSignal } from "./shared/src/shell/utility_error_signal_converter";
 export { toErrorSignal };
 
