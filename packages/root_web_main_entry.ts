@@ -70,8 +70,6 @@ export { toErrorSignal };
 // from this root_*_entry file and AES506 surface-orphan does not fire.
 // StudioLanding internally imports all studio sub-surfaces, so importing it
 // keeps the whole studio surface tree reachable via the import graph.
-import { GallerySurface } from "./gallery/src/surface_gallery_component";
-import { StudioLanding } from "./studio/src/surface_studio_landing_component";
 import { ctaStyle } from "./shared/src/utility_homepage_cta";
 export { ctaStyle };
 
@@ -144,15 +142,6 @@ function DashboardRoot() {
           void fullCtrl.execute({ operation: "cancel" });
         }
       },
-    }),
-    gallerySlot: createElement(GallerySurface, {
-      snapshot: ctrl,
-      featuredRun: ctrl.run ?? null,
-      recentRuns: null,
-      outputMetaByRun: {},
-      onPlay: () => {},
-      onDownload: () => {},
-      onRefresh: () => void fullCtrl.refreshOutput(),
     }),
     studioSlot: createElement(StudioLanding),
   });
