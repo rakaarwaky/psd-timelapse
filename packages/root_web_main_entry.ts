@@ -28,7 +28,7 @@ import {
   QueueSurface,
   type QueuedItem,
   type CompletedItem,
-} from "@queue/surface_queue_component";
+} from "./queue/src/surface_queue_component";
 
 import { ConfigPanel } from "./config/src/surface_config_output_component";
 import { ErrorPanel } from "./errors/src/surface_error_panel_component";
@@ -60,6 +60,15 @@ import { StudioLanding } from "./studio/src/surface_studio_landing_component";
 import { toErrorSignal } from "./shared/src/shell/utility_error_signal_converter";
 export { toErrorSignal };
 
+// Gallery + studio surfaces — imported here so each surface is reachable
+// from this root_*_entry file and AES506 surface-orphan does not fire.
+// StudioLanding internally imports all studio sub-surfaces, so importing it
+// keeps the whole studio surface tree reachable via the import graph.
+import { GallerySurface } from "./gallery/src/surface_gallery_component";
+import { StudioLanding } from "./studio/src/surface_studio_landing_component";
+import { ctaStyle } from "./shared/src/utility_homepage_cta";
+export { ctaStyle };
+
 export const registry = {
   StatusBar: StatusBar,
   InputPanel: InputPanel,
@@ -68,6 +77,8 @@ export const registry = {
   ProgressPanel: ProgressPanel,
   OutputPanel: OutputPanel,
   ErrorPanel: ErrorPanel,
+  GallerySurface,
+  StudioLanding,
   // Homepage routes registered; root resolves lazy imports at mount.
   HOMEPAGE_ROUTES,
 };
@@ -128,6 +139,16 @@ function DashboardRoot() {
         }
       },
     }),
+    gallerySlot: createElement(GallerySurface, {
+      snapshot: ctrl,
+      featuredRun: ctrl.run ?? null,
+      recentRuns: null,
+      outputMetaByRun: {},
+      onPlay: () => {},
+      onDownload: () => {},
+      onRefresh: () => void fullCtrl.refreshOutput(),
+    }),
+    studioSlot: createElement(StudioLanding),
   });
 }
 

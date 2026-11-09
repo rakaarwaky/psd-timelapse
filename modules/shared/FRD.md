@@ -184,7 +184,7 @@ Shared code shall not import feature implementation modules to perform work. Fea
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| PRD | Business goals, user stories, and scope | [root_psd_timelapse_entry.md](../../root_psd_timelapse_entry.md) |
-| ROADMAP | Timeline, phasing, and dependencies | [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) |
+| PRD | Business goals, user stories, and scope | [PRD.md] |
+| ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md] |
 | BACKLOG | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
 | ARCHITECTURE | System boundaries, tech stack, and infrastructure | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
