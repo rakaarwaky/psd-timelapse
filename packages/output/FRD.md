@@ -41,25 +41,30 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 
 | Aspect | Detail |
 |--------|--------|
-| Input | `OutputRequestVO` — run id |
-| Output | `OutputResponseVO` — download link, path, size |
+| Description | After completion, the unit shall expose the generated MP4 output. |
+| Business Rules | The download link appears only when `output/meta` reports `available: true`. No download link is fabricated for a failed or cancelled run; a terminal non-completed run shows an output-unavailable message. The output remains local in P2: the panel shows the local path alongside the link. |
+| Edge Cases | `output/meta` reports `available: false`. Terminal run is non-completed (failed/cancelled). Download link clicked before output available. |
+| Capability | MP4 output retrieval and download link display. |
 | Protocol | `IDashboardApiProtocol` |
 | Method | `execute` |
-| Event | output retrieved |
+| Input | `OutputRequestVO` — run id |
+| Output | `OutputResponseVO` — download link, path, size |
 | Error | output unavailable for non-completed run |
+| Event | output retrieved |
+| Test | Output panel shows download link only when `output/meta` is available and shows output-unavailable message for non-completed or unavailable runs. |
+| Metric | Output meta fetch latency < 300ms |
 
 #### Test
 
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| `output/meta` available: true | panel renders | download link shown |
-| `output/meta` available: false | panel renders | output-unavailable message |
+| Aspect | Detail |
+|--------|--------|
+| Test | Output panel shows download link only when `output/meta` is available and shows output-unavailable message for non-completed or unavailable runs. |
 
 #### Metric
 
-| Target Metric | Value |
-|---------------|-------|
-| Output meta fetch latency | < 300ms |
+| Aspect | Detail |
+|--------|--------|
+| Metric | Output meta fetch latency < 300ms |
 
 ## Public Interface
 

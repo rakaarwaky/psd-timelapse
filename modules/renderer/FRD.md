@@ -29,24 +29,18 @@ The renderer is compute-agnostic: it runs on a headless surfaceless EGL/PyOpenGL
 
 | Aspect | Detail |
 |--------|--------|
-| Input | Render device config |
-| Output | Bound compute context (GPU or CPU backend kind) |
+| Description | The Render Context capability initializes and manages the graphics compute context (headless surfaceless EGL/PyOpenGL on GPU, Pillow CPU software fallback) and owns shader compilation state. |
+| Business Rules | GPU context is created at container wiring time; failure degrades to the CPU software rasterizer. Shader compilation state is owned by the Render Context capability, not the Rasterizer. `PSD_RASTER_BACKEND=cpu` forces the CPU software rasterizer and skips GPU probing entirely. |
+| Edge Cases | GPU unavailable → automatic fallback to CPU software rasterizer. Context creation fails → degrade to CPU without changing contracts. |
+| Capability | RenderContextCapability |
 | Protocol | `IRendererProtocol` |
 | Method | `execute` |
-| Event | None |
+| Input | Render device config |
+| Output | Bound compute context (GPU or CPU backend kind) |
 | Error | Context creation failure → CPU fallback |
-
-#### Test
-
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| `PSD_RASTER_BACKEND=cpu` | Container wiring | GPU probe skipped entirely |
-| GPU probe raises AttributeError | Context creation | Degraded to CPU software rasterizer |
-
-#### Metric
-
-| Target Metric | Value |
-|---------------|-------|
+| Event | None |
+| Test | `PSD_RASTER_BACKEND=cpu` skips GPU probe entirely during container wiring; GPU probe raising AttributeError degrades to CPU software rasterizer |
+| Metric | None |
 
 ### FR-RENDERER-002: Texture and surface manager capability
 
@@ -67,24 +61,18 @@ The renderer is compute-agnostic: it runs on a headless surfaceless EGL/PyOpenGL
 
 | Aspect | Detail |
 |--------|--------|
-| Input | SceneLayer |
-| Output | Resolved RGBA image / `SurfaceHandleVO` |
+| Description | The Texture and Surface Manager capability resolves one cached surface identity per scene layer, owns the surface cache, and reports texture identity through `surface_handle`. |
+| Business Rules | One surface cache regardless of backend (GPU texture or CPU Pillow image). Surface handle is the cached texture identity managed by the Surface Manager. Memory is bounded by entries and bytes (128 MiB ceiling). |
+| Edge Cases | Decompression bomb → degrade to blank, not cached. Cache eviction → LRU eviction under byte ceiling. |
+| Capability | CapabilitiesSurfaceManager |
 | Protocol | `IRendererProtocol` |
 | Method | `execute` |
-| Event | None |
+| Input | SceneLayer |
+| Output | Resolved RGBA image / `SurfaceHandleVO` |
 | Error | Decompression bomb → blank, not cached |
-
-#### Test
-
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| Decompression bomb image | `resolve_layer_image` | Degrades to blank, not cached |
-| 2000 frames streamed | Surface cache | RSS growth bounded |
-
-#### Metric
-
-| Target Metric | Value |
-|---------------|-------|
+| Event | None |
+| Test | Decompression bomb image degrades to blank, not cached; 2000 frames streamed keeps surface cache RSS growth bounded |
+| Metric | None |
 
 ### FR-RENDERER-003: Frame rasterizer capability
 
@@ -105,24 +93,18 @@ The renderer is compute-agnostic: it runs on a headless surfaceless EGL/PyOpenGL
 
 | Aspect | Detail |
 |--------|--------|
-| Input | SceneFrame |
-| Output | Raw RGBA bytes |
+| Description | The Frame Rasterizer capability projects and draws all scene planes of one `SceneFrame` into raw RGBA bytes. |
+| Business Rules | The framebuffer clears transparent `(0, 0, 0, 0)` and preserves alpha on overlay planes. Design-only clipping never clips base, UI, canvas, cursor, or brush planes (design planes arrive pre-masked from the Compositor). GL resource release is deterministic on the live EGL/PyOpenGL path when a render fails. |
+| Edge Cases | Render fails mid-frame → backend released, error preserved. Non-design planes → source pixels unclipped, pixel-for-pixel. |
+| Capability | CapabilitiesFrameRasterizer |
 | Protocol | `IRendererProtocol` |
 | Method | `execute` |
-| Event | None |
+| Input | SceneFrame |
+| Output | Raw RGBA bytes |
 | Error | Render failure → backend released, original error kept |
-
-#### Test
-
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| Overlay plane with alpha | `rasterize` | Alpha preserved pixel-for-pixel |
-| Render fails on live EGL | `rasterize` | Backend released, original error kept |
-
-#### Metric
-
-| Target Metric | Value |
-|---------------|-------|
+| Event | None |
+| Test | Overlay plane with alpha preserves alpha pixel-for-pixel; render fails on live EGL releases backend and keeps original error |
+| Metric | None |
 
 ### FR-RENDERER-004: Video encoder capability
 
@@ -144,24 +126,18 @@ The renderer is compute-agnostic: it runs on a headless surfaceless EGL/PyOpenGL
 
 | Aspect | Detail |
 |--------|--------|
-| Input | Encoding request + raw RGBA frame bytes |
-| Output | `EncodedFrameVO` / finalized MP4 |
+| Description | The Video Encoder capability streams raw RGBA frames into FFmpeg and finalizes exactly one MP4 per recording session. |
+| Business Rules | FFmpeg receives raw frames in monotonically increasing order. Encoding finalizes exactly once per session. Encoder cancellation kills the subprocess and removes the partial output file. FFmpeg absence fails fast at recording start. |
+| Edge Cases | Cancel during run → subprocess killed, partial output removed. FFmpeg not on PATH → fail fast at recording start. |
+| Capability | CapabilitiesVideoEncoder |
 | Protocol | `IRendererProtocol` |
 | Method | `execute` |
-| Event | None |
+| Input | Encoding request + raw RGBA frame bytes |
+| Output | `EncodedFrameVO` / finalized MP4 |
 | Error | FFmpeg not on PATH → fail fast at recording start |
-
-#### Test
-
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| Cancel mid-encode | `cancel()` | Subprocess killed, partial MP4 removed |
-| FFmpeg missing | Recording start | Fail fast |
-
-#### Metric
-
-| Target Metric | Value |
-|---------------|-------|
+| Event | None |
+| Test | Cancel mid-encode kills subprocess and removes partial MP4; FFmpeg missing fails fast at recording start |
+| Metric | None |
 
 ### FR-RENDERER-005: Rasterizer clipping (corrected)
 
@@ -182,23 +158,18 @@ The renderer is compute-agnostic: it runs on a headless surfaceless EGL/PyOpenGL
 
 | Aspect | Detail |
 |--------|--------|
-| Input | SceneFrame (clip bounds removed) |
-| Output | Raw RGBA bytes with design planes pre-masked |
+| Description | FR-RENDERER-003's description and business rules no longer credit the rasterizer with clipping; design-only clipping is compositor-side silhouette masking. |
+| Business Rules | `CompositedSceneVO.clip_bounds` and `SceneFrame.clip_bounds` are deleted along with their five constructor sites. Compositor FRD FR-RENDERER-005's `SceneFrame` output drops the clip-bounds term. Non-design planes (mockup/canvas) keep their source pixels unclipped. |
+| Edge Cases | Design planes arrive pre-masked to the mockup silhouette. Visual QA of pixel appearance stays Manual. |
+| Capability | CapabilitiesFrameRasterizer |
 | Protocol | `IRendererProtocol` |
 | Method | `execute` |
-| Event | None |
+| Input | SceneFrame (clip bounds removed) |
+| Output | Raw RGBA bytes with design planes pre-masked |
 | Error | None |
-
-#### Test
-
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| Design plane vs non-design plane | Rasterize | Non-design plane pixels unclipped |
-
-#### Metric
-
-| Target Metric | Value |
-|---------------|-------|
+| Event | None |
+| Test | Design plane vs non-design plane: rasterize leaves non-design plane pixels unclipped |
+| Metric | None |
 
 ## Public Interface
 
@@ -214,7 +185,8 @@ The renderer is compute-agnostic: it runs on a headless surfaceless EGL/PyOpenGL
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| PRD | Business goals, user stories, and scope | [root_psd_timelapse_entry.md](../../root_psd_timelapse_entry.md) |
-| ROADMAP | Timeline, phasing, and dependencies | [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) |
-| BACKLOG | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
-| DESIGN | UI and component layout | [DESIGN.md](DESIGN.md) |
+| PRD.md | Business goals, user stories, and scope | [root_psd_timelapse_entry.md](../../root_psd_timelapse_entry.md) |
+| ROADMAP.md | Timeline, phasing, and dependencies | [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) |
+| ARCHITECTURE.md | System boundaries, tech stack, and infrastructure | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| BACKLOG.md | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| DESIGN.md | UI and component layout | [DESIGN.md](DESIGN.md) |

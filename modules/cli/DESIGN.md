@@ -18,7 +18,9 @@ The CLI Developer Utility module provides the command-line entry point for PSD T
 
 ## Reference
 
-- [PRD.md]
-- [ROADMAP.md]
-- [ARCHITECTURE.md](../../ARCHITECTURE.md)
-- [BACKLOG.md](BACKLOG.md)
+| Artifact | Purpose | Link |
+|----------|---------|------|
+| PRD.md | Business goals, user stories, and scope | [root_psd_timelapse_entry.md](../../root_psd_timelapse_entry.md) |
+| ROADMAP.md | Timeline, phasing, and dependencies | [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) |
+| ARCHITECTURE.md | System boundaries, tech stack, and infrastructure | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| BACKLOG.md | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |

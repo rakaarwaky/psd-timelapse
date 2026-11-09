@@ -46,26 +46,30 @@ Out of scope:
 
 | Aspect | Detail |
 |--------|--------|
-| Input | `InputRequestVO` — local PSD filesystem path |
-| Output | `InputResponseVO` — layer summary or validation error |
+| Description | The unit shall allow the admin to select one local PSD and inspect it before rendering. |
+| Business Rules | Input: a local PSD filesystem path. Output: the API's inspection result — layer summary, or a validation error. Delegate inspection to `POST /api/inspect`; do not parse PSD files in the browser. Do not start a render from an invalid or uninspected input. Inspection errors are shown as actionable validation messages (code + message + stage). Edge cases: unsupported extension, missing file, corrupt PSD. |
+| Edge Cases | Unsupported file extension selected. Missing or inaccessible file path. Corrupt PSD file passed to inspect. |
+| Capability | PSD input selection and inspection via the local API. |
 | Protocol | `IDashboardApiProtocol` |
 | Method | `execute` |
-| Event | inspection completed |
+| Input | `InputRequestVO` — local PSD filesystem path |
+| Output | `InputResponseVO` — layer summary or validation error |
 | Error | validation error with code + message + stage |
+| Event | inspection completed |
+| Test | Inspection validates local PSD path input, renders layer summary verbatim, shows actionable validation messages for invalid/missing/corrupt inputs. |
+| Metric | Inspect latency < 1000ms |
 
 #### Test
 
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| valid local PSD path | user clicks Inspect | layer summary rendered verbatim |
-| invalid/missing path | user clicks Inspect | validation error shown |
-| unsupported extension | user clicks Inspect | actionable validation message |
+| Aspect | Detail |
+|--------|--------|
+| Test | Inspection validates local PSD path input, renders layer summary verbatim, shows actionable validation messages for invalid/missing/corrupt inputs. |
 
 #### Metric
 
-| Target Metric | Value |
-|---------------|-------|
-| Inspect latency | < 1000ms |
+| Aspect | Detail |
+|--------|--------|
+| Metric | Inspect latency < 1000ms |
 
 ## Public Interface
 

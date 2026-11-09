@@ -2,30 +2,30 @@
 
 FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
-AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
 State: Idea (spec-only, no `src/`)
 Last Updated: 2026-09-17
 
 ## Progress Overview
 
-Done: None — this unit holds [FRD.md](FRD.md) only; no `src/`, no tests. That is the intended spec-only state, not a gap. `{FR-TENANT-002}` spec recorded.
-Blocked: `API-04` (hosted profile) in modules/api is unbuilt.
-Next Action: Nothing before P3 opens.
+Tenant unit is spec-only: FRD.md defines tenant workspace behavior; no `src/`, no tests. That is the intended spec-only state, not a gap.
 
 ## Backlog Status
 
-### FR-TENANT-002
+### FR-TENANT-001
 
-| ID | FRD Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
-|---|---|---|---|---|---|---|---|---|
-| FR-TENANT-002 | FR-TENANT-002 | Tenant workspace | P3 | Deferred | Kept out of v1.0 by design; upstream `API-04` (modules/api) must build the hosted profile first. | Unassigned | API-04 | 2026-09-17 |
+| Aspect       | Detail                                      |
+|--------------|---------------------------------------------|
+| State        | Ready                                       |
+| Done         | FRD.md defines tenant workspace specification |
+| In Progress  | None                                        |
+| Risk         | API-04 (hosted profile) unbuilt             |
+| Updated      | 2026-09-17                                  |
 
 ## Reference
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| PRD | Business goals, user stories, and scope | [PRD.md] |
-| ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md] |
-| ARCHITECTURE | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| PRD | Business goals, user stories, and scope | [PRD.md](../../root_psd_timelapse_entry.md) |
+| ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../root_psd_timelapse_container.md) |
+| Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
 | FRD | Feature specification and contract | [FRD.md](FRD.md) |
-| BACKLOG | Progress and remaining work | [BACKLOG.md](BACKLOG.md) |

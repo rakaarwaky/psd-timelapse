@@ -56,7 +56,8 @@ FR-SCRIPTING-001..FR-SCRIPTING-004 shipped and green — `pytest modules/scripti
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| PRD | Business goals, user stories, and scope | [root_psd_timelapse_entry.md](../../root_psd_timelapse_entry.md) |
-| ROADMAP | Timeline, phasing, and dependencies | [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) |
-| FRD | Functional requirements specification | [FRD.md](FRD.md) |
-| BACKLOG | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| PRD.md | Business goals, user stories, and scope | [root_psd_timelapse_entry.md](../../root_psd_timelapse_entry.md) |
+| ROADMAP.md | Timeline, phasing, and dependencies | [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) |
+| ARCHITECTURE.md | System boundaries, tech stack, and infrastructure | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| FRD.md | Functional requirements specification | [FRD.md](FRD.md) |
+| BACKLOG.md | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |

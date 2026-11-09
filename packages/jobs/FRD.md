@@ -44,25 +44,30 @@ Out of scope:
 
 | Aspect | Detail |
 |--------|--------|
-| Input | `JobsRequestVO` — PSD asset reference + output options |
-| Output | `JobsResponseVO` — job id and QUEUED state |
+| Description | The unit shall submit a render job using an uploaded PSD asset and selected output options. |
+| Business Rules | Show the `QUEUED` state when the backend accepted but not started the job. Rely on the API for queue/execution policy; no local rendering. Idempotency-key support for duplicate-submission safety. |
+| Edge Cases | Duplicate submission with same idempotency key. API returns queue full or over capacity. Uploaded asset invalid or missing. |
+| Capability | Job creation and submission via uploaded PSD asset and output options. |
 | Protocol | `IDashboardApiProtocol` |
 | Method | `execute` |
-| Event | job submitted |
+| Input | `JobsRequestVO` — PSD asset reference + output options |
+| Output | `JobsResponseVO` — job id and QUEUED state |
 | Error | `409` active job conflict or validation failure |
+| Event | job submitted |
+| Test | Job submission shows QUEUED state, dedups identical idempotency keys, and surfaces validation failures as `409`. |
+| Metric | Job submission latency < 500ms |
 
 #### Test
 
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| valid submission | user submits job | QUEUED state shown |
-| duplicate idempotency key | user resubmits | dedup handled, no double job |
+| Aspect | Detail |
+|--------|--------|
+| Test | Job submission shows QUEUED state, dedups identical idempotency keys, and surfaces validation failures as `409`. |
 
 #### Metric
 
-| Target Metric | Value |
-|---------------|-------|
-| Job submission latency | < 500ms |
+| Aspect | Detail |
+|--------|--------|
+| Metric | Job submission latency < 500ms |
 
 ### FR-JOBS-005: Job list
 
@@ -84,25 +89,30 @@ Out of scope:
 
 | Aspect | Detail |
 |--------|--------|
-| Input | `JobsRequestVO` — pagination and filter params |
-| Output | `JobsResponseVO` — paginated job list |
+| Description | The unit shall show the tenant-scoped job history and active jobs. |
+| Business Rules | Refresh or poll for state changes. No mutation of job state from the list view. Respect API pagination/filtering. |
+| Edge Cases | Empty job history for new tenant. Pagination across many jobs. Filtering by job state. |
+| Capability | Tenant-scoped job list display with pagination and filtering. |
 | Protocol | `IDashboardApiProtocol` |
 | Method | `execute` |
-| Event | job list refreshed |
+| Input | `JobsRequestVO` — pagination and filter params |
+| Output | `JobsResponseVO` — paginated job list |
 | Error | `404` tenant not found |
+| Event | job list refreshed |
+| Test | Job list displays tenant-scoped history, supports empty state for new tenants, and handles pagination/filtering. |
+| Metric | Job list load latency < 300ms |
 
 #### Test
 
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| tenant has jobs | panel loads | job history listed |
-| tenant has no jobs | panel loads | empty state shown |
+| Aspect | Detail |
+|--------|--------|
+| Test | Job list displays tenant-scoped history, supports empty state for new tenants, and handles pagination/filtering. |
 
 #### Metric
 
-| Target Metric | Value |
-|---------------|-------|
-| Job list load latency | < 300ms |
+| Aspect | Detail |
+|--------|--------|
+| Metric | Job list load latency < 300ms |
 
 ### FR-JOBS-006: Job detail and progress
 
@@ -123,25 +133,30 @@ Out of scope:
 
 | Aspect | Detail |
 |--------|--------|
-| Input | `JobsRequestVO` — job id |
-| Output | `JobsResponseVO` — job state, stage, progress, output status |
+| Description | The unit shall show state, stage, progress, queued position, error details, and output status for one job. |
+| Business Rules | Mirror hosted API state; no local progress model. Poll or use server push when provided. |
+| Edge Cases | Job transitions to terminal state mid-view. Polling interrupted or fails. Output unavailable for failed job. |
+| Capability | Job detail and progress display for one job. |
 | Protocol | `IDashboardApiProtocol` |
 | Method | `execute` |
-| Event | job detail updated |
+| Input | `JobsRequestVO` — job id |
+| Output | `JobsResponseVO` — job state, stage, progress, output status |
 | Error | `404` job not found |
+| Event | job detail updated |
+| Test | Job detail mirrors API state verbatim while active and stops polling at terminal state. |
+| Metric | Progress poll interval 1s |
 
 #### Test
 
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| active job | panel polls | state/stage/progress updated verbatim |
-| terminal job reached | polling stops | terminal state shown |
+| Aspect | Detail |
+|--------|--------|
+| Test | Job detail mirrors API state verbatim while active and stops polling at terminal state. |
 
 #### Metric
 
-| Target Metric | Value |
-|---------------|-------|
-| Progress poll interval | 1s |
+| Aspect | Detail |
+|--------|--------|
+| Metric | Progress poll interval 1s |
 
 ## Public Interface
 

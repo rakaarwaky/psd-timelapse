@@ -40,25 +40,30 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 
 | Aspect | Detail |
 |--------|--------|
-| Input | `RunRequestVO` — start operation |
-| Output | `RunResponseVO` — new run handle |
+| Description | Start one render when the controller is idle or in a terminal state and input is valid. |
+| Business Rules | Enabled only when the controller is idle or in a terminal state and input is valid. Disabled while a render is active (including a render started outside this UI, e.g. via CLI). Single-flight: no double submit. A `409 ACTIVE_JOB_CONFLICT` is surfaced as code + message (with the API state refreshed) and no second run is adopted. |
+| Edge Cases | Controller busy when start requested. `409 ACTIVE_JOB_CONFLICT` returned by API. Input invalid at start time. |
+| Capability | Start one render through the local API. |
 | Protocol | `IDashboardApiProtocol` |
 | Method | `execute` |
-| Event | render started |
+| Input | `RunRequestVO` — start operation |
+| Output | `RunResponseVO` — new run handle |
 | Error | `409` active job conflict |
+| Event | render started |
+| Test | Start renders when controller is idle with valid input, prevents double submit when render already active, and surfaces `409 ACTIVE_JOB_CONFLICT` as code + message. |
+| Metric | Start latency < 500ms |
 
 #### Test
 
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| controller idle, input valid | user clicks Start | render starts, run handle shown |
-| render already active | user clicks Start | disabled, no double submit |
+| Aspect | Detail |
+|--------|--------|
+| Test | Start renders when controller is idle with valid input, prevents double submit when render already active, and surfaces `409 ACTIVE_JOB_CONFLICT` as code + message. |
 
 #### Metric
 
-| Target Metric | Value |
-|---------------|-------|
-| Start latency | < 500ms |
+| Aspect | Detail |
+|--------|--------|
+| Metric | Start latency < 500ms |
 
 ### FR-RUN-007: Cancel active render
 
@@ -80,25 +85,30 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 
 | Aspect | Detail |
 |--------|--------|
-| Input | `RunRequestVO` — cancel operation |
-| Output | `RunResponseVO` — cancellation result |
+| Description | Cancel the active render when one is running. |
+| Business Rules | Cancellation is delegated to `POST /api/renders/{run_id}/cancel`; the unit never kills browser-side timers as a substitute. If the API is unreachable when cancel is requested, the last known state is preserved and an actionable offline error is shown (no silent retry loop). |
+| Edge Cases | API unreachable when cancel requested. Run already terminal when cancel clicked. Cancel clicked rapidly multiple times. |
+| Capability | Cancel active render through the local API. |
 | Protocol | `IDashboardApiProtocol` |
 | Method | `execute` |
-| Event | render cancelled |
+| Input | `RunRequestVO` — cancel operation |
+| Output | `RunResponseVO` — cancellation result |
 | Error | API unreachable, offline error shown |
+| Event | render cancelled |
+| Test | Cancel delegates to the API, preserves last known state and shows offline error when unreachable, with no silent retry loop. |
+| Metric | Cancel latency < 500ms |
 
 #### Test
 
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| render active | user clicks Cancel | cancel delegated to API |
-| API unreachable | cancel requested | offline error shown, no retry loop |
+| Aspect | Detail |
+|--------|--------|
+| Test | Cancel delegates to the API, preserves last known state and shows offline error when unreachable, with no silent retry loop. |
 
 #### Metric
 
-| Target Metric | Value |
-|---------------|-------|
-| Cancel latency | < 500ms |
+| Aspect | Detail |
+|--------|--------|
+| Metric | Cancel latency < 500ms |
 
 ### FR-RUN-009: Retry after terminal state
 
@@ -119,25 +129,30 @@ Out of scope / spec-only (hosted, P3, unbuilt):
 
 | Aspect | Detail |
 |--------|--------|
-| Input | `RunRequestVO` — retry operation |
-| Output | `RunResponseVO` — new run handle |
+| Description | Retry after `COMPLETED`, `FAILED`, or `CANCELLED` by creating a new logical run. |
+| Business Rules | Retry creates a new logical run via `POST /api/renders/{run_id}/retry`. The new `run_id` is adopted and previous terminal evidence is dropped; polling moves to the new run. |
+| Edge Cases | Retry after COMPLETED state. Retry after FAILED state. Retry after CANCELLED state. |
+| Capability | Retry after terminal run state via the local API. |
 | Protocol | `IDashboardApiProtocol` |
 | Method | `execute` |
-| Event | retry initiated |
+| Input | `RunRequestVO` — retry operation |
+| Output | `RunResponseVO` — new run handle |
 | Error | terminal state not retryable |
+| Event | retry initiated |
+| Test | Retry creates a new run and moves polling to it after terminal state; rejects retry from non-terminal state. |
+| Metric | Retry latency < 500ms |
 
 #### Test
 
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| terminal state reached | user clicks Retry | new run created, polling moves to it |
-| non-terminal state | user clicks Retry | disabled, no action |
+| Aspect | Detail |
+|--------|--------|
+| Test | Retry creates a new run and moves polling to it after terminal state; rejects retry from non-terminal state. |
 
 #### Metric
 
-| Target Metric | Value |
-|---------------|-------|
-| Retry latency | < 500ms |
+| Aspect | Detail |
+|--------|--------|
+| Metric | Retry latency < 500ms |
 
 ## Public Interface
 

@@ -43,25 +43,30 @@ Out of scope:
 
 | Aspect | Detail |
 |--------|--------|
-| Input | `ProgressRequestVO` — run id |
-| Output | `ProgressResponseVO` — stage, current/total, percentage, message |
+| Description | The unit shall display the current state and progress of the active or most recent render. |
+| Business Rules | Progress mirrors the API/System controller state: stage, current/total, percentage, and message are shown verbatim, as reported. Polling is at 1 s while the run is non-terminal; it stops when a terminal state (`COMPLETED`, `FAILED`, or `CANCELLED`) is reached. A transient progress-fetch failure is a non-fatal warning and polling continues, unless the run has already terminated. The unit never calculates a separate progress model. |
+| Edge Cases | Progress fetch fails transiently. Run reaches terminal state mid-poll. Percentage exceeds 100 due to API anomaly. |
+| Capability | State and progress display for active renders from the API snapshot. |
 | Protocol | `IDashboardApiProtocol` |
 | Method | `execute` |
-| Event | progress updated |
+| Input | `ProgressRequestVO` — run id |
+| Output | `ProgressResponseVO` — stage, current/total, percentage, message |
 | Error | transient fetch failure (non-fatal warning) |
+| Event | progress updated |
+| Test | Progress panel mirrors API state verbatim at 1s polling while non-terminal, stops polling at terminal states, and never calculates a separate progress model. |
+| Metric | Progress poll interval 1s |
 
 #### Test
 
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| non-terminal run | panel polls at 1s | stage/current/total/percentage shown verbatim |
-| terminal state reached | polling stops | terminal state shown, no further polls |
+| Aspect | Detail |
+|--------|--------|
+| Test | Progress panel mirrors API state verbatim at 1s polling while non-terminal, stops polling at terminal states, and never calculates a separate progress model. |
 
 #### Metric
 
-| Target Metric | Value |
-|---------------|-------|
-| Progress poll interval | 1s |
+| Aspect | Detail |
+|--------|--------|
+| Metric | Progress poll interval 1s |
 
 ## Public Interface
 

@@ -74,4 +74,5 @@ Blocked: route wiring (PR-2) and tests (PR-3) not started.
 | ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../root_psd_timelapse_container.md) |
 | ARCHITECTURE | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
 | DESIGN | Visual and interaction contract | [DESIGN.md](DESIGN.md) |
+| FRD | Feature specification and contract | [FRD.md](FRD.md) |
 | BACKLOG | Progress and remaining work | [BACKLOG.md](BACKLOG.md) |

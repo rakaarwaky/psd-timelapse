@@ -40,24 +40,18 @@ Only one render job may be active at a time. Intra-run parallelism is permitted 
 
 | Aspect | Detail |
 |--------|--------|
-| Input | Config path (optional) or discovery rule |
-| Output | Typed local configuration |
+| Description | The System module accepts one `.psd` input path, loads typed local configuration, validates `schema_version` before override keys, and discovers config through an ordered rule shared by CLI, API, and library callers. |
+| Business Rules | Configuration discovery order: caller-supplied path, `$PSD_TIMELAPSE_CONFIG`, `.psd/config.json`, XDG config dir. A named config file that is missing is an error. The optional integer `schema_version` is validated before override keys. |
+| Edge Cases | Missing config file → error naming the offending key. Unknown config key → rejected. |
+| Capability | CapabilitiesSystemConfiguration |
 | Protocol | `ISystemOperatorProtocol` |
 | Method | `execute` |
-| Event | None |
+| Input | Config path (optional) or discovery rule |
+| Output | Typed local configuration |
 | Error | Missing file is an error; unknown key rejected |
-
-#### Test
-
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| Defaults apply without any config file | `load_configuration()` | PRD-aligned output defaults |
-| Unknown config key provided | `load_configuration()` | Key rejected |
-
-#### Metric
-
-| Target Metric | Value |
-|---------------|-------|
+| Event | None |
+| Test | `load_configuration()` without config file returns PRD-aligned output defaults; unknown config key provided is rejected |
+| Metric | None |
 
 ### FR-SYSTEM-002: Structured logging
 
@@ -78,24 +72,18 @@ Only one render job may be active at a time. Intra-run parallelism is permitted 
 
 | Aspect | Detail |
 |--------|--------|
-| Input | Run lifecycle event |
-| Output | Structured log entry with run id and stage |
+| Description | Structured logging records run id and stage on every logged event; the terminal state and slot release are atomic via `_publish_terminal`. |
+| Business Rules | Every log line carries run id and stage. Terminal state publication and slot release are one lock section on all three terminal paths. A terminal snapshot is never observable while the slot is still claimed. |
+| Edge Cases | Cancel request during active run → terminal published at frame boundary, one step before reservation release. Retry fired at t0 after terminal observed → accepted. |
+| Capability | CapabilitiesSystemLogging |
 | Protocol | `ISystemOperatorProtocol` |
 | Method | `execute` |
-| Event | None |
+| Input | Run lifecycle event |
+| Output | Structured log entry with run id and stage |
 | Error | Terminal state not observable while slot claimed |
-
-#### Test
-
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| Log event emitted | Controller logs | Run id and stage present |
-| Cancel during active run | `cancel()` | Terminal published at frame boundary |
-
-#### Metric
-
-| Target Metric | Value |
-|---------------|-------|
+| Event | None |
+| Test | Log event emitted records run id and stage; cancel during active run publishes terminal at frame boundary |
+| Metric | None |
 
 ### FR-SYSTEM-003: Local path management
 
@@ -114,24 +102,18 @@ Only one render job may be active at a time. Intra-run parallelism is permitted 
 
 | Aspect | Detail |
 |--------|--------|
-| Input | Configured output_dir, workspace_dir |
-| Output | Resolved run folder paths |
+| Description | Local path management resolves run folders and workspace directories, honouring configured `output_dir`/`workspace_dir`. |
+| Business Rules | `prepare()` honours configured `output_dir`/`workspace_dir`. Output path confines to managed directories. |
+| Edge Cases | Invalid output path → rejected before any run folder. |
+| Capability | CapabilitiesSystemPaths |
 | Protocol | `ISystemOperatorProtocol` |
 | Method | `execute` |
-| Event | None |
+| Input | Configured output_dir, workspace_dir |
+| Output | Resolved run folder paths |
 | Error | Invalid path rejected |
-
-#### Test
-
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| Configured output_dir provided | `prepare()` | output_dir honoured |
-| Output path escapes managed dirs | `prepare()` | Rejected |
-
-#### Metric
-
-| Target Metric | Value |
-|---------------|-------|
+| Event | None |
+| Test | `prepare()` with configured output_dir honours output_dir; output path escaping managed dirs is rejected |
+| Metric | None |
 
 ### FR-SYSTEM-004: Run-state observability
 
@@ -151,24 +133,18 @@ Only one render job may be active at a time. Intra-run parallelism is permitted 
 
 | Aspect | Detail |
 |--------|--------|
-| Input | Stage transition event |
-| Output | Progress percentage and stage |
+| Description | Run-state observability tracks progress and terminal state; `overall_percent` freezes at the last active stage on terminal (FAILED/CANCELLED). |
+| Business Rules | A failed or cancelled run freezes `overall_percent` at the last active stage instead of reporting 100. All documented states are observable through progress events. |
+| Edge Cases | Failed run → percent frozen, not 100. Cancelled run → percent frozen, not 100. |
+| Capability | CapabilitiesSystemProgress |
 | Protocol | `ISystemOperatorProtocol` |
 | Method | `execute` |
-| Event | None |
+| Input | Stage transition event |
+| Output | Progress percentage and stage |
 | Error | Percent not reset to 100 on terminal |
-
-#### Test
-
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| Failed run | Render fails | `overall_percent` frozen at last active stage |
-| Cancelled run | Render cancelled | `overall_percent` frozen at last active stage |
-
-#### Metric
-
-| Target Metric | Value |
-|---------------|-------|
+| Event | None |
+| Test | Failed run freezes `overall_percent` at last active stage; cancelled run freezes `overall_percent` at last active stage |
+| Metric | None |
 
 ### FR-SYSTEM-005: Cancellation signaling
 
@@ -190,24 +166,18 @@ Only one render job may be active at a time. Intra-run parallelism is permitted 
 
 | Aspect | Detail |
 |--------|--------|
-| Input | Cancel request |
-| Output | Cancellation acknowledged / `CLEANUP_FAILED` |
+| Description | Cancellation signaling supports spawn rollback, per-stage timeout budgets, cancellation flush, progress reset, and `CLEANUP_FAILED`. |
+| Business Rules | Spawn rollback cancels an in-flight spawn. Per-stage timeout budgets abort overlong stages. Cancellation flush drains pending progress. `CLEANUP_FAILED` is reported when cleanup cannot complete safely. |
+| Edge Cases | Cleanup cannot start (controller active or unsafe cleanup) → structured rejection. Cancel during run → flush then terminal. |
+| Capability | CapabilitiesSystemLifecycle |
 | Protocol | `ISystemOperatorProtocol` |
 | Method | `execute` |
-| Event | None |
+| Input | Cancel request |
+| Output | Cancellation acknowledged / `CLEANUP_FAILED` |
 | Error | Structured rejection if cleanup cannot start |
-
-#### Test
-
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| Cancel during active run | `cancel()` | Spawn rolled back, timeout budgets enforced |
-| Cleanup cannot start | Controller active | Structured rejection |
-
-#### Metric
-
-| Target Metric | Value |
-|---------------|-------|
+| Event | None |
+| Test | Cancel during active run rolls back spawn and enforces timeout budgets; cleanup that cannot start is structured rejection |
+| Metric | None |
 
 ### FR-SYSTEM-006: Cleanup
 
@@ -226,23 +196,18 @@ Only one render job may be active at a time. Intra-run parallelism is permitted 
 
 | Aspect | Detail |
 |--------|--------|
-| Input | Run folder paths |
-| Output | Orphan folders removed |
+| Description | Cleanup removes orphan run folders at import time and collects smoke test results. |
+| Business Rules | Orphan run folders are removed by cleanup. Smoke test runs at import time and collects tests. |
+| Edge Cases | None (cleanup is best-effort). |
+| Capability | CapabilitiesSystemWorkspace |
 | Protocol | `ISystemOperatorProtocol` |
 | Method | `execute` |
-| Event | None |
+| Input | Run folder paths |
+| Output | Orphan folders removed |
 | Error | Best-effort; no error raised |
-
-#### Test
-
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| Orphan run folders exist | `cleanup()` | Folders removed |
-
-#### Metric
-
-| Target Metric | Value |
-|---------------|-------|
+| Event | None |
+| Test | Orphan run folders exist → `cleanup()` removes folders |
+| Metric | None |
 
 ### FR-SYSTEM-007: Retry support
 
@@ -261,24 +226,18 @@ Only one render job may be active at a time. Intra-run parallelism is permitted 
 
 | Aspect | Detail |
 |--------|--------|
-| Input | Retry request |
-| Output | Fresh run identity |
+| Description | Retry support allows a new run after a terminal state, with the refused window reduced from 257 ms to 5 ms. |
+| Business Rules | A retry fired at t0 (after terminal observed) is accepted instead of 409. Refused window measured live went from 257 ms to 5 ms. |
+| Edge Cases | Retry before terminal observed → 409 `ACTIVE_JOB_CONFLICT`. |
+| Capability | CapabilitiesSystemLifecycle |
 | Protocol | `ISystemOperatorProtocol` |
 | Method | `execute` |
-| Event | None |
+| Input | Retry request |
+| Output | Fresh run identity |
 | Error | 409 if retry before terminal observed |
-
-#### Test
-
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| Terminal observed | Retry request | Fresh run accepted |
-| Retry before terminal | Retry request | 409 `ACTIVE_JOB_CONFLICT` |
-
-#### Metric
-
-| Target Metric | Value |
-|---------------|-------|
+| Event | None |
+| Test | Terminal observed → retry request accepted fresh run; retry before terminal → 409 `ACTIVE_JOB_CONFLICT` |
+| Metric | None |
 
 ### FR-SYSTEM-008: Packaging metadata
 
@@ -296,23 +255,18 @@ Only one render job may be active at a time. Intra-run parallelism is permitted 
 
 | Aspect | Detail |
 |--------|--------|
-| Input | Package definition |
-| Output | Metadata matching PRD |
+| Description | Packaging metadata matches PRD requirements for the System module package. |
+| Business Rules | Package metadata fields match PRD specification. |
+| Edge Cases | None. |
+| Capability | CapabilitiesSystemLifecycle |
 | Protocol | `ISystemOperatorProtocol` |
 | Method | `execute` |
-| Event | None |
+| Input | Package definition |
+| Output | Metadata matching PRD |
 | Error | None |
-
-#### Test
-
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| Package metadata checked | `validate_metadata()` | Matches PRD |
-
-#### Metric
-
-| Target Metric | Value |
-|---------------|-------|
+| Event | None |
+| Test | Package metadata checked → `validate_metadata()` matches PRD |
+| Metric | None |
 
 ## Public Interface
 
@@ -328,7 +282,7 @@ Only one render job may be active at a time. Intra-run parallelism is permitted 
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| PRD | Business goals, user stories, and scope | [PRD.md] |
-| ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md] |
-| BACKLOG | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
-| ARCHITECTURE | System boundaries, tech stack, and infrastructure | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| PRD.md | Business goals, user stories, and scope | [PRD.md](../../root_psd_timelapse_entry.md) |
+| ROADMAP.md | Timeline, phasing, and dependencies | [ROADMAP.md](../../root_psd_timelapse_container.md) |
+| BACKLOG.md | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| ARCHITECTURE.md | System boundaries, tech stack, and infrastructure | [ARCHITECTURE.md](../../ARCHITECTURE.md) |

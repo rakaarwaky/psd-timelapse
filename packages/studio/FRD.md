@@ -49,26 +49,30 @@ Out of scope:
 
 | Aspect | Detail |
 |--------|--------|
-| Input | `StudioLandingProps` — `className?: string`, `dataQa?: string` |
-| Output | Static JSX, no side effects, no API calls |
+| Description | The unit shall expose a passive studio landing surface that sells Timelapse Studio to motion designers and creative technologists. |
+| Business Rules | Render hero headline, subhead, dual CTA, and metrics pill bar. Render studio canvas mockup with layer-decomposition inspector and timeline scrub control. Render feature grid (Instant PSD Parsing, Layer Sequencing, Cinematic Export). Render showcase reel grid of video cards. Render workflow steps (Upload PSD → Order Layers → Render & Export). Render CTA banner and footer with copyright and quick links. All styling bound to shared `--pt-*` tokens and `.pt-*` classes in `packages/shared/common/styles.css`. 44px minimum touch target (`--pt-touch-target`) on all interactive controls. `prefers-reduced-motion` disables all animations/transitions. |
+| Edge Cases | No data source: surface is static marketing content; no loading/empty/error states. No route wiring: surface is not mounted until PR-4. |
+| Capability | Passive studio landing surface selling Timelapse Studio. |
 | Protocol | None (passive surface, AES406) |
 | Method | None |
-| Event | None (no async behavior) |
+| Input | `StudioLandingProps` — `className?: string`, `dataQa?: string` |
+| Output | Static JSX, no side effects, no API calls |
 | Error | None (no async behavior) |
+| Event | None (no async behavior) |
+| Test | Studio landing surface renders all required landmarks, enforces 44px touch targets, and disables animations under `prefers-reduced-motion`. |
+| Metric | Surface source lines < 1000 (AES301) |
 
 #### Test
 
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| Surface renders | jsdom mount | landmarks (header/nav/main/footer) present, ARIA labels set |
-| Touch target | inspect button/input | min-width/min-height 44px (`--pt-touch-target`) |
-| Reduced motion | `prefers-reduced-motion` | animations/transitions disabled |
+| Aspect | Detail |
+|--------|--------|
+| Test | Studio landing surface renders all required landmarks, enforces 44px touch targets, and disables animations under `prefers-reduced-motion`. |
 
 #### Metric
 
-| Target Metric | Value |
-|---------------|-------|
-| Surface source lines | < 1000 (AES301) |
+| Aspect | Detail |
+|--------|--------|
+| Metric | Surface source lines < 1000 (AES301) |
 
 ## Public Interface
 
@@ -85,8 +89,9 @@ Out of scope:
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| PRD | Business goals, user stories, and scope | [PRD.md] |
-| ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md] |
+| PRD | Business goals, user stories, and scope | [PRD.md](../../root_psd_timelapse_entry.md) |
+| ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](../../root_psd_timelapse_container.md) |
 | Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
 | Design | Visual and interaction contract | [DESIGN.md](DESIGN.md) |
 | Shared styles | `--pt-*` design tokens + `.pt-*` classes | [packages/shared/common/styles.css](../../shared/common/styles.css) |
