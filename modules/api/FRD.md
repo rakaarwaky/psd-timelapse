@@ -52,24 +52,18 @@ SaaS Web ──────────┘
 
 | Aspect | Detail |
 |--------|--------|
-| Input | N/A |
-| Output | Typed JSON body per route |
+| Description | One delegate-only controller serves every operation. Every route declares a `response_model` and its error statuses; `GET /openapi.json` is the machine-readable promise. |
+| Business Rules | Every JSON success response carries a typed body documented in OpenAPI. Every JSON failure carries a structured error envelope naming the offending key. Every route name is unique across both profiles. |
+| Edge Cases | Unknown route → 404 with an error envelope. Invalid JSON body → 422 with a validation error envelope. |
+| Capability | ApiOperator |
 | Protocol | `IApiOperatorProtocol` |
 | Method | `execute` |
-| Event | None |
+| Input | N/A |
+| Output | Typed JSON body per route |
 | Error | Structured error envelope naming the offending key |
-
-#### Test
-
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| A request targets any documented route | `GET /openapi.json` | Every route declares a `response_model` and its error statuses |
-| A request body fails validation | POST with malformed JSON | 422 with a validation error envelope |
-
-#### Metric
-
-| Target Metric | Value |
-|---------------|-------|
+| Event | None |
+| Test | `GET /openapi.json` on any documented route declares `response_model` and error statuses; POST with malformed JSON returns 422 with validation error envelope |
+| Metric | None |
 
 ### FR-API-002: Inspect or validate input
 
@@ -90,24 +84,18 @@ SaaS Web ──────────┘
 
 | Aspect | Detail |
 |--------|--------|
-| Input | Input path (string) |
-| Output | Document dimensions, layer count, layer names, visibility |
+| Description | The inspect/validate route accepts an input path, confirms the file exists with a supported extension, and reports document metadata without starting a render. |
+| Business Rules | A missing input path is rejected before any pipeline work. An unsupported extension is rejected. Document metadata (dimensions, layer count, visibility) is returned on success. |
+| Edge Cases | Missing input file → 400 with the offending key named. `.psb` or `.pdd` extension → 400 rejected extension. |
+| Capability | ApiOperator |
 | Protocol | `IApiOperatorProtocol` |
 | Method | `execute` |
-| Event | None |
+| Input | Input path (string) |
+| Output | Document dimensions, layer count, layer names, visibility |
 | Error | Rejected with accepted extensions for unsupported files |
-
-#### Test
-
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| A missing input path is provided | POST /inspect | Rejected before any render planning |
-| A `.psb` file is provided | POST /inspect | Unsupported extension rejected |
-
-#### Metric
-
-| Target Metric | Value |
-|---------------|-------|
+| Event | None |
+| Test | POST /inspect with missing input path rejects before any render planning; POST /inspect with `.psb` file rejects unsupported extension |
+| Metric | None |
 
 ### FR-API-003: Start one render
 
@@ -129,24 +117,18 @@ SaaS Web ──────────┘
 
 | Aspect | Detail |
 |--------|--------|
-| Input | Render request (run_id, input_path, output_path, fps, preset) |
-| Output | Run identity and accepted stage |
+| Description | The start route accepts a render request, validates `output_path`, and dispatches one render run through the authorized backend. |
+| Business Rules | `output_path` must resolve inside the configured output/workspace directories (unless `PSD_TL_ALLOW_ANY_OUTPUT=1`). `output_path` must end in `.mp4`. One render job may be active at a time; a second request while active is refused 409. |
+| Edge Cases | `output_path` is a directory → 400. `output_path` escapes the output/workspace dir → 400. A run is already active → 409 `ACTIVE_JOB_CONFLICT`. |
+| Capability | ApiOperator |
 | Protocol | `IApiOperatorProtocol` |
 | Method | `execute` |
+| Input | Render request (run_id, input_path, output_path, fps, preset) |
+| Output | Run identity and accepted stage |
+| Error | 400 for invalid `output_path`, 409 for active job conflict |
 | Event | None |
-| Error | 400 for invalid output_path, 409 for active job conflict |
-
-#### Test
-
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| `output_path` is a directory | POST /renders | 400 |
-| A run is already active | POST /renders | 409 `ACTIVE_JOB_CONFLICT` |
-
-#### Metric
-
-| Target Metric | Value |
-|---------------|-------|
+| Test | POST /renders with `output_path` as directory returns 400; when a run is already active returns 409 `ACTIVE_JOB_CONFLICT` |
+| Metric | None |
 
 ### FR-API-004: Read state and progress
 
@@ -167,24 +149,18 @@ SaaS Web ──────────┘
 
 | Aspect | Detail |
 |--------|--------|
-| Input | Run id (string) |
-| Output | `run_id`, `stage`, `progress`, `output_path`, `error` |
+| Description | The state/progress routes return `run_id`, `stage`, `progress`, `output_path` (null until a completed artifact exists) and `error` (null until the run stopped with one). |
+| Business Rules | `GET /api/renders/{run_id}/progress` returns the current stage and progress percentage. `GET /api/renders/{run_id}/view` returns one polled view over the same contract. A completed run reports `output_path`; a failed/cancelled run reports `error`. |
+| Edge Cases | Unknown run id → 404. Run not yet started → IDLE stage with progress 0. |
+| Capability | ApiOperator |
 | Protocol | `IApiOperatorProtocol` |
 | Method | `execute` |
-| Event | None |
+| Input | Run id (string) |
+| Output | `run_id`, `stage`, `progress`, `output_path`, `error` |
 | Error | 404 for unknown run id |
-
-#### Test
-
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| A completed run exists | GET /api/renders/{run_id}/view | `output_path` present |
-| An unknown run id | GET /api/renders/{run_id}/progress | 404 |
-
-#### Metric
-
-| Target Metric | Value |
-|---------------|-------|
+| Event | None |
+| Test | GET /api/renders/{run_id}/view on completed run returns `output_path` present; GET /api/renders/{run_id}/progress on unknown run id returns 404 |
+| Metric | None |
 
 ### FR-API-005: Cancel one render
 
@@ -205,24 +181,18 @@ SaaS Web ──────────┘
 
 | Aspect | Detail |
 |--------|--------|
-| Input | Run id (string) |
-| Output | 202 accepted, then `CANCELLED` terminal |
+| Description | The cancel route arms cancellation on an active run; the terminal `CANCELED_BY_CALLER` is emitted at the frame boundary where the run actually stops. |
+| Business Rules | `POST /api/renders/{run_id}/cancel` returns 202 when the run is active and cancelable. The terminal `CANCELLED` is published one step before the reservation is released. A retry fired at t0 (after terminal observed) is accepted. |
+| Edge Cases | Run already terminal → 409. No active run → 404. |
+| Capability | ApiOperator |
 | Protocol | `IApiOperatorProtocol` |
 | Method | `execute` |
-| Event | None |
+| Input | Run id (string) |
+| Output | 202 accepted, then `CANCELLED` terminal |
 | Error | 409 for terminal run, 404 for no active run |
-
-#### Test
-
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| An active run exists | POST /api/renders/{run_id}/cancel | 202, then `CANCELLED` at frame boundary |
-| A terminal run | POST /api/renders/{run_id}/cancel | 409 |
-
-#### Metric
-
-| Target Metric | Value |
-|---------------|-------|
+| Event | None |
+| Test | POST /api/renders/{run_id}/cancel on active run returns 202 then `CANCELLED` at frame boundary; on terminal run returns 409 |
+| Metric | None |
 
 ### FR-API-006: Retrieve output metadata
 
@@ -244,24 +214,18 @@ SaaS Web ──────────┘
 
 | Aspect | Detail |
 |--------|--------|
-| Input | Run id (string) |
-| Output | Metadata or streamed MP4 bytes |
+| Description | The output metadata route reports availability and the download route streams the MP4. |
+| Business Rules | `GET /output/meta` always reports availability (200). `GET /output` returns 409 when the run ended without an artifact (FAILED/CANCELLED). `GET /output` returns 404 for unknown run or completed file since deleted. Download answers `FileResponse` with `video/mp4`. |
+| Edge Cases | Completed file deleted since run → 404. Run failed → 409 on download. |
+| Capability | ApiOperator |
 | Protocol | `IApiOperatorProtocol` |
 | Method | `execute` |
-| Event | None |
+| Input | Run id (string) |
+| Output | Metadata or streamed MP4 bytes |
 | Error | 404 for unknown/deleted, 409 for FAILED/CANCELLED |
-
-#### Test
-
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| A run ended FAILED | GET /output | 409 |
-| A completed file was deleted | GET /output | 404 |
-
-#### Metric
-
-| Target Metric | Value |
-|---------------|-------|
+| Event | None |
+| Test | GET /output on run ended FAILED returns 409; on completed file deleted returns 404 |
+| Metric | None |
 
 ### FR-API-007: `list_runs` has no route
 
@@ -280,23 +244,18 @@ SaaS Web ──────────┘
 
 | Aspect | Detail |
 |--------|--------|
-| Input | N/A |
-| Output | N/A |
+| Description | FR-007 says "may"; the controller keeps no run history and it is not required for deploy. |
+| Business Rules | No `list_runs` route exists. Revisit if the web UI needs history. |
+| Edge Cases | None (no route). |
+| Capability | ApiOperator |
 | Protocol | `IApiOperatorProtocol` |
 | Method | `execute` |
-| Event | None |
+| Input | N/A |
+| Output | N/A |
 | Error | N/A |
-
-#### Test
-
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| No run history is kept | GET /api/renders | No route registered |
-
-#### Metric
-
-| Target Metric | Value |
-|---------------|-------|
+| Event | None |
+| Test | GET /api/renders with no run history keeps no route registered |
+| Metric | None |
 
 ### FR-API-008: Profile and security enforcement
 
@@ -319,25 +278,18 @@ SaaS Web ──────────┘
 
 | Aspect | Detail |
 |--------|--------|
-| Input | Host, port, CORS origins, output path |
-| Output | Enforcement decision (accept/reject/exit 2) |
+| Description | The local-profile rules are enforced; the hosted profile (auth, tenancy, queue) is unbuilt and deferred. |
+| Business Rules | `allow_origins` must not carry `"*"`; loopback matches `LOOPBACK_ORIGIN_REGEX` for `localhost`, `127/8` and `[::1]` on any port; `PSD_API_CORS_ORIGINS` appends only explicit origins and drops `*`. `output_path` outside configured dirs is rejected unless `PSD_TL_ALLOW_ANY_OUTPUT=1`. `PSD_API_HOST` non-loopback is refused unless `PSD_TIMELAPSE_HOSTED=1`. `PSD_API_PORT` invalid → exit 2. Raw exception messages are only echoed while loopback-bound. |
+| Edge Cases | CORS origin `*` → dropped. Hosted profile requested on loopback → allowed but unbuilt. |
+| Capability | ApiOperator |
 | Protocol | `IApiOperatorProtocol` |
 | Method | `execute` |
-| Event | None |
+| Input | Host, port, CORS origins, output path |
+| Output | Enforcement decision (accept/reject/exit 2) |
 | Error | Exit 2 for invalid port or non-loopback host |
-
-#### Test
-
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| `allow_origins` carries `"*"` | App startup | `*` entry dropped |
-| `output_path` escapes output dir | POST /renders | 400 |
-| Non-loopback `PSD_API_HOST` without `PSD_TIMELAPSE_HOSTED=1` | App startup | Refused, exit 2 |
-
-#### Metric
-
-| Target Metric | Value |
-|---------------|-------|
+| Event | None |
+| Test | App startup with `allow_origins` carrying `"*"` drops `*` entry; POST /renders with `output_path` escaping output dir returns 400; app startup with non-loopback `PSD_API_HOST` without `PSD_TIMELAPSE_HOSTED=1` refuses with exit 2 |
+| Metric | None |
 
 ## Public Interface
 
@@ -353,6 +305,8 @@ SaaS Web ──────────┘
 
 | Artifact | Purpose | Link |
 |----------|---------|------|
-| PRD | Business goals, user stories, and scope | [root_psd_timelapse_entry.md](../../root_psd_timelapse_entry.md) |
-| ROADMAP | Timeline, phasing, and dependencies | [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) |
-| DESIGN | UI and component layout | [DESIGN.md](DESIGN.md) |
+| PRD.md | Business goals, user stories, and scope | [root_psd_timelapse_entry.md](../../root_psd_timelapse_entry.md) |
+| ROADMAP.md | Timeline, phasing, and dependencies | [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) |
+| DESIGN.md | UI and component layout | [DESIGN.md](DESIGN.md) |
+| ARCHITECTURE.md | System boundaries, tech stack, and infrastructure | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| BACKLOG.md | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |

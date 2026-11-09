@@ -32,33 +32,37 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 | Aspect | Detail |
 |--------|--------|
-| Input | `DashboardRequest` — shell state request |
-| Output | `DashboardResponse` — shell state plus active-run summary |
+| Description | The shell shall show the connection status of the local Python API and the current controller state, plus the active-run summary. |
+| Business Rules | Poll or request state from the API; do not assume the pipeline is active if the API is unreachable. Display an offline banner and disable render controls until the API responds again. Mirrors the controller state verbatim; shows active-run summary (run id, state, percentage) exactly as the API reports it. |
+| Edge Cases | API unreachable when shell mounts. Controller state transitions mid-view. Offline banner shown while render controls disabled. |
+| Capability | Shell status display with API connection status, controller state, and active-run summary. |
 | Protocol | `IDashboardApiProtocol` |
 | Method | `execute` |
-| Event | shell status updated |
+| Input | `DashboardRequest` — shell state request |
+| Output | `DashboardResponse` — shell state plus active-run summary |
 | Error | API unreachable, offline banner shown |
+| Event | shell status updated |
+| Test | Shell panel shows connection status when API reachable, offline banner and disabled controls when unreachable, and reflects controller state transitions verbatim via polling. |
+| Metric | Status poll interval 1s |
 
 #### Test
 
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| API reachable | shell mounts | connection status shown |
-| API unreachable | shell mounts | offline banner shown, controls disabled |
-| controller state changes | polling updates | state bar reflects new state verbatim |
+| Aspect | Detail |
+|--------|--------|
+| Test | Shell panel shows connection status when API reachable, offline banner and disabled controls when unreachable, and reflects controller state transitions verbatim via polling. |
 
 #### Metric
 
-| Target Metric | Value |
-|---------------|-------|
-| Status poll interval | 1s |
+| Aspect | Detail |
+|--------|--------|
+| Metric | Status poll interval 1s |
 
 ## Public Interface
 
-| Interface | Role |
-|-----------|------|
-| `IDashboardApiProtocol` | HTTP client contract for health, config, inspect, start, cancel, retry, output, refresh |
-| `DashboardSnapshot` | Read-only state snapshot type |
+| Aspect | Detail |
+|--------|--------|
+| Interface | `IDashboardApiProtocol` — HTTP client contract for health, config, inspect, start, cancel, retry, output, refresh |
+| Type | `DashboardSnapshot` — Read-only state snapshot type |
 
 ## Reference
 

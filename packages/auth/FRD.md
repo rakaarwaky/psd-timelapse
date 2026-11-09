@@ -43,26 +43,18 @@ Out of scope:
 
 | Aspect | Detail |
 |--------|--------|
-| Input | `AuthRequestVO` — credentials and tenant scope |
-| Output | `AuthResponseVO` — session token and expiry |
+| Description | The unit shall allow users to authenticate and maintain a session for hosted API calls. |
+| Business Rules | Attach authentication information to hosted API requests. Handle unauthorized and forbidden responses gracefully: unauthorized prompts re-authentication; forbidden shows a tenant/permission error. No secrets in browser storage. No runtime detection: the deployment mode is build-time via `VITE_DEPLOYMENT`. |
+| Edge Cases | Expired session token mid-request. Concurrent login attempts from multiple tabs. Network failure during authentication flow. |
+| Capability | Authentication and session management for hosted API calls. |
 | Protocol | `IDashboardApiProtocol` |
 | Method | `execute` |
-| Event | session established |
+| Input | `AuthRequestVO` — credentials and tenant scope |
+| Output | `AuthResponseVO` — session token and expiry |
 | Error | `401` unauthorized or `403` forbidden |
-
-#### Test
-
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| valid credentials | user submits login | session token issued and stored |
-| invalid credentials | user submits login | `401` error shown, no token stored |
-| session expiry | API call after expiry | re-authentication prompted |
-
-#### Metric
-
-| Target Metric | Value |
-|---------------|-------|
-| Auth latency | < 500ms |
+| Event | session established |
+| Test | Authentication flow validates credentials, issues session token on valid credentials, shows `401` on invalid credentials, and prompts re-authentication on session expiry. |
+| Metric | Auth latency < 500ms |
 
 ## Public Interface
 

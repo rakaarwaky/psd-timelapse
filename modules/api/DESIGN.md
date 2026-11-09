@@ -139,7 +139,7 @@ Navigation & Tab Bar
 
 | Artifact     | Purpose                                         | Link|
 |--------------|-------------------------------------------------|------|
-| PRD          | Business goals, user stories, and scope         | [root_psd_timelapse_entry.md](../../root_psd_timelapse_entry.md) |
-| Backlog      | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
-| Roadmap      | Timeline, phasing, and dependencies             | [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) |
-| Architecture | System boundaries, tech stack, and infra        | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| PRD.md          | Business goals, user stories, and scope         | [root_psd_timelapse_entry.md](../../root_psd_timelapse_entry.md) |
+| Backlog.md      | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| Roadmap.md      | Timeline, phasing, and dependencies             | [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) |
+| Architecture.md | System boundaries, tech stack, and infra        | [ARCHITECTURE.md](../../ARCHITECTURE.md) |

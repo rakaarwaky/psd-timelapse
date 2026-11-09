@@ -42,25 +42,30 @@ Out of scope:
 
 | Aspect     | Detail                   |
 |------------|--------------------------|
+| Description | The unit shall expose an HTTP client for the local Python API endpoints. |
+| Business Rules | Fetch health and configuration endpoints from the local API. Convert network failures to normalized error signals. |
+| Edge Cases | API unreachable during health fetch. Config endpoint returns empty body. Partial config with missing fields. |
+| Capability | HTTP client access to local Python API endpoints. |
+| Protocol | `IDashboardApiProtocol` |
+| Method     | `execute`                |
 | Input      | endpoint and query params|
 | Output     | parsed API response      |
-| Protocol | `IDashboardApiProtocol`  |
-| Method     | `execute`                |
-| Event      | api response received    |
 | Error      | `500` API endpoint failure|
+| Event      | api response received    |
+| Test | HTTP client validates endpoint connectivity, normalizes network failures into error signals, and degrades gracefully when the API endpoint fails. |
+| Metric | API fetch latency < 200ms |
 
 #### Test
 
-| Context                  | When Action     | Then Observable Result        |
-|--------------------------|-----------------|-------------------------------|
-| API endpoint healthy     | client loads    | defaults rendered read-only   |
-| API endpoint fails       | client loads    | degrades to unavailable state |
+| Aspect     | Detail                   |
+|------------|--------------------------|
+| Test | HTTP client validates endpoint connectivity, normalizes network failures into error signals, and degrades gracefully when the API endpoint fails. |
 
 #### Metric
 
-| Target Metric    | Value  |
-|------------------|--------|
-| API fetch latency| < 200ms|
+| Aspect     | Detail                   |
+|------------|--------------------------|
+| Metric | API fetch latency < 200ms |
 
 ### FR-CLIENT-002: Client error handling
 
@@ -80,25 +85,30 @@ Out of scope:
 
 | Aspect     | Detail                   |
 |------------|--------------------------|
-| Input      | any thrown or rejected value|
-| Output     | normalized error body    |
+| Description | The unit shall convert thrown errors into consistent error signals. |
+| Business Rules | Errors from the API client are normalized to a consistent error shape. Error signals are consumed by surfaces for offline banners and error states. |
+| Edge Cases | Non-Error values thrown. Error with missing code or message. |
+| Capability | Error normalization and signal generation. |
 | Protocol | `IErrorHandlingProtocol` |
 | Method     | `toErrorSignal`          |
-| Event      | error normalized         |
+| Input      | any thrown or rejected value|
+| Output     | normalized error body    |
 | Error      | none                     |
+| Event      | error normalized         |
+| Test | Error handling converts thrown errors into normalized error signals consumed by surfaces for offline banners and error states. |
+| Metric | Error conversion 100% |
 
 #### Test
 
-| Context                  | When Action     | Then Observable Result        |
-|--------------------------|-----------------|-------------------------------|
-| Error thrown             | handler called  | normalized error returned     |
-| Non-Error value thrown   | handler called  | normalized error returned     |
+| Aspect     | Detail                   |
+|------------|--------------------------|
+| Test | Error handling converts thrown errors into normalized error signals consumed by surfaces for offline banners and error states. |
 
 #### Metric
 
-| Target Metric    | Value  |
-|------------------|--------|
-| Error conversion | 100%   |
+| Aspect     | Detail                   |
+|------------|--------------------------|
+| Metric | Error conversion 100% |
 
 ### FR-CLIENT-003: Client orchestrator
 
@@ -120,25 +130,30 @@ Out of scope:
 
 | Aspect     | Detail                   |
 |------------|--------------------------|
-| Input      | client snapshot          |
-| Output     | client snapshot          |
+| Description | The unit shall run the client agent that polls API state and notifies subscribers. |
+| Business Rules | Start and stop periodic polling of API health and config. Notify subscribers on state change. Implement the client lifecycle interface from taxonomy. |
+| Edge Cases | Polling while API is unreachable. Subscribe before first poll. Stop on already-stopped orchestrator. |
+| Capability | Client agent lifecycle orchestration and polling. |
 | Protocol | client lifecycle         |
 | Method     | start, stop, subscribe   |
-| Event      | state changed            |
+| Input      | client snapshot          |
+| Output     | client snapshot          |
 | Error      | polling failures surfaced|
+| Event      | state changed            |
+| Test | Client agent polls API state on a periodic interval, notifies subscribers on state change, and handles polling failures as surfaced errors. |
+| Metric | Poll interval < 5s |
 
 #### Test
 
-| Context                  | When Action     | Then Observable Result        |
-|--------------------------|-----------------|-------------------------------|
-| Polling started          | agent runs      | state updates periodically    |
-| Polling stopped          | stop called     | state updates cease           |
+| Aspect     | Detail                   |
+|------------|--------------------------|
+| Test | Client agent polls API state on a periodic interval, notifies subscribers on state change, and handles polling failures as surfaced errors. |
 
 #### Metric
 
-| Target Metric    | Value  |
-|------------------|--------|
-| Poll interval    | < 5s   |
+| Aspect     | Detail                   |
+|------------|--------------------------|
+| Metric | Poll interval < 5s |
 
 ## Public Interface
 

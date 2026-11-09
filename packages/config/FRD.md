@@ -42,25 +42,30 @@ Out of scope:
 
 | Aspect | Detail |
 |--------|--------|
-| Input | `ConfigRequestVO` — no fields, fetch-only |
-| Output | `ConfigResponseVO` — resolution, fps, codec, crf, preset, pixel format |
+| Description | The unit shall expose the basic output configuration supported by the local API as a read-only view. |
+| Business Rules | Use the API-provided defaults when available. The default output contract aligns with the PRD and Compositor/Renderer defaults: `1080×1920`, `30 FPS`, H.264, CRF `18`, `veryfast`, `yuv420p`. Values are locked in P2: the panel displays them, it does not offer overrides. A config-endpoint failure must not block an otherwise valid render: the panel degrades to an empty/unavailable state and Start remains usable. |
+| Edge Cases | Config endpoint returns empty body. API unreachable during config fetch. Partial config with missing fields. |
+| Capability | Read-only output configuration display from the local API. |
 | Protocol | `IDashboardApiProtocol` |
 | Method | `execute` |
-| Event | config retrieved |
+| Input | `ConfigRequestVO` — no fields, fetch-only |
+| Output | `ConfigResponseVO` — resolution, fps, codec, crf, preset, pixel format |
 | Error | `500` config endpoint failure |
+| Event | config retrieved |
+| Test | Config panel renders defaults read-only when the endpoint is healthy and degrades to empty/unavailable while keeping Start usable when the endpoint fails. |
+| Metric | Config fetch latency < 200ms |
 
 #### Test
 
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| config endpoint healthy | panel loads | defaults rendered read-only |
-| config endpoint fails | panel loads | degrades to empty/unavailable, Start usable |
+| Aspect | Detail |
+|--------|--------|
+| Test | Config panel renders defaults read-only when the endpoint is healthy and degrades to empty/unavailable while keeping Start usable when the endpoint fails. |
 
 #### Metric
 
-| Target Metric | Value |
-|---------------|-------|
-| Config fetch latency | < 200ms |
+| Aspect | Detail |
+|--------|--------|
+| Metric | Config fetch latency < 200ms |
 
 ## Public Interface
 

@@ -50,29 +50,36 @@ Out of scope:
 
 | Aspect | Detail |
 |--------|--------|
-| Input | `packages/homepage/` package skeleton |
-| Output | docs trio + `src/` surface inventory + `tests/` directory |
+| Description | The unit shall establish the `packages/homepage/` package skeleton and docs trio, and publish the `--pt-*` dark design-system token map, glassmorphism recipes, and shell/layout helpers in `packages/shared/common/styles.css`. |
+| Business Rules | `packages/homepage/` contains FRD.md, BACKLOG.md, README.md, DESIGN.md, an empty `tests/` directory, and a `src/` tree surface inventory. `packages/shared/common/styles.css` appends `--pt-*` dark design tokens following the existing `:root` convention and appends glassmorphism recipes and shell/layout helpers. No `package.json` — matches existing feature-unit convention. Token exports are asserted via a unit test. |
+| Edge Cases | Token test reads the shared stylesheet by path (string check on CSS, not visual regression). Stylesheet append must not alter existing `--color-*` / `--space-*` / `--radius` tokens consumed by the dashboard. |
+| Capability | Homepage package scaffold with `--pt-*` dark design-system token map, glassmorphism recipes, and shell/layout helpers. |
 | Protocol | AES layer model + import-boundary matrix |
 | Method | scaffold files per AGENTS.md package convention |
-| Event | docs trio created, token map appended to shared styles |
+| Input | `packages/homepage/` package skeleton |
+| Output | docs trio + `src/` surface inventory + `tests/` directory |
 | Error | missing `--pt-*` token or misaligned role suffix |
+| Event | docs trio created, token map appended to shared styles |
+| Test | Homepage package scaffold creates docs trio, src surface inventory, and tests directory; unit test asserts `--pt-touch-target` = `44px` declared. |
+| Metric | Token test pass rate 100% |
 
 #### Test
 
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| README package skeleton present | unit test runs | `packages/homepage/` contains docs trio + `src/` + `tests/` |
-| Shared stylesheet has `--pt-*` tokens | CSS read | `--pt-touch-target` = `44px` declared |
+| Aspect | Detail |
+|--------|--------|
+| Test | Homepage package scaffold creates docs trio, src surface inventory, and tests directory; unit test asserts `--pt-touch-target` = `44px` declared. |
 
 #### Metric
 
-| Target Metric | Value |
-|---------------|-------|
-| Token test pass rate | 100% |
+| Aspect | Detail |
+|--------|--------|
+| Metric | Token test pass rate 100% |
 
 ## Public Interface
 
-No runtime public interface in PR-1 (design only). Token map is consumed by all four web pages (homepage, studio, gallery, queue) via `@shared/common` CSS custom properties.
+| Aspect | Detail |
+|--------|--------|
+| Interface | None (design only in PR-1; token map consumed via `@shared/common` CSS custom properties) |
 
 ## Reference
 

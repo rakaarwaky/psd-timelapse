@@ -47,25 +47,30 @@ Out of scope:
 
 | Aspect | Detail |
 |--------|--------|
-| Input | `QueueSurfaceProps` — `active`, `queued`, `completed`, `onPause`, `onCancel`, optional ARIA labels |
-| Output | rendered queue UI (active card, queued list, completed grid) |
+| Description | The unit shall render a single surface with Active Processing, Queued, and Completed sections, driven entirely by props. |
+| Business Rules | Active section shows `active.run` + `active.progress`: state chip, percent progress bar, `Frame N / M`, and `progress.message`. Queued section renders `queued` items (empty/placeholder until a backend queue exists). Completed section renders `completed` items; each shows filename, duration, size, and a Download button disabled when `outputPath` is undefined/null. The surface computes no derived state; percent, terminal state, and download availability come from props. |
+| Edge Cases | `active` is null when idle (no processing run). `queued` and `completed` are empty arrays when no items exist. `outputPath` undefined/null disables the Download button. |
+| Capability | Render queue surface with Active Processing, Queued, and Completed sections driven by props. |
 | Protocol | none (passive surface; callbacks routed by consumer) |
 | Method | `QueueSurface(props)` |
-| Event | click Pause → `onPause(runId)`, click Cancel → `onCancel(runId)` |
+| Input | `QueueSurfaceProps` — `active`, `queued`, `completed`, `onPause`, `onCancel`, optional ARIA labels |
+| Output | rendered queue UI (active card, queued list, completed grid) |
 | Error | none surfaced by the surface; errors route via consumer callbacks |
+| Event | click Pause → `onPause(runId)`, click Cancel → `onCancel(runId)` |
+| Test | Queue surface renders active/queued/completed sections from props and disables Download when `outputPath` is undefined/null. |
+| Metric | Render sections 3 |
 
 #### Test
 
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| Surface receives props | queue renders | active/queued/completed sections render |
-| outputPath undefined | Download button renders | Download button disabled |
+| Aspect | Detail |
+|--------|--------|
+| Test | Queue surface renders active/queued/completed sections from props and disables Download when `outputPath` is undefined/null. |
 
 #### Metric
 
-| Target Metric | Value |
-|---------------|-------|
-| Render sections | 3 |
+| Aspect | Detail |
+|--------|--------|
+| Metric | Render sections 3 |
 
 ### FR-QUEUE-002: Passive surface contract
 
@@ -85,24 +90,30 @@ Out of scope:
 
 | Aspect | Detail |
 |--------|--------|
-| Input | queue state via `QueueSurfaceProps` |
-| Output | pure presentational JSX |
+| Description | The surface shall be passive per AES406: no business logic, no orchestration, no active domain logic. |
+| Business Rules | All data flows in via props; all actions flow out via callbacks (`onPause`, `onCancel`). No `DashboardSnapshot` field or `IDashboardAggregate` operation for a multi-job queue list is added. No polling, no store, no hook imports (AES201 row 13 forbids `surface(component)` importing `surface(hook, store)`). |
+| Edge Cases | None beyond FR-QUEUE-001 edge cases. |
+| Capability | Passive queue surface contract per AES406. |
 | Protocol | none |
 | Method | `QueueSurface(props)` |
-| Event | gesture → architectural action callback |
+| Input | queue state via `QueueSurfaceProps` |
+| Output | pure presentational JSX |
 | Error | none |
+| Event | gesture → architectural action callback |
+| Test | Passive surface mount executes no business logic, only renders props. |
+| Metric | Business logic in surface 0 |
 
 #### Test
 
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| Surface is passive | jsdom mount | no business logic executed, only props rendered |
+| Aspect | Detail |
+|--------|--------|
+| Test | Passive surface mount executes no business logic, only renders props. |
 
 #### Metric
 
-| Target Metric | Value |
-|---------------|-------|
-| Business logic in surface | 0 |
+| Aspect | Detail |
+|--------|--------|
+| Metric | Business logic in surface 0 |
 
 ### FR-QUEUE-003: Glassmorphism styling
 
@@ -123,24 +134,30 @@ Out of scope:
 
 | Aspect | Detail |
 |--------|--------|
-| Input | `--pt-*` custom properties from shared styles |
-| Output | glassmorphism queue UI |
+| Description | The surface shall consume shared `--pt-*` design tokens and `.pt-glass`/`.pt-glass-card`/`.pt-glass-elevated` classes from `packages/shared/common/styles.css`, never redefining tokens locally (AES305). |
+| Business Rules | Colors, typography, radius, spacing, breakpoints, touch target, and motion all come from `--pt-*` tokens. Glassmorphism classes applied to queue sections/cards per the shared design system. Breakpoints: Compact <1024px, Field Laptop 1024–1439px, Studio Desktop >=1440px. |
+| Edge Cases | `prefers-reduced-motion: reduce` disables transitions/animations. 44px touch target (`--pt-touch-target`) on all buttons. |
+| Capability | Glassmorphism styling from shared `--pt-*` design tokens. |
 | Protocol | none |
 | Method | CSS custom property resolution |
-| Event | none |
+| Input | `--pt-*` custom properties from shared styles |
+| Output | glassmorphism queue UI |
 | Error | none |
+| Event | none |
+| Test | Queue render applies shared `--pt-*` tokens and `.pt-glass` classes, no local token redefinitions. |
+| Metric | Local token redefinitions 0 |
 
 #### Test
 
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| Styles applied | render queue | shared `--pt-*` tokens used, `.pt-glass` classes applied |
+| Aspect | Detail |
+|--------|--------|
+| Test | Queue render applies shared `--pt-*` tokens and `.pt-glass` classes, no local token redefinitions. |
 
 #### Metric
 
-| Target Metric | Value |
-|---------------|-------|
-| Local token redefinitions | 0 |
+| Aspect | Detail |
+|--------|--------|
+| Metric | Local token redefinitions 0 |
 
 ### FR-QUEUE-004: AES import boundary compliance
 
@@ -159,24 +176,30 @@ Out of scope:
 
 | Aspect | Detail |
 |--------|--------|
-| Input | none (import-boundary check) |
-| Output | clean import graph (no cycles, AES205) |
+| Description | The queue surface shall import only taxonomy types (`RunHandle`, `ProgressSnapshot`) and shared CSS (utility), per AES201 row 13. |
+| Business Rules | Allowed: `react` (framework, exempt), taxonomy (`RunHandle`, `ProgressSnapshot`), optional contract(aggregate) (`IDashboardAggregate`), optional utility, `packages/shared/common/styles.css`. Forbidden: `agent`, `contract` (protocol), `capabilities`, `surface(hook, store, router, page, controller, command, entry, action, screen)`, `root`. |
+| Edge Cases | No new taxonomy VOs added for queue items; they remain surface-local prop types (AES401). |
+| Capability | AES import boundary compliance for queue surface. |
 | Protocol | none |
 | Method | static import analysis |
-| Event | none |
+| Input | none (import-boundary check) |
+| Output | clean import graph (no cycles, AES205) |
 | Error | lint-arwaky-cli import-matrix violation fails CI |
+| Event | none |
+| Test | Static import analysis confirms only taxonomy + shared CSS imported, zero forbidden layer imports. |
+| Metric | Forbidden layer imports 0 |
 
 #### Test
 
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| Surface imports checked | static analysis | only taxonomy + shared CSS imported |
+| Aspect | Detail |
+|--------|--------|
+| Test | Static import analysis confirms only taxonomy + shared CSS imported, zero forbidden layer imports. |
 
 #### Metric
 
-| Target Metric | Value |
-|---------------|-------|
-| Forbidden layer imports | 0 |
+| Aspect | Detail |
+|--------|--------|
+| Metric | Forbidden layer imports 0 |
 
 ## Public Interface
 

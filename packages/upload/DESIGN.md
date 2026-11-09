@@ -1,13 +1,8 @@
 # DESIGN — Upload Surface
 
-> Visual and interaction contract. Tokens, scales, and component anatomy.
-> Audience: designers, surface engineers, TUI developers.
-> Condition: [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) (workspace) + each feature
-> [BACKLOG.md](BACKLOG.md).
-
 ## Design Overview
 
-`upload/` surfaces the hosted PSD upload flow in the web client: drag-drop or file picker, type/size pre-validation, upload progress, and upload failure states. The browser never parses the PSD; upload is delegated to the hosted API. No code exists yet; this is a spec-only surface.
+`upload/` surfaces the hosted PSD upload flow in the web client: drag-drop or file picker, type/size pre-validation, upload progress, and upload failure states.
 
 ## Design Requirements
 
@@ -44,9 +39,9 @@
 
 ## Reference
 
-| Artifact | Purpose | Link |
-|----------|---------|------|
-| PRD | Business goals, user stories, and scope | [root_psd_timelapse_entry.md](../../root_psd_timelapse_entry.md) |
-| ROADMAP | Timeline, phasing, and dependencies | [root_psd_timelapse_container.md](../../root_psd_timelapse_container.md) |
-| BACKLOG | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
-| ARCHITECTURE | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| Artifact     | Purpose                                    | Link                       |
+|--------------|--------------------------------------------|----------------------------|
+| PRD          | Business goals, user stories, and scope    | [PRD.md](../../root_psd_timelapse_entry.md) |
+| Backlog      | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
+| Roadmap      | Timeline, phasing, and dependencies        | [ROADMAP.md](../../root_psd_timelapse_container.md) |
+| Architecture | System boundaries, tech stack, and infra   | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
