@@ -88,6 +88,11 @@ export const registry = {
   ErrorPanel: ErrorPanel,
   GallerySurface,
   StudioLanding,
+  StudioHero,
+  FeatureGrid,
+  ShowcaseReel,
+  WorkflowSteps,
+  CTABanner,
   // Homepage routes registered; root resolves lazy imports at mount.
   HOMEPAGE_ROUTES,
 };
