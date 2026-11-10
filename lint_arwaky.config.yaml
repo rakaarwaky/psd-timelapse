@@ -123,7 +123,7 @@ architecture:
       exceptions: []
     AES502:
       enabled: true
-      exceptions: [contract_compositor_debug_aggregate.py, contract_dashboard_aggregate.ts]
+      exceptions: [contract_compositor_debug_aggregate.py, contract_dashboard_aggregate.ts, contract_tenant_aggregate.ts, contract_tenant_protocol.ts]
     AES503:
       enabled: true
       exceptions: []

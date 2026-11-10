@@ -62,15 +62,7 @@ PSD Timelapse converts layered Photoshop documents into cinematic timelapse MP4 
 | State        | Ready                                     |
 | Backlog      | [BACKLOG.md](packages/config/BACKLOG.md) |
 
-### PR-PSD-008: dashboard
-
-| Aspect       | Detail                                    |
-|--------------|-------------------------------------------|
-| Priority     | P1                                        |
-| State        | Ready                                     |
-| Backlog      | [BACKLOG.md](packages/dashboard/BACKLOG.md) |
-
-### PR-PSD-009: errors
+### PR-PSD-008: errors
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
@@ -78,7 +70,7 @@ PSD Timelapse converts layered Photoshop documents into cinematic timelapse MP4 
 | State        | Ready                                     |
 | Backlog      | [BACKLOG.md](packages/errors/BACKLOG.md) |
 
-### PR-PSD-010: gallery
+### PR-PSD-009: gallery
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
@@ -86,7 +78,7 @@ PSD Timelapse converts layered Photoshop documents into cinematic timelapse MP4 
 | State        | Ready                                     |
 | Backlog      | [BACKLOG.md](packages/gallery/BACKLOG.md) |
 
-### PR-PSD-011: homepage
+### PR-PSD-010: homepage
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
@@ -94,7 +86,7 @@ PSD Timelapse converts layered Photoshop documents into cinematic timelapse MP4 
 | State        | Ready                                     |
 | Backlog      | [BACKLOG.md](packages/homepage/BACKLOG.md) |
 
-### PR-PSD-012: input
+### PR-PSD-011: input
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
@@ -102,7 +94,7 @@ PSD Timelapse converts layered Photoshop documents into cinematic timelapse MP4 
 | State        | Ready                                     |
 | Backlog      | [BACKLOG.md](packages/input/BACKLOG.md) |
 
-### PR-PSD-013: jobs
+### PR-PSD-012: jobs
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
@@ -110,7 +102,7 @@ PSD Timelapse converts layered Photoshop documents into cinematic timelapse MP4 
 | State        | Ready                                     |
 | Backlog      | [BACKLOG.md](packages/jobs/BACKLOG.md) |
 
-### PR-PSD-014: output
+### PR-PSD-013: output
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
@@ -118,7 +110,7 @@ PSD Timelapse converts layered Photoshop documents into cinematic timelapse MP4 
 | State        | Ready                                     |
 | Backlog      | [BACKLOG.md](packages/output/BACKLOG.md) |
 
-### PR-PSD-015: progress
+### PR-PSD-014: progress
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
@@ -126,7 +118,7 @@ PSD Timelapse converts layered Photoshop documents into cinematic timelapse MP4 
 | State        | Ready                                     |
 | Backlog      | [BACKLOG.md](packages/progress/BACKLOG.md) |
 
-### PR-PSD-016: queue
+### PR-PSD-015: queue
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
@@ -134,7 +126,7 @@ PSD Timelapse converts layered Photoshop documents into cinematic timelapse MP4 
 | State        | Ready                                     |
 | Backlog      | [BACKLOG.md](packages/queue/BACKLOG.md) |
 
-### PR-PSD-017: renderer
+### PR-PSD-016: renderer
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
@@ -142,7 +134,7 @@ PSD Timelapse converts layered Photoshop documents into cinematic timelapse MP4 
 | State        | Ready                                     |
 | Backlog      | [BACKLOG.md](modules/renderer/BACKLOG.md) |
 
-### PR-PSD-018: run
+### PR-PSD-017: run
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
@@ -150,7 +142,7 @@ PSD Timelapse converts layered Photoshop documents into cinematic timelapse MP4 
 | State        | Ready                                     |
 | Backlog      | [BACKLOG.md](packages/run/BACKLOG.md) |
 
-### PR-PSD-019: scripting
+### PR-PSD-018: scripting
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
@@ -158,7 +150,7 @@ PSD Timelapse converts layered Photoshop documents into cinematic timelapse MP4 
 | State        | Ready                                     |
 | Backlog      | [BACKLOG.md](modules/scripting/BACKLOG.md) |
 
-### PR-PSD-020: shared
+### PR-PSD-019: shared
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
@@ -166,7 +158,7 @@ PSD Timelapse converts layered Photoshop documents into cinematic timelapse MP4 
 | State        | Ready                                     |
 | Backlog      | [BACKLOG.md](modules/shared/BACKLOG.md) |
 
-### PR-PSD-021: shell
+### PR-PSD-020: shared
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
@@ -174,7 +166,7 @@ PSD Timelapse converts layered Photoshop documents into cinematic timelapse MP4 
 | State        | Ready                                     |
 | Backlog      | [BACKLOG.md](packages/shell/BACKLOG.md) |
 
-### PR-PSD-022: studio
+### PR-PSD-021: shell
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
@@ -182,13 +174,21 @@ PSD Timelapse converts layered Photoshop documents into cinematic timelapse MP4 
 | State        | Ready                                     |
 | Backlog      | [BACKLOG.md](packages/studio/BACKLOG.md) |
 
-### PR-PSD-023: system
+### PR-PSD-022: studio
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
 | Priority     | P0                                        |
 | State        | Ready                                     |
 | Backlog      | [BACKLOG.md](modules/system/BACKLOG.md) |
+
+### PR-PSD-023: system
+
+| Aspect       | Detail                                    |
+|--------------|-------------------------------------------|
+| Priority     | P2                                        |
+| State        | Ready                                     |
+| Backlog      | [BACKLOG.md](packages/tenant/BACKLOG.md) |
 
 ### PR-PSD-024: tenant
 
@@ -208,7 +208,7 @@ PSD Timelapse converts layered Photoshop documents into cinematic timelapse MP4 
 
 ## Reference
 
-| Artifact     | Purpose                                    | Link                       |
-|--------------|--------------------------------------------|----------------------------|
-| PRD          | Business goals, user stories, and scope    | [PRD.md](PRD.md)           |
-| Architecture | System boundaries, tech stack, and infra   | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| Artifact | Purpose | Link |
+|----------|---------|------|
+| PRD | Business goals, user stories, and scope | [PRD.md](PRD.md) |
+| Architecture | System boundaries, tech stack, and infrastructure | [ARCHITECTURE.md](ARCHITECTURE.md) |

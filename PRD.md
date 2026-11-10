@@ -52,7 +52,7 @@ PSD Timelapse converts layered Photoshop (.psd) documents into cinematic timelap
 
 ## Project Requirements
 
-### PR-PSD-001: animator — Read one PSD file per process
+### PR-PSD-001: animator
 
 #### User Stories
 
@@ -70,7 +70,7 @@ The system reads one .psd file per process, validates the document structure, an
 2. The system validates the document and extracts layer structure.
 3. The system writes the scripting manifest consumed by Animator.
 
-### PR-PSD-002: api — Classify layers and compute timing
+### PR-PSD-002: api
 
 #### User Stories
 
@@ -88,7 +88,7 @@ Layers are classified (`NONE`, `BRUSH`, `DRAG`) and assigned sequential timing c
 2. The system computes sequential timing for each layer.
 3. The timing data is passed to Animator for motion generation.
 
-### PR-PSD-003: auth — Generate cinematic motion and scene frames
+### PR-PSD-003: auth
 
 #### User Stories
 
@@ -106,7 +106,7 @@ Animator generates cinematic motion from classified layers and Compositor produc
 2. Compositor produces scene graph frames from the motion data.
 3. Frames are handed to Renderer for MP4 encoding.
 
-### PR-PSD-004: cli — Encode H.264 MP4 at 1080x1920, 30fps
+### PR-PSD-004: cli
 
 #### User Stories
 
@@ -124,7 +124,7 @@ Renderer encodes H.264 MP4 at 1080x1920, 30fps, CRF 18 from Compositor's scene g
 2. Renderer encodes H.264 MP4 at 1080x1920, 30fps, CRF 18.
 3. The MP4 output is written to the configured output directory.
 
-### PR-PSD-005: client — Enforce sequential job execution
+### PR-PSD-005: client
 
 #### User Stories
 
@@ -400,24 +400,6 @@ Shared module provides taxonomy value objects, state constants, and common error
 
 | As a | I want | So that | Priority |
 |------|--------|---------|----------|
-| Developer | to have shared domain types available | All modules can reference common VOs and constants | P0 |
-
-#### Proposed Solution
-
-Shared module provides taxonomy value objects, state constants, and common error types consumed by all pipeline stages.
-
-#### Main User Flow
-
-1. Shared types are defined.
-2. Modules import shared types.
-3. No module duplicates shared definitions.
-
-### PR-PSD-021: shell
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
 | Operator | to have a consistent shell layout | The dashboard feels unified across pages | P1 |
 
 #### Proposed Solution
@@ -430,7 +412,7 @@ Shell layout surface provides the app chrome: header, status bar, and content ro
 2. Status bar and header render.
 3. Content area routes to the active page.
 
-### PR-PSD-022: studio
+### PR-PSD-021: shell
 
 #### User Stories
 
@@ -448,7 +430,7 @@ Studio landing surface is a passive React surface that sells Timelapse Studio wi
 2. Studio landing page renders.
 3. CTA routes to the dashboard.
 
-### PR-PSD-023: system
+### PR-PSD-022: studio
 
 #### User Stories
 
@@ -465,6 +447,24 @@ System module provides configuration, evidence, logging, progress, pipeline, and
 1. System configuration is loaded.
 2. Pipeline progress is tracked.
 3. Evidence and logs are written.
+
+### PR-PSD-023: system
+
+#### User Stories
+
+| As a | I want | So that | Priority |
+|------|--------|---------|----------|
+| Developer | to have tenant-scoped workspace data | Multi-tenant features can be built on a stable seam | P2 |
+
+#### Proposed Solution
+
+Tenant workspace protocol and aggregate define the tenant-scoped data seam for the web dashboard.
+
+#### Main User Flow
+
+1. Tenant workspace is loaded.
+2. Tenant-scoped data is surfaced to the dashboard.
+3. Tenant context is maintained across sessions.
 
 ### PR-PSD-024: tenant
 
@@ -504,9 +504,7 @@ Upload surface accepts a PSD file via drag-and-drop or file picker and passes th
 
 ## Reference
 
-| Artifact     | Purpose                                         | Link |
-|--------------|-------------------------------------------------|------|
-| PRD          | Business goals, user stories, and scope         | [PRD.md](PRD.md) |
-| Backlog      | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
-| Roadmap      | Timeline, phasing, and dependencies             | [ROADMAP.md](ROADMAP.md) |
-| Architecture | System boundaries, tech stack, and infra        | [ARCHITECTURE.md](ARCHITECTURE.md) |
+| Artifact | Purpose | Link |
+|----------|---------|------|
+| ROADMAP | Timeline, phasing, and dependencies | [ROADMAP.md](ROADMAP.md) |
+| Architecture | System boundaries, tech stack, and infrastructure | [ARCHITECTURE.md](ARCHITECTURE.md) |
