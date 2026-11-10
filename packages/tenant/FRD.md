@@ -8,7 +8,7 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 ## Feature Overview
 
-`tenant/` will display the authenticated user's tenant workspace: the job list, usage hints, and primary actions — all tenant-scoped data returned by the hosted API.
+`tenant/` will display the authenticated user's tenant workspace: the job list, usage hints, and primary actions — all tenant-scoped data returned by the hosted API. The unit never invents a link.
 
 Included:
 
@@ -25,16 +25,18 @@ Out of scope:
 
 ### FR-TENANT-001: Tenant workspace
 
-**Description:** The unit shall display the authenticated user's tenant workspace.
+**Description:** After completion, the unit shall display the tenant workspace.
 
 #### Business Logic
 
 - Display only tenant-scoped data returned by the API.
+- No output link is fabricated for a failed or cancelled context; a terminal non-completed context shows a context-unavailable message.
 
 #### Edge Cases
 
-- User in multiple tenants.
-- Tenant with no previous jobs.
+- `tenant/workspace` reports `available: false`.
+- Terminal run is non-completed (failed/cancelled).
+- Workspace data clicked before available.
 
 #### Technical Specification
 
@@ -45,14 +47,16 @@ Out of scope:
 | Protocol | ITenantWorkspaceProtocol defines loadTenantWorkspace. |
 | Method | loadTenantWorkspace |
 | Event | tenant workspace loaded |
-| Error | `403` forbidden or tenant context failure |
+| Error | context unavailable for non-completed run |
 
 #### Test
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
-| authenticated tenant | panel loads | tenant-scoped job list shown |
-| tenant context fails | panel loads | re-authentication or forbidden error |
+| `tenant/workspace` available: true | panel loads | tenant-scoped job list shown |
+| `tenant/workspace` available: false | panel loads | context-unavailable message |
+| Terminal non-completed run | panel loads | no workspace data, unavailable message |
+| Data clicked early | before available | unavailable state shown |
 
 #### Metric
 
@@ -62,13 +66,13 @@ Out of scope:
 
 ## Public Interface
 
-| Aspect     | Detail            |
-|------------|-------------------|
-| Agent      | TenantOrchestrator |
-| Aggregate  | ITenantAggregate |
-| Method     | loadTenantWorkspace |
-| Request    | TenantRequestVO |
-| Response   | TenantWorkspaceResponse |
+| Aspect | Detail |
+|--------|--------|
+| Agent | TenantOrchestrator |
+| Aggregate | ITenantAggregate |
+| Method | loadTenantWorkspace |
+| Request | TenantRequestVO |
+| Response | TenantWorkspaceResponse |
 
 ## Reference
 
