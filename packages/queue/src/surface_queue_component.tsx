@@ -3,7 +3,6 @@ import type {
   RunHandle,
 } from "../../shared/api/taxonomy_shared_api_vo";
 import type { ReactNode } from "react";
-import "../../shared/common/styles.css";
 
 /** Surface-local view-model types (not persisted taxonomy VOs). */
 export interface QueuedItem {
