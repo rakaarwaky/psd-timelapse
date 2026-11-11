@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 
-import type { IDashboardAggregate } from "../../shared/api/contract_dashboard_aggregate";
+import type { RunHandle } from "../../shared/api/taxonomy_shared_api_vo";
 
 /**
  * FR-004 / FR-007 / FR-009: start, cancel, retry.
@@ -12,7 +12,17 @@ import type { IDashboardAggregate } from "../../shared/api/contract_dashboard_ag
  * issues the actual cancel; "Keep rendering" dismisses the dialog with no call.
  */
 export interface RunControlsProps {
-  ctrl: IDashboardAggregate;
+  ctrl: {
+    run: RunHandle | null;
+    runActive: boolean;
+    cancel(): void;
+    canStart: boolean;
+    busyAction: "cancel" | "retry" | null;
+    starting: boolean;
+    start(): void;
+    retry(): void;
+    startBlockedReason: string | null;
+  };
 }
 
 export function RunControls({ ctrl }: RunControlsProps) {
