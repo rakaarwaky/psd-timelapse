@@ -7,77 +7,16 @@ State: Done
 Last Updated: 2026-09-18
 
 ## Progress Overview
-
-Done: FR-CLI-001..FR-CLI-007 shipped and green — `pytest modules/cli -q` → 89 passed at `898bb94` (2026-09-18). Nothing open in this module.
+Done: FR-CLI-001 shipped and green — `pytest modules/cli -q` → 89 passed at `898bb94` (2026-09-18). Nothing open in this module.
 
 ## Backlog Status
 
-### FR-CLI-001: Parse and validate arguments
+### FR-CLI-001: CLI command dispatch
 
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
 | Done | `unit_cli_entrypoint.py` and `integration_cli.py` green inside the 89-test run at `898bb94`. |
-| In Progress | None |
-| Risk | None |
-| Updated | 2026-09-18 |
-
-### FR-CLI-002: Render entrypoint
-
-| Aspect | Detail |
-|--------|--------|
-| State | Done |
-| Done | Green inside the 89-test run; SIGINT/SIGTERM cancels an active render, joins the non-daemon worker, releases its request id (`22d5626`). |
-| In Progress | None |
-| Risk | None |
-| Updated | 2026-09-18 |
-
-### FR-CLI-003: Inspect PSD
-
-| Aspect | Detail |
-|--------|--------|
-| State | Done |
-| Done | `unit_cli_debug_command.py` green inside the 89-test run. |
-| In Progress | None |
-| Risk | None |
-| Updated | 2026-09-18 |
-
-### FR-CLI-004: Manifest generation
-
-| Aspect | Detail |
-|--------|--------|
-| State | Done |
-| Done | `unit_cli_entrypoint.py` green inside the 89-test run. |
-| In Progress | None |
-| Risk | None |
-| Updated | 2026-09-18 |
-
-### FR-CLI-005: Debug mockup frame
-
-| Aspect | Detail |
-|--------|--------|
-| State | Done |
-| Done | `unit_cli_debug_command.py` green inside the 89-test run. |
-| In Progress | None |
-| Risk | None |
-| Updated | 2026-09-18 |
-
-### FR-CLI-006: Debug UI shell frame
-
-| Aspect | Detail |
-|--------|--------|
-| State | Done |
-| Done | `unit_cli_debug_command.py` green inside the 89-test run. |
-| In Progress | None |
-| Risk | None |
-| Updated | 2026-09-18 |
-
-### FR-CLI-007: Success-payload key sets + alias `-j` stderr notice
-
-| Aspect | Detail |
-|--------|--------|
-| State | Done |
-| Done | WP-04 pinned the success-payload key sets and the alias `-j` stderr notice at `45a1696`. |
 | In Progress | None |
 | Risk | None |
 | Updated | 2026-09-18 |
