@@ -7,7 +7,6 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 **Architecture:** this module follows the AES layer model in [ARCHITECTURE.md](../../ARCHITECTURE.md); [RULES_AES.md](../../.agents/rules/RULES_AES.md) lists the checks CI enforces with `lint-arwaky-cli`.
 
 ## Feature Overview
-
 The System module owns the local sequential render controller and cross-cutting runtime services for one PSD-to-MP4 run. Its responsibilities are typed configuration, structured logging, local path management, run-state observability, progress aggregation, cancellation signaling, cleanup, and retry support after terminal states.
 
 The System module coordinates the product-level pipeline stages exposed by the controller. It does not own PSD parsing, layer classification, manifest planning, motion keyframe generation, brush reveal generation, scene assembly, GPU rendering, or FFmpeg encoding.
@@ -21,26 +20,31 @@ Only one render job may be active at a time. Intra-run parallelism is permitted 
 
 ## Functional Requirements
 
-### FR-SYSTEM-001: Typed configuration
+### FR-SYSTEM-001: Typed configuration and structured logging
 
-**Description:** The System module accepts one `.psd` input path, loads typed local configuration, validates `schema_version` before override keys, and discovers config through an ordered rule shared by CLI, API, and library callers.
+**Description:** The System module accepts one `.psd` input path, loads typed local configuration, validates `schema_version` before override keys, and discovers config through an ordered rule shared by CLI, API, and library callers. Structured logging records run id and stage on every logged event; the terminal state and slot release are atomic via `_publish_terminal`.
 
 #### Business Logic
 
 - Configuration discovery order: caller-supplied path, `$PSD_TIMELAPSE_CONFIG`, `.psd/config.json`, XDG config dir.
 - A named config file that is missing is an error.
 - The optional integer `schema_version` is validated before override keys, so a file this build cannot read reports the version instead of its keys as unknown.
+- Missing config file → error naming the offending key.
+- Unknown config key → rejected.
+- Every log line carries run id and stage.
+- Terminal state publication and slot release are one lock section on all three terminal paths.
+- A terminal snapshot is never observable while the slot is still claimed.
 
 #### Edge Cases
 
-- Missing config file → error naming the offending key.
-- Unknown config key → rejected.
+- Cancel request during active run → terminal published at frame boundary, one step before reservation release.
+- Retry fired at t0 after terminal observed → accepted.
 
 #### Technical Specification
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `ISystemOperatorProtocol` |
+| Protocol | `ISystemConfigurationProtocol` / `ISystemProtocol` |
 | Method | `execute` |
 | Input | Config path (optional) or discovery rule |
 | Output | Typed local configuration |
@@ -59,30 +63,32 @@ Only one render job may be active at a time. Intra-run parallelism is permitted 
 |---------------|-------|
 | Metric | 0 |
 
-### FR-SYSTEM-002: Structured logging
+### FR-SYSTEM-002: Local path management and run-state observability
 
-**Description:** Structured logging records run id and stage on every logged event; the terminal state and slot release are atomic via `_publish_terminal`.
+**Description:** Local path management resolves run folders and workspace directories, honouring configured `output_dir`/`workspace_dir`. Run-state observability tracks progress and terminal state; `overall_percent` freezes at the last active stage on terminal (FAILED/CANCELLED).
 
 #### Business Logic
 
-- Every log line carries run id and stage.
-- Terminal state publication and slot release are one lock section on all three terminal paths.
-- A terminal snapshot is never observable while the slot is still claimed.
+- `prepare()` honours configured `output_dir`/`workspace_dir`.
+- Output path confines to managed directories.
+- Invalid output path → rejected before any run folder.
+- A failed or cancelled run freezes `overall_percent` at the last active stage instead of reporting 100.
+- All documented states are observable through progress events.
 
 #### Edge Cases
 
-- Cancel request during active run → terminal published at frame boundary, one step before reservation release.
-- Retry fired at t0 after terminal observed → accepted.
+- Failed run → percent frozen, not 100.
+- Cancelled run → percent frozen, not 100.
 
 #### Technical Specification
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `ISystemOperatorProtocol` |
+| Protocol | `ISystemWorkspaceProtocol` / `ISystemProtocol` |
 | Method | `execute` |
-| Input | Run lifecycle event |
-| Output | Structured log entry with run id and stage |
-| Error | Terminal state not observable while slot claimed |
+| Input | Configured output_dir, workspace_dir |
+| Output | Resolved run folder paths |
+| Error | Invalid path rejected |
 | Event | None |
 
 #### Test
@@ -97,80 +103,7 @@ Only one render job may be active at a time. Intra-run parallelism is permitted 
 |---------------|-------|
 | Metric | 0 |
 
-### FR-SYSTEM-003: Local path management
-
-**Description:** Local path management resolves run folders and workspace directories, honouring configured `output_dir`/`workspace_dir`.
-
-#### Business Logic
-
-- `prepare()` honours configured `output_dir`/`workspace_dir`.
-- Output path confines to managed directories.
-
-#### Edge Cases
-
-- Invalid output path → rejected before any run folder.
-
-#### Technical Specification
-
-| Aspect | Detail |
-|--------|--------|
-| Protocol | `ISystemOperatorProtocol` |
-| Method | `execute` |
-| Input | Configured output_dir, workspace_dir |
-| Output | Resolved run folder paths |
-| Error | Invalid path rejected |
-| Event | None |
-
-#### Test
-
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| FR-SYSTEM-003 | Test | observable |
-
-#### Metric
-
-| Target Metric | Value |
-|---------------|-------|
-| Metric | 0 |
-
-### FR-SYSTEM-004: Run-state observability
-
-**Description:** Run-state observability tracks progress and terminal state; `overall_percent` freezes at the last active stage on terminal (FAILED/CANCELLED).
-
-#### Business Logic
-
-- A failed or cancelled run freezes `overall_percent` at the last active stage instead of reporting 100.
-- All documented states are observable through progress events.
-
-#### Edge Cases
-
-- Failed run → percent frozen, not 100.
-- Cancelled run → percent frozen, not 100.
-
-#### Technical Specification
-
-| Aspect | Detail |
-|--------|--------|
-| Protocol | `ISystemOperatorProtocol` |
-| Method | `execute` |
-| Input | Stage transition event |
-| Output | Progress percentage and stage |
-| Error | Percent not reset to 100 on terminal |
-| Event | None |
-
-#### Test
-
-| Context | When Action | Then Observable Result |
-|---------|-------------|------------------------|
-| FR-SYSTEM-004 | Test | observable |
-
-#### Metric
-
-| Target Metric | Value |
-|---------------|-------|
-| Metric | 0 |
-
-### FR-SYSTEM-005: Cancellation signaling
+### FR-SYSTEM-003: Cancellation signaling
 
 **Description:** Cancellation signaling supports spawn rollback, per-stage timeout budgets, cancellation flush, progress reset, and `CLEANUP_FAILED`.
 
@@ -190,7 +123,7 @@ Only one render job may be active at a time. Intra-run parallelism is permitted 
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `ISystemOperatorProtocol` |
+| Protocol | `ISystemProtocol` |
 | Method | `execute` |
 | Input | Cancel request |
 | Output | Cancellation acknowledged / `CLEANUP_FAILED` |
@@ -201,7 +134,7 @@ Only one render job may be active at a time. Intra-run parallelism is permitted 
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
-| FR-SYSTEM-005 | Test | observable |
+| FR-SYSTEM-003 | Test | observable |
 
 #### Metric
 
@@ -209,7 +142,7 @@ Only one render job may be active at a time. Intra-run parallelism is permitted 
 |---------------|-------|
 | Metric | 0 |
 
-### FR-SYSTEM-006: Cleanup
+### FR-SYSTEM-004: Cleanup
 
 **Description:** Cleanup removes orphan run folders at import time and collects smoke test results.
 
@@ -226,7 +159,7 @@ Only one render job may be active at a time. Intra-run parallelism is permitted 
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `ISystemOperatorProtocol` |
+| Protocol | `ISystemProtocol` |
 | Method | `execute` |
 | Input | Run folder paths |
 | Output | Orphan folders removed |
@@ -237,7 +170,7 @@ Only one render job may be active at a time. Intra-run parallelism is permitted 
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
-| FR-SYSTEM-006 | Test | observable |
+| FR-SYSTEM-004 | Test | observable |
 
 #### Metric
 
@@ -245,7 +178,7 @@ Only one render job may be active at a time. Intra-run parallelism is permitted 
 |---------------|-------|
 | Metric | 0 |
 
-### FR-SYSTEM-007: Retry support
+### FR-SYSTEM-005: Retry support
 
 **Description:** Retry support allows a new run after a terminal state, with the refused window reduced from 257 ms to 5 ms.
 
@@ -262,7 +195,7 @@ Only one render job may be active at a time. Intra-run parallelism is permitted 
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `ISystemOperatorProtocol` |
+| Protocol | `ISystemProtocol` |
 | Method | `execute` |
 | Input | Retry request |
 | Output | Fresh run identity |
@@ -273,7 +206,7 @@ Only one render job may be active at a time. Intra-run parallelism is permitted 
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
-| FR-SYSTEM-007 | Test | observable |
+| FR-SYSTEM-005 | Test | observable |
 
 #### Metric
 
@@ -281,7 +214,7 @@ Only one render job may be active at a time. Intra-run parallelism is permitted 
 |---------------|-------|
 | Metric | 0 |
 
-### FR-SYSTEM-008: Packaging metadata
+### FR-SYSTEM-006: Packaging metadata
 
 **Description:** Packaging metadata matches PRD requirements for the System module package.
 
@@ -297,7 +230,7 @@ Only one render job may be active at a time. Intra-run parallelism is permitted 
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `ISystemOperatorProtocol` |
+| Protocol | `ISystemProtocol` |
 | Method | `execute` |
 | Input | Package definition |
 | Output | Metadata matching PRD |
@@ -308,7 +241,7 @@ Only one render job may be active at a time. Intra-run parallelism is permitted 
 
 | Context | When Action | Then Observable Result |
 |---------|-------------|------------------------|
-| FR-SYSTEM-008 | Test | observable |
+| FR-SYSTEM-006 | Test | observable |
 
 #### Metric
 

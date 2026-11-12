@@ -1,5 +1,4 @@
 import { useState } from "react";
-import "../../shared/common/styles.css";
 
 /** Surface-local view-model types (not persisted taxonomy VOs). */
 export interface GalleryItem {

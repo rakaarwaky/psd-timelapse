@@ -6,11 +6,7 @@ The studio landing surface is a passive React surface (`surface_studio_landing_c
 
 ## Design Requirements
 
-### FR-STUDIO-001: Passive landing surface
-
-| Variant | Use case | Token | Value |
-|---------|----------|-------|-------|
-| StudioLanding | Marketing landing page | `--pt-shell` | dark shell background |
+This design surface is passive and spec-only in PR-1: design requirements are declared as FR-STUDIO-* headings in FRD.md and tracked as BACKLOG entries in BACKLOG.md. No design-level DS-IDs are declared here.
 
 ## Reference
 
