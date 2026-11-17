@@ -4,65 +4,75 @@ FRD: [FRD.md](FRD.md)
 Architecture: [ARCHITECTURE.md](../../ARCHITECTURE.md)
 AES rules: [RULES_AES.md](../../.agents/rules/RULES_AES.md)
 State: Done
-Last Updated: 2026-09-16
+Last Updated: 2026-11-17
 
 ## Progress Overview
 
-Done: FR-API-001..FR-API-008 (local profile) shipped and green — `pytest modules/api -q` → 81 passed on this branch tip. The hosted-profile half of FR-API-008 (auth, tenancy, queue) is unbuilt and deferred as API-04.
+Done: DS-API-001..DS-API-009 (local profile) shipped and green — `pytest modules/api -q` → 81 passed on this branch tip. The hosted-profile half of DS-API-008 (auth, tenancy, queue) is unbuilt and deferred as API-04.
 
 ## Backlog Status
 
-### FR-API-001: Shared operation contract
+### DS-API-001: Transport envelope and error taxonomy
 
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | One delegate-only controller (`surface_api_controller.py`) serves every operation; 81 tests green on this branch tip. Every route declares a `response_model` and its error statuses, and `GET /openapi.json` is the machine-readable promise (`unit_api_local_surface.py::test_openapi_json_is_served_with_the_documented_routes`, `::test_openapi_documents_a_typed_body_for_every_json_success`). |
+| Done | One delegate-only controller (`surface_api_controller.py`) serves every operation; 81 tests green on this branch tip. Every route declares a `response_model` and its error statuses, and `GET /openapi.json` is the machine-readable promise (`unit_api_local_surface.py::test_openapi_json_is_served_with_the_documented_routes`, `::test_openapi_documents_a_typed_body_for_every_json_success`). `surface_api_response_view.py` owns the envelope, the `ApiErrorCode` enum, and the controller-code-to-HTTP mapping; `unit_api_envelope.py` pins the shape. |
 | In Progress | None |
 | Risk | None |
-| Updated | 2026-09-16 |
+| Updated | 2026-11-17 |
 
-### FR-API-002: Inspect or validate input
+### DS-API-002: Health and config
 
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | `tests/unit_api_inspect.py` green inside the 81-test run. |
+| Done | `GET /api/health` returns `{status, state}` and `GET /api/config` returns the locked output spec; both `HealthResponse` and `ConfigResponse` are typed in `surface_api_schema_view.py` and exercised by `unit_api_controller.py` and `unit_api_container.py`. |
 | In Progress | None |
 | Risk | None |
-| Updated | 2026-09-15 |
+| Updated | 2026-11-17 |
 
-### FR-API-003: Start one render
+### DS-API-003: Inspect input
 
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | The start route is exercised by `unit_api_controller.py` inside the 81-test run; `unit_api_local_surface.py` adds the rejected directory, non-`.mp4`, escaping-symlink, and 409-not-400 answers for its `output_path`. |
+| Done | `POST /api/inspect` delegates `VALIDATE_PSD`, `PARSE_PSD`, `CLASSIFY_LAYERS` to the Scripting aggregate without touching controller state; `tests/unit_api_inspect.py` is green inside the 81-test run and covers the suffix, missing-file, and validation-failure paths with their `VALIDATING` stage. |
 | In Progress | None |
 | Risk | None |
-| Updated | 2026-09-15 |
+| Updated | 2026-11-17 |
 
-### FR-API-004: Read state and progress
+### DS-API-004: Render lifecycle — start, progress, result
 
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | State/progress routes are exercised by `unit_api_controller.py` and `unit_api_container.py`. `GET /api/renders/{run_id}/view` adds one polled view over the same contract, returning `run_id`, `stage`, `progress`, `output_path` (null until a completed artifact exists) and `error` (null until the run stopped with one); four tests in `unit_api_local_surface.py` pin those five fields and the 400/404 answers. |
+| Done | The start route is exercised by `unit_api_controller.py` inside the 81-test run; `unit_api_local_surface.py` adds the rejected directory, non-`.mp4`, escaping-symlink, and 409-not-400 answers for its `output_path`. `GET /api/renders/{run_id}` returns terminal evidence and 404 when none exists; `GET /api/renders/{run_id}/progress` returns the monotonic snapshot; `GET /api/renders/{run_id}/view` adds one polled view returning `run_id`, `stage`, `progress`, `output_path` (null until a completed artifact exists) and `error` (null until the run stopped with one); four tests in `unit_api_local_surface.py` pin those five fields and the 400/404 answers. |
 | In Progress | None |
 | Risk | None |
-| Updated | 2026-09-15 |
+| Updated | 2026-11-17 |
 
-### FR-API-005: Cancel one render
+### DS-API-005: Events stream
 
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | Cancel route green; `CANCELED_BY_CALLER` is the exact FRD § 8 code string. |
+| Done | `GET /api/renders/{run_id}/events` opens one `text/event-stream` per run and carries `state`, `progress`, `terminal` frames from the controller to the dashboard; the stream reads `get_progress` and `get_run_result` rather than reaching into worker internals, so the stream and `/view` never disagree (`unit_api_events.py`). Owner decision 2026-09-15 (API-01): progress travels server-to-client only; start/cancel/config are already `POST`/`GET` routes. |
 | In Progress | None |
 | Risk | None |
-| Updated | 2026-09-15 |
+| Updated | 2026-11-17 |
 
-### FR-API-006: Retrieve output metadata
+### DS-API-006: Cancel and retry
+
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | `POST /api/renders/{run_id}/cancel` and `POST /api/renders/{run_id}/retry` are green; `CANCELED_BY_CALLER` is the exact FRD §8 code string and the retry handle comes back as `RunHandleResponse` with a 409 when the controller is busy. |
+| In Progress | None |
+| Risk | None |
+| Updated | 2026-11-17 |
+
+### DS-API-007: Output retrieval
 
 | Aspect | Detail |
 |--------|--------|
@@ -70,27 +80,27 @@ Done: FR-API-001..FR-API-008 (local profile) shipped and green — `pytest modul
 | Done | `tests/unit_api_output.py` green; `/output/meta` and the download route are asserted against `app.openapi()["paths"]` after a FastAPI-version fragility surfaced in CI. Status semantics are now explicit and typed: `200` on `/output/meta` always reports availability, `409` on `/output` means the run ended without an artifact (FAILED/CANCELLED), `404` means unknown run or a completed file that has since been deleted, and the download answers `FileResponse` with `video/mp4`. |
 | In Progress | None |
 | Risk | None |
-| Updated | 2026-09-15 |
+| Updated | 2026-11-17 |
 
-### FR-API-007: `list_runs` has no route
-
-| Aspect | Detail |
-|--------|--------|
-| State | Deferred |
-| Done | FR-007 says "may", the controller keeps no run history, and it is not required for deploy; revisit if the web UI needs history. |
-| In Progress | None |
-| Risk | None |
-| Updated | 2026-09-15 |
-
-### FR-API-008: Profile and security enforcement
+### DS-API-008: Request correlation, CORS, and profile enforcement
 
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | The local-profile rules are enforced — P1/P2 needs no JWT, accounts, or cloud credentials. Hardened at `0db31fc` and asserted in `unit_api_local_surface.py`: `allow_origins` no longer carries `"*"` (loopback matches `LOOPBACK_ORIGIN_REGEX` for `localhost`, `127/8` and `[::1]` on any port, `PSD_API_CORS_ORIGINS` only appends explicit origins and a `*` entry is dropped); a requested `output_path` is rejected with `400` when it is a directory, is not `.mp4`, or resolves outside the configured output/workspace directories and the XDG data dir unless `PSD_TL_ALLOW_ANY_OUTPUT=1`, and an accepted path travels to the encoder resolved so the checked location is the deleted location; `root_api_main_entry.py` refuses a non-loopback `PSD_API_HOST` unless `PSD_TIMELAPSE_HOSTED=1` and validates `PSD_API_PORT` to exit 2; a raw exception message is only echoed while the process is loopback-bound. The hosted-profile half of the FR (auth, tenancy, queue) is unbuilt and tracked as API-04. |
+| Done | The local-profile rules are enforced — P1/P2 needs no JWT, accounts, or cloud credentials. Hardened at `0db31fc` and asserted in `unit_api_local_surface.py`: `allow_origins` no longer carries `"*"` (loopback matches `LOOPBACK_ORIGIN_REGEX` for `localhost`, `127/8` and `[::1]` on any port, `PSD_API_CORS_ORIGINS` only appends explicit origins and a `*` entry is dropped); a requested `output_path` is rejected with `400` when it is a directory, is not `.mp4`, or resolves outside the configured output/workspace directories and the XDG data dir unless `PSD_TL_ALLOW_ANY_OUTPUT=1`, and an accepted path travels to the encoder resolved so the checked location is the deleted location; `root_api_main_entry.py` refuses a non-loopback `PSD_API_HOST` unless `PSD_TIMELAPSE_HOSTED=1` and validates `PSD_API_PORT` to exit 2; a raw exception message is only echoed while the process is loopback-bound. `X-Request-ID` is bound by `RequestController` middleware for the lifetime of one call and echoed on the response (`unit_api_local_surface.py` correlation tests). The hosted-profile half of this row (auth, tenancy, queue) is unbuilt and tracked as API-04. |
 | In Progress | None |
 | Risk | Hosted profile unbuilt |
-| Updated | 2026-09-15 |
+| Updated | 2026-11-17 |
+
+### DS-API-009: OpenAPI contract
+
+| Aspect | Detail |
+|--------|--------|
+| State | Done |
+| Done | `GET /openapi.json` is the machine-readable promise: title `PSD Timelapse API`, exact 12 `(path, method)` pairs pinned by `unit_api_local_surface.DOCUMENTED_ROUTES`, every JSON success route typed with a `response_model` (`::test_openapi_documents_a_typed_body_for_every_json_success`), and every documented failure status mapped to the `ErrorResponse` schema (`::test_openapi_error_envelope_shape_is_documented`). Drift fails CI. |
+| In Progress | None |
+| Risk | None |
+| Updated | 2026-11-17 |
 
 ## Reference
 
