@@ -1,6 +1,6 @@
 import type { JSX } from "react";
 
-import { StudioCanvas } from "./surface_studio_canvas_view";
+import { StudioCanvas } from "./surface_studio_canvas_component";
 import { StudioLayerPanel } from "./surface_studio_layer_panel_component";
 
 /**

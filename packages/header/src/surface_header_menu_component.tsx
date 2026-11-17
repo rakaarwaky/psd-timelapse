@@ -1,7 +1,7 @@
 /**
  * Shared header menu (AES surface layer).
  *
- * Reusable glass header used by all 4 pages (Homepage, Studio, Queue, Gallery).
+ * Reusable glass header used by all 4 pages (Home, Studio, Queue, Gallery).
  * Renders brand badge, capsule nav with active pill + queue badge, settings
  * icon, and user profile. All data flows through props (passive, no business
  * logic). Consumes --pt-* tokens via shared styles.css.
@@ -33,7 +33,7 @@ export interface HeaderMenuProps {
 }
 
 /**
- * Shared glass header component. Same visual style as homepage header:
+ * Shared glass header component. Same visual style as home header:
  * fixed glass bar with brand badge, capsule nav, settings, and user chip.
  */
 export function HeaderMenu({

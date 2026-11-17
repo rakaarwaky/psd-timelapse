@@ -43,7 +43,7 @@ PSD Timelapse converts PSD layer trees into MP4 renders: a human author's Photos
 ├── packages/                 # TypeScript web members
 │   ├── shared/                   # Shared styles and tokens
 │   ├── gallery/                  # Render gallery surface
-│   ├── homepage/                 # Public landing surface
+│   ├── home/                     # Public landing surface
 │   ├── queue/                    # Run queue surface
 │   └── studio/                   # Interactive studio surface
 ├── scripts/                  # CI and fixture helper scripts

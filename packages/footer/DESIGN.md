@@ -1,27 +1,59 @@
-# DESIGN — Footer Surface
+# DESIGN — Web UI footer
 
 ## Design Overview
 
-The footer surface is a shared site footer rendered on the homepage and other pages. It provides system status label, quick links (Docs, Status, Community), and copyright text. All presentation uses the shared dark glassmorphism token layer (`--pt-*` tokens) defined in `packages/shared/src/common/styles.css`.
-
-The design derives from the reference UI: dark surface footer with muted text labels, link list, and copyright line at bottom of viewport.
+The footer surface is a passive React surface (`surface_footer_component.tsx`) under `packages/footer/src/`. It renders a shared site footer with copyright block, quick links, and system-status indicator. Holds no business logic; all data flows through props. Uses `.pt-footer / .pt-footer-*` classes from shared/src/common/styles.css (AES406 passive).
 
 ## Design Requirements
 
-- **DR-1: Shared glass footer.** Bottom footer surface with status label, quick links, and copyright.
-- **DR-2: Status label.** "System Status" label with optional status dot.
-- **DR-3: Quick links.** Link list (Docs, Status, Community).
-- **DR-4: Copyright.** Copyright text line.
-- **DR-5: AES role and suffix mapping.** File stems `layer_concern_role.ext`, layer prefix `surface`, concern `footer`, roles use AES surface suffixes (`component`).
-- **DR-6: Import boundary compliance.** Footer surfaces import only design tokens — never agent/controller/command/entry.
-- **DR-7: AES orphan compliance.** Every surface file imported by root entry point.
-- **DR-8: Accessibility.** ARIA labels on sections, keyboard-navigable links, `prefers-reduced-motion` honored.
+### DS-FOOTER-001: Footer shell
+
+| Variant         | Use case                                         | Token                        | Value                                      |
+| --------------- | ------------------------------------------------ | ---------------------------- | ------------------------------------------ |
+| Footer          | Page outer frame, `aria-label="Site footer"`     | `.footer pt-shell`           | `--pt-background`, `--pt-on-surface`       |
+| Footer inner    | Content container centered                       | `.footer__inner`             | `--pt-surface-lowest`, padding gutters     |
+| Copyright block | Copyright line + tagline                         | `.footer__copy`              | `--pt-font-body`, `--pt-text-muted`        |
+| Quick links     | Nav links in centre column                       | `.footer__links`             | flex row, `--pt-text-body`                 |
+| Status indicator| System status dot + label                        | `.footer__status`            | `--pt-surface-dim`, `--pt-error`           |
+
+### DS-FOOTER-002: Props interface
+
+| Variant         | Use case                         | Token                                 | Value                               |
+| --------------- | -------------------------------- | ------------------------------------- | ----------------------------------- |
+| statusLabel     | System status label text         | `FooterProps.statusLabel`             | `string`, required                  |
+| quickLinks      | Quick link list                  | `FooterProps.quickLinks`              | `FooterLink[]`, required            |
+| copyright       | Copyright line text              | `FooterProps.copyright`               | `string`, required                  |
+
+### DS-FOOTER-003: States — empty / loaded
+
+| Variant | Use case                    | Token                                              | Value                           |
+| ------- | --------------------------- | -------------------------------------------------- | --------------------------------- |
+| Empty   | No footer content           | `.footer__empty pt-glass-card`, `role="status"`   | muted text, hint                  |
+| Loaded  | Footer rendered normally    | `.footer` shell + links                            | all tokens above                  |
+
+### DS-FOOTER-004: Token map
+
+| Variant      | Use case                          | Token                                                     | Value                  |
+| ------------ | --------------------------------- | --------------------------------------------------------- | ---------------------- |
+| Surfaces     | Glassmorphism card layers         | `--pt-surface-lowest` … `--pt-surface-bright`             | shared `--pt-*`        |
+| Brand        | Primary / secondary / tertiary    | `--pt-primary` … `--pt-tertiary-container`                | shared `--pt-*`        |
+| Semantic     | Error states                      | `--pt-error` / `--pt-error-container`                     | shared `--pt-*`        |
+| Strokes      | Borders and outlines              | `--pt-outline` / `--pt-outline-variant`                   | shared `--pt-*`        |
+| Text         | Body and labels                   | `--pt-on-surface` … `--pt-muted`                          | shared `--pt-*`        |
+| Background   | Page background                   | `--pt-background` / `--pt-on-background`                  | shared `--pt-*`        |
+| Typography   | Sans + mono families              | `--pt-font-sans` / `--pt-font-mono`                       | Inter + JetBrains Mono |
+| Type scale   | Headlines, body, labels, timecode | `--pt-text-headline-xl` … `--pt-text-timecode`            | shared `--pt-*`        |
+| Radius       | Card and media rounding           | `--pt-radius-sm` … `--pt-radius-full`                     | shared `--pt-*`        |
+| Spacing      | Gutters and space scale           | `--pt-gutter` … `--pt-space-xl`                           | shared `--pt-*`        |
+| Touch target | Minimum tap target                | `--pt-touch-target`                                       | shared `--pt-*`        |
+| Motion       | Durations and easing              | `--pt-duration-fast` / `--pt-duration-base` / `--pt-ease` | shared `--pt-*`        |
+| Import boundary | AES201 row 13 / AES406       | Taxonomy VOs + state constants + shared styles only     | contract/agent/capabilities never imported |
 
 ## Reference
 
-| Artifact | Purpose | Link |
-|----------|---------|------|
-| PRD | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
-| Backlog | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
-| Roadmap | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
-| Architecture | Layer model and design rules | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| Artifact     | Purpose                                         | Link                                     |
+| ------------ | ----------------------------------------------- | ---------------------------------------- |
+| PRD          | Business goals, user stories, and scope         | [PRD.md](../../PRD.md)                   |
+| ROADMAP      | Timeline, phasing, and dependencies             | [ROADMAP.md](../../ROADMAP.md)           |
+| BACKLOG      | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md)                 |
+| ARCHITECTURE | Layer model and design rules                    | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
