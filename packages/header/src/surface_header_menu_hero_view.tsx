@@ -1,7 +1,7 @@
 /**
  * Shared hero section (AES surface layer).
  *
- * Reusable hero from the homepage, usable on all 4 pages. Renders tag badge,
+ * Reusable hero from the home, usable on all 4 pages. Renders tag badge,
  * headline with accent segment, subhead, dual CTA, and metrics bar. Passive
  * component — all data flows through props.
  */
@@ -31,7 +31,7 @@ export interface HeaderMenuHeroProps {
 }
 
 /**
- * Shared hero section. Renders the homepage-style hero with tag badge,
+ * Shared hero section. Renders the home-style hero with tag badge,
  * headline, subhead, dual CTA, and optional metrics bar.
  */
 export function HeaderMenuHero({

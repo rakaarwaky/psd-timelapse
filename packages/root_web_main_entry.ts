@@ -1,7 +1,7 @@
 /**
  * Web UI composition root (AES root layer).
  *
- * Hash-based routing for 4 standalone pages: Homepage (/), Studio (#studio),
+ * Hash-based routing for 4 standalone pages: Home (/), Studio (#studio),
  * Queue (#queue), Gallery (#gallery). All pages share one reusable header
  * (HeaderMenu) and one shared hero (HeaderMenuHero) from header/.
  * Pure mock data — no live orchestrator, no DI container, no deleted-package imports.
@@ -25,15 +25,15 @@ import {
   type ProgressSnapshot,
 } from "./queue/src/surface_queue_component";
 
-// Homepage surfaces
-import { HomepageHero } from "./homepage/src/surface_homepage_hero_view";
-import { HomepageFeatures } from "./homepage/src/surface_homepage_features_layout";
-import { ShowcaseGrid } from "./homepage/src/surface_homepage_showcase_grid_component";
-import { HomepageWorkflow } from "./homepage/src/surface_homepage_workflow_view";
-import { HomepageCtaSection } from "./homepage/src/surface_homepage_cta_section_component";
-import { HomepagePageLayout } from "./homepage/src/surface_homepage_page_layout";
-import { HOMEPAGE_ROUTES } from "./homepage/src/surface_homepage_router";
-import { homepageStore } from "./homepage/src/surface_homepage_store";
+// Home surfaces
+import { HomeHero } from "./home/src/surface_home_hero_view";
+import { HomeFeatures } from "./home/src/surface_home_features_layout";
+import { ShowcaseGrid } from "./home/src/surface_home_showcase_grid_component";
+import { HomeWorkflow } from "./home/src/surface_home_workflow_view";
+import { HomeCtaSection } from "./home/src/surface_home_cta_section_component";
+import { HomePageLayout } from "./home/src/surface_home_page_layout";
+import { HOME_ROUTES } from "./home/src/surface_home_router";
+import { homeStore } from "./home/src/surface_home_store";
 
 // Shared header + hero (single source of truth for all pages)
 import { HeaderMenu, HeaderMenuHero } from "./header/src/index";
@@ -64,23 +64,23 @@ export const registry = {
   QueueSurface,
   GallerySurface,
   StudioLanding,
-  HOMEPAGE_ROUTES,
+  HOME_ROUTES,
 };
 
 // ---------------------------------------------------------------------------
-// Homepage
+// Home
 // ---------------------------------------------------------------------------
 
 /**
- * Homepage route branch: renders HomepagePageLayout with all section surfaces
- * composed as ReactNode slots. Subscribes to homepageStore via
+ * Home route branch: renders HomePageLayout with all section surfaces
+ * composed as ReactNode slots. Subscribes to homeStore via
  * useSyncExternalStore so transient UI state (queueCount, isMobileMenuOpen)
  * re-renders the header on mutation.
  */
-function HomepageRoot() {
+function HomeRoot() {
   const state = useSyncExternalStore(
-    homepageStore.subscribe,
-    homepageStore.getState,
+    homeStore.subscribe,
+    homeStore.getState,
     () => ({ queueCount: 0, isMobileMenuOpen: false }),
   );
 
@@ -96,7 +96,7 @@ function HomepageRoot() {
       { id: "gallery", label: "Gallery", href: "#gallery" },
     ],
     isMobileMenuOpen: state.isMobileMenuOpen,
-    onSettings: () => homepageStore.toggleMobileMenu(),
+    onSettings: () => homeStore.toggleMobileMenu(),
     user: {
       name: "Devin Atelier",
       plan: "Pro License",
@@ -104,7 +104,7 @@ function HomepageRoot() {
     },
   });
 
-  const hero = createElement(HomepageHero, {
+  const hero = createElement(HomeHero, {
     tag: "PSD to Video Engine",
     headline: "Turn Layered PSD",
     headlineAccent: "Into Cinematic Timelapse.",
@@ -132,10 +132,10 @@ function HomepageRoot() {
     canvasStatus: "live",
   });
 
-  return createElement(HomepagePageLayout, {
+  return createElement(HomePageLayout, {
     header,
     hero,
-    features: createElement(HomepageFeatures, {
+    features: createElement(HomeFeatures, {
       eyebrow: "Core Architecture",
       heading: "Engineered for Apparel Designers",
       description:
@@ -212,7 +212,7 @@ function HomepageRoot() {
         },
       ],
     }),
-    workflow: createElement(HomepageWorkflow, {
+    workflow: createElement(HomeWorkflow, {
       eyebrow: "Workflow",
       heading: "Three Steps From PSD to Video",
       description:
@@ -235,7 +235,7 @@ function HomepageRoot() {
         },
       ],
     }),
-    cta: createElement(HomepageCtaSection, {
+    cta: createElement(HomeCtaSection, {
       eyebrow: "Get Started",
       heading: "Create Your Timelapse",
       body: "Transform layered apparel concepts into high-impact video showcases instantly.",
@@ -529,8 +529,8 @@ function StudioRoot() {
   );
 }
 
-// Route resolution: app routes win, then the homepage table, then the
-// homepage fallback. Re-renders on hashchange/popstate so navigation after
+// Route resolution: app routes win, then the home table, then the
+// home fallback. Re-renders on hashchange/popstate so navigation after
 // mount switches the mounted branch.
 export function resolveRootComponent(): ComponentType<{}> {
   const rawHash = window.location.hash.slice(1);
@@ -538,10 +538,10 @@ export function resolveRootComponent(): ComponentType<{}> {
   if (hash === "/queue") return QueueRoot;
   if (hash === "/gallery") return GalleryRoot;
   if (hash === "/studio") return StudioRoot;
-  return HOMEPAGE_ROUTES.includes(hash) ? HomepageRoot : HomepageRoot;
+  return HOME_ROUTES.includes(hash) ? HomeRoot : HomeRoot;
 }
 
-export { HomepageRoot, QueueRoot, GalleryRoot, StudioRoot };
+export { HomeRoot, QueueRoot, GalleryRoot, StudioRoot };
 
 function RootRouter() {
   const [Component, setComponent] =

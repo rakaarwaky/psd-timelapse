@@ -26,7 +26,7 @@
       "@progress/*": ["progress/src/*"],
       "@errors/*": ["errors/src/*"],
       "@output/*": ["output/src/*"],
-      "@homepage/*": ["homepage/src/*"],
+      "@home/*": ["home/src/*"],
       "@studio/*": ["studio/src/*"],
       "@queue/*": ["queue/src/*"],
       "@footer/*": ["footer/src/*"]
@@ -34,9 +34,9 @@
   },
   "include": [
     "shared/api", "shared/src", "shell/src", "input/src", "config/src", "run/src",
-    "progress/src", "errors/src", "output/src", "studio/src", "queue/src", "homepage/src",
+    "progress/src", "errors/src", "output/src", "studio/src", "queue/src", "home/src",
     "header/src", "footer/src",
     "shared/tests", "shell/tests", "input/tests", "config/tests", "run/tests",
-    "progress/tests", "errors/tests", "output/tests", "homepage/src", "homepage/tests", "queue/tests", "footer/tests", "tests", "root_config_vite_entry.ts"
+    "progress/tests", "errors/tests", "output/tests", "home/src", "home/tests", "queue/tests", "footer/tests", "tests", "root_config_vite_entry.ts"
   ]
 }
