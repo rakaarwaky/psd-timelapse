@@ -12,11 +12,7 @@ Studio landing surface scaffolding complete (FRD.md, DESIGN.md, BACKLOG.md). Sha
 
 ## Backlog Status
 
-### FR-STUDIO-001
-
-| ID | DESIGN Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
-|----|------------|-----------|----------|-------|------------------|-------|--------------|---------|
-| FR-STUDIO-001 | DESIGN.md | Passive landing surface | P1 | In Progress | `packages/studio/` member scaffolding created (FRD.md, DESIGN.md, BACKLOG.md); shared `--pt-*` dark glassmorphism tokens appended to `packages/shared/common/styles.css`; no surface source yet (PR-2). | @raka | None | 2026-11-09 |
+No declared spec IDs for this surface layer (passive surface, no FRD).
 
 ## Reference
 

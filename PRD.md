@@ -232,7 +232,43 @@ Shared module provides taxonomy value objects, state constants, and common error
 2. Modules import shared types.
 3. No module duplicates shared definitions.
 
-### PR-PSD-011: studio
+### PR-PSD-011: shared
+
+#### User Stories
+
+| As a | I want | So that | Priority |
+|------|--------|---------|----------|
+| Designer | to see the studio landing surface | I can enter the Timelapse Studio experience | P1 |
+
+#### Proposed Solution
+
+Studio landing surface is a passive React surface that sells Timelapse Studio with hero, features, showcase, and CTA sections.
+
+#### Main User Flow
+
+1. User navigates to #studio.
+2. Studio landing page renders.
+3. CTA routes to the dashboard.
+
+### PR-PSD-012: studio
+
+#### User Stories
+
+| As a | I want | So that | Priority |
+|------|--------|---------|----------|
+| Designer | to see the studio landing surface | I can enter the Timelapse Studio experience | P1 |
+
+#### Proposed Solution
+
+Studio landing surface is a passive React surface that sells Timelapse Studio with hero, features, showcase, and CTA sections.
+
+#### Main User Flow
+
+1. User navigates to #studio.
+2. Studio landing page renders.
+3. CTA routes to the dashboard.
+
+### PR-PSD-013: system
 
 #### User Stories
 

@@ -33,10 +33,10 @@ from modules.shared.src.common.utility_common_request_context import (
     reset_request_id,
 )
 from modules.shared.src.system.contract_system_aggregate import SystemAggregate
-from modules.shared.src.system.contract_system_pipeline_protocol import (
+from modules.shared.src.system.contract_system_protocol import (
     ISystemPipelineProtocol,
 )
-from modules.shared.src.system.contract_system_services_protocol import (
+from modules.shared.src.system.contract_system_protocol import (
     ISystemConfigurationProtocol,
     ISystemEvidenceProtocol,
     ISystemProgressProtocol,

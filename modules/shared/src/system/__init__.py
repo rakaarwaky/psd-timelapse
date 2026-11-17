@@ -1,10 +1,10 @@
 """Shared taxonomy and contracts for the local System controller."""
 
 from .contract_system_aggregate import ISystemProtocol, SystemAggregate
-from .contract_system_pipeline_protocol import ISystemPipelineProtocol
-from .contract_system_services_protocol import (
+from .contract_system_protocol import (
     ISystemConfigurationProtocol,
     ISystemEvidenceProtocol,
+    ISystemPipelineProtocol,
     ISystemProgressProtocol,
     ISystemWorkspaceProtocol,
 )

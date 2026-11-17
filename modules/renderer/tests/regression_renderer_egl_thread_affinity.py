@@ -47,7 +47,7 @@ from modules.shared.src.renderer.utility_gpu_rasterizer import (
     init_pipeline,
     release,
 )
-from modules.shared.src.system.contract_system_pipeline_protocol import (
+from modules.shared.src.system.contract_system_protocol import (
     ISystemPipelineProtocol,
 )
 from modules.shared.src.system.taxonomy_system_vo import ToggleVO

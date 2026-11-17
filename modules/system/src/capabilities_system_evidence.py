@@ -22,7 +22,7 @@ from modules.shared.src.common.taxonomy_common_vo import (
 from modules.shared.src.common.utility_common_request_context import (
     current_request_id,
 )
-from modules.shared.src.system.contract_system_services_protocol import (
+from modules.shared.src.system.contract_system_protocol import (
     ISystemEvidenceProtocol,
 )
 from modules.shared.src.system.taxonomy_system_constant import TERMINAL_STAGE_VALUES

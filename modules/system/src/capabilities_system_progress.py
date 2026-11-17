@@ -5,7 +5,7 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,
 )
-from modules.shared.src.system.contract_system_services_protocol import (
+from modules.shared.src.system.contract_system_protocol import (
     ISystemProgressProtocol,
 )
 from modules.shared.src.system.taxonomy_system_constant import STAGE_COUNT, STAGE_INDEX

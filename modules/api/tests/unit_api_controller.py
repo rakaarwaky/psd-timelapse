@@ -46,10 +46,10 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
     ScriptingResponseVO,
     TimelineConfigVO,
 )
-from modules.shared.src.system.contract_system_pipeline_protocol import (
+from modules.shared.src.system.contract_system_protocol import (
     ISystemPipelineProtocol,
 )
-from modules.shared.src.system.contract_system_services_protocol import (
+from modules.shared.src.system.contract_system_protocol import (
     ISystemConfigurationProtocol,
     ISystemEvidenceProtocol,
     ISystemWorkspaceProtocol,

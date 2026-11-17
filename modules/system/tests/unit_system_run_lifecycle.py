@@ -52,10 +52,10 @@ from modules.shared.src.renderer.contract_renderer_protocol import (
     RendererCapabilitySeamProtocol,
 )
 from modules.shared.src.system.contract_system_aggregate import SystemAggregate
-from modules.shared.src.system.contract_system_pipeline_protocol import (
+from modules.shared.src.system.contract_system_protocol import (
     ISystemPipelineProtocol,
 )
-from modules.shared.src.system.contract_system_services_protocol import (
+from modules.shared.src.system.contract_system_protocol import (
     ISystemConfigurationProtocol,
     ISystemEvidenceProtocol,
     ISystemWorkspaceProtocol,
