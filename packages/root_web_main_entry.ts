@@ -172,7 +172,7 @@ function HomeRoot() {
     }),
     showcase: createElement(ShowcaseGrid, {
       eyebrow: "Curated Renders",
-      heading: "Showcase Karya Desainer",
+      heading: "Designer Showcase",
       cards: [
         {
           id: "hoodie",
@@ -183,7 +183,7 @@ function HomeRoot() {
           layerBadge: "HOODIE // 12 LAYERS",
           title: "Streetwear Oversize Hoodie",
           description:
-            "Konstruksi dropped shoulder, kantong kangguru & sablon plastisol.",
+            "Dropped shoulder construction, kangaroo pocket & plastisol screenprint.",
           author: "Devin Atelier",
           previewHref: "#showcase",
         },
@@ -209,7 +209,7 @@ function HomeRoot() {
           layerBadge: "DENIM // 18 LAYERS",
           title: "Acid-Wash Denim Jacket",
           description:
-            "Tekstur distressed washing, triple stitch yoke, dan kancing kuningan.",
+            "Distressed wash texture, triple stitch yoke, and brass hardware buttons.",
           author: "Heritage Craft",
           previewHref: "#showcase",
         },
@@ -480,7 +480,7 @@ function GalleryRoot() {
       }),
       hero: createElement(HeaderMenuHero, {
         tag: "Gallery",
-        headline: "Showcase Karya Desainer",
+        headline: "Designer Showcase",
         headlineAccent: "Curated apparel renders.",
         subhead:
           "Browse featured and recent PSD-to-video timelapse renders from the community.",

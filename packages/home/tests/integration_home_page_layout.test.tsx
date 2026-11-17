@@ -40,9 +40,9 @@ describe("HomePageLayout integration", () => {
     expect(ids).toEqual([
       "header",
       "hero",
+      "workflow",
       "features",
       "showcase",
-      "workflow",
       "cta",
       "footer",
     ]);

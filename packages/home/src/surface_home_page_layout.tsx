@@ -12,7 +12,7 @@ export interface HomePageLayoutProps {
 
 /**
  * Passive layout surface (role: layout): composes all home sections in
- * document order (Hero → Features → Showcase → Workflow → CTA → Footer) inside
+ * document order (Hero → Workflow → Architecture/Features → Showcase → CTA → Footer) inside
  * a <main> wrapper. Receives each rendered section as a React.ReactNode slot;
  * imports NO section surface — only --pt-* tokens via @shared/common and
  * taxonomy VOs where needed (AES201 row 13 compliant, AES406 passive).
@@ -30,9 +30,9 @@ export function HomePageLayout({
     <main className="pt-shell pt-main pt-homepage">
       {header}
       {hero}
+      {workflow}
       {features}
       {showcase}
-      {workflow}
       {cta}
       {footer}
     </main>
