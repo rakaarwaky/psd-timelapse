@@ -1,7 +1,7 @@
 /**
  * Schema-pinning contract test: every field declared in the client
- * taxonomy_client_response.ts interfaces must exist in the live OpenAPI
- * snapshot produced by dump_openapi.py.
+ * taxonomy_client_response.ts and taxonomy_client_request.ts interfaces
+ * must exist in the live OpenAPI snapshot produced by dump_openapi.py.
  *
  * Uses Record<keyof T, true> for bidirectional exhaustiveness —
  * adding a field to the TS interface without a matching schema field,
@@ -13,8 +13,12 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
+import type {
+  InspectInputRequest,
+  StartRenderRequest,
+} from "../../shared/src/client/taxonomy_client_request.js";
 import type {
   HealthResponsePayload,
   ConfigResponsePayload,
@@ -28,13 +32,34 @@ import type {
   LayerPayload,
   RunErrorDetailPayload,
 } from "../../shared/src/client/taxonomy_client_response.js";
+import {
+  ROUTE_CONFIG,
+  ROUTE_HEALTH,
+  ROUTE_INSPECT,
+  ROUTE_OUTPUT,
+  ROUTE_OUTPUT_META,
+  ROUTE_RENDER_CANCEL,
+  ROUTE_RENDER_DETAIL,
+  ROUTE_RENDER_EVENTS,
+  ROUTE_RENDER_PROGRESS,
+  ROUTE_RENDER_RETRY,
+  ROUTE_RENDER_VIEW,
+  ROUTE_RENDERS,
+} from "../../shared/src/client/taxonomy_client_constant.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const fixturePath = join(here, "../../../fixtures/openapi.json");
 
 interface OpenApiSchema {
+  paths: Record<string, unknown>;
   components: {
-    schemas: Record<string, { properties?: Record<string, unknown> }>;
+    schemas: Record<
+      string,
+      {
+        properties?: Record<string, { type?: string; additionalProperties?: unknown; anyOf?: unknown[]; items?: { $ref?: string } }>;
+        required?: string[];
+      }
+    >;
   };
 }
 
@@ -49,7 +74,6 @@ function schemaKeys(schema: OpenApiSchema, name: string): string[] {
 }
 
 // ── Exhaustive field maps ────────────────────────────────
-// Record<keyof T, true> ensures compile-time parity with the TS interface.
 const HEALTH_FIELDS: Record<keyof HealthResponsePayload, true> = {
   status: true,
   state: true,
@@ -135,6 +159,15 @@ const OUTPUT_META_FIELDS: Record<keyof OutputMetaResponsePayload, true> = {
   state: true,
 };
 
+const INSPECT_REQUEST_FIELDS: Record<keyof InspectInputRequest, true> = {
+  input_path: true,
+};
+
+const START_RENDER_REQUEST_FIELDS: Record<keyof StartRenderRequest, true> = {
+  input_path: true,
+  output_path: true,
+};
+
 // ── Test mapping ─────────────────────────────────────────
 const SCHEMA_MAP: [string, Record<string, true>][] = [
   ["HealthResponse", HEALTH_FIELDS],
@@ -148,20 +181,72 @@ const SCHEMA_MAP: [string, Record<string, true>][] = [
   ["CancelResponse", CANCEL_FIELDS],
   ["RunViewResponse", RUN_VIEW_FIELDS],
   ["OutputMetaResponse", OUTPUT_META_FIELDS],
+  ["InspectRequest", INSPECT_REQUEST_FIELDS],
+  ["StartRenderRequest", START_RENDER_REQUEST_FIELDS],
+];
+
+const ALL_CLIENT_ROUTES = [
+  ROUTE_HEALTH,
+  ROUTE_CONFIG,
+  ROUTE_INSPECT,
+  ROUTE_RENDERS,
+  ROUTE_RENDER_DETAIL,
+  ROUTE_RENDER_PROGRESS,
+  ROUTE_RENDER_CANCEL,
+  ROUTE_RENDER_RETRY,
+  ROUTE_RENDER_EVENTS,
+  ROUTE_RENDER_VIEW,
+  ROUTE_OUTPUT,
+  ROUTE_OUTPUT_META,
 ];
 
 describe("Client contract: OpenAPI schema parity", () => {
-  it("fixtures/openapi.json exists", () => {
+  let schema: OpenApiSchema;
+
+  beforeAll(() => {
     expect(existsSync(fixturePath)).toBe(true);
+    schema = loadSchema();
   });
 
-  const schema = loadSchema();
-
   for (const [schemaName, fieldMap] of SCHEMA_MAP) {
-    it(`${schemaName} fields match taxonomy_client_response.ts`, () => {
+    it(`${schemaName} fields match TypeScript interface definitions`, () => {
       const oaFields = schemaKeys(schema, schemaName);
       const tsFields = Object.keys(fieldMap).sort();
       expect(oaFields).toEqual(tsFields);
     });
   }
+
+  it("validates nested types and nullability constraints", () => {
+    // InspectLayerResponse.bounds is an object with number values
+    const boundsProp = schema.components.schemas.InspectLayerResponse?.properties?.bounds;
+    expect(boundsProp?.type).toBe("object");
+    expect(boundsProp?.additionalProperties).toEqual({ type: "number" });
+
+    // InspectResponse.layers items reference InspectLayerResponse
+    const layersProp = schema.components.schemas.InspectResponse?.properties?.layers;
+    expect(layersProp?.type).toBe("array");
+    expect(layersProp?.items?.$ref).toBe("#/components/schemas/InspectLayerResponse");
+
+    // RunResultResponse nullable and referenced fields
+    const errorProp = schema.components.schemas.RunResultResponse?.properties?.error;
+    expect(errorProp?.anyOf).toEqual([
+      { $ref: "#/components/schemas/RunErrorDetail" },
+      { type: "null" },
+    ]);
+
+    const videoPathProp = schema.components.schemas.RunResultResponse?.properties?.video_path;
+    expect(videoPathProp?.anyOf).toEqual([
+      { type: "string" },
+      { type: "null" },
+    ]);
+  });
+
+  it("validates 1:1 coverage between client route constants and OpenAPI paths", () => {
+    const convertedClientRoutes = ALL_CLIENT_ROUTES.map(
+      (route) => `/api${route.replace(/:([a-zA-Z0-9_]+)/g, "{$1}")}`,
+    ).sort();
+
+    const openApiPaths = Object.keys(schema.paths).sort();
+    expect(convertedClientRoutes).toEqual(openApiPaths);
+  });
 });

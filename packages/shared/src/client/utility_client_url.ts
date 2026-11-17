@@ -5,37 +5,52 @@
  * parameters. No state, no side-effects (AES404).
  */
 
-import { API_BASE_URL_DEFAULT } from "./taxonomy_client_constant.js";
-
-/**
- * Build a full API URL by joining a base and a resolved route.
- */
-export function buildApiUrl(route: string, baseUrl: string = API_BASE_URL_DEFAULT): string {
-  const base = baseUrl.endsWith("/") ? baseUrl.slice(0, -1) : baseUrl;
-  const path = route.startsWith("/") ? route : `/${route}`;
-  return `${base}${path}`;
-}
-
 /**
  * Replace `:param` placeholders in a route template with values.
+ * Values are URL-encoded. Placeholders without a matching param are left unchanged.
  */
 export function formatRoute(template: string, params: Record<string, string>): string {
   let result = template;
   for (const [key, value] of Object.entries(params)) {
-    result = result.replace(`:${key}`, encodeURIComponent(value));
+    result = result.replaceAll(`:${key}`, encodeURIComponent(value));
   }
   return result;
 }
 
 /**
- * Append query parameters to a URL string.
+ * Build a full API URL by joining a base URL and a resolved route template.
+ * Composes `baseUrl + formatRoute(endpointTemplate, params)`.
  */
-export function appendQueryParams(url: string, params: Record<string, string>): string {
-  const entries = Object.entries(params).filter(([, v]) => v !== "");
-  if (entries.length === 0) return url;
-  const qs = entries
-    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
-    .join("&");
+export function buildApiUrl(
+  baseUrl: string,
+  endpointTemplate: string,
+  params?: Record<string, string>,
+): string {
+  const resolved = params ? formatRoute(endpointTemplate, params) : endpointTemplate;
+  const base = baseUrl.endsWith("/") ? baseUrl.slice(0, -1) : baseUrl;
+  if (!resolved) {
+    return base;
+  }
+  const path = resolved.startsWith("/") ? resolved : `/${resolved}`;
+  return `${base}${path}`;
+}
+
+/**
+ * Append URL-encoded query parameters to a fully-built URL string.
+ * Undefined values are dropped.
+ */
+export function appendQueryParams(
+  url: string,
+  query: Record<string, string | number | boolean | undefined>,
+): string {
+  const searchParams = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined) {
+      searchParams.append(key, String(value));
+    }
+  }
+  const qs = searchParams.toString();
+  if (!qs) return url;
   const separator = url.includes("?") ? "&" : "?";
   return `${url}${separator}${qs}`;
 }

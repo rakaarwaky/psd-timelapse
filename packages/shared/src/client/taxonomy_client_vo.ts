@@ -66,7 +66,7 @@ export interface RenderOutputMetaVO {
   readonly available: boolean;
   readonly video_path: string | null;
   readonly size_bytes: number | null;
-  readonly state: PipelineStageVO;
+  readonly state: string;
 }
 
 // ── System configuration ─────────────────────────────────

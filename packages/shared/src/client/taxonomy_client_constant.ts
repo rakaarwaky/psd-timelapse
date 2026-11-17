@@ -13,14 +13,14 @@ export const ROUTE_HEALTH = "/health" as const;
 export const ROUTE_CONFIG = "/config" as const;
 export const ROUTE_INSPECT = "/inspect" as const;
 export const ROUTE_RENDERS = "/renders" as const;
-export const ROUTE_RENDER_DETAIL = "/renders/:runId" as const;
-export const ROUTE_RENDER_PROGRESS = "/renders/:runId/progress" as const;
-export const ROUTE_RENDER_CANCEL = "/renders/:runId/cancel" as const;
-export const ROUTE_RENDER_RETRY = "/renders/:runId/retry" as const;
-export const ROUTE_RENDER_EVENTS = "/renders/:runId/events" as const;
-export const ROUTE_RENDER_VIEW = "/renders/:runId/view" as const;
-export const ROUTE_OUTPUT = "/renders/:runId/output" as const;
-export const ROUTE_OUTPUT_META = "/renders/:runId/output/meta" as const;
+export const ROUTE_RENDER_DETAIL = "/renders/:run_id" as const;
+export const ROUTE_RENDER_PROGRESS = "/renders/:run_id/progress" as const;
+export const ROUTE_RENDER_CANCEL = "/renders/:run_id/cancel" as const;
+export const ROUTE_RENDER_RETRY = "/renders/:run_id/retry" as const;
+export const ROUTE_RENDER_EVENTS = "/renders/:run_id/events" as const;
+export const ROUTE_RENDER_VIEW = "/renders/:run_id/view" as const;
+export const ROUTE_OUTPUT = "/renders/:run_id/output" as const;
+export const ROUTE_OUTPUT_META = "/renders/:run_id/output/meta" as const;
 
 // ── Tuning parameters ────────────────────────────────────
 export const POLL_INTERVAL_DEFAULT_MS = 250 as const;

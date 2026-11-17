@@ -6,53 +6,57 @@
  * the domain protocols compose it into named operations.
  */
 
-import type { InspectInputRequest, StartRenderRequest } from "./taxonomy_client_request.js";
 import type {
-  HealthResponsePayload,
+  InspectInputRequest,
+  StartRenderRequest,
+} from "./taxonomy_client_request.js";
+import type {
   ConfigResponsePayload,
+  HealthResponsePayload,
   InspectResponsePayload,
-  RunHandleResponsePayload,
-  ProgressResponsePayload,
-  RunResultResponsePayload,
-  CancelResponsePayload,
-  RunViewResponsePayload,
   OutputMetaResponsePayload,
+  ProgressResponsePayload,
+  RunHandleResponsePayload,
+  RunResultResponsePayload,
+  RunViewResponsePayload,
+  CancelResponsePayload,
 } from "./taxonomy_client_response.js";
-import type { ProgressSnapshotVO } from "./taxonomy_client_vo.js";
 
-// ── Raw transport ────────────────────────────────────────
+/** Low-level HTTP transport protocol. */
 export interface IClientTransportProtocol {
-  get<T>(route: string): Promise<T>;
-  post<T>(route: string, body?: unknown): Promise<T>;
+  get<T>(path: string, signal?: AbortSignal): Promise<T>;
+  post<T, B = unknown>(path: string, body?: B, signal?: AbortSignal): Promise<T>;
 }
 
-// ── Inspect ──────────────────────────────────────────────
+/** PSD inspection capability protocol. */
 export interface IClientInspectProtocol {
-  inspect(request: InspectInputRequest): Promise<InspectResponsePayload>;
+  inspectPsd(request: InspectInputRequest, signal?: AbortSignal): Promise<InspectResponsePayload>;
 }
 
-// ── Render lifecycle ─────────────────────────────────────
+/** Render lifecycle capability protocol. */
 export interface IClientRenderProtocol {
-  startRender(request: StartRenderRequest): Promise<RunHandleResponsePayload>;
-  checkProgress(runId: string): Promise<ProgressResponsePayload>;
-  fetchResult(runId: string): Promise<RunResultResponsePayload>;
-  cancel(runId: string): Promise<CancelResponsePayload>;
-  retry(runId: string): Promise<RunHandleResponsePayload>;
-  getView(runId: string): Promise<RunViewResponsePayload>;
-  getOutputMeta(runId: string): Promise<OutputMetaResponsePayload>;
+  startRender(request: StartRenderRequest, signal?: AbortSignal): Promise<RunHandleResponsePayload>;
+  getProgress(runId: string, signal?: AbortSignal): Promise<ProgressResponsePayload>;
+  getResult(runId: string, signal?: AbortSignal): Promise<RunResultResponsePayload>;
+  getView(runId: string, signal?: AbortSignal): Promise<RunViewResponsePayload>;
+  getOutputMeta(runId: string, signal?: AbortSignal): Promise<OutputMetaResponsePayload>;
+  cancelRender(runId: string, signal?: AbortSignal): Promise<CancelResponsePayload>;
+  retryRender(runId: string, signal?: AbortSignal): Promise<RunHandleResponsePayload>;
 }
 
-// ── SSE stream ───────────────────────────────────────────
+/** Server-Sent Events stream capability protocol. */
 export interface IClientStreamProtocol {
-  watchProgress(
+  subscribeEvents(
     runId: string,
-    onProgress: (snapshot: ProgressSnapshotVO) => void,
+    onState: (state: { stage: string; run_id: string; terminal: boolean }) => void,
+    onProgress: (progress: ProgressResponsePayload) => void,
     onTerminal: (result: RunResultResponsePayload) => void,
-  ): { close(): void };
+    onError: (error: Error) => void,
+  ): () => void;
 }
 
-// ── System ───────────────────────────────────────────────
+/** System diagnostic and configuration protocol. */
 export interface IClientSystemProtocol {
-  probeHealth(): Promise<HealthResponsePayload>;
-  loadConfig(): Promise<ConfigResponsePayload>;
+  getHealth(signal?: AbortSignal): Promise<HealthResponsePayload>;
+  getConfig(signal?: AbortSignal): Promise<ConfigResponsePayload>;
 }
