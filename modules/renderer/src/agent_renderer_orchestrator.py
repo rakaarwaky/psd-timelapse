@@ -104,7 +104,7 @@ class RendererRunState:
 class RendererOrchestrator(RendererAggregate, RendererCapabilitySeamProtocol):
     """Rasterize a scene stream and encode one sequential MP4 output."""
 
-    # ─── Block 1: Class Definition & Constructor ──────────────
+    # ─── Block 1: Module Declaration ──────────────
     def __init__(self, dependencies: RendererDependencies) -> None:
         self._render_context = dependencies.render_context
         self._surface_manager = dependencies.surface_manager
@@ -112,7 +112,7 @@ class RendererOrchestrator(RendererAggregate, RendererCapabilitySeamProtocol):
         self._encoder = dependencies.video_encoder
         self._state = RendererRunState()
 
-    # ─── Block 2: Aggregate Method Implementation ─────────────
+    # ─── Block 2: Module Contract ─────────────
     def execute(
         self,
         request: RendererRequestVO,
@@ -193,7 +193,7 @@ class RendererOrchestrator(RendererAggregate, RendererCapabilitySeamProtocol):
             # Step 3: Release the reservation after success or failure.
             self._release_run()
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    # ─── Block 3: Module Helpers ─────────
     def __repr__(self) -> str:
         return f"RendererOrchestrator(active={self._state.active})"
 

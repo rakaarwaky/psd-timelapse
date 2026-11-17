@@ -1,7 +1,10 @@
+import { expect, describe, it } from "vitest";
 import "@testing-library/jest-dom/vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, vi } from "vitest";
 
 /**
- * Test setup surface (AES surface layer).
+ * Test setup entry (AES root layer).
  *
  * Extends Vitest matchers with jest-dom assertions so every package test
  * can use `toBeInTheDocument()`, `toHaveTextContent()`, etc. Declares the
@@ -14,4 +17,10 @@ declare global {
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-export {};
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
+export { expect, describe, it };

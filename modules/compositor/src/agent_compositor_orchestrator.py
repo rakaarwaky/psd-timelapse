@@ -107,7 +107,7 @@ class CompositorOrchestrator(CompositorAggregate, CompositorCapabilitySeamProtoc
     implemented alongside it.
     """
 
-    # ─── Block 1: Class Definition & Constructor ──────────────
+    # ─── Block 1: Module Declaration ──────────────
     def __init__(
         self,
         dependencies: CompositorDependencies,
@@ -130,7 +130,7 @@ class CompositorOrchestrator(CompositorAggregate, CompositorCapabilitySeamProtoc
 
         self._state = CompositorRunState()
 
-    # ─── Block 2: Aggregate Method Implementation ─────────────
+    # ─── Block 2: Module Contract ─────────────
     def execute(
         self,
         request: CompositorRequestVO,
@@ -235,7 +235,7 @@ class CompositorOrchestrator(CompositorAggregate, CompositorCapabilitySeamProtoc
         finally:
             self._release_run()
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    # ─── Block 3: Module Helpers ─────────
     # AES405 "State assignment outside __init__" is a checker gap, not a
     # defect: CompositorRunState is initialised in `__init__` and the fields it
     # holds are the run-lifecycle transitions the agent exists to make. They
