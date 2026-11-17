@@ -21,6 +21,36 @@ PSD Timelapse converts PSD layer trees into MP4 renders: a human author's Photos
 | Setup | `uv sync` |
 | Activation | `export UV_PROJECT_ENVIRONMENT="$HOME/.local/share/psd-timelapse/venv"` |
 
+## Project Structure
+
+```text
+.
+├── PRD.md                    # Product scope and source of truth
+├── ROADMAP.md                # Priority phasing and dependencies
+├── ARCHITECTURE.md           # Layer boundaries and allowed dependencies
+├── CONTRIBUTING.md           # Setup and ship conventions
+├── modules/                  # Python members (AES 7-layer)
+│   ├── root_cli_main_entry.py    # CLI entrypoint + dispatch
+│   ├── root_api_main_entry.py    # FastAPI entrypoint
+│   ├── animator/                 # PSD layer → animator manifest (FRD + BACKLOG)
+│   ├── api/                      # Local HTTP transport over System + Scripting
+│   ├── cli/                      # Command-line and interactive studio surface
+│   ├── compositor/               # Scene assembly and frame composition
+│   ├── renderer/                 # Rasterization and video encoding
+│   ├── scripting/                # PSD parsing, classification, timeline
+│   ├── shared/                   # Cross-member VOs, errors, utilities, contracts
+│   └── system/                   # Controller, config, pipeline, workspace
+├── packages/                 # TypeScript web members
+│   ├── shared/                   # Shared styles and tokens
+│   ├── gallery/                  # Render gallery surface
+│   ├── homepage/                 # Public landing surface
+│   ├── queue/                    # Run queue surface
+│   └── studio/                   # Interactive studio surface
+├── scripts/                  # CI and fixture helper scripts
+├── fixtures/                 # Sample PSDs and manifests for tests
+└── assets/                   # Reference images, icons, fonts
+```
+
 ## Commands
 
 | Category | Command | Scope | CI Gate |

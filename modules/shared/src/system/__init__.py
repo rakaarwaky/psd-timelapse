@@ -1,10 +1,11 @@
 """Shared taxonomy and contracts for the local System controller."""
 
-from .contract_system_aggregate import ISystemProtocol, SystemAggregate
-from .contract_system_pipeline_protocol import ISystemPipelineProtocol
-from .contract_system_services_protocol import (
+from .contract_system_aggregate import ISystemAggregate
+from .contract_system_protocol import (
     ISystemConfigurationProtocol,
     ISystemEvidenceProtocol,
+    ISystemLoggingProtocol,
+    ISystemPipelineProtocol,
     ISystemProgressProtocol,
     ISystemWorkspaceProtocol,
 )
@@ -60,11 +61,12 @@ __all__ = [
     "SUPPORTED_INPUT_SUFFIX",
     "CodecVO",
     "CrfVO",
+    "ISystemAggregate",
     "ISystemConfigurationProtocol",
     "ISystemEvidenceProtocol",
+    "ISystemLoggingProtocol",
     "ISystemPipelineProtocol",
     "ISystemProgressProtocol",
-    "ISystemProtocol",
     "ISystemWorkspaceProtocol",
     "JobConflictError",
     "JobNotFoundError",
@@ -77,7 +79,6 @@ __all__ = [
     "RunHandleVO",
     "RunPathsVO",
     "RunResultVO",
-    "SystemAggregate",
     "SystemConfigError",
     "SystemConfigVO",
     "SystemControllerError",

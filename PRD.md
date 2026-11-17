@@ -88,25 +88,7 @@ Layers are classified (`NONE`, `BRUSH`, `DRAG`) and assigned sequential timing c
 2. The system computes sequential timing for each layer.
 3. The timing data is passed to Animator for motion generation.
 
-### PR-PSD-003: auth
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Designer | to see cinematic motion from layered PSD | I can showcase apparel designs as video | P1 |
-
-#### Proposed Solution
-
-Animator generates cinematic motion from classified layers and Compositor produces scene graph frames.
-
-#### Main User Flow
-
-1. Animator generates cinematic motion from layer timing data.
-2. Compositor produces scene graph frames from the motion data.
-3. Frames are handed to Renderer for MP4 encoding.
-
-### PR-PSD-004: cli
+### PR-PSD-003: cli
 
 #### User Stories
 
@@ -124,25 +106,7 @@ Renderer encodes H.264 MP4 at 1080x1920, 30fps, CRF 18 from Compositor's scene g
 2. Renderer encodes H.264 MP4 at 1080x1920, 30fps, CRF 18.
 3. The MP4 output is written to the configured output directory.
 
-### PR-PSD-005: client
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Operator | to run jobs sequentially without overlap | I get deterministic, stable output | P2 |
-
-#### Proposed Solution
-
-System enforces sequential job execution so no two renders overlap and output stays deterministic.
-
-#### Main User Flow
-
-1. User submits one or more render jobs.
-2. System queues jobs and executes them one at a time.
-3. Each job completes before the next begins.
-
-### PR-PSD-006: compositor
+### PR-PSD-004: compositor
 
 #### User Stories
 
@@ -160,43 +124,7 @@ Compositor assembles camera projections, canvas mapping, and frame composition f
 2. Compositor assembles scene graph frames.
 3. Frames are handed to Renderer for MP4 encoding.
 
-### PR-PSD-007: config
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Designer | to configure render output settings | I can control resolution, fps, and output path | P1 |
-
-#### Proposed Solution
-
-Config surface provides output settings controls: resolution, fps, CRF, and output directory.
-
-#### Main User Flow
-
-1. User opens config panel.
-2. User sets render parameters.
-3. Settings are applied to the render pipeline.
-
-### PR-PSD-008: errors
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Operator | to see error details in the UI | I can diagnose and resolve render failures | P1 |
-
-#### Proposed Solution
-
-Error panel surface displays structured error signals with dismiss and retry actions.
-
-#### Main User Flow
-
-1. A render job fails and emits an error signal.
-2. Error panel displays the error with context.
-3. User dismisses or retries the failed job.
-
-### PR-PSD-009: gallery
+### PR-PSD-005: footer
 
 #### User Stories
 
@@ -214,7 +142,7 @@ Gallery surface lists completed renders with featured highlight, recent grid, an
 2. Featured render and recent grid are displayed.
 3. User downloads or plays a completed render.
 
-### PR-PSD-010: homepage
+### PR-PSD-006: gallery
 
 #### User Stories
 
@@ -232,79 +160,7 @@ Homepage surface renders hero, features grid, showcase reel, workflow steps, CTA
 2. Marketing sections are rendered with shared design tokens.
 3. CTA links route to studio or queue pages.
 
-### PR-PSD-011: input
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Designer | to set input and output paths in the UI | I can configure the render pipeline | P1 |
-
-#### Proposed Solution
-
-Input panel surface accepts PSD input path and output directory configuration.
-
-#### Main User Flow
-
-1. User sets the input PSD path.
-2. User sets the output directory.
-3. Configuration is passed to the dashboard orchestrator.
-
-### PR-PSD-012: jobs
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Operator | to manage render jobs | I can track and control concurrent work | P2 |
-
-#### Proposed Solution
-
-Jobs surface manages the queue of render jobs with start, cancel, and completion tracking.
-
-#### Main User Flow
-
-1. User submits a render job.
-2. Job is queued and executed sequentially.
-3. Completion state is reported.
-
-### PR-PSD-013: output
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Designer | to see output download links | I can retrieve finished MP4 renders | P1 |
-
-#### Proposed Solution
-
-Output panel surface displays download links and metadata for completed renders.
-
-#### Main User Flow
-
-1. A render completes.
-2. Output panel shows the download URL and file metadata.
-3. User downloads the MP4.
-
-### PR-PSD-014: progress
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Operator | to see render progress | I know how long a job will take | P1 |
-
-#### Proposed Solution
-
-Progress bar surface renders stage, percentage, and estimated time remaining for active renders.
-
-#### Main User Flow
-
-1. A render job starts.
-2. Progress bar updates with stage and percentage.
-3. Completion is indicated at 100%.
-
-### PR-PSD-015: queue
+### PR-PSD-007: header
 
 #### User Stories
 
@@ -322,7 +178,7 @@ Queue surface shows active, queued, and completed jobs with pause and cancel con
 2. Active and completed jobs are displayed.
 3. User pauses or cancels a queued job.
 
-### PR-PSD-016: renderer
+### PR-PSD-008: homepage
 
 #### User Stories
 
@@ -340,25 +196,7 @@ Renderer encodes scene graph frames into H.264 MP4 at 1080x1920, 30fps, CRF 18.
 2. Frames are encoded to H.264 MP4.
 3. The MP4 is written to the output directory.
 
-### PR-PSD-017: run
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Operator | to control run start and stop | I can manage the render pipeline interactively | P1 |
-
-#### Proposed Solution
-
-Run controls surface provides start, cancel, and retry actions for the render pipeline.
-
-#### Main User Flow
-
-1. User clicks start.
-2. The render pipeline begins.
-3. User can cancel or retry at any point.
-
-### PR-PSD-018: scripting
+### PR-PSD-009: queue
 
 #### User Stories
 
@@ -376,7 +214,7 @@ Scripting module reads the PSD file, classifies layers, computes sequential timi
 2. Layers are classified and timing is computed.
 3. The scripting manifest is written for Animator.
 
-### PR-PSD-019: shared
+### PR-PSD-010: renderer
 
 #### User Stories
 
@@ -394,25 +232,7 @@ Shared module provides taxonomy value objects, state constants, and common error
 2. Modules import shared types.
 3. No module duplicates shared definitions.
 
-### PR-PSD-020: shared
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Operator | to have a consistent shell layout | The dashboard feels unified across pages | P1 |
-
-#### Proposed Solution
-
-Shell layout surface provides the app chrome: header, status bar, and content routing for all dashboard pages.
-
-#### Main User Flow
-
-1. App boots and mounts the shell layout.
-2. Status bar and header render.
-3. Content area routes to the active page.
-
-### PR-PSD-021: shell
+### PR-PSD-011: scripting
 
 #### User Stories
 
@@ -430,7 +250,25 @@ Studio landing surface is a passive React surface that sells Timelapse Studio wi
 2. Studio landing page renders.
 3. CTA routes to the dashboard.
 
-### PR-PSD-022: studio
+### PR-PSD-012: studio
+
+#### User Stories
+
+| As a | I want | So that | Priority |
+|------|--------|---------|----------|
+| Designer | to see the studio landing surface | I can enter the Timelapse Studio experience | P1 |
+
+#### Proposed Solution
+
+Studio landing surface is a passive React surface that sells Timelapse Studio with hero, features, showcase, and CTA sections.
+
+#### Main User Flow
+
+1. User navigates to #studio.
+2. Studio landing page renders.
+3. CTA routes to the dashboard.
+
+### PR-PSD-013: system
 
 #### User Stories
 
@@ -447,60 +285,6 @@ System module provides configuration, evidence, logging, progress, pipeline, and
 1. System configuration is loaded.
 2. Pipeline progress is tracked.
 3. Evidence and logs are written.
-
-### PR-PSD-023: system
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Developer | to have tenant-scoped workspace data | Multi-tenant features can be built on a stable seam | P2 |
-
-#### Proposed Solution
-
-Tenant workspace protocol and aggregate define the tenant-scoped data seam for the web dashboard.
-
-#### Main User Flow
-
-1. Tenant workspace is loaded.
-2. Tenant-scoped data is surfaced to the dashboard.
-3. Tenant context is maintained across sessions.
-
-### PR-PSD-024: tenant
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Developer | to have tenant-scoped workspace data | Multi-tenant features can be built on a stable seam | P2 |
-
-#### Proposed Solution
-
-Tenant workspace protocol and aggregate define the tenant-scoped data seam for the web dashboard.
-
-#### Main User Flow
-
-1. Tenant workspace is loaded.
-2. Tenant-scoped data is surfaced to the dashboard.
-3. Tenant context is maintained across sessions.
-
-### PR-PSD-025: upload
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Designer | to upload a PSD file | I can start a new render | P0 |
-
-#### Proposed Solution
-
-Upload surface accepts a PSD file via drag-and-drop or file picker and passes the input path to the render pipeline.
-
-#### Main User Flow
-
-1. User drops or selects a PSD file.
-2. File path is passed to the input panel.
-3. The render pipeline can begin.
 
 ## Reference
 

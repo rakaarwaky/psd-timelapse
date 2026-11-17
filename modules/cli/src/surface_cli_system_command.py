@@ -8,7 +8,7 @@ from modules.shared.src.cli.taxonomy_cli_error import CliExecutionError
 from modules.shared.src.common.taxonomy_common_vo import FilePath, Uuid
 from modules.shared.src.common.taxonomy_path_vo import PsdFilePathVO
 from modules.shared.src.system.contract_system_aggregate import (
-    SystemAggregate,
+    ISystemAggregate,
 )
 from modules.shared.src.system.taxonomy_system_vo import (
     ProgressSnapshotVO,
@@ -20,7 +20,7 @@ from modules.shared.src.system.taxonomy_system_vo import (
 class SystemCommand:
     """Delegate CLI lifecycle actions to the injected System seam protocol."""
 
-    def __init__(self, orchestrator: SystemAggregate) -> None:
+    def __init__(self, orchestrator: ISystemAggregate) -> None:
         self._orchestrator = orchestrator
 
     def run_render(

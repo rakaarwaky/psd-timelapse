@@ -24,13 +24,11 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,
 )
-from modules.shared.src.system.contract_system_aggregate import SystemAggregate
-from modules.shared.src.system.contract_system_pipeline_protocol import (
-    ISystemPipelineProtocol,
-)
-from modules.shared.src.system.contract_system_services_protocol import (
+from modules.shared.src.system.contract_system_aggregate import ISystemAggregate
+from modules.shared.src.system.contract_system_protocol import (
     ISystemConfigurationProtocol,
     ISystemEvidenceProtocol,
+    ISystemPipelineProtocol,
     ISystemWorkspaceProtocol,
 )
 from modules.shared.src.system.taxonomy_system_constant import WorkspaceInitResult
@@ -339,7 +337,7 @@ def test_controller_retry_uses_fresh_run_identity() -> None:
 def test_controller_implements_system_aggregate() -> None:
     """Controller and pipeline satisfy their aggregate/protocol contracts."""
     controller, _, _ = _controller(FakePipeline())
-    assert isinstance(controller, SystemAggregate)
+    assert isinstance(controller, ISystemAggregate)
     assert isinstance(FakePipeline(), ISystemPipelineProtocol)
 
 
@@ -353,7 +351,7 @@ def test_controller_reports_idle_before_first_run() -> None:
 def test_system_root_does_not_require_redis() -> None:
     """Composition root wires the controller without Redis dependencies."""
     container = SystemContainer(pipeline=FakePipeline())
-    assert isinstance(container.orchestrator, SystemAggregate)
+    assert isinstance(container.orchestrator, ISystemAggregate)
     assert isinstance(container.pipeline, ISystemPipelineProtocol)
 
 

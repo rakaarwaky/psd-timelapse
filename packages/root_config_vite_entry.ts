@@ -9,6 +9,8 @@ const aliases: Record<string, string> = {
   "@shared/api": here + "shared/api",
   "@shared/common": here + "shared/common",
   "@shared": here + "shared/src",
+  "@header": here + "header/src",
+  "@footer": here + "footer/src",
   "@shell": here + "shell/src",
   "@input": here + "input/src",
   "@config": here + "config/src",
@@ -29,8 +31,8 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     globals: true,
-    setupFiles: ["./tests/fixture_test_setup.ts"],
     css: false,
     include: ["*/tests/**/*.test.ts?(x)", "tests/**/*.test.ts?(x)"],
+    setupFiles: ["./root_tests_entry.ts"],
   },
 });

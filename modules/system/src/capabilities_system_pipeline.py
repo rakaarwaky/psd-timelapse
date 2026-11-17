@@ -30,7 +30,7 @@ from modules.shared.src.renderer.contract_renderer_aggregate import RendererAggr
 from modules.shared.src.renderer.contract_renderer_protocol import (
     RendererCapabilitySeamProtocol,
 )
-from modules.shared.src.system.contract_system_pipeline_protocol import (
+from modules.shared.src.system.contract_system_protocol import (
     ISystemPipelineProtocol,
 )
 from modules.shared.src.system.taxonomy_system_error import (

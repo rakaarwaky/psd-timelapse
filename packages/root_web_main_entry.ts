@@ -1,20 +1,15 @@
 /**
- * Dashboard composition root.
+ * Web UI composition root (AES root layer).
  *
- * Wires the HTTP controller to the state hook (classic DI: root assembles,
- * hook consumes) and mounts the shell layout. The passive surfaces are
- * re-exported here so each stays reachable from this *_entry file; the layout
- * renders them from its own tree, so there is no behavior change.
- *
- * Homepage route branch: mounts surface_homepage_page_layout with all section
- * surfaces imported and rendered as ReactNode slots, behind the homepage route
- * registered in surface_homepage_router. Dashboard route is unchanged.
+ * Hash-based routing for 4 standalone pages: Homepage (/), Studio (#studio),
+ * Queue (#queue), Gallery (#gallery). All pages share one reusable header
+ * (HeaderMenu) and one shared hero (HeaderMenuHero) from header/.
+ * Pure mock data — no live orchestrator, no DI container, no deleted-package imports.
  */
 
 import {
   StrictMode,
   createElement,
-  useMemo,
   useState,
   useEffect,
   useSyncExternalStore,
@@ -22,130 +17,59 @@ import {
 import { createRoot } from "react-dom/client";
 import type { ComponentType } from "react";
 
-import { useDashboard } from "./shell/surfaces/surface_dashboard_state_hook";
-import { App } from "./shell/surfaces/surface_shell_layout";
 import {
   QueueSurface,
   type QueuedItem,
   type CompletedItem,
+  type RunHandle,
+  type ProgressSnapshot,
 } from "./queue/src/surface_queue_component";
 
-import { ConfigPanel } from "./config/src/surface_config_output_component";
-import { ErrorPanel } from "./errors/src/surface_error_panel_component";
-import { InputPanel } from "./input/src/surface_input_psd_component";
-import { OutputPanel } from "./output/src/surface_output_download_component";
-import { ProgressPanel } from "./progress/src/surface_progress_bar_component";
-import { RunControls } from "./run/src/surface_run_controls_component";
-import { StatusBar } from "./shell/surfaces/surface_shell_status_component";
-import type { IDashboardAggregate } from "./shared/api/contract_dashboard_aggregate";
-import type {
-  InputPath,
-  OutputMeta,
-  OutputPath,
-  RunResult,
-} from "./shared/api/taxonomy_shared_api_vo";
-import { createWebDependencies } from "./root_web_container";
-
-// Homepage surfaces — root imports all section surfaces + page layout + router + store.
-import { HomepageHeader } from "./homepage/src/surface_homepage_header_component";
+// Homepage surfaces
 import { HomepageHero } from "./homepage/src/surface_homepage_hero_view";
 import { HomepageFeatures } from "./homepage/src/surface_homepage_features_layout";
 import { ShowcaseGrid } from "./homepage/src/surface_homepage_showcase_grid_component";
 import { HomepageWorkflow } from "./homepage/src/surface_homepage_workflow_view";
 import { HomepageCtaSection } from "./homepage/src/surface_homepage_cta_section_component";
-import { HomepageFooter } from "./homepage/src/surface_homepage_footer_component";
 import { HomepagePageLayout } from "./homepage/src/surface_homepage_page_layout";
 import { HOMEPAGE_ROUTES } from "./homepage/src/surface_homepage_router";
 import { homepageStore } from "./homepage/src/surface_homepage_store";
+
+// Shared header + hero (single source of truth for all pages)
+import { HeaderMenu, HeaderMenuHero } from "./header/src/index";
+
+// Shared footer (single source of truth for all pages)
+import { Footer } from "./footer/src/index";
+
+// Gallery surfaces
 import {
   GallerySurface,
   type GalleryFeatured,
   type GalleryItem,
 } from "./gallery/src/surface_gallery_component";
-import { StudioLanding } from "./studio/src/surface_studio_landing_component";
-import { toErrorSignal } from "./shared/src/shell/utility_error_signal_converter";
-export { toErrorSignal };
 
-// Gallery + studio surfaces — imported here so each surface is reachable
-// from this root_*_entry file and AES506 surface-orphan does not fire.
-// StudioLanding internally imports all studio sub-surfaces, so importing it
-// keeps the whole studio surface tree reachable via the import graph.
-import { ctaStyle } from "./shared/src/utility_homepage_cta";
-export { ctaStyle };
+// Studio surfaces
+import { StudioLanding } from "./studio/src/surface_studio_landing_component";
+
+// Shared header + hero re-exported for AES506 surface-orphan compliance.
+export { HeaderMenu, HeaderMenuHero };
+
+// Shared footer re-exported for AES506 surface-orphan compliance.
+export { Footer };
 
 export const registry = {
-  StatusBar: StatusBar,
-  InputPanel: InputPanel,
-  ConfigPanel: ConfigPanel,
-  RunControls: RunControls,
-  ProgressPanel: ProgressPanel,
-  OutputPanel: OutputPanel,
-  ErrorPanel: ErrorPanel,
+  HeaderMenu,
+  HeaderMenuHero,
+  Footer,
+  QueueSurface,
   GallerySurface,
   StudioLanding,
-  // Homepage routes registered; root resolves lazy imports at mount.
   HOMEPAGE_ROUTES,
 };
 
-// Static module-level empty arrays so QueueSurface receives stable references
-// across renders (preserves shallow-memoization reference equality).
-const EMPTY_QUEUED: readonly QueuedItem[] = [];
-const EMPTY_COMPLETED: readonly CompletedItem[] = [];
-
-function DashboardRoot() {
-  const { orchestrator } = useMemo(() => createWebDependencies(), []);
-
-  const ctrl = useDashboard(orchestrator);
-  const fullCtrl = orchestrator as unknown as IDashboardAggregate;
-
-  return createElement(App, {
-    health: ctrl.health,
-    statusSlot: createElement(StatusBar, {
-      health: ctrl.health,
-      run: ctrl.run,
-      progress: ctrl.progress,
-      baseUrl: ctrl.baseUrl,
-    }),
-    inputSlot: createElement(InputPanel, {
-      snapshot: ctrl,
-      onInspect: () => void fullCtrl.inspectPsd(),
-      onSetInput: (p: string) =>
-        fullCtrl.setInputPath(p as unknown as InputPath),
-      onSetOutput: (p: string) =>
-        fullCtrl.setOutputPath(p as unknown as OutputPath),
-    }),
-    configSlot: createElement(ConfigPanel, { config: ctrl.config }),
-    runSlot: createElement(RunControls, { ctrl: fullCtrl }),
-    progressSlot: createElement(ProgressPanel, {
-      run: ctrl.run,
-      progress: ctrl.progress,
-      warning: ctrl.progressWarning,
-    }),
-    outputSlot: createElement(OutputPanel, {
-      run: ctrl.run,
-      result: ctrl.result,
-      meta: ctrl.outputMeta,
-      baseUrl: ctrl.baseUrl,
-      onRefresh: () => void fullCtrl.refreshOutput(),
-    }),
-    errorSlot: createElement(ErrorPanel, {
-      error: ctrl.error,
-      onDismiss: () => fullCtrl.dismissError(),
-    }),
-    queueSlot: createElement(QueueSurface, {
-      active: { run: ctrl.run, progress: ctrl.progress },
-      queued: EMPTY_QUEUED,
-      completed: EMPTY_COMPLETED,
-      onPause: () => void fullCtrl.execute({ operation: "cancel" }),
-      onCancel: (runId: string) => {
-        if (ctrl.run && runId === ctrl.run.run_id) {
-          void fullCtrl.execute({ operation: "cancel" });
-        }
-      },
-    }),
-    studioSlot: createElement(StudioLanding),
-  });
-}
+// ---------------------------------------------------------------------------
+// Homepage
+// ---------------------------------------------------------------------------
 
 /**
  * Homepage route branch: renders HomepagePageLayout with all section surfaces
@@ -160,53 +84,57 @@ function HomepageRoot() {
     () => ({ queueCount: 0, isMobileMenuOpen: false }),
   );
 
+  const header = createElement(HeaderMenu, {
+    brandName: "Timelapse Studio",
+    brandIcon: "motion_photos_on",
+    queueCount: state.queueCount,
+    activePage: "home",
+    navLinks: [
+      { id: "home", label: "Home", href: "#", active: true },
+      { id: "studio", label: "Studio", href: "#studio" },
+      { id: "queue", label: "Queue", href: "#queue" },
+      { id: "gallery", label: "Gallery", href: "#gallery" },
+    ],
+    isMobileMenuOpen: state.isMobileMenuOpen,
+    onSettings: () => homepageStore.toggleMobileMenu(),
+    user: {
+      name: "Devin Atelier",
+      plan: "Pro License",
+      initials: "DA",
+    },
+  });
+
+  const hero = createElement(HomepageHero, {
+    tag: "PSD to Video Engine",
+    headline: "Turn Layered PSD",
+    headlineAccent: "Into Cinematic Timelapse.",
+    subhead:
+      "Instant apparel construction timelapses directly from your Photoshop layers. 1080p 60 FPS, ready for showcase.",
+    primaryCta: {
+      label: "Open Studio",
+      icon: "play_circle",
+      href: "#studio",
+      variant: "white",
+    },
+    secondaryCta: {
+      label: "Examples",
+      icon: "visibility",
+      href: "#showcase",
+      variant: "subtle",
+    },
+    metrics: [
+      { value: "60 FPS", label: "Smooth Motion" },
+      { value: "1080p", label: "Full Precision" },
+      { value: "< 15s", label: "Cloud Render" },
+    ],
+    canvasLabel: "STUDIO_CANVAS // URBAN_UTILITY_HOODIE.psd",
+    canvasFps: "1080p • 60fps",
+    canvasStatus: "live",
+  });
+
   return createElement(HomepagePageLayout, {
-    header: createElement(HomepageHeader, {
-      brandName: "Timelapse Studio",
-      brandIcon: "motion_photos_on",
-      queueCount: state.queueCount,
-      navLinks: [
-        { id: "home", label: "Home", href: "#", active: true },
-        { id: "studio", label: "Studio", href: "#studio" },
-        { id: "queue", label: "Queue", href: "#queue" },
-        { id: "gallery", label: "Gallery", href: "#gallery" },
-      ],
-      isMobileMenuOpen: state.isMobileMenuOpen,
-      onOpenStudio: () => homepageStore.toggleMobileMenu(),
-      onSettings: () => homepageStore.toggleMobileMenu(),
-      user: {
-        name: "Devin Atelier",
-        plan: "Pro License",
-        initials: "DA",
-      },
-    }),
-    hero: createElement(HomepageHero, {
-      tag: "PSD to Video Engine",
-      headline: "Turn Layered PSD",
-      headlineAccent: "Into Cinematic Timelapse.",
-      subhead:
-        "Instant apparel construction timelapses directly from your Photoshop layers. 1080p 60 FPS, ready for showcase.",
-      primaryCta: {
-        label: "Open Studio",
-        icon: "play_circle",
-        href: "#studio",
-        variant: "white",
-      },
-      secondaryCta: {
-        label: "Examples",
-        icon: "visibility",
-        href: "#showcase",
-        variant: "subtle",
-      },
-      metrics: [
-        { value: "60 FPS", label: "Smooth Motion" },
-        { value: "1080p", label: "Full Precision" },
-        { value: "< 15s", label: "Cloud Render" },
-      ],
-      canvasLabel: "STUDIO_CANVAS // URBAN_UTILITY_HOODIE.psd",
-      canvasFps: "1080p • 60fps",
-      canvasStatus: "live",
-    }),
+    header,
+    hero,
     features: createElement(HomepageFeatures, {
       eyebrow: "Core Architecture",
       heading: "Engineered for Apparel Designers",
@@ -324,33 +252,17 @@ function HomepageRoot() {
         variant: "subtle",
       },
     }),
-    footer: createElement(HomepageFooter, {
-      statusLabel: "System Status",
-      quickLinks: [
-        { label: "Docs", href: "#docs" },
-        { label: "Status", href: "#status" },
-        { label: "Community", href: "#community" },
-      ],
-      copyright: "© 2026 PSD Timelapse",
-    }),
+    footer: createElement(Footer, APP_FOOTER),
   });
 }
 
-/**
- * Standalone application pages. Consulted before HOMEPAGE_ROUTES so that
- * `#studio` opens the studio editor while `/` and `#showcase` keep resolving
- * to the homepage. Anything unmatched still falls back to DashboardRoot.
- */
+// ---------------------------------------------------------------------------
+// App pages — all share HeaderMenu + HeaderMenuHero
+// ---------------------------------------------------------------------------
+
 export const APP_ROUTES: string[] = ["/queue", "/gallery", "/studio"];
 
-/**
- * Representative queue rows. The API persists no queue yet, so an idle queue
- * page would otherwise render two empty sections; a live list always wins.
- */
-/**
- * Reference artwork for the demo rows (aida-public URLs, verified HTTP 200).
- * Live items never receive these — they stand in only for the showcase dataset.
- */
+// Mock data for Queue page
 const DEMO_ART_HOODIE =
   "https://lh3.googleusercontent.com/aida-public/AB6AXuC9EBMpSgAaY1x2hgi1hBKfFY4gPYycA8R9BZMgGc-pYRG9549TNW8tpbKmQr-OCkRBd8BwC1aknlevFHUoc-72Y7XmiwY9CkQxDX2VSBP5B7utI5Tfa-KiRe2md-byQDv08mwu4SstghFcEI8LAZ-uPAgU1QoplCkMDfEIOrsgh5BbNHd_SzQ4pkzvvNYAUlb_BuY0wy5DkbhnxyCT9c_dhD_lv8WeIa_GF6ANwfXY";
 const DEMO_ART_OVERSIZE =
@@ -373,7 +285,6 @@ const DEMO_QUEUED: readonly QueuedItem[] = [
   },
 ];
 
-/** Representative completed renders — same stand-in rule as DEMO_QUEUED. */
 const DEMO_COMPLETED: readonly CompletedItem[] = [
   {
     id: "demo-done-1",
@@ -393,11 +304,7 @@ const DEMO_COMPLETED: readonly CompletedItem[] = [
   },
 ];
 
-/**
- * Representative active render. Mounted only while the orchestrator reports no
- * real run, so the active card never claims progress the API is not making.
- */
-const DEMO_ACTIVE = {
+const DEMO_ACTIVE: { run: RunHandle; progress: ProgressSnapshot } = {
   run: {
     run_id: "demo-active",
     state: "compositing",
@@ -412,11 +319,8 @@ const DEMO_ACTIVE = {
     message: "~8s left",
   },
 };
-/**
- * Reference gallery content (aida-public URLs, verified HTTP 200). The
- * featured card and the recent grid are showcase stand-ins under the same
- * rule as the queue's completed rows; a live completed render is prepended.
- */
+
+// Mock data for Gallery page
 const DEMO_GALLERY_FEATURED_ART =
   "https://lh3.googleusercontent.com/aida-public/AB6AXuDzH_Qujrtr7qLpmxSPPizqLlwLfrxH4ukPZHsFezHecCbbhZsCWa07aPiJXAI9KdThGO4cUwNnSt2h_Z67luqgrC1uQvHdphwxqOiflatYR_jNF2sRm2tK6L4OEOJ1lPVD7iBEvafUYMdidty0ZAh5c7XOHy1AVISSVvV3d3af8rXjPCW68l7igRt7xYJTlvH8UOPMZyYBawJZlBDPhodZY6HtfnUhSGNlrqoqB_EH";
 const DEMO_GALLERY_ART_CYBERPUNK =
@@ -444,7 +348,6 @@ const DEMO_GALLERY_FEATURED: GalleryFeatured = {
   status: "Ready for production",
 };
 
-/** Recent renders grid — same stand-in rule as DEMO_COMPLETED. */
 const DEMO_GALLERY_RECENT: readonly GalleryItem[] = [
   {
     id: "demo-gallery-1",
@@ -490,120 +393,144 @@ const DEMO_GALLERY_RECENT: readonly GalleryItem[] = [
   },
 ];
 
-/** Completed total behind the page-head pill (the reference shows 12). */
 const DEMO_GALLERY_TOTAL = 12;
 
-/**
- * Live completed render → gallery card (title, mm:ss, meta with output
- * size). Any other run state returns null so the showcase dataset stands.
- */
-function galleryLiveItem(
-  result: RunResult | null,
-  meta: OutputMeta | null,
-): GalleryItem | null {
-  if (result === null || result.state.toLowerCase() !== "completed") {
-    return null;
-  }
-  const base = result.input_path.split(/[\\/]/).pop() ?? result.input_path;
-  const dot = base.lastIndexOf(".");
-  const title = dot > 0 ? base.slice(0, dot) : base;
-  const seconds =
-    result.fps > 0 ? Math.round(result.total_frames / result.fps) : 0;
-  const duration = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
-  const bytes = meta?.size_bytes ?? meta?.size ?? null;
-  let size = "";
-  if (bytes !== null && Number.isFinite(bytes) && bytes >= 0) {
-    const units = ["B", "KiB", "MiB", "GiB", "TiB"];
-    let value = bytes;
-    let unit = 0;
-    while (value >= 1024 && unit < units.length - 1) {
-      value /= 1024;
-      unit += 1;
-    }
-    size = ` · ${unit === 0 ? value : value.toFixed(1)} ${units[unit]}`;
-  }
-  return {
-    id: result.run_id,
-    title,
-    duration,
-    meta: `1080p ${result.fps}fps${size}`,
-  };
-}
+// Shared nav links used by all app pages
+const APP_NAV_LINKS = [
+  { id: "home", label: "Home", href: "#" },
+  { id: "studio", label: "Studio", href: "#studio" },
+  { id: "queue", label: "Queue", href: "#queue" },
+  { id: "gallery", label: "Gallery", href: "#gallery" },
+];
 
-/** Queue page: the queue surface mounted standalone on the live orchestrator. */
+const APP_USER = {
+  name: "Devin Atelier",
+  plan: "Pro License",
+  initials: "DA",
+};
+
+const APP_HEADER = {
+  brandName: "Timelapse Studio",
+  brandIcon: "motion_photos_on",
+};
+
+const APP_FOOTER = {
+  statusLabel: "System Status",
+  quickLinks: [
+    { label: "Docs", href: "#docs" },
+    { label: "Status", href: "#status" },
+    { label: "Community", href: "#community" },
+  ],
+  copyright: "© 2026 PSD Timelapse",
+};
+
+/** Queue page: shared header + hero + QueueSurface with pure mock data. */
 function QueueRoot() {
-  const { orchestrator } = useMemo(() => createWebDependencies(), []);
-  const ctrl = useDashboard(orchestrator);
-  const fullCtrl = orchestrator as unknown as IDashboardAggregate;
-
-  const hasLiveRun = ctrl.run !== null;
-
   return createElement(
     "div",
     { className: "pt-app-page" },
+    createElement(HeaderMenu, {
+      ...APP_HEADER,
+      queueCount: 0,
+      activePage: "queue",
+      navLinks: APP_NAV_LINKS,
+      isMobileMenuOpen: false,
+      onSettings: () => {},
+      user: APP_USER,
+    }),
+    createElement(HeaderMenuHero, {
+      tag: "Queue",
+      headline: "Render Queue",
+      headlineAccent: "Track your active renders.",
+      subhead:
+        "Monitor render progress, pause/cancel runs, and access completed output files.",
+      metrics: [
+        { value: "1 Active", label: "Rendering" },
+        { value: "2 Queued", label: "Pending" },
+        { value: "2 Completed", label: "Ready to download" },
+      ],
+    }),
     createElement(QueueSurface, {
-      active: hasLiveRun
-        ? { run: ctrl.run, progress: ctrl.progress }
-        : DEMO_ACTIVE,
+      active: DEMO_ACTIVE,
       queued: DEMO_QUEUED,
       activeImageSrc: DEMO_ART_HOODIE,
       completed: DEMO_COMPLETED,
       onPause: () => {
-        if (hasLiveRun) void fullCtrl.execute({ operation: "cancel" });
+        // Mock: no-op
       },
-      onCancel: (runId: string) => {
-        if (hasLiveRun && ctrl.run !== null && runId === ctrl.run.run_id) {
-          void fullCtrl.execute({ operation: "cancel" });
-        }
+      onCancel: () => {
+        // Mock: no-op
       },
     }),
+    createElement(Footer, APP_FOOTER),
   );
 }
 
-/** Gallery page: gallery surface mounted standalone on the live orchestrator. */
+/** Gallery page: shared header + hero + GallerySurface with pure mock data. */
 function GalleryRoot() {
-  const { orchestrator } = useMemo(() => createWebDependencies(), []);
-  const ctrl = useDashboard(orchestrator);
-  const fullCtrl = orchestrator as unknown as IDashboardAggregate;
-  const live = galleryLiveItem(ctrl.result, ctrl.outputMeta);
-
-  const recent: readonly GalleryItem[] =
-    live !== null ? [live, ...DEMO_GALLERY_RECENT] : DEMO_GALLERY_RECENT;
-
-  const outputUrl = (runId: string): string =>
-    `${ctrl.baseUrl}/api/renders/${encodeURIComponent(runId)}/output`;
-
   return createElement(
     "div",
     { className: "pt-app-page" },
+    createElement(HeaderMenu, {
+      ...APP_HEADER,
+      queueCount: 0,
+      activePage: "gallery",
+      navLinks: APP_NAV_LINKS,
+      isMobileMenuOpen: false,
+      onSettings: () => {},
+      user: APP_USER,
+    }),
+    createElement(HeaderMenuHero, {
+      tag: "Gallery",
+      headline: "Showcase Karya Desainer",
+      headlineAccent: "Curated apparel renders.",
+      subhead:
+        "Browse featured and recent PSD-to-video timelapse renders from the community.",
+      metrics: [
+        { value: "12", label: "Total renders" },
+        { value: "Featured", label: "Oversize Hoodie" },
+        { value: "1080p 60fps", label: "Export quality" },
+      ],
+    }),
     createElement(GallerySurface, {
       featured: DEMO_GALLERY_FEATURED,
-      recent,
-      completedCount: DEMO_GALLERY_TOTAL + (live !== null ? 1 : 0),
-      onPlay: (id: string) => {
-        if (live !== null && id === live.id) {
-          window.open(outputUrl(id), "_blank", "noopener");
-        }
+      recent: DEMO_GALLERY_RECENT,
+      completedCount: DEMO_GALLERY_TOTAL,
+      onPlay: () => {
+        // Mock: no-op
       },
-      onDownload: (id: string) => {
-        if (live === null || id !== live.id) return;
-        const anchor = document.createElement("a");
-        anchor.href = outputUrl(id);
-        anchor.download = "";
-        anchor.click();
+      onDownload: () => {
+        // Mock: no-op
       },
-      onRefresh: () => void fullCtrl.execute({ operation: "refreshOutput" }),
+      onRefresh: () => {
+        // Mock: no-op
+      },
     }),
+    createElement(Footer, APP_FOOTER),
   );
 }
 
-/** Studio page: the studio editor mounted standalone. */
+/** Studio page: shared header + StudioLanding only. No hero section. */
 function StudioRoot() {
-  return createElement(StudioLanding, {});
+  return createElement(
+    "div",
+    { className: "pt-app-page" },
+    createElement(HeaderMenu, {
+      ...APP_HEADER,
+      queueCount: 0,
+      activePage: "studio",
+      navLinks: APP_NAV_LINKS,
+      isMobileMenuOpen: false,
+      onSettings: () => {},
+      user: APP_USER,
+    }),
+    createElement(StudioLanding, {}),
+    createElement(Footer, APP_FOOTER),
+  );
 }
 
 // Route resolution: app routes win, then the homepage table, then the
-// dashboard fallback. Re-renders on hashchange/popstate so navigation after
+// homepage fallback. Re-renders on hashchange/popstate so navigation after
 // mount switches the mounted branch.
 export function resolveRootComponent(): ComponentType<{}> {
   const rawHash = window.location.hash.slice(1);
@@ -611,10 +538,10 @@ export function resolveRootComponent(): ComponentType<{}> {
   if (hash === "/queue") return QueueRoot;
   if (hash === "/gallery") return GalleryRoot;
   if (hash === "/studio") return StudioRoot;
-  return HOMEPAGE_ROUTES.includes(hash) ? HomepageRoot : DashboardRoot;
+  return HOMEPAGE_ROUTES.includes(hash) ? HomepageRoot : HomepageRoot;
 }
 
-export { HomepageRoot, DashboardRoot, QueueRoot, GalleryRoot, StudioRoot };
+export { HomepageRoot, QueueRoot, GalleryRoot, StudioRoot };
 
 function RootRouter() {
   const [Component, setComponent] =

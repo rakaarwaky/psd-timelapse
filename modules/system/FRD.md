@@ -20,9 +20,9 @@ Only one render job may be active at a time. Intra-run parallelism is permitted 
 
 ## Functional Requirements
 
-### FR-SYSTEM-001: Typed configuration and structured logging
+### FR-SYSTEM-001: Configuration
 
-**Description:** The System module accepts one `.psd` input path, loads typed local configuration, validates `schema_version` before override keys, and discovers config through an ordered rule shared by CLI, API, and library callers. Structured logging records run id and stage on every logged event; the terminal state and slot release are atomic via `_publish_terminal`.
+**Description:** The System module accepts one `.psd` input path, loads typed local configuration, validates `schema_version` before override keys, and discovers config through an ordered rule shared by CLI, API, and library callers.
 
 #### Business Logic
 
@@ -31,21 +31,18 @@ Only one render job may be active at a time. Intra-run parallelism is permitted 
 - The optional integer `schema_version` is validated before override keys, so a file this build cannot read reports the version instead of its keys as unknown.
 - Missing config file → error naming the offending key.
 - Unknown config key → rejected.
-- Every log line carries run id and stage.
-- Terminal state publication and slot release are one lock section on all three terminal paths.
-- A terminal snapshot is never observable while the slot is still claimed.
 
 #### Edge Cases
 
-- Cancel request during active run → terminal published at frame boundary, one step before reservation release.
-- Retry fired at t0 after terminal observed → accepted.
+- Config file with unknown keys → rejected.
+- Config file with invalid schema_version → rejected.
 
 #### Technical Specification
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `ISystemConfigurationProtocol` / `ISystemProtocol` |
-| Method | `execute` |
+| Protocol | `ISystemConfigurationProtocol` |
+| Method | `load` |
 | Input | Config path (optional) or discovery rule |
 | Output | Typed local configuration |
 | Error | Missing file is an error; unknown key rejected |
@@ -63,32 +60,32 @@ Only one render job may be active at a time. Intra-run parallelism is permitted 
 |---------------|-------|
 | Metric | 0 |
 
-### FR-SYSTEM-002: Local path management and run-state observability
+### FR-SYSTEM-002: Evidence
 
-**Description:** Local path management resolves run folders and workspace directories, honouring configured `output_dir`/`workspace_dir`. Run-state observability tracks progress and terminal state; `overall_percent` freezes at the last active stage on terminal (FAILED/CANCELLED).
+**Description:** Evidence persistence records structured lifecycle events, progress snapshots, and error records for one run, and writes them to a local evidence destination.
 
 #### Business Logic
 
-- `prepare()` honours configured `output_dir`/`workspace_dir`.
-- Output path confines to managed directories.
-- Invalid output path → rejected before any run folder.
-- A failed or cancelled run freezes `overall_percent` at the last active stage instead of reporting 100.
-- All documented states are observable through progress events.
+- `initialize()` creates the run evidence destination.
+- `record_progress()` persists one lifecycle/progress record.
+- `record_error()` persists one failure or cancellation record with code/stage context.
+- `log_path()` returns the local evidence path for a run.
+- `flush()` writes out and releases the evidence destination at terminal state.
 
 #### Edge Cases
 
-- Failed run → percent frozen, not 100.
-- Cancelled run → percent frozen, not 100.
+- Evidence destination cannot be created → structured error.
+- Flush after terminal state → no-op.
 
 #### Technical Specification
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `ISystemWorkspaceProtocol` / `ISystemProtocol` |
-| Method | `execute` |
-| Input | Configured output_dir, workspace_dir |
-| Output | Resolved run folder paths |
-| Error | Invalid path rejected |
+| Protocol | `ISystemEvidenceProtocol` |
+| Method | `initialize`, `record_progress`, `record_error`, `log_path`, `flush` |
+| Input | Run paths, progress snapshot, error details |
+| Output | Evidence files written |
+| Error | Structured error if destination cannot be created |
 | Event | None |
 
 #### Test
@@ -103,31 +100,30 @@ Only one render job may be active at a time. Intra-run parallelism is permitted 
 |---------------|-------|
 | Metric | 0 |
 
-### FR-SYSTEM-003: Cancellation signaling
+### FR-SYSTEM-003: Logging
 
-**Description:** Cancellation signaling supports spawn rollback, per-stage timeout budgets, cancellation flush, progress reset, and `CLEANUP_FAILED`.
+**Description:** Structured logging records run id and stage on every logged event; the terminal state and slot release are atomic via `_publish_terminal`.
 
 #### Business Logic
 
-- Spawn rollback cancels an in-flight spawn.
-- Per-stage timeout budgets abort overlong stages.
-- Cancellation flush drains pending progress.
-- `CLEANUP_FAILED` is reported when cleanup cannot complete safely.
+- Every log line carries run id and stage.
+- Terminal state publication and slot release are one lock section on all three terminal paths.
+- A terminal snapshot is never observable while the slot is still claimed.
 
 #### Edge Cases
 
-- Cleanup cannot start (controller active or unsafe cleanup) → structured rejection.
-- Cancel during run → flush then terminal.
+- Cancel request during active run → terminal published at frame boundary, one step before reservation release.
+- Retry fired at t0 after terminal observed → accepted.
 
 #### Technical Specification
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `ISystemProtocol` |
-| Method | `execute` |
-| Input | Cancel request |
-| Output | Cancellation acknowledged / `CLEANUP_FAILED` |
-| Error | Structured rejection if cleanup cannot start |
+| Protocol | N/A (logging utility) |
+| Method | Log |
+| Input | Run id, stage, message |
+| Output | Structured log entries |
+| Error | None |
 | Event | None |
 
 #### Test
@@ -142,28 +138,30 @@ Only one render job may be active at a time. Intra-run parallelism is permitted 
 |---------------|-------|
 | Metric | 0 |
 
-### FR-SYSTEM-004: Cleanup
+### FR-SYSTEM-004: Pipeline
 
-**Description:** Cleanup removes orphan run folders at import time and collects smoke test results.
+**Description:** Pipeline coordination manages the render pipeline lifecycle: render execution, cancellation, and active state tracking.
 
 #### Business Logic
 
-- Orphan run folders are removed by cleanup.
-- Smoke test runs at import time and collects tests.
+- `active` property returns whether the downstream pipeline is active.
+- `render()` executes one render and adapts its result to System taxonomy.
+- `cancel()` requests cancellation from the active downstream pipeline.
 
 #### Edge Cases
 
-- None (cleanup is best-effort).
+- Cancel when no pipeline is active → no-op.
+- Render when pipeline is already active → reject.
 
 #### Technical Specification
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `ISystemProtocol` |
-| Method | `execute` |
-| Input | Run folder paths |
-| Output | Orphan folders removed |
-| Error | Best-effort; no error raised |
+| Protocol | `ISystemPipelineProtocol` |
+| Method | `render`, `cancel`, `active` |
+| Input | Run id, render request, progress callback |
+| Output | Pipeline result, cancellation acknowledgment |
+| Error | Rejection if pipeline is already active |
 | Event | None |
 
 #### Test
@@ -178,28 +176,30 @@ Only one render job may be active at a time. Intra-run parallelism is permitted 
 |---------------|-------|
 | Metric | 0 |
 
-### FR-SYSTEM-005: Retry support
+### FR-SYSTEM-005: Progress
 
-**Description:** Retry support allows a new run after a terminal state, with the refused window reduced from 257 ms to 5 ms.
+**Description:** Progress aggregation tracks monotonic run progress and produces a snapshot at each stage transition.
 
 #### Business Logic
 
-- A retry fired at t0 (after terminal observed) is accepted instead of 409.
-- Refused window measured live went from 257 ms to 5 ms.
+- `snapshot()` returns a monotonic System progress snapshot.
+- `reset()` forgets monotonic tracking for one finished run identity.
+- `overall_percent` freezes at the last active stage on terminal (FAILED/CANCELLED).
 
 #### Edge Cases
 
-- Retry before terminal observed → 409 `ACTIVE_JOB_CONFLICT`.
+- Failed run → percent frozen, not 100.
+- Cancelled run → percent frozen, not 100.
 
 #### Technical Specification
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `ISystemProtocol` |
-| Method | `execute` |
-| Input | Retry request |
-| Output | Fresh run identity |
-| Error | 409 if retry before terminal observed |
+| Protocol | `ISystemProgressProtocol` |
+| Method | `snapshot`, `reset` |
+| Input | Run id, pipeline progress |
+| Output | Progress snapshot |
+| Error | None |
 | Event | None |
 
 #### Test
@@ -214,27 +214,33 @@ Only one render job may be active at a time. Intra-run parallelism is permitted 
 |---------------|-------|
 | Metric | 0 |
 
-### FR-SYSTEM-006: Packaging metadata
+### FR-SYSTEM-006: Workspace
 
-**Description:** Packaging metadata matches PRD requirements for the System module package.
+**Description:** Local path management resolves run folders and workspace directories, honouring configured `output_dir`/`workspace_dir`.
 
 #### Business Logic
 
-- Package metadata fields match PRD specification.
+- `validate_input()` validates that a requested PSD exists and is supported.
+- `prepare()` honours configured `output_dir`/`workspace_dir`.
+- `cleanup()` removes temporary and unsuccessful output artifacts.
+- `init_workspace()` initializes local `.psdtimelapse` directory with XDG symlinks.
+- Output path confines to managed directories.
+- Invalid output path → rejected before any run folder.
 
 #### Edge Cases
 
-- None.
+- Invalid output path → rejected.
+- Cleanup fails → structured error.
 
 #### Technical Specification
 
 | Aspect | Detail |
 |--------|--------|
-| Protocol | `ISystemProtocol` |
-| Method | `execute` |
-| Input | Package definition |
-| Output | Metadata matching PRD |
-| Error | None |
+| Protocol | `ISystemWorkspaceProtocol` |
+| Method | `validate_input`, `prepare`, `cleanup`, `init_workspace` |
+| Input | Render request, run id, config |
+| Output | Resolved run folder paths, workspace initialization |
+| Error | Invalid path rejected; cleanup failure reported |
 | Event | None |
 
 #### Test

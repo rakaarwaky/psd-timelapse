@@ -1,145 +1,101 @@
 # DESIGN — Web API Transport
 
-> Visual and interaction contract. Tokens, scales, and component anatomy.
-> Audience: designers, surface engineers, TUI developers.
-> Condition: [ROADMAP.md](../../ROADMAP.md) (workspace) + each feature
-> [BACKLOG.md](BACKLOG.md).
-
 ## Design Overview
 
-The Web API Transport surface renders dashboard snapshots, stream state, and run
-progress for the psd-timelapse web client. It exposes a single dashboard view
-backed by the `IDashboardAggregate` contract, with tokenized visual styles for
-surfaces, accents, hairlines, and elevation tiers. Component anatomy covers
-buttons, status chips, parallel stream cards, input fields, and navigation so
-every widget reuses the same token scale instead of ad-hoc colors.
+The Web API Transport surface is the local HTTP boundary for PSD Timelapse. It exposes the System and Scripting aggregates as a typed FastAPI application that a dashboard polls or streams: health and config at the top, one inspect operation for input validation, the render lifecycle (start, progress, result, view, events, cancel, retry), and output retrieval. Every route is declared with a `response_model` and its failure statuses, so `GET /openapi.json` is the machine-readable promise the dashboard consumes. The surface owns only transport concerns — request validation, output-path confinement, CORS, request correlation, and the unified error envelope `{"error": {"code", "message", "stage"}}`; pipeline behavior lives in the aggregates it delegates to. The local profile binds loopback by default, and hosting is an explicit operator decision rather than a silent default.
 
 ## Design Requirements
 
-Token-based visual style: all colors, hairlines, contours, elevation values, typography, spacing, and shapes resolve from the design token tables below. No component may hardcode a hex color or pixel value that is not declared as a token.
+### DS-API-001: Transport envelope and error taxonomy
 
-Component anatomy: buttons, status indicators, parallel stream cards, input fields, and the navigation tab bar follow the token scales below. Each component reuses shared tokens for radius, elevation, and spacing instead of ad-hoc values.
+| Variant | Use case | Token | Value |
+|---------|----------|-------|-------|
+| Error envelope | Every failure across all routes | `envelope.error` | `{"error": {"code": str, "message": str, "stage": str \| null}}`; emitted by `surface_api_response_view.error_envelope` |
+| ApiErrorCode | Transport-level codes the System taxonomy does not own | `error.code` | `REQUEST_INVALID`, `RUN_NOT_FOUND`, `CONTROLLER_ERROR`, `UNSUPPORTED_OPERATION` (`surface_api_response_view.ApiErrorCode`) |
+| Status mapping | How a controller code becomes HTTP | `status.for-code` | `ACTIVE_JOB_CONFLICT`→409, `INPUT_MISSING`/`INPUT_UNSUPPORTED`/`CONFIG_INVALID`/`VALIDATION_FAILED`→400, `OUTPUT_UNAVAILABLE`→409, otherwise 500 |
+| Framework failures | Starlette-generated 4xx/5xx without an `ApiTransportError` | `envelope.framework` | `error_envelope_for_status`: 404→`RUN_NOT_FOUND`, other 4xx→`REQUEST_INVALID`, 5xx→`CONTROLLER_ERROR` |
+| Unmapped failure | Any unhandled exception | `envelope.unexpected` | `CONTROLLER_ERROR` envelope; raw text only on loopback, otherwise `Internal error {request_id}` (hosted profile) |
+| Pipeline stage | Stage the failure was raised in | `envelope.stage` | `PipelineStage.value` when known, `null` otherwise |
 
-Colors
+### DS-API-002: Health and config
 
-| Token | Value | Usage |
-|-------|-------|-------|
-| `--surface-base` | #ffffff | default background |
-| `--surface-muted` | #f5f5f5 | card backgrounds, alternate rows |
-| `--surface-elevated` | #ffffff | overlays, popups |
-| `--color-primary` | #0066cc | primary actions, links, active states |
-| `--color-secondary` | #666666 | secondary actions, secondary emphasis |
-| `--color-tertiary` | #999999 | tertiary accents, low-emphasis highlights |
-| `--color-error` | #cc0000 | error states, validation failures |
-| `--color-warning` | #cc8800 | warning states, caution notices |
-| `--color-info` | #0066cc | informational banners |
-| `--color-success` | #008800 | success confirmations |
+| Variant | Use case | Token | Value |
+|---------|----------|-------|-------|
+| `GET /api/health` | Service liveness plus controller state | `route.health` | `{"status": "ok", "state": <PipelineStage.value>}` |
+| `GET /api/config` | Validated local System configuration | `route.config` | `width`, `height`, `fps`, `codec`, `crf`, `preset`, `pixel_format`, `output_dir`, `workspace_dir`, `cleanup_on_failure` |
+| Typed responses | Contract declaration | `response.model` | `HealthResponse`, `ConfigResponse` in `surface_api_schema_view.py` |
 
-Hairlines and Contours
+### DS-API-003: Inspect input
 
-| Token | Value | Usage |
-|-------|-------|-------|
-| `--hairline-thin` | 1px | separator, hairline dividers |
-| `--hairline-thick` | 2px | strong borders |
-| `--contour-radius-sm` | 4px | small component radius |
-| `--contour-radius-md` | 8px | card / dialog radius |
-| `--contour-radius-lg` | 16px | overlay / modal radius |
+| Variant | Use case | Token | Value |
+|---------|----------|-------|-------|
+| `POST /api/inspect` | Validate one local PSD without starting a render | `route.inspect` | Body `{input_path: str}`; delegates `VALIDATE_PSD`, `PARSE_PSD`, `CLASSIFY_LAYERS` to the Scripting aggregate |
+| Success | PSD accepted | `inspect.ok` | `{valid, summary{has_layers,width,height,layer_count,top_level_count}, layer_count, layers[{name,classification,reveal_style,bounds,visible}]}` |
+| Bad suffix | Input is not `.psd` | `inspect.bad-suffix` | 400, `INPUT_UNSUPPORTED`, stage `VALIDATING` |
+| Missing file | Path does not exist | `inspect.missing` | 400, `INPUT_MISSING`, stage `VALIDATING` |
+| Validation failure | Aggregate rejects the PSD | `inspect.rejected` | 400, `VALIDATION_FAILED`, stage `VALIDATING` |
 
-Typography
+### DS-API-004: Render lifecycle — start, progress, result
 
-| Token | Value | Usage |
-|-------|-------|-------|
-| `--font-family-sans` | system-ui, sans-serif | body, headings |
-| `--font-family-mono` | ui-monospace, monospace | code, literals |
-| `--type-scale-xs` | 0.75rem/1.4 | caption |
-| `--type-scale-sm` | 0.875rem/1.5 | label, helper |
-| `--type-scale-md` | 1rem/1.6 | body |
-| `--type-scale-lg` | 1.25rem/1.4 | heading level 3 |
-| `--type-scale-xl` | 1.5rem/1.3 | heading level 2 |
-| `--type-scale-xxl` | 2rem/1.2 | heading level 1 |
+| Variant | Use case | Token | Value |
+|---------|----------|-------|-------|
+| `POST /api/renders` | Start one render and return its handle | `route.render.start` | Body `{input_path: str, output_path?: str}`; returns `RunHandleResponse{run_id, state, input_path}` |
+| Output-path confinement | Validate `output_path` before dispatch | `render.confinement` | Reject non-`.mp4` and directory with 400 `REQUEST_INVALID`; accept only resolved paths under `output_dir` / `workspace_dir` / XDG data dir unless `PSD_TL_ALLOW_ANY_OUTPUT=1` |
+| Active conflict | Controller already running | `render.conflict` | 409 `ACTIVE_JOB_CONFLICT` |
+| `GET /api/renders/{run_id}/progress` | Poll one run's snapshot | `route.render.progress` | `ProgressResponse{run_id, stage, current, total, percent, message}` |
+| `GET /api/renders/{run_id}` | Terminal evidence | `route.render.result` | `RunResultResponse` with paths, `total_frames`, `fps`, `error`; 404 when no terminal result exists |
+| `GET /api/renders/{run_id}/view` | Single polled dashboard view | `route.render.view` | `{run_id, stage, progress, output_path (null until complete), error (null until stopped)}` |
+| Malformed run id | Non-UUID path segment | `render.bad-id` | 400 `REQUEST_INVALID` |
 
-Layout & Spacing
+### DS-API-005: Events stream
 
-| Token | Value | Usage |
-|-------|-------|-------|
-| `--space-unit` | 8px | base spacing unit |
-| `--space-xs` | 8px | 1 × `--space-unit` |
-| `--space-sm` | 16px | 2 × `--space-unit` |
-| `--space-md` | 24px | 3 × `--space-unit` |
-| `--space-lg` | 32px | 4 × `--space-unit` |
-| `--space-xl` | 48px | 6 × `--space-unit` |
-| `--space-xxl` | 64px | 8 × `--space-unit` |
-| `--grid-gap` | 16px | default gap between grid items |
+| Variant | Use case | Token | Value |
+|---------|----------|-------|-------|
+| `GET /api/renders/{run_id}/events` | Server-sent progress stream for one run | `route.events` | `text/event-stream`, `Cache-Control: no-cache`, `X-Accel-Buffering: no` |
+| Opening frame | Stream opens with current state | `events.opening` | `event: state` carrying `{run_id, state, stage}`; terminal result wins over an in-flight snapshot |
+| Progress frames | Monotonic updates | `events.progress` | `event: progress` emitted only when the payload changes; `retry: 150` reconnect hint |
+| Terminal frame | Run reached `COMPLETED` / `FAILED` / `CANCELLED` | `events.terminal` | `event: terminal` carrying `RunResultResponse`; stream closes after it |
+| Pre-stream 404 | Unknown run at open | `events.unknown` | 404 `RUN_NOT_FOUND` before any frame is emitted |
 
-Elevation & Depth
+### DS-API-006: Cancel and retry
 
-| Token | Value | Usage |
-|-------|-------|-------|
-| `--elevation-0` | none | flat surfaces |
-| `--elevation-1` | 0 1px 3px rgba(0,0,0,0.1) | cards, panels |
-| `--elevation-2` | 0 4px 12px rgba(0,0,0,0.15) | popovers, drawers |
-| `--elevation-3` | 0 8px 24px rgba(0,0,0,0.2) | dialogs, menus |
-| `--elevation-overlay` | 0 16px 48px rgba(0,0,0,0.25) | full-screen overlays |
+| Variant | Use case | Token | Value |
+|---------|----------|-------|-------|
+| `POST /api/renders/{run_id}/cancel` | Request cancellation | `route.cancel` | Returns `{cancelled: bool}`; `CANCELED_BY_CALLER` is the exact FRD §8 code string |
+| `POST /api/renders/{run_id}/retry` | Retry a terminal run | `route.retry` | Returns `RunHandleResponse` for the new run; 409 when the controller is busy |
+| Errors | Cancel/retry on unknown run | `route.cancel.errors` | 404 `RUN_NOT_FOUND` |
 
-Shapes
+### DS-API-007: Output retrieval
 
-| Token | Value | Usage |
-|-------|-------|-------|
-| `--shape-circle` | 50% | avatar, badge, FAB |
-| `--shape-round-sm` | 4px | small inputs |
-| `--shape-round-md` | 8px | buttons, cards |
-| `--shape-round-lg` | 16px | modals, panels |
+| Variant | Use case | Token | Value |
+|---------|----------|-------|-------|
+| `GET /api/renders/{run_id}/output/meta` | Download availability | `route.output.meta` | `OutputMetaResponse{available, video_path, size_bytes, state}`; 200 always reports availability (`available` false for not-yet-complete) |
+| `GET /api/renders/{run_id}/output` | Stream the MP4 | `route.output.download` | `FileResponse` with `video/mp4`; 409 `OUTPUT_UNAVAILABLE` for non-completed runs; 404 for unknown run or deleted file |
+| Honest availability | Only real paths are returned | `output.honest` | `video_path` is `null` unless the run is complete; the response never invents a download URL |
 
-Buttons & Triggers
+### DS-API-008: Request correlation and CORS
 
-| Variant | Use case | States | Token map |
-|---------|----------|--------|-----------|
-| primary | primary action | default / hover / pressed / disabled / focus | `--color-primary`, `--elevation-1` |
-| secondary | secondary action | default / hover / pressed / disabled / focus | `--color-secondary`, `--elevation-0` |
-| ghost | low-emphasis action | default / hover / pressed / disabled / focus | `--color-tertiary`, `--elevation-0` |
+| Variant | Use case | Token | Value |
+|---------|----------|-------|-------|
+| Correlation header | Tie app log, evidence, and error envelope to one call | `request.id` | `X-Request-ID` from caller or generated; bound by `RequestController` middleware, echoed on the response |
+| CORS allow-list | Loopback origins by default | `cors.loopback` | `LOOPBACK_ORIGIN_REGEX` matches `localhost`, `127/8`, `[::1]` on any port |
+| CORS extras | `PSD_API_CORS_ORIGINS` env var | `cors.extras` | Comma-separated origins appended to the loopback set; a `*` entry is dropped, never installed as a wildcard |
+| Methods | Allowed verbs | `cors.methods` | `GET`, `POST`, `OPTIONS` |
 
-Status Indicators & Chips
+### DS-API-009: OpenAPI contract
 
-| Variant | Use case | Semantic | Color token | States |
-|---------|----------|----------|-------------|--------|
-| status-idle | idle state | info | `--color-info` | default / active / muted |
-| status-running | running state | info | `--color-primary` | default / active / muted |
-| status-completed | completed state | success | `--color-success` | default / active / muted |
-| status-failed | failed state | error | `--color-error` | default / active / muted |
-| status-cancelled | cancelled state | warning | `--color-warning` | default / active / muted |
-
-Parallel Stream Cards
-
-| Field | Role |
-|-------|------|
-| icon / glyph | visual anchor |
-| headline | one-line description |
-| meta | secondary metadata |
-| action trigger | primary call-to-action |
-| state layer | progress / status indicator |
-
-Input Fields & Command Bar
-
-| Field | Role | States |
-|-------|------|--------|
-| label | field identifier | default / filled / error / disabled / focus |
-| hint | supporting copy | default / error |
-| input area | typed value | default / hover / focus / disabled |
-| suffix | action button | default / loading / error |
-
-Navigation & Tab Bar
-
-| Level | Role | States |
-|-------|------|--------|
-| global nav | workspace-level root | active / hover / selected |
-| local tab | section switcher | active / inactive / disabled |
-| breadcrumbs | path context | default / current |
+| Variant | Use case | Token | Value |
+|---------|----------|-------|-------|
+| Published document | Machine-readable promise | `openapi.endpoint` | `GET /openapi.json` serves the typed FastAPI document; title `PSD Timelapse API` |
+| Typed responses | No untyped 200 | `openapi.typed` | Every JSON success route declares a `response_model`; download routes declare `video/mp4`, events declare `text/event-stream` |
+| Failure statuses | Documented per route | `openapi.failures` | `error_responses(400, 404, 409, 500)` maps each status to the `ErrorResponse` schema |
+| Snapshot lock | Route set is pinned | `openapi.routes` | `unit_api_local_surface.DOCUMENTED_ROUTES` enumerates the 12 documented `(path, method)` pairs; drift fails CI |
 
 ## Reference
 
-| Artifact     | Purpose                                         | Link|
-|--------------|-------------------------------------------------|------|
-| PRD.md          | Business goals, user stories, and scope         | [PRD.md](../../PRD.md) |
-| Backlog.md      | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |
-| Roadmap.md      | Timeline, phasing, and dependencies             | [ROADMAP.md](../../ROADMAP.md) |
-| Architecture.md | System boundaries, tech stack, and infra        | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| Artifact | Purpose | Link |
+|----------|---------|------|
+| PRD.md | Business goals, user stories, and scope | [PRD.md](../../PRD.md) |
+| ROADMAP.md | Timeline, phasing, and dependencies | [ROADMAP.md](../../ROADMAP.md) |
+| ARCHITECTURE.md | System boundaries, tech stack, and infrastructure | [ARCHITECTURE.md](../../ARCHITECTURE.md) |
+| BACKLOG.md | Task tracking, epics, and implementation status | [BACKLOG.md](BACKLOG.md) |

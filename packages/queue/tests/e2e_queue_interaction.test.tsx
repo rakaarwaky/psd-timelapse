@@ -1,16 +1,15 @@
 /**
  * E2E tests for QueueSurface full render-queue flows: active → completed
  * transitions, pause/cancel callbacks, queued item ordering, download
- * enable/disable, and slot wiring in the App composition root.
+ * enable/disable.
  * AES103 prefix: e2e_
  */
 
-import { render, screen, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 
-import { App } from "../../shell/surfaces/surface_shell_layout";
 import { QueueSurface } from "../src/surface_queue_component";
 import type { CompletedItem, QueuedItem } from "../src/surface_queue_component";
 import { executeMock, makeOnCancel, makeRun, makeProgress, noop, renderQueue } from "./unit_queue_test_helpers";
@@ -148,65 +147,29 @@ describe("QueueSurface e2e — queued item ordering", () => {
   });
 });
 
-describe("QueueSurface e2e — App composition root slot wiring", () => {
-  it("wires QueueSurface into queueSlot alongside all existing slots", () => {
-    render(
-      createElement(App, {
-        health: { reachable: true, checked: true, state: "idle" },
-        statusSlot: createElement("div", { id: "status" }),
-        inputSlot: createElement("div", { id: "input" }),
-        configSlot: createElement("div", { id: "config" }),
-        runSlot: createElement("div", { id: "run" }),
-        progressSlot: createElement("div", { id: "progress" }),
-        outputSlot: createElement("div", { id: "output" }),
-        errorSlot: createElement("div", { id: "error" }),
-        queueSlot: createElement(QueueSurface, {
-          active: { run: makeRun(), progress: makeProgress() },
-          queued: [],
-          completed: [],
-          onPause: noop,
-          onCancel: noop,
-        }),
-      }),
-    );
+describe("QueueSurface e2e — standalone mount", () => {
+  it("renders all sections with active run", () => {
+    renderQueue({
+      active: { run: makeRun(), progress: makeProgress() },
+      queued: [],
+      completed: [],
+    });
 
-    expect(screen.getByText("PSD Timelapse — Web UI")).toBeInTheDocument();
     expect(screen.getByText("1 Active")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Active processing" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Queued renders" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Completed renders" })).toBeInTheDocument();
-    expect(document.getElementById("status")).toBeInTheDocument();
-    expect(document.getElementById("input")).toBeInTheDocument();
-    expect(document.getElementById("config")).toBeInTheDocument();
-    expect(document.getElementById("run")).toBeInTheDocument();
-    expect(document.getElementById("progress")).toBeInTheDocument();
-    expect(document.getElementById("output")).toBeInTheDocument();
-    expect(document.getElementById("error")).toBeInTheDocument();
   });
 
-  it("cancel is gated by runId match across active-run changes through the slot", async () => {
+  it("cancel is gated by runId match across active-run changes", async () => {
     const execute = executeMock();
     const activeRun = makeRun({ run_id: "r42" });
 
-    const { rerender } = render(
-      createElement(App, {
-        health: { reachable: true, checked: true, state: "busy" },
-        statusSlot: createElement("div", { id: "status" }),
-        inputSlot: createElement("div", { id: "input" }),
-        configSlot: createElement("div", { id: "config" }),
-        runSlot: createElement("div", { id: "run" }),
-        progressSlot: createElement("div", { id: "progress" }),
-        outputSlot: createElement("div", { id: "output" }),
-        errorSlot: createElement("div", { id: "error" }),
-        queueSlot: createElement(QueueSurface, {
-          active: { run: activeRun, progress: makeProgress({ run_id: "r42" }) },
-          queued: [],
-          completed: [],
-          onPause: (_runId: string) => void execute({ operation: "pause" }),
-          onCancel: makeOnCancel(execute, activeRun),
-        }),
-      }),
-    );
+    const { rerender } = renderQueue({
+      active: { run: activeRun, progress: makeProgress({ run_id: "r42" }) },
+      onPause: (_runId: string) => void execute({ operation: "pause" }),
+      onCancel: makeOnCancel(execute, activeRun),
+    });
 
     await userEvent.click(screen.getByRole("button", { name: "Cancel render" }));
     expect(execute).toHaveBeenCalledWith({ operation: "cancel" });
@@ -218,22 +181,12 @@ describe("QueueSurface e2e — App composition root slot wiring", () => {
     // Rerender with a different active run; cancel must be guarded by runId match.
     const newRun = makeRun({ run_id: "r43" });
     rerender(
-      createElement(App, {
-        health: { reachable: true, checked: true, state: "busy" },
-        statusSlot: createElement("div", { id: "status" }),
-        inputSlot: createElement("div", { id: "input" }),
-        configSlot: createElement("div", { id: "config" }),
-        runSlot: createElement("div", { id: "run" }),
-        progressSlot: createElement("div", { id: "progress" }),
-        outputSlot: createElement("div", { id: "output" }),
-        errorSlot: createElement("div", { id: "error" }),
-        queueSlot: createElement(QueueSurface, {
-          active: { run: newRun, progress: makeProgress({ run_id: "r43" }) },
-          queued: [],
-          completed: [],
-          onPause: (_runId: string) => void execute({ operation: "pause" }),
-          onCancel: makeOnCancel(execute, newRun),
-        }),
+      createElement(QueueSurface, {
+        active: { run: newRun, progress: makeProgress({ run_id: "r43" }) },
+        queued: [],
+        completed: [],
+        onPause: (_runId: string) => void execute({ operation: "pause" }),
+        onCancel: makeOnCancel(execute, newRun),
       }),
     );
 
@@ -246,22 +199,12 @@ describe("QueueSurface e2e — App composition root slot wiring", () => {
     // Cancel (which passes the current runId "r43") must not fire execute.
     execute.mockClear();
     rerender(
-      createElement(App, {
-        health: { reachable: true, checked: true, state: "busy" },
-        statusSlot: createElement("div", { id: "status" }),
-        inputSlot: createElement("div", { id: "input" }),
-        configSlot: createElement("div", { id: "config" }),
-        runSlot: createElement("div", { id: "run" }),
-        progressSlot: createElement("div", { id: "progress" }),
-        outputSlot: createElement("div", { id: "output" }),
-        errorSlot: createElement("div", { id: "error" }),
-        queueSlot: createElement(QueueSurface, {
-          active: { run: newRun, progress: makeProgress({ run_id: "r43" }) },
-          queued: [],
-          completed: [],
-          onPause: (_runId: string) => void execute({ operation: "pause" }),
-          onCancel: makeOnCancel(execute, activeRun),
-        }),
+      createElement(QueueSurface, {
+        active: { run: newRun, progress: makeProgress({ run_id: "r43" }) },
+        queued: [],
+        completed: [],
+        onPause: (_runId: string) => void execute({ operation: "pause" }),
+        onCancel: makeOnCancel(execute, activeRun),
       }),
     );
 

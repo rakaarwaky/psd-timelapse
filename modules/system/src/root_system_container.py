@@ -9,13 +9,11 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PsdToMp4Config,
 )
-from modules.shared.src.system.contract_system_aggregate import SystemAggregate
-from modules.shared.src.system.contract_system_pipeline_protocol import (
-    ISystemPipelineProtocol,
-)
-from modules.shared.src.system.contract_system_services_protocol import (
+from modules.shared.src.system.contract_system_aggregate import ISystemAggregate
+from modules.shared.src.system.contract_system_protocol import (
     ISystemConfigurationProtocol,
     ISystemEvidenceProtocol,
+    ISystemPipelineProtocol,
     ISystemProgressProtocol,
     ISystemWorkspaceProtocol,
 )
@@ -107,7 +105,7 @@ class SystemContainer:
         )
         # The aggregate typing is enforced by the constructor signature
         # and mypy; no runtime guard needed.
-        _ = SystemAggregate
+        _ = ISystemAggregate
 
     def _build_default_pipeline(self) -> ISystemPipelineProtocol:
         """Compose the Compositor and Renderer containers for one real render."""

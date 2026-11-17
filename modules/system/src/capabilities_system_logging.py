@@ -1,4 +1,4 @@
-"""App logging capability: the rotating file log behind ``IAppLoggerProtocol``.
+"""App logging capability: the rotating file log behind ``ISystemLoggingProtocol``.
 
 Writes records to ``XDGPaths.state_dir()/psd-timelapse.log`` (5 MiB x 3 backups)
 and owns every side effect the app log needs: the ``PSD_TL_LOG_FILE`` /
@@ -26,7 +26,6 @@ import os
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
-from modules.shared.src.common.contract_logging_protocol import IAppLoggerProtocol
 from modules.shared.src.common.taxonomy_logging_constant import (
     DEFAULT_LOG_LEVEL,
     LOG_FILE_BACKUP_COUNT,
@@ -40,6 +39,7 @@ from modules.shared.src.common.taxonomy_logging_constant import (
     VALID_LOG_LEVELS,
 )
 from modules.shared.src.common.taxonomy_xdg_paths_vo import XDGPaths
+from modules.shared.src.system.contract_system_protocol import ISystemLoggingProtocol
 
 
 # ─── Block 1: Module Declaration ────────────────────────────────────────────────────
@@ -56,7 +56,6 @@ class DegradingRotatingFileHandler(RotatingFileHandler):
 
     raiseExceptions = False
 
-    # ─── Block 2: Module Contract ───────────────────────────────────────────────────────────────
     def __init__(
         self,
         filename: str | os.PathLike[str],
@@ -73,9 +72,60 @@ class DegradingRotatingFileHandler(RotatingFileHandler):
         """Count the dropped record without writing to stderr or raising."""
         self.emit_failures += 1
 
-    # ─── Block 3: Module Helpers ───────────────────────────────────────────────────
+
+# ─── Block 2: Module Contract ──────────────────────────────────────────────────────
+class CapabilitiesSystemLogging(ISystemLoggingProtocol):
+    """Adapt the stdlib rotating-file app logger to the injected logging port."""
+
+    def __init__(
+        self,
+        name: str = LOGGER_NAME,
+        log_file: Path | None = None,
+        max_bytes: int = LOG_FILE_MAX_BYTES,
+        backup_count: int = LOG_FILE_BACKUP_COUNT,
+    ) -> None:
+        self._logger = app_logger(
+            name, log_file=log_file, max_bytes=max_bytes, backup_count=backup_count
+        )
+
+    def debug(
+        self,
+        message: str,
+        *args: object,
+        exc_info: bool = False,
+    ) -> None:
+        """Write one DEBUG record."""
+        self._logger.debug(message, *args, exc_info=exc_info)
+
+    def info(
+        self,
+        message: str,
+        *args: object,
+        exc_info: bool = False,
+    ) -> None:
+        """Write one INFO record."""
+        self._logger.info(message, *args, exc_info=exc_info)
+
+    def warning(
+        self,
+        message: str,
+        *args: object,
+        exc_info: bool = False,
+    ) -> None:
+        """Write one WARNING record."""
+        self._logger.warning(message, *args, exc_info=exc_info)
+
+    def error(
+        self,
+        message: str,
+        *args: object,
+        exc_info: bool = False,
+    ) -> None:
+        """Write one ERROR record."""
+        self._logger.error(message, *args, exc_info=exc_info)
 
 
+# ─── Block 3: Module Helpers ───────────────────────────────────────────────────────
 def log_file_path() -> Path:
     """Return the app-level rotating log path under the XDG state dir."""
     return XDGPaths.state_dir() / LOG_FILE_NAME
@@ -170,60 +220,6 @@ def app_logger(
     logger = logging.getLogger(name)
     _configure(logger, log_file, max_bytes, backup_count)
     return logger
-
-
-class CapabilitiesSystemLogging(IAppLoggerProtocol):
-    """Adapt the stdlib rotating-file app logger to the injected logging port."""
-
-    def __init__(
-        self,
-        name: str = LOGGER_NAME,
-        log_file: Path | None = None,
-        max_bytes: int = LOG_FILE_MAX_BYTES,
-        backup_count: int = LOG_FILE_BACKUP_COUNT,
-    ) -> None:
-        self._logger = app_logger(
-            name, log_file=log_file, max_bytes=max_bytes, backup_count=backup_count
-        )
-
-    def debug(
-        self,
-        message: str,
-        *args: object,
-        exc_info: bool = False,
-    ) -> None:
-        """Write one DEBUG record."""
-        self._logger.debug(message, *args, exc_info=exc_info)
-
-    def info(
-        self,
-        message: str,
-        *args: object,
-        exc_info: bool = False,
-    ) -> None:
-        """Write one INFO record."""
-        self._logger.info(message, *args, exc_info=exc_info)
-
-    def warning(
-        self,
-        message: str,
-        *args: object,
-        exc_info: bool = False,
-    ) -> None:
-        """Write one WARNING record."""
-        self._logger.warning(message, *args, exc_info=exc_info)
-
-    def error(
-        self,
-        message: str,
-        *args: object,
-        exc_info: bool = False,
-    ) -> None:
-        """Write one ERROR record."""
-        self._logger.error(message, *args, exc_info=exc_info)
-
-    def __repr__(self) -> str:
-        return f"CapabilitiesSystemLogging({self._logger.name})"
 
 
 __all__ = [
