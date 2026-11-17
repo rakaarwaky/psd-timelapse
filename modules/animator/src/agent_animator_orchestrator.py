@@ -66,7 +66,7 @@ class AnimatorOrchestrator(AnimatorAggregate, AnimatorCapabilitySeamProtocol):
     capability-seam verbs.
     """
 
-    # ─── Block 1: Class Definition & Constructor ──────────────
+    # ─── Block 1: Module Declaration ──────────────
     def __init__(
         self,
         manifest_writer: IManifestWriterProtocol | None = None,
@@ -77,7 +77,7 @@ class AnimatorOrchestrator(AnimatorAggregate, AnimatorCapabilitySeamProtocol):
         self._drag_animator = drag_animator
         self._brush_animator = brush_animator
 
-    # ─── Block 2: Aggregate Method Implementation ─────────────
+    # ─── Block 2: Module Contract ─────────────
     def execute(
         self,
         request: AnimatorRequestVO,
@@ -267,7 +267,7 @@ class AnimatorOrchestrator(AnimatorAggregate, AnimatorCapabilitySeamProtocol):
             psd_path=resolved_psd_path,
         )
 
-    # ─── Block 3: Dunder Methods, Factories & Helpers ─────────
+    # ─── Block 3: Module Helpers ─────────
     def __repr__(self) -> str:
         return "AnimatorOrchestrator()"
 

@@ -51,6 +51,9 @@ import {
 // Studio surfaces
 import { StudioLanding } from "./studio/src/surface_studio_landing_component";
 
+// Shared shell layout (AES506 orphan compliance: shell surface imported by root)
+import { ShellLayout } from "./shell/src/surface_shell_layout";
+
 // Shared header + hero re-exported for AES506 surface-orphan compliance.
 export { HeaderMenu, HeaderMenuHero };
 
@@ -424,32 +427,34 @@ const APP_FOOTER = {
   copyright: "© 2026 PSD Timelapse",
 };
 
-/** Queue page: shared header + hero + QueueSurface with pure mock data. */
+/** Queue page: ShellLayout wraps shared header + hero + QueueSurface + footer. */
 function QueueRoot() {
   return createElement(
-    "div",
-    { className: "pt-app-page" },
-    createElement(HeaderMenu, {
-      ...APP_HEADER,
-      queueCount: 0,
-      activePage: "queue",
-      navLinks: APP_NAV_LINKS,
-      isMobileMenuOpen: false,
-      onSettings: () => {},
-      user: APP_USER,
-    }),
-    createElement(HeaderMenuHero, {
-      tag: "Queue",
-      headline: "Render Queue",
-      headlineAccent: "Track your active renders.",
-      subhead:
-        "Monitor render progress, pause/cancel runs, and access completed output files.",
-      metrics: [
-        { value: "1 Active", label: "Rendering" },
-        { value: "2 Queued", label: "Pending" },
-        { value: "2 Completed", label: "Ready to download" },
-      ],
-    }),
+    ShellLayout,
+    {
+      header: createElement(HeaderMenu, {
+        ...APP_HEADER,
+        queueCount: 0,
+        activePage: "queue",
+        navLinks: APP_NAV_LINKS,
+        isMobileMenuOpen: false,
+        onSettings: () => {},
+        user: APP_USER,
+      }),
+      hero: createElement(HeaderMenuHero, {
+        tag: "Queue",
+        headline: "Render Queue",
+        headlineAccent: "Track your active renders.",
+        subhead:
+          "Monitor render progress, pause/cancel runs, and access completed output files.",
+        metrics: [
+          { value: "1 Active", label: "Rendering" },
+          { value: "2 Queued", label: "Pending" },
+          { value: "2 Completed", label: "Ready to download" },
+        ],
+      }),
+      footer: createElement(Footer, APP_FOOTER),
+    },
     createElement(QueueSurface, {
       active: DEMO_ACTIVE,
       queued: DEMO_QUEUED,
@@ -462,36 +467,37 @@ function QueueRoot() {
         // Mock: no-op
       },
     }),
-    createElement(Footer, APP_FOOTER),
   );
 }
 
-/** Gallery page: shared header + hero + GallerySurface with pure mock data. */
+/** Gallery page: ShellLayout wraps shared header + hero + GallerySurface + footer. */
 function GalleryRoot() {
   return createElement(
-    "div",
-    { className: "pt-app-page" },
-    createElement(HeaderMenu, {
-      ...APP_HEADER,
-      queueCount: 0,
-      activePage: "gallery",
-      navLinks: APP_NAV_LINKS,
-      isMobileMenuOpen: false,
-      onSettings: () => {},
-      user: APP_USER,
-    }),
-    createElement(HeaderMenuHero, {
-      tag: "Gallery",
-      headline: "Showcase Karya Desainer",
-      headlineAccent: "Curated apparel renders.",
-      subhead:
-        "Browse featured and recent PSD-to-video timelapse renders from the community.",
-      metrics: [
-        { value: "12", label: "Total renders" },
-        { value: "Featured", label: "Oversize Hoodie" },
-        { value: "1080p 60fps", label: "Export quality" },
-      ],
-    }),
+    ShellLayout,
+    {
+      header: createElement(HeaderMenu, {
+        ...APP_HEADER,
+        queueCount: 0,
+        activePage: "gallery",
+        navLinks: APP_NAV_LINKS,
+        isMobileMenuOpen: false,
+        onSettings: () => {},
+        user: APP_USER,
+      }),
+      hero: createElement(HeaderMenuHero, {
+        tag: "Gallery",
+        headline: "Showcase Karya Desainer",
+        headlineAccent: "Curated apparel renders.",
+        subhead:
+          "Browse featured and recent PSD-to-video timelapse renders from the community.",
+        metrics: [
+          { value: "12", label: "Total renders" },
+          { value: "Featured", label: "Oversize Hoodie" },
+          { value: "1080p 60fps", label: "Export quality" },
+        ],
+      }),
+      footer: createElement(Footer, APP_FOOTER),
+    },
     createElement(GallerySurface, {
       featured: DEMO_GALLERY_FEATURED,
       recent: DEMO_GALLERY_RECENT,
@@ -506,26 +512,26 @@ function GalleryRoot() {
         // Mock: no-op
       },
     }),
-    createElement(Footer, APP_FOOTER),
   );
 }
 
-/** Studio page: shared header + StudioLanding only. No hero section. */
+/** Studio page: ShellLayout wraps shared header + StudioLanding + footer. No hero. */
 function StudioRoot() {
   return createElement(
-    "div",
-    { className: "pt-app-page" },
-    createElement(HeaderMenu, {
-      ...APP_HEADER,
-      queueCount: 0,
-      activePage: "studio",
-      navLinks: APP_NAV_LINKS,
-      isMobileMenuOpen: false,
-      onSettings: () => {},
-      user: APP_USER,
-    }),
+    ShellLayout,
+    {
+      header: createElement(HeaderMenu, {
+        ...APP_HEADER,
+        queueCount: 0,
+        activePage: "studio",
+        navLinks: APP_NAV_LINKS,
+        isMobileMenuOpen: false,
+        onSettings: () => {},
+        user: APP_USER,
+      }),
+      footer: createElement(Footer, APP_FOOTER),
+    },
     createElement(StudioLanding, {}),
-    createElement(Footer, APP_FOOTER),
   );
 }
 

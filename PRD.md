@@ -238,19 +238,37 @@ Shared module provides taxonomy value objects, state constants, and common error
 
 | As a | I want | So that | Priority |
 |------|--------|---------|----------|
-| Designer | to see the studio landing surface | I can enter the Timelapse Studio experience | P1 |
+| Operator | to have the PSD scripting manifest generated | Animator can read the manifest and produce motion | P0 |
 
 #### Proposed Solution
 
-Studio landing surface is a passive React surface that sells Timelapse Studio with hero, features, showcase, and CTA sections.
+Scripting module reads the PSD file, classifies layers, computes sequential timing, and writes the scripting manifest.
 
 #### Main User Flow
 
-1. User navigates to #studio.
-2. Studio landing page renders.
-3. CTA routes to the dashboard.
+1. Scripting reads the PSD input.
+2. Layers are classified and timing is computed.
+3. The scripting manifest is written for Animator.
 
-### PR-PSD-012: studio
+### PR-PSD-012: shell
+
+#### User Stories
+
+| As a | I want | So that | Priority |
+|------|--------|---------|----------|
+| Developer | to have a single shell layout wrapping header, hero, and footer | every app page shares one consistent chrome without duplication | P2 |
+
+#### Proposed Solution
+
+Shell surface is a passive React layout (`ShellLayout`) that composes the shared header, optional hero, page content, and footer into one wrapper. Re-exports `HeaderMenu`, `HeaderMenuHero`, and `Footer` so consumers import all shell chrome from one place.
+
+#### Main User Flow
+
+1. A page root (queue, gallery, studio) wraps its content in `ShellLayout`.
+2. `ShellLayout` renders the header, optional hero, content, and footer slots.
+3. The `pt-shell pt-app-page` wrapper activates the shared dark glassmorphism canvas.
+
+### PR-PSD-013: studio
 
 #### User Stories
 
@@ -268,7 +286,7 @@ Studio landing surface is a passive React surface that sells Timelapse Studio wi
 2. Studio landing page renders.
 3. CTA routes to the dashboard.
 
-### PR-PSD-013: system
+### PR-PSD-014: system
 
 #### User Stories
 
