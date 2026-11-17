@@ -19,7 +19,6 @@ const defaultLinks: HomepageNavLink[] = [
 ];
 
 function renderHeader(props: Partial<HomepageHeaderProps> = {}) {
-  const onOpenStudio = vi.fn();
   const onSettings = vi.fn();
   const base: HomepageHeaderProps = {
     brandName: "PSD Timelapse",
@@ -27,12 +26,11 @@ function renderHeader(props: Partial<HomepageHeaderProps> = {}) {
     queueCount: 2,
     navLinks: defaultLinks,
     isMobileMenuOpen: false,
-    onOpenStudio,
     onSettings,
     ...props,
   };
   render(<HomepageHeader {...base} />);
-  return { onOpenStudio, onSettings };
+  return { onSettings };
 }
 
 describe("HomepageHeader unit", () => {
@@ -58,12 +56,6 @@ describe("HomepageHeader unit", () => {
   it("does not render queue badge when queueCount is 0", () => {
     renderHeader({ queueCount: 0 });
     expect(screen.queryByLabelText("items in queue")).not.toBeInTheDocument();
-  });
-
-  it("calls onOpenStudio when Open Studio button is clicked", () => {
-    const { onOpenStudio } = renderHeader();
-    fireEvent.click(screen.getByRole("button", { name: "Buka Studio" }));
-    expect(onOpenStudio).toHaveBeenCalledTimes(1);
   });
 
   it("calls onSettings when Settings button is clicked", () => {

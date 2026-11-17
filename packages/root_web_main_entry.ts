@@ -97,7 +97,6 @@ function HomepageRoot() {
         { id: "gallery", label: "Gallery", href: "#gallery" },
       ],
       isMobileMenuOpen: state.isMobileMenuOpen,
-      onOpenStudio: () => homepageStore.toggleMobileMenu(),
       onSettings: () => homepageStore.toggleMobileMenu(),
       user: {
         name: "Devin Atelier",

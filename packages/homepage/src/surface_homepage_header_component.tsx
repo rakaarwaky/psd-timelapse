@@ -17,17 +17,16 @@ export interface HomepageHeaderProps {
   queueCount: number;
   navLinks: HomepageNavLink[];
   isMobileMenuOpen: boolean;
-  onOpenStudio: () => void;
   onSettings: () => void;
   user?: HomepageUserProfile;
 }
 
 /**
  * Passive component surface (role: component): fixed glass header with brand
- * glass badge, capsule nav (active pill + queue badge), settings icon, white
- * studio CTA, and user profile. Holds no business logic; all data flows
- * through props. Consumes --pt-* tokens via inline var(--pt-*) and the
- * shared .pt-glass/.pt-header classes (AES201 row 13 compliant).
+ * glass badge, capsule nav (active pill + queue badge), settings icon, and user
+ * profile. Holds no business logic; all data flows through props. Consumes
+ * --pt-* tokens via inline var(--pt-*) and the shared .pt-glass/.pt-header
+ * classes (AES201 row 13 compliant).
  */
 export function HomepageHeader({
   brandName,
@@ -35,7 +34,6 @@ export function HomepageHeader({
   queueCount,
   navLinks,
   isMobileMenuOpen,
-  onOpenStudio,
   onSettings,
   user,
 }: HomepageHeaderProps) {
@@ -86,29 +84,6 @@ export function HomepageHeader({
           >
             <span className="material-symbols-outlined" aria-hidden="true">
               settings
-            </span>
-          </button>
-          <button
-            type="button"
-            className="pt-btn pt-btn-white"
-            aria-label="Buka Studio"
-            onClick={onOpenStudio}
-            style={{
-              minHeight: "2.25rem",
-              padding: "0.5rem 1rem",
-              fontSize: "0.75rem",
-              letterSpacing: "normal",
-              textTransform: "none",
-              borderRadius: "0.5rem",
-            }}
-          >
-            Buka Studio
-            <span
-              className="material-symbols-outlined"
-              aria-hidden="true"
-              style={{ fontSize: "1rem" }}
-            >
-              arrow_forward
             </span>
           </button>
 
