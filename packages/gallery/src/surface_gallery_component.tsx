@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 /** Surface-local view-model types (not persisted taxonomy VOs). */
 export interface GalleryItem {
@@ -40,6 +40,8 @@ export interface GallerySurfaceProps {
   readonly onPlay: (id: string) => void;
   readonly onDownload: (id: string) => void;
   readonly onRefresh: () => void;
+  /** Optional loading state */
+  readonly loading?: boolean;
 }
 
 /** Page head: title, completed total, and the render search field. */
@@ -74,6 +76,22 @@ function GalleryPageHead({
             value={query}
             onChange={(event) => onQuery(event.target.value)}
           />
+          {query ? (
+            <button
+              type="button"
+              onClick={() => onQuery("")}
+              style={{
+                background: "none",
+                border: "none",
+                color: "var(--pt-muted, #8b919d)",
+                cursor: "pointer",
+                padding: "0 6px",
+              }}
+              aria-label="Clear search"
+            >
+              ✕
+            </button>
+          ) : null}
         </div>
       </div>
     </div>
@@ -267,7 +285,7 @@ function GalleryEmpty({ onRefresh }: { onRefresh: () => void }) {
     >
       <p className="pt-gallery-panel-title">No completed renders yet</p>
       <p className="pt-gallery-panel-text">
-        Render a PSD to see it appear here.
+        Render a PSD in Studio to see finished timelapses appear here.
       </p>
       <button
         type="button"
@@ -280,6 +298,195 @@ function GalleryEmpty({ onRefresh }: { onRefresh: () => void }) {
   );
 }
 
+/** Video preview modal overlay */
+function VideoPlayerModal({
+  title,
+  imageSrc,
+  onClose,
+  onDownload,
+}: {
+  title: string;
+  imageSrc?: string;
+  onClose: () => void;
+  onDownload: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return (
+    <div
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 1000,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: "rgba(0, 0, 0, 0.75)",
+        backdropFilter: "blur(16px)",
+        padding: "1.5rem",
+      }}
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-label={`Preview video: ${title}`}
+    >
+      <div
+        className="pt-glass-card"
+        style={{
+          width: "100%",
+          maxWidth: "760px",
+          background: "rgba(16, 24, 38, 0.95)",
+          border: "1px solid rgba(255, 255, 255, 0.15)",
+          borderRadius: "var(--pt-radius-lg, 12px)",
+          overflow: "hidden",
+          boxShadow: "0 24px 64px rgba(0, 0, 0, 0.8)",
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            padding: "1rem 1.25rem",
+            borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+            <span
+              className="material-symbols-outlined"
+              style={{ color: "var(--pt-primary, #6366f1)" }}
+            >
+              movie
+            </span>
+            <span style={{ fontWeight: 600, fontSize: "14px", color: "#ffffff" }}>
+              {title}
+            </span>
+            <span className="pt-gallery-badge">1080p 60fps</span>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close video player"
+            style={{
+              background: "none",
+              border: "none",
+              color: "var(--pt-muted, #8b919d)",
+              fontSize: "18px",
+              cursor: "pointer",
+              padding: "4px 8px",
+              lineHeight: 1,
+            }}
+          >
+            ✕
+          </button>
+        </div>
+
+        <div
+          style={{
+            position: "relative",
+            aspectRatio: "16 / 10",
+            backgroundColor: "#070a0e",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          {imageSrc ? (
+            <img
+              src={imageSrc}
+              alt={title}
+              style={{
+                width: "100%",
+                height: "100%",
+                objectFit: "cover",
+                filter: "brightness(0.9)",
+              }}
+            />
+          ) : null}
+          <div
+            style={{
+              position: "absolute",
+              inset: 0,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              background: "rgba(0, 0, 0, 0.45)",
+              gap: "12px",
+            }}
+          >
+            <span
+              className="material-symbols-outlined"
+              style={{
+                fontSize: "52px",
+                color: "#ffffff",
+                filter: "drop-shadow(0 4px 12px rgba(0,0,0,0.6))",
+              }}
+            >
+              play_circle
+            </span>
+            <span
+              style={{
+                color: "#ffffff",
+                fontSize: "13px",
+                fontFamily: "var(--pt-font-mono, monospace)",
+              }}
+            >
+              1080p 60 FPS · Cinematic Timelapse Render
+            </span>
+          </div>
+        </div>
+
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            padding: "0.875rem 1.25rem",
+            background: "rgba(0, 0, 0, 0.25)",
+          }}
+        >
+          <span
+            style={{
+              fontSize: "12px",
+              color: "var(--pt-muted, #8b919d)",
+              fontFamily: "var(--pt-font-mono, monospace)",
+            }}
+          >
+            Deterministic MP4 · H.264 CRF 18
+          </span>
+          <div style={{ display: "flex", gap: "0.75rem" }}>
+            <button
+              type="button"
+              className="pt-gallery-play"
+              onClick={onDownload}
+              style={{ padding: "0.4rem 0.8rem", fontSize: "12px" }}
+            >
+              <span className="material-symbols-outlined">download</span>
+              <span>Download MP4</span>
+            </button>
+            <button
+              type="button"
+              className="pt-gallery-toggle-btn"
+              onClick={onClose}
+              style={{ padding: "0.4rem 0.8rem", fontSize: "12px" }}
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /**
  * GallerySurface — passive surface (role: component).
  * Surface-local view-model types only. No business logic, no domain calls.
@@ -287,10 +494,16 @@ function GalleryEmpty({ onRefresh }: { onRefresh: () => void }) {
  * transient client state.
  */
 export function GallerySurface(props: GallerySurfaceProps) {
-  const { featured, recent, completedCount } = props;
+  const { featured, recent, completedCount, loading } = props;
   const { onPlay, onDownload, onRefresh } = props;
   const [query, setQuery] = useState("");
   const [view, setView] = useState<"grid" | "list">("grid");
+  const [activeModalItem, setActiveModalItem] = useState<{
+    id: string;
+    title: string;
+    imageSrc?: string;
+  } | null>(null);
+  const [downloadToast, setDownloadToast] = useState<string | null>(null);
 
   const needle = query.trim().toLowerCase();
   const matches = (title: string): boolean =>
@@ -299,6 +512,28 @@ export function GallerySurface(props: GallerySurfaceProps) {
   const featuredVisible = featured !== null && matches(featured.title);
   const isEmpty = featured === null && recent.length === 0;
 
+  const handlePlayItem = (id: string) => {
+    onPlay(id);
+    if (featured && featured.id === id) {
+      setActiveModalItem({ id, title: featured.title, imageSrc: featured.imageSrc });
+    } else {
+      const found = recent.find((r) => r.id === id);
+      if (found) {
+        setActiveModalItem({ id, title: found.title, imageSrc: found.imageSrc });
+      }
+    }
+  };
+
+  const handleDownloadItem = (id: string) => {
+    onDownload(id);
+    const title =
+      featured?.id === id
+        ? featured.title
+        : recent.find((r) => r.id === id)?.title ?? "Render";
+    setDownloadToast(`Downloading ${title}.mp4`);
+    setTimeout(() => setDownloadToast(null), 3000);
+  };
+
   return (
     <div className="pt-shell pt-gallery">
       <span className="pt-gallery-orb pt-gallery-orb-a" aria-hidden="true" />
@@ -306,8 +541,56 @@ export function GallerySurface(props: GallerySurfaceProps) {
       <span className="pt-gallery-orb pt-gallery-orb-c" aria-hidden="true" />
       <span className="pt-gallery-radial" aria-hidden="true" />
 
+      {activeModalItem ? (
+        <VideoPlayerModal
+          title={activeModalItem.title}
+          imageSrc={activeModalItem.imageSrc}
+          onClose={() => setActiveModalItem(null)}
+          onDownload={() => handleDownloadItem(activeModalItem.id)}
+        />
+      ) : null}
+
+      {downloadToast ? (
+        <div
+          style={{
+            position: "fixed",
+            bottom: "2rem",
+            right: "2rem",
+            background: "rgba(16, 24, 38, 0.95)",
+            border: "1px solid var(--pt-outline-variant, rgba(255, 255, 255, 0.15))",
+            color: "#ffffff",
+            padding: "0.75rem 1.25rem",
+            borderRadius: "var(--pt-radius-md, 8px)",
+            fontSize: "13px",
+            fontFamily: "var(--pt-font-mono, monospace)",
+            boxShadow: "0 8px 32px rgba(0, 0, 0, 0.5)",
+            zIndex: 1000,
+            display: "flex",
+            alignItems: "center",
+            gap: "10px",
+          }}
+          role="status"
+        >
+          <span
+            className="material-symbols-outlined"
+            style={{ color: "#10b981", fontSize: "18px" }}
+          >
+            download_done
+          </span>
+          {downloadToast}
+        </div>
+      ) : null}
+
       <main className="pt-main pt-gallery-main">
-        {isEmpty ? (
+        {loading ? (
+          <section
+            className="pt-gallery-panel"
+            role="status"
+            aria-label="Loading renders"
+          >
+            <p className="pt-gallery-panel-title">Loading renders...</p>
+          </section>
+        ) : isEmpty ? (
           <GalleryEmpty onRefresh={onRefresh} />
         ) : (
           <>
@@ -320,8 +603,8 @@ export function GallerySurface(props: GallerySurfaceProps) {
             {featuredVisible && featured !== null && (
               <FeaturedCard
                 featured={featured}
-                onPlay={onPlay}
-                onDownload={onDownload}
+                onPlay={handlePlayItem}
+                onDownload={handleDownloadItem}
               />
             )}
 
@@ -389,15 +672,36 @@ export function GallerySurface(props: GallerySurfaceProps) {
                     <RecentCard
                       key={item.id}
                       item={item}
-                      onPlay={onPlay}
-                      onDownload={onDownload}
+                      onPlay={handlePlayItem}
+                      onDownload={handleDownloadItem}
                     />
                   ))}
                 </div>
               ) : (
-                <p className="pt-gallery-none" role="status">
-                  No renders match your search.
-                </p>
+                <div
+                  style={{
+                    padding: "2rem",
+                    textAlign: "center",
+                    color: "var(--pt-muted, #8b919d)",
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    gap: "0.75rem",
+                  }}
+                  role="status"
+                >
+                  <p className="pt-gallery-none" style={{ margin: 0 }}>
+                    No renders match &quot;{query}&quot;.
+                  </p>
+                  <button
+                    type="button"
+                    className="pt-gallery-panel-btn"
+                    onClick={() => setQuery("")}
+                    style={{ fontSize: "12px", padding: "0.35rem 0.75rem" }}
+                  >
+                    Clear Search
+                  </button>
+                </div>
               )}
             </section>
           </>

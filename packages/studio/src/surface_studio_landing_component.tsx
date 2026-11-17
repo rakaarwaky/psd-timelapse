@@ -12,11 +12,13 @@ import { StudioLayerPanel } from "./surface_studio_layer_panel_component";
 export interface StudioLandingProps {
   className?: string;
   dataQa?: string;
+  onRender?: (settings: { quality: string; resolution: string }) => void;
 }
 
 export function StudioLanding({
   className,
   dataQa,
+  onRender,
 }: StudioLandingProps): JSX.Element {
   return (
     <div
@@ -26,7 +28,7 @@ export function StudioLanding({
     >
       <div className="pt-studio-body">
         <main className="pt-studio-main">
-          <StudioCanvas />
+          <StudioCanvas onRender={onRender} />
         </main>
         <aside className="pt-studio-sidebar">
           <StudioLayerPanel />

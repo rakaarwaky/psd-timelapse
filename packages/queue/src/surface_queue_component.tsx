@@ -6,7 +6,7 @@
  * type dependencies.
  */
 
-import type { ReactNode } from "react";
+import { useState, useEffect, type ReactNode } from "react";
 
 /** Surface-local run handle (replaces Taxonomy RunHandle). */
 export interface RunHandle {
@@ -134,12 +134,14 @@ function ActiveProcessing({
   imageSrc,
   onPause,
   onCancel,
+  isPaused = false,
 }: {
   run: RunHandle;
   progress: ProgressSnapshot | null;
   imageSrc?: string;
   onPause: (runId: string) => void;
   onCancel: (runId: string) => void;
+  isPaused?: boolean;
 }) {
   const percent = progress?.percent ?? 0;
   const clampedPercent = Math.min(Math.max(percent, 0), 100);
@@ -151,8 +153,15 @@ function ActiveProcessing({
 
       <div className="pt-queue-card-head">
         <span className="pt-queue-live">
-          <span className="pt-queue-live-dot" aria-hidden="true" />
-          PROCESSING
+          <span
+            className="pt-queue-live-dot"
+            aria-hidden="true"
+            style={{
+              backgroundColor: isPaused ? "#f59e0b" : undefined,
+              boxShadow: isPaused ? "none" : undefined,
+            }}
+          />
+          {isPaused ? "PAUSED" : "PROCESSING"}
         </span>
         <span className="pt-queue-card-stats">
           <strong>{clampedPercent}%</strong>
@@ -176,12 +185,12 @@ function ActiveProcessing({
               <button
                 type="button"
                 className="pt-queue-icon-btn"
-                aria-label="Pause render"
-                title="Pause"
+                aria-label={isPaused ? "Resume render" : "Pause render"}
+                title={isPaused ? "Resume" : "Pause"}
                 onClick={() => onPause(run.run_id)}
               >
                 <span className="material-symbols-outlined" aria-hidden="true">
-                  pause
+                  {isPaused ? "play_arrow" : "pause"}
                 </span>
               </button>
               <button
@@ -230,9 +239,32 @@ function ActiveProcessing({
   );
 }
 
-function QueuedRow({ item }: { item: QueuedItem }) {
+function QueuedRow({
+  item,
+  onRemove,
+}: {
+  item: QueuedItem;
+  onRemove: (id: string) => void;
+}) {
+  const [removing, setRemoving] = useState(false);
+
+  const handleCancel = () => {
+    if (removing) return;
+    setRemoving(true);
+    setTimeout(() => {
+      onRemove(item.id);
+    }, 260);
+  };
+
   return (
-    <div className="pt-queue-row">
+    <div
+      className="pt-queue-row"
+      style={{
+        opacity: removing ? 0 : 1,
+        transform: removing ? "translateX(16px)" : "translateX(0)",
+        transition: "opacity 0.25s ease, transform 0.25s ease",
+      }}
+    >
       <span className="pt-queue-row-index">
         {String(item.position).padStart(2, "0")}
       </span>
@@ -251,6 +283,18 @@ function QueuedRow({ item }: { item: QueuedItem }) {
       {item.sizeBytes !== undefined && (
         <span className="pt-queue-chip">{formatBytes(item.sizeBytes)}</span>
       )}
+      <button
+        type="button"
+        className="pt-queue-icon-btn"
+        aria-label={`Cancel queued item ${basename(item.inputPath)}`}
+        title="Remove from queue"
+        onClick={handleCancel}
+        disabled={removing}
+      >
+        <span className="material-symbols-outlined" aria-hidden="true">
+          close
+        </span>
+      </button>
     </div>
   );
 }
@@ -329,7 +373,46 @@ export function QueueSurface({
   ariaLabelQueued,
   ariaLabelCompleted,
 }: QueueSurfaceProps) {
+  const [pausedRunIds, setPausedRunIds] = useState<Set<string>>(new Set());
+  const [visibleQueued, setVisibleQueued] = useState<readonly QueuedItem[]>(queued);
+  const [visibleCompleted, setVisibleCompleted] = useState<readonly CompletedItem[]>(completed);
+
+  // Sync state with props so parent rerenders or transitions (idle -> active -> completed) propagate cleanly
+  useEffect(() => {
+    setVisibleQueued(queued);
+  }, [queued]);
+
+  useEffect(() => {
+    setVisibleCompleted(completed);
+  }, [completed]);
+
   const activeCount = active.run !== null ? 1 : 0;
+
+  const handleTogglePause = (runId: string) => {
+    setPausedRunIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(runId)) {
+        next.delete(runId);
+      } else {
+        next.add(runId);
+      }
+      return next;
+    });
+    onPause(runId);
+  };
+
+  const handleRemoveQueued = (id: string) => {
+    setVisibleQueued((prev) => {
+      const next = prev.filter((q) => q.id !== id);
+      // Also reindex positions
+      return next.map((q, idx) => ({ ...q, position: idx + 1 }));
+    });
+    onCancel(id);
+  };
+
+  const handleClearCompleted = () => {
+    setVisibleCompleted([]);
+  };
 
   return (
     <div className="pt-shell pt-queue">
@@ -337,7 +420,7 @@ export function QueueSurface({
       <span className="pt-queue-orb pt-queue-orb-b" aria-hidden="true" />
       <span className="pt-queue-orb pt-queue-orb-c" aria-hidden="true" />
 
-      <main className="pt-main pt-queue-main">
+      <main className="pt-queue-main">
         <div className="pt-queue-body">
           <QueuePageHead activeCount={activeCount} />
 
@@ -350,8 +433,9 @@ export function QueueSurface({
                 run={active.run}
                 progress={active.progress}
                 imageSrc={activeImageSrc}
-                onPause={onPause}
+                onPause={handleTogglePause}
                 onCancel={onCancel}
+                isPaused={pausedRunIds.has(active.run.run_id)}
               />
             ) : (
               <div className="pt-queue-card pt-queue-card-idle">
@@ -365,10 +449,14 @@ export function QueueSurface({
             aria-label={ariaLabelQueued ?? "Queued renders"}
           >
             <QueueSectionHead icon="hourglass_top" title="Queued" />
-            {queued.length > 0 ? (
+            {visibleQueued.length > 0 ? (
               <div className="pt-queue-panel">
-                {queued.map((item) => (
-                  <QueuedRow key={item.id} item={item} />
+                {visibleQueued.map((item) => (
+                  <QueuedRow
+                    key={item.id}
+                    item={item}
+                    onRemove={handleRemoveQueued}
+                  />
                 ))}
               </div>
             ) : (
@@ -386,14 +474,32 @@ export function QueueSurface({
               icon="check_circle"
               title="Completed"
               aside={
-                <a className="pt-queue-viewall" href="#gallery">
-                  View All →
-                </a>
+                <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+                  {visibleCompleted.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={handleClearCompleted}
+                      style={{
+                        background: "none",
+                        border: "none",
+                        color: "var(--pt-muted, #8b919d)",
+                        cursor: "pointer",
+                        fontSize: "12px",
+                        fontFamily: "var(--pt-font-mono, monospace)",
+                      }}
+                    >
+                      Clear ({visibleCompleted.length})
+                    </button>
+                  ) : null}
+                  <a className="pt-queue-viewall" href="#gallery">
+                    View All →
+                  </a>
+                </div>
               }
             />
-            {completed.length > 0 ? (
+            {visibleCompleted.length > 0 ? (
               <div className="pt-queue-done-grid">
-                {completed.map((item) => (
+                {visibleCompleted.map((item) => (
                   <CompletedCard
                     key={item.id}
                     item={item}
