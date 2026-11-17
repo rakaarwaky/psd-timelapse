@@ -1,8 +1,29 @@
-import type {
-  ProgressSnapshot,
-  RunHandle,
-} from "../../shared/api/taxonomy_shared_api_vo";
+/**
+ * Passive surface component — queue page.
+ *
+ * Renders the queue page standalone with mock data. Surface-local types
+ * replace the deleted Taxonomy VOs so this surface has zero cross-package
+ * type dependencies.
+ */
+
 import type { ReactNode } from "react";
+
+/** Surface-local run handle (replaces Taxonomy RunHandle). */
+export interface RunHandle {
+  readonly run_id: string;
+  readonly state: string;
+  readonly input_path: string;
+}
+
+/** Surface-local progress snapshot (replaces Taxonomy ProgressSnapshot). */
+export interface ProgressSnapshot {
+  readonly run_id: string;
+  readonly stage: string;
+  readonly current: number;
+  readonly total: number;
+  readonly percent: number;
+  readonly message: string;
+}
 
 /** Surface-local view-model types (not persisted taxonomy VOs). */
 export interface QueuedItem {

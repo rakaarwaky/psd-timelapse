@@ -11,7 +11,7 @@ import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const css = readFileSync(join(here, "../../shared/common/styles.css"), "utf8");
+const css = readFileSync(join(here, "../../shared/src/common/styles.css"), "utf8");
 
 const TOKENS = [
   /* Breakpoints */

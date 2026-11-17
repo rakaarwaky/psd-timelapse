@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { render } from "@testing-library/react";
 import { vi } from "vitest";
 
-import type { ProgressSnapshot, RunHandle } from "../../shared/api/taxonomy_shared_api_vo";
+import type { ProgressSnapshot, RunHandle } from "../src/surface_queue_component";
 import { QueueSurface } from "../src/surface_queue_component";
 import type { QueueSurfaceProps } from "../src/surface_queue_component";
 

@@ -7,7 +7,7 @@
  * AES201 row 13 compliant. AES304: no bypass comments.
  */
 
-import { ctaStyle } from "../../shared/src/utility_homepage_cta";
+import { ctaStyle } from "./utility_homepage_cta";
 import type { HomepageCta } from "./surface_homepage_hero_view";
 
 export interface HomepageCtaSectionProps {

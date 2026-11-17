@@ -9,8 +9,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { createElement } from "react";
 
-import type { ProgressSnapshot, RunHandle } from "../../shared/api/taxonomy_shared_api_vo";
-import { App } from "../../shell/surfaces/surface_shell_layout";
+import type { ProgressSnapshot, RunHandle } from "../src/surface_queue_component";
 import { QueueSurface } from "../src/surface_queue_component";
 import { makeOnCancel, makeProgress, makeRun } from "./unit_queue_test_helpers";
 
@@ -163,33 +162,18 @@ describe("QueueSurface integration — callback wiring", () => {
   });
 });
 
-// S4: slot wiring — render App with queueSlot populated alongside neighbor slots
-describe("QueueSurface integration — App slot composition", () => {
-  it("renders QueueSurface in queueSlot alongside existing slots", () => {
-    render(
-      createElement(App, {
-        health: { reachable: true, checked: true, state: "idle" },
-        statusSlot: createElement("div", { id: "status" }),
-        inputSlot: createElement("div", { id: "input" }),
-        configSlot: createElement("div", { id: "config" }),
-        runSlot: createElement("div", { id: "run" }),
-        progressSlot: createElement("div", { id: "progress" }),
-        outputSlot: createElement("div", { id: "output" }),
-        errorSlot: createElement("div", { id: "error" }),
-        queueSlot: createElement(QueueSurface, {
-          active: { run: makeRun(), progress: makeProgress() },
-          queued: [],
-          completed: [],
-          onPause: () => {},
-          onCancel: () => {},
-        }),
-      }),
-    );
+// S4: slot wiring — QueueSurface renders standalone (App shell removed)
+describe("QueueSurface integration — standalone render", () => {
+  it("renders QueueSurface with all sections populated", () => {
+    renderQueue({
+      active: { run: makeRun(), progress: makeProgress() },
+      queued: [],
+      completed: [],
+      onPause: () => {},
+      onCancel: () => {},
+    });
 
-    expect(screen.getByText("PSD Timelapse — Web UI")).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Active processing" })).toBeInTheDocument();
     expect(screen.getByText("art.psd")).toBeInTheDocument();
-    // Existing slots remain present alongside queueSlot (S6)
-    expect(document.getElementById("status")).toBeInTheDocument();
   });
 });
