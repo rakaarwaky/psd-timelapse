@@ -5,7 +5,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { ctaStyle } from "../src/utility_homepage_cta";
+import { ctaStyle } from "../../shared/src/common/utility_homepage_cta";
 
 describe("ctaStyle utility unit", () => {
   it("returns white background + primary text color for variant white", () => {

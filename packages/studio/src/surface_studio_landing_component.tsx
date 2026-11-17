@@ -1,7 +1,7 @@
 import type { JSX } from "react";
 
-import { StudioCanvas } from "./studio_studio_canvas";
-import { StudioLayerPanel } from "./studio_studio_layer_panel";
+import { StudioCanvas } from "./surface_studio_canvas_view";
+import { StudioLayerPanel } from "./surface_studio_layer_panel_component";
 
 /**
  * Root passive surface component (role: surface(component)). Composes the

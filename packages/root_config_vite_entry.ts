@@ -33,6 +33,6 @@ export default defineConfig({
     globals: true,
     css: false,
     include: ["*/tests/**/*.test.ts?(x)", "tests/**/*.test.ts?(x)"],
-    setupFiles: ["./tests_setup.ts"],
+    setupFiles: ["./shared/root_test_entry.ts"],
   },
 });
