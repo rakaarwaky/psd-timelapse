@@ -7,9 +7,8 @@ Last Updated: 2026-11-18
 
 ## Progress Overview
 
-Done: `FR-CLIENT-001` through `FR-CLIENT-005` — transport, inspect, render, stream, and system capabilities implemented and tested.
+Done: `FR-CLIENT-001` through `FR-CLIENT-006` — transport, inspect, render, stream, system capabilities, and aggregate orchestrator/composition root implemented and tested.
 Blocked: none.
-Next Action: Wire aggregate facade (FR-CLIENT-006) in a follow-up PR.
 
 ## Backlog Status
 
@@ -47,7 +46,7 @@ Next Action: Wire aggregate facade (FR-CLIENT-006) in a follow-up PR.
 
 | ID | FRD Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
 |----|---------|-----------|----------|-------|------------------|-------|--------------|---------|
-| FR-CLIENT-006 | FRD.md | Orchestration & Composition Root | P2 | Not Started | Aggregate facade deferred to follow-up PR | @raka | FR-CLIENT-001 through FR-CLIENT-005 | 2026-11-18 |
+| FR-CLIENT-006 | FRD.md | Orchestration & Composition Root | P2 | Done | Aggregate facade wired; DI container created; full integration tests added | @raka | FR-CLIENT-001 through FR-CLIENT-005 | 2026-11-18 |
 
 ## Reference
 
