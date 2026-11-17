@@ -57,7 +57,7 @@ Done: FR-API-001..FR-API-008 (local profile) shipped and green — `pytest modul
 | Aspect | Detail |
 |--------|--------|
 | State | Done |
-| Done | Cancel route green; `CANCELED_BY_CALLER` is the exact FRD § 8 code string, consumed verbatim by [packages/run/FRD.md](../../packages/run/FRD.md) § 4. |
+| Done | Cancel route green; `CANCELED_BY_CALLER` is the exact FRD § 8 code string. |
 | In Progress | None |
 | Risk | None |
 | Updated | 2026-09-15 |

@@ -64,7 +64,7 @@ lint-arwaky-cli scan modules/
 
 ## Reference
 
-- PRD: [root_psd_timelapse_entry.md](root_psd_timelapse_entry.md)
+- PRD: [PRD.md](PRD.md)
 - README: [README.md](README.md)
 - Architecture: [ARCHITECTURE.md](ARCHITECTURE.md)
 - Debugging: [DEBUGGING.md](DEBUGGING.md)
