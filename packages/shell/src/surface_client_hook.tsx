@@ -21,6 +21,17 @@ import {
 import type { IClientAggregate } from "@shared/client/contract_client_aggregate";
 import type { ProgressSnapshotVO, RenderOutputMetaVO } from "@shared/client/taxonomy_client_vo";
 
+/**
+ * Error thrown when a hook requires a `ClientProvider` ancestor but none
+ * is present in the component tree.
+ */
+class ClientProviderMissingError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ClientProviderMissingError";
+  }
+}
+
 const ClientContext = createContext<IClientAggregate | null>(null);
 
 export interface ClientProviderProps {
@@ -34,7 +45,7 @@ export function ClientProvider({ client, children }: ClientProviderProps) {
 
 export function useClient(): IClientAggregate {
   const client = useContext(ClientContext);
-  if (!client) throw new Error("useClient must be used within a ClientProvider");
+  if (!client) throw new ClientProviderMissingError("useClient must be used within a ClientProvider");
   return client;
 }
 
