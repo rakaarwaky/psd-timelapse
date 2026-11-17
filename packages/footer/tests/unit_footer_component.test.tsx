@@ -53,11 +53,11 @@ describe("Footer unit", () => {
     expect(screen.getByText("© 2026 PSD Timelapse")).toBeInTheDocument();
   });
 
-  it("renders tagline", () => {
+  it("omits tagline", () => {
     renderFooter();
     expect(
-      screen.getByText("Apparel Layered PSD → Cinematic Video Generator"),
-    ).toBeInTheDocument();
+      screen.queryByText("Apparel Layered PSD → Cinematic Video Generator"),
+    ).toBeNull();
   });
 
   it("renders empty quick links when none provided", () => {

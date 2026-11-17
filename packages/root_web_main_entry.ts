@@ -418,12 +418,6 @@ const APP_HEADER = {
 };
 
 const APP_FOOTER = {
-  statusLabel: "System Status",
-  quickLinks: [
-    { label: "Docs", href: "#docs" },
-    { label: "Status", href: "#status" },
-    { label: "Community", href: "#community" },
-  ],
   copyright: "© 2026 PSD Timelapse",
 };
 
