@@ -18,16 +18,14 @@ import { TenantOrchestrator } from "./client/src/agent_tenant_orchestrator";
 import { TenantWorkspaceCapability } from "./client/src/capabilities_tenant_workspace";
 import type { IDashboardApiProtocol } from "./shared/api/contract_api_client_protocol";
 import type { IErrorHandlingProtocol } from "./shared/api/contract_error_handler_protocol";
-import type { ITenantWorkspaceProtocol } from "./shared/src/tenant/contract_tenant_protocol";
-import type { ITenantAggregate } from "./shared/src/tenant/contract_tenant_aggregate";
 
 /** Wire the concrete dependencies into the dashboard orchestrator. */
 export function createWebDependencies(): {
   apiClient: IDashboardApiProtocol;
   errorHandler: IErrorHandlingProtocol;
   orchestrator: DashboardOrchestrator;
-  tenantProtocol: ITenantWorkspaceProtocol;
-  tenantAggregate: ITenantAggregate;
+  tenantProtocol: TenantWorkspaceCapability;
+  tenantAggregate: TenantOrchestrator;
 } {
   const apiClient: IDashboardApiProtocol = new ApiClient(API_BASE);
   const errorHandler: IErrorHandlingProtocol = new ErrorHandling();
