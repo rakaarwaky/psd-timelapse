@@ -48,7 +48,7 @@ architecture:
       exceptions: []
     AES103:
       enabled: true
-      exceptions: [conftest.py]
+      exceptions: []
     # ─── AES200 ───
     AES201:
       enabled: true
