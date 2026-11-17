@@ -13,11 +13,29 @@ Blocked: None.
 
 ## Backlog Status
 
-### FR-FOOTER-001
+### DS-FOOTER-001
 
 | ID | FRD Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
 |---|---|---|---|---|---|---|---|---|
-| FR-FOOTER-001 | FR-FOOTER-001 | Scaffold footer package with surface component + tests | P2 | Done | `packages/footer/src/surface_footer_component.tsx` + `index.ts` + tests | @raka | None | 2026-11-17 |
+| DS-FOOTER-001 | Footer shell | Footer shell variant with outer frame and inner container | P2 | Done | `.footer pt-shell` + `.footer__inner` implemented | @raka | None | 2026-11-17 |
+
+### DS-FOOTER-002
+
+| ID | FRD Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
+|---|---|---|---|---|---|---|---|---|
+| DS-FOOTER-002 | Props interface | FooterProps with statusLabel, quickLinks, copyright | P2 | Done | Props interface with 3 required fields | @raka | DS-FOOTER-001 | 2026-11-17 |
+
+### DS-FOOTER-003
+
+| ID | FRD Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
+|---|---|---|---|---|---|---|---|---|
+| DS-FOOTER-003 | States | Empty state and loaded state handling | P2 | Done | `.footer__empty pt-glass-card` with role="status" | @raka | DS-FOOTER-001 | 2026-11-17 |
+
+### DS-FOOTER-004
+
+| ID | FRD Ref | Work Item | Priority | State | Actual Condition | Owner | Dependencies | Updated |
+|---|---|---|---|---|---|---|---|---|
+| DS-FOOTER-004 | Token map | Surface, brand, semantic, and typography tokens | P2 | Done | All tokens mapped from shared/src/common/styles.css | @raka | DS-FOOTER-001 | 2026-11-17 |
 
 ## Reference
 
