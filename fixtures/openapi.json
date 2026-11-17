@@ -1,0 +1,2347 @@
+{
+  "components": {
+    "schemas": {
+      "CancelResponse": {
+        "description": "Whether a cancellation was pending for the addressed run.",
+        "properties": {
+          "cancelled": {
+            "title": "Cancelled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "cancelled"
+        ],
+        "title": "CancelResponse",
+        "type": "object"
+      },
+      "ConfigResponse": {
+        "description": "Validated local configuration, including the locked output spec.",
+        "properties": {
+          "cleanup_on_failure": {
+            "title": "Cleanup On Failure",
+            "type": "boolean"
+          },
+          "codec": {
+            "title": "Codec",
+            "type": "string"
+          },
+          "crf": {
+            "title": "Crf",
+            "type": "integer"
+          },
+          "fps": {
+            "title": "Fps",
+            "type": "number"
+          },
+          "height": {
+            "title": "Height",
+            "type": "integer"
+          },
+          "output_dir": {
+            "title": "Output Dir",
+            "type": "string"
+          },
+          "pixel_format": {
+            "title": "Pixel Format",
+            "type": "string"
+          },
+          "preset": {
+            "title": "Preset",
+            "type": "string"
+          },
+          "width": {
+            "title": "Width",
+            "type": "integer"
+          },
+          "workspace_dir": {
+            "title": "Workspace Dir",
+            "type": "string"
+          }
+        },
+        "required": [
+          "width",
+          "height",
+          "fps",
+          "codec",
+          "crf",
+          "preset",
+          "pixel_format",
+          "output_dir",
+          "workspace_dir",
+          "cleanup_on_failure"
+        ],
+        "title": "ConfigResponse",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HealthResponse": {
+        "description": "Service liveness plus the controller's current stage.",
+        "properties": {
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "state"
+        ],
+        "title": "HealthResponse",
+        "type": "object"
+      },
+      "InspectLayerResponse": {
+        "description": "One inspected layer with its classification and canvas bounds.",
+        "properties": {
+          "bounds": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "title": "Bounds",
+            "type": "object"
+          },
+          "classification": {
+            "title": "Classification",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "reveal_style": {
+            "title": "Reveal Style",
+            "type": "string"
+          },
+          "visible": {
+            "title": "Visible",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "classification",
+          "reveal_style",
+          "bounds",
+          "visible"
+        ],
+        "title": "InspectLayerResponse",
+        "type": "object"
+      },
+      "InspectRequest": {
+        "description": "Local PSD inspection request accepted by the API surface.",
+        "properties": {
+          "input_path": {
+            "description": "Path to the local .psd file",
+            "title": "Input Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "input_path"
+        ],
+        "title": "InspectRequest",
+        "type": "object"
+      },
+      "InspectResponse": {
+        "description": "Scripting's verdict on a local PSD, without starting a render.",
+        "properties": {
+          "layer_count": {
+            "title": "Layer Count",
+            "type": "integer"
+          },
+          "layers": {
+            "items": {
+              "$ref": "#/components/schemas/InspectLayerResponse"
+            },
+            "title": "Layers",
+            "type": "array"
+          },
+          "summary": {
+            "additionalProperties": true,
+            "title": "Summary",
+            "type": "object"
+          },
+          "valid": {
+            "title": "Valid",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "valid",
+          "summary",
+          "layer_count",
+          "layers"
+        ],
+        "title": "InspectResponse",
+        "type": "object"
+      },
+      "OutputMetaResponse": {
+        "description": "Download availability for one run's output artifact.",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Size Bytes"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "video_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Path"
+          }
+        },
+        "required": [
+          "available",
+          "video_path",
+          "size_bytes",
+          "state"
+        ],
+        "title": "OutputMetaResponse",
+        "type": "object"
+      },
+      "ProgressResponse": {
+        "description": "One monotonic progress snapshot of a run.",
+        "properties": {
+          "current": {
+            "title": "Current",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "percent": {
+            "title": "Percent",
+            "type": "number"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "run_id",
+          "stage",
+          "current",
+          "total",
+          "percent",
+          "message"
+        ],
+        "title": "ProgressResponse",
+        "type": "object"
+      },
+      "RunErrorDetail": {
+        "description": "Terminal run evidence carries the controller code that ended the run.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "description": "Human-readable failure detail",
+            "title": "Message",
+            "type": "string"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Pipeline stage the failure was raised in, when known",
+            "title": "Stage"
+          }
+        },
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "RunErrorDetail",
+        "type": "object"
+      },
+      "RunHandleResponse": {
+        "description": "One accepted render and the identity used to poll it.",
+        "properties": {
+          "input_path": {
+            "title": "Input Path",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "state",
+          "input_path"
+        ],
+        "title": "RunHandleResponse",
+        "type": "object"
+      },
+      "RunResultResponse": {
+        "description": "Terminal evidence for one run, artifact paths included.",
+        "properties": {
+          "animator_manifest_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Animator Manifest Path"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunErrorDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fps": {
+            "title": "Fps",
+            "type": "number"
+          },
+          "input_path": {
+            "title": "Input Path",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "scripting_manifest_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scripting Manifest Path"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "total_frames": {
+            "title": "Total Frames",
+            "type": "integer"
+          },
+          "video_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Path"
+          }
+        },
+        "required": [
+          "run_id",
+          "state",
+          "input_path",
+          "video_path",
+          "scripting_manifest_path",
+          "animator_manifest_path",
+          "total_frames",
+          "fps",
+          "error"
+        ],
+        "title": "RunResultResponse",
+        "type": "object"
+      },
+      "RunViewResponse": {
+        "description": "One polled view of a run: where it is and what it produced.\n\n``stage`` is the controller's current stage and ``progress`` the monotonic\npercentage for the run, so the dashboard does not have to poll the progress\nand result endpoints in lockstep. ``output_path`` stays ``null`` until the\nrun finished with an artifact, and ``error`` stays ``null`` until it stopped\nwith one.",
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RunErrorDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "output_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Output Path"
+          },
+          "progress": {
+            "title": "Progress",
+            "type": "number"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "stage": {
+            "title": "Stage",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "stage",
+          "progress",
+          "output_path",
+          "error"
+        ],
+        "title": "RunViewResponse",
+        "type": "object"
+      },
+      "StartRenderRequest": {
+        "description": "Local PSD render request accepted by the API surface.",
+        "properties": {
+          "input_path": {
+            "description": "Path to the input .psd file",
+            "title": "Input Path",
+            "type": "string"
+          },
+          "output_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Optional local MP4 output path",
+            "title": "Output Path"
+          }
+        },
+        "required": [
+          "input_path"
+        ],
+        "title": "StartRenderRequest",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "title": "PSD Timelapse API",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/config": {
+      "get": {
+        "description": "Return validated local System configuration.",
+        "operationId": "get_config_api_config_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfigResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Config"
+      }
+    },
+    "/api/health": {
+      "get": {
+        "description": "Return service liveness and current controller state.",
+        "operationId": "health_api_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Health"
+      }
+    },
+    "/api/inspect": {
+      "post": {
+        "description": "Validate one local PSD and transport the Scripting result.",
+        "operationId": "inspect_input_api_inspect_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InspectRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InspectResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$defs": {
+                    "ErrorDetail": {
+                      "description": "Inner fields of the dashboard error envelope.",
+                      "properties": {
+                        "code": {
+                          "description": "Machine-readable transport or controller code",
+                          "title": "Code",
+                          "type": "string"
+                        },
+                        "message": {
+                          "description": "Human-readable failure detail",
+                          "title": "Message",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pipeline stage the failure was raised in, when known",
+                          "title": "Stage"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "title": "ErrorDetail",
+                      "type": "object"
+                    }
+                  },
+                  "description": "The one error envelope every route answers with.",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/$defs/ErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "title": "ErrorResponse",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Malformed request, or an output path the transport will not write"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$defs": {
+                    "ErrorDetail": {
+                      "description": "Inner fields of the dashboard error envelope.",
+                      "properties": {
+                        "code": {
+                          "description": "Machine-readable transport or controller code",
+                          "title": "Code",
+                          "type": "string"
+                        },
+                        "message": {
+                          "description": "Human-readable failure detail",
+                          "title": "Message",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pipeline stage the failure was raised in, when known",
+                          "title": "Stage"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "title": "ErrorDetail",
+                      "type": "object"
+                    }
+                  },
+                  "description": "The one error envelope every route answers with.",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/$defs/ErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "title": "ErrorResponse",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Unexpected controller failure"
+          }
+        },
+        "summary": "Inspect Input"
+      }
+    },
+    "/api/renders": {
+      "post": {
+        "description": "Start one render and return its handle.",
+        "operationId": "start_render_api_renders_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartRenderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunHandleResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$defs": {
+                    "ErrorDetail": {
+                      "description": "Inner fields of the dashboard error envelope.",
+                      "properties": {
+                        "code": {
+                          "description": "Machine-readable transport or controller code",
+                          "title": "Code",
+                          "type": "string"
+                        },
+                        "message": {
+                          "description": "Human-readable failure detail",
+                          "title": "Message",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pipeline stage the failure was raised in, when known",
+                          "title": "Stage"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "title": "ErrorDetail",
+                      "type": "object"
+                    }
+                  },
+                  "description": "The one error envelope every route answers with.",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/$defs/ErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "title": "ErrorResponse",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Malformed request, or an output path the transport will not write"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$defs": {
+                    "ErrorDetail": {
+                      "description": "Inner fields of the dashboard error envelope.",
+                      "properties": {
+                        "code": {
+                          "description": "Machine-readable transport or controller code",
+                          "title": "Code",
+                          "type": "string"
+                        },
+                        "message": {
+                          "description": "Human-readable failure detail",
+                          "title": "Message",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pipeline stage the failure was raised in, when known",
+                          "title": "Stage"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "title": "ErrorDetail",
+                      "type": "object"
+                    }
+                  },
+                  "description": "The one error envelope every route answers with.",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/$defs/ErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "title": "ErrorResponse",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "A render is already active, or the output is not available yet"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$defs": {
+                    "ErrorDetail": {
+                      "description": "Inner fields of the dashboard error envelope.",
+                      "properties": {
+                        "code": {
+                          "description": "Machine-readable transport or controller code",
+                          "title": "Code",
+                          "type": "string"
+                        },
+                        "message": {
+                          "description": "Human-readable failure detail",
+                          "title": "Message",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pipeline stage the failure was raised in, when known",
+                          "title": "Stage"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "title": "ErrorDetail",
+                      "type": "object"
+                    }
+                  },
+                  "description": "The one error envelope every route answers with.",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/$defs/ErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "title": "ErrorResponse",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Unexpected controller failure"
+          }
+        },
+        "summary": "Start Render"
+      }
+    },
+    "/api/renders/{run_id}": {
+      "get": {
+        "description": "Return terminal run evidence, or 404 if not available.",
+        "operationId": "get_result_api_renders__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResultResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$defs": {
+                    "ErrorDetail": {
+                      "description": "Inner fields of the dashboard error envelope.",
+                      "properties": {
+                        "code": {
+                          "description": "Machine-readable transport or controller code",
+                          "title": "Code",
+                          "type": "string"
+                        },
+                        "message": {
+                          "description": "Human-readable failure detail",
+                          "title": "Message",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pipeline stage the failure was raised in, when known",
+                          "title": "Stage"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "title": "ErrorDetail",
+                      "type": "object"
+                    }
+                  },
+                  "description": "The one error envelope every route answers with.",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/$defs/ErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "title": "ErrorResponse",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Malformed request, or an output path the transport will not write"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$defs": {
+                    "ErrorDetail": {
+                      "description": "Inner fields of the dashboard error envelope.",
+                      "properties": {
+                        "code": {
+                          "description": "Machine-readable transport or controller code",
+                          "title": "Code",
+                          "type": "string"
+                        },
+                        "message": {
+                          "description": "Human-readable failure detail",
+                          "title": "Message",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pipeline stage the failure was raised in, when known",
+                          "title": "Stage"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "title": "ErrorDetail",
+                      "type": "object"
+                    }
+                  },
+                  "description": "The one error envelope every route answers with.",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/$defs/ErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "title": "ErrorResponse",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Unknown run"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$defs": {
+                    "ErrorDetail": {
+                      "description": "Inner fields of the dashboard error envelope.",
+                      "properties": {
+                        "code": {
+                          "description": "Machine-readable transport or controller code",
+                          "title": "Code",
+                          "type": "string"
+                        },
+                        "message": {
+                          "description": "Human-readable failure detail",
+                          "title": "Message",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pipeline stage the failure was raised in, when known",
+                          "title": "Stage"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "title": "ErrorDetail",
+                      "type": "object"
+                    }
+                  },
+                  "description": "The one error envelope every route answers with.",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/$defs/ErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "title": "ErrorResponse",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Unexpected controller failure"
+          }
+        },
+        "summary": "Get Result"
+      }
+    },
+    "/api/renders/{run_id}/cancel": {
+      "post": {
+        "description": "Request cancellation of one run.",
+        "operationId": "cancel_render_api_renders__run_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$defs": {
+                    "ErrorDetail": {
+                      "description": "Inner fields of the dashboard error envelope.",
+                      "properties": {
+                        "code": {
+                          "description": "Machine-readable transport or controller code",
+                          "title": "Code",
+                          "type": "string"
+                        },
+                        "message": {
+                          "description": "Human-readable failure detail",
+                          "title": "Message",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pipeline stage the failure was raised in, when known",
+                          "title": "Stage"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "title": "ErrorDetail",
+                      "type": "object"
+                    }
+                  },
+                  "description": "The one error envelope every route answers with.",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/$defs/ErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "title": "ErrorResponse",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Malformed request, or an output path the transport will not write"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$defs": {
+                    "ErrorDetail": {
+                      "description": "Inner fields of the dashboard error envelope.",
+                      "properties": {
+                        "code": {
+                          "description": "Machine-readable transport or controller code",
+                          "title": "Code",
+                          "type": "string"
+                        },
+                        "message": {
+                          "description": "Human-readable failure detail",
+                          "title": "Message",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pipeline stage the failure was raised in, when known",
+                          "title": "Stage"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "title": "ErrorDetail",
+                      "type": "object"
+                    }
+                  },
+                  "description": "The one error envelope every route answers with.",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/$defs/ErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "title": "ErrorResponse",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Unknown run"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Cancel Render"
+      }
+    },
+    "/api/renders/{run_id}/events": {
+      "get": {
+        "description": "Open one progress stream, or 404 before streaming for an unknown run.",
+        "operationId": "stream_api_renders__run_id__events_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "text/event-stream": {}
+            },
+            "description": "Server-sent progress events for one run."
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$defs": {
+                    "ErrorDetail": {
+                      "description": "Inner fields of the dashboard error envelope.",
+                      "properties": {
+                        "code": {
+                          "description": "Machine-readable transport or controller code",
+                          "title": "Code",
+                          "type": "string"
+                        },
+                        "message": {
+                          "description": "Human-readable failure detail",
+                          "title": "Message",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pipeline stage the failure was raised in, when known",
+                          "title": "Stage"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "title": "ErrorDetail",
+                      "type": "object"
+                    }
+                  },
+                  "description": "The one error envelope every route answers with.",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/$defs/ErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "title": "ErrorResponse",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Malformed request, or an output path the transport will not write"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$defs": {
+                    "ErrorDetail": {
+                      "description": "Inner fields of the dashboard error envelope.",
+                      "properties": {
+                        "code": {
+                          "description": "Machine-readable transport or controller code",
+                          "title": "Code",
+                          "type": "string"
+                        },
+                        "message": {
+                          "description": "Human-readable failure detail",
+                          "title": "Message",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pipeline stage the failure was raised in, when known",
+                          "title": "Stage"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "title": "ErrorDetail",
+                      "type": "object"
+                    }
+                  },
+                  "description": "The one error envelope every route answers with.",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/$defs/ErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "title": "ErrorResponse",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Unknown run"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Stream"
+      }
+    },
+    "/api/renders/{run_id}/output": {
+      "get": {
+        "description": "Stream the completed run's MP4, or fail with a structured error.",
+        "operationId": "download_output_api_renders__run_id__output_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "video/mp4": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "The rendered MP4"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$defs": {
+                    "ErrorDetail": {
+                      "description": "Inner fields of the dashboard error envelope.",
+                      "properties": {
+                        "code": {
+                          "description": "Machine-readable transport or controller code",
+                          "title": "Code",
+                          "type": "string"
+                        },
+                        "message": {
+                          "description": "Human-readable failure detail",
+                          "title": "Message",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pipeline stage the failure was raised in, when known",
+                          "title": "Stage"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "title": "ErrorDetail",
+                      "type": "object"
+                    }
+                  },
+                  "description": "The one error envelope every route answers with.",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/$defs/ErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "title": "ErrorResponse",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Malformed request, or an output path the transport will not write"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$defs": {
+                    "ErrorDetail": {
+                      "description": "Inner fields of the dashboard error envelope.",
+                      "properties": {
+                        "code": {
+                          "description": "Machine-readable transport or controller code",
+                          "title": "Code",
+                          "type": "string"
+                        },
+                        "message": {
+                          "description": "Human-readable failure detail",
+                          "title": "Message",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pipeline stage the failure was raised in, when known",
+                          "title": "Stage"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "title": "ErrorDetail",
+                      "type": "object"
+                    }
+                  },
+                  "description": "The one error envelope every route answers with.",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/$defs/ErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "title": "ErrorResponse",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Unknown run"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$defs": {
+                    "ErrorDetail": {
+                      "description": "Inner fields of the dashboard error envelope.",
+                      "properties": {
+                        "code": {
+                          "description": "Machine-readable transport or controller code",
+                          "title": "Code",
+                          "type": "string"
+                        },
+                        "message": {
+                          "description": "Human-readable failure detail",
+                          "title": "Message",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pipeline stage the failure was raised in, when known",
+                          "title": "Stage"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "title": "ErrorDetail",
+                      "type": "object"
+                    }
+                  },
+                  "description": "The one error envelope every route answers with.",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/$defs/ErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "title": "ErrorResponse",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "A render is already active, or the output is not available yet"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Download Output"
+      }
+    },
+    "/api/renders/{run_id}/output/meta": {
+      "get": {
+        "description": "Report whether one run's output can be downloaded yet.",
+        "operationId": "output_meta_api_renders__run_id__output_meta_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutputMetaResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$defs": {
+                    "ErrorDetail": {
+                      "description": "Inner fields of the dashboard error envelope.",
+                      "properties": {
+                        "code": {
+                          "description": "Machine-readable transport or controller code",
+                          "title": "Code",
+                          "type": "string"
+                        },
+                        "message": {
+                          "description": "Human-readable failure detail",
+                          "title": "Message",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pipeline stage the failure was raised in, when known",
+                          "title": "Stage"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "title": "ErrorDetail",
+                      "type": "object"
+                    }
+                  },
+                  "description": "The one error envelope every route answers with.",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/$defs/ErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "title": "ErrorResponse",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Malformed request, or an output path the transport will not write"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$defs": {
+                    "ErrorDetail": {
+                      "description": "Inner fields of the dashboard error envelope.",
+                      "properties": {
+                        "code": {
+                          "description": "Machine-readable transport or controller code",
+                          "title": "Code",
+                          "type": "string"
+                        },
+                        "message": {
+                          "description": "Human-readable failure detail",
+                          "title": "Message",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pipeline stage the failure was raised in, when known",
+                          "title": "Stage"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "title": "ErrorDetail",
+                      "type": "object"
+                    }
+                  },
+                  "description": "The one error envelope every route answers with.",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/$defs/ErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "title": "ErrorResponse",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Unknown run"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Output Meta"
+      }
+    },
+    "/api/renders/{run_id}/progress": {
+      "get": {
+        "description": "Return one run's progress snapshot.",
+        "operationId": "get_progress_api_renders__run_id__progress_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgressResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$defs": {
+                    "ErrorDetail": {
+                      "description": "Inner fields of the dashboard error envelope.",
+                      "properties": {
+                        "code": {
+                          "description": "Machine-readable transport or controller code",
+                          "title": "Code",
+                          "type": "string"
+                        },
+                        "message": {
+                          "description": "Human-readable failure detail",
+                          "title": "Message",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pipeline stage the failure was raised in, when known",
+                          "title": "Stage"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "title": "ErrorDetail",
+                      "type": "object"
+                    }
+                  },
+                  "description": "The one error envelope every route answers with.",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/$defs/ErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "title": "ErrorResponse",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Malformed request, or an output path the transport will not write"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$defs": {
+                    "ErrorDetail": {
+                      "description": "Inner fields of the dashboard error envelope.",
+                      "properties": {
+                        "code": {
+                          "description": "Machine-readable transport or controller code",
+                          "title": "Code",
+                          "type": "string"
+                        },
+                        "message": {
+                          "description": "Human-readable failure detail",
+                          "title": "Message",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pipeline stage the failure was raised in, when known",
+                          "title": "Stage"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "title": "ErrorDetail",
+                      "type": "object"
+                    }
+                  },
+                  "description": "The one error envelope every route answers with.",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/$defs/ErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "title": "ErrorResponse",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Unknown run"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$defs": {
+                    "ErrorDetail": {
+                      "description": "Inner fields of the dashboard error envelope.",
+                      "properties": {
+                        "code": {
+                          "description": "Machine-readable transport or controller code",
+                          "title": "Code",
+                          "type": "string"
+                        },
+                        "message": {
+                          "description": "Human-readable failure detail",
+                          "title": "Message",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pipeline stage the failure was raised in, when known",
+                          "title": "Stage"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "title": "ErrorDetail",
+                      "type": "object"
+                    }
+                  },
+                  "description": "The one error envelope every route answers with.",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/$defs/ErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "title": "ErrorResponse",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Unexpected controller failure"
+          }
+        },
+        "summary": "Get Progress"
+      }
+    },
+    "/api/renders/{run_id}/retry": {
+      "post": {
+        "description": "Retry one terminal run and return its new handle.",
+        "operationId": "retry_render_api_renders__run_id__retry_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunHandleResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$defs": {
+                    "ErrorDetail": {
+                      "description": "Inner fields of the dashboard error envelope.",
+                      "properties": {
+                        "code": {
+                          "description": "Machine-readable transport or controller code",
+                          "title": "Code",
+                          "type": "string"
+                        },
+                        "message": {
+                          "description": "Human-readable failure detail",
+                          "title": "Message",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pipeline stage the failure was raised in, when known",
+                          "title": "Stage"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "title": "ErrorDetail",
+                      "type": "object"
+                    }
+                  },
+                  "description": "The one error envelope every route answers with.",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/$defs/ErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "title": "ErrorResponse",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Malformed request, or an output path the transport will not write"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$defs": {
+                    "ErrorDetail": {
+                      "description": "Inner fields of the dashboard error envelope.",
+                      "properties": {
+                        "code": {
+                          "description": "Machine-readable transport or controller code",
+                          "title": "Code",
+                          "type": "string"
+                        },
+                        "message": {
+                          "description": "Human-readable failure detail",
+                          "title": "Message",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pipeline stage the failure was raised in, when known",
+                          "title": "Stage"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "title": "ErrorDetail",
+                      "type": "object"
+                    }
+                  },
+                  "description": "The one error envelope every route answers with.",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/$defs/ErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "title": "ErrorResponse",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Unknown run"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$defs": {
+                    "ErrorDetail": {
+                      "description": "Inner fields of the dashboard error envelope.",
+                      "properties": {
+                        "code": {
+                          "description": "Machine-readable transport or controller code",
+                          "title": "Code",
+                          "type": "string"
+                        },
+                        "message": {
+                          "description": "Human-readable failure detail",
+                          "title": "Message",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pipeline stage the failure was raised in, when known",
+                          "title": "Stage"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "title": "ErrorDetail",
+                      "type": "object"
+                    }
+                  },
+                  "description": "The one error envelope every route answers with.",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/$defs/ErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "title": "ErrorResponse",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "A render is already active, or the output is not available yet"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Retry Render"
+      }
+    },
+    "/api/renders/{run_id}/view": {
+      "get": {
+        "description": "Return where the run is and what it produced so far.",
+        "operationId": "get_view_api_renders__run_id__view_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunViewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$defs": {
+                    "ErrorDetail": {
+                      "description": "Inner fields of the dashboard error envelope.",
+                      "properties": {
+                        "code": {
+                          "description": "Machine-readable transport or controller code",
+                          "title": "Code",
+                          "type": "string"
+                        },
+                        "message": {
+                          "description": "Human-readable failure detail",
+                          "title": "Message",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pipeline stage the failure was raised in, when known",
+                          "title": "Stage"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "title": "ErrorDetail",
+                      "type": "object"
+                    }
+                  },
+                  "description": "The one error envelope every route answers with.",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/$defs/ErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "title": "ErrorResponse",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Malformed request, or an output path the transport will not write"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$defs": {
+                    "ErrorDetail": {
+                      "description": "Inner fields of the dashboard error envelope.",
+                      "properties": {
+                        "code": {
+                          "description": "Machine-readable transport or controller code",
+                          "title": "Code",
+                          "type": "string"
+                        },
+                        "message": {
+                          "description": "Human-readable failure detail",
+                          "title": "Message",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pipeline stage the failure was raised in, when known",
+                          "title": "Stage"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "title": "ErrorDetail",
+                      "type": "object"
+                    }
+                  },
+                  "description": "The one error envelope every route answers with.",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/$defs/ErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "title": "ErrorResponse",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Unknown run"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get View"
+      }
+    }
+  }
+}
