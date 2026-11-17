@@ -1,18 +1,8 @@
-# ═══════════════════════════════════════════════════════════════════════
-# lint_arwaky.config.yaml — Unified configuration for all languages
-# Replaces: lint_arwaky.config.rust.yaml, lint_arwaky.config.python.yaml,
-#           lint_arwaky.config.typescript.yaml, lint_arwaky.config.javascript.yaml
-# ═══════════════════════════════════════════════════════════════════════
-
 thresholds:
   score: 100.0
   complexity: 15
 
 # ─── Adapters ─────────────────────────────────────────────────────────
-# All adapters listed. The system auto-filters by detected language.
-# This list is also authoritative: `scan`/`check`/`external` only run the
-# adapters named here, so an adapter that is not listed is never invoked —
-# CI and TEST.md §1 install exactly this set.
 adapters:
   # Rust
   - name: "clippy"
