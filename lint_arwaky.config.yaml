@@ -58,7 +58,7 @@ architecture:
       exceptions: []
     AES103:
       enabled: true
-      exceptions: [conftest.py, support_api_envelope.py]
+      exceptions: [conftest.py]
     # ─── AES200 ───
     AES201:
       enabled: true
@@ -97,7 +97,7 @@ architecture:
       exceptions: []
     AES402:
       enabled: true
-      exceptions: [contract_compositor_debug_aggregate.py, contract_frame_rasterizer_protocol.py, contract_system_aggregate.py, contract_dashboard_aggregate.ts]
+      exceptions: []
     AES403:
       enabled: true
       exceptions: []
@@ -106,7 +106,7 @@ architecture:
       exceptions: []
     AES405:
       enabled: true
-      exceptions: [agent_system_orchestrator.py, agent_renderer_orchestrator.py, agent_compositor_orchestrator.py, agent_animator_orchestrator.py, agent_dashboard_orchestrator.ts]
+      exceptions: []
     AES406:
       enabled: true
       exceptions: []
@@ -116,7 +116,7 @@ architecture:
       exceptions: []
     AES502:
       enabled: true
-      exceptions: [contract_compositor_debug_aggregate.py, contract_dashboard_aggregate.ts, contract_tenant_aggregate.ts, contract_tenant_protocol.ts]
+      exceptions: []
     AES503:
       enabled: true
       exceptions: []
