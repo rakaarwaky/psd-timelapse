@@ -357,7 +357,7 @@ input:focus-visible {
   }
 }
 
-/* Shared dark glassmorphism design-token layer (--pt-*) — AES305: single source of truth, reused by studio/gallery/queue/homepage */
+/* Shared dark glassmorphism design-token layer (--pt-*) — AES305: single source of truth, reused by studio/gallery/queue/home */
 
 /* Glassmorphism classes */
 .pt-glass {
@@ -440,7 +440,7 @@ input:focus-visible {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
-   HOMEPAGE — dark glassmorphism landing page (TIMELAPSE STUDIO)
+   HOME — dark glassmorphism landing page (TIMELAPSE STUDIO)
    Every rule below is scoped to .pt-homepage (or .pt-homepage *) so the
    legacy light dashboard base and gallery/queue/studio stay untouched.
    ═══════════════════════════════════════════════════════════════════ */
@@ -461,7 +461,7 @@ body:has(.pt-homepage) {
   text-rendering: optimizeLegibility;
 }
 
-/* Reset the legacy light-dashboard element styles inside the homepage only.
+/* Reset the legacy light-dashboard element styles inside the home page only.
    `:where()` keeps this at element specificity so any .pt-* component class
    below still wins (0,0,1 beats the bare `h1`/`h2`/`button` rules above,
    and every class-based rule beats this). */

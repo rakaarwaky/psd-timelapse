@@ -1,8 +1,8 @@
 /**
- * Shared homepage CTA utility.
+ * Shared home CTA utility.
  *
  * Holds the `ctaStyle()` helper consumed by both
- * `surface_homepage_hero_view.tsx` and `surface_homepage_cta_section_component.tsx`.
+ * `surface_home_hero_view.tsx` and `surface_home_cta_section_component.tsx`.
  * Pure utility — no React, no business logic (AES404).
  */
 

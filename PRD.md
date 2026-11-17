@@ -178,7 +178,7 @@ Queue surface shows active, queued, and completed jobs with pause and cancel con
 2. Active and completed jobs are displayed.
 3. User pauses or cancels a queued job.
 
-### PR-PSD-008: homepage
+### PR-PSD-008: home
 
 #### User Stories
 

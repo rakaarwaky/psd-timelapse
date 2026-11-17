@@ -2,7 +2,7 @@
 
 ## Design Overview
 
-The header surface is a passive React surface (`surface_header_menu_component.tsx` + `surface_header_menu_hero_view.tsx`) under `packages/header/src/`. It renders a shared glass header used by all 4 pages (Homepage, Studio, Queue, Gallery) plus a reusable hero section. All data flows through props (passive, no business logic). Consumes `--pt-*` tokens via shared `styles.css`.
+The header surface is a passive React surface (`surface_header_menu_component.tsx` + `surface_header_menu_hero_view.tsx`) under `packages/header/src/`. It renders a shared glass header used by all 4 pages (Home, Studio, Queue, Gallery) plus a reusable hero section. All data flows through props (passive, no business logic). Consumes `--pt-*` tokens via shared `styles.css`.
 
 ## Design Requirements
 
