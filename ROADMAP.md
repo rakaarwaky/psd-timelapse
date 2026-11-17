@@ -38,15 +38,31 @@ PSD Timelapse converts layered Photoshop documents into cinematic timelapse MP4 
 | State        | Ready                                     |
 | Backlog      | [BACKLOG.md](modules/compositor/BACKLOG.md) |
 
-### PR-PSD-005: gallery
+### PR-PSD-005: footer
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
 | Priority     | P2                                        |
 | State        | Ready                                     |
+| Backlog      | [BACKLOG.md](packages/footer/BACKLOG.md) |
+
+### PR-PSD-006: gallery
+
+| Aspect       | Detail                                    |
+|--------------|-------------------------------------------|
+| Priority     | P1                                        |
+| State        | Ready                                     |
 | Backlog      | [BACKLOG.md](packages/gallery/BACKLOG.md) |
 
-### PR-PSD-006: homepage
+### PR-PSD-007: header
+
+| Aspect       | Detail                                    |
+|--------------|-------------------------------------------|
+| Priority     | P2                                        |
+| State        | Ready                                     |
+| Backlog      | [BACKLOG.md](packages/header/BACKLOG.md) |
+
+### PR-PSD-008: homepage
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
@@ -54,23 +70,23 @@ PSD Timelapse converts layered Photoshop documents into cinematic timelapse MP4 
 | State        | Ready                                     |
 | Backlog      | [BACKLOG.md](packages/homepage/BACKLOG.md) |
 
-### PR-PSD-007: queue
+### PR-PSD-009: queue
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
-| Priority     | P2                                        |
+| Priority     | P0                                        |
 | State        | Ready                                     |
 | Backlog      | [BACKLOG.md](packages/queue/BACKLOG.md) |
 
-### PR-PSD-008: renderer
+### PR-PSD-010: renderer
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
-| Priority     | P1                                        |
+| Priority     | P0                                        |
 | State        | Ready                                     |
 | Backlog      | [BACKLOG.md](modules/renderer/BACKLOG.md) |
 
-### PR-PSD-009: scripting
+### PR-PSD-011: scripting
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
@@ -78,31 +94,23 @@ PSD Timelapse converts layered Photoshop documents into cinematic timelapse MP4 
 | State        | Ready                                     |
 | Backlog      | [BACKLOG.md](modules/scripting/BACKLOG.md) |
 
-### PR-PSD-010: shared
-
-| Aspect       | Detail                                    |
-|--------------|-------------------------------------------|
-| Priority     | P0                                        |
-| State        | Ready                                     |
-| Backlog      | [BACKLOG.md](modules/shared/BACKLOG.md) |
-
-### PR-PSD-011: shared
-
-| Aspect       | Detail                                    |
-|--------------|-------------------------------------------|
-| Priority     | P0                                        |
-| State        | Ready                                     |
-| Backlog      | [BACKLOG.md](modules/shared/BACKLOG.md) |
-
-### PR-PSD-012: studio
+### PR-PSD-012: shared
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
 | Priority     | P1                                        |
 | State        | Ready                                     |
+| Backlog      | [BACKLOG.md](modules/shared/BACKLOG.md) |
+
+### PR-PSD-013: studio
+
+| Aspect       | Detail                                    |
+|--------------|-------------------------------------------|
+| Priority     | P0                                        |
+| State        | Done                                      |
 | Backlog      | [BACKLOG.md](packages/studio/BACKLOG.md) |
 
-### PR-PSD-013: system
+### PR-PSD-014: system
 
 | Aspect       | Detail                                    |
 |--------------|-------------------------------------------|
