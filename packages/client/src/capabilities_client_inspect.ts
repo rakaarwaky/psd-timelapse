@@ -12,13 +12,13 @@ import type { InspectResponsePayload } from "../../shared/src/client/taxonomy_cl
 import { ClientError } from "../../shared/src/client/taxonomy_client_error.js";
 import { ROUTE_INSPECT } from "../../shared/src/client/taxonomy_client_constant.js";
 
-// ── Type Definitions ─────────────────────────────────────
+// ─── Block 1: Module Declaration ───
 
 type InspectDeps = {
   readonly transport: IClientTransportProtocol;
 };
 
-// ── Protocol Implementation ──────────────────────────────
+// ─── Block 2: Module Contract ───
 
 export class ClientInspect implements IClientInspectProtocol {
   private readonly transport: IClientTransportProtocol;
@@ -39,7 +39,7 @@ export class ClientInspect implements IClientInspectProtocol {
     );
   }
 
-  // ── Inherent Implementation & Internal Helpers ───────────
+  // ─── Block 3: Module Helpers ───
 
   private validateInputPath(inputPath: string): void {
     if (!inputPath || !inputPath.trim()) {

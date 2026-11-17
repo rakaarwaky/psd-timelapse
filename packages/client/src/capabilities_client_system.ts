@@ -15,13 +15,13 @@ import {
   ROUTE_HEALTH,
 } from "../../shared/src/client/taxonomy_client_constant.js";
 
-// ── Type Definitions ─────────────────────────────────────
+// ─── Block 1: Module Declaration ───
 
 type SystemDeps = {
   readonly transport: IClientTransportProtocol;
 };
 
-// ── Protocol Implementation ──────────────────────────────
+// ─── Block 2: Module Contract ───
 
 export class ClientSystem implements IClientSystemProtocol {
   private readonly transport: IClientTransportProtocol;
@@ -34,6 +34,7 @@ export class ClientSystem implements IClientSystemProtocol {
     return this.transport.get<HealthResponsePayload>(ROUTE_HEALTH, signal);
   }
 
+  // ─── Block 3: Module Helpers ───
   async getConfig(signal?: AbortSignal): Promise<ConfigResponsePayload> {
     return this.transport.get<ConfigResponsePayload>(ROUTE_CONFIG, signal);
   }

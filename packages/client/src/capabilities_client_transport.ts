@@ -14,13 +14,13 @@ import { NetworkConnectionError } from "../../shared/src/client/taxonomy_client_
 import { normalizeErrorEnvelope } from "../../shared/src/client/utility_client_parser.js";
 import { buildApiUrl } from "../../shared/src/client/utility_client_url.js";
 
-// ── Type Definitions ─────────────────────────────────────
+// ─── Block 1: Module Declaration ───
 
 interface TransportOptions {
   readonly baseUrl?: string;
 }
 
-// ── Protocol Implementation ──────────────────────────────
+// ─── Block 2: Module Contract ───
 
 export class ClientTransport implements IClientTransportProtocol {
   private readonly baseUrl: string;
@@ -37,7 +37,7 @@ export class ClientTransport implements IClientTransportProtocol {
     return this.request<T>("POST", path, body, signal);
   }
 
-  // ── Inherent Implementation & Internal Helpers ───────────
+  // ─── Block 3: Module Helpers ───
 
   private async request<T>(
     method: string,
@@ -63,7 +63,13 @@ export class ClientTransport implements IClientTransportProtocol {
         signal,
       });
     } catch (err: unknown) {
-      if (err instanceof DOMException && err.name === "AbortError") {
+      if (callerSignal?.aborted) {
+        throw new NetworkConnectionError("Request cancelled by caller", err);
+      }
+      if (
+        (err instanceof DOMException && err.name === "AbortError") ||
+        timeoutSignal.aborted
+      ) {
         throw new NetworkConnectionError("Request timed out", err);
       }
       throw new NetworkConnectionError(

@@ -27,13 +27,13 @@ import {
 } from "../../shared/src/client/taxonomy_client_constant.js";
 import { formatRoute } from "../../shared/src/client/utility_client_url.js";
 
-// ── Type Definitions ─────────────────────────────────────
+// ─── Block 1: Module Declaration ───
 
 type RenderDeps = {
   readonly transport: IClientTransportProtocol;
 };
 
-// ── Protocol Implementation ──────────────────────────────
+// ─── Block 2: Module Contract ───
 
 export class ClientRender implements IClientRenderProtocol {
   private readonly transport: IClientTransportProtocol;
@@ -97,7 +97,7 @@ export class ClientRender implements IClientRenderProtocol {
     );
   }
 
-  // ── Inherent Implementation & Internal Helpers ───────────
+  // ─── Block 3: Module Helpers ───
 
   private resolveRoute(template: string, runId: string): string {
     return formatRoute(template, { run_id: runId });

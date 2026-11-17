@@ -24,7 +24,7 @@ import {
 import { buildApiUrl } from "../../shared/src/client/utility_client_url.js";
 import { formatRoute } from "../../shared/src/client/utility_client_url.js";
 
-// ── Type Definitions ─────────────────────────────────────
+// ─── Block 1: Module Declaration ───
 
 interface StreamOptions {
   readonly baseUrl?: string;
@@ -32,7 +32,7 @@ interface StreamOptions {
 
 type StateEvent = { stage: string; run_id: string; terminal: boolean };
 
-// ── Protocol Implementation ──────────────────────────────
+// ─── Block 2: Module Contract ───
 
 export class ClientStream implements IClientStreamProtocol {
   private readonly baseUrl: string;
@@ -53,7 +53,7 @@ export class ClientStream implements IClientStreamProtocol {
     return () => controller.abort();
   }
 
-  // ── Inherent Implementation & Internal Helpers ───────────
+  // ─── Block 3: Module Helpers ───
 
   private async consumeStream(
     runId: string,
@@ -113,10 +113,6 @@ export class ClientStream implements IClientStreamProtocol {
         buffer += decoder.decode(value, { stream: true });
         const frames = parseSseChunk(buffer);
 
-        if (frames.length > 0) {
-          buffer = "";
-        }
-
         for (const frame of frames) {
           this.dispatchFrame(frame, onState, onProgress, onTerminal);
           if (frame.event === "terminal") {
@@ -124,6 +120,11 @@ export class ClientStream implements IClientStreamProtocol {
             reader.cancel().catch(() => {});
             return;
           }
+        }
+
+        const lastBoundary = buffer.match(/\r?\n\r?\n(?![\s\S]*\r?\n\r?\n)/);
+        if (lastBoundary?.index !== undefined) {
+          buffer = buffer.slice(lastBoundary.index + lastBoundary[0].length);
         }
       }
     } catch (err: unknown) {

@@ -8,7 +8,7 @@ Real condition and open work: [BACKLOG.md](BACKLOG.md).
 
 ## Feature Overview
 
-The client capabilities layer owns the concrete HTTP transport, domain-specific capabilities, and SSE streaming that the web UI surfaces consume. Each capability implements one subsystem protocol from `contract_client_protocol.ts` and delegates wire serialization to shared utilities. The aggregate facade (`IClientAggregate`) composes all capabilities into one dependency the DI container wires once.
+The client capabilities layer owns the concrete HTTP transport, domain-specific capabilities, and SSE streaming that the web UI surfaces consume. Each capability implements one subsystem protocol from the shared contract layer and delegates wire serialization to shared utilities. The aggregate facade (`IClientAggregate`) composes all capabilities into one dependency the DI container wires once.
 
 ## Functional Requirements
 
@@ -21,7 +21,7 @@ The client capabilities layer owns the concrete HTTP transport, domain-specific 
 - Wraps global `fetch` with base URL concatenation and default headers (`Content-Type: application/json`, `Accept: application/json`).
 - Composes caller's `AbortSignal` with `AbortSignal.timeout(TIMEOUT_DEFAULT_MS)` via `AbortSignal.any()`.
 - Parses JSON responses for 2xx status codes.
-- Catches 4xx/5xx and delegates to `normalizeErrorEnvelope(status, json)` from `utility_client_parser.ts`.
+- Catches 4xx/5xx and delegates to `normalizeErrorEnvelope(status, json)` from the shared parser utility.
 - Network failures (fetch rejects) produce `NetworkConnectionError`.
 - Timeout aborts produce `NetworkConnectionError` with timeout context.
 
@@ -29,7 +29,7 @@ The client capabilities layer owns the concrete HTTP transport, domain-specific 
 
 - Non-JSON error body → `normalizeErrorEnvelope` falls back to `HTTP_{status}` code.
 - Timeout race between caller signal and default timeout → first abort wins.
-- POST without body → sends empty JSON body.
+- POST without body → sends request without body payload.
 
 #### Technical Specification
 
@@ -40,6 +40,7 @@ The client capabilities layer owns the concrete HTTP transport, domain-specific 
 | Input | Route path, optional body, optional AbortSignal |
 | Output | Parsed JSON response of type `T` |
 | Error | `ApiTransportError` (4xx/5xx), `NetworkConnectionError` (network/timeout) |
+| Event | None |
 
 #### Test
 
@@ -80,6 +81,7 @@ The client capabilities layer owns the concrete HTTP transport, domain-specific 
 | Input | `InspectInputRequest` with `input_path` |
 | Output | `InspectResponsePayload` |
 | Error | `ClientError` for invalid input; transport errors propagate |
+| Event | None |
 
 #### Test
 
@@ -123,6 +125,7 @@ The client capabilities layer owns the concrete HTTP transport, domain-specific 
 | Input | `StartRenderRequest` or `runId: string` |
 | Output | Corresponding response payloads |
 | Error | Transport errors propagate |
+| Event | None |
 
 #### Test
 
@@ -207,6 +210,7 @@ The client capabilities layer owns the concrete HTTP transport, domain-specific 
 | Input | Optional AbortSignal |
 | Output | `HealthResponsePayload`, `ConfigResponsePayload` |
 | Error | Transport errors propagate |
+| Event | None |
 
 #### Test
 
@@ -251,6 +255,7 @@ The client capabilities layer owns the concrete HTTP transport, domain-specific 
 | Input | Domain-typed inputs |
 | Output | Domain VOs |
 | Error | Subsystem errors propagate |
+| Event | None |
 
 #### Test
 
@@ -268,13 +273,13 @@ The client capabilities layer owns the concrete HTTP transport, domain-specific 
 
 ### Protocol API
 
-| Protocol | Method | Capability File |
-|----------|--------|-----------------|
-| `IClientTransportProtocol` | `get`, `post` | `capabilities_client_transport.ts` |
-| `IClientInspectProtocol` | `inspectPsd` | `capabilities_client_inspect.ts` |
-| `IClientRenderProtocol` | `startRender`, `getProgress`, `getResult`, `getView`, `getOutputMeta`, `cancelRender`, `retryRender` | `capabilities_client_render.ts` |
-| `IClientStreamProtocol` | `subscribeEvents` | `capabilities_client_stream.ts` |
-| `IClientSystemProtocol` | `getHealth`, `getConfig` | `capabilities_client_system.ts` |
+| Protocol | Method | Seam Responsibility |
+|----------|--------|---------------------|
+| `IClientTransportProtocol` | `get`, `post` | HTTP transport with error normalization and timeout composition |
+| `IClientInspectProtocol` | `inspectPsd` | PSD input path validation and layer inspection dispatch |
+| `IClientRenderProtocol` | `startRender`, `getProgress`, `getResult`, `getView`, `getOutputMeta`, `cancelRender`, `retryRender` | Render execution lifecycle, progress polling, and cancellation |
+| `IClientStreamProtocol` | `subscribeEvents` | Server-Sent Events telemetry streaming and callback dispatch |
+| `IClientSystemProtocol` | `getHealth`, `getConfig` | System health check and configuration retrieval |
 
 ### Aggregate API
 
