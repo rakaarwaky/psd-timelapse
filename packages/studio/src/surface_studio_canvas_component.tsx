@@ -1,8 +1,8 @@
-import { useState, type JSX } from "react";
+import { useState, useEffect, type JSX } from "react";
 
 /**
  * Main canvas panel (role: component). Matches the reference UI:
- * top zoom toolbar, large center preview mockup with live label,
+ * top zoom toolbar, large center preview mockup with label,
  * bottom quality/resolution/preview/render controls — all inside one
  * flex column so the bottom bar never overlaps the canvas.
  */
@@ -18,7 +18,8 @@ export function StudioCanvas({
   const [zoom, setZoom] = useState(78);
   const [quality, setQuality] = useState<"Low" | "Med" | "High">("High");
   const [resolution, setResolution] = useState<"720p" | "1080p">("1080p");
-  const [isPreviewLive, setIsPreviewLive] = useState(true);
+  const [hasRendered, setHasRendered] = useState(false);
+  const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
   const [isRendering, setIsRendering] = useState(false);
   const [renderNotification, setRenderNotification] = useState<string | null>(null);
 
@@ -30,7 +31,7 @@ export function StudioCanvas({
   const handleRenderClick = () => {
     if (isRendering) return;
     setIsRendering(true);
-    setRenderNotification("Dispatching render job to pipeline...");
+    setRenderNotification(`Rendering timelapse at ${resolution} (${quality} quality)...`);
 
     if (onRender) {
       onRender({ quality, resolution });
@@ -38,10 +39,35 @@ export function StudioCanvas({
 
     setTimeout(() => {
       setIsRendering(false);
-      setRenderNotification("Render queued successfully! Check #queue.");
-      setTimeout(() => setRenderNotification(null), 4000);
+      setHasRendered(true);
+      setRenderNotification("Render complete! Click Preview to inspect output.");
+      setTimeout(() => setRenderNotification(null), 5000);
     }, 1200);
   };
+
+  const handlePreviewClick = () => {
+    if (isRendering) {
+      setRenderNotification("Rendering in progress... please wait.");
+      return;
+    }
+    if (!hasRendered) {
+      setRenderNotification("No render output yet. Click RENDER first to generate video.");
+      setTimeout(() => setRenderNotification(null), 4000);
+      return;
+    }
+    setIsPreviewModalOpen(true);
+  };
+
+  useEffect(() => {
+    if (!isPreviewModalOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsPreviewModalOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isPreviewModalOpen]);
 
   return (
     <section
@@ -99,8 +125,7 @@ export function StudioCanvas({
           style={{
             transform: `scale(${zoom / 100})`,
             transformOrigin: "center center",
-            transition: "transform 0.15s ease-out, opacity 0.2s ease",
-            opacity: isPreviewLive ? 1 : 0.65,
+            transition: "transform 0.15s ease-out",
           }}
         >
           <div className="pt-studio-canvas-preview">
@@ -133,7 +158,7 @@ export function StudioCanvas({
             <span className="pt-studio-canvas-label">img</span>
           </div>
           <span className="pt-studio-canvas-chip">
-            {isPreviewLive ? "LIVE PREVIEW" : "PREVIEW PAUSED"} · 3000 × 3000 PX
+            CANVAS PREVIEW · 3000 × 3000 PX
           </span>
         </div>
 
@@ -208,22 +233,25 @@ export function StudioCanvas({
 
           <button
             type="button"
-            className={`pt-studio-bottom-preview${isPreviewLive ? "" : " pt-studio-bottom-preview-off"}`}
-            aria-pressed={isPreviewLive}
-            onClick={() => setIsPreviewLive((live) => !live)}
+            className="pt-studio-bottom-preview"
+            onClick={handlePreviewClick}
+            aria-label="Preview rendered result"
+            title="Preview rendered result"
+            style={{
+              borderColor: hasRendered ? "rgba(99, 102, 241, 0.5)" : undefined,
+              color: hasRendered ? "#ffffff" : undefined,
+            }}
           >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              aria-hidden="true"
-              className="pt-studio-bottom-preview-icon"
+            <span
+              className="material-symbols-outlined"
+              style={{
+                fontSize: "18px",
+                color: hasRendered ? "#818cf8" : "#8b919d",
+              }}
             >
-              <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.5" />
-              <path d="M3 12a9 9 0 1018 0" stroke="currentColor" strokeWidth="1.5" />
-            </svg>
-            {isPreviewLive ? "Preview Live" : "Preview Paused"}
+              visibility
+            </span>
+            Preview
           </button>
 
           <button
@@ -248,6 +276,165 @@ export function StudioCanvas({
       <span className="pt-studio-canvas-fps">
         {resolution} · 60 FPS
       </span>
+
+      {isPreviewModalOpen ? (
+        <div
+          role="dialog"
+          aria-label="Render output preview"
+          style={{
+            position: "fixed",
+            inset: 0,
+            zIndex: 100,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            background: "rgba(7, 10, 14, 0.85)",
+            backdropFilter: "blur(8px)",
+            padding: "1rem",
+          }}
+          onClick={() => setIsPreviewModalOpen(false)}
+        >
+          <div
+            style={{
+              background: "#0c1017",
+              border: "1px solid rgba(255, 255, 255, 0.15)",
+              borderRadius: "12px",
+              maxWidth: "680px",
+              width: "100%",
+              overflow: "hidden",
+              boxShadow: "0 20px 40px rgba(0,0,0,0.6)",
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                padding: "1rem 1.25rem",
+                borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
+              }}
+            >
+              <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
+                <span className="material-symbols-outlined" style={{ color: "#10b981", fontSize: "20px" }}>
+                  check_circle
+                </span>
+                <span style={{ fontWeight: 600, color: "#fff", fontSize: "14px" }}>
+                  Render Output Preview
+                </span>
+                <span
+                  style={{
+                    fontSize: "11px",
+                    padding: "2px 8px",
+                    borderRadius: "4px",
+                    background: "rgba(99, 102, 241, 0.15)",
+                    color: "#a5b4fc",
+                    border: "1px solid rgba(99, 102, 241, 0.3)",
+                    fontFamily: "var(--pt-font-mono, monospace)",
+                  }}
+                >
+                  {resolution} • 60 FPS • {quality}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsPreviewModalOpen(false)}
+                style={{
+                  background: "none",
+                  border: "none",
+                  color: "#8b919d",
+                  cursor: "pointer",
+                  fontSize: "18px",
+                }}
+                aria-label="Close preview modal"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div
+              style={{
+                position: "relative",
+                background: "#05070a",
+                aspectRatio: "16/9",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
+              <video
+                src="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4"
+                autoPlay
+                controls
+                loop
+                style={{ width: "100%", height: "100%", objectFit: "contain" }}
+              />
+            </div>
+
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                padding: "0.875rem 1.25rem",
+                background: "#080b10",
+              }}
+            >
+              <div
+                style={{
+                  fontSize: "12px",
+                  color: "#8b919d",
+                  fontFamily: "var(--pt-font-mono, monospace)",
+                }}
+              >
+                urban_utility_hoodie_timelapse.mp4 · 00:22 · H.264
+              </div>
+              <div style={{ display: "flex", gap: "0.5rem" }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setRenderNotification("Downloading rendered MP4...");
+                    setTimeout(() => setRenderNotification(null), 3000);
+                  }}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: "4px",
+                    padding: "0.4rem 0.85rem",
+                    borderRadius: "6px",
+                    border: "1px solid rgba(255, 255, 255, 0.15)",
+                    background: "rgba(255, 255, 255, 0.05)",
+                    color: "#fff",
+                    fontSize: "12px",
+                    cursor: "pointer",
+                  }}
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>
+                    download
+                  </span>
+                  Download MP4
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsPreviewModalOpen(false)}
+                  style={{
+                    padding: "0.4rem 0.85rem",
+                    borderRadius: "6px",
+                    border: "none",
+                    background: "#ffffff",
+                    color: "#000000",
+                    fontSize: "12px",
+                    fontWeight: 500,
+                    cursor: "pointer",
+                  }}
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }
