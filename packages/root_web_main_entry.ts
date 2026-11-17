@@ -108,47 +108,47 @@ function HomeRoot() {
   });
 
   const hero = createElement(HomeHero, {
-    tag: "PSD to Video Engine",
-    headline: "Turn Layered PSD",
-    headlineAccent: "Into Cinematic Timelapse.",
-    subhead:
-      "Instant apparel construction timelapses directly from your Photoshop layers. 1080p 60 FPS, ready for showcase.",
-    primaryCta: {
-      label: "Open Studio",
-      icon: "play_circle",
-      href: "#studio",
-      variant: "white",
-    },
-    secondaryCta: {
-      label: "Examples",
-      icon: "visibility",
-      href: "#showcase",
-      variant: "subtle",
-    },
-    metrics: [
-      { value: "60 FPS", label: "Smooth Motion" },
-      { value: "1080p", label: "Full Precision" },
-      { value: "< 15s", label: "Cloud Render" },
-    ],
-    canvasLabel: "STUDIO_CANVAS // URBAN_UTILITY_HOODIE.psd",
-    canvasFps: "1080p • 60fps",
-    canvasStatus: "live",
-  });
+      tag: "PSD to Video Engine",
+      headline: "Layered PSD",
+      headlineAccent: "Cinematic Timelapse.",
+      subhead:
+        "Instant apparel timelapses from your Photoshop layers. 1080p 60 FPS.",
+      primaryCta: {
+        label: "Open Studio",
+        icon: "play_circle",
+        href: "#studio",
+        variant: "white",
+      },
+      secondaryCta: {
+        label: "Examples",
+        icon: "visibility",
+        href: "#showcase",
+        variant: "subtle",
+      },
+      metrics: [
+        { value: "60 FPS", label: "Smooth Motion" },
+        { value: "1080p", label: "Full HD" },
+        { value: "< 15s", label: "Cloud Render" },
+      ],
+      canvasLabel: "STUDIO_CANVAS // HOODIE_01.psd",
+      canvasFps: "1080p • 60fps",
+      canvasStatus: "live",
+    });
 
   return createElement(HomePageLayout, {
     header,
     hero,
     features: createElement(HomeFeatures, {
-      eyebrow: "Core Architecture",
+      eyebrow: "Architecture",
       heading: "Engineered for Apparel Designers",
       description:
-        "Automatic multi-layer parsing and procedural sewing reconstruction in seconds.",
+        "Automatic layer parsing and sewing reconstruction in seconds.",
       cards: [
         {
           id: "psd-native",
           icon: "folder_special",
           title: "Instant PSD Parsing",
-          body: "Auto-detects artboards, smart objects, stitching layers, and garment textures instantly.",
+          body: "Auto-detects artboards, stitching layers, and textures.",
           footLabel: "Direct .PSD Upload",
           footValue: "Photoshop Native",
         },
@@ -156,7 +156,7 @@ function HomeRoot() {
           id: "layer-ordering",
           icon: "reorder",
           title: "Layer Sequencing",
-          body: "Reorder assembly flow from foundation fleece cut to graphic print and metal accents with custom easing.",
+          body: "Drag-and-drop assembly layers with smooth easing.",
           footLabel: "Non-Destructive",
           footValue: "Precision Easing",
         },
@@ -164,7 +164,7 @@ function HomeRoot() {
           id: "render-export",
           icon: "movie",
           title: "Cinematic Export",
-          body: "Fluid 60 FPS video render with subtle studio lighting. Formatted for Reels, TikTok, and lookbooks.",
+          body: "Crisp 60 FPS video formatted for Reels and lookbooks.",
           footLabel: "1080p 60FPS",
           footValue: "MP4 / H.264",
         },
@@ -183,7 +183,7 @@ function HomeRoot() {
           layerBadge: "HOODIE // 12 LAYERS",
           title: "Streetwear Oversize Hoodie",
           description:
-            "Dropped shoulder construction, kangaroo pocket & plastisol screenprint.",
+            "Dropped shoulder, kangaroo pocket & plastisol print.",
           author: "Devin Atelier",
           previewHref: "#showcase",
         },
@@ -196,7 +196,7 @@ function HomeRoot() {
           layerBadge: "JACKET // 24 LAYERS",
           title: "Cyberpunk Techwear Bomber",
           description:
-            "Multi-pocket webbing, waterproof zipper & reflective trim.",
+            "Waterproof zippers, utility webbing & reflective trim.",
           author: "Kuro Studio",
           previewHref: "#showcase",
         },
@@ -209,7 +209,7 @@ function HomeRoot() {
           layerBadge: "DENIM // 18 LAYERS",
           title: "Acid-Wash Denim Jacket",
           description:
-            "Distressed wash texture, triple stitch yoke, and brass hardware buttons.",
+            "Distressed wash texture, triple stitch & brass buttons.",
           author: "Heritage Craft",
           previewHref: "#showcase",
         },
@@ -219,29 +219,29 @@ function HomeRoot() {
       eyebrow: "Workflow",
       heading: "Three Steps From PSD to Video",
       description:
-        "From raw apparel file to finished video in under 60 seconds.",
+        "From raw PSD file to finished video in under 60 seconds.",
       steps: [
         {
           number: "01",
           title: "Upload PSD",
-          body: "Drop your multi-layer apparel file. Layers, groups, and paths are read instantly.",
+          body: "Drop your layered apparel file. Layers & paths read instantly.",
         },
         {
           number: "02",
           title: "Order Layers",
-          body: "Sequence bottom-to-top or drag layers to choreograph timing and assembly pace.",
+          body: "Drag layers to sequence bottom-to-top assembly & timing.",
         },
         {
           number: "03",
           title: "Render & Export",
-          body: "Export crisp 60 FPS video without watermark, ready for showcase.",
+          body: "Export watermark-free 60 FPS video ready for socials.",
         },
       ],
     }),
     cta: createElement(HomeCtaSection, {
       eyebrow: "Get Started",
       heading: "Create Your Timelapse",
-      body: "Transform layered apparel concepts into high-impact video showcases instantly.",
+      body: "Turn layered apparel concepts into video showcases instantly.",
       primaryCta: {
         label: "Open Studio",
         icon: "bolt",
