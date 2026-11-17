@@ -83,54 +83,6 @@ function formatDuration(seconds: number): string {
   return `${m}:${String(s).padStart(2, "0")}`;
 }
 
-const NAV_LINKS: readonly {
-  readonly label: string;
-  readonly href: string;
-  readonly current?: boolean;
-}[] = [
-  { label: "Home", href: "#" },
-  { label: "Studio", href: "#studio" },
-  { label: "Queue", href: "#queue", current: true },
-  { label: "Gallery", href: "#gallery" },
-];
-
-/** Fixed glass header: brand mark, capsule nav with the queue badge, user chip. */
-function QueueHeader() {
-  return (
-    <header className="pt-queue-header">
-      <a className="pt-queue-brand" href="#" aria-label="Timelapse Studio home">
-        <span className="pt-queue-brand-mark" aria-hidden="true">
-          <span className="material-symbols-outlined">motion_photos_on</span>
-        </span>
-        <span className="pt-queue-brand-name">TIMELAPSE STUDIO</span>
-      </a>
-
-      <nav className="pt-queue-nav" aria-label="Primary">
-        {NAV_LINKS.map((link) => (
-          <a
-            key={link.label}
-            className="pt-queue-nav-link"
-            href={link.href}
-            aria-current={link.current === true ? "page" : undefined}
-          >
-            <span>{link.label}</span>
-            {link.current === true && (
-              <span className="pt-queue-nav-badge">2</span>
-            )}
-          </a>
-        ))}
-      </nav>
-
-      <div className="pt-queue-user" aria-label="Signed in as Devin Atelier">
-        <span className="pt-queue-user-avatar" aria-hidden="true">
-          DA
-        </span>
-        <span className="pt-queue-user-name">Devin Atelier</span>
-      </div>
-    </header>
-  );
-}
-
 /** Page head: title, live status pill, and the primary Add PSD action. */
 function QueuePageHead({ activeCount }: { activeCount: number }) {
   return (
@@ -384,8 +336,6 @@ export function QueueSurface({
       <span className="pt-queue-orb pt-queue-orb-a" aria-hidden="true" />
       <span className="pt-queue-orb pt-queue-orb-b" aria-hidden="true" />
       <span className="pt-queue-orb pt-queue-orb-c" aria-hidden="true" />
-
-      <QueueHeader />
 
       <main className="pt-main pt-queue-main">
         <div className="pt-queue-body">

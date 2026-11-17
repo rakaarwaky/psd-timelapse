@@ -1,0 +1,138 @@
+/**
+ * Shared header menu (AES surface layer).
+ *
+ * Reusable glass header used by all 4 pages (Homepage, Studio, Queue, Gallery).
+ * Renders brand badge, capsule nav with active pill + queue badge, settings
+ * icon, and user profile. All data flows through props (passive, no business
+ * logic). Consumes --pt-* tokens via shared styles.css.
+ */
+
+export interface NavLink {
+  id: string;
+  label: string;
+  href: string;
+  active?: boolean;
+}
+
+export interface UserProfile {
+  name: string;
+  plan: string;
+  initials: string;
+}
+
+export interface HeaderMenuProps {
+  brandName: string;
+  brandIcon: string;
+  queueCount: number;
+  navLinks: NavLink[];
+  isMobileMenuOpen: boolean;
+  onSettings: () => void;
+  user?: UserProfile;
+  /** Active page identifier — controls aria-current on nav links. */
+  activePage?: string;
+}
+
+/**
+ * Shared glass header component. Same visual style as homepage header:
+ * fixed glass bar with brand badge, capsule nav, settings, and user chip.
+ */
+export function HeaderMenu({
+  brandName,
+  brandIcon,
+  queueCount,
+  navLinks,
+  isMobileMenuOpen,
+  onSettings,
+  user,
+  activePage,
+}: HeaderMenuProps) {
+  const queueLabel =
+    queueCount === 1 ? "1 item in queue" : `${queueCount} items in queue`;
+
+  const queueBadge =
+    queueCount > 0 ? (
+      <span className="queue-badge" aria-label={queueLabel}>
+        {queueCount}
+      </span>
+    ) : null;
+
+  return (
+    <header
+      className="pt-glass pt-header"
+      aria-label="Site header"
+      data-mobile-menu={isMobileMenuOpen ? "open" : "closed"}
+    >
+      <div className="pt-header-inner">
+        <a className="pt-brand" href="#">
+          <span className="pt-brand-badge" aria-hidden="true">
+            <span className="material-symbols-outlined">{brandIcon}</span>
+          </span>
+          <span className="pt-brand-name">{brandName}</span>
+        </a>
+
+        <nav className="pt-nav" aria-label="Main navigation">
+          {navLinks.map((link) => (
+            <span key={link.id} className="pt-nav-item">
+              <a
+                href={link.href}
+                aria-current={
+                  link.active || link.id === activePage ? "page" : undefined
+                }
+              >
+                {link.label}
+              </a>
+              {link.id === "queue" ? queueBadge : null}
+            </span>
+          ))}
+        </nav>
+
+        <div className="pt-header-actions">
+          <button
+            type="button"
+            className="pt-icon-btn"
+            aria-label="Settings"
+            onClick={onSettings}
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">
+              settings
+            </span>
+          </button>
+
+          {user ? (
+            <div className="pt-header-user-group">
+              <span className="pt-header-divider" />
+              <div className="pt-header-user">
+                <div className="pt-header-user-text">
+                  <span className="pt-header-user-name">{user.name}</span>
+                  <span className="pt-header-user-plan">{user.plan}</span>
+                </div>
+                <span className="pt-avatar" aria-hidden="true">
+                  {user.initials}
+                </span>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      </div>
+
+      {isMobileMenuOpen ? (
+        <div className="pt-mobile-menu">
+          <nav className="pt-mobile-menu-inner" aria-label="Mobile navigation">
+            {navLinks.map((link) => (
+              <a
+                key={link.id}
+                href={link.href}
+                aria-current={
+                  link.active || link.id === activePage ? "page" : undefined
+                }
+              >
+                {link.label}
+                {link.id === "queue" ? queueBadge : null}
+              </a>
+            ))}
+          </nav>
+        </div>
+      ) : null}
+    </header>
+  );
+}

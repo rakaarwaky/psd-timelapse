@@ -2,8 +2,9 @@
  * Web UI composition root (AES root layer).
  *
  * Hash-based routing for 4 standalone pages: Homepage (/), Studio (#studio),
- * Queue (#queue), Gallery (#gallery). Each page renders with mock data only —
- * no live orchestrator, no DI container, no deleted-package imports.
+ * Queue (#queue), Gallery (#gallery). All pages share one reusable header
+ * (HeaderMenu) and one shared hero (HeaderMenuHero) from header/.
+ * Pure mock data — no live orchestrator, no DI container, no deleted-package imports.
  */
 
 import {
@@ -25,7 +26,6 @@ import {
 } from "./queue/src/surface_queue_component";
 
 // Homepage surfaces
-import { HomepageHeader } from "./homepage/src/surface_homepage_header_component";
 import { HomepageHero } from "./homepage/src/surface_homepage_hero_view";
 import { HomepageFeatures } from "./homepage/src/surface_homepage_features_layout";
 import { ShowcaseGrid } from "./homepage/src/surface_homepage_showcase_grid_component";
@@ -35,6 +35,9 @@ import { HomepageFooter } from "./homepage/src/surface_homepage_footer_component
 import { HomepagePageLayout } from "./homepage/src/surface_homepage_page_layout";
 import { HOMEPAGE_ROUTES } from "./homepage/src/surface_homepage_router";
 import { homepageStore } from "./homepage/src/surface_homepage_store";
+
+// Shared header + hero (single source of truth for all pages)
+import { HeaderMenu, HeaderMenuHero } from "./header/src/index";
 
 // Gallery surfaces
 import {
@@ -46,31 +49,21 @@ import {
 // Studio surfaces
 import { StudioLanding } from "./studio/src/surface_studio_landing_component";
 
-// Homepage surfaces re-exported for AES506 surface-orphan compliance.
-export {
-  HomepageHeader,
-  HomepageHero,
-  HomepageFeatures,
-  ShowcaseGrid,
-  HomepageWorkflow,
-  HomepageCtaSection,
-  HomepageFooter,
-  HomepagePageLayout,
-  HOMEPAGE_ROUTES,
-};
-
-// Gallery + studio surfaces re-exported for AES506 surface-orphan compliance.
-export { GallerySurface, StudioLanding };
+// Shared header + hero re-exported for AES506 surface-orphan compliance.
+export { HeaderMenu, HeaderMenuHero };
 
 export const registry = {
+  HeaderMenu,
+  HeaderMenuHero,
   QueueSurface,
   GallerySurface,
   StudioLanding,
   HOMEPAGE_ROUTES,
 };
 
-// Static module-level empty arrays for QueueSurface stable references.
-// (Reserved for future use when live data wiring is added back.)
+// ---------------------------------------------------------------------------
+// Homepage
+// ---------------------------------------------------------------------------
 
 /**
  * Homepage route branch: renders HomepagePageLayout with all section surfaces
@@ -85,52 +78,57 @@ function HomepageRoot() {
     () => ({ queueCount: 0, isMobileMenuOpen: false }),
   );
 
+  const header = createElement(HeaderMenu, {
+    brandName: "Timelapse Studio",
+    brandIcon: "motion_photos_on",
+    queueCount: state.queueCount,
+    activePage: "home",
+    navLinks: [
+      { id: "home", label: "Home", href: "#", active: true },
+      { id: "studio", label: "Studio", href: "#studio" },
+      { id: "queue", label: "Queue", href: "#queue" },
+      { id: "gallery", label: "Gallery", href: "#gallery" },
+    ],
+    isMobileMenuOpen: state.isMobileMenuOpen,
+    onSettings: () => homepageStore.toggleMobileMenu(),
+    user: {
+      name: "Devin Atelier",
+      plan: "Pro License",
+      initials: "DA",
+    },
+  });
+
+  const hero = createElement(HomepageHero, {
+    tag: "PSD to Video Engine",
+    headline: "Turn Layered PSD",
+    headlineAccent: "Into Cinematic Timelapse.",
+    subhead:
+      "Instant apparel construction timelapses directly from your Photoshop layers. 1080p 60 FPS, ready for showcase.",
+    primaryCta: {
+      label: "Open Studio",
+      icon: "play_circle",
+      href: "#studio",
+      variant: "white",
+    },
+    secondaryCta: {
+      label: "Examples",
+      icon: "visibility",
+      href: "#showcase",
+      variant: "subtle",
+    },
+    metrics: [
+      { value: "60 FPS", label: "Smooth Motion" },
+      { value: "1080p", label: "Full Precision" },
+      { value: "< 15s", label: "Cloud Render" },
+    ],
+    canvasLabel: "STUDIO_CANVAS // URBAN_UTILITY_HOODIE.psd",
+    canvasFps: "1080p • 60fps",
+    canvasStatus: "live",
+  });
+
   return createElement(HomepagePageLayout, {
-    header: createElement(HomepageHeader, {
-      brandName: "Timelapse Studio",
-      brandIcon: "motion_photos_on",
-      queueCount: state.queueCount,
-      navLinks: [
-        { id: "home", label: "Home", href: "#", active: true },
-        { id: "studio", label: "Studio", href: "#studio" },
-        { id: "queue", label: "Queue", href: "#queue" },
-        { id: "gallery", label: "Gallery", href: "#gallery" },
-      ],
-      isMobileMenuOpen: state.isMobileMenuOpen,
-      onSettings: () => homepageStore.toggleMobileMenu(),
-      user: {
-        name: "Devin Atelier",
-        plan: "Pro License",
-        initials: "DA",
-      },
-    }),
-    hero: createElement(HomepageHero, {
-      tag: "PSD to Video Engine",
-      headline: "Turn Layered PSD",
-      headlineAccent: "Into Cinematic Timelapse.",
-      subhead:
-        "Instant apparel construction timelapses directly from your Photoshop layers. 1080p 60 FPS, ready for showcase.",
-      primaryCta: {
-        label: "Open Studio",
-        icon: "play_circle",
-        href: "#studio",
-        variant: "white",
-      },
-      secondaryCta: {
-        label: "Examples",
-        icon: "visibility",
-        href: "#showcase",
-        variant: "subtle",
-      },
-      metrics: [
-        { value: "60 FPS", label: "Smooth Motion" },
-        { value: "1080p", label: "Full Precision" },
-        { value: "< 15s", label: "Cloud Render" },
-      ],
-      canvasLabel: "STUDIO_CANVAS // URBAN_UTILITY_HOODIE.psd",
-      canvasFps: "1080p • 60fps",
-      canvasStatus: "live",
-    }),
+    header,
+    hero,
     features: createElement(HomepageFeatures, {
       eyebrow: "Core Architecture",
       heading: "Engineered for Apparel Designers",
@@ -260,17 +258,13 @@ function HomepageRoot() {
   });
 }
 
-/**
- * Standalone application pages. Consulted before HOMEPAGE_ROUTES so that
- * `#studio` opens the studio editor while `/` and `#showcase` keep resolving
- * to the homepage. Anything unmatched still falls back to HomepageRoot.
- */
+// ---------------------------------------------------------------------------
+// App pages — all share HeaderMenu + HeaderMenuHero
+// ---------------------------------------------------------------------------
+
 export const APP_ROUTES: string[] = ["/queue", "/gallery", "/studio"];
 
-// ---------------------------------------------------------------------------
 // Mock data for Queue page
-// ---------------------------------------------------------------------------
-
 const DEMO_ART_HOODIE =
   "https://lh3.googleusercontent.com/aida-public/AB6AXuC9EBMpSgAaY1x2hgi1hBKfFY4gPYycA8R9BZMgGc-pYRG9549TNW8tpbKmQr-OCkRBd8BwC1aknlevFHUoc-72Y7XmiwY9CkQxDX2VSBP5B7utI5Tfa-KiRe2md-byQDv08mwu4SstghFcEI8LAZ-uPAgU1QoplCkMDfEIOrsgh5BbNHd_SzQ4pkzvvNYAUlb_BuY0wy5DkbhnxyCT9c_dhD_lv8WeIa_GF6ANwfXY";
 const DEMO_ART_OVERSIZE =
@@ -328,10 +322,7 @@ const DEMO_ACTIVE: { run: RunHandle; progress: ProgressSnapshot } = {
   },
 };
 
-// ---------------------------------------------------------------------------
 // Mock data for Gallery page
-// ---------------------------------------------------------------------------
-
 const DEMO_GALLERY_FEATURED_ART =
   "https://lh3.googleusercontent.com/aida-public/AB6AXuDzH_Qujrtr7qLpmxSPPizqLlwLfrxH4ukPZHsFezHecCbbhZsCWa07aPiJXAI9KdThGO4cUwNnSt2h_Z67luqgrC1uQvHdphwxqOiflatYR_jNF2sRm2tK6L4OEOJ1lPVD7iBEvafUYMdidty0ZAh5c7XOHy1AVISSVvV3d3af8rXjPCW68l7igRt7xYJTlvH8UOPMZyYBawJZlBDPhodZY6HtfnUhSGNlrqoqB_EH";
 const DEMO_GALLERY_ART_CYBERPUNK =
@@ -406,15 +397,51 @@ const DEMO_GALLERY_RECENT: readonly GalleryItem[] = [
 
 const DEMO_GALLERY_TOTAL = 12;
 
-// ---------------------------------------------------------------------------
-// Page roots — pure mock data, no orchestrator, no DI
-// ---------------------------------------------------------------------------
+// Shared nav links used by all app pages
+const APP_NAV_LINKS = [
+  { id: "home", label: "Home", href: "#" },
+  { id: "studio", label: "Studio", href: "#studio" },
+  { id: "queue", label: "Queue", href: "#queue" },
+  { id: "gallery", label: "Gallery", href: "#gallery" },
+];
 
-/** Queue page: renders QueueSurface with pure mock data. */
+const APP_USER = {
+  name: "Devin Atelier",
+  plan: "Pro License",
+  initials: "DA",
+};
+
+const APP_HEADER = {
+  brandName: "Timelapse Studio",
+  brandIcon: "motion_photos_on",
+};
+
+/** Queue page: shared header + hero + QueueSurface with pure mock data. */
 function QueueRoot() {
   return createElement(
     "div",
     { className: "pt-app-page" },
+    createElement(HeaderMenu, {
+      ...APP_HEADER,
+      queueCount: 0,
+      activePage: "queue",
+      navLinks: APP_NAV_LINKS,
+      isMobileMenuOpen: false,
+      onSettings: () => {},
+      user: APP_USER,
+    }),
+    createElement(HeaderMenuHero, {
+      tag: "Queue",
+      headline: "Render Queue",
+      headlineAccent: "Track your active renders.",
+      subhead:
+        "Monitor render progress, pause/cancel runs, and access completed output files.",
+      metrics: [
+        { value: "1 Active", label: "Rendering" },
+        { value: "2 Queued", label: "Pending" },
+        { value: "2 Completed", label: "Ready to download" },
+      ],
+    }),
     createElement(QueueSurface, {
       active: DEMO_ACTIVE,
       queued: DEMO_QUEUED,
@@ -430,11 +457,32 @@ function QueueRoot() {
   );
 }
 
-/** Gallery page: renders GallerySurface with pure mock data. */
+/** Gallery page: shared header + hero + GallerySurface with pure mock data. */
 function GalleryRoot() {
   return createElement(
     "div",
     { className: "pt-app-page" },
+    createElement(HeaderMenu, {
+      ...APP_HEADER,
+      queueCount: 0,
+      activePage: "gallery",
+      navLinks: APP_NAV_LINKS,
+      isMobileMenuOpen: false,
+      onSettings: () => {},
+      user: APP_USER,
+    }),
+    createElement(HeaderMenuHero, {
+      tag: "Gallery",
+      headline: "Showcase Karya Desainer",
+      headlineAccent: "Curated apparel renders.",
+      subhead:
+        "Browse featured and recent PSD-to-video timelapse renders from the community.",
+      metrics: [
+        { value: "12", label: "Total renders" },
+        { value: "Featured", label: "Oversize Hoodie" },
+        { value: "1080p 60fps", label: "Export quality" },
+      ],
+    }),
     createElement(GallerySurface, {
       featured: DEMO_GALLERY_FEATURED,
       recent: DEMO_GALLERY_RECENT,
@@ -452,9 +500,22 @@ function GalleryRoot() {
   );
 }
 
-/** Studio page: the studio editor mounted standalone. */
+/** Studio page: shared header + StudioLanding only. No hero section. */
 function StudioRoot() {
-  return createElement(StudioLanding, {});
+  return createElement(
+    "div",
+    { className: "pt-app-page" },
+    createElement(HeaderMenu, {
+      ...APP_HEADER,
+      queueCount: 0,
+      activePage: "studio",
+      navLinks: APP_NAV_LINKS,
+      isMobileMenuOpen: false,
+      onSettings: () => {},
+      user: APP_USER,
+    }),
+    createElement(StudioLanding, {}),
+  );
 }
 
 // Route resolution: app routes win, then the homepage table, then the

@@ -1,24 +1,17 @@
 import type { JSX } from "react";
 
-import { StudioCanvasMockup } from "./surface_studio_canvas_component";
-import { StudioFooter } from "./surface_studio_footer_component";
-import { StudioHeader } from "./surface_studio_header_component";
+import { StudioCanvas } from "./studio_studio_canvas";
+import { StudioLayerPanel } from "./studio_studio_layer_panel";
+import { StudioBottomBar } from "./studio_studio_bottom_bar";
 
 /**
  * Root passive surface component (role: surface(component)). Composes the
- * studio editor screen: fixed header, canvas stage with live render and
- * layer inspector, timeline scrub control, and footer.
- *
- * AES406: passive surface — no business logic, no API calls, no state
- * management, no Contract/Agent/Capabilities/Utility imports.
- *
- * AES101: `surface_studio_landing_component` (lowercase, ≥3 words).
- * AES102: suffix `component` (allowed for surface layer).
- * AES705: file lives under packages/studio/src/, not the member root.
+ * studio editor screen matching the reference UI: shared header (from header/),
+ * left main canvas panel, right source PSD + layers sidebar, and bottom controls.
+ * All data flows through props — passive, no business logic.
  */
 export interface StudioLandingProps {
   className?: string;
-  /** Optional analytics/route label emitted by the composition root. */
   dataQa?: string;
 }
 
@@ -32,13 +25,15 @@ export function StudioLanding({
       data-qa={dataQa}
       data-testid="studio-landing"
     >
-      <StudioHeader />
-
-      <main className="pt-main">
-        <StudioCanvasMockup />
-      </main>
-
-      <StudioFooter />
+      <div className="pt-studio-body">
+        <main className="pt-studio-main">
+          <StudioCanvas />
+          <StudioBottomBar />
+        </main>
+        <aside className="pt-studio-sidebar">
+          <StudioLayerPanel />
+        </aside>
+      </div>
     </div>
   );
 }

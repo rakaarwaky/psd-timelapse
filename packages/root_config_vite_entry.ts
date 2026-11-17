@@ -9,6 +9,7 @@ const aliases: Record<string, string> = {
   "@shared/api": here + "shared/api",
   "@shared/common": here + "shared/common",
   "@shared": here + "shared/src",
+  "@header": here + "header/src",
   "@shell": here + "shell/src",
   "@input": here + "input/src",
   "@config": here + "config/src",

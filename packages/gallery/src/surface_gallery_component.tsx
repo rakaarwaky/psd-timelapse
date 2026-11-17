@@ -42,62 +42,6 @@ export interface GallerySurfaceProps {
   readonly onRefresh: () => void;
 }
 
-const NAV_LINKS: readonly {
-  readonly label: string;
-  readonly href: string;
-  readonly badge?: string;
-  readonly current?: boolean;
-}[] = [
-  { label: "Home", href: "#" },
-  { label: "Studio", href: "#studio" },
-  { label: "Queue", href: "#queue", badge: "2" },
-  { label: "Gallery", href: "#gallery", current: true },
-];
-
-/** Fixed glass header: brand mark, capsule nav with the queue badge, user chip. */
-function GalleryHeader() {
-  return (
-    <header className="pt-gallery-header">
-      <a
-        className="pt-gallery-brand"
-        href="#"
-        aria-label="Timelapse Studio home"
-      >
-        <span className="pt-gallery-brand-mark" aria-hidden="true">
-          <span className="material-symbols-outlined">motion_photos_on</span>
-        </span>
-        <span className="pt-gallery-brand-name">TIMELAPSE STUDIO</span>
-      </a>
-
-      <nav className="pt-gallery-nav" aria-label="Primary">
-        {NAV_LINKS.map((link) => (
-          <a
-            key={link.label}
-            className="pt-gallery-nav-link"
-            href={link.href}
-            aria-current={link.current === true ? "page" : undefined}
-          >
-            <span>{link.label}</span>
-            {link.badge !== undefined && (
-              <span className="pt-gallery-nav-badge">{link.badge}</span>
-            )}
-          </a>
-        ))}
-      </nav>
-
-      <div className="pt-gallery-user" aria-label="Signed in as Devin Atelier">
-        <span className="pt-gallery-user-avatar" aria-hidden="true">
-          DA
-        </span>
-        <span className="pt-gallery-user-text">
-          <span className="pt-gallery-user-name">Devin Atelier</span>
-          <span className="pt-gallery-user-plan">Pro Studio</span>
-        </span>
-      </div>
-    </header>
-  );
-}
-
 /** Page head: title, completed total, and the render search field. */
 function GalleryPageHead({
   count,
@@ -361,8 +305,6 @@ export function GallerySurface(props: GallerySurfaceProps) {
       <span className="pt-gallery-orb pt-gallery-orb-b" aria-hidden="true" />
       <span className="pt-gallery-orb pt-gallery-orb-c" aria-hidden="true" />
       <span className="pt-gallery-radial" aria-hidden="true" />
-
-      <GalleryHeader />
 
       <main className="pt-main pt-gallery-main">
         {isEmpty ? (
