@@ -20,6 +20,7 @@ const aliases: Record<string, string> = {
   "@output": here + "output/src",
   "@queue": here + "queue/src",
   "@home": here + "home/src",
+  "@client": here + "client/src",
 };
 
 export default defineConfig({

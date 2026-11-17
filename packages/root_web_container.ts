@@ -1,24 +1,20 @@
 /**
- * Web DI container stub (AES root layer).
+ * Web DI container — live client aggregate (AES root layer).
  *
- * The legacy client/ orchestrator packages were removed. This stub exists
- * so root_web_main_entry.ts can import it without referencing deleted
- * modules. All 4 page routes (HomeRoot, QueueRoot, GalleryRoot,
- * StudioRoot) use pure mock data and do not need a live orchestrator.
+ * Wires `createClientAggregate` from the client feature folder so that
+ * surface components receive a real `IClientAggregate` instead of null stubs.
  */
 
-export function createWebDependencies(): {
-  apiClient: null;
-  errorHandler: null;
-  orchestrator: null;
-  tenantProtocol: null;
-  tenantAggregate: null;
-} {
+import { createClientAggregate } from "./client/src/root_client_container.js";
+import type { IClientAggregate } from "./shared/src/client/contract_client_aggregate.js";
+import type { ClientContainerConfig } from "./client/src/root_client_container.js";
+
+export interface WebDependencies {
+  readonly client: IClientAggregate;
+}
+
+export function createWebDependencies(config?: ClientContainerConfig): WebDependencies {
   return {
-    apiClient: null,
-    errorHandler: null,
-    orchestrator: null,
-    tenantProtocol: null,
-    tenantAggregate: null,
+    client: createClientAggregate(config),
   };
 }

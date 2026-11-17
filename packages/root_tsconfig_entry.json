@@ -29,7 +29,8 @@
       "@home/*": ["home/src/*"],
       "@studio/*": ["studio/src/*"],
       "@queue/*": ["queue/src/*"],
-      "@footer/*": ["footer/src/*"]
+      "@footer/*": ["footer/src/*"],
+      "@client/*": ["client/src/*"]
     }
   },
   "include": [
