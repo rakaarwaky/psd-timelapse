@@ -7,10 +7,12 @@ import type { JSX } from "react";
  */
 export interface StudioBottomBarProps {
   className?: string;
+  onPreview?: () => void;
 }
 
 export function StudioBottomBar({
   className,
+  onPreview,
 }: StudioBottomBarProps): JSX.Element {
   return (
     <footer
@@ -49,19 +51,16 @@ export function StudioBottomBar({
         <button
           type="button"
           className="pt-studio-bottom-preview"
-          aria-pressed="true"
+          onClick={onPreview}
+          aria-label="Preview rendered result"
+          title="Preview rendered result"
         >
-          <svg
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-            fill="none"
-            aria-hidden="true"
-            className="pt-studio-bottom-preview-icon"
+          <span
+            className="material-symbols-outlined"
+            style={{ fontSize: "18px", color: "#8b919d" }}
           >
-            <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.5" />
-            <path d="M3 12a9 9 0 1018 0" stroke="currentColor" strokeWidth="1.5" />
-          </svg>
+            visibility
+          </span>
           Preview
         </button>
 
