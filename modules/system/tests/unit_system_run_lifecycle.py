@@ -17,7 +17,7 @@ from time import monotonic, sleep
 
 import pytest
 
-from modules.shared.src.common.contract_logging_protocol import IAppLoggerProtocol
+from modules.shared.src.system.contract_system_protocol import ISystemLoggingProtocol
 from modules.shared.src.common.taxonomy_common_error import PipelineTimeoutError
 from modules.shared.src.common.taxonomy_common_vo import (
     Duration,
@@ -51,7 +51,7 @@ from modules.shared.src.renderer.contract_renderer_aggregate import RendererAggr
 from modules.shared.src.renderer.contract_renderer_protocol import (
     RendererCapabilitySeamProtocol,
 )
-from modules.shared.src.system.contract_system_aggregate import SystemAggregate
+from modules.shared.src.system.contract_system_aggregate import ISystemAggregate
 from modules.shared.src.system.contract_system_protocol import (
     ISystemPipelineProtocol,
 )
@@ -92,7 +92,7 @@ _TERMINAL_STAGES = {
 
 
 # ─── Doubles: shaped for lifecycle promises, unlike the controller suite ──
-class CollectedAppLog(IAppLoggerProtocol):
+class CollectedAppLog(ISystemLoggingProtocol):
     """Hold the logging port's records instead of opening the real app log.
 
     The evidence capability receives its logger from the root (X-A1), so a
@@ -874,7 +874,7 @@ def test_cleanup_is_skipped_when_the_configuration_turns_it_off(
 
 def test_controller_stays_a_system_aggregate() -> None:
     """These lifecycle tests bind to the aggregate the surfaces depend on."""
-    assert issubclass(SystemOrchestrator, SystemAggregate)
+    assert issubclass(SystemOrchestrator, ISystemAggregate)
 
 
 def test_terminal_publication_records_the_terminal_stage_in_evidence(

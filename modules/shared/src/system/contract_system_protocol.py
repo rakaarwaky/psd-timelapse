@@ -7,6 +7,7 @@ from modules.shared.src.common.taxonomy_common_vo import (
     FilePath,
     Uuid,
 )
+from modules.shared.src.common.taxonomy_logging_constant import LOGGER_NAME
 from modules.shared.src.common.taxonomy_pipeline_state_vo import PipelineProgress
 from modules.shared.src.system.taxonomy_system_constant import (
     DEFAULT_OUTPUT_WIDTH,
@@ -116,6 +117,52 @@ class ISystemEvidenceProtocol(ABC):
         ...
 
 
+class ISystemLoggingProtocol(ABC):
+    """Append level-filtered records to the app log, never to a stream."""
+
+    logger_name = LOGGER_NAME
+
+    @abstractmethod
+    def debug(
+        self,
+        message: str,
+        *args: object,
+        exc_info: bool = False,
+    ) -> None:
+        """Write one record at DEBUG level."""
+        ...
+
+    @abstractmethod
+    def info(
+        self,
+        message: str,
+        *args: object,
+        exc_info: bool = False,
+    ) -> None:
+        """Write one record at INFO level."""
+        ...
+
+    @abstractmethod
+    def warning(
+        self,
+        message: str,
+        *args: object,
+        exc_info: bool = False,
+    ) -> None:
+        """Write one record at WARNING level."""
+        ...
+
+    @abstractmethod
+    def error(
+        self,
+        message: str,
+        *args: object,
+        exc_info: bool = False,
+    ) -> None:
+        """Write one record at ERROR level."""
+        ...
+
+
 class ISystemPipelineProtocol(ABC):
     """Boundary between the System controller and a concrete pipeline executor."""
 
@@ -144,6 +191,7 @@ class ISystemPipelineProtocol(ABC):
 __all__ = [
     "ISystemConfigurationProtocol",
     "ISystemEvidenceProtocol",
+    "ISystemLoggingProtocol",
     "ISystemPipelineProtocol",
     "ISystemProgressProtocol",
     "ISystemWorkspaceProtocol",

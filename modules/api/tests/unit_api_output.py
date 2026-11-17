@@ -22,7 +22,7 @@ from modules.shared.src.scripting.contract_scripting_aggregate import (
     ScriptingAggregate,
 )
 from modules.shared.src.system.contract_system_aggregate import (
-    ISystemProtocol,
+    ISystemAggregate,
 )
 from modules.shared.src.system.taxonomy_system_vo import RunResultVO
 
@@ -43,7 +43,7 @@ def _result(state: PipelineStage, video: Path | None = None) -> RunResultVO:
 
 def _client(result: RunResultVO | None) -> tuple[TestClient, Mock]:
     """Wire the surface onto a stubbed System aggregate."""
-    orchestrator = Mock(spec=ISystemProtocol)
+    orchestrator = Mock(spec=ISystemAggregate)
     orchestrator.get_run_result.return_value = result
     controller = ApiController(
         orchestrator=orchestrator, scripting=Mock(spec=ScriptingAggregate)

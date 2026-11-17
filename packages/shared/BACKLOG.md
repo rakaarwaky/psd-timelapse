@@ -10,7 +10,7 @@ Last Updated: 2026-09-17
 
 Done: the local web UI is green — 11 test files / 49 tests pass and `npm run build` → OK. `{FR-SHARED-001}` spec recorded.
 Done: `P2-02` re-walk closed; evidence now lives under `packages/` (`packages/*/tests/`, `packages/tests/`).
-Done: `CLIENT-01` closed — the hosted route table in [FRD.md](FRD.md) § 4.2 rewritten without `/api/v1`, aligned with modules/api/FRD.md § 5.1.
+Done: `CLIENT-01` closed — the hosted route table in [FRD.md](FRD.md) § 4.2 rewritten without `/api/v1`, aligned with the API module § 5.1.
 Blocked: none locally; the hosted table is spec-only until `API-04` lands.
 Next Action: No open items for local profile.
 
