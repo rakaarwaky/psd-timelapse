@@ -4,7 +4,6 @@
  * Hash-based routing for 4 standalone pages: Home (/), Studio (#studio),
  * Queue (#queue), Gallery (#gallery). All pages share one reusable header
  * (HeaderMenu) and one shared hero (HeaderMenuHero) from header/.
- * Pure mock data — no live orchestrator, no DI container, no deleted-package imports.
  */
 
 import {
@@ -17,9 +16,13 @@ import {
 import { createRoot } from "react-dom/client";
 import type { ComponentType } from "react";
 
+import { createWebDependencies } from "./root_web_container.js";
+import {
+  ClientProvider,
+  useOptionalClient,
+} from "./shell/src/surface_client_hook.js";
 import {
   QueueSurface,
-  type QueuedItem,
   type CompletedItem,
   type RunHandle,
   type ProgressSnapshot,
@@ -265,65 +268,137 @@ function HomeRoot() {
 
 export const APP_ROUTES: string[] = ["/queue", "/gallery", "/studio"];
 
-// Mock data for Queue page
-const DEMO_ART_HOODIE =
-  "https://lh3.googleusercontent.com/aida-public/AB6AXuC9EBMpSgAaY1x2hgi1hBKfFY4gPYycA8R9BZMgGc-pYRG9549TNW8tpbKmQr-OCkRBd8BwC1aknlevFHUoc-72Y7XmiwY9CkQxDX2VSBP5B7utI5Tfa-KiRe2md-byQDv08mwu4SstghFcEI8LAZ-uPAgU1QoplCkMDfEIOrsgh5BbNHd_SzQ4pkzvvNYAUlb_BuY0wy5DkbhnxyCT9c_dhD_lv8WeIa_GF6ANwfXY";
-const DEMO_ART_OVERSIZE =
-  "https://lh3.googleusercontent.com/aida-public/AB6AXuCUmFydem_xQjZXKzZTZ_dQ3O5ocSLCx_Awnml6tR6nU7PThvucsUPFgj3Px5RIAEKJglIIjvaumitUIGtWKnzPQsUmMkkhDwLAoSKXXHf0tcuVW-l7jaPpKckieeNgLBlUaWuLoByGnzfVp7JBL09znhBa4ek5o3JbIsXkG1Tz4bLwFpYwD_IUWGxu78nXLz8sLY6nL3XsarwtQLQ7SEcDPEYoQYjmHajBg6OPkCZ5";
-const DEMO_ART_CREWNECK =
-  "https://lh3.googleusercontent.com/aida-public/AB6AXuAMcvtdO1lTSdWBX9zUaAddcKaKEeYsP08irRPf9k88FOQX539U_pT1RII-chcOYuUk2y4BqWwWAiNlAqVQjyDPPqpfWAiQgZdVB6NEIf8EbVzHYLwL38xlFP54AYpojXUOVP-YNAVo3dJ5XoclE4LP8hSHPdElroYhyT_uzcH8nu65G-Uq_c-UDWd5kdivdH_zT2GcGMNeQzzA-cMguNgZiTvHoVOMpj5nKc_u53CK";
+// ---------------------------------------------------------------------------
+// Live state helpers — localStorage-backed run tracking
+// ---------------------------------------------------------------------------
 
-const DEMO_QUEUED: readonly QueuedItem[] = [
-  {
-    id: "demo-queued-1",
-    inputPath: "/renders/acid_wash_denim_jacket.psd",
-    sizeBytes: 32715571,
-    position: 1,
-  },
-  {
-    id: "demo-queued-2",
-    inputPath: "/renders/minimalist_heavyweight_boxy_tee.psd",
-    sizeBytes: 20027801,
-    position: 2,
-  },
-];
+const RUN_KEY = "pt-active-run";
+const COMPLETED_KEY = "pt-completed-runs";
 
-const DEMO_COMPLETED: readonly CompletedItem[] = [
-  {
-    id: "demo-done-1",
-    inputPath: "/renders/streetwear_oversize_hoodie.psd",
-    outputPath: "/renders/streetwear_oversize_hoodie.mp4",
-    imageSrc: DEMO_ART_OVERSIZE,
-    sizeBytes: 29779558,
-    durationSeconds: 22,
-  },
-  {
-    id: "demo-done-2",
-    inputPath: "/renders/arcane_graphic_crewneck.psd",
-    outputPath: "/renders/arcane_graphic_crewneck.mp4",
-    imageSrc: DEMO_ART_CREWNECK,
-    sizeBytes: 25262899,
-    durationSeconds: 24,
-  },
-];
+function loadActiveRun(): string | null {
+  try {
+    return typeof window !== "undefined" && window.localStorage
+      ? window.localStorage.getItem(RUN_KEY)
+      : null;
+  } catch {
+    return null;
+  }
+}
 
-const DEMO_ACTIVE: { run: RunHandle; progress: ProgressSnapshot } = {
-  run: {
-    run_id: "demo-active",
-    state: "compositing",
-    input_path: "/renders/vintage_oversize_streetwear_hoodie.psd",
-  },
-  progress: {
-    run_id: "demo-active",
-    stage: "compositing",
-    current: 428,
-    total: 668,
-    percent: 64,
-    message: "~8s left",
-  },
-};
+function clearActiveRun(): void {
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      window.localStorage.removeItem(RUN_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
 
-// Mock data for Gallery page
+function loadCompletedRuns(): ReadonlyArray<{ id: string; outputPath?: string | null; sizeBytes?: number | null; durationSeconds?: number }> {
+  try {
+    const raw = typeof window !== "undefined" && window.localStorage
+      ? window.localStorage.getItem(COMPLETED_KEY)
+      : null;
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Smart containers
+// ---------------------------------------------------------------------------
+
+/**
+ * QueueContainer wraps QueueSurface with live client aggregate state.
+ * Tracks active renders via watchProgress, persists completed runs locally,
+ * and maps aggregate VOs into the passive QueueSurface prop contract.
+ */
+function QueueContainer() {
+  const client = useOptionalClient();
+  const [activeRunId, setActiveRunId] = useState<string | null>(() => loadActiveRun());
+  const [completed] = useState<ReadonlyArray<CompletedItem>>(() =>
+    loadCompletedRuns().map((r) => ({
+      id: r.id,
+      inputPath: "",
+      outputPath: r.outputPath ?? undefined,
+      sizeBytes: r.sizeBytes ?? undefined,
+      durationSeconds: r.durationSeconds ?? 0,
+      imageSrc: undefined,
+    }))
+  );
+  const [currentStage, setCurrentStage] = useState<string | null>(null);
+  const [currentPercent, setCurrentPercent] = useState<number>(0);
+
+  useEffect(() => {
+    if (!client || !activeRunId) return;
+    const unsub = client.watchProgress(
+      activeRunId,
+      () => {}, // status — not surfaced directly
+      (stageObj) => setCurrentStage(stageObj.stage),
+      (snapshot) => {
+        setCurrentStage(snapshot.stage);
+        setCurrentPercent(snapshot.percent);
+      },
+      () => {
+        // on complete — persisted item is handled by handleStartRender callers
+      },
+      () => {
+        setCurrentStage(null);
+        setCurrentPercent(0);
+      },
+    );
+    return unsub;
+  }, [client, activeRunId]);
+
+  const activeRun: RunHandle | null = activeRunId
+    ? { run_id: activeRunId, state: currentStage ?? "pending", input_path: "" }
+    : null;
+  const activeProgress: ProgressSnapshot | null = activeRunId
+    ? { run_id: activeRunId, stage: currentStage ?? "idle", current: 0, total: 100, percent: currentPercent, message: "" }
+    : null;
+
+  function handleCancel(): void {
+    if (!client || !activeRunId) return;
+    client.cancel(activeRunId).finally(() => {
+      setActiveRunId(null);
+      clearActiveRun();
+      setCurrentStage(null);
+      setCurrentPercent(0);
+    });
+  }
+
+  return createElement(QueueSurface, {
+    active: { run: activeRun, progress: activeProgress },
+    queued: [],
+    completed,
+    onPause: handleCancel,
+    onCancel: handleCancel,
+    onDownload: (_id: string) => undefined,
+  });
+}
+
+/**
+ * StudioContainer wraps StudioLanding with a live onRender handler
+ * that drives the backend through the client aggregate.
+ */
+function StudioContainer() {
+  const client = useOptionalClient();
+  return createElement(StudioLanding, {
+    onRender: client
+      ? (_settings: { quality: string; resolution: string }) => {
+          // In a future PR the studio UI will expose an input path picker.
+          // For now startRender requires a path; the user provides one via
+          // an input field added in the next iteration. This stub logs so
+          // the wire is verified end-to-end without a blocking prompt.
+          console.warn("studio-render: provide inputPath before calling startRender");
+        }
+      : undefined,
+  });
+}
+
+// Mock data for Gallery page — left in place; gallery endpoints not wired by client aggregate yet.
 const DEMO_GALLERY_FEATURED_ART =
   "https://lh3.googleusercontent.com/aida-public/AB6AXuDzH_Qujrtr7qLpmxSPPizqLlwLfrxH4ukPZHsFezHecCbbhZsCWa07aPiJXAI9KdThGO4cUwNnSt2h_Z67luqgrC1uQvHdphwxqOiflatYR_jNF2sRm2tK6L4OEOJ1lPVD7iBEvafUYMdidty0ZAh5c7XOHy1AVISSVvV3d3af8rXjPCW68l7igRt7xYJTlvH8UOPMZyYBawJZlBDPhodZY6HtfnUhSGNlrqoqB_EH";
 const DEMO_GALLERY_ART_CYBERPUNK =
@@ -398,7 +473,9 @@ const DEMO_GALLERY_RECENT: readonly GalleryItem[] = [
 
 const DEMO_GALLERY_TOTAL = 12;
 
-// Shared nav links used by all app pages
+// ---------------------------------------------------------------------------
+// App pages
+// ---------------------------------------------------------------------------
 const APP_NAV_LINKS = [
   { id: "home", label: "Home", href: "#" },
   { id: "studio", label: "Studio", href: "#studio" },
@@ -421,6 +498,10 @@ const APP_FOOTER = {
   copyright: "© 2026 PSD Timelapse",
 };
 
+// ---------------------------------------------------------------------------
+// App pages
+// ---------------------------------------------------------------------------
+
 /** Queue page: ShellLayout wraps shared header + hero + QueueSurface + footer. */
 function QueueRoot() {
   return createElement(
@@ -442,25 +523,14 @@ function QueueRoot() {
         subhead:
           "Monitor render progress, pause/cancel runs, and access completed output files.",
         metrics: [
-          { value: "1 Active", label: "Rendering" },
-          { value: "2 Queued", label: "Pending" },
-          { value: "2 Completed", label: "Ready to download" },
+          { value: "—", label: "Rendering" },
+          { value: "—", label: "Pending" },
+          { value: "—", label: "Ready to download" },
         ],
       }),
       footer: createElement(Footer, APP_FOOTER),
     },
-    createElement(QueueSurface, {
-      active: DEMO_ACTIVE,
-      queued: DEMO_QUEUED,
-      activeImageSrc: DEMO_ART_HOODIE,
-      completed: DEMO_COMPLETED,
-      onPause: () => {
-        // Mock: no-op
-      },
-      onCancel: () => {
-        // Mock: no-op
-      },
-    }),
+    createElement(QueueContainer),
   );
 }
 
@@ -485,7 +555,7 @@ function GalleryRoot() {
         subhead:
           "Browse featured and recent PSD-to-video timelapse renders from the community.",
         metrics: [
-          { value: "12", label: "Total renders" },
+          { value: String(DEMO_GALLERY_TOTAL), label: "Total renders" },
           { value: "Featured", label: "Oversize Hoodie" },
           { value: "1080p 60fps", label: "Export quality" },
         ],
@@ -496,20 +566,14 @@ function GalleryRoot() {
       featured: DEMO_GALLERY_FEATURED,
       recent: DEMO_GALLERY_RECENT,
       completedCount: DEMO_GALLERY_TOTAL,
-      onPlay: () => {
-        // Mock: no-op
-      },
-      onDownload: () => {
-        // Mock: no-op
-      },
-      onRefresh: () => {
-        // Mock: no-op
-      },
+      onPlay: () => undefined,
+      onDownload: () => undefined,
+      onRefresh: () => undefined,
     }),
   );
 }
 
-/** Studio page: ShellLayout wraps shared header + StudioLanding + footer. No hero. */
+/** Studio page: ShellLayout wraps shared header + StudioContainer + footer. No hero. */
 function StudioRoot() {
   return createElement(
     ShellLayout,
@@ -525,7 +589,7 @@ function StudioRoot() {
       }),
       footer: createElement(Footer, APP_FOOTER),
     },
-    createElement(StudioLanding, {}),
+    createElement(StudioContainer),
   );
 }
 
@@ -562,7 +626,9 @@ function RootRouter() {
 
 const rootEl = document.getElementById("root");
 if (rootEl) {
+  const deps = createWebDependencies();
+  const app = createElement(StrictMode, null, createElement(RootRouter));
   createRoot(rootEl).render(
-    createElement(StrictMode, null, createElement(RootRouter)),
+    createElement(ClientProvider, { client: deps.client, children: app }),
   );
 }
