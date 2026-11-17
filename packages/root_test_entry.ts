@@ -1,7 +1,6 @@
-import { expect, describe, it } from "vitest";
-import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
+import "@testing-library/jest-dom/vitest";
+import { cleanup } from "@testing-library/react";
 
 /**
  * Test setup entry (AES root layer).
@@ -23,4 +22,4 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-export { expect, describe, it };
+export { afterEach, cleanup, vi };

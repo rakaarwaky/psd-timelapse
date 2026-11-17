@@ -124,7 +124,7 @@ Compositor assembles camera projections, canvas mapping, and frame composition f
 2. Compositor assembles scene graph frames.
 3. Frames are handed to Renderer for MP4 encoding.
 
-### PR-PSD-005: gallery
+### PR-PSD-005: footer
 
 #### User Stories
 
@@ -142,7 +142,7 @@ Gallery surface lists completed renders with featured highlight, recent grid, an
 2. Featured render and recent grid are displayed.
 3. User downloads or plays a completed render.
 
-### PR-PSD-006: homepage
+### PR-PSD-006: gallery
 
 #### User Stories
 
@@ -160,7 +160,7 @@ Homepage surface renders hero, features grid, showcase reel, workflow steps, CTA
 2. Marketing sections are rendered with shared design tokens.
 3. CTA links route to studio or queue pages.
 
-### PR-PSD-007: queue
+### PR-PSD-007: header
 
 #### User Stories
 
@@ -178,7 +178,7 @@ Queue surface shows active, queued, and completed jobs with pause and cancel con
 2. Active and completed jobs are displayed.
 3. User pauses or cancels a queued job.
 
-### PR-PSD-008: renderer
+### PR-PSD-008: homepage
 
 #### User Stories
 
@@ -196,7 +196,7 @@ Renderer encodes scene graph frames into H.264 MP4 at 1080x1920, 30fps, CRF 18.
 2. Frames are encoded to H.264 MP4.
 3. The MP4 is written to the output directory.
 
-### PR-PSD-009: scripting
+### PR-PSD-009: queue
 
 #### User Stories
 
@@ -214,7 +214,7 @@ Scripting module reads the PSD file, classifies layers, computes sequential timi
 2. Layers are classified and timing is computed.
 3. The scripting manifest is written for Animator.
 
-### PR-PSD-010: shared
+### PR-PSD-010: renderer
 
 #### User Stories
 
@@ -232,7 +232,43 @@ Shared module provides taxonomy value objects, state constants, and common error
 2. Modules import shared types.
 3. No module duplicates shared definitions.
 
-### PR-PSD-011: shared
+### PR-PSD-011: scripting
+
+#### User Stories
+
+| As a | I want | So that | Priority |
+|------|--------|---------|----------|
+| Operator | to have the PSD scripting manifest generated | Animator can read the manifest and produce motion | P0 |
+
+#### Proposed Solution
+
+Scripting module reads the PSD file, classifies layers, computes sequential timing, and writes the scripting manifest.
+
+#### Main User Flow
+
+1. Scripting reads the PSD input.
+2. Layers are classified and timing is computed.
+3. The scripting manifest is written for Animator.
+
+### PR-PSD-012: shared
+
+#### User Stories
+
+| As a | I want | So that | Priority |
+|------|--------|---------|----------|
+| Developer | to have shared domain types available | All modules can reference common VOs and constants | P0 |
+
+#### Proposed Solution
+
+Shared module provides taxonomy value objects, state constants, and common error types consumed by all pipeline stages.
+
+#### Main User Flow
+
+1. Shared types are defined.
+2. Modules import shared types.
+3. No module duplicates shared definitions.
+
+### PR-PSD-013: studio
 
 #### User Stories
 
@@ -250,25 +286,7 @@ Studio landing surface is a passive React surface that sells Timelapse Studio wi
 2. Studio landing page renders.
 3. CTA routes to the dashboard.
 
-### PR-PSD-012: studio
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Designer | to see the studio landing surface | I can enter the Timelapse Studio experience | P1 |
-
-#### Proposed Solution
-
-Studio landing surface is a passive React surface that sells Timelapse Studio with hero, features, showcase, and CTA sections.
-
-#### Main User Flow
-
-1. User navigates to #studio.
-2. Studio landing page renders.
-3. CTA routes to the dashboard.
-
-### PR-PSD-013: system
+### PR-PSD-014: system
 
 #### User Stories
 
