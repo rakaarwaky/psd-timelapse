@@ -250,7 +250,7 @@ Studio landing surface is a passive React surface that sells Timelapse Studio wi
 2. Studio landing page renders.
 3. CTA routes to the dashboard.
 
-### PR-PSD-012: shared
+### PR-PSD-012: studio
 
 #### User Stories
 
@@ -268,25 +268,7 @@ Studio landing surface is a passive React surface that sells Timelapse Studio wi
 2. Studio landing page renders.
 3. CTA routes to the dashboard.
 
-### PR-PSD-013: studio
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Operator | to have system configuration and logging | The pipeline runs with proper evidence and diagnostics | P0 |
-
-#### Proposed Solution
-
-System module provides configuration, evidence, logging, progress, pipeline, and workspace capabilities for the render pipeline.
-
-#### Main User Flow
-
-1. System configuration is loaded.
-2. Pipeline progress is tracked.
-3. Evidence and logs are written.
-
-### PR-PSD-014: system
+### PR-PSD-013: system
 
 #### User Stories
 
