@@ -47,11 +47,9 @@ from modules.shared.src.scripting.taxonomy_scripting_vo import (
     TimelineConfigVO,
 )
 from modules.shared.src.system.contract_system_protocol import (
-    ISystemPipelineProtocol,
-)
-from modules.shared.src.system.contract_system_protocol import (
     ISystemConfigurationProtocol,
     ISystemEvidenceProtocol,
+    ISystemPipelineProtocol,
     ISystemWorkspaceProtocol,
 )
 from modules.shared.src.system.taxonomy_system_constant import WorkspaceInitResult

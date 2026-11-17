@@ -17,7 +17,6 @@ from time import monotonic, sleep
 
 import pytest
 
-from modules.shared.src.system.contract_system_protocol import ISystemLoggingProtocol
 from modules.shared.src.common.taxonomy_common_error import PipelineTimeoutError
 from modules.shared.src.common.taxonomy_common_vo import (
     Duration,
@@ -53,11 +52,10 @@ from modules.shared.src.renderer.contract_renderer_protocol import (
 )
 from modules.shared.src.system.contract_system_aggregate import ISystemAggregate
 from modules.shared.src.system.contract_system_protocol import (
-    ISystemPipelineProtocol,
-)
-from modules.shared.src.system.contract_system_protocol import (
     ISystemConfigurationProtocol,
     ISystemEvidenceProtocol,
+    ISystemLoggingProtocol,
+    ISystemPipelineProtocol,
     ISystemWorkspaceProtocol,
 )
 from modules.shared.src.system.taxonomy_system_constant import WorkspaceInitResult

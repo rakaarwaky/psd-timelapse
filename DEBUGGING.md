@@ -2,7 +2,7 @@
 
 This document outlines the workflow, CLI commands, and diagnostic methodology for troubleshooting rendering, layer geometry, safe zones, and cursor motion issues in the PSD-to-MP4 pipeline.
 
-The commands below mirror the debug subset of the CLI. [modules/cli/FRD.md](modules/cli/FRD.md) owns the accepted verbs, flags, JSON error envelope, and exit codes; [TEST.md](TEST.md) covers the fixtures and acceptance matrix they run against.
+The commands below mirror the debug subset of the CLI. [modules/cli/DESIGN.md](modules/cli/DESIGN.md) owns the accepted verbs, flags, JSON error envelope, and exit codes; [TEST.md](TEST.md) covers the fixtures and acceptance matrix they run against.
 
 ---
 
