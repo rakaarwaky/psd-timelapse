@@ -31,13 +31,15 @@ import { HomepageFeatures } from "./homepage/src/surface_homepage_features_layou
 import { ShowcaseGrid } from "./homepage/src/surface_homepage_showcase_grid_component";
 import { HomepageWorkflow } from "./homepage/src/surface_homepage_workflow_view";
 import { HomepageCtaSection } from "./homepage/src/surface_homepage_cta_section_component";
-import { HomepageFooter } from "./homepage/src/surface_homepage_footer_component";
 import { HomepagePageLayout } from "./homepage/src/surface_homepage_page_layout";
 import { HOMEPAGE_ROUTES } from "./homepage/src/surface_homepage_router";
 import { homepageStore } from "./homepage/src/surface_homepage_store";
 
 // Shared header + hero (single source of truth for all pages)
 import { HeaderMenu, HeaderMenuHero } from "./header/src/index";
+
+// Shared footer (single source of truth for all pages)
+import { Footer } from "./footer/src/index";
 
 // Gallery surfaces
 import {
@@ -52,9 +54,13 @@ import { StudioLanding } from "./studio/src/surface_studio_landing_component";
 // Shared header + hero re-exported for AES506 surface-orphan compliance.
 export { HeaderMenu, HeaderMenuHero };
 
+// Shared footer re-exported for AES506 surface-orphan compliance.
+export { Footer };
+
 export const registry = {
   HeaderMenu,
   HeaderMenuHero,
+  Footer,
   QueueSurface,
   GallerySurface,
   StudioLanding,
@@ -246,15 +252,7 @@ function HomepageRoot() {
         variant: "subtle",
       },
     }),
-    footer: createElement(HomepageFooter, {
-      statusLabel: "System Status",
-      quickLinks: [
-        { label: "Docs", href: "#docs" },
-        { label: "Status", href: "#status" },
-        { label: "Community", href: "#community" },
-      ],
-      copyright: "© 2026 PSD Timelapse",
-    }),
+    footer: createElement(Footer, APP_FOOTER),
   });
 }
 
@@ -416,6 +414,16 @@ const APP_HEADER = {
   brandIcon: "motion_photos_on",
 };
 
+const APP_FOOTER = {
+  statusLabel: "System Status",
+  quickLinks: [
+    { label: "Docs", href: "#docs" },
+    { label: "Status", href: "#status" },
+    { label: "Community", href: "#community" },
+  ],
+  copyright: "© 2026 PSD Timelapse",
+};
+
 /** Queue page: shared header + hero + QueueSurface with pure mock data. */
 function QueueRoot() {
   return createElement(
@@ -454,6 +462,7 @@ function QueueRoot() {
         // Mock: no-op
       },
     }),
+    createElement(Footer, APP_FOOTER),
   );
 }
 
@@ -497,6 +506,7 @@ function GalleryRoot() {
         // Mock: no-op
       },
     }),
+    createElement(Footer, APP_FOOTER),
   );
 }
 
@@ -515,6 +525,7 @@ function StudioRoot() {
       user: APP_USER,
     }),
     createElement(StudioLanding, {}),
+    createElement(Footer, APP_FOOTER),
   );
 }
 

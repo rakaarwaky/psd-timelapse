@@ -10,6 +10,7 @@ const aliases: Record<string, string> = {
   "@shared/common": here + "shared/common",
   "@shared": here + "shared/src",
   "@header": here + "header/src",
+  "@footer": here + "footer/src",
   "@shell": here + "shell/src",
   "@input": here + "input/src",
   "@config": here + "config/src",

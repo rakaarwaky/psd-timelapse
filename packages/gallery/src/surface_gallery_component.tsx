@@ -403,16 +403,6 @@ export function GallerySurface(props: GallerySurfaceProps) {
           </>
         )}
       </main>
-
-      <footer className="pt-gallery-footer">
-        <div className="pt-gallery-footer-inner">
-          <div className="pt-gallery-footer-links">
-            <span>© 2025 Timelapse Studio</span>
-            <a href="#">Documentation</a>
-            <a href="#">Privacy</a>
-          </div>
-        </div>
-      </footer>
     </div>
   );
 }
