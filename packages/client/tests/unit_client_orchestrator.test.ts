@@ -443,6 +443,54 @@ describe("ClientOrchestrator", () => {
       expect(errors[0]!.message).toBe("stream failed");
       expect(statuses).toContain("error");
       expect(statuses).toContain("connecting");
+      expect(statuses).toContain("open");
+    });
+
+    it("handles terminal then getOutputMeta rejection — fires onError", async () => {
+      const stream = createMockStream();
+      const render = createMockRender();
+      render.getOutputMeta.mockRejectedValueOnce(new Error("OUTPUT_NOT_FOUND"));
+
+      let streamCb: {
+        onState: (s: { stage: string; run_id: string; terminal: boolean }) => void;
+        onProgress: (p: ProgressResponsePayload) => void;
+        onTerminal: (r: RunResultResponsePayload) => void;
+        onError: (e: Error) => void;
+      } | null = null;
+
+      stream.subscribeEvents.mockImplementationOnce(
+        (
+          _runId: string,
+          onState: (s: { stage: string; run_id: string; terminal: boolean }) => void,
+          onProgress: (p: ProgressResponsePayload) => void,
+          onTerminal: (r: RunResultResponsePayload) => void,
+          onError: (e: Error) => void,
+        ) => {
+          streamCb = { onState, onProgress, onTerminal, onError };
+          return () => {};
+        },
+      );
+
+      const orch = createOrchestrator(createMockInspect(), render, stream);
+      const statuses: string[] = [];
+      const errors: Error[] = [];
+
+      orch.watchProgress(
+        "run-1",
+        (s) => statuses.push(s),
+        () => {},
+        () => {},
+        () => {},
+        (e) => errors.push(e),
+      );
+
+      streamCb!.onTerminal(FIXTURE_RUN_RESULT);
+
+      await waitMicrotask();
+
+      expect(errors).toHaveLength(1);
+      expect(errors[0]!.message).toBe("OUTPUT_NOT_FOUND");
+      expect(statuses).toContain("closed");
     });
 
     it("handles already-terminal-at-stream-open (first frame terminal:true)", async () => {
@@ -534,7 +582,8 @@ describe("ClientOrchestrator", () => {
       expect(errors).toHaveLength(1);
       expect(statuses).toContain("connecting");
       expect(statuses).toContain("error");
-      // Open should still be queued
+      // Open is queued after subscribeEvents returns successfully,
+      // so it still fires even after the error callback.
       expect(statuses).toContain("open");
     });
 

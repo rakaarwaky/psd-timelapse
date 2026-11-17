@@ -152,6 +152,7 @@ describe("Client integration: end-to-end flows", () => {
       expect(errors[0]).toBeInstanceOf(ApiTransportError);
       expect((errors[0] as ApiTransportError).status).toBe(404);
       expect(statuses).toContain("connecting");
+      expect(statuses).toContain("open");
       expect(statuses).toContain("error");
     });
   });

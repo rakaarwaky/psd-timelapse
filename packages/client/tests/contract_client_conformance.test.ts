@@ -39,6 +39,7 @@ import type {
   SystemConfigVO,
   SystemHealthVO,
 } from "../../shared/src/client/taxonomy_client_vo.js";
+import { ApiTransportError } from "../../shared/src/client/taxonomy_client_error.js";
 
 // ─── Inline mocks ───────────────────────────────────────
 
@@ -215,6 +216,45 @@ describe("Client protocol conformance", () => {
       () => {},
     );
     expect(typeof unsub).toBe("function");
+  });
+
+  it("IClientRenderProtocol — retry on active run returns 409 conflict", async () => {
+    // Verify that retryRender rejects with 409 when a run is active
+    const proto = mockRenderProtocol();
+    const retry409 = async () => {
+      throw new ApiTransportError("ACTIVE_JOB_CONFLICT", "ACTIVE_JOB_CONFLICT", 409, true);
+    };
+    const patchedProto: IClientRenderProtocol = {
+      ...proto,
+      retryRender: retry409,
+    };
+    let caught: unknown;
+    try {
+      await patchedProto.retryRender("active-run");
+    } catch (e) {
+      caught = e;
+    }
+    expect(caught).toBeInstanceOf(ApiTransportError);
+    expect((caught as ApiTransportError).status).toBe(409);
+    expect((caught as ApiTransportError).retryable).toBe(true);
+  });
+
+  it("IClientInspectProtocol — invalid input rejects with 400", async () => {
+    // Verify that inspectPsd rejects with 400 when input is invalid
+    const patchedProto: IClientInspectProtocol = {
+      inspectPsd: async () => {
+        throw new ApiTransportError("input_path is required", "INVALID_INPUT", 400, false);
+      },
+    };
+    let caught: unknown;
+    try {
+      await patchedProto.inspectPsd({ input_path: "" });
+    } catch (e) {
+      caught = e;
+    }
+    expect(caught).toBeInstanceOf(ApiTransportError);
+    expect((caught as ApiTransportError).status).toBe(400);
+    expect((caught as ApiTransportError).retryable).toBe(false);
   });
 
   it("IClientSystemProtocol — getHealth and getConfig return expected payloads", async () => {

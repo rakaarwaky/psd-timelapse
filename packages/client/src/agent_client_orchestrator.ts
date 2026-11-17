@@ -19,6 +19,7 @@ import type {
 } from "../../shared/src/client/contract_client_protocol.js";
 import type {
   PsdDocumentInfoVO,
+  PipelineStageVO,
   ProgressSnapshotVO,
   RenderOutputMetaVO,
   SystemConfigVO,
@@ -110,11 +111,6 @@ export class ClientOrchestrator implements IClientAggregate {
   ): () => void {
     onStatus("connecting");
 
-    // Fire "open" asynchronously after subscription is established.
-    queueMicrotask(() => {
-      onStatus("open");
-    });
-
     const stateCb = (state: { stage: string; run_id: string; terminal: boolean }) => {
       onState({ stage: state.stage, terminal: state.terminal });
     };
@@ -124,6 +120,11 @@ export class ClientOrchestrator implements IClientAggregate {
     };
 
     const terminalCb = (result: RunResultResponsePayload) => {
+      if (result.error) {
+        onError(new Error(result.error.message));
+        onStatus("closed");
+        return;
+      }
       this.renderCapability
         .getOutputMeta(result.run_id)
         .then((payload) => {
@@ -131,8 +132,8 @@ export class ClientOrchestrator implements IClientAggregate {
           onStatus("closed");
         })
         .catch((err: unknown) => {
-          onStatus("error");
           onError(err instanceof Error ? err : new Error(String(err)));
+          onStatus("closed");
         });
     };
 
@@ -141,13 +142,20 @@ export class ClientOrchestrator implements IClientAggregate {
       onError(err);
     };
 
-    return this.streamCapability.subscribeEvents(
+    const unsub = this.streamCapability.subscribeEvents(
       runId,
       stateCb,
       progressCb,
       terminalCb,
       errorCb,
     );
+
+    // Fire "open" only after subscription is successfully established.
+    queueMicrotask(() => {
+      onStatus("open");
+    });
+
+    return unsub;
   }
 
   async probeHealth(signal?: AbortSignal): Promise<SystemHealthVO> {
@@ -163,16 +171,19 @@ export class ClientOrchestrator implements IClientAggregate {
   // ─── Block 3: Module Helpers ───
 
   private mapInspectResponse(payload: InspectResponsePayload): PsdDocumentInfoVO {
-    const summary = payload.summary as Record<string, unknown>;
+    const summary = payload.summary;
     const width = typeof summary.width === "number" ? summary.width : 0;
     const height = typeof summary.height === "number" ? summary.height : 0;
+    const topLevel = typeof summary.top_level_count === "number"
+      ? summary.top_level_count
+      : payload.layer_count;
 
     return {
       has_layers: payload.layer_count > 0,
       width,
       height,
       layer_count: payload.layer_count,
-      top_level_count: payload.layer_count,
+      top_level_count: topLevel,
     };
   }
 
@@ -187,7 +198,7 @@ export class ClientOrchestrator implements IClientAggregate {
   private mapViewToProgressSnapshot(payload: RunViewResponsePayload): ProgressSnapshotVO {
     return {
       run_id: payload.run_id,
-      stage: payload.stage as ProgressSnapshotVO["stage"],
+      stage: payload.stage as PipelineStageVO,
       current: payload.progress,
       total: 100,
       percent: payload.progress,
