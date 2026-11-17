@@ -1,15 +1,5 @@
 import { afterEach, vi } from "vitest";
-import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
-
-/**
- * Test setup entry (AES root layer).
- *
- * Extends Vitest matchers with jest-dom assertions so every package test
- * can use `toBeInTheDocument()`, `toHaveTextContent()`, etc. Declares the
- * IS_REACT_ACT_ENVIRONMENT global so React act() flushes are deterministic.
- * No component logic — pure test infrastructure.
- */
 declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;
 }
@@ -21,5 +11,3 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
-
-export { afterEach, cleanup, vi };

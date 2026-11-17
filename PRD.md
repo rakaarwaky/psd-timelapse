@@ -250,25 +250,7 @@ Scripting module reads the PSD file, classifies layers, computes sequential timi
 2. Layers are classified and timing is computed.
 3. The scripting manifest is written for Animator.
 
-### PR-PSD-012: shared
-
-#### User Stories
-
-| As a | I want | So that | Priority |
-|------|--------|---------|----------|
-| Developer | to have shared domain types available | All modules can reference common VOs and constants | P0 |
-
-#### Proposed Solution
-
-Shared module provides taxonomy value objects, state constants, and common error types consumed by all pipeline stages.
-
-#### Main User Flow
-
-1. Shared types are defined.
-2. Modules import shared types.
-3. No module duplicates shared definitions.
-
-### PR-PSD-013: studio
+### PR-PSD-012: studio
 
 #### User Stories
 
@@ -286,7 +268,7 @@ Studio landing surface is a passive React surface that sells Timelapse Studio wi
 2. Studio landing page renders.
 3. CTA routes to the dashboard.
 
-### PR-PSD-014: system
+### PR-PSD-013: system
 
 #### User Stories
 
