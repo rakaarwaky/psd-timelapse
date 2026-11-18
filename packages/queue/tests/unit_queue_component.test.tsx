@@ -124,6 +124,30 @@ describe("QueueSurface — completed section", () => {
     const btn = within(section).getByRole("button", { name: /Download ok\.psd/i });
     expect(btn).toBeEnabled();
   });
+
+  it("invokes onDownload with itemId when Download is clicked", async () => {
+    const onDownload = vi.fn();
+    const completed: CompletedItem[] = [
+      { id: "c1", inputPath: "/data/input/ok.psd", durationSeconds: 60, outputPath: "/data/out/ok.mp4" },
+    ];
+    renderQueue({ completed, onDownload });
+    const section = screen.getByRole("region", { name: "Completed renders" });
+    const btn = within(section).getByRole("button", { name: /Download ok\.psd/i });
+    await userEvent.click(btn);
+    expect(onDownload).toHaveBeenCalledWith("c1");
+  });
+
+  it("does not invoke onDownload when Download button is disabled", async () => {
+    const onDownload = vi.fn();
+    const completed: CompletedItem[] = [
+      { id: "c1", inputPath: "/data/input/fail.psd", durationSeconds: 30 },
+    ];
+    renderQueue({ completed, onDownload });
+    const section = screen.getByRole("region", { name: "Completed renders" });
+    const btn = within(section).getByRole("button", { name: /Download fail\.psd/i });
+    await userEvent.click(btn);
+    expect(onDownload).not.toHaveBeenCalled();
+  });
 });
 
 describe("QueueSurface — action callbacks", () => {

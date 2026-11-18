@@ -11,6 +11,7 @@ import {
   createElement,
   useState,
   useEffect,
+  useCallback,
   useSyncExternalStore,
 } from "react";
 import { createRoot } from "react-dom/client";
@@ -306,6 +307,16 @@ function loadCompletedRuns(): ReadonlyArray<{ id: string; outputPath?: string | 
   }
 }
 
+function saveCompletedRuns(items: ReadonlyArray<{ id: string; outputPath?: string | null; sizeBytes?: number | null; durationSeconds?: number }>): void {
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      window.localStorage.setItem(COMPLETED_KEY, JSON.stringify(items));
+    }
+  } catch {
+    // ignore
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Smart containers
 // ---------------------------------------------------------------------------
@@ -318,7 +329,7 @@ function loadCompletedRuns(): ReadonlyArray<{ id: string; outputPath?: string | 
 function QueueContainer() {
   const client = useOptionalClient();
   const [activeRunId, setActiveRunId] = useState<string | null>(() => loadActiveRun());
-  const [completed] = useState<ReadonlyArray<CompletedItem>>(() =>
+  const [completed, setCompleted] = useState<ReadonlyArray<CompletedItem>>(() =>
     loadCompletedRuns().map((r) => ({
       id: r.id,
       inputPath: "",
@@ -331,6 +342,40 @@ function QueueContainer() {
   const [currentStage, setCurrentStage] = useState<string | null>(null);
   const [currentPercent, setCurrentPercent] = useState<number>(0);
 
+  // Supplement localStorage cache with server-truth completed runs
+  useEffect(() => {
+    if (!client) return;
+    let cancelled = false;
+    client.listCompletedRuns().then((runs) => {
+      if (cancelled) return;
+      const serverItems: CompletedItem[] = runs.map((r) => ({
+        id: r.runId,
+        inputPath: r.inputPath,
+        outputPath: undefined,
+        sizeBytes: undefined,
+        durationSeconds: r.durationSeconds ?? 0,
+        imageSrc: undefined,
+      }));
+      setCompleted((prev) => {
+        const existing = new Set(prev.map((c) => c.id));
+        const merged = [...prev];
+        for (const item of serverItems) {
+          if (!existing.has(item.id)) merged.push(item);
+        }
+        saveCompletedRuns(merged.map((c) => ({
+          id: c.id,
+          outputPath: c.outputPath ?? null,
+          sizeBytes: c.sizeBytes ?? null,
+          durationSeconds: c.durationSeconds,
+        })));
+        return merged;
+      });
+    }).catch(() => {
+      // server unavailable; keep localStorage cache
+    });
+    return () => { cancelled = true; };
+  }, [client]);
+
   useEffect(() => {
     if (!client || !activeRunId) return;
     const unsub = client.watchProgress(
@@ -341,8 +386,29 @@ function QueueContainer() {
         setCurrentStage(snapshot.stage);
         setCurrentPercent(snapshot.percent);
       },
-      () => {
-        // on complete — persisted item is handled by handleStartRender callers
+      (meta) => {
+        const item: CompletedItem = {
+          id: activeRunId,
+          inputPath: "",
+          outputPath: meta.video_path ?? undefined,
+          sizeBytes: meta.size_bytes ?? undefined,
+          durationSeconds: 0,
+          imageSrc: undefined,
+        };
+        setCompleted((prev) => {
+          const next = prev.some((c) => c.id === activeRunId) ? prev : [...prev, item];
+          saveCompletedRuns(next.map((c) => ({
+            id: c.id,
+            outputPath: c.outputPath ?? null,
+            sizeBytes: c.sizeBytes ?? null,
+            durationSeconds: c.durationSeconds,
+          })));
+          return next;
+        });
+        setActiveRunId(null);
+        clearActiveRun();
+        setCurrentStage(null);
+        setCurrentPercent(0);
       },
       () => {
         setCurrentStage(null);
@@ -369,13 +435,29 @@ function QueueContainer() {
     });
   }
 
+  const handleDownload = useCallback((itemId: string) => {
+    if (!client) return;
+    client.downloadOutput(itemId).then(({ blob, filename }) => {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }).catch((err: unknown) => {
+      console.error("download failed", err);
+    });
+  }, [client]);
+
   return createElement(QueueSurface, {
     active: { run: activeRun, progress: activeProgress },
     queued: [],
     completed,
     onPause: handleCancel,
     onCancel: handleCancel,
-    onDownload: (_id: string) => undefined,
+    onDownload: handleDownload,
   });
 }
 
