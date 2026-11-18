@@ -53,7 +53,7 @@ function createMockClient(
     probeHealth: vi.fn(),
     loadConfig: vi.fn(),
     downloadOutput: vi.fn(),
-    listCompletedRuns: vi.fn(),
+    listCompletedRuns: vi.fn(() => Promise.resolve([])),
     ...overrides,
   } as unknown as IClientAggregate;
 }

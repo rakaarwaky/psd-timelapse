@@ -11,6 +11,7 @@ import {
   createElement,
   useState,
   useEffect,
+  useCallback,
   useMemo,
   useSyncExternalStore,
 } from "react";
@@ -69,8 +70,9 @@ import {
   clearActiveRun,
   persistActiveRun,
   loadCompletedRuns,
+  COMPLETED_KEY,
 } from "./root_web_helpers.js";
-import type { ActiveRunRecord } from "./root_web_helpers.js";
+import type { ActiveRunRecord, CompletedRunRecord } from "./root_web_helpers.js";
 
 // Shared header + hero re-exported for AES506 surface-orphan compliance.
 export { HeaderMenu, HeaderMenuHero };
@@ -291,6 +293,75 @@ export const APP_ROUTES: string[] = ["/queue", "/gallery", "/studio"];
 // imported from root_web_helpers.ts so the persistence contract is tested
 // against the real implementation.
 
+/** Map a persisted completed-run record into a surface CompletedItem. */
+export function completedItemFromStorage(
+  r: CompletedRunRecord,
+): CompletedItem {
+  return {
+    id: r.id,
+    inputPath: "",
+    outputPath: r.outputPath ?? undefined,
+    sizeBytes: r.sizeBytes ?? undefined,
+    durationSeconds: r.durationSeconds ?? 0,
+    imageSrc: undefined,
+  };
+}
+
+/** Serialize a CompletedItem into the persisted storage record. */
+export function serializeCompletedItem(c: CompletedItem): CompletedRunRecord {
+  return {
+    id: c.id,
+    outputPath: c.outputPath ?? null,
+    sizeBytes: c.sizeBytes ?? null,
+    durationSeconds: c.durationSeconds,
+  };
+}
+
+/** Persist completed runs to localStorage (or the in-memory fallback). */
+export function saveCompletedRuns(items: ReadonlyArray<CompletedItem>): void {
+  const records = items.map(serializeCompletedItem);
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      window.localStorage.setItem(COMPLETED_KEY, JSON.stringify(records));
+    }
+  } catch (err) {
+    console.warn("saveCompletedRuns: failed to persist completed runs", err);
+  }
+}
+
+/**
+ * Merge server-truth completed runs into the localStorage cache.
+ *
+ * - Server data is authoritative: for runs present in both lists the server
+ *   version replaces the local one, preferring server metadata
+ *   (`durationSeconds`, `inputPath`).
+ * - `outputPath` is intentionally `undefined` for server-truth items: the
+ *   download handler keys off `item.id`, so the field is dead data for them
+ *   and the Download button stays disabled until a session-local render
+ *   supplies a real output identifier.
+ */
+export function mergeCompletedRuns(
+  prev: ReadonlyArray<CompletedItem>,
+  serverItems: ReadonlyArray<CompletedItem>,
+): CompletedItem[] {
+  const byId = new Map<string, CompletedItem>();
+  for (const item of prev) byId.set(item.id, item);
+  for (const item of serverItems) byId.set(item.id, item);
+  return [...byId.values()];
+}
+
+/** Trigger a browser download for an in-memory blob. */
+export function triggerDownload(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
 // ---------------------------------------------------------------------------
 // Smart containers
 // ---------------------------------------------------------------------------
@@ -307,20 +378,52 @@ export const APP_ROUTES: string[] = ["/queue", "/gallery", "/studio"];
 export function QueueContainer() {
   const client = useOptionalClient();
   const [activeRun, setActiveRun] = useState<ActiveRunRecord | null>(() => loadActiveRun());
-  const [completed] = useState<ReadonlyArray<CompletedItem>>(() =>
-    loadCompletedRuns().map((r) => ({
-      id: r.id,
-      inputPath: "",
-      outputPath: r.outputPath ?? undefined,
-      sizeBytes: r.sizeBytes ?? undefined,
-      durationSeconds: r.durationSeconds ?? 0,
-      imageSrc: undefined,
-    }))
+  const [completed, setCompleted] = useState<ReadonlyArray<CompletedItem>>(() =>
+    loadCompletedRuns().map(completedItemFromStorage)
   );
   const [currentStage, setCurrentStage] = useState<string | null>(null);
   const [currentPercent, setCurrentPercent] = useState<number>(0);
 
   const activeRunId = activeRun?.runId ?? null;
+
+  // Supplement localStorage cache with server-truth completed runs.
+  // outputPath is intentionally undefined here: the download handler keys
+  // off item.id, so the field is dead data for server-truth items and the
+  // Download button stays disabled until a session-local render supplies a
+  // real output identifier.
+  useEffect(() => {
+    if (!client) return;
+    let cancelled = false;
+    client.listCompletedRuns().then((runs) => {
+      if (cancelled) return;
+      const serverItems: CompletedItem[] = runs.map((r) => ({
+        id: r.runId,
+        inputPath: r.inputPath,
+        outputPath: undefined,
+        sizeBytes: undefined,
+        durationSeconds: r.durationSeconds ?? 0,
+        imageSrc: undefined,
+      }));
+      setCompleted((prev) => {
+        const merged = mergeCompletedRuns(prev, serverItems);
+        saveCompletedRuns(merged);
+        return merged;
+      });
+    }).catch(() => {
+      if (cancelled) return;
+      // server unavailable; keep localStorage cache
+    });
+    return () => { cancelled = true; };
+  }, [client]);
+
+  // Teardown sequence shared by on-complete and handleCancel: clear the
+  // active-run state and progress indicators.
+  const resetActiveRun = useCallback(() => {
+    setActiveRun(null);
+    clearActiveRun();
+    setCurrentStage(null);
+    setCurrentPercent(0);
+  }, []);
 
   useEffect(() => {
     if (!client || !activeRunId) return;
@@ -332,8 +435,25 @@ export function QueueContainer() {
         setCurrentStage(snapshot.stage);
         setCurrentPercent(snapshot.percent);
       },
-      () => {
-        // on complete — persisted item is handled by handleStartRender callers
+      (meta) => {
+        const item: CompletedItem = {
+          id: activeRunId,
+          inputPath: "",
+          // Server file path, not a browser download identifier — the
+          // download handler uses item.id, so this stays undefined.
+          outputPath: undefined,
+          sizeBytes: meta.size_bytes ?? undefined,
+          // RenderOutputMetaVO carries no duration; the server-truth merge
+          // effect backfills it on the next listCompletedRuns refresh.
+          durationSeconds: 0,
+          imageSrc: undefined,
+        };
+        setCompleted((prev) => {
+          const next = prev.some((c) => c.id === activeRunId) ? prev : [...prev, item];
+          saveCompletedRuns(next);
+          return next;
+        });
+        resetActiveRun();
       },
       () => {
         setCurrentStage(null);
@@ -341,7 +461,7 @@ export function QueueContainer() {
       },
     );
     return unsub;
-  }, [client, activeRunId]);
+  }, [client, activeRunId, resetActiveRun]);
 
   const activeRunHandle: RunHandle | null = activeRun
     ? {
@@ -357,12 +477,18 @@ export function QueueContainer() {
   function handleCancel(): void {
     if (!client || !activeRunId) return;
     client.cancel(activeRunId).finally(() => {
-      setActiveRun(null);
-      clearActiveRun();
-      setCurrentStage(null);
-      setCurrentPercent(0);
+      resetActiveRun();
     });
   }
+
+  const handleDownload = useCallback((itemId: string) => {
+    if (!client) return;
+    client.downloadOutput(itemId).then(({ blob, filename }) => {
+      triggerDownload(blob, filename);
+    }).catch((err: unknown) => {
+      console.error("download failed", err);
+    });
+  }, [client]);
 
   return createElement(QueueSurface, {
     active: { run: activeRunHandle, progress: activeProgress },
@@ -370,7 +496,7 @@ export function QueueContainer() {
     completed,
     onPause: handleCancel,
     onCancel: handleCancel,
-    onDownload: (_id: string) => undefined,
+    onDownload: handleDownload,
   });
 }
 
