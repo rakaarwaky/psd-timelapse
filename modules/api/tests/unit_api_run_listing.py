@@ -225,6 +225,107 @@ def test_failed_run_is_listed(tmp_path: Path, monkeypatch) -> None:
     item = client.get("/api/renders").json()["items"][0]
     assert item["run_id"] == run_id
     assert item["state"] == "failed"
+    assert item["input_path"] == "broken.psd"
+    assert item["duration_s"] == 3.0
+
+
+def test_cancelled_run_is_listed(tmp_path: Path, monkeypatch) -> None:
+    client = _client(tmp_path, monkeypatch)
+    run_id = "22222222-3333-4444-5555-666666666666"
+    _write_run(
+        _data_dir(tmp_path),
+        "cancelled-2026-08-29_10h51m06s",
+        run_id,
+        [_record(run_id, "cancelled", duration=None)],
+    )
+    item = client.get("/api/renders").json()["items"][0]
+    assert item["run_id"] == run_id
+    assert item["state"] == "cancelled"
+    assert item["input_path"] == "cancelled.psd"
+    assert item["duration_s"] is None
+
+
+def test_terminal_record_without_duration_reports_null(
+    tmp_path: Path, monkeypatch
+) -> None:
+    client = _client(tmp_path, monkeypatch)
+    run_id = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"
+    record = _record(run_id, "completed", duration=None)
+    del record["duration"]
+    _write_run(
+        _data_dir(tmp_path),
+        "nodur-2026-08-29_10h51m06s",
+        run_id,
+        [record],
+    )
+    item = client.get("/api/renders").json()["items"][0]
+    assert item["run_id"] == run_id
+    assert item["state"] == "completed"
+    assert item["duration_s"] is None
+
+
+def test_last_terminal_record_wins(tmp_path: Path, monkeypatch) -> None:
+    client = _client(tmp_path, monkeypatch)
+    run_id = "33333333-4444-5555-6666-777777777777"
+    _write_run(
+        _data_dir(tmp_path),
+        "twoterm-2026-08-29_10h51m06s",
+        run_id,
+        [
+            _record(run_id, "failed", duration=1.0),
+            _record(run_id, "completed", duration=2.0),
+        ],
+    )
+    item = client.get("/api/renders").json()["items"][0]
+    assert item["run_id"] == run_id
+    assert item["state"] == "completed"
+    assert item["duration_s"] == 2.0
+
+
+def test_malformed_jsonl_line_is_skipped(tmp_path: Path, monkeypatch) -> None:
+    client = _client(tmp_path, monkeypatch)
+    run_id = "44444444-5555-6666-7777-888888888888"
+    log_dir = _data_dir(tmp_path) / "partial-2026-08-29_10h51m06s" / "log"
+    log_dir.mkdir(parents=True)
+    (log_dir / f"{run_id}.jsonl").write_text(
+        '{"broken": not-json\n'
+        + json.dumps(_record(run_id, "completed", duration=7.0))
+        + "\n",
+        encoding="utf-8",
+    )
+    body = client.get("/api/renders").json()
+    assert len(body["items"]) == 1
+    assert body["items"][0]["run_id"] == run_id
+    assert body["items"][0]["state"] == "completed"
+    assert body["items"][0]["duration_s"] == 7.0
+
+
+def test_empty_jsonl_file_is_skipped(tmp_path: Path, monkeypatch) -> None:
+    client = _client(tmp_path, monkeypatch)
+    _write_run(
+        _data_dir(tmp_path),
+        "empty-2026-08-29_10h51m06s",
+        "55555555-6666-7777-8888-999999999999",
+        [],
+    )
+    body = client.get("/api/renders").json()
+    assert body["items"] == []
+
+
+def test_non_jsonl_files_are_ignored(tmp_path: Path, monkeypatch) -> None:
+    client = _client(tmp_path, monkeypatch)
+    run_id = "66666666-7777-8888-9999-aaaaaaaaaaaa"
+    run_dir = _data_dir(tmp_path) / "mixed-2026-08-29_10h51m06s"
+    _write_run(
+        _data_dir(tmp_path),
+        "mixed-2026-08-29_10h51m06s",
+        run_id,
+        [_record(run_id, "completed", duration=1.0)],
+    )
+    (run_dir / "log" / "notes.txt").write_text("not a jsonl", encoding="utf-8")
+    body = client.get("/api/renders").json()
+    assert len(body["items"]) == 1
+    assert body["items"][0]["run_id"] == run_id
 
 
 def test_run_without_terminal_record_is_skipped(tmp_path: Path, monkeypatch) -> None:
@@ -254,6 +355,8 @@ def test_unmatched_run_dir_name_reports_unknown_input(
     item = client.get("/api/renders").json()["items"][0]
     assert item["run_id"] == run_id
     assert item["input_path"] == "unknown"
+    assert item["state"] == "completed"
+    assert item["duration_s"] == 1.0
 
 
 def test_runs_are_listed_newest_first(tmp_path: Path, monkeypatch) -> None:
@@ -286,24 +389,6 @@ def test_missing_output_dir_returns_empty_items(tmp_path: Path, monkeypatch) -> 
     response = client.get("/api/renders")
     assert response.status_code == 200
     assert response.json() == {"items": []}
-
-
-def test_aggregate_without_list_runs_reports_empty_listing(
-    tmp_path: Path, monkeypatch
-) -> None:
-    """An aggregate that does not expose ``list_runs`` yields an empty listing."""
-    from unittest.mock import Mock
-
-    from modules.shared.src.system.contract_system_aggregate import (
-        ISystemAggregate,
-    )
-
-    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
-    orchestrator = Mock(spec=ISystemAggregate)
-    orchestrator.execute.return_value = Mock()
-    controller = ApiController(orchestrator=orchestrator, scripting=FakeScripting())
-    body = TestClient(controller.app).get("/api/renders").json()
-    assert body == {"items": []}
 
 
 __all__ = [

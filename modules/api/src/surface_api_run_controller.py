@@ -46,6 +46,7 @@ class RunViewController:
             self.list_runs,
             methods=["GET"],
             response_model=RunListResponse,
+            responses=error_responses(500),
         )
         router.add_api_route(
             "/renders/{run_id}/view",
@@ -59,14 +60,11 @@ class RunViewController:
         """Return the terminal runs recorded on disk, newest first.
 
         ``ISystemAggregate`` is the single ``execute`` contract and does not
-        declare ``list_runs``, so the listing reaches through to the concrete
-        orchestrator only when it exposes the method; an aggregate that does
-        not simply reports an empty listing instead of failing the request.
+        declare ``list_runs``; the controller reaches through to the concrete
+        orchestrator method directly, the same way it reaches
+        ``get_run_result`` through the view endpoint.
         """
-        list_runs_fn = getattr(self._orchestrator, "list_runs", None)
-        if list_runs_fn is None:
-            return RunListResponse(items=[])
-        items: list[ListRunsItemVO] = list_runs_fn()
+        items: list[ListRunsItemVO] = self._orchestrator.list_runs()  # type: ignore[attr-defined]
         return RunListResponse(
             items=[
                 ListRunsItemResponse(

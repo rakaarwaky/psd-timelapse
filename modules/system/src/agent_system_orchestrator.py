@@ -483,9 +483,7 @@ def _system_orchestrator_execute(
                 output_path=paths.output_path,
                 workspace_path=paths.workspace_path,
             ),
-            lambda snapshot: self._emit_progress(
-                run_id, snapshot, progress_callback
-            ),
+            lambda snapshot: self._emit_progress(run_id, snapshot, progress_callback),
         )
         self._ensure_not_cancelled()
         completed = RunResultVO(
@@ -507,18 +505,14 @@ def _system_orchestrator_execute(
             progress_callback,
         )
     except PipelineCancelledError as exc:
-        self._finish_cancelled(
-            run_id, request, paths, config, progress_callback, exc
-        )
+        self._finish_cancelled(run_id, request, paths, config, progress_callback, exc)
     except Exception as exc:
         if self._cancel_event.is_set():
             self._finish_cancelled(
                 run_id, request, paths, config, progress_callback, exc
             )
         else:
-            self._finish_failed(
-                run_id, request, paths, config, progress_callback, exc
-            )
+            self._finish_failed(run_id, request, paths, config, progress_callback, exc)
     finally:
         if token is not None:
             reset_request_id(token)
@@ -596,9 +590,7 @@ def _system_orchestrator_emit_progress(
 SystemOrchestrator._emit_progress = _system_orchestrator_emit_progress
 
 
-def _system_orchestrator_guard_stage_budget(
-    self, stage: PipelineStage
-) -> None:
+def _system_orchestrator_guard_stage_budget(self, stage: PipelineStage) -> None:
     """Fail a run whose emitting stage has outlived its budget (2.8)."""
     now = monotonic()
     budget = self._stage_timeouts.for_stage(stage)
@@ -671,16 +663,12 @@ def _system_orchestrator_finish_failed(
     exc: Exception,
 ) -> None:
     stage = (
-        exc.stage
-        if isinstance(exc, SystemControllerError)
-        else self.get_state(run_id)
+        exc.stage if isinstance(exc, SystemControllerError) else self.get_state(run_id)
     )
     self._cleanup(run_id, paths, config, stage)
     error = RunErrorVO(
         code=(
-            exc.code
-            if isinstance(exc, SystemControllerError)
-            else _error_code(stage)
+            exc.code if isinstance(exc, SystemControllerError) else _error_code(stage)
         ),
         message=MessageVO(value=str(exc)),
         stage=stage,
@@ -699,9 +687,7 @@ def _system_orchestrator_finish_failed(
         code=error.code.value,
         stage=error.stage.value,
     )
-    self._publish_terminal(
-        result, PipelineStage.FAILED, str(exc), progress_callback
-    )
+    self._publish_terminal(result, PipelineStage.FAILED, str(exc), progress_callback)
 
 
 SystemOrchestrator._finish_failed = _system_orchestrator_finish_failed
@@ -764,9 +750,7 @@ SystemOrchestrator._controller_error = staticmethod(
 )
 
 
-def _system_orchestrator_validate_input(
-    self, request: RenderRequestVO
-) -> None:
+def _system_orchestrator_validate_input(self, request: RenderRequestVO) -> None:
     """Map input validation failures to structured error codes (OD-2)."""
     try:
         self._workspace.validate_input(request)

@@ -774,7 +774,7 @@
     },
     "/api/renders": {
       "get": {
-        "description": "Return the terminal runs recorded on disk, newest first.\n\n``ISystemAggregate`` is the single ``execute`` contract and does not\ndeclare ``list_runs``, so the listing reaches through to the concrete\norchestrator only when it exposes the method; an aggregate that does\nnot simply reports an empty listing instead of failing the request.",
+        "description": "Return the terminal runs recorded on disk, newest first.\n\n``ISystemAggregate`` is the single ``execute`` contract and does not\ndeclare ``list_runs``; the controller reaches through to the concrete\norchestrator method directly, the same way it reaches\n``get_run_result`` through the view endpoint.",
         "operationId": "list_runs_api_renders_get",
         "responses": {
           "200": {
@@ -786,6 +786,61 @@
               }
             },
             "description": "Successful Response"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$defs": {
+                    "ErrorDetail": {
+                      "description": "Inner fields of the dashboard error envelope.",
+                      "properties": {
+                        "code": {
+                          "description": "Machine-readable transport or controller code",
+                          "title": "Code",
+                          "type": "string"
+                        },
+                        "message": {
+                          "description": "Human-readable failure detail",
+                          "title": "Message",
+                          "type": "string"
+                        },
+                        "stage": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Pipeline stage the failure was raised in, when known",
+                          "title": "Stage"
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message"
+                      ],
+                      "title": "ErrorDetail",
+                      "type": "object"
+                    }
+                  },
+                  "description": "The one error envelope every route answers with.",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/$defs/ErrorDetail"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "title": "ErrorResponse",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Unexpected controller failure"
           }
         },
         "summary": "List Runs"
