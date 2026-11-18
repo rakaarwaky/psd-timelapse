@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 
 /** Surface-local view-model types (not persisted taxonomy VOs). */
 export interface GalleryItem {
@@ -42,6 +42,8 @@ export interface GallerySurfaceProps {
   readonly onPlay: (id: string) => void;
   readonly onDownload: (id: string) => void;
   readonly onRefresh: () => void;
+  /** Optional callback invoked when the video player modal is closed. */
+  readonly onClose?: () => void;
   /** Optional loading state */
   readonly loading?: boolean;
 }
@@ -514,16 +516,26 @@ function VideoPlayerModal({
  */
 export function GallerySurface(props: GallerySurfaceProps) {
   const { featured, recent, completedCount, loading } = props;
-  const { onPlay, onDownload, onRefresh } = props;
+  const { onPlay, onDownload, onRefresh, onClose } = props;
   const [query, setQuery] = useState("");
   const [view, setView] = useState<"grid" | "list">("grid");
-  const [activeModalItem, setActiveModalItem] = useState<{
-    id: string;
-    title: string;
-    imageSrc?: string;
-    videoUrl?: string;
-  } | null>(null);
+  const [activeModalId, setActiveModalId] = useState<string | null>(null);
   const [downloadToast, setDownloadToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  const activeModalItem = activeModalId
+    ? featured?.id === activeModalId
+      ? featured
+      : recent.find((r) => r.id === activeModalId) ?? null
+    : null;
 
   const needle = query.trim().toLowerCase();
   const matches = (title: string): boolean =>
@@ -534,14 +546,12 @@ export function GallerySurface(props: GallerySurfaceProps) {
 
   const handlePlayItem = (id: string) => {
     onPlay(id);
-    if (featured && featured.id === id) {
-      setActiveModalItem({ id, title: featured.title, imageSrc: featured.imageSrc, videoUrl: featured.videoUrl });
-    } else {
-      const found = recent.find((r) => r.id === id);
-      if (found) {
-        setActiveModalItem({ id, title: found.title, imageSrc: found.imageSrc, videoUrl: found.videoUrl });
-      }
-    }
+    setActiveModalId(id);
+  };
+
+  const handleCloseModal = () => {
+    setActiveModalId(null);
+    onClose?.();
   };
 
   const handleDownloadItem = (id: string) => {
@@ -551,7 +561,13 @@ export function GallerySurface(props: GallerySurfaceProps) {
         ? featured.title
         : recent.find((r) => r.id === id)?.title ?? "Render";
     setDownloadToast(`Downloading ${title}.mp4`);
-    setTimeout(() => setDownloadToast(null), 3000);
+    if (toastTimerRef.current !== null) {
+      clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = setTimeout(() => {
+      setDownloadToast(null);
+      toastTimerRef.current = null;
+    }, 3000);
   };
 
   return (
@@ -566,7 +582,7 @@ export function GallerySurface(props: GallerySurfaceProps) {
           title={activeModalItem.title}
           imageSrc={activeModalItem.imageSrc}
           videoUrl={activeModalItem.videoUrl}
-          onClose={() => setActiveModalItem(null)}
+          onClose={handleCloseModal}
           onDownload={() => handleDownloadItem(activeModalItem.id)}
         />
       ) : null}

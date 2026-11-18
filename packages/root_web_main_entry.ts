@@ -12,6 +12,7 @@ import {
   useState,
   useEffect,
   useCallback,
+  useRef,
   useSyncExternalStore,
 } from "react";
 import { createRoot } from "react-dom/client";
@@ -411,7 +412,7 @@ function triggerBrowserDownload(blob: Blob, filename: string): void {
   document.body.appendChild(a);
   a.click();
   a.remove();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 // ---------------------------------------------------------------------------
@@ -465,49 +466,72 @@ function GalleryContainer() {
     void load();
   }, [load]);
 
-  const [objectUrls, setObjectUrls] = useState<Map<string, string>>(new Map());
+  const urlsRef = useRef<Map<string, string>>(new Map());
+  const pendingRef = useRef<Set<string>>(new Set());
 
   const handlePlay = useCallback(
     async (id: string) => {
       if (!client) return;
-      if (objectUrls.has(id)) return;
+      if (urlsRef.current.has(id) || pendingRef.current.has(id)) return;
+      pendingRef.current.add(id);
       try {
         const { blob } = await client.downloadOutput(id);
         const url = URL.createObjectURL(blob);
-        setObjectUrls((prev) => {
-          const next = new Map(prev);
-          // Bound to 2 concurrent object-URLs; evict oldest when exceeded.
-          if (next.size >= 2) {
-            const oldest = next.keys().next().value!;
-            URL.revokeObjectURL(next.get(oldest)!);
-            next.delete(oldest);
-          }
-          next.set(id, url);
-          return next;
-        });
+        let evictedId: string | undefined;
+        // Bound to 2 concurrent object-URLs; evict oldest when exceeded.
+        if (urlsRef.current.size >= 2) {
+          const oldest = urlsRef.current.keys().next().value!;
+          URL.revokeObjectURL(urlsRef.current.get(oldest)!);
+          urlsRef.current.delete(oldest);
+          evictedId = oldest;
+        }
+        urlsRef.current.set(id, url);
+
         setState((prev) => {
-          const items = prev.items.map((item) =>
-            item.id === id ? { ...item, videoUrl: url } : item,
-          );
-          const featured =
-            prev.featured && prev.featured.id === id
-              ? { ...prev.featured, videoUrl: url }
-              : prev.featured;
+          const items = prev.items.map((item) => {
+            if (item.id === id) return { ...item, videoUrl: url };
+            if (evictedId && item.id === evictedId) return { ...item, videoUrl: undefined };
+            return item;
+          });
+          let featured = prev.featured;
+          if (featured) {
+            if (featured.id === id) {
+              featured = { ...featured, videoUrl: url };
+            } else if (evictedId && featured.id === evictedId) {
+              featured = { ...featured, videoUrl: undefined };
+            }
+          }
           return { ...prev, items, featured };
         });
       } catch {
         // download failed; modal shows placeholder
+      } finally {
+        pendingRef.current.delete(id);
       }
     },
-    [client, objectUrls],
+    [client],
   );
 
-  // Revoke all object-URLs on unmount
+  const handleClose = useCallback(() => {
+    urlsRef.current.forEach((url: string) => URL.revokeObjectURL(url));
+    urlsRef.current.clear();
+    setState((prev) => ({
+      ...prev,
+      items: prev.items.map((item) =>
+        item.videoUrl ? { ...item, videoUrl: undefined } : item,
+      ),
+      featured: prev.featured?.videoUrl
+        ? { ...prev.featured, videoUrl: undefined }
+        : prev.featured,
+    }));
+  }, []);
+
+  // Revoke all active object-URLs on unmount
   useEffect(() => {
     return () => {
-      objectUrls.forEach((url) => URL.revokeObjectURL(url));
+      urlsRef.current.forEach((url: string) => URL.revokeObjectURL(url));
+      urlsRef.current.clear();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const handleDownload = useCallback(
@@ -519,14 +543,19 @@ function GalleryContainer() {
     [client],
   );
 
+  const recentItems = state.featured
+    ? state.items.filter((item) => item.id !== state.featured!.id)
+    : state.items;
+
   return createElement(GallerySurface, {
     featured: state.featured ?? null,
-    recent: state.items,
+    recent: recentItems,
     completedCount: state.items.length,
     loading: state.status === "loading",
     onPlay: (id: string) => void handlePlay(id),
     onDownload: (id: string) => void handleDownload(id),
     onRefresh: () => void load(),
+    onClose: handleClose,
   });
 }
 
@@ -655,7 +684,7 @@ export function resolveRootComponent(): ComponentType<{}> {
   return HOME_ROUTES.includes(hash) ? HomeRoot : HomeRoot;
 }
 
-export { HomeRoot, QueueRoot, GalleryRoot, StudioRoot };
+export { HomeRoot, QueueRoot, GalleryRoot, StudioRoot, GalleryContainer };
 
 function RootRouter() {
   const [Component, setComponent] =

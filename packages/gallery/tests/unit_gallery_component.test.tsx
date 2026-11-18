@@ -91,16 +91,24 @@ describe("GallerySurface — featured card", () => {
     expect(section).toHaveTextContent("hoodie.psd");
   });
 
-  it("renders Play Video button in featured card", () => {
+  it("renders Play Video button in featured card and handles click", async () => {
+    const onPlay = vi.fn();
     const featured = makeFeatured();
-    renderGallery({ featured, completedCount: 1 });
-    expect(screen.getByRole("button", { name: /Play Video/i })).toBeInTheDocument();
+    renderGallery({ featured, completedCount: 1, onPlay });
+    const playBtn = screen.getByRole("button", { name: /Play Video/i });
+    expect(playBtn).toBeInTheDocument();
+    await userEvent.click(playBtn);
+    expect(onPlay).toHaveBeenCalledWith("feat-1");
   });
 
-  it("renders Download button in featured card", () => {
+  it("renders Download button in featured card and handles click", async () => {
+    const onDownload = vi.fn();
     const featured = makeFeatured();
-    renderGallery({ featured, completedCount: 1 });
-    expect(screen.getByRole("button", { name: /Download/i })).toBeInTheDocument();
+    renderGallery({ featured, completedCount: 1, onDownload });
+    const downloadBtn = screen.getByRole("button", { name: /Download/i });
+    expect(downloadBtn).toBeInTheDocument();
+    await userEvent.click(downloadBtn);
+    expect(onDownload).toHaveBeenCalledWith("feat-1");
   });
 });
 
@@ -187,8 +195,71 @@ describe("GallerySurface — video player modal", () => {
     const video = dialog.querySelector("video") as HTMLVideoElement;
     expect(video).toBeInTheDocument();
     expect(video.src).toBe("blob:http://localhost/test");
-    expect(video).toHaveAttribute("controls");
-    expect(video).toHaveAttribute("autoplay");
+    expect(video.controls).toBe(true);
+    expect(video.autoplay).toBe(true);
+  });
+
+  it("updates from placeholder to <video> when videoUrl arrives after play click", async () => {
+    const { rerender } = renderGallery({
+      featured: makeFeatured(),
+      recent: [makeItem({ id: "r1", title: "Bomber", videoUrl: undefined })],
+      completedCount: 2,
+    });
+    const playBtn = screen.getByRole("button", { name: "Play Bomber" });
+    await userEvent.click(playBtn);
+
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("play_circle")).toBeInTheDocument();
+    expect(dialog.querySelector("video")).toBeNull();
+
+    // Simulate lazy videoUrl resolution prop update
+    rerender(
+      createElement(GallerySurface, {
+        featured: makeFeatured(),
+        recent: [makeItem({ id: "r1", title: "Bomber", videoUrl: "blob:http://localhost/resolved" })],
+        completedCount: 2,
+        onPlay: noop,
+        onDownload: noop,
+        onRefresh: noop,
+      }),
+    );
+
+    const video = dialog.querySelector("video") as HTMLVideoElement;
+    expect(video).toBeInTheDocument();
+    expect(video.src).toBe("blob:http://localhost/resolved");
+    expect(video.controls).toBe(true);
+    expect(video.autoplay).toBe(true);
+  });
+
+  it("invokes onClose callback when modal is closed", async () => {
+    const onClose = vi.fn();
+    const recent = [makeItem({ id: "r1", title: "Bomber" })];
+    renderGallery({ featured: makeFeatured(), recent, completedCount: 2, onClose });
+    await userEvent.click(screen.getByRole("button", { name: "Play Bomber" }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Close video player" }));
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("closes modal when clicking backdrop overlay", async () => {
+    const recent = [makeItem({ id: "r1", title: "Bomber" })];
+    renderGallery({ featured: makeFeatured(), recent, completedCount: 2 });
+    await userEvent.click(screen.getByRole("button", { name: "Play Bomber" }));
+    const dialog = screen.getByRole("dialog");
+    expect(dialog).toBeInTheDocument();
+    await userEvent.click(dialog);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("invokes onDownload when modal download button is clicked", async () => {
+    const onDownload = vi.fn();
+    const recent = [makeItem({ id: "r1", title: "Bomber" })];
+    renderGallery({ featured: makeFeatured(), recent, completedCount: 2, onDownload });
+    await userEvent.click(screen.getByRole("button", { name: "Play Bomber" }));
+    const dialog = screen.getByRole("dialog");
+    const downloadBtn = within(dialog).getByRole("button", { name: /Download MP4/i });
+    await userEvent.click(downloadBtn);
+    expect(onDownload).toHaveBeenCalledWith("r1");
   });
 
   it("closes modal via Close button", async () => {
