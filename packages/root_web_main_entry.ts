@@ -11,6 +11,7 @@ import {
   createElement,
   useState,
   useEffect,
+  useCallback,
   useSyncExternalStore,
 } from "react";
 import { createRoot } from "react-dom/client";
@@ -398,80 +399,136 @@ function StudioContainer() {
   });
 }
 
-// Mock data for Gallery page — left in place; gallery endpoints not wired by client aggregate yet.
-const DEMO_GALLERY_FEATURED_ART =
-  "https://lh3.googleusercontent.com/aida-public/AB6AXuDzH_Qujrtr7qLpmxSPPizqLlwLfrxH4ukPZHsFezHecCbbhZsCWa07aPiJXAI9KdThGO4cUwNnSt2h_Z67luqgrC1uQvHdphwxqOiflatYR_jNF2sRm2tK6L4OEOJ1lPVD7iBEvafUYMdidty0ZAh5c7XOHy1AVISSVvV3d3af8rXjPCW68l7igRt7xYJTlvH8UOPMZyYBawJZlBDPhodZY6HtfnUhSGNlrqoqB_EH";
-const DEMO_GALLERY_ART_CYBERPUNK =
-  "https://lh3.googleusercontent.com/aida-public/AB6AXuBv9wSJg4gGHSGlNhLBGGNOKplIxYrihdmL0KfEw6_p7ZQzUBElF5MdGdeZo28uB9UUXyxm_gDo_K5GtHSs8Exv5yt6lWUdkYZaZBd-MLEHBANZ-1SReS_aOgDzMZFbbMG2f4B_qNogZjesSEQmgL46p1RkRT69T-yfKQXXOxhnq4BHCybCMvZ4IOEkR9spGtpiTEv_7yxx5BYz7AEd0CKglJ7b0eM2aOplpKXvqNHs";
-const DEMO_GALLERY_ART_DENIM =
-  "https://lh3.googleusercontent.com/aida-public/AB6AXuD0Iw5K7hlrf5FYfiCJ9v7oAI315NoFsKZltEaX-HUyOTqJcbONlWI5Lwxans6dsI8QB83c2HaaucVqj3trCiLdMhpFFLUdCyq8rx8AekdD7JtzzLWC19BQKX608PlP-2jTWXwzp5WBMpbMN2ej3Z9oPIgJT9XCu--r1BmhPP9tAKBOyK-1bJw1n-8V1dZ5-IWezizwVfkY96O1IQRPZfSab7NIWVJNvZgtYRjxbw60";
-const DEMO_GALLERY_ART_TEE =
-  "https://lh3.googleusercontent.com/aida-public/AB6AXuBl5yESMAoQCbgirmi5P6XIjeZhTNzi4E0-1fC4kCzzsa0R8lDxpJshi-Rs9i3LGRXLbmx9bNQUAvEBfch2aY59AO_d0ITOd-UoksAYBACBd6YBIaRkpbtE4Kxu4QV1Ni4gbrlYdAPzrxUkvZ6VJum5qOMuHrDFJ9br6ru2ybBsKV3hOwENGFzvtbzyH6pEURv-3oOnhjYoC9akhQdT_Yr7I8L6fNuZdXY4Md5aqKLw";
-const DEMO_GALLERY_ART_CARGO =
-  "https://lh3.googleusercontent.com/aida-public/AB6AXuASwytNtux7MIrTXIdoBU1P6-tyMe5b7wEjuFthebfymkQ2YPHT3iuWcSqkrOoVb8vfRR-nQLvfY7dixOTgQ4_rF8rXsArzTUcJ8b7NJeNfjo5Jv6Y8XN9NGBKgocmWYT1PdDaB06P-CCU9GvbNvhNY93IePW05-jGPz_sDZTmVYlaWcXhanNY18SogwXtiQP2ShLlGPleyFezvLGXIXmDxHXdEqe67dLqzma-PIva3";
-const DEMO_GALLERY_ART_VEST =
-  "https://lh3.googleusercontent.com/aida-public/AB6AXuDPTEQsArMGXos49prjCRMxzKLoBHp7WNNwt3lTOjivWXNVdB569PEaeCGlVU9M46aDea_KNewW6F5xw9bHAvetJdKSQw9fz3Hc10ntTn0BfOtEF8aMWo6KA64zVTDY-xcbZ8mKwvFozTXBmfcAcvMSpLz7VkANSUn_qRuKV91C01izDygqDhSGe1-5gZ4v3ECgqO3REmwxMZu0S6gscS_cdSxu84Fvm74h7AejbY8G";
+// ---------------------------------------------------------------------------
+// Browser download helper
+// ---------------------------------------------------------------------------
 
-const DEMO_GALLERY_FEATURED: GalleryFeatured = {
-  id: "demo-gallery-featured",
-  title: "Streetwear Oversize Hoodie",
-  imageSrc: DEMO_GALLERY_FEATURED_ART,
-  duration: "00:22",
-  meta: "1080p 60fps • 28.4 MB",
-  path: "hoodie_oversize_apparel.psd • Export preset: Obsidian Glass",
-  badges: ["Featured Render", "ProRes 422"],
-  mediaTag: "1080p 60fps",
-  stamped: "Rendered 14m ago",
-  chips: ["1920×1080", "60 fps", "28.4 MB", "10 Layers"],
-  status: "Ready for production",
-};
+function triggerBrowserDownload(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
 
-const DEMO_GALLERY_RECENT: readonly GalleryItem[] = [
-  {
-    id: "demo-gallery-1",
-    title: "Cyberpunk Techwear Bomber",
-    imageSrc: DEMO_GALLERY_ART_CYBERPUNK,
-    duration: "00:18",
-    meta: "1080p 60fps • 24.5 MB",
-  },
-  {
-    id: "demo-gallery-2",
-    title: "Acid-Wash Denim Jacket",
-    imageSrc: DEMO_GALLERY_ART_DENIM,
-    duration: "00:24",
-    meta: "1080p 60fps • 31.2 MB",
-  },
-  {
-    id: "demo-gallery-3",
-    title: "Minimalist Boxy Tee",
-    imageSrc: DEMO_GALLERY_ART_TEE,
-    duration: "00:15",
-    meta: "1080p 60fps • 19.1 MB",
-  },
-  {
-    id: "demo-gallery-4",
-    title: "Technical Cargo Pant",
-    imageSrc: DEMO_GALLERY_ART_CARGO,
-    duration: "00:30",
-    meta: "1080p 60fps • 38.7 MB",
-  },
-  {
-    id: "demo-gallery-5",
-    title: "Nylon Windbreaker Vest",
-    imageSrc: DEMO_GALLERY_ART_VEST,
-    duration: "00:20",
-    meta: "1080p 60fps • 27.0 MB",
-  },
-  {
-    id: "demo-gallery-6",
-    title: "Japanese Graphic Longsleeve",
-    imageSrc: DEMO_GALLERY_FEATURED_ART,
-    duration: "00:26",
-    meta: "1080p 60fps • 32.8 MB",
-  },
-];
+// ---------------------------------------------------------------------------
+// Gallery smart container
+// ---------------------------------------------------------------------------
 
-const DEMO_GALLERY_TOTAL = 12;
+/**
+ * GalleryContainer wraps GallerySurface with live client data.
+ * Fetches completed runs via `listCompletedRuns`, resolves video
+ * object-URLs lazily on play via `downloadOutput`, and revokes on close.
+ */
+function GalleryContainer() {
+  const client = useOptionalClient();
+  const [state, setState] = useState<{
+    status: "loading" | "ready" | "error";
+    items: GalleryItem[];
+    featured?: GalleryFeatured;
+  }>({ status: "loading", items: [] });
+
+  const load = useCallback(async () => {
+    if (!client) {
+      setState({ status: "ready", items: [] });
+      return;
+    }
+    try {
+      const runs = await client.listCompletedRuns();
+      const mapped: GalleryItem[] = runs.map((r) => {
+        const stem = r.inputPath.split("/").pop()?.replace(/\.psd$/i, "") ?? r.runId;
+        return {
+          id: r.runId,
+          title: stem,
+          duration: r.durationSeconds != null ? `${r.durationSeconds}s` : "—",
+          meta: r.state,
+        };
+      });
+      const featured: GalleryFeatured | undefined = mapped[0]
+        ? {
+            ...mapped[0],
+            path: runs[0].inputPath,
+            badges: [runs[0].state],
+            chips: [],
+          }
+        : undefined;
+      setState({ status: "ready", items: mapped, featured });
+    } catch {
+      setState({ status: "error", items: [] });
+    }
+  }, [client]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const [objectUrls, setObjectUrls] = useState<Map<string, string>>(new Map());
+
+  const handlePlay = useCallback(
+    async (id: string) => {
+      if (!client) return;
+      if (objectUrls.has(id)) return;
+      try {
+        const { blob } = await client.downloadOutput(id);
+        const url = URL.createObjectURL(blob);
+        setObjectUrls((prev) => {
+          const next = new Map(prev);
+          // Bound to 2 concurrent object-URLs; evict oldest when exceeded.
+          if (next.size >= 2) {
+            const oldest = next.keys().next().value!;
+            URL.revokeObjectURL(next.get(oldest)!);
+            next.delete(oldest);
+          }
+          next.set(id, url);
+          return next;
+        });
+        setState((prev) => {
+          const items = prev.items.map((item) =>
+            item.id === id ? { ...item, videoUrl: url } : item,
+          );
+          const featured =
+            prev.featured && prev.featured.id === id
+              ? { ...prev.featured, videoUrl: url }
+              : prev.featured;
+          return { ...prev, items, featured };
+        });
+      } catch {
+        // download failed; modal shows placeholder
+      }
+    },
+    [client, objectUrls],
+  );
+
+  // Revoke all object-URLs on unmount
+  useEffect(() => {
+    return () => {
+      objectUrls.forEach((url) => URL.revokeObjectURL(url));
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleDownload = useCallback(
+    async (id: string) => {
+      if (!client) return;
+      const { blob, filename } = await client.downloadOutput(id);
+      triggerBrowserDownload(blob, filename);
+    },
+    [client],
+  );
+
+  return createElement(GallerySurface, {
+    featured: state.featured ?? null,
+    recent: state.items,
+    completedCount: state.items.length,
+    loading: state.status === "loading",
+    onPlay: (id: string) => void handlePlay(id),
+    onDownload: (id: string) => void handleDownload(id),
+    onRefresh: () => void load(),
+  });
+}
 
 // ---------------------------------------------------------------------------
 // App pages
@@ -534,7 +591,7 @@ function QueueRoot() {
   );
 }
 
-/** Gallery page: ShellLayout wraps shared header + hero + GallerySurface + footer. */
+/** Gallery page: ShellLayout wraps shared header + hero + GalleryContainer + footer. */
 function GalleryRoot() {
   return createElement(
     ShellLayout,
@@ -555,21 +612,14 @@ function GalleryRoot() {
         subhead:
           "Browse featured and recent PSD-to-video timelapse renders from the community.",
         metrics: [
-          { value: String(DEMO_GALLERY_TOTAL), label: "Total renders" },
-          { value: "Featured", label: "Oversize Hoodie" },
+          { value: "—", label: "Total renders" },
+          { value: "Featured", label: "Latest" },
           { value: "1080p 60fps", label: "Export quality" },
         ],
       }),
       footer: createElement(Footer, APP_FOOTER),
     },
-    createElement(GallerySurface, {
-      featured: DEMO_GALLERY_FEATURED,
-      recent: DEMO_GALLERY_RECENT,
-      completedCount: DEMO_GALLERY_TOTAL,
-      onPlay: () => undefined,
-      onDownload: () => undefined,
-      onRefresh: () => undefined,
-    }),
+    createElement(GalleryContainer),
   );
 }
 
