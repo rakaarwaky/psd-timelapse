@@ -283,9 +283,14 @@ const COMPLETED_KEY = "pt-completed-runs";
 
 function loadActiveRun(): string | null {
   try {
-    return typeof window !== "undefined" && window.localStorage
-      ? window.localStorage.getItem(RUN_KEY)
-      : null;
+    if (typeof window !== "undefined" && window.localStorage) {
+      const raw = window.localStorage.getItem(RUN_KEY);
+      if (raw) {
+        try { return (JSON.parse(raw) as { runId: string }).runId; }
+        catch { return raw; }
+      }
+    }
+    return null;
   } catch {
     return null;
   }
@@ -295,6 +300,16 @@ function clearActiveRun(): void {
   try {
     if (typeof window !== "undefined" && window.localStorage) {
       window.localStorage.removeItem(RUN_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
+function persistActiveRun(runId: string, inputPath: string): void {
+  try {
+    if (typeof window !== "undefined" && window.localStorage) {
+      window.localStorage.setItem(RUN_KEY, JSON.stringify({ runId, inputPath }));
     }
   } catch {
     // ignore
@@ -488,18 +503,26 @@ function StudioContainer() {
     }
     const pathToRender = serverPath.trim();
     if (!pathToRender) {
-      console.warn("studio-render: provide inputPath before calling startRender");
+      setInspectState({
+        status: "error",
+        error: new Error("Server path is required before starting a render"),
+      });
       return;
     }
     client
       .startRender(pathToRender)
       .then((handle) => {
+        persistActiveRun(handle.runId, pathToRender);
         setActiveRunId(handle.runId);
         setCurrentStage("planning");
         setCurrentPercent(0);
+        window.location.hash = "#queue";
       })
       .catch((err: unknown) => {
-        console.error("studio-render: failed to start render", err);
+        setInspectState({
+          status: "error",
+          error: err instanceof Error ? err : new Error(String(err)),
+        });
       });
   }
 
