@@ -17,7 +17,7 @@ import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import type { ReactElement } from "react";
 
 import { ClientProvider } from "../../shell/src/surface_client_hook";
-import { StudioContainer, QueueContainer } from "../../root_web_main_entry";
+import { StudioContainer, QueueContainer } from "../../root_web_smart_container";
 import {
   RUN_KEY,
   persistActiveRun,

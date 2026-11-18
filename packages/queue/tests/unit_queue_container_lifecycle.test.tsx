@@ -24,7 +24,7 @@ import {
   serializeCompletedItem,
   mergeCompletedRuns,
   triggerDownload,
-} from "../../root_web_main_entry";
+} from "../../root_web_smart_container";
 import type { CompletedItem } from "../../queue/src/surface_queue_component";
 
 function makeCompleted(overrides: Partial<CompletedItem> = {}): CompletedItem {
