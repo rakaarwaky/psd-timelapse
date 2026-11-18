@@ -336,6 +336,16 @@ class RunResultVO:
 
 
 @dataclass(frozen=True)
+class ListRunsItemVO:
+    """Reduced terminal-run view for the listing endpoint."""
+
+    run_id: str
+    state: str
+    input_path: str
+    duration_s: float | None
+
+
+@dataclass(frozen=True)
 class RunEvidenceVO:
     """Serializable references to logs and artifacts for a terminal run."""
 
@@ -433,6 +443,7 @@ class SystemResponseVO:
 __all__ = [
     "CodecVO",
     "CrfVO",
+    "ListRunsItemVO",
     "MessageVO",
     "PixelDimension",
     "PixelFormatVO",

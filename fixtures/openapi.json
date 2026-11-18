@@ -191,6 +191,42 @@
         "title": "InspectResponse",
         "type": "object"
       },
+      "ListRunsItemResponse": {
+        "description": "One terminal run in the listing response.",
+        "properties": {
+          "duration_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
+          },
+          "input_path": {
+            "title": "Input Path",
+            "type": "string"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "state",
+          "input_path",
+          "duration_s"
+        ],
+        "title": "ListRunsItemResponse",
+        "type": "object"
+      },
       "OutputMetaResponse": {
         "description": "Download availability for one run's output artifact.",
         "properties": {
@@ -327,6 +363,23 @@
           "input_path"
         ],
         "title": "RunHandleResponse",
+        "type": "object"
+      },
+      "RunListResponse": {
+        "description": "Completed/terminal runs, newest first.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ListRunsItemResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "RunListResponse",
         "type": "object"
       },
       "RunResultResponse": {
@@ -720,6 +773,23 @@
       }
     },
     "/api/renders": {
+      "get": {
+        "description": "Return the terminal runs recorded on disk, newest first.\n\n``ISystemAggregate`` is the single ``execute`` contract and does not\ndeclare ``list_runs``, so the listing reaches through to the concrete\norchestrator only when it exposes the method; an aggregate that does\nnot simply reports an empty listing instead of failing the request.",
+        "operationId": "list_runs_api_renders_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Runs"
+      },
       "post": {
         "description": "Start one render and return its handle.",
         "operationId": "start_render_api_renders_post",

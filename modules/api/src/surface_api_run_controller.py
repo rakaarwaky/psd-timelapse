@@ -17,6 +17,8 @@ from modules.api.src.surface_api_response_view import (
     run_not_found,
 )
 from modules.api.src.surface_api_schema_view import (
+    ListRunsItemResponse,
+    RunListResponse,
     RunViewResponse,
     error_responses,
 )
@@ -25,6 +27,7 @@ from modules.shared.src.system.contract_system_aggregate import (
     ISystemAggregate,
 )
 from modules.shared.src.system.taxonomy_system_vo import (
+    ListRunsItemVO,
     ProgressSnapshotVO,
     RunResultVO,
 )
@@ -37,13 +40,43 @@ class RunViewController:
         self._orchestrator = orchestrator
 
     def register(self, router: APIRouter) -> None:
-        """Mount the run view route on the API router."""
+        """Mount the run routes on the API router."""
+        router.add_api_route(
+            "/renders",
+            self.list_runs,
+            methods=["GET"],
+            response_model=RunListResponse,
+        )
         router.add_api_route(
             "/renders/{run_id}/view",
             self.get_view,
             methods=["GET"],
             response_model=RunViewResponse,
             responses=error_responses(400, 404),
+        )
+
+    def list_runs(self) -> RunListResponse:
+        """Return the terminal runs recorded on disk, newest first.
+
+        ``ISystemAggregate`` is the single ``execute`` contract and does not
+        declare ``list_runs``, so the listing reaches through to the concrete
+        orchestrator only when it exposes the method; an aggregate that does
+        not simply reports an empty listing instead of failing the request.
+        """
+        list_runs_fn = getattr(self._orchestrator, "list_runs", None)
+        if list_runs_fn is None:
+            return RunListResponse(items=[])
+        items: list[ListRunsItemVO] = list_runs_fn()
+        return RunListResponse(
+            items=[
+                ListRunsItemResponse(
+                    run_id=item.run_id,
+                    state=item.state,
+                    input_path=item.input_path,
+                    duration_s=item.duration_s,
+                )
+                for item in items
+            ]
         )
 
     def get_view(self, run_id: str) -> dict[str, object]:

@@ -64,6 +64,7 @@ DOCUMENTED_ROUTES = {
     ("/api/health", "get"),
     ("/api/config", "get"),
     ("/api/inspect", "post"),
+    ("/api/renders", "get"),
     ("/api/renders", "post"),
     ("/api/renders/{run_id}", "get"),
     ("/api/renders/{run_id}/cancel", "post"),
