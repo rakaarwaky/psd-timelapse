@@ -72,8 +72,8 @@ import {
   persistActiveRun,
   loadCompletedRuns,
   COMPLETED_KEY,
-} from "./root_web_helpers.js";
-import type { ActiveRunRecord, CompletedRunRecord } from "./root_web_helpers.js";
+} from "./root_run_container.js";
+import type { ActiveRunRecord, CompletedRunRecord } from "./root_run_container.js";
 
 // Shared header + hero re-exported for AES506 surface-orphan compliance.
 export { HeaderMenu, HeaderMenuHero };
@@ -291,7 +291,7 @@ export const APP_ROUTES: string[] = ["/queue", "/gallery", "/studio"];
 // ---------------------------------------------------------------------------
 
 // persistActiveRun / loadActiveRun / clearActiveRun / loadCompletedRuns are
-// imported from root_web_helpers.ts so the persistence contract is tested
+// imported from root_run_container.ts so the persistence contract is tested
 // against the real implementation.
 
 /** Map a persisted completed-run record into a surface CompletedItem. */

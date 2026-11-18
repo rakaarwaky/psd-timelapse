@@ -22,7 +22,7 @@ import {
   RUN_KEY,
   persistActiveRun,
   loadActiveRun,
-} from "../../root_web_helpers";
+} from "../../root_run_container";
 import type { IClientAggregate } from "../../shared/src/client/contract_client_aggregate";
 import { StudioCanvas } from "../src/surface_studio_canvas_component";
 
