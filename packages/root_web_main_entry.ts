@@ -3,7 +3,8 @@
  *
  * Hash-based routing for 4 standalone pages: Home (/), Studio (#studio),
  * Queue (#queue), Gallery (#gallery). All pages share one reusable header
- * (HeaderMenu) and one shared hero (HeaderMenuHero) from header/.
+ * (HeaderMenu). The Home page additionally renders the shared hero
+ * (HeaderMenuHero) from header/.
  */
 
 import {
@@ -29,7 +30,8 @@ import { HomePageLayout } from "./home/src/surface_home_page_layout";
 import { HOME_ROUTES } from "./home/src/surface_home_router";
 import { homeStore } from "./home/src/surface_home_store";
 
-// Shared header + hero (single source of truth for all pages)
+// Shared header (single source of truth for all pages); the shared hero import
+// below is used only by the Home page (Queue, Gallery, and Studio are hero-less).
 import { HeaderMenu, HeaderMenuHero } from "./header/src/index";
 
 // Shared footer (single source of truth for all pages)
@@ -241,7 +243,7 @@ function HomeRoot() {
 }
 
 // ---------------------------------------------------------------------------
-// App pages — all share HeaderMenu + HeaderMenuHero
+// App pages — all share HeaderMenu; only Home renders a hero (HeaderMenuHero)
 // ---------------------------------------------------------------------------
 
 export const APP_ROUTES: string[] = ["/queue", "/gallery", "/studio"];
@@ -275,7 +277,7 @@ const APP_FOOTER = {
 // App pages
 // ---------------------------------------------------------------------------
 
-/** Queue page: ShellLayout wraps shared header + hero + QueueSurface + footer. */
+/** Queue page: ShellLayout wraps shared header + QueueSurface + footer. No hero. */
 function QueueRoot() {
   return createElement(
     ShellLayout,
@@ -289,25 +291,13 @@ function QueueRoot() {
         onSettings: () => {},
         user: APP_USER,
       }),
-      hero: createElement(HeaderMenuHero, {
-        tag: "Queue",
-        headline: "Render Queue",
-        headlineAccent: "Track your active renders.",
-        subhead:
-          "Monitor render progress, pause/cancel runs, and access completed output files.",
-        metrics: [
-          { value: "—", label: "Rendering" },
-          { value: "—", label: "Pending" },
-          { value: "—", label: "Ready to download" },
-        ],
-      }),
       footer: createElement(Footer, APP_FOOTER),
     },
     createElement(QueueContainer),
   );
 }
 
-/** Gallery page: ShellLayout wraps shared header + hero + GalleryContainer + footer. */
+/** Gallery page: ShellLayout wraps shared header + GalleryContainer + footer. No hero. */
 function GalleryRoot() {
   return createElement(
     ShellLayout,
@@ -320,18 +310,6 @@ function GalleryRoot() {
         isMobileMenuOpen: false,
         onSettings: () => {},
         user: APP_USER,
-      }),
-      hero: createElement(HeaderMenuHero, {
-        tag: "Gallery",
-        headline: "Designer Showcase",
-        headlineAccent: "Curated apparel renders.",
-        subhead:
-          "Browse featured and recent PSD-to-video timelapse renders from the community.",
-        metrics: [
-          { value: "—", label: "Total renders" },
-          { value: "Featured", label: "Latest" },
-          { value: "1080p 60fps", label: "Export quality" },
-        ],
       }),
       footer: createElement(Footer, APP_FOOTER),
     },
