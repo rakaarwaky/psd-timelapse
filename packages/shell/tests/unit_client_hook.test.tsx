@@ -23,12 +23,15 @@ import type { IClientAggregate } from "../../client/src/index";
 
 /** Minimal renderer that exercises the hook under a ClientProvider. */
 function Harness({ children }: { children: React.ReactNode }) {
-  return createElement(ClientProvider, { client: mockClient }, children);
+  return createElement(ClientProvider, { client: mockClient, children });
 }
 
 const mockClient = vi.mocked({
   inspect: vi.fn(),
+  inspectFull: vi.fn(),
   startRender: vi.fn(),
+  downloadOutput: vi.fn(),
+  listCompletedRuns: vi.fn(),
   checkProgress: vi.fn(),
   fetchResult: vi.fn(),
   cancel: vi.fn(),

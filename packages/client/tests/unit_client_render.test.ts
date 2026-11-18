@@ -7,9 +7,12 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { ClientRender } from "../src/capabilities_client_render.js";
+import { createMockServer } from "./fixture_client_mock_server.js";
+import { ApiTransportError } from "../../shared/src/client/taxonomy_client_error.js";
 import type { IClientTransportProtocol } from "../../shared/src/client/contract_client_protocol.js";
 import type {
   CancelResponsePayload,
+  ListRunsItemResponse,
   OutputMetaResponsePayload,
   ProgressResponsePayload,
   RunHandleResponsePayload,
@@ -232,6 +235,123 @@ describe("ClientRender", () => {
       await render.retryRender("run-1", controller.signal);
 
       const [, , signal] = transport.post.mock.calls[0] as [string, unknown, AbortSignal];
+      expect(signal).toBe(controller.signal);
+    });
+  });
+
+  describe("getOutput", () => {
+    it("fetches /renders/:id/output and returns a Blob with correct size", async () => {
+      const mock = await createMockServer();
+      try {
+        const transport = createMockTransport();
+        const render = new ClientRender({ transport, baseUrl: mock.baseUrl });
+        const blob = await render.getOutput("run-1");
+        expect(blob).toBeInstanceOf(Blob);
+        expect(blob.type).toBe("video/mp4");
+        expect(blob.size).toBe("fake-mp4-bytes".length);
+      } finally {
+        await mock.close();
+      }
+    });
+
+    it("throws ApiTransportError with status 404 on non-ok response", async () => {
+      // The mock server always returns 200 for /renders/:id/output,
+      // so use a stubbed fetch that returns 404 to cover the error path.
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = (() => Promise.resolve(
+        new Response("not found", { status: 404, statusText: "Not Found" }),
+      )) as typeof fetch;
+      try {
+        const transport = createMockTransport();
+        const render = new ClientRender({ transport, baseUrl: "http://127.0.0.1:1/api" });
+        let caught: unknown;
+        try {
+          await render.getOutput("nonexistent");
+        } catch (e) {
+          caught = e;
+        }
+        expect(caught).toBeInstanceOf(ApiTransportError);
+        expect((caught as ApiTransportError).status).toBe(404);
+        expect((caught as ApiTransportError).retryable).toBe(false);
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+
+    it("throws ApiTransportError with retryable=true on 409 ACTIVE_JOB_CONFLICT", async () => {
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = (() => Promise.resolve(
+        new Response(
+          JSON.stringify({ error: { code: "ACTIVE_JOB_CONFLICT", message: "Job already active" } }),
+          { status: 409, statusText: "Conflict", headers: { "Content-Type": "application/json" } },
+        ),
+      )) as typeof fetch;
+      try {
+        const transport = createMockTransport();
+        const render = new ClientRender({ transport, baseUrl: "http://127.0.0.1:1/api" });
+        let caught: unknown;
+        try {
+          await render.getOutput("active-run");
+        } catch (e) {
+          caught = e;
+        }
+        expect(caught).toBeInstanceOf(ApiTransportError);
+        expect((caught as ApiTransportError).status).toBe(409);
+        expect((caught as ApiTransportError).retryable).toBe(true);
+        expect((caught as ApiTransportError).code).toBe("ACTIVE_JOB_CONFLICT");
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+
+    it("forwards AbortSignal to fetch", async () => {
+      const originalFetch = globalThis.fetch;
+      const fetchSpy = vi.fn().mockResolvedValue(
+        new Response("x", { status: 200, headers: { "Content-Type": "video/mp4" } }),
+      );
+      globalThis.fetch = fetchSpy as unknown as typeof fetch;
+      try {
+        const transport = createMockTransport();
+        const render = new ClientRender({ transport, baseUrl: "http://127.0.0.1:1/api" });
+        const controller = new AbortController();
+        await render.getOutput("run-1", controller.signal);
+        const [, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
+        expect(init.signal).toBe(controller.signal);
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+  });
+
+  describe("listCompletedRuns", () => {
+    it("GETs /renders and returns the parsed items array", async () => {
+      const transport = createMockTransport();
+      const body: { items: ListRunsItemResponse[] } = {
+        items: [
+          { run_id: "run-completed-1", state: "completed", input_path: "design.psd", duration_s: 12.5 },
+          { run_id: "run-failed-1", state: "failed", input_path: "broken.psd", duration_s: 3.0 },
+        ],
+      };
+      transport.get.mockResolvedValueOnce(body);
+      const render = new ClientRender({ transport });
+
+      const result = await render.listCompletedRuns();
+
+      expect(transport.get).toHaveBeenCalledWith("/renders", undefined);
+      expect(result).toEqual(body.items);
+      expect(result.length).toBe(2);
+      expect(result[0]!.run_id).toBe("run-completed-1");
+    });
+
+    it("forwards AbortSignal", async () => {
+      const transport = createMockTransport();
+      transport.get.mockResolvedValueOnce({ items: [] });
+      const render = new ClientRender({ transport });
+      const controller = new AbortController();
+
+      await render.listCompletedRuns(controller.signal);
+
+      const [, signal] = transport.get.mock.calls[0] as [string, AbortSignal];
       expect(signal).toBe(controller.signal);
     });
   });

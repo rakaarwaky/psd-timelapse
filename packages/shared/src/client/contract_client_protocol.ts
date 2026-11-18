@@ -11,15 +11,16 @@ import type {
   StartRenderRequest,
 } from "./taxonomy_client_request.js";
 import type {
+  CancelResponsePayload,
   ConfigResponsePayload,
   HealthResponsePayload,
   InspectResponsePayload,
+  ListRunsItemResponse,
   OutputMetaResponsePayload,
   ProgressResponsePayload,
   RunHandleResponsePayload,
   RunResultResponsePayload,
   RunViewResponsePayload,
-  CancelResponsePayload,
 } from "./taxonomy_client_response.js";
 
 /** Low-level HTTP transport protocol. */
@@ -42,6 +43,8 @@ export interface IClientRenderProtocol {
   getOutputMeta(runId: string, signal?: AbortSignal): Promise<OutputMetaResponsePayload>;
   cancelRender(runId: string, signal?: AbortSignal): Promise<CancelResponsePayload>;
   retryRender(runId: string, signal?: AbortSignal): Promise<RunHandleResponsePayload>;
+  getOutput(runId: string, signal?: AbortSignal): Promise<Blob>;
+  listCompletedRuns(signal?: AbortSignal): Promise<readonly ListRunsItemResponse[]>;
 }
 
 /** Server-Sent Events stream capability protocol. */

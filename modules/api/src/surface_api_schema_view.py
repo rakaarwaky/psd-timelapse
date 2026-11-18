@@ -132,6 +132,21 @@ class RunViewResponse(BaseModel):
     error: RunErrorDetail | None
 
 
+class ListRunsItemResponse(BaseModel):
+    """One terminal run in the listing response."""
+
+    run_id: str
+    state: str
+    input_path: str
+    duration_s: float | None
+
+
+class RunListResponse(BaseModel):
+    """Completed/terminal runs, newest first."""
+
+    items: list[ListRunsItemResponse]
+
+
 class OutputMetaResponse(BaseModel):
     """Download availability for one run's output artifact."""
 
@@ -191,10 +206,12 @@ __all__ = [
     "ErrorResponse",
     "HealthResponse",
     "InspectResponse",
+    "ListRunsItemResponse",
     "OutputMetaResponse",
     "ProgressResponse",
     "RunErrorDetail",
     "RunHandleResponse",
+    "RunListResponse",
     "RunResultResponse",
     "RunViewResponse",
     "error_responses",

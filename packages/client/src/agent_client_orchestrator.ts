@@ -21,9 +21,12 @@ import type {
   PsdDocumentInfoVO,
   PipelineStageVO,
   ProgressSnapshotVO,
+  RenderCompletedVO,
+  RenderDownloadVO,
   RenderOutputMetaVO,
   SystemConfigVO,
   SystemHealthVO,
+  InspectFullVO,
 } from "../../shared/src/client/taxonomy_client_vo.js";
 import type {
   InspectResponsePayload,
@@ -66,6 +69,17 @@ export class ClientOrchestrator implements IClientAggregate {
       signal,
     );
     return this.mapInspectResponse(payload);
+  }
+
+  async inspectFull(inputPath: string, signal?: AbortSignal): Promise<InspectFullVO> {
+    const payload = await this.inspectCapability.inspectPsd(
+      { input_path: inputPath },
+      signal,
+    );
+    return {
+      ...this.mapInspectResponse(payload),
+      layers: payload.layers,
+    };
   }
 
   async startRender(
@@ -166,6 +180,27 @@ export class ClientOrchestrator implements IClientAggregate {
   async loadConfig(signal?: AbortSignal): Promise<SystemConfigVO> {
     const payload = await this.systemCapability.getConfig(signal);
     return this.mapConfigToVO(payload);
+  }
+
+  async downloadOutput(runId: string, signal?: AbortSignal): Promise<RenderDownloadVO> {
+    // getOutput returns Blob only; Content-Disposition is not carried.
+    // Filename defaults to timelapse_<runId>.mp4 per the design contract.
+    const blob = await this.renderCapability.getOutput(runId, signal);
+    return {
+      blob,
+      filename: `timelapse_${runId}.mp4`,
+      sizeBytes: blob.size,
+    };
+  }
+
+  async listCompletedRuns(signal?: AbortSignal): Promise<readonly RenderCompletedVO[]> {
+    const items = await this.renderCapability.listCompletedRuns(signal);
+    return items.map((item) => ({
+      runId: item.run_id,
+      state: item.state,
+      inputPath: item.input_path,
+      durationSeconds: item.duration_s,
+    }));
   }
 
   // ─── Block 3: Module Helpers ───

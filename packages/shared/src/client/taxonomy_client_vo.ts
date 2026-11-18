@@ -7,6 +7,8 @@
  * `taxonomy_pipeline_state_vo.py`.
  */
 
+import type { LayerPayload } from "./taxonomy_client_response.js";
+
 // ── Pipeline stage ───────────────────────────────────────
 export type PipelineStageVO =
   | "idle"
@@ -87,4 +89,24 @@ export interface SystemConfigVO {
 export interface SystemHealthVO {
   readonly status: string;
   readonly state: string;
+}
+
+// ── Inspect full ─────────────────────────────────────────
+export interface InspectFullVO extends PsdDocumentInfoVO {
+  readonly layers: readonly LayerPayload[];
+}
+
+// ── Render download ──────────────────────────────────────
+export interface RenderDownloadVO {
+  readonly blob: Blob;
+  readonly filename: string;
+  readonly sizeBytes: number;
+}
+
+// ── Completed runs listing ───────────────────────────────
+export interface RenderCompletedVO {
+  readonly runId: string;
+  readonly state: string;
+  readonly inputPath: string;
+  readonly durationSeconds: number | null;
 }

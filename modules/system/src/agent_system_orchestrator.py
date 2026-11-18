@@ -7,11 +7,15 @@ AES405 scanner gaps in this file:
   scanner miscounts
 """
 
+import json
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
+from datetime import datetime
+from pathlib import Path
 from threading import Event, RLock, Thread
 from time import monotonic
+from typing import Any
 
 from modules.shared.src.common.taxonomy_common_error import PipelineTimeoutError
 from modules.shared.src.common.taxonomy_common_vo import (
@@ -28,6 +32,10 @@ from modules.shared.src.common.taxonomy_pipeline_state_vo import (
     PipelineProgress,
     PipelineStage,
 )
+from modules.shared.src.common.taxonomy_xdg_paths_vo import (
+    RUN_FOLDER_TIMESTAMP_FORMAT,
+    XDGPaths,
+)
 from modules.shared.src.common.utility_common_request_context import (
     bind_request_id,
     current_request_id,
@@ -41,12 +49,16 @@ from modules.shared.src.system.contract_system_protocol import (
     ISystemProgressProtocol,
     ISystemWorkspaceProtocol,
 )
-from modules.shared.src.system.taxonomy_system_constant import WorkspaceInitResult
+from modules.shared.src.system.taxonomy_system_constant import (
+    TERMINAL_STAGE_VALUES,
+    WorkspaceInitResult,
+)
 from modules.shared.src.system.taxonomy_system_error import (
     SystemControllerError,
     SystemErrorCode,
 )
 from modules.shared.src.system.taxonomy_system_vo import (
+    ListRunsItemVO,
     MessageVO,
     ProgressSnapshotVO,
     RenderRequestVO,
@@ -326,6 +338,54 @@ class SystemOrchestrator(ISystemAggregate):
                 return None
             return self._run_state.last_result
 
+    def list_runs(self) -> list[ListRunsItemVO]:
+        """Return the terminal runs recorded on disk, newest first.
+
+        RunResultVO is memory-only, so the only on-disk record of a finished
+        run is its JSONL evidence file at ``<run_dir>/log/<run_id>.jsonl``.
+        This scans those files and reduces each to a single listing item,
+        skipping interrupted runs whose evidence never reached a terminal
+        status. Reads are best-effort: a missing or malformed file is skipped,
+        and an absent data dir yields an empty listing rather than raising.
+        """
+        root = XDGPaths.data_dir()
+        if not root.exists():
+            return []
+        suffix = datetime.now().astimezone().strftime(RUN_FOLDER_TIMESTAMP_FORMAT)
+        # The timestamp suffix carries a fixed width; longer only if a field
+        # exceeds its pad, which the directory-name parse below tolerates.
+        suffix_width = len(suffix)
+        items: list[tuple[float, ListRunsItemVO]] = []
+        for entry in root.iterdir():
+            if not entry.is_dir():
+                continue
+            log_dir = entry / "log"
+            if not log_dir.is_dir():
+                continue
+            input_path = _input_path_from_run_dir(entry.name, suffix_width)
+            for record_file in log_dir.glob("*.jsonl"):
+                record = _terminal_record(record_file)
+                if record is None:
+                    continue
+                try:
+                    mtime = record_file.stat().st_mtime
+                except OSError:
+                    continue
+                state, duration_s = record
+                items.append(
+                    (
+                        mtime,
+                        ListRunsItemVO(
+                            run_id=record_file.stem,
+                            state=state,
+                            input_path=input_path,
+                            duration_s=duration_s,
+                        ),
+                    )
+                )
+        items.sort(key=lambda pair: pair[0], reverse=True)
+        return [item for _, item in items]
+
     def retry_render(
         self,
         run_id: Uuid | None = None,
@@ -423,9 +483,7 @@ def _system_orchestrator_execute(
                 output_path=paths.output_path,
                 workspace_path=paths.workspace_path,
             ),
-            lambda snapshot: self._emit_progress(
-                run_id, snapshot, progress_callback
-            ),
+            lambda snapshot: self._emit_progress(run_id, snapshot, progress_callback),
         )
         self._ensure_not_cancelled()
         completed = RunResultVO(
@@ -447,18 +505,14 @@ def _system_orchestrator_execute(
             progress_callback,
         )
     except PipelineCancelledError as exc:
-        self._finish_cancelled(
-            run_id, request, paths, config, progress_callback, exc
-        )
+        self._finish_cancelled(run_id, request, paths, config, progress_callback, exc)
     except Exception as exc:
         if self._cancel_event.is_set():
             self._finish_cancelled(
                 run_id, request, paths, config, progress_callback, exc
             )
         else:
-            self._finish_failed(
-                run_id, request, paths, config, progress_callback, exc
-            )
+            self._finish_failed(run_id, request, paths, config, progress_callback, exc)
     finally:
         if token is not None:
             reset_request_id(token)
@@ -536,9 +590,7 @@ def _system_orchestrator_emit_progress(
 SystemOrchestrator._emit_progress = _system_orchestrator_emit_progress
 
 
-def _system_orchestrator_guard_stage_budget(
-    self, stage: PipelineStage
-) -> None:
+def _system_orchestrator_guard_stage_budget(self, stage: PipelineStage) -> None:
     """Fail a run whose emitting stage has outlived its budget (2.8)."""
     now = monotonic()
     budget = self._stage_timeouts.for_stage(stage)
@@ -611,16 +663,12 @@ def _system_orchestrator_finish_failed(
     exc: Exception,
 ) -> None:
     stage = (
-        exc.stage
-        if isinstance(exc, SystemControllerError)
-        else self.get_state(run_id)
+        exc.stage if isinstance(exc, SystemControllerError) else self.get_state(run_id)
     )
     self._cleanup(run_id, paths, config, stage)
     error = RunErrorVO(
         code=(
-            exc.code
-            if isinstance(exc, SystemControllerError)
-            else _error_code(stage)
+            exc.code if isinstance(exc, SystemControllerError) else _error_code(stage)
         ),
         message=MessageVO(value=str(exc)),
         stage=stage,
@@ -639,9 +687,7 @@ def _system_orchestrator_finish_failed(
         code=error.code.value,
         stage=error.stage.value,
     )
-    self._publish_terminal(
-        result, PipelineStage.FAILED, str(exc), progress_callback
-    )
+    self._publish_terminal(result, PipelineStage.FAILED, str(exc), progress_callback)
 
 
 SystemOrchestrator._finish_failed = _system_orchestrator_finish_failed
@@ -704,9 +750,7 @@ SystemOrchestrator._controller_error = staticmethod(
 )
 
 
-def _system_orchestrator_validate_input(
-    self, request: RenderRequestVO
-) -> None:
+def _system_orchestrator_validate_input(self, request: RenderRequestVO) -> None:
     """Map input validation failures to structured error codes (OD-2)."""
     try:
         self._workspace.validate_input(request)
@@ -731,6 +775,60 @@ def _system_orchestrator_validate_input(
 
 
 SystemOrchestrator._validate_input = _system_orchestrator_validate_input
+
+
+def _terminal_record(record_file: Path) -> tuple[str, float | None] | None:
+    """Return ``(status, duration)`` of the last terminal record in a JSONL file.
+
+    ``None`` means the file is unreadable or its run never reached a terminal
+    status, so the caller skips it.
+    """
+    try:
+        raw = record_file.read_text(encoding="utf-8")
+    except OSError:
+        return None
+    terminal: dict[str, Any] | None = None
+    for line in raw.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            record = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(record, dict):
+            continue
+        if record.get("status") in TERMINAL_STAGE_VALUES:
+            terminal = record
+    if terminal is None:
+        return None
+    duration = terminal.get("duration")
+    duration_s = float(duration) if isinstance(duration, (int, float)) else None
+    return (str(terminal["status"]), duration_s)
+
+
+def _input_path_from_run_dir(name: str, timestamp_width: int) -> str:
+    """Return ``<psd-stem>.psd`` for a ``<psd-stem>-<timestamp>`` run dir.
+
+    The run directory name is ``<psd-stem>-`` followed by a
+    ``RUN_FOLDER_TIMESTAMP_FORMAT`` timestamp. Stripping the trailing
+    ``-<timestamp>`` yields the PSD stem; anything that does not end with that
+    shape has no recoverable PSD name and is reported as ``"unknown"``.
+    """
+    tail_length = timestamp_width + 1
+    if len(name) <= tail_length:
+        return "unknown"
+    head = name[:-tail_length]
+    tail = name[-timestamp_width:]
+    if name[-tail_length] != "-":
+        return "unknown"
+    try:
+        parsed = datetime.strptime(tail, RUN_FOLDER_TIMESTAMP_FORMAT)
+    except ValueError:
+        return "unknown"
+    if parsed.strftime(RUN_FOLDER_TIMESTAMP_FORMAT) != tail:
+        return "unknown"
+    return f"{head}.psd" if head else "unknown"
 
 
 __all__ = ["SystemOrchestrator"]

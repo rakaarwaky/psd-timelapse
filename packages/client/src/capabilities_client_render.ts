@@ -2,7 +2,8 @@
  * Render job lifecycle capability for the PSD Timelapse client.
  *
  * Manages start, progress polling, result retrieval, view querying,
- * output metadata, cancellation, and retry via transport delegation.
+ * output metadata, cancellation, retry, raw output download, and
+ * completed-run listing via transport delegation.
  */
 
 import type { IClientRenderProtocol } from "../../shared/src/client/contract_client_protocol.js";
@@ -10,6 +11,7 @@ import type { IClientTransportProtocol } from "../../shared/src/client/contract_
 import type { StartRenderRequest } from "../../shared/src/client/taxonomy_client_request.js";
 import type {
   CancelResponsePayload,
+  ListRunsItemResponse,
   OutputMetaResponsePayload,
   ProgressResponsePayload,
   RunHandleResponsePayload,
@@ -17,29 +19,35 @@ import type {
   RunViewResponsePayload,
 } from "../../shared/src/client/taxonomy_client_response.js";
 import {
+  API_BASE_URL_DEFAULT,
   ROUTE_RENDERS,
   ROUTE_RENDER_CANCEL,
   ROUTE_RENDER_DETAIL,
   ROUTE_RENDER_PROGRESS,
   ROUTE_RENDER_RETRY,
   ROUTE_RENDER_VIEW,
+  ROUTE_OUTPUT,
   ROUTE_OUTPUT_META,
 } from "../../shared/src/client/taxonomy_client_constant.js";
-import { formatRoute } from "../../shared/src/client/utility_client_url.js";
+import { normalizeErrorEnvelope } from "../../shared/src/client/utility_client_parser.js";
+import { buildApiUrl, formatRoute } from "../../shared/src/client/utility_client_url.js";
 
 // ─── Block 1: Module Declaration ───
 
 type RenderDeps = {
   readonly transport: IClientTransportProtocol;
+  readonly baseUrl?: string;
 };
 
 // ─── Block 2: Module Contract ───
 
 export class ClientRender implements IClientRenderProtocol {
   private readonly transport: IClientTransportProtocol;
+  private readonly baseUrl: string;
 
   constructor(deps: RenderDeps) {
     this.transport = deps.transport;
+    this.baseUrl = deps.baseUrl ?? API_BASE_URL_DEFAULT;
   }
 
   async startRender(
@@ -95,6 +103,30 @@ export class ClientRender implements IClientRenderProtocol {
       undefined,
       signal,
     );
+  }
+
+  async getOutput(runId: string, signal?: AbortSignal): Promise<Blob> {
+    const route = formatRoute(ROUTE_OUTPUT, { run_id: runId });
+    const url = buildApiUrl(this.baseUrl, route);
+    const response = await fetch(url, {
+      headers: { Accept: "video/mp4" },
+      signal,
+    });
+    if (!response.ok) {
+      let json: unknown;
+      try {
+        json = await response.json();
+      } catch {
+        json = null;
+      }
+      throw normalizeErrorEnvelope(response.status, json);
+    }
+    return response.blob();
+  }
+
+  async listCompletedRuns(signal?: AbortSignal): Promise<readonly ListRunsItemResponse[]> {
+    const response = await this.transport.get<{ items: ListRunsItemResponse[] }>(ROUTE_RENDERS, signal);
+    return response.items;
   }
 
   // ─── Block 3: Module Helpers ───

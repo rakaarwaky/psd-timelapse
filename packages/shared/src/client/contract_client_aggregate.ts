@@ -9,9 +9,12 @@
 import type {
   PsdDocumentInfoVO,
   ProgressSnapshotVO,
+  RenderCompletedVO,
+  RenderDownloadVO,
   RenderOutputMetaVO,
   SystemConfigVO,
   SystemHealthVO,
+  InspectFullVO,
 } from "./taxonomy_client_vo.js";
 
 export interface RenderExecutionHandle {
@@ -23,6 +26,9 @@ export interface RenderExecutionHandle {
 export interface IClientAggregate {
   /** Inspect a PSD file at a given path. */
   inspect(inputPath: string, signal?: AbortSignal): Promise<PsdDocumentInfoVO>;
+
+  /** Inspect a PSD and return full layer metadata. */
+  inspectFull(inputPath: string, signal?: AbortSignal): Promise<InspectFullVO>;
 
   /** Initiate an MP4 timelapse render job. */
   startRender(
@@ -58,4 +64,10 @@ export interface IClientAggregate {
 
   /** Load system settings and output directory configurations. */
   loadConfig(signal?: AbortSignal): Promise<SystemConfigVO>;
+
+  /** Download a completed run's MP4 output. */
+  downloadOutput(runId: string, signal?: AbortSignal): Promise<RenderDownloadVO>;
+
+  /** List completed/terminal runs, newest first. */
+  listCompletedRuns(signal?: AbortSignal): Promise<readonly RenderCompletedVO[]>;
 }

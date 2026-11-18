@@ -29,7 +29,10 @@ export function createClientAggregate(
     config?.baseUrl !== undefined ? { baseUrl: config.baseUrl } : undefined,
   );
   const inspect = new ClientInspect({ transport });
-  const render = new ClientRender({ transport });
+  const render = new ClientRender({
+    transport,
+    ...(config?.baseUrl !== undefined ? { baseUrl: config.baseUrl } : {}),
+  });
   // Stream takes baseUrl (not transport) because SSE needs raw ReadableStream access
   const stream = new ClientStream(
     config?.baseUrl !== undefined ? { baseUrl: config.baseUrl } : undefined,
