@@ -1,24 +1,55 @@
 import type { JSX } from "react";
 
 import { StudioCanvas } from "./surface_studio_canvas_component";
-import { StudioLayerPanel } from "./surface_studio_layer_panel_component";
+import {
+  StudioLayerPanel,
+  type StudioLayerRow,
+  type StudioFileMeta,
+} from "./surface_studio_layer_panel_component";
 
 /**
  * Root passive surface component (role: surface(component)). Composes the
- * studio editor screen matching the reference UI: shared header (from header-menu/),
- * left main canvas panel (canvas + bottom bar), right source PSD + layers sidebar.
+ * studio editor screen matching the reference UI: left main canvas panel
+ * (canvas + bottom bar) and the right source PSD + layers sidebar.
  * All data flows through props — passive, no business logic.
  */
+
+export interface StudioLandingProgress {
+  readonly percent: number;
+  readonly stage: string;
+}
+
 export interface StudioLandingProps {
   className?: string;
   dataQa?: string;
-  onRender?: (settings: { quality: string; resolution: string }) => void;
+  readonly onPickFile?: (file: File) => void;
+  readonly onSelectLayer?: (layerId: string) => void;
+  readonly onReinspect?: () => void;
+  readonly onRender?: (settings: { quality: string; resolution: string }) => void;
+  readonly layers?: readonly StudioLayerRow[];
+  readonly fileMeta?: StudioFileMeta;
+  readonly runId?: string | null;
+  readonly progress?: StudioLandingProgress | null;
 }
+
+// Re-export the shared surface types so the composition root can type the
+// studio props it passes in without reaching into the panel module directly.
+export type {
+  StudioLayerRow,
+  StudioFileMeta,
+} from "./surface_studio_layer_panel_component";
 
 export function StudioLanding({
   className,
   dataQa,
+  onPickFile,
+  onSelectLayer,
+  onReinspect,
   onRender,
+  layers,
+  fileMeta,
+  runId,
+  progress,
 }: StudioLandingProps): JSX.Element {
   return (
     <div
@@ -28,10 +59,20 @@ export function StudioLanding({
     >
       <div className="pt-studio-body">
         <main className="pt-studio-main">
-          <StudioCanvas onRender={onRender} />
+          <StudioCanvas
+            onRender={onRender}
+            runId={runId}
+            progress={progress}
+          />
         </main>
         <aside className="pt-studio-sidebar">
-          <StudioLayerPanel />
+          <StudioLayerPanel
+            layers={layers}
+            fileMeta={fileMeta}
+            onPickFile={onPickFile}
+            onSelectLayer={onSelectLayer}
+            onReinspect={onReinspect}
+          />
         </aside>
       </div>
     </div>

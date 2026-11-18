@@ -14,7 +14,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { createRoot } from "react-dom/client";
-import type { ComponentType } from "react";
+import type { ComponentType, ChangeEvent, KeyboardEvent } from "react";
 
 import { createWebDependencies } from "./root_web_container.js";
 import {
@@ -52,7 +52,12 @@ import {
 } from "./gallery/src/surface_gallery_component";
 
 // Studio surfaces
-import { StudioLanding } from "./studio/src/surface_studio_landing_component";
+import {
+  StudioLanding,
+  type StudioLayerRow,
+  type StudioFileMeta,
+} from "./studio/src/surface_studio_landing_component";
+import type { InspectFullVO } from "./shared/src/client/taxonomy_client_vo.js";
 
 // Shared shell layout (AES506 orphan compliance: shell surface imported by root)
 import { ShellLayout } from "./shell/src/surface_shell_layout";
@@ -379,23 +384,294 @@ function QueueContainer() {
   });
 }
 
+interface InspectState {
+  readonly status: "idle" | "loading" | "error" | "ready";
+  readonly doc?: InspectFullVO;
+  readonly error?: Error;
+}
+
 /**
- * StudioContainer wraps StudioLanding with a live onRender handler
- * that drives the backend through the client aggregate.
+ * StudioContainer (smart container):
+ * Owns `selectedFile`, `inspectState`, `serverPath` (editable text field
+ * pre-filled from `File.name`, labelled "absolute path on the server").
+ * Drives `client.inspectFull(serverPath)` on file pick / drop / re-inspect,
+ * and maps the resulting `InspectFullVO` into passive `StudioLanding` props.
  */
 function StudioContainer() {
   const client = useOptionalClient();
-  return createElement(StudioLanding, {
-    onRender: client
-      ? (_settings: { quality: string; resolution: string }) => {
-          // In a future PR the studio UI will expose an input path picker.
-          // For now startRender requires a path; the user provides one via
-          // an input field added in the next iteration. This stub logs so
-          // the wire is verified end-to-end without a blocking prompt.
-          console.warn("studio-render: provide inputPath before calling startRender");
-        }
-      : undefined,
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [serverPath, setServerPath] = useState<string>("");
+  const [inspectState, setInspectState] = useState<InspectState>({
+    status: "idle",
   });
+
+  const [activeRunId, setActiveRunId] = useState<string | null>(null);
+  const [currentStage, setCurrentStage] = useState<string>("idle");
+  const [currentPercent, setCurrentPercent] = useState<number>(0);
+
+  useEffect(() => {
+    if (!client || !activeRunId) return;
+    const unsub = client.watchProgress(
+      activeRunId,
+      () => {},
+      (stageObj) => setCurrentStage(stageObj.stage),
+      (snapshot) => {
+        setCurrentStage(snapshot.stage);
+        setCurrentPercent(snapshot.percent);
+      },
+      () => {
+        setCurrentStage("completed");
+        setCurrentPercent(100);
+      },
+      () => {
+        setCurrentStage("failed");
+      },
+    );
+    return unsub;
+  }, [client, activeRunId]);
+
+  function executeInspect(path: string) {
+    if (!client) {
+      console.warn("studio-inspect: no client available");
+      return;
+    }
+    const target = path.trim();
+    if (!target) {
+      setInspectState({
+        status: "error",
+        error: new Error("Server path cannot be empty"),
+      });
+      return;
+    }
+    setInspectState({ status: "loading" });
+    client
+      .inspectFull(target)
+      .then((doc) => {
+        setInspectState({ status: "ready", doc });
+      })
+      .catch((err: unknown) => {
+        setInspectState({
+          status: "error",
+          error: err instanceof Error ? err : new Error(String(err)),
+        });
+      });
+  }
+
+  function handlePickFile(file: File) {
+    setSelectedFile(file);
+    const nextPath = file.name;
+    setServerPath(nextPath);
+    if (client) {
+      executeInspect(nextPath);
+    }
+  }
+
+  function handleReinspect() {
+    if (serverPath.trim()) {
+      executeInspect(serverPath);
+    }
+  }
+
+  function handleRender(_settings: { quality: string; resolution: string }) {
+    if (!client) {
+      console.warn("studio-render: no client available");
+      return;
+    }
+    const pathToRender = serverPath.trim();
+    if (!pathToRender) {
+      console.warn("studio-render: provide inputPath before calling startRender");
+      return;
+    }
+    client
+      .startRender(pathToRender)
+      .then((handle) => {
+        setActiveRunId(handle.runId);
+        setCurrentStage("planning");
+        setCurrentPercent(0);
+      })
+      .catch((err: unknown) => {
+        console.error("studio-render: failed to start render", err);
+      });
+  }
+
+  const layers: readonly StudioLayerRow[] | undefined = inspectState.doc
+    ? inspectState.doc.layers.map((layer, index) => ({
+        id: `layer-${index}`,
+        label: layer.name,
+        visible: layer.visible,
+        classification: layer.classification,
+      }))
+    : undefined;
+
+  const fileMeta: StudioFileMeta | undefined = inspectState.doc
+    ? {
+        name:
+          selectedFile?.name ??
+          serverPath.split("/").filter(Boolean).pop() ??
+          "document.psd",
+        sizeLabel: selectedFile
+          ? `${(selectedFile.size / (1024 * 1024)).toFixed(1)} MB · RGB 16-bit`
+          : "RGB 16-bit",
+        dimensions: `${inspectState.doc.width} × ${inspectState.doc.height}`,
+        layerCount: inspectState.doc.layer_count,
+      }
+    : selectedFile
+      ? {
+          name: selectedFile.name,
+          sizeLabel: `${(selectedFile.size / (1024 * 1024)).toFixed(1)} MB · RGB 16-bit`,
+        }
+      : undefined;
+
+  const progress = activeRunId
+    ? { percent: currentPercent, stage: currentStage }
+    : null;
+
+  return createElement(
+    "div",
+    {
+      className: "pt-studio-container",
+      style: {
+        display: "flex",
+        flexDirection: "column",
+        flex: 1,
+        minHeight: 0,
+        width: "100%",
+      },
+    },
+    createElement(
+      "div",
+      {
+        className: "pt-studio-server-path-bar",
+        "data-testid": "studio-server-path-bar",
+        style: {
+          display: "flex",
+          alignItems: "center",
+          gap: "12px",
+          padding: "8px 20px",
+          background: "rgba(10, 14, 23, 0.95)",
+          borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
+          fontSize: "12px",
+          zIndex: 2,
+        },
+      },
+      createElement(
+        "label",
+        {
+          htmlFor: "pt-studio-server-path-input",
+          title:
+            "Absolute path to the PSD on the server hosting the API. Required for server-side inspection and render.",
+          style: {
+            display: "inline-flex",
+            alignItems: "center",
+            gap: "6px",
+            color: "var(--pt-muted, #8b919d)",
+            fontWeight: 500,
+            whiteSpace: "nowrap",
+            cursor: "help",
+          },
+        },
+        createElement(
+          "span",
+          { className: "material-symbols-outlined", style: { fontSize: "16px" } },
+          "dns",
+        ),
+        "absolute path on the server:",
+      ),
+      createElement("input", {
+        id: "pt-studio-server-path-input",
+        "data-testid": "studio-server-path-input",
+        type: "text",
+        "aria-label": "absolute path on the server",
+        title: "Type or paste the full absolute path to the PSD on the server",
+        value: serverPath,
+        onChange: (e: ChangeEvent<HTMLInputElement>) =>
+          setServerPath(e.target.value),
+        onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => {
+          if (e.key === "Enter") handleReinspect();
+        },
+        placeholder: "/absolute/path/to/design.psd",
+        style: {
+          flex: 1,
+          background: "rgba(255, 255, 255, 0.05)",
+          border: "1px solid rgba(255, 255, 255, 0.15)",
+          borderRadius: "4px",
+          padding: "4px 10px",
+          color: "#ffffff",
+          fontFamily: "var(--pt-font-mono, monospace)",
+          fontSize: "12px",
+          outline: "none",
+        },
+      }),
+      createElement(
+        "button",
+        {
+          type: "button",
+          "data-testid": "studio-server-path-inspect-btn",
+          onClick: handleReinspect,
+          disabled: inspectState.status === "loading" || !serverPath.trim(),
+          style: {
+            padding: "4px 12px",
+            borderRadius: "4px",
+            background: "var(--pt-primary, #6366f1)",
+            color: "#ffffff",
+            border: "none",
+            fontSize: "12px",
+            fontWeight: 500,
+            cursor:
+              inspectState.status === "loading" || !serverPath.trim()
+                ? "not-allowed"
+                : "pointer",
+            opacity:
+              inspectState.status === "loading" || !serverPath.trim() ? 0.6 : 1,
+          },
+        },
+        inspectState.status === "loading" ? "Inspecting..." : "Inspect",
+      ),
+      inspectState.status === "error" && inspectState.error
+        ? createElement(
+            "span",
+            {
+              "data-testid": "studio-server-path-error",
+              style: { color: "#ef4444", fontSize: "11px" },
+            },
+            inspectState.error.message,
+          )
+        : null,
+      inspectState.status === "ready"
+        ? createElement(
+            "span",
+            {
+              "data-testid": "studio-server-path-ready",
+              style: {
+                color: "#10b981",
+                fontSize: "11px",
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "4px",
+              },
+            },
+            createElement(
+              "span",
+              {
+                className: "material-symbols-outlined",
+                style: { fontSize: "14px" },
+              },
+              "check",
+            ),
+            "Inspected",
+          )
+        : null,
+    ),
+    createElement(StudioLanding, {
+      onPickFile: handlePickFile,
+      onReinspect: handleReinspect,
+      onRender: handleRender,
+      layers,
+      fileMeta,
+      runId: activeRunId,
+      progress,
+    }),
+  );
 }
 
 // Mock data for Gallery page — left in place; gallery endpoints not wired by client aggregate yet.
