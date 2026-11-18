@@ -4,14 +4,63 @@
  *  - Canvas RENDER button delegates to onRender with quality/resolution
  *  - Render path is gated on a valid input path (container validates)
  *  - Bottom-bar stub file removal (AES704 orphan compliance)
- *  - persistActiveRun + loadActiveRun round-trip
+ *  - persistActiveRun + loadActiveRun round-trip (real helpers)
+ *  - StudioContainer error paths (!client, empty serverPath, startRender rejection)
+ *  - handleRender persists the run and navigates to #queue on success
+ *  - StudioContainer prefills serverPath from the persisted inputPath
+ *  - QueueContainer picks up a run persisted via persistActiveRun on mount
  * AES103 prefix: unit_
  */
 
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import type { ReactElement } from "react";
 
+import { ClientProvider } from "../../shell/src/surface_client_hook";
+import { StudioContainer, QueueContainer } from "../../root_web_main_entry";
+import {
+  RUN_KEY,
+  persistActiveRun,
+  loadActiveRun,
+} from "../../root_web_helpers";
+import type { IClientAggregate } from "../../shared/src/client/contract_client_aggregate";
 import { StudioCanvas } from "../src/surface_studio_canvas_component";
+
+// ---------------------------------------------------------------------------
+// Shared helpers
+// ---------------------------------------------------------------------------
+
+function renderWithClient(
+  ui: ReactElement,
+  client: IClientAggregate | null,
+): ReturnType<typeof render> {
+  if (client === null) return render(ui);
+  return render(<ClientProvider client={client}>{ui}</ClientProvider>);
+}
+
+function createMockClient(
+  overrides: Partial<IClientAggregate> = {},
+): IClientAggregate {
+  return {
+    inspect: vi.fn(),
+    inspectFull: vi.fn(),
+    startRender: vi.fn(),
+    checkProgress: vi.fn(),
+    fetchResult: vi.fn(),
+    cancel: vi.fn(),
+    retry: vi.fn(),
+    watchProgress: vi.fn(() => () => undefined),
+    probeHealth: vi.fn(),
+    loadConfig: vi.fn(),
+    downloadOutput: vi.fn(),
+    listCompletedRuns: vi.fn(),
+    ...overrides,
+  } as unknown as IClientAggregate;
+}
+
+// ---------------------------------------------------------------------------
+// StudioCanvas tests
+// ---------------------------------------------------------------------------
 
 describe("StudioCanvas — render wiring (PR-4)", () => {
   it("delegates onRender with quality and resolution when RENDER clicked", () => {
@@ -88,6 +137,10 @@ describe("StudioCanvas — render with live pipeline state", () => {
   });
 });
 
+// ---------------------------------------------------------------------------
+// Bottom-bar orphan stub removal (AES704)
+// ---------------------------------------------------------------------------
+
 describe("Bottom-bar orphan stub removal (AES704)", () => {
   it("surface_studio_bottom_bar_component.tsx is removed from src/", async () => {
     const { stat } = await import("node:fs/promises");
@@ -100,40 +153,49 @@ describe("Bottom-bar orphan stub removal (AES704)", () => {
     const { readFile, readdir } = await import("node:fs/promises");
     const path = await import("node:path");
     const srcDir = path.resolve(__dirname, "../src");
-    const files = await readdir(srcDir);
-    const tsxFiles = files.filter((f) => f.endsWith(".tsx") || f.endsWith(".ts"));
-    for (const file of tsxFiles) {
-      const content = await readFile(path.join(srcDir, file), "utf-8");
+    // Recurse so subdirectories are also scanned for orphan references.
+    const walk = async (dir: string): Promise<string[]> => {
+      const entries = await readdir(dir, { withFileTypes: true });
+      const files: string[] = [];
+      for (const entry of entries) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          files.push(...(await walk(full)));
+        } else if (
+          entry.isFile() &&
+          (entry.name.endsWith(".tsx") || entry.name.endsWith(".ts"))
+        ) {
+          files.push(full);
+        }
+      }
+      return files;
+    };
+    const files = await walk(srcDir);
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) {
+      const content = await readFile(file, "utf-8");
       expect(content).not.toContain("bottom_bar");
       expect(content).not.toContain("StudioBottomBar");
     }
   });
 });
 
+// ---------------------------------------------------------------------------
+// persistActiveRun / loadActiveRun — real helpers round-trip
+// ---------------------------------------------------------------------------
+
 describe("persistActiveRun / loadActiveRun — localStorage round-trip", () => {
-  // Re-implement the helpers locally to test their contract without
-  // importing from root_web_main_entry (which has side-effect boot code).
-  const RUN_KEY = "pt-active-run";
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
 
-  function persistActiveRun(runId: string, inputPath: string): void {
-    window.localStorage.setItem(RUN_KEY, JSON.stringify({ runId, inputPath }));
-  }
-
-  function loadActiveRun(): string | null {
-    const raw = window.localStorage.getItem(RUN_KEY);
-    if (raw) {
-      try { return (JSON.parse(raw) as { runId: string }).runId; }
-      catch { return raw; }
-    }
-    return null;
-  }
-
-  beforeEach(() => { window.localStorage.clear(); });
-  afterEach(() => { window.localStorage.clear(); });
+  afterEach(() => {
+    window.localStorage.clear();
+  });
 
   it("persists runId and inputPath, loads back the runId", () => {
     persistActiveRun("r42", "/data/input/art.psd");
-    expect(loadActiveRun()).toBe("r42");
+    expect(loadActiveRun()?.runId).toBe("r42");
     const raw = window.localStorage.getItem(RUN_KEY);
     expect(raw).not.toBeNull();
     const parsed = JSON.parse(raw!);
@@ -147,6 +209,105 @@ describe("persistActiveRun / loadActiveRun — localStorage round-trip", () => {
 
   it("handles legacy plain-string values (backward compat)", () => {
     window.localStorage.setItem(RUN_KEY, "r1");
-    expect(loadActiveRun()).toBe("r1");
+    expect(loadActiveRun()).toEqual({ runId: "r1", inputPath: "" });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// StudioContainer — handleRender wiring, error paths, navigation side effect
+// ---------------------------------------------------------------------------
+
+describe("StudioContainer — handleRender wiring (PR-4)", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("reports an error and does not render when no client is provided", () => {
+    renderWithClient(<StudioContainer />, null);
+    fireEvent.click(screen.getByRole("button", { name: /play_arrow RENDER/i }));
+    expect(screen.getByTestId("studio-server-path-error")).toHaveTextContent(
+      "Server client not available",
+    );
+  });
+
+  it("reports an error and does not start a render when server path is empty", () => {
+    const client = createMockClient();
+    renderWithClient(<StudioContainer />, client);
+    fireEvent.click(screen.getByRole("button", { name: /play_arrow RENDER/i }));
+    expect(screen.getByTestId("studio-server-path-error")).toHaveTextContent(
+      "Server path is required before starting a render",
+    );
+    expect(client.startRender).not.toHaveBeenCalled();
+  });
+
+  it("surfaces the startRender rejection in the studio-server-path-error node", async () => {
+    const client = createMockClient();
+    vi.mocked(client.startRender).mockRejectedValueOnce(new Error("render failed"));
+    renderWithClient(<StudioContainer />, client);
+    fireEvent.change(screen.getByTestId("studio-server-path-input"), {
+      target: { value: "/psd/hoodie.psd" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /play_arrow RENDER/i }));
+    expect(await screen.findByTestId("studio-server-path-error")).toHaveTextContent(
+      "render failed",
+    );
+  });
+
+  it("persists the run and navigates to #queue on successful startRender", async () => {
+    const client = createMockClient();
+    vi.mocked(client.startRender).mockResolvedValueOnce({
+      runId: "r42",
+      state: "planning",
+      inputPath: "/psd/hoodie.psd",
+    });
+    renderWithClient(<StudioContainer />, client);
+    fireEvent.change(screen.getByTestId("studio-server-path-input"), {
+      target: { value: "/psd/hoodie.psd" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /play_arrow RENDER/i }));
+    await waitFor(() => expect(window.location.hash).toBe("#queue"));
+    expect(client.startRender).toHaveBeenCalledWith("/psd/hoodie.psd");
+    expect(loadActiveRun()).toEqual({
+      runId: "r42",
+      inputPath: "/psd/hoodie.psd",
+    });
+  });
+
+  it("prefills the server path field from the persisted inputPath on mount", () => {
+    persistActiveRun("r42", "/psd/art.psd");
+    renderWithClient(<StudioContainer />, createMockClient());
+    const input = screen.getByTestId("studio-server-path-input") as HTMLInputElement;
+    expect(input.value).toBe("/psd/art.psd");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// QueueContainer — persistence integration (seed via real persistActiveRun)
+// ---------------------------------------------------------------------------
+
+describe("QueueContainer — persistence integration (PR-4)", () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    window.localStorage.clear();
+  });
+
+  it("picks up a run persisted via persistActiveRun on mount", () => {
+    persistActiveRun("r42", "/psd/hoodie.psd");
+    const client = createMockClient();
+    renderWithClient(<QueueContainer />, client);
+    // ActiveProcessing renders the basename of input_path as the filename.
+    expect(screen.getByRole("heading", { name: "hoodie.psd" })).toBeInTheDocument();
+  });
+
+  it("shows the idle state when no active run is stored", () => {
+    renderWithClient(<QueueContainer />, createMockClient());
+    expect(screen.getByText("No active render.")).toBeInTheDocument();
   });
 });

@@ -63,6 +63,15 @@ import type { InspectFullVO } from "./shared/src/client/taxonomy_client_vo.js";
 // Shared shell layout (AES506 orphan compliance: shell surface imported by root)
 import { ShellLayout } from "./shell/src/surface_shell_layout";
 
+// Side-effect-free localStorage-backed run persistence helpers.
+import {
+  loadActiveRun,
+  clearActiveRun,
+  persistActiveRun,
+  loadCompletedRuns,
+} from "./root_web_helpers.js";
+import type { ActiveRunRecord } from "./root_web_helpers.js";
+
 // Shared header + hero re-exported for AES506 surface-orphan compliance.
 export { HeaderMenu, HeaderMenuHero };
 
@@ -278,54 +287,9 @@ export const APP_ROUTES: string[] = ["/queue", "/gallery", "/studio"];
 // Live state helpers — localStorage-backed run tracking
 // ---------------------------------------------------------------------------
 
-const RUN_KEY = "pt-active-run";
-const COMPLETED_KEY = "pt-completed-runs";
-
-function loadActiveRun(): string | null {
-  try {
-    if (typeof window !== "undefined" && window.localStorage) {
-      const raw = window.localStorage.getItem(RUN_KEY);
-      if (raw) {
-        try { return (JSON.parse(raw) as { runId: string }).runId; }
-        catch { return raw; }
-      }
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-function clearActiveRun(): void {
-  try {
-    if (typeof window !== "undefined" && window.localStorage) {
-      window.localStorage.removeItem(RUN_KEY);
-    }
-  } catch {
-    // ignore
-  }
-}
-
-function persistActiveRun(runId: string, inputPath: string): void {
-  try {
-    if (typeof window !== "undefined" && window.localStorage) {
-      window.localStorage.setItem(RUN_KEY, JSON.stringify({ runId, inputPath }));
-    }
-  } catch {
-    // ignore
-  }
-}
-
-function loadCompletedRuns(): ReadonlyArray<{ id: string; outputPath?: string | null; sizeBytes?: number | null; durationSeconds?: number }> {
-  try {
-    const raw = typeof window !== "undefined" && window.localStorage
-      ? window.localStorage.getItem(COMPLETED_KEY)
-      : null;
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
-}
+// persistActiveRun / loadActiveRun / clearActiveRun / loadCompletedRuns are
+// imported from root_web_helpers.ts so the persistence contract is tested
+// against the real implementation.
 
 // ---------------------------------------------------------------------------
 // Smart containers
@@ -335,10 +299,14 @@ function loadCompletedRuns(): ReadonlyArray<{ id: string; outputPath?: string | 
  * QueueContainer wraps QueueSurface with live client aggregate state.
  * Tracks active renders via watchProgress, persists completed runs locally,
  * and maps aggregate VOs into the passive QueueSurface prop contract.
+ *
+ * Reads `loadActiveRun()` on mount so a run persisted by `persistActiveRun`
+ * (called from StudioContainer.handleRender) appears on the Queue page after
+ * navigating to `#queue`.
  */
-function QueueContainer() {
+export function QueueContainer() {
   const client = useOptionalClient();
-  const [activeRunId, setActiveRunId] = useState<string | null>(() => loadActiveRun());
+  const [activeRun, setActiveRun] = useState<ActiveRunRecord | null>(() => loadActiveRun());
   const [completed] = useState<ReadonlyArray<CompletedItem>>(() =>
     loadCompletedRuns().map((r) => ({
       id: r.id,
@@ -351,6 +319,8 @@ function QueueContainer() {
   );
   const [currentStage, setCurrentStage] = useState<string | null>(null);
   const [currentPercent, setCurrentPercent] = useState<number>(0);
+
+  const activeRunId = activeRun?.runId ?? null;
 
   useEffect(() => {
     if (!client || !activeRunId) return;
@@ -373,8 +343,12 @@ function QueueContainer() {
     return unsub;
   }, [client, activeRunId]);
 
-  const activeRun: RunHandle | null = activeRunId
-    ? { run_id: activeRunId, state: currentStage ?? "pending", input_path: "" }
+  const activeRunHandle: RunHandle | null = activeRun
+    ? {
+        run_id: activeRun.runId,
+        state: currentStage ?? "pending",
+        input_path: activeRun.inputPath,
+      }
     : null;
   const activeProgress: ProgressSnapshot | null = activeRunId
     ? { run_id: activeRunId, stage: currentStage ?? "idle", current: 0, total: 100, percent: currentPercent, message: "" }
@@ -383,7 +357,7 @@ function QueueContainer() {
   function handleCancel(): void {
     if (!client || !activeRunId) return;
     client.cancel(activeRunId).finally(() => {
-      setActiveRunId(null);
+      setActiveRun(null);
       clearActiveRun();
       setCurrentStage(null);
       setCurrentPercent(0);
@@ -391,7 +365,7 @@ function QueueContainer() {
   }
 
   return createElement(QueueSurface, {
-    active: { run: activeRun, progress: activeProgress },
+    active: { run: activeRunHandle, progress: activeProgress },
     queued: [],
     completed,
     onPause: handleCancel,
@@ -413,10 +387,15 @@ interface InspectState {
  * Drives `client.inspectFull(serverPath)` on file pick / drop / re-inspect,
  * and maps the resulting `InspectFullVO` into passive `StudioLanding` props.
  */
-function StudioContainer() {
+export function StudioContainer() {
   const client = useOptionalClient();
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [serverPath, setServerPath] = useState<string>("");
+  // Prefill the server-path field from the persisted active run's inputPath
+  // so re-entering Studio after navigating to #queue resumes the path.
+  const [serverPath, setServerPath] = useState<string>(() => {
+    const stored = loadActiveRun();
+    return stored?.inputPath ?? "";
+  });
   const [inspectState, setInspectState] = useState<InspectState>({
     status: "idle",
   });
