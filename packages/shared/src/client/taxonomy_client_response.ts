@@ -86,6 +86,14 @@ export interface CancelResponsePayload {
   readonly cancelled: boolean;
 }
 
+// ── Completed runs listing ───────────────────────────────
+export interface ListRunsItemResponse {
+  readonly run_id: string;
+  readonly state: string;
+  readonly input_path: string;
+  readonly duration_s: number | null;
+}
+
 // ── Run view ─────────────────────────────────────────────
 export interface RunViewResponsePayload {
   readonly run_id: string;

@@ -26,6 +26,7 @@ import type {
   ConfigResponsePayload,
   HealthResponsePayload,
   InspectResponsePayload,
+  ListRunsItemResponse,
   OutputMetaResponsePayload,
   ProgressResponsePayload,
   RunHandleResponsePayload,
@@ -33,8 +34,11 @@ import type {
   RunViewResponsePayload,
 } from "../../shared/src/client/taxonomy_client_response.js";
 import type {
+  InspectFullVO,
   PsdDocumentInfoVO,
   ProgressSnapshotVO,
+  RenderCompletedVO,
+  RenderDownloadVO,
   RenderOutputMetaVO,
   SystemConfigVO,
   SystemHealthVO,
@@ -119,6 +123,14 @@ class MockRenderProtocol implements IClientRenderProtocol {
   ): Promise<RunHandleResponsePayload> {
     return { run_id: "test-run-2", state: "validating", input_path: "/test.psd" };
   }
+  async getOutput(_runId: string, _signal?: AbortSignal): Promise<Blob> {
+    return new Blob(["fake-mp4-bytes"], { type: "video/mp4" });
+  }
+  async listCompletedRuns(_signal?: AbortSignal): Promise<readonly ListRunsItemResponse[]> {
+    return [
+      { run_id: "run-completed-1", state: "completed", input_path: "design.psd", duration_s: 12.5 },
+    ];
+  }
 }
 
 class MockStreamProtocol implements IClientStreamProtocol {
@@ -161,6 +173,16 @@ class MockClientAggregate implements IClientAggregate {
       height: 1080,
       layer_count: 5,
       top_level_count: 3,
+    };
+  }
+  async inspectFull(_inputPath: string, _signal?: AbortSignal): Promise<InspectFullVO> {
+    return {
+      has_layers: true,
+      width: 1920,
+      height: 1080,
+      layer_count: 5,
+      top_level_count: 3,
+      layers: [],
     };
   }
   async startRender(
@@ -220,6 +242,14 @@ class MockClientAggregate implements IClientAggregate {
       workspace_dir: "/work",
       cleanup_on_failure: true,
     };
+  }
+  async downloadOutput(_runId: string, _signal?: AbortSignal): Promise<RenderDownloadVO> {
+    return { blob: new Blob(["fake-mp4-bytes"], { type: "video/mp4" }), filename: "test.mp4", sizeBytes: 15 };
+  }
+  async listCompletedRuns(_signal?: AbortSignal): Promise<readonly RenderCompletedVO[]> {
+    return [
+      { runId: "run-completed-1", state: "completed", inputPath: "design.psd", durationSeconds: 12.5 },
+    ];
   }
 }
 

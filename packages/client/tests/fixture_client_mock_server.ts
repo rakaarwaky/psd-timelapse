@@ -65,6 +65,10 @@ function parsePath(url: string): { route: string; runId?: string } {
   let m = withoutApi.match(/^\/renders\/([^/]+)\/events$/);
   if (m) return { route: "events", runId: m[1] };
 
+  // /renders/:run_id/output
+  m = withoutApi.match(/^\/renders\/([^/]+)\/output$/);
+  if (m) return { route: "output", runId: m[1] };
+
   // /renders/:run_id/output/meta
   m = withoutApi.match(/^\/renders\/([^/]+)\/output\/meta$/);
   if (m) return { route: "output-meta", runId: m[1] };
@@ -174,6 +178,12 @@ export function createMockServer(): Promise<MockServerHandle> {
         }
 
         case "renders": {
+          if (req.method === "GET") {
+            return json(res, 200, [
+              { run_id: "run-completed-1", state: "completed", input_path: "design.psd", duration_s: 12.5 },
+              { run_id: "run-failed-1", state: "failed", input_path: "broken.psd", duration_s: 3.0 },
+            ]);
+          }
           const body = await readBody(req);
           const parsed = JSON.parse(body) as { input_path: string; output_path?: string | null };
           if (!parsed.input_path) {
@@ -193,6 +203,16 @@ export function createMockServer(): Promise<MockServerHandle> {
           };
           runs.set(id, run);
           return json(res, 200, { run_id: id, state: "validating", input_path: parsed.input_path });
+        }
+
+        case "output": {
+          const buf = Buffer.from("fake-mp4-bytes");
+          res.writeHead(200, {
+            "Content-Type": "video/mp4",
+            "Content-Disposition": 'attachment; filename="test.mp4"',
+            "Content-Length": buf.length,
+          });
+          return res.end(buf);
         }
 
         case "detail": {

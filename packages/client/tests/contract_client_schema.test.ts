@@ -20,13 +20,14 @@ import type {
   StartRenderRequest,
 } from "../../shared/src/client/taxonomy_client_request.js";
 import type {
-  HealthResponsePayload,
+  CancelResponsePayload,
   ConfigResponsePayload,
+  HealthResponsePayload,
   InspectResponsePayload,
+  ListRunsItemResponse,
   RunHandleResponsePayload,
   ProgressResponsePayload,
   RunResultResponsePayload,
-  CancelResponsePayload,
   RunViewResponsePayload,
   OutputMetaResponsePayload,
   LayerPayload,
@@ -159,6 +160,13 @@ const OUTPUT_META_FIELDS: Record<keyof OutputMetaResponsePayload, true> = {
   state: true,
 };
 
+const LIST_RUNS_ITEM_FIELDS: Record<keyof ListRunsItemResponse, true> = {
+  run_id: true,
+  state: true,
+  input_path: true,
+  duration_s: true,
+};
+
 const INSPECT_REQUEST_FIELDS: Record<keyof InspectInputRequest, true> = {
   input_path: true,
 };
@@ -181,6 +189,7 @@ const SCHEMA_MAP: [string, Record<string, true>][] = [
   ["CancelResponse", CANCEL_FIELDS],
   ["RunViewResponse", RUN_VIEW_FIELDS],
   ["OutputMetaResponse", OUTPUT_META_FIELDS],
+  ["ListRunsItemResponse", LIST_RUNS_ITEM_FIELDS],
   ["InspectRequest", INSPECT_REQUEST_FIELDS],
   ["StartRenderRequest", START_RENDER_REQUEST_FIELDS],
 ];

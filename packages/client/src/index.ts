@@ -35,6 +35,9 @@ export type {
   RenderOutputMetaVO,
   SystemConfigVO,
   SystemHealthVO,
+  InspectFullVO,
+  RenderDownloadVO,
+  RenderCompletedVO,
 } from "../../shared/src/client/taxonomy_client_vo.js";
 export type {
   InspectInputRequest,
@@ -52,6 +55,7 @@ export type {
   CancelResponsePayload,
   RunViewResponsePayload,
   OutputMetaResponsePayload,
+  ListRunsItemResponse,
   ApiErrorEnvelopePayload,
 } from "../../shared/src/client/taxonomy_client_response.js";
 
