@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 
 /** Surface-local view-model types (not persisted taxonomy VOs). */
 export interface GalleryItem {
@@ -8,6 +8,8 @@ export interface GalleryItem {
   readonly imageSrc?: string;
   readonly duration: string;
   readonly meta: string;
+  /** Object-URL or `/api` download URL for the rendered MP4. */
+  readonly videoUrl?: string;
 }
 
 export interface GalleryFeatured extends GalleryItem {
@@ -40,6 +42,8 @@ export interface GallerySurfaceProps {
   readonly onPlay: (id: string) => void;
   readonly onDownload: (id: string) => void;
   readonly onRefresh: () => void;
+  /** Optional callback invoked when the video player modal is closed. */
+  readonly onClose?: () => void;
   /** Optional loading state */
   readonly loading?: boolean;
 }
@@ -302,11 +306,13 @@ function GalleryEmpty({ onRefresh }: { onRefresh: () => void }) {
 function VideoPlayerModal({
   title,
   imageSrc,
+  videoUrl,
   onClose,
   onDownload,
 }: {
   title: string;
   imageSrc?: string;
+  videoUrl?: string;
   onClose: () => void;
   onDownload: () => void;
 }) {
@@ -398,50 +404,65 @@ function VideoPlayerModal({
             justifyContent: "center",
           }}
         >
-          {imageSrc ? (
-            <img
-              src={imageSrc}
-              alt={title}
+          {videoUrl ? (
+            <video
+              src={videoUrl}
+              controls
+              autoPlay
               style={{
                 width: "100%",
                 height: "100%",
-                objectFit: "cover",
-                filter: "brightness(0.9)",
+                objectFit: "contain",
               }}
             />
-          ) : null}
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "center",
-              background: "rgba(0, 0, 0, 0.45)",
-              gap: "12px",
-            }}
-          >
-            <span
-              className="material-symbols-outlined"
-              style={{
-                fontSize: "52px",
-                color: "#ffffff",
-                filter: "drop-shadow(0 4px 12px rgba(0,0,0,0.6))",
-              }}
-            >
-              play_circle
-            </span>
-            <span
-              style={{
-                color: "#ffffff",
-                fontSize: "13px",
-                fontFamily: "var(--pt-font-mono, monospace)",
-              }}
-            >
-              1080p 60 FPS · Cinematic Timelapse Render
-            </span>
-          </div>
+          ) : (
+            <>
+              {imageSrc ? (
+                <img
+                  src={imageSrc}
+                  alt={title}
+                  style={{
+                    width: "100%",
+                    height: "100%",
+                    objectFit: "cover",
+                    filter: "brightness(0.9)",
+                  }}
+                />
+              ) : null}
+              <div
+                style={{
+                  position: "absolute",
+                  inset: 0,
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  background: "rgba(0, 0, 0, 0.45)",
+                  gap: "12px",
+                }}
+              >
+                <span
+                  className="material-symbols-outlined"
+                  style={{
+                    fontSize: "52px",
+                    color: "#ffffff",
+                    filter: "drop-shadow(0 4px 12px rgba(0,0,0,0.6))",
+                  }}
+                >
+                  play_circle
+                </span>
+                <span
+                  style={{
+                    color: "#ffffff",
+                    fontSize: "13px",
+                    fontFamily: "var(--pt-font-mono, monospace)",
+                  }}
+                >
+                  1080p 60 FPS · Cinematic Timelapse Render
+                </span>
+              </div>
+            </>
+          )}
         </div>
 
         <div
@@ -495,15 +516,26 @@ function VideoPlayerModal({
  */
 export function GallerySurface(props: GallerySurfaceProps) {
   const { featured, recent, completedCount, loading } = props;
-  const { onPlay, onDownload, onRefresh } = props;
+  const { onPlay, onDownload, onRefresh, onClose } = props;
   const [query, setQuery] = useState("");
   const [view, setView] = useState<"grid" | "list">("grid");
-  const [activeModalItem, setActiveModalItem] = useState<{
-    id: string;
-    title: string;
-    imageSrc?: string;
-  } | null>(null);
+  const [activeModalId, setActiveModalId] = useState<string | null>(null);
   const [downloadToast, setDownloadToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
+  const activeModalItem = activeModalId
+    ? featured?.id === activeModalId
+      ? featured
+      : recent.find((r) => r.id === activeModalId) ?? null
+    : null;
 
   const needle = query.trim().toLowerCase();
   const matches = (title: string): boolean =>
@@ -514,14 +546,12 @@ export function GallerySurface(props: GallerySurfaceProps) {
 
   const handlePlayItem = (id: string) => {
     onPlay(id);
-    if (featured && featured.id === id) {
-      setActiveModalItem({ id, title: featured.title, imageSrc: featured.imageSrc });
-    } else {
-      const found = recent.find((r) => r.id === id);
-      if (found) {
-        setActiveModalItem({ id, title: found.title, imageSrc: found.imageSrc });
-      }
-    }
+    setActiveModalId(id);
+  };
+
+  const handleCloseModal = () => {
+    setActiveModalId(null);
+    onClose?.();
   };
 
   const handleDownloadItem = (id: string) => {
@@ -531,7 +561,13 @@ export function GallerySurface(props: GallerySurfaceProps) {
         ? featured.title
         : recent.find((r) => r.id === id)?.title ?? "Render";
     setDownloadToast(`Downloading ${title}.mp4`);
-    setTimeout(() => setDownloadToast(null), 3000);
+    if (toastTimerRef.current !== null) {
+      clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = setTimeout(() => {
+      setDownloadToast(null);
+      toastTimerRef.current = null;
+    }, 3000);
   };
 
   return (
@@ -545,7 +581,8 @@ export function GallerySurface(props: GallerySurfaceProps) {
         <VideoPlayerModal
           title={activeModalItem.title}
           imageSrc={activeModalItem.imageSrc}
-          onClose={() => setActiveModalItem(null)}
+          videoUrl={activeModalItem.videoUrl}
+          onClose={handleCloseModal}
           onDownload={() => handleDownloadItem(activeModalItem.id)}
         />
       ) : null}

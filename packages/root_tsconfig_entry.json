@@ -36,8 +36,8 @@
   "include": [
     "shared/api", "shared/src", "shell/src", "input/src", "config/src", "run/src",
     "progress/src", "errors/src", "output/src", "studio/src", "queue/src", "home/src",
-    "header/src", "footer/src", "client/src",
+    "header/src", "footer/src", "client/src", "gallery/src",
     "shared/tests", "shell/tests", "input/tests", "config/tests", "run/tests",
-    "progress/tests", "errors/tests", "output/tests", "home/src", "home/tests", "queue/tests", "footer/tests", "client/tests", "studio/tests", "tests", "root_config_vite_entry.ts"
+    "progress/tests", "errors/tests", "output/tests", "home/src", "home/tests", "queue/tests", "footer/tests", "client/tests", "studio/tests", "gallery/tests", "tests", "root_config_vite_entry.ts"
   ]
 }
