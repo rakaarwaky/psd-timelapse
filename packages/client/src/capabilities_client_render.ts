@@ -125,7 +125,8 @@ export class ClientRender implements IClientRenderProtocol {
   }
 
   async listCompletedRuns(signal?: AbortSignal): Promise<readonly ListRunsItemResponse[]> {
-    return this.transport.get<ListRunsItemResponse[]>(ROUTE_RENDERS, signal);
+    const response = await this.transport.get<{ items: ListRunsItemResponse[] }>(ROUTE_RENDERS, signal);
+    return response.items;
   }
 
   // ─── Block 3: Module Helpers ───

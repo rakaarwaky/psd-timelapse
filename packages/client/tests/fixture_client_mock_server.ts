@@ -179,10 +179,12 @@ export function createMockServer(): Promise<MockServerHandle> {
 
         case "renders": {
           if (req.method === "GET") {
-            return json(res, 200, [
-              { run_id: "run-completed-1", state: "completed", input_path: "design.psd", duration_s: 12.5 },
-              { run_id: "run-failed-1", state: "failed", input_path: "broken.psd", duration_s: 3.0 },
-            ]);
+            return json(res, 200, {
+              items: [
+                { run_id: "run-completed-1", state: "completed", input_path: "design.psd", duration_s: 12.5 },
+                { run_id: "run-failed-1", state: "failed", input_path: "broken.psd", duration_s: 3.0 },
+              ],
+            });
           }
           const body = await readBody(req);
           const parsed = JSON.parse(body) as { input_path: string; output_path?: string | null };
@@ -207,6 +209,8 @@ export function createMockServer(): Promise<MockServerHandle> {
 
         case "output": {
           const buf = Buffer.from("fake-mp4-bytes");
+          // Content-Disposition is intentionally unused by getOutput
+          // (filename is defaulted in the orchestrator); it documents the real server.
           res.writeHead(200, {
             "Content-Type": "video/mp4",
             "Content-Disposition": 'attachment; filename="test.mp4"',

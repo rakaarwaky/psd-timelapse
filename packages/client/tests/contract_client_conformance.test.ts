@@ -26,6 +26,7 @@ import type {
   ConfigResponsePayload,
   HealthResponsePayload,
   InspectResponsePayload,
+  ListRunsItemResponse,
   OutputMetaResponsePayload,
   ProgressResponsePayload,
   RunHandleResponsePayload,
@@ -97,7 +98,7 @@ function mockRenderProtocol(): IClientRenderProtocol {
     async getOutput(_runId: string, _signal?: AbortSignal): Promise<Blob> {
       return new Blob(["fake-mp4-bytes"], { type: "video/mp4" });
     },
-    async listCompletedRuns(_signal?: AbortSignal): Promise<readonly import("../../shared/src/client/taxonomy_client_response.js").ListRunsItemResponse[]> {
+    async listCompletedRuns(_signal?: AbortSignal): Promise<readonly ListRunsItemResponse[]> {
       return [
         { run_id: "run-completed-1", state: "completed", input_path: "design.psd", duration_s: 12.5 },
         { run_id: "run-failed-1", state: "failed", input_path: "broken.psd", duration_s: 3.0 },
@@ -303,6 +304,12 @@ describe("Client protocol conformance", () => {
 
     expect((await agg.inspect("/test.psd")).has_layers).toBe(true);
     expect((await agg.inspectFull("/test.psd")).layers).toEqual([]);
+    const full = await agg.inspectFull("/test.psd");
+    expect(full.has_layers).toBe(true);
+    expect(full.width).toBe(1920);
+    expect(full.height).toBe(1080);
+    expect(full.layer_count).toBe(5);
+    expect(full.top_level_count).toBe(3);
     expect((await agg.startRender("/test.psd")).runId).toBe("run-1");
     expect((await agg.checkProgress("run-1")).stage).toBe("validating");
     expect((await agg.fetchResult("run-1")).video_path).toBe("/out/test.mp4");
@@ -311,7 +318,9 @@ describe("Client protocol conformance", () => {
     expect(typeof agg.watchProgress("run-1", () => {}, () => {}, () => {}, () => {}, () => {})).toBe("function");
     expect((await agg.probeHealth()).status).toBe("ok");
     expect((await agg.loadConfig()).codec).toBe("libx264");
-    expect((await agg.downloadOutput("run-1")).filename).toBe("test.mp4");
+    const dl = await agg.downloadOutput("run-1");
+    expect(dl.filename).toBe("test.mp4");
+    expect(dl.sizeBytes).toBe(15);
     const runs = await agg.listCompletedRuns();
     expect(runs.length).toBe(2);
     expect(runs[0]!.runId).toBe("run-completed-1");
