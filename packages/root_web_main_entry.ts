@@ -11,6 +11,7 @@ import {
   createElement,
   useState,
   useEffect,
+  useMemo,
   useSyncExternalStore,
 } from "react";
 import { createRoot } from "react-dom/client";
@@ -411,6 +412,8 @@ function StudioContainer() {
 
   useEffect(() => {
     if (!client || !activeRunId) return;
+    // Only subscribe to progress while the Studio page is the active route.
+    if (window.location.hash.slice(1) !== "studio") return;
     const unsub = client.watchProgress(
       activeRunId,
       () => {},
@@ -432,7 +435,10 @@ function StudioContainer() {
 
   function executeInspect(path: string) {
     if (!client) {
-      console.warn("studio-inspect: no client available");
+      setInspectState({
+        status: "error",
+        error: new Error("Server client not available"),
+      });
       return;
     }
     const target = path.trim();
@@ -474,7 +480,10 @@ function StudioContainer() {
 
   function handleRender(_settings: { quality: string; resolution: string }) {
     if (!client) {
-      console.warn("studio-render: no client available");
+      setInspectState({
+        status: "error",
+        error: new Error("Server client not available"),
+      });
       return;
     }
     const pathToRender = serverPath.trim();
@@ -494,37 +503,42 @@ function StudioContainer() {
       });
   }
 
-  const layers: readonly StudioLayerRow[] | undefined = inspectState.doc
-    ? inspectState.doc.layers.map((layer, index) => ({
-        id: `layer-${index}`,
-        label: layer.name,
-        visible: layer.visible,
-        classification: layer.classification,
-      }))
-    : undefined;
+  const layers: readonly StudioLayerRow[] | undefined = useMemo(
+    () =>
+      inspectState.doc
+        ? inspectState.doc.layers.map((layer) => ({
+            id: layer.name,
+            label: layer.name,
+            visible: layer.visible,
+            classification: layer.classification,
+          }))
+        : undefined,
+    [inspectState.doc],
+  );
 
   const fileMeta: StudioFileMeta | undefined = inspectState.doc
     ? {
         name:
           selectedFile?.name ??
-          serverPath.split("/").filter(Boolean).pop() ??
+          serverPath.split(/[/\\]/).filter(Boolean).pop() ??
           "document.psd",
         sizeLabel: selectedFile
-          ? `${(selectedFile.size / (1024 * 1024)).toFixed(1)} MB · RGB 16-bit`
-          : "RGB 16-bit",
+          ? `${(selectedFile.size / (1024 * 1024)).toFixed(1)} MB`
+          : "",
         dimensions: `${inspectState.doc.width} × ${inspectState.doc.height}`,
         layerCount: inspectState.doc.layer_count,
       }
     : selectedFile
       ? {
           name: selectedFile.name,
-          sizeLabel: `${(selectedFile.size / (1024 * 1024)).toFixed(1)} MB · RGB 16-bit`,
+          sizeLabel: `${(selectedFile.size / (1024 * 1024)).toFixed(1)} MB`,
         }
       : undefined;
 
-  const progress = activeRunId
-    ? { percent: currentPercent, stage: currentStage }
-    : null;
+  const progress = useMemo(
+    () => (activeRunId ? { percent: currentPercent, stage: currentStage } : null),
+    [activeRunId, currentPercent, currentStage],
+  );
 
   return createElement(
     "div",

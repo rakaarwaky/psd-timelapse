@@ -53,7 +53,7 @@ export function StudioCanvas({
   const handleZoomActual = () => setZoom(100);
 
   const handleRenderClick = () => {
-    if (activeRun && !isRendering) return;
+    if (activeRun && isRendering) return;
     if (onRender) {
       onRender({ quality, resolution });
     }
@@ -69,7 +69,7 @@ export function StudioCanvas({
   };
 
   const handlePreviewClick = () => {
-    if (activeRun && !isRendering) {
+    if (activeRun && isRendering) {
       setLocalNotification("Rendering in progress... please wait.");
       setTimeout(() => setLocalNotification(null), 3000);
       return;
@@ -421,6 +421,7 @@ export function StudioCanvas({
                 justifyContent: "center",
               }}
             >
+              {/* TODO(pr-4): replace demo video with real render output playback */}
               <video
                 src="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4"
                 autoPlay
