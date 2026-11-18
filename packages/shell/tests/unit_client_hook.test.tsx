@@ -28,7 +28,10 @@ function Harness({ children }: { children: React.ReactNode }) {
 
 const mockClient = vi.mocked({
   inspect: vi.fn(),
+  inspectFull: vi.fn(),
   startRender: vi.fn(),
+  downloadOutput: vi.fn(),
+  listCompletedRuns: vi.fn(),
   checkProgress: vi.fn(),
   fetchResult: vi.fn(),
   cancel: vi.fn(),

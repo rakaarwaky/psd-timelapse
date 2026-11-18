@@ -132,6 +132,19 @@ describe("Client integration: end-to-end flows", () => {
     });
   });
 
+  describe("listCompletedRuns", () => {
+    it("fetches GET /renders and returns the items array from the live server", async () => {
+      const runs = await aggregate.listCompletedRuns();
+      expect(runs.length).toBe(2);
+      expect(runs[0]!.runId).toBe("run-completed-1");
+      expect(runs[0]!.state).toBe("completed");
+      expect(runs[0]!.inputPath).toBe("design.psd");
+      expect(runs[0]!.durationSeconds).toBe(12.5);
+      expect(runs[1]!.runId).toBe("run-failed-1");
+      expect(runs[1]!.state).toBe("failed");
+    });
+  });
+
   describe("error path: non-2xx before stream", () => {
     it("invokes onError with ApiTransportError when run does not exist", async () => {
       const statuses: string[] = [];

@@ -7,6 +7,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { ClientOrchestrator } from "../src/agent_client_orchestrator.js";
+import { ApiTransportError } from "../../shared/src/client/taxonomy_client_error.js";
 import type {
   IClientInspectProtocol,
   IClientRenderProtocol,
@@ -685,7 +686,13 @@ describe("ClientOrchestrator", () => {
       expect(result.layer_count).toBe(3);
       expect(result.top_level_count).toBe(3);
       expect(result.layers).toHaveLength(3);
-      expect(result.layers[0]!.name).toBe("Background");
+      expect(result.layers[0]).toEqual({
+        name: "Background",
+        classification: "background",
+        reveal_style: "cut",
+        bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+        visible: true,
+      });
     });
 
     it("forwards AbortSignal", async () => {
@@ -727,6 +734,16 @@ describe("ClientOrchestrator", () => {
       const [, signal] = render.getOutput.mock.calls[0] as [string, AbortSignal];
       expect(signal).toBe(controller.signal);
     });
+
+    it("propagates ApiTransportError from getOutput without wrapping", async () => {
+      const render = createMockRender();
+      render.getOutput.mockRejectedValueOnce(
+        new ApiTransportError("not found", "RUN_NOT_FOUND", 404, false),
+      );
+      const orch = createOrchestrator(createMockInspect(), render);
+
+      await expect(orch.downloadOutput("missing")).rejects.toBeInstanceOf(ApiTransportError);
+    });
   });
 
   describe("listCompletedRuns", () => {
@@ -744,6 +761,18 @@ describe("ClientOrchestrator", () => {
       expect(result).toHaveLength(2);
       expect(result[0]).toEqual({ runId: "run-completed-1", state: "completed", inputPath: "design.psd", durationSeconds: 12.5 });
       expect(result[1]).toEqual({ runId: "run-failed-1", state: "failed", inputPath: "broken.psd", durationSeconds: 3.0 });
+    });
+
+    it("maps duration_s: null to durationSeconds: null (not 0)", async () => {
+      const render = createMockRender();
+      render.listCompletedRuns.mockResolvedValueOnce([
+        { run_id: "run-no-duration", state: "completed", input_path: "design.psd", duration_s: null },
+      ]);
+      const orch = createOrchestrator(createMockInspect(), render);
+
+      const result = await orch.listCompletedRuns();
+
+      expect(result[0]!.durationSeconds).toBeNull();
     });
 
     it("forwards AbortSignal", async () => {
