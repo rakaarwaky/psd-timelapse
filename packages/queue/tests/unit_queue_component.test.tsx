@@ -8,7 +8,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import type { CompletedItem, QueuedItem } from "../src/surface_queue_component";
-import { makeRun, makeProgress, renderQueue } from "./unit_queue_test_helpers";
+import { makeRun, makeProgress, makeCompletedItem, renderQueue } from "./unit_queue_test_helpers";
 
 describe("QueueSurface — active section", () => {
   it("renders idle placeholder when no active run", () => {
@@ -96,7 +96,7 @@ describe("QueueSurface — completed section", () => {
 
   it("renders completed items with filename and duration", () => {
     const completed: CompletedItem[] = [
-      { id: "c1", inputPath: "/data/input/done.psd", durationSeconds: 125, outputPath: "/data/out/done.mp4", sizeBytes: 10485760 },
+      makeCompletedItem({ inputPath: "/data/input/done.psd", durationSeconds: 125, sizeBytes: 10485760 }),
     ];
     renderQueue({ completed });
     const section = screen.getByRole("region", { name: "Completed renders" });
@@ -105,9 +105,55 @@ describe("QueueSurface — completed section", () => {
     expect(section).toHaveTextContent("10.0 MiB");
   });
 
+  it("renders imageSrc artwork when provided", () => {
+    const completed: CompletedItem[] = [
+      makeCompletedItem({ inputPath: "/data/input/ok.psd", imageSrc: "https://example.com/thumb.png" }),
+    ];
+    renderQueue({ completed });
+    const section = screen.getByRole("region", { name: "Completed renders" });
+    const img = within(section).getByRole("img", { name: /ok\.psd/i });
+    expect(img).toHaveAttribute("src", "https://example.com/thumb.png");
+  });
+
+  it("renders monogram tile when imageSrc is absent", () => {
+    const completed: CompletedItem[] = [
+      makeCompletedItem({ inputPath: "/data/input/ok.psd", imageSrc: undefined }),
+    ];
+    renderQueue({ completed });
+    const section = screen.getByRole("region", { name: "Completed renders" });
+    expect(within(section).queryByRole("img")).not.toBeInTheDocument();
+  });
+
+  it("formats a zero duration as 0:00", () => {
+    const completed: CompletedItem[] = [
+      makeCompletedItem({ inputPath: "/data/input/zero.psd", durationSeconds: 0 }),
+    ];
+    renderQueue({ completed });
+    const section = screen.getByRole("region", { name: "Completed renders" });
+    expect(section).toHaveTextContent("0:00");
+  });
+
+  it("formats a sub-minute duration with zero-padded seconds", () => {
+    const completed: CompletedItem[] = [
+      makeCompletedItem({ inputPath: "/data/input/quick.psd", durationSeconds: 7 }),
+    ];
+    renderQueue({ completed });
+    const section = screen.getByRole("region", { name: "Completed renders" });
+    expect(section).toHaveTextContent("0:07");
+  });
+
+  it("formats a zero-byte size as 0 B", () => {
+    const completed: CompletedItem[] = [
+      makeCompletedItem({ inputPath: "/data/input/empty.psd", sizeBytes: 0 }),
+    ];
+    renderQueue({ completed });
+    const section = screen.getByRole("region", { name: "Completed renders" });
+    expect(section).toHaveTextContent("0 B");
+  });
+
   it("disables Download button when outputPath is undefined", () => {
     const completed: CompletedItem[] = [
-      { id: "c1", inputPath: "/data/input/fail.psd", durationSeconds: 30 },
+      makeCompletedItem({ inputPath: "/data/input/fail.psd", durationSeconds: 30, outputPath: undefined }),
     ];
     renderQueue({ completed });
     const section = screen.getByRole("region", { name: "Completed renders" });
@@ -117,12 +163,42 @@ describe("QueueSurface — completed section", () => {
 
   it("enables Download button when outputPath is provided", () => {
     const completed: CompletedItem[] = [
-      { id: "c1", inputPath: "/data/input/ok.psd", durationSeconds: 60, outputPath: "/data/out/ok.mp4" },
+      makeCompletedItem({ inputPath: "/data/input/ok.psd", outputPath: "/data/out/ok.mp4" }),
     ];
     renderQueue({ completed });
     const section = screen.getByRole("region", { name: "Completed renders" });
     const btn = within(section).getByRole("button", { name: /Download ok\.psd/i });
     expect(btn).toBeEnabled();
+  });
+
+  it("invokes onDownload with itemId when Download is clicked", async () => {
+    const onDownload = vi.fn();
+    const completed: CompletedItem[] = [makeCompletedItem()];
+    renderQueue({ completed, onDownload });
+    const section = screen.getByRole("region", { name: "Completed renders" });
+    const btn = within(section).getByRole("button", { name: /Download ok\.psd/i });
+    await userEvent.click(btn);
+    expect(onDownload).toHaveBeenCalledWith("c1");
+  });
+
+  it("labels the Download button with the item filename", () => {
+    const completed: CompletedItem[] = [makeCompletedItem()];
+    renderQueue({ completed });
+    const section = screen.getByRole("region", { name: "Completed renders" });
+    expect(within(section).getByRole("button", { name: "Download ok.psd" })).toBeInTheDocument();
+  });
+
+  it("does not invoke onDownload when Download button is disabled", async () => {
+    const onDownload = vi.fn();
+    const completed: CompletedItem[] = [
+      makeCompletedItem({ inputPath: "/data/input/fail.psd", durationSeconds: 30, outputPath: undefined }),
+    ];
+    renderQueue({ completed, onDownload });
+    const section = screen.getByRole("region", { name: "Completed renders" });
+    const btn = within(section).getByRole("button", { name: /Download fail\.psd/i });
+    expect(btn).toBeDisabled();
+    await userEvent.click(btn);
+    expect(onDownload).not.toHaveBeenCalled();
   });
 });
 

@@ -1,27 +1,51 @@
 import { useState, useEffect, type JSX } from "react";
 
+export interface StudioCanvasProgress {
+  readonly percent: number;
+  readonly stage: string;
+}
+
 /**
  * Main canvas panel (role: component). Matches the reference UI:
  * top zoom toolbar, large center preview mockup with label,
  * bottom quality/resolution/preview/render controls — all inside one
  * flex column so the bottom bar never overlaps the canvas.
+ *
+ * The `runId` / `progress` props drive the real pipeline notification bar
+ * in place of the old 1.2s fake timer. Quality / Resolution selectors are
+ * cosmetic passthroughs only (no wire field).
  */
 export interface StudioCanvasProps {
   className?: string;
   onRender?: (settings: { quality: string; resolution: string }) => void;
+  readonly runId?: string | null;
+  readonly progress?: StudioCanvasProgress | null;
 }
 
 export function StudioCanvas({
   className,
   onRender,
+  runId,
+  progress,
 }: StudioCanvasProps): JSX.Element {
   const [zoom, setZoom] = useState(78);
   const [quality, setQuality] = useState<"Low" | "Med" | "High">("High");
   const [resolution, setResolution] = useState<"720p" | "1080p">("1080p");
   const [hasRendered, setHasRendered] = useState(false);
   const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
-  const [isRendering, setIsRendering] = useState(false);
-  const [renderNotification, setRenderNotification] = useState<string | null>(null);
+  const [localNotification, setLocalNotification] = useState<string | null>(null);
+
+  // The real pipeline state (runId + progress) takes precedence over the
+  // local cosmetic notification so the bar reflects the live run.
+  const activeRun = runId != null && progress != null;
+  const isRendering = activeRun
+    ? progress.stage !== "completed" && progress.stage !== "failed"
+    : false;
+  const renderNotification = activeRun
+    ? progress.percent >= 100 || progress.stage === "completed"
+      ? `Render complete at ${progress.percent}%.`
+      : `Rendering timelapse · ${progress.stage} · ${Math.round(progress.percent)}%`
+    : localNotification;
 
   const handleZoomOut = () => setZoom((z) => Math.max(25, z - 10));
   const handleZoomIn = () => setZoom((z) => Math.min(200, z + 10));
@@ -29,34 +53,41 @@ export function StudioCanvas({
   const handleZoomActual = () => setZoom(100);
 
   const handleRenderClick = () => {
-    if (isRendering) return;
-    setIsRendering(true);
-    setRenderNotification(`Rendering timelapse at ${resolution} (${quality} quality)...`);
-
+    if (activeRun && isRendering) return;
     if (onRender) {
       onRender({ quality, resolution });
     }
-
-    setTimeout(() => {
-      setIsRendering(false);
-      setHasRendered(true);
-      setRenderNotification("Render complete! Click Preview to inspect output.");
-      setTimeout(() => setRenderNotification(null), 5000);
-    }, 1200);
+    // When no live pipeline state is wired, surface a transient local
+    // notification so the control feels responsive.
+    if (!activeRun) {
+      setLocalNotification(
+        `Render request queued at ${resolution} (${quality} quality)...`,
+      );
+      setTimeout(() => setLocalNotification(null), 2500);
+    }
+    setHasRendered(false);
   };
 
   const handlePreviewClick = () => {
-    if (isRendering) {
-      setRenderNotification("Rendering in progress... please wait.");
+    if (activeRun && isRendering) {
+      setLocalNotification("Rendering in progress... please wait.");
+      setTimeout(() => setLocalNotification(null), 3000);
       return;
     }
-    if (!hasRendered) {
-      setRenderNotification("No render output yet. Click RENDER first to generate video.");
-      setTimeout(() => setRenderNotification(null), 4000);
+    if (!hasRendered && !(activeRun && (progress.percent >= 100 || progress.stage === "completed"))) {
+      setLocalNotification("No render output yet. Click RENDER first to generate video.");
+      setTimeout(() => setLocalNotification(null), 4000);
       return;
     }
     setIsPreviewModalOpen(true);
   };
+
+  // Mark the local "rendered" flag when the live pipeline reports completion.
+  useEffect(() => {
+    if (activeRun && (progress.percent >= 100 || progress.stage === "completed")) {
+      setHasRendered(true);
+    }
+  }, [activeRun, progress]);
 
   useEffect(() => {
     if (!isPreviewModalOpen) return;
@@ -181,8 +212,10 @@ export function StudioCanvas({
               display: "flex",
               alignItems: "center",
               gap: "8px",
+              minWidth: "260px",
             }}
             role="status"
+            aria-live="polite"
           >
             <span
               className="material-symbols-outlined"
@@ -190,7 +223,33 @@ export function StudioCanvas({
             >
               {isRendering ? "hourglass_top" : "check_circle"}
             </span>
-            {renderNotification}
+            <span style={{ flex: 1 }}>{renderNotification}</span>
+            {activeRun ? (
+              <div
+                style={{
+                  width: "120px",
+                  height: "6px",
+                  borderRadius: "3px",
+                  background: "rgba(255, 255, 255, 0.12)",
+                  overflow: "hidden",
+                }}
+                role="progressbar"
+                aria-label="Render progress"
+                aria-valuenow={Math.round(Math.max(0, Math.min(100, progress.percent)))}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuetext={`${Math.round(progress.percent)}%: ${progress.stage}`}
+              >
+                <div
+                  style={{
+                    width: `${Math.max(0, Math.min(100, progress.percent))}%`,
+                    height: "100%",
+                    background: isRendering ? "var(--pt-primary, #6366f1)" : "#10b981",
+                    transition: "width 0.25s ease",
+                  }}
+                />
+              </div>
+            ) : null}
           </div>
         ) : null}
       </div>
@@ -362,6 +421,7 @@ export function StudioCanvas({
                 justifyContent: "center",
               }}
             >
+              {/* TODO(pr-4): replace demo video with real render output playback */}
               <video
                 src="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4"
                 autoPlay
@@ -393,8 +453,8 @@ export function StudioCanvas({
                 <button
                   type="button"
                   onClick={() => {
-                    setRenderNotification("Downloading rendered MP4...");
-                    setTimeout(() => setRenderNotification(null), 3000);
+                    setLocalNotification("Downloading rendered MP4...");
+                    setTimeout(() => setLocalNotification(null), 3000);
                   }}
                   style={{
                     display: "inline-flex",

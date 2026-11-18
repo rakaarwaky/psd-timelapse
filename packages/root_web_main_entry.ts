@@ -17,16 +17,7 @@ import { createRoot } from "react-dom/client";
 import type { ComponentType } from "react";
 
 import { createWebDependencies } from "./root_web_container.js";
-import {
-  ClientProvider,
-  useOptionalClient,
-} from "./shell/src/surface_client_hook.js";
-import {
-  QueueSurface,
-  type CompletedItem,
-  type RunHandle,
-  type ProgressSnapshot,
-} from "./queue/src/surface_queue_component";
+import { ClientProvider } from "./shell/src/surface_client_hook.js";
 
 // Home surfaces
 import { HomeHero } from "./home/src/surface_home_hero_view";
@@ -44,34 +35,21 @@ import { HeaderMenu, HeaderMenuHero } from "./header/src/index";
 // Shared footer (single source of truth for all pages)
 import { Footer } from "./footer/src/index";
 
-// Gallery surfaces
-import {
-  GallerySurface,
-  type GalleryFeatured,
-  type GalleryItem,
-} from "./gallery/src/surface_gallery_component";
-
-// Studio surfaces
-import { StudioLanding } from "./studio/src/surface_studio_landing_component";
-
 // Shared shell layout (AES506 orphan compliance: shell surface imported by root)
 import { ShellLayout } from "./shell/src/surface_shell_layout";
+
+// Smart containers (extracted to keep this entry file under AES301).
+import {
+  QueueContainer,
+  StudioContainer,
+  GalleryContainer,
+} from "./root_web_smart_container.js";
 
 // Shared header + hero re-exported for AES506 surface-orphan compliance.
 export { HeaderMenu, HeaderMenuHero };
 
 // Shared footer re-exported for AES506 surface-orphan compliance.
 export { Footer };
-
-export const registry = {
-  HeaderMenu,
-  HeaderMenuHero,
-  Footer,
-  QueueSurface,
-  GallerySurface,
-  StudioLanding,
-  HOME_ROUTES,
-};
 
 // ---------------------------------------------------------------------------
 // Home
@@ -269,211 +247,6 @@ function HomeRoot() {
 export const APP_ROUTES: string[] = ["/queue", "/gallery", "/studio"];
 
 // ---------------------------------------------------------------------------
-// Live state helpers — localStorage-backed run tracking
-// ---------------------------------------------------------------------------
-
-const RUN_KEY = "pt-active-run";
-const COMPLETED_KEY = "pt-completed-runs";
-
-function loadActiveRun(): string | null {
-  try {
-    return typeof window !== "undefined" && window.localStorage
-      ? window.localStorage.getItem(RUN_KEY)
-      : null;
-  } catch {
-    return null;
-  }
-}
-
-function clearActiveRun(): void {
-  try {
-    if (typeof window !== "undefined" && window.localStorage) {
-      window.localStorage.removeItem(RUN_KEY);
-    }
-  } catch {
-    // ignore
-  }
-}
-
-function loadCompletedRuns(): ReadonlyArray<{ id: string; outputPath?: string | null; sizeBytes?: number | null; durationSeconds?: number }> {
-  try {
-    const raw = typeof window !== "undefined" && window.localStorage
-      ? window.localStorage.getItem(COMPLETED_KEY)
-      : null;
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Smart containers
-// ---------------------------------------------------------------------------
-
-/**
- * QueueContainer wraps QueueSurface with live client aggregate state.
- * Tracks active renders via watchProgress, persists completed runs locally,
- * and maps aggregate VOs into the passive QueueSurface prop contract.
- */
-function QueueContainer() {
-  const client = useOptionalClient();
-  const [activeRunId, setActiveRunId] = useState<string | null>(() => loadActiveRun());
-  const [completed] = useState<ReadonlyArray<CompletedItem>>(() =>
-    loadCompletedRuns().map((r) => ({
-      id: r.id,
-      inputPath: "",
-      outputPath: r.outputPath ?? undefined,
-      sizeBytes: r.sizeBytes ?? undefined,
-      durationSeconds: r.durationSeconds ?? 0,
-      imageSrc: undefined,
-    }))
-  );
-  const [currentStage, setCurrentStage] = useState<string | null>(null);
-  const [currentPercent, setCurrentPercent] = useState<number>(0);
-
-  useEffect(() => {
-    if (!client || !activeRunId) return;
-    const unsub = client.watchProgress(
-      activeRunId,
-      () => {}, // status — not surfaced directly
-      (stageObj) => setCurrentStage(stageObj.stage),
-      (snapshot) => {
-        setCurrentStage(snapshot.stage);
-        setCurrentPercent(snapshot.percent);
-      },
-      () => {
-        // on complete — persisted item is handled by handleStartRender callers
-      },
-      () => {
-        setCurrentStage(null);
-        setCurrentPercent(0);
-      },
-    );
-    return unsub;
-  }, [client, activeRunId]);
-
-  const activeRun: RunHandle | null = activeRunId
-    ? { run_id: activeRunId, state: currentStage ?? "pending", input_path: "" }
-    : null;
-  const activeProgress: ProgressSnapshot | null = activeRunId
-    ? { run_id: activeRunId, stage: currentStage ?? "idle", current: 0, total: 100, percent: currentPercent, message: "" }
-    : null;
-
-  function handleCancel(): void {
-    if (!client || !activeRunId) return;
-    client.cancel(activeRunId).finally(() => {
-      setActiveRunId(null);
-      clearActiveRun();
-      setCurrentStage(null);
-      setCurrentPercent(0);
-    });
-  }
-
-  return createElement(QueueSurface, {
-    active: { run: activeRun, progress: activeProgress },
-    queued: [],
-    completed,
-    onPause: handleCancel,
-    onCancel: handleCancel,
-    onDownload: (_id: string) => undefined,
-  });
-}
-
-/**
- * StudioContainer wraps StudioLanding with a live onRender handler
- * that drives the backend through the client aggregate.
- */
-function StudioContainer() {
-  const client = useOptionalClient();
-  return createElement(StudioLanding, {
-    onRender: client
-      ? (_settings: { quality: string; resolution: string }) => {
-          // In a future PR the studio UI will expose an input path picker.
-          // For now startRender requires a path; the user provides one via
-          // an input field added in the next iteration. This stub logs so
-          // the wire is verified end-to-end without a blocking prompt.
-          console.warn("studio-render: provide inputPath before calling startRender");
-        }
-      : undefined,
-  });
-}
-
-// Mock data for Gallery page — left in place; gallery endpoints not wired by client aggregate yet.
-const DEMO_GALLERY_FEATURED_ART =
-  "https://lh3.googleusercontent.com/aida-public/AB6AXuDzH_Qujrtr7qLpmxSPPizqLlwLfrxH4ukPZHsFezHecCbbhZsCWa07aPiJXAI9KdThGO4cUwNnSt2h_Z67luqgrC1uQvHdphwxqOiflatYR_jNF2sRm2tK6L4OEOJ1lPVD7iBEvafUYMdidty0ZAh5c7XOHy1AVISSVvV3d3af8rXjPCW68l7igRt7xYJTlvH8UOPMZyYBawJZlBDPhodZY6HtfnUhSGNlrqoqB_EH";
-const DEMO_GALLERY_ART_CYBERPUNK =
-  "https://lh3.googleusercontent.com/aida-public/AB6AXuBv9wSJg4gGHSGlNhLBGGNOKplIxYrihdmL0KfEw6_p7ZQzUBElF5MdGdeZo28uB9UUXyxm_gDo_K5GtHSs8Exv5yt6lWUdkYZaZBd-MLEHBANZ-1SReS_aOgDzMZFbbMG2f4B_qNogZjesSEQmgL46p1RkRT69T-yfKQXXOxhnq4BHCybCMvZ4IOEkR9spGtpiTEv_7yxx5BYz7AEd0CKglJ7b0eM2aOplpKXvqNHs";
-const DEMO_GALLERY_ART_DENIM =
-  "https://lh3.googleusercontent.com/aida-public/AB6AXuD0Iw5K7hlrf5FYfiCJ9v7oAI315NoFsKZltEaX-HUyOTqJcbONlWI5Lwxans6dsI8QB83c2HaaucVqj3trCiLdMhpFFLUdCyq8rx8AekdD7JtzzLWC19BQKX608PlP-2jTWXwzp5WBMpbMN2ej3Z9oPIgJT9XCu--r1BmhPP9tAKBOyK-1bJw1n-8V1dZ5-IWezizwVfkY96O1IQRPZfSab7NIWVJNvZgtYRjxbw60";
-const DEMO_GALLERY_ART_TEE =
-  "https://lh3.googleusercontent.com/aida-public/AB6AXuBl5yESMAoQCbgirmi5P6XIjeZhTNzi4E0-1fC4kCzzsa0R8lDxpJshi-Rs9i3LGRXLbmx9bNQUAvEBfch2aY59AO_d0ITOd-UoksAYBACBd6YBIaRkpbtE4Kxu4QV1Ni4gbrlYdAPzrxUkvZ6VJum5qOMuHrDFJ9br6ru2ybBsKV3hOwENGFzvtbzyH6pEURv-3oOnhjYoC9akhQdT_Yr7I8L6fNuZdXY4Md5aqKLw";
-const DEMO_GALLERY_ART_CARGO =
-  "https://lh3.googleusercontent.com/aida-public/AB6AXuASwytNtux7MIrTXIdoBU1P6-tyMe5b7wEjuFthebfymkQ2YPHT3iuWcSqkrOoVb8vfRR-nQLvfY7dixOTgQ4_rF8rXsArzTUcJ8b7NJeNfjo5Jv6Y8XN9NGBKgocmWYT1PdDaB06P-CCU9GvbNvhNY93IePW05-jGPz_sDZTmVYlaWcXhanNY18SogwXtiQP2ShLlGPleyFezvLGXIXmDxHXdEqe67dLqzma-PIva3";
-const DEMO_GALLERY_ART_VEST =
-  "https://lh3.googleusercontent.com/aida-public/AB6AXuDPTEQsArMGXos49prjCRMxzKLoBHp7WNNwt3lTOjivWXNVdB569PEaeCGlVU9M46aDea_KNewW6F5xw9bHAvetJdKSQw9fz3Hc10ntTn0BfOtEF8aMWo6KA64zVTDY-xcbZ8mKwvFozTXBmfcAcvMSpLz7VkANSUn_qRuKV91C01izDygqDhSGe1-5gZ4v3ECgqO3REmwxMZu0S6gscS_cdSxu84Fvm74h7AejbY8G";
-
-const DEMO_GALLERY_FEATURED: GalleryFeatured = {
-  id: "demo-gallery-featured",
-  title: "Streetwear Oversize Hoodie",
-  imageSrc: DEMO_GALLERY_FEATURED_ART,
-  duration: "00:22",
-  meta: "1080p 60fps • 28.4 MB",
-  path: "hoodie_oversize_apparel.psd • Export preset: Obsidian Glass",
-  badges: ["Featured Render", "ProRes 422"],
-  mediaTag: "1080p 60fps",
-  stamped: "Rendered 14m ago",
-  chips: ["1920×1080", "60 fps", "28.4 MB", "10 Layers"],
-  status: "Ready for production",
-};
-
-const DEMO_GALLERY_RECENT: readonly GalleryItem[] = [
-  {
-    id: "demo-gallery-1",
-    title: "Cyberpunk Techwear Bomber",
-    imageSrc: DEMO_GALLERY_ART_CYBERPUNK,
-    duration: "00:18",
-    meta: "1080p 60fps • 24.5 MB",
-  },
-  {
-    id: "demo-gallery-2",
-    title: "Acid-Wash Denim Jacket",
-    imageSrc: DEMO_GALLERY_ART_DENIM,
-    duration: "00:24",
-    meta: "1080p 60fps • 31.2 MB",
-  },
-  {
-    id: "demo-gallery-3",
-    title: "Minimalist Boxy Tee",
-    imageSrc: DEMO_GALLERY_ART_TEE,
-    duration: "00:15",
-    meta: "1080p 60fps • 19.1 MB",
-  },
-  {
-    id: "demo-gallery-4",
-    title: "Technical Cargo Pant",
-    imageSrc: DEMO_GALLERY_ART_CARGO,
-    duration: "00:30",
-    meta: "1080p 60fps • 38.7 MB",
-  },
-  {
-    id: "demo-gallery-5",
-    title: "Nylon Windbreaker Vest",
-    imageSrc: DEMO_GALLERY_ART_VEST,
-    duration: "00:20",
-    meta: "1080p 60fps • 27.0 MB",
-  },
-  {
-    id: "demo-gallery-6",
-    title: "Japanese Graphic Longsleeve",
-    imageSrc: DEMO_GALLERY_FEATURED_ART,
-    duration: "00:26",
-    meta: "1080p 60fps • 32.8 MB",
-  },
-];
-
-const DEMO_GALLERY_TOTAL = 12;
-
-// ---------------------------------------------------------------------------
 // App pages
 // ---------------------------------------------------------------------------
 const APP_NAV_LINKS = [
@@ -534,7 +307,7 @@ function QueueRoot() {
   );
 }
 
-/** Gallery page: ShellLayout wraps shared header + hero + GallerySurface + footer. */
+/** Gallery page: ShellLayout wraps shared header + hero + GalleryContainer + footer. */
 function GalleryRoot() {
   return createElement(
     ShellLayout,
@@ -555,21 +328,14 @@ function GalleryRoot() {
         subhead:
           "Browse featured and recent PSD-to-video timelapse renders from the community.",
         metrics: [
-          { value: String(DEMO_GALLERY_TOTAL), label: "Total renders" },
-          { value: "Featured", label: "Oversize Hoodie" },
+          { value: "—", label: "Total renders" },
+          { value: "Featured", label: "Latest" },
           { value: "1080p 60fps", label: "Export quality" },
         ],
       }),
       footer: createElement(Footer, APP_FOOTER),
     },
-    createElement(GallerySurface, {
-      featured: DEMO_GALLERY_FEATURED,
-      recent: DEMO_GALLERY_RECENT,
-      completedCount: DEMO_GALLERY_TOTAL,
-      onPlay: () => undefined,
-      onDownload: () => undefined,
-      onRefresh: () => undefined,
-    }),
+    createElement(GalleryContainer),
   );
 }
 
@@ -605,7 +371,7 @@ export function resolveRootComponent(): ComponentType<{}> {
   return HOME_ROUTES.includes(hash) ? HomeRoot : HomeRoot;
 }
 
-export { HomeRoot, QueueRoot, GalleryRoot, StudioRoot };
+export { HomeRoot, QueueRoot, GalleryRoot, StudioRoot, GalleryContainer };
 
 function RootRouter() {
   const [Component, setComponent] =

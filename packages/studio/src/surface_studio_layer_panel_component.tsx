@@ -1,58 +1,114 @@
-import { useState, useRef, type JSX, type DragEvent, type ChangeEvent } from "react";
+import {
+  useState,
+  useRef,
+  useEffect,
+  type JSX,
+  type MouseEvent as ReactMouseEvent,
+  type DragEvent,
+  type ChangeEvent,
+} from "react";
 
-const DEFAULT_LAYERS: readonly {
-  readonly id: string;
-  readonly label: string;
-  readonly active?: boolean;
-}[] = [
-  { id: "L1", label: "Collar & Neck Ribbing" },
-  { id: "L2", label: "Chest Graphic & Print Artwork" },
-  { id: "L3", label: "Front Kangaroo Pocket" },
-  { id: "L4", label: "Shadowing & Fabric Folds", active: true },
-  { id: "L5", label: "Metal Zipper & Drawstring Hardware" },
-  { id: "L6", label: "Sleeve Rib Cuffs & Hem" },
-  { id: "L7", label: "Shoulder & Arm Seam Stitching" },
-  { id: "L8", label: "Base Fabric Body Silhouette" },
-  { id: "L9", label: "Technical Spec Annotations" },
-  { id: "L10", label: "Background Color & Canvas Grid" },
-];
+/**
+ * Source PSD document & layer panel (role: component).
+ *
+ * Passive surface: all data flows through props. File pick / drag-drop and
+ * re-inspection delegate to the owning container through the `onPickFile`
+ * and `onReinspect` callbacks (AES201 / AES406 — no smart logic here).
+ *
+ * When the `layers` / `fileMeta` props are absent (e.g. no live client),
+ * the panel falls back to the hard-coded DEFAULT_LAYERS stack and caption.
+ */
 
-export interface StudioLayer {
-  readonly id: string;
-  readonly label: string;
-  readonly visible: boolean;
+export interface StudioLayerRow {
+  readonly id: string; // synthetic, stable ("layer-0"...)
+  readonly label: string; // LayerPayload.name
+  readonly visible: boolean; // LayerPayload.visible
+  readonly classification?: string;
+}
+
+export interface StudioFileMeta {
+  readonly name: string; // user's file name
+  readonly sizeLabel: string; // "184.2 MB · RGB 16-bit"
+  readonly dimensions?: string; // "3000 × 3000"
+  readonly layerCount?: number;
 }
 
 export interface StudioLayerPanelProps {
   className?: string;
-  readonly layers?: readonly StudioLayer[];
-  readonly onDropFile?: (file: File) => void;
+  readonly layers?: readonly StudioLayerRow[];
+  readonly fileMeta?: StudioFileMeta;
+  readonly onPickFile?: (file: File) => void;
   readonly onSelectLayer?: (layerId: string) => void;
+  readonly onReinspect?: () => void;
+}
+
+// Fallback layer stack + caption, used only when the `layers` / `fileMeta`
+// props are absent (no live inspect payload available).
+const DEFAULT_LAYERS: readonly StudioLayerRow[] = [
+  { id: "L1", label: "Collar & Neck Ribbing", visible: true },
+  { id: "L2", label: "Chest Graphic & Print Artwork", visible: true },
+  { id: "L3", label: "Front Kangaroo Pocket", visible: true },
+  { id: "L4", label: "Shadowing & Fabric Folds", visible: true },
+  { id: "L5", label: "Metal Zipper & Drawstring Hardware", visible: true },
+  { id: "L6", label: "Sleeve Rib Cuffs & Hem", visible: true },
+  { id: "L7", label: "Shoulder & Arm Seam Stitching", visible: true },
+  { id: "L8", label: "Base Fabric Body Silhouette", visible: true },
+  { id: "L9", label: "Technical Spec Annotations", visible: true },
+  { id: "L10", label: "Background Color & Canvas Grid", visible: true },
+];
+
+const DEFAULT_FILE_META: StudioFileMeta = {
+  name: "hoodie_oversize_apparel_design.psd",
+  sizeLabel: "184.2 MB · RGB 16-bit",
+};
+
+function hiddenLayerIds(layers: readonly StudioLayerRow[]): Set<string> {
+  return new Set(
+    layers.filter((l) => !l.visible).map((l) => l.id),
+  );
 }
 
 export function StudioLayerPanel({
   className,
   layers,
-  onDropFile,
+  fileMeta,
+  onPickFile,
   onSelectLayer,
+  onReinspect,
 }: StudioLayerPanelProps): JSX.Element {
   const [searchQuery, setSearchQuery] = useState("");
-  const [activeLayerId, setActiveLayerId] = useState<string>("L4");
-  const [hiddenIds, setHiddenIds] = useState<Set<string>>(new Set());
+  const [activeLayerId, setActiveLayerId] = useState<string>(
+    () => layers?.[0]?.id ?? "L4",
+  );
+  const [hiddenIds, setHiddenIds] = useState<Set<string>>(
+    () => hiddenLayerIds(layers ?? []),
+  );
   const [isDragging, setIsDragging] = useState(false);
-  const [fileMeta, setFileMeta] = useState<{ name: string; meta: string }>({
-    name: "hoodie_oversize_apparel_design.psd",
-    meta: "184.2 MB · RGB 16-bit",
-  });
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Re-sync visibility / focus when the inspected layer set changes
+  // (a fresh inspectFull result replaces the fallback stack).
+  useEffect(() => {
+    setHiddenIds(hiddenLayerIds(layers ?? []));
+    setActiveLayerId(layers?.[0]?.id ?? "L4");
+  }, [layers]);
+
   const rawLayers = layers ?? DEFAULT_LAYERS;
+  const meta = fileMeta ?? DEFAULT_FILE_META;
   const filteredLayers = rawLayers.filter((l) =>
     l.label.toLowerCase().includes(searchQuery.trim().toLowerCase()),
   );
 
-  const toggleVisibility = (id: string, e: React.MouseEvent) => {
+  const metaLine = [
+    meta.sizeLabel,
+    meta.dimensions ? ` · ${meta.dimensions}` : "",
+    meta.layerCount != null ? ` · ${meta.layerCount} layers` : "",
+  ]
+    .filter(Boolean)
+    .join("");
+
+  const toggleVisibility = (id: string, e: ReactMouseEvent) => {
     e.stopPropagation();
     setHiddenIds((prev) => {
       const next = new Set(prev);
@@ -70,13 +126,10 @@ export function StudioLayerPanel({
     onSelectLayer?.(id);
   };
 
+  // Delegate file pick / drag-drop to the container, which drives
+  // client.inspectFull(serverPath). The panel itself stays passive.
   const processFile = (file: File) => {
-    const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
-    setFileMeta({
-      name: file.name,
-      meta: `${sizeMb} MB · RGB 16-bit`,
-    });
-    onDropFile?.(file);
+    onPickFile?.(file);
   };
 
   const handleDrop = (e: DragEvent<HTMLDivElement>) => {
@@ -94,13 +147,10 @@ export function StudioLayerPanel({
   };
 
   const handleReset = () => {
-    setFileMeta({
-      name: "hoodie_oversize_apparel_design.psd",
-      meta: "184.2 MB · RGB 16-bit",
-    });
     setSearchQuery("");
-    setHiddenIds(new Set());
-    setActiveLayerId("L4");
+    setHiddenIds(hiddenLayerIds(layers ?? []));
+    setActiveLayerId(layers?.[0]?.id ?? "L4");
+    onReinspect?.();
   };
 
   return (
@@ -125,6 +175,7 @@ export function StudioLayerPanel({
           type="button"
           className="pt-studio-sidebar-refresh"
           aria-label="Refresh PSD document"
+          title="Re-inspect PSD document"
           onClick={handleReset}
         >
           ↻
@@ -134,10 +185,10 @@ export function StudioLayerPanel({
       <div className="pt-studio-sidebar-file">
         <div className="pt-studio-sidebar-file-icon">Ps</div>
         <div className="pt-studio-sidebar-file-info">
-          <span className="pt-studio-sidebar-file-name" title={fileMeta.name}>
-            {fileMeta.name.length > 30 ? `${fileMeta.name.slice(0, 27)}...` : fileMeta.name}
+          <span className="pt-studio-sidebar-file-name" title={meta.name}>
+            {meta.name.length > 30 ? `${meta.name.slice(0, 27)}...` : meta.name}
           </span>
-          <span className="pt-studio-sidebar-file-meta">{fileMeta.meta}</span>
+          <span className="pt-studio-sidebar-file-meta">{metaLine}</span>
         </div>
         <button
           type="button"
@@ -250,6 +301,23 @@ export function StudioLayerPanel({
                 >
                   <span className="pt-studio-sidebar-layer-id">{layer.id}</span>
                   <span className="pt-studio-sidebar-layer-label">{layer.label}</span>
+                  {layer.classification ? (
+                    <span
+                      className="pt-studio-sidebar-layer-class"
+                      title={layer.classification}
+                      style={{
+                        fontSize: "10px",
+                        color: "#a5b4fc",
+                        background: "rgba(99, 102, 241, 0.12)",
+                        border: "1px solid rgba(99, 102, 241, 0.28)",
+                        borderRadius: "4px",
+                        padding: "0 5px",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {layer.classification}
+                    </span>
+                  ) : null}
                   <button
                     type="button"
                     className="pt-studio-sidebar-layer-visibility"
