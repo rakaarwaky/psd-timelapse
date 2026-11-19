@@ -5687,9 +5687,8 @@ body:has(.pt-app-page) {
   align-items: center;
   justify-content: center;
   padding: 0 0.625rem;
-  border-radius: var(--pt-radius-full);
   background: rgba(13, 17, 23, 0.7);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
   font-family: var(--pt-font-mono);
   font-size: 0.6875rem;
   font-weight: 700;
