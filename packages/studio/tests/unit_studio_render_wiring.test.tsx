@@ -41,19 +41,26 @@ function renderWithClient(
 function createMockClient(
   overrides: Partial<IClientAggregate> = {},
 ): IClientAggregate {
+  const execute = vi.fn(async (input: { operation: string }) => {
+    switch (input.operation) {
+      case "start_render":
+        return { handle: { runId: { value: "mock-run-id" } } };
+      case "list_completed_runs":
+        return { completedRuns: [] };
+      case "download_output":
+        return { download: undefined };
+      case "inspect_full":
+        return { inspectFull: undefined };
+      case "cancel":
+        return undefined;
+      case "watch_progress":
+        return { unsubscribe: () => undefined };
+      default:
+        return {};
+    }
+  });
   return {
-    inspect: vi.fn(),
-    inspectFull: vi.fn(),
-    startRender: vi.fn(),
-    checkProgress: vi.fn(),
-    fetchResult: vi.fn(),
-    cancel: vi.fn(),
-    retry: vi.fn(),
-    watchProgress: vi.fn(() => () => undefined),
-    probeHealth: vi.fn(),
-    loadConfig: vi.fn(),
-    downloadOutput: vi.fn(),
-    listCompletedRuns: vi.fn(() => Promise.resolve([])),
+    execute,
     ...overrides,
   } as unknown as IClientAggregate;
 }
@@ -241,12 +248,14 @@ describe("StudioContainer — handleRender wiring (PR-4)", () => {
     expect(screen.getByTestId("studio-server-path-error")).toHaveTextContent(
       "Server path is required before starting a render",
     );
-    expect(client.startRender).not.toHaveBeenCalled();
+    expect(client.execute).not.toHaveBeenCalledWith(
+      expect.objectContaining({ operation: "start_render" }),
+    );
   });
 
   it("surfaces the startRender rejection in the studio-server-path-error node", async () => {
     const client = createMockClient();
-    vi.mocked(client.startRender).mockRejectedValueOnce(new Error("render failed"));
+    vi.mocked(client.execute).mockRejectedValueOnce(new Error("render failed"));
     renderWithClient(<StudioContainer />, client);
     fireEvent.change(screen.getByTestId("studio-server-path-input"), {
       target: { value: "/psd/hoodie.psd" },
@@ -259,10 +268,8 @@ describe("StudioContainer — handleRender wiring (PR-4)", () => {
 
   it("persists the run and navigates to #queue on successful startRender", async () => {
     const client = createMockClient();
-    vi.mocked(client.startRender).mockResolvedValueOnce({
-      runId: "r42",
-      state: "planning",
-      inputPath: "/psd/hoodie.psd",
+    vi.mocked(client.execute).mockResolvedValueOnce({
+      handle: { runId: { value: "r42" } },
     });
     renderWithClient(<StudioContainer />, client);
     fireEvent.change(screen.getByTestId("studio-server-path-input"), {
@@ -270,7 +277,12 @@ describe("StudioContainer — handleRender wiring (PR-4)", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: /play_arrow RENDER/i }));
     await waitFor(() => expect(window.location.hash).toBe("#queue"));
-    expect(client.startRender).toHaveBeenCalledWith("/psd/hoodie.psd");
+    expect(client.execute).toHaveBeenCalledWith(
+      expect.objectContaining({
+        operation: "start_render",
+        inputPath: { value: "/psd/hoodie.psd" },
+      }),
+    );
     expect(loadActiveRun()).toEqual({
       runId: "r42",
       inputPath: "/psd/hoodie.psd",
