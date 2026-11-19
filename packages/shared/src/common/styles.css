@@ -2635,7 +2635,6 @@ body:has(.pt-app-page) {
   max-width: 1240px;
   margin: 0 auto;
   padding: 1rem 2rem 0.5rem;
-  min-height: 100vh;
 }
 
 .pt-queue-head {
@@ -2740,10 +2739,7 @@ body:has(.pt-app-page) {
   .pt-queue-body {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    align-items: stretch;
     gap: 1rem;
-    /* Fill the remaining height of the page; each column scrolls on its own. */
-    flex: 1;
     min-height: 0;
   }
 
