@@ -4950,8 +4950,11 @@ body:has(.pt-app-page) {
 
 .pt-studio {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
   overflow-x: hidden;
-  min-height: 100vh;
   background: #070a0e;
   color: #e2e6ee;
   font-family: var(--pt-font-sans);
@@ -4995,8 +4998,9 @@ body:has(.pt-app-page) {
   z-index: 10;
   display: flex;
   gap: 1rem;
-  padding: 4rem 1rem 1rem;
-  height: calc(100vh - 5rem);
+  padding: 1rem;
+  flex: 1;
+  min-height: 0;
   overflow: hidden;
 }
 
