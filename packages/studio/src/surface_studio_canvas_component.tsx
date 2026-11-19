@@ -404,27 +404,29 @@ export function StudioCanvas({
       <footer className="pt-studio-bottom-bar">
         <div className="pt-studio-bottom-bar-inner">
           <div className="pt-studio-bottom-section">
-            <span className="pt-studio-bottom-label">QUALITY</span>
-            <div
-              className="pt-studio-quality-slider"
-              style={{ gridTemplateColumns: `repeat(3, 1fr)` }}
-            >
-              <span
-                className="pt-studio-quality-slider-thumb"
-                style={{ transform: `translateX(${QUALITY_OPTIONS.indexOf(quality) * 100}%)` }}
-                aria-hidden="true"
-              />
-              {QUALITY_OPTIONS.map((q) => (
-                <button
-                  key={q}
-                  type="button"
-                  className={`pt-studio-quality-option${quality === q ? " pt-studio-quality-option-active" : ""}`}
-                  onClick={() => setQuality(q)}
-                  aria-pressed={quality === q}
-                >
-                  {q}
-                </button>
-              ))}
+            <div className="pt-studio-quality-slider">
+              <span className="pt-studio-quality-slider-label">QUALITY</span>
+              <div
+                className="pt-studio-quality-slider-options"
+                style={{ gridTemplateColumns: `repeat(3, 1fr)` }}
+              >
+                <span
+                  className="pt-studio-quality-slider-thumb"
+                  style={{ transform: `translateX(${QUALITY_OPTIONS.indexOf(quality) * 100}%)` }}
+                  aria-hidden="true"
+                />
+                {QUALITY_OPTIONS.map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    className={`pt-studio-quality-option${quality === q ? " pt-studio-quality-option-active" : ""}`}
+                    onClick={() => setQuality(q)}
+                    aria-pressed={quality === q}
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
