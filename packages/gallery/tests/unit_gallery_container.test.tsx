@@ -37,17 +37,18 @@ describe("GalleryContainer", () => {
     });
 
     mockClient = {
-      inspect: vi.fn(),
-      startRender: vi.fn(),
-      checkProgress: vi.fn(),
-      fetchResult: vi.fn(),
-      cancel: vi.fn(),
-      retry: vi.fn(),
-      watchProgress: vi.fn(() => () => undefined),
-      probeHealth: vi.fn(),
-      loadConfig: vi.fn(),
-      listCompletedRuns: vi.fn(),
-      downloadOutput: vi.fn(),
+      execute: vi.fn(async (input: { operation: string }) => {
+        switch (input.operation) {
+          case "list_completed_runs":
+            return { completedRuns: [] };
+          case "download_output":
+            return { download: undefined };
+          case "watch_progress":
+            return { unsubscribe: () => undefined };
+          default:
+            return {};
+        }
+      }),
     } as unknown as IClientAggregate;
   });
 
@@ -86,7 +87,7 @@ describe("GalleryContainer", () => {
         durationSeconds: 18,
       },
     ];
-    vi.mocked(mockClient.listCompletedRuns).mockResolvedValueOnce(runs);
+    vi.mocked(mockClient.execute).mockResolvedValueOnce({ completedRuns: runs });
 
     renderWithClient();
 
@@ -106,10 +107,14 @@ describe("GalleryContainer", () => {
     const recentSection = screen.getByRole("region", { name: "Recent renders" });
     expect(within(recentSection).getByText("bomber")).toBeInTheDocument();
     expect(within(recentSection).queryByText("hoodie")).not.toBeInTheDocument();
+
+    expect(mockClient.execute).toHaveBeenCalledWith(
+      expect.objectContaining({ operation: "list_completed_runs" }),
+    );
   });
 
   it("handles listCompletedRuns rejection gracefully", async () => {
-    vi.mocked(mockClient.listCompletedRuns).mockRejectedValueOnce(new Error("Network error"));
+    vi.mocked(mockClient.execute).mockRejectedValueOnce(new Error("Network error"));
     renderWithClient();
 
     await waitFor(() => {
@@ -126,13 +131,15 @@ describe("GalleryContainer", () => {
         durationSeconds: 10,
       },
     ];
-    vi.mocked(mockClient.listCompletedRuns).mockResolvedValueOnce(runs);
-    const mockBlob = new Blob(["video-content"], { type: "video/mp4" });
-    vi.mocked(mockClient.downloadOutput).mockResolvedValueOnce({
-      blob: mockBlob,
-      filename: "hoodie.mp4",
-      sizeBytes: 13,
-    });
+    vi.mocked(mockClient.execute)
+      .mockResolvedValueOnce({ completedRuns: runs })
+      .mockResolvedValueOnce({
+        download: {
+          blob: new Blob(["video-content"], { type: "video/mp4" }),
+          filename: "hoodie.mp4",
+          sizeBytes: 13,
+        },
+      });
 
     renderWithClient();
 
@@ -147,7 +154,14 @@ describe("GalleryContainer", () => {
       expect(video).toBeInTheDocument();
       expect(video.src).toBe(createdUrls[0]);
     });
-    expect(mockClient.downloadOutput).toHaveBeenCalledWith("run-1");
+
+    const downloadCalls = vi.mocked(mockClient.execute).mock.calls.filter(
+      (c) => c[0].operation === "download_output",
+    );
+    expect(downloadCalls).toHaveLength(1);
+    expect(downloadCalls[0][0]).toEqual(
+      expect.objectContaining({ operation: "download_output", runId: { value: "run-1" } }),
+    );
   });
 
   it("handles downloadOutput error gracefully without crashing", async () => {
@@ -159,8 +173,9 @@ describe("GalleryContainer", () => {
         durationSeconds: 10,
       },
     ];
-    vi.mocked(mockClient.listCompletedRuns).mockResolvedValueOnce(runs);
-    vi.mocked(mockClient.downloadOutput).mockRejectedValueOnce(new Error("Download failed"));
+    vi.mocked(mockClient.execute)
+      .mockResolvedValueOnce({ completedRuns: runs })
+      .mockRejectedValueOnce(new Error("Download failed"));
 
     renderWithClient();
 
@@ -185,12 +200,15 @@ describe("GalleryContainer", () => {
         durationSeconds: 10,
       },
     ];
-    vi.mocked(mockClient.listCompletedRuns).mockResolvedValueOnce(runs);
-    vi.mocked(mockClient.downloadOutput).mockResolvedValueOnce({
-      blob: new Blob(["video"]),
-      filename: "hoodie.mp4",
-      sizeBytes: 5,
-    });
+    vi.mocked(mockClient.execute)
+      .mockResolvedValueOnce({ completedRuns: runs })
+      .mockResolvedValueOnce({
+        download: {
+          blob: new Blob(["video"]),
+          filename: "hoodie.mp4",
+          sizeBytes: 5,
+        },
+      });
 
     renderWithClient();
 
@@ -219,12 +237,13 @@ describe("GalleryContainer", () => {
       { runId: "r2", inputPath: "/b.psd", state: "completed", durationSeconds: 5 },
       { runId: "r3", inputPath: "/c.psd", state: "completed", durationSeconds: 5 },
     ];
-    vi.mocked(mockClient.listCompletedRuns).mockResolvedValueOnce(runs);
-    vi.mocked(mockClient.downloadOutput).mockImplementation(async (id: string): Promise<RenderDownloadVO> => ({
-      blob: new Blob([id]),
-      filename: `${id}.mp4`,
-      sizeBytes: 10,
-    }));
+    vi.mocked(mockClient.execute).mockResolvedValueOnce({ completedRuns: runs });
+
+    // Each download_output returns a distinct blob per runId
+    const downloadImpl = vi.fn(async (_input: { operation: string }) => {
+      return { download: { blob: new Blob(["video"]), filename: "x.mp4", sizeBytes: 10 } };
+    });
+    vi.mocked(mockClient.execute).mockImplementation(downloadImpl);
 
     renderWithClient();
 
@@ -251,12 +270,11 @@ describe("GalleryContainer", () => {
     const runs: RenderCompletedVO[] = [
       { runId: "r1", inputPath: "/a.psd", state: "completed", durationSeconds: 5 },
     ];
-    vi.mocked(mockClient.listCompletedRuns).mockResolvedValueOnce(runs);
-    vi.mocked(mockClient.downloadOutput).mockResolvedValueOnce({
-      blob: new Blob(["video"]),
-      filename: "a.mp4",
-      sizeBytes: 5,
-    });
+    vi.mocked(mockClient.execute)
+      .mockResolvedValueOnce({ completedRuns: runs })
+      .mockResolvedValueOnce({
+        download: { blob: new Blob(["video"]), filename: "a.mp4", sizeBytes: 5 },
+      });
 
     const { unmount } = renderWithClient();
 
