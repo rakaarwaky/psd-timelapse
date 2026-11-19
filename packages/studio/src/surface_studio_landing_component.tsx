@@ -63,15 +63,16 @@ export function StudioLanding({
             onRender={onRender}
             runId={runId}
             progress={progress}
+            onPickFile={onPickFile}
+            onReinspect={onReinspect}
+            hasDocument={Boolean(fileMeta)}
+            fileMeta={fileMeta}
           />
         </main>
         <aside className="pt-studio-sidebar">
           <StudioLayerPanel
             layers={layers}
-            fileMeta={fileMeta}
-            onPickFile={onPickFile}
             onSelectLayer={onSelectLayer}
-            onReinspect={onReinspect}
           />
         </aside>
       </div>
