@@ -5674,7 +5674,7 @@ body:has(.pt-app-page) {
   align-items: stretch;
   position: relative;
   isolation: isolate;
-  padding: 0.1875rem;
+  padding: 0 0.1875rem;
   border-radius: var(--pt-radius-full);
   border: 1px solid rgba(255, 255, 255, 0.08);
   background: rgba(0, 0, 0, 0.55);
