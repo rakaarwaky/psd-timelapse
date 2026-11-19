@@ -341,7 +341,7 @@ function CompletedCard({
   );
 }
 
-function QueueSectionHead({
+function QueueBannerHead({
   icon,
   title,
   aside,
@@ -351,11 +351,11 @@ function QueueSectionHead({
   aside?: ReactNode;
 }) {
   return (
-    <div className="pt-queue-section-head">
+    <div className="pt-queue-banner-head">
       <span className="material-symbols-outlined" aria-hidden="true">
         {icon}
       </span>
-      <h2 className="pt-queue-section-title">{title}</h2>
+      <h2 className="pt-queue-banner-title">{title}</h2>
       {aside}
     </div>
   );
@@ -425,30 +425,10 @@ export function QueueSurface({
           <QueuePageHead activeCount={activeCount} />
 
           <section
-            className="pt-queue-section"
-            aria-label={ariaLabelActive ?? "Active processing"}
-          >
-            {active.run !== null ? (
-              <ActiveProcessing
-                run={active.run}
-                progress={active.progress}
-                imageSrc={activeImageSrc}
-                onPause={handleTogglePause}
-                onCancel={onCancel}
-                isPaused={pausedRunIds.has(active.run.run_id)}
-              />
-            ) : (
-              <div className="pt-queue-card pt-queue-card-idle">
-                <p className="pt-queue-empty">No active render.</p>
-              </div>
-            )}
-          </section>
-
-          <section
-            className="pt-queue-section"
+            className="pt-queue-banner"
             aria-label={ariaLabelQueued ?? "Queued renders"}
           >
-            <QueueSectionHead icon="hourglass_top" title="Queued" />
+            <QueueBannerHead icon="hourglass_top" title="Queued" />
             {visibleQueued.length > 0 ? (
               <div className="pt-queue-panel">
                 {visibleQueued.map((item) => (
@@ -467,26 +447,41 @@ export function QueueSurface({
           </section>
 
           <section
-            className="pt-queue-section"
+            className="pt-queue-banner pt-queue-banner-active"
+            aria-label={ariaLabelActive ?? "Active processing"}
+          >
+            <QueueBannerHead icon="bolt" title="Active" />
+            {active.run !== null ? (
+              <ActiveProcessing
+                run={active.run}
+                progress={active.progress}
+                imageSrc={activeImageSrc}
+                onPause={handleTogglePause}
+                onCancel={onCancel}
+                isPaused={pausedRunIds.has(active.run.run_id)}
+              />
+            ) : (
+              <div className="pt-queue-card pt-queue-card-idle">
+                <p className="pt-queue-empty">No active render.</p>
+              </div>
+            )}
+          </section>
+
+          <section
+            className="pt-queue-banner"
             aria-label={ariaLabelCompleted ?? "Completed renders"}
           >
-            <QueueSectionHead
+            <QueueBannerHead
               icon="check_circle"
               title="Completed"
               aside={
-                <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+                <div className="pt-queue-banner-actions">
                   {visibleCompleted.length > 0 ? (
                     <button
                       type="button"
+                      className="pt-queue-banner-clear"
+                      aria-label={`Clear ${visibleCompleted.length} completed render${visibleCompleted.length === 1 ? "" : "s"}`}
                       onClick={handleClearCompleted}
-                      style={{
-                        background: "none",
-                        border: "none",
-                        color: "var(--pt-muted, #8b919d)",
-                        cursor: "pointer",
-                        fontSize: "12px",
-                        fontFamily: "var(--pt-font-mono, monospace)",
-                      }}
                     >
                       Clear ({visibleCompleted.length})
                     </button>
