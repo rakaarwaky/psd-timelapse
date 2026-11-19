@@ -2742,9 +2742,9 @@ body:has(.pt-app-page) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     align-items: stretch;
     gap: 1rem;
-    /* Columns share one fixed tall height; each scrolls on its own. */
-    height: calc(100vh - 8.5rem);
-    min-height: 30rem;
+    /* Fill the remaining height of the page; each column scrolls on its own. */
+    flex: 1;
+    min-height: 0;
   }
 
   .pt-queue-head {
