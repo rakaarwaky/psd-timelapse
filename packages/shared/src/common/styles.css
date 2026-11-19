@@ -5463,15 +5463,15 @@ body:has(.pt-app-page) {
 .pt-studio-sidebar-layers-search {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.25rem 0.75rem;
+  gap: 0.4rem;
+  padding: 0.1875rem 0.75rem;
   border-radius: var(--pt-radius-lg);
   border: 1px solid rgba(255, 255, 255, 0.06);
   background: rgba(13, 17, 23, 0.5);
 }
 
 .pt-studio-sidebar-layers-search .material-symbols-outlined {
-  font-size: 0.8125rem;
+  font-size: 0.6094rem;
   color: #8b919d;
 }
 
@@ -5480,7 +5480,7 @@ body:has(.pt-app-page) {
   background: transparent;
   border: none;
   font-family: var(--pt-font-mono);
-  font-size: 0.6875rem;
+  font-size: 0.5156rem;
   color: rgba(255, 255, 255, 0.6);
   outline: none;
 }
