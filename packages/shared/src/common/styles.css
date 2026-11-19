@@ -2651,8 +2651,8 @@ body:has(.pt-app-page) {
   align-items: center;
   gap: 0.75rem;
   flex-wrap: wrap;
-  /* Take remaining space so the Add PSD button stays pinned right. */
-  flex: 1;
+  /* Take only content width; space-between pushes the Add PSD button right. */
+  flex-shrink: 1;
   min-width: 0;
 }
 
