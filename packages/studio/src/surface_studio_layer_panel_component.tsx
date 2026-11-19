@@ -156,7 +156,7 @@ export function StudioLayerPanel({
                 fontSize: "12px",
               }}
             >
-              No PSD imported yet. Upload or drop a .PSD to inspect its layers.
+              No PSD imported yet. Upload or Drop a .psd file.
             </li>
           ) : filteredLayers.length === 0 ? (
             <li
