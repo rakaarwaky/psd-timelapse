@@ -38,6 +38,11 @@ import {
   type StudioFileMeta,
 } from "./studio/src/surface_studio_landing_component";
 import type { InspectFullVO } from "./shared/src/client/taxonomy_client_vo.js";
+import type {
+  RenderCompletedVO,
+  RenderDownloadVO,
+} from "./shared/src/client/taxonomy_client_vo.js";
+import type { IClientAggregate } from "./shared/src/client/contract_client_aggregate.js";
 import {
   loadActiveRun,
   clearActiveRun,
@@ -128,6 +133,77 @@ export function triggerDownload(blob: Blob, filename: string): void {
 }
 
 // ---------------------------------------------------------------------------
+// Execute-dispatch helpers — single entry point over IClientAggregate.
+// AES103: centralize every client aggregate call so the smart containers
+// never touch removed direct methods (e.g. client.listCompletedRuns).
+// ---------------------------------------------------------------------------
+
+async function listCompletedRuns(
+  client: IClientAggregate,
+): Promise<RenderCompletedVO[]> {
+  const out = await client.execute({ operation: "list_completed_runs" });
+  return [...(out.completedRuns ?? [])];
+}
+
+async function startRender(
+  client: IClientAggregate,
+  inputPath: string,
+): Promise<{ runId: string }> {
+  const out = await client.execute({
+    operation: "start_render",
+    inputPath: { value: inputPath },
+  });
+  return { runId: out.handle?.runId.value ?? "" };
+}
+
+async function cancelRun(client: IClientAggregate, runId: string): Promise<void> {
+  await client.execute({ operation: "cancel", runId: { value: runId } });
+}
+
+async function downloadOutput(
+  client: IClientAggregate,
+  runId: string,
+): Promise<RenderDownloadVO> {
+  const out = await client.execute({ operation: "download_output", runId: { value: runId } });
+  return out.download ?? { blob: new Blob([]), filename: "", sizeBytes: 0 };
+}
+
+async function inspectFull(client: IClientAggregate, path: string): Promise<InspectFullVO> {
+  const out = await client.execute({ operation: "inspect_full", inputPath: { value: path } });
+  return out.inspectFull!;
+}
+
+function watchProgress(
+  client: IClientAggregate,
+  runId: string,
+  callbacks: {
+    onStatus?: (status: "connecting" | "open" | "closed" | "error") => void;
+    onState?: (state: { stage: string; terminal: boolean }) => void;
+    onProgress?: (snapshot: ProgressSnapshot) => void;
+    onComplete?: (meta: {
+      available: boolean;
+      video_path: string | null;
+      size_bytes: number | null;
+      state: string;
+    }) => void;
+    onError?: (err: Error) => void;
+  },
+): () => void {
+  const unsubPromise = client.execute({
+    operation: "watch_progress",
+    runId: { value: runId },
+    onStatus: callbacks.onStatus,
+    onState: callbacks.onState,
+    onProgress: callbacks.onProgress,
+    onComplete: callbacks.onComplete,
+    onError: callbacks.onError,
+  });
+  return () => {
+    void unsubPromise.then((out) => out.unsubscribe?.());
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Smart containers
 // ---------------------------------------------------------------------------
 
@@ -159,7 +235,7 @@ export function QueueContainer() {
   useEffect(() => {
     if (!client) return;
     let cancelled = false;
-    client.listCompletedRuns().then((runs) => {
+    listCompletedRuns(client).then((runs) => {
       if (cancelled) return;
       const serverItems: CompletedItem[] = runs.map((r) => ({
         id: r.runId,
@@ -192,15 +268,14 @@ export function QueueContainer() {
 
   useEffect(() => {
     if (!client || !activeRunId) return;
-    const unsub = client.watchProgress(
-      activeRunId,
-      () => {}, // status — not surfaced directly
-      (stageObj) => setCurrentStage(stageObj.stage),
-      (snapshot) => {
+    const unsub = watchProgress(client, activeRunId, {
+      onStatus: () => {}, // status — not surfaced directly
+      onState: (stageObj) => setCurrentStage(stageObj.stage),
+      onProgress: (snapshot) => {
         setCurrentStage(snapshot.stage);
         setCurrentPercent(snapshot.percent);
       },
-      (meta) => {
+      onComplete: (meta) => {
         const item: CompletedItem = {
           id: activeRunId,
           inputPath: "",
@@ -220,11 +295,11 @@ export function QueueContainer() {
         });
         resetActiveRun();
       },
-      () => {
+      onError: () => {
         setCurrentStage(null);
         setCurrentPercent(0);
       },
-    );
+    });
     return unsub;
   }, [client, activeRunId, resetActiveRun]);
 
@@ -241,14 +316,14 @@ export function QueueContainer() {
 
   function handleCancel(): void {
     if (!client || !activeRunId) return;
-    client.cancel(activeRunId).finally(() => {
+    cancelRun(client, activeRunId).finally(() => {
       resetActiveRun();
     });
   }
 
   const handleDownload = useCallback((itemId: string) => {
     if (!client) return;
-    client.downloadOutput(itemId).then(({ blob, filename }) => {
+    downloadOutput(client, itemId).then(({ blob, filename }) => {
       triggerDownload(blob, filename);
     }).catch((err: unknown) => {
       console.error("download failed", err);
@@ -299,22 +374,21 @@ export function StudioContainer() {
     if (!client || !activeRunId) return;
     // Only subscribe to progress while the Studio page is the active route.
     if (window.location.hash.slice(1) !== "studio") return;
-    const unsub = client.watchProgress(
-      activeRunId,
-      () => {},
-      (stageObj) => setCurrentStage(stageObj.stage),
-      (snapshot) => {
+    const unsub = watchProgress(client, activeRunId, {
+      onStatus: () => {},
+      onState: (stageObj) => setCurrentStage(stageObj.stage),
+      onProgress: (snapshot) => {
         setCurrentStage(snapshot.stage);
         setCurrentPercent(snapshot.percent);
       },
-      () => {
+      onComplete: () => {
         setCurrentStage("completed");
         setCurrentPercent(100);
       },
-      () => {
+      onError: () => {
         setCurrentStage("failed");
       },
-    );
+    });
     return unsub;
   }, [client, activeRunId]);
 
@@ -335,8 +409,7 @@ export function StudioContainer() {
       return;
     }
     setInspectState({ status: "loading" });
-    client
-      .inspectFull(target)
+    inspectFull(client, target)
       .then((doc) => {
         setInspectState({ status: "ready", doc });
       })
@@ -363,7 +436,7 @@ export function StudioContainer() {
     }
   }
 
-  function handleRender(_settings: { quality: string; resolution: string }) {
+  async function handleRender(_settings: { quality: string; resolution: string }) {
     if (!client) {
       setInspectState({
         status: "error",
@@ -379,21 +452,19 @@ export function StudioContainer() {
       });
       return;
     }
-    client
-      .startRender(pathToRender)
-      .then((handle) => {
-        persistActiveRun(handle.runId, pathToRender);
-        setActiveRunId(handle.runId);
-        setCurrentStage("planning");
-        setCurrentPercent(0);
-        window.location.hash = "#queue";
-      })
-      .catch((err: unknown) => {
-        setInspectState({
-          status: "error",
-          error: err instanceof Error ? err : new Error(String(err)),
-        });
+    try {
+      const { runId } = await startRender(client, pathToRender);
+      persistActiveRun(runId, pathToRender);
+      setActiveRunId(runId);
+      setCurrentStage("planning");
+      setCurrentPercent(0);
+      window.location.hash = "#queue";
+    } catch (err: unknown) {
+      setInspectState({
+        status: "error",
+        error: err instanceof Error ? err : new Error(String(err)),
       });
+    }
   }
 
   const layers: readonly StudioLayerRow[] | undefined = useMemo(
@@ -619,7 +690,7 @@ export function GalleryContainer() {
       return;
     }
     try {
-      const runs = await client.listCompletedRuns();
+      const runs = await listCompletedRuns(client);
       const mapped: GalleryItem[] = runs.map((r) => {
         const stem = r.inputPath.split("/").pop()?.replace(/\.psd$/i, "") ?? r.runId;
         return {
@@ -656,7 +727,7 @@ export function GalleryContainer() {
       if (urlsRef.current.has(id) || pendingRef.current.has(id)) return;
       pendingRef.current.add(id);
       try {
-        const { blob } = await client.downloadOutput(id);
+        const { blob } = await downloadOutput(client, id);
         const url = URL.createObjectURL(blob);
         let evictedId: string | undefined;
         // Bound to 2 concurrent object-URLs; evict oldest when exceeded.
@@ -718,7 +789,7 @@ export function GalleryContainer() {
   const handleDownload = useCallback(
     async (id: string) => {
       if (!client) return;
-      const { blob, filename } = await client.downloadOutput(id);
+      const { blob, filename } = await downloadOutput(client, id);
       triggerBrowserDownload(blob, filename);
     },
     [client],
