@@ -2,9 +2,9 @@
  * Shared header menu (AES surface layer).
  *
  * Reusable glass header used by all 4 pages (Home, Studio, Queue, Gallery).
- * Renders brand badge, capsule nav with active pill + queue badge, settings
- * icon, and user profile. All data flows through props (passive, no business
- * logic). Consumes --pt-* tokens via shared styles.css.
+ * Renders brand badge, capsule nav with active pill + queue badge, and user
+ * profile. All data flows through props (passive, no business logic).
+ * Consumes --pt-* tokens via shared styles.css.
  */
 
 export interface NavLink {
@@ -26,7 +26,6 @@ export interface HeaderMenuProps {
   queueCount: number;
   navLinks: NavLink[];
   isMobileMenuOpen: boolean;
-  onSettings: () => void;
   user?: UserProfile;
   /** Active page identifier — controls aria-current on nav links. */
   activePage?: string;
@@ -34,7 +33,7 @@ export interface HeaderMenuProps {
 
 /**
  * Shared glass header component. Same visual style as home header:
- * fixed glass bar with brand badge, capsule nav, settings, and user chip.
+ * fixed glass bar with brand badge, capsule nav, and user chip.
  */
 export function HeaderMenu({
   brandName,
@@ -42,7 +41,6 @@ export function HeaderMenu({
   queueCount,
   navLinks,
   isMobileMenuOpen,
-  onSettings,
   user,
   activePage,
 }: HeaderMenuProps) {
@@ -87,20 +85,8 @@ export function HeaderMenu({
         </nav>
 
         <div className="pt-header-actions">
-          <button
-            type="button"
-            className="pt-icon-btn"
-            aria-label="Settings"
-            onClick={onSettings}
-          >
-            <span className="material-symbols-outlined" aria-hidden="true">
-              settings
-            </span>
-          </button>
-
           {user ? (
             <div className="pt-header-user-group">
-              <span className="pt-header-divider" />
               <div className="pt-header-user">
                 <div className="pt-header-user-text">
                   <span className="pt-header-user-name">{user.name}</span>

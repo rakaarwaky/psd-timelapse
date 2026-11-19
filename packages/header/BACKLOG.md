@@ -30,7 +30,7 @@ Blocked: None.
 
 | ID             | DESIGN Ref | Work Item                                                                  | Priority | State | Actual Condition                                                                                               | Owner | Dependencies   | Updated    |
 | -------------- | ---------- | -------------------------------------------------------------------------- | -------- | ----- | -------------------------------------------------------------------------------------------------------------- | ----- | ---------------- | ---------- |
-| DS-HEADER-003  | DESIGN.md  | Props interface (`HeaderMenuProps`: brand, navLinks, queueCount, onSettings) | P1       | Done  | `HeaderMenuProps` defined; Taxonomy VOs only                                                                   | @raka | DS-HEADER-001    | 2026-11-17 |
+| DS-HEADER-003  | DESIGN.md  | Props interface (`HeaderMenuProps`: brand, navLinks, queueCount)             | P1       | Done  | `HeaderMenuProps` defined; Taxonomy VOs only                                                                   | @raka | DS-HEADER-001    | 2026-11-17 |
 
 ### DS-HEADER-004
 
@@ -54,7 +54,7 @@ Blocked: None.
 
 | ID             | DESIGN Ref | Work Item                                                                  | Priority | State | Actual Condition                                                                              | Owner | Dependencies   | Updated    |
 | -------------- | ---------- | -------------------------------------------------------------------------- | -------- | ----- | --------------------------------------------------------------------------------------------- | ----- | ---------------- | ---------- |
-| DS-HEADER-007  | DESIGN.md  | Header menu actions: settings, user profile, mobile menu toggle            | P1       | Done  | `HeaderMenuProps.onSettings`, `HeaderMenuProps.user` present                                  | @raka | DS-HEADER-001    | 2026-11-17 |
+| DS-HEADER-007  | DESIGN.md  | Header menu actions: user profile, mobile menu toggle                       | P1       | Done  | `HeaderMenuProps.user` present                                                                                 | @raka | DS-HEADER-001    | 2026-11-17 |
 
 ### DS-HEADER-008
 
