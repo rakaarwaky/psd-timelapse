@@ -10,6 +10,16 @@ import { describe, expect, it, vi } from "vitest";
 import type { CompletedItem, QueuedItem } from "../src/surface_queue_component";
 import { makeRun, makeProgress, makeCompletedItem, renderQueue } from "./unit_queue_test_helpers";
 
+describe("QueueSurface — banner heads", () => {
+  it("renders banner <h2> headings Queued, Active, Completed", () => {
+    renderQueue();
+    const headings = screen.getAllByRole("heading", { level: 2 });
+    expect(headings.map((h) => h.textContent)).toEqual(["Queued", "Active", "Completed"]);
+    expect(headings).toHaveLength(3);
+    expect(headings.every((h) => h.classList.contains("pt-queue-banner-title"))).toBe(true);
+  });
+});
+
 describe("QueueSurface — active section", () => {
   it("renders idle placeholder when no active run", () => {
     renderQueue();
@@ -254,6 +264,64 @@ describe("QueueSurface — ARIA labels", () => {
     expect(screen.getByRole("region", { name: "Custom active" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Custom queued" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Custom completed" })).toBeInTheDocument();
+  });
+});
+
+describe("QueueSurface — active modifier class", () => {
+  it("applies pt-queue-banner-active only to the Active region", () => {
+    renderQueue();
+    const active = screen.getByRole("region", { name: "Active processing" });
+    expect(active.classList.contains("pt-queue-banner-active")).toBe(true);
+    expect(active.classList.contains("pt-queue-banner")).toBe(true);
+
+    const queued = screen.getByRole("region", { name: "Queued renders" });
+    expect(queued.classList.contains("pt-queue-banner-active")).toBe(false);
+    expect(queued.classList.contains("pt-queue-banner")).toBe(true);
+
+    const completed = screen.getByRole("region", { name: "Completed renders" });
+    expect(completed.classList.contains("pt-queue-banner-active")).toBe(false);
+    expect(completed.classList.contains("pt-queue-banner")).toBe(true);
+  });
+});
+
+describe("QueueSurface — clear button", () => {
+  it("is absent when no completed items exist", () => {
+    renderQueue({ completed: [] });
+    expect(screen.queryByRole("button", { name: /Clear \d+ completed render/ })).not.toBeInTheDocument();
+  });
+
+  it("renders with pt-queue-banner-clear class when completed items exist", () => {
+    const completed = [makeCompletedItem()];
+    renderQueue({ completed });
+    const btn = screen.getByRole("button", { name: /Clear \d+ completed render/ });
+    expect(btn.classList.contains("pt-queue-banner-clear")).toBe(true);
+  });
+
+  it("uses singular aria-label for 1 completed item", () => {
+    const completed = [makeCompletedItem()];
+    renderQueue({ completed });
+    const btn = screen.getByRole("button", { name: "Clear 1 completed render" });
+    expect(btn).toBeInTheDocument();
+  });
+
+  it("uses plural aria-label for N (>1) completed items", () => {
+    const completed = [makeCompletedItem(), makeCompletedItem({ id: "c2" }), makeCompletedItem({ id: "c3" })];
+    renderQueue({ completed });
+    const btn = screen.getByRole("button", { name: "Clear 3 completed renders" });
+    expect(btn).toBeInTheDocument();
+  });
+
+  it("clicking Clear removes all completed items and shows empty placeholder", async () => {
+    const completed = [makeCompletedItem(), makeCompletedItem({ id: "c2" })];
+    renderQueue({ completed });
+    const section = screen.getByRole("region", { name: "Completed renders" });
+    expect(section).toHaveTextContent("ok.psd");
+
+    const btn = screen.getByRole("button", { name: /Clear 2 completed renders/ });
+    await userEvent.click(btn);
+
+    expect(screen.getByRole("region", { name: "Completed renders" })).toHaveTextContent("No completed renders");
+    expect(screen.queryByRole("button", { name: /Clear \d+ completed render/ })).not.toBeInTheDocument();
   });
 });
 

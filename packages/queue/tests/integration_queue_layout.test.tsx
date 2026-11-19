@@ -43,6 +43,21 @@ describe("QueueSurface integration — layout composition", () => {
     expect(screen.getByRole("region", { name: "Completed renders" })).toBeInTheDocument();
   });
 
+  it("renders kanban banners in DOM order: Queued -> Active -> Completed", () => {
+    renderQueue({
+      active: { run: makeRun(), progress: makeProgress() },
+      queued: [{ id: "q1", inputPath: "/data/input/first.psd", position: 1 }],
+      completed: [{ id: "c1", inputPath: "/data/input/done.psd", durationSeconds: 120, outputPath: "/data/out/done.mp4" }],
+    });
+
+    const banners = screen.getAllByRole("region");
+    expect(banners.map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Queued renders",
+      "Active processing",
+      "Completed renders",
+    ]);
+  });
+
   it("displays active run, queued item, and completed download together", () => {
     renderQueue({
       active: { run: makeRun(), progress: makeProgress() },

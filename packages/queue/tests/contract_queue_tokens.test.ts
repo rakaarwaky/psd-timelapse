@@ -130,3 +130,29 @@ describe("Queue contract: layout helpers in styles.css", () => {
     expect(css).toMatch(/\.pt-grid\s*\{/);
   });
 });
+
+describe("Queue contract: kanban banner classes in styles.css", () => {
+  it("defines .pt-queue-banner class", () => {
+    expect(css).toMatch(/\.pt-queue-banner\s*\{/);
+  });
+
+  it("defines .pt-queue-banner-active modifier class", () => {
+    expect(css).toMatch(/\.pt-queue-banner-active\s*\{/);
+  });
+
+  it("defines .pt-queue-banner-head class", () => {
+    expect(css).toMatch(/\.pt-queue-banner-head\s*\{/);
+  });
+
+  it("defines .pt-queue-banner-title class", () => {
+    expect(css).toMatch(/\.pt-queue-banner-title\s*\{/);
+  });
+
+  it("defines .pt-queue-banner-actions class", () => {
+    expect(css).toMatch(/\.pt-queue-banner-actions\s*\{/);
+  });
+
+  it("defines .pt-queue-banner-clear class", () => {
+    expect(css).toMatch(/\.pt-queue-banner-clear\s*\{/);
+  });
+});
