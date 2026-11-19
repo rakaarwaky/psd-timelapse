@@ -57,6 +57,9 @@ export function StudioLanding({
       data-qa={dataQa}
       data-testid="studio-landing"
     >
+      <span className="pt-studio-orb pt-studio-orb-a" aria-hidden="true" />
+      <span className="pt-studio-orb pt-studio-orb-b" aria-hidden="true" />
+      <span className="pt-studio-orb pt-studio-orb-c" aria-hidden="true" />
       <div className="pt-studio-body">
         <main className="pt-studio-main">
           <StudioCanvas
