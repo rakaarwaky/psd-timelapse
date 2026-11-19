@@ -182,32 +182,6 @@ export function StudioCanvas({
         <div className="pt-studio-canvas-toolbar">
           <button
             type="button"
-            className="pt-studio-canvas-btn pt-studio-canvas-upload-btn"
-            onClick={() => fileInputRef.current?.click()}
-            aria-label="Upload PSD document"
-            title="Upload PSD document"
-            data-testid="studio-upload-btn"
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>
-              upload
-            </span>
-            Upload
-          </button>
-          {hasDocument ? (
-            <button
-              type="button"
-              className="pt-studio-canvas-btn"
-              onClick={onReinspect}
-              aria-label="Re-inspect PSD document"
-              title="Re-inspect PSD document"
-              data-testid="studio-reinspect-btn"
-            >
-              ↻
-            </button>
-          ) : null}
-          <span className="pt-studio-canvas-divider-v" aria-hidden="true" />
-          <button
-            type="button"
             className="pt-studio-canvas-btn"
             onClick={handleZoomOut}
             aria-label="Zoom out"
@@ -245,6 +219,32 @@ export function StudioCanvas({
             100%
           </button>
           <span className="pt-studio-canvas-divider">⌘</span>
+          <span className="pt-studio-canvas-toolbar-spacer" aria-hidden="true" />
+          <button
+            type="button"
+            className="pt-studio-canvas-btn pt-studio-canvas-upload-btn"
+            onClick={() => fileInputRef.current?.click()}
+            aria-label="Upload PSD document"
+            title="Upload PSD document"
+            data-testid="studio-upload-btn"
+          >
+            <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>
+              upload
+            </span>
+            Upload
+          </button>
+          {hasDocument ? (
+            <button
+              type="button"
+              className="pt-studio-canvas-btn"
+              onClick={onReinspect}
+              aria-label="Re-inspect PSD document"
+              title="Re-inspect PSD document"
+              data-testid="studio-reinspect-btn"
+            >
+              ↻
+            </button>
+          ) : null}
         </div>
       </div>
 

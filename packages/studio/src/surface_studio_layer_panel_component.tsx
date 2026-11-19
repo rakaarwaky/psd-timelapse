@@ -157,7 +157,7 @@ export function StudioLayerPanel({
           ) : null}
         </div>
 
-        <ul className="pt-studio-sidebar-layers-list" aria-label="Layer stack">
+        <ul className="pt-studio-sidebar-layers-list pt-glass-scrollbar" aria-label="Layer stack">
           {filteredLayers.length > 0 ? (
             filteredLayers.map((layer) => {
               const isHidden = hiddenIds.has(layer.id);
