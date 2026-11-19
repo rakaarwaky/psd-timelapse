@@ -46,6 +46,7 @@ import {
   StudioContainer,
   GalleryContainer,
 } from "./root_web_smart_container.js";
+import { UnifiedContainer } from "./root_web_unified_container.js";
 
 // Shared header + hero re-exported for AES506 surface-orphan compliance.
 export { HeaderMenu, HeaderMenuHero };
@@ -80,6 +81,7 @@ function HomeRoot() {
       { id: "studio", label: "Studio", href: "#studio" },
       { id: "queue", label: "Queue", href: "#queue" },
       { id: "gallery", label: "Gallery", href: "#gallery" },
+      { id: "unified", label: "Studio+", href: "#unified" },
     ],
     isMobileMenuOpen: state.isMobileMenuOpen,
     onSettings: () => homeStore.toggleMobileMenu(),
@@ -243,7 +245,7 @@ function HomeRoot() {
 // App pages — all share HeaderMenu; only Home renders a hero (HeaderMenuHero)
 // ---------------------------------------------------------------------------
 
-export const APP_ROUTES: string[] = ["/queue", "/gallery", "/studio"];
+export const APP_ROUTES: string[] = ["/queue", "/gallery", "/studio", "/unified"];
 
 // ---------------------------------------------------------------------------
 // App pages
@@ -253,6 +255,7 @@ const APP_NAV_LINKS = [
   { id: "studio", label: "Studio", href: "#studio" },
   { id: "queue", label: "Queue", href: "#queue" },
   { id: "gallery", label: "Gallery", href: "#gallery" },
+  { id: "unified", label: "Studio+", href: "#unified" },
 ];
 
 const APP_USER = {
@@ -334,6 +337,26 @@ function StudioRoot() {
   );
 }
 
+/** Unified page: ShellLayout wraps shared header + UnifiedContainer + footer. No hero. */
+function UnifiedRoot() {
+  return createElement(
+    ShellLayout,
+    {
+      header: createElement(HeaderMenu, {
+        ...APP_HEADER,
+        queueCount: 0,
+        activePage: "unified",
+        navLinks: APP_NAV_LINKS,
+        isMobileMenuOpen: false,
+        onSettings: () => {},
+        user: APP_USER,
+      }),
+      footer: createElement(Footer, APP_FOOTER),
+    },
+    createElement(UnifiedContainer),
+  );
+}
+
 // Route resolution: app routes win, then the home table, then the
 // home fallback. Re-renders on hashchange/popstate so navigation after
 // mount switches the mounted branch.
@@ -343,10 +366,11 @@ export function resolveRootComponent(): ComponentType<{}> {
   if (hash === "/queue") return QueueRoot;
   if (hash === "/gallery") return GalleryRoot;
   if (hash === "/studio") return StudioRoot;
+  if (hash === "/unified") return UnifiedRoot;
   return HOME_ROUTES.includes(hash) ? HomeRoot : HomeRoot;
 }
 
-export { HomeRoot, QueueRoot, GalleryRoot, StudioRoot, GalleryContainer };
+export { HomeRoot, QueueRoot, GalleryRoot, StudioRoot, UnifiedRoot, GalleryContainer };
 
 function RootRouter() {
   const [Component, setComponent] =
