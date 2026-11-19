@@ -189,7 +189,6 @@ export function StudioCanvas({
           >
             −
           </button>
-          <span className="pt-studio-canvas-zoom">{zoom}%</span>
           <button
             type="button"
             className="pt-studio-canvas-btn"
@@ -210,15 +209,13 @@ export function StudioCanvas({
           </button>
           <button
             type="button"
-            className="pt-studio-canvas-divider"
+            className="pt-studio-canvas-btn"
             onClick={handleZoomActual}
-            aria-label="Actual size 100%"
-            title="Actual size 100%"
-            style={{ background: "none", border: "none", cursor: "pointer", color: "inherit" }}
+            aria-label={`Actual size (${zoom}%)`}
+            title={`Actual size (${zoom}%)`}
           >
-            100%
+            {zoom}%
           </button>
-          <span className="pt-studio-canvas-divider">⌘</span>
           <span className="pt-studio-canvas-toolbar-spacer" aria-hidden="true" />
           <button
             type="button"
