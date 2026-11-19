@@ -9,6 +9,9 @@ import {
 
 import type { StudioFileMeta } from "./surface_studio_layer_panel_component";
 
+const QUALITY_OPTIONS = ["Low", "Med", "High"] as const;
+type QualityOption = (typeof QUALITY_OPTIONS)[number];
+
 export interface StudioCanvasProgress {
   readonly percent: number;
   readonly stage: string;
@@ -47,7 +50,7 @@ export function StudioCanvas({
   fileMeta,
 }: StudioCanvasProps): JSX.Element {
   const [zoom, setZoom] = useState(78);
-  const [quality, setQuality] = useState<"Low" | "Med" | "High">("High");
+  const [quality, setQuality] = useState<QualityOption>(QUALITY_OPTIONS[2]);
   const [resolution, setResolution] = useState<"720p" | "1080p">("1080p");
   const [hasRendered, setHasRendered] = useState(false);
   const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
@@ -402,12 +405,20 @@ export function StudioCanvas({
         <div className="pt-studio-bottom-bar-inner">
           <div className="pt-studio-bottom-section">
             <span className="pt-studio-bottom-label">QUALITY</span>
-            <div className="pt-studio-bottom-quality-pills">
-              {(["Low", "Med", "High"] as const).map((q) => (
+            <div
+              className="pt-studio-quality-slider"
+              style={{ gridTemplateColumns: `repeat(3, 1fr)` }}
+            >
+              <span
+                className="pt-studio-quality-slider-thumb"
+                style={{ transform: `translateX(${QUALITY_OPTIONS.indexOf(quality) * 100}%)` }}
+                aria-hidden="true"
+              />
+              {QUALITY_OPTIONS.map((q) => (
                 <button
                   key={q}
                   type="button"
-                  className={`pt-studio-bottom-pill${quality === q ? " pt-studio-bottom-pill-active" : ""}`}
+                  className={`pt-studio-quality-option${quality === q ? " pt-studio-quality-option-active" : ""}`}
                   onClick={() => setQuality(q)}
                   aria-pressed={quality === q}
                 >

@@ -5668,6 +5668,65 @@ body:has(.pt-app-page) {
   gap: 0.375rem;
 }
 
+/* Sliding quality selector: a single rounded track with one highlighted
+   thumb that glides between the Low / Med / High options. */
+.pt-studio-quality-slider {
+  display: grid;
+  position: relative;
+  isolation: isolate;
+  padding: 0.1875rem;
+  border-radius: var(--pt-radius-full);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+
+.pt-studio-quality-slider-thumb {
+  position: absolute;
+  top: 0.1875rem;
+  bottom: 0.1875rem;
+  left: 0.1875rem;
+  width: calc((100% - 0.375rem) / 3);
+  border-radius: var(--pt-radius-full);
+  background: linear-gradient(180deg, #ffffff 0%, #eef1f6 100%);
+  box-shadow:
+    0 0 16px rgba(255, 255, 255, 0.55),
+    0 2px 6px rgba(0, 0, 0, 0.45);
+  transition: transform var(--pt-duration-base) var(--pt-ease);
+  will-change: transform;
+  z-index: 0;
+}
+
+.pt-studio-quality-option {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.1875rem 0.75rem;
+  border: none;
+  border-radius: var(--pt-radius-full);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.5);
+  font-family: var(--pt-font-mono);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition:
+    color var(--pt-duration-fast) var(--pt-ease),
+    text-shadow var(--pt-duration-fast) var(--pt-ease);
+}
+
+.pt-studio-quality-option:hover:not(.pt-studio-quality-option-active) {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.pt-studio-quality-option-active {
+  color: #0a0a0c;
+  text-shadow: 0 0 8px rgba(255, 255, 255, 0.4);
+}
+
 .pt-studio-bottom-pill {
   display: inline-flex;
   align-items: center;
