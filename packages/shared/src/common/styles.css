@@ -4288,7 +4288,7 @@ body:has(.pt-app-page) {
 .pt-studio-brand-icon {
   width: 1.25rem;
   height: 1.25rem;
-  color: var(--pt-primary);
+  color: #e2e6ee;
 }
 
 .pt-studio-brand-wordmark {
@@ -4599,8 +4599,17 @@ body:has(.pt-app-page) {
   z-index: 10;
   width: 100%;
   padding: 1rem 0;
-  background: #090f15;
-  box-shadow: 0 -1px 0 0 rgba(255, 255, 255, 0.05);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.045) 0%,
+    rgba(255, 255, 255, 0.015) 100%
+  );
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.15),
+    0 -20px 50px rgba(0, 0, 0, 0.6);
 }
 
 .pt-studio-footer-inner {
@@ -4778,7 +4787,53 @@ body:has(.pt-app-page) {
    bottom quality/resolution/render controls)
    ═════════════════════════════════════════════════════════════════════ */
 
+/* ── Studio page: canvas + ambient orbs (matches queue dark glass canvas) ── */
+
+.pt-studio {
+  position: relative;
+  overflow-x: hidden;
+  min-height: 100vh;
+  background: #070a0e;
+  color: #e2e6ee;
+  font-family: var(--pt-font-sans);
+}
+
+.pt-studio-orb {
+  position: fixed;
+  border-radius: var(--pt-radius-full);
+  pointer-events: none;
+  filter: blur(80px);
+  z-index: 0;
+}
+
+.pt-studio-orb-a {
+  width: 540px;
+  height: 340px;
+  top: -80px;
+  left: 33%;
+  transform: translateX(-50%);
+  background: rgba(255, 255, 255, 0.045);
+}
+
+.pt-studio-orb-b {
+  width: 420px;
+  height: 300px;
+  top: 260px;
+  right: -60px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.pt-studio-orb-c {
+  width: 380px;
+  height: 380px;
+  bottom: -60px;
+  left: -60px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
 .pt-studio-body {
+  position: relative;
+  z-index: 10;
   display: flex;
   gap: 1rem;
   padding: 4rem 1rem 1rem;
@@ -4818,6 +4873,11 @@ body:has(.pt-app-page) {
   border-radius: var(--pt-radius-xl);
   border: 1px solid rgba(255, 255, 255, 0.06);
   overflow: hidden;
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.15),
+    0 20px 50px rgba(0, 0, 0, 0.6);
 }
 
 .pt-studio-canvas-header {
@@ -4825,8 +4885,10 @@ body:has(.pt-app-page) {
   align-items: center;
   justify-content: space-between;
   padding: 0.625rem 1rem;
-  background: rgba(13, 17, 23, 0.6);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgba(13, 17, 23, 0.65);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   flex: none;
 }
 
@@ -4957,13 +5019,20 @@ body:has(.pt-app-page) {
   font-size: 0.75rem;
   font-weight: 500;
   font-family: var(--pt-font-mono);
-  background: var(--pt-primary, #6366f1);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.09) 0%,
+    rgba(255, 255, 255, 0.03) 100%
+  );
   color: #ffffff;
   border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 0 14px rgba(255, 255, 255, 0.15);
 }
 
 .pt-studio-canvas-upload-btn:hover {
-  background: #4f46e5;
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(255, 255, 255, 0.3);
+  box-shadow: 0 0 22px rgba(255, 255, 255, 0.25);
 }
 
 /* ── Canvas toolbar spacer (pushes Upload to the right end) ── */
@@ -4986,8 +5055,13 @@ body:has(.pt-app-page) {
   width: 90%;
   border-radius: var(--pt-radius-xl, 16px);
   border: 2px dashed rgba(255, 255, 255, 0.15);
-  background: rgba(13, 17, 23, 0.4);
-  backdrop-filter: blur(8px);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.045) 0%,
+    rgba(255, 255, 255, 0.015) 100%
+  );
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
   text-align: center;
   cursor: pointer;
   transition: all var(--pt-duration-fast, 0.15s) var(--pt-ease, ease);
@@ -4999,13 +5073,13 @@ body:has(.pt-app-page) {
 
 .pt-studio-canvas-dropzone:hover,
 .pt-studio-canvas-dropzone-drag {
-  border-color: var(--pt-primary, #6366f1);
-  background: rgba(99, 102, 241, 0.08);
+  border-color: #ffffff;
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .pt-studio-canvas-dropzone-icon {
   font-size: 3rem;
-  color: var(--pt-primary, #6366f1);
+  color: #e2e6ee;
 }
 
 .pt-studio-canvas-dropzone-label {
@@ -5029,8 +5103,8 @@ body:has(.pt-app-page) {
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 2px dashed var(--pt-primary, #6366f1);
-  background: rgba(99, 102, 241, 0.12);
+  border: 2px dashed #ffffff;
+  background: rgba(255, 255, 255, 0.12);
   backdrop-filter: blur(4px);
   border-radius: var(--pt-radius-xl, 16px);
   z-index: 20;
@@ -5046,6 +5120,18 @@ body:has(.pt-app-page) {
   flex-direction: column;
   gap: 0.5rem;
   min-height: 0;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.045) 0%,
+    rgba(255, 255, 255, 0.015) 100%
+  );
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: var(--pt-radius-lg);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.15),
+    0 20px 50px rgba(0, 0, 0, 0.6);
 }
 
 .pt-studio-sidebar-header {
@@ -5378,8 +5464,17 @@ body:has(.pt-app-page) {
 
 .pt-studio-bottom-bar {
   padding: 0.75rem 1rem;
-  background: rgba(13, 17, 23, 0.85);
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.045) 0%,
+    rgba(255, 255, 255, 0.015) 100%
+  );
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.15),
+    0 -20px 50px rgba(0, 0, 0, 0.6);
   flex: none;
   z-index: 20;
 }
@@ -5428,8 +5523,12 @@ body:has(.pt-app-page) {
   padding: 0.25rem 0.625rem;
   border-radius: var(--pt-radius-md);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.03);
-  color: rgba(255, 255, 255, 0.6);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.045) 0%,
+    rgba(255, 255, 255, 0.015) 100%
+  );
+  color: #e2e6ee;
   font-family: var(--pt-font-mono);
   font-size: 0.75rem;
   font-weight: 500;
@@ -5443,9 +5542,14 @@ body:has(.pt-app-page) {
 }
 
 .pt-studio-bottom-pill-active {
-  background: rgba(255, 255, 255, 0.15);
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.09) 0%,
+    rgba(255, 255, 255, 0.03) 100%
+  );
   border-color: rgba(255, 255, 255, 0.25);
   color: #ffffff;
+  box-shadow: 0 0 14px rgba(255, 255, 255, 0.15);
 }
 
 .pt-studio-bottom-preview {

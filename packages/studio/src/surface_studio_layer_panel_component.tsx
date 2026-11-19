@@ -192,9 +192,9 @@ export function StudioLayerPanel({
                       title={layer.classification}
                       style={{
                         fontSize: "10px",
-                        color: "#a5b4fc",
-                        background: "rgba(99, 102, 241, 0.12)",
-                        border: "1px solid rgba(99, 102, 241, 0.28)",
+                        color: "#e2e6ee",
+                        background: "rgba(255, 255, 255, 0.08)",
+                        border: "1px solid rgba(255, 255, 255, 0.2)",
                         borderRadius: "4px",
                         padding: "0 5px",
                         whiteSpace: "nowrap",

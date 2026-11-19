@@ -366,7 +366,7 @@ export function StudioCanvas({
           >
             <span
               className="material-symbols-outlined"
-              style={{ fontSize: "16px", color: isRendering ? "var(--pt-primary, #6366f1)" : "#10b981" }}
+              style={{ fontSize: "16px", color: "#e2e6ee" }}
             >
               {isRendering ? "hourglass_top" : "check_circle"}
             </span>
@@ -391,7 +391,7 @@ export function StudioCanvas({
                   style={{
                     width: `${Math.max(0, Math.min(100, progress.percent))}%`,
                     height: "100%",
-                    background: isRendering ? "var(--pt-primary, #6366f1)" : "#10b981",
+                    background: isRendering ? "#e2e6ee" : "#10b981",
                     transition: "width 0.25s ease",
                   }}
                 />
@@ -437,29 +437,28 @@ export function StudioCanvas({
             </div>
           </div>
 
-          <div className="pt-studio-bottom-actions">
-            <button
-              type="button"
-              className="pt-studio-bottom-preview"
-              onClick={handlePreviewClick}
-              aria-label="Preview rendered result"
-              title="Preview rendered result"
+          <button
+            type="button"
+            className="pt-studio-bottom-preview"
+            onClick={handlePreviewClick}
+            aria-label="Preview rendered result"
+            title="Preview rendered result"
+            style={{
+              borderColor: hasRendered ? "rgba(255, 255, 255, 0.35)" : undefined,
+              color: hasRendered ? "#ffffff" : "#e2e6ee",
+            }}
+          >
+            <span
+              className="material-symbols-outlined"
               style={{
-                borderColor: hasRendered ? "rgba(99, 102, 241, 0.5)" : undefined,
-                color: hasRendered ? "#ffffff" : undefined,
+                fontSize: "18px",
+                color: hasRendered ? "#ffffff" : "#8b919d",
               }}
             >
-              <span
-                className="material-symbols-outlined"
-                style={{
-                  fontSize: "18px",
-                  color: hasRendered ? "#818cf8" : "#8b919d",
-                }}
-              >
-                visibility
-              </span>
-              Preview
-            </button>
+              visibility
+            </span>
+            Preview
+          </button>
 
             <button
               type="button"
@@ -477,7 +476,6 @@ export function StudioCanvas({
               </span>
               {isRendering ? "RENDERING..." : "RENDER"}
             </button>
-          </div>
         </div>
       </footer>
 
@@ -531,9 +529,9 @@ export function StudioCanvas({
                     fontSize: "11px",
                     padding: "2px 8px",
                     borderRadius: "4px",
-                    background: "rgba(99, 102, 241, 0.15)",
-                    color: "#a5b4fc",
-                    border: "1px solid rgba(99, 102, 241, 0.3)",
+                    background: "rgba(255, 255, 255, 0.08)",
+                    color: "#e2e6ee",
+                    border: "1px solid rgba(255, 255, 255, 0.2)",
                     fontFamily: "var(--pt-font-mono, monospace)",
                   }}
                 >
