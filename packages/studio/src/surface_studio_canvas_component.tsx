@@ -12,6 +12,9 @@ import type { StudioFileMeta } from "./surface_studio_layer_panel_component";
 const QUALITY_OPTIONS = ["Low", "Med", "High"] as const;
 type QualityOption = (typeof QUALITY_OPTIONS)[number];
 
+const RESOLUTION_OPTIONS = ["720p", "1080p"] as const;
+type ResolutionOption = (typeof RESOLUTION_OPTIONS)[number];
+
 export interface StudioCanvasProgress {
   readonly percent: number;
   readonly stage: string;
@@ -51,7 +54,7 @@ export function StudioCanvas({
 }: StudioCanvasProps): JSX.Element {
   const [zoom, setZoom] = useState(78);
   const [quality, setQuality] = useState<QualityOption>(QUALITY_OPTIONS[2]);
-  const [resolution, setResolution] = useState<"720p" | "1080p">("1080p");
+  const [resolution, setResolution] = useState<ResolutionOption>("1080p");
   const [hasRendered, setHasRendered] = useState(false);
   const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
   const [localNotification, setLocalNotification] = useState<string | null>(null);
@@ -431,19 +434,29 @@ export function StudioCanvas({
           </div>
 
           <div className="pt-studio-bottom-section">
-            <span className="pt-studio-bottom-label">RESOLUTION</span>
-            <div className="pt-studio-bottom-resolution">
-              {(["720p", "1080p"] as const).map((res) => (
-                <button
-                  key={res}
-                  type="button"
-                  className={`pt-studio-bottom-pill${resolution === res ? " pt-studio-bottom-pill-active" : ""}`}
-                  onClick={() => setResolution(res)}
-                  aria-pressed={resolution === res}
-                >
-                  {res}
-                </button>
-              ))}
+            <div className="pt-studio-resolution-slider">
+              <span className="pt-studio-resolution-slider-label">RESOLUTION</span>
+              <div
+                className="pt-studio-resolution-slider-options"
+                style={{ gridTemplateColumns: `repeat(2, 1fr)` }}
+              >
+                <span
+                  className="pt-studio-resolution-slider-thumb"
+                  style={{ transform: `translateX(${RESOLUTION_OPTIONS.indexOf(resolution) * 100}%)` }}
+                  aria-hidden="true"
+                />
+                {RESOLUTION_OPTIONS.map((res) => (
+                  <button
+                    key={res}
+                    type="button"
+                    className={`pt-studio-resolution-option${resolution === res ? " pt-studio-resolution-option-active" : ""}`}
+                    onClick={() => setResolution(res)}
+                    aria-pressed={resolution === res}
+                  >
+                    {res}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
